@@ -39,7 +39,7 @@ const config: ExpoConfig = {
   },
   extra: {
     eas: {
-      projectId: "d68b65a6-b470-4c9e-91b0-b60d857b87c3",
+      projectId: "b5264290-3561-496d-bf7f-4453f665d469",
     },
   },
   plugins: [
@@ -54,22 +54,11 @@ const config: ExpoConfig = {
           kotlinVersion: "1.9.0",
         },
         ios: {
-          deploymentTarget: "15.1",
+          deploymentTarget: "16.4",
         },
       },
     ],
-    [
-      "react-native-vision-camera",
-      {
-        cameraPermissionText: "$(PRODUCT_NAME) needs access to your Camera.",
-
-        // optionally, if you want to record audio:
-        enableMicrophonePermission: true,
-        microphonePermissionText:
-          "$(PRODUCT_NAME) needs access to your Microphone.",
-      },
-    ],
-    ["expo-localization"],
+    "expo-localization"
   ],
 };
 
