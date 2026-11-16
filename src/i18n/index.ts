@@ -1,5 +1,6 @@
 import { initReactI18next } from "react-i18next";
 import i18n from "i18next";
+import * as Localization from "expo-localization";
 import en from "./locales/en";
 import tr from "./locales/tr";
 import it from "./locales/it";
@@ -7,12 +8,15 @@ import zh from "./locales/zh";
 import fr from "./locales/fr";
 import es from "./locales/es";
 import de from "./locales/de";
+import ar from "./locales/ar";
 import "intl-pluralrules";
 import Storage from "../storage";
 import { useState, useEffect } from "react";
+import { I18nManager } from "react-native";
 
 export const LANGUAGES = [
   { name: "English", originalName: "English", code: "en" },
+  { name: "Arabic", originalName: "العربية", code: "ar" },
   { name: "Turkish", originalName: "Türkçe", code: "tr" },
   { name: "Italian", originalName: "Italiano", code: "it" },
   { name: "Chinese", originalName: "中文", code: "zh" },
@@ -22,56 +26,60 @@ export const LANGUAGES = [
 ];
 
 const resources = {
-  en: {
-    translation: en,
-  },
-  tr: {
-    translation: tr,
-  },
-  it: {
-    translation: it,
-  },
-  zh: {
-    translation: zh,
-  },
-  fr: {
-    translation: fr,
-  },
-  es: {
-    translation: es,
-  },
-  de: {
-    translation: de,
-  },
+  en: { translation: en },
+  ar: { translation: ar },
+  tr: { translation: tr },
+  it: { translation: it },
+  zh: { translation: zh },
+  fr: { translation: fr },
+  es: { translation: es },
+  de: { translation: de },
 };
 
-i18n
-  .use(initReactI18next)
-  .init({
-    resources,
-    lng: 'en', // Default language
-    fallbackLng: "en",
-    compatibilityJSON: "v3",
-    react: {
-      useSuspense: false,
-      bindI18n: 'languageChanged loaded',
-      bindI18nStore: 'added removed',
-      transEmptyNodeValue: '',
-    },
-    interpolation: {
-      escapeValue: false,
-    },
-    debug: false
-  });
+const supportedLanguageCodes = LANGUAGES.map((l) => l.code);
+
+export const resolveLanguageCode = (languageCode?: string | null) => {
+  const normalizedCode = languageCode?.toLowerCase().split("-")[0];
+  return normalizedCode && supportedLanguageCodes.includes(normalizedCode)
+    ? normalizedCode
+    : undefined;
+};
+
+const savedLanguage = Storage.getItem("LANGUAGE_CODE");
+const deviceLanguage = Localization.getLocales()[0]?.languageCode;
+const initialLanguage =
+  resolveLanguageCode(savedLanguage) ??
+  resolveLanguageCode(deviceLanguage) ??
+  "en";
+
+I18nManager.allowRTL(true);
+I18nManager.forceRTL(initialLanguage === "ar");
+
+i18n.use(initReactI18next).init({
+  resources,
+  lng: initialLanguage,
+  fallbackLng: "en",
+  react: {
+    useSuspense: false,
+    bindI18n: "languageChanged loaded",
+    bindI18nStore: "added removed",
+    transEmptyNodeValue: "",
+  },
+  interpolation: {
+    escapeValue: false,
+  },
+  debug: false,
+});
 
 export const changeLanguage = async (languageCode: string) => {
-  try {
-    await i18n.changeLanguage(languageCode);
-    await Storage.setItem("LANGUAGE_CODE", languageCode);
-    console.log('Language changed to:', languageCode);
-  } catch (error) {
-    console.error('Error changing language:', error);
+  const supportedLanguage = resolveLanguageCode(languageCode);
+  if (!supportedLanguage) {
+    throw new Error(`Unsupported language: ${languageCode}`);
   }
+
+  I18nManager.forceRTL(supportedLanguage === "ar");
+  await i18n.changeLanguage(supportedLanguage);
+  Storage.setItem("LANGUAGE_CODE", supportedLanguage);
 };
 
 export const useSelectedLanguage = () => {

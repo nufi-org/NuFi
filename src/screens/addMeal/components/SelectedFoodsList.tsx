@@ -3,6 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import Animated, { FadeInRight } from "react-native-reanimated";
 import { Food as FoodType } from "@/src/query/hooks/useFoodSearch";
 import IconButton from "@/src/components/IconButton";
+import { useTranslation } from "react-i18next";
 
 interface SelectedFoodsListProps {
   selectedFoods: FoodType[];
@@ -15,12 +16,14 @@ export const SelectedFoodsList = ({
   onRemoveFood,
   onSave,
 }: SelectedFoodsListProps) => {
+  const { t } = useTranslation();
+
   return (
     <View className="h-min w-full rounded-xl border border-dashed border-gray-200 dark:border-gray-800">
       <View className="flex h-16 flex-row items-center justify-start gap-2 p-2">
         {selectedFoods.length < 1 ? (
           <Text className="text-black-400 text-sm font-semibold dark:text-gray-100">
-            No foods selected
+            {t("home.addMeal.NO_FOODS_SELECTED")}
           </Text>
         ) : (
           selectedFoods.map((food) => (
@@ -44,4 +47,4 @@ export const SelectedFoodsList = ({
       </View>
     </View>
   );
-}; 
+};

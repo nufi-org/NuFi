@@ -74,12 +74,12 @@ const FoodListItem = ({ food }: { food: Datum }) => {
             <RNImage
               source={CarbsIcon}
               className="mr-1 h-4 w-4"
-              tintColor={IconColors.carbonhydrate}
+              tintColor={IconColors.carbohydrate}
             />
             <Text className="text-xs color-black dark:color-white">
               Carbs:
               <Text className="text-xs font-semibold color-black dark:color-white">
-                {food.carbonhydrate}
+                {food.carbohydrate}
               </Text>
               g
             </Text>

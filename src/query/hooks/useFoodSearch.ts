@@ -3,7 +3,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 export interface Datum {
-  carbonhydrate: number;
+  carbohydrate: number;
   protein: number;
   fat: number;
   energy: number;
@@ -11,6 +11,7 @@ export interface Datum {
   image: string;
   id: string;
 }
+export type Food = Datum;
 
 export const useFoodSearch = ({
   searchTerm,
@@ -36,7 +37,7 @@ export const useFoodSearch = ({
       },
       initialPageParam: initialPage,
       queryFn: ({ pageParam }) =>
-        fetchFoodSearch({ searchTerm, page: pageParam }),
+        fetchFoodSearch({ searchTerm, page: Number(pageParam) }),
     });
 
   const results = useMemo(() => {

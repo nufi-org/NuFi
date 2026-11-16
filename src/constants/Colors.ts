@@ -65,7 +65,7 @@ export const DarkTheme: Theme = {
 export const IconColors = {
   energy: "red",
   protein: "tomato",
-  carbonhydrate: "green",
+  carbohydrate: "green",
   fat: "orange",
 } as const;
 

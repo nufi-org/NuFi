@@ -11,15 +11,32 @@ import {
   TransformationFilledIcon,
 } from "@/src/assets/icons";
 import { useColorScheme } from "nativewind";
-import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import {
   Image,
   Pressable,
   Text,
-  useWindowDimensions,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+
+type BottomTabBarProps = {
+  state: {
+    index: number;
+    routes: { key: string; name: string }[];
+  };
+  descriptors: Record<
+    string,
+    { options: { tabBarLabel?: unknown; title?: string } }
+  >;
+  emitter: {
+    emit: (event: {
+      type: "tabPress";
+      target: string;
+      canPreventDefault: true;
+    }) => { defaultPrevented: boolean };
+  };
+  navigateToTab: (routeKey: string) => void;
+  insets: { bottom: number };
+};
 
 const ButtonIconMap = {
   "(home)": {
@@ -45,34 +62,34 @@ const ButtonIconMap = {
 } as const;
 
 const BottomBar = (props: BottomTabBarProps) => {
-  const { state, descriptors, navigation } = props;
-  const { width } = useWindowDimensions();
-
+  const { state, descriptors, emitter, navigateToTab } = props;
   const { colorScheme } = useColorScheme();
 
-  const button = (
-    route: (typeof state.routes)[number] & { name: keyof typeof ButtonIconMap },
-    index: number,
-  ) => {
+  const button = (route: (typeof state.routes)[number], index: number) => {
+    if (!(route.name in ButtonIconMap)) {
+      return null;
+    }
+    const routeName = route.name as keyof typeof ButtonIconMap;
     const { options } = descriptors[route.key];
-    const label =
+    const tabLabel =
       options.tabBarLabel !== undefined
         ? options.tabBarLabel
         : options.title !== undefined
           ? options.title
-          : route.name;
+          : routeName;
+    const label = typeof tabLabel === "string" ? tabLabel : routeName;
 
     const isFocused = state.index === index;
 
     const onPress = () => {
-      const event = navigation.emit({
+      const event = emitter.emit({
         type: "tabPress",
         target: route.key,
         canPreventDefault: true,
       });
 
       if (!isFocused && !event.defaultPrevented) {
-        navigation.navigate(route.name);
+        navigateToTab(route.key);
       }
     };
 
@@ -84,7 +101,7 @@ const BottomBar = (props: BottomTabBarProps) => {
       >
         <Image
           tintColor={colorScheme === "dark" ? "white" : "black"}
-          source={ButtonIconMap[route.name][isFocused ? "active" : "inactive"]}
+          source={ButtonIconMap[routeName][isFocused ? "active" : "inactive"]}
           className="h-8 w-8"
         />
         <Text className="text-xs font-semibold text-black dark:text-white">

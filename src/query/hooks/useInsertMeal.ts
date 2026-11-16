@@ -1,44 +1,31 @@
 import { useMutation } from "@tanstack/react-query";
 
 import { FoodToInsert, insertMeal } from "@/src/utils/services";
-import { invalidateQueriesWithDelay } from "../QueryProvider";
-
-type MutationResponse = {
-  status: boolean;
-  payload: {
-    id: string;
-  };
-};
+import { _queryClient } from "../QueryProvider";
 
 const useInsertMeal = ({
   foods,
   mealTime,
-  date
+  date,
 }: {
   foods: FoodToInsert[];
   mealTime: string;
   date: Date;
 }) => {
-  const { mutate, isPending, isSuccess } = useMutation<
-    MutationResponse,
+  const { mutate, isPending, isSuccess, isError, error } = useMutation<
+    Awaited<ReturnType<typeof insertMeal>>,
     Error,
     {
-      foods: any;
+      foods: FoodToInsert[];
       mealTime: string;
       date: Date;
     }
   >({
     mutationFn: insertMeal,
-    onError: (error) => {
-      console.error("Error inserting meal:", error);
-    },
-    onSuccess: () => {
-      console.log("Meal inserted successfully");
-    },
     onSettled: () => {
-      invalidateQueriesWithDelay({
-        queryKey: ["meals"],
-      });
+      _queryClient.invalidateQueries({ queryKey: ["meals"] });
+      _queryClient.invalidateQueries({ queryKey: ["summary"] });
+      _queryClient.invalidateQueries({ queryKey: ["aiRecommendation"] });
     },
   });
 
@@ -46,6 +33,8 @@ const useInsertMeal = ({
     insertMeal: () => mutate({ foods, mealTime, date }),
     isPending,
     isSuccess,
+    isError,
+    error,
   };
 };
 

@@ -85,7 +85,7 @@ const Overview = ({ startDate, endDate }: OverviewProps) => {
             <Image
               source={CarbsIcon}
               className="mr-1 h-6 w-6"
-              tintColor={IconColors.carbonhydrate}
+              tintColor={IconColors.carbohydrate}
             />
             <Text className="text-black-400 text-sm font-semibold dark:text-gray-100">
               {t("General.CARBS")}

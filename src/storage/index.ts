@@ -1,4 +1,4 @@
-import { MMKV } from "react-native-mmkv";
+import { createMMKV } from "react-native-mmkv";
 
 export const STORAGE_KEYS = {
   USER: "USER",
@@ -6,11 +6,26 @@ export const STORAGE_KEYS = {
   REMEMBER_ME: "REMEMBER_ME",
   ONBOARDING_COMPLETED: "ONBOARDING_COMPLETED",
   LANGUAGE_CODE: "LANGUAGE_CODE",
+  IS_GUEST: "IS_GUEST",
+  USER_WEIGHT: "USER_WEIGHT",
+  USER_HEIGHT: "USER_HEIGHT",
+  USER_AGE: "USER_AGE",
+  USER_GENDER: "USER_GENDER",
+  LOCAL_BMR: "LOCAL_BMR",
+  LOCAL_TDEE: "LOCAL_TDEE",
+  USER_BODY_TYPE: "USER_BODY_TYPE",
+  USER_TARGET_GOAL: "USER_TARGET_GOAL",
+  USER_BODY_FAT: "USER_BODY_FAT",
+  USER_FIXED_ACTIVITY: "USER_FIXED_ACTIVITY",
+  USER_SPORTS_HABIT: "USER_SPORTS_HABIT",
+  LOCAL_USERS: "LOCAL_USERS",
+  MEALS: "MEALS",
+  WATER_INTAKES: "WATER_INTAKES",
 };
 
-type StorageKey = keyof typeof STORAGE_KEYS;
+export type StorageKey = keyof typeof STORAGE_KEYS;
 
-const mmkv = new MMKV();
+const mmkv = createMMKV();
 
 const Storage = {
   setItem: (key: StorageKey, value: string) => {
@@ -20,7 +35,7 @@ const Storage = {
     return mmkv.getString(STORAGE_KEYS[key]);
   },
   removeItem: (key: StorageKey) => {
-    mmkv.delete(STORAGE_KEYS[key]);
+    mmkv.remove(STORAGE_KEYS[key]);
   },
   clear: () => {
     mmkv.clearAll();

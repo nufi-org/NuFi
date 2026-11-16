@@ -1,42 +1,59 @@
 import ScreenView from "@/src/components/ScreenView";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { Text, View } from "react-native";
 import nutritionInfo from "./constants";
 
 const NutritionDetail = () => {
-  const { nutrientId } = useLocalSearchParams();
+  const { nutrientId: rawNutrientId } = useLocalSearchParams<{
+    nutrientId?: string | string[];
+  }>();
+  const nutrientId = Array.isArray(rawNutrientId)
+    ? rawNutrientId[0]
+    : rawNutrientId;
+  const detail =
+    nutrientId && nutrientId in nutritionInfo
+      ? nutritionInfo[nutrientId as keyof typeof nutritionInfo]
+      : undefined;
 
-  //console.log({ nutrientId });
+  if (!detail) {
+    return (
+      <ScreenView scrollable padding>
+        <Text className="text-black dark:text-white">
+          Nutrition information is unavailable.
+        </Text>
+      </ScreenView>
+    );
+  }
 
   return (
     <ScreenView scrollable padding>
       <Text className="text-3xl font-bold text-black dark:text-white">
-        {nutritionInfo[nutrientId].name}
+        {detail.name}
       </Text>
       <View className="mt-4 rounded-lg bg-gray-50 p-4 dark:bg-gray-800 gap-2">
         <Text className="text-xl font-bold text-black dark:text-white">
           Description
         </Text>
         <Text className="text-m font-normal text-black dark:text-white">
-          {nutritionInfo[nutrientId].description}
+          {detail.description}
         </Text>
       </View>
 
       <View className="mt-4 rounded-lg bg-gray-50 p-4 dark:bg-gray-800 gap-2">
         <Text className="text-xl font-bold text-black dark:text-white">
-          Consumption of {nutritionInfo[nutrientId].name}
+          Consumption of {detail.name}
         </Text>
         <Text className="text-m font-normal text-black dark:text-white">
-          {nutritionInfo[nutrientId].consumption}
+          {detail.consumption}
         </Text>
       </View>
 
       <View className="mt-4 rounded-lg bg-gray-50 p-4 dark:bg-gray-800 gap-2">
         <Text className="text-xl font-bold text-black dark:text-white">
-          Benefits of {nutritionInfo[nutrientId].name}
+          Benefits of {detail.name}
         </Text>
         <Text className="text-m font-normal text-black dark:text-white">
-          {nutritionInfo[nutrientId].benefits}
+          {detail.benefits}
         </Text>
       </View>
     </ScreenView>

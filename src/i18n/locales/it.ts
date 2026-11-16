@@ -8,8 +8,22 @@ const it = {
     WATER_INTAKE: "Consumo d'Acqua",
     WEIGHT_UPDATE: "Aggiorna Peso",
     ACTIVITIES: "Attività",
+    addWater: {
+      HEADER_TITLE: "Aggiungi acqua",
+    },
     addMeal: {
       HEADER_TITLE: "Aggiungi pasto",
+      MEAL_DATE: "Data del pasto",
+      INVALID_DATE:
+        "Inserisci una data valida non successiva a oggi (AAAA-MM-GG).",
+      SELECT_FOOD_TITLE: "Nessun alimento selezionato",
+      SELECT_FOOD_MESSAGE: "Seleziona almeno un alimento prima di salvare.",
+      SEARCH_FOOD: "Cerca alimenti",
+      NO_FOODS_SELECTED: "Nessun alimento selezionato",
+      NO_RESULTS: "Nessun risultato trovato",
+      FOOD_LIMIT_TITLE: "Limite del pasto raggiunto",
+      FOOD_LIMIT_MESSAGE: "Puoi aggiungere al massimo 3 alimenti per pasto.",
+      ERROR_TITLE: "Impossibile salvare il pasto",
       MEASUREMENTS: {
         SERVING: "Porzione",
         OUNCE: "Oncia",
@@ -23,7 +37,10 @@ const it = {
         SLICE: "Fetta",
         WEIGHT: "Peso",
         PIECE: "Pezzo",
-      }
+        PACKAGE: "Confezione",
+        ADD_MEAL: "Aggiungi pasto",
+        NO_MEASUREMENT: "Seleziona almeno una quantità.",
+      },
     },
   },
   about: {
@@ -32,13 +49,33 @@ const it = {
   },
   profile: {
     HEADER_TITLE: "Profilo",
+    LOADING: "Caricamento del profilo...",
+    PROFILE_UNAVAILABLE: "Impossibile caricare il profilo locale.",
+    START_LOCALLY: "Configura un profilo locale",
+    LOCAL_MODE:
+      "Il profilo e i dati nutrizionali sono salvati su questo dispositivo.",
+    GUEST_NAME: "Ospite",
+    GUEST_MODE: "Modalità ospite (locale)",
+    NOT_PROVIDED: "Non specificato",
     PERSONAL_INFORMATION: "Informazioni Personali",
     APP_SETTINGS: "Impostazioni App",
     CONTACT_US: "Contattaci",
     YEARS: "Anni",
+    CM: "cm",
+    BMI: "IMC",
+    BMI_UNAVAILABLE: "IMC non disponibile",
+    BMI_CATEGORIES: {
+      UNDERWEIGHT: "Sottopeso",
+      NORMAL: "Normopeso",
+      OVERWEIGHT: "Sovrappeso",
+      OBESITY_CLASS_I: "Obesità di classe I",
+      OBESITY_CLASS_II: "Obesità di classe II",
+      EXTREME_OBESITY: "Obesità grave",
+    },
     GENDER: {
       MALE: "Maschio",
       FEMALE: "Femmina",
+      OTHER: "Non specificato",
     },
     UPDATE_PROFILE: "Aggiorna Profilo",
     WEIGHT_HISTORY: "Storico Peso",
@@ -63,6 +100,8 @@ const it = {
     OK: "OK",
     CANCEL: "Annulla",
     KG: "kg",
+    BACK: "Indietro",
+    NO_DATA: "Nessun dato",
   },
   Meals: {
     NO_RECORDS: "Nessun record trovato",
@@ -75,7 +114,7 @@ const it = {
     UPDATE: "Aggiorna",
     UPDATE_WEIGHT: "Aggiorna Peso",
     UPDATE_WEIGHT_MESSAGE:
-      "Sei sicuro di voler aggiornare il tuo peso a {currentValue} kg?",
+      "Sei sicuro di voler aggiornare il tuo peso a {{currentValue}} kg?",
   },
   login: {
     WELCOME_BACK: "Bentornato!",
@@ -95,6 +134,7 @@ const it = {
   weightHistory: {
     TITLE: "Storico Peso",
     DESCRIPTION: "Il tuo storico del peso verrà visualizzato qui.",
+    NO_ENTRIES: "Nessun dato sul peso registrato.",
   },
   achievements: {
     HEADER_TITLE: "Obiettivi",
@@ -103,13 +143,52 @@ const it = {
   },
   updateUser: {
     HEADER_TITLE: "Aggiorna Utente",
-    DESCRIPTION: "Per mantenere lo storico del peso, aggiorna le tue informazioni.",
+    NAME: "Nome",
+    LAST_NAME: "Cognome",
+    EMAIL: "Indirizzo email",
+    AGE: "Età",
+    WEIGHT: "Peso",
+    HEIGHT: "Altezza",
+    GENDER: "Genere",
+    LOADING: "Caricamento del profilo...",
+    PROFILE_UNAVAILABLE: "Impossibile caricare il profilo locale.",
+    ERROR_TITLE: "Impossibile aggiornare il profilo",
+    ERROR_NAME: "Inserisci nome e cognome.",
+    ERROR_EMAIL: "Inserisci un indirizzo email valido.",
+    ERROR_EMAIL_TAKEN:
+      "Esiste già un profilo locale con questo indirizzo email.",
+    ERROR_SAVE: "Impossibile salvare le modifiche. Riprova.",
+    ERROR_AGE: "Inserisci un'età compresa tra 1 e 120.",
+    ERROR_WEIGHT: "Inserisci un peso compreso tra 20 e 500 kg.",
+    ERROR_HEIGHT: "Inserisci un'altezza compresa tra 50 e 300 cm.",
+    DESCRIPTION:
+      "Per mantenere lo storico del peso, aggiorna le tue informazioni.",
     UPDATE_BUTTON: "Aggiorna",
   },
-  aiRecomendation: {
+  aiRecommendation: {
     title: "Recomendazione di IA",
-    description: "Nutri Guide sta generando un piano di pasti personalizzato per te.",
+    description:
+      "Nutri Guide sta generando un piano di pasti personalizzato per te.",
     description2: "Per favore, attendi un momento.",
+  },
+  transformation: {
+    HEADER_TITLE: "Trasformazione",
+    title: "Trasformazione",
+    description: "Il tuo percorso di trasformazione verrà mostrato qui.",
+  },
+  transformationMethod: {
+    title: "Crea una nuova tappa",
+    subtitle: "Crea una nuova tappa",
+    description:
+      "Festeggia i tuoi progressi e crea tappe per seguire i tuoi obiettivi.",
+    takePhoto: "Scatta una foto",
+    uploadFromGallery: "Carica dalla galleria",
+    close: "Chiudi",
+  },
+  foods: {
+    HEADER_TITLE: "Alimenti",
+    title: "Alimenti",
+    description: "Il tuo elenco di alimenti verrà mostrato qui.",
   },
 };
 

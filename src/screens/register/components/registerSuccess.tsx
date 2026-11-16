@@ -28,7 +28,7 @@ const RegisterSuccess = () => {
         <Button
           label="Go to login"
           onPress={() => {
-            router.push("login");
+            router.push("/login");
           }}
         />
       </View>

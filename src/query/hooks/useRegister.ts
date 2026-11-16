@@ -1,15 +1,8 @@
-import { REGISTER_API } from "@/src/constants/Api";
 import { useMutation } from "@tanstack/react-query";
+import { saveLocalUser, readLocalUsers } from "@/src/utils/services";
+import type { User } from "./useMe";
 
-type Response = {
-  status: boolean;
-};
-
-type MutationResponse = {
-  data: Response;
-};
-
-type useRegisterType = {
+type Registration = {
   email: string;
   password: string;
   birthDate: string;
@@ -20,92 +13,66 @@ type useRegisterType = {
   lastName: string;
 };
 
-const fetchRegister = async ({
+const registerLocally = async ({
   email,
   password,
   birthDate,
   height,
   weight,
+  gender,
   firstName,
   lastName,
-  gender,
-}: useRegisterType) => {
-  const body = JSON.stringify({
-    email,
-    password,
-    birthDate,
+}: Registration) => {
+  const normalizedEmail = email.trim().toLocaleLowerCase();
+  if (!normalizedEmail || !password || !firstName.trim() || !lastName.trim()) {
+    throw new Error("Please fill all fields.");
+  }
+  if (
+    readLocalUsers().some(
+      (user) => user.email.toLocaleLowerCase() === normalizedEmail,
+    )
+  ) {
+    throw new Error("A local profile already exists for this email.");
+  }
+
+  const parsedBirthDate = new Date(birthDate);
+  const age = Number.isNaN(parsedBirthDate.getTime())
+    ? 0
+    : Math.max(
+        0,
+        new Date().getFullYear() - parsedBirthDate.getFullYear(),
+      );
+  const user: User = {
+    email: normalizedEmail,
     height,
     weight,
-    firstName,
-    lastName,
     gender,
-  });
-  const response = await fetch(REGISTER_API, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
+    age,
+    firstName: firstName.trim(),
+    lastName: lastName.trim(),
+    nutritionalNeed: {
+      calories: 0,
+      carbs: 0,
+      protein: 0,
+      fat: 0,
     },
-    body,
-  });
-
-  console.log("body", body);
-
-  const data = await response.json();
-
-  console.log("data", data);
-
-  if (!response.ok) {
-    if (response.status === 409) {
-      throw new Error("User already exists");
-    }
-  }
-
-  //"message": "The following fields are required: firstName, lastName, gender"
-  if (data.message?.startsWith("The following fields are required")) {
-    throw new Error("Please fill all fields");
-  }
-
-  return {
-    data: data as Response,
+    weightHistory: [],
   };
+  saveLocalUser(user);
+  return { data: { status: true, user } };
 };
 
-const useRegister = ({
-  email,
-  password,
-  birthDate,
-  height,
-  weight,
-  gender,
-  firstName,
-  lastName,
-}: useRegisterType) => {
+const useRegister = (registration: Registration) => {
   const { mutate, isPending, isSuccess, isError, error } = useMutation<
-    MutationResponse,
+    Awaited<ReturnType<typeof registerLocally>>,
     Error,
-    useRegisterType
+    Registration
   >({
-    mutationFn: fetchRegister,
-    onMutate: async () => {
-      //   console.log("onMutate");
-    },
-    onSuccess: () => {
-      //   console.log("onSuccess");
-    },
+    mutationFn: registerLocally,
   });
 
   return {
-    register: () =>
-      mutate({
-        email,
-        password,
-        birthDate,
-        height,
-        weight,
-        gender,
-        firstName,
-        lastName,
-      }),
+    register: () => mutate(registration),
     isPending,
     isSuccess,
     isError,

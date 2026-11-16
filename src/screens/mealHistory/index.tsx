@@ -8,6 +8,7 @@ import formatDate from "./utils/formatDate";
 import Heatmap from "@/src/components/Heatmap";
 import WeeklyChart from "@/src/components/WeeklyChart";
 import DailyChart from "@/src/components/DailyChart";
+import { useTranslation } from "react-i18next";
 
 type selectedTabType = {
   mode: "daily" | "weekly" | "monthly";
@@ -18,6 +19,7 @@ type selectedTabType = {
 };
 
 const MealHistory = () => {
+  const { i18n } = useTranslation();
   const [selectedTab, setSelectedTab] =
     useState<selectedTabType["mode"]>("weekly");
 
@@ -37,6 +39,7 @@ const MealHistory = () => {
             startDate: startDate,
             endDate: endDate,
             mode: selectedTab,
+            languageCode: i18n.language,
           }),
           value: new Date().toISOString(),
         }}

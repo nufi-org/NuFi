@@ -1,6 +1,11 @@
-import { Food, Meal } from "../screens/home/types";
+import { Food } from "../screens/home/types";
 
-export const transformMeals = (meals: Meal[]) => {
+type MealEntry = {
+  mealTime: string;
+  food: Food[];
+};
+
+export const transformMeals = (meals: MealEntry[] | undefined) => {
   if (!meals) {
     return {
       breakfast: [],

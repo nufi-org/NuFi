@@ -1,17 +1,20 @@
 import useSummary from "@/src/query/hooks/useSummary";
-import { addDays, eachDayOfInterval, format } from "date-fns";
+import { eachDayOfInterval, format } from "date-fns";
 import { Text, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
   withTiming,
 } from "react-native-reanimated";
+import { useTranslation } from "react-i18next";
+import { getDateLocale } from "@/src/i18n/dateLocale";
 
 const BAR_COLORS = {
   fat: "bg-yellow-300 dark:bg-yellow-400",
-  carb: "bg-green-300 dark:bg-green-400",
+  carbs: "bg-green-300 dark:bg-green-400",
   protein: "bg-blue-300 dark:bg-blue-400",
 };
 
+type MacroKey = keyof typeof BAR_COLORS;
 type WeeklyChartProps = {
   dateRange: {
     start: Date;
@@ -19,7 +22,15 @@ type WeeklyChartProps = {
   };
 };
 
-const Bar = ({ percentage, name }: { percentage: number; name: string }) => {
+const Bar = ({
+  percentage,
+  name,
+  label,
+}: {
+  percentage: number;
+  name: MacroKey;
+  label: string;
+}) => {
   const animatedHeight = useAnimatedStyle(() => {
     return {
       height: withTiming(`${percentage}%`),
@@ -34,30 +45,32 @@ const Bar = ({ percentage, name }: { percentage: number; name: string }) => {
     >
       <Animated.Text className="text-center text-xs text-black dark:text-black">
         {percentage > 20 ? `${percentage}% ${"\n"}` : ""}
-        {name}
+        {label}
       </Animated.Text>
     </Animated.View>
   );
 };
 
-const EmptyBar = () => {
+const EmptyBar = ({ label }: { label: string }) => {
   return (
     <View className="h-full min-h-3 w-full justify-center rounded-lg bg-gray-300 opacity-10 dark:bg-gray-400">
       <Text className="rotate-90 text-center text-xs text-black dark:text-black">
-        No data
+        {label}
       </Text>
     </View>
   );
 };
 
 const WeeklyChart = ({ dateRange }: WeeklyChartProps) => {
+  const { t, i18n } = useTranslation();
+  const locale = getDateLocale(i18n.language);
   const days = eachDayOfInterval({
     start: dateRange.start,
     end: dateRange.end,
   });
 
   const { summary } = useSummary({
-    endDate: format(addDays(dateRange.end, 1), "yyyy-MM-dd"),
+    endDate: format(dateRange.end, "yyyy-MM-dd"),
     startDate: format(dateRange.start, "yyyy-MM-dd"),
   });
 
@@ -68,12 +81,16 @@ const WeeklyChart = ({ dateRange }: WeeklyChartProps) => {
   return (
     <View className="flex-1 flex-row items-center justify-center gap-2">
       {days.map((day) => {
-        const formatedDate = format(day, "yyyy-MM-dd");
+        const formattedDate = format(day, "yyyy-MM-dd");
 
+        const daySummary = summary[formattedDate];
         const isDataAvailable =
-          !summary[formatedDate]?.percentageFat ||
-          !summary[formatedDate]?.percentageCarbonhydrate ||
-          !summary[formatedDate]?.percentageProtein;
+          !daySummary ||
+          !(
+            daySummary.percentageFat +
+            daySummary.percentageCarbohydrate +
+            daySummary.percentageProtein
+          );
 
         return (
           <View
@@ -84,23 +101,24 @@ const WeeklyChart = ({ dateRange }: WeeklyChartProps) => {
               {!isDataAvailable ? (
                 <>
                   <Bar
-                    percentage={summary[formatedDate]?.percentageFat! | 0}
+                    percentage={daySummary.percentageFat}
                     name="fat"
+                    label={t("General.FAT")}
                   />
                   <Bar
-                    percentage={
-                      summary[formatedDate]?.percentageCarbonhydrate! | 0
-                    }
-                    name="carb"
+                    percentage={daySummary.percentageCarbohydrate}
+                    name="carbs"
+                    label={t("General.CARBS")}
                   />
                   <Bar
-                    percentage={summary[formatedDate]?.percentageProtein! | 0}
+                    percentage={daySummary.percentageProtein}
                     name="protein"
+                    label={t("General.PROTEIN")}
                   />
                 </>
               ) : (
                 <>
-                  <EmptyBar />
+                  <EmptyBar label={t("General.NO_DATA")} />
                 </>
               )}
             </Animated.View>
@@ -109,10 +127,10 @@ const WeeklyChart = ({ dateRange }: WeeklyChartProps) => {
                 {format(day, "dd")}
               </Text>
               <Text className="text-center text-sm text-black dark:text-white">
-                {format(day, "EE")}
+                {format(day, "EE", { locale })}
               </Text>
               <Text className="text-center text-sm text-black dark:text-white">
-                {format(day, "MMM")}
+                {format(day, "MMM", { locale })}
               </Text>
             </View>
           </View>

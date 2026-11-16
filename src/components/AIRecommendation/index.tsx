@@ -1,4 +1,4 @@
-import useAiRecomendation from "@/src/query/hooks/useAiRecomendation";
+import useAIRecommendation from "@/src/query/hooks/useAIRecommendation";
 import { Text, View } from "react-native";
 
 const Stars = ({ rating }: { rating: number }) => {
@@ -25,23 +25,21 @@ const Stars = ({ rating }: { rating: number }) => {
 };
 
 const AiRecommendationView = ({ date }: { date: string }) => {
-  const { recomendation, isLoading, isError } = useAiRecomendation({
-    date: date,
-  });
+  const { recommendation, isLoading, isError } = useAIRecommendation({ date });
 
   return (
     <View className="flex-1 gap-2">
       <View className="gap-2 rounded-lg bg-gray-100 p-2 pb-4 dark:bg-gray-800">
         <Text className="text-xl font-bold text-black dark:text-white">
-          🌿 Health Score: {recomendation?.["healthiness-point"]} / 10
+          🌿 Health Score: {recommendation?.["healthiness-point"]} / 10
         </Text>
-        <Stars rating={recomendation?.["healthiness-point"] || 0} />
+        <Stars rating={recommendation?.["healthiness-point"] || 0} />
       </View>
 
       <View className="gap-2 rounded-lg bg-lime-400 p-2 pb-4 dark:bg-green-400">
         <Text className="text-xl font-bold text-black">🎗️ Comments</Text>
         <Text className="text-m px-2 text-black">
-          {recomendation?.comments}
+          {recommendation?.comments}
         </Text>
       </View>
 
@@ -50,7 +48,7 @@ const AiRecommendationView = ({ date }: { date: string }) => {
           💡 Suggestions
         </Text>
         <Text className="text-m px-2 text-black dark:text-white">
-          {recomendation?.suggestions}
+          {recommendation?.suggestions}
         </Text>
       </View>
     </View>

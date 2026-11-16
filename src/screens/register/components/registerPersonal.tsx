@@ -1,10 +1,6 @@
 import LargeSwitch from "@/src/components/LargeSwitch";
 import TextInput from "@/src/components/TextInput";
 import { Text, View } from "react-native";
-import DateTimePicker, {
-  DateTimePickerAndroid,
-} from "@react-native-community/datetimepicker";
-import { useState } from "react";
 
 type RegisterPersonalProps = {
   name: string;
@@ -35,8 +31,6 @@ const RegisterPersonal = ({
   onChangeName,
   onChangeWeight,
 }: RegisterPersonalProps) => {
-  const [showDatePicker, setShowDatePicker] = useState(false);
-
   return (
     <View className="flex-1 items-center gap-4">
       <Text className="text-2xl font-bold dark:color-white">

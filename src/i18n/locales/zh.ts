@@ -8,8 +8,21 @@ const zh = {
     WATER_INTAKE: "饮水量",
     WEIGHT_UPDATE: "更新体重",
     ACTIVITIES: "活动",
+    addWater: {
+      HEADER_TITLE: "添加饮水",
+    },
     addMeal: {
       HEADER_TITLE: "添加餐食",
+      MEAL_DATE: "餐食日期",
+      INVALID_DATE: "请输入有效日期，且不能晚于今天（YYYY-MM-DD）。",
+      SELECT_FOOD_TITLE: "未选择食物",
+      SELECT_FOOD_MESSAGE: "保存前请至少选择一种食物。",
+      SEARCH_FOOD: "搜索食物",
+      NO_FOODS_SELECTED: "未选择食物",
+      NO_RESULTS: "未找到结果",
+      FOOD_LIMIT_TITLE: "已达到餐食数量上限",
+      FOOD_LIMIT_MESSAGE: "每餐最多只能添加3种食物。",
+      ERROR_TITLE: "无法保存餐食",
       MEASUREMENTS: {
         SERVING: "份量",
         OUNCE: "盎司",
@@ -23,7 +36,10 @@ const zh = {
         SLICE: "片",
         WEIGHT: "重量",
         PIECE: "个",
-      }
+        PACKAGE: "包",
+        ADD_MEAL: "添加餐食",
+        NO_MEASUREMENT: "请至少选择一个份量。",
+      },
     },
   },
   about: {
@@ -32,13 +48,32 @@ const zh = {
   },
   profile: {
     HEADER_TITLE: "个人资料",
+    LOADING: "正在加载个人资料...",
+    PROFILE_UNAVAILABLE: "无法加载本地个人资料。",
+    START_LOCALLY: "设置本地个人资料",
+    LOCAL_MODE: "您的个人资料和营养数据保存在此设备上。",
+    GUEST_NAME: "访客",
+    GUEST_MODE: "访客模式（本地）",
+    NOT_PROVIDED: "未填写",
     PERSONAL_INFORMATION: "个人信息",
     APP_SETTINGS: "应用设置",
     CONTACT_US: "联系我们",
     YEARS: "岁",
+    CM: "厘米",
+    BMI: "BMI",
+    BMI_UNAVAILABLE: "无法计算 BMI",
+    BMI_CATEGORIES: {
+      UNDERWEIGHT: "体重过轻",
+      NORMAL: "正常",
+      OVERWEIGHT: "超重",
+      OBESITY_CLASS_I: "一级肥胖",
+      OBESITY_CLASS_II: "二级肥胖",
+      EXTREME_OBESITY: "重度肥胖",
+    },
     GENDER: {
       MALE: "男",
       FEMALE: "女",
+      OTHER: "未填写",
     },
     UPDATE_PROFILE: "更新资料",
     WEIGHT_HISTORY: "体重历史",
@@ -63,6 +98,8 @@ const zh = {
     OK: "确定",
     CANCEL: "取消",
     KG: "公斤",
+    BACK: "返回",
+    NO_DATA: "暂无数据",
   },
   Meals: {
     NO_RECORDS: "未找到记录",
@@ -74,7 +111,7 @@ const zh = {
   NumberSelector: {
     UPDATE: "更新",
     UPDATE_WEIGHT: "更新体重",
-    UPDATE_WEIGHT_MESSAGE: "确定要将体重更新为{currentValue}公斤吗？",
+    UPDATE_WEIGHT_MESSAGE: "确定要将体重更新为{{currentValue}}公斤吗？",
   },
   login: {
     WELCOME_BACK: "欢迎回来！",
@@ -94,6 +131,7 @@ const zh = {
   weightHistory: {
     TITLE: "体重历史",
     DESCRIPTION: "您的体重历史将显示在这里。",
+    NO_ENTRIES: "尚无体重记录。",
   },
   achievements: {
     HEADER_TITLE: "成就",
@@ -102,14 +140,49 @@ const zh = {
   },
   updateUser: {
     HEADER_TITLE: "更新用户",
+    NAME: "名字",
+    LAST_NAME: "姓氏",
+    EMAIL: "电子邮箱",
+    AGE: "年龄",
+    WEIGHT: "体重",
+    HEIGHT: "身高",
+    GENDER: "性别",
+    LOADING: "正在加载个人资料...",
+    PROFILE_UNAVAILABLE: "无法加载本地个人资料。",
+    ERROR_TITLE: "无法更新个人资料",
+    ERROR_NAME: "请输入名字和姓氏。",
+    ERROR_EMAIL: "请输入有效的电子邮箱地址。",
+    ERROR_EMAIL_TAKEN: "此电子邮箱已关联本地个人资料。",
+    ERROR_SAVE: "无法保存更改，请重试。",
+    ERROR_AGE: "请输入 1 至 120 之间的年龄。",
+    ERROR_WEIGHT: "请输入 20 至 500 公斤之间的体重。",
+    ERROR_HEIGHT: "请输入 50 至 300 厘米之间的身高。",
     DESCRIPTION: "为了保持您的体重记录，请更新您的信息。",
     UPDATE_BUTTON: "更新",
   },
-  aiRecomendation: {
+  aiRecommendation: {
     title: "AI推荐",
     description: "Nutri Guide正在为您生成个性化餐食计划。",
     description2: "请稍等片刻。",
   },
+  transformation: {
+    HEADER_TITLE: "身体变化",
+    title: "身体变化",
+    description: "您的身体变化历程将在这里显示。",
+  },
+  transformationMethod: {
+    title: "创建新里程碑",
+    subtitle: "创建新里程碑",
+    description: "庆祝您的进步，并创建里程碑来追踪目标。",
+    takePhoto: "拍照",
+    uploadFromGallery: "从相册上传",
+    close: "关闭",
+  },
+  foods: {
+    HEADER_TITLE: "食物",
+    title: "食物",
+    description: "您的食物列表将在这里显示。",
+  },
 };
 
-export default zh; 
+export default zh;

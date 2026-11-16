@@ -15,22 +15,9 @@ const RegisterReview = ({ name, lastName }: RegisterPersonalProps) => {
         You're about to start your journey with EatInside! 🚀
       </Text>
       <Text className="text-sm dark:text-gray-300">
-        We reserve the right to make changes to this Privacy Policy at any time
-        and for any reason. We will alert you about any changes by updating the
-        “Last updated” date of this Privacy Policy. You are encouraged to
-        periodically review this Privacy Policy to stay informed of updates. You
-        will be deemed to have been made aware of, will be subject to, and will
-        be deemed to have accepted the changes in any revised Privacy Policy by
-        your continued use of the Application after the date such revised
-        Privacy Policy is posted.
-      </Text>
-
-      <Text className="text-sm dark:text-gray-300">
-        Information our servers automatically collect when you access the
-        Application, such as your native actions that are integral to the
-        Application, including liking, re-blogging, or replying to a post, as
-        well as other interactions with the Application and other users via
-        server log files.
+        This creates a local profile only; it does not create a cloud account or upload
+        your profile. Your meals and measurements stay on this device. Food-photo analysis
+        is separate: when you choose to analyze a photo, that image is sent to the AI service.
       </Text>
 
       <Text className="text-md font-semibold dark:text-gray-300">

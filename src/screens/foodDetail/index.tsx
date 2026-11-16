@@ -15,7 +15,7 @@ import { Defs, LinearGradient, Rect, Stop, Svg } from "react-native-svg";
 import { IconColors } from "@/src/constants/Colors";
 import {
   CaffeineIcon,
-  CalcuimIcon,
+  CalciumIcon,
   CarbsIcon,
   CholesterolIcon,
   EnergyIcon,
@@ -125,7 +125,7 @@ const FoodDetail = () => {
         value: foodDetails?.carbohydrate!,
         unit: "g",
         icon: CarbsIcon,
-        iconColor: IconColors.carbonhydrate,
+        iconColor: IconColors.carbohydrate,
         color: "#FFECBC", // Pastel Yellow
         darkColor: "#FFE8A1", // Light Lemon
       },
@@ -155,7 +155,7 @@ const FoodDetail = () => {
         title: "Calcium",
         value: foodDetails?.calcium!,
         unit: "g",
-        icon: CalcuimIcon,
+        icon: CalciumIcon,
         color: "#B2D3FF", // Pastel Light Blue
         darkColor: "#A1C6FF", // Light Sky Blue
       },

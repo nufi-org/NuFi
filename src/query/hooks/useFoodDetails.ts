@@ -1,10 +1,9 @@
-import { FOOD_DETAILS_API } from "@/src/constants/Api";
 import { useQuery } from "@tanstack/react-query";
-
+import { fetchFoodDetails as getFoodDetails } from "@/src/utils/services";
 
 type measurementsType = {
   type: string;
-  unit: string;
+  unit: number;
   description: string;
 }
 export interface FoodDetailsType {
@@ -45,18 +44,6 @@ export interface FoodDetailsType {
   measurements: measurementsType[];
 }
 
-const fetchFoodDetails = async (foodId: string | undefined) => {
-  if (!foodId) {
-    throw new Error("No foodId provided");
-  }
-
-  const response = await fetch(`${FOOD_DETAILS_API}/${foodId}`);
-  if (!response.ok) {
-    throw new Error("Network response was not ok");
-  }
-  return response.json();
-};
-
 const useFoodDetails = (foodId: string | undefined) => {
   const { data, error, isLoading } = useQuery<
     FoodDetailsType,
@@ -64,7 +51,13 @@ const useFoodDetails = (foodId: string | undefined) => {
     FoodDetailsType
   >({
     queryKey: ["foodDetails", foodId],
-    queryFn: () => fetchFoodDetails(foodId),
+    queryFn: () => {
+      if (!foodId) {
+        throw new Error("No foodId provided");
+      }
+      return getFoodDetails(foodId);
+    },
+    enabled: Boolean(foodId),
   });
 
   return {

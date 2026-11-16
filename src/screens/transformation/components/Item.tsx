@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import { Text, Pressable } from "react-native";
 import { format, formatDistance } from "date-fns";
 import { useSelectedLanguage } from "@/src/i18n";
-import { de, enUS, es, fr, it, tr, zhCN } from "date-fns/locale";
+import { getDateLocale } from "@/src/i18n/dateLocale";
 
 type ItemProps = {
     date: string | null;
@@ -22,16 +22,7 @@ export const Item = ({
     const language = useSelectedLanguage();
 
     const { locale, formattedDate, localizedDistance } = useMemo(() => {
-        const localeMap = {
-            tr,
-            it,
-            fr,
-            es,
-            de,
-            zh: zhCN
-        } as const;
-
-        const locale = localeMap[language as keyof typeof localeMap] || enUS;
+        const locale = getDateLocale(language);
         const formattedDate = date ? format(new Date(date), "dd MMM yyyy") : null;
         const localizedDistance = date ? formatDistance(new Date(date), new Date(), {
             addSuffix: true,

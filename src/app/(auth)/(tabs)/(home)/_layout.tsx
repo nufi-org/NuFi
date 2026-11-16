@@ -23,7 +23,7 @@ const HomeStackLayout = () => {
           headerLeft: () => (
             <IconButton
               onPress={() => {
-                router.push("mealHistory");
+                router.push("/(auth)/(tabs)/(home)/mealHistory");
               }}
               icon={
                 <Ionicons

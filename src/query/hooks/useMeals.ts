@@ -15,13 +15,13 @@ const useMeals = ({
   startDate: string;
   endDate: string;
 }) => {
-  const { data, isError, isLoading, isRefetching } = useQuery<
+  const { data, isError, isLoading } = useQuery<
     MealList,
     Error,
     MealList,
-    [string, string, string]
+    [string, string, string, string]
   >({
-    queryKey: ["meals", "date", startDate],
+    queryKey: ["meals", "date", startDate, endDate],
     initialData: {
       breakfast: [],
       lunch: [],

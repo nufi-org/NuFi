@@ -1,5 +1,10 @@
-import { eachDayOfInterval, format } from "date-fns";
-import { enUS, tr, it, zhCN, fr, es, de } from "date-fns/locale";
+import {
+  addDays,
+  eachDayOfInterval,
+  format,
+  startOfDay,
+  subDays,
+} from "date-fns";
 import { useRef } from "react";
 import { Dimensions, FlatList, Pressable, Text, View } from "react-native";
 import Animated, {
@@ -15,6 +20,7 @@ import { Path, Svg } from "react-native-svg";
 import { DateItemProps, DatePickerSliderProps } from "./types";
 import { useColorScheme } from "nativewind";
 import { useTranslation } from "react-i18next";
+import { getDateLocale } from "@/src/i18n/dateLocale";
 
 const screenWidth = Dimensions.get("window").width;
 
@@ -32,30 +38,6 @@ const DateItem = ({
   onPress,
 }: DateItemProps) => {
   const { i18n } = useTranslation();
-  
-  let locale = enUS;
-  switch(i18n.language) {
-    case 'tr':
-      locale = tr;
-      break;
-    case 'it':
-      locale = it;
-      break;
-    case 'zh':
-      locale = zhCN;
-      break;
-    case 'fr':
-      locale = fr;
-      break;
-    case 'es':
-      locale = es;
-      break;
-    case 'de':
-      locale = de;
-      break;
-    default:
-      locale = enUS;
-  }
 
   return (
     <Pressable
@@ -72,7 +54,7 @@ const DateItem = ({
         {format(currentDate, "dd")}
       </Text>
       <Text className="text-md font-semibold color-white dark:color-black">
-        {format(currentDate, "EEE", { locale })}
+        {format(currentDate, "EEE", { locale: getDateLocale(i18n.language) })}
       </Text>
     </Pressable>
   );
@@ -85,10 +67,11 @@ const DatePickerSlider = ({
   const flatListRef = useRef<FlatList>(null);
   const { colorScheme } = useColorScheme();
 
+  const today = startOfDay(new Date());
   const dates = eachDayOfInterval({
-    start: new Date(new Date().setDate(new Date().getDate() + 2)),
-    end: new Date(new Date().setDate(new Date().getDate() - daysAgo)),
-  });
+    start: subDays(today, daysAgo),
+    end: addDays(today, 2),
+  }).toReversed();
 
   const scaleSharedValue = useSharedValue(1);
 
@@ -205,7 +188,9 @@ const DatePickerSlider = ({
             contentOffsetX / Math.round(dateBoxWidth + dateBoxMargin),
           );
           const currentDay = dates[currentIndex + 2];
-          onDateChange?.(currentDay);
+          if (currentDay) {
+            onDateChange?.(currentDay);
+          }
         }}
       />
     </View>

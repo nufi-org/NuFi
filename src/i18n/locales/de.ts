@@ -8,8 +8,23 @@ const de = {
     WATER_INTAKE: "Wasseraufnahme",
     WEIGHT_UPDATE: "Gewicht aktualisieren",
     ACTIVITIES: "Aktivitäten",
+    addWater: {
+      HEADER_TITLE: "Wasser hinzufügen",
+    },
     addMeal: {
       HEADER_TITLE: "Mahlzeit hinzufügen",
+      MEAL_DATE: "Datum der Mahlzeit",
+      INVALID_DATE:
+        "Geben Sie ein gültiges Datum bis einschließlich heute ein (JJJJ-MM-TT).",
+      SELECT_FOOD_TITLE: "Keine Lebensmittel ausgewählt",
+      SELECT_FOOD_MESSAGE: "Wählen Sie mindestens ein Lebensmittel aus.",
+      SEARCH_FOOD: "Lebensmittel suchen",
+      NO_FOODS_SELECTED: "Keine Lebensmittel ausgewählt",
+      NO_RESULTS: "Keine Ergebnisse gefunden",
+      FOOD_LIMIT_TITLE: "Mahlzeitenlimit erreicht",
+      FOOD_LIMIT_MESSAGE:
+        "Sie können höchstens 3 Lebensmittel pro Mahlzeit hinzufügen.",
+      ERROR_TITLE: "Mahlzeit konnte nicht gespeichert werden",
       MEASUREMENTS: {
         SERVING: "Portion",
         OUNCE: "Unze",
@@ -23,7 +38,10 @@ const de = {
         SLICE: "Scheibe",
         WEIGHT: "Gewicht",
         PIECE: "Stück",
-      }
+        PACKAGE: "Packung",
+        ADD_MEAL: "Mahlzeit hinzufügen",
+        NO_MEASUREMENT: "Wählen Sie mindestens eine Portionsmenge aus.",
+      },
     },
   },
   about: {
@@ -32,13 +50,33 @@ const de = {
   },
   profile: {
     HEADER_TITLE: "Profil",
+    LOADING: "Profil wird geladen...",
+    PROFILE_UNAVAILABLE: "Dein lokales Profil konnte nicht geladen werden.",
+    START_LOCALLY: "Lokales Profil einrichten",
+    LOCAL_MODE:
+      "Dein Profil und deine Ernährungsdaten werden auf diesem Gerät gespeichert.",
+    GUEST_NAME: "Gast",
+    GUEST_MODE: "Gastmodus (lokal)",
+    NOT_PROVIDED: "Nicht angegeben",
     PERSONAL_INFORMATION: "Persönliche Informationen",
     APP_SETTINGS: "App-Einstellungen",
     CONTACT_US: "Kontakt",
     YEARS: "Jahre",
+    CM: "cm",
+    BMI: "BMI",
+    BMI_UNAVAILABLE: "BMI nicht verfügbar",
+    BMI_CATEGORIES: {
+      UNDERWEIGHT: "Untergewicht",
+      NORMAL: "Normalgewicht",
+      OVERWEIGHT: "Übergewicht",
+      OBESITY_CLASS_I: "Adipositas Grad I",
+      OBESITY_CLASS_II: "Adipositas Grad II",
+      EXTREME_OBESITY: "Starke Adipositas",
+    },
     GENDER: {
       MALE: "Männlich",
       FEMALE: "Weiblich",
+      OTHER: "Nicht angegeben",
     },
     UPDATE_PROFILE: "Profil aktualisieren",
     WEIGHT_HISTORY: "Gewichtsverlauf",
@@ -63,6 +101,8 @@ const de = {
     OK: "OK",
     CANCEL: "Abbrechen",
     KG: "kg",
+    BACK: "Zurück",
+    NO_DATA: "Keine Daten",
   },
   Meals: {
     NO_RECORDS: "Keine Einträge gefunden",
@@ -74,7 +114,8 @@ const de = {
   NumberSelector: {
     UPDATE: "Aktualisieren",
     UPDATE_WEIGHT: "Gewicht aktualisieren",
-    UPDATE_WEIGHT_MESSAGE: "Möchten Sie Ihr Gewicht wirklich auf {currentValue} kg aktualisieren?",
+    UPDATE_WEIGHT_MESSAGE:
+      "Möchten Sie Ihr Gewicht wirklich auf {{currentValue}} kg aktualisieren?",
   },
   login: {
     WELCOME_BACK: "Willkommen zurück!",
@@ -94,6 +135,7 @@ const de = {
   weightHistory: {
     TITLE: "Gewichtsverlauf",
     DESCRIPTION: "Ihr Gewichtsverlauf wird hier angezeigt.",
+    NO_ENTRIES: "Noch keine Gewichtseinträge.",
   },
   achievements: {
     HEADER_TITLE: "Erfolge",
@@ -102,14 +144,53 @@ const de = {
   },
   updateUser: {
     HEADER_TITLE: "Benutzer aktualisieren",
-    DESCRIPTION: "Um Ihren Gewichtsverlauf zu behalten, aktualisieren Sie bitte Ihre Informationen.",
+    NAME: "Vorname",
+    LAST_NAME: "Nachname",
+    EMAIL: "E-Mail-Adresse",
+    AGE: "Alter",
+    WEIGHT: "Gewicht",
+    HEIGHT: "Größe",
+    GENDER: "Geschlecht",
+    LOADING: "Profil wird geladen...",
+    PROFILE_UNAVAILABLE: "Dein lokales Profil konnte nicht geladen werden.",
+    ERROR_TITLE: "Profil konnte nicht aktualisiert werden",
+    ERROR_NAME: "Gib deinen Vor- und Nachnamen ein.",
+    ERROR_EMAIL: "Gib eine gültige E-Mail-Adresse ein.",
+    ERROR_EMAIL_TAKEN:
+      "Für diese E-Mail-Adresse besteht bereits ein lokales Profil.",
+    ERROR_SAVE:
+      "Deine Änderungen konnten nicht gespeichert werden. Versuche es erneut.",
+    ERROR_AGE: "Gib ein Alter zwischen 1 und 120 ein.",
+    ERROR_WEIGHT: "Gib ein Gewicht zwischen 20 und 500 kg ein.",
+    ERROR_HEIGHT: "Gib eine Größe zwischen 50 und 300 cm ein.",
+    DESCRIPTION:
+      "Um Ihren Gewichtsverlauf zu behalten, aktualisieren Sie bitte Ihre Informationen.",
     UPDATE_BUTTON: "Aktualisieren",
   },
-  aiRecomendation: {
+  aiRecommendation: {
     title: "AI Empfehlung",
     description: "Nutri Guide erstellt Ihnen ein persönliches Mahlzeitenplan.",
     description2: "Bitte warten Sie kurz.",
   },
+  transformation: {
+    HEADER_TITLE: "Veränderung",
+    title: "Veränderung",
+    description: "Dein Weg der Veränderung wird hier angezeigt.",
+  },
+  transformationMethod: {
+    title: "Neuen Meilenstein erstellen",
+    subtitle: "Neuen Meilenstein erstellen",
+    description:
+      "Feiere deinen Fortschritt und setze Meilensteine, um deine Ziele zu verfolgen.",
+    takePhoto: "Foto aufnehmen",
+    uploadFromGallery: "Aus Galerie hochladen",
+    close: "Schließen",
+  },
+  foods: {
+    HEADER_TITLE: "Lebensmittel",
+    title: "Lebensmittel",
+    description: "Deine Lebensmittelliste wird hier angezeigt.",
+  },
 };
 
-export default de; 
+export default de;

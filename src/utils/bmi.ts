@@ -1,41 +1,29 @@
-// - Underweight: < 18.5
-// - Normal: 18.5–24.9
-// - Overweight: 25.0–29.9
-// - Obesity Class I: 30.0–34.9
-// - Obesity Class II: 35.0–39.9
-// - Extreme Obesity: 40.0+
-
 const getBmiCategory = (bmi: number) => {
-  // Handle invalid BMI values
-  if (isNaN(bmi) || bmi <= 0) {
+  if (!Number.isFinite(bmi) || bmi <= 0) {
     return "Invalid BMI";
   }
 
-  // Add debug logging to help diagnose the issue
-  console.log('Calculating BMI category for:', bmi);
-
-  // Use strict number comparisons
   if (bmi < 18.5) {
     return "Underweight";
-  } else if (bmi >= 18.5 && bmi < 25.0) {
-    return "Normal"; 
-  } else if (bmi >= 25.0 && bmi < 30.0) {
+  } else if (bmi < 25.0) {
+    return "Normal";
+  } else if (bmi < 30.0) {
     return "Overweight";
-  } else if (bmi >= 30.0 && bmi < 35.0) {
+  } else if (bmi < 35.0) {
     return "Obesity Class I";
-  } else if (bmi >= 35.0 && bmi < 40.0) {
+  } else if (bmi < 40.0) {
     return "Obesity Class II";
-  } else if (bmi >= 40.0) {
-    return "Extreme Obesity";
-  } else {
-    // Fallback for any unexpected cases
-    console.warn('Unexpected BMI value:', bmi);
-    return "Invalid BMI";
   }
+  return "Extreme Obesity";
 };
 
 const calculateBMI = ({ weight, height }: User) => {
-  if (!weight || !height) {
+  if (
+    !Number.isFinite(weight) ||
+    !Number.isFinite(height) ||
+    weight <= 0 ||
+    height <= 0
+  ) {
     return "N/A";
   }
 
@@ -43,3 +31,4 @@ const calculateBMI = ({ weight, height }: User) => {
 };
 
 export { getBmiCategory, calculateBMI };
+import type { User } from "@/src/query/hooks/useMe";

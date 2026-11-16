@@ -1,24 +1,24 @@
 import { fetchAiRecommendation } from "@/src/utils/services";
 import { useQuery } from "@tanstack/react-query";
 
-type AiRecomendationType = {
+type AIRecommendation = {
   comments: string;
   "healthiness-point": number;
   suggestions: string;
 };
 
-const useAiRecomendation = ({ date }: { date: string }) => {
-  const { data, isLoading, isError } = useQuery<AiRecomendationType, Error>({
-    queryKey: ["aiRecomendation", { date }],
+const useAIRecommendation = ({ date }: { date: string }) => {
+  const { data, isLoading, isError } = useQuery<AIRecommendation, Error>({
+    queryKey: ["aiRecommendation", date],
     queryFn: () => fetchAiRecommendation(date),
     staleTime: 1000 * 60 * 60 * 24,
   });
 
   return {
-    recomendation: data as AiRecomendationType,
+    recommendation: data,
     isLoading,
     isError,
   };
 };
 
-export default useAiRecomendation;
+export default useAIRecommendation;

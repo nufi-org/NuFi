@@ -6,7 +6,7 @@ import { Pressable, Text, View } from "react-native";
 
 const LanguageScreen = () => {
   const currentLanguage = useSelectedLanguage();
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
 
   const handleLanguageChange = (code: string) => {
     changeLanguage(code);
@@ -19,20 +19,17 @@ const LanguageScreen = () => {
           <Pressable
             onPress={() => handleLanguageChange(language.code)}
             key={language.code}
-            className="flex flex-row items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700 last:border-b-0"
+            className="flex flex-row items-center justify-between border-b border-gray-200 p-4 last:border-b-0 dark:border-gray-700"
           >
             <View className="flex flex-row gap-2">
-              <Text className="text-gray-900 dark:text-gray-100">
-                {t(language.name)}
-              </Text>
               <Text className="text-gray-500 dark:text-gray-400">
-                ({language.originalName})
+                {language.originalName}
               </Text>
             </View>
             {currentLanguage === language.code && (
-              <Ionicons 
-                name="checkmark" 
-                size={16} 
+              <Ionicons
+                name="checkmark"
+                size={16}
                 className="text-primary-500"
               />
             )}

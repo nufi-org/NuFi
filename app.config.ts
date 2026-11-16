@@ -1,14 +1,12 @@
-import type { ExpoConfig } from "@expo/config-types";
-
-const config: ExpoConfig = {
+const config = {
   name: "EatInsight",
   slug: "nutrition-mobile",
+  owner: "omarpixel", // <--- تم إضافتها هنا بنجاح
   version: "1.0.0",
   orientation: "portrait",
   icon: "./src/assets/images/icon.png",
   scheme: "myapp",
   userInterfaceStyle: "automatic",
-  newArchEnabled: true,
   splash: {
     image: "./src/assets/images/splash.png",
     resizeMode: "contain",
@@ -51,14 +49,15 @@ const config: ExpoConfig = {
           compileSdkVersion: 35,
           targetSdkVersion: 34,
           buildToolsVersion: "34.0.0",
-          kotlinVersion: "1.9.0",
+          kotlinVersion: "1.9.24",
         },
         ios: {
           deploymentTarget: "16.4",
         },
       },
     ],
-    "expo-localization"
+    ["expo-localization", { supportsRTL: true }],
+    "expo-font",
   ],
 };
 

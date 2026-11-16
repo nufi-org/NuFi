@@ -16,21 +16,31 @@ import { getWeeksOfMonth } from "./utils";
 import useSummary from "@/src/query/hooks/useSummary";
 import useMe from "@/src/query/hooks/useMe";
 import { clamp } from "lodash";
+import { getDateLocale } from "@/src/i18n/dateLocale";
+import { useSelectedLanguage } from "@/src/i18n";
 
 const { width } = Dimensions.get("window");
 
 type SquareProps = {
   isInCurrentMonth: boolean;
   date: Date;
+  languageCode: string;
   onPress?: () => void;
   macros?: {
     fat: number;
     protein: number;
-    carbonhydrate: number;
+    carbohydrate: number;
   };
 };
 
-const Square = ({ isInCurrentMonth, date, onPress, macros }: SquareProps) => {
+const Square = ({
+  isInCurrentMonth,
+  date,
+  languageCode,
+  onPress,
+  macros,
+}: SquareProps) => {
+  const locale = getDateLocale(languageCode);
   return (
     <View
       style={{
@@ -58,13 +68,13 @@ const Square = ({ isInCurrentMonth, date, onPress, macros }: SquareProps) => {
             style={{ fontSize: 8 }}
             className="text-gray-800 dark:text-gray-100"
           >
-            {format(date, "MMM")}
+            {format(date, "MMM", { locale })}
           </Text>
           <Text
             style={{ fontSize: 8 }}
             className="text-gray-500 dark:text-gray-100"
           >
-            {format(date, "EE")}
+            {format(date, "EE", { locale })}
           </Text>
         </View>
 
@@ -75,7 +85,7 @@ const Square = ({ isInCurrentMonth, date, onPress, macros }: SquareProps) => {
             <View
               className="h-full bg-green-600 dark:bg-green-400"
               style={{
-                width: macros ? `${macros.carbonhydrate}%` : "0%",
+                width: macros ? `${macros.carbohydrate}%` : "0%",
               }}
             />
             {/* Protein */}
@@ -115,6 +125,7 @@ type HeatmapProps = {
 };
 
 const Heatmap = ({ year, month, onPressDate }: HeatmapProps) => {
+  const language = useSelectedLanguage();
   const selectedMonth = new Date(year, month - 1);
 
   const firstDay = formatDate(startOfMonth(selectedMonth), "yyyy-MM-dd");
@@ -152,7 +163,7 @@ const Heatmap = ({ year, month, onPressDate }: HeatmapProps) => {
             const macros = dayData ? {
               fat: dayData.percentageFat,
               protein: dayData.percentageProtein,
-              carbonhydrate: dayData.percentageCarbonhydrate,
+              carbohydrate: dayData.percentageCarbohydrate,
             } : undefined;
 
             return (
@@ -160,6 +171,7 @@ const Heatmap = ({ year, month, onPressDate }: HeatmapProps) => {
                 key={format(day, "dd-MM-yyyy")}
                 isInCurrentMonth={isSameMonth(day, new Date(2024, month - 1))}
                 date={day}
+                languageCode={language}
                 onPress={() => onPressDate?.(day)}
                 macros={macros}
               />

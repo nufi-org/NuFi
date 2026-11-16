@@ -2,17 +2,16 @@ import ScreenView from "@/src/components/ScreenView";
 import useFoodDetails from "@/src/query/hooks/useFoodDetails";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { Alert, Image, ImageSourcePropType, Pressable, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Image, Text, TouchableOpacity, View } from "react-native";
 import { ServingIcon, OunceIcon, CupIcon, GramIcon, PieceIcon, SliceIcon, DozenIcon, BowlIcon, PortionIcon, PlateIcon } from "@/src/assets/icons";
 import { useColorScheme } from "nativewind";
 import { useEffect, useState } from "react";
 import Button from "@/src/components/Button";
-import addMeal from "@/src/app/(auth)/(tabs)/(home)/addMeal";
 import useInsertMeal from "@/src/query/hooks/useInsertMeal";
 
 type Measurement = {
     type: string;
-    unit: string;
+    unit: number;
     description: string;
     amount: number;
 }
@@ -31,9 +30,18 @@ const MeasurementIcons = {
 } as const;
 
 const MeasurementScreen = () => {
-    const { food, mealTime, startDate } = useLocalSearchParams();
+    const params = useLocalSearchParams<{
+        food?: string | string[];
+        mealTime?: string | string[];
+        startDate?: string | string[];
+    }>();
+    const getParam = (value?: string | string[]) =>
+        Array.isArray(value) ? value[0] : value;
+    const food = getParam(params.food);
+    const mealTime = getParam(params.mealTime) ?? "breakfast";
+    const startDate = getParam(params.startDate);
     const { colorScheme } = useColorScheme();
-    const { foodDetails } = useFoodDetails(food as string);
+    const { foodDetails } = useFoodDetails(food);
     const { t } = useTranslation();
     const [measurements, setMeasurements] = useState<Measurement[]>([]);
 
@@ -45,11 +53,13 @@ const MeasurementScreen = () => {
 
     const { insertMeal } = useInsertMeal({
         foods: [{
-            id: food as string,
+            id: food ?? "",
             multiplier: calculateTotalWeight() / 100
         }],
-        mealTime: mealTime as string,
-        date: new Date(startDate) || new Date(),
+        mealTime,
+        date: startDate && !Number.isNaN(new Date(startDate).getTime())
+            ? new Date(startDate)
+            : new Date(),
     });
 
 
@@ -137,7 +147,7 @@ const MeasurementScreen = () => {
                     Total Weight: {calculateTotalWeight()} gr
                 </Text>
                 <Text className="text-lg font-bold text-black dark:text-white">
-                    Total Calories: {calculateTotalWeight() / 100 * foodDetails?.energy} kcal
+                    Total Calories: {calculateTotalWeight() / 100 * (foodDetails?.energy ?? 0)} kcal
                 </Text>
                 <Button
                     label={t('home.addMeal.MEASUREMENTS.ADD_MEAL')}

@@ -8,6 +8,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
 } from "react-native-reanimated";
+import type { SharedValue } from "react-native-reanimated";
 
 const Tip = ({
   title,
@@ -19,7 +20,7 @@ const Tip = ({
   title: string;
   content: string;
   width: number;
-  pageSVG: Animated.SharedValue<number>;
+  pageSVG: SharedValue<number>;
   image: string;
 }) => {
   return (
@@ -43,7 +44,7 @@ const DailyTipBackground = ({
   index,
 }: {
   image: string;
-  pageSv: Animated.SharedValue<number>;
+  pageSv: SharedValue<number>;
   index: number;
 }) => {
   const animatedStyle = useAnimatedStyle(() => {

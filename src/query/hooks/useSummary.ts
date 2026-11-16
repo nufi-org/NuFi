@@ -5,16 +5,16 @@ interface DataEntry {
   date: string;
   fat: number;
   protein: number;
-  carbonhydrate: number;
+  carbohydrate: number;
 }
 
 interface MacroData {
   fat: number;
   protein: number;
-  carbonhydrate: number;
+  carbohydrate: number;
   percentageFat: number;
   percentageProtein: number;
-  percentageCarbonhydrate: number;
+  percentageCarbohydrate: number;
 }
 
 function convertData(dataArray: DataEntry[]): { [date: string]: MacroData } {
@@ -25,19 +25,23 @@ function convertData(dataArray: DataEntry[]): { [date: string]: MacroData } {
   }
 
   dataArray.forEach((entry) => {
-    const totalMacros = entry.fat + entry.protein + entry.carbonhydrate;
+    const totalMacros = entry.fat + entry.protein + entry.carbohydrate;
 
-    const percentageFat = (entry.fat / totalMacros) * 100;
-    const percentageProtein = (entry.protein / totalMacros) * 100;
-    const percentageCarbonhydrate = (entry.carbonhydrate / totalMacros) * 100;
+    const percentageFat = totalMacros ? (entry.fat / totalMacros) * 100 : 0;
+    const percentageProtein = totalMacros
+      ? (entry.protein / totalMacros) * 100
+      : 0;
+    const percentageCarbohydrate = totalMacros
+      ? (entry.carbohydrate / totalMacros) * 100
+      : 0;
 
     result[entry.date] = {
       fat: entry.fat,
       protein: entry.protein,
-      carbonhydrate: entry.carbonhydrate,
+      carbohydrate: entry.carbohydrate,
       percentageFat: parseFloat(percentageFat.toFixed(2)),
       percentageProtein: parseFloat(percentageProtein.toFixed(2)),
-      percentageCarbonhydrate: parseFloat(percentageCarbonhydrate.toFixed(2)),
+      percentageCarbohydrate: parseFloat(percentageCarbohydrate.toFixed(2)),
     };
   });
 
@@ -58,10 +62,10 @@ const useSummary = ({
     staleTime: 0,
   });
 
-  const summaryObject = convertData(data);
+  const summaryObject = convertData(data ?? []);
 
   return {
-    summary: summaryObject as Record<string, MacroData> | undefined,
+    summary: summaryObject,
     error,
     isLoading,
   };

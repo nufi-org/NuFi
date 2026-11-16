@@ -1,63 +1,32 @@
-import { WATER_API } from "@/src/constants/Api";
-import fetchWithToken from "@/src/utils/fetch";
 import { useMutation } from "@tanstack/react-query";
+import { addWater } from "@/src/utils/services";
 import { _queryClient } from "../QueryProvider";
-
-export type ResponseType = {
-  date: Date;
-  daily_intakes: DailyIntake[];
-  daily_total: number;
-};
 
 export type DailyIntake = {
   createdAt: Date;
   ml?: number;
 };
 
-const fetchAddWater = async ({
-  amount,
-  date,
-}: {
-  amount: number;
-  date: Date;
-}): Promise<ResponseType> => {
-  const body = JSON.stringify({ ml: amount, createdAt: date });
-
-  const response = await fetchWithToken(WATER_API, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body,
-  });
-
-  const data = await response.json();
-
-  return data;
+export type ResponseType = {
+  date: Date | string;
+  daily_intakes: DailyIntake[];
+  daily_total: number;
 };
 
 const useAddWater = () => {
-  const { data, error, mutate } = useMutation<
+  const { data, error, mutate, isPending, isSuccess } = useMutation<
     ResponseType,
-    unknown,
-    number,
-    unknown
+    Error,
+    number
   >({
-    mutationFn: (amount: number) => fetchAddWater({ amount }),
-
-    onMutate: async (amount) => {},
-
-    onError: (error, amount, context) => {},
-
-    onSuccess: (data, amount, context) => {},
-
-    onSettled: (data, error, amount, context) => {
-      //invalidate the "water" query
-      _queryClient.invalidateQueries("water");
+    mutationFn: (amount) => addWater({ amount, date: new Date() }),
+    onSuccess: (result) => {
+      _queryClient.setQueryData(["water", new Date().toISOString().slice(0, 10)], result);
+      _queryClient.invalidateQueries({ queryKey: ["water"] });
     },
   });
 
-  return { data, error, mutate };
+  return { data, error, mutate, isPending, isSuccess };
 };
 
 export default useAddWater;

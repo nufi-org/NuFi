@@ -1,13 +1,13 @@
-import { FlashList } from "@shopify/flash-list";
 import { add, eachDayOfInterval, format, sub } from "date-fns";
 import { useMemo } from "react";
-import { Dimensions, FlatList, Text, View } from "react-native";
+import { Dimensions, Text, View } from "react-native";
 import Animated, {
   runOnJS,
   useAnimatedScrollHandler,
   useSharedValue,
 } from "react-native-reanimated";
-import * as Haptics from "expo-haptics";
+import { getDateLocale } from "@/src/i18n/dateLocale";
+import { useSelectedLanguage } from "@/src/i18n";
 
 const screenWidth = Dimensions.get("window").width;
 const itemCount = 5;
@@ -15,9 +15,13 @@ const padding = 16;
 const totalPadding = padding * (itemCount + 1);
 const itemWidth = (screenWidth - totalPadding) / itemCount;
 
-const AnimatedFlashList = Animated.createAnimatedComponent(FlashList);
-
-function DateItem({ date }: { date: Date }) {
+function DateItem({
+  date,
+  languageCode,
+}: {
+  date: Date;
+  languageCode: string;
+}) {
   return (
     <View
       style={{
@@ -29,7 +33,7 @@ function DateItem({ date }: { date: Date }) {
       <View className="flex-1 items-center justify-around rounded-lg border border-gray-200 bg-white">
         <Text className="text-xl font-bold">{format(date, "dd")}</Text>
         <Text className="text-sm font-medium uppercase color-gray-500">
-          {format(date, "EEE")}
+          {format(date, "EEE", { locale: getDateLocale(languageCode) })}
         </Text>
       </View>
     </View>
@@ -41,6 +45,7 @@ const DatePicker = ({
 }: {
   onDateChange: (date: Date) => void;
 }) => {
+  const languageCode = useSelectedLanguage();
   const lastVibrationPoint = useSharedValue(0);
   const currentIndex = useSharedValue(0);
 
@@ -90,7 +95,9 @@ const DatePicker = ({
       <Animated.FlatList
         data={result}
         keyExtractor={(item) => item.toString()}
-        renderItem={({ item }) => <DateItem date={item} />}
+        renderItem={({ item }) => (
+          <DateItem date={item} languageCode={languageCode} />
+        )}
         horizontal
         decelerationRate="fast"
         inverted

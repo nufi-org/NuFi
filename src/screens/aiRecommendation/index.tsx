@@ -15,8 +15,8 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useLocalSearchParams } from "expo-router";
-import useAiRecomendation from "@/src/query/hooks/useAiRecomendation";
-import AiRecommendationView from "@/src/components/AiRecomendation";
+import useAIRecommendation from "@/src/query/hooks/useAIRecommendation";
+import AiRecommendationView from "@/src/components/AIRecommendation";
 import { useTranslation } from "react-i18next";
 
 const MAX_ROTATING_IMAGES = 5;
@@ -90,7 +90,7 @@ const AiRecommendation = () => {
 
   const params = useLocalSearchParams<{ startDate: string; endDate: string }>();
 
-  const { recomendation } = useAiRecomendation({
+  const { recommendation } = useAIRecommendation({
     date: params.startDate!,
   });
 
@@ -176,13 +176,13 @@ const AiRecommendation = () => {
 
       <Animated.View className="mt-4" style={textFadeInAnimatedStyle}>
         <Text className="text-center text-xl font-semibold text-black dark:text-white">
-          {t("aiRecomendation.title")}
+          {t("aiRecommendation.title")}
         </Text>
         <Text className="text-center text-sm text-gray-600 dark:text-gray-400">
-          {t("aiRecomendation.description")}
+          {t("aiRecommendation.description")}
         </Text>
         <Text className="text-center text-sm text-gray-600 dark:text-gray-400">
-          {t("aiRecomendation.description")}
+          {t("aiRecommendation.description")}
         </Text>
       </Animated.View>
 

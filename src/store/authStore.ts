@@ -3,10 +3,8 @@ import Storage from "../storage";
 
 type AuthStore = {
   token: string | null;
-  actions: {
-    setToken: (token: string) => void;
-    deleteToken: () => void;
-  };
+  setToken: (token: string) => void;
+  deleteToken: () => void;
 };
 
 const getInitialToken = () => {
@@ -17,26 +15,28 @@ const getInitialToken = () => {
   return null;
 };
 
-const useAuthStore = create<AuthStore>((set) => ({
+export const useAuthStore = create<AuthStore>((set) => ({
   token: getInitialToken(),
-  actions: {
-    setToken: (token) => {
-      set({ token });
-      Storage.setItem("TOKEN", token);
-    },
-    deleteToken: () => {
-      set({ token: null });
-      Storage.removeItem("TOKEN");
-    },
+  setToken: (token) => {
+    set({ token });
+    Storage.setItem("TOKEN", token);
+  },
+  deleteToken: () => {
+    set({ token: null });
+    Storage.removeItem("TOKEN");
   },
 }));
 
-export const useAuth = () =>
-  useAuthStore((state) => {
-    return {
-      token: state.token,
-      isLoggedIn: !!state.token,
-      setToken: state.actions.setToken,
-      deleteToken: state.actions.deleteToken,
-    };
-  });
+// ✅ استخدام selectors مفردة وثابتة لتجنب إنشاء كائن جديد في الـ getSnapshot
+export const useAuth = () => {
+  const token = useAuthStore((state) => state.token);
+  const setToken = useAuthStore((state) => state.setToken);
+  const deleteToken = useAuthStore((state) => state.deleteToken);
+
+  return {
+    token,
+    isLoggedIn: !!token,
+    setToken,
+    deleteToken,
+  };
+};

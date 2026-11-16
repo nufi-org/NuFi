@@ -3,7 +3,7 @@ import EnergyIcon from "@/src/assets/icons/energy.png";
 import FatIcon from "@/src/assets/icons/fat.png";
 import ProteinIcon from "@/src/assets/icons/protein.png";
 import CarbsIcon from "@/src/assets/icons/carb.png";
-import CalcuimIcon from "@/src/assets/icons/calcium.png";
+import CalciumIcon from "@/src/assets/icons/calcium.png";
 import FiberIcon from "@/src/assets/icons/fiber.png";
 import SodiumIcon from "@/src/assets/icons/sodium.png";
 import CholesterolIcon from "@/src/assets/icons/cholesterol.png";
@@ -54,7 +54,7 @@ export {
   FatIcon,
   ProteinIcon,
   CarbsIcon,
-  CalcuimIcon,
+  CalciumIcon,
   FiberIcon,
   SodiumIcon,
   CholesterolIcon,

@@ -1,19 +1,19 @@
-import { ME_API } from "@/src/constants/Api";
-import fetchWithToken from "@/src/utils/fetch";
+import Storage from "@/src/storage";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { _queryClient } from "../QueryProvider";
-
-export type Response = {
-  token: string;
-  status: boolean;
-  user: User;
-};
 
 export type WeightHistory = {
   createdAt: string;
   id: string;
   newWeight: number;
   oldWeight: number;
+};
+
+export type NutritionalNeed = {
+  calories: number;
+  carbs: number;
+  protein: number;
+  fat: number;
 };
 
 export type User = {
@@ -28,89 +28,116 @@ export type User = {
   weightHistory: WeightHistory[];
 };
 
-export type NutritionalNeed = {
-  calories: number;
-  carbs: number;
-  protein: number;
-  fat: number;
+const readUser = (): User | undefined => {
+  const storedUser = Storage.getItem("USER");
+  return storedUser === undefined
+    ? undefined
+    : (JSON.parse(storedUser) as User);
 };
 
-type QueryResponse = {
-  data: User;
-  status: number;
-};
+export const saveUpdatedUser = (changes: Partial<User>): User => {
+  const currentUser = readUser();
+  if (!currentUser) {
+    throw new Error("No local profile is available to update.");
+  }
 
-const fetchMe = async () => {
-  const response = await fetchWithToken(ME_API, {
-    method: "GET",
-  });
+  const nextEmail =
+    changes.email?.trim().toLocaleLowerCase() ?? currentUser.email;
+  const users = readLocalUserList();
+  if (
+    nextEmail &&
+    users.some(
+      (user) =>
+        user.email.toLocaleLowerCase() === nextEmail &&
+        user.email.toLocaleLowerCase() !==
+          currentUser.email.toLocaleLowerCase(),
+    )
+  ) {
+    throw new Error("A local profile already exists for this email.");
+  }
 
-  const result = await response.json();
-
-  return {
-    data: result as User,
-    status: response.status,
-  } as Response & { status: number };
-};
-
-const fetchUpdateMe = async (user: Partial<User>) => {
-  const actualUser = {
-    email: user.email,
-    height: user.height,
-    weight: user.weight,
-    firstName: user.firstName,
-    lastName: user.lastName,
+  const nextUser: User = {
+    ...currentUser,
+    ...changes,
+    email: nextEmail,
+    weightHistory: currentUser.weightHistory ?? [],
   };
+  if (
+    typeof changes.weight === "number" &&
+    changes.weight !== currentUser.weight
+  ) {
+    nextUser.weightHistory = [
+      ...nextUser.weightHistory,
+      {
+        id: `weight-${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        oldWeight: currentUser.weight,
+        newWeight: changes.weight,
+      },
+    ];
+  }
 
-  const response = await fetchWithToken(ME_API, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(actualUser),
-  });
+  const userIndex = users.findIndex(
+    (user) => user.email.toLowerCase() === currentUser.email.toLowerCase(),
+  );
+  if (userIndex >= 0) {
+    users[userIndex] = nextUser;
+    Storage.setItem("LOCAL_USERS", JSON.stringify(users));
+  }
+  if (typeof changes.weight === "number") {
+    Storage.setItem("USER_WEIGHT", String(changes.weight));
+  }
+  if (typeof changes.height === "number") {
+    Storage.setItem("USER_HEIGHT", String(changes.height));
+  }
+  if (typeof changes.age === "number") {
+    Storage.setItem("USER_AGE", String(changes.age));
+  }
+  if (typeof changes.gender === "string") {
+    Storage.setItem("USER_GENDER", changes.gender);
+  }
+  Storage.setItem("USER", JSON.stringify(nextUser));
+  return nextUser;
+};
 
-  const result = await response.json();
-
-  return {
-    data: result as User,
-    status: response.status,
-  } as Response & { status: number };
+const readLocalUserList = (): User[] => {
+  const storedUsers = Storage.getItem("LOCAL_USERS");
+  return storedUsers === undefined ? [] : (JSON.parse(storedUsers) as User[]);
 };
 
 const useMe = () => {
-  const { data, isLoading, isError } = useQuery<
-    QueryResponse,
-    Error,
-    QueryResponse,
-    [string]
-  >({
+  const {
+    data: me,
+    isLoading,
+    isError,
+  } = useQuery<User | undefined, Error>({
     queryKey: ["me"],
-    queryFn: fetchMe,
+    queryFn: readUser,
     staleTime: 1000 * 60 * 60 * 24,
   });
 
   const {
-    isSuccess,
-    mutate,
-    isError: isUpdateError,
-  } = useMutation<Response, Error, Partial<User>, [string]>({
-    mutationFn: fetchUpdateMe,
-    onSettled: () => {
-      // Invalidate the "me" query
-      _queryClient.invalidateQueries({
-        queryKey: ["me"],
-      });
+    mutate: updateMe,
+    isSuccess: updateSuccess,
+    isError: updateError,
+    isPending: updatePending,
+    error: updateErrorDetails,
+  } = useMutation<User, Error, Partial<User>>({
+    mutationFn: async (changes) => saveUpdatedUser(changes),
+    onSuccess: (updatedUser) => {
+      _queryClient.setQueryData(["me"], updatedUser);
     },
   });
 
   return {
-    me: data?.data,
+    me,
     isLoading,
     isError,
-    updateMe: mutate,
-    updateError: isUpdateError,
-    updateSuccess: isSuccess,
+    updateMe,
+    updateError,
+    updateSuccess,
+    updatePending,
+    updateErrorDetails,
   };
 };
 

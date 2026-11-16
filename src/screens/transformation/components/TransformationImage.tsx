@@ -3,10 +3,11 @@ import { View, StyleSheet } from "react-native";
 import Animated, {
   useAnimatedStyle,
 } from "react-native-reanimated";
+import type { SharedValue } from "react-native-reanimated";
 
 type TransformationImageProps = {
   index: number;
-  scrollPosition: Animated.SharedValue<number>;
+  scrollPosition: SharedValue<number>;
   width: number;
   url: string | null;
 };
@@ -29,7 +30,7 @@ export const TransformationImage = React.memo(({
     }
 
     return {
-      ...StyleSheet.absoluteFillObject,
+      ...StyleSheet.absoluteFill,
       opacity,
     };
   });
