@@ -1,7 +1,7 @@
 const config = {
   name: "EatInsight",
   slug: "nutrition-mobile",
-  owner: "omarpixel", // <--- تم إضافتها هنا بنجاح
+  owner: "omarpixel",
   version: "1.0.0",
   orientation: "portrait",
   icon: "./src/assets/images/icon.png",
@@ -45,6 +45,7 @@ const config = {
     "expo-router",
     ["expo-localization", { supportsRTL: true }],
     "expo-font",
+    "expo-web-browser",
   ],
 };
 
