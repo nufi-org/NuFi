@@ -15,6 +15,7 @@ const config = {
   ios: {
     supportsTablet: false,
     bundleIdentifier: "com.nutrition.mobile",
+    deploymentTarget: "16.4",
     infoPlist: {
       NSAppTransportSecurity: { NSAllowsArbitraryLoads: true },
     },
@@ -42,20 +43,6 @@ const config = {
   },
   plugins: [
     "expo-router",
-    [
-      "expo-build-properties",
-      {
-        android: {
-          compileSdkVersion: 35,
-          targetSdkVersion: 34,
-          buildToolsVersion: "34.0.0",
-          kotlinVersion: "1.9.24",
-        },
-        ios: {
-          deploymentTarget: "16.4",
-        },
-      },
-    ],
     ["expo-localization", { supportsRTL: true }],
     "expo-font",
   ],

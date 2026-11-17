@@ -3,7 +3,7 @@ import { SEARCH_FOOD_BY_IMAGE_API } from "@/src/constants/Api";
 import Storage from "@/src/storage";
 import { Food as MealFood, MealTime } from "@/src/screens/home/types";
 import type { User } from "@/src/query/hooks/useMe";
-import * as FileSystem from "expo-file-system/legacy";
+import { File, UploadType } from "expo-file-system";
 import { Platform } from "react-native";
 
 export type DailyTip = {
@@ -323,25 +323,20 @@ export const fetchSearchFoodByImage = async (
     throw new Error("A real photo is required for food analysis.");
   }
 
-  const task = FileSystem.createUploadTask(
+  const response = await new File(image).upload(
     SEARCH_FOOD_BY_IMAGE_API,
-    image,
     {
       fieldName: "image",
       mimeType: "image/jpeg",
-      uploadType: FileSystem.FileSystemUploadType.MULTIPART,
-    },
-    ({ totalBytesSent, totalBytesExpectedToSend }) => {
-      if (totalBytesExpectedToSend > 0) {
-        onProgress(totalBytesSent / totalBytesExpectedToSend);
-      }
+      uploadType: UploadType.MULTIPART,
+      onProgress: ({ bytesSent, totalBytes }) => {
+        if (totalBytes > 0) {
+          onProgress(bytesSent / totalBytes);
+        }
+      },
     },
   );
-  const response = await task.uploadAsync();
 
-  if (!response) {
-    throw new Error("The photo upload was cancelled before it completed.");
-  }
   if (response.status < 200 || response.status >= 300) {
     throw new Error(`Food analysis failed (HTTP ${response.status}).`);
   }

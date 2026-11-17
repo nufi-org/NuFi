@@ -110,18 +110,18 @@
 ## 🛠️ Technology Stack
 
 ### Core
-- **React Native (Expo v52)** - Mobile framework
+- **React Native (Expo SDK v58)** - Mobile framework
 - **TypeScript** - Type safety and enhanced development experience
-- **Expo Router v4** - File-based routing solution
-- **Zustand v4** - Lightweight state management
+- **Expo Router v58** - File-based routing solution
+- **Zustand v5** - Lightweight state management
 - **React Query v5** - Powerful data synchronization
 
 ### UI & Styling
 - **NativeWind v4** - Tailwind CSS for React Native
 - **Tailwind CSS v3** - Utility-first CSS framework
-- **@expo/vector-icons v14** - Comprehensive icon library
+- **@expo/vector-icons v15** - Comprehensive icon library
 - **Lottie React Native v7** - High-quality animations
-- **React Native Reanimated v3** - Advanced animations
+- **React Native Reanimated v4** - Advanced animations
 - **React Native Gesture Handler** - Native-driven gesture management
 
 ### Data Visualization
@@ -139,7 +139,7 @@
 - **lodash** - Utility library for data manipulation
 
 ### Camera & Vision
-- **react-native-vision-camera v4** - Camera functionality
+- **react-native-vision-camera v5** - Camera functionality
 - **expo-image** - High-performance image component
 
 ### Development Tools
