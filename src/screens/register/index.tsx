@@ -6,11 +6,10 @@ import { Alert, View } from "react-native";
 import PagerView from "react-native-pager-view";
 import RegisterBasic from "./components/registerBasic";
 import RegisterPersonal from "./components/registerPersonal";
-import { PasswordErrors } from "./types";
+import type { PasswordErrors } from "./types";
 import RegisterReview from "./components/registerReview";
 import RegisterSuccess from "./components/registerSuccess";
 import useRegister from "@/src/query/hooks/useRegister";
-import { first } from "lodash";
 
 const Register = () => {
   const pagerRef = useRef<PagerView>(null);
@@ -18,13 +17,6 @@ const Register = () => {
   const [email, setEmail] = useState<string>("dnzyslrmk@gmail.com");
   const [password, setPassword] = useState<string>("Password123");
   const [passwordVerify, setPasswordVerify] = useState<string>("Password123");
-  const [passwordErrors, setPasswordErrors] = useState<PasswordErrors>({
-    length: "default",
-    uppercase: "default",
-    lowercase: "default",
-    match: "default",
-    validEmail: "default",
-  });
   const [name, setName] = useState<string>("Deniz");
   const [lastName, setLastName] = useState<string>("Yeşilırmak");
   const [age, setAge] = useState<string>("1995-04-20");
@@ -33,7 +25,38 @@ const Register = () => {
   const [gender, setGender] = useState<string>("male");
 
   const [activeStep, setActiveStep] = useState<number>(0);
-  const scrollEnabledRef = useRef<boolean>(true);
+  const passwordErrors: PasswordErrors = {
+    length:
+      password.length === 0
+        ? "default"
+        : password.length >= 8
+          ? "satisfied"
+          : "error",
+    uppercase:
+      password.length === 0
+        ? "default"
+        : /[A-Z]/.test(password)
+          ? "satisfied"
+          : "error",
+    lowercase:
+      password.length === 0
+        ? "default"
+        : /[a-z]/.test(password)
+          ? "satisfied"
+          : "error",
+    match:
+      password.length === 0
+        ? "default"
+        : password === passwordVerify
+          ? "satisfied"
+          : "error",
+    validEmail:
+      email.length === 0
+        ? "default"
+        : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+          ? "satisfied"
+          : "error",
+  };
 
   console.log(
     "user",
@@ -49,7 +72,7 @@ const Register = () => {
     }),
   );
 
-  const { register, isError, isPending, isSuccess, error } = useRegister({
+  const { register, isSuccess, error } = useRegister({
     email,
     password,
     birthDate: age,
@@ -66,40 +89,15 @@ const Register = () => {
       console.log(error.message);
       Alert.alert("Error", error.message);
       pagerRef.current?.setPage(0);
-      setActiveStep(0);
     }
 
     if (isSuccess) {
       pagerRef.current?.setPage(3);
-      setActiveStep(3);
     }
   }, [error, isSuccess]);
 
-  useEffect(() => {
-    //set the error states but don't run on the first render
-    if (password.length > 0) {
-      setPasswordErrors((prev) => ({
-        ...prev,
-        length: password.length >= 8 ? "satisfied" : "error",
-        uppercase: /[A-Z]/.test(password) ? "satisfied" : "error",
-        lowercase: /[a-z]/.test(password) ? "satisfied" : "error",
-        match: password === passwordVerify ? "satisfied" : "error",
-      }));
-    }
-    if (email.length > 0) {
-      setPasswordErrors((prev) => ({
-        ...prev,
-        validEmail: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-          ? "satisfied"
-          : "error",
-      }));
-    }
-  }, [password, passwordVerify, email]);
-
   const handleRegisterButtonPress = () => {
     //Gather register data and send it to the server
-    const birthDate = new Date().toISOString();
-
     register();
   };
 
@@ -110,7 +108,6 @@ const Register = () => {
         initialPage={0}
         style={{ flex: 1 }}
         onPageSelected={(e) => setActiveStep(e.nativeEvent.position)}
-        scrollEnabled={scrollEnabledRef.current}
       >
         <View key={0}>
           <RegisterBasic
@@ -121,7 +118,6 @@ const Register = () => {
             passwordVerify={passwordVerify}
             setPasswordVerify={setPasswordVerify}
             passwordErrors={passwordErrors}
-            setPasswordErrors={setPasswordErrors}
           />
         </View>
         <View key={1}>

@@ -1,3 +1,5 @@
+import type { User } from "@/src/query/hooks/useMe";
+
 const getBmiCategory = (bmi: number) => {
   if (!Number.isFinite(bmi) || bmi <= 0) {
     return "Invalid BMI";
@@ -31,4 +33,3 @@ const calculateBMI = ({ weight, height }: User) => {
 };
 
 export { getBmiCategory, calculateBMI };
-import type { User } from "@/src/query/hooks/useMe";

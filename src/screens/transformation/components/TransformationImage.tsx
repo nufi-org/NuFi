@@ -1,8 +1,6 @@
 import React from "react";
 import { View, StyleSheet } from "react-native";
-import Animated, {
-  useAnimatedStyle,
-} from "react-native-reanimated";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import type { SharedValue } from "react-native-reanimated";
 
 type TransformationImageProps = {
@@ -12,38 +10,37 @@ type TransformationImageProps = {
   url: string | null;
 };
 
-export const TransformationImage = React.memo(({
-  index,
-  scrollPosition,
-  width,
-  url,
-}: TransformationImageProps) => {
-  const animatedImageStyle = useAnimatedStyle(() => {
-    const currentSegment = scrollPosition.value / (width / 3);
-    const offset = currentSegment - index;
+export const TransformationImage = React.memo(
+  ({ index, scrollPosition, width, url }: TransformationImageProps) => {
+    const animatedImageStyle = useAnimatedStyle(() => {
+      const currentSegment = scrollPosition.value / (width / 3);
+      const offset = currentSegment - index;
 
-    let opacity = 0;
-    if (offset >= 0 && offset < 1) {
-      opacity = 1 - offset;
-    } else if (offset >= -1 && offset < 0) {
-      opacity = offset + 1;
-    }
+      let opacity = 0;
+      if (offset >= 0 && offset < 1) {
+        opacity = 1 - offset;
+      } else if (offset >= -1 && offset < 0) {
+        opacity = offset + 1;
+      }
 
-    return {
-      ...StyleSheet.absoluteFill,
-      opacity,
-    };
-  });
+      return {
+        ...StyleSheet.absoluteFill,
+        opacity,
+      };
+    });
 
-  if (!url) return null;
+    if (!url) return null;
 
-  return (
-    <View style={{ position: "absolute", width, height: "100%" }}>
-      <Animated.Image
-        source={{ uri: url }}
-        style={[animatedImageStyle]}
-        resizeMode="cover"
-      />
-    </View>
-  );
-}); 
+    return (
+      <View style={{ position: "absolute", width, height: "100%" }}>
+        <Animated.Image
+          source={{ uri: url }}
+          style={[animatedImageStyle]}
+          resizeMode="cover"
+        />
+      </View>
+    );
+  },
+);
+
+TransformationImage.displayName = "TransformationImage";

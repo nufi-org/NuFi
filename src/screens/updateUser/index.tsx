@@ -3,9 +3,9 @@ import LargeSwitch from "@/src/components/LargeSwitch";
 import ScreenView from "@/src/components/ScreenView";
 import TextInput from "@/src/components/TextInput";
 import Storage from "@/src/storage";
-import useMe, { User } from "@/src/query/hooks/useMe";
+import useMe, { type User } from "@/src/query/hooks/useMe";
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Alert, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -29,17 +29,21 @@ const createDraft = (user: User): UserDraft => ({
   gender: user.gender ?? "other",
 });
 
-const UpdateUser = () => {
-  const { t } = useTranslation();
-  const { me, isLoading, isError, updateMe, updatePending } = useMe();
-  const isGuest = Storage.getItem("IS_GUEST") === "true";
-  const [draft, setDraft] = useState<UserDraft | null>(null);
+type UpdateUserFormProps = {
+  me: User;
+  isGuest: boolean;
+  updateMe: ReturnType<typeof useMe>["updateMe"];
+  updatePending: boolean;
+};
 
-  useEffect(() => {
-    if (me) {
-      setDraft(createDraft(me));
-    }
-  }, [me]);
+const UpdateUserForm = ({
+  me,
+  isGuest,
+  updateMe,
+  updatePending,
+}: UpdateUserFormProps) => {
+  const { t } = useTranslation();
+  const [draft, setDraft] = useState(() => createDraft(me));
 
   const updateDraft = <K extends keyof UserDraft>(
     key: K,
@@ -49,10 +53,6 @@ const UpdateUser = () => {
   };
 
   const handleUpdate = () => {
-    if (!me || !draft) {
-      return;
-    }
-
     const email = isGuest ? me.email : draft.email.trim().toLocaleLowerCase();
     const weight = Number(draft.weight);
     const height = Number(draft.height);
@@ -102,31 +102,6 @@ const UpdateUser = () => {
       },
     );
   };
-
-  if (isLoading || (!draft && !!me && !isError)) {
-    return (
-      <ScreenView padding>
-        <View className="flex-1 items-center justify-center">
-          <Text className="text-gray-700 dark:text-gray-200">
-            {t("updateUser.LOADING")}
-          </Text>
-        </View>
-      </ScreenView>
-    );
-  }
-
-  if (isError || !me || !draft) {
-    return (
-      <ScreenView padding>
-        <View className="flex-1 items-center justify-center gap-4">
-          <Text className="text-center text-gray-700 dark:text-gray-200">
-            {t("updateUser.PROFILE_UNAVAILABLE")}
-          </Text>
-          <Button label={t("General.BACK")} onPress={() => router.back()} />
-        </View>
-      </ScreenView>
-    );
-  }
 
   return (
     <ScreenView padding scrollable>
@@ -202,6 +177,47 @@ const UpdateUser = () => {
         </View>
       </View>
     </ScreenView>
+  );
+};
+
+const UpdateUser = () => {
+  const { t } = useTranslation();
+  const { me, isLoading, isError, updateMe, updatePending } = useMe();
+  const isGuest = Storage.getItem("IS_GUEST") === "true";
+
+  if (isLoading) {
+    return (
+      <ScreenView padding>
+        <View className="flex-1 items-center justify-center">
+          <Text className="text-gray-700 dark:text-gray-200">
+            {t("updateUser.LOADING")}
+          </Text>
+        </View>
+      </ScreenView>
+    );
+  }
+
+  if (isError || !me) {
+    return (
+      <ScreenView padding>
+        <View className="flex-1 items-center justify-center gap-4">
+          <Text className="text-center text-gray-700 dark:text-gray-200">
+            {t("updateUser.PROFILE_UNAVAILABLE")}
+          </Text>
+          <Button label={t("General.BACK")} onPress={() => router.back()} />
+        </View>
+      </ScreenView>
+    );
+  }
+
+  return (
+    <UpdateUserForm
+      key={JSON.stringify(me)}
+      me={me}
+      isGuest={isGuest}
+      updateMe={updateMe}
+      updatePending={updatePending}
+    />
   );
 };
 

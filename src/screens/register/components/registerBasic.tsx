@@ -1,7 +1,6 @@
 import TextInput from "@/src/components/TextInput";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
-import Button from "@/src/components/Button";
 import { Ionicons } from "@expo/vector-icons";
 
 const RegisterBasic = ({
@@ -26,13 +25,6 @@ const RegisterBasic = ({
     lowercase: "default" | "error" | "satisfied";
     match: "default" | "error" | "satisfied";
   };
-  setPasswordErrors: (errors: {
-    validEmail: "default" | "error" | "satisfied";
-    length: "default" | "error" | "satisfied";
-    uppercase: "default" | "error" | "satisfied";
-    lowercase: "default" | "error" | "satisfied";
-    match: "default" | "error" | "satisfied";
-  }) => void;
 }) => {
   const getErrorColor = (status: "default" | "error" | "satisfied") => {
     switch (status) {

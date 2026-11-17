@@ -21,7 +21,7 @@ export const Item = ({
 }: ItemProps) => {
     const language = useSelectedLanguage();
 
-    const { locale, formattedDate, localizedDistance } = useMemo(() => {
+    const { formattedDate, localizedDistance } = useMemo(() => {
         const locale = getDateLocale(language);
         const formattedDate = date ? format(new Date(date), "dd MMM yyyy") : null;
         const localizedDistance = date ? formatDistance(new Date(date), new Date(), {
@@ -29,7 +29,7 @@ export const Item = ({
             locale: locale,
         }) : "";
 
-        return { locale, formattedDate, localizedDistance };
+        return { formattedDate, localizedDistance };
     }, [date, language]);
 
     return (
