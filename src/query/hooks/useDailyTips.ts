@@ -1,7 +1,4 @@
-import {
-  DailyTip,
-  fetchDailyTips,
-} from "@/src/utils/services";
+import { DailyTip, fetchDailyTips } from "@/src/utils/services";
 import { useQuery } from "@tanstack/react-query";
 
 const useDailyTips = () => {

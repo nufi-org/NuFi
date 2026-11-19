@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import Button from "@/src/components/Button";
 import Image from "@/src/components/Image";
 import { router } from "expo-router";
@@ -7,7 +8,7 @@ const RegisterSuccess = () => {
   return (
     <View className="flex-1 gap-4">
       <Text className="text-2xl font-bold dark:color-white">
-        You successfully registered! 🥳
+        {translateText("You successfully registered! 🥳 ")}
       </Text>
       <Image
         source={require("@/src/assets/images/summer-illustration.png")}
@@ -16,14 +17,17 @@ const RegisterSuccess = () => {
       />
       <View className="flex-1 gap-4">
         <Text className="text-lg font-bold dark:color-white">
-          Let's get started!
+          {translateText("Let's get started! ")}
         </Text>
         <Text className="text-sm dark:color-white" style={{ lineHeight: 24 }}>
-          With the power of our app, you can track your daily activities and
-          reach your goals! 🚀
+          {translateText(
+            "With the power of our app, you can track your daily activities and reach your goals! 🚀 ",
+          )}
         </Text>
         <Text className="text-sm dark:color-white">
-          You can now go to the home and start your journey! 🎉
+          {translateText(
+            "You can now go to the home and start your journey! 🎉 ",
+          )}
         </Text>
         <Button
           label="Go to login"

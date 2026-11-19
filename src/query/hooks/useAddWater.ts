@@ -21,7 +21,10 @@ const useAddWater = () => {
   >({
     mutationFn: (amount) => addWater({ amount, date: new Date() }),
     onSuccess: (result) => {
-      _queryClient.setQueryData(["water", new Date().toISOString().slice(0, 10)], result);
+      _queryClient.setQueryData(
+        ["water", new Date().toISOString().slice(0, 10)],
+        result,
+      );
       _queryClient.invalidateQueries({ queryKey: ["water"] });
     },
   });

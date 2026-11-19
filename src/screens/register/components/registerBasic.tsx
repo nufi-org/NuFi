@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import TextInput from "@/src/components/TextInput";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
@@ -40,7 +41,7 @@ const RegisterBasic = ({
   return (
     <View className="flex-1 items-center gap-4">
       <Text className="text-2xl font-bold dark:color-white">
-        We'd love to see you here! 🎉
+        {translateText("We'd love to see you here! 🎉 ")}
       </Text>
       <TextInput
         icon="email"
@@ -66,33 +67,35 @@ const RegisterBasic = ({
       />
       <View className="bg w-full flex-1 gap-2">
         <Text className="text-sm font-bold dark:color-white">
-          Email Requirements
+          {translateText("Email Requirements ")}
         </Text>
         <Text className={`text-sm ${getErrorColor(passwordErrors.validEmail)}`}>
-          ✉️ Email must be a valid email address
+          {translateText("✉️ Email must be a valid email address ")}
         </Text>
         <Text className="text-sm font-bold dark:color-white">
-          Password Requirements
+          {translateText("Password Requirements ")}
         </Text>
         <Text className={`text-sm ${getErrorColor(passwordErrors.length)}`}>
-          🔏 Password must be at least 8 characters long
+          {translateText("🔏 Password must be at least 8 characters long ")}
         </Text>
         <Text className={`text-sm ${getErrorColor(passwordErrors.uppercase)}`}>
-          🔠 Password must contain at least one uppercase letter
+          {translateText(
+            "🔠 Password must contain at least one uppercase letter ",
+          )}
         </Text>
         <Text className={`text-sm ${getErrorColor(passwordErrors.lowercase)}`}>
-          🔡 Password must contain at least one lowercase
+          {translateText("🔡 Password must contain at least one lowercase ")}
         </Text>
         <Text className={`text-sm ${getErrorColor(passwordErrors.match)}`}>
-          🔐 Passwords must match
+          {translateText("🔐 Passwords must match ")}
         </Text>
         <Pressable
           onPress={() => router.replace("/login")}
-          className="items-center flex-row gap-2 justify-center rounded-md p-2 py-2 mt-4"
+          className="mt-4 flex-row items-center justify-center gap-2 rounded-md p-2 py-2"
         >
           <Ionicons name="log-in" size={24} color="black" />
           <Text className="text-sm text-black dark:text-white">
-            Already have an account? Login
+            {translateText("Already have an account? Login ")}
           </Text>
         </Pressable>
       </View>

@@ -38,10 +38,7 @@ const registerLocally = async ({
   const parsedBirthDate = new Date(birthDate);
   const age = Number.isNaN(parsedBirthDate.getTime())
     ? 0
-    : Math.max(
-        0,
-        new Date().getFullYear() - parsedBirthDate.getFullYear(),
-      );
+    : Math.max(0, new Date().getFullYear() - parsedBirthDate.getFullYear());
   const user: User = {
     email: normalizedEmail,
     height,

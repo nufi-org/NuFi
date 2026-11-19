@@ -35,7 +35,7 @@ const Text = ({
   underline,
   color,
   style,
-  center
+  center,
 }: TextProps) => {
   return (
     <RNText

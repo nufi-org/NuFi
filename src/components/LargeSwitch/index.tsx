@@ -16,7 +16,7 @@ const LargeSwitch = ({
       {options.map((option) => (
         <Pressable
           key={option.value}
-          className={`transition-colors duration-500 ease-in-out flex-1 items-center overflow-hidden py-4 ${selectedValue === option.value ? "bg-lime-500 dark:bg-green-500" : ""}`}
+          className={`flex-1 items-center overflow-hidden py-4 transition-colors duration-500 ease-in-out ${selectedValue === option.value ? "bg-lime-500 dark:bg-green-500" : ""}`}
           onPress={() => onChange(option.value)}
         >
           <Text

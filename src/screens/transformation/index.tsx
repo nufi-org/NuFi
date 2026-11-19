@@ -5,7 +5,7 @@ import React, { useRef } from "react";
 import { FlatList, Pressable, useWindowDimensions, View } from "react-native";
 import Animated, {
   useAnimatedScrollHandler,
-  useSharedValue
+  useSharedValue,
 } from "react-native-reanimated";
 
 import ScreenView from "@/src/components/ScreenView";
@@ -51,7 +51,7 @@ const TransformationScreen = () => {
 
         {data.length > 2 && (
           <Pressable
-            className="absolute bottom-4 right-4 bg-gray-200/80 dark:bg-gray-800/80 p-4 rounded-full flex-row items-center justify-center gap-2"
+            className="absolute bottom-4 right-4 flex-row items-center justify-center gap-2 rounded-full bg-gray-200/80 p-4 dark:bg-gray-800/80"
             onPress={() => {
               // Share functionality here
             }}

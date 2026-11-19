@@ -1,6 +1,5 @@
 import OptionSelector from "@/src/components/OptionSelector";
 import TabSelector from "@/src/components/TabSelector";
-import { format, formatDistance } from "date-fns";
 import { useState } from "react";
 import { View } from "react-native";
 import useDateRange from "./utils/DateNavigator";
@@ -23,7 +22,7 @@ const MealHistory = () => {
   const [selectedTab, setSelectedTab] =
     useState<selectedTabType["mode"]>("weekly");
 
-  const { startDate, endDate, next, prev, days } = useDateRange(selectedTab);
+  const { startDate, endDate, next, prev } = useDateRange(selectedTab);
 
   return (
     <View className="flex-1 p-4">

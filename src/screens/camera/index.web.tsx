@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import Button from "@/src/components/Button";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -26,11 +27,12 @@ export default function CameraWeb() {
   return (
     <View className="flex-1 items-center justify-center gap-5 bg-gray-900 p-6">
       <Text className="text-center text-xl font-bold text-white">
-        Web photo preview
+        {translateText("Web photo preview ")}
       </Text>
       <Text className="text-center text-base text-gray-200">
-        Choose an image to preview the food-analysis flow. The web preview uses
-        a local sample result and does not upload your image.
+        {translateText(
+          "Choose an image to preview the food-analysis flow. The web preview uses a local sample result and does not upload your image. ",
+        )}
       </Text>
       {photo ? (
         <Image
@@ -44,7 +46,7 @@ export default function CameraWeb() {
           onPress={choosePhoto}
           className="rounded-xl border border-gray-500 px-5 py-4"
         >
-          <Text className="text-white">Choose an image</Text>
+          <Text className="text-white">{translateText("Choose an image")}</Text>
         </Pressable>
       )}
       {photo && (
@@ -62,8 +64,9 @@ export default function CameraWeb() {
         </View>
       )}
       <Text className="text-center text-xs text-gray-400">
-        Temporary web-only substitute. Camera and AI analysis remain available
-        through the native mobile flow.
+        {translateText(
+          "Temporary web-only substitute. Camera and AI analysis remain available through the native mobile flow. ",
+        )}
       </Text>
     </View>
   );

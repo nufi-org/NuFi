@@ -9,7 +9,7 @@ import { QueryProvider } from "../query/QueryProvider";
 import { StatusBar } from "expo-status-bar";
 import "../i18n";
 import React, { useEffect, useState } from "react";
-import { LanguageProvider } from '../i18n/LanguageProvider';
+import { LanguageProvider } from "../i18n/LanguageProvider";
 import { View, Platform, StyleSheet } from "react-native";
 import * as Font from "expo-font";
 
@@ -34,7 +34,7 @@ const InitialLayout = () => {
     loadFonts();
   }, []);
 
-  if (!fontsLoaded && Platform.OS === 'web') {
+  if (!fontsLoaded && Platform.OS === "web") {
     return null; // شاشة بيضاء مؤقتة حتى يتم تحميل الخطوط
   }
 
@@ -51,10 +51,7 @@ const InitialLayout = () => {
             headerShown: false,
           }}
         >
-          <Stack.Screen
-            name="index"
-            options={{ headerShown: false }}
-          />
+          <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen
             name="login"
             options={{
@@ -120,11 +117,9 @@ const InitialLayout = () => {
   return (
     <LanguageProvider>
       <QueryProvider>
-        {Platform.OS === 'web' ? (
+        {Platform.OS === "web" ? (
           <View style={webStyles.rootContainer}>
-            <View style={webStyles.appViewport}>
-              {appContent}
-            </View>
+            <View style={webStyles.appViewport}>{appContent}</View>
           </View>
         ) : (
           appContent
@@ -137,22 +132,22 @@ const InitialLayout = () => {
 const webStyles = StyleSheet.create({
   rootContainer: {
     flex: 1,
-    height: '100vh',
-    width: '100vw',
-    backgroundColor: '#090d16',
-    justifyContent: 'center',
-    alignItems: 'center',
-    overflow: 'hidden',
+    height: "100vh",
+    width: "100vw",
+    backgroundColor: "#090d16",
+    justifyContent: "center",
+    alignItems: "center",
+    overflow: "hidden",
   },
   appViewport: {
-    width: '100%',
-    maxWidth: 430,  // عرض مقارب لشاشة الهاتف
-    height: '100%',
+    width: "100%",
+    maxWidth: 430, // عرض مقارب لشاشة الهاتف
+    height: "100%",
     maxHeight: 880, // ارتفاع مقارب لشاشة الهاتف بدون تضارب الـ flex
-    backgroundColor: '#ffffff',
-    overflow: 'hidden',
+    backgroundColor: "#ffffff",
+    overflow: "hidden",
     borderRadius: 24,
-    boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+    boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.5)",
   },
 });
 

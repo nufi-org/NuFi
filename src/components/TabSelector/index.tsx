@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import { Pressable, Text, View } from "react-native";
 
 type TabSelectorProps = {
@@ -14,7 +15,9 @@ const TabSelector = ({ onChange, selectedTab }: TabSelectorProps) => {
           selectedTab === "daily" ? "bg bg-green-500 dark:bg-lime-500" : ""
         }`}
       >
-        <Text className="font-semibold text-black dark:text-white">Daily</Text>
+        <Text className="font-semibold text-black dark:text-white">
+          {translateText("Daily")}
+        </Text>
       </Pressable>
 
       <Pressable
@@ -23,7 +26,9 @@ const TabSelector = ({ onChange, selectedTab }: TabSelectorProps) => {
           selectedTab === "weekly" ? "bg bg-green-500 dark:bg-lime-500" : ""
         }`}
       >
-        <Text className="font-semibold text-black dark:text-white">Weekly</Text>
+        <Text className="font-semibold text-black dark:text-white">
+          {translateText("Weekly")}
+        </Text>
       </Pressable>
 
       <Pressable
@@ -33,7 +38,7 @@ const TabSelector = ({ onChange, selectedTab }: TabSelectorProps) => {
         }`}
       >
         <Text className="font-semibold text-black dark:text-white">
-          Monthly
+          {translateText("Monthly ")}
         </Text>
       </Pressable>
     </View>

@@ -22,10 +22,13 @@ const loginLocally = async ({
   }
 
   const user = readLocalUsers().find(
-    (account) => account.email.toLocaleLowerCase() === email.trim().toLocaleLowerCase(),
+    (account) =>
+      account.email.toLocaleLowerCase() === email.trim().toLocaleLowerCase(),
   );
   if (!user) {
-    throw new Error("No local profile exists for this email. Create an account first.");
+    throw new Error(
+      "No local profile exists for this email. Create an account first.",
+    );
   }
 
   const token = `local-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;

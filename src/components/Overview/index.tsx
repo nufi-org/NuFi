@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import { Image, Text, View } from "react-native";
 import ChartCircle from "../ChartCircle";
 import ChartLine from "../ChartLine";
@@ -48,7 +49,9 @@ const Overview = ({ startDate, endDate }: OverviewProps) => {
       <View className="flex-row justify-between">
         <View className="flex w-1/3 flex-col items-center justify-center">
           <Text className="text-black-400 text-2xl font-bold dark:text-gray-100">
-            {total} <Text className="text-sm font-normal">kcal</Text>
+            {total}
+            {translateText(" ")}
+            <Text className="text-sm font-normal">{translateText("kcal")}</Text>
           </Text>
           <Text className="text-sm font-semibold text-gray-400 dark:text-gray-300">
             {t("Overview.TOTAL")}
@@ -65,7 +68,9 @@ const Overview = ({ startDate, endDate }: OverviewProps) => {
             )}
           >
             {Math.abs(total - consumedCalories)}
-            <Text className="text-sm font-normal"> kcal</Text>
+            <Text className="text-sm font-normal">
+              {translateText(" kcal")}
+            </Text>
           </Text>
           <Text
             className={cn("text-sm font-semibold", {
@@ -92,7 +97,9 @@ const Overview = ({ startDate, endDate }: OverviewProps) => {
             </Text>
           </View>
           <Text className="text-black-400 text-sm font-semibold dark:text-gray-100">
-            {macroNutrients.carbs.toFixed(1)} {t("General.GR")} /{" "}
+            {macroNutrients.carbs.toFixed(1)} {t("General.GR")}
+            {translateText(" /")}
+            {translateText(" ")}
             <Text className="text-xs text-gray-400 dark:text-gray-300">
               {maximumNutrients.carbs} {t("General.GR")}
             </Text>
@@ -112,7 +119,9 @@ const Overview = ({ startDate, endDate }: OverviewProps) => {
             </Text>
           </View>
           <Text className="text-black-400 text-sm font-semibold dark:text-gray-100">
-            {macroNutrients.protein.toFixed(1)} {t("General.GR")} /{" "}
+            {macroNutrients.protein.toFixed(1)} {t("General.GR")}
+            {translateText(" /")}
+            {translateText(" ")}
             <Text className="text-xs text-gray-400 dark:text-gray-300">
               {maximumNutrients.protein} {t("General.GR")}
             </Text>
@@ -134,7 +143,9 @@ const Overview = ({ startDate, endDate }: OverviewProps) => {
             </Text>
           </View>
           <Text className="text-black-400 text-sm font-semibold dark:text-gray-100">
-            {macroNutrients.fat.toFixed(1)} {t("General.GR")} /{" "}
+            {macroNutrients.fat.toFixed(1)} {t("General.GR")}
+            {translateText(" /")}
+            {translateText(" ")}
             <Text className="text-xs text-gray-400 dark:text-gray-300">
               {maximumNutrients.fat} {t("General.GR")}
             </Text>

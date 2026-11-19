@@ -1,12 +1,10 @@
 import ScreenView from "@/src/components/ScreenView";
 import { changeLanguage, LANGUAGES, useSelectedLanguage } from "@/src/i18n";
 import { Ionicons } from "@expo/vector-icons";
-import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 
 const LanguageScreen = () => {
   const currentLanguage = useSelectedLanguage();
-  const { i18n } = useTranslation();
 
   const handleLanguageChange = (code: string) => {
     changeLanguage(code);

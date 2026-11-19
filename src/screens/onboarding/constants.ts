@@ -1,4 +1,3 @@
-
 //
 import HealthyFoodAmico from "@/src/assets/images/onboarding/Healthy Food Amico.png";
 import HealthyFoodBro from "@/src/assets/images/onboarding/Healthy Food Bro.png";

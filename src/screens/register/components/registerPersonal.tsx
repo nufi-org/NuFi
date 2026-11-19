@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import LargeSwitch from "@/src/components/LargeSwitch";
 import TextInput from "@/src/components/TextInput";
 import { Text, View } from "react-native";
@@ -34,10 +35,12 @@ const RegisterPersonal = ({
   return (
     <View className="flex-1 items-center gap-4">
       <Text className="text-2xl font-bold dark:color-white">
-        Let's get to know you better! 🙏
+        {translateText("Let's get to know you better! 🙏 ")}
       </Text>
       <Text className="text-sm dark:text-gray-300">
-        We need some information to provide you with the best experience.
+        {translateText(
+          "We need some information to provide you with the best experience. ",
+        )}
       </Text>
       <TextInput
         icon="person"

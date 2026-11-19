@@ -35,4 +35,4 @@ export const Food = ({ food, onSelectedFood, onLongPress }: FoodProps) => {
       </Text>
     </Pressable>
   );
-}; 
+};

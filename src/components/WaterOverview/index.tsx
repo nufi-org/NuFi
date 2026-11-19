@@ -1,10 +1,9 @@
+import { translateText } from "@/src/i18n";
 import useWater from "@/src/query/hooks/useWater";
 import { format } from "date-fns";
 import { router } from "expo-router";
-import { Image, Pressable, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-
-type WaterOverviewProps = {};
 
 const FilledWater = () => {
   return (
@@ -25,14 +24,14 @@ const EmptyWater = () => (
 );
 
 const WaterOverview = () => {
-  const { water, isError, isLoading } = useWater({
+  const { water, isLoading } = useWater({
     date: format(new Date(), "yyyy-MM-dd"),
   });
 
   const consumed = Math.ceil(water?.daily_total ? water.daily_total / 250 : 0);
 
   if (isLoading) {
-    return <Text>Loading...</Text>;
+    return <Text>{translateText("Loading...")}</Text>;
   }
 
   const array = new Array(8).fill({
@@ -44,7 +43,7 @@ const WaterOverview = () => {
       onPress={() => {
         console.log("pressed");
         router.push({
-          pathname: "/(auth)/(tabs)/(home)/addWater"
+          pathname: "/(auth)/(tabs)/(home)/addWater",
         });
       }}
       className="overflow-hidden rounded-lg bg-gray-50 p-4 dark:bg-gray-800"

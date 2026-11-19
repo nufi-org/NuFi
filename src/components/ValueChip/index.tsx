@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import { View } from "react-native";
 import Text from "../Text";
 
@@ -62,7 +63,7 @@ const ValueChip = ({ type, value, percent }: ValueChipProps) => {
             color: "black",
           }}
         >
-          200
+          {translateText("200 ")}
         </Text>
       </View>
       <View

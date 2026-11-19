@@ -8,9 +8,7 @@ const IconButton = (props: IconButtonProps) => {
       onPress={onPress}
       className="rounded-full p-2 active:bg-gray-200 dark:active:bg-gray-700"
     >
-      <View pointerEvents="none">
-        {icon}
-      </View>
+      <View pointerEvents="none">{icon}</View>
     </Pressable>
   );
 };

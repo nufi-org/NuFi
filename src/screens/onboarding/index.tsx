@@ -1,13 +1,20 @@
+import { translateText } from "@/src/i18n";
 import ScreenView from "@/src/components/ScreenView";
 import Stepper from "@/src/components/Stepper";
-import { Image, Text, TouchableOpacity, View, TextInput, Alert } from "react-native";
+import {
+  Image,
+  Text,
+  TouchableOpacity,
+  View,
+  TextInput,
+  Alert,
+} from "react-native";
 import PagerView from "react-native-pager-view";
 import Button from "@/src/components/Button";
 import { router } from "expo-router";
-import { useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { ONBOARDING_SLIDES } from "./constants";
 import { SafeAreaView } from "react-native-safe-area-context";
-import React from "react";
 import { moderateScale, scale, verticalScale } from "@/src/utils/scaling";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -27,7 +34,7 @@ const Onboarding = () => {
   // حالات الخيار المتقدم للأنشطة الثابتة والرياضة
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [fixedActivity, setFixedActivity] = useState("");
-  const [sportsHabit, setSportsHabit] = useState("");
+  const [sportsHabit] = useState("");
 
   // حالة التحكم بظهور نافذة التحليل المحلي المتقدمة
   const [isAnalyzerModalVisible, setIsAnalyzerModalVisible] = useState(false);
@@ -51,7 +58,10 @@ const Onboarding = () => {
   // حفظ القياسات والأنشطة محلياً والانطلاق (Local-First Architecture)
   const handleFinishAndStart = () => {
     if (!weight || !height || !age) {
-      Alert.alert("Required", "Please enter your weight, height, and age to calculate your daily goals.");
+      Alert.alert(
+        "Required",
+        "Please enter your weight, height, and age to calculate your daily goals.",
+      );
       return;
     }
 
@@ -92,20 +102,19 @@ const Onboarding = () => {
   return (
     <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1 }}>
       <ScreenView scrollable={false} padding>
-        
         {/* رأس الصفحة: Stepper وزر التخطي */}
-        <View className="flex-row justify-between items-center mb-2 px-2">
+        <View className="mb-2 flex-row items-center justify-between px-2">
           <Stepper
             steps={ONBOARDING_SLIDES.map((_, index) => (index + 1).toString())}
             activeStep={activeStep}
           />
           {!isLastSlide ? (
-            <TouchableOpacity 
+            <TouchableOpacity
               onPress={handleSkip}
-              className="py-1 px-3 rounded-full bg-gray-100 dark:bg-gray-800"
+              className="rounded-full bg-gray-100 px-3 py-1 dark:bg-gray-800"
             >
               <Text className="text-sm font-medium text-gray-600 dark:text-gray-300">
-                {t("common.SKIP") || "SKIP"}
+                {t("common.SKIP") || translateText("SKIP")}
               </Text>
             </TouchableOpacity>
           ) : (
@@ -122,18 +131,34 @@ const Onboarding = () => {
         >
           {ONBOARDING_SLIDES.map((slide, index) => {
             const isLast = index === ONBOARDING_SLIDES.length - 1;
-            
+
             if (!isLast) {
               return (
-                <View key={index} className="flex-1 items-center justify-center gap-4 px-4">
-                  <Text style={{ fontSize: moderateScale(22) }} className="font-bold dark:text-gray-200 text-center">
+                <View
+                  key={index}
+                  className="flex-1 items-center justify-center gap-4 px-4"
+                >
+                  <Text
+                    style={{ fontSize: moderateScale(22) }}
+                    className="text-center font-bold dark:text-gray-200"
+                  >
                     {slide.title}
                   </Text>
-                  <Image source={slide.image} style={{ width: scale(260), height: verticalScale(220) }} resizeMode="contain" />
-                  <Text style={{ fontSize: moderateScale(15) }} className="font-semibold text-emerald-500 text-center">
+                  <Image
+                    source={slide.image}
+                    style={{ width: scale(260), height: verticalScale(220) }}
+                    resizeMode="contain"
+                  />
+                  <Text
+                    style={{ fontSize: moderateScale(15) }}
+                    className="text-center font-semibold text-emerald-500"
+                  >
                     {slide.subtitle}
                   </Text>
-                  <Text style={{ fontSize: moderateScale(13) }} className="text-center dark:text-gray-400 leading-relaxed px-2">
+                  <Text
+                    style={{ fontSize: moderateScale(13) }}
+                    className="px-2 text-center leading-relaxed dark:text-gray-400"
+                  >
                     {slide.description}
                   </Text>
                 </View>
@@ -142,21 +167,28 @@ const Onboarding = () => {
 
             // الشريحة الأخيرة: القياسات الأساسية + الخيار المتقدم الاختياري للأنشطة والذكاء الاصطناعي المحلي
             return (
-              <View key={index} className="flex-1 justify-center px-2 gap-2">
-                <Text style={{ fontSize: moderateScale(18) }} className="font-bold dark:text-white text-center">
-                  Your Body Measurements
+              <View key={index} className="flex-1 justify-center gap-2 px-2">
+                <Text
+                  style={{ fontSize: moderateScale(18) }}
+                  className="text-center font-bold dark:text-white"
+                >
+                  {translateText("Your Body Measurements ")}
                 </Text>
-                <Text className="text-xs text-gray-500 dark:text-gray-400 text-center">
-                  Stored 100% securely and privately on your device.
+                <Text className="text-center text-xs text-gray-500 dark:text-gray-400">
+                  {translateText(
+                    "Stored 100% securely and privately on your device. ",
+                  )}
                 </Text>
 
                 {/* حقول الإدخال الأساسية */}
-                <View className="gap-2 my-1">
+                <View className="my-1 gap-2">
                   <View className="flex-row gap-2">
                     <View className="flex-1">
-                      <Text className="text-xs font-medium dark:text-gray-300 mb-1">Weight (kg)</Text>
+                      <Text className="mb-1 text-xs font-medium dark:text-gray-300">
+                        {translateText("Weight (kg)")}
+                      </Text>
                       <TextInput
-                        className="border border-gray-300 dark:border-gray-700 rounded-xl p-2.5 dark:text-white bg-gray-50 dark:bg-gray-800 text-xs"
+                        className="rounded-xl border border-gray-300 bg-gray-50 p-2.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                         placeholder="70"
                         placeholderTextColor="#9ca3af"
                         keyboardType="numeric"
@@ -165,9 +197,11 @@ const Onboarding = () => {
                       />
                     </View>
                     <View className="flex-1">
-                      <Text className="text-xs font-medium dark:text-gray-300 mb-1">Height (cm)</Text>
+                      <Text className="mb-1 text-xs font-medium dark:text-gray-300">
+                        {translateText("Height (cm)")}
+                      </Text>
                       <TextInput
-                        className="border border-gray-300 dark:border-gray-700 rounded-xl p-2.5 dark:text-white bg-gray-50 dark:bg-gray-800 text-xs"
+                        className="rounded-xl border border-gray-300 bg-gray-50 p-2.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                         placeholder="175"
                         placeholderTextColor="#9ca3af"
                         keyboardType="numeric"
@@ -176,9 +210,11 @@ const Onboarding = () => {
                       />
                     </View>
                     <View className="w-16">
-                      <Text className="text-xs font-medium dark:text-gray-300 mb-1">Age</Text>
+                      <Text className="mb-1 text-xs font-medium dark:text-gray-300">
+                        {translateText("Age")}
+                      </Text>
                       <TextInput
-                        className="border border-gray-300 dark:border-gray-700 rounded-xl p-2.5 dark:text-white bg-gray-50 dark:bg-gray-800 text-xs"
+                        className="rounded-xl border border-gray-300 bg-gray-50 p-2.5 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                         placeholder="20"
                         placeholderTextColor="#9ca3af"
                         keyboardType="numeric"
@@ -193,29 +229,35 @@ const Onboarding = () => {
                 <View className="my-1">
                   <TouchableOpacity
                     onPress={() => setShowAdvanced(!showAdvanced)}
-                    className="flex-row items-center justify-between p-2.5 rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
+                    className="flex-row items-center justify-between rounded-xl border border-gray-200 bg-gray-100 p-2.5 dark:border-gray-700 dark:bg-gray-800"
                   >
                     <View className="flex-row items-center gap-1.5">
-                      <Ionicons name="options-outline" size={16} color="#10B981" />
+                      <Ionicons
+                        name="options-outline"
+                        size={16}
+                        color="#10B981"
+                      />
                       <Text className="text-xs font-semibold dark:text-gray-200">
-                        Advanced Routine & Activity (Optional)
+                        {translateText(
+                          "Advanced Routine & Activity (Optional) ",
+                        )}
                       </Text>
                     </View>
-                    <Ionicons 
-                      name={showAdvanced ? "chevron-up" : "chevron-down"} 
-                      size={14} 
-                      color="#9ca3af" 
+                    <Ionicons
+                      name={showAdvanced ? "chevron-up" : "chevron-down"}
+                      size={14}
+                      color="#9ca3af"
                     />
                   </TouchableOpacity>
 
                   {showAdvanced && (
-                    <View className="mt-2 p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 gap-2">
+                    <View className="mt-2 gap-2 rounded-xl border border-gray-200 bg-gray-50 p-2.5 dark:border-gray-700 dark:bg-gray-800/50">
                       <View className="gap-0.5">
                         <Text className="text-[11px] font-medium dark:text-gray-300">
-                          Fixed Daily Routines & Workouts
+                          {translateText("Fixed Daily Routines & Workouts ")}
                         </Text>
                         <TextInput
-                          className="border border-gray-300 dark:border-gray-700 rounded-lg p-2 dark:text-white bg-white dark:bg-gray-900 text-xs"
+                          className="rounded-lg border border-gray-300 bg-white p-2 text-xs dark:border-gray-700 dark:bg-gray-900 dark:text-white"
                           placeholder="e.g. Walk to school 20 mins, Calisthenics 4x"
                           placeholderTextColor="#9ca3af"
                           value={fixedActivity}
@@ -224,13 +266,19 @@ const Onboarding = () => {
                       </View>
 
                       {/* زر فتح نافذة المحرك المحلي المتقدم لتحليل الروتين بدقة */}
-                      <TouchableOpacity 
+                      <TouchableOpacity
                         onPress={() => setIsAnalyzerModalVisible(true)}
-                        className="bg-emerald-600 py-2 px-2.5 rounded-lg items-center flex-row justify-center gap-1.5 mt-1"
+                        className="mt-1 flex-row items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 py-2"
                       >
-                        <Ionicons name="shield-checkmark" size={14} color="white" />
-                        <Text className="text-white font-semibold text-xs">
-                          Open Advanced Local Precision Analyzer
+                        <Ionicons
+                          name="shield-checkmark"
+                          size={14}
+                          color="white"
+                        />
+                        <Text className="text-xs font-semibold text-white">
+                          {translateText(
+                            "Open Advanced Local Precision Analyzer ",
+                          )}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -251,20 +299,26 @@ const Onboarding = () => {
 
         {/* أزرار التنقل السفلية للشرائح */}
         {!isLastSlide && (
-          <View className="flex-row justify-between items-center px-4 py-2">
+          <View className="flex-row items-center justify-between px-4 py-2">
             {activeStep > 0 ? (
-              <TouchableOpacity onPress={handlePrev} className="py-2 px-3">
-                <Text className="text-gray-500 dark:text-gray-400 font-medium text-sm">Previous</Text>
+              <TouchableOpacity onPress={handlePrev} className="px-3 py-2">
+                <Text className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                  {translateText("Previous")}
+                </Text>
               </TouchableOpacity>
             ) : (
               <View />
             )}
-            <TouchableOpacity onPress={handleNext} className="bg-emerald-600 px-5 py-2.5 rounded-xl">
-              <Text className="text-white font-bold text-sm">Next</Text>
+            <TouchableOpacity
+              onPress={handleNext}
+              className="rounded-xl bg-emerald-600 px-5 py-2.5"
+            >
+              <Text className="text-sm font-bold text-white">
+                {translateText("Next")}
+              </Text>
             </TouchableOpacity>
           </View>
         )}
-
       </ScreenView>
 
       {/* نافذة المحرك المحلي المتقدم للأنشطة والدهون */}

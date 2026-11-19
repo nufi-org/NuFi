@@ -45,6 +45,9 @@ export const resolveLanguageCode = (languageCode?: string | null) => {
     : undefined;
 };
 
+// eslint-disable-next-line import/no-named-as-default-member -- Use the configured i18next singleton.
+export const translateText = (key: string): string => String(i18n.t(key));
+
 const savedLanguage = Storage.getItem("LANGUAGE_CODE");
 const deviceLanguage = Localization.getLocales()[0]?.languageCode;
 const initialLanguage =
@@ -55,6 +58,7 @@ const initialLanguage =
 I18nManager.allowRTL(true);
 I18nManager.forceRTL(initialLanguage === "ar");
 
+// eslint-disable-next-line import/no-named-as-default-member -- Configure the singleton used by react-i18next.
 i18n.use(initReactI18next).init({
   resources,
   lng: initialLanguage,
@@ -78,6 +82,7 @@ export const changeLanguage = async (languageCode: string) => {
   }
 
   I18nManager.forceRTL(supportedLanguage === "ar");
+  // eslint-disable-next-line import/no-named-as-default-member -- Change language on the configured singleton.
   await i18n.changeLanguage(supportedLanguage);
   Storage.setItem("LANGUAGE_CODE", supportedLanguage);
 };

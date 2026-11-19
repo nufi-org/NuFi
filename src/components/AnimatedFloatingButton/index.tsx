@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import { useEffect } from "react";
 import { Pressable, Text, View } from "react-native";
 import Animated, {
@@ -86,9 +87,11 @@ const AnimatedFloatingButton = ({
             borderRadius: 18,
           }}
         >
-          <Text className="text-black dark:text-white">Nutri</Text>
+          <Text className="text-black dark:text-white">
+            {translateText("Nutri")}
+          </Text>
           <Text className="font-semibold text-black dark:text-white">
-            Guide
+            {translateText("Guide ")}
           </Text>
         </View>
       </Pressable>

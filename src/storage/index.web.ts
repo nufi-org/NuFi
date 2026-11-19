@@ -59,7 +59,9 @@ const Storage = {
   clear: () => {
     Object.keys(memoryStore).forEach((k) => delete memoryStore[k]);
     if (typeof window !== "undefined" && window.localStorage) {
-      Object.values(STORAGE_KEYS).forEach((key) => localStorage.removeItem(key));
+      Object.values(STORAGE_KEYS).forEach((key) =>
+        localStorage.removeItem(key),
+      );
     }
   },
 };

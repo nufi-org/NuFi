@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import ScreenView from "@/src/components/ScreenView";
 import useFoodDetails from "@/src/query/hooks/useFoodDetails";
 import { Image } from "expo-image";
@@ -316,7 +317,7 @@ const FoodDetail = () => {
           <Rect x="0" y="0" width="100" height="100" fill="url(#grad)" />
         </Svg>
         <Text className="absolute -bottom-10 z-10 py-4 text-3xl font-extralight text-black dark:text-gray-100">
-          {foodDetails?.foodName} {`\n`}
+          {foodDetails?.foodName} {translateText(`\n`)}
         </Text>
       </View>
       <View
@@ -324,7 +325,7 @@ const FoodDetail = () => {
         style={{ borderTopLeftRadius: 24, borderTopRightRadius: 24 }}
       >
         <Text className="mb-2 text-lg font-semibold text-black dark:text-white">
-          Macro Nutrients
+          {translateText("Macro Nutrients ")}
         </Text>
         <Row>
           {infoCardData[0].map((card, index) => (
@@ -348,18 +349,18 @@ const FoodDetail = () => {
         </Row>
 
         <Text className="my-2 text-lg font-semibold text-black dark:text-white">
-          Detail
+          {translateText("Detail ")}
         </Text>
 
         <View className="flex flex-col gap-2 rounded-lg bg-gray-100 p-4 dark:bg-gray-800">
           <Text className="text-sm text-gray-800 dark:text-gray-400">
-            {foodDetails?.category_description} {`\n`}
+            {foodDetails?.category_description} {translateText(`\n`)}
             {foodDetails?.main_food_description}
           </Text>
         </View>
 
         <Text className="my-2 text-lg font-semibold text-black dark:text-white">
-          Others
+          {translateText("Others ")}
         </Text>
         <View className="mb-4 flex flex-col gap-2">
           {infoCardData.slice(1).map((row, index_row) => (

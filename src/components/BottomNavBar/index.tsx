@@ -8,7 +8,7 @@ import {
   Paint,
 } from "@shopify/react-native-skia";
 import { useEffect, useMemo } from "react";
-import { Text, View, Pressable } from "react-native";
+import { View, Pressable } from "react-native";
 import {
   useSharedValue,
   withRepeat,
@@ -22,7 +22,7 @@ const BottomNavBarButton = ({ active }: { active?: boolean }) => {
 
   useEffect(() => {
     yValue.value = withRepeat(withSequence(withTiming(40), withTiming(10)), -1);
-  }, []);
+  }, [yValue]);
 
   const layer = useMemo(() => {
     return (

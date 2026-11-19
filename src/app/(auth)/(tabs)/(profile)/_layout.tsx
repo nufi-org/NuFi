@@ -6,29 +6,29 @@ const ProfileStackLayout = () => {
 
   return (
     <Stack>
-      <Stack.Screen 
-        name="index" 
-        options={{ 
-          title: t("profile.HEADER_TITLE")
-        }} 
+      <Stack.Screen
+        name="index"
+        options={{
+          title: t("profile.HEADER_TITLE"),
+        }}
       />
-      <Stack.Screen 
-        name="language" 
-        options={{ 
-          title: t("profile.LANGUAGE")
-        }} 
+      <Stack.Screen
+        name="language"
+        options={{
+          title: t("profile.LANGUAGE"),
+        }}
       />
-      <Stack.Screen 
+      <Stack.Screen
         name="update"
-        options={{ 
-          title: t("updateUser.HEADER_TITLE")
-        }} 
+        options={{
+          title: t("updateUser.HEADER_TITLE"),
+        }}
       />
-      <Stack.Screen 
+      <Stack.Screen
         name="weight"
-        options={{ 
-          title: t("weightHistory.TITLE")
-        }} 
+        options={{
+          title: t("weightHistory.TITLE"),
+        }}
       />
     </Stack>
   );

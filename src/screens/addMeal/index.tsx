@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -33,7 +34,6 @@ const AddMeals = () => {
     endDate: string;
   }>();
 
-  const [selectedFood, setSelectedFood] = useState<FoodType | null>(null);
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [selectedFoods, setSelectedFoods] = useState<FoodType[]>([]);
   const [selectedDate, setSelectedDate] = useState(() =>
@@ -125,7 +125,9 @@ const AddMeals = () => {
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }} className="flex-col gap-2 p-4">
         <Text className="text-black-400 text-xl font-semibold dark:text-gray-100">
-          {t("home.addMeal.HEADER_TITLE")} /{" "}
+          {t("home.addMeal.HEADER_TITLE")}
+          {translateText(" /")}
+          {translateText(" ")}
           {t(`Meals.${mealTime.toUpperCase()}`)}
         </Text>
 

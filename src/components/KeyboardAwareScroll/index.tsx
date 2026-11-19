@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { Keyboard, PanResponder, View, findNodeHandle } from "react-native";
+import React, { useEffect } from "react";
+import { Keyboard, PanResponder, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useDerivedValue,
@@ -45,7 +45,7 @@ const KeyboardAwareScroll = ({ children }: KeyboardAwareScrollProps) => {
       keyboardDidHideListener.remove();
       keyboardDidShowListener.remove();
     };
-  }, []);
+  }, [keyboardHeight]);
 
   const panResponder = PanResponder.create({
     onStartShouldSetPanResponder: (event, gestureState) => true,

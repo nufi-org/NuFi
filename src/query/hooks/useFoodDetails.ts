@@ -5,7 +5,7 @@ type measurementsType = {
   type: string;
   unit: number;
   description: string;
-}
+};
 export interface FoodDetailsType {
   alcohol: number;
   caffeine: number;

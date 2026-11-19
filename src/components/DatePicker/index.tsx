@@ -46,7 +46,6 @@ const DatePicker = ({
   onDateChange: (date: Date) => void;
 }) => {
   const languageCode = useSelectedLanguage();
-  const lastVibrationPoint = useSharedValue(0);
   const currentIndex = useSharedValue(0);
 
   const result: Date[] = useMemo(() => {

@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import useSummary from "@/src/query/hooks/useSummary";
 import { eachDayOfInterval, format } from "date-fns";
 import { Text, View } from "react-native";
@@ -44,7 +45,7 @@ const Bar = ({
       style={animatedHeight}
     >
       <Animated.Text className="text-center text-xs text-black dark:text-black">
-        {percentage > 20 ? `${percentage}% ${"\n"}` : ""}
+        {percentage > 20 ? translateText(`${percentage}% ${"\n"}`) : ""}
         {label}
       </Animated.Text>
     </Animated.View>

@@ -1,5 +1,4 @@
 import useMeals from "@/src/query/hooks/useMeals";
-import { addDays, format } from "date-fns";
 import LottieView from "lottie-react-native";
 import { useEffect } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
@@ -15,7 +14,6 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useLocalSearchParams } from "expo-router";
-import useAIRecommendation from "@/src/query/hooks/useAIRecommendation";
 import AiRecommendationView from "@/src/components/AIRecommendation";
 import { useTranslation } from "react-i18next";
 
@@ -90,10 +88,6 @@ const AiRecommendation = () => {
 
   const params = useLocalSearchParams<{ startDate: string; endDate: string }>();
 
-  const { recommendation } = useAIRecommendation({
-    date: params.startDate!,
-  });
-
   const { meals } = useMeals({
     startDate: params.startDate!,
     endDate: params.endDate!,
@@ -123,11 +117,15 @@ const AiRecommendation = () => {
   });
 
   useEffect(() => {
+    // Reanimated shared values are intentionally mutated in an effect.
+    // eslint-disable-next-line react-hooks/immutability
     scaleSV.value = withDelay(
       4000,
       withTiming(0, { duration: 300, easing: Easing.out(Easing.ease) }),
     );
 
+    // Reanimated shared values are intentionally mutated in an effect.
+    // eslint-disable-next-line react-hooks/immutability
     scaleUpSV.value = withDelay(
       5000,
       withTiming(1, { duration: 300, easing: Easing.out(Easing.ease) }),

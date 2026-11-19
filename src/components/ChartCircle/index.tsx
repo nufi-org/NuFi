@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import { useColorScheme } from "nativewind";
 import { Text, TextInput, View } from "react-native";
 import Animated, {
@@ -62,7 +63,7 @@ const ChartCircle = ({ calorie, total }: ChartCircleProps) => {
       />
 
       <Text className="absolute top-20 text-sm font-bold text-black dark:text-white">
-        kCal
+        {translateText("kCal ")}
       </Text>
       <Svg height="100%" width="100%" viewBox="0 0 100 100">
         <Circle

@@ -1,5 +1,6 @@
+import { translateText } from "@/src/i18n";
 import useDailyTips from "@/src/query/hooks/useDailyTips";
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { FlatList, Text, View, useWindowDimensions } from "react-native";
 import Animated, {
   Extrapolation,
@@ -111,7 +112,7 @@ const DailyTips = () => {
   // }, [pageIndexSv.value, tips]);
 
   if (isLoading) {
-    return <Text>Loading...</Text>;
+    return <Text>{translateText("Loading...")}</Text>;
   }
 
   return (

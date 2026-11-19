@@ -13,4 +13,4 @@ export const SkeletonItem = () => {
       />
     </Animated.View>
   );
-}; 
+};

@@ -1,5 +1,5 @@
 const config = {
-  name: "EatInsight",
+  name: "NuFi",
   slug: "nutrition-mobile",
   owner: "omarpixel",
   version: "1.0.0",
@@ -16,9 +16,6 @@ const config = {
     supportsTablet: false,
     bundleIdentifier: "com.nutrition.mobile",
     deploymentTarget: "16.4",
-    infoPlist: {
-      NSAppTransportSecurity: { NSAllowsArbitraryLoads: true },
-    },
   },
   android: {
     package: "com.nutrition.mobile",

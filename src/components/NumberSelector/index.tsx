@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import { Ionicons } from "@expo/vector-icons";
 import { clamp } from "lodash";
 import { Alert, Pressable, Text, View } from "react-native";
@@ -57,7 +58,9 @@ const NumberSelector = () => {
         </Pressable>
         <View className="flex-1 items-center justify-center">
           <Text className="text-2xl font-bold color-slate-900 dark:color-slate-100">
-            {currentValue} <Text className="text-base">kg</Text>
+            {currentValue}
+            {translateText(" ")}
+            <Text className="text-base">{translateText("kg")}</Text>
           </Text>
         </View>
         <Pressable

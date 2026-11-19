@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import useMe from "@/src/query/hooks/useMe";
 import useMeals from "@/src/query/hooks/useMeals";
 import { Ionicons } from "@expo/vector-icons";
@@ -14,26 +15,33 @@ import { useTranslation } from "react-i18next";
 const MAX_RECORDS_TO_SHOW = 3;
 
 // Header component for each meal section showing title, calories and add button
-const MealHeader = ({ title, calories, mealTime, startDate, endDate }: MealsProps) => {
+const MealHeader = ({
+  title,
+  calories,
+  mealTime,
+  startDate,
+  endDate,
+}: MealsProps) => {
   const { colorScheme } = useColorScheme();
   const { t } = useTranslation();
 
   const handleAddMeal = () => {
     router.push({
       pathname: `/addMeal`,
-      params: { mealTime, startDate, endDate }
+      params: { mealTime, startDate, endDate },
     });
   };
 
   return (
     <View className="flex flex-row items-center justify-between rounded-lg bg-gray-100 px-2 dark:bg-gray-700">
       <Text className="text-black-400 py-2 text-lg font-semibold dark:text-gray-100">
-        {title}{" "}
+        {title}
+        {translateText(" ")}
         <Text className="text-sm text-gray-400 dark:text-gray-300">
           {Math.round(calories)} {t("General.CAL")}
         </Text>
       </Text>
-      
+
       <IconButton
         icon={
           <Ionicons
@@ -51,7 +59,7 @@ const MealHeader = ({ title, calories, mealTime, startDate, endDate }: MealsProp
 // Individual meal item showing food details
 type MealItemProps = {
   title: string;
-  calories: number; 
+  calories: number;
   image: string;
   description: string;
   onPress: () => void;
@@ -141,7 +149,7 @@ const MealSection = ({
   endDate,
 }: MealSectionProps) => {
   const { t } = useTranslation();
-  
+
   const mealIcons = {
     breakfast: t("Meals.BREAKFAST"),
     lunch: t("Meals.LUNCH"),
@@ -166,13 +174,13 @@ const MealSection = ({
         startDate={startDate}
         endDate={endDate}
       />
-      
+
       {mealData.length === 0 ? (
         <NoRecords />
       ) : (
         sortedMeals.map((meal) => (
           <MealItem
-            key={meal.id + Math.random()}
+            key={meal.id}
             title={meal.foodName}
             calories={meal.energy}
             image={meal.lowResImage}
@@ -206,8 +214,8 @@ const Meals = ({
   const totalCalories = me.nutritionalNeed?.calories || 0;
   const energyNeedPerMeal = {
     breakfast: totalCalories * 0.3, // 30% of daily calories
-    lunch: totalCalories * 0.4,     // 40% of daily calories
-    dinner: totalCalories * 0.3,    // 30% of daily calories
+    lunch: totalCalories * 0.4, // 40% of daily calories
+    dinner: totalCalories * 0.3, // 30% of daily calories
   };
 
   const mealTypes = ["breakfast", "lunch", "dinner"] as const;

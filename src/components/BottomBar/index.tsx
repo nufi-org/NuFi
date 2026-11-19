@@ -11,12 +11,7 @@ import {
   TransformationFilledIcon,
 } from "@/src/assets/icons";
 import { useColorScheme } from "nativewind";
-import {
-  Image,
-  Pressable,
-  Text,
-  View,
-} from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 
 type BottomTabBarProps = {
   state: {

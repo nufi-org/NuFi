@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, Text, View } from "react-native";
 
@@ -20,7 +21,7 @@ const HomeMealInput = () => {
           <View className="flex-1 flex-row items-center justify-start">
             <Ionicons name="beer-outline" size={22} color="darkblue" />
             <Text className="text-l px-2 font-medium color-gray-500">
-              Breakfast
+              {translateText("Breakfast ")}
             </Text>
           </View>
           <Ionicons name="add-outline" size={18} color="black" />
@@ -30,7 +31,7 @@ const HomeMealInput = () => {
           <View className="flex-1 flex-row items-center justify-start">
             <Ionicons name="fast-food-outline" size={22} color="darkgreen" />
             <Text className="text-l px-2 font-medium color-gray-500">
-              Lunch
+              {translateText("Lunch ")}
             </Text>
           </View>
           <Ionicons name="add-outline" size={18} color="black" />
@@ -40,7 +41,7 @@ const HomeMealInput = () => {
           <View className="flex-1 flex-row items-center justify-start">
             <Ionicons name="pizza-outline" size={22} color="darkred" />
             <Text className="text-l px-2 font-medium color-gray-500">
-              Dinner
+              {translateText("Dinner ")}
             </Text>
           </View>
           <Ionicons name="add-outline" size={18} color="black" />

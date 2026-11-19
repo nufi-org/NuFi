@@ -24,7 +24,11 @@ const TransformationStack = () => {
           headerRight: () => (
             <Pressable
               className="flex-row items-center gap-2"
-              onPress={() => router.push("/(auth)/(tabs)/(transformation)/transformationMethod")}
+              onPress={() =>
+                router.push(
+                  "/(auth)/(tabs)/(transformation)/transformationMethod",
+                )
+              }
             >
               <Ionicons
                 name="add-circle-outline"

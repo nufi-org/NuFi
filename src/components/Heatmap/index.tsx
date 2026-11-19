@@ -14,8 +14,6 @@ import Animated, {
 } from "react-native-reanimated";
 import { getWeeksOfMonth } from "./utils";
 import useSummary from "@/src/query/hooks/useSummary";
-import useMe from "@/src/query/hooks/useMe";
-import { clamp } from "lodash";
 import { getDateLocale } from "@/src/i18n/dateLocale";
 import { useSelectedLanguage } from "@/src/i18n";
 
@@ -80,7 +78,7 @@ const Square = ({
 
         {/* Combined Macros Progress Bar */}
         <View className="bg-blue border-1 h-2 w-10 overflow-hidden rounded-full border border-gray-400 dark:border-gray-600">
-          <View className="flex-row h-full">
+          <View className="h-full flex-row">
             {/* Carbs */}
             <View
               className="h-full bg-green-600 dark:bg-green-400"
@@ -104,7 +102,6 @@ const Square = ({
             />
           </View>
         </View>
-
       </Pressable>
     </View>
   );
@@ -131,12 +128,10 @@ const Heatmap = ({ year, month, onPressDate }: HeatmapProps) => {
   const firstDay = formatDate(startOfMonth(selectedMonth), "yyyy-MM-dd");
   const lastDay = formatDate(endOfMonth(selectedMonth), "yyyy-MM-dd");
 
-  const { summary, isLoading } = useSummary({
+  const { summary } = useSummary({
     startDate: firstDay,
     endDate: lastDay,
   });
-
-  const { me } = useMe();
 
   const animatedStyle = useAnimatedStyle(() => {
     return {
@@ -160,11 +155,13 @@ const Heatmap = ({ year, month, onPressDate }: HeatmapProps) => {
             const dateKey = formatDate(day, "yyyy-MM-dd");
             const dayData = summary?.[dateKey];
 
-            const macros = dayData ? {
-              fat: dayData.percentageFat,
-              protein: dayData.percentageProtein,
-              carbohydrate: dayData.percentageCarbohydrate,
-            } : undefined;
+            const macros = dayData
+              ? {
+                  fat: dayData.percentageFat,
+                  protein: dayData.percentageProtein,
+                  carbohydrate: dayData.percentageCarbohydrate,
+                }
+              : undefined;
 
             return (
               <Square

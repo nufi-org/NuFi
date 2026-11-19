@@ -33,7 +33,6 @@ import ProfileIcon from "@/src/assets/icons/profile.png";
 import ProfileFilledIcon from "@/src/assets/icons/profile-filled.png";
 
 import AddFoodIcon from "@/src/assets/icons/add-food.png";
-import AddFoodFilledIcon from "@/src/assets/icons/add-food-filled.png";
 
 import TransformationIcon from "@/src/assets/icons/transformation.png";
 import TransformationFilledIcon from "@/src/assets/icons/transformation-filled.png";

@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import useAddWater from "@/src/query/hooks/useAddWater";
 import { router } from "expo-router";
 import LottieView from "lottie-react-native";
@@ -21,7 +22,7 @@ const AnimatedText = Animated.createAnimatedComponent(TextInput);
 
 const AddWater = () => {
   "use no memo";
-  const { data: addWaterData, error: addWaterError, mutate } = useAddWater();
+  const { mutate } = useAddWater();
 
   const glassRatio = useSharedValue(0);
   const glassHeight = useSharedValue(0);
@@ -91,18 +92,20 @@ const AddWater = () => {
               animatedProps={AmountTextProp}
             />
             <Text className="text-center text-sm font-semibold text-white dark:text-white">
-              Add
+              {translateText("Add ")}
             </Text>
           </Pressable>
         </Animated.View>
         <Pressable
           onPress={() => {
+            // Reanimated shared values are intentionally mutated in event handlers.
+            // eslint-disable-next-line react-hooks/immutability
             glassRatio.value = 1;
           }}
           className="h-20 w-24 flex-col items-center justify-center rounded-2xl border-2 border-white bg-lime-500 active:bg-lime-400 dark:border-black"
         >
           <Text className="text-center text-xl font-semibold text-white dark:text-white">
-            Full
+            {translateText("Full ")}
           </Text>
         </Pressable>
       </View>

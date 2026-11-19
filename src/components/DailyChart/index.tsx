@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import useSummary from "@/src/query/hooks/useSummary";
 import { format } from "date-fns";
 import { View, Text } from "react-native";
@@ -63,7 +64,8 @@ const DailyChart = ({
                 {t("General.FAT")}
               </Text>
               <Text className="text-lg font-semibold text-gray-600 dark:text-gray-300">
-                {dayData.fat.toFixed(1)} g
+                {dayData.fat.toFixed(1)}
+                {translateText(" g ")}
               </Text>
             </View>
             <View className="items-center">
@@ -71,7 +73,8 @@ const DailyChart = ({
                 {t("General.CARBS")}
               </Text>
               <Text className="text-lg font-semibold text-gray-600 dark:text-gray-300">
-                {dayData.carbohydrate.toFixed(1)} g
+                {dayData.carbohydrate.toFixed(1)}
+                {translateText(" g ")}
               </Text>
             </View>
             <View className="items-center">
@@ -79,7 +82,8 @@ const DailyChart = ({
                 {t("General.PROTEIN")}
               </Text>
               <Text className="text-lg font-semibold text-gray-600 dark:text-gray-300">
-                {dayData.protein.toFixed(1)} g
+                {dayData.protein.toFixed(1)}
+                {translateText(" g ")}
               </Text>
             </View>
           </View>
@@ -109,13 +113,16 @@ const DailyChart = ({
 
           <View className="flex-row items-center justify-between rounded-lg border border-gray-200 p-4 dark:border-gray-700">
             <Text className="text-sm text-gray-500 dark:text-gray-400">
-              {dayData.percentageFat}%
+              {dayData.percentageFat}
+              {translateText("% ")}
             </Text>
             <Text className="text-sm text-gray-500 dark:text-gray-400">
-              {dayData.percentageCarbohydrate}%
+              {dayData.percentageCarbohydrate}
+              {translateText("% ")}
             </Text>
             <Text className="text-sm text-gray-500 dark:text-gray-400">
-              {dayData.percentageProtein}%
+              {dayData.percentageProtein}
+              {translateText("% ")}
             </Text>
           </View>
         </Animated.View>

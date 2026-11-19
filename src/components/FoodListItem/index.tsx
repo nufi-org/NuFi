@@ -1,8 +1,8 @@
+import { translateText } from "@/src/i18n";
 import { Datum } from "@/src/query/hooks/useFoodSearch";
 import { router } from "expo-router";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, View, Image as RNImage } from "react-native";
 import Image from "../Image";
-import { Image as RNImage } from "react-native";
 
 import EnergyIcon from "@/src/assets/icons/energy.png";
 import CarbsIcon from "@/src/assets/icons/carb.png";
@@ -47,11 +47,11 @@ const FoodListItem = ({ food }: { food: Datum }) => {
               tintColor={IconColors.energy}
             />
             <Text className="text-xs color-black dark:color-white">
-              Cal:
+              {translateText("Cal: ")}
               <Text className="text-xs font-semibold color-black dark:color-white">
                 {food.energy}
               </Text>
-              cal
+              {translateText("cal ")}
             </Text>
           </View>
 
@@ -62,11 +62,11 @@ const FoodListItem = ({ food }: { food: Datum }) => {
               tintColor={IconColors.protein}
             />
             <Text className="text-xs color-black dark:color-white">
-              Protein:
+              {translateText("Protein: ")}
               <Text className="text-xs font-semibold color-black dark:color-white">
                 {food.protein}
               </Text>
-              g
+              {translateText("g ")}
             </Text>
           </View>
 
@@ -77,11 +77,11 @@ const FoodListItem = ({ food }: { food: Datum }) => {
               tintColor={IconColors.carbohydrate}
             />
             <Text className="text-xs color-black dark:color-white">
-              Carbs:
+              {translateText("Carbs: ")}
               <Text className="text-xs font-semibold color-black dark:color-white">
                 {food.carbohydrate}
               </Text>
-              g
+              {translateText("g ")}
             </Text>
           </View>
 
@@ -92,11 +92,11 @@ const FoodListItem = ({ food }: { food: Datum }) => {
               tintColor={IconColors.fat}
             />
             <Text className="text-xs color-black dark:color-white">
-              Fat:
+              {translateText("Fat: ")}
               <Text className="text-xs font-semibold color-black dark:color-white">
                 {food.fat}
               </Text>
-              g
+              {translateText("g ")}
             </Text>
           </View>
         </View>

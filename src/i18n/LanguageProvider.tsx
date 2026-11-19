@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from "react";
 import * as Localization from "expo-localization";
 import Storage from "../storage";
-import i18n, { resolveLanguageCode } from "./index";
+import i18n, {
+  changeLanguage,
+  resolveLanguageCode,
+  useSelectedLanguage,
+} from "./index";
 import { I18nextProvider } from "react-i18next";
 import { View } from "react-native";
-import { useSelectedLanguage } from "./index";
 
 interface LanguageProviderProps {
   children: React.ReactNode;
@@ -12,7 +15,9 @@ interface LanguageProviderProps {
 
 function LanguageDirection({ children }: LanguageProviderProps) {
   const selectedLanguage = useSelectedLanguage();
-  const direction = selectedLanguage.toLowerCase().startsWith("ar") ? "rtl" : "ltr";
+  const direction = selectedLanguage.toLowerCase().startsWith("ar")
+    ? "rtl"
+    : "ltr";
 
   return <View style={{ flex: 1, direction }}>{children}</View>;
 }
@@ -30,12 +35,12 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
           resolveLanguageCode(systemLanguage[0]?.languageCode) ??
           "en";
 
-        await i18n.changeLanguage(languageToUse);
+        await changeLanguage(languageToUse);
 
         setIsInitialized(true);
       } catch (error) {
         console.error("Error initializing language:", error);
-        await i18n.changeLanguage("en");
+        await changeLanguage("en");
         setIsInitialized(true);
       }
     };

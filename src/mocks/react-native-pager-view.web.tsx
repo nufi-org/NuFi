@@ -1,5 +1,6 @@
-import React, { Children } from 'react';
-import { View, StyleSheet, TouchableOpacity, Text } from 'react-native';
+import { translateText } from "@/src/i18n";
+import React, { Children } from "react";
+import { View, StyleSheet, TouchableOpacity, Text } from "react-native";
 
 export default class PagerView extends React.Component<any, any> {
   constructor(props: any) {
@@ -47,12 +48,15 @@ export default class PagerView extends React.Component<any, any> {
 
         {/* أزرار تنقل سفلية مخصصة للويب لتسهيل التجربة بالماوس */}
         <View style={styles.webNavFooter}>
-          <TouchableOpacity 
-            style={[styles.navButton, currentPage === 0 && styles.disabledButton]} 
+          <TouchableOpacity
+            style={[
+              styles.navButton,
+              currentPage === 0 && styles.disabledButton,
+            ]}
             onPress={goToPrev}
             disabled={currentPage === 0}
           >
-            <Text style={styles.navButtonText}>السابق</Text>
+            <Text style={styles.navButtonText}>{translateText("السابق")}</Text>
           </TouchableOpacity>
 
           {/* مؤشرات الصفحات (Dots) */}
@@ -63,18 +67,21 @@ export default class PagerView extends React.Component<any, any> {
                 onPress={() => this.setPage(index)}
                 style={[
                   styles.dot,
-                  currentPage === index ? styles.activeDot : styles.inactiveDot
+                  currentPage === index ? styles.activeDot : styles.inactiveDot,
                 ]}
               />
             ))}
           </View>
 
-          <TouchableOpacity 
-            style={[styles.navButton, currentPage === totalPages - 1 && styles.disabledButton]} 
+          <TouchableOpacity
+            style={[
+              styles.navButton,
+              currentPage === totalPages - 1 && styles.disabledButton,
+            ]}
             onPress={goToNext}
             disabled={currentPage === totalPages - 1}
           >
-            <Text style={styles.navButtonText}>التالي</Text>
+            <Text style={styles.navButtonText}>{translateText("التالي")}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -85,43 +92,43 @@ export default class PagerView extends React.Component<any, any> {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    position: 'relative',
+    position: "relative",
   },
   pageContainer: {
     flex: 1,
     paddingBottom: 60, // مساحة لشريط التنقل السفلي
   },
   webNavFooter: {
-    position: 'absolute',
+    position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
     height: 60,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingHorizontal: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    backgroundColor: "rgba(255, 255, 255, 0.9)",
     borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
+    borderTopColor: "#e2e8f0",
   },
   navButton: {
     paddingVertical: 8,
     paddingHorizontal: 16,
-    backgroundColor: '#2563eb',
+    backgroundColor: "#2563eb",
     borderRadius: 8,
   },
   disabledButton: {
-    backgroundColor: '#cbd5e1',
+    backgroundColor: "#cbd5e1",
   },
   navButtonText: {
-    color: '#ffffff',
-    fontWeight: '600',
+    color: "#ffffff",
+    fontWeight: "600",
     fontSize: 14,
   },
   dotsContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
   },
   dot: {
@@ -131,10 +138,10 @@ const styles = StyleSheet.create({
     marginHorizontal: 3,
   },
   activeDot: {
-    backgroundColor: '#2563eb',
+    backgroundColor: "#2563eb",
     width: 20,
   },
   inactiveDot: {
-    backgroundColor: '#cbd5e1',
+    backgroundColor: "#cbd5e1",
   },
 });

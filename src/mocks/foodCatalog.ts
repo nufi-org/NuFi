@@ -121,17 +121,7 @@ export const FOOD_CATALOG: LocalFoodDetails[] = [
     4,
   ),
   createFood("local-egg", "Egg, boiled", 155, 12.6, 1.1, 10.6, 0, "Protein", 5),
-  createFood(
-    "local-oats",
-    "Oats, cooked",
-    71,
-    2.5,
-    12,
-    1.5,
-    1.7,
-    "Grain",
-    6,
-  ),
+  createFood("local-oats", "Oats, cooked", 71, 2.5, 12, 1.5, 1.7, "Grain", 6),
 ];
 
 export const findFood = (id: string) =>

@@ -10,4 +10,4 @@ export const MEAL_TIMES: Record<MealTime, { title: string }> = {
   dinner: {
     title: "Dinner 🍲",
   },
-}; 
+};

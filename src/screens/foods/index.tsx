@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import EmptyLottieGreen from "@/src/assets/animations/empty-green.json";
 import FoodListItem from "@/src/components/FoodListItem";
 import ScreenView from "@/src/components/ScreenView";
@@ -8,27 +9,27 @@ import { useScrollToTop } from "@react-navigation/native";
 import { FlashList } from "@shopify/flash-list";
 import { useLocalSearchParams } from "expo-router";
 import LottieView from "lottie-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Text, View } from "react-native";
 
 const FoodsScreen = () => {
   const flashListRef = useRef(null);
-  const [searchTerm, setSearchTerm] = useState("");
-
   const { resultsFromCamera } = useLocalSearchParams();
+  const [searchTerm, setSearchTerm] = useState(() =>
+    resultsFromCamera ? translateText("Foods detected from camera") : "",
+  );
 
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
 
   const { results, isLoading, fetchNextPage, hasNextPage, isError } =
-    useFoodSearch({ searchTerm: debouncedSearchTerm, initialData: resultsFromCamera ? JSON.parse(resultsFromCamera as string) : undefined });
+    useFoodSearch({
+      searchTerm: debouncedSearchTerm,
+      initialData: resultsFromCamera
+        ? JSON.parse(resultsFromCamera as string)
+        : undefined,
+    });
 
   useScrollToTop(flashListRef);
-
-  useEffect(() => {
-    if (resultsFromCamera) {
-      setSearchTerm("Foods detected from camera");
-    }
-  }, [resultsFromCamera]);
 
   return (
     <ScreenView>
@@ -55,10 +56,10 @@ const FoodsScreen = () => {
               />
               <Text className="text-lg font-semibold text-gray-500 dark:text-gray-400">
                 {isError
-                  ? "An error occurred while fetching data."
+                  ? translateText("An error occurred while fetching data.")
                   : isLoading
-                    ? "Loading..."
-                    : "No results found."}
+                    ? translateText("Loading...")
+                    : translateText("No results found.")}
               </Text>
             </View>
           );

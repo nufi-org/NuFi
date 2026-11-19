@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import AnimatedFloatingButton from "@/src/components/AnimatedFloatingButton";
 import ScreenView from "@/src/components/ScreenView";
 import useMeals from "@/src/query/hooks/useMeals";
@@ -81,7 +82,11 @@ const MealSection = ({
             color={colorScheme === "dark" ? "white" : "black"}
           />
           <Text className="text-xl font-semibold dark:text-white">
-            {999} <Text className="text-xs dark:text-white">KCal / 1000</Text>
+            {999}
+            {translateText(" ")}
+            <Text className="text-xs dark:text-white">
+              {translateText("KCal / 1000")}
+            </Text>
           </Text>
         </View>
 

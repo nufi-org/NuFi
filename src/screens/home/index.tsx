@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import ActivityOverview from "@/src/components/ActivityOverview";
 import DailyTips from "@/src/components/DailyTips";
 import DatePickerSlider from "@/src/components/DatePickerSlider";
@@ -7,7 +8,7 @@ import Overview from "@/src/components/Overview";
 import ScreenView from "@/src/components/ScreenView";
 import WaterOverview from "@/src/components/WaterOverview";
 import { format } from "date-fns";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -22,30 +23,28 @@ const Home = () => {
     endDate: format(today, "yyyy-MM-dd"),
   });
 
-  // حالات البيانات المحلية المسترجعة من Storage
-  const [localTdee, setLocalTdee] = useState<number>(2200);
-  const [localBmr, setLocalBmr] = useState<number>(1650);
-  const [targetGoal, setTargetGoal] = useState<string>("maintain");
-  const [bodyFat, setBodyFat] = useState<string | null>(null);
-
-  // تحميل البيانات محلياً عند فتح الشاشة
-  useEffect(() => {
+  const [{ localTdee, localBmr, targetGoal, bodyFat }] = useState(() => {
     const storedTdee = Storage.getItem("LOCAL_TDEE");
     const storedBmr = Storage.getItem("LOCAL_BMR");
     const storedGoal = Storage.getItem("USER_TARGET_GOAL");
     const storedBodyFat = Storage.getItem("USER_BODY_FAT");
 
+    let localTdee = 2200;
     if (storedTdee) {
       const base = parseInt(storedTdee);
       let calculatedTarget = base;
       if (storedGoal === "bulk") calculatedTarget = base + 300;
       if (storedGoal === "cut") calculatedTarget = base - 400;
-      setLocalTdee(calculatedTarget);
+      localTdee = calculatedTarget;
     }
-    if (storedBmr) setLocalBmr(parseInt(storedBmr));
-    if (storedGoal) setTargetGoal(storedGoal);
-    if (storedBodyFat) setBodyFat(storedBodyFat);
-  }, []);
+
+    return {
+      localTdee,
+      localBmr: storedBmr ? parseInt(storedBmr) : 1650,
+      targetGoal: storedGoal ?? "maintain",
+      bodyFat: storedBodyFat ?? null,
+    };
+  });
 
   const handleDateChange = (date: Date) => {
     const selectedDay = format(date, "yyyy-MM-dd");
@@ -67,20 +66,29 @@ const Home = () => {
             <View className="mb-1 flex-row items-center gap-1.5">
               <Ionicons name="shield-checkmark" size={14} color="#D1FAE5" />
               <Text className="text-[11px] font-medium text-emerald-100">
-                Local-First Target ({targetGoal.toUpperCase()})
+                {translateText("Local-First Target (")}
+                {targetGoal.toUpperCase()}
+                {translateText(") ")}
               </Text>
             </View>
             <Text className="text-2xl font-extrabold text-white">
-              {localTdee}{" "}
-              <Text className="text-xs font-normal">kcal / day</Text>
+              {localTdee}
+              {translateText(" ")}
+              <Text className="text-xs font-normal">
+                {translateText("kcal / day")}
+              </Text>
             </Text>
           </View>
           <View className="items-end rounded-xl bg-emerald-700/60 px-3 py-2">
             <Text className="text-[10px] text-emerald-200">
-              BMR: {localBmr} kcal
+              {translateText("BMR: ")}
+              {localBmr}
+              {translateText(" kcal ")}
             </Text>
             <Text className="mt-0.5 text-[10px] text-emerald-200">
-              {bodyFat ? `Body Fat: ${bodyFat}%` : "100% Secure"}
+              {bodyFat
+                ? translateText(`Body Fat: ${bodyFat}%`)
+                : translateText("100% Secure")}
             </Text>
           </View>
         </View>

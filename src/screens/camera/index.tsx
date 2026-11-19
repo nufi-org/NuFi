@@ -1,5 +1,11 @@
+import { translateText } from "@/src/i18n";
 import { Ionicons } from "@expo/vector-icons";
-import { Camera, useCameraDevice, useCameraPermission, usePhotoOutput } from "react-native-vision-camera";
+import {
+  Camera,
+  useCameraDevice,
+  useCameraPermission,
+  usePhotoOutput,
+} from "react-native-vision-camera";
 import type { CameraRef } from "react-native-vision-camera";
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
@@ -25,7 +31,10 @@ const CameraScreen = () => {
     }
 
     try {
-      const photo = await photoOutput.capturePhotoToFile({ flashMode: "off" }, {});
+      const photo = await photoOutput.capturePhotoToFile(
+        { flashMode: "off" },
+        {},
+      );
       router.replace({
         pathname: "/photoUpload",
         params: { photo: photo.filePath },
@@ -51,7 +60,9 @@ const CameraScreen = () => {
       ) : (
         <View className="flex-1 items-center justify-center bg-gray-900">
           <Text className="text-white">
-            {hasPermission ? "Camera not available" : "Camera permission is required"}
+            {hasPermission
+              ? translateText("Camera not available")
+              : translateText("Camera permission is required")}
           </Text>
         </View>
       )}
@@ -75,7 +86,9 @@ const CameraScreen = () => {
         className="absolute bottom-20 z-20 mb-10 items-center justify-center rounded-2xl bg-lime-400 p-4 dark:bg-lime-500"
       >
         <Ionicons name="camera" size={24} color="black" />
-        <Text className="text-black dark:text-white">Take Picture</Text>
+        <Text className="text-black dark:text-white">
+          {translateText("Take Picture")}
+        </Text>
       </Pressable>
     </View>
   );

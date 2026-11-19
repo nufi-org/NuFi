@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import { Text, View, ScrollView } from "react-native";
 
 type TableProps = {
@@ -13,10 +14,10 @@ const Table = ({ items = [] }: TableProps) => {
     <View className="flex flex-col overflow-hidden rounded-lg">
       <View className="flex-row items-center justify-between border-b border-gray-300 bg-gray-200 p-4 dark:border-gray-800 dark:bg-gray-600">
         <Text className="text-md font-bold text-gray-500 dark:text-gray-400">
-          Nutrition
+          {translateText("Nutrition ")}
         </Text>
         <Text className="text-md font-bold text-gray-500 dark:text-gray-400">
-          Amount
+          {translateText("Amount ")}
         </Text>
       </View>
       <ScrollView
@@ -34,7 +35,7 @@ const Table = ({ items = [] }: TableProps) => {
               {item.name}
             </Text>
             <Text className="text-md text-gray-500 dark:text-gray-400">
-              {item.value} {item.unit || "mg"}
+              {item.value} {item.unit || translateText("mg")}
             </Text>
           </View>
         ))}

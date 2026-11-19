@@ -1,13 +1,22 @@
+import { translateText } from "@/src/i18n";
 import React, { useState } from "react";
-import { View, Text, TextInput, TouchableOpacity, Modal, ActivityIndicator, ScrollView } from "react-native";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  Modal,
+  ActivityIndicator,
+  ScrollView,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Storage from "@/src/storage";
 
 interface AIActivityAnalyzerModalProps {
   visible: boolean;
   onClose: () => void;
-  onApply: (resultData: { 
-    routineDescription: string; 
+  onApply: (resultData: {
+    routineDescription: string;
     calculatedMultiplier: number;
     targetGoal: string;
     bodyType: string;
@@ -30,9 +39,13 @@ export default function AIActivityAnalyzerModal({
   // اختيار الجنس مع وضعه كخيار أساسي دقيق
   const [gender, setGender] = useState<"male" | "female">("male");
   const [userDescription, setUserDescription] = useState("");
-  const [bodyType, setBodyType] = useState<"lean" | "muscular" | "average" | "high_fat">("average");
-  const [userGoal, setUserGoal] = useState<"maintain" | "bulk" | "cut">("maintain");
-  
+  const [bodyType, setBodyType] = useState<
+    "lean" | "muscular" | "average" | "high_fat"
+  >("average");
+  const [userGoal, setUserGoal] = useState<"maintain" | "bulk" | "cut">(
+    "maintain",
+  );
+
   // قياسات الخصر والرقبة (وللإناث نحتاج محيط الأوراك/الخصر السفلي حسب معادلة البحرية الأمريكية)
   const [waist, setWaist] = useState("");
   const [neck, setNeck] = useState("");
@@ -41,7 +54,9 @@ export default function AIActivityAnalyzerModal({
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<string | null>(null);
   const [finalMultiplier, setFinalMultiplier] = useState<number>(1.2);
-  const [calculatedBodyFat, setCalculatedBodyFat] = useState<number | null>(null);
+  const [calculatedBodyFat, setCalculatedBodyFat] = useState<number | null>(
+    null,
+  );
 
   const idealWeight = Math.round(22 * Math.pow(userHeight / 100, 2));
 
@@ -63,10 +78,20 @@ export default function AIActivityAnalyzerModal({
 
         if (gender === "male" && w > n) {
           // معادلة الرجال الدقيقة: 495 / (1.0324 - 0.19077(log10(waist - neck)) + 0.15456(log10(height))) - 450
-          bodyFat = 495 / (1.0324 - 0.19077 * Math.log10(w - n) + 0.15456 * Math.log10(userHeight)) - 450;
+          bodyFat =
+            495 /
+              (1.0324 -
+                0.19077 * Math.log10(w - n) +
+                0.15456 * Math.log10(userHeight)) -
+            450;
         } else if (gender === "female" && w + h > n) {
           // معادلة النساء الدقيقة (تأخذ في الاعتبار الخصر + الورك - الرقبة):
-          bodyFat = 495 / (1.29579 - 0.35004 * Math.log10(w + h - n) + 0.22100 * Math.log10(userHeight)) - 450;
+          bodyFat =
+            495 /
+              (1.29579 -
+                0.35004 * Math.log10(w + h - n) +
+                0.221 * Math.log10(userHeight)) -
+            450;
         }
 
         if (bodyFat && !isNaN(bodyFat)) {
@@ -76,15 +101,29 @@ export default function AIActivityAnalyzerModal({
       }
 
       // 2. حساب BMR باستخدام معادلة Mifflin-St Jeor مع الفارق الثابت بين الجنسين (+5 للذكور، -161 للإناث)
-      let bmr = (10 * userWeight) + (6.25 * userHeight) - (5 * userAge);
+      let bmr = 10 * userWeight + 6.25 * userHeight - 5 * userAge;
       bmr = gender === "male" ? bmr + 5 : bmr - 161;
 
       // 3. تحليل الروتين والنشاط
       let multiplier = 1.2;
       let activityLabel = "Sedentary (Little or no exercise)";
 
-      const hasGymOrCalisthenics = text.includes("gym") || text.includes("calisthenics") || text.includes("weight") || text.includes("تمرين") || text.includes("حديد") || text.includes("كالستنيكس") || text.includes("جيم");
-      const hasWalkingOrCommute = text.includes("walk") || text.includes("school") || text.includes("work") || text.includes("steps") || text.includes("مشي") || text.includes("مدرسة") || text.includes("عمل");
+      const hasGymOrCalisthenics =
+        text.includes("gym") ||
+        text.includes("calisthenics") ||
+        text.includes("weight") ||
+        text.includes("تمرين") ||
+        text.includes("حديد") ||
+        text.includes("كالستنيكس") ||
+        text.includes("جيم");
+      const hasWalkingOrCommute =
+        text.includes("walk") ||
+        text.includes("school") ||
+        text.includes("work") ||
+        text.includes("steps") ||
+        text.includes("مشي") ||
+        text.includes("مدرسة") ||
+        text.includes("عمل");
 
       if (hasGymOrCalisthenics && hasWalkingOrCommute) {
         multiplier = 1.55;
@@ -110,9 +149,9 @@ export default function AIActivityAnalyzerModal({
 
       setAnalysisResult(
         `Gender: ${gender === "male" ? "Male" : "Female"} | BMR: ${Math.round(bmr)} kcal\n` +
-        `TDEE: ${calculatedTDEE} kcal\n` +
-        (bodyFat ? `Estimated Body Fat (Navy): ${bodyFat}%\n` : "") +
-        `Activity: ${activityLabel}`
+          `TDEE: ${calculatedTDEE} kcal\n` +
+          (bodyFat ? `Estimated Body Fat (Navy): ${bodyFat}%\n` : "") +
+          `Activity: ${activityLabel}`,
       );
 
       // حفظ محلياً
@@ -128,16 +167,15 @@ export default function AIActivityAnalyzerModal({
   return (
     <Modal visible={visible} animationType="slide" transparent={true}>
       <View className="flex-1 justify-end bg-black/70">
-        <View className="bg-white dark:bg-gray-900 rounded-t-3xl p-5 max-h-[92%] gap-4 border-t border-gray-200 dark:border-gray-800">
-          
+        <View className="max-h-[92%] gap-4 rounded-t-3xl border-t border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
           {/* رأس النافذة */}
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center gap-2">
-              <View className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/60 items-center justify-center">
+              <View className="h-8 w-8 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950/60">
                 <Ionicons name="options" size={18} color="#10B981" />
               </View>
               <Text className="text-base font-bold dark:text-white">
-                Advanced Local Precision Engine
+                {translateText("Advanced Local Precision Engine ")}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} className="p-1">
@@ -146,11 +184,12 @@ export default function AIActivityAnalyzerModal({
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} className="gap-3.5">
-            
             {/* 0. اختيار الجنس (لفصل الفارق الرياضي والمعادلات بدقة) */}
             <View className="gap-1.5">
               <Text className="text-xs font-semibold dark:text-gray-200">
-                0. Select Gender (Applies precise physiological formulas)
+                {translateText(
+                  "0. Select Gender (Applies precise physiological formulas) ",
+                )}
               </Text>
               <View className="flex-row gap-2">
                 {[
@@ -160,13 +199,15 @@ export default function AIActivityAnalyzerModal({
                   <TouchableOpacity
                     key={item.key}
                     onPress={() => setGender(item.key as any)}
-                    className={`flex-1 py-2.5 rounded-xl border items-center ${
-                      gender === item.key 
-                        ? "bg-emerald-600 border-emerald-600" 
-                        : "bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700"
+                    className={`flex-1 items-center rounded-xl border py-2.5 ${
+                      gender === item.key
+                        ? "border-emerald-600 bg-emerald-600"
+                        : "border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800"
                     }`}
                   >
-                    <Text className={`text-xs font-bold ${gender === item.key ? "text-white" : "dark:text-gray-200"}`}>
+                    <Text
+                      className={`text-xs font-bold ${gender === item.key ? "text-white" : "dark:text-gray-200"}`}
+                    >
                       {item.label}
                     </Text>
                   </TouchableOpacity>
@@ -177,7 +218,9 @@ export default function AIActivityAnalyzerModal({
             {/* 1. تصنيف الجسم (مع منح الأولوية لرأي المستخدم) */}
             <View className="gap-1.5">
               <Text className="text-xs font-semibold dark:text-gray-200">
-                1. Body Classification (Your input overrides software estimations)
+                {translateText(
+                  "1. Body Classification (Your input overrides software estimations) ",
+                )}
               </Text>
               <View className="flex-row flex-wrap gap-2">
                 {[
@@ -189,13 +232,15 @@ export default function AIActivityAnalyzerModal({
                   <TouchableOpacity
                     key={item.key}
                     onPress={() => setBodyType(item.key as any)}
-                    className={`py-2 px-3 rounded-xl border ${
-                      bodyType === item.key 
-                        ? "bg-emerald-600 border-emerald-600 text-white" 
-                        : "bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700"
+                    className={`rounded-xl border px-3 py-2 ${
+                      bodyType === item.key
+                        ? "border-emerald-600 bg-emerald-600 text-white"
+                        : "border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800"
                     }`}
                   >
-                    <Text className={`text-xs font-medium ${bodyType === item.key ? "text-white" : "dark:text-gray-300"}`}>
+                    <Text
+                      className={`text-xs font-medium ${bodyType === item.key ? "text-white" : "dark:text-gray-300"}`}
+                    >
                       {item.label}
                     </Text>
                   </TouchableOpacity>
@@ -204,15 +249,19 @@ export default function AIActivityAnalyzerModal({
             </View>
 
             {/* 2. قياسات محيط الخصر، الرقبة (والأوراك للإناث) لدقة الدهون */}
-            <View className="gap-1.5 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-gray-200 dark:border-gray-700">
+            <View className="gap-1.5 rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800/40">
               <Text className="text-xs font-semibold dark:text-gray-200">
-                2. Body Fat Precision (Optional: Circumference in cm)
+                {translateText(
+                  "2. Body Fat Precision (Optional: Circumference in cm) ",
+                )}
               </Text>
-              <View className="flex-row gap-2 mt-1">
+              <View className="mt-1 flex-row gap-2">
                 <View className="flex-1">
-                  <Text className="text-[10px] text-gray-500 dark:text-gray-400 mb-1">Waist (الخصر)</Text>
+                  <Text className="mb-1 text-[10px] text-gray-500 dark:text-gray-400">
+                    {translateText("Waist (الخصر)")}
+                  </Text>
                   <TextInput
-                    className="border border-gray-300 dark:border-gray-700 rounded-lg p-2 dark:text-white bg-white dark:bg-gray-900 text-xs"
+                    className="rounded-lg border border-gray-300 bg-white p-2 text-xs dark:border-gray-700 dark:bg-gray-900 dark:text-white"
                     placeholder="e.g. 80"
                     placeholderTextColor="#9ca3af"
                     keyboardType="numeric"
@@ -221,9 +270,11 @@ export default function AIActivityAnalyzerModal({
                   />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[10px] text-gray-500 dark:text-gray-400 mb-1">Neck (الرقبة)</Text>
+                  <Text className="mb-1 text-[10px] text-gray-500 dark:text-gray-400">
+                    {translateText("Neck (الرقبة)")}
+                  </Text>
                   <TextInput
-                    className="border border-gray-300 dark:border-gray-700 rounded-lg p-2 dark:text-white bg-white dark:bg-gray-900 text-xs"
+                    className="rounded-lg border border-gray-300 bg-white p-2 text-xs dark:border-gray-700 dark:bg-gray-900 dark:text-white"
                     placeholder="e.g. 38"
                     placeholderTextColor="#9ca3af"
                     keyboardType="numeric"
@@ -233,9 +284,11 @@ export default function AIActivityAnalyzerModal({
                 </View>
                 {gender === "female" && (
                   <View className="flex-1">
-                    <Text className="text-[10px] text-gray-500 dark:text-gray-400 mb-1">Hip (الأوراك)</Text>
+                    <Text className="mb-1 text-[10px] text-gray-500 dark:text-gray-400">
+                      {translateText("Hip (الأوراك)")}
+                    </Text>
                     <TextInput
-                      className="border border-gray-300 dark:border-gray-700 rounded-lg p-2 dark:text-white bg-white dark:bg-gray-900 text-xs"
+                      className="rounded-lg border border-gray-300 bg-white p-2 text-xs dark:border-gray-700 dark:bg-gray-900 dark:text-white"
                       placeholder="e.g. 95"
                       placeholderTextColor="#9ca3af"
                       keyboardType="numeric"
@@ -250,10 +303,10 @@ export default function AIActivityAnalyzerModal({
             {/* 3. وصف الروتين */}
             <View className="gap-1.5">
               <Text className="text-xs font-semibold dark:text-gray-200">
-                3. Daily Routine & Workout Description
+                {translateText("3. Daily Routine & Workout Description ")}
               </Text>
               <TextInput
-                className="border border-gray-300 dark:border-gray-700 rounded-xl p-3 dark:text-white bg-gray-50 dark:bg-gray-800 text-xs h-18 text-top"
+                className="h-18 text-top rounded-xl border border-gray-300 bg-gray-50 p-3 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                 placeholder="e.g. Walk to school 20 mins daily, calisthenics 4x a week..."
                 placeholderTextColor="#9ca3af"
                 multiline
@@ -265,7 +318,9 @@ export default function AIActivityAnalyzerModal({
             {/* 4. الهدف */}
             <View className="gap-1.5">
               <Text className="text-xs font-semibold dark:text-gray-200">
-                4. Your Goal (Recommended Balanced Weight: ~{idealWeight} kg)
+                {translateText("4. Your Goal (Recommended Balanced Weight: ~")}
+                {idealWeight}
+                {translateText(" kg) ")}
               </Text>
               <View className="flex-row gap-2">
                 {[
@@ -276,16 +331,20 @@ export default function AIActivityAnalyzerModal({
                   <TouchableOpacity
                     key={item.key}
                     onPress={() => setUserGoal(item.key as any)}
-                    className={`flex-1 p-2.5 rounded-xl border items-center ${
-                      userGoal === item.key 
-                        ? "bg-emerald-600 border-emerald-600" 
-                        : "bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700"
+                    className={`flex-1 items-center rounded-xl border p-2.5 ${
+                      userGoal === item.key
+                        ? "border-emerald-600 bg-emerald-600"
+                        : "border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800"
                     }`}
                   >
-                    <Text className={`text-xs font-bold ${userGoal === item.key ? "text-white" : "dark:text-gray-200"}`}>
+                    <Text
+                      className={`text-xs font-bold ${userGoal === item.key ? "text-white" : "dark:text-gray-200"}`}
+                    >
                       {item.label}
                     </Text>
-                    <Text className={`text-[10px] ${userGoal === item.key ? "text-emerald-100" : "text-gray-400"}`}>
+                    <Text
+                      className={`text-[10px] ${userGoal === item.key ? "text-emerald-100" : "text-gray-400"}`}
+                    >
                       {item.desc}
                     </Text>
                   </TouchableOpacity>
@@ -297,33 +356,32 @@ export default function AIActivityAnalyzerModal({
             {isAnalyzing && (
               <View className="flex-row items-center justify-center gap-2 py-1">
                 <ActivityIndicator size="small" color="#10B981" />
-                <Text className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                  Calculating precision metrics locally...
+                <Text className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                  {translateText("Calculating precision metrics locally... ")}
                 </Text>
               </View>
             )}
 
             {analysisResult && (
-              <View className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/50 rounded-xl gap-1">
-                <Text className="text-xs text-emerald-800 dark:text-emerald-300 font-bold text-center">
-                  Calculation Successful!
+              <View className="gap-1 rounded-xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800/50 dark:bg-emerald-950/40">
+                <Text className="text-center text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                  {translateText("Calculation Successful! ")}
                 </Text>
-                <Text className="text-[11px] text-emerald-700 dark:text-emerald-400 text-center font-mono leading-relaxed">
+                <Text className="text-center font-mono text-[11px] leading-relaxed text-emerald-700 dark:text-emerald-400">
                   {analysisResult}
                 </Text>
               </View>
             )}
-
           </ScrollView>
 
           {/* أزرار الإجراءات */}
-          <View className="flex-row gap-3 pt-2 border-t border-gray-100 dark:border-gray-800">
+          <View className="flex-row gap-3 border-t border-gray-100 pt-2 dark:border-gray-800">
             <TouchableOpacity
               onPress={handleAdvancedLocalAnalysis}
-              className="flex-1 bg-gray-200 dark:bg-gray-800 py-3 rounded-xl items-center justify-center"
+              className="flex-1 items-center justify-center rounded-xl bg-gray-200 py-3 dark:bg-gray-800"
             >
-              <Text className="text-gray-800 dark:text-gray-200 font-bold text-xs">
-                Calculate Metrics
+              <Text className="text-xs font-bold text-gray-800 dark:text-gray-200">
+                {translateText("Calculate Metrics ")}
               </Text>
             </TouchableOpacity>
 
@@ -339,14 +397,13 @@ export default function AIActivityAnalyzerModal({
                 });
                 onClose();
               }}
-              className="flex-1 bg-emerald-600 py-3 rounded-xl items-center justify-center"
+              className="flex-1 items-center justify-center rounded-xl bg-emerald-600 py-3"
             >
-              <Text className="text-white font-bold text-xs">
-                Save & Apply Locally
+              <Text className="text-xs font-bold text-white">
+                {translateText("Save & Apply Locally ")}
               </Text>
             </TouchableOpacity>
           </View>
-
         </View>
       </View>
     </Modal>

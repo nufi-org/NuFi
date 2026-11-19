@@ -1,5 +1,6 @@
+import { translateText } from "@/src/i18n";
 import React, { useCallback, useMemo, useRef } from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { Text, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import BottomSheet, { BottomSheetView } from "@gorhom/bottom-sheet";
 
@@ -22,7 +23,7 @@ const MeasurementsSheet = () => {
         snapPoints={snapPoints}
       >
         <BottomSheetView style={styles.contentContainer}>
-          <Text>Awesome 🎉</Text>
+          <Text>{translateText("Awesome 🎉")}</Text>
         </BottomSheetView>
       </BottomSheet>
     </GestureHandlerRootView>

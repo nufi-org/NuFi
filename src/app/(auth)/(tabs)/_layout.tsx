@@ -1,13 +1,8 @@
 import BottomBar from "@/src/components/BottomBar";
-import IconButton from "@/src/components/IconButton";
-import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
 import { Tabs } from "expo-router/tabs";
-import { useColorScheme } from "nativewind";
 import { useTranslation } from "react-i18next";
 
 const AuthLayout = () => {
-  const { colorScheme } = useColorScheme();
   const { t } = useTranslation();
 
   return (

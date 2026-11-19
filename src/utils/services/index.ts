@@ -1,4 +1,8 @@
-import { FOOD_CATALOG, findFood, LocalFoodDetails } from "@/src/mocks/foodCatalog";
+import {
+  FOOD_CATALOG,
+  findFood,
+  LocalFoodDetails,
+} from "@/src/mocks/foodCatalog";
 import { SEARCH_FOOD_BY_IMAGE_API } from "@/src/constants/Api";
 import Storage from "@/src/storage";
 import { Food as MealFood, MealTime } from "@/src/screens/home/types";
@@ -60,7 +64,8 @@ const readStoredValue = <T>(key: "MEALS" | "WATER_INTAKES", fallback: T): T => {
 };
 
 const readMeals = () => readStoredValue<StoredMeal[]>("MEALS", []);
-const readWaterIntakes = () => readStoredValue<WaterIntake[]>("WATER_INTAKES", []);
+const readWaterIntakes = () =>
+  readStoredValue<WaterIntake[]>("WATER_INTAKES", []);
 export const readLocalUsers = (): User[] => {
   const users = Storage.getItem("LOCAL_USERS");
   return users === undefined ? [] : (JSON.parse(users) as User[]);
@@ -69,7 +74,8 @@ export const readLocalUsers = (): User[] => {
 export const saveLocalUser = (user: User) => {
   const users = readLocalUsers();
   const existingUserIndex = users.findIndex(
-    (storedUser) => storedUser.email.toLocaleLowerCase() === user.email.toLocaleLowerCase(),
+    (storedUser) =>
+      storedUser.email.toLocaleLowerCase() === user.email.toLocaleLowerCase(),
   );
   if (existingUserIndex === -1) {
     users.push(user);
@@ -104,7 +110,8 @@ export const fetchDailyTips = async (): Promise<DailyTip[]> => [
   {
     id: 1,
     title: "Build a balanced plate",
-    content: "Include a source of protein, whole grains, and vegetables in your meals.",
+    content:
+      "Include a source of protein, whole grains, and vegetables in your meals.",
     image: "",
   },
   {
@@ -116,7 +123,8 @@ export const fetchDailyTips = async (): Promise<DailyTip[]> => [
   {
     id: 3,
     title: "Choose whole foods",
-    content: "Fruits, vegetables, and minimally processed foods add useful nutrients.",
+    content:
+      "Fruits, vegetables, and minimally processed foods add useful nutrients.",
     image: "",
   },
 ];
@@ -323,19 +331,16 @@ export const fetchSearchFoodByImage = async (
     throw new Error("A real photo is required for food analysis.");
   }
 
-  const response = await new File(image).upload(
-    SEARCH_FOOD_BY_IMAGE_API,
-    {
-      fieldName: "image",
-      mimeType: "image/jpeg",
-      uploadType: UploadType.MULTIPART,
-      onProgress: ({ bytesSent, totalBytes }) => {
-        if (totalBytes > 0) {
-          onProgress(bytesSent / totalBytes);
-        }
-      },
+  const response = await new File(image).upload(SEARCH_FOOD_BY_IMAGE_API, {
+    fieldName: "image",
+    mimeType: "image/jpeg",
+    uploadType: UploadType.MULTIPART,
+    onProgress: ({ bytesSent, totalBytes }) => {
+      if (totalBytes > 0) {
+        onProgress(bytesSent / totalBytes);
+      }
     },
-  );
+  });
 
   if (response.status < 200 || response.status >= 300) {
     throw new Error(`Food analysis failed (HTTP ${response.status}).`);
@@ -358,7 +363,12 @@ export const fetchSearchFoodByImage = async (
   }
 
   const foods = payload.data.map((item): Food => {
-    if (typeof item !== "object" || item === null || !("id" in item) || !("name" in item)) {
+    if (
+      typeof item !== "object" ||
+      item === null ||
+      !("id" in item) ||
+      !("name" in item)
+    ) {
       throw new Error("Food analysis returned an invalid food item.");
     }
 

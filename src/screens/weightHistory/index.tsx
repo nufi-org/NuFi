@@ -1,3 +1,4 @@
+import { translateText } from "@/src/i18n";
 import ScreenView from "@/src/components/ScreenView";
 import WeightChart from "@/src/components/WeightChart";
 import useMe from "@/src/query/hooks/useMe";
@@ -70,9 +71,12 @@ const WeightHistory = () => {
                 <View className="rounded-lg bg-lime-500 p-1 dark:bg-lime-500">
                   <Text className="text-md font-semibold color-black dark:color-black">
                     <Text>
-                      {history.oldWeight - history.newWeight > 0 ? "↓" : "↑"}
+                      {history.oldWeight - history.newWeight > 0
+                        ? translateText("↓")
+                        : translateText("↑")}
                     </Text>
-                    {history.newWeight}{" "}
+                    {history.newWeight}
+                    {translateText(" ")}
                     <Text className="text-sm">{t("General.KG")}</Text>
                   </Text>
                 </View>
