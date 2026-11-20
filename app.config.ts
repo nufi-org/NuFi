@@ -1,6 +1,6 @@
 const config = {
   name: "NuFi",
-  slug: "nutrition-mobile",
+  slug: "nufi", // غيره إلى اسم المشروع الجديد النظيف
   owner: "omarpixel",
   version: "1.0.0",
   orientation: "portrait",
@@ -14,7 +14,7 @@ const config = {
   },
   ios: {
     supportsTablet: false,
-    bundleIdentifier: "com.nutrition.mobile",
+    bundleIdentifier: "com.omarpixel.nufi",
     deploymentTarget: "16.4",
     infoPlist: {
       NSCameraUsageDescription:
@@ -26,7 +26,7 @@ const config = {
     },
   },
   android: {
-    package: "com.nutrition.mobile",
+    package: "com.omarpixel.nufi",
     permissions: [
       "android.permission.CAMERA",
       "android.permission.RECORD_AUDIO",
@@ -47,7 +47,7 @@ const config = {
   },
   extra: {
     eas: {
-      projectId: "b5264290-3561-496d-bf7f-4453f665d469",
+      projectId: "2d966cde-bf62-444b-8ae1-d87f55a724db", // تم وضع الـ ID الجديد الخاص بمشروعك الحالي هنا
     },
   },
   plugins: [
