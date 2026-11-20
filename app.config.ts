@@ -47,7 +47,7 @@ const config = {
   },
   extra: {
     eas: {
-      projectId: "2d966cde-bf62-444b-8ae1-d87f55a724db", // تم وضع الـ ID الجديد الخاص بمشروعك الحالي هنا
+      projectId: "5344a123-0223-4be3-8bbc-efa2364f48f2", // تم وضع الـ ID الجديد الخاص بمشروعك الحالي هنا
     },
   },
   plugins: [
