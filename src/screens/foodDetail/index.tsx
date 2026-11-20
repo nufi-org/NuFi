@@ -334,8 +334,6 @@ const FoodDetail = () => {
               {...card}
               delay={100 + (index + 1) * 100}
               onPress={() => {
-                console.log("Navigate to nutrition detail");
-                console.log(card.id, foodId);
                 router.push({
                   pathname: "/nutritionDetail",
                   params: {

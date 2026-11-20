@@ -25,6 +25,25 @@ type StorageKey = keyof typeof STORAGE_KEYS;
 
 const memoryStore: Record<string, string> = {};
 
+export const parseStoredJSON = <T>(key: StorageKey, fallback: T): T => {
+  const k = STORAGE_KEYS[key];
+  const value =
+    memoryStore[k] ??
+    (typeof window !== "undefined" && window.localStorage
+      ? window.localStorage.getItem(k) ?? undefined
+      : undefined);
+  if (!value) return fallback;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    delete memoryStore[k];
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.removeItem(k);
+    }
+    return fallback;
+  }
+};
+
 const Storage = {
   setItem: (key: StorageKey, value: string) => {
     const k = STORAGE_KEYS[key];

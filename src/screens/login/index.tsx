@@ -22,10 +22,13 @@ import { useColorScheme } from "nativewind";
 
 import LightBackground from "@/src/assets/images/light-bg.jpg";
 import DarkBackground from "@/src/assets/images/dark-bg.jpg";
+import Storage from "@/src/storage";
 
 const Login = () => {
   const { t } = useTranslation();
-  const [remember, setRemember] = useState(false);
+  const [remember, setRemember] = useState(
+    () => Storage.getItem("REMEMBER_ME") === "true",
+  );
   const setToken = useAuthStore((state) => state.setToken);
 
   const { colorScheme } = useColorScheme();
@@ -39,6 +42,7 @@ const Login = () => {
   const { login, isPending, error } = useLogin({
     onSuccess: ({ token }) => {
       setToken(token);
+      Storage.setItem("REMEMBER_ME", remember ? "true" : "false");
       router.replace("/(auth)/(tabs)/(home)");
     },
   });

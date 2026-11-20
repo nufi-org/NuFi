@@ -41,7 +41,6 @@ const WaterOverview = () => {
   return (
     <Pressable
       onPress={() => {
-        console.log("pressed");
         router.push({
           pathname: "/(auth)/(tabs)/(home)/addWater",
         });

@@ -14,14 +14,14 @@ import useRegister from "@/src/query/hooks/useRegister";
 const Register = () => {
   const pagerRef = useRef<PagerView>(null);
 
-  const [email, setEmail] = useState<string>("dnzyslrmk@gmail.com");
-  const [password, setPassword] = useState<string>("Password123");
-  const [passwordVerify, setPasswordVerify] = useState<string>("Password123");
-  const [name, setName] = useState<string>("Deniz");
-  const [lastName, setLastName] = useState<string>("Yeşilırmak");
-  const [age, setAge] = useState<string>("1995-04-20");
-  const [weight, setWeight] = useState<number>(77);
-  const [height, setHeight] = useState<number>(180);
+  const [email, setEmail] = useState<string>("");
+  const [password, setPassword] = useState<string>("");
+  const [passwordVerify, setPasswordVerify] = useState<string>("");
+  const [name, setName] = useState<string>("");
+  const [lastName, setLastName] = useState<string>("");
+  const [age, setAge] = useState<string>("");
+  const [weight, setWeight] = useState<number>(70);
+  const [height, setHeight] = useState<number>(170);
   const [gender, setGender] = useState<string>("male");
 
   const [activeStep, setActiveStep] = useState<number>(0);
@@ -58,20 +58,6 @@ const Register = () => {
           : "error",
   };
 
-  console.log(
-    "user",
-    JSON.stringify({
-      email,
-      password,
-      firstName: name,
-      lastName,
-      age,
-      weight,
-      height,
-      gender,
-    }),
-  );
-
   const { register, isSuccess, error } = useRegister({
     email,
     password,
@@ -86,7 +72,6 @@ const Register = () => {
   useEffect(() => {
     // error && Alert.alert("Error", error.message);
     if (error) {
-      console.log(error.message);
       Alert.alert("Error", error.message);
       pagerRef.current?.setPage(0);
     }

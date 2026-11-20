@@ -30,9 +30,13 @@ export type User = {
 
 const readUser = (): User | undefined => {
   const storedUser = Storage.getItem("USER");
-  return storedUser === undefined
-    ? undefined
-    : (JSON.parse(storedUser) as User);
+  if (storedUser === undefined) return undefined;
+  try {
+    return JSON.parse(storedUser) as User;
+  } catch {
+    Storage.removeItem("USER");
+    return undefined;
+  }
 };
 
 export const saveUpdatedUser = (changes: Partial<User>): User => {
@@ -102,7 +106,13 @@ export const saveUpdatedUser = (changes: Partial<User>): User => {
 
 const readLocalUserList = (): User[] => {
   const storedUsers = Storage.getItem("LOCAL_USERS");
-  return storedUsers === undefined ? [] : (JSON.parse(storedUsers) as User[]);
+  if (storedUsers === undefined) return [];
+  try {
+    return JSON.parse(storedUsers) as User[];
+  } catch {
+    Storage.removeItem("LOCAL_USERS");
+    return [];
+  }
 };
 
 const useMe = () => {

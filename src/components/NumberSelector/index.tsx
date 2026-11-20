@@ -28,7 +28,6 @@ const NumberSelector = () => {
       [
         {
           text: t("General.CANCEL"),
-          onPress: () => console.log("Cancel Pressed"),
           style: "cancel",
         },
         {

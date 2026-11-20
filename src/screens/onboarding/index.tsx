@@ -57,11 +57,39 @@ const Onboarding = () => {
 
   // حفظ القياسات والأنشطة محلياً والانطلاق (Local-First Architecture)
   const handleFinishAndStart = () => {
+    const weightValue = Number(weight);
+    const heightValue = Number(height);
+    const ageValue = Number(age);
+
     if (!weight || !height || !age) {
       Alert.alert(
         "Required",
         "Please enter your weight, height, and age to calculate your daily goals.",
       );
+      return;
+    }
+    if (
+      !Number.isFinite(weightValue) ||
+      weightValue < 20 ||
+      weightValue > 500
+    ) {
+      Alert.alert("Invalid weight", "Please enter a weight between 20 and 500 kg.");
+      return;
+    }
+    if (
+      !Number.isFinite(heightValue) ||
+      heightValue < 50 ||
+      heightValue > 300
+    ) {
+      Alert.alert("Invalid height", "Please enter a height between 50 and 300 cm.");
+      return;
+    }
+    if (
+      !Number.isInteger(ageValue) ||
+      ageValue < 1 ||
+      ageValue > 120
+    ) {
+      Alert.alert("Invalid age", "Please enter an age between 1 and 120.");
       return;
     }
 

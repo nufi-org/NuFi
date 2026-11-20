@@ -8,9 +8,13 @@ const HomeScreen = () => {
   try {
     const onboardingCompleted = Storage.getItem("ONBOARDING_COMPLETED");
     const isGuest = Storage.getItem("IS_GUEST");
+    const token = Storage.getItem("TOKEN");
+    const user = Storage.getItem("USER");
 
-    if (onboardingCompleted === "true") {
-      redirectTo = isGuest === "true" ? "/(auth)/(tabs)/(home)" : "/login";
+    if (onboardingCompleted === "true" && isGuest === "true") {
+      redirectTo = "/(auth)/(tabs)/(home)";
+    } else if (onboardingCompleted === "true") {
+      redirectTo = token && user ? "/(auth)/(tabs)/(home)" : "/login";
     }
   } catch (error) {
     console.warn("Error reading storage:", error);

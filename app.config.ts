@@ -16,9 +16,14 @@ const config = {
     supportsTablet: false,
     bundleIdentifier: "com.nutrition.mobile",
     deploymentTarget: "16.4",
+    infoPlist: {
+      NSCameraUsageDescription:
+        "NuFi needs camera access to analyze food photos.",
+    },
   },
   android: {
     package: "com.nutrition.mobile",
+    permissions: ["android.permission.CAMERA"],
     adaptiveIcon: {
       foregroundImage: "./src/assets/images/adaptive-icon.png",
       backgroundColor: "#ffffff",

@@ -27,6 +27,18 @@ const registerLocally = async ({
   if (!normalizedEmail || !password || !firstName.trim() || !lastName.trim()) {
     throw new Error("Please fill all fields.");
   }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(normalizedEmail)) {
+    throw new Error("Please enter a valid email address.");
+  }
+  if (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password)) {
+    throw new Error("Password must be at least 8 characters and include upper and lowercase letters.");
+  }
+  if (!Number.isFinite(height) || height < 50 || height > 300) {
+    throw new Error("Please enter a valid height.");
+  }
+  if (!Number.isFinite(weight) || weight < 20 || weight > 500) {
+    throw new Error("Please enter a valid weight.");
+  }
   if (
     readLocalUsers().some(
       (user) => user.email.toLocaleLowerCase() === normalizedEmail,

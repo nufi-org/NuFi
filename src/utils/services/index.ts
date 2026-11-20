@@ -60,7 +60,13 @@ type MacroSummary = {
 
 const readStoredValue = <T>(key: "MEALS" | "WATER_INTAKES", fallback: T): T => {
   const value = Storage.getItem(key);
-  return value === undefined ? fallback : (JSON.parse(value) as T);
+  if (value === undefined) return fallback;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    Storage.removeItem(key);
+    return fallback;
+  }
 };
 
 const readMeals = () => readStoredValue<StoredMeal[]>("MEALS", []);
@@ -68,7 +74,13 @@ const readWaterIntakes = () =>
   readStoredValue<WaterIntake[]>("WATER_INTAKES", []);
 export const readLocalUsers = (): User[] => {
   const users = Storage.getItem("LOCAL_USERS");
-  return users === undefined ? [] : (JSON.parse(users) as User[]);
+  if (users === undefined) return [];
+  try {
+    return JSON.parse(users) as User[];
+  } catch {
+    Storage.removeItem("LOCAL_USERS");
+    return [];
+  }
 };
 
 export const saveLocalUser = (user: User) => {

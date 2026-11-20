@@ -27,6 +27,17 @@ export type StorageKey = keyof typeof STORAGE_KEYS;
 
 const mmkv = createMMKV();
 
+export const parseStoredJSON = <T>(key: StorageKey, fallback: T): T => {
+  const value = mmkv.getString(STORAGE_KEYS[key]);
+  if (!value) return fallback;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    mmkv.remove(STORAGE_KEYS[key]);
+    return fallback;
+  }
+};
+
 const Storage = {
   setItem: (key: StorageKey, value: string) => {
     mmkv.set(STORAGE_KEYS[key], value);

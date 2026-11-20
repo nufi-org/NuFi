@@ -190,7 +190,6 @@ const MeasurementScreen = () => {
             //log total weight
             const totalWeight = calculateTotalWeight();
             const multiplier = totalWeight / 100;
-            console.log(multiplier);
 
             if (totalWeight > 0 && multiplier > 0) {
               insertMeal();

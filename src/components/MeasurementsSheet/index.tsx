@@ -11,7 +11,6 @@ const MeasurementsSheet = () => {
 
   // callbacks
   const handleSheetChanges = useCallback((index: number) => {
-    console.log("handleSheetChanges", index);
   }, []);
 
   return (

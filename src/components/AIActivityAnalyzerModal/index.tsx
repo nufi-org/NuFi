@@ -198,7 +198,9 @@ export default function AIActivityAnalyzerModal({
                 ].map((item) => (
                   <TouchableOpacity
                     key={item.key}
-                    onPress={() => setGender(item.key as any)}
+                    onPress={() =>
+                      setGender(item.key as "male" | "female")
+                    }
                     className={`flex-1 items-center rounded-xl border py-2.5 ${
                       gender === item.key
                         ? "border-emerald-600 bg-emerald-600"
@@ -231,7 +233,11 @@ export default function AIActivityAnalyzerModal({
                 ].map((item) => (
                   <TouchableOpacity
                     key={item.key}
-                    onPress={() => setBodyType(item.key as any)}
+                    onPress={() =>
+                      setBodyType(
+                        item.key as "lean" | "muscular" | "average" | "high_fat",
+                      )
+                    }
                     className={`rounded-xl border px-3 py-2 ${
                       bodyType === item.key
                         ? "border-emerald-600 bg-emerald-600 text-white"
@@ -330,7 +336,11 @@ export default function AIActivityAnalyzerModal({
                 ].map((item) => (
                   <TouchableOpacity
                     key={item.key}
-                    onPress={() => setUserGoal(item.key as any)}
+                    onPress={() =>
+                      setUserGoal(
+                        item.key as "maintain" | "bulk" | "cut",
+                      )
+                    }
                     className={`flex-1 items-center rounded-xl border p-2.5 ${
                       userGoal === item.key
                         ? "border-emerald-600 bg-emerald-600"
