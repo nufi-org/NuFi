@@ -1,6 +1,9 @@
 import { Stack } from "expo-router/stack";
+import { useTranslation } from "react-i18next";
 
 const FoodsStackLayout = () => {
+  const { t } = useTranslation();
+
   return (
     <Stack
       screenOptions={{
@@ -11,7 +14,7 @@ const FoodsStackLayout = () => {
         name="index"
         options={{
           headerShown: true,
-          title: "Foods",
+          title: t("foods.HEADER_TITLE"),
         }}
       />
       <Stack.Screen
@@ -25,7 +28,7 @@ const FoodsStackLayout = () => {
         options={{
           presentation: "modal",
           headerShown: true,
-          title: "Nutrition Details",
+          title: t("navigation.nutritionDetails"),
         }}
       />
     </Stack>

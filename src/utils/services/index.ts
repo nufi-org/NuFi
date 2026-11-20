@@ -35,6 +35,11 @@ export interface PageResponse {
 export type FoodToInsert = {
   id: string;
   multiplier?: number;
+  name?: string;
+  protein?: number;
+  carbohydrate?: number;
+  fat?: number;
+  energy?: number;
 };
 
 export type WaterIntake = {
@@ -218,10 +223,29 @@ export const insertMeal = async ({
 
   const mealFoods = foods.map(({ id, multiplier = 1 }) => {
     const food = findFood(id);
-    if (!food) {
-      throw new Error(`Food "${id}" is not available in the local catalog.`);
+    if (food) return { ...food, multiplier };
+
+    const customFood = foods.find((item) => item.id === id);
+    if (
+      customFood?.name &&
+      customFood.protein !== undefined &&
+      customFood.carbohydrate !== undefined &&
+      customFood.fat !== undefined &&
+      customFood.energy !== undefined
+    ) {
+      const template = FOOD_CATALOG[0];
+      return {
+        ...template,
+        id,
+        name: customFood.name,
+        protein: customFood.protein,
+        carbohydrate: customFood.carbohydrate,
+        fat: customFood.fat,
+        energy: customFood.energy,
+        multiplier,
+      };
     }
-    return { ...food, multiplier };
+    throw new Error(`Food "${id}" is not available in the local catalog.`);
   });
   const id = `meal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const meals = readMeals();

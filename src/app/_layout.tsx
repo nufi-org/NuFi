@@ -7,7 +7,7 @@ import IconButton from "../components/IconButton";
 import { DarkTheme, LightTheme } from "../constants/Colors";
 import { QueryProvider } from "../query/QueryProvider";
 import { StatusBar } from "expo-status-bar";
-import "../i18n";
+import { translateText } from "../i18n";
 import React, { useEffect, useState } from "react";
 import { LanguageProvider } from "../i18n/LanguageProvider";
 import { View, Platform, StyleSheet } from "react-native";
@@ -56,7 +56,7 @@ const InitialLayout = () => {
             name="login"
             options={{
               headerShown: true,
-              headerTitle: "Login",
+              headerTitle: translateText("navigation.login"),
               gestureEnabled: false,
               headerBackVisible: false,
             }}
@@ -65,7 +65,7 @@ const InitialLayout = () => {
             name="register"
             options={{
               headerShown: true,
-              headerTitle: "Register",
+              headerTitle: translateText("navigation.register"),
               gestureEnabled: false,
               headerBackVisible: false,
               headerRight: () => (
@@ -82,7 +82,7 @@ const InitialLayout = () => {
             name="onboarding"
             options={{
               headerShown: true,
-              headerTitle: "Onboarding",
+              headerTitle: translateText("navigation.onboarding"),
               gestureEnabled: false,
               headerBackVisible: false,
             }}
@@ -104,9 +104,17 @@ const InitialLayout = () => {
             name="components"
             options={{
               headerShown: true,
-              headerTitle: "Components",
+              headerTitle: translateText("navigation.components"),
               gestureEnabled: false,
               headerBackVisible: false,
+            }}
+          />
+          <Stack.Screen
+            name="addonsStore"
+            options={{
+              headerShown: true,
+              headerTitle: translateText("addonsStore.title"),
+              gestureEnabled: true,
             }}
           />
         </Stack>

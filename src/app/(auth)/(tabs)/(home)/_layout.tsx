@@ -34,6 +34,20 @@ const HomeStackLayout = () => {
               }
             />
           ),
+          headerRight: () => (
+            <IconButton
+              onPress={() =>
+                router.push("/(auth)/(tabs)/(home)/addonsStore")
+              }
+              icon={
+                <Ionicons
+                  name="cloud-outline"
+                  size={22}
+                  color={colorScheme === "dark" ? "white" : "black"}
+                />
+              }
+            />
+          ),
         }}
         name="index"
       />
@@ -48,7 +62,7 @@ const HomeStackLayout = () => {
       <Stack.Screen
         name="measurement"
         options={{
-          headerTitle: "Measurements",
+          headerTitle: t("navigation.measurements"),
           presentation: "modal",
           headerShown: true,
         }}
@@ -65,26 +79,34 @@ const HomeStackLayout = () => {
       />
       <Stack.Screen
         options={{
-          title: "Meal History",
+          title: t("navigation.mealHistory"),
           headerShown: true,
         }}
         name="mealHistory"
       />
       <Stack.Screen
         options={{
-          title: "Summary",
+          title: t("navigation.summary"),
           headerShown: true,
         }}
         name="daySummary"
       />
       <Stack.Screen
         options={{
-          title: "Nutri Guide",
+          title: t("aiRecommendation.title"),
           headerShown: true,
           presentation: "modal",
           animation: "fade",
         }}
         name="aiRecommendation"
+      />
+      <Stack.Screen
+        name="addonsStore"
+        options={{
+          title: t("addonsStore.title"),
+          headerShown: true,
+          presentation: "card",
+        }}
       />
     </Stack>
   );

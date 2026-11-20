@@ -19,11 +19,18 @@ const config = {
     infoPlist: {
       NSCameraUsageDescription:
         "NuFi needs camera access to analyze food photos.",
+      NSMicrophoneUsageDescription:
+        "NuFi needs microphone access for voice meal input.",
+      NSSpeechRecognitionUsageDescription:
+        "NuFi uses speech recognition to identify foods from voice.",
     },
   },
   android: {
     package: "com.nutrition.mobile",
-    permissions: ["android.permission.CAMERA"],
+    permissions: [
+      "android.permission.CAMERA",
+      "android.permission.RECORD_AUDIO",
+    ],
     adaptiveIcon: {
       foregroundImage: "./src/assets/images/adaptive-icon.png",
       backgroundColor: "#ffffff",
@@ -48,6 +55,15 @@ const config = {
     ["expo-localization", { supportsRTL: true }],
     "expo-font",
     "expo-web-browser",
+    [
+      "expo-speech-recognition",
+      {
+        microphonePermission:
+          "Allow $(PRODUCT_NAME) to use the microphone.",
+        speechRecognitionPermission:
+          "Allow $(PRODUCT_NAME) to use speech recognition.",
+      },
+    ],
   ],
 };
 

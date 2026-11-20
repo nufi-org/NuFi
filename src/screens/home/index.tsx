@@ -7,6 +7,7 @@ import NumberSelector from "@/src/components/NumberSelector";
 import Overview from "@/src/components/Overview";
 import ScreenView from "@/src/components/ScreenView";
 import WaterOverview from "@/src/components/WaterOverview";
+import { VoiceMicButton } from "@/src/components/VoiceMicButton"; // استيراد المكون الجديد
 import { format } from "date-fns";
 import { useState } from "react";
 import { Text, View } from "react-native";
@@ -48,7 +49,6 @@ const Home = () => {
 
   const handleDateChange = (date: Date) => {
     const selectedDay = format(date, "yyyy-MM-dd");
-
     setSelectedDateRange({
       startDate: selectedDay,
       endDate: selectedDay,
@@ -56,77 +56,81 @@ const Home = () => {
   };
 
   return (
-    <ScreenView scrollable bounces>
-      <DatePickerSlider onDateChange={handleDateChange} />
+    <View className="flex-1 bg-gray-50 dark:bg-zinc-900">
+      <ScreenView scrollable bounces>
+        <DatePickerSlider onDateChange={handleDateChange} />
 
-      {/* كارت ملخص المحرك المحلي (Local Precision Summary Banner) */}
-      <View className="px-4 pt-2">
-        <View className="flex-row items-center justify-between rounded-2xl bg-emerald-600 p-4 shadow-sm">
-          <View>
-            <View className="mb-1 flex-row items-center gap-1.5">
-              <Ionicons name="shield-checkmark" size={14} color="#D1FAE5" />
-              <Text className="text-[11px] font-medium text-emerald-100">
-                {translateText("Local-First Target (")}
-                {targetGoal.toUpperCase()}
-                {translateText(") ")}
+        <View className="px-4 pt-2">
+          <View className="flex-row items-center justify-between rounded-2xl bg-emerald-600 p-4 shadow-sm">
+            <View>
+              <View className="mb-1 flex-row items-center gap-1.5">
+                <Ionicons name="shield-checkmark" size={14} color="#D1FAE5" />
+                <Text className="text-[11px] font-medium text-emerald-100">
+                  {translateText("Local-First Target (")}
+                  {targetGoal.toUpperCase()}
+                  {translateText(") ")}
+                </Text>
+              </View>
+              <Text className="text-2xl font-extrabold text-white">
+                {localTdee}
+                {translateText(" ")}
+                <Text className="text-xs font-normal">
+                  {translateText("kcal / day")}
+                </Text>
               </Text>
             </View>
-            <Text className="text-2xl font-extrabold text-white">
-              {localTdee}
-              {translateText(" ")}
-              <Text className="text-xs font-normal">
-                {translateText("kcal / day")}
+            <View className="items-end rounded-xl bg-emerald-700/60 px-3 py-2">
+              <Text className="text-[10px] text-emerald-200">
+                {translateText("BMR: ")}
+                {localBmr}
+                {translateText(" kcal ")}
               </Text>
-            </Text>
-          </View>
-          <View className="items-end rounded-xl bg-emerald-700/60 px-3 py-2">
-            <Text className="text-[10px] text-emerald-200">
-              {translateText("BMR: ")}
-              {localBmr}
-              {translateText(" kcal ")}
-            </Text>
-            <Text className="mt-0.5 text-[10px] text-emerald-200">
-              {bodyFat
-                ? translateText(`Body Fat: ${bodyFat}%`)
-                : translateText("100% Secure")}
-            </Text>
+              <Text className="mt-0.5 text-[10px] text-emerald-200">
+                {bodyFat
+                  ? translateText(`Body Fat: ${bodyFat}%`)
+                  : translateText("100% Secure")}
+              </Text>
+            </View>
           </View>
         </View>
-      </View>
 
-      <View className="p-4 pt-2">
-        <Text className="pb-2 text-lg font-bold text-black dark:text-white">
-          {t("home.OVERVIEW")}
-        </Text>
-        <Overview
-          startDate={selectedDateRange.startDate}
-          endDate={selectedDateRange.endDate}
-        />
-        <Text className="pb-2 pt-2 text-lg font-bold text-black dark:text-white">
-          {t("home.MEALS")}
-        </Text>
-        <Meals
-          startDate={selectedDateRange.startDate}
-          endDate={selectedDateRange.endDate}
-        />
-        <Text className="pb-2 pt-2 text-lg font-bold text-black dark:text-white">
-          {t("home.DAILY_TIPS")}
-        </Text>
-        <DailyTips />
-        <Text className="pb-2 pt-2 text-lg font-bold text-black dark:text-white">
-          {t("home.WATER_INTAKE")}
-        </Text>
-        <WaterOverview />
-        <Text className="pb-2 pt-2 text-lg font-bold text-black dark:text-white">
-          {t("home.WEIGHT_UPDATE")}
-        </Text>
-        <NumberSelector />
-        <Text className="pb-2 pt-2 text-lg font-bold text-black dark:text-white">
-          {t("home.ACTIVITIES")}
-        </Text>
-        <ActivityOverview />
-      </View>
-    </ScreenView>
+        <View className="p-4 pt-2 pb-24">
+          <Text className="pb-2 text-lg font-bold text-black dark:text-white">
+            {t("home.OVERVIEW")}
+          </Text>
+          <Overview
+            startDate={selectedDateRange.startDate}
+            endDate={selectedDateRange.endDate}
+          />
+          <Text className="pb-2 pt-2 text-lg font-bold text-black dark:text-white">
+            {t("home.MEALS")}
+          </Text>
+          <Meals
+            startDate={selectedDateRange.startDate}
+            endDate={selectedDateRange.endDate}
+          />
+          <Text className="pb-2 pt-2 text-lg font-bold text-black dark:text-white">
+            {t("home.DAILY_TIPS")}
+          </Text>
+          <DailyTips />
+          <Text className="pb-2 pt-2 text-lg font-bold text-black dark:text-white">
+            {t("home.WATER_INTAKE")}
+          </Text>
+          <WaterOverview />
+          <Text className="pb-2 pt-2 text-lg font-bold text-black dark:text-white">
+            {t("home.WEIGHT_UPDATE")}
+          </Text>
+          <NumberSelector />
+          <Text className="pb-2 pt-2 text-lg font-bold text-black dark:text-white">
+            {t("home.ACTIVITIES")}
+          </Text>
+          <ActivityOverview />
+        </View>
+      </ScreenView>
+
+      {/* زر الميكروفون مستقل ومنظم بالكامل هنا */}
+      <VoiceMicButton />
+    </View>
   );
 };
 

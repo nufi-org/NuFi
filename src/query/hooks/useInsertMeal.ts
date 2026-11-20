@@ -30,7 +30,13 @@ const useInsertMeal = ({
   });
 
   return {
-    insertMeal: () => mutate({ foods, mealTime, date }),
+    insertMeal: (
+      override?: {
+        foods: FoodToInsert[];
+        mealTime: string;
+        date: Date;
+      },
+    ) => mutate(override ?? { foods, mealTime, date }),
     isPending,
     isSuccess,
     isError,
