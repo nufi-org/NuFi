@@ -54,6 +54,17 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
+      - name: Cache Native and npm Builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            android/app/.cxx
+            android/.cxx
+            node_modules/**/.cxx
+          key: ${{ runner.os }}-native-npm-${{ hashFiles('package-lock.json', 'package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-native-npm-
+
       - name: Install dependencies
         run: npm ci
 
