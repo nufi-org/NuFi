@@ -73,10 +73,10 @@ jobs:
 
       - name: Configure build memory
         run: |
-          sudo fallocate -l 4G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+          sudo fallocate -l 4G /tmp/nufi-build.swap
+          sudo chmod 600 /tmp/nufi-build.swap
+          sudo mkswap /tmp/nufi-build.swap
+          sudo swapon /tmp/nufi-build.swap
           sudo swapon --show
 
       - name: Build Android Debug APK
