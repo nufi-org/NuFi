@@ -81,17 +81,17 @@ jobs:
 
       - name: Build Android Debug APK
         env:
-          GRADLE_OPTS: '-Dorg.gradle.jvmargs=-Xmx1g -XX:MaxMetaspaceSize=384m -Dfile.encoding=UTF-8 -Dorg.gradle.parallel=false -Dorg.gradle.workers.max=1'
+          GRADLE_OPTS: '-Dorg.gradle.jvmargs=-Xmx1536m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8 -Dorg.gradle.parallel=false -Dorg.gradle.workers.max=1'
           CMAKE_BUILD_PARALLEL_LEVEL: '1'
           ANDROID_NDK_VERSION: '27.1.12297006'
         run: |
           cd android
           ./gradlew assembleDebug --no-daemon --console=plain --build-cache --configure-on-demand --max-workers=1 \
-            -Dorg.gradle.jvmargs="-Xmx1g -XX:MaxMetaspaceSize=384m -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.jvmargs="-Xmx1536m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
             -Dorg.gradle.parallel=false \
             -Dorg.gradle.workers.max=1 \
             -Pkotlin.compiler.execution.strategy=in-process \
-            -Pkotlin.daemon.jvmargs=-Xmx512m \
+            -Pkotlin.daemon.jvmargs=-Xmx768m \
             -PreactNativeArchitectures=arm64-v8a
 
       - name: Upload APK
