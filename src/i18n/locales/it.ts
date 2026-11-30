@@ -209,6 +209,10 @@ const it = {
     error_title: "Errore",
     failed_load_store: "Impossibile connettersi al negozio di componenti aggiuntivi.",
     download_failed: "Impossibile scaricare il componente aggiuntivo.",
+    failed_load_addon:
+      "Impossibile caricare i dettagli del componente aggiuntivo.",
+    requires_network: "Richiede una connessione Internet",
+    works_offline: "Funziona offline",
   },
   voice: {
     analysisTitle: "Analisi vocale del pasto",

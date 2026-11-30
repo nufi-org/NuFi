@@ -209,6 +209,9 @@ const fr = {
     error_title: "Erreur",
     failed_load_store: "Impossible de se connecter à la boutique d'extensions.",
     download_failed: "Impossible de télécharger l'extension.",
+    failed_load_addon: "Impossible de charger les détails de cette extension.",
+    requires_network: "Connexion Internet requise",
+    works_offline: "Fonctionne hors ligne",
   },
   voice: {
     analysisTitle: "Analyse vocale du repas",

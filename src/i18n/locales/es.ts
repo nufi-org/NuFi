@@ -207,6 +207,10 @@ const es = {
     error_title: "Error",
     failed_load_store: "No se pudo conectar con la tienda de complementos.",
     download_failed: "No se pudo descargar el complemento.",
+    failed_load_addon:
+      "No se pudieron cargar los detalles de este complemento.",
+    requires_network: "Requiere conexión a Internet",
+    works_offline: "Funciona sin conexión",
   },
   voice: {
     analysisTitle: "Análisis de comida por voz",

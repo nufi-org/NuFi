@@ -210,6 +210,9 @@ const de = {
     error_title: "Fehler",
     failed_load_store: "Verbindung zum Erweiterungsstore fehlgeschlagen.",
     download_failed: "Die Erweiterung konnte nicht heruntergeladen werden.",
+    failed_load_addon: "Details der Erweiterung konnten nicht geladen werden.",
+    requires_network: "Internetverbindung erforderlich",
+    works_offline: "Funktioniert offline",
   },
   voice: {
     analysisTitle: "Sprachbasierte Mahlzeitanalyse",
