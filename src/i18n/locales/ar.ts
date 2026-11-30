@@ -206,6 +206,9 @@ const ar = {
     error_title: "خطأ",
     failed_load_store: "فشل الاتصال بمتجر الإضافات.",
     download_failed: "فشل تحميل الإضافة.",
+    failed_load_addon: "تعذّر تحميل تفاصيل هذه الإضافة.",
+    requires_network: "يتطلب اتصالًا بالإنترنت",
+    works_offline: "يعمل دون اتصال",
   },
   voice: {
     analysisTitle: "تحليل الوجبة بالصوت",

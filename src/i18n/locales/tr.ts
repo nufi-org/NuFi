@@ -205,6 +205,9 @@ const tr = {
     error_title: "Hata",
     failed_load_store: "Eklenti mağazasına bağlanılamadı.",
     download_failed: "Eklenti indirilemedi.",
+    failed_load_addon: "Eklenti ayrıntıları yüklenemedi.",
+    requires_network: "İnternet bağlantısı gerekir",
+    works_offline: "Çevrimdışı çalışır",
   },
   voice: {
     analysisTitle: "Sesli öğün analizi",

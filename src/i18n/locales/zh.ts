@@ -202,6 +202,9 @@ const zh = {
     error_title: "错误",
     failed_load_store: "无法连接到插件商店。",
     download_failed: "插件下载失败。",
+    failed_load_addon: "无法加载此插件的详细信息。",
+    requires_network: "需要网络连接",
+    works_offline: "可离线使用",
   },
   voice: {
     analysisTitle: "语音餐食分析",

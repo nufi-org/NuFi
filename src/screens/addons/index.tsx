@@ -9,43 +9,75 @@ import {
   Alert,
 } from "react-native";
 import {
+  ADDON_CATALOG_URL,
   downloadAddon,
+  fetchAddonDefinition,
   getInstalledAddons,
+  parseAddonCatalog,
   removeAddon,
 } from "../../utils/addonManager";
+import type { AddonDefinition, InstalledAddon } from "../../utils/addonManager";
 import { useTranslation } from "react-i18next";
 
-interface Addon {
-  id: string;
-  title: string;
-  description: string;
-  sizeMB: number;
-  downloadUrl: string;
-}
+type StoreAddon = AddonDefinition & { file?: string };
+
+const getLocalizedText = (addon: AddonDefinition, language: string) => {
+  const translations = addon.translations ?? {};
+  const languageCode = language.toLowerCase().split("-")[0];
+  const candidates = [
+    translations[language],
+    translations[languageCode],
+    translations.en,
+    translations.ar,
+    ...Object.values(translations),
+  ].filter((translation) => translation !== undefined);
+
+  return {
+    title:
+      candidates.find((translation) => translation.title)?.title ?? addon.id,
+    description:
+      candidates.find((translation) => translation.description)?.description ??
+      "",
+  };
+};
 
 export default function AddonsStoreScreen() {
-  const { t } = useTranslation();
-  const [addons, setAddons] = useState<Addon[]>([]);
-  const [installed, setInstalled] = useState<
-    Record<string, { installed: boolean; localUri: string }>
-  >({});
+  const { t, i18n } = useTranslation();
+  const [addons, setAddons] = useState<StoreAddon[]>([]);
+  const [installed, setInstalled] = useState<Record<string, InstalledAddon>>(
+    {},
+  );
   const [loading, setLoading] = useState(true);
   const [progress, setProgress] = useState<{ [key: string]: number }>({});
 
   const fetchCatalog = async () => {
     try {
-      const response = await fetch(
-        "https://omarpatef2001-pixel.github.io/nufi-addons-store/catalog.json",
-      );
+      const response = await fetch(ADDON_CATALOG_URL);
       if (!response.ok) {
         throw new Error("CATALOG_REQUEST_FAILED");
       }
-      const data = await response.json();
-      if (!Array.isArray(data.addons)) {
-        throw new Error("INVALID_ADDONS_CATALOG");
+      const entries = parseAddonCatalog(await response.json());
+      const results = await Promise.allSettled(
+        entries.map(async (entry) => ({
+          ...(await fetchAddonDefinition(entry)),
+          file: entry.file,
+        })),
+      );
+      const loadedAddons = results.flatMap((result) =>
+        result.status === "fulfilled" ? [result.value] : [],
+      );
+      setAddons(loadedAddons);
+
+      const failures = results.filter((result) => result.status === "rejected");
+      if (failures.length > 0) {
+        console.error("Some addon definitions could not be loaded:", failures);
+        Alert.alert(
+          t("addonsStore.error_title"),
+          t("addonsStore.failed_load_addon"),
+        );
       }
-      setAddons(data.addons);
-    } catch {
+    } catch (error) {
+      console.error("Could not load the addons catalog:", error);
       Alert.alert(
         t("addonsStore.error_title"),
         t("addonsStore.failed_load_store"),
@@ -69,23 +101,36 @@ export default function AddonsStoreScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleDownload = async (item: Addon) => {
+  const handleDownload = async (item: StoreAddon) => {
     try {
-      setProgress(prev => ({ ...prev, [item.id]: 0 }));
-      await downloadAddon(
-        item.id,
-        item.downloadUrl,
-        `${item.id}.json`,
-        (p) => {
-          setProgress(prev => ({ ...prev, [item.id]: p }));
-        }
-      );
+      if (!item.file) {
+        throw new Error("ADDON_FILE_MISSING");
+      }
+      setProgress((prev) => ({ ...prev, [item.id]: 0 }));
+      await downloadAddon(item.id, item.file, (p) => {
+        setProgress((prev) => ({ ...prev, [item.id]: p }));
+      });
+      setProgress((prev) => {
+        const next = { ...prev };
+        delete next[item.id];
+        return next;
+      });
       await loadInstalledStatus();
+      const { title } = getLocalizedText(
+        item,
+        i18n.resolvedLanguage ?? i18n.language,
+      );
       Alert.alert(
         t("addonsStore.success_title"),
-        `${item.title} ${t("addonsStore.download_success")}`,
+        `${title} ${t("addonsStore.download_success")}`,
       );
-    } catch {
+    } catch (error) {
+      setProgress((prev) => {
+        const next = { ...prev };
+        delete next[item.id];
+        return next;
+      });
+      console.error(`Could not install addon ${item.id}:`, error);
       Alert.alert(
         t("addonsStore.error_title"),
         t("addonsStore.download_failed"),
@@ -93,7 +138,7 @@ export default function AddonsStoreScreen() {
     }
   };
 
-  const handleDelete = async (item: Addon) => {
+  const handleDelete = async (item: StoreAddon) => {
     if (installed[item.id]) {
       await removeAddon(item.id, installed[item.id].localUri);
       await loadInstalledStatus();
@@ -103,6 +148,17 @@ export default function AddonsStoreScreen() {
       );
     }
   };
+
+  const visibleAddons: StoreAddon[] = addons.map((item) => {
+    const installedAddon = installed[item.id]?.addon;
+    return installedAddon ? { ...installedAddon, file: item.file } : item;
+  });
+  const visibleIds = new Set(visibleAddons.map((item) => item.id));
+  Object.entries(installed).forEach(([id, status]) => {
+    if (status.installed && status.addon && !visibleIds.has(id)) {
+      visibleAddons.push({ ...status.addon, file: status.file });
+    }
+  });
 
   if (loading) {
     return (
@@ -119,18 +175,26 @@ export default function AddonsStoreScreen() {
     <View style={styles.container}>
       <Text style={styles.headerTitle}>{t("addonsStore.title")}</Text>
       <FlatList
-        data={addons}
+        data={visibleAddons}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => {
           const isInstalled = installed[item.id]?.installed;
           const currentProgress = progress[item.id];
+          const addonText = getLocalizedText(
+            item,
+            i18n.resolvedLanguage ?? i18n.language,
+          );
 
           return (
             <View style={styles.card}>
-              <Text style={styles.title}>{item.title}</Text>
-              <Text style={styles.desc}>{item.description}</Text>
-              <Text style={styles.size}>
-                {t("addonsStore.size_display", { size: item.sizeMB })}
+              <Text style={styles.title}>{addonText.title}</Text>
+              {addonText.description ? (
+                <Text style={styles.desc}>{addonText.description}</Text>
+              ) : null}
+              <Text style={styles.networkRequirement}>
+                {item.requiresNetwork
+                  ? t("addonsStore.requires_network")
+                  : t("addonsStore.works_offline")}
               </Text>
 
               {isInstalled ? (
@@ -139,7 +203,7 @@ export default function AddonsStoreScreen() {
                     {t("addonsStore.delete_btn")}
                   </Text>
                 </TouchableOpacity>
-              ) : currentProgress !== undefined && currentProgress < 100 ? (
+              ) : currentProgress !== undefined ? (
                 <Text style={styles.progressText}>
                   {t("addonsStore.progress_display", {
                     progress: currentProgress,
@@ -168,7 +232,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: '#1e1e1e', padding: 16, borderRadius: 12, marginBottom: 15 },
   title: { fontSize: 18, fontWeight: 'bold', color: '#fff', marginBottom: 5 },
   desc: { color: '#aaa', fontSize: 14, marginBottom: 10 },
-  size: { color: '#888', fontSize: 12, marginBottom: 10 },
+  networkRequirement: { color: '#ff9800', fontSize: 12, marginBottom: 10 },
   downloadBtn: { backgroundColor: '#4CAF50', padding: 10, borderRadius: 8, alignItems: 'center' },
   deleteBtn: { backgroundColor: '#f44336', padding: 10, borderRadius: 8, alignItems: 'center' },
   btnText: { color: '#fff', fontWeight: 'bold' },

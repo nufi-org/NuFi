@@ -8,6 +8,7 @@ import { DarkTheme, LightTheme } from "../constants/Colors";
 import { QueryProvider } from "../query/QueryProvider";
 import { StatusBar } from "expo-status-bar";
 import { translateText } from "../i18n";
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useState } from "react";
 import { LanguageProvider } from "../i18n/LanguageProvider";
 import { View, Platform, StyleSheet } from "react-native";
@@ -15,6 +16,7 @@ import * as Font from "expo-font";
 
 const InitialLayout = () => {
   const { colorScheme } = useColorScheme();
+  const { t } = useTranslation();
   const router = useRouter();
   const [fontsLoaded, setFontsLoaded] = useState(false);
 
@@ -113,7 +115,7 @@ const InitialLayout = () => {
             name="addonsStore"
             options={{
               headerShown: true,
-              headerTitle: translateText("addonsStore.title"),
+              headerTitle: t("addonsStore.title"),
               gestureEnabled: true,
             }}
           />

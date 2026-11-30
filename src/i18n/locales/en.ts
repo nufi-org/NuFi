@@ -204,6 +204,9 @@ const en = {
     error_title: "Error",
     failed_load_store: "Failed to connect to the addons store.",
     download_failed: "Failed to download the addon.",
+    failed_load_addon: "Could not load this add-on's details.",
+    requires_network: "Requires an internet connection",
+    works_offline: "Works offline",
   },
   voice: {
     analysisTitle: "Voice Meal Analysis",
