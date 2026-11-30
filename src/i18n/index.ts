@@ -2,12 +2,6 @@ import { initReactI18next } from "react-i18next";
 import i18n from "i18next";
 import * as Localization from "expo-localization";
 import en from "./locales/en";
-import tr from "./locales/tr";
-import it from "./locales/it";
-import zh from "./locales/zh";
-import fr from "./locales/fr";
-import es from "./locales/es";
-import de from "./locales/de";
 import ar from "./locales/ar";
 import "intl-pluralrules";
 import Storage from "../storage";
@@ -17,23 +11,11 @@ import { I18nManager } from "react-native";
 export const LANGUAGES = [
   { name: "English", originalName: "English", code: "en" },
   { name: "Arabic", originalName: "العربية", code: "ar" },
-  { name: "Turkish", originalName: "Türkçe", code: "tr" },
-  { name: "Italian", originalName: "Italiano", code: "it" },
-  { name: "Chinese", originalName: "中文", code: "zh" },
-  { name: "French", originalName: "Français", code: "fr" },
-  { name: "Spanish", originalName: "Español", code: "es" },
-  { name: "German", originalName: "Deutsch", code: "de" },
 ];
 
 const resources = {
   en: { translation: en },
   ar: { translation: ar },
-  tr: { translation: tr },
-  it: { translation: it },
-  zh: { translation: zh },
-  fr: { translation: fr },
-  es: { translation: es },
-  de: { translation: de },
 };
 
 const supportedLanguageCodes = LANGUAGES.map((l) => l.code);
