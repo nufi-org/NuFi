@@ -1,11 +1,5 @@
 import React, { useRef, useState } from "react";
-import {
-  Alert,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
   ExpoSpeechRecognitionModule,
@@ -13,16 +7,26 @@ import {
 } from "expo-speech-recognition";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
-import * as FileSystem from "expo-file-system/legacy";
 
 import Storage from "@/src/storage";
-import { getInstalledAddons } from "@/src/utils/addonManager";
+import {
+  getInstalledAddons,
+  getInstalledEmbeddedData,
+} from "@/src/utils/addonManager";
 import { FOOD_CATALOG } from "@/src/mocks/foodCatalog";
 import { findFoodFromVoiceText, FoodItem } from "@/src/utils/voiceMatcher";
 import { insertMeal } from "@/src/utils/services";
 import { _queryClient } from "@/src/query/QueryProvider";
 import { MealTime } from "@/src/screens/home/types";
 import { VoicePreviewModal } from "@/src/components/VoicePreviewModal";
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+const getFiniteNumber = (value: unknown): number => {
+  const parsed = Number(value ?? 0);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
 
 export const VoiceMicButton = () => {
   const { t, i18n } = useTranslation();
@@ -84,45 +88,34 @@ export const VoiceMicButton = () => {
     }));
 
   const getAddonFoods = async (): Promise<FoodItem[]> => {
-    const addons = await getInstalledAddons();
+    const addons = await getInstalledEmbeddedData("nutrition");
     const foods: FoodItem[] = [];
 
-    await Promise.all(
-      Object.entries(addons).map(async ([id, addon]) => {
-        const addonStatus = addon as {
-          installed?: boolean;
-          localUri?: string;
-        };
-        if (!addonStatus.installed || !addonStatus.localUri) return;
-        try {
-          const content = await FileSystem.readAsStringAsync(
-            addonStatus.localUri,
-          );
-          const parsed = JSON.parse(content);
-          const items = Array.isArray(parsed) ? parsed : parsed.foods;
-          if (!Array.isArray(items)) return;
+    Object.entries(addons).forEach(([id, addon]) => {
+      try {
+        const items = addon.config.foods;
+        if (!Array.isArray(items)) return;
 
-          items.forEach((item: Record<string, unknown>, index: number) => {
-            const name =
-              (item.name as string) ??
-              (item.foodName as string) ??
-              (item.title as string);
-            const calories = Number(item.calories ?? item.energy ?? 0);
-            if (!name) return;
-            foods.push({
-              id: String(item.id ?? `${id}_${index}`),
-              name,
-              calories,
-              protein: Number(item.protein ?? 0),
-              carbs: Number(item.carbs ?? item.carbohydrate ?? 0),
-              fat: Number(item.fat ?? 0),
-            });
+        items.forEach((value: unknown, index: number) => {
+          if (!isRecord(value)) return;
+          const name = [value.name, value.foodName, value.title].find(
+            (candidate): candidate is string =>
+              typeof candidate === "string" && candidate.trim().length > 0,
+          );
+          if (!name) return;
+          foods.push({
+            id: String(value.id ?? `${id}_${index}`),
+            name,
+            calories: getFiniteNumber(value.calories ?? value.energy),
+            protein: getFiniteNumber(value.protein),
+            carbs: getFiniteNumber(value.carbs ?? value.carbohydrate),
+            fat: getFiniteNumber(value.fat),
           });
-        } catch {
-          return;
-        }
-      }),
-    );
+        });
+      } catch (error) {
+        console.warn(`Could not read nutrition data from addon ${id}:`, error);
+      }
+    });
     return foods;
   };
 
@@ -132,9 +125,12 @@ export const VoiceMicButton = () => {
   ];
 
   const isCloudAddonActive = async () => {
-    if (Storage.getItem("CLOUD_AI_ADDON_ENABLED") === "true") return true;
     const addons = await getInstalledAddons();
-    return Boolean(addons.cloud_ai?.installed);
+    return Object.entries(addons).some(
+      ([id, addon]) =>
+        addon.installed &&
+        /(?:cloud|ai)/i.test(`${id} ${addon.addon?.type ?? ""}`),
+    );
   };
 
   const handleProcessInput = async (text: string) => {
@@ -153,10 +149,7 @@ export const VoiceMicButton = () => {
       return;
     }
 
-    const result = findFoodFromVoiceText(
-      text,
-      await getFoodsIncludingAddons(),
-    );
+    const result = findFoodFromVoiceText(text, await getFoodsIncludingAddons());
     setMatchedFood(result);
     setModalVisible(true);
   };
@@ -180,15 +173,17 @@ export const VoiceMicButton = () => {
     setIsSaving(true);
     try {
       await insertMeal({
-        foods: [{
-          id: food.id,
-          multiplier: 1,
-          name: food.name,
-          protein: food.protein,
-          carbohydrate: food.carbs,
-          fat: food.fat,
-          energy: food.calories,
-        }],
+        foods: [
+          {
+            id: food.id,
+            multiplier: 1,
+            name: food.name,
+            protein: food.protein,
+            carbohydrate: food.carbs,
+            fat: food.fat,
+            energy: food.calories,
+          },
+        ],
         mealTime: inferMealTime(),
         date: new Date(),
       });
@@ -245,10 +240,7 @@ export const VoiceMicButton = () => {
           onPress={() => setMode("ai")}
         >
           <Text
-            style={[
-              styles.modeText,
-              searchMode === "ai" && styles.activeText,
-            ]}
+            style={[styles.modeText, searchMode === "ai" && styles.activeText]}
           >
             {t("voice.aiMode")}
           </Text>
@@ -265,7 +257,11 @@ export const VoiceMicButton = () => {
         activeOpacity={0.8}
         disabled={isListening}
       >
-        <Ionicons name={isListening ? "mic" : "mic-outline"} size={28} color="#FFFFFF" />
+        <Ionicons
+          name={isListening ? "mic" : "mic-outline"}
+          size={28}
+          color="#FFFFFF"
+        />
       </TouchableOpacity>
 
       <VoicePreviewModal

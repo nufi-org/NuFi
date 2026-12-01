@@ -14,6 +14,7 @@ import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import Storage from "@/src/storage";
+import InstalledAddonPlacements from "@/src/components/InstalledAddonPlacements";
 
 const Home = () => {
   const { t } = useTranslation();
@@ -95,6 +96,7 @@ const Home = () => {
         </View>
 
         <View className="p-4 pt-2 pb-24">
+          <InstalledAddonPlacements screenId="home" />
           <Text className="pb-2 text-lg font-bold text-black dark:text-white">
             {t("home.OVERVIEW")}
           </Text>

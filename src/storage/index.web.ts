@@ -19,8 +19,6 @@ export const STORAGE_KEYS = {
   LOCAL_USERS: "LOCAL_USERS",
   MEALS: "MEALS",
   WATER_INTAKES: "WATER_INTAKES",
-  DOWNLOADED_ADDONS_LIST: "DOWNLOADED_ADDONS_LIST",
-  CLOUD_AI_ADDON_ENABLED: "CLOUD_AI_ADDON_ENABLED",
   VOICE_SEARCH_MODE: "VOICE_SEARCH_MODE",
 };
 
@@ -33,7 +31,7 @@ export const parseStoredJSON = <T>(key: StorageKey, fallback: T): T => {
   const value =
     memoryStore[k] ??
     (typeof window !== "undefined" && window.localStorage
-      ? window.localStorage.getItem(k) ?? undefined
+      ? (window.localStorage.getItem(k) ?? undefined)
       : undefined);
   if (!value) return fallback;
   try {
