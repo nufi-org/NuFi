@@ -7,6 +7,8 @@ import "intl-pluralrules";
 import Storage from "../storage";
 import { useState, useEffect } from "react";
 import { I18nManager } from "react-native";
+import { getInstalledAddons } from "../utils/addonManager";
+import { syncAddonTranslations } from "./addonTranslations";
 
 export const LANGUAGES = [
   { name: "English", originalName: "English", code: "en" },
@@ -14,8 +16,8 @@ export const LANGUAGES = [
 ];
 
 const resources = {
-  en: { translation: en },
-  ar: { translation: ar },
+  en: { translation: en, addons: {} },
+  ar: { translation: ar, addons: {} },
 };
 
 const supportedLanguageCodes = LANGUAGES.map((l) => l.code);
@@ -41,9 +43,12 @@ I18nManager.allowRTL(true);
 I18nManager.forceRTL(initialLanguage === "ar");
 
 // eslint-disable-next-line import/no-named-as-default-member -- Configure the singleton used by react-i18next.
-i18n.use(initReactI18next).init({
+const initializedI18n = i18n.use(initReactI18next).init({
   resources,
+  ns: ["translation", "addons"],
+  defaultNS: "translation",
   lng: initialLanguage,
+  supportedLngs: supportedLanguageCodes,
   fallbackLng: "en",
   react: {
     useSuspense: false,
@@ -56,6 +61,13 @@ i18n.use(initReactI18next).init({
   },
   debug: false,
 });
+
+void initializedI18n
+  .then(() => getInstalledAddons())
+  .then((installed) => syncAddonTranslations(installed))
+  .catch((error) => {
+    console.warn("Could not load installed addon translations:", error);
+  });
 
 export const changeLanguage = async (languageCode: string) => {
   const supportedLanguage = resolveLanguageCode(languageCode);

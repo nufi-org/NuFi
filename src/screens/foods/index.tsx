@@ -1,6 +1,7 @@
 import { translateText } from "@/src/i18n";
 import EmptyLottieGreen from "@/src/assets/animations/empty-green.json";
 import FoodListItem from "@/src/components/FoodListItem";
+import InstalledAddonPlacements from "@/src/components/InstalledAddonPlacements";
 import ScreenView from "@/src/components/ScreenView";
 import SearchBar from "@/src/components/SearchBar";
 import useDebounce from "@/src/hooks/useDebounce";
@@ -33,6 +34,7 @@ const FoodsScreen = () => {
 
   return (
     <ScreenView>
+      <InstalledAddonPlacements screenId="nutrition" />
       <SearchBar onChangeText={setSearchTerm} />
       <FlashList
         ref={flashListRef}
