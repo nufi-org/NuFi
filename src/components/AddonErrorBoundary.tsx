@@ -27,8 +27,8 @@ export default class AddonErrorBoundary extends Component<
     return { hasError: true };
   }
 
-  componentDidCatch(error: Error, _errorInfo: ErrorInfo) {
-    console.error(`Addon ${this.props.addonId} failed to render:`, error);
+  componentDidCatch(_error: Error, _errorInfo: ErrorInfo) {
+    console.error("An add-on failed to render.");
   }
 
   render() {

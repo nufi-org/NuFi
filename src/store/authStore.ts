@@ -5,6 +5,7 @@ type AuthStore = {
   token: string | null;
   setToken: (token: string) => void;
   deleteToken: () => void;
+  hydrateToken: () => void;
 };
 
 const getInitialToken = () => {
@@ -25,6 +26,7 @@ export const useAuthStore = create<AuthStore>((set) => ({
     set({ token: null });
     Storage.removeItem("TOKEN");
   },
+  hydrateToken: () => set({ token: Storage.getItem("TOKEN") ?? null }),
 }));
 
 // ✅ استخدام selectors مفردة وثابتة لتجنب إنشاء كائن جديد في الـ getSnapshot

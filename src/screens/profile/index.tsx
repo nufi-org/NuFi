@@ -1,6 +1,8 @@
 import DarkModeToggle from "@/src/components/DarkModeToggle";
+import InstalledAddonPlacements from "@/src/components/InstalledAddonPlacements";
 import ScreenView from "@/src/components/ScreenView";
 import useMe from "@/src/query/hooks/useMe";
+import type { User } from "@/src/query/hooks/useMe";
 import Storage from "@/src/storage";
 import { calculateBMI, getBmiCategory } from "@/src/utils/bmi";
 import { Ionicons } from "@expo/vector-icons";
@@ -10,6 +12,13 @@ import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import { useAuthStore } from "@/src/store/authStore";
 import { _queryClient } from "@/src/query/QueryProvider";
+import { useCustomizationStore } from "@/src/store/customizationStore";
+import {
+  getUnifiedWidgetRegistry,
+  type CustomizableWidget,
+} from "@/src/screens/customization/builtInRegistry";
+import DynamicAddonRenderer from "@/src/components/DynamicAddonRenderer";
+import { useEffect, useState } from "react";
 
 const BMI_CATEGORY_KEYS: Record<string, string> = {
   Underweight: "UNDERWEIGHT",
@@ -88,33 +97,35 @@ const Profile = () => {
   const { t } = useTranslation();
   const deleteToken = useAuthStore((state) => state.deleteToken);
   const isGuest = Storage.getItem("IS_GUEST") === "true";
+  const layout = useCustomizationStore(
+    (state) => state.layouts.profile ?? [],
+  );
+  const removeItem = useCustomizationStore((state) => state.removeItem);
+  const [widgets, setWidgets] = useState<CustomizableWidget[]>([]);
+  const profile: User = me ?? {
+    email: "",
+    height: Number(Storage.getItem("USER_HEIGHT") ?? 0),
+    weight: Number(Storage.getItem("USER_WEIGHT") ?? 0),
+    gender: Storage.getItem("USER_GENDER") ?? "",
+    age: Number(Storage.getItem("USER_AGE") ?? 0),
+    firstName: "",
+    lastName: "",
+    nutritionalNeed: { calories: 0, carbs: 0, protein: 0, fat: 0 },
+    weightHistory: [],
+  };
 
-  if (isLoading) {
-    return (
-      <ScreenView padding>
-        <View className="flex-1 items-center justify-center">
-          <Text className="dark:text-white">{t("profile.LOADING")}</Text>
-        </View>
-      </ScreenView>
+  useEffect(() => {
+    let active = true;
+    void getUnifiedWidgetRegistry("profile").then(
+      (loaded) => {
+        if (active) setWidgets(loaded);
+      },
+      () => undefined,
     );
-  }
-
-  if (isError || !me) {
-    return (
-      <ScreenView padding>
-        <View className="flex-1 items-center justify-center">
-          <Text className="mb-4 text-center dark:text-white">
-            {t("profile.PROFILE_UNAVAILABLE")}
-          </Text>
-          <Pressable onPress={() => router.replace("/onboarding")}>
-            <Text className="font-semibold text-green-600 dark:text-lime-400">
-              {t("profile.START_LOCALLY")}
-            </Text>
-          </Pressable>
-        </View>
-      </ScreenView>
-    );
-  }
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const logout = () => {
     Storage.removeItem("TOKEN");
@@ -129,12 +140,195 @@ const Profile = () => {
     }
     router.replace("/login");
   };
-  const bmi = calculateBMI(me);
+  const bmi = calculateBMI(profile);
   const bmiCategoryKey = BMI_CATEGORY_KEYS[getBmiCategory(Number(bmi))];
+  const orderedLayout = layout
+    .filter((item) => item.visible)
+    .sort((left, right) => left.order - right.order);
+  const firstSettingIndex = orderedLayout.findIndex(
+    (item) => item.widgetId !== "profile_summary.details",
+  );
+  const personalDetails = (
+    <>
+      <Text className="text-xl font-bold dark:text-white">
+        {t("profile.PERSONAL_INFORMATION")}
+      </Text>
+      <Container>
+        <Section
+          leftIcon="person-outline"
+          text={`${profile.firstName || t("profile.GUEST_NAME")} ${profile.lastName || ""}`.trim()}
+        />
+        <Separator />
+        <Section
+          leftIcon="mail-outline"
+          text={
+            profile.email ||
+            (isGuest ? t("profile.GUEST_MODE") : t("profile.NOT_PROVIDED"))
+          }
+        />
+        <Separator />
+        <Section
+          leftIcon="calendar-outline"
+          text={`${profile.age || 0} ${t("profile.YEARS")}`}
+        />
+        <Separator />
+        <Section
+          leftIcon="person-outline"
+          text={
+            profile.gender &&
+            ["male", "female"].includes(profile.gender.toLowerCase())
+              ? t(`profile.GENDER.${profile.gender.toUpperCase()}`)
+              : t("profile.GENDER.OTHER")
+          }
+        />
+        <Separator />
+        <Section
+          leftIcon="medkit-outline"
+          text={`${profile.height || 0} ${t("profile.CM")}`}
+        />
+        <Separator />
+        <Section
+          leftIcon="medkit-outline"
+          text={`${profile.weight || 0} ${t("General.KG")}`}
+        />
+        <Separator />
+        <Section
+          leftIcon="man-outline"
+          text={
+            bmiCategoryKey
+              ? `${t("profile.BMI")}: ${bmi} - ${t(`profile.BMI_CATEGORIES.${bmiCategoryKey}`)}`
+              : t("profile.BMI_UNAVAILABLE")
+          }
+        />
+        <Separator />
+        <Section
+          leftIcon="person-outline"
+          text={t("profile.UPDATE_PROFILE")}
+          rightIcon="chevron-forward"
+          onPress={() => router.push("/update")}
+        />
+        <Separator />
+        <Section
+          leftIcon="bar-chart-outline"
+          text={t("profile.WEIGHT_HISTORY")}
+          rightIcon="chevron-forward"
+          onPress={() => router.push("/weight")}
+        />
+      </Container>
+    </>
+  );
+
+  const renderProfileItem = (widgetId: string, index: number) => {
+    const descriptor = widgets.find((widget) => widget.id === widgetId);
+    const component = descriptor?.integration?.component;
+    const showSettingsTitle =
+      index === firstSettingIndex &&
+      component !== "profile.personal";
+    if (component === "profile.personal") return personalDetails;
+    const settingsTitle = showSettingsTitle ? (
+      <Text className="text-xl font-bold dark:text-white">
+        {t("profile.APP_SETTINGS")}
+      </Text>
+    ) : null;
+    if (component === "profile.darkMode") {
+      return (
+        <>
+          {settingsTitle}
+          <Container>
+            <Section
+              leftIcon="moon-outline"
+              text={t("profile.DARK_MODE")}
+              rightComponent={
+                <DarkModeToggle
+                  value={colorScheme === "dark"}
+                  onChange={() => toggleColorScheme()}
+                />
+              }
+            />
+          </Container>
+        </>
+      );
+    }
+    if (component === "profile.customization") {
+      return (
+        <>
+          {settingsTitle}
+          <Container>
+            <Section
+              leftIcon="grid-outline"
+              text={t("profile.CUSTOMIZATION")}
+              rightIcon="chevron-forward"
+              onPress={() => router.push("/customization")}
+            />
+          </Container>
+        </>
+      );
+    }
+    if (component === "profile.language") {
+      return (
+        <>
+          {settingsTitle}
+          <Container>
+            <Section
+              leftIcon="language-outline"
+              text={t("profile.LANGUAGE")}
+              rightIcon="chevron-forward"
+              onPress={() => router.push("/language")}
+            />
+          </Container>
+        </>
+      );
+    }
+    if (component === "profile.logout") {
+      return (
+        <>
+          {settingsTitle}
+          <Container>
+            <Section
+              leftIcon="log-out-outline"
+              text={t("profile.LOGOUT")}
+              rightIcon="chevron-forward"
+              onPress={logout}
+            />
+          </Container>
+        </>
+      );
+    }
+    const addon = descriptor?.installedWidget;
+    const item = layout.find((entry) => entry.widgetId === widgetId);
+    return addon ? (
+      <DynamicAddonRenderer
+        key={widgetId}
+        widget={addon}
+        screenId="profile"
+        size={item?.size}
+        onHide={() => {
+          if (item) removeItem("profile", item.instanceId);
+        }}
+      />
+    ) : null;
+  };
 
   return (
     <ScreenView scrollable>
       <View className="flex gap-4 p-4">
+        {isLoading || isError || !me ? (
+          <View>
+            <Text className="text-sm text-gray-500 dark:text-gray-400">
+              {isLoading
+                ? t("profile.LOADING")
+                : t("profile.PROFILE_UNAVAILABLE")}
+            </Text>
+            {!isLoading && !me ? (
+              <Pressable onPress={() => router.replace("/onboarding")}>
+                <Text className="mt-1 font-semibold text-green-600 dark:text-lime-400">
+                  {t("profile.START_LOCALLY")}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+        <InstalledAddonPlacements screenId="profile" />
         {isGuest && (
           <View className="flex-row items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800/50 dark:bg-emerald-950/40">
             <Ionicons name="shield-checkmark" size={20} color="#10B981" />
@@ -144,106 +338,11 @@ const Profile = () => {
           </View>
         )}
 
-        <Text className="text-xl font-bold dark:text-white">
-          {t("profile.PERSONAL_INFORMATION")}
-        </Text>
-
-        <Container>
-          <Section
-            leftIcon="person-outline"
-            text={`${me.firstName || t("profile.GUEST_NAME")} ${me.lastName || ""}`.trim()}
-          />
-          <Separator />
-          <Section
-            leftIcon="mail-outline"
-            text={
-              me.email ||
-              (isGuest ? t("profile.GUEST_MODE") : t("profile.NOT_PROVIDED"))
-            }
-          />
-          <Separator />
-          <Section
-            leftIcon="calendar-outline"
-            text={`${me.age || 0} ${t("profile.YEARS")}`}
-          />
-          <Separator />
-          <Section
-            leftIcon="person-outline"
-            text={
-              me.gender && ["male", "female"].includes(me.gender.toLowerCase())
-                ? t(`profile.GENDER.${me.gender.toUpperCase()}`)
-                : t("profile.GENDER.OTHER")
-            }
-          />
-          <Separator />
-          <Section
-            leftIcon="medkit-outline"
-            text={`${me.height || 0} ${t("profile.CM")}`}
-          />
-          <Separator />
-          <Section
-            leftIcon="medkit-outline"
-            text={`${me.weight || 0} ${t("General.KG")}`}
-          />
-          <Separator />
-          <Section
-            leftIcon="man-outline"
-            text={
-              bmiCategoryKey
-                ? `${t("profile.BMI")}: ${bmi} - ${t(`profile.BMI_CATEGORIES.${bmiCategoryKey}`)}`
-                : t("profile.BMI_UNAVAILABLE")
-            }
-          />
-          <Separator />
-          <Section
-            leftIcon="person-outline"
-            text={t("profile.UPDATE_PROFILE")}
-            rightIcon="chevron-forward"
-            onPress={() => router.push("/update")}
-          />
-          <Separator />
-          <Section
-            leftIcon="bar-chart-outline"
-            text={t("profile.WEIGHT_HISTORY")}
-            rightIcon="chevron-forward"
-            onPress={() => router.push("/weight")}
-          />
-        </Container>
-
-        <Text className="text-xl font-bold dark:text-white">
-          {t("profile.APP_SETTINGS")}
-        </Text>
-
-        <Container>
-          <Section
-            leftIcon="moon-outline"
-            text={t("profile.DARK_MODE")}
-            rightComponent={
-              <DarkModeToggle
-                value={colorScheme === "dark"}
-                onChange={() => toggleColorScheme()}
-              />
-            }
-          />
-          <Separator />
-          <Section
-            leftIcon="language-outline"
-            text={t("profile.LANGUAGE")}
-            rightIcon="chevron-forward"
-            onPress={() => router.push("/language")}
-          />
-        </Container>
-
-        <Container>
-          <Section
-            leftIcon="log-out-outline"
-            text={t("profile.LOGOUT")}
-            rightIcon="chevron-forward"
-            onPress={() => {
-              logout();
-            }}
-          />
-        </Container>
+        {orderedLayout.map((item, index) => (
+          <View key={item.instanceId}>
+            {renderProfileItem(item.widgetId, index)}
+          </View>
+        ))}
       </View>
     </ScreenView>
   );
