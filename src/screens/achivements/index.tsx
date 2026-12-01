@@ -8,6 +8,14 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { useEffect, useState } from "react";
+import InstalledAddonPlacements from "@/src/components/InstalledAddonPlacements";
+import DynamicAddonRenderer from "@/src/components/DynamicAddonRenderer";
+import {
+  getUnifiedWidgetRegistry,
+  type CustomizableWidget,
+} from "@/src/screens/customization/builtInRegistry";
+import { useCustomizationStore } from "@/src/store/customizationStore";
 
 const DUMMY_BADGES = [
   {
@@ -167,9 +175,44 @@ const Badge = (badge: {
 const Achievements = () => {
   const { width } = useWindowDimensions();
   const { t } = useTranslation();
+  const layout = useCustomizationStore(
+    (state) => state.layouts.achivements ?? [],
+  );
+  const removeItem = useCustomizationStore((state) => state.removeItem);
+  const [widgets, setWidgets] = useState<CustomizableWidget[]>([]);
 
-  return (
-    <View className="bg-red flex-1 pt-4">
+  useEffect(() => {
+    let active = true;
+    void getUnifiedWidgetRegistry("achivements").then(
+      (loaded) => {
+        if (active) setWidgets(loaded);
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const renderWidget = (widgetId: string) => {
+    const descriptor = widgets.find((widget) => widget.id === widgetId);
+    if (descriptor?.integration?.component !== "achievements.badges") {
+      const addon = descriptor?.installedWidget;
+      return addon ? (
+        <DynamicAddonRenderer
+          widget={addon}
+          screenId="achivements"
+          size={layout.find((item) => item.widgetId === widgetId)?.size}
+          onHide={() => {
+            const item = layout.find((entry) => entry.widgetId === widgetId);
+            if (item) removeItem("achivements", item.instanceId);
+          }}
+        />
+      ) : null;
+    }
+
+    return (
+      <>
       <Text className="mb-4 ml-4 text-xl font-semibold text-black dark:text-white">
         {t("achievements.title")}
       </Text>
@@ -197,6 +240,21 @@ const Achievements = () => {
           contentContainerClassName="px-2"
         />
       </View>
+      </>
+    );
+  };
+
+  return (
+    <View className="flex-1 pt-4">
+      <InstalledAddonPlacements screenId="achivements" />
+      {layout
+        .filter((item) => item.visible)
+        .sort((left, right) => left.order - right.order)
+        .map((item) => (
+          <View key={item.instanceId} className="flex-1">
+            {renderWidget(item.widgetId)}
+          </View>
+        ))}
     </View>
   );
 };

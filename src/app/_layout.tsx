@@ -6,6 +6,7 @@ import "../../global.css";
 import IconButton from "../components/IconButton";
 import { DarkTheme, LightTheme } from "../constants/Colors";
 import { QueryProvider } from "../query/QueryProvider";
+import SecureUserVaultGate from "../components/SecureUserVaultGate";
 import { StatusBar } from "expo-status-bar";
 import { translateText } from "../i18n";
 import { useTranslation } from "react-i18next";
@@ -19,7 +20,6 @@ const InitialLayout = () => {
   const { t } = useTranslation();
   const router = useRouter();
   const [fontsLoaded, setFontsLoaded] = useState(false);
-
   // التحميل المسبق لخطوط الأيقونات لمنع خطأ الـ Timeout على المتصفح
   useEffect(() => {
     async function loadFonts() {
@@ -36,9 +36,7 @@ const InitialLayout = () => {
     loadFonts();
   }, []);
 
-  if (!fontsLoaded && Platform.OS === "web") {
-    return null; // شاشة بيضاء مؤقتة حتى يتم تحميل الخطوط
-  }
+  if (!fontsLoaded && Platform.OS === "web") return null;
 
   const currentTheme = colorScheme === "dark" ? DarkTheme : LightTheme;
   const statusBarStyle = colorScheme === "dark" ? "light" : "dark";
@@ -119,6 +117,20 @@ const InitialLayout = () => {
               gestureEnabled: true,
             }}
           />
+          <Stack.Screen
+            name="customization/index"
+            options={{
+              headerShown: true,
+              headerTitle: t("customization.title"),
+            }}
+          />
+          <Stack.Screen
+            name="customization/editor"
+            options={{
+              headerShown: true,
+              headerTitle: t("customization.editor"),
+            }}
+          />
         </Stack>
       </ThemeProvider>
     </View>
@@ -127,13 +139,15 @@ const InitialLayout = () => {
   return (
     <LanguageProvider>
       <QueryProvider>
-        {Platform.OS === "web" ? (
-          <View style={webStyles.rootContainer}>
-            <View style={webStyles.appViewport}>{appContent}</View>
-          </View>
-        ) : (
-          appContent
-        )}
+        <SecureUserVaultGate>
+          {Platform.OS === "web" ? (
+            <View style={webStyles.rootContainer}>
+              <View style={webStyles.appViewport}>{appContent}</View>
+            </View>
+          ) : (
+            appContent
+          )}
+        </SecureUserVaultGate>
       </QueryProvider>
     </LanguageProvider>
   );

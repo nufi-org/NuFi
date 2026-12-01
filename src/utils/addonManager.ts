@@ -1,5 +1,6 @@
 import * as FileSystem from "expo-file-system/legacy";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Platform } from "react-native";
 import { syncAddonTranslations } from "../i18n/addonTranslations";
 
 export const ADDON_CATALOG_URL =
@@ -14,6 +15,15 @@ const ADDON_DEFINITION_CACHE_PREFIX = "@addon_definition_cache:";
 const ADDON_ID_PATTERN =
   /^[A-Za-z0-9][A-Za-z0-9_-]*\.[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const ADDON_FILE_PATTERN = /^addons\/[A-Za-z0-9][A-Za-z0-9._-]*\.json$/;
+const isStaticWebRender = () =>
+  Platform.OS === "web" && typeof window === "undefined";
+
+const getAddonStorageItem = (key: string) =>
+  isStaticWebRender() ? Promise.resolve(null) : AsyncStorage.getItem(key);
+const setAddonStorageItem = (key: string, value: string) =>
+  isStaticWebRender() ? Promise.resolve() : AsyncStorage.setItem(key, value);
+const removeAddonStorageItem = (key: string) =>
+  isStaticWebRender() ? Promise.resolve() : AsyncStorage.removeItem(key);
 
 export interface AddonTranslation {
   title?: string;
@@ -28,7 +38,35 @@ export interface AddonDefinition {
   requiresNetwork: boolean;
   translations: Record<string, AddonTranslation>;
   config: Record<string, unknown>;
+  capabilityPrefix?: string;
+  allowMultipleInstances?: boolean;
+  renderKind?: AddonRenderKind;
+  sizing?: Record<string, unknown>;
+  dataSources?: string[];
+  actions?: AddonAction[];
+  capabilities?: string[];
+  integration?: Record<string, unknown>;
   [key: string]: unknown;
+}
+
+export type AddonRenderKind =
+  | "action_button"
+  | "static_widget"
+  | "dynamic_widget"
+  | "interactive_screen";
+
+export interface AddonAction {
+  type: "open_store" | "navigate";
+  screen?: string;
+  label?: string;
+}
+
+export interface AddonSizing {
+  defaultSize?: "compact" | "half" | "full";
+  supportedSizes?: ("compact" | "half" | "full")[];
+  resizable?: boolean;
+  columns?: Partial<Record<"compact" | "half" | "full", number>>;
+  minHeight?: number;
 }
 
 export interface AddonCatalogEntry {
@@ -66,6 +104,15 @@ export interface InstalledStandaloneWidget {
   targetScreens?: string[];
   defaultSize?: unknown;
   supportedSizes?: unknown[];
+  capabilityPrefix?: string;
+  allowMultipleInstances?: boolean;
+  renderKind?: AddonRenderKind;
+  sizing?: Record<string, unknown>;
+  dataSources?: string[];
+  actions?: AddonAction[];
+  deliveryTarget?: AddonDeliveryTarget;
+  capabilities?: string[];
+  integration?: Record<string, unknown>;
   config: Record<string, unknown>;
   position?: unknown;
   size?: unknown;
@@ -83,6 +130,7 @@ export interface AddonDeliveryDescriptor {
   supportedSizes?: unknown[];
   defaultScreen?: string;
   domain?: string;
+  capabilityPrefix?: string;
 }
 
 export interface AddonScreenPlacement {
@@ -97,6 +145,17 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
 const isValidAddonId = (id: string): boolean => ADDON_ID_PATTERN.test(id);
+const isValidAddonScreen = (screenId: string): boolean =>
+  /^[A-Za-z0-9_-]+$/.test(screenId);
+export const normalizeAddonScreenId = (screenId: string): string => {
+  const normalized = screenId.trim().toLowerCase();
+  const aliases: Record<string, string> = {
+    nutrition: "foods",
+    achievements: "achivements",
+  };
+  const canonical = aliases[normalized] ?? normalized;
+  return /^[a-z0-9_-]+$/.test(canonical) ? canonical : "home";
+};
 
 const fetchWithTimeout = async (
   url: string,
@@ -232,11 +291,82 @@ export const parseAddonDefinition = (
     (value.category !== undefined && typeof value.category !== "string") ||
     (value.icon !== undefined && typeof value.icon !== "string") ||
     (value.defaultScreen !== undefined &&
-      typeof value.defaultScreen !== "string") ||
+      (typeof value.defaultScreen !== "string" ||
+        !isValidAddonScreen(value.defaultScreen))) ||
     (value.targetScreens !== undefined &&
       (!Array.isArray(value.targetScreens) ||
-        !value.targetScreens.every((screen) => typeof screen === "string"))) ||
-    (value.supportedSizes !== undefined && !Array.isArray(value.supportedSizes))
+        !value.targetScreens.every(
+          (screen) =>
+            typeof screen === "string" && isValidAddonScreen(screen),
+        ))) ||
+    (value.supportedSizes !== undefined &&
+      (!Array.isArray(value.supportedSizes) ||
+        !value.supportedSizes.every((size) =>
+          ["compact", "half", "full"].includes(String(size)),
+        ))) ||
+    (typeof value.defaultSize === "string" &&
+      !["compact", "half", "full"].includes(String(value.defaultSize))) ||
+    (value.capabilityPrefix !== undefined &&
+      (typeof value.capabilityPrefix !== "string" ||
+        !/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+$/.test(
+          value.capabilityPrefix,
+        ))) ||
+    (value.allowMultipleInstances !== undefined &&
+      typeof value.allowMultipleInstances !== "boolean") ||
+    (value.renderKind !== undefined &&
+      ![
+        "action_button",
+        "static_widget",
+        "dynamic_widget",
+        "interactive_screen",
+      ].includes(String(value.renderKind))) ||
+    (value.sizing !== undefined && !isRecord(value.sizing)) ||
+    (value.dataSources !== undefined &&
+      (!Array.isArray(value.dataSources) ||
+        !value.dataSources.every((source) => typeof source === "string"))) ||
+    (value.capabilities !== undefined &&
+      (!Array.isArray(value.capabilities) ||
+        !value.capabilities.every(
+          (capability) =>
+            typeof capability === "string" &&
+            /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(capability),
+        ))) ||
+    (value.integration !== undefined &&
+      (!isRecord(value.integration) ||
+        (value.integration.component !== undefined &&
+          typeof value.integration.component !== "string") ||
+        (value.integration.presentation !== undefined &&
+          value.integration.presentation !== "inline" &&
+          value.integration.presentation !== "floating"))) ||
+    (value.sizing !== undefined &&
+      (!isRecord(value.sizing) ||
+        (value.sizing.defaultSize !== undefined &&
+          !["compact", "half", "full"].includes(
+            String(value.sizing.defaultSize),
+          )) ||
+        (value.sizing.supportedSizes !== undefined &&
+          (!Array.isArray(value.sizing.supportedSizes) ||
+            !value.sizing.supportedSizes.every((size) =>
+              ["compact", "half", "full"].includes(String(size)),
+            ))) ||
+        (value.sizing.resizable !== undefined &&
+          typeof value.sizing.resizable !== "boolean") ||
+        (value.sizing.minHeight !== undefined &&
+          (typeof value.sizing.minHeight !== "number" ||
+            !Number.isFinite(value.sizing.minHeight) ||
+            value.sizing.minHeight < 0)))) ||
+    (value.actions !== undefined &&
+      (!Array.isArray(value.actions) ||
+        !value.actions.every(
+          (action) =>
+            isRecord(action) &&
+            (action.type === "open_store" || action.type === "navigate") &&
+            (action.screen === undefined ||
+              typeof action.screen === "string") &&
+            (action.label === undefined || typeof action.label === "string"),
+        ))) ||
+    (value.renderKind === "action_button" &&
+      (!Array.isArray(value.actions) || value.actions.length === 0))
   ) {
     throw new Error("INVALID_ADDON_DEFINITION");
   }
@@ -357,7 +487,7 @@ export const getCachedAddonCatalog = async (): Promise<
   LoadedAddonCatalog | undefined
 > => {
   try {
-    const cachedValue = await AsyncStorage.getItem(ADDON_CATALOG_CACHE_KEY);
+    const cachedValue = await getAddonStorageItem(ADDON_CATALOG_CACHE_KEY);
     if (!cachedValue) return undefined;
     const cached: unknown = JSON.parse(cachedValue);
     if (!isRecord(cached) || typeof cached.cachedAt !== "number") {
@@ -385,7 +515,7 @@ export const loadAddonCatalog = async (): Promise<LoadedAddonCatalog> => {
     const entries = parseAddonCatalog(catalog);
     const cachedAt = Date.now();
     try {
-      await AsyncStorage.setItem(
+      await setAddonStorageItem(
         ADDON_CATALOG_CACHE_KEY,
         JSON.stringify({ catalog, cachedAt }),
       );
@@ -415,7 +545,7 @@ export const checkAddonNetworkAvailability = async (): Promise<boolean> => {
 
 const cacheAddonDefinition = async (addon: AddonDefinition) => {
   try {
-    await AsyncStorage.setItem(
+    await setAddonStorageItem(
       `${ADDON_DEFINITION_CACHE_PREFIX}${addon.id}`,
       JSON.stringify(addon),
     );
@@ -429,13 +559,13 @@ export const getCachedAddonDefinition = async (
 ): Promise<AddonDefinition | undefined> => {
   const cacheKey = `${ADDON_DEFINITION_CACHE_PREFIX}${addonId}`;
   try {
-    const data = await AsyncStorage.getItem(cacheKey);
+    const data = await getAddonStorageItem(cacheKey);
     if (!data) return undefined;
     return parseAddonDefinition(JSON.parse(data), addonId);
   } catch (error) {
     console.warn(`Could not read cached addon definition ${addonId}:`, error);
     try {
-      await AsyncStorage.removeItem(cacheKey);
+      await removeAddonStorageItem(cacheKey);
     } catch (removeError) {
       console.warn(
         `Could not clear cached addon definition ${addonId}:`,
@@ -450,7 +580,7 @@ const readStoredStandaloneWidgets = async (): Promise<
   Record<string, InstalledStandaloneWidget>
 > => {
   try {
-    const data = await AsyncStorage.getItem(INSTALLED_STANDALONE_WIDGETS_KEY);
+    const data = await getAddonStorageItem(INSTALLED_STANDALONE_WIDGETS_KEY);
     if (!data) return {};
     const parsed: unknown = JSON.parse(data);
     if (!isRecord(parsed)) return {};
@@ -463,7 +593,7 @@ const readStoredStandaloneWidgets = async (): Promise<
     ) as Record<string, InstalledStandaloneWidget>;
   } catch (error) {
     console.warn("Could not read installed standalone widgets:", error);
-    return {};
+    throw new Error("INSTALLED_WIDGETS_READ_FAILED");
   }
 };
 
@@ -502,6 +632,7 @@ const createAddonIndexes = (
             : {}),
           ...(typeof addon.icon === "string" ? { icon: addon.icon } : {}),
           requiresNetwork: addon.requiresNetwork,
+          deliveryTarget: "standalone_widget",
           ...(typeof addon.defaultScreen === "string"
             ? { defaultScreen: addon.defaultScreen }
             : {}),
@@ -513,6 +644,28 @@ const createAddonIndexes = (
             : {}),
           ...(Array.isArray(addon.supportedSizes)
             ? { supportedSizes: addon.supportedSizes }
+            : {}),
+          ...(typeof addon.capabilityPrefix === "string"
+            ? { capabilityPrefix: addon.capabilityPrefix }
+            : {}),
+          ...(typeof addon.allowMultipleInstances === "boolean"
+            ? { allowMultipleInstances: addon.allowMultipleInstances }
+            : {}),
+          ...(typeof addon.renderKind === "string"
+            ? { renderKind: addon.renderKind as AddonRenderKind }
+            : {}),
+          ...(isRecord(addon.sizing) ? { sizing: addon.sizing } : {}),
+          ...(Array.isArray(addon.dataSources)
+            ? { dataSources: addon.dataSources as string[] }
+            : {}),
+          ...(Array.isArray(addon.actions)
+            ? { actions: addon.actions as AddonAction[] }
+            : {}),
+          ...(Array.isArray(addon.capabilities)
+            ? { capabilities: addon.capabilities as string[] }
+            : {}),
+          ...(isRecord(addon.integration)
+            ? { integration: addon.integration }
             : {}),
           config: addon.config,
           ...getPreservedPlacement(previousWidgets[id]),
@@ -539,12 +692,12 @@ const saveInstalledState = async (
     installed,
     previousWidgets,
   );
-  await AsyncStorage.setItem(INSTALLED_ADDONS_KEY, JSON.stringify(installed));
-  await AsyncStorage.setItem(
+  await setAddonStorageItem(INSTALLED_ADDONS_KEY, JSON.stringify(installed));
+  await setAddonStorageItem(
     INSTALLED_STANDALONE_WIDGETS_KEY,
     JSON.stringify(standaloneWidgets),
   );
-  await AsyncStorage.setItem(
+  await setAddonStorageItem(
     INSTALLED_EMBEDDED_DATA_KEY,
     JSON.stringify(embeddedData),
   );
@@ -652,27 +805,15 @@ export const getInstalledAddons = async (): Promise<
   let parsed: unknown;
   let shouldSyncTranslations = false;
   try {
-    const data = await AsyncStorage.getItem(INSTALLED_ADDONS_KEY);
+    const data = await getAddonStorageItem(INSTALLED_ADDONS_KEY);
     if (!data) {
       parsed = {};
     } else {
       parsed = JSON.parse(data);
     }
   } catch (error) {
-    shouldSyncTranslations = true;
-    console.warn(
-      "Could not read installed addons; starting with an empty list:",
-      error,
-    );
-    try {
-      await AsyncStorage.removeItem(INSTALLED_ADDONS_KEY);
-    } catch (removeError) {
-      console.warn(
-        "Could not clear the invalid installed addon list:",
-        removeError,
-      );
-    }
-    parsed = {};
+    console.warn("Could not read installed addons:", error);
+    throw new Error("INSTALLED_ADDONS_READ_FAILED");
   }
 
   const installed: Record<string, InstalledAddon> = {};
@@ -726,7 +867,7 @@ export const getInstalledAddons = async (): Promise<
   } else {
     shouldSyncTranslations = true;
     try {
-      await AsyncStorage.removeItem(INSTALLED_ADDONS_KEY);
+      await removeAddonStorageItem(INSTALLED_ADDONS_KEY);
     } catch (error) {
       console.warn("Could not clear the invalid installed addon list:", error);
     }
@@ -756,15 +897,36 @@ export const getInstalledStandaloneWidgets = async (): Promise<
 export const resolveAddonDefaultScreen = (
   widget: Pick<InstalledStandaloneWidget, "defaultScreen" | "targetScreens">,
 ): string =>
-  widget.defaultScreen?.trim() ||
-  widget.targetScreens?.find((screen) => screen.trim()) ||
-  "home";
+  normalizeAddonScreenId(
+    widget.defaultScreen?.trim() ||
+      widget.targetScreens?.find((screen) => screen.trim()) ||
+      "home",
+  );
+
+const getPlacement = (
+  widget: InstalledStandaloneWidget,
+  screenId: string,
+) => {
+  const normalized = normalizeAddonScreenId(screenId);
+  const aliases =
+    normalized === "foods"
+      ? ["nutrition"]
+      : normalized === "achivements"
+        ? ["achievements"]
+        : [];
+  const placement =
+    widget.screenPlacements?.[normalized] ??
+    aliases
+      .map((alias) => widget.screenPlacements?.[alias])
+      .find((candidate) => isRecord(candidate));
+  return isRecord(placement) ? placement : undefined;
+};
 
 const getPlacementOrder = (
   widget: InstalledStandaloneWidget,
   screenId: string,
 ) => {
-  const placement = widget.screenPlacements?.[screenId];
+  const placement = getPlacement(widget, screenId);
   return isRecord(placement) && typeof placement.order === "number"
     ? placement.order
     : 0;
@@ -774,11 +936,19 @@ export const getInstalledStandaloneWidgetsForScreen = async (
   screenId: string,
 ): Promise<InstalledStandaloneWidget[]> => {
   const widgets = await getInstalledStandaloneWidgets();
+  const normalizedScreen = normalizeAddonScreenId(screenId);
   return Object.values(widgets)
-    .filter((widget) => isRecord(widget.screenPlacements?.[screenId]))
+    .filter((widget) => {
+      const targetScreens = widget.targetScreens?.map(normalizeAddonScreenId);
+      return (
+        (!targetScreens?.length || targetScreens.includes(normalizedScreen)) &&
+        getPlacement(widget, normalizedScreen) !== undefined
+      );
+    })
     .sort(
       (left, right) =>
-        getPlacementOrder(left, screenId) - getPlacementOrder(right, screenId),
+        getPlacementOrder(left, normalizedScreen) -
+        getPlacementOrder(right, normalizedScreen),
     );
 };
 
@@ -792,16 +962,26 @@ export const addStandaloneAddonToScreen = async (
     throw new Error("STANDALONE_ADDON_NOT_INSTALLED");
   }
 
-  const targetScreen = screenId?.trim() || resolveAddonDefaultScreen(widget);
+  const targetScreen = normalizeAddonScreenId(
+    screenId?.trim() || resolveAddonDefaultScreen(widget),
+  );
+  const allowedScreens = (
+    widget.targetScreens?.length
+      ? widget.targetScreens
+      : [resolveAddonDefaultScreen(widget)]
+  ).map(normalizeAddonScreenId);
+  if (!allowedScreens.includes(targetScreen)) {
+    throw new Error("ADDON_SCREEN_NOT_SUPPORTED");
+  }
   const existingPlacements = isRecord(widget.screenPlacements)
     ? widget.screenPlacements
     : {};
-  if (isRecord(existingPlacements[targetScreen])) {
+  if (getPlacement(widget, targetScreen)) {
     return { screenId: targetScreen, added: false };
   }
 
   const screenWidgets = Object.values(widgets).filter((candidate) =>
-    isRecord(candidate.screenPlacements?.[targetScreen]),
+    getPlacement(candidate, targetScreen),
   );
   const order = screenWidgets.length;
   const placement: AddonScreenPlacement = {
@@ -826,7 +1006,7 @@ export const addStandaloneAddonToScreen = async (
     },
   };
 
-  await AsyncStorage.setItem(
+  await setAddonStorageItem(
     INSTALLED_STANDALONE_WIDGETS_KEY,
     JSON.stringify(updatedWidgets),
   );
@@ -837,13 +1017,20 @@ export const removeStandaloneAddonFromScreen = async (
   addonId: string,
   screenId: string,
 ): Promise<void> => {
+  const rawScreen = screenId.trim().toLowerCase();
+  if (!/^[a-z0-9_-]+$/.test(rawScreen)) return;
+  const normalizedScreen = normalizeAddonScreenId(screenId);
   const widgets = await getInstalledStandaloneWidgets();
   const widget = widgets[addonId];
-  if (!widget || !isRecord(widget.screenPlacements?.[screenId])) return;
+  if (!widget || !getPlacement(widget, normalizedScreen)) return;
 
   const screenPlacements = { ...widget.screenPlacements };
-  delete screenPlacements[screenId];
-  await AsyncStorage.setItem(
+  delete screenPlacements[normalizedScreen];
+  if (normalizedScreen === "foods") delete screenPlacements.nutrition;
+  if (normalizedScreen === "achivements") {
+    delete screenPlacements.achievements;
+  }
+  await setAddonStorageItem(
     INSTALLED_STANDALONE_WIDGETS_KEY,
     JSON.stringify({
       ...widgets,

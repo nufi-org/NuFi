@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { clamp } from "lodash";
 import { useColorScheme } from "nativewind";
-import React, { useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, useWindowDimensions, View } from "react-native";
 import Animated, {
   useAnimatedScrollHandler,
@@ -12,6 +12,13 @@ import ScreenView from "@/src/components/ScreenView";
 import { Item } from "./components/Item";
 import { TransformationImage } from "./components/TransformationImage";
 import { DUMMY_TRANSFORMATION_DATA } from "./dummy_data";
+import InstalledAddonPlacements from "@/src/components/InstalledAddonPlacements";
+import DynamicAddonRenderer from "@/src/components/DynamicAddonRenderer";
+import {
+  getUnifiedWidgetRegistry,
+  type CustomizableWidget,
+} from "@/src/screens/customization/builtInRegistry";
+import { useCustomizationStore } from "@/src/store/customizationStore";
 
 type TransformationItem = {
   date: string | null;
@@ -23,6 +30,24 @@ const TransformationScreen = () => {
   const { width } = useWindowDimensions();
   const listRef = useRef<FlatList>(null);
   const { colorScheme } = useColorScheme();
+  const layout = useCustomizationStore(
+    (state) => state.layouts.transformation ?? [],
+  );
+  const removeItem = useCustomizationStore((state) => state.removeItem);
+  const [widgets, setWidgets] = useState<CustomizableWidget[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    void getUnifiedWidgetRegistry("transformation").then(
+      (loaded) => {
+        if (active) setWidgets(loaded);
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const data = [null, ...DUMMY_TRANSFORMATION_DATA, null];
 
@@ -34,8 +59,8 @@ const TransformationScreen = () => {
     },
   });
 
-  return (
-    <ScreenView scrollable={false}>
+  const journey = (
+    <>
       <View style={{ flex: 1 }}>
         {data
           .filter((i) => i)
@@ -92,6 +117,38 @@ const TransformationScreen = () => {
           )}
         />
       </View>
+    </>
+  );
+  const renderWidget = (widgetId: string) => {
+    const descriptor = widgets.find((entry) => entry.id === widgetId);
+    if (descriptor?.integration?.component === "transformation.timeline") {
+      return journey;
+    }
+    const widget = descriptor?.installedWidget;
+    const item = layout.find((entry) => entry.widgetId === widgetId);
+    return widget ? (
+      <DynamicAddonRenderer
+        widget={widget}
+        screenId="transformation"
+        size={item?.size}
+        onHide={() => {
+          if (item) removeItem("transformation", item.instanceId);
+        }}
+      />
+    ) : null;
+  };
+
+  return (
+    <ScreenView scrollable={false}>
+      <InstalledAddonPlacements screenId="transformation" />
+      {layout
+        .filter((item) => item.visible)
+        .sort((left, right) => left.order - right.order)
+        .map((item) => (
+          <View key={item.instanceId} style={{ flex: 1 }}>
+            {renderWidget(item.widgetId)}
+          </View>
+        ))}
     </ScreenView>
   );
 };

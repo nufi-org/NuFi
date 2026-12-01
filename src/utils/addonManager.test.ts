@@ -13,6 +13,7 @@ import {
   removeAddon,
   removeStandaloneAddonFromScreen,
   resolveAddonDeliveryTarget,
+  normalizeAddonScreenId,
 } from "./addonManager";
 
 jest.mock("expo-file-system/legacy", () => ({
@@ -265,8 +266,29 @@ describe("addon catalog and definition validation", () => {
       resolveAddonDefaultScreen({
         targetScreens: ["nutrition", "home"],
       }),
-    ).toBe("nutrition");
+    ).toBe("foods");
     expect(resolveAddonDefaultScreen({})).toBe("home");
+  });
+
+  it("normalizes every supported target screen and falls back to home", () => {
+    expect([
+      "home",
+      "foods",
+      "transformation",
+      "achivements",
+      "profile",
+    ].map(normalizeAddonScreenId)).toEqual([
+      "home",
+      "foods",
+      "transformation",
+      "achivements",
+      "profile",
+    ]);
+    expect(normalizeAddonScreenId("nutrition")).toBe("foods");
+    expect(normalizeAddonScreenId("unknown screen!")).toBe("home");
+    expect(normalizeAddonScreenId("custom_dashboard")).toBe(
+      "custom_dashboard",
+    );
   });
 
   it("downloads and persists only the selected, matching addon", async () => {
@@ -304,6 +326,7 @@ describe("addon catalog and definition validation", () => {
         version: "1.0.0",
         type: "widget",
         requiresNetwork: true,
+        deliveryTarget: "standalone_widget",
         config: {},
       },
     });
@@ -375,6 +398,19 @@ describe("addon catalog and definition validation", () => {
     expect(JSON.parse(persistedStorage["@installed_addons"])).toEqual({});
   });
 
+  it("does not erase addon indexes when persistent storage is temporarily unavailable", async () => {
+    jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    asyncStorage.default.getItem.mockRejectedValueOnce(
+      new Error("storage unavailable"),
+    );
+
+    await expect(getInstalledStandaloneWidgets()).rejects.toThrow(
+      "INSTALLED_ADDONS_READ_FAILED",
+    );
+    expect(asyncStorage.default.removeItem).not.toHaveBeenCalled();
+    expect(asyncStorage.default.setItem).not.toHaveBeenCalled();
+  });
+
   it("preserves widget placement and size when an installed version is updated", async () => {
     const previousAddon = makeAddon({
       version: "1.0.0",
@@ -424,6 +460,7 @@ describe("addon catalog and definition validation", () => {
         version: "2.0.0",
         type: "widget",
         requiresNetwork: true,
+        deliveryTarget: "standalone_widget",
         config: { updated: true },
         position: { x: 2, y: 1 },
         size: "large",
@@ -466,6 +503,44 @@ describe("addon catalog and definition validation", () => {
     await removeStandaloneAddonFromScreen("weather.current", "home");
     await expect(
       getInstalledStandaloneWidgetsForScreen("home"),
+    ).resolves.toEqual([]);
+  });
+
+  it("supports safe dynamic target screens and rejects unsupported placement", async () => {
+    const definition = makeAddon({
+      defaultScreen: "custom_dashboard",
+      targetScreens: ["custom_dashboard"],
+    });
+    persistedStorage["@installed_addons"] = JSON.stringify({
+      "weather.current": {
+        installed: true,
+        localUri: "file:///documents/addons/weather.current.json",
+        addon: definition,
+      },
+    });
+    fileSystem.readAsStringAsync.mockResolvedValue(JSON.stringify(definition));
+
+    await expect(
+      addStandaloneAddonToScreen("weather.current", "custom_dashboard"),
+    ).resolves.toMatchObject({ screenId: "custom_dashboard", added: true });
+    await expect(
+      addStandaloneAddonToScreen("weather.current", "foods"),
+    ).rejects.toThrow("ADDON_SCREEN_NOT_SUPPORTED");
+    await expect(
+      getInstalledStandaloneWidgetsForScreen("custom_dashboard"),
+    ).resolves.toHaveLength(1);
+
+    const indexedWidgets = JSON.parse(
+      persistedStorage["@installed_standalone_widgets"],
+    );
+    indexedWidgets["weather.current"].screenPlacements.foods = {
+      screenId: "foods",
+      order: 0,
+    };
+    persistedStorage["@installed_standalone_widgets"] =
+      JSON.stringify(indexedWidgets);
+    await expect(
+      getInstalledStandaloneWidgetsForScreen("foods"),
     ).resolves.toEqual([]);
   });
 

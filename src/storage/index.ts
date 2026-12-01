@@ -1,4 +1,11 @@
 import { createMMKV } from "react-native-mmkv";
+import {
+  clearVault,
+  getCachedVaultField,
+  removeCachedVaultField,
+  setCachedVaultField,
+} from "./secureUserVault";
+import type { LegacyVaultStorage, VaultField } from "./secureUserVault";
 
 export const STORAGE_KEYS = {
   USER: "USER",
@@ -22,35 +29,72 @@ export const STORAGE_KEYS = {
   MEALS: "MEALS",
   WATER_INTAKES: "WATER_INTAKES",
   VOICE_SEARCH_MODE: "VOICE_SEARCH_MODE",
+  CUSTOMIZATION_LAYOUTS: "CUSTOMIZATION_LAYOUTS",
 };
 
 export type StorageKey = keyof typeof STORAGE_KEYS;
 
 const mmkv = createMMKV();
+const vaultFieldSet = new Set<string>([
+  "TOKEN",
+  "USER",
+  "LOCAL_USERS",
+  "USER_WEIGHT",
+  "USER_HEIGHT",
+  "USER_AGE",
+  "USER_GENDER",
+  "LOCAL_BMR",
+  "LOCAL_TDEE",
+  "USER_BODY_TYPE",
+  "USER_TARGET_GOAL",
+  "USER_BODY_FAT",
+  "USER_FIXED_ACTIVITY",
+  "USER_SPORTS_HABIT",
+  "MEALS",
+  "WATER_INTAKES",
+]);
+
+const isVaultField = (key: StorageKey): key is VaultField =>
+  vaultFieldSet.has(key);
+
+export const legacyVaultStorage: LegacyVaultStorage = {
+  getItem: (field) => mmkv.getString(STORAGE_KEYS[field]),
+  removeItem: (field) => mmkv.remove(STORAGE_KEYS[field]),
+};
 
 export const parseStoredJSON = <T>(key: StorageKey, fallback: T): T => {
-  const value = mmkv.getString(STORAGE_KEYS[key]);
+  const value = Storage.getItem(key);
   if (!value) return fallback;
   try {
     return JSON.parse(value) as T;
   } catch {
-    mmkv.remove(STORAGE_KEYS[key]);
+    Storage.removeItem(key);
     return fallback;
   }
 };
 
 const Storage = {
   setItem: (key: StorageKey, value: string) => {
+    if (isVaultField(key)) {
+      setCachedVaultField(key, value);
+      return;
+    }
     mmkv.set(STORAGE_KEYS[key], value);
   },
   getItem: (key: StorageKey) => {
+    if (isVaultField(key)) return getCachedVaultField(key);
     return mmkv.getString(STORAGE_KEYS[key]);
   },
   removeItem: (key: StorageKey) => {
+    if (isVaultField(key)) {
+      removeCachedVaultField(key);
+      return;
+    }
     mmkv.remove(STORAGE_KEYS[key]);
   },
   clear: () => {
     mmkv.clearAll();
+    void clearVault();
   },
 };
 

@@ -1,3 +1,11 @@
+import {
+  clearVault,
+  getCachedVaultField,
+  removeCachedVaultField,
+  setCachedVaultField,
+} from "./secureUserVault";
+import type { LegacyVaultStorage, VaultField } from "./secureUserVault";
+
 export const STORAGE_KEYS = {
   USER: "USER",
   TOKEN: "TOKEN",
@@ -20,33 +28,69 @@ export const STORAGE_KEYS = {
   MEALS: "MEALS",
   WATER_INTAKES: "WATER_INTAKES",
   VOICE_SEARCH_MODE: "VOICE_SEARCH_MODE",
+  CUSTOMIZATION_LAYOUTS: "CUSTOMIZATION_LAYOUTS",
 };
 
 type StorageKey = keyof typeof STORAGE_KEYS;
 
+const vaultFieldSet = new Set<string>([
+  "TOKEN",
+  "USER",
+  "LOCAL_USERS",
+  "USER_WEIGHT",
+  "USER_HEIGHT",
+  "USER_AGE",
+  "USER_GENDER",
+  "LOCAL_BMR",
+  "LOCAL_TDEE",
+  "USER_BODY_TYPE",
+  "USER_TARGET_GOAL",
+  "USER_BODY_FAT",
+  "USER_FIXED_ACTIVITY",
+  "USER_SPORTS_HABIT",
+  "MEALS",
+  "WATER_INTAKES",
+]);
+const isVaultField = (key: StorageKey): key is VaultField =>
+  vaultFieldSet.has(key);
+
 const memoryStore: Record<string, string> = {};
 
+export const legacyVaultStorage: LegacyVaultStorage = {
+  getItem: (field) => {
+    const key = STORAGE_KEYS[field];
+    return memoryStore[key] ?? (
+      typeof window !== "undefined" && window.localStorage
+        ? (window.localStorage.getItem(key) ?? undefined)
+        : undefined
+    );
+  },
+  removeItem: (field) => {
+    const key = STORAGE_KEYS[field];
+    delete memoryStore[key];
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.removeItem(key);
+    }
+  },
+};
+
 export const parseStoredJSON = <T>(key: StorageKey, fallback: T): T => {
-  const k = STORAGE_KEYS[key];
-  const value =
-    memoryStore[k] ??
-    (typeof window !== "undefined" && window.localStorage
-      ? (window.localStorage.getItem(k) ?? undefined)
-      : undefined);
+  const value = Storage.getItem(key);
   if (!value) return fallback;
   try {
     return JSON.parse(value) as T;
   } catch {
-    delete memoryStore[k];
-    if (typeof window !== "undefined" && window.localStorage) {
-      window.localStorage.removeItem(k);
-    }
+    Storage.removeItem(key);
     return fallback;
   }
 };
 
 const Storage = {
   setItem: (key: StorageKey, value: string) => {
+    if (isVaultField(key)) {
+      setCachedVaultField(key, value);
+      return;
+    }
     const k = STORAGE_KEYS[key];
     memoryStore[k] = value;
     if (typeof window !== "undefined" && window.localStorage) {
@@ -55,6 +99,7 @@ const Storage = {
   },
 
   getItem: (key: StorageKey): string | undefined => {
+    if (isVaultField(key)) return getCachedVaultField(key);
     const k = STORAGE_KEYS[key];
     if (memoryStore[k] !== undefined) return memoryStore[k];
 
@@ -69,6 +114,10 @@ const Storage = {
   },
 
   removeItem: (key: StorageKey) => {
+    if (isVaultField(key)) {
+      removeCachedVaultField(key);
+      return;
+    }
     const k = STORAGE_KEYS[key];
     delete memoryStore[k];
     if (typeof window !== "undefined" && window.localStorage) {
@@ -78,6 +127,7 @@ const Storage = {
 
   clear: () => {
     Object.keys(memoryStore).forEach((k) => delete memoryStore[k]);
+    void clearVault();
     if (typeof window !== "undefined" && window.localStorage) {
       Object.values(STORAGE_KEYS).forEach((key) =>
         localStorage.removeItem(key),
