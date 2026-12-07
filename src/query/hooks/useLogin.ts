@@ -10,15 +10,13 @@ export type LoginResponse = {
   user: User;
 };
 
-const loginLocally = async ({
+export const loginLocally = async ({
   email,
-  password,
 }: {
   email: string;
-  password: string;
 }): Promise<LoginResponse> => {
-  if (!email.trim() || !password) {
-    throw new Error("Enter your email and password.");
+  if (!email.trim()) {
+    throw new Error("Enter your email address.");
   }
 
   const user = readLocalUsers().find(
@@ -45,7 +43,7 @@ const useLogin = ({
   const { mutate, isError, isPending, isSuccess, data, error } = useMutation<
     LoginResponse,
     Error,
-    { email: string; password: string }
+    { email: string }
   >({
     mutationFn: loginLocally,
     onSuccess: (response) => {

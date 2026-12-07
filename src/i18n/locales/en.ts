@@ -118,9 +118,13 @@ const en = {
   },
   login: {
     WELCOME_BACK: "Welcome back!",
+    LOCAL_PROFILE_TITLE: "Open a local profile",
+    LOCAL_PROFILE_NOTE:
+      "Profiles and health records are stored on this device and are not password-protected. Anyone with access to this device who knows the profile email can open it.",
     EMAIL_ADDRESS: "Email Address",
     PASSWORD: "Password",
     LOGIN: "Login",
+    OPEN_PROFILE: "Open profile",
     REMEMBER_ME: "Remember me",
     DONT_HAVE_ACCOUNT: "Don't have an account?",
     SIGN_UP: "Sign Up!",

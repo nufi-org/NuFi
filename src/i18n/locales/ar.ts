@@ -120,9 +120,13 @@ const ar = {
   },
   login: {
     WELCOME_BACK: "مرحبًا بعودتك!",
+    LOCAL_PROFILE_TITLE: "فتح ملف شخصي محلي",
+    LOCAL_PROFILE_NOTE:
+      "تُحفظ الملفات والسجلات الصحية على هذا الجهاز ولا تحميها كلمة مرور. يمكن لمن لديه إمكانية الوصول إلى الجهاز ويعرف بريد الملف فتحه.",
     EMAIL_ADDRESS: "البريد الإلكتروني",
     PASSWORD: "كلمة المرور",
     LOGIN: "تسجيل الدخول",
+    OPEN_PROFILE: "فتح الملف",
     REMEMBER_ME: "تذكرني",
     DONT_HAVE_ACCOUNT: "ليس لديك حساب؟",
     SIGN_UP: "إنشاء حساب",

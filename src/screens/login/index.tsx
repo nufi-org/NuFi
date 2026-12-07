@@ -16,7 +16,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { isValidEmail, isValidPassword } from "./utils";
+import { isValidEmail } from "./utils";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
 
@@ -35,7 +35,6 @@ const Login = () => {
 
   const [loginInformation, setLoginInformation] = useState({
     email: { text: "", error: false },
-    password: { text: "", error: false },
   });
 
   // تمرير بيانات تسجيل الدخول عند الضغط على زر الدخول وليس عند كل ضغطة مفتاح
@@ -57,9 +56,8 @@ const Login = () => {
     Keyboard.dismiss();
     login({
       email: loginInformation.email.text,
-      password: loginInformation.password.text,
     });
-  }, [login, loginInformation.email.text, loginInformation.password.text]);
+  }, [login, loginInformation.email.text]);
 
   return (
     <SafeAreaView style={{ flex: 1, width: "100%" }}>
@@ -76,7 +74,7 @@ const Login = () => {
               className="h-16 w-16 rounded-xl bg-slate-200"
             />
             <Text className="text-2xl font-bold dark:text-white">
-              {t("login.WELCOME_BACK")}
+              {t("login.LOCAL_PROFILE_TITLE")}
             </Text>
             <TextInput
               icon="email"
@@ -95,32 +93,14 @@ const Login = () => {
                 }))
               }
             />
-            <TextInput
-              icon="lock"
-              placeholder={t("login.PASSWORD")}
-              secureTextEntry
-              error={loginInformation.password.error}
-              value={loginInformation.password.text}
-              onChangeText={(text) =>
-                setLoginInformation((prev) => ({
-                  ...prev,
-                  password: { text, error: !isValidPassword(text) },
-                }))
-              }
-            />
             <Text className="text-center text-xs text-gray-500 dark:text-gray-400">
-              {translateText(
-                "Local profiles are selected by email; passwords are not stored or verified. ",
-              )}
+              {t("login.LOCAL_PROFILE_NOTE")}
             </Text>
             <View className="w-full gap-2">
               <Button
                 loading={isPending}
-                label={t("login.LOGIN")}
-                disabled={
-                  !isValidEmail(loginInformation.email.text) ||
-                  !isValidPassword(loginInformation.password.text)
-                }
+                label={t("login.OPEN_PROFILE")}
+                disabled={!isValidEmail(loginInformation.email.text)}
                 onPress={handleLogin}
               />
               <Checkbox
@@ -141,14 +121,6 @@ const Login = () => {
                 {t("login.SIGN_UP")}
               </Text>
             </Text>
-            <Text className="text-center text-sm dark:text-white">
-              {t("login.FORGOT_PASSWORD")}
-              {translateText(" ")}
-              <Text className="font-bold text-green-500">
-                {t("login.RESET_PASSWORD")}
-              </Text>
-            </Text>
-
             <Text className="px-4 text-center text-sm leading-6 dark:text-white">
               {t("login.TERMS_CONDITIONS")}
               {translateText(" ")}

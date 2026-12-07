@@ -1,4 +1,4 @@
-import { isValidEmail, isValidPassword } from "./utils";
+import { isValidEmail } from "./utils";
 
 describe("login validation", () => {
   it("accepts modern and standard email formats", () => {
@@ -9,10 +9,5 @@ describe("login validation", () => {
   it("rejects malformed email addresses", () => {
     expect(isValidEmail("name")).toBe(false);
     expect(isValidEmail("name@")).toBe(false);
-  });
-
-  it("requires at least eight password characters", () => {
-    expect(isValidPassword("12345678")).toBe(true);
-    expect(isValidPassword("short")).toBe(false);
   });
 });
