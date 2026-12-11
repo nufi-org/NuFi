@@ -46,7 +46,7 @@ const FoodListItem = ({ food }: { food: Datum }) => {
             <RNImage
               source={EnergyIcon}
               className="mr-1 h-4 w-4"
-              style={{ tintColor: IconColors.energy }}
+              style={{ width: 16, height: 16, tintColor: IconColors.energy }}
             />
             <Text className="text-xs color-black dark:color-white">
               {translateText("Cal: ")}
@@ -61,7 +61,7 @@ const FoodListItem = ({ food }: { food: Datum }) => {
             <RNImage
               source={ProteinIcon}
               className="mr-1 h-4 w-4"
-              style={{ tintColor: IconColors.protein }}
+              style={{ width: 16, height: 16, tintColor: IconColors.protein }}
             />
             <Text className="text-xs color-black dark:color-white">
               {translateText("Protein: ")}
@@ -76,7 +76,11 @@ const FoodListItem = ({ food }: { food: Datum }) => {
             <RNImage
               source={CarbsIcon}
               className="mr-1 h-4 w-4"
-              style={{ tintColor: IconColors.carbohydrate }}
+              style={{
+                width: 16,
+                height: 16,
+                tintColor: IconColors.carbohydrate,
+              }}
             />
             <Text className="text-xs color-black dark:color-white">
               {translateText("Carbs: ")}
@@ -91,7 +95,7 @@ const FoodListItem = ({ food }: { food: Datum }) => {
             <RNImage
               source={FatIcon}
               className="mr-1 h-4 w-4"
-              style={{ tintColor: IconColors.fat }}
+              style={{ width: 16, height: 16, tintColor: IconColors.fat }}
             />
             <Text className="text-xs color-black dark:color-white">
               {translateText("Fat: ")}

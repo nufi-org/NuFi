@@ -41,10 +41,11 @@ const Section = ({
   onPress?: () => void;
 }) => {
   const { colorScheme } = useColorScheme();
+  const RowWrapper = onPress ? Pressable : View;
 
   return (
-    <Pressable
-      onPress={onPress}
+    <RowWrapper
+      {...(onPress ? { onPress } : {})}
       className="flex flex-row items-center justify-between py-1"
     >
       <View className="flex flex-row items-center gap-4">
@@ -65,16 +66,14 @@ const Section = ({
           color={colorScheme === "dark" ? "white" : "black"}
         />
       )}
-      {rightComponent && (
-        <View className="absolute right-0">{rightComponent}</View>
-      )}
-    </Pressable>
+      {rightComponent ? <View>{rightComponent}</View> : null}
+    </RowWrapper>
   );
 };
 
 const Profile = () => {
   const { me, isLoading, isError } = useMe();
-  const { colorScheme, toggleColorScheme } = useColorScheme();
+  const { colorScheme, setColorScheme } = useColorScheme();
   const { t } = useTranslation();
   const deleteToken = useAuthStore((state) => state.deleteToken);
   const isGuest = Storage.getItem("IS_GUEST") === "true";
@@ -157,7 +156,11 @@ const Profile = () => {
               rightComponent={
                 <DarkModeToggle
                   value={colorScheme === "dark"}
-                  onChange={() => toggleColorScheme()}
+                  onChange={(nextValue) => {
+                    const nextScheme = nextValue ? "dark" : "light";
+                    setColorScheme(nextScheme);
+                    Storage.setItem("COLOR_SCHEME", nextScheme);
+                  }}
                 />
               }
             />

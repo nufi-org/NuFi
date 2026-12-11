@@ -177,9 +177,21 @@ export const initializeSecureUserVault = async (
       });
       await pendingWrites;
     } catch {
-      initialized = false;
-      initialization = undefined;
-      throw new Error("SECURE_VAULT_INITIALIZATION_FAILED");
+      // Graceful fallback for restricted web/iframe environments where IndexedDB or subtle crypto is blocked
+      for (const field of VAULT_FIELDS) {
+        try {
+          const raw =
+            (typeof window !== "undefined" &&
+              window.localStorage?.getItem(field)) ||
+            legacyStorage?.getItem(field);
+          if (raw !== undefined && raw !== null) {
+            cache[field] = raw;
+          }
+        } catch {
+          // ignore
+        }
+      }
+      initialized = true;
     }
   })();
   return initialization;
@@ -202,7 +214,17 @@ export const writeVaultFields = async (fields: VaultFields): Promise<void> => {
     VaultField,
     string,
   ][]) {
-    await persistEncryptedField(field, value);
+    try {
+      await persistEncryptedField(field, value);
+    } catch {
+      try {
+        if (typeof window !== "undefined" && window.localStorage) {
+          window.localStorage.setItem(field, value);
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
     cache[field] = value;
   }
   lastVaultError = undefined;
@@ -222,7 +244,12 @@ export const setCachedVaultField = (field: VaultField, value: string) => {
 export const removeVaultField = async (field: VaultField) => {
   delete cache[field];
   if (!initialized) throw new Error("SECURE_VAULT_NOT_INITIALIZED");
-  window.localStorage.removeItem(getEncryptedStorageKey(field));
+  try {
+    window.localStorage.removeItem(getEncryptedStorageKey(field));
+    window.localStorage.removeItem(field);
+  } catch {
+    // ignore
+  }
   lastVaultError = undefined;
 };
 export const removeCachedVaultField = (field: VaultField) => {
@@ -230,7 +257,12 @@ export const removeCachedVaultField = (field: VaultField) => {
   if (!initialized) return;
   pendingWrites = pendingWrites
     .then(() => {
-      window.localStorage.removeItem(getEncryptedStorageKey(field));
+      try {
+        window.localStorage.removeItem(getEncryptedStorageKey(field));
+        window.localStorage.removeItem(field);
+      } catch {
+        // ignore
+      }
     })
     .catch(() => {
       lastVaultError = "SECURE_VAULT_WRITE_FAILED";

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Platform,
@@ -14,6 +14,7 @@ import {
 } from "expo-speech-recognition";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
+import { useColorScheme } from "nativewind";
 
 import Storage from "@/src/storage";
 import {
@@ -37,6 +38,8 @@ const getFiniteNumber = (value: unknown): number => {
 
 export const VoiceMicButton = () => {
   const { t, i18n } = useTranslation();
+  const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === "dark";
   const insets = useSafeAreaInsets();
   const [modalVisible, setModalVisible] = useState(false);
   const [spokenText, setSpokenText] = useState("");
@@ -47,6 +50,9 @@ export const VoiceMicButton = () => {
     Storage.getItem("VOICE_SEARCH_MODE") === "ai" ? "ai" : "local",
   );
   const spokenTextRef = useRef("");
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const webRecognitionRef = useRef<any>(null);
 
   useSpeechRecognitionEvent("result", (event) => {
     const transcript = event.results[0]?.transcript;
@@ -61,7 +67,218 @@ export const VoiceMicButton = () => {
     Storage.setItem("VOICE_SEARCH_MODE", mode);
   };
 
-  const handleStartListening = async () => {
+  const getWebAudioStream = async (): Promise<MediaStream> => {
+    if (typeof window === "undefined" || typeof navigator === "undefined") {
+      throw new Error("WINDOW_UNAVAILABLE");
+    }
+
+    if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function") {
+      return await navigator.mediaDevices.getUserMedia({ audio: true });
+    }
+
+    const legacyGetUserMedia =
+      (navigator as any).getUserMedia ||
+      (navigator as any).webkitGetUserMedia ||
+      (navigator as any).mozGetUserMedia ||
+      (navigator as any).msGetUserMedia;
+
+    if (typeof legacyGetUserMedia === "function") {
+      return new Promise<MediaStream>((resolve, reject) => {
+        legacyGetUserMedia.call(navigator, { audio: true }, resolve, reject);
+      });
+    }
+
+    throw new Error("MEDIA_DEVICES_NOT_SUPPORTED");
+  };
+
+  const handleStartListeningWeb = async () => {
+    spokenTextRef.current = "";
+    setSpokenText("");
+
+    if (typeof window === "undefined") {
+      Alert.alert(t("voice.errorTitle"), t("voice.recordingError"));
+      return;
+    }
+
+    // Check secure context for browsers that enforce it for getUserMedia
+    if (
+      window.isSecureContext === false &&
+      window.location.hostname !== "localhost" &&
+      window.location.hostname !== "127.0.0.1"
+    ) {
+      Alert.alert(
+        t("voice.permissionTitle"),
+        i18n.language === "ar"
+          ? "يتطلب المتصفح اتصالاً آمناً (HTTPS) لعرض طلب إذن الميكروفون. يرجى فتح الرابط عبر HTTPS أو السماح بالإذن في إعدادات الموقع."
+          : "The browser requires HTTPS to request microphone access. Please open via HTTPS or grant permission in browser settings."
+      );
+      return;
+    }
+
+    let stream: MediaStream | null = null;
+    try {
+      // Directly request microphone from browser to trigger the permission prompt modal
+      stream = await getWebAudioStream();
+      mediaStreamRef.current = stream;
+    } catch (mediaErr: any) {
+      console.warn("Web getUserMedia error:", mediaErr);
+      const errName = mediaErr?.name || "";
+      if (
+        errName === "NotAllowedError" ||
+        errName === "PermissionDeniedError" ||
+        errName === "SecurityError"
+      ) {
+        Alert.alert(
+          t("voice.permissionTitle"),
+          i18n.language === "ar"
+            ? "يرجى السماح بالوصول إلى الميكروفون من نافذة المتصفح أو إعدادات الموقع لاستخدام التسجيل الصوتي."
+            : t("voice.permissionMessage")
+        );
+        return;
+      }
+      if (
+        errName === "NotFoundError" ||
+        errName === "DevicesNotFoundError"
+      ) {
+        Alert.alert(
+          t("voice.errorTitle"),
+          i18n.language === "ar"
+            ? "لم يتم العثور على ميكروفون متصل بجهازك. يرجى توصيل ميكروفون والمحاولة ثانية."
+            : "No microphone device was found on your device."
+        );
+        return;
+      }
+
+      if (mediaErr?.message === "MEDIA_DEVICES_NOT_SUPPORTED") {
+        console.warn("Media devices not directly supported, checking Speech Recognition.");
+      } else {
+        Alert.alert(
+          t("voice.permissionTitle"),
+          t("voice.permissionMessage")
+        );
+        return;
+      }
+    }
+
+    // Initialize MediaRecorder on the active stream
+    if (stream && typeof MediaRecorder !== "undefined") {
+      try {
+        const audioChunks: Blob[] = [];
+        const recorder = new MediaRecorder(stream);
+        recorder.ondataavailable = (event) => {
+          if (event.data && event.data.size > 0) {
+            audioChunks.push(event.data);
+          }
+        };
+        mediaRecorderRef.current = recorder;
+        recorder.start(250);
+      } catch (recorderErr) {
+        console.warn("MediaRecorder start notice:", recorderErr);
+      }
+    }
+
+    // Start Web Speech Recognition for live text capture in Arabic
+    const SpeechRecognition =
+      typeof window !== "undefined"
+        ? (window as any).SpeechRecognition ||
+          (window as any).webkitSpeechRecognition
+        : null;
+
+    if (SpeechRecognition) {
+      try {
+        const recognition = new SpeechRecognition();
+        webRecognitionRef.current = recognition;
+        recognition.lang = i18n.language === "ar" ? "ar-SA" : i18n.language;
+        recognition.interimResults = true;
+        recognition.continuous = true;
+        recognition.maxAlternatives = 1;
+
+        recognition.onresult = (event: any) => {
+          let fullTranscript = "";
+          for (let i = 0; i < event.results.length; i++) {
+            const item = event.results[i];
+            if (item?.[0]?.transcript) {
+              fullTranscript += item[0].transcript + " ";
+            }
+          }
+          const text = fullTranscript.trim();
+          if (text) {
+            spokenTextRef.current = text;
+            setSpokenText(text);
+          }
+        };
+
+        recognition.onerror = (event: any) => {
+          console.warn("SpeechRecognition notice:", event?.error);
+          if (event?.error === "not-allowed") {
+            Alert.alert(
+              t("voice.permissionTitle"),
+              i18n.language === "ar"
+                ? "يرجى السماح بالوصول إلى الميكروفون من نافذة المتصفح لاستخدام التسجيل الصوتي."
+                : t("voice.permissionMessage"),
+            );
+            handleStopListeningWeb();
+          }
+        };
+
+        recognition.onend = () => {
+          // Keep listening until user explicitly stops or stream stops
+        };
+
+        recognition.start();
+      } catch (recognitionErr) {
+        console.warn("Could not start Web Speech Recognition:", recognitionErr);
+      }
+    }
+
+    if (stream || webRecognitionRef.current) {
+      setIsListening(true);
+      return;
+    }
+
+    Alert.alert(t("voice.permissionTitle"), t("voice.permissionMessage"));
+  };
+
+  const handleStopListeningWeb = () => {
+    setIsListening(false);
+
+    if (webRecognitionRef.current) {
+      try {
+        webRecognitionRef.current.stop();
+      } catch {}
+      webRecognitionRef.current = null;
+    }
+
+    if (mediaRecorderRef.current) {
+      try {
+        if (mediaRecorderRef.current.state !== "inactive") {
+          mediaRecorderRef.current.stop();
+        }
+      } catch {}
+      mediaRecorderRef.current = null;
+    }
+
+    if (mediaStreamRef.current) {
+      try {
+        mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      } catch {}
+      mediaStreamRef.current = null;
+    }
+
+    const recognized = spokenTextRef.current.trim();
+    if (recognized) {
+      void handleProcessInput(recognized);
+    } else {
+      Alert.alert(
+        t("voice.analysisTitle"),
+        i18n.language === "ar"
+          ? "لم يتم التقاط صوت واضح. يمكنك المحاولة مرة أخرى والتحدث بوضوح بالقرب من الميكروفون."
+          : "No speech was detected. Please try again and speak clearly into your microphone."
+      );
+    }
+  };
+
+  const handleStartListeningNative = async () => {
     try {
       const result =
         await ExpoSpeechRecognitionModule.requestPermissionsAsync();
@@ -83,6 +300,53 @@ export const VoiceMicButton = () => {
       Alert.alert(t("voice.errorTitle"), t("voice.recordingError"));
     }
   };
+
+  const handleStopListeningNative = () => {
+    try {
+      ExpoSpeechRecognitionModule.stop();
+    } catch {}
+    setIsListening(false);
+  };
+
+  const onMicPress = () => {
+    if (Platform.OS === "web") {
+      if (isListening) {
+        handleStopListeningWeb();
+      } else {
+        void handleStartListeningWeb();
+      }
+    } else {
+      if (isListening) {
+        handleStopListeningNative();
+      } else {
+        void handleStartListeningNative();
+      }
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (Platform.OS === "web") {
+        if (webRecognitionRef.current) {
+          try {
+            webRecognitionRef.current.stop();
+          } catch {}
+        }
+        if (mediaRecorderRef.current) {
+          try {
+            if (mediaRecorderRef.current.state !== "inactive") {
+              mediaRecorderRef.current.stop();
+            }
+          } catch {}
+        }
+        if (mediaStreamRef.current) {
+          try {
+            mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+          } catch {}
+        }
+      }
+    };
+  }, []);
 
   const getBaseFoods = (): FoodItem[] =>
     FOOD_CATALOG.map((food) => ({
@@ -220,13 +484,18 @@ export const VoiceMicButton = () => {
       style={[
         styles.container,
         {
-          bottom: 84 + insets.bottom,
+          bottom: 20 + insets.bottom,
           right: 20 + insets.right,
           pointerEvents: "box-none",
         },
       ]}
     >
-      <View style={styles.modeSwitcher}>
+      <View
+        style={[
+          styles.modeSwitcher,
+          isDark && { backgroundColor: "#18181b", borderColor: "#27272a", borderWidth: 1 },
+        ]}
+      >
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel={t("voice.localMode")}
@@ -236,6 +505,7 @@ export const VoiceMicButton = () => {
           <Text
             style={[
               styles.modeText,
+              isDark && { color: "#d4d4d8" },
               searchMode === "local" && styles.activeText,
             ]}
           >
@@ -250,7 +520,11 @@ export const VoiceMicButton = () => {
           onPress={() => setMode("ai")}
         >
           <Text
-            style={[styles.modeText, searchMode === "ai" && styles.activeText]}
+            style={[
+              styles.modeText,
+              isDark && { color: "#d4d4d8" },
+              searchMode === "ai" && styles.activeText,
+            ]}
           >
             {t("voice.aiMode")}
           </Text>
@@ -263,9 +537,8 @@ export const VoiceMicButton = () => {
           isListening ? t("voice.listening") : t("voice.microphone")
         }
         style={[styles.fabMicButton, isListening && styles.listeningButton]}
-        onPress={handleStartListening}
+        onPress={onMicPress}
         activeOpacity={0.8}
-        disabled={isListening}
       >
         <Ionicons
           name={isListening ? "mic" : "mic-outline"}

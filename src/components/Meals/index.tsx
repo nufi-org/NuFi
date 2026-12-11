@@ -34,7 +34,7 @@ const MealHeader = ({
 
   return (
     <View className="flex flex-row items-center justify-between rounded-lg bg-gray-100 px-2 dark:bg-gray-700">
-      <Text className="text-black-400 py-2 text-lg font-semibold dark:text-gray-100">
+      <Text className="text-gray-900 py-2 text-lg font-semibold dark:text-gray-100">
         {title}
         {translateText(" ")}
         <Text className="text-sm text-gray-400 dark:text-gray-300">
@@ -97,7 +97,7 @@ const MealItem = ({
           ) : null}
           <View className="flex-1">
             <Text
-              className="text-black-400 text-md w-3/4 font-semibold dark:text-gray-100"
+              className="text-gray-900 text-md w-3/4 font-semibold dark:text-gray-100"
               numberOfLines={1}
             >
               {title}
@@ -123,7 +123,7 @@ const NoRecords = () => {
   const { t } = useTranslation();
   return (
     <View className="flex flex-col justify-center px-4 py-3">
-      <Text className="text-black-400 text-md dark:text-gray-100">
+      <Text className="text-gray-900 text-md dark:text-gray-100">
         {t("Meals.NO_RECORDS")}
       </Text>
     </View>
@@ -135,7 +135,7 @@ const MoreRecords = ({ count }: { count: number }) => {
   const { t } = useTranslation();
   return (
     <View className="mb-2 flex flex-col justify-center rounded-lg bg-gray-100 px-4 py-3 opacity-50 dark:bg-gray-700">
-      <Text className="text-black-400 text-md dark:text-gray-100">
+      <Text className="text-gray-900 text-md dark:text-gray-100">
         {t("Meals.MORE_RECORDS", { count })}
       </Text>
     </View>

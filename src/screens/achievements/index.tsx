@@ -156,7 +156,7 @@ const Badge = (badge: {
           <Image
             source={badge.image}
             className="h-14 w-14"
-            style={{ resizeMode: "stretch" }}
+            style={{ width: 56, height: 56, resizeMode: "contain" }}
           />
         </View>
       </View>

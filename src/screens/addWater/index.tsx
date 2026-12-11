@@ -76,7 +76,7 @@ const AddWater = () => {
   });
 
   return (
-    <View className="flex-1 p-4">
+    <View className="flex-1 bg-white p-4 dark:bg-black">
       <View className="absolute inset-x-0 bottom-0 z-10 flex-1 flex-row items-center justify-center gap-4 pb-4">
         <Animated.View style={[bounceAnimation]}>
           <Pressable

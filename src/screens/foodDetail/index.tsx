@@ -60,7 +60,11 @@ const InfoCard = ({
       onPress={onPress}
       className="items-center justify-center rounded-lg bg-gray-100 p-2 dark:bg-gray-700"
     >
-      <RNImage source={icon} className="h-8 w-8" style={{ tintColor: iconColor }} />
+      <RNImage
+        source={icon}
+        className="h-8 w-8"
+        style={{ width: 32, height: 32, tintColor: iconColor }}
+      />
       <View className="items-center justify-center">
         <Text
           numberOfLines={1}

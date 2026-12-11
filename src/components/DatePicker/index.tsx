@@ -30,9 +30,11 @@ function DateItem({
         height: 96,
       }}
     >
-      <View className="flex-1 items-center justify-around rounded-lg border border-gray-200 bg-white">
-        <Text className="text-xl font-bold">{format(date, "dd")}</Text>
-        <Text className="text-sm font-medium uppercase color-gray-500">
+      <View className="flex-1 items-center justify-around rounded-lg border border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+        <Text className="text-xl font-bold text-black dark:text-white">
+          {format(date, "dd")}
+        </Text>
+        <Text className="text-sm font-medium uppercase text-gray-500 dark:text-gray-400">
           {format(date, "EEE", { locale: getDateLocale(languageCode) })}
         </Text>
       </View>

@@ -25,7 +25,11 @@ import {
 export const ADDON_CATALOG_URL =
   "https://omarpatef2001-pixel.github.io/nufi-addons-store/catalog.json";
 
-const ADDONS_DIR = `${FileSystem.documentDirectory}addons/`;
+const ADDONS_DIR =
+  Platform.OS === "web"
+    ? "web-addons/"
+    : `${FileSystem.documentDirectory ?? ""}addons/`;
+const WEB_ADDON_STORAGE_PREFIX = "@web_addon_data:";
 const INSTALLED_ADDONS_KEY = "@installed_addons";
 export const INSTALLED_STANDALONE_WIDGETS_KEY = "@installed_standalone_widgets";
 const INSTALLED_EMBEDDED_DATA_KEY = "@installed_embedded_data";
@@ -495,6 +499,9 @@ export const fetchAddonDefinition = async (
 };
 
 export const ensureAddonsDirExists = async () => {
+  if (Platform.OS === "web") {
+    return;
+  }
   const dirInfo = await FileSystem.getInfoAsync(ADDONS_DIR);
   if (!dirInfo.exists) {
     await FileSystem.makeDirectoryAsync(ADDONS_DIR, { intermediates: true });
@@ -702,6 +709,14 @@ const syncTranslationsSafely = (installed: Record<string, InstalledAddon>) => {
 };
 
 const removeLocalAddonFile = async (addonId: string) => {
+  if (Platform.OS === "web") {
+    try {
+      await removeAddonStorageItem(`${WEB_ADDON_STORAGE_PREFIX}${addonId}`);
+    } catch (error) {
+      console.warn(`Could not remove web addon ${addonId}:`, error);
+    }
+    return;
+  }
   try {
     await FileSystem.deleteAsync(`${ADDONS_DIR}${addonId}.json`, {
       idempotent: true,
@@ -917,7 +932,14 @@ const saveDownloadedAddon = async (
   file: string,
   fileUri: string,
 ) => {
-  await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(addon));
+  if (Platform.OS === "web") {
+    await setAddonStorageItem(
+      `${WEB_ADDON_STORAGE_PREFIX}${addonId}`,
+      JSON.stringify(addon),
+    );
+  } else {
+    await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(addon));
+  }
 
   const existing = await auditInstalledAddonsInternal();
   const previousWidgets = await readStoredStandaloneWidgets();
@@ -967,6 +989,7 @@ const saveDownloadedAddon = async (
 };
 
 const cleanTemporaryAddonFile = async (temporaryUri: string) => {
+  if (Platform.OS === "web") return;
   try {
     await FileSystem.deleteAsync(temporaryUri, { idempotent: true });
   } catch (error) {
@@ -987,6 +1010,33 @@ export const downloadAddon = async (
 
     const downloadUrl = getAddonFileUrl(file);
     await ensureAddonNetwork(requiresNetwork);
+
+    if (Platform.OS === "web") {
+      onProgress(15);
+      let addon: AddonDefinition;
+      try {
+        const response = await fetchWithTimeout(downloadUrl);
+        if (!response.ok) {
+          throw new Error("ADDON_FETCH_FAILED");
+        }
+        onProgress(60);
+        const json = await response.json();
+        addon = parseAddonFileContent(JSON.stringify(json), addonId);
+      } catch (fetchError) {
+        const fallback = getFallbackAddonDefinition(addonId);
+        if (fallback) {
+          addon = fallback;
+        } else {
+          throw fetchError;
+        }
+      }
+      onProgress(85);
+      const webUri = `web://${addonId}.json`;
+      await saveDownloadedAddon(addon, addonId, file, webUri);
+      onProgress(100);
+      return addon;
+    }
+
     await ensureAddonsDirExists();
     const fileUri = `${ADDONS_DIR}${addonId}.json`;
     const temporaryUri = `${ADDONS_DIR}${addonId}.${Date.now()}.download`;
@@ -1070,7 +1120,9 @@ const isValidInstalledAddonStatus = (
   id: string,
   status: Record<string, unknown>,
 ): status is Record<string, unknown> & { localUri: string } =>
-  status.installed === true && status.localUri === `${ADDONS_DIR}${id}.json`;
+  status.installed === true &&
+  (status.localUri === `${ADDONS_DIR}${id}.json` ||
+    (Platform.OS === "web" && typeof status.localUri === "string"));
 
 const inspectInstalledAddonEntry = async (
   id: string,
@@ -1086,6 +1138,50 @@ const inspectInstalledAddonEntry = async (
   if (!isRecord(status) || !isValidInstalledAddonStatus(id, status)) {
     await removeLocalAddonFile(id);
     return { shouldSyncTranslations: true };
+  }
+
+  if (Platform.OS === "web") {
+    let addon = (status as Record<string, unknown>).addon as
+      | AddonDefinition
+      | undefined;
+    if (!addon) {
+      try {
+        const stored = await getAddonStorageItem(
+          `${WEB_ADDON_STORAGE_PREFIX}${id}`,
+        );
+        if (stored) {
+          addon = parseAddonFileContent(stored, id);
+        }
+      } catch {
+        // ignore
+      }
+    }
+    if (!addon) {
+      const fallback = getFallbackAddonDefinition(id);
+      if (fallback) addon = fallback;
+    }
+    if (!addon) {
+      await removeLocalAddonFile(id);
+      return { shouldSyncTranslations: true };
+    }
+    return {
+      installed: {
+        installed: true,
+        localUri:
+          typeof status.localUri === "string"
+            ? status.localUri
+            : `web://${id}.json`,
+        ...(typeof status.file === "string" ? { file: status.file } : {}),
+        ...(typeof status.installedAt === "number"
+          ? { installedAt: status.installedAt }
+          : {}),
+        addon,
+      },
+      shouldSyncTranslations: haveAddonTranslationsChanged(
+        (status as Record<string, unknown>).addon,
+        addon,
+      ),
+    };
   }
 
   let fileInfo: Awaited<ReturnType<typeof FileSystem.getInfoAsync>>;
@@ -1631,14 +1727,18 @@ export const removeAddon = async (
       throw new Error("INVALID_ADDON_ID");
     }
     const expectedUri = `${ADDONS_DIR}${addonId}.json`;
-    if (localUri !== expectedUri) {
+    if (Platform.OS !== "web" && localUri !== expectedUri) {
       throw new Error("INVALID_ADDON_LOCAL_PATH");
     }
 
     const existing = await auditInstalledAddonsInternal();
     const previousWidgets = await readStoredStandaloneWidgets();
     await archiveAddonPlacements(addonId, previousWidgets[addonId]);
-    await FileSystem.deleteAsync(expectedUri, { idempotent: true });
+    if (Platform.OS === "web") {
+      await removeAddonStorageItem(`${WEB_ADDON_STORAGE_PREFIX}${addonId}`);
+    } else {
+      await FileSystem.deleteAsync(expectedUri, { idempotent: true });
+    }
     const wasInstalled = existing[addonId] !== undefined;
     delete existing[addonId];
     delete previousWidgets[addonId];

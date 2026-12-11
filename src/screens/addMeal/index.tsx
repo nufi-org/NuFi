@@ -122,9 +122,9 @@ const AddMeals = () => {
   };
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1 }} className="bg-white dark:bg-black">
       <View style={{ flex: 1 }} className="flex-col gap-2 p-4">
-        <Text className="text-black-400 text-xl font-semibold dark:text-gray-100">
+        <Text className="text-xl font-semibold text-gray-900 dark:text-gray-100">
           {t("home.addMeal.HEADER_TITLE")}
           {translateText(" /")}
           {translateText(" ")}

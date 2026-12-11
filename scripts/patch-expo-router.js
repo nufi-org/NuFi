@@ -1,9 +1,10 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
+const root = process.cwd();
 const packageJsonPath = path.resolve(
-  __dirname,
-  "../node_modules/expo-router/package.json",
+  root,
+  "node_modules/expo-router/package.json",
 );
 
 if (!fs.existsSync(packageJsonPath)) {

@@ -3,7 +3,7 @@ import Animated from "react-native-reanimated";
 
 export const SkeletonItem = () => {
   return (
-    <Animated.View className="h-26 mb-2 w-full rounded-lg bg-gray-100 p-4">
+    <Animated.View className="h-26 mb-2 w-full rounded-lg bg-gray-100 p-4 dark:bg-zinc-800">
       <View
         className="rounded-lg border-2 border-green-500 dark:border-lime-500"
         style={{

@@ -1,22 +1,18 @@
 {
-  "name": "nutrition-mobile",
+  "name": "nufi",
   "main": "expo-router/entry",
   "version": "1.0.0",
   "scripts": {
-    "dev": "expo start --port 3000",
-    "start": "expo start --port 3000",
+    "start": "expo start",
+    "dev": "node ./scripts/web-preview.mjs",
+    "build": "expo export --platform web",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "web": "expo start --web --port 3000",
-    "build": "expo export --platform web",
-    "test": "jest --runInBand",
-    "lint": "expo lint",
-    "build-apk": "npx --yes eas-cli@27.10.0 build -p android --profile preview --local",
-    "build-ios": "npx --yes eas-cli@27.10.0 build -p ios --profile preview --local"
-  },
-  "jest": {
-    "preset": "jest-expo"
+    "web": "expo start --web",
+    "test": "jest --watchAll",
+    "lint": "eslint .",
+    "postinstall": "node ./scripts/patch-expo-router.js"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",
@@ -97,19 +93,5 @@
     "tailwindcss": "^3.4.17",
     "typescript": "~6.0.3"
   },
-  "overrides": {
-    "glob": "^14.0.6",
-    "minimatch": "^11.0.1",
-    "zod": "^4.6.7",
-    "zod-validation-error": "^4.0.2",
-    "eslint-plugin-react-hooks": {
-      "zod-validation-error": "^4.0.2"
-    }
-  },
-  "private": true,
-  "allowScripts": {
-    "@parcel/watcher@2.6.0": true,
-    "dtrace-provider@0.8.8": true,
-    "protobufjs@7.6.6": true
-  }
+  "private": true
 }

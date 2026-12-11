@@ -9,6 +9,7 @@ import SecureUserVaultGate from "../components/SecureUserVaultGate";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect } from "react";
 import { LanguageProvider } from "../i18n/LanguageProvider";
+import Storage from "../storage";
 import { View } from "react-native";
 import {
   configureReanimatedLogger,
@@ -21,11 +22,24 @@ configureReanimatedLogger({
 });
 
 const InitialLayout = () => {
-  const { colorScheme } = useColorScheme();
+  const { colorScheme, setColorScheme } = useColorScheme();
   const [, fontError] = useFonts({
     ...Ionicons.font,
     ...MaterialIcons.font,
   });
+
+  useEffect(() => {
+    const savedScheme = Storage.getItem("COLOR_SCHEME");
+    if (savedScheme === "dark" || savedScheme === "light") {
+      setColorScheme(savedScheme);
+      if (typeof document !== "undefined") {
+        document.documentElement.classList.toggle(
+          "dark",
+          savedScheme === "dark",
+        );
+      }
+    }
+  }, [setColorScheme]);
 
   useEffect(() => {
     if (fontError && __DEV__) {
@@ -33,18 +47,26 @@ const InitialLayout = () => {
     }
   }, [fontError]);
 
-  const currentTheme = colorScheme === "dark" ? DarkTheme : LightTheme;
-  const statusBarStyle = colorScheme === "dark" ? "light" : "dark";
+  const isDark = colorScheme === "dark";
+  const currentTheme = isDark ? DarkTheme : LightTheme;
+  const statusBarStyle = isDark ? "light" : "dark";
 
   const appContent = (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: isDark ? "#000000" : "#ffffff" }}>
       <ThemeProvider value={currentTheme}>
         <StatusBar style={statusBarStyle} />
         <Stack
           screenOptions={{
-            navigationBarColor: "white",
+            navigationBarColor: isDark ? "#000000" : "#ffffff",
             headerShown: false,
             headerShadowVisible: false,
+            headerStyle: {
+              backgroundColor: isDark ? "#000000" : "#ffffff",
+            },
+            headerTintColor: isDark ? "#ffffff" : "#000000",
+            contentStyle: {
+              backgroundColor: isDark ? "#000000" : "#ffffff",
+            },
           }}
         >
           <Stack.Screen name="index" options={{ headerShown: false }} />

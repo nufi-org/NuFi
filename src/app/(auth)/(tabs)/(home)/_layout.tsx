@@ -1,0 +1,28 @@
+import { Stack } from "expo-router/stack";
+import { useColorScheme } from "nativewind";
+
+const HomeStackLayout = () => {
+  const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === "dark";
+
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: true,
+        headerTitle: "",
+        headerShadowVisible: false,
+        headerStyle: {
+          backgroundColor: isDark ? "#000000" : "#ffffff",
+        },
+        headerTintColor: isDark ? "#ffffff" : "#000000",
+        contentStyle: {
+          backgroundColor: isDark ? "#000000" : "#ffffff",
+        },
+      }}
+    >
+      <Stack.Screen name="index" options={{ headerShown: false }} />
+    </Stack>
+  );
+};
+
+export default HomeStackLayout;

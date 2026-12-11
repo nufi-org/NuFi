@@ -1,16 +1,18 @@
+import { useSelectedLanguage } from "@/src/i18n";
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable } from "react-native";
-import Animated, {
-  interpolateColor,
-  useAnimatedStyle,
-  withSpring,
-  withTiming,
-} from "react-native-reanimated";
+import { useEffect, useState } from "react";
+import { Animated, I18nManager, Pressable, View } from "react-native";
 
-const KNOB_COLORS = {
-  dark: ["#ffeeab", "#ffa44a"],
-  light: ["#ffffff", "#cccccc"],
-};
+const TRACK_WIDTH = 56;
+const TRACK_HEIGHT = 30;
+const BORDER_WIDTH = 1.5;
+const INNER_WIDTH = TRACK_WIDTH - BORDER_WIDTH * 2; // 53
+const INNER_HEIGHT = TRACK_HEIGHT - BORDER_WIDTH * 2; // 27
+const KNOB_SIZE = 22;
+const EDGE_PADDING = 2.5;
+const LEFT_POS = EDGE_PADDING; // 2.5
+const RIGHT_POS = INNER_WIDTH - KNOB_SIZE - EDGE_PADDING; // 28.5
+const KNOB_TOP = (INNER_HEIGHT - KNOB_SIZE) / 2; // 2.5
 
 const DarkModeToggle = ({
   value,
@@ -19,78 +21,127 @@ const DarkModeToggle = ({
   value: boolean;
   onChange: (value: boolean) => void;
 }) => {
-  const knobAnimatedStyle = useAnimatedStyle(() => {
-    return {
-      transform: [
-        {
-          translateX: withTiming(value ? 32 : 4, {
-            duration: 200,
-          }),
-        },
-      ],
-      backgroundColor: withTiming(
-        interpolateColor(
-          value ? 0 : 1,
-          [0, 1],
-          [KNOB_COLORS.light[0], KNOB_COLORS.dark[0]],
-        ),
-      ),
-      borderColor: withTiming(
-        interpolateColor(
-          value ? 0 : 1,
-          [0, 1],
-          [KNOB_COLORS.light[1], KNOB_COLORS.dark[1]],
-        ),
-      ),
-    };
+  const selectedLanguage = useSelectedLanguage();
+  const isRTL =
+    selectedLanguage.toLowerCase().startsWith("ar") || I18nManager.isRTL;
+
+  const [progress] = useState(() => new Animated.Value(value ? 1 : 0));
+
+  useEffect(() => {
+    Animated.timing(progress, {
+      toValue: value ? 1 : 0,
+      duration: 220,
+      useNativeDriver: false,
+    }).start();
+  }, [progress, value]);
+
+  const startX = isRTL ? RIGHT_POS : LEFT_POS;
+  const endX = isRTL ? LEFT_POS : RIGHT_POS;
+
+  const knobTranslateX = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [startX, endX],
   });
 
-  const backgroundColorAnimatedStyle = useAnimatedStyle(() => {
-    return {
-      backgroundColor: withTiming(
-        interpolateColor(value ? 1 : 0, [0, 1], ["#ffffff", "#000000"]),
-      ),
-    };
+  const trackBackgroundColor = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["#f3f4f6", "#18181b"],
   });
 
-  const sunAnimatedStyle = useAnimatedStyle(() => {
-    return {
-      transform: [{ translateY: withSpring(value ? -32 : 0) }],
-    };
+  const trackBorderColor = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["#d1d5db", "#3f3f46"],
   });
 
-  const moonAnimatedStyle = useAnimatedStyle(() => {
-    return {
-      transform: [{ translateY: withSpring(value ? 0 : 32) }],
-    };
+  const knobBackgroundColor = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["#ffffff", "#fef3c7"],
+  });
+
+  const knobBorderColor = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["#e5e7eb", "#f59e0b"],
+  });
+
+  const sunOpacity = progress.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [1, 0.2, 0],
+  });
+
+  const moonOpacity = progress.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0, 0.2, 1],
   });
 
   return (
-    <Pressable onPress={() => onChange(!value)}>
+    <Pressable
+      onPress={() => onChange(!value)}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      accessibilityLabel="Dark mode"
+      hitSlop={6}
+    >
       <Animated.View
-        className="flex-row items-center justify-between overflow-hidden rounded-full border-gray-200 bg-black dark:border-gray-700"
-        style={[
-          backgroundColorAnimatedStyle,
-          { height: 32, width: 60, paddingHorizontal: 4, borderWidth: 2 },
-        ]}
+        style={{
+          width: TRACK_WIDTH,
+          height: TRACK_HEIGHT,
+          borderRadius: TRACK_HEIGHT / 2,
+          borderWidth: BORDER_WIDTH,
+          borderColor: trackBorderColor,
+          backgroundColor: trackBackgroundColor,
+          overflow: "hidden",
+          position: "relative",
+          justifyContent: "center",
+          direction: "ltr",
+        }}
       >
         <Animated.View
-          className="absolute rounded-full border-2 bg-white"
-          style={[
-            knobAnimatedStyle,
-            {
-              borderColor: "red",
-              backgroundColor: "lime",
-              height: 20,
-              width: 20,
-            },
-          ]}
-        />
-        <Animated.View style={moonAnimatedStyle}>
-          <Ionicons name="moon" size={20} color="white" />
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            ...(isRTL ? { left: 6 } : { right: 6 }),
+            opacity: sunOpacity,
+            justifyContent: "center",
+            alignItems: "center",
+          }}
+        >
+          <Ionicons name="sunny" size={14} color="#f59e0b" />
         </Animated.View>
-        <Animated.View style={sunAnimatedStyle}>
-          <Ionicons name="sunny" size={20} color="#ffa44a" />
+
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            ...(isRTL ? { right: 6 } : { left: 6 }),
+            opacity: moonOpacity,
+            justifyContent: "center",
+            alignItems: "center",
+          }}
+        >
+          <Ionicons name="moon" size={13} color="#e2e8f0" />
+        </Animated.View>
+
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: 0,
+            top: KNOB_TOP,
+            width: KNOB_SIZE,
+            height: KNOB_SIZE,
+            borderRadius: KNOB_SIZE / 2,
+            borderWidth: 1.5,
+            borderColor: knobBorderColor,
+            backgroundColor: knobBackgroundColor,
+            transform: [{ translateX: knobTranslateX }],
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: 1 },
+            shadowOpacity: 0.15,
+            shadowRadius: 2,
+            elevation: 2,
+          }}
+        >
+          <View style={{ flex: 1 }} />
         </Animated.View>
       </Animated.View>
     </Pressable>

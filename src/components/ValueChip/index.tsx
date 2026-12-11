@@ -1,4 +1,5 @@
 import { translateText } from "@/src/i18n";
+import { useColorScheme } from "nativewind";
 import { View } from "react-native";
 import Text from "../Text";
 
@@ -28,6 +29,7 @@ const VALUE_CHIP_COLORS = {
 };
 
 const ValueChip = ({ type, value, percent }: ValueChipProps) => {
+  const { colorScheme } = useColorScheme();
   return (
     <View
       style={{
@@ -60,7 +62,7 @@ const ValueChip = ({ type, value, percent }: ValueChipProps) => {
           size="xs"
           weight="medium"
           style={{
-            color: "black",
+            color: colorScheme === "dark" ? "#f4f4f5" : "#111827",
           }}
         >
           {translateText("200 ")}

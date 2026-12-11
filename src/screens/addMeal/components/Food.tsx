@@ -29,7 +29,7 @@ export const Food = ({ food, onSelectedFood, onLongPress }: FoodProps) => {
       />
       <Text
         numberOfLines={1}
-        className="text-black-400 flex-1 text-lg font-semibold dark:text-gray-100"
+        className="flex-1 text-lg font-semibold text-gray-900 dark:text-gray-100"
       >
         {food.name}
       </Text>

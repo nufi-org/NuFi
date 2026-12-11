@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
 import { FoodItem } from "@/src/utils/voiceMatcher";
 import { useTranslation } from 'react-i18next';
+import { useColorScheme } from 'nativewind';
 
 interface VoicePreviewModalProps {
   visible: boolean;
@@ -21,38 +22,73 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
   isSaving = false,
 }) => {
   const { t } = useTranslation();
+  const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === "dark";
 
   return (
     <Modal visible={visible} transparent animationType="slide">
       <View style={styles.overlay}>
-        <View style={styles.container}>
-          <Text style={styles.title}>{t("voice.analysisTitle")}</Text>
-          
-          <Text style={styles.label}>{t("voice.whatWeHeard")}</Text>
-          <Text style={styles.spokenText}>{spokenText}</Text>
+        <View
+          style={[
+            styles.container,
+            isDark && { backgroundColor: "#18181b", borderColor: "#27272a", borderWidth: 1 },
+          ]}
+        >
+          <Text style={[styles.title, isDark && { color: "#f4f4f5" }]}>
+            {t("voice.analysisTitle")}
+          </Text>
+
+          <Text style={[styles.label, isDark && { color: "#a1a1aa" }]}>
+            {t("voice.whatWeHeard")}
+          </Text>
+          <Text
+            style={[
+              styles.spokenText,
+              isDark && { backgroundColor: "#27272a", color: "#e4e4e7" },
+            ]}
+          >
+            {spokenText}
+          </Text>
 
           {matchedFood ? (
-            <View style={styles.foodCard}>
-              <Text style={styles.foodName}>{matchedFood.name}</Text>
-              <Text style={styles.macros}>
+            <View
+              style={[
+                styles.foodCard,
+                isDark && {
+                  backgroundColor: "rgba(6, 78, 59, 0.35)",
+                  borderColor: "#065f46",
+                },
+              ]}
+            >
+              <Text style={[styles.foodName, isDark && { color: "#6ee7b7" }]}>
+                {matchedFood.name}
+              </Text>
+              <Text style={[styles.macros, isDark && { color: "#a7f3d0" }]}>
                 {matchedFood.calories} {t("voice.calories")}
               </Text>
-              <Text style={styles.macros}>
+              <Text style={[styles.macros, isDark && { color: "#a7f3d0" }]}>
                 {matchedFood.protein} {t("voice.protein")}
               </Text>
-              <Text style={styles.macros}>
+              <Text style={[styles.macros, isDark && { color: "#a7f3d0" }]}>
                 {matchedFood.carbs} {t("voice.carbs")}
               </Text>
             </View>
           ) : (
-            <Text style={styles.notFound}>
-              {t("voice.notFound")}
-            </Text>
+            <Text style={styles.notFound}>{t("voice.notFound")}</Text>
           )}
 
           <View style={styles.actions}>
-            <TouchableOpacity style={styles.cancelBtn} onPress={onCancel} disabled={isSaving}>
-              <Text style={styles.btnText}>{t("General.CANCEL")}</Text>
+            <TouchableOpacity
+              style={[
+                styles.cancelBtn,
+                isDark && { backgroundColor: "#27272a" },
+              ]}
+              onPress={onCancel}
+              disabled={isSaving}
+            >
+              <Text style={[styles.btnText, isDark && { color: "#e4e4e7" }]}>
+                {t("General.CANCEL")}
+              </Text>
             </TouchableOpacity>
 
             {matchedFood && (

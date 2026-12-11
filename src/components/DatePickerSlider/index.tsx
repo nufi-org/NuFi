@@ -63,7 +63,7 @@ const DatePickerSlider = ({
                   ? "border-emerald-600 bg-emerald-600 shadow-sm dark:border-emerald-500 dark:bg-emerald-500"
                   : isCurrentToday
                     ? "border-emerald-500/50 bg-emerald-50 dark:border-emerald-500/40 dark:bg-emerald-950/40"
-                    : "border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-850"
+                    : "border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
               }`}
             >
               <Text

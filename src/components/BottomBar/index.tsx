@@ -30,6 +30,7 @@ type BottomTabBarProps = {
     }) => { defaultPrevented: boolean };
   };
   navigateToTab: (routeKey: string) => void;
+  popNestedStackToTop?: (routeKey: string) => void;
   insets: { bottom: number };
 };
 
@@ -46,26 +47,28 @@ const ButtonIconMap = {
     active: AchievementsFilledIcon,
     inactive: AchievementsIcon,
   },
-  "(profile)": {
-    active: ProfileFilledIcon,
-    inactive: ProfileIcon,
-  },
   "(transformation)": {
     active: TransformationFilledIcon,
     inactive: TransformationIcon,
   },
+  "(profile)": {
+    active: ProfileFilledIcon,
+    inactive: ProfileIcon,
+  },
 } as const;
 
 const BottomBar = (props: BottomTabBarProps) => {
-  const { state, descriptors, emitter, navigateToTab } = props;
+  const { state, descriptors, emitter, navigateToTab, popNestedStackToTop } =
+    props;
   const { colorScheme } = useColorScheme();
 
   const button = (route: (typeof state.routes)[number], index: number) => {
-    if (!(route.name in ButtonIconMap)) {
+    const normalizedName = route.name.replace(/\/index$/, "");
+    if (!(normalizedName in ButtonIconMap)) {
       return null;
     }
-    const routeName = route.name as keyof typeof ButtonIconMap;
-    const { options } = descriptors[route.key];
+    const routeName = normalizedName as keyof typeof ButtonIconMap;
+    const { options } = descriptors[route.key] ?? { options: {} };
     const tabLabel =
       options.tabBarLabel !== undefined
         ? options.tabBarLabel
@@ -83,21 +86,39 @@ const BottomBar = (props: BottomTabBarProps) => {
         canPreventDefault: true,
       });
 
-      if (!isFocused && !event.defaultPrevented) {
+      if (event.defaultPrevented) {
+        return;
+      }
+
+      if (!isFocused) {
         navigateToTab(route.key);
+      } else {
+        popNestedStackToTop?.(route.key);
       }
     };
 
     return (
       <Pressable
-        key={index}
+        key={route.key}
+        accessibilityRole="button"
+        accessibilityState={isFocused ? { selected: true } : {}}
         className="flex-1 items-center justify-center py-1.5"
         onPress={onPress}
       >
         <Image
-          style={{ tintColor: colorScheme === "dark" ? "white" : "black" }}
+          style={{
+            width: 22,
+            height: 22,
+            tintColor: isFocused
+              ? colorScheme === "dark"
+                ? "#34d399"
+                : "#059669"
+              : colorScheme === "dark"
+                ? "#9ca3af"
+                : "#4b5563",
+          }}
           source={ButtonIconMap[routeName][isFocused ? "active" : "inactive"]}
-          className="h-5 w-5"
+          className="h-[22px] w-[22px]"
           resizeMode="contain"
         />
         <Text
@@ -119,7 +140,7 @@ const BottomBar = (props: BottomTabBarProps) => {
       style={{
         paddingBottom: Math.max(props.insets.bottom, 4),
       }}
-      className="absolute bottom-0 left-0 right-0 z-50 bg-white shadow-lg dark:bg-black"
+      className="z-50 w-full bg-white shadow-lg dark:bg-black"
     >
       <View className="h-16 flex-row items-center justify-around border-t border-gray-200 bg-white px-2 dark:border-gray-800 dark:bg-black">
         {state.routes.map((route, index) => button(route, index))}

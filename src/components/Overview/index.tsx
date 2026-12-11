@@ -75,7 +75,7 @@ const Overview = ({ startDate, endDate }: OverviewProps) => {
         </View>
       </View>
 
-      <View className="flex-row items-center justify-around border-t border-gray-100 bg-gray-50/70 px-2 py-2.5 dark:border-zinc-800 dark:bg-zinc-850">
+      <View className="flex-row items-center justify-around border-t border-gray-100 bg-gray-50/70 px-2 py-2.5 dark:border-zinc-800 dark:bg-zinc-800/80">
         <View className="flex-1 items-center px-1">
           <View className="mb-1 flex-row items-center gap-1.5">
             <View

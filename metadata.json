@@ -1,0 +1,8 @@
+{
+  "name": "NuFi",
+  "description": "Smart nutrition, meal logging, hydration, and weight tracking companion.",
+  "requestFramePermissions": [
+    "microphone",
+    "camera"
+  ]
+}

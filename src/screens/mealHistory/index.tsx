@@ -25,7 +25,7 @@ const MealHistory = () => {
   const { startDate, endDate, next, prev } = useDateRange(selectedTab);
 
   return (
-    <View className="flex-1 p-4">
+    <View className="flex-1 bg-white p-4 dark:bg-black">
       <TabSelector
         onChange={(tab) => {
           setSelectedTab(tab);

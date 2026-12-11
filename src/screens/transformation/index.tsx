@@ -81,21 +81,6 @@ const TransformationScreen = () => {
               url={item?.url ?? null}
             />
           ))}
-
-        {data.length > 2 && (
-          <Pressable
-            className="absolute bottom-4 right-4 flex-row items-center justify-center gap-2 rounded-full bg-gray-200/80 p-4 dark:bg-gray-800/80"
-            onPress={() => {
-              // Share functionality here
-            }}
-          >
-            <Ionicons
-              name="share-outline"
-              size={24}
-              color={colorScheme === "dark" ? "white" : "black"}
-            />
-          </Pressable>
-        )}
       </View>
 
       <View style={{ height: 96, width: "100%" }}>

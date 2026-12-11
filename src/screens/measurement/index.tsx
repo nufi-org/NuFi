@@ -128,8 +128,10 @@ const MeasurementScreen = () => {
                     }
                     className="mr-4 h-10 w-10 rounded-lg"
                     style={{
+                      width: 40,
+                      height: 40,
                       tintColor: colorScheme === "dark" ? "white" : "black",
-                      resizeMode: "cover",
+                      resizeMode: "contain",
                     }}
                   />
                   <View className="flex flex-col gap-2">
