@@ -1,17 +1,41 @@
 {
-  // Use IntelliSense to learn about possible attributes.
-  // Hover to view descriptions of existing attributes.
-  // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "Run Expo (Tunnel)",
       "type": "node",
       "request": "launch",
-      "name": "Run expo",
-      "runtimeExecutable": "npx",
       "cwd": "${workspaceFolder}",
-      "args": ["expo", "start", "--tunnel"],
-      "console": "integratedTerminal"
+      "program": "${workspaceFolder}/node_modules/.bin/expo",
+      "args": ["start", "--tunnel"],
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen"
+    },
+    {
+      "name": "Debug in Exponent Web - Experimental",
+      "cwd": "${workspaceFolder}",
+      "type": "reactnativedirect",
+      "request": "launch",
+      "platform": "expoweb"
+    },
+    {
+      "name": "Debug in Hermes Exponent - Experimental",
+      "cwd": "${workspaceFolder}",
+      "type": "reactnativedirect",
+      "request": "launch",
+      "platform": "exponent"
+    },
+    {
+      "name": "Attach to Hermes application",
+      "cwd": "${workspaceFolder}",
+      "type": "reactnativedirect",
+      "request": "attach"
+    },
+    {
+      "name": "Attach to packager",
+      "cwd": "${workspaceFolder}",
+      "type": "reactnative",
+      "request": "attach"
     },
     {
       "name": "Debug Android Hermes",
@@ -65,38 +89,11 @@
       "platform": "macos"
     },
     {
-      "name": "Attach to packager",
-      "cwd": "${workspaceFolder}",
-      "type": "reactnative",
-      "request": "attach"
-    },
-    {
       "name": "Debug in Exponent",
       "cwd": "${workspaceFolder}",
       "type": "reactnative",
       "request": "launch",
       "platform": "exponent"
-    },
-    {
-      "name": "Debug in Hermes Exponent - Experimental",
-      "cwd": "${workspaceFolder}",
-      "type": "reactnativedirect",
-      "request": "launch",
-      "platform": "exponent"
-    },
-    {
-      "name": "Debug in Exponent Web - Experimental",
-      "cwd": "${workspaceFolder}",
-      "type": "reactnativedirect",
-      "request": "launch",
-      "platform": "expoweb"
-    },
-    {
-      "name": "Debug Android Hermes",
-      "cwd": "${workspaceFolder}",
-      "type": "reactnativedirect",
-      "request": "launch",
-      "platform": "android"
     },
     {
       "name": "Run Android Hermes",
@@ -134,12 +131,6 @@
       "type": "reactnativedirect",
       "request": "launch",
       "platform": "windows"
-    },
-    {
-      "name": "Attach to Hermes application",
-      "cwd": "${workspaceFolder}",
-      "type": "reactnativedirect",
-      "request": "attach"
     },
     {
       "name": "Debug Direct iOS - Experimental",
