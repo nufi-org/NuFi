@@ -26,23 +26,26 @@
       "platform": "exponent"
     },
     {
-      "name": "Attach to Hermes application",
-      "cwd": "${workspaceFolder}",
-      "type": "reactnativedirect",
-      "request": "attach"
-    },
-    {
-      "name": "Attach to packager",
+      "name": "Debug in Exponent",
       "cwd": "${workspaceFolder}",
       "type": "reactnative",
-      "request": "attach"
+      "request": "launch",
+      "platform": "exponent"
     },
     {
       "name": "Debug Android Hermes",
-      "request": "launch",
-      "type": "reactnativedirect",
       "cwd": "${workspaceFolder}",
+      "type": "reactnativedirect",
+      "request": "launch",
       "platform": "android"
+    },
+    {
+      "name": "Run Android Hermes",
+      "cwd": "${workspaceFolder}",
+      "type": "reactnativedirect",
+      "request": "launch",
+      "platform": "android",
+      "enableDebug": false
     },
     {
       "name": "Debug Android",
@@ -60,24 +63,16 @@
       "enableDebug": false
     },
     {
-      "name": "Debug iOS",
-      "cwd": "${workspaceFolder}",
-      "type": "reactnative",
-      "request": "launch",
-      "platform": "ios"
-    },
-    {
-      "name": "Run iOS",
-      "cwd": "${workspaceFolder}",
-      "type": "reactnative",
-      "request": "launch",
-      "platform": "ios",
-      "enableDebug": false
-    },
-    {
       "name": "Debug Windows",
       "cwd": "${workspaceFolder}",
       "type": "reactnative",
+      "request": "launch",
+      "platform": "windows"
+    },
+    {
+      "name": "Debug Windows Hermes - Experimental",
+      "cwd": "${workspaceFolder}",
+      "type": "reactnativedirect",
       "request": "launch",
       "platform": "windows"
     },
@@ -89,36 +84,6 @@
       "platform": "macos"
     },
     {
-      "name": "Debug in Exponent",
-      "cwd": "${workspaceFolder}",
-      "type": "reactnative",
-      "request": "launch",
-      "platform": "exponent"
-    },
-    {
-      "name": "Run Android Hermes",
-      "cwd": "${workspaceFolder}",
-      "type": "reactnativedirect",
-      "request": "launch",
-      "platform": "android",
-      "enableDebug": false
-    },
-    {
-      "name": "Debug iOS Hermes",
-      "cwd": "${workspaceFolder}",
-      "type": "reactnativedirect",
-      "request": "launch",
-      "platform": "ios"
-    },
-    {
-      "name": "Run iOS Hermes",
-      "cwd": "${workspaceFolder}",
-      "type": "reactnativedirect",
-      "request": "launch",
-      "platform": "ios",
-      "enableDebug": false
-    },
-    {
       "name": "Debug macOS Hermes - Experimental",
       "cwd": "${workspaceFolder}",
       "type": "reactnativedirect",
@@ -126,40 +91,16 @@
       "platform": "macos"
     },
     {
-      "name": "Debug Windows Hermes - Experimental",
+      "name": "Attach to Hermes application",
       "cwd": "${workspaceFolder}",
       "type": "reactnativedirect",
-      "request": "launch",
-      "platform": "windows"
+      "request": "attach"
     },
     {
-      "name": "Debug Direct iOS - Experimental",
+      "name": "Attach to packager",
       "cwd": "${workspaceFolder}",
-      "type": "reactnativedirect",
-      "request": "launch",
-      "platform": "ios",
-      "useHermesEngine": false,
-      "target": "device",
-      "port": 9221
-    },
-    {
-      "name": "Run Direct iOS - Experimental",
-      "cwd": "${workspaceFolder}",
-      "type": "reactnativedirect",
-      "request": "launch",
-      "platform": "ios",
-      "enableDebug": false,
-      "useHermesEngine": false,
-      "target": "device"
-    },
-    {
-      "name": "Attach to Direct iOS - Experimental",
-      "cwd": "${workspaceFolder}",
-      "type": "reactnativedirect",
-      "request": "attach",
-      "platform": "ios",
-      "useHermesEngine": false,
-      "port": 9221
+      "type": "reactnative",
+      "request": "attach"
     }
   ]
 }
