@@ -14,22 +14,31 @@ import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import DynamicAddonRenderer from "@/src/components/DynamicAddonRenderer";
-import GridLayout from "@/src/components/GridLayout";
+import CustomizableScreenLayout from "@/src/components/CustomizableScreenLayout";
 import {
   getUnifiedWidgetRegistry,
   type CustomizableWidget,
 } from "@/src/screens/customization/builtInRegistry";
-import { useCustomizationStore } from "@/src/store/customizationStore";
+import {
+  useCustomizationStore,
+  type LayoutItem,
+} from "@/src/store/customizationStore";
 
 const FoodsScreen = () => {
   const { t } = useTranslation();
+  const { resultsFromCamera, customize } = useLocalSearchParams<{
+    resultsFromCamera?: string;
+    customize?: string;
+  }>();
   const flashListRef = useRef(null);
   const layout = useCustomizationStore(
-    (state) => state.layouts.foods ?? [],
+    (state) =>
+      state.isEditing && customize === "1"
+        ? (state.draftLayouts?.foods ?? state.layouts.foods ?? [])
+        : (state.layouts.foods ?? []),
   );
   const removeItem = useCustomizationStore((state) => state.removeItem);
   const [widgets, setWidgets] = useState<CustomizableWidget[]>([]);
-  const { resultsFromCamera } = useLocalSearchParams();
   const [searchTerm, setSearchTerm] = useState(() =>
     resultsFromCamera ? translateText("Foods detected from camera") : "",
   );
@@ -66,8 +75,8 @@ const FoodsScreen = () => {
 
   useScrollToTop(flashListRef);
 
-  const renderWidget = (widgetId: string) => {
-    const descriptor = widgets.find((widget) => widget.id === widgetId);
+  const renderWidget = (item: LayoutItem) => {
+    const descriptor = widgets.find((widget) => widget.id === item.widgetId);
     if (descriptor?.integration?.component === "foods.search") {
       return <SearchBar onChangeText={setSearchTerm} />;
     }
@@ -107,12 +116,9 @@ const FoodsScreen = () => {
       <DynamicAddonRenderer
         widget={widget}
         screenId="foods"
-        size={layout.find((item) => item.widgetId === widgetId)?.size}
+        size={item.size}
         onHide={() => {
-          const layoutItem = layout.find(
-            (item) => item.widgetId === widgetId,
-          );
-          if (layoutItem) removeItem("foods", layoutItem.instanceId);
+          removeItem("foods", item.instanceId);
         }}
       />
     ) : null;
@@ -125,11 +131,13 @@ const FoodsScreen = () => {
     >
       <ScreenView>
         <InstalledAddonPlacements screenId="foods" />
-        <GridLayout
+        <CustomizableScreenLayout
+          screenId="foods"
           items={layout}
-          renderItem={(item) => renderWidget(item.widgetId)}
+          widgets={widgets}
+          renderItem={renderWidget}
         />
-        {layout.length === 0 ? (
+        {layout.length === 0 && customize !== "1" ? (
           <Text className="p-4 text-gray-500 dark:text-gray-400">
             {t("customization.registryError")}
           </Text>

@@ -3,7 +3,7 @@ import ActivityOverview from "@/src/components/ActivityOverview";
 import DailyTips from "@/src/components/DailyTips";
 import DatePickerSlider from "@/src/components/DatePickerSlider";
 import DynamicAddonRenderer from "@/src/components/DynamicAddonRenderer";
-import GridLayout from "@/src/components/GridLayout";
+import CustomizableScreenLayout from "@/src/components/CustomizableScreenLayout";
 import Meals from "@/src/components/Meals";
 import NumberSelector from "@/src/components/NumberSelector";
 import Overview from "@/src/components/Overview";
@@ -16,7 +16,7 @@ import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useColorScheme } from "nativewind";
 import IconButton from "@/src/components/IconButton";
 import Storage from "@/src/storage";
@@ -26,14 +26,22 @@ import {
   getUnifiedWidgetRegistry,
   type CustomizableWidget,
 } from "@/src/screens/customization/builtInRegistry";
-import { useCustomizationStore } from "@/src/store/customizationStore";
+import {
+  useCustomizationStore,
+  type LayoutItem,
+} from "@/src/store/customizationStore";
 
 const Home = () => {
   const { t } = useTranslation();
+  const { customize } = useLocalSearchParams<{ customize?: string }>();
   const { colorScheme } = useColorScheme();
   const iconColor = colorScheme === "dark" ? "white" : "black";
   const today = new Date();
-  const layout = useCustomizationStore((state) => state.layouts.home ?? []);
+  const layout = useCustomizationStore((state) =>
+    state.isEditing && customize === "1"
+      ? (state.draftLayouts?.home ?? state.layouts.home ?? [])
+      : (state.layouts.home ?? []),
+  );
   const removeItem = useCustomizationStore((state) => state.removeItem);
   const [widgets, setWidgets] = useState<CustomizableWidget[]>(() =>
     getBuiltInWidgets("home"),
@@ -85,8 +93,8 @@ const Home = () => {
     });
   };
 
-  const renderWidget = (widgetId: string) => {
-    const descriptor = widgets.find((widget) => widget.id === widgetId);
+  const renderWidget = (item: LayoutItem) => {
+    const descriptor = widgets.find((widget) => widget.id === item.widgetId);
     const component = descriptor?.integration?.component;
     if (component === "home.dailyTargets") {
       return (
@@ -166,14 +174,13 @@ const Home = () => {
       );
     }
     const addon = descriptor?.installedWidget;
-    const layoutItem = layout.find((item) => item.widgetId === widgetId);
     return addon ? (
       <DynamicAddonRenderer
         widget={addon}
         screenId="home"
-        size={layoutItem?.size}
+        size={item.size}
         onHide={() => {
-          if (layoutItem) removeItem("home", layoutItem.instanceId);
+          removeItem("home", item.instanceId);
         }}
       />
     ) : null;
@@ -202,16 +209,20 @@ const Home = () => {
       <ScreenView scrollable bounces>
         <View className="p-3 pt-1 pb-24 gap-3">
           <InstalledAddonPlacements screenId="home" />
-          <GridLayout
-            items={layout.filter((item) => item.widgetId !== "voice_input.floating_mic")}
-            renderItem={(item) => renderWidget(item.widgetId)}
+          <CustomizableScreenLayout
+            screenId="home"
+            items={layout.filter(
+              (item) => item.widgetId !== "voice_input.floating_mic",
+            )}
+            widgets={widgets}
+            renderItem={renderWidget}
           />
         </View>
       </ScreenView>
 
       {layout.some(
         (item) => item.widgetId === "voice_input.floating_mic" && item.visible,
-      ) ? (
+      ) && customize !== "1" ? (
         <VoiceMicButton />
       ) : null}
     </SafeAreaView>

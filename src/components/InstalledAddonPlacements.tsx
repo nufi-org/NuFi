@@ -12,7 +12,7 @@ import {
   resolveSupportedSize,
   useCustomizationStore,
 } from "@/src/store/customizationStore";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
 
@@ -23,6 +23,7 @@ interface InstalledAddonPlacementsProps {
 const InstalledAddonPlacements = ({
   screenId,
 }: InstalledAddonPlacementsProps) => {
+  const { customize } = useLocalSearchParams<{ customize?: string }>();
   const [widgets, setWidgets] = useState<InstalledStandaloneWidget[]>([]);
   const layout = useCustomizationStore(
     (state) => state.layouts[normalizeAddonScreenId(screenId)] ?? [],
@@ -145,6 +146,7 @@ const InstalledAddonPlacements = ({
   const legacyWidgets = widgets.filter(
     (widget) => !customizedWidgetIds.has(widget.id),
   );
+  if (customize === "1") return null;
   if (legacyWidgets.length === 0) return null;
 
   return (

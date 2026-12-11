@@ -1,18 +1,21 @@
 import DarkModeToggle from "@/src/components/DarkModeToggle";
 import InstalledAddonPlacements from "@/src/components/InstalledAddonPlacements";
-import GridLayout from "@/src/components/GridLayout";
+import CustomizableScreenLayout from "@/src/components/CustomizableScreenLayout";
 import ScreenView from "@/src/components/ScreenView";
 import useMe from "@/src/query/hooks/useMe";
 import Storage from "@/src/storage";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useColorScheme } from "nativewind";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuthStore } from "@/src/store/authStore";
 import { _queryClient } from "@/src/query/QueryProvider";
-import { useCustomizationStore } from "@/src/store/customizationStore";
+import {
+  useCustomizationStore,
+  type LayoutItem,
+} from "@/src/store/customizationStore";
 import {
   getUnifiedWidgetRegistry,
   type CustomizableWidget,
@@ -73,13 +76,17 @@ const Section = ({
 };
 
 const Profile = () => {
+  const { customize } = useLocalSearchParams<{ customize?: string }>();
   const { me, isLoading, isError } = useMe();
   const { colorScheme, setColorScheme } = useColorScheme();
   const { t } = useTranslation();
   const deleteToken = useAuthStore((state) => state.deleteToken);
   const isGuest = Storage.getItem("IS_GUEST") === "true";
   const layout = useCustomizationStore(
-    (state) => state.layouts.profile ?? [],
+    (state) =>
+      state.isEditing && customize === "1"
+        ? (state.draftLayouts?.profile ?? state.layouts.profile ?? [])
+        : (state.layouts.profile ?? []),
   );
   const removeItem = useCustomizationStore((state) => state.removeItem);
   const [widgets, setWidgets] = useState<CustomizableWidget[]>([]);
@@ -118,8 +125,8 @@ const Profile = () => {
     (item) => item.widgetId !== "profile_summary.details",
   );
 
-  const renderProfileItem = (widgetId: string, index: number) => {
-    const descriptor = widgets.find((widget) => widget.id === widgetId);
+  const renderProfileItem = (item: LayoutItem, index: number) => {
+    const descriptor = widgets.find((widget) => widget.id === item.widgetId);
     const component = descriptor?.integration?.component;
     const showSettingsTitle =
       index === firstSettingIndex && component !== "profile.personal";
@@ -215,15 +222,13 @@ const Profile = () => {
       );
     }
     const addon = descriptor?.installedWidget;
-    const item = layout.find((entry) => entry.widgetId === widgetId);
     return addon ? (
       <DynamicAddonRenderer
-        key={widgetId}
         widget={addon}
         screenId="profile"
-        size={item?.size}
+        size={item.size}
         onHide={() => {
-          if (item) removeItem("profile", item.instanceId);
+          removeItem("profile", item.instanceId);
         }}
       />
     ) : null;
@@ -259,15 +264,14 @@ const Profile = () => {
             </View>
           )}
 
-          <GridLayout
+          <CustomizableScreenLayout
+            screenId="profile"
             items={orderedLayout}
+            widgets={widgets}
             renderItem={(item) =>
-              renderProfileItem(
-                item.widgetId,
-                orderedLayout.findIndex(
-                  (entry) => entry.instanceId === item.instanceId,
-                ),
-              )
+              renderProfileItem(item, orderedLayout.findIndex(
+                (entry) => entry.instanceId === item.instanceId,
+              ))
             }
           />
         </View>

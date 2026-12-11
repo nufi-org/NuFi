@@ -8,6 +8,7 @@ const customizationLabelKeys = [
   "resize",
   "hide",
   "show",
+  "showItem",
   "save",
   "saveChanges",
   "discardChanges",

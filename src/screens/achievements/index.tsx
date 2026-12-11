@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
   FlatList,
@@ -11,13 +11,16 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useEffect, useState } from "react";
 import InstalledAddonPlacements from "@/src/components/InstalledAddonPlacements";
-import GridLayout from "@/src/components/GridLayout";
+import CustomizableScreenLayout from "@/src/components/CustomizableScreenLayout";
 import DynamicAddonRenderer from "@/src/components/DynamicAddonRenderer";
 import {
   getUnifiedWidgetRegistry,
   type CustomizableWidget,
 } from "@/src/screens/customization/builtInRegistry";
-import { useCustomizationStore } from "@/src/store/customizationStore";
+import {
+  useCustomizationStore,
+  type LayoutItem,
+} from "@/src/store/customizationStore";
 
 const DUMMY_BADGES = [
   {
@@ -175,11 +178,17 @@ const Badge = (badge: {
 };
 
 const Achievements = () => {
+  const { customize } = useLocalSearchParams<{ customize?: string }>();
   const { width } = useWindowDimensions();
   const viewportWidth = width;
   const { t } = useTranslation();
   const layout = useCustomizationStore(
-    (state) => state.layouts.achievements ?? [],
+    (state) =>
+      state.isEditing && customize === "1"
+        ? (state.draftLayouts?.achievements ??
+          state.layouts.achievements ??
+          [])
+        : (state.layouts.achievements ?? []),
   );
   const removeItem = useCustomizationStore((state) => state.removeItem);
   const [widgets, setWidgets] = useState<CustomizableWidget[]>([]);
@@ -197,18 +206,17 @@ const Achievements = () => {
     };
   }, []);
 
-  const renderWidget = (widgetId: string) => {
-    const descriptor = widgets.find((widget) => widget.id === widgetId);
+  const renderWidget = (item: LayoutItem) => {
+    const descriptor = widgets.find((widget) => widget.id === item.widgetId);
     if (descriptor?.integration?.component !== "achievements.badges") {
       const addon = descriptor?.installedWidget;
       return addon ? (
         <DynamicAddonRenderer
           widget={addon}
           screenId="achievements"
-          size={layout.find((item) => item.widgetId === widgetId)?.size}
+          size={item.size}
           onHide={() => {
-            const item = layout.find((entry) => entry.widgetId === widgetId);
-            if (item) removeItem("achievements", item.instanceId);
+            removeItem("achievements", item.instanceId);
           }}
         />
       ) : null;
@@ -251,9 +259,11 @@ const Achievements = () => {
     <SafeAreaView edges={["top"]} className="flex-1 bg-white dark:bg-black">
       <View className="flex-1 pt-4">
         <InstalledAddonPlacements screenId="achievements" />
-        <GridLayout
+        <CustomizableScreenLayout
+          screenId="achievements"
           items={layout}
-          renderItem={(item) => renderWidget(item.widgetId)}
+          widgets={widgets}
+          renderItem={renderWidget}
         />
       </View>
     </SafeAreaView>

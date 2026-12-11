@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { clamp } from "lodash";
 import { useColorScheme } from "nativewind";
 import React, { useEffect, useRef, useState } from "react";
@@ -16,17 +16,20 @@ import Animated, {
 } from "react-native-reanimated";
 
 import ScreenView from "@/src/components/ScreenView";
+import CustomizableScreenLayout from "@/src/components/CustomizableScreenLayout";
 import { Item } from "./components/Item";
 import { TransformationImage } from "./components/TransformationImage";
 import { DUMMY_TRANSFORMATION_DATA } from "./dummy_data";
 import InstalledAddonPlacements from "@/src/components/InstalledAddonPlacements";
-import GridLayout from "@/src/components/GridLayout";
 import DynamicAddonRenderer from "@/src/components/DynamicAddonRenderer";
 import {
   getUnifiedWidgetRegistry,
   type CustomizableWidget,
 } from "@/src/screens/customization/builtInRegistry";
-import { useCustomizationStore } from "@/src/store/customizationStore";
+import {
+  useCustomizationStore,
+  type LayoutItem,
+} from "@/src/store/customizationStore";
 
 type TransformationItem = {
   date: string | null;
@@ -35,12 +38,18 @@ type TransformationItem = {
 };
 
 const TransformationScreen = () => {
+  const { customize } = useLocalSearchParams<{ customize?: string }>();
   const { width } = useWindowDimensions();
   const viewportWidth = width;
   const listRef = useRef<FlatList>(null);
   const { colorScheme } = useColorScheme();
   const layout = useCustomizationStore(
-    (state) => state.layouts.transformation ?? [],
+    (state) =>
+      state.isEditing && customize === "1"
+        ? (state.draftLayouts?.transformation ??
+          state.layouts.transformation ??
+          [])
+        : (state.layouts.transformation ?? []),
   );
   const removeItem = useCustomizationStore((state) => state.removeItem);
   const [widgets, setWidgets] = useState<CustomizableWidget[]>([]);
@@ -117,20 +126,19 @@ const TransformationScreen = () => {
       </View>
     </>
   );
-  const renderWidget = (widgetId: string) => {
-    const descriptor = widgets.find((entry) => entry.id === widgetId);
+  const renderWidget = (item: LayoutItem) => {
+    const descriptor = widgets.find((entry) => entry.id === item.widgetId);
     if (descriptor?.integration?.component === "transformation.timeline") {
       return journey;
     }
     const widget = descriptor?.installedWidget;
-    const item = layout.find((entry) => entry.widgetId === widgetId);
     return widget ? (
       <DynamicAddonRenderer
         widget={widget}
         screenId="transformation"
-        size={item?.size}
+        size={item.size}
         onHide={() => {
-          if (item) removeItem("transformation", item.instanceId);
+          removeItem("transformation", item.instanceId);
         }}
       />
     ) : null;
@@ -156,9 +164,11 @@ const TransformationScreen = () => {
           </Pressable>
         </View>
         <InstalledAddonPlacements screenId="transformation" />
-        <GridLayout
+        <CustomizableScreenLayout
+          screenId="transformation"
           items={layout}
-          renderItem={(item) => renderWidget(item.widgetId)}
+          widgets={widgets}
+          renderItem={renderWidget}
         />
       </ScreenView>
     </SafeAreaView>

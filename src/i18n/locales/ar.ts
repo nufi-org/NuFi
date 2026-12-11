@@ -229,6 +229,7 @@ const ar = {
     remove: "إزالة",
     hide: "إخفاء",
     show: "إظهار",
+    showItem: "إظهار: {{item}}",
     hiddenItems: "العناصر المخفية",
     locked: "عنصر محمي",
     moveUp: "تحريك لأعلى",

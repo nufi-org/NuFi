@@ -1,11 +1,11 @@
 import ScreenView from "@/src/components/ScreenView";
 import {
   CUSTOMIZATION_SCREENS,
-  normalizeCustomizationScreen,
   type CustomizableWidget,
   getUnifiedWidgetRegistry,
 } from "@/src/screens/customization/builtInRegistry";
-import { router } from "expo-router";
+import { CUSTOMIZATION_SCREEN_ROUTES } from "@/src/screens/customization/screenRoutes";
+import { router, type Href } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -21,31 +21,6 @@ const ScreenPicker = () => {
       () => setRegistryError(true),
     );
   }, []);
-  const screens = [
-    ...CUSTOMIZATION_SCREENS,
-    ...Array.from(
-      new Set(
-        widgets.flatMap((widget) => [
-          widget.screenId,
-          ...(widget.targetScreens ?? []),
-          ...(widget.installedWidget?.targetScreens ?? []),
-          ...(widget.installedWidget?.defaultScreen
-            ? [widget.installedWidget.defaultScreen]
-            : []),
-          ...Object.keys(widget.installedWidget?.screenPlacements ?? {}),
-        ]),
-      ),
-    )
-      .map(normalizeCustomizationScreen)
-      .filter(
-        (id) => !CUSTOMIZATION_SCREENS.some((screen) => screen.id === id),
-      )
-      .map((id) => ({
-        id,
-        titleKey: `customization.screenNames.${id}`,
-      })),
-  ];
-
   useEffect(() => {
     let active = true;
     void getUnifiedWidgetRegistry().then(
@@ -78,7 +53,7 @@ const ScreenPicker = () => {
             </Text>
           </Pressable>
         ) : null}
-        {screens.map((screen) => {
+        {CUSTOMIZATION_SCREENS.map((screen) => {
           const count = widgets.filter(
             (widget) => widget.screenId === screen.id,
           ).length;
@@ -88,9 +63,9 @@ const ScreenPicker = () => {
               accessibilityRole="button"
               onPress={() => {
                 router.push({
-                  pathname: "/customization/editor",
-                  params: { screen: screen.id },
-                });
+                  pathname: CUSTOMIZATION_SCREEN_ROUTES[screen.id],
+                  params: { customize: "1" },
+                } as Href);
               }}
               className="flex-row items-center justify-between rounded-xl bg-white p-4 shadow-sm dark:bg-zinc-800"
             >

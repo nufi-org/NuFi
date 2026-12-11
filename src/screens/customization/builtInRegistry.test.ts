@@ -3,6 +3,7 @@ import {
   getBuiltInWidgets,
   normalizeCustomizationScreen,
 } from "./builtInRegistry";
+import { getCustomizationScreenRoute } from "./screenRoutes";
 
 jest.mock("@/src/utils/addonManager", () => ({
   getInstalledStandaloneWidgets: jest.fn().mockResolvedValue({}),
@@ -13,6 +14,13 @@ describe("built-in widget registry", () => {
     expect(CUSTOMIZATION_SCREENS.map(({ id }) => id)).toContain("achievements");
     expect(normalizeCustomizationScreen("achivements")).toBe("achievements");
     expect(normalizeCustomizationScreen("nutrition")).toBe("foods");
+  });
+
+  it("maps every customizable screen to its live route", () => {
+    for (const screen of CUSTOMIZATION_SCREENS) {
+      expect(getCustomizationScreenRoute(screen.id)).toBeTruthy();
+    }
+    expect(getCustomizationScreenRoute("unregistered")).toBeUndefined();
   });
 
   it("includes audited secondary-screen descriptors in the existing registry", () => {

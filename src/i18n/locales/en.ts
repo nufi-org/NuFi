@@ -227,6 +227,7 @@ const en = {
     remove: "Remove",
     hide: "Hide",
     show: "Show",
+    showItem: "Show: {{item}}",
     hiddenItems: "Hidden items",
     locked: "Protected",
     moveUp: "Move up",

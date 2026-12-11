@@ -51,16 +51,16 @@ export interface CustomizableWidget {
   targetScreens?: CustomizationScreenId[];
 }
 
-export const CUSTOMIZATION_SCREENS: {
-  id: CustomizationScreenId;
-  titleKey: string;
-}[] = [
+export const CUSTOMIZATION_SCREENS = [
   { id: "home", titleKey: "home.HEADER_TITLE" },
   { id: "foods", titleKey: "foods.HEADER_TITLE" },
   { id: "transformation", titleKey: "transformation.HEADER_TITLE" },
   { id: "achievements", titleKey: "achievements.HEADER_TITLE" },
   { id: "profile", titleKey: "profile.HEADER_TITLE" },
-];
+] as const satisfies readonly {
+  id: CustomizationScreenId;
+  titleKey: string;
+}[];
 
 const widget = (
   id: string,
