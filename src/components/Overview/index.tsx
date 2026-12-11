@@ -8,6 +8,7 @@ import useMe from "@/src/query/hooks/useMe";
 import { cn } from "@/src/utils/cn";
 import { IconColors } from "@/src/constants/Colors";
 import { useTranslation } from "react-i18next";
+import { translateText } from "@/src/i18n";
 
 type OverviewProps = {
   startDate: string;
