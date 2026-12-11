@@ -21,12 +21,12 @@ import {
   canResizeWidget,
 } from "@/src/store/customizationStore";
 import {
-  useNavigation,
+  NavigationContext,
   usePreventRemove,
 } from "@react-navigation/native";
 import type { NavigationAction } from "@react-navigation/routers";
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Modal,
@@ -37,23 +37,115 @@ import {
 import { useTranslation } from "react-i18next";
 import GridLayout from "@/src/components/GridLayout";
 
+const GuardedPreventRemove = ({
+  hasUnsavedChanges,
+  persistDraftEdits,
+  cancelEditing,
+  setPendingNavigationAction,
+}: {
+  hasUnsavedChanges: boolean;
+  persistDraftEdits: () => Promise<boolean>;
+  cancelEditing: () => void;
+  setPendingNavigationAction: (action: NavigationAction | null) => void;
+}) => {
+  const { t } = useTranslation();
+
+  usePreventRemove(hasUnsavedChanges, ({ data }) => {
+    Alert.alert(
+      t("customization.unsavedChangesTitle"),
+      t("customization.unsavedChangesMessage"),
+      [
+        {
+          text: t("customization.saveChanges"),
+          onPress: () => {
+            void persistDraftEdits().then((saved) => {
+              if (saved) setPendingNavigationAction(data.action);
+            });
+          },
+        },
+        {
+          text: t("customization.discardChanges"),
+          style: "destructive",
+          onPress: () => {
+            cancelEditing();
+            setPendingNavigationAction(data.action);
+          },
+        },
+        { text: t("General.CANCEL"), style: "cancel" },
+      ],
+    );
+  });
+
+  return null;
+};
+
+const EditorNavigationController = ({
+  hasUnsavedChanges,
+  persistDraftEdits,
+  cancelEditing,
+  setPendingNavigationAction,
+  pendingNavigationAction,
+  pendingBack,
+}: {
+  hasUnsavedChanges: boolean;
+  persistDraftEdits: () => Promise<boolean>;
+  cancelEditing: () => void;
+  setPendingNavigationAction: (action: NavigationAction | null) => void;
+  pendingNavigationAction: NavigationAction | null;
+  pendingBack: boolean;
+}) => {
+  const navigation = useContext(NavigationContext) as any;
+  const handledNavigationAction = useRef<NavigationAction | null>(null);
+  const handledBackRequest = useRef(false);
+
+  useEffect(() => {
+    if (hasUnsavedChanges) return;
+    if (
+      pendingNavigationAction &&
+      handledNavigationAction.current !== pendingNavigationAction
+    ) {
+      handledNavigationAction.current = pendingNavigationAction;
+      if (navigation && typeof navigation.dispatch === "function") {
+        navigation.dispatch(pendingNavigationAction);
+      } else {
+        router.back();
+      }
+    } else if (pendingBack && !handledBackRequest.current) {
+      handledBackRequest.current = true;
+      router.back();
+    }
+  }, [hasUnsavedChanges, navigation, pendingBack, pendingNavigationAction]);
+
+  if (!navigation) {
+    return null;
+  }
+
+  return (
+    <GuardedPreventRemove
+      hasUnsavedChanges={hasUnsavedChanges}
+      persistDraftEdits={persistDraftEdits}
+      cancelEditing={cancelEditing}
+      setPendingNavigationAction={setPendingNavigationAction}
+    />
+  );
+};
+
 const ScreenEditor = () => {
   const { t } = useTranslation();
   const { screen } = useLocalSearchParams<{ screen?: string }>();
   const screenId = normalizeCustomizationScreen(screen);
-  const navigation = useNavigation();
+
   const [registry, setRegistry] = useState<CustomizableWidget[]>([]);
   const [registryError, setRegistryError] = useState(false);
   const [pendingNavigationAction, setPendingNavigationAction] =
     useState<NavigationAction | null>(null);
   const [pendingBack, setPendingBack] = useState(false);
-  const handledNavigationAction = useRef<NavigationAction | null>(null);
-  const handledBackRequest = useRef(false);
   const [pendingConflict, setPendingConflict] = useState<{
     widget: CustomizableWidget;
     item: LayoutItem;
     screenId: string;
   }>();
+
   const items = useCustomizationStore((state) =>
     (state.isEditing
       ? state.draftLayouts?.[screenId]
@@ -378,46 +470,6 @@ const ScreenEditor = () => {
     setPendingBack(true);
   };
 
-  usePreventRemove(hasUnsavedChanges, ({ data }) => {
-    Alert.alert(
-      t("customization.unsavedChangesTitle"),
-      t("customization.unsavedChangesMessage"),
-      [
-        {
-          text: t("customization.saveChanges"),
-          onPress: () => {
-            void persistDraftEdits().then((saved) => {
-              if (saved) setPendingNavigationAction(data.action);
-            });
-          },
-        },
-        {
-          text: t("customization.discardChanges"),
-          style: "destructive",
-          onPress: () => {
-            cancelEditing();
-            setPendingNavigationAction(data.action);
-          },
-        },
-        { text: t("General.CANCEL"), style: "cancel" },
-      ],
-    );
-  });
-
-  useEffect(() => {
-    if (hasUnsavedChanges) return;
-    if (
-      pendingNavigationAction &&
-      handledNavigationAction.current !== pendingNavigationAction
-    ) {
-      handledNavigationAction.current = pendingNavigationAction;
-      navigation.dispatch(pendingNavigationAction);
-    } else if (pendingBack && !handledBackRequest.current) {
-      handledBackRequest.current = true;
-      router.back();
-    }
-  }, [hasUnsavedChanges, navigation, pendingBack, pendingNavigationAction]);
-
   const confirmReset = () =>
     Alert.alert(
       t("customization.resetTitle"),
@@ -574,6 +626,14 @@ const ScreenEditor = () => {
 
   return (
     <ScreenView scrollable padding>
+      <EditorNavigationController
+        hasUnsavedChanges={hasUnsavedChanges}
+        persistDraftEdits={persistDraftEdits}
+        cancelEditing={cancelEditing}
+        setPendingNavigationAction={setPendingNavigationAction}
+        pendingNavigationAction={pendingNavigationAction}
+        pendingBack={pendingBack}
+      />
       <Modal
         visible={Boolean(pendingConflict)}
         transparent
