@@ -16,8 +16,12 @@ import {
   withTiming,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useProportionalScale } from "@/src/utils/scaling";
 
 const BottomNavBarButton = ({ active }: { active?: boolean }) => {
+  const { responsiveSize } = useProportionalScale();
+  const canvasWidth = responsiveSize(50, { min: 44, max: 60 });
+  const canvasHeight = responsiveSize(80, { min: 72, max: 96 });
   const yValue = useSharedValue(10);
 
   useEffect(() => {
@@ -68,8 +72,8 @@ const BottomNavBarButton = ({ active }: { active?: boolean }) => {
           flex: 1,
           position: "absolute",
           backgroundColor: "transparent",
-          width: 50,
-          height: 80,
+          width: canvasWidth,
+          height: canvasHeight,
           borderWidth: 1,
           borderColor: "lime",
           bottom: 0,
@@ -85,9 +89,13 @@ const BottomNavBarButton = ({ active }: { active?: boolean }) => {
 };
 
 const BottomNavBar = () => {
+  const { responsiveSize } = useProportionalScale();
   return (
     <SafeAreaView edges={["bottom"]}>
-      <View className="h-16 w-full flex-row bg-lime-500">
+      <View
+        className="w-full flex-row bg-lime-500"
+        style={{ height: responsiveSize(64, { min: 56, max: 76 }) }}
+      >
         <BottomNavBarButton />
         <BottomNavBarButton />
         <BottomNavBarButton />

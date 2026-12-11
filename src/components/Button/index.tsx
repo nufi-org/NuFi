@@ -1,4 +1,5 @@
 import { ActivityIndicator, Pressable, Text } from "react-native";
+import { useProportionalScale } from "@/src/utils/scaling";
 
 type ButtonProps = {
   label?: string;
@@ -8,11 +9,16 @@ type ButtonProps = {
 };
 
 const Button = ({ label, onPress, disabled, loading }: ButtonProps) => {
+  const { responsiveSize } = useProportionalScale();
+
   return (
     <Pressable
       onPress={onPress}
       className="w-full items-center justify-center rounded-xl border border-lime-200 bg-green-500 py-4 active:bg-green-400 dark:border-gray-400 dark:bg-lime-500 active:dark:bg-lime-400"
       disabled={disabled}
+      style={{
+        paddingVertical: responsiveSize(16, { min: 12, max: 20 }),
+      }}
     >
       <Text
         className="font-semibold text-white dark:text-black"

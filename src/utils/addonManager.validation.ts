@@ -4,6 +4,7 @@ import type {
   AddonDeliveryTarget,
   InstalledStandaloneWidget,
 } from "./addonManager";
+import { GRID_COLUMNS } from "./layoutGrid";
 
 const ADDON_ID_PATTERN =
   /^[A-Za-z0-9][A-Za-z0-9_-]*\.[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -108,11 +109,24 @@ const hasValidSizingHeight = (value: Record<string, unknown>): boolean =>
     Number.isFinite(value.minHeight) &&
     value.minHeight >= 0);
 
+const hasValidSizingColumns = (value: Record<string, unknown>): boolean =>
+  value.columns === undefined ||
+  (isRecord(value.columns) &&
+    Object.entries(value.columns).every(
+      ([size, columns]) =>
+        isValidAddonSize(size) &&
+        typeof columns === "number" &&
+        Number.isInteger(columns) &&
+        columns >= 1 &&
+        columns <= GRID_COLUMNS,
+    ));
+
 const isValidAddonSizing = (value: unknown): boolean =>
   isRecord(value) &&
   hasValidSizingSizes(value) &&
   hasValidSizingBehavior(value) &&
-  hasValidSizingHeight(value);
+  hasValidSizingHeight(value) &&
+  hasValidSizingColumns(value);
 
 export const isValidAddonScreenAndSizing = (
   value: Record<string, unknown>,

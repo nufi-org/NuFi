@@ -24,6 +24,7 @@ export interface AddStandaloneAddonPlacementOptions {
   instanceId?: string;
   order?: number;
   size?: unknown;
+  position?: { x: number; y: number };
 }
 
 export interface AddStandaloneAddonPlacementResult {
@@ -254,7 +255,12 @@ const buildScreenPlacementEntry = ({
     instanceId,
     screenId: targetScreen,
     order,
-    position: { x: 0, y: order },
+    position:
+      placementOptions.position &&
+      Number.isFinite(placementOptions.position.x) &&
+      Number.isFinite(placementOptions.position.y)
+        ? placementOptions.position
+        : { x: 0, y: order },
     ...(size !== undefined ? { size } : {}),
     addedAt: Date.now(),
   };

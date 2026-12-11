@@ -14,6 +14,7 @@ import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import DynamicAddonRenderer from "@/src/components/DynamicAddonRenderer";
+import GridLayout from "@/src/components/GridLayout";
 import {
   getUnifiedWidgetRegistry,
   type CustomizableWidget,
@@ -124,17 +125,10 @@ const FoodsScreen = () => {
     >
       <ScreenView>
         <InstalledAddonPlacements screenId="foods" />
-        {layout
-          .filter((item) => item.visible)
-          .sort((left, right) => left.order - right.order)
-          .map((item) => (
-            <View
-              key={item.instanceId}
-              className={item.size === "compact" ? "h-20" : "flex-1"}
-            >
-              {renderWidget(item.widgetId)}
-            </View>
-          ))}
+        <GridLayout
+          items={layout}
+          renderItem={(item) => renderWidget(item.widgetId)}
+        />
         {layout.length === 0 ? (
           <Text className="p-4 text-gray-500 dark:text-gray-400">
             {t("customization.registryError")}

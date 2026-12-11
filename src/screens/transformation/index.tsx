@@ -20,6 +20,7 @@ import { Item } from "./components/Item";
 import { TransformationImage } from "./components/TransformationImage";
 import { DUMMY_TRANSFORMATION_DATA } from "./dummy_data";
 import InstalledAddonPlacements from "@/src/components/InstalledAddonPlacements";
+import GridLayout from "@/src/components/GridLayout";
 import DynamicAddonRenderer from "@/src/components/DynamicAddonRenderer";
 import {
   getUnifiedWidgetRegistry,
@@ -155,14 +156,10 @@ const TransformationScreen = () => {
           </Pressable>
         </View>
         <InstalledAddonPlacements screenId="transformation" />
-        {layout
-          .filter((item) => item.visible)
-          .sort((left, right) => left.order - right.order)
-          .map((item) => (
-            <View key={item.instanceId} style={{ flex: 1 }}>
-              {renderWidget(item.widgetId)}
-            </View>
-          ))}
+        <GridLayout
+          items={layout}
+          renderItem={(item) => renderWidget(item.widgetId)}
+        />
       </ScreenView>
     </SafeAreaView>
   );

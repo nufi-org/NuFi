@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import type { WidgetSize } from "@/src/store/customizationStore";
+import { useProportionalScale } from "@/src/utils/scaling";
 
 interface DynamicAddonRendererProps {
   widget: InstalledStandaloneWidget;
@@ -39,6 +40,7 @@ const DynamicAddonContent = ({
   widget,
   size,
 }: Pick<DynamicAddonRendererProps, "widget" | "size">) => {
+  const { responsiveSize } = useProportionalScale();
   const { t: translateAddon } = useAddonTranslator(widget.id);
   const { t } = useTranslation();
   const [networkAvailable, setNetworkAvailable] = useState<boolean | undefined>(
@@ -195,12 +197,20 @@ const DynamicAddonContent = ({
 
   return (
     <View
-      style={
-        size === "compact" ? { maxHeight: 128, overflow: "hidden" } : undefined
-      }
-      className={`mb-3 rounded-xl bg-white p-4 shadow-sm dark:bg-zinc-800 ${
-        size === "compact" ? "py-2" : ""
-      }`}
+      style={{
+        marginBottom: responsiveSize(12, { min: 8, max: 16 }),
+        padding: responsiveSize(
+          size === "compact" ? 8 : 16,
+          { min: size === "compact" ? 6 : 12, max: size === "compact" ? 12 : 20 },
+        ),
+        ...(size === "compact"
+          ? {
+              maxHeight: responsiveSize(128, { min: 112, max: 160 }),
+              overflow: "hidden" as const,
+            }
+          : {}),
+      }}
+      className="rounded-xl bg-white shadow-sm dark:bg-zinc-800"
     >
       <Text className="mb-1 text-base font-semibold text-black dark:text-white">
         {title}

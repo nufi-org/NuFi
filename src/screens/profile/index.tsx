@@ -1,5 +1,6 @@
 import DarkModeToggle from "@/src/components/DarkModeToggle";
 import InstalledAddonPlacements from "@/src/components/InstalledAddonPlacements";
+import GridLayout from "@/src/components/GridLayout";
 import ScreenView from "@/src/components/ScreenView";
 import useMe from "@/src/query/hooks/useMe";
 import Storage from "@/src/storage";
@@ -258,11 +259,17 @@ const Profile = () => {
             </View>
           )}
 
-          {orderedLayout.map((item, index) => (
-            <View key={item.instanceId}>
-              {renderProfileItem(item.widgetId, index)}
-            </View>
-          ))}
+          <GridLayout
+            items={orderedLayout}
+            renderItem={(item) =>
+              renderProfileItem(
+                item.widgetId,
+                orderedLayout.findIndex(
+                  (entry) => entry.instanceId === item.instanceId,
+                ),
+              )
+            }
+          />
         </View>
       </ScreenView>
     </SafeAreaView>

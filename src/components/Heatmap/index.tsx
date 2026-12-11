@@ -6,7 +6,7 @@ import {
   isWeekend,
   startOfMonth,
 } from "date-fns";
-import { Dimensions, Pressable, Text, View } from "react-native";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
   withSequence,
@@ -16,8 +16,7 @@ import { getWeeksOfMonth } from "./utils";
 import useSummary from "@/src/query/hooks/useSummary";
 import { getDateLocale } from "@/src/i18n/dateLocale";
 import { useSelectedLanguage } from "@/src/i18n";
-
-const { width } = Dimensions.get("window");
+import { useProportionalScale } from "@/src/utils/scaling";
 
 type SquareProps = {
   isInCurrentMonth: boolean;
@@ -39,11 +38,19 @@ const Square = ({
   macros,
 }: SquareProps) => {
   const locale = getDateLocale(languageCode);
+  const { width } = useWindowDimensions();
+  const { responsiveSize } = useProportionalScale();
+  const squareSize = responsiveSize(
+    Math.round(width / 7) - 8,
+    { min: 36, max: 68 },
+  );
+  const progressWidth = responsiveSize(40, { min: 32, max: 48 });
+
   return (
     <View
       style={{
-        width: Math.round(width / 7) - 8,
-        height: Math.round(width / 7) - 8 + 10,
+        width: squareSize,
+        height: squareSize + 10,
         opacity: isInCurrentMonth ? 1 : 0.3,
       }}
     >
@@ -57,19 +64,19 @@ const Square = ({
       >
         <View className="items-center justify-center">
           <Text
-            style={{ fontSize: 12 }}
+            style={{ fontSize: responsiveSize(12, { min: 10, max: 14 }) }}
             className="font-semibold text-gray-800 dark:text-gray-100"
           >
             {format(date, "dd")}
           </Text>
           <Text
-            style={{ fontSize: 8 }}
+            style={{ fontSize: responsiveSize(8, { min: 7, max: 10 }) }}
             className="text-gray-800 dark:text-gray-100"
           >
             {format(date, "MMM", { locale })}
           </Text>
           <Text
-            style={{ fontSize: 8 }}
+            style={{ fontSize: responsiveSize(8, { min: 7, max: 10 }) }}
             className="text-gray-500 dark:text-gray-100"
           >
             {format(date, "EE", { locale })}
@@ -77,7 +84,10 @@ const Square = ({
         </View>
 
         {/* Combined Macros Progress Bar */}
-        <View className="bg-blue border-1 h-2 w-10 overflow-hidden rounded-full border border-gray-400 dark:border-gray-600">
+        <View
+          className="bg-blue border-1 h-2 overflow-hidden rounded-full border border-gray-400 dark:border-gray-600"
+          style={{ width: progressWidth, height: responsiveSize(8, { min: 6, max: 10 }) }}
+        >
           <View className="h-full flex-row">
             {/* Carbs */}
             <View

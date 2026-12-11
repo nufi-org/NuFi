@@ -22,9 +22,16 @@ import {
   loadAddonCatalog,
   normalizeAddonScreenId,
   removeAddon,
+  removeStandaloneAddonFromScreen,
   resolveAddonDefaultScreen,
   resolveAddonDeliveryTarget,
 } from "../../utils/addonManager";
+import { getUnifiedWidgetRegistry } from "../customization/builtInRegistry";
+import {
+  useCustomizationStore,
+  type AddItemResult,
+  type LayoutItem,
+} from "../../store/customizationStore";
 import type {
   AddonDeliveryDescriptor,
   AddonDeliveryTarget,
@@ -520,6 +527,7 @@ export default function AddonsStoreScreen() {
     try {
       if (installed[item.id]) {
         await removeAddon(item.id, installed[item.id].localUri);
+        useCustomizationStore.getState().removeAddonFromLayouts(item.id);
         await loadInstalledStatus();
         Alert.alert(
           t("addonsStore.delete_title"),
@@ -543,23 +551,170 @@ export default function AddonsStoreScreen() {
     try {
       const requestedScreen = resolveAddonDefaultScreen(widget);
       const destination = getAddonScreenDestination(requestedScreen);
-      const placement = await addStandaloneAddonToScreen(
-        item.id,
-        destination.screenId,
-      );
-      await loadInstalledStatus();
-      router.push(destination.route as Href);
-      if (placement.isDuplicate) {
-        Alert.alert(
-          t("customization.duplicateTitle", {
-            defaultValue: "Already added",
-          }),
-          t(placement.warningKey ?? "customization.duplicateAddonWarning", {
-            defaultValue:
-              "Another copy of this widget is already on this screen. The new copy was added.",
-          }),
-        );
+      const registry = await getUnifiedWidgetRegistry(destination.screenId);
+      const descriptor = registry.find((entry) => entry.id === item.id);
+      if (!descriptor) {
+        throw new Error("ADDON_WIDGET_NOT_REGISTERED_FOR_SCREEN");
       }
+
+      const commitAddedWidget = async (
+        result: AddItemResult,
+        replaced?: LayoutItem,
+      ) => {
+        if (result.status !== "added") return;
+        const state = useCustomizationStore.getState();
+        if (state.isEditing) {
+          router.back();
+          return;
+        }
+
+        let newPlacementAdded = false;
+        let oldPlacementRemoved = false;
+        try {
+          const placement = await addStandaloneAddonToScreen(
+            item.id,
+            destination.screenId,
+            {
+              instanceId: result.item.instanceId,
+              order: result.item.order,
+              size: result.item.size,
+              position: {
+                x: result.item.col ?? 0,
+                y: result.item.row ?? result.item.order,
+              },
+            },
+          );
+          newPlacementAdded = placement.added;
+          if (replaced?.source === "addon") {
+            await removeStandaloneAddonFromScreen(
+              replaced.widgetId,
+              destination.screenId,
+              replaced.instanceId,
+            );
+            oldPlacementRemoved = true;
+          }
+          await loadInstalledStatus();
+          router.push(destination.route as Href);
+        } catch (error) {
+          if (newPlacementAdded) {
+            await removeStandaloneAddonFromScreen(
+              item.id,
+              destination.screenId,
+              result.item.instanceId,
+            ).catch((rollbackError: unknown) => {
+              console.error(
+                "Could not roll back the new addon placement:",
+                rollbackError,
+              );
+            });
+          }
+          if (oldPlacementRemoved && replaced?.source === "addon") {
+            await addStandaloneAddonToScreen(
+              replaced.widgetId,
+              destination.screenId,
+              {
+                instanceId: replaced.instanceId,
+                order: replaced.order,
+                size: replaced.size,
+                position: {
+                  x: replaced.col ?? 0,
+                  y: replaced.row ?? replaced.order,
+                },
+              },
+            ).catch((rollbackError: unknown) => {
+              console.error(
+                "Could not restore the replaced addon placement:",
+                rollbackError,
+              );
+            });
+          }
+          if (replaced) {
+            state.rollbackReplacement(
+              destination.screenId,
+              result.item.instanceId,
+              replaced,
+            );
+          } else {
+            state.removeItem(destination.screenId, result.item.instanceId);
+          }
+          throw error;
+        }
+      };
+
+      const result = useCustomizationStore
+        .getState()
+        .addItem(destination.screenId, descriptor, {
+          size: widget.size ?? widget.defaultSize,
+        });
+      if (result.status === "conflict") {
+        Alert.alert(
+          t("customization.prefixConflict"),
+          t("customization.conflictMessage"),
+          [
+            {
+              text: t("customization.replace"),
+              onPress: () => {
+                const added = useCustomizationStore
+                  .getState()
+                  .resolveConflictAndAdd(
+                    destination.screenId,
+                    descriptor,
+                    "replace",
+                    result.item.instanceId,
+                  );
+                if (added.status === "added") {
+                  void commitAddedWidget(added, result.item).catch((error) => {
+                    console.error(`Could not add addon ${item.id}:`, error);
+                    Alert.alert(
+                      t("addonsStore.error_title"),
+                      t("addonsStore.quick_add_failed", {
+                        defaultValue: "Could not add this add-on to a screen.",
+                      }),
+                    );
+                  });
+                } else {
+                  Alert.alert(
+                    t("customization.duplicateTitle"),
+                    t("customization.duplicateMessage"),
+                  );
+                }
+              },
+            },
+            {
+              text: t("customization.keepBoth"),
+              onPress: () => {
+                const added = useCustomizationStore
+                  .getState()
+                  .resolveConflictAndAdd(
+                    destination.screenId,
+                    descriptor,
+                    "keep_both",
+                  );
+                if (added.status === "added") {
+                  void commitAddedWidget(added).catch((error) => {
+                    console.error(`Could not add addon ${item.id}:`, error);
+                    Alert.alert(
+                      t("addonsStore.error_title"),
+                      t("addonsStore.quick_add_failed", {
+                        defaultValue: "Could not add this add-on to a screen.",
+                      }),
+                    );
+                  });
+                }
+              },
+            },
+            {
+              text: t("customization.cancelConflict"),
+              style: "cancel",
+            },
+          ],
+        );
+        return;
+      }
+      if (result.status !== "added") {
+        throw new Error("ADDON_WIDGET_COULD_NOT_BE_ADDED");
+      }
+      await commitAddedWidget(result);
     } catch (error) {
       console.error(`Could not add addon ${item.id} to a screen:`, error);
       Alert.alert(

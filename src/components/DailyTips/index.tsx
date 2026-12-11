@@ -10,6 +10,7 @@ import Animated, {
   useSharedValue,
 } from "react-native-reanimated";
 import type { SharedValue } from "react-native-reanimated";
+import { useProportionalScale } from "@/src/utils/scaling";
 
 const Tip = ({
   title,
@@ -48,6 +49,8 @@ const DailyTipBackground = ({
   pageSv: SharedValue<number>;
   index: number;
 }) => {
+  const { responsiveSize } = useProportionalScale();
+  const backgroundSize = responsiveSize(120, { min: 104, max: 144 });
   const animatedStyle = useAnimatedStyle(() => {
     const opacity = interpolate(
       pageSv.value,
@@ -65,8 +68,8 @@ const DailyTipBackground = ({
       style={[
         animatedStyle,
         {
-          width: 120,
-          height: 120,
+          width: backgroundSize,
+          height: backgroundSize,
           position: "absolute",
           zIndex: -1,
           transform: [{ scale: 2 }, { rotate: "-25deg" }],

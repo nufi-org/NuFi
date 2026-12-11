@@ -1471,6 +1471,7 @@ export interface AddStandaloneAddonPlacementOptions {
   instanceId?: string;
   order?: number;
   size?: unknown;
+  position?: { x: number; y: number };
 }
 
 export interface AddStandaloneAddonPlacementResult {
@@ -1591,7 +1592,10 @@ export const updateStandaloneAddonPlacement = async (
   addonId: string,
   screenId: string,
   instanceId: string,
-  updates: Pick<AddStandaloneAddonPlacementOptions, "order" | "size">,
+  updates: Pick<
+    AddStandaloneAddonPlacementOptions,
+    "order" | "size" | "position"
+  >,
 ): Promise<void> =>
   withAddonStateLock(async () => {
     const normalizedScreen = normalizeAddonScreenId(screenId);
@@ -1615,6 +1619,11 @@ export const updateStandaloneAddonPlacement = async (
                 }
               : {}),
             ...(updates.size !== undefined ? { size: updates.size } : {}),
+            ...(updates.position &&
+            Number.isFinite(updates.position.x) &&
+            Number.isFinite(updates.position.y)
+              ? { position: updates.position }
+              : {}),
           }
         : placement,
     );

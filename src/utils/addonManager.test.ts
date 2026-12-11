@@ -318,6 +318,21 @@ describe("addon catalog and definition validation", () => {
     ).toThrow("INVALID_ADDON_DEFINITION");
   });
 
+  it("accepts sizing columns up to the configured grid width", () => {
+    expect(
+      parseAddonDefinition(
+        makeAddon({ sizing: { columns: { compact: 2, half: 5, full: 9 } } }),
+        "weather.current",
+      ).sizing,
+    ).toEqual({ columns: { compact: 2, half: 5, full: 9 } });
+    expect(() =>
+      parseAddonDefinition(
+        makeAddon({ sizing: { columns: { full: 10 } } }),
+        "weather.current",
+      ),
+    ).toThrow("INVALID_ADDON_DEFINITION");
+  });
+
   it("resolves delivery targets by metadata, widget properties, and safe fallback", () => {
     expect(
       resolveAddonDeliveryTarget(

@@ -11,6 +11,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useEffect, useState } from "react";
 import InstalledAddonPlacements from "@/src/components/InstalledAddonPlacements";
+import GridLayout from "@/src/components/GridLayout";
 import DynamicAddonRenderer from "@/src/components/DynamicAddonRenderer";
 import {
   getUnifiedWidgetRegistry,
@@ -250,14 +251,10 @@ const Achievements = () => {
     <SafeAreaView edges={["top"]} className="flex-1 bg-white dark:bg-black">
       <View className="flex-1 pt-4">
         <InstalledAddonPlacements screenId="achievements" />
-        {layout
-          .filter((item) => item.visible)
-          .sort((left, right) => left.order - right.order)
-          .map((item) => (
-            <View key={item.instanceId} className="flex-1">
-              {renderWidget(item.widgetId)}
-            </View>
-          ))}
+        <GridLayout
+          items={layout}
+          renderItem={(item) => renderWidget(item.widgetId)}
+        />
       </View>
     </SafeAreaView>
   );

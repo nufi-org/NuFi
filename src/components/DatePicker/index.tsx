@@ -1,6 +1,6 @@
 import { add, eachDayOfInterval, format, sub } from "date-fns";
 import { useMemo } from "react";
-import { Dimensions, Text, View } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
 import Animated, {
   runOnJS,
   useAnimatedScrollHandler,
@@ -8,26 +8,27 @@ import Animated, {
 } from "react-native-reanimated";
 import { getDateLocale } from "@/src/i18n/dateLocale";
 import { useSelectedLanguage } from "@/src/i18n";
-
-const screenWidth = Dimensions.get("window").width;
-const itemCount = 5;
-const padding = 16;
-const totalPadding = padding * (itemCount + 1);
-const itemWidth = (screenWidth - totalPadding) / itemCount;
+import { useProportionalScale } from "@/src/utils/scaling";
 
 function DateItem({
   date,
   languageCode,
+  itemWidth,
+  padding,
 }: {
   date: Date;
   languageCode: string;
+  itemWidth: number;
+  padding: number;
 }) {
+  const { responsiveSize } = useProportionalScale();
+
   return (
     <View
       style={{
         marginHorizontal: padding / 2,
         width: itemWidth - 0.1,
-        height: 96,
+        height: responsiveSize(96, { min: 88, max: 112 }),
       }}
     >
       <View className="flex-1 items-center justify-around rounded-lg border border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
@@ -48,6 +49,12 @@ const DatePicker = ({
   onDateChange: (date: Date) => void;
 }) => {
   const languageCode = useSelectedLanguage();
+  const { width } = useWindowDimensions();
+  const { responsiveSize } = useProportionalScale();
+  const itemCount = 5;
+  const padding = responsiveSize(16, { min: 12, max: 20 });
+  const totalPadding = padding * (itemCount + 1);
+  const itemWidth = (width - totalPadding) / itemCount;
   const currentIndex = useSharedValue(0);
 
   const result: Date[] = useMemo(() => {
@@ -88,7 +95,7 @@ const DatePicker = ({
         style={{
           position: "absolute",
           width: itemWidth + 10,
-          height: 106,
+          height: responsiveSize(106, { min: 96, max: 122 }),
           borderColor: "#9eddff",
           borderWidth: 3,
           borderRadius: 10,
@@ -100,7 +107,12 @@ const DatePicker = ({
         data={result}
         keyExtractor={(item) => item.toISOString()}
         renderItem={({ item }) => (
-          <DateItem date={item} languageCode={languageCode} />
+          <DateItem
+            date={item}
+            languageCode={languageCode}
+            itemWidth={itemWidth}
+            padding={padding}
+          />
         )}
         horizontal
         decelerationRate="fast"

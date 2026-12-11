@@ -96,6 +96,9 @@ const InstalledAddonPlacements = ({
             order: placement.order,
             size: placement.size ?? widget.size ?? widget.defaultSize,
             instanceId: placement.instanceId,
+            row: placement.position.y,
+            col: placement.position.x,
+            checkPrefixConflict: false,
           });
           if (result.status === "added") {
             currentItems = state.layouts[currentScreen] ?? [];

@@ -8,6 +8,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { Circle, Svg } from "react-native-svg";
+import { useProportionalScale } from "@/src/utils/scaling";
 
 type ChartCircleProps = {
   calorie: number;
@@ -22,6 +23,8 @@ const ChartColor = {
 };
 
 const ChartCircle = ({ calorie, total }: ChartCircleProps) => {
+  const { responsiveSize } = useProportionalScale();
+  const chartSize = responsiveSize(128, { min: 112, max: 160 });
   const { t } = useTranslation();
   const safeCalorie = Number.isFinite(calorie) ? calorie : 0;
   const safeRatio = total > 0 ? safeCalorie / total : 0;
@@ -43,12 +46,21 @@ const ChartCircle = ({ calorie, total }: ChartCircleProps) => {
   });
 
   return (
-    <View className="h-32 w-32 items-center">
-      <Text className="absolute top-12 text-center text-2xl font-bold text-black dark:text-white">
+    <View
+      className="items-center"
+      style={{ width: chartSize, height: chartSize }}
+    >
+      <Text
+        className="absolute text-center text-2xl font-bold text-black dark:text-white"
+        style={{ top: chartSize * 0.375 }}
+      >
         {Math.round(safeCalorie)}
       </Text>
 
-      <Text className="absolute top-20 text-xs font-semibold text-gray-500 dark:text-gray-400">
+      <Text
+        className="absolute text-xs font-semibold text-gray-500 dark:text-gray-400"
+        style={{ top: chartSize * 0.625 }}
+      >
         {t("General.CAL")}
       </Text>
       <Svg height="100%" width="100%" viewBox="0 0 100 100">

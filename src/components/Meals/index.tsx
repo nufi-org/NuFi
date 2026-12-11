@@ -11,6 +11,7 @@ import Animated, { LightSpeedInLeft } from "react-native-reanimated";
 import IconButton from "../IconButton";
 import { MealSectionProps, MealsProps } from "./types";
 import { useTranslation } from "react-i18next";
+import { useProportionalScale } from "@/src/utils/scaling";
 
 const MAX_RECORDS_TO_SHOW = 3;
 
@@ -74,6 +75,8 @@ const MealItem = ({
 }: MealItemProps) => {
   const MemorizedImage = useMemo(() => Image, []);
   const { t } = useTranslation();
+  const { responsiveSize } = useProportionalScale();
+  const mealImageSize = responsiveSize(60, { min: 52, max: 72 });
 
   return (
     <Animated.View entering={LightSpeedInLeft}>
@@ -86,8 +89,8 @@ const MealItem = ({
             <MemorizedImage
               source={{ uri: image }}
               style={{
-                width: 60,
-                height: 60,
+                width: mealImageSize,
+                height: mealImageSize,
                 borderRadius: 4,
                 borderWidth: 1,
                 borderColor: "#00000030",

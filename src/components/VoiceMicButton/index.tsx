@@ -27,6 +27,7 @@ import { insertMeal } from "@/src/utils/services";
 import { _queryClient } from "@/src/query/QueryProvider";
 import { MealTime } from "@/src/screens/home/types";
 import { VoicePreviewModal } from "@/src/components/VoicePreviewModal";
+import { useProportionalScale } from "@/src/utils/scaling";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -38,6 +39,9 @@ const getFiniteNumber = (value: unknown): number => {
 
 export const VoiceMicButton = () => {
   const { t, i18n } = useTranslation();
+  const { responsiveSize } = useProportionalScale();
+  const micSize = responsiveSize(65, { min: 56, max: 78 });
+  const offset = responsiveSize(20, { min: 16, max: 28 });
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
   const insets = useSafeAreaInsets();
@@ -484,8 +488,8 @@ export const VoiceMicButton = () => {
       style={[
         styles.container,
         {
-          bottom: 20 + insets.bottom,
-          right: 20 + insets.right,
+          bottom: offset + insets.bottom,
+          right: offset + insets.right,
           pointerEvents: "box-none",
         },
       ]}
@@ -499,12 +503,20 @@ export const VoiceMicButton = () => {
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel={t("voice.localMode")}
-          style={[styles.modeBtn, searchMode === "local" && styles.activeMode]}
+          style={[
+            styles.modeBtn,
+            {
+              paddingVertical: responsiveSize(6, { min: 5, max: 8 }),
+              paddingHorizontal: responsiveSize(12, { min: 10, max: 16 }),
+            },
+            searchMode === "local" && styles.activeMode,
+          ]}
           onPress={() => setMode("local")}
         >
           <Text
             style={[
               styles.modeText,
+              { fontSize: responsiveSize(12, { min: 11, max: 14 }) },
               isDark && { color: "#d4d4d8" },
               searchMode === "local" && styles.activeText,
             ]}
@@ -516,12 +528,20 @@ export const VoiceMicButton = () => {
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel={t("voice.aiMode")}
-          style={[styles.modeBtn, searchMode === "ai" && styles.activeMode]}
+          style={[
+            styles.modeBtn,
+            {
+              paddingVertical: responsiveSize(6, { min: 5, max: 8 }),
+              paddingHorizontal: responsiveSize(12, { min: 10, max: 16 }),
+            },
+            searchMode === "ai" && styles.activeMode,
+          ]}
           onPress={() => setMode("ai")}
         >
           <Text
             style={[
               styles.modeText,
+              { fontSize: responsiveSize(12, { min: 11, max: 14 }) },
               isDark && { color: "#d4d4d8" },
               searchMode === "ai" && styles.activeText,
             ]}
@@ -536,13 +556,21 @@ export const VoiceMicButton = () => {
         accessibilityLabel={
           isListening ? t("voice.listening") : t("voice.microphone")
         }
-        style={[styles.fabMicButton, isListening && styles.listeningButton]}
+        style={[
+          styles.fabMicButton,
+          {
+            width: micSize,
+            height: micSize,
+            borderRadius: micSize / 2,
+          },
+          isListening && styles.listeningButton,
+        ]}
         onPress={onMicPress}
         activeOpacity={0.8}
       >
         <Ionicons
           name={isListening ? "mic" : "mic-outline"}
-          size={28}
+          size={responsiveSize(28, { min: 24, max: 34 })}
           color="#FFFFFF"
         />
       </TouchableOpacity>

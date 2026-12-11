@@ -14,24 +14,69 @@ import {
   useCustomizationStore,
   type LayoutItem,
 } from "@/src/store/customizationStore";
+import {
+  canHideWidget,
+  canMoveWidget,
+  canRemoveWidget,
+  canResizeWidget,
+} from "@/src/store/customizationStore";
+import {
+  useNavigation,
+  usePreventRemove,
+} from "@react-navigation/native";
+import type { NavigationAction } from "@react-navigation/routers";
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Modal, Pressable, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Alert,
+  Modal,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
 import { useTranslation } from "react-i18next";
+import GridLayout from "@/src/components/GridLayout";
 
 const ScreenEditor = () => {
   const { t } = useTranslation();
   const { screen } = useLocalSearchParams<{ screen?: string }>();
   const screenId = normalizeCustomizationScreen(screen);
+  const navigation = useNavigation();
   const [registry, setRegistry] = useState<CustomizableWidget[]>([]);
   const [registryError, setRegistryError] = useState(false);
+  const [pendingNavigationAction, setPendingNavigationAction] =
+    useState<NavigationAction | null>(null);
+  const [pendingBack, setPendingBack] = useState(false);
+  const handledNavigationAction = useRef<NavigationAction | null>(null);
+  const handledBackRequest = useRef(false);
   const [pendingConflict, setPendingConflict] = useState<{
     widget: CustomizableWidget;
     item: LayoutItem;
     screenId: string;
   }>();
-  const [choosingOtherScreen, setChoosingOtherScreen] = useState(false);
-  const items = useCustomizationStore((state) => state.layouts[screenId] ?? []);
+  const items = useCustomizationStore((state) =>
+    (state.isEditing
+      ? state.draftLayouts?.[screenId]
+      : state.layouts[screenId]) ?? [],
+  );
+  const persistedItems = useCustomizationStore(
+    (state) => state.layouts[screenId] ?? [],
+  );
+  const isEditing = useCustomizationStore((state) => state.isEditing);
+  const hasUnsavedChanges =
+    isEditing && JSON.stringify(items) !== JSON.stringify(persistedItems);
+  const beginEditing = useCustomizationStore((state) => state.beginEditing);
+  const cancelEditing = useCustomizationStore((state) => state.cancelEditing);
+  const saveEditing = useCustomizationStore((state) => state.saveEditing);
+  const resetDraftScreen = useCustomizationStore(
+    (state) => state.resetDraftScreen,
+  );
+  const moveGridItem = useCustomizationStore(
+    (state) => state.moveGridItem,
+  );
+  const resizeGridItem = useCustomizationStore(
+    (state) => state.resizeGridItem,
+  );
   const addItem = useCustomizationStore((state) => state.addItem);
   const resolveConflictAndAdd = useCustomizationStore(
     (state) => state.resolveConflictAndAdd,
@@ -42,7 +87,6 @@ const ScreenEditor = () => {
   );
   const removeItem = useCustomizationStore((state) => state.removeItem);
   const moveItem = useCustomizationStore((state) => state.moveItem);
-  const resizeItem = useCustomizationStore((state) => state.resizeItem);
   const toggleVisibility = useCustomizationStore(
     (state) => state.toggleVisibility,
   );
@@ -67,10 +111,17 @@ const ScreenEditor = () => {
     };
   }, [screenId]);
 
+  useEffect(() => {
+    beginEditing();
+    return () => cancelEditing();
+  }, [beginEditing, cancelEditing, screenId]);
+
   const displayedItems = useMemo(
     () => [...items].sort((left, right) => left.order - right.order),
     [items],
   );
+  const visibleItems = displayedItems.filter((item) => item.visible);
+  const hiddenItems = displayedItems.filter((item) => !item.visible);
   const availableWidgets = registry.filter((widget) => !widget.locked);
 
   const addWidget = (widget: CustomizableWidget) => {
@@ -103,6 +154,7 @@ const ScreenEditor = () => {
     replaced?: { item: LayoutItem; screenId: string },
   ) => {
     if (result.status !== "added") return;
+    if (useCustomizationStore.getState().isEditing) return;
     void (async () => {
       let newlyAddedPlacement = false;
       try {
@@ -180,34 +232,11 @@ const ScreenEditor = () => {
     order: number,
   ) => {
     moveItem(targetScreen, instanceId, order);
+    if (useCustomizationStore.getState().isEditing) return;
     try {
       await persistAddonOrders(targetScreen);
     } catch (error) {
       console.error("Could not save addon placement order:", error);
-      Alert.alert(
-        t("customization.removeErrorTitle"),
-        t("customization.placementError"),
-      );
-    }
-  };
-
-  const resizeWidget = async (
-    targetScreen: string,
-    item: LayoutItem,
-    size: "compact" | "half" | "full",
-    widget: CustomizableWidget,
-  ) => {
-    resizeItem(targetScreen, item.instanceId, size, widget);
-    if (item.source !== "addon") return;
-    try {
-      await updateStandaloneAddonPlacement(
-        item.widgetId,
-        targetScreen,
-        item.instanceId,
-        { size },
-      );
-    } catch (error) {
-      console.error("Could not save addon placement size:", error);
       Alert.alert(
         t("customization.removeErrorTitle"),
         t("customization.placementError"),
@@ -246,40 +275,6 @@ const ScreenEditor = () => {
     setPendingConflict(undefined);
   };
 
-  const resolveToOtherScreen = (destination: string) => {
-    if (!pendingConflict) return;
-    const result = resolveConflictAndAdd(
-      screenId,
-      pendingConflict.widget,
-      "another_screen",
-      pendingConflict.item.instanceId,
-      destination,
-    );
-    if (result.status === "added") {
-      syncAddonPlacement(pendingConflict.widget, destination, result);
-      setPendingConflict(undefined);
-      setChoosingOtherScreen(false);
-    } else if (result.status === "unsupported_screen") {
-      Alert.alert(
-        t("customization.unsupportedTitle"),
-        t("customization.unsupportedMessage"),
-      );
-    } else if (result.status === "duplicate") {
-      Alert.alert(
-        t("customization.duplicateTitle"),
-        t("customization.duplicateMessage"),
-      );
-    }
-  };
-
-  const otherSupportedScreens = pendingConflict
-    ? (
-        pendingConflict.widget.targetScreens ?? [
-          pendingConflict.widget.screenId,
-        ]
-      ).filter((target) => target !== screenId)
-    : [];
-
   const chooseReplacement = (item: LayoutItem) => {
     const alternatives = registry.filter(
       (widget) => widget.id !== item.widgetId && !widget.locked,
@@ -316,6 +311,113 @@ const ScreenEditor = () => {
     );
   };
 
+  const persistDraftEdits = useCallback(async () => {
+    const state = useCustomizationStore.getState();
+    const originalItems = state.layouts[screenId] ?? [];
+    const draftItems = state.draftLayouts?.[screenId] ?? originalItems;
+    const orderedDraftItems = [...draftItems].sort(
+      (left, right) => left.order - right.order,
+    );
+
+    try {
+      for (const original of originalItems) {
+        if (
+          original.source === "addon" &&
+          !draftItems.some((item) => item.instanceId === original.instanceId)
+        ) {
+          await removeStandaloneAddonFromScreen(
+            original.widgetId,
+            screenId,
+            original.instanceId,
+          );
+        }
+      }
+      for (const [order, item] of orderedDraftItems.entries()) {
+        if (item.source !== "addon") continue;
+        const exists = originalItems.some(
+          (original) => original.instanceId === item.instanceId,
+        );
+        if (exists) {
+          await updateStandaloneAddonPlacement(
+            item.widgetId,
+            screenId,
+            item.instanceId,
+            {
+              order,
+              size: item.size,
+              position: { x: item.col ?? 0, y: item.row ?? order },
+            },
+          );
+        } else {
+          await addStandaloneAddonToScreen(item.widgetId, screenId, {
+            instanceId: item.instanceId,
+            order,
+            size: item.size,
+            position: { x: item.col ?? 0, y: item.row ?? order },
+          });
+        }
+      }
+      saveEditing();
+      return true;
+    } catch (error) {
+      console.error("Could not save customization layout:", error);
+      Alert.alert(
+        t("customization.removeErrorTitle"),
+        t("customization.placementError"),
+      );
+      return false;
+    }
+  }, [saveEditing, screenId, t]);
+
+  const saveDraftEdits = async () => {
+    if (await persistDraftEdits()) setPendingBack(true);
+  };
+
+  const discardDraftEdits = () => {
+    cancelEditing();
+    setPendingBack(true);
+  };
+
+  usePreventRemove(hasUnsavedChanges, ({ data }) => {
+    Alert.alert(
+      t("customization.unsavedChangesTitle"),
+      t("customization.unsavedChangesMessage"),
+      [
+        {
+          text: t("customization.saveChanges"),
+          onPress: () => {
+            void persistDraftEdits().then((saved) => {
+              if (saved) setPendingNavigationAction(data.action);
+            });
+          },
+        },
+        {
+          text: t("customization.discardChanges"),
+          style: "destructive",
+          onPress: () => {
+            cancelEditing();
+            setPendingNavigationAction(data.action);
+          },
+        },
+        { text: t("General.CANCEL"), style: "cancel" },
+      ],
+    );
+  });
+
+  useEffect(() => {
+    if (hasUnsavedChanges) return;
+    if (
+      pendingNavigationAction &&
+      handledNavigationAction.current !== pendingNavigationAction
+    ) {
+      handledNavigationAction.current = pendingNavigationAction;
+      navigation.dispatch(pendingNavigationAction);
+    } else if (pendingBack && !handledBackRequest.current) {
+      handledBackRequest.current = true;
+      router.back();
+    }
+  }, [hasUnsavedChanges, navigation, pendingBack, pendingNavigationAction]);
+
   const confirmReset = () =>
     Alert.alert(
       t("customization.resetTitle"),
@@ -325,6 +427,10 @@ const ScreenEditor = () => {
           text: t("customization.reset"),
           style: "destructive",
           onPress: () => {
+            if (useCustomizationStore.getState().isEditing) {
+              resetDraftScreen(screenId);
+              return;
+            }
             void Promise.all(
               registry
                 .filter((widget) => widget.source === "addon")
@@ -354,20 +460,15 @@ const ScreenEditor = () => {
       ],
     );
 
-  const renderItem = (item: LayoutItem, index: number) => {
+  const renderItem = (item: LayoutItem) => {
     const widget = registry.find((entry) => entry.id === item.widgetId);
     const title =
       widget?.source === "builtin" ? t(widget.titleKey) : item.widgetId;
     const locked = Boolean(item.locked || widget?.locked);
-    const sizes = widget?.supportedSizes ?? ["compact", "half", "full"];
-
     return (
-      <View
-        key={item.instanceId}
-        className="gap-3 rounded-xl bg-white p-4 shadow-sm dark:bg-zinc-800"
-      >
+      <View className="gap-2 rounded-xl bg-white px-4 pb-3 pt-12 shadow-sm dark:bg-zinc-800">
         <View className="flex-row items-center justify-between">
-          <View className="flex-1">
+          <View className="min-w-0 flex-1">
             <Text className="font-semibold text-black dark:text-white">
               {title}
             </Text>
@@ -381,73 +482,69 @@ const ScreenEditor = () => {
             </Text>
           ) : null}
         </View>
+      </View>
+    );
+  };
 
-        <View className="flex-row flex-wrap gap-2">
-          <Pressable
-            accessibilityRole="button"
-            disabled={index === 0}
-            onPress={() =>
-              void moveWidget(screenId, item.instanceId, index - 1)
-            }
-            className="rounded-lg border border-gray-300 px-3 py-2 dark:border-zinc-600"
-          >
-            <Text className="dark:text-white">{t("customization.moveUp")}</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            disabled={index === displayedItems.length - 1}
-            onPress={() =>
-              void moveWidget(screenId, item.instanceId, index + 1)
-            }
-            className="rounded-lg border border-gray-300 px-3 py-2 dark:border-zinc-600"
-          >
-            <Text className="dark:text-white">
-              {t("customization.moveDown")}
-            </Text>
-          </Pressable>
-          {sizes.map((size) => (
+  const renderItemActions = (
+    item: LayoutItem,
+    index: number,
+    hidden = false,
+  ) => {
+    const widget = registry.find((entry) => entry.id === item.widgetId);
+    const canMove = isEditing && canMoveWidget(widget, item);
+    return (
+      <View className="mt-2 flex-row flex-wrap gap-2">
+        {!hidden ? (
+          <>
             <Pressable
-              key={size}
               accessibilityRole="button"
-              onPress={() =>
-                widget && void resizeWidget(screenId, item, size, widget)
-              }
-              className={`rounded-lg border px-3 py-2 ${
-                item.size === size
-                  ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950"
-                  : "border-gray-300 dark:border-zinc-600"
-              }`}
+              disabled={!canMove || index === 0}
+              onPress={() => void moveWidget(screenId, item.instanceId, index - 1)}
+              className="rounded-lg border border-gray-300 px-3 py-2 dark:border-zinc-600"
+            >
+              <Text className="dark:text-white">{t("customization.moveUp")}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              disabled={!canMove || index === displayedItems.length - 1}
+              onPress={() => void moveWidget(screenId, item.instanceId, index + 1)}
+              className="rounded-lg border border-gray-300 px-3 py-2 dark:border-zinc-600"
             >
               <Text className="dark:text-white">
-                {t(`customization.sizes.${size}`)}
+                {t("customization.moveDown")}
               </Text>
             </Pressable>
-          ))}
+          </>
+        ) : (
           <Pressable
             accessibilityRole="button"
-            disabled={locked}
+            disabled={!canHideWidget(widget, item)}
             onPress={() => toggleVisibility(screenId, item.instanceId)}
             className="rounded-lg border border-gray-300 px-3 py-2 dark:border-zinc-600"
           >
-            <Text className="dark:text-white">
-              {item.visible ? t("customization.hide") : t("customization.show")}
-            </Text>
+            <Text className="dark:text-white">{t("customization.show")}</Text>
           </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            disabled={locked}
-            onPress={() => chooseReplacement(item)}
-            className="rounded-lg border border-emerald-600 px-3 py-2"
-          >
-            <Text className="text-emerald-700 dark:text-lime-400">
-              {t("customization.replace")}
-            </Text>
-          </Pressable>
-          {!locked ? (
+        )}
+        {canRemoveWidget(widget, item) ? (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => chooseReplacement(item)}
+              className="rounded-lg border border-emerald-600 px-3 py-2"
+            >
+              <Text className="text-emerald-700 dark:text-lime-400">
+                {t("customization.replace")}
+              </Text>
+            </Pressable>
             <Pressable
               accessibilityRole="button"
               onPress={() => {
                 const remove = () => removeItem(screenId, item.instanceId);
+                if (useCustomizationStore.getState().isEditing) {
+                  remove();
+                  return;
+                }
                 if (item.source === "addon") {
                   void removeStandaloneAddonFromScreen(
                     item.widgetId,
@@ -469,8 +566,8 @@ const ScreenEditor = () => {
                 {t("customization.remove")}
               </Text>
             </Pressable>
-          ) : null}
-        </View>
+          </>
+        ) : null}
       </View>
     );
   };
@@ -483,7 +580,6 @@ const ScreenEditor = () => {
         animationType="fade"
         onRequestClose={() => {
           setPendingConflict(undefined);
-          setChoosingOtherScreen(false);
         }}
       >
         <View className="flex-1 items-center justify-center bg-black/50 p-5">
@@ -492,73 +588,33 @@ const ScreenEditor = () => {
               {t("customization.prefixConflict")}
             </Text>
             <Text className="text-sm text-gray-700 dark:text-gray-300">
-              {t("customization.conflictAcrossScreens", {
-                screen: pendingConflict
-                  ? t(`customization.screenNames.${pendingConflict.screenId}`, {
-                      defaultValue: pendingConflict.screenId,
-                    })
-                  : "",
-              })}
+              {t("customization.conflictMessage")}
             </Text>
-            {choosingOtherScreen
-              ? otherSupportedScreens.map((target) => (
-                  <Pressable
-                    key={target}
-                    accessibilityRole="button"
-                    onPress={() => resolveToOtherScreen(target)}
-                    className="rounded-lg border border-emerald-600 p-3"
-                  >
-                    <Text className="text-center font-semibold text-emerald-700 dark:text-lime-400">
-                      {t(`customization.screenNames.${target}`, {
-                        defaultValue: target,
-                      })}
-                    </Text>
-                  </Pressable>
-                ))
-              : null}
-            {!choosingOtherScreen ? (
-              <>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => resolveConflict("replace")}
-                  className="rounded-lg bg-emerald-600 p-3"
-                >
-                  <Text className="text-center font-semibold text-white">
-                    {t("customization.replace")}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => resolveConflict("keep_both")}
-                  className="rounded-lg border border-emerald-600 p-3"
-                >
-                  <Text className="text-center font-semibold text-emerald-700 dark:text-lime-400">
-                    {t("customization.keepBoth")}
-                  </Text>
-                </Pressable>
-                {otherSupportedScreens.length > 0 ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => setChoosingOtherScreen(true)}
-                    className="rounded-lg border border-gray-300 p-3 dark:border-zinc-600"
-                  >
-                    <Text className="text-center font-medium text-black dark:text-white">
-                      {t("customization.addOtherScreen")}
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </>
-            ) : null}
             <Pressable
               accessibilityRole="button"
-              onPress={() => {
-                setPendingConflict(undefined);
-                setChoosingOtherScreen(false);
-              }}
+              onPress={() => resolveConflict("replace")}
+              className="rounded-lg bg-emerald-600 p-3"
+            >
+              <Text className="text-center font-semibold text-white">
+                {t("customization.replace")}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => resolveConflict("keep_both")}
+              className="rounded-lg border border-emerald-600 p-3"
+            >
+              <Text className="text-center font-semibold text-emerald-700 dark:text-lime-400">
+                {t("customization.keepBoth")}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setPendingConflict(undefined)}
               className="rounded-lg bg-gray-100 p-3 dark:bg-zinc-700"
             >
               <Text className="text-center text-black dark:text-white">
-                {t("General.CANCEL")}
+                {t("customization.cancelConflict")}
               </Text>
             </Pressable>
           </View>
@@ -572,6 +628,28 @@ const ScreenEditor = () => {
             }),
           })}
         </Text>
+        {isEditing ? (
+          <View className="flex-row gap-2">
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void saveDraftEdits()}
+              className="flex-1 rounded-lg bg-emerald-600 p-3"
+            >
+              <Text className="text-center font-semibold text-white">
+                {t("customization.save")}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={discardDraftEdits}
+              className="flex-1 rounded-lg border border-gray-300 p-3 dark:border-zinc-600"
+            >
+              <Text className="text-center font-semibold text-black dark:text-white">
+                {t("General.CANCEL")}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
         {registryError ? (
           <Pressable
             accessibilityRole="button"
@@ -583,12 +661,92 @@ const ScreenEditor = () => {
             </Text>
           </Pressable>
         ) : null}
-        {displayedItems.map(renderItem)}
+        <GridLayout
+          items={visibleItems}
+          editMode={isEditing}
+          renderItem={renderItem}
+          getSupportedSizes={(item) => {
+            const widget = registry.find(
+              (entry) => entry.id === item.widgetId,
+            );
+            return canResizeWidget(widget, item)
+              ? (widget?.supportedSizes ?? [])
+              : [];
+          }}
+          canMoveItem={(item) =>
+            canMoveWidget(
+              registry.find((widget) => widget.id === item.widgetId),
+              item,
+            )
+          }
+          canHideItem={(item) =>
+            canHideWidget(
+              registry.find((widget) => widget.id === item.widgetId),
+              item,
+            )
+          }
+          renderActions={(item) =>
+            renderItemActions(
+              item,
+              displayedItems.findIndex(
+                (entry) => entry.instanceId === item.instanceId,
+              ),
+            )
+          }
+          onMoveItem={(item, row, col) => {
+            const widget = registry.find((entry) => entry.id === item.widgetId);
+            return moveGridItem(
+              screenId,
+              item.instanceId,
+              row,
+              col,
+              widget,
+            );
+          }}
+          onHideItem={(item) => toggleVisibility(screenId, item.instanceId)}
+          onResizeItem={(item, size) => {
+            const widget = registry.find((entry) => entry.id === item.widgetId);
+            if (!widget) return false;
+            const resized = resizeGridItem(
+              screenId,
+              item.instanceId,
+              size,
+              widget,
+            );
+            if (!resized) {
+              Alert.alert(
+                t("customization.unsupportedTitle"),
+                t("customization.unsupportedMessage"),
+              );
+            }
+            return resized;
+          }}
+        />
+        {hiddenItems.length > 0 ? (
+          <View className="gap-3">
+            <Text className="mt-3 text-lg font-bold text-black dark:text-white">
+              {t("customization.hiddenItems")}
+            </Text>
+            {hiddenItems.map((item) => (
+              <View key={item.instanceId}>
+                {renderItem(item)}
+                {renderItemActions(
+                  item,
+                  displayedItems.findIndex(
+                    (entry) => entry.instanceId === item.instanceId,
+                  ),
+                  true,
+                )}
+              </View>
+            ))}
+          </View>
+        ) : null}
 
         <Text className="mt-3 text-lg font-bold text-black dark:text-white">
           {t("customization.addWidget")}
         </Text>
-        {availableWidgets.map((widget) => (
+        {isEditing
+          ? availableWidgets.map((widget) => (
           <Pressable
             key={widget.id}
             accessibilityRole="button"
@@ -602,25 +760,30 @@ const ScreenEditor = () => {
               {t("customization.add")}
             </Text>
           </Pressable>
-        ))}
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push("/addonsStore")}
-          className="rounded-xl border border-dashed border-emerald-600 p-4"
-        >
-          <Text className="text-center font-semibold text-emerald-700 dark:text-lime-400">
-            {t("customization.openStore")}
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={confirmReset}
-          className="mt-2 rounded-xl bg-gray-200 p-4 dark:bg-zinc-700"
-        >
-          <Text className="text-center font-semibold text-black dark:text-white">
-            {t("customization.reset")}
-          </Text>
-        </Pressable>
+            ))
+          : null}
+        {isEditing ? (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push("/addonsStore")}
+              className="rounded-xl border border-dashed border-emerald-600 p-4"
+            >
+              <Text className="text-center font-semibold text-emerald-700 dark:text-lime-400">
+                {t("customization.openStore")}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={confirmReset}
+              className="mt-2 rounded-xl bg-gray-200 p-4 dark:bg-zinc-700"
+            >
+              <Text className="text-center font-semibold text-black dark:text-white">
+                {t("customization.reset")}
+              </Text>
+            </Pressable>
+          </>
+        ) : null}
       </View>
     </ScreenView>
   );

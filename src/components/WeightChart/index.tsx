@@ -14,6 +14,7 @@ import {
 } from "react-native-svg";
 import { format } from "date-fns";
 import { getDateLocale } from "@/src/i18n/dateLocale";
+import { useProportionalScale } from "@/src/utils/scaling";
 
 const CHART_HEIGHT = 220;
 const PLOT_TOP = 30;
@@ -27,6 +28,15 @@ const GuideLine = ({ y, width }: { y: number; width: number }) => (
 
 const WeightChart = ({ data }: { data: WeightHistory[] }) => {
   const { width } = useWindowDimensions();
+  const { responsiveSize } = useProportionalScale();
+  const chartHeight = responsiveSize(CHART_HEIGHT, { min: 196, max: 260 });
+  const plotTop = responsiveSize(PLOT_TOP, { min: 24, max: 36 });
+  const plotBottom = responsiveSize(PLOT_BOTTOM, { min: 150, max: 200 });
+  const pointSpacing = responsiveSize(POINT_SPACING, { min: 56, max: 76 });
+  const horizontalPadding = responsiveSize(HORIZONTAL_PADDING, {
+    min: 28,
+    max: 44,
+  });
   const viewportWidth = width;
   const { t, i18n } = useTranslation();
 
@@ -47,7 +57,7 @@ const WeightChart = ({ data }: { data: WeightHistory[] }) => {
   );
   const chartWidth = Math.max(
     viewportWidth - 64,
-    (chronologicalData.length - 1) * POINT_SPACING + HORIZONTAL_PADDING * 2,
+    (chronologicalData.length - 1) * pointSpacing + horizontalPadding * 2,
   );
   const weights = chronologicalData.map((item) => item.newWeight);
   const minWeight = Math.min(...weights);
@@ -62,10 +72,10 @@ const WeightChart = ({ data }: { data: WeightHistory[] }) => {
   const x = (index: number) =>
     chronologicalData.length === 1
       ? chartWidth / 2
-      : HORIZONTAL_PADDING + index * POINT_SPACING;
+      : horizontalPadding + index * pointSpacing;
   const y = (weight: number) =>
-    PLOT_BOTTOM -
-    ((weight - lowerBound) / weightRange) * (PLOT_BOTTOM - PLOT_TOP);
+    plotBottom -
+    ((weight - lowerBound) / weightRange) * (plotBottom - plotTop);
   const points = chronologicalData.map((item, index) => ({
     x: x(index),
     y: y(item.newWeight),
@@ -74,8 +84,8 @@ const WeightChart = ({ data }: { data: WeightHistory[] }) => {
     .map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`)
     .join(" ");
   const areaPath =
-    `${linePath} L ${points[points.length - 1].x} ${PLOT_BOTTOM}` +
-    ` L ${points[0].x} ${PLOT_BOTTOM} Z`;
+    `${linePath} L ${points[points.length - 1].x} ${plotBottom}` +
+    ` L ${points[0].x} ${plotBottom} Z`;
 
   return (
     <View className="flex">
@@ -85,32 +95,32 @@ const WeightChart = ({ data }: { data: WeightHistory[] }) => {
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
       >
-        <Svg width={chartWidth} height={CHART_HEIGHT}>
+        <Svg width={chartWidth} height={chartHeight}>
           <Defs>
             <LinearGradient id="weight-gradient" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor="#4ade80" stopOpacity="0.4" />
               <Stop offset="1" stopColor="#4ade80" stopOpacity="0" />
             </LinearGradient>
           </Defs>
-          {[30, 65, 100, 135, PLOT_BOTTOM].map((lineY) => (
+          {[30, 65, 100, 135, plotBottom].map((lineY) => (
             <GuideLine key={lineY} y={lineY} width={chartWidth} />
           ))}
           {points.map((point, index) => (
             <Fragment key={`point-${chronologicalData[index].id}`}>
               <Line
                 x1={point.x}
-                y1={PLOT_TOP}
+                y1={plotTop}
                 x2={point.x}
-                y2={PLOT_BOTTOM}
+                y2={plotBottom}
                 stroke="lightgray"
                 strokeWidth={0.5}
                 strokeDasharray="4,4"
               />
               <SvgText
                 x={point.x}
-                y={200}
+                y={chartHeight - 20}
                 fill="gray"
-                fontSize={10}
+                fontSize={responsiveSize(10, { min: 9, max: 12 })}
                 textAnchor="middle"
                 alignmentBaseline="middle"
               >

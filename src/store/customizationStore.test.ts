@@ -99,10 +99,10 @@ describe("customization layouts", () => {
   });
 
   it("supports replacement or keeping both on a prefix conflict", () => {
-    const original = makeWidget("nutrition.old", "nutrition.overview", {
+    const original = makeWidget("nutrition.old", "legacy.summary", {
       defaultSize: "half",
     });
-    const replacement = makeWidget("nutrition.new", "nutrition.overview.v2", {
+    const replacement = makeWidget("nutrition.new", "different.capability", {
       defaultSize: "compact",
       supportedSizes: ["compact"],
     });
@@ -132,15 +132,21 @@ describe("customization layouts", () => {
     });
 
     store.setState({ layouts: { home: [] } });
-    store.getState().addItem("home", original);
-    expect(
-      store.getState().resolveConflictAndAdd("home", replacement, "keep_both")
-        .status,
-    ).toBe("added");
+    const existing = store.getState().addItem("home", original);
+    expect(existing.status).toBe("added");
+    if (existing.status !== "added") return;
+    const both = store.getState().resolveConflictAndAdd(
+      "home",
+      replacement,
+      "keep_both",
+      existing.item.instanceId,
+    );
+    expect(both.status).toBe("added");
     expect(store.getState().layouts.home).toHaveLength(2);
+    if (both.status === "added") expect(both.item.col).toBe(5);
   });
 
-  it("finds prefix conflicts across screens and supports adding to another screen", () => {
+  it("checks ID prefixes only against visible items on the target screen", () => {
     const original = makeWidget("quotes.daily", "quotes.cards", {
       screenId: "home",
     });
@@ -150,67 +156,59 @@ describe("customization layouts", () => {
     });
     const first = store.getState().addItem("home", original);
     expect(first.status).toBe("added");
-    if (first.status !== "added") return;
-
-    expect(store.getState().addItem("foods", candidate)).toMatchObject({
-      status: "conflict",
-      screenId: "home",
-      item: { widgetId: "quotes.daily" },
-    });
-    expect(
-      store
-        .getState()
-        .resolveConflictAndAdd(
-          "foods",
-          candidate,
-          "another_screen",
-          first.item.instanceId,
-          "foods",
-        ),
-    ).toMatchObject({ status: "added" });
+    expect(store.getState().addItem("foods", candidate).status).toBe("added");
     expect(store.getState().layouts.home).toHaveLength(1);
     expect(store.getState().layouts.foods).toHaveLength(1);
+
+    if (first.status !== "added") return;
+    store.getState().toggleVisibility("home", first.item.instanceId);
+    const sameScreen = makeWidget("quotes.monthly", "unrelated.capability", {
+      screenId: "home",
+    });
+    expect(store.getState().addItem("home", sameScreen).status).toBe("added");
   });
 
-  it("replaces a matching widget on a different screen without moving its slot", () => {
-    const original = makeWidget("wellness.week", "wellness.weekly", {
-      screenId: "home",
+  it("hydrates already-persisted widgets without showing user conflict prompts", () => {
+    const first = makeWidget("weather.current", "weather.current");
+    const second = makeWidget("weather.forecast", "weather.forecast");
+    expect(store.getState().addItem("home", first).status).toBe("added");
+    expect(
+      store.getState().addItem("home", second, {
+        checkPrefixConflict: false,
+      }).status,
+    ).toBe("added");
+    expect(store.getState().layouts.home).toHaveLength(2);
+  });
+
+  it("moves a replacement to the nearest free slot when its size no longer fits", () => {
+    const original = makeWidget("wellness.week", "legacy.week", {
       defaultSize: "half",
+      supportedSizes: ["half"],
     });
-    const candidate = makeWidget("wellness.day", "wellness.daily", {
-      screenId: "foods",
-      targetScreens: ["home", "foods"],
+    const blocker = makeWidget("nutrition.meals", "meals.list", {
       defaultSize: "compact",
-      supportedSizes: ["compact", "full"],
+      supportedSizes: ["compact"],
+    });
+    const replacement = makeWidget("wellness.day", "another.capability", {
+      defaultSize: "full",
+      supportedSizes: ["full"],
     });
     const first = store.getState().addItem("home", original);
-    expect(first.status).toBe("added");
+    store.getState().addItem("home", blocker);
     if (first.status !== "added") return;
-    store.getState().moveItem("home", first.item.instanceId, 0);
-
-    const conflict = store.getState().addItem("foods", candidate);
+    const conflict = store.getState().addItem("home", replacement);
     expect(conflict.status).toBe("conflict");
     if (conflict.status !== "conflict") return;
-    const replaced = store
-      .getState()
-      .resolveConflictAndAdd(
-        "foods",
-        candidate,
-        "replace",
-        conflict.item.instanceId,
-      );
-
-    expect(replaced).toMatchObject({
-      status: "added",
-      item: { widgetId: "wellness.day", order: 0, size: "compact" },
-    });
-    expect(store.getState().layouts.foods ?? []).toEqual([]);
+    const replaced = store.getState().resolveConflictAndAdd(
+      "home",
+      replacement,
+      "replace",
+      conflict.item.instanceId,
+    );
+    expect(replaced.status).toBe("added");
     if (replaced.status === "added") {
-      store
-        .getState()
-        .rollbackReplacement("home", replaced.item.instanceId, conflict.item);
+      expect(replaced.item).toMatchObject({ row: 1, col: 0, size: "full" });
     }
-    expect(store.getState().layouts.home).toEqual([first.item]);
   });
 
   it("leaves all layouts unchanged when a prefix conflict is cancelled", () => {
@@ -218,14 +216,13 @@ describe("customization layouts", () => {
       screenId: "home",
     });
     const candidate = makeWidget("activity.new", "activity.day", {
-      screenId: "foods",
-      targetScreens: ["foods"],
+      screenId: "home",
     });
     store.getState().addItem("home", original);
     const before = store.getState().layouts;
 
     expect(
-      store.getState().resolveConflictAndAdd("foods", candidate, "cancel"),
+      store.getState().resolveConflictAndAdd("home", candidate, "cancel"),
     ).toEqual({ status: "cancelled" });
     expect(store.getState().layouts).toEqual(before);
   });
@@ -239,7 +236,14 @@ describe("customization layouts", () => {
     expect(added.status).toBe("added");
     if (added.status !== "added") return;
 
-    const repeated = store.getState().addItem("home", onlyFull);
+    const repeatedConflict = store.getState().addItem("home", onlyFull);
+    expect(repeatedConflict.status).toBe("conflict");
+    const repeated = store.getState().resolveConflictAndAdd(
+      "home",
+      onlyFull,
+      "keep_both",
+      added.item.instanceId,
+    );
     expect(repeated.status).toBe("added");
     if (repeated.status !== "added") return;
     expect(repeated.item.instanceId).not.toBe(added.item.instanceId);
@@ -258,7 +262,14 @@ describe("customization layouts", () => {
       allowMultipleInstances: true,
     });
     expect(store.getState().addItem("home", repeatable).status).toBe("added");
-    expect(store.getState().addItem("home", repeatable).status).toBe("added");
+    expect(store.getState().addItem("home", repeatable).status).toBe("conflict");
+    expect(
+      store.getState().resolveConflictAndAdd(
+        "home",
+        repeatable,
+        "keep_both",
+      ).status,
+    ).toBe("added");
   });
 
   it("does not allow protected built-ins to be hidden or removed", () => {
@@ -310,5 +321,164 @@ describe("customization layouts", () => {
         locked: true,
       }),
     ]);
+  });
+
+  it("migrates persisted 4-column spans to the expanded grid", () => {
+    const layouts = normalizePersistedLayouts({
+      home: [
+        {
+          instanceId: "legacy-full",
+          widgetId: "weather.current",
+          source: "addon",
+          size: "full",
+          visible: true,
+          order: 0,
+          row: 0,
+          col: 0,
+          colSpan: 4,
+          rowSpan: 1,
+        },
+        {
+          instanceId: "protected",
+          widgetId: "builtin.protected",
+          source: "builtin",
+          size: "full",
+          visible: true,
+          order: 1,
+        },
+      ],
+    });
+
+    expect(layouts.home[0]).toMatchObject({
+      widgetId: "weather.current",
+      size: "full",
+      colSpan: 9,
+    });
+  });
+
+  it("keeps edits in draft until save and supports discard", () => {
+    const original = {
+      instanceId: "draft-item",
+      widgetId: "quotes.daily",
+      capabilityPrefix: "quotes.daily",
+      source: "addon" as const,
+      size: "full" as const,
+      visible: true,
+      order: 0,
+      row: 0,
+      col: 0,
+      colSpan: 4,
+      rowSpan: 1,
+    };
+    store.setState({ layouts: { home: [original] } });
+
+    store.getState().beginEditing();
+    store.getState().removeItem("home", original.instanceId);
+    expect(store.getState().layouts.home).toEqual([original]);
+    expect(store.getState().draftLayouts?.home).toEqual([]);
+
+    store.getState().cancelEditing();
+    expect(store.getState().layouts.home).toEqual([original]);
+
+    store.getState().beginEditing();
+    store.getState().removeItem("home", original.instanceId);
+    store.getState().saveEditing();
+    expect(store.getState().layouts.home).toEqual([]);
+  });
+
+  it("resets only the selected screen in the draft until save", () => {
+    const savedItem = {
+      instanceId: "saved-item",
+      widgetId: "quotes.daily",
+      capabilityPrefix: "quotes.daily",
+      source: "addon" as const,
+      size: "full" as const,
+      visible: true,
+      order: 0,
+    };
+    const otherScreenItem = {
+      ...savedItem,
+      instanceId: "other-screen-item",
+      widgetId: "foods.item",
+    };
+    store.setState({
+      layouts: { home: [savedItem], foods: [otherScreenItem] },
+    });
+
+    store.getState().beginEditing();
+    store.getState().resetDraftScreen("home");
+
+    expect(store.getState().layouts.home).toEqual([savedItem]);
+    expect(store.getState().draftLayouts?.home).toEqual([
+      expect.objectContaining({ widgetId: "builtin.home.default" }),
+    ]);
+    expect(store.getState().draftLayouts?.foods).toEqual([otherScreenItem]);
+  });
+
+  it("removes an uninstalled add-on from saved and draft layouts on every screen", () => {
+    const addonItem = {
+      instanceId: "addon-instance",
+      widgetId: "weather.current",
+      capabilityPrefix: "weather.current",
+      source: "addon" as const,
+      size: "full" as const,
+      visible: true,
+      order: 0,
+    };
+    const hiddenAddonItem = {
+      ...addonItem,
+      instanceId: "hidden-addon-instance",
+      visible: false,
+    };
+    const builtinItem = {
+      ...addonItem,
+      instanceId: "builtin-instance",
+      widgetId: "builtin.home.default",
+      source: "builtin" as const,
+    };
+    store.setState({
+      layouts: {
+        home: [addonItem, builtinItem],
+        foods: [hiddenAddonItem],
+      },
+    });
+    store.getState().beginEditing();
+    store.getState().removeAddonFromLayouts("weather.current");
+
+    expect(store.getState().layouts).toEqual({
+      home: [builtinItem],
+      foods: [],
+    });
+    expect(store.getState().draftLayouts).toEqual({
+      home: [builtinItem],
+      foods: [],
+    });
+  });
+
+  it("snaps draft grid moves and prevents collisions", () => {
+    const first = makeWidget("quotes.one", "quotes.one", {
+      defaultSize: "half",
+      supportedSizes: ["half", "full"],
+    });
+    const second = makeWidget("quotes.two", "quotes.two", {
+      defaultSize: "half",
+      supportedSizes: ["half", "full"],
+    });
+    store.getState().beginEditing();
+    const one = store.getState().addItem("home", first);
+    const two = store.getState().addItem("home", second);
+    if (one.status !== "added" || two.status !== "added") return;
+
+    expect(
+      store
+        .getState()
+        .moveGridItem("home", two.item.instanceId, 0, 0, second),
+    ).toBe(true);
+    const moved = store.getState().draftLayouts?.home.find(
+      (item) => item.instanceId === two.item.instanceId,
+    );
+    expect(moved).toEqual(
+      expect.objectContaining({ row: 0, col: 2 }),
+    );
   });
 });

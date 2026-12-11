@@ -10,13 +10,18 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import SweepGradient from "../../assets/images/sweep-gradient.png";
+import { useProportionalScale } from "@/src/utils/scaling";
 
 const AnimatedFloatingButton = ({
   onButtonPress,
 }: {
   onButtonPress: () => void;
 }) => {
-  const buttonSize = 60;
+  const { responsiveSize } = useProportionalScale();
+  const buttonSize = responsiveSize(60, { min: 52, max: 72 });
+  const offset = responsiveSize(20, { min: 16, max: 28 });
+  const innerSize = buttonSize - responsiveSize(6, { min: 5, max: 7 });
+  const borderRadius = responsiveSize(20, { min: 18, max: 24 });
 
   const rotation = useSharedValue(0);
 
@@ -49,11 +54,11 @@ const AnimatedFloatingButton = ({
         onPress={onButtonPress}
         style={{
           position: "absolute",
-          bottom: 20,
-          right: 20,
+          bottom: offset,
+          right: offset,
           width: buttonSize,
           height: buttonSize,
-          borderRadius: 20,
+          borderRadius,
           justifyContent: "center",
           alignItems: "center",
           overflow: "hidden",
@@ -80,11 +85,11 @@ const AnimatedFloatingButton = ({
           style={{
             position: "absolute",
             zIndex: 1,
-            width: buttonSize - 6,
-            height: buttonSize - 6,
+            width: innerSize,
+            height: innerSize,
             justifyContent: "center",
             alignItems: "center",
-            borderRadius: 18,
+            borderRadius: borderRadius - responsiveSize(2, { min: 2, max: 3 }),
           }}
         >
           <Text className="text-black dark:text-white">

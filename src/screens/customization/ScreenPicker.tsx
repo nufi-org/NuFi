@@ -26,6 +26,8 @@ const ScreenPicker = () => {
     ...Array.from(
       new Set(
         widgets.flatMap((widget) => [
+          widget.screenId,
+          ...(widget.targetScreens ?? []),
           ...(widget.installedWidget?.targetScreens ?? []),
           ...(widget.installedWidget?.defaultScreen
             ? [widget.installedWidget.defaultScreen]
@@ -85,22 +87,10 @@ const ScreenPicker = () => {
               key={screen.id}
               accessibilityRole="button"
               onPress={() => {
-                if (screen.id === "home") {
-                  router.push("/(auth)/(tabs)/(home)");
-                } else if (screen.id === "foods") {
-                  router.push("/(auth)/(tabs)/(foods)");
-                } else if (screen.id === "transformation") {
-                  router.push("/(auth)/(tabs)/(transformation)");
-                } else if (screen.id === "achievements") {
-                  router.push("/(auth)/(tabs)/(achievements)");
-                } else if (screen.id === "profile") {
-                  router.push("/(auth)/(tabs)/(profile)");
-                } else {
-                  router.push({
-                    pathname: "/customization/editor",
-                    params: { screen: screen.id },
-                  });
-                }
+                router.push({
+                  pathname: "/customization/editor",
+                  params: { screen: screen.id },
+                });
               }}
               className="flex-row items-center justify-between rounded-xl bg-white p-4 shadow-sm dark:bg-zinc-800"
             >

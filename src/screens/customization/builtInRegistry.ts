@@ -10,12 +10,17 @@ import type {
   WidgetSource,
   WidgetSize,
 } from "@/src/store/customizationStore";
+import {
+  GRID_COLUMNS,
+  getWidgetGridSpan,
+  normalizeGridLayout,
+} from "@/src/utils/layoutGrid";
 
 export interface WidgetSizing {
   defaultSize: WidgetSize;
   supportedSizes: WidgetSize[];
   resizable: boolean;
-  columns?: Partial<Record<WidgetSize, 1 | 2>>;
+  columns?: Partial<Record<WidgetSize, number>>;
   minHeight?: number;
 }
 
@@ -72,6 +77,7 @@ const widget = (
     presentation?: "inline" | "floating";
     minHeight?: number;
     locked?: boolean;
+    targetScreens?: CustomizationScreenId[];
   },
 ): CustomizableWidget => ({
   id,
@@ -88,7 +94,7 @@ const widget = (
     columns: Object.fromEntries(
       options.supportedSizes.map((size) => [
         size,
-        size === "full" ? 2 : 1,
+        size === "compact" ? 2 : size === "half" ? 5 : GRID_COLUMNS,
       ]),
     ),
     ...(options.minHeight !== undefined
@@ -106,6 +112,7 @@ const widget = (
   },
   allowMultipleInstances: false,
   locked: options.locked ?? false,
+  targetScreens: options.targetScreens ?? [screenId],
 });
 
 const builtInWidgets: CustomizableWidget[] = [
@@ -357,6 +364,255 @@ const builtInWidgets: CustomizableWidget[] = [
       locked: true,
     },
   ),
+  widget(
+    "navigation.meal_history",
+    "home.MEALS",
+    "meal_history",
+    "interactive_screen",
+    "home.mealHistory",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      capabilities: ["nutrition.meals.read"],
+      dataSources: ["nutrition.meals"],
+      targetScreens: ["home", "meal_history"],
+    },
+  ),
+  widget(
+    "navigation.addon_store",
+    "addonsStore.title",
+    "addons_store",
+    "action_button",
+    "home.addonStore",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      capabilities: ["settings.addons.open"],
+      presentation: "floating",
+      targetScreens: ["home", "addons_store"],
+    },
+  ),
+  widget(
+    "nutrition.add_meal",
+    "home.MEALS",
+    "add_meal",
+    "action_button",
+    "home.addMeal",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      capabilities: ["nutrition.meals.write"],
+      targetScreens: ["home", "add_meal"],
+    },
+  ),
+  widget(
+    "hydration.add_water",
+    "home.WATER_INTAKE",
+    "add_water",
+    "interactive_screen",
+    "home.addWater",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      capabilities: ["nutrition.water.write"],
+      targetScreens: ["home", "add_water"],
+    },
+  ),
+  widget(
+    "nutrition.day_summary",
+    "home.MEALS",
+    "day_summary",
+    "dynamic_widget",
+    "home.daySummary",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      capabilities: ["nutrition.summary.read"],
+      dataSources: ["nutrition.meals", "nutrition.targets"],
+      targetScreens: ["home", "day_summary"],
+    },
+  ),
+  widget(
+    "recommendation.ai",
+    "customization.widgets.aiRecommendation",
+    "ai_recommendation",
+    "dynamic_widget",
+    "home.aiRecommendation",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full", "half"],
+      capabilities: ["nutrition.recommendation.read"],
+      dataSources: ["nutrition.meals", "nutrition.targets"],
+      targetScreens: ["home", "ai_recommendation"],
+    },
+  ),
+  widget(
+    "health.measurement",
+    "customization.widgets.measurement",
+    "measurement",
+    "interactive_screen",
+    "profile.measurement",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      capabilities: ["health.measurements.read", "health.measurements.write"],
+      dataSources: ["user.profile"],
+      targetScreens: ["profile", "measurement"],
+    },
+  ),
+  widget(
+    "health.weight_history",
+    "customization.widgets.weightHistory",
+    "weight_history",
+    "dynamic_widget",
+    "profile.weightHistory",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full", "half"],
+      capabilities: ["health.weight.read"],
+      dataSources: ["user.weight"],
+      targetScreens: ["profile", "weight_history"],
+    },
+  ),
+  widget(
+    "profile.personal_details",
+    "profile.PERSONAL_INFORMATION",
+    "personal_details",
+    "interactive_screen",
+    "profile.personalDetails",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      capabilities: ["profile.read", "profile.write"],
+      dataSources: ["user.profile"],
+      targetScreens: ["profile", "personal_details"],
+    },
+  ),
+  widget(
+    "profile.weight_update",
+    "home.WEIGHT_UPDATE",
+    "weight",
+    "interactive_screen",
+    "profile.weightUpdate",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      capabilities: ["health.weight.read", "health.weight.write"],
+      dataSources: ["user.weight"],
+      targetScreens: ["profile", "weight"],
+    },
+  ),
+  widget(
+    "profile.language",
+    "profile.LANGUAGE",
+    "language",
+    "action_button",
+    "profile.languageScreen",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      capabilities: ["settings.language.open"],
+      targetScreens: ["profile", "language"],
+    },
+  ),
+  widget(
+    "food.detail",
+    "customization.widgets.foodDetail",
+    "food_detail",
+    "dynamic_widget",
+    "foods.foodDetail",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      capabilities: ["nutrition.foods.read"],
+      dataSources: ["nutrition.food_catalog"],
+      targetScreens: ["foods", "food_detail"],
+    },
+  ),
+  widget(
+    "food.nutrition_detail",
+    "customization.widgets.nutritionDetail",
+    "nutrition_detail",
+    "dynamic_widget",
+    "foods.nutritionDetail",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      capabilities: ["nutrition.foods.read"],
+      dataSources: ["nutrition.food_catalog"],
+      targetScreens: ["foods", "nutrition_detail"],
+    },
+  ),
+  widget(
+    "achievement.detail",
+    "achievements.title",
+    "achievement_detail",
+    "interactive_screen",
+    "achievements.detail",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      capabilities: ["achievements.read"],
+      dataSources: ["user.achievements"],
+      targetScreens: ["achievements", "achievement_detail"],
+    },
+  ),
+  widget(
+    "transformation.method",
+    "customization.widgets.transformationMethod",
+    "transformation_method",
+    "interactive_screen",
+    "transformation.method",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      capabilities: ["transformation.read", "transformation.write"],
+      dataSources: ["user.transformation"],
+      targetScreens: ["transformation", "transformation_method"],
+    },
+  ),
+  widget(
+    "onboarding.slides",
+    "customization.widgets.onboarding",
+    "onboarding",
+    "interactive_screen",
+    "onboarding.slides",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      capabilities: ["onboarding.write"],
+      targetScreens: ["onboarding"],
+      locked: true,
+    },
+  ),
+  widget(
+    "auth.login",
+    "customization.widgets.login",
+    "login",
+    "interactive_screen",
+    "auth.login",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      capabilities: ["auth.login"],
+      targetScreens: ["login"],
+      locked: true,
+    },
+  ),
+  widget(
+    "auth.register",
+    "customization.widgets.register",
+    "register",
+    "interactive_screen",
+    "auth.register",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      capabilities: ["auth.register"],
+      targetScreens: ["register"],
+      locked: true,
+    },
+  ),
 ];
 
 const LEGACY_BUILTIN_WIDGET_IDS: Record<string, string> = {
@@ -403,6 +659,24 @@ const toAddonWidget = (
   addon: InstalledStandaloneWidget,
 ): CustomizableWidget => {
   const sourceSizing = addon.sizing;
+  const columns: Partial<Record<WidgetSize, number>> = {};
+  if (
+    sourceSizing?.columns &&
+    typeof sourceSizing.columns === "object" &&
+    !Array.isArray(sourceSizing.columns)
+  ) {
+    for (const [size, count] of Object.entries(sourceSizing.columns)) {
+      if (
+        isWidgetSize(size) &&
+        typeof count === "number" &&
+        Number.isInteger(count) &&
+        count >= 1 &&
+        count <= GRID_COLUMNS
+      ) {
+        columns[size] = count;
+      }
+    }
+  }
   const requestedDefault =
     sourceSizing?.defaultSize ?? addon.defaultSize ?? "full";
   const defaultSize = isWidgetSize(requestedDefault)
@@ -454,12 +728,7 @@ const toAddonWidget = (
       ...(typeof sourceSizing?.minHeight === "number"
         ? { minHeight: sourceSizing.minHeight }
         : {}),
-      ...(sourceSizing?.columns &&
-      typeof sourceSizing.columns === "object"
-        ? {
-            columns: sourceSizing.columns as WidgetSizing["columns"],
-          }
-        : {}),
+      ...(Object.keys(columns).length > 0 ? { columns } : {}),
     },
     defaultSize: resolvedDefault,
     supportedSizes: safeSupportedSizes,
@@ -517,17 +786,34 @@ export const getUnifiedWidgetRegistry = async (
 
 export const createDefaultLayout = (
   screenId: string,
-): LayoutItem[] =>
-  getBuiltInWidgets(screenId).map((item, order) => ({
-    instanceId: `${item.id}:default`,
-    widgetId: item.id,
-    capabilityPrefix: item.capabilityPrefix,
-    source: item.source,
-    size: item.defaultSize,
-    visible: true,
-    order,
-    locked: item.locked,
-  }));
+): LayoutItem[] => {
+  const widgets = getBuiltInWidgets(screenId);
+  const widgetMap = new Map(widgets.map((item) => [item.id, item]));
+  const items = widgets.map((item, order) => {
+    const span = getWidgetGridSpan(item.defaultSize, item.sizing);
+    return {
+      instanceId: `${item.id}:default`,
+      widgetId: item.id,
+      capabilityPrefix: item.capabilityPrefix,
+      source: item.source,
+      size: item.defaultSize,
+      visible: true,
+      order,
+      locked: item.locked,
+      row: 0,
+      col: 0,
+      colSpan: span.colSpan,
+      rowSpan: span.rowSpan,
+      sizing: item.sizing,
+      renderKind: item.renderKind,
+      capabilities: [...item.capabilities],
+      dataSources: [...item.dataSources],
+      targetScreens: [...(item.targetScreens ?? [item.screenId])],
+      integration: item.integration,
+    };
+  });
+  return normalizeGridLayout(items, widgetMap);
+};
 
 export const getWidgetSize = (
   item: Pick<CustomizableWidget, "defaultSize" | "supportedSizes">,
