@@ -1,0 +1,22 @@
+{
+	"mcpServers": {
+		"sentry": {
+			"type": "http",
+			"url": "https://mcp.sentry.dev/mcp/omar-atef/react-native",
+			"tools": [
+				"*"
+			]
+		},
+		"codescene": {
+			"type": "stdio",
+			"command": "npx",
+			"args": [
+				"-y",
+				"@codescene/codehealth-mcp"
+			],
+			"tools": [
+				"*"
+			]
+		}
+	}
+}

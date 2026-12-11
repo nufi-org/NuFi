@@ -1,0 +1,84 @@
+import type {
+  AddonAction,
+  AddonDefinition,
+  AddonRenderKind,
+  InstalledStandaloneWidget,
+} from "./addonManager";
+
+type PreservedWidgetPlacement = Partial<
+  Pick<InstalledStandaloneWidget, "position" | "size" | "screenPlacements">
+>;
+
+const getAddonDisplayFields = (
+  addon: AddonDefinition,
+): Partial<InstalledStandaloneWidget> => ({
+  ...(typeof addon.category === "string" ? { category: addon.category } : {}),
+  ...(typeof addon.icon === "string" ? { icon: addon.icon } : {}),
+});
+
+const getAddonScreenFields = (
+  addon: AddonDefinition,
+): Partial<InstalledStandaloneWidget> => ({
+  ...(typeof addon.defaultScreen === "string"
+    ? { defaultScreen: addon.defaultScreen }
+    : {}),
+  ...(Array.isArray(addon.targetScreens)
+    ? { targetScreens: addon.targetScreens as string[] }
+    : {}),
+  ...(addon.defaultSize !== undefined
+    ? { defaultSize: addon.defaultSize }
+    : {}),
+  ...(Array.isArray(addon.supportedSizes)
+    ? { supportedSizes: addon.supportedSizes }
+    : {}),
+});
+
+const getAddonRenderFields = (
+  addon: AddonDefinition,
+): Partial<InstalledStandaloneWidget> => ({
+  ...(typeof addon.capabilityPrefix === "string"
+    ? { capabilityPrefix: addon.capabilityPrefix }
+    : {}),
+  ...(typeof addon.allowMultipleInstances === "boolean"
+    ? { allowMultipleInstances: addon.allowMultipleInstances }
+    : {}),
+  ...(typeof addon.renderKind === "string"
+    ? { renderKind: addon.renderKind as AddonRenderKind }
+    : {}),
+  ...(isRecord(addon.sizing) ? { sizing: addon.sizing } : {}),
+});
+
+const getAddonIntegrationFields = (
+  addon: AddonDefinition,
+): Partial<InstalledStandaloneWidget> => ({
+  ...(Array.isArray(addon.dataSources)
+    ? { dataSources: addon.dataSources as string[] }
+    : {}),
+  ...(Array.isArray(addon.actions)
+    ? { actions: addon.actions as AddonAction[] }
+    : {}),
+  ...(Array.isArray(addon.capabilities)
+    ? { capabilities: addon.capabilities as string[] }
+    : {}),
+  ...(isRecord(addon.integration) ? { integration: addon.integration } : {}),
+});
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+export const buildStandaloneWidgetIndexEntry = (
+  addon: AddonDefinition,
+  preservedPlacement: PreservedWidgetPlacement,
+): InstalledStandaloneWidget => ({
+  id: addon.id,
+  version: addon.version,
+  type: addon.type,
+  ...getAddonDisplayFields(addon),
+  requiresNetwork: addon.requiresNetwork,
+  deliveryTarget: "standalone_widget",
+  ...getAddonScreenFields(addon),
+  ...getAddonRenderFields(addon),
+  ...getAddonIntegrationFields(addon),
+  config: addon.config,
+  ...preservedPlacement,
+});

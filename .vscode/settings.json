@@ -1,0 +1,41 @@
+{
+  "workbench.colorCustomizations": {
+    "activityBar.activeBackground": "#5abe1f",
+    "activityBar.background": "#5abe1f",
+    "activityBar.foreground": "#15202b",
+    "activityBar.inactiveForeground": "#15202b99",
+    "activityBarBadge.background": "#e4ecfb",
+    "activityBarBadge.foreground": "#15202b",
+    "commandCenter.border": "#e7e7e799",
+    "sash.hoverBorder": "#5abe1f",
+    "statusBar.background": "#459218",
+    "statusBar.foreground": "#e7e7e7",
+    "statusBarItem.hoverBackground": "#5abe1f",
+    "statusBarItem.remoteBackground": "#459218",
+    "statusBarItem.remoteForeground": "#e7e7e7",
+    "titleBar.activeBackground": "#459218",
+    "titleBar.activeForeground": "#e7e7e7",
+    "titleBar.inactiveBackground": "#45921899",
+    "titleBar.inactiveForeground": "#e7e7e799"
+  },
+  "peacock.color": "#459218",
+  "eslint.useFlatConfig": true,
+  "eslint.workingDirectories": [
+    {
+      "mode": "auto"
+    }
+  ],
+  "editor.formatOnSave": true,
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit",
+    "source.organizeImports": "explicit"
+  },
+  "eslint.validate": [
+    "javascript",
+    "javascriptreact",
+    "typescript",
+    "typescriptreact"
+  ],
+  "js/ts.tsdk.path": "node_modules/typescript/lib",
+  "chat.permissions.default": "autopilot"
+}

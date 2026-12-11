@@ -1,0 +1,142 @@
+import {
+  clearVault,
+  getCachedVaultField,
+  removeCachedVaultField,
+  setCachedVaultField,
+} from "./secureUserVault";
+import type { LegacyVaultStorage, VaultField } from "./secureUserVault";
+
+export const STORAGE_KEYS = {
+  USER: "USER",
+  TOKEN: "TOKEN",
+  REMEMBER_ME: "REMEMBER_ME",
+  ONBOARDING_COMPLETED: "ONBOARDING_COMPLETED",
+  LANGUAGE_CODE: "LANGUAGE_CODE",
+  IS_GUEST: "IS_GUEST",
+  USER_WEIGHT: "USER_WEIGHT",
+  USER_HEIGHT: "USER_HEIGHT",
+  USER_AGE: "USER_AGE",
+  USER_GENDER: "USER_GENDER",
+  LOCAL_BMR: "LOCAL_BMR",
+  LOCAL_TDEE: "LOCAL_TDEE",
+  USER_BODY_TYPE: "USER_BODY_TYPE",
+  USER_TARGET_GOAL: "USER_TARGET_GOAL",
+  USER_BODY_FAT: "USER_BODY_FAT",
+  USER_FIXED_ACTIVITY: "USER_FIXED_ACTIVITY",
+  USER_SPORTS_HABIT: "USER_SPORTS_HABIT",
+  LOCAL_USERS: "LOCAL_USERS",
+  MEALS: "MEALS",
+  WATER_INTAKES: "WATER_INTAKES",
+  VOICE_SEARCH_MODE: "VOICE_SEARCH_MODE",
+  CUSTOMIZATION_LAYOUTS: "CUSTOMIZATION_LAYOUTS",
+};
+
+type StorageKey = keyof typeof STORAGE_KEYS;
+
+const vaultFieldSet = new Set<string>([
+  "TOKEN",
+  "USER",
+  "LOCAL_USERS",
+  "USER_WEIGHT",
+  "USER_HEIGHT",
+  "USER_AGE",
+  "USER_GENDER",
+  "LOCAL_BMR",
+  "LOCAL_TDEE",
+  "USER_BODY_TYPE",
+  "USER_TARGET_GOAL",
+  "USER_BODY_FAT",
+  "USER_FIXED_ACTIVITY",
+  "USER_SPORTS_HABIT",
+  "MEALS",
+  "WATER_INTAKES",
+]);
+const isVaultField = (key: StorageKey): key is VaultField =>
+  vaultFieldSet.has(key);
+
+const memoryStore: Record<string, string> = {};
+
+const getLocalStorage = (): typeof window.localStorage | undefined =>
+  typeof window !== "undefined" && window.localStorage
+    ? window.localStorage
+    : undefined;
+
+const removeKeyFromStoreAndStorage = (key: string): void => {
+  delete memoryStore[key];
+  const storage = getLocalStorage();
+  if (storage) storage.removeItem(key);
+};
+
+export const legacyVaultStorage: LegacyVaultStorage = {
+  getItem: (field) => {
+    const key = STORAGE_KEYS[field];
+    const storage = getLocalStorage();
+    return (
+      memoryStore[key] ??
+      (storage ? (storage.getItem(key) ?? undefined) : undefined)
+    );
+  },
+  removeItem: (field) => {
+    const key = STORAGE_KEYS[field];
+    removeKeyFromStoreAndStorage(key);
+  },
+};
+
+export const parseStoredJSON = <T>(key: StorageKey, fallback: T): T => {
+  const value = Storage.getItem(key);
+  if (!value) return fallback;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    Storage.removeItem(key);
+    return fallback;
+  }
+};
+
+const Storage = {
+  setItem: (key: StorageKey, value: string) => {
+    if (isVaultField(key)) {
+      setCachedVaultField(key, value);
+      return;
+    }
+    const k = STORAGE_KEYS[key];
+    memoryStore[k] = value;
+    const storage = getLocalStorage();
+    if (storage) storage.setItem(k, value);
+  },
+
+  getItem: (key: StorageKey): string | undefined => {
+    if (isVaultField(key)) return getCachedVaultField(key);
+    const k = STORAGE_KEYS[key];
+    if (memoryStore[k] !== undefined) return memoryStore[k];
+
+    const storage = getLocalStorage();
+    if (storage) {
+      const val = storage.getItem(k);
+      if (val !== null) {
+        memoryStore[k] = val;
+        return val;
+      }
+    }
+    return undefined;
+  },
+
+  removeItem: (key: StorageKey) => {
+    if (isVaultField(key)) {
+      removeCachedVaultField(key);
+      return;
+    }
+    removeKeyFromStoreAndStorage(STORAGE_KEYS[key]);
+  },
+
+  clear: () => {
+    Object.keys(memoryStore).forEach((k) => delete memoryStore[k]);
+    void clearVault();
+    const storage = getLocalStorage();
+    if (storage) {
+      Object.values(STORAGE_KEYS).forEach((key) => storage.removeItem(key));
+    }
+  },
+};
+
+export default Storage;

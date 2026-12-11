@@ -1,0 +1,527 @@
+import {
+  FOOD_CATALOG,
+  findFood,
+  LocalFoodDetails,
+} from "@/src/mocks/foodCatalog";
+import { SEARCH_FOOD_BY_IMAGE_API } from "@/src/constants/Api";
+import Storage from "@/src/storage";
+import { Food as MealFood, MealTime } from "@/src/screens/home/types";
+import type { User } from "@/src/query/hooks/useMe";
+import { File, UploadType } from "expo-file-system";
+import { Platform } from "react-native";
+
+export type DailyTip = {
+  id: number;
+  title: string;
+  content: string;
+  image: string;
+};
+
+export interface Food {
+  carbohydrate: number;
+  protein: number;
+  fat: number;
+  energy: number;
+  name: string;
+  id: string;
+  image: string;
+}
+
+export interface PageResponse {
+  data: Food[];
+  page: number;
+}
+
+export type FoodToInsert = {
+  id: string;
+  multiplier?: number;
+  name?: string;
+  protein?: number;
+  carbohydrate?: number;
+  fat?: number;
+  energy?: number;
+};
+
+export type WaterIntake = {
+  createdAt: string;
+  day?: string;
+  ml: number;
+};
+
+type StoredMeal = {
+  id: string;
+  mealTime: MealTime;
+  createdAt: string;
+  day?: string;
+  food: MealFood[];
+};
+
+type MacroSummary = {
+  date: string;
+  fat: number;
+  protein: number;
+  carbohydrate: number;
+};
+
+/* ---------- مساعدات التخزين المحلي الآمنة (داخلية، غير مصدرة) ---------- */
+
+type LocalStorageJSONKey = "MEALS" | "WATER_INTAKES" | "LOCAL_USERS";
+
+const readStoredJSON = <T>(key: LocalStorageJSONKey, fallback: T): T => {
+  const value = Storage.getItem(key);
+  if (value === undefined) return fallback;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    Storage.removeItem(key);
+    return fallback;
+  }
+};
+
+const writeStoredJSON = (key: LocalStorageJSONKey, value: unknown): void => {
+  Storage.setItem(key, JSON.stringify(value));
+};
+
+const readMeals = () => readStoredJSON<StoredMeal[]>("MEALS", []);
+const readWaterIntakes = () =>
+  readStoredJSON<WaterIntake[]>("WATER_INTAKES", []);
+
+export const readLocalUsers = (): User[] =>
+  readStoredJSON<User[]>("LOCAL_USERS", []);
+
+export const saveLocalUser = (user: User) => {
+  const users = readLocalUsers();
+  const existingUserIndex = users.findIndex(
+    (storedUser) =>
+      storedUser.email.toLocaleLowerCase() === user.email.toLocaleLowerCase(),
+  );
+  if (existingUserIndex === -1) {
+    users.push(user);
+  } else {
+    users[existingUserIndex] = user;
+  }
+  writeStoredJSON("LOCAL_USERS", users);
+};
+
+const dateKey = (date: string | Date) => {
+  if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}/.test(date)) {
+    return date.slice(0, 10);
+  }
+  const parsedDate = typeof date === "string" ? new Date(date) : date;
+  const year = parsedDate.getFullYear();
+  const month = String(parsedDate.getMonth() + 1).padStart(2, "0");
+  const day = String(parsedDate.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const searchFood = (food: LocalFoodDetails): Food => ({
+  id: food.id,
+  name: food.name,
+  carbohydrate: food.carbohydrate,
+  protein: food.protein,
+  fat: food.fat,
+  energy: food.energy,
+  image: food.image,
+});
+
+export const fetchDailyTips = async (): Promise<DailyTip[]> => [
+  {
+    id: 1,
+    title: "Build a balanced plate",
+    content:
+      "Include a source of protein, whole grains, and vegetables in your meals.",
+    image: "",
+  },
+  {
+    id: 2,
+    title: "Stay hydrated",
+    content: "Keep water nearby and drink regularly throughout the day.",
+    image: "",
+  },
+  {
+    id: 3,
+    title: "Choose whole foods",
+    content:
+      "Fruits, vegetables, and minimally processed foods add useful nutrients.",
+    image: "",
+  },
+];
+
+export const fetchFoodSearch = async ({
+  searchTerm,
+  page,
+}: {
+  searchTerm: string;
+  page: number;
+}): Promise<PageResponse> => {
+  const normalizedTerm = searchTerm.trim().toLocaleLowerCase();
+  const matchingFoods = normalizedTerm
+    ? FOOD_CATALOG.filter((food) =>
+        food.name.toLocaleLowerCase().includes(normalizedTerm),
+      )
+    : FOOD_CATALOG;
+  const pageSize = 20;
+  const start = (page - 1) * pageSize;
+
+  return {
+    data: matchingFoods.slice(start, start + pageSize).map(searchFood),
+    page,
+  };
+};
+
+export const fetchFoodDetails = async (
+  foodId: string,
+): Promise<LocalFoodDetails> => {
+  const food = findFood(foodId);
+  if (!food) {
+    throw new Error(`Food "${foodId}" is not available in the local catalog.`);
+  }
+  return food;
+};
+
+export const fetchMeals = async ({
+  startDate,
+  endDate,
+}: {
+  startDate: string;
+  endDate: string;
+}): Promise<Record<MealTime, MealFood[]>> => {
+  const mealsByTime: Record<MealTime, MealFood[]> = {
+    [MealTime.Breakfast]: [],
+    [MealTime.Lunch]: [],
+    [MealTime.Dinner]: [],
+  };
+  const start = dateKey(startDate);
+  const end = dateKey(endDate);
+
+  readMeals()
+    .filter((meal) => {
+      const mealDate = meal.day ?? dateKey(meal.createdAt);
+      return mealDate >= start && mealDate <= end;
+    })
+    .forEach((meal) => {
+      mealsByTime[meal.mealTime].push(...meal.food);
+    });
+
+  return mealsByTime;
+};
+
+/* ---------- تفاصيل إدخال الوجبة (تفكيك mealFoods) ---------- */
+
+type ResolveMealFoodOptions = {
+  id: string;
+  multiplier: number;
+  candidateFoods: FoodToInsert[];
+};
+
+type BuildCustomMealFoodInput = {
+  customFood: FoodToInsert;
+  id: string;
+  multiplier: number;
+};
+
+const hasCompleteCustomNutrients = (
+  customFood: FoodToInsert | undefined,
+): boolean =>
+  customFood?.name != null &&
+  customFood.protein != null &&
+  customFood.carbohydrate != null &&
+  customFood.fat != null &&
+  customFood.energy != null;
+
+const buildCustomMealFood = ({
+  customFood,
+  id,
+  multiplier,
+}: BuildCustomMealFoodInput) => {
+  const template = FOOD_CATALOG[0];
+  return {
+    ...template,
+    id,
+    name: customFood.name ?? "",
+    protein: customFood.protein ?? 0,
+    carbohydrate: customFood.carbohydrate ?? 0,
+    fat: customFood.fat ?? 0,
+    energy: customFood.energy ?? 0,
+    multiplier,
+  };
+};
+
+const resolveMealFood = ({
+  id,
+  multiplier,
+  candidateFoods,
+}: ResolveMealFoodOptions) => {
+  const catalogFood = findFood(id);
+  if (catalogFood) return { ...catalogFood, multiplier };
+
+  const customFood = candidateFoods.find((item) => item.id === id);
+  if (hasCompleteCustomNutrients(customFood)) {
+    return buildCustomMealFood({
+      customFood: customFood as FoodToInsert,
+      id,
+      multiplier,
+    });
+  }
+  throw new Error(`Food "${id}" is not available in the local catalog.`);
+};
+
+const buildMealFoods = (foods: FoodToInsert[]) =>
+  foods.map(({ id, multiplier = 1 }) =>
+    resolveMealFood({ id, multiplier, candidateFoods: foods }),
+  );
+
+export const insertMeal = async ({
+  mealTime,
+  foods,
+  date,
+}: {
+  mealTime: string;
+  foods: FoodToInsert[];
+  date: Date;
+}) => {
+  if (!Object.values(MealTime).includes(mealTime as MealTime)) {
+    throw new Error(`Invalid meal time: ${mealTime}`);
+  }
+  if (!foods.length) {
+    throw new Error("Select at least one food before saving a meal.");
+  }
+
+  const mealFoods = buildMealFoods(foods);
+  const id = `meal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const meals = readMeals();
+  meals.push({
+    id,
+    mealTime: mealTime as MealTime,
+    createdAt: date.toISOString(),
+    day: dateKey(date),
+    food: mealFoods,
+  });
+  Storage.setItem("MEALS", JSON.stringify(meals));
+
+  return { status: true, payload: { id } };
+};
+
+export const fetchWater = async (date: string) => {
+  const dailyIntakes = readWaterIntakes().filter(
+    (intake) => (intake.day ?? dateKey(intake.createdAt)) === dateKey(date),
+  );
+  return {
+    date,
+    daily_intakes: dailyIntakes.map((intake) => ({
+      createdAt: new Date(intake.createdAt),
+      ml: intake.ml,
+    })),
+    daily_total: dailyIntakes.reduce((total, intake) => total + intake.ml, 0),
+  };
+};
+
+export const addWater = async ({
+  amount,
+  date,
+}: {
+  amount: number;
+  date: Date;
+}) => {
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new Error("Water amount must be greater than zero.");
+  }
+  const intakes = readWaterIntakes();
+  intakes.push({
+    createdAt: date.toISOString(),
+    day: dateKey(date),
+    ml: amount,
+  });
+  Storage.setItem("WATER_INTAKES", JSON.stringify(intakes));
+  return fetchWater(dateKey(date));
+};
+
+/* ---------- الملخص الغذائي اليومي ---------- */
+
+const mealDateOf = (meal: StoredMeal) => meal.day ?? dateKey(meal.createdAt);
+
+const filterMealsInRange = (
+  meals: StoredMeal[],
+  start: string,
+  end: string,
+): StoredMeal[] =>
+  meals.filter((meal) => {
+    const mealDate = mealDateOf(meal);
+    return mealDate >= start && mealDate <= end;
+  });
+
+const aggregateMealIntoSummary = (
+  summaries: Map<string, MacroSummary>,
+  meal: StoredMeal,
+): Map<string, MacroSummary> => {
+  const key = mealDateOf(meal);
+  const summary = summaries.get(key) ?? {
+    date: key,
+    fat: 0,
+    protein: 0,
+    carbohydrate: 0,
+  };
+  meal.food.forEach((food) => {
+    summary.fat += food.total_fat * food.multiplier;
+    summary.protein += food.protein * food.multiplier;
+    summary.carbohydrate += food.carbohydrate * food.multiplier;
+  });
+  summaries.set(key, summary);
+  return summaries;
+};
+
+export const fetchSummary = async (
+  startDate: string,
+  endDate: string,
+): Promise<MacroSummary[]> => {
+  const start = dateKey(startDate);
+  const end = dateKey(endDate);
+  const summaries = new Map<string, MacroSummary>();
+
+  filterMealsInRange(readMeals(), start, end).forEach((meal) =>
+    aggregateMealIntoSummary(summaries, meal),
+  );
+
+  return [...summaries.values()];
+};
+
+const totalCaloriesOfMeals = (meals: Record<MealTime, MealFood[]>): number =>
+  Object.values(meals)
+    .flat()
+    .reduce((total, food) => total + food.energy * food.multiplier, 0);
+
+export const fetchAiRecommendation = async (date: string) => {
+  const [meals, summary] = await Promise.all([
+    fetchMeals({ startDate: date, endDate: date }),
+    fetchSummary(date, date),
+  ]);
+  const totals = summary[0] ?? {
+    fat: 0,
+    protein: 0,
+    carbohydrate: 0,
+  };
+  const calorieTotal = totalCaloriesOfMeals(meals);
+
+  return {
+    comments: calorieTotal
+      ? `You logged about ${Math.round(calorieTotal)} calories today.`
+      : "Start by logging a meal to see your daily nutrition summary.",
+    "healthiness-point": Math.min(
+      10,
+      Math.round((totals.protein + totals.carbohydrate + totals.fat) / 20),
+    ),
+    suggestions:
+      totals.protein < 20
+        ? "Consider including a protein-rich food in your next meal."
+        : "Keep building balanced meals and drinking water throughout the day.",
+  };
+};
+
+/* ---------- البحث عن الطعام بالصورة (تفكيك foods) ---------- */
+
+const parseSearchResponse = (body: string): unknown => {
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw new Error("Food analysis returned an invalid response.");
+  }
+};
+
+const isValidSearchPayload = (payload: unknown): payload is { data: any[] } =>
+  typeof payload === "object" &&
+  payload !== null &&
+  "data" in payload &&
+  Array.isArray(payload.data);
+
+const carbohydrateOf = (food: Record<string, unknown>): number =>
+  (food.carbohydrate ?? food.carbonhydrate) as number;
+
+const validateSearchFoodItem = (item: any): Food => {
+  if (
+    typeof item !== "object" ||
+    item === null ||
+    !("id" in item) ||
+    !("name" in item)
+  ) {
+    throw new Error("Food analysis returned an invalid food item.");
+  }
+
+  const food = item as Record<string, unknown>;
+  const carbohydrate = carbohydrateOf(food);
+
+  if (
+    typeof food.id !== "string" ||
+    typeof food.name !== "string" ||
+    typeof carbohydrate !== "number" ||
+    typeof food.protein !== "number" ||
+    typeof food.fat !== "number" ||
+    typeof food.energy !== "number" ||
+    typeof food.image !== "string"
+  ) {
+    throw new Error("Food analysis returned an incomplete food item.");
+  }
+
+  return {
+    id: food.id as string,
+    name: food.name as string,
+    carbohydrate,
+    protein: food.protein as number,
+    fat: food.fat as number,
+    energy: food.energy as number,
+    image: food.image as string,
+  } as Food;
+};
+
+const mapSearchFoodItems = (data: any[]): Food[] =>
+  data.map(validateSearchFoodItem);
+
+const assertCanUploadFoodImage = (image: string): void => {
+  if (Platform.OS === "web") {
+    throw new Error("Food photo analysis is available in the mobile app only.");
+  }
+  if (!image || image === "local-camera-preview") {
+    throw new Error("A real photo is required for food analysis.");
+  }
+};
+
+const uploadFoodImage = async (
+  image: string,
+  onProgress: (progress: number) => void,
+) => {
+  assertCanUploadFoodImage(image);
+
+  const response = await new File(image).upload(SEARCH_FOOD_BY_IMAGE_API, {
+    fieldName: "image",
+    mimeType: "image/jpeg",
+    uploadType: UploadType.MULTIPART,
+    onProgress: ({ bytesSent, totalBytes }) => {
+      if (totalBytes > 0) {
+        onProgress(bytesSent / totalBytes);
+      }
+    },
+  });
+
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error(`Food analysis failed (HTTP ${response.status}).`);
+  }
+
+  return response;
+};
+
+export const fetchSearchFoodByImage = async (
+  image: string,
+  onProgress: (progress: number) => void,
+) => {
+  const response = await uploadFoodImage(image, onProgress);
+
+  const payload = parseSearchResponse(response.body);
+
+  if (!isValidSearchPayload(payload)) {
+    throw new Error("Food analysis returned no valid food results.");
+  }
+
+  const foods = mapSearchFoodItems(payload.data);
+
+  onProgress(1);
+  return { data: foods };
+};
