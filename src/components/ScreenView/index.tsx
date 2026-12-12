@@ -1,5 +1,18 @@
-import { ScrollView, View } from "react-native";
+import {
+  ScrollView,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollViewInstance,
+} from "react-native";
+import { createContext, useCallback, useContext, useRef } from "react";
 import { useProportionalScale } from "@/src/utils/scaling";
+
+export const ScreenScrollContext = createContext<
+  ((deltaY: number) => number) | null
+>(null);
+
+export const useScreenScrollBy = () => useContext(ScreenScrollContext);
 
 type ScreenViewProps = {
   children?: React.ReactNode;
@@ -16,6 +29,25 @@ const ScreenView = ({
 }: ScreenViewProps) => {
   const { responsiveSize } = useProportionalScale();
   const paddingSize = responsiveSize(16, { min: 12, max: 20 });
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const scrollOffset = useRef(0);
+  const contentHeight = useRef(0);
+  const viewportHeight = useRef(0);
+  const scrollBy = useCallback((deltaY: number) => {
+    const maxOffset = Math.max(
+      0,
+      contentHeight.current - viewportHeight.current,
+    );
+    const nextOffset = Math.max(
+      0,
+      Math.min(maxOffset, scrollOffset.current + deltaY),
+    );
+    const actualDelta = nextOffset - scrollOffset.current;
+    if (actualDelta === 0) return 0;
+    scrollOffset.current = nextOffset;
+    scrollRef.current?.scrollTo({ x: 0, y: nextOffset, animated: false });
+    return actualDelta;
+  }, []);
 
   if (!scrollable) {
     return (
@@ -29,18 +61,31 @@ const ScreenView = ({
   }
 
   return (
-    <View className="relative flex-1 bg-white dark:bg-black">
-      <ScrollView
-        bounces={bounces}
-        className="flex-1"
-        showsHorizontalScrollIndicator={false}
-        showsVerticalScrollIndicator={false}
-        contentContainerClassName={padding ? "p-4" : ""}
-        contentContainerStyle={padding ? { padding: paddingSize } : undefined}
-      >
-        {children}
-      </ScrollView>
-    </View>
+    <ScreenScrollContext.Provider value={scrollBy}>
+      <View className="relative flex-1 bg-white dark:bg-black">
+        <ScrollView
+          ref={scrollRef}
+          bounces={bounces}
+          className="flex-1"
+          showsHorizontalScrollIndicator={false}
+          showsVerticalScrollIndicator={false}
+          contentContainerClassName={padding ? "p-4" : ""}
+          contentContainerStyle={padding ? { padding: paddingSize } : undefined}
+          onLayout={(event) => {
+            viewportHeight.current = event.nativeEvent.layout.height;
+          }}
+          onContentSizeChange={(_width, height) => {
+            contentHeight.current = height;
+          }}
+          onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
+            scrollOffset.current = event.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={16}
+        >
+          {children}
+        </ScrollView>
+      </View>
+    </ScreenScrollContext.Provider>
   );
 };
 

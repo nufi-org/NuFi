@@ -25,6 +25,7 @@ import {
   updateStandaloneAddonPlacement,
 } from "@/src/utils/addonManager";
 import { CUSTOMIZATION_SCREEN_ROUTES } from "@/src/screens/customization/screenRoutes";
+import { getGridDimensions } from "@/src/utils/layoutGrid";
 
 interface CustomizableScreenLayoutProps {
   screenId: CustomizationScreenId;
@@ -52,6 +53,7 @@ const CustomizableScreenLayout = ({
   const isEditing = useCustomizationStore((state) => state.isEditing);
   const draftLayouts = useCustomizationStore((state) => state.draftLayouts);
   const layouts = useCustomizationStore((state) => state.layouts);
+  const gridResolution = useCustomizationStore((state) => state.gridResolution);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isAddPickerOpen, setAddPickerOpen] = useState(false);
   const [isSaving, setSaving] = useState(false);
@@ -132,6 +134,7 @@ const CustomizableScreenLayout = ({
   }, [navigation, screenId, setActiveItemActions, setActiveToolbar]);
 
   const saveEditMode = useCallback(async () => {
+    useCustomizationStore.getState().sanitizeDraftLayouts();
     const state = useCustomizationStore.getState();
     const previousItems = state.layouts[screenId] ?? [];
     const nextItems = state.draftLayouts?.[screenId] ?? previousItems;
@@ -333,6 +336,16 @@ const CustomizableScreenLayout = ({
         (size, index, all) => all.indexOf(size) === index,
       ) ?? [];
     const customActions = selectedWidget?.actions ?? [];
+    const nudgeItem = (rowDelta: number, colDelta: number) => {
+      if (!allowMove) return;
+      store.moveGridItem(
+        screenId,
+        selectedItem.instanceId,
+        Math.max(0, (selectedItem.row ?? 0) + rowDelta),
+        Math.max(0, (selectedItem.col ?? 0) + colDelta),
+        selectedWidget,
+      );
+    };
 
     return (
       <View
@@ -365,16 +378,63 @@ const CustomizableScreenLayout = ({
         </View>
         <View className="flex-row flex-wrap items-center gap-2">
           {allowMove ? (
-            <View
-              testID="customization-drag-selected"
-              accessibilityRole="text"
-              className="flex-row items-center gap-1 rounded-xl bg-emerald-50 px-3 py-2 dark:bg-emerald-950/50"
-            >
-              <Ionicons name="move-outline" size={16} color="#059669" />
-              <Text className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">
-                {t("customization.dragSelectedItem")}
-              </Text>
-            </View>
+            <>
+              <View
+                testID="customization-drag-selected"
+                accessibilityRole="text"
+                className="flex-row items-center gap-1 rounded-xl bg-emerald-50 px-3 py-2 dark:bg-emerald-950/50"
+              >
+                <Ionicons name="move-outline" size={16} color="#059669" />
+                <Text className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+                  {t("customization.dragSelectedItem")}
+                </Text>
+              </View>
+              {(
+                [
+                  {
+                    direction: "up",
+                    icon: "arrow-up",
+                    rowDelta: -1,
+                    colDelta: 0,
+                  },
+                  {
+                    direction: "down",
+                    icon: "arrow-down",
+                    rowDelta: 1,
+                    colDelta: 0,
+                  },
+                  {
+                    direction: "left",
+                    icon: "arrow-back",
+                    rowDelta: 0,
+                    colDelta: isRTL ? 1 : -1,
+                  },
+                  {
+                    direction: "right",
+                    icon: "arrow-forward",
+                    rowDelta: 0,
+                    colDelta: isRTL ? -1 : 1,
+                  },
+                ] as const
+              ).map(({ direction, icon, rowDelta, colDelta }) => (
+                <Pressable
+                  key={direction}
+                  testID={`customization-nudge-${direction}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={t(
+                    `customization.nudge${direction[0].toUpperCase()}${direction.slice(1)}`,
+                  )}
+                  onPress={() => nudgeItem(rowDelta, colDelta)}
+                  className="h-10 w-10 items-center justify-center rounded-xl border border-emerald-600/35 bg-emerald-50 dark:border-emerald-400/30 dark:bg-emerald-950/50"
+                >
+                  <Ionicons
+                    name={icon}
+                    size={18}
+                    color={isRTL ? "#34d399" : "#059669"}
+                  />
+                </Pressable>
+              ))}
+            </>
           ) : null}
           {allowResize && sizes.length > 1
             ? sizes.map((size) => (
@@ -493,6 +553,7 @@ const CustomizableScreenLayout = ({
     <View>
       <GridLayout
         items={items}
+        grid={getGridDimensions(gridResolution)}
         editMode={activeEditMode}
         selectedItemId={selectedItemId}
         onSelectItem={(item) =>

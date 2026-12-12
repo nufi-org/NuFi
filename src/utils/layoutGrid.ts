@@ -7,7 +7,24 @@ import type { LayoutItem, WidgetSize } from "@/src/store/customizationStore";
 export const GRID_COLUMNS = 18;
 export const GRID_ROWS = 32;
 export const GRID_ROW_UNIT_HEIGHT = 24;
-const MAX_GRID_ROW_SPAN = GRID_ROWS;
+export type GridResolution = "standard" | "highPrecision";
+
+export interface GridDimensions {
+  columns: number;
+  rows: number;
+}
+
+export const GRID_RESOLUTIONS: Record<GridResolution, GridDimensions> = {
+  standard: { columns: GRID_COLUMNS, rows: GRID_ROWS },
+  highPrecision: { columns: GRID_COLUMNS * 2, rows: GRID_ROWS * 2 },
+};
+
+export const getGridDimensions = (
+  resolution: GridResolution,
+): GridDimensions => GRID_RESOLUTIONS[resolution];
+
+export const getGridScale = (grid: GridDimensions): number =>
+  grid.columns / GRID_COLUMNS;
 
 export interface GridSpan {
   colSpan: number;
@@ -61,6 +78,54 @@ export const getGridColumnDeltaFromDrag = (
   return Math.round(deltaX / cellWidth) * (isRTL ? -1 : 1);
 };
 
+export interface GridPushPlacement extends GridPosition {
+  instanceId: string;
+}
+
+export const resolveGridDropWithPush = (
+  requestedRow: number,
+  requestedCol: number,
+  span: GridSpan,
+  occupants: (GridOccupant & { instanceId: string })[],
+  movingInstanceId: string,
+  grid: GridDimensions = GRID_RESOLUTIONS.standard,
+): { position: GridPosition; pushedItems: GridPushPlacement[] } => {
+  const position = snapToGridPosition(requestedRow, requestedCol, span, grid);
+  const placed: (GridOccupant & { instanceId: string })[] = [
+    { ...position, ...span, instanceId: movingInstanceId },
+  ];
+  const pushedItems: GridPushPlacement[] = [];
+  const orderedOccupants = occupants
+    .filter((occupant) => occupant.instanceId !== movingInstanceId)
+    .sort(
+      (left, right) =>
+        left.row - right.row ||
+        left.col - right.col ||
+        left.instanceId.localeCompare(right.instanceId),
+    );
+
+  for (const occupant of orderedOccupants) {
+    let row = Math.max(0, occupant.row);
+    let candidate = { ...occupant, row };
+    let overlapping: typeof placed;
+
+    do {
+      overlapping = placed.filter((entry) => gridItemsOverlap(candidate, entry));
+      if (overlapping.length > 0) {
+        row = Math.max(...overlapping.map((entry) => entry.row + entry.rowSpan));
+        candidate = { ...occupant, row };
+      }
+    } while (overlapping.length > 0);
+
+    placed.push(candidate);
+    if (row !== occupant.row) {
+      pushedItems.push({ instanceId: occupant.instanceId, row, col: occupant.col });
+    }
+  }
+
+  return { position, pushedItems };
+};
+
 export const getGridRowDeltaFromDrag = (
   deltaY: number,
   rowHeight: number,
@@ -83,28 +148,33 @@ const clampInteger = (value: unknown, fallback: number, minimum = 0) =>
 export const getWidgetGridSpan = (
   size: WidgetSize,
   sizing?: WidgetSizing,
+  grid: GridDimensions = GRID_RESOLUTIONS.standard,
 ): GridSpan => {
+  const scale = getGridScale(grid);
   const metadataColumns =
     sizing?.columns?.[size];
   const colSpan =
     size === "compact"
-      ? 4
+      ? 4 * scale
       : size === "half"
-        ? 10
-        : GRID_COLUMNS;
+        ? 10 * scale
+        : grid.columns;
   const requestedColumns =
     typeof metadataColumns === "number" && Number.isInteger(metadataColumns)
-      ? metadataColumns
+      ? metadataColumns * scale
       : colSpan;
   const boundedColumnCount = Math.min(
-    GRID_COLUMNS,
+    grid.columns,
     Math.max(1, requestedColumns),
   );
   const rowSpan =
     typeof sizing?.minHeight === "number" && sizing.minHeight > 0
       ? Math.min(
-          MAX_GRID_ROW_SPAN,
-          Math.max(1, Math.ceil(sizing.minHeight / GRID_ROW_UNIT_HEIGHT)),
+          grid.rows,
+          Math.max(
+            1,
+            Math.ceil(sizing.minHeight / (GRID_ROW_UNIT_HEIGHT / scale)),
+          ),
         )
       : 1;
   return {
@@ -116,34 +186,49 @@ export const getWidgetGridSpan = (
 export const getLayoutItemGridSpan = (
   item: Pick<LayoutItem, "size" | "sizing" | "colSpan" | "rowSpan">,
   widget?: CustomizableWidget,
+  grid: GridDimensions = GRID_RESOLUTIONS.standard,
 ): GridSpan => {
   const sizing = widget?.sizing ?? item.sizing;
-  if (sizing) return getWidgetGridSpan(item.size, sizing);
-  const fallback = getWidgetGridSpan(item.size);
+  if (sizing) {
+    const configured = getWidgetGridSpan(item.size, sizing, grid);
+    return {
+      ...configured,
+      rowSpan:
+        typeof item.rowSpan === "number" &&
+        Number.isInteger(item.rowSpan) &&
+        item.rowSpan > 0
+          ? Math.min(grid.rows, item.rowSpan)
+          : configured.rowSpan,
+    };
+  }
+  const fallback = getWidgetGridSpan(item.size, undefined, grid);
   return {
     colSpan:
       typeof item.colSpan === "number" &&
       Number.isInteger(item.colSpan) &&
       item.colSpan > 0 &&
-      item.colSpan <= GRID_COLUMNS
+      item.colSpan <= grid.columns
         ? item.colSpan
         : fallback.colSpan,
     rowSpan:
       typeof item.rowSpan === "number" &&
       Number.isInteger(item.rowSpan) &&
       item.rowSpan > 0
-        ? Math.min(MAX_GRID_ROW_SPAN, item.rowSpan)
+        ? Math.min(grid.rows, item.rowSpan)
         : fallback.rowSpan,
   };
 };
 
-export const isGridSpanValid = (span: GridSpan): boolean =>
+export const isGridSpanValid = (
+  span: GridSpan,
+  grid: GridDimensions = GRID_RESOLUTIONS.standard,
+): boolean =>
   Number.isInteger(span.colSpan) &&
   span.colSpan >= 1 &&
-  span.colSpan <= GRID_COLUMNS &&
+  span.colSpan <= grid.columns &&
   Number.isInteger(span.rowSpan) &&
   span.rowSpan >= 1 &&
-  span.rowSpan <= MAX_GRID_ROW_SPAN;
+  span.rowSpan <= grid.rows;
 
 export const gridItemsOverlap = (
   first: GridCell,
@@ -175,13 +260,14 @@ export const areGridItemsAdjacent = (
 export const isGridPositionValid = (
   position: GridPosition,
   span: GridSpan,
+  grid: GridDimensions = GRID_RESOLUTIONS.standard,
 ): boolean =>
   Number.isInteger(position.row) &&
   Number.isInteger(position.col) &&
-  isGridSpanValid(span) &&
+  isGridSpanValid(span, grid) &&
   position.row >= 0 &&
   position.col >= 0 &&
-  position.col + span.colSpan <= GRID_COLUMNS;
+  position.col + span.colSpan <= grid.columns;
 
 export const hasGridCollision = (
   candidate: GridCell,
@@ -198,15 +284,16 @@ export const hasGridCollision = (
 export const findFirstAvailableGridSlot = (
   span: GridSpan,
   occupied: GridCell[],
+  grid: GridDimensions = GRID_RESOLUTIONS.standard,
 ): GridPosition => {
-  if (!isGridSpanValid(span)) {
+  if (!isGridSpanValid(span, grid)) {
     throw new RangeError("Grid span must fit within the configured grid.");
   }
   for (let row = 0; ; row += 1) {
-    for (let col = 0; col < GRID_COLUMNS; col += 1) {
+    for (let col = 0; col < grid.columns; col += 1) {
       const candidate = { row, col, ...span };
       if (
-        isGridPositionValid(candidate, span) &&
+        isGridPositionValid(candidate, span, grid) &&
         !occupied.some((item) => gridItemsOverlap(candidate, item))
       ) {
         return { row, col };
@@ -219,12 +306,13 @@ export const snapToGridPosition = (
   row: number,
   col: number,
   span: GridSpan,
+  grid: GridDimensions = GRID_RESOLUTIONS.standard,
 ): GridPosition => {
-  if (!isGridSpanValid(span)) {
+  if (!isGridSpanValid(span, grid)) {
     throw new RangeError("Grid span must fit within the configured grid.");
   }
   const snappedRow = Math.max(0, Math.round(row));
-  const maxCol = Math.max(0, GRID_COLUMNS - span.colSpan);
+  const maxCol = Math.max(0, grid.columns - span.colSpan);
   return {
     row: snappedRow,
     col: Math.max(0, Math.min(maxCol, Math.round(col))),
@@ -236,8 +324,9 @@ export const resolveNearestGridSlot = (
   requestedCol: number,
   span: GridSpan,
   occupied: GridCell[],
+  grid: GridDimensions = GRID_RESOLUTIONS.standard,
 ): GridPosition => {
-  const target = snapToGridPosition(requestedRow, requestedCol, span);
+  const target = snapToGridPosition(requestedRow, requestedCol, span, grid);
   const directCandidate: GridCell = { ...target, ...span };
   if (!occupied.some((entry) => gridItemsOverlap(directCandidate, entry))) {
     return target;
@@ -248,11 +337,11 @@ export const resolveNearestGridSlot = (
     0,
   );
   const maxSearchRow = Math.max(
-    GRID_ROWS,
+    grid.rows,
     target.row + span.rowSpan + 4,
     maxOccupiedBottom + 1,
   );
-  const maxCol = Math.max(0, GRID_COLUMNS - span.colSpan);
+  const maxCol = Math.max(0, grid.columns - span.colSpan);
 
   let best: GridPosition | null = null;
   let bestScore:
@@ -291,25 +380,78 @@ export const resolveNearestGridSlot = (
     }
   }
 
-  return best ?? findFirstAvailableGridSlot(span, occupied);
+  return best ?? findFirstAvailableGridSlot(span, occupied, grid);
+};
+
+export const sanitizeLayout = (
+  items: LayoutItem[],
+  widgets: Map<string, CustomizableWidget>,
+  grid: GridDimensions = GRID_RESOLUTIONS.standard,
+): LayoutItem[] => {
+  const placements = new Map<string, GridCell>();
+  const occupied: GridCell[] = [];
+  const sortedItems = [...items].sort(
+    (left, right) =>
+      (left.row ?? 0) - (right.row ?? 0) ||
+      (left.col ?? 0) - (right.col ?? 0) ||
+      left.order - right.order,
+  );
+
+  for (const item of sortedItems) {
+    const span = getLayoutItemGridSpan(item, widgets.get(item.widgetId), grid);
+    const col = Math.min(
+      grid.columns - span.colSpan,
+      Math.max(0, clampInteger(item.col, 0)),
+    );
+    const requestedRow = clampInteger(item.row, 0);
+    let row = requestedRow;
+    let candidate = { row, col, ...span };
+
+    if (item.visible) {
+      let overlaps = occupied.filter((entry) => gridItemsOverlap(candidate, entry));
+      while (overlaps.length > 0) {
+        row = Math.max(...overlaps.map((entry) => entry.row + entry.rowSpan));
+        candidate = { row, col, ...span };
+        overlaps = occupied.filter((entry) => gridItemsOverlap(candidate, entry));
+      }
+      occupied.push(candidate);
+    }
+
+    placements.set(item.instanceId, candidate);
+  }
+
+  return items.map((item, order) => ({
+    ...item,
+    order,
+    row: placements.get(item.instanceId)?.row ?? 0,
+    col: placements.get(item.instanceId)?.col ?? 0,
+    colSpan: placements.get(item.instanceId)?.colSpan ?? 1,
+    rowSpan: placements.get(item.instanceId)?.rowSpan ?? 1,
+  }));
 };
 
 export const normalizeGridLayout = (
   items: LayoutItem[],
   widgets: Map<string, CustomizableWidget>,
+  grid: GridDimensions = GRID_RESOLUTIONS.standard,
 ): LayoutItem[] => {
   const occupied: (GridCell & { instanceId: string })[] = [];
 
   return items.map((item, order) => {
     const widget = widgets.get(item.widgetId);
-    const span = getLayoutItemGridSpan(item, widget);
+    const span = getLayoutItemGridSpan(item, widget, grid);
     const requestedRow = clampInteger(item.row, 0);
     const requestedCol = clampInteger(item.col, 0);
-    const requested = snapToGridPosition(requestedRow, requestedCol, span);
+    const requested = snapToGridPosition(
+      requestedRow,
+      requestedCol,
+      span,
+      grid,
+    );
     let resolved = requested;
 
     if (
-      !isGridPositionValid(requested, span) ||
+      !isGridPositionValid(requested, span, grid) ||
       (item.visible &&
         occupied.some((entry) =>
           gridItemsOverlap({ ...requested, ...span }, entry),
@@ -318,6 +460,7 @@ export const normalizeGridLayout = (
       resolved = findFirstAvailableGridSlot(
         span,
         occupied,
+        grid,
       );
     }
 

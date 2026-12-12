@@ -15,6 +15,7 @@ import {
 import en from "@/src/i18n/locales/en";
 
 let mockSearchParams: { customize?: string } = { customize: "1" };
+let mockDirection: "ltr" | "rtl" = "ltr";
 const mockRerenders = new Set<() => void>();
 const mockRouterReplace = jest.fn((href: unknown) => {
   if (typeof href === "string" && !href.includes("customize=1")) {
@@ -88,7 +89,7 @@ jest.mock("react-i18next", () => {
         return options?.defaultValue ?? key;
       },
       i18n: {
-        dir: () => "ltr",
+        dir: () => mockDirection,
         t: (key: string, options?: { defaultValue?: string }) =>
           options?.defaultValue ?? key,
       },
@@ -247,7 +248,11 @@ const TestHarness = ({
     };
   }, []);
 
-  const layouts = useCustomizationStore((state) => state.layouts.home);
+  const layouts = useCustomizationStore((state) =>
+    state.isEditing && state.draftLayouts
+      ? state.draftLayouts.home
+      : state.layouts.home,
+  );
 
   return (
     <NavigationContext.Provider value={nav}>
@@ -287,6 +292,7 @@ describe("CustomizableScreenLayout Back exit & bottom bar restoration", () => {
     jest.clearAllMocks();
     mockRerenders.clear();
     mockSearchParams = { customize: "1" };
+    mockDirection = "ltr";
     await act(async () => {
       useCustomizationStore.setState((state) => ({
         ...state,
@@ -370,6 +376,114 @@ describe("CustomizableScreenLayout Back exit & bottom bar restoration", () => {
 
     await pressButton(renderer, "customization-deselect-item");
     expect(hasTestId(renderer, "customization-item-action-bar")).toBe(false);
+  });
+
+  it("nudges the selected item by one grid cell from the action bar", async () => {
+    const nudgeWidget: CustomizableWidget = {
+      ...homeWidgets[0],
+      id: "nudge.test",
+      titleKey: "nudge.test",
+      source: "addon",
+      defaultSize: "compact",
+      supportedSizes: ["compact"],
+      sizing: {
+        defaultSize: "compact",
+        supportedSizes: ["compact"],
+        resizable: false,
+      },
+      locked: false,
+      capabilities: [],
+      allowMultipleInstances: true,
+    };
+    const added = useCustomizationStore.getState().addItem("home", nudgeWidget);
+    expect(added.status).toBe("added");
+    if (added.status !== "added") return;
+
+    const mockNav = createMockNav();
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <TestHarness nav={mockNav.leafNav} widgets={[...homeWidgets, nudgeWidget]} />,
+      );
+      activeRenderer = renderer;
+    });
+
+    const selectButton = renderer.root.findByProps({
+      testID: `mock-select-${added.item.instanceId}`,
+    });
+    await act(async () => selectButton.props.onPress());
+    const before = useCustomizationStore
+      .getState()
+      .draftLayouts?.home.find((item) => item.instanceId === added.item.instanceId)!;
+
+    await pressButton(renderer, "customization-nudge-right");
+
+    const after = useCustomizationStore
+      .getState()
+      .draftLayouts?.home.find((item) => item.instanceId === added.item.instanceId)!;
+    expect(after.col).toBe((before.col ?? 0) + 1);
+    expect(after.row).toBe(before.row);
+
+    await pressButton(renderer, "customization-nudge-up");
+    expect(
+      useCustomizationStore
+        .getState()
+        .draftLayouts?.home.find(
+          (item) => item.instanceId === added.item.instanceId,
+        )?.row,
+    ).toBe((before.row ?? 0) - 1);
+    await pressButton(renderer, "customization-nudge-down");
+    await pressButton(renderer, "customization-nudge-left");
+    const restored = useCustomizationStore
+      .getState()
+      .draftLayouts?.home.find((item) => item.instanceId === added.item.instanceId)!;
+    expect(restored.row).toBe(before.row);
+    expect(restored.col).toBe(before.col);
+  });
+
+  it("maps a left nudge to the leading grid column in RTL", async () => {
+    mockDirection = "rtl";
+    const nudgeWidget: CustomizableWidget = {
+      ...homeWidgets[0],
+      id: "nudge.rtl",
+      titleKey: "nudge.rtl",
+      source: "addon",
+      defaultSize: "compact",
+      supportedSizes: ["compact"],
+      sizing: {
+        defaultSize: "compact",
+        supportedSizes: ["compact"],
+        resizable: false,
+      },
+      locked: false,
+      capabilities: [],
+      allowMultipleInstances: true,
+    };
+    const added = useCustomizationStore.getState().addItem("home", nudgeWidget);
+    expect(added.status).toBe("added");
+    if (added.status !== "added") return;
+    const mockNav = createMockNav();
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <TestHarness nav={mockNav.leafNav} widgets={[...homeWidgets, nudgeWidget]} />,
+      );
+      activeRenderer = renderer;
+    });
+
+    await act(async () => {
+      renderer.root
+        .findByProps({ testID: `mock-select-${added.item.instanceId}` })
+        .props.onPress();
+    });
+    const before = useCustomizationStore
+      .getState()
+      .draftLayouts?.home.find((item) => item.instanceId === added.item.instanceId)!;
+    await pressButton(renderer, "customization-nudge-left");
+    const after = useCustomizationStore
+      .getState()
+      .draftLayouts?.home.find((item) => item.instanceId === added.item.instanceId)!;
+    expect(after.col).toBe((before.col ?? 0) + 1);
   });
 
   it("prompts on Back with unsaved changes and supports Keep editing, Discard & Exit, and Save & Exit", async () => {
