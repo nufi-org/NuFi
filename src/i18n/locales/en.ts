@@ -235,6 +235,10 @@ const en = {
     dragItem: "Drag",
     resize: "Resize",
     hideSymbol: "×",
+    selectItem: "Select {{item}}",
+    deselectItem: "Deselect item",
+    itemActionsTitle: "Actions for {{item}}",
+    dragSelectedItem: "Drag selected item to move",
     size: "Size",
     sizes: {
       compact: "Compact",

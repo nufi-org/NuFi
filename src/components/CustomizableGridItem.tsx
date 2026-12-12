@@ -5,42 +5,33 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   View,
   type GestureResponderEvent,
   type PanResponderGestureState,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { LayoutItem, WidgetSize } from "@/src/store/customizationStore";
+import type { LayoutItem } from "@/src/store/customizationStore";
 import {
   GRID_COLUMNS,
   getGridColumnDeltaFromDrag,
   getGridColumnOffset,
-  getGridControlEdge,
   getGridRowDeltaFromDrag,
 } from "@/src/utils/layoutGrid";
 
 interface CustomizableGridItemProps {
   item: LayoutItem;
   editMode: boolean;
+  selected: boolean;
+  onSelect: () => void;
   isRTL: boolean;
   cellWidth: number;
   rowHeight: number;
-  supportedSizes: WidgetSize[];
   canMove: boolean;
-  canHide: boolean;
   style: StyleProp<ViewStyle>;
   children: ReactNode;
-  actions?: ReactNode;
   resolveTarget?: (
     item: LayoutItem,
     row: number,
@@ -49,8 +40,6 @@ interface CustomizableGridItemProps {
   onDragPreview?: (item: LayoutItem, row: number, col: number) => void;
   onDragEnd?: (item: LayoutItem) => void;
   onMove?: (item: LayoutItem, row: number, col: number) => boolean;
-  onHide?: (item: LayoutItem) => void;
-  onResize?: (item: LayoutItem, size: WidgetSize) => boolean | void;
 }
 
 const animateToOrigin = (value: Animated.ValueXY) =>
@@ -61,29 +50,21 @@ const animateToOrigin = (value: Animated.ValueXY) =>
     useNativeDriver: Platform.OS !== "web",
   }).start();
 
-const controlEdgeClasses = {
-  left: "left-1.5",
-  right: "right-1.5",
-};
-
 const CustomizableGridItem = ({
   item,
   editMode,
+  selected,
+  onSelect,
   isRTL,
   cellWidth,
   rowHeight,
-  supportedSizes,
   canMove,
-  canHide,
   style,
   children,
-  actions,
   resolveTarget,
   onDragPreview,
   onDragEnd,
   onMove,
-  onHide,
-  onResize,
 }: CustomizableGridItemProps) => {
   const { t } = useTranslation();
   const [dragOffset] = useState(() => new Animated.ValueXY());
@@ -92,7 +73,6 @@ const CustomizableGridItem = ({
     row: item.row ?? 0,
     col: item.col ?? 0,
   });
-  const [resizeMenuOpen, setResizeMenuOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
   useLayoutEffect(() => {
@@ -146,16 +126,16 @@ const CustomizableGridItem = ({
     dragDelta.current = { x: 0, y: 0 };
     dragOffset.setValue({ x: 0, y: 0 });
     setIsDragging(true);
-    setResizeMenuOpen(false);
     onDragPreview?.(item, item.row ?? 0, item.col ?? 0);
   }, [dragOffset, item, onDragPreview]);
 
   const handleShouldMove = useCallback(
     (_event: GestureResponderEvent, gesture: PanResponderGestureState) =>
       editMode &&
+      selected &&
       canMove &&
       (Math.abs(gesture.dx) > 3 || Math.abs(gesture.dy) > 3),
-    [canMove, editMode],
+    [canMove, editMode, selected],
   );
 
   const handleMove = useCallback(
@@ -218,7 +198,7 @@ const CustomizableGridItem = ({
       // PanResponder stores these handlers for gesture events; it does not invoke them during render.
       // eslint-disable-next-line react-hooks/refs
       PanResponder.create({
-        onStartShouldSetPanResponder: () => editMode && canMove,
+        onStartShouldSetPanResponder: () => false,
         onPanResponderGrant: handleGrant,
         onMoveShouldSetPanResponder: handleShouldMove,
         onPanResponderTerminationRequest: () => false,
@@ -226,32 +206,17 @@ const CustomizableGridItem = ({
         onPanResponderRelease: handleRelease,
         onPanResponderTerminate: resetDrag,
       }),
-    [
-      canMove,
-      editMode,
-      handleGrant,
-      handleMove,
-      handleRelease,
-      handleShouldMove,
-      resetDrag,
-    ],
+    [handleGrant, handleMove, handleRelease, handleShouldMove, resetDrag],
   );
 
   if (!editMode) {
     return <View style={style}>{children}</View>;
   }
 
-  const resizeOptions = supportedSizes.filter(
-    (size, index) => supportedSizes.indexOf(size) === index,
-  );
-  const leadingControlEdge =
-    controlEdgeClasses[getGridControlEdge(isRTL, "leading")];
-  const trailingControlEdge =
-    controlEdgeClasses[getGridControlEdge(isRTL, "trailing")];
-
   return (
     <Animated.View
       testID={`grid-item-${item.instanceId}`}
+      {...dragResponder.panHandlers}
       style={[
         style,
         { transform: dragOffset.getTranslateTransform() },
@@ -261,99 +226,30 @@ const CustomizableGridItem = ({
     >
       <View
         pointerEvents="none"
-        className="flex-1 overflow-hidden p-1.5 pt-9 pb-10 opacity-90"
+        className="flex-1 overflow-hidden p-1.5 opacity-90"
       >
         {children}
       </View>
 
-      <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-        {canMove ? (
-          <View
-            testID={`customization-drag-handle-${item.instanceId}`}
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel={t("customization.dragItem")}
-            {...dragResponder.panHandlers}
-            style={
-              Platform.OS === "web" ? { cursor: "pointer" } : undefined
-            }
-            className={`absolute ${leadingControlEdge} top-1.5 rounded-md bg-emerald-700 px-2.5 py-1 shadow-sm`}
-          >
-            <Text selectable={false} className="text-xs font-semibold text-white">
-              {t("customization.dragItem")}
-            </Text>
-          </View>
-        ) : null}
-
-        <Pressable
-          testID={`customization-hide-button-${item.instanceId}`}
-          accessibilityRole="button"
-          accessibilityLabel={t("customization.hide")}
-          disabled={!canHide}
-          onPress={() => onHide?.(item)}
-          className={`absolute ${trailingControlEdge} top-1.5 h-7 w-7 items-center justify-center rounded-full ${
-            canHide ? "bg-red-600" : "bg-gray-400"
-          }`}
-        >
-          <Text className="text-base font-bold text-white">
-            {t("customization.hideSymbol")}
-          </Text>
-        </Pressable>
-
-        {actions ? (
-          <View
-            pointerEvents="box-none"
-            className={`absolute ${leadingControlEdge} bottom-1.5 max-w-[78%] flex-row flex-wrap items-center gap-1`}
-          >
-            {actions}
-          </View>
-        ) : null}
-
-        {resizeOptions.length > 1 ? (
-          <>
-            <Pressable
-              testID={`customization-resize-button-${item.instanceId}`}
-              accessibilityRole="button"
-              accessibilityLabel={t("customization.resize")}
-              onPress={() => setResizeMenuOpen((open) => !open)}
-              className={`absolute ${trailingControlEdge} bottom-1.5 rounded-md bg-emerald-700 px-2 py-1`}
-            >
-              <Text className="text-xs font-semibold text-white">
-                {t("customization.resize")}
-              </Text>
-            </Pressable>
-            {resizeMenuOpen ? (
-              <View
-                className={`absolute ${trailingControlEdge} bottom-10 z-30 gap-1 rounded-lg bg-white p-2 shadow-lg dark:bg-zinc-900`}
-              >
-                {resizeOptions.map((size) => (
-                  <Pressable
-                    key={size}
-                    accessibilityRole="button"
-                    disabled={size === item.size}
-                    onPress={() => {
-                      setResizeMenuOpen(false);
-                      onResize?.(item, size);
-                    }}
-                    className="rounded-md border border-gray-300 px-3 py-1.5 dark:border-zinc-600"
-                  >
-                    <Text className="text-xs text-black dark:text-white">
-                      {t(`customization.sizes.${size}`)}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            ) : null}
-          </>
-        ) : null}
-      </View>
+      <Pressable
+        testID={`customization-select-item-${item.instanceId}`}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        accessibilityLabel={t("customization.selectItem", {
+          item: item.widgetId,
+        })}
+        onPress={onSelect}
+        style={StyleSheet.absoluteFill}
+      />
 
       <View
         pointerEvents="none"
         className={`absolute inset-0 border-2 ${
           isDragging
             ? "border-emerald-400 bg-emerald-500/15"
-            : "border-emerald-500/80 bg-emerald-500/5"
+            : selected
+              ? "border-emerald-500 bg-emerald-500/15"
+              : "border-emerald-500/40 bg-emerald-500/5"
         }`}
       />
     </Animated.View>

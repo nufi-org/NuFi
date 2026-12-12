@@ -24,10 +24,12 @@ export interface EditToolbarConfig {
 
 interface CustomizationToolbarContextValue {
   activeToolbar: EditToolbarConfig | null;
+  activeItemActions: { screenId: string; content: ReactNode } | null;
   setActiveToolbar: (
     screenId: string,
     config: EditToolbarConfig | null,
   ) => void;
+  setActiveItemActions: (screenId: string, content: ReactNode | null) => void;
 }
 
 type SetActiveToolbarFn = (
@@ -39,6 +41,12 @@ const CustomizationToolbarContext =
   createContext<CustomizationToolbarContextValue | null>(null);
 const CustomizationToolbarSetterContext =
   createContext<SetActiveToolbarFn | null>(null);
+type SetActiveItemActionsFn = (
+  screenId: string,
+  content: ReactNode | null,
+) => void;
+const CustomizationItemActionsSetterContext =
+  createContext<SetActiveItemActionsFn | null>(null);
 
 const isSameToolbarConfig = (
   a: EditToolbarConfig | null,
@@ -46,14 +54,14 @@ const isSameToolbarConfig = (
 ) =>
   Boolean(
     a &&
-      a.screenId === b.screenId &&
-      a.hasUnsavedChanges === b.hasUnsavedChanges &&
-      a.isSaving === b.isSaving &&
-      a.onBack === b.onBack &&
-      a.onSave === b.onSave &&
-      a.onCancel === b.onCancel &&
-      a.onReset === b.onReset &&
-      a.onOpenAdd === b.onOpenAdd,
+    a.screenId === b.screenId &&
+    a.hasUnsavedChanges === b.hasUnsavedChanges &&
+    a.isSaving === b.isSaving &&
+    a.onBack === b.onBack &&
+    a.onSave === b.onSave &&
+    a.onCancel === b.onCancel &&
+    a.onReset === b.onReset &&
+    a.onOpenAdd === b.onOpenAdd,
   );
 
 export const CustomizationToolbarProvider = ({
@@ -64,6 +72,10 @@ export const CustomizationToolbarProvider = ({
   const [activeToolbar, setToolbarState] = useState<EditToolbarConfig | null>(
     null,
   );
+  const [activeItemActions, setItemActionsState] = useState<{
+    screenId: string;
+    content: ReactNode;
+  } | null>(null);
 
   const setActiveToolbar = useCallback<SetActiveToolbarFn>(
     (screenId, config) => {
@@ -77,17 +89,40 @@ export const CustomizationToolbarProvider = ({
     [],
   );
 
+  const setActiveItemActions = useCallback<SetActiveItemActionsFn>(
+    (screenId, content) => {
+      setItemActionsState((current) => {
+        if (content === null) {
+          return current?.screenId === screenId ? null : current;
+        }
+        return current?.screenId === screenId && current.content === content
+          ? current
+          : { screenId, content };
+      });
+    },
+    [],
+  );
+
   const value = useMemo(
-    () => ({ activeToolbar, setActiveToolbar }),
-    [activeToolbar, setActiveToolbar],
+    () => ({
+      activeToolbar,
+      activeItemActions,
+      setActiveToolbar,
+      setActiveItemActions,
+    }),
+    [activeItemActions, activeToolbar, setActiveItemActions, setActiveToolbar],
   );
 
   return (
-    <CustomizationToolbarSetterContext.Provider value={setActiveToolbar}>
-      <CustomizationToolbarContext.Provider value={value}>
-        {children}
-      </CustomizationToolbarContext.Provider>
-    </CustomizationToolbarSetterContext.Provider>
+    <CustomizationItemActionsSetterContext.Provider
+      value={setActiveItemActions}
+    >
+      <CustomizationToolbarSetterContext.Provider value={setActiveToolbar}>
+        <CustomizationToolbarContext.Provider value={value}>
+          {children}
+        </CustomizationToolbarContext.Provider>
+      </CustomizationToolbarSetterContext.Provider>
+    </CustomizationItemActionsSetterContext.Provider>
   );
 };
 
@@ -96,6 +131,9 @@ export const useCustomizationToolbarContext = () =>
 
 export const useSetCustomizationToolbar = () =>
   useContext(CustomizationToolbarSetterContext);
+
+export const useSetCustomizationItemActions = () =>
+  useContext(CustomizationItemActionsSetterContext);
 
 export const EditModeToolbar = ({
   screenId,
@@ -240,10 +278,7 @@ export const EditModeToolbar = ({
           className="min-w-[72px] flex-1 flex-row items-center justify-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 dark:bg-emerald-500"
         >
           <Ionicons name="checkmark-circle-outline" size={16} color="#ffffff" />
-          <Text
-            numberOfLines={1}
-            className="text-xs font-bold text-white"
-          >
+          <Text numberOfLines={1} className="text-xs font-bold text-white">
             {isSaving
               ? t("customization.saving")
               : t("customization.toolbarSave")}
@@ -257,7 +292,16 @@ export const EditModeToolbar = ({
 export const CustomizationToolbarSlot = () => {
   const context = useCustomizationToolbarContext();
   if (!context?.activeToolbar) return null;
-  return <EditModeToolbar {...context.activeToolbar} />;
+  const actions =
+    context.activeItemActions?.screenId === context.activeToolbar.screenId
+      ? context.activeItemActions.content
+      : null;
+  return (
+    <>
+      {actions}
+      <EditModeToolbar {...context.activeToolbar} />
+    </>
+  );
 };
 
 const styles = StyleSheet.create({
