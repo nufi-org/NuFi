@@ -163,6 +163,11 @@ const AiRecommendation = () => {
               width: boxSize,
               height: boxSize,
             }}
+            webStyle={{
+              position: "absolute",
+              width: boxSize,
+              height: boxSize,
+            }}
           />
           {arr.slice(0, MAX_ROTATING_IMAGES).map((item, index) => (
             <RotatingImage

@@ -98,6 +98,7 @@ const FoodsScreen = () => {
                 autoPlay
                 loop
                 style={{ width: 300, height: 300 }}
+                webStyle={{ width: 300, height: 300 }}
               />
               <Text className="text-lg font-semibold text-gray-500 dark:text-gray-400">
                 {isError

@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -28,6 +29,16 @@ const MIME_TYPES = {
   ".woff2": "font/woff2",
 };
 
+const ensureWebBundleBuilt = () => {
+  const indexFile = path.join(DIST_DIR, "index.html");
+  if (fs.existsSync(indexFile)) return;
+  console.log("Expo web bundle not found in dist/. Running npm run build...");
+  execSync("npx expo export --platform web", {
+    cwd: ROOT_DIR,
+    stdio: "inherit",
+  });
+};
+
 const resolveDistFile = (pathname) => {
   let decoded;
   try {
@@ -37,17 +48,20 @@ const resolveDistFile = (pathname) => {
   }
 
   const normalized = decoded.replace(/^\/+/, "");
+  const hasExtension = Boolean(path.extname(normalized));
+  const isAssetPath =
+    normalized.startsWith("_expo/") || normalized.startsWith("assets/");
   const candidates = [];
 
   if (!normalized) {
     candidates.push("index.html");
   } else {
     candidates.push(normalized);
-    if (!path.extname(normalized)) {
+    if (!hasExtension && !isAssetPath) {
       candidates.push(`${normalized}.html`);
       candidates.push(path.join(normalized, "index.html"));
+      candidates.push("index.html");
     }
-    candidates.push("index.html");
   }
 
   for (const rel of candidates) {
@@ -63,20 +77,25 @@ const resolveDistFile = (pathname) => {
   return null;
 };
 
+ensureWebBundleBuilt();
+
 const server = http.createServer((req, res) => {
   const reqUrl = new URL(req.url || "/", `http://${HOST}:${PORT}`);
   const filePath = resolveDistFile(reqUrl.pathname);
 
   if (!filePath) {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end("Expo web bundle not built yet. Run npm run build first.");
+    res.end("Not found");
     return;
   }
 
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || "application/octet-stream";
 
-  res.writeHead(200, { "Content-Type": contentType });
+  res.writeHead(200, {
+    "Content-Type": contentType,
+    ...(ext === ".html" ? { "Cache-Control": "no-cache" } : {}),
+  });
   fs.createReadStream(filePath).pipe(res);
 });
 

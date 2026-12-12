@@ -1,7 +1,6 @@
 import {
   getUnifiedWidgetRegistry,
   type CustomizableWidget,
-  type WidgetSize,
 } from "@/src/screens/customization/builtInRegistry";
 import {
   removeStandaloneAddonFromScreen,
@@ -15,7 +14,14 @@ import {
 } from "@react-navigation/native";
 import type { NavigationAction } from "@react-navigation/routers";
 import { useTranslation } from "react-i18next";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Alert, Modal, Pressable, Text, View } from "react-native";
 import type { ReactNode } from "react";
 import {
@@ -25,6 +31,7 @@ import {
   canRemoveWidget,
   canResizeWidget,
   type LayoutItem,
+  type WidgetSize,
 } from "@/src/store/customizationStore";
 import GridLayout from "@/src/components/GridLayout";
 
@@ -295,7 +302,7 @@ const CustomizableScreenLayout = ({
     );
   }
 
-  const visibleItems = displayedItems.filter((item) => item.visible);
+  const visibleItems = displayedItems.filter((item: LayoutItem) => item.visible);
 
   return (
     <View className="gap-3">
@@ -379,7 +386,7 @@ const CustomizableScreenLayout = ({
         }}
         renderActions={(item) => {
           const index = displayedItems.findIndex(
-            (entry) => entry.instanceId === item.instanceId,
+            (entry: LayoutItem) => entry.instanceId === item.instanceId,
           );
           const widget = resolvedWidgets.find(
             (w) => w.id === item.widgetId,

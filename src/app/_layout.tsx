@@ -6,6 +6,7 @@ import "../../global.css";
 import { DarkTheme, LightTheme } from "../constants/Colors";
 import { QueryProvider } from "../query/QueryProvider";
 import SecureUserVaultGate from "../components/SecureUserVaultGate";
+import WebAlertProvider from "../components/WebAlertProvider";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect } from "react";
 import { LanguageProvider } from "../i18n/LanguageProvider";
@@ -125,7 +126,9 @@ const InitialLayout = () => {
   return (
     <LanguageProvider>
       <QueryProvider>
-        <SecureUserVaultGate>{appContent}</SecureUserVaultGate>
+        <WebAlertProvider>
+          <SecureUserVaultGate>{appContent}</SecureUserVaultGate>
+        </WebAlertProvider>
       </QueryProvider>
     </LanguageProvider>
   );
