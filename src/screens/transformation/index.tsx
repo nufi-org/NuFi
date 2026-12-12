@@ -1,8 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { clamp } from "lodash";
 import { useColorScheme } from "nativewind";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
   FlatList,
   Pressable,
@@ -54,18 +54,20 @@ const TransformationScreen = () => {
   const removeItem = useCustomizationStore((state) => state.removeItem);
   const [widgets, setWidgets] = useState<CustomizableWidget[]>([]);
 
-  useEffect(() => {
-    let active = true;
-    void getUnifiedWidgetRegistry("transformation").then(
-      (loaded) => {
-        if (active) setWidgets(loaded);
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void getUnifiedWidgetRegistry("transformation").then(
+        (loaded) => {
+          if (active) setWidgets(loaded);
+        },
+        () => undefined,
+      );
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   const data = [null, ...DUMMY_TRANSFORMATION_DATA, null];
 
@@ -146,7 +148,7 @@ const TransformationScreen = () => {
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-white dark:bg-black">
-      <ScreenView scrollable={false}>
+      <ScreenView scrollable={customize === "1"}>
         <View className="flex-row items-center justify-end px-4 pb-1 pt-2">
           <Pressable
             className="flex-row items-center gap-2 p-1"

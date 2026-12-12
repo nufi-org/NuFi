@@ -1,12 +1,16 @@
 import {
   GRID_COLUMNS,
+  GRID_ROWS,
+  areGridItemsAdjacent,
   findFirstAvailableGridSlot,
   getGridColumnDeltaFromDrag,
   getGridControlEdge,
   getGridColumnOffset,
+  getGridRowDeltaFromDrag,
   getWidgetGridSpan,
   isGridPositionValid,
   gridItemsOverlap,
+  resolveNearestGridSlot,
   snapToGridPosition,
 } from "./layoutGrid";
 
@@ -22,21 +26,25 @@ describe("layout grid", () => {
     expect(getGridColumnDeltaFromDrag(85, 40, true)).toBe(-2);
     expect(getGridColumnDeltaFromDrag(-85, 40, true)).toBe(2);
     expect(getGridColumnDeltaFromDrag(10, 0)).toBe(0);
+    expect(getGridRowDeltaFromDrag(96, 48)).toBe(2);
+    expect(getGridRowDeltaFromDrag(-50, 48)).toBe(-1);
+    expect(getGridRowDeltaFromDrag(20, 0)).toBe(0);
   });
 
-  it("uses a 9-column grid and maps project sizes to spans", () => {
-    expect(GRID_COLUMNS).toBe(9);
-    expect(getWidgetGridSpan("compact").colSpan).toBe(2);
-    expect(getWidgetGridSpan("half").colSpan).toBe(5);
-    expect(getWidgetGridSpan("full").colSpan).toBe(9);
+  it("uses an 18x32 coordinate grid and maps project sizes to spans", () => {
+    expect(GRID_COLUMNS).toBe(18);
+    expect(GRID_ROWS).toBe(32);
+    expect(getWidgetGridSpan("compact").colSpan).toBe(4);
+    expect(getWidgetGridSpan("half").colSpan).toBe(10);
+    expect(getWidgetGridSpan("full").colSpan).toBe(18);
     expect(
       getWidgetGridSpan("half", {
         defaultSize: "half",
         supportedSizes: ["half"],
         resizable: false,
-        columns: { half: 7 },
+        columns: { half: 14 },
       }).colSpan,
-    ).toBe(7);
+    ).toBe(14);
     expect(
       getWidgetGridSpan("full", {
         defaultSize: "full",
@@ -44,31 +52,38 @@ describe("layout grid", () => {
         resizable: false,
         minHeight: 10_000,
       }).rowSpan,
-    ).toBe(16);
+    ).toBe(32);
   });
 
-  it("detects overlap and prevents out-of-grid positions", () => {
+  it("detects overlap, allows border-touching adjacency, and prevents out-of-grid positions", () => {
+    const leftBlock = { row: 0, col: 0, colSpan: 6, rowSpan: 4 };
+    const rightAdjacent = { row: 0, col: 6, colSpan: 6, rowSpan: 4 };
+    const bottomAdjacent = { row: 4, col: 0, colSpan: 6, rowSpan: 4 };
+    const overlapping = { row: 0, col: 4, colSpan: 4, rowSpan: 2 };
+
+    expect(gridItemsOverlap(leftBlock, rightAdjacent)).toBe(false);
+    expect(gridItemsOverlap(leftBlock, bottomAdjacent)).toBe(false);
+    expect(areGridItemsAdjacent(leftBlock, rightAdjacent)).toBe(true);
+    expect(areGridItemsAdjacent(leftBlock, bottomAdjacent)).toBe(true);
+
+    expect(gridItemsOverlap(leftBlock, overlapping)).toBe(true);
+    expect(areGridItemsAdjacent(leftBlock, overlapping)).toBe(false);
+
     expect(
-      gridItemsOverlap(
-        { row: 0, col: 0, colSpan: 2, rowSpan: 1 },
-        { row: 0, col: 1, colSpan: 2, rowSpan: 1 },
-      ),
-    ).toBe(true);
+      snapToGridPosition(2, 99, { colSpan: 4, rowSpan: 1 }),
+    ).toEqual({ row: 2, col: 14 });
     expect(
-      snapToGridPosition(2, 99, { colSpan: 2, rowSpan: 1 }),
-    ).toEqual({ row: 2, col: 7 });
-    expect(
-      snapToGridPosition(-4, -2, { colSpan: 2, rowSpan: 1 }),
+      snapToGridPosition(-4, -2, { colSpan: 4, rowSpan: 1 }),
     ).toEqual({ row: 0, col: 0 });
     expect(
       isGridPositionValid(
         { row: 0.5, col: 0 },
-        { colSpan: 2, rowSpan: 1 },
+        { colSpan: 4, rowSpan: 1 },
       ),
     ).toBe(false);
     expect(() =>
       findFirstAvailableGridSlot(
-        { colSpan: 10, rowSpan: 1 },
+        { colSpan: 20, rowSpan: 1 },
         [],
       ),
     ).toThrow(RangeError);
@@ -77,9 +92,28 @@ describe("layout grid", () => {
   it("finds the first available slot that fits", () => {
     expect(
       findFirstAvailableGridSlot(
-        { colSpan: 2, rowSpan: 1 },
+        { colSpan: 4, rowSpan: 1 },
         [{ row: 0, col: 0, colSpan: GRID_COLUMNS, rowSpan: 1 }],
       ),
     ).toEqual({ row: 1, col: 0 });
+  });
+
+  it("resolves collisions to the nearest non-overlapping adjacent boundary", () => {
+    const occupied = [
+      { row: 0, col: 0, colSpan: 6, rowSpan: 4 },
+      { row: 0, col: 12, colSpan: 6, rowSpan: 4 },
+    ];
+    expect(
+      resolveNearestGridSlot(0, 4, { colSpan: 6, rowSpan: 4 }, occupied),
+    ).toEqual({ row: 0, col: 6 });
+
+    expect(
+      resolveNearestGridSlot(
+        1,
+        2,
+        { colSpan: 8, rowSpan: 2 },
+        [{ row: 0, col: 0, colSpan: 18, rowSpan: 3 }],
+      ),
+    ).toEqual({ row: 3, col: 2 });
   });
 });

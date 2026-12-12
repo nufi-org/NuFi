@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   Animated,
   PanResponder,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -21,9 +22,11 @@ import {
 import { useTranslation } from "react-i18next";
 import type { LayoutItem, WidgetSize } from "@/src/store/customizationStore";
 import {
+  GRID_COLUMNS,
   getGridColumnDeltaFromDrag,
-  getGridControlEdge,
   getGridColumnOffset,
+  getGridControlEdge,
+  getGridRowDeltaFromDrag,
 } from "@/src/utils/layoutGrid";
 
 interface CustomizableGridItemProps {
@@ -38,6 +41,13 @@ interface CustomizableGridItemProps {
   style: StyleProp<ViewStyle>;
   children: ReactNode;
   actions?: ReactNode;
+  resolveTarget?: (
+    item: LayoutItem,
+    row: number,
+    col: number,
+  ) => { row: number; col: number };
+  onDragPreview?: (item: LayoutItem, row: number, col: number) => void;
+  onDragEnd?: (item: LayoutItem) => void;
   onMove?: (item: LayoutItem, row: number, col: number) => boolean;
   onHide?: (item: LayoutItem) => void;
   onResize?: (item: LayoutItem, size: WidgetSize) => boolean | void;
@@ -48,12 +58,12 @@ const animateToOrigin = (value: Animated.ValueXY) =>
     toValue: { x: 0, y: 0 },
     damping: 18,
     stiffness: 180,
-    useNativeDriver: true,
+    useNativeDriver: Platform.OS !== "web",
   }).start();
 
 const controlEdgeClasses = {
-  left: "left-2",
-  right: "right-2",
+  left: "left-1.5",
+  right: "right-1.5",
 };
 
 const CustomizableGridItem = ({
@@ -68,6 +78,9 @@ const CustomizableGridItem = ({
   style,
   children,
   actions,
+  resolveTarget,
+  onDragPreview,
+  onDragEnd,
   onMove,
   onHide,
   onResize,
@@ -80,6 +93,7 @@ const CustomizableGridItem = ({
     col: item.col ?? 0,
   });
   const [resizeMenuOpen, setResizeMenuOpen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
 
   useLayoutEffect(() => {
     const previous = previousPosition.current;
@@ -97,11 +111,45 @@ const CustomizableGridItem = ({
     animateToOrigin(dragOffset);
   }, [cellWidth, dragOffset, isRTL, item.col, item.row, rowHeight]);
 
-  const resetDrag = useCallback(() => animateToOrigin(dragOffset), [dragOffset]);
+  const computeTargetCoordinates = useCallback(
+    (gesture: PanResponderGestureState) => {
+      const colSpan = Math.min(
+        GRID_COLUMNS,
+        Math.max(1, item.colSpan ?? GRID_COLUMNS),
+      );
+      const maxCol = Math.max(0, GRID_COLUMNS - colSpan);
+      const row = Math.max(
+        0,
+        (item.row ?? 0) + getGridRowDeltaFromDrag(gesture.dy, rowHeight),
+      );
+      const col = Math.max(
+        0,
+        Math.min(
+          maxCol,
+          (item.col ?? 0) +
+            getGridColumnDeltaFromDrag(gesture.dx, cellWidth, isRTL),
+        ),
+      );
+      return { row, col };
+    },
+    [cellWidth, isRTL, item.col, item.colSpan, item.row, rowHeight],
+  );
+
+  const resetDrag = useCallback(() => {
+    setIsDragging(false);
+    dragDelta.current = { x: 0, y: 0 };
+    onDragEnd?.(item);
+    animateToOrigin(dragOffset);
+  }, [dragOffset, item, onDragEnd]);
+
   const handleGrant = useCallback(() => {
     dragDelta.current = { x: 0, y: 0 };
     dragOffset.setValue({ x: 0, y: 0 });
-  }, [dragOffset]);
+    setIsDragging(true);
+    setResizeMenuOpen(false);
+    onDragPreview?.(item, item.row ?? 0, item.col ?? 0);
+  }, [dragOffset, item, onDragPreview]);
+
   const handleShouldMove = useCallback(
     (_event: GestureResponderEvent, gesture: PanResponderGestureState) =>
       editMode &&
@@ -109,32 +157,60 @@ const CustomizableGridItem = ({
       (Math.abs(gesture.dx) > 3 || Math.abs(gesture.dy) > 3),
     [canMove, editMode],
   );
+
   const handleMove = useCallback(
     (_event: GestureResponderEvent, gesture: PanResponderGestureState) => {
-      dragDelta.current = { x: gesture.dx, y: gesture.dy };
-      dragOffset.setValue({ x: gesture.dx, y: gesture.dy });
+      const { row, col } = computeTargetCoordinates(gesture);
+      const deltaRow = row - (item.row ?? 0);
+      const deltaCol = col - (item.col ?? 0);
+      const snappedX = getGridColumnOffset(deltaCol, cellWidth, isRTL);
+      const snappedY = deltaRow * rowHeight;
+
+      dragDelta.current = { x: snappedX, y: snappedY };
+      dragOffset.setValue({ x: snappedX, y: snappedY });
+      onDragPreview?.(item, row, col);
     },
-    [dragOffset],
+    [
+      cellWidth,
+      computeTargetCoordinates,
+      dragOffset,
+      isRTL,
+      item,
+      onDragPreview,
+      rowHeight,
+    ],
   );
+
   const handleRelease = useCallback(
     (_event: GestureResponderEvent, gesture: PanResponderGestureState) => {
-      const row = Math.max(
-        0,
-        (item.row ?? 0) + Math.round(gesture.dy / Math.max(1, rowHeight)),
-      );
-      const col = Math.max(
-        0,
-        (item.col ?? 0) + getGridColumnDeltaFromDrag(gesture.dx, cellWidth, isRTL),
-      );
+      setIsDragging(false);
+      onDragEnd?.(item);
+      const { row, col } = computeTargetCoordinates(gesture);
+      const currentRow = item.row ?? 0;
+      const currentCol = item.col ?? 0;
+      const resolved = resolveTarget
+        ? resolveTarget(item, row, col)
+        : { row, col };
+      const resolvesToSameSlot =
+        resolved.row === currentRow && resolved.col === currentCol;
+
       if (
         !onMove ||
-        (row === (item.row ?? 0) && col === (item.col ?? 0)) ||
-        !onMove(item, row, col)
+        resolvesToSameSlot ||
+        !onMove(item, resolved.row, resolved.col)
       ) {
-        resetDrag();
+        dragDelta.current = { x: 0, y: 0 };
+        animateToOrigin(dragOffset);
       }
     },
-    [cellWidth, isRTL, item, onMove, resetDrag, rowHeight],
+    [
+      computeTargetCoordinates,
+      dragOffset,
+      item,
+      onDragEnd,
+      onMove,
+      resolveTarget,
+    ],
   );
 
   const dragResponder = useMemo(
@@ -175,47 +251,72 @@ const CustomizableGridItem = ({
 
   return (
     <Animated.View
+      testID={`grid-item-${item.instanceId}`}
       style={[
         style,
         { transform: dragOffset.getTranslateTransform() },
         styles.editableItem,
+        isDragging ? styles.draggingItem : null,
       ]}
     >
-      <View pointerEvents="none">{children}</View>
-      {actions}
+      <View
+        pointerEvents="none"
+        className="flex-1 overflow-hidden p-1.5 pt-9 pb-10 opacity-90"
+      >
+        {children}
+      </View>
+
       <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
         {canMove ? (
-          <Pressable
+          <View
+            testID={`customization-drag-handle-${item.instanceId}`}
+            accessible
             accessibilityRole="button"
             accessibilityLabel={t("customization.dragItem")}
             {...dragResponder.panHandlers}
-            className={`absolute ${leadingControlEdge} top-2 rounded-md bg-emerald-700 px-2 py-1`}
+            style={
+              Platform.OS === "web" ? { cursor: "pointer" } : undefined
+            }
+            className={`absolute ${leadingControlEdge} top-1.5 rounded-md bg-emerald-700 px-2.5 py-1 shadow-sm`}
           >
-            <Text className="text-xs font-semibold text-white">
+            <Text selectable={false} className="text-xs font-semibold text-white">
               {t("customization.dragItem")}
             </Text>
-          </Pressable>
+          </View>
         ) : null}
+
         <Pressable
+          testID={`customization-hide-button-${item.instanceId}`}
           accessibilityRole="button"
           accessibilityLabel={t("customization.hide")}
           disabled={!canHide}
           onPress={() => onHide?.(item)}
-          className={`absolute ${trailingControlEdge} top-2 h-8 w-8 items-center justify-center rounded-full ${
+          className={`absolute ${trailingControlEdge} top-1.5 h-7 w-7 items-center justify-center rounded-full ${
             canHide ? "bg-red-600" : "bg-gray-400"
           }`}
         >
-          <Text className="text-lg font-bold text-white">
+          <Text className="text-base font-bold text-white">
             {t("customization.hideSymbol")}
           </Text>
         </Pressable>
+
+        {actions ? (
+          <View
+            pointerEvents="box-none"
+            className={`absolute ${leadingControlEdge} bottom-1.5 max-w-[78%] flex-row flex-wrap items-center gap-1`}
+          >
+            {actions}
+          </View>
+        ) : null}
+
         {resizeOptions.length > 1 ? (
           <>
             <Pressable
+              testID={`customization-resize-button-${item.instanceId}`}
               accessibilityRole="button"
               accessibilityLabel={t("customization.resize")}
               onPress={() => setResizeMenuOpen((open) => !open)}
-              className={`absolute ${trailingControlEdge} bottom-2 rounded-md bg-emerald-700 px-2 py-1`}
+              className={`absolute ${trailingControlEdge} bottom-1.5 rounded-md bg-emerald-700 px-2 py-1`}
             >
               <Text className="text-xs font-semibold text-white">
                 {t("customization.resize")}
@@ -223,7 +324,7 @@ const CustomizableGridItem = ({
             </Pressable>
             {resizeMenuOpen ? (
               <View
-                className={`absolute ${trailingControlEdge} bottom-11 gap-1 rounded-lg bg-white p-2 shadow-lg dark:bg-zinc-900`}
+                className={`absolute ${trailingControlEdge} bottom-10 z-30 gap-1 rounded-lg bg-white p-2 shadow-lg dark:bg-zinc-900`}
               >
                 {resizeOptions.map((size) => (
                   <Pressable
@@ -234,7 +335,7 @@ const CustomizableGridItem = ({
                       setResizeMenuOpen(false);
                       onResize?.(item, size);
                     }}
-                    className="rounded-md border border-gray-300 px-3 py-2 dark:border-zinc-600"
+                    className="rounded-md border border-gray-300 px-3 py-1.5 dark:border-zinc-600"
                   >
                     <Text className="text-xs text-black dark:text-white">
                       {t(`customization.sizes.${size}`)}
@@ -246,9 +347,14 @@ const CustomizableGridItem = ({
           </>
         ) : null}
       </View>
+
       <View
         pointerEvents="none"
-        className="absolute inset-0 rounded-xl border-2 border-emerald-500"
+        className={`absolute inset-0 border-2 ${
+          isDragging
+            ? "border-emerald-400 bg-emerald-500/15"
+            : "border-emerald-500/80 bg-emerald-500/5"
+        }`}
       />
     </Animated.View>
   );
@@ -257,6 +363,10 @@ const CustomizableGridItem = ({
 const styles = StyleSheet.create({
   editableItem: {
     zIndex: 1,
+  },
+  draggingItem: {
+    zIndex: 25,
+    elevation: 14,
   },
 });
 

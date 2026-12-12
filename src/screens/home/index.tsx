@@ -11,12 +11,12 @@ import ScreenView from "@/src/components/ScreenView";
 import WaterOverview from "@/src/components/WaterOverview";
 import { VoiceMicButton } from "@/src/components/VoiceMicButton";
 import { format } from "date-fns";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useColorScheme } from "nativewind";
 import IconButton from "@/src/components/IconButton";
 import Storage from "@/src/storage";
@@ -47,18 +47,20 @@ const Home = () => {
     getBuiltInWidgets("home"),
   );
 
-  useEffect(() => {
-    let active = true;
-    void getUnifiedWidgetRegistry("home").then(
-      (loaded) => {
-        if (active) setWidgets(loaded);
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void getUnifiedWidgetRegistry("home").then(
+        (loaded) => {
+          if (active) setWidgets(loaded);
+        },
+        () => undefined,
+      );
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   const [selectedDateRange, setSelectedDateRange] = useState({
     startDate: format(today, "yyyy-MM-dd"),
@@ -207,7 +209,13 @@ const Home = () => {
       </View>
 
       <ScreenView scrollable bounces>
-        <View className="p-3 pt-1 pb-24 gap-3">
+        <View
+          className={
+            customize === "1"
+              ? "p-3 pt-1 pb-4 gap-3"
+              : "p-3 pt-1 pb-24 gap-3"
+          }
+        >
           <InstalledAddonPlacements screenId="home" />
           <CustomizableScreenLayout
             screenId="home"

@@ -5,7 +5,7 @@ import ScreenView from "@/src/components/ScreenView";
 import useMe from "@/src/query/hooks/useMe";
 import Storage from "@/src/storage";
 import { Ionicons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useColorScheme } from "nativewind";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
@@ -21,7 +21,7 @@ import {
   type CustomizableWidget,
 } from "@/src/screens/customization/builtInRegistry";
 import DynamicAddonRenderer from "@/src/components/DynamicAddonRenderer";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 const Container = ({ children }: { children: React.ReactNode }) => {
   return (
@@ -91,18 +91,20 @@ const Profile = () => {
   const removeItem = useCustomizationStore((state) => state.removeItem);
   const [widgets, setWidgets] = useState<CustomizableWidget[]>([]);
 
-  useEffect(() => {
-    let active = true;
-    void getUnifiedWidgetRegistry("profile").then(
-      (loaded) => {
-        if (active) setWidgets(loaded);
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void getUnifiedWidgetRegistry("profile").then(
+        (loaded) => {
+          if (active) setWidgets(loaded);
+        },
+        () => undefined,
+      );
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   const logout = () => {
     Storage.removeItem("TOKEN");

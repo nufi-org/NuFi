@@ -1,4 +1,4 @@
-import { execSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -29,13 +29,22 @@ const MIME_TYPES = {
   ".woff2": "font/woff2",
 };
 
-const ensureWebBundleBuilt = () => {
+let isBuilding = false;
+
+const ensureWebBundleBuiltAsync = () => {
   const indexFile = path.join(DIST_DIR, "index.html");
-  if (fs.existsSync(indexFile)) return;
-  console.log("Expo web bundle not found in dist/. Running npm run build...");
-  execSync("npx expo export --platform web", {
+  if (fs.existsSync(indexFile) || isBuilding) return;
+  isBuilding = true;
+  console.log("Expo web bundle not found in dist/. Building in background...");
+  const child = spawn("npx", ["expo", "export", "--platform", "web"], {
     cwd: ROOT_DIR,
     stdio: "inherit",
+  });
+  child.on("exit", (code) => {
+    isBuilding = false;
+    if (code !== 0) {
+      console.error(`Expo web export exited with code ${code}`);
+    }
   });
 };
 
@@ -77,13 +86,24 @@ const resolveDistFile = (pathname) => {
   return null;
 };
 
-ensureWebBundleBuilt();
+ensureWebBundleBuiltAsync();
 
 const server = http.createServer((req, res) => {
   const reqUrl = new URL(req.url || "/", `http://${HOST}:${PORT}`);
   const filePath = resolveDistFile(reqUrl.pathname);
 
   if (!filePath) {
+    if (!fs.existsSync(path.join(DIST_DIR, "index.html"))) {
+      ensureWebBundleBuiltAsync();
+      res.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-cache",
+      });
+      res.end(
+        '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="2"><title>NuFi</title></head><body style="font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">Building NuFi web preview...</body></html>',
+      );
+      return;
+    }
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Not found");
     return;

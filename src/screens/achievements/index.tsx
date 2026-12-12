@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
   FlatList,
@@ -9,10 +9,11 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import InstalledAddonPlacements from "@/src/components/InstalledAddonPlacements";
 import CustomizableScreenLayout from "@/src/components/CustomizableScreenLayout";
 import DynamicAddonRenderer from "@/src/components/DynamicAddonRenderer";
+import ScreenView from "@/src/components/ScreenView";
 import {
   getUnifiedWidgetRegistry,
   type CustomizableWidget,
@@ -193,18 +194,20 @@ const Achievements = () => {
   const removeItem = useCustomizationStore((state) => state.removeItem);
   const [widgets, setWidgets] = useState<CustomizableWidget[]>([]);
 
-  useEffect(() => {
-    let active = true;
-    void getUnifiedWidgetRegistry("achievements").then(
-      (loaded) => {
-        if (active) setWidgets(loaded);
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void getUnifiedWidgetRegistry("achievements").then(
+        (loaded) => {
+          if (active) setWidgets(loaded);
+        },
+        () => undefined,
+      );
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   const renderWidget = (item: LayoutItem) => {
     const descriptor = widgets.find((widget) => widget.id === item.widgetId);
@@ -257,15 +260,17 @@ const Achievements = () => {
 
   return (
     <SafeAreaView edges={["top"]} className="flex-1 bg-white dark:bg-black">
-      <View className="flex-1 pt-4">
-        <InstalledAddonPlacements screenId="achievements" />
-        <CustomizableScreenLayout
-          screenId="achievements"
-          items={layout}
-          widgets={widgets}
-          renderItem={renderWidget}
-        />
-      </View>
+      <ScreenView scrollable={customize === "1"}>
+        <View className="flex-1 pt-4">
+          <InstalledAddonPlacements screenId="achievements" />
+          <CustomizableScreenLayout
+            screenId="achievements"
+            items={layout}
+            widgets={widgets}
+            renderItem={renderWidget}
+          />
+        </View>
+      </ScreenView>
     </SafeAreaView>
   );
 };

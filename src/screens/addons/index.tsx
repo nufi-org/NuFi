@@ -86,6 +86,18 @@ const getAddonScreenDestination = (screenId: string) => {
       route: "/(auth)/(tabs)/(achievements)" as const,
     };
   }
+  if (normalizedScreenId === "transformation") {
+    return {
+      screenId: normalizedScreenId,
+      route: "/(auth)/(tabs)/(transformation)" as const,
+    };
+  }
+  if (normalizedScreenId === "profile") {
+    return {
+      screenId: normalizedScreenId,
+      route: "/(auth)/(tabs)/(profile)" as const,
+    };
+  }
   return {
     screenId: normalizedScreenId,
     route: "/(auth)/(tabs)/(home)" as const,

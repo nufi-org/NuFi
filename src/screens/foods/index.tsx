@@ -7,9 +7,13 @@ import SearchBar from "@/src/components/SearchBar";
 import useDebounce from "@/src/hooks/useDebounce";
 import { useFoodSearch } from "@/src/query/hooks/useFoodSearch";
 import { FlashList } from "@shopify/flash-list";
-import { useLocalSearchParams, useScrollToTop } from "expo-router";
+import {
+  useFocusEffect,
+  useLocalSearchParams,
+  useScrollToTop,
+} from "expo-router";
 import LottieView from "lottie-react-native";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -45,18 +49,20 @@ const FoodsScreen = () => {
 
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
 
-  useEffect(() => {
-    let active = true;
-    void getUnifiedWidgetRegistry("foods").then(
-      (loaded) => {
-        if (active) setWidgets(loaded);
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void getUnifiedWidgetRegistry("foods").then(
+        (loaded) => {
+          if (active) setWidgets(loaded);
+        },
+        () => undefined,
+      );
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   let parsedCameraResults: unknown;
   if (typeof resultsFromCamera === "string" && resultsFromCamera.length > 0) {
@@ -130,7 +136,7 @@ const FoodsScreen = () => {
       edges={["top"]}
       className="flex-1 bg-white dark:bg-black"
     >
-      <ScreenView>
+      <ScreenView scrollable={customize === "1"}>
         <InstalledAddonPlacements screenId="foods" />
         <CustomizableScreenLayout
           screenId="foods"

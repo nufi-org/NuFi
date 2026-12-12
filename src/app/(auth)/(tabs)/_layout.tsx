@@ -1,4 +1,5 @@
 import BottomBar from "@/src/components/BottomBar";
+import { CustomizationToolbarProvider } from "@/src/components/CustomizationToolbarHost";
 import { Tabs } from "expo-router/tabs";
 import { useTranslation } from "react-i18next";
 
@@ -6,8 +7,9 @@ const AuthLayout = () => {
   const { t } = useTranslation();
 
   return (
-    <Tabs
-      tabBar={(props) => <BottomBar {...props} />}
+    <CustomizationToolbarProvider>
+      <Tabs
+        tabBar={(props) => <BottomBar {...props} />}
       screenOptions={{
         headerShown: false,
         headerShadowVisible: false,
@@ -57,6 +59,7 @@ const AuthLayout = () => {
         }}
       />
     </Tabs>
+    </CustomizationToolbarProvider>
   );
 };
 

@@ -10,6 +10,10 @@ import {
   TransformationIcon,
   TransformationFilledIcon,
 } from "@/src/assets/icons";
+import {
+  CustomizationToolbarSlot,
+  useCustomizationToolbarContext,
+} from "@/src/components/CustomizationToolbarHost";
 import { useColorScheme } from "nativewind";
 import { Image, Pressable, Text, View } from "react-native";
 
@@ -61,6 +65,8 @@ const BottomBar = (props: BottomTabBarProps) => {
   const { state, descriptors, emitter, navigateToTab, popNestedStackToTop } =
     props;
   const { colorScheme } = useColorScheme();
+  const toolbarContext = useCustomizationToolbarContext();
+  const isEditToolbarActive = Boolean(toolbarContext?.activeToolbar);
 
   const button = (route: (typeof state.routes)[number], index: number) => {
     const normalizedName = route.name.replace(/\/index$/, "");
@@ -137,14 +143,29 @@ const BottomBar = (props: BottomTabBarProps) => {
 
   return (
     <View
+      pointerEvents="box-none"
       style={{
-        paddingBottom: Math.max(props.insets.bottom, 4),
+        zIndex: 100,
+        elevation: 16,
+        paddingBottom: isEditToolbarActive
+          ? Math.max(props.insets.bottom, 4)
+          : 0,
       }}
-      className="z-50 w-full bg-white shadow-lg dark:bg-black"
+      className="z-50 w-full bg-transparent"
     >
-      <View className="h-16 flex-row items-center justify-around border-t border-gray-200 bg-white px-2 dark:border-gray-800 dark:bg-black">
-        {state.routes.map((route, index) => button(route, index))}
-      </View>
+      <CustomizationToolbarSlot />
+      {!isEditToolbarActive ? (
+        <View
+          style={{
+            paddingBottom: Math.max(props.insets.bottom, 4),
+          }}
+          className="w-full bg-white shadow-lg dark:bg-black"
+        >
+          <View className="h-16 flex-row items-center justify-around border-t border-gray-200 bg-white px-2 dark:border-gray-800 dark:bg-black">
+            {state.routes.map((route, index) => button(route, index))}
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 };

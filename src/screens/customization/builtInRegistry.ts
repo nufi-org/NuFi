@@ -94,7 +94,7 @@ const widget = (
     columns: Object.fromEntries(
       options.supportedSizes.map((size) => [
         size,
-        size === "compact" ? 2 : size === "half" ? 5 : GRID_COLUMNS,
+        size === "compact" ? 4 : size === "half" ? 10 : GRID_COLUMNS,
       ]),
     ),
     ...(options.minHeight !== undefined
@@ -323,6 +323,7 @@ const builtInWidgets: CustomizableWidget[] = [
       defaultSize: "full",
       supportedSizes: ["full"],
       capabilities: ["settings.theme.write"],
+      minHeight: 72,
     },
   ),
   widget(
@@ -336,6 +337,7 @@ const builtInWidgets: CustomizableWidget[] = [
       supportedSizes: ["full"],
       capabilities: ["settings.customization.open"],
       locked: true,
+      minHeight: 72,
     },
   ),
   widget(
@@ -349,6 +351,7 @@ const builtInWidgets: CustomizableWidget[] = [
       supportedSizes: ["full"],
       capabilities: ["settings.language.open"],
       locked: true,
+      minHeight: 72,
     },
   ),
   widget(
@@ -362,6 +365,7 @@ const builtInWidgets: CustomizableWidget[] = [
       supportedSizes: ["full"],
       capabilities: ["auth.logout"],
       locked: true,
+      minHeight: 72,
     },
   ),
   widget(

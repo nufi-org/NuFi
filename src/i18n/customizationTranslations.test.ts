@@ -12,6 +12,9 @@ const customizationLabelKeys = [
   "save",
   "saveChanges",
   "discardChanges",
+  "saveAndExit",
+  "discardAndExit",
+  "keepEditing",
   "unsavedChangesTitle",
   "unsavedChangesMessage",
   "reset",
@@ -24,6 +27,18 @@ const customizationLabelKeys = [
   "duplicateMessage",
   "unsupportedTitle",
   "unsupportedMessage",
+  "editingScreen",
+  "toolbarSave",
+  "toolbarCancel",
+  "toolbarReset",
+  "toolbarAdd",
+  "saving",
+  "addPickerTitle",
+  "addPickerEmpty",
+  "alreadyOnScreen",
+  "addonBadge",
+  "builtinBadge",
+  "close",
 ] as const satisfies readonly (keyof typeof en.customization)[];
 
 describe("customization translations", () => {

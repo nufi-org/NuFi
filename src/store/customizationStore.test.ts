@@ -143,7 +143,7 @@ describe("customization layouts", () => {
     );
     expect(both.status).toBe("added");
     expect(store.getState().layouts.home).toHaveLength(2);
-    if (both.status === "added") expect(both.item.col).toBe(5);
+    if (both.status === "added") expect(both.item.col).toBe(10);
   });
 
   it("checks ID prefixes only against visible items on the target screen", () => {
@@ -352,7 +352,7 @@ describe("customization layouts", () => {
     expect(layouts.home[0]).toMatchObject({
       widgetId: "weather.current",
       size: "full",
-      colSpan: 9,
+      colSpan: 18,
     });
   });
 
@@ -455,30 +455,56 @@ describe("customization layouts", () => {
     });
   });
 
-  it("snaps draft grid moves and prevents collisions", () => {
-    const first = makeWidget("quotes.one", "quotes.one", {
-      defaultSize: "half",
-      supportedSizes: ["half", "full"],
+  it("allows adjacent border-touching placement and resolves overlapping drops to the nearest valid boundary", () => {
+    const first = makeWidget("quotes.daily", "quotes.daily", {
+      defaultSize: "compact",
+      supportedSizes: ["compact", "half", "full"],
     });
-    const second = makeWidget("quotes.two", "quotes.two", {
-      defaultSize: "half",
-      supportedSizes: ["half", "full"],
+    const second = makeWidget("hydration.daily", "hydration.daily", {
+      defaultSize: "compact",
+      supportedSizes: ["compact", "half", "full"],
     });
     store.getState().beginEditing();
     const one = store.getState().addItem("home", first);
     const two = store.getState().addItem("home", second);
+    expect(one.status).toBe("added");
+    expect(two.status).toBe("added");
     if (one.status !== "added" || two.status !== "added") return;
 
+    // Move second directly adjacent to first along col=4 boundary (first occupies col 0..4)
+    expect(
+      store.getState().moveGridItem("home", two.item.instanceId, 0, 4, second),
+    ).toBe(true);
     expect(
       store
         .getState()
-        .moveGridItem("home", two.item.instanceId, 0, 0, second),
+        .draftLayouts?.home.find(
+          (item) => item.instanceId === two.item.instanceId,
+        ),
+    ).toEqual(expect.objectContaining({ row: 0, col: 4, colSpan: 4 }));
+
+    // Dropping second directly onto (0, 0) resolves to closest adjacent bottom boundary (1, 0)
+    expect(
+      store.getState().moveGridItem("home", two.item.instanceId, 0, 0, second),
     ).toBe(true);
-    const moved = store.getState().draftLayouts?.home.find(
-      (item) => item.instanceId === two.item.instanceId,
-    );
-    expect(moved).toEqual(
-      expect.objectContaining({ row: 0, col: 2 }),
-    );
+    expect(
+      store
+        .getState()
+        .draftLayouts?.home.find(
+          (item) => item.instanceId === two.item.instanceId,
+        ),
+    ).toEqual(expect.objectContaining({ row: 1, col: 0, colSpan: 4 }));
+
+    // Dropping second onto (0, 3) overlaps first's right edge and resolves adjacent on the right at (0, 4)
+    expect(
+      store.getState().moveGridItem("home", two.item.instanceId, 0, 3, second),
+    ).toBe(true);
+    expect(
+      store
+        .getState()
+        .draftLayouts?.home.find(
+          (item) => item.instanceId === two.item.instanceId,
+        ),
+    ).toEqual(expect.objectContaining({ row: 0, col: 4, colSpan: 4 }));
   });
 });

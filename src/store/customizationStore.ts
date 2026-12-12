@@ -20,6 +20,7 @@ import {
   gridItemsOverlap,
   isGridPositionValid,
   normalizeGridLayout,
+  resolveNearestGridSlot,
   snapToGridPosition,
   type GridCell,
 } from "@/src/utils/layoutGrid";
@@ -259,8 +260,11 @@ export const normalizePersistedLayouts = (
             rawItem.size === "full"
           ? rawItem.size
           : "full";
-      const legacyColumnSpan =
-        size === "compact" ? 1 : size === "half" ? 2 : 4;
+      const isLegacy4ColumnSpan =
+        rawItem.colSpan === (size === "compact" ? 1 : size === "half" ? 2 : 4);
+      const isLegacy9ColumnSpan =
+        rawItem.colSpan === (size === "compact" ? 2 : size === "half" ? 5 : 9);
+      const isLegacyColumnSpan = isLegacy4ColumnSpan || isLegacy9ColumnSpan;
       const rawSizing = isRecord(rawItem.sizing) ? rawItem.sizing : undefined;
       const rawSupportedSizes = Array.isArray(rawSizing?.supportedSizes)
         ? rawSizing.supportedSizes.filter(
@@ -362,7 +366,7 @@ export const normalizePersistedLayouts = (
             Number.isInteger(rawItem.colSpan) &&
             (rawItem.colSpan as number) > 0 &&
             (rawItem.colSpan as number) <= GRID_COLUMNS &&
-            rawItem.colSpan !== legacyColumnSpan
+            !isLegacyColumnSpan
               ? (rawItem.colSpan as number)
               : undefined,
           rowSpan:
@@ -882,13 +886,62 @@ export const createCustomizationStore = () =>
                       colSpan: entry.colSpan ?? 1,
                       rowSpan: entry.rowSpan ?? 1,
                     }));
-                  const candidate: GridCell = { ...snapped, ...span };
-                  const collision = occupied.some((entry) =>
-                    gridItemsOverlap(candidate, entry),
+                  let resolved = resolveNearestGridSlot(
+                    snapped.row,
+                    snapped.col,
+                    span,
+                    occupied,
                   );
-                  const resolved = collision
-                    ? findFirstAvailableGridSlot(span, occupied)
-                    : snapped;
+                  const isBlockedByFullStack =
+                    resolved.row === (item.row ?? 0) &&
+                    resolved.col === (item.col ?? 0) &&
+                    (snapped.row !== (item.row ?? 0) ||
+                      snapped.col !== (item.col ?? 0));
+
+                  if (isBlockedByFullStack) {
+                    const currentIndex = items.findIndex(
+                      (entry) => entry.instanceId === instanceId,
+                    );
+                    const targetIndex = items.findIndex(
+                      (entry) =>
+                        entry.instanceId !== instanceId &&
+                        entry.visible &&
+                        snapped.row >= (entry.row ?? 0) &&
+                        snapped.row <
+                          (entry.row ?? 0) + (entry.rowSpan ?? 1),
+                    );
+                    if (
+                      currentIndex !== -1 &&
+                      targetIndex !== -1 &&
+                      currentIndex !== targetIndex
+                    ) {
+                      const nextItems = [...items];
+                      const [movedItem] = nextItems.splice(currentIndex, 1);
+                      nextItems.splice(targetIndex, 0, movedItem);
+                      const clearedItems = nextItems.map((entry, idx) => ({
+                        ...entry,
+                        order: idx,
+                        row: undefined,
+                        col: undefined,
+                      }));
+                      const screenWidgetMap = new Map(
+                        getBuiltInWidgets(screenId).map((entry) => [
+                          entry.id,
+                          entry,
+                        ]),
+                      );
+                      const normalized = normalizeGridLayout(
+                        clearedItems,
+                        screenWidgetMap,
+                      );
+                      moved = true;
+                      return applyWorkingLayouts(state, {
+                        ...working,
+                        [screenId]: normalized,
+                      });
+                    }
+                  }
+
                   const updated = items.map((entry) =>
                     entry.instanceId === instanceId
                       ? {

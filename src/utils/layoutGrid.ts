@@ -4,8 +4,10 @@ import type {
 } from "@/src/screens/customization/builtInRegistry";
 import type { LayoutItem, WidgetSize } from "@/src/store/customizationStore";
 
-export const GRID_COLUMNS = 9;
-const MAX_GRID_ROW_SPAN = 16;
+export const GRID_COLUMNS = 18;
+export const GRID_ROWS = 32;
+export const GRID_ROW_UNIT_HEIGHT = 24;
+const MAX_GRID_ROW_SPAN = GRID_ROWS;
 
 export interface GridSpan {
   colSpan: number;
@@ -59,6 +61,20 @@ export const getGridColumnDeltaFromDrag = (
   return Math.round(deltaX / cellWidth) * (isRTL ? -1 : 1);
 };
 
+export const getGridRowDeltaFromDrag = (
+  deltaY: number,
+  rowHeight: number,
+): number => {
+  if (
+    !Number.isFinite(deltaY) ||
+    !Number.isFinite(rowHeight) ||
+    rowHeight <= 0
+  ) {
+    return 0;
+  }
+  return Math.round(deltaY / rowHeight);
+};
+
 const clampInteger = (value: unknown, fallback: number, minimum = 0) =>
   typeof value === "number" && Number.isInteger(value)
     ? Math.max(minimum, value)
@@ -72,9 +88,9 @@ export const getWidgetGridSpan = (
     sizing?.columns?.[size];
   const colSpan =
     size === "compact"
-      ? 2
+      ? 4
       : size === "half"
-        ? 5
+        ? 10
         : GRID_COLUMNS;
   const requestedColumns =
     typeof metadataColumns === "number" && Number.isInteger(metadataColumns)
@@ -88,7 +104,7 @@ export const getWidgetGridSpan = (
     typeof sizing?.minHeight === "number" && sizing.minHeight > 0
       ? Math.min(
           MAX_GRID_ROW_SPAN,
-          Math.max(1, Math.ceil(sizing.minHeight / 160)),
+          Math.max(1, Math.ceil(sizing.minHeight / GRID_ROW_UNIT_HEIGHT)),
         )
       : 1;
   return {
@@ -137,6 +153,24 @@ export const gridItemsOverlap = (
   first.row + first.rowSpan > second.row &&
   first.col < second.col + second.colSpan &&
   first.col + first.colSpan > second.col;
+
+export const areGridItemsAdjacent = (
+  first: GridCell,
+  second: GridCell,
+): boolean => {
+  if (gridItemsOverlap(first, second)) return false;
+  const touchesHorizontally =
+    (first.col + first.colSpan === second.col ||
+      second.col + second.colSpan === first.col) &&
+    first.row < second.row + second.rowSpan &&
+    first.row + first.rowSpan > second.row;
+  const touchesVertically =
+    (first.row + first.rowSpan === second.row ||
+      second.row + second.rowSpan === first.row) &&
+    first.col < second.col + second.colSpan &&
+    first.col + first.colSpan > second.col;
+  return touchesHorizontally || touchesVertically;
+};
 
 export const isGridPositionValid = (
   position: GridPosition,
@@ -195,6 +229,69 @@ export const snapToGridPosition = (
     row: snappedRow,
     col: Math.max(0, Math.min(maxCol, Math.round(col))),
   };
+};
+
+export const resolveNearestGridSlot = (
+  requestedRow: number,
+  requestedCol: number,
+  span: GridSpan,
+  occupied: GridCell[],
+): GridPosition => {
+  const target = snapToGridPosition(requestedRow, requestedCol, span);
+  const directCandidate: GridCell = { ...target, ...span };
+  if (!occupied.some((entry) => gridItemsOverlap(directCandidate, entry))) {
+    return target;
+  }
+
+  const maxOccupiedBottom = occupied.reduce(
+    (max, entry) => Math.max(max, entry.row + entry.rowSpan),
+    0,
+  );
+  const maxSearchRow = Math.max(
+    GRID_ROWS,
+    target.row + span.rowSpan + 4,
+    maxOccupiedBottom + 1,
+  );
+  const maxCol = Math.max(0, GRID_COLUMNS - span.colSpan);
+
+  let best: GridPosition | null = null;
+  let bestScore:
+    | [number, number, number, number, number]
+    | null = null;
+
+  for (let row = 0; row <= maxSearchRow; row += 1) {
+    for (let col = 0; col <= maxCol; col += 1) {
+      const candidate: GridCell = { row, col, ...span };
+      if (occupied.some((entry) => gridItemsOverlap(candidate, entry))) {
+        continue;
+      }
+      const dr = Math.abs(row - target.row);
+      const dc = Math.abs(col - target.col);
+      const score: [number, number, number, number, number] = [
+        dr * dr + dc * dc,
+        dr + dc,
+        dr,
+        row,
+        col,
+      ];
+      if (
+        !bestScore ||
+        score[0] < bestScore[0] ||
+        (score[0] === bestScore[0] &&
+          (score[1] < bestScore[1] ||
+            (score[1] === bestScore[1] &&
+              (score[2] < bestScore[2] ||
+                (score[2] === bestScore[2] &&
+                  (score[3] < bestScore[3] ||
+                    (score[3] === bestScore[3] && score[4] < bestScore[4])))))))
+      ) {
+        best = { row, col };
+        bestScore = score;
+      }
+    }
+  }
+
+  return best ?? findFirstAvailableGridSlot(span, occupied);
 };
 
 export const normalizeGridLayout = (
