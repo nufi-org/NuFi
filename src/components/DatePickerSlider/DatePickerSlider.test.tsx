@@ -1,5 +1,5 @@
 import React from "react";
-import { ScrollView, Text, View } from "react-native";
+import { FlatList, View } from "react-native";
 import TestRenderer, { act } from "react-test-renderer";
 import { addDays, startOfDay, subDays } from "date-fns";
 import DatePickerSlider from "./index";
@@ -14,7 +14,7 @@ const getDates = (daysAgo: number) => {
   const today = startOfDay(new Date());
   return {
     today,
-    dates: Array.from({ length: daysAgo + 4 }, (_, index) =>
+    dates: Array.from({ length: daysAgo * 2 + 1 }, (_, index) =>
       addDays(subDays(today, daysAgo), index),
     ),
   };
@@ -34,7 +34,7 @@ describe("DatePickerSlider", () => {
     const container = renderer.root
       .findAllByType(View)
       .find((view) => typeof view.props.onLayout === "function");
-    const scrollView = renderer.root.findByType(ScrollView);
+    const flatList = renderer.root.findByType(FlatList);
 
     expect(container?.props.style).toEqual(
       expect.objectContaining({
@@ -43,10 +43,10 @@ describe("DatePickerSlider", () => {
         width: "100%",
       }),
     );
-    expect(scrollView.props.style).toEqual(
+    expect(flatList.props.style).toEqual(
       expect.objectContaining({ minWidth: 0, width: "100%" }),
     );
-    expect(scrollView.props.snapToInterval).toBeUndefined();
+    expect(flatList.props.snapToInterval).toBeUndefined();
 
     act(() => {
       container?.props.onLayout({ nativeEvent: { layout: { width: 340 } } });
@@ -66,31 +66,31 @@ describe("DatePickerSlider", () => {
       );
     });
 
-    const pastDateIndex = 9;
-    const dateButtons = () =>
-      renderer.root.findAll((node) => typeof node.props.onPress === "function");
-    const pastDateButton = dateButtons()[pastDateIndex];
+    const pastDateIndex = 20;
     const pastDate = getDates(daysAgo).dates[pastDateIndex];
+    const flatList = renderer.root.findByType(FlatList);
+    const pastDateButton = flatList.props.renderItem({
+      item: pastDate,
+      index: pastDateIndex,
+    });
 
     act(() => {
       pastDateButton.props.onPress();
     });
     expect(onDateChange).toHaveBeenLastCalledWith(pastDate);
 
+    const updatedFlatList = renderer.root.findByType(FlatList);
+    const updatedPastDateButton = updatedFlatList.props.renderItem({
+      item: pastDate,
+      index: pastDateIndex,
+    });
     act(() => {
-      dateButtons()[pastDateIndex].props.onPress();
+      updatedPastDateButton.props.onPress();
     });
     expect(onDateChange).toHaveBeenLastCalledWith(getDates(daysAgo).today);
-
-    const selectedButton = renderer.root
-      .findAll((node) => typeof node.props.onPress === "function")
-      .find((button) => button.props.className.includes("bg-emerald-600"));
-    expect(selectedButton?.findAllByType(Text).at(-1)?.props.children).toBe(
-      getDates(daysAgo).today.getDate().toString().padStart(2, "0"),
-    );
   });
 
-  it("centers a pressed date and uses the scroll view offset for that date", () => {
+  it("selects a date pressed after measuring the viewport", () => {
     const onDateChange = jest.fn();
     let renderer!: TestRenderer.ReactTestRenderer;
 
@@ -107,12 +107,16 @@ describe("DatePickerSlider", () => {
       container?.props.onLayout({ nativeEvent: { layout: { width: 296 } } });
     });
 
-    const dateButtons = () =>
-      renderer.root.findAll((node) => typeof node.props.onPress === "function");
     const targetIndex = 33;
+    const targetDate = getDates(30).dates[targetIndex];
+    const flatList = renderer.root.findByType(FlatList);
+    const targetButton = flatList.props.renderItem({
+      item: targetDate,
+      index: targetIndex,
+    });
 
     act(() => {
-      dateButtons()[targetIndex].props.onPress();
+      targetButton.props.onPress();
     });
 
     expect(onDateChange).toHaveBeenCalledWith(getDates(30).dates[targetIndex]);

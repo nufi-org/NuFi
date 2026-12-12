@@ -7,14 +7,8 @@ import {
   startOfDay,
   subDays,
 } from "date-fns";
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  type ScrollViewInstance,
-} from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FlatList, Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { DatePickerSliderProps } from "./types";
 
@@ -23,8 +17,9 @@ const DatePickerSlider = ({
   onDateChange,
 }: DatePickerSliderProps) => {
   const { i18n } = useTranslation();
-  const scrollViewRef = useRef<ScrollViewInstance>(null);
+  const flatListRef = useRef<FlatList<Date>>(null);
   const hasInitiallyCentered = useRef(false);
+  const lastCenteredViewportWidth = useRef(0);
   const [viewportWidth, setViewportWidth] = useState(0);
   const today = useMemo(() => startOfDay(new Date()), []);
   const [selectedDate, setSelectedDate] = useState<Date>(today);
@@ -60,16 +55,23 @@ const DatePickerSlider = ({
     viewportWidth > 0
       ? Math.max(0, (viewportWidth - itemWidth) / 2)
       : horizontalPadding;
-
+  const getInitialCenteredOffset = useCallback(
+    (index: number) =>
+      Math.max(0, index * step - contentSidePadding - itemWidth / 4),
+    [contentSidePadding, itemWidth, step],
+  );
+  const getPressedCenteredOffset = useCallback(
+    (index: number) => Math.max(0, index * step),
+    [step],
+  );
   const handleSelectDate = (date: Date) => {
     if (isSameDay(date, selectedDate) && !isSameDay(date, today)) {
       const todayIndex = dates.findIndex((entry) => isSameDay(entry, today));
       setSelectedDate(today);
       onDateChange?.(today);
       if (todayIndex >= 0) {
-        scrollViewRef.current?.scrollTo({
-          x: todayIndex * step,
-          y: 0,
+        flatListRef.current?.scrollToOffset({
+          offset: getPressedCenteredOffset(todayIndex),
           animated: true,
         });
       }
@@ -82,31 +84,59 @@ const DatePickerSlider = ({
     onDateChange?.(date);
 
     if (index >= 0) {
-      scrollViewRef.current?.scrollTo({
-        x: index * step,
-        y: 0,
+      flatListRef.current?.scrollToOffset({
+        offset: getPressedCenteredOffset(index),
         animated: true,
       });
     }
   };
 
   useEffect(() => {
-    if (viewportWidth <= 0 || hasInitiallyCentered.current) {
+    if (viewportWidth <= 0) {
       return;
     }
 
-    const todayIndex = dates.findIndex((date) => isSameDay(date, today));
-    if (todayIndex < 0) {
+    if (
+      hasInitiallyCentered.current &&
+      lastCenteredViewportWidth.current === viewportWidth
+    ) {
       return;
     }
 
-    scrollViewRef.current?.scrollTo({
-      x: todayIndex * step,
-      y: 0,
-      animated: false,
-    });
-    hasInitiallyCentered.current = true;
-  }, [dates, step, today, viewportWidth]);
+    if (!hasInitiallyCentered.current) {
+      const todayIndex = dates.findIndex((date) => isSameDay(date, today));
+      if (todayIndex < 0) {
+        return;
+      }
+
+      flatListRef.current?.scrollToOffset({
+        offset: getInitialCenteredOffset(todayIndex),
+        animated: false,
+      });
+      hasInitiallyCentered.current = true;
+    } else {
+      const selectedIndex = dates.findIndex((date) =>
+        isSameDay(date, selectedDate),
+      );
+      if (selectedIndex < 0) {
+        return;
+      }
+
+      flatListRef.current?.scrollToOffset({
+        offset: getPressedCenteredOffset(selectedIndex),
+        animated: false,
+      });
+    }
+
+    lastCenteredViewportWidth.current = viewportWidth;
+  }, [
+    dates,
+    getInitialCenteredOffset,
+    getPressedCenteredOffset,
+    selectedDate,
+    today,
+    viewportWidth,
+  ]);
 
   return (
     <View
@@ -125,14 +155,20 @@ const DatePickerSlider = ({
         );
       }}
     >
-      <ScrollView
-        ref={scrollViewRef}
+      <FlatList<Date>
+        ref={flatListRef}
+        data={dates}
         horizontal
-        nestedScrollEnabled
         showsHorizontalScrollIndicator={false}
         bounces={false}
         decelerationRate="fast"
         scrollEventThrottle={16}
+        initialScrollIndex={0}
+        getItemLayout={(_, index) => ({
+          length: step,
+          offset: contentSidePadding + index * step,
+          index,
+        })}
         style={{ direction: "ltr", flexGrow: 0, minWidth: 0, width: "100%" }}
         contentContainerStyle={{
           alignItems: "center",
@@ -141,8 +177,14 @@ const DatePickerSlider = ({
           paddingHorizontal: contentSidePadding,
           paddingVertical: 4,
         }}
-      >
-        {dates.map((date) => {
+        keyExtractor={(date) => date.toISOString()}
+        onScrollToIndexFailed={({ index }) => {
+          flatListRef.current?.scrollToOffset({
+            offset: getPressedCenteredOffset(index),
+            animated: true,
+          });
+        }}
+        renderItem={({ item: date }) => {
           const isSelected = isSameDay(date, selectedDate);
           const isCurrentToday = isSameDay(date, today);
 
@@ -185,8 +227,8 @@ const DatePickerSlider = ({
               </Text>
             </Pressable>
           );
-        })}
-      </ScrollView>
+        }}
+      />
     </View>
   );
 };
