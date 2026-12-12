@@ -1,7 +1,7 @@
 import { Image as ExpoImage, ImageProps } from "expo-image";
 import { useColorScheme } from "nativewind";
 import { useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 const Image = (props: ImageProps) => {
   const [loaded, setLoaded] = useState(false);
@@ -22,15 +22,14 @@ const Image = (props: ImageProps) => {
           : Boolean(props.source && (!("uri" in props.source) || sourceUri));
 
   return (
-    <View>
+    <View style={props.style}>
       {hasSource && !loaded && (
         <View
           style={[
-            props.style,
+            StyleSheet.absoluteFillObject,
             {
               justifyContent: "center",
               alignItems: "center",
-              position: "absolute",
               zIndex: 1,
             },
           ]}
@@ -43,6 +42,7 @@ const Image = (props: ImageProps) => {
       )}
       {hasSource ? (
         <ExpoImage
+          contentFit="cover"
           onLoad={() => {
             setLoaded(true);
           }}
@@ -50,7 +50,11 @@ const Image = (props: ImageProps) => {
             setLoaded(true);
           }}
           {...props}
-          style={[props.style, { borderRadius: 24, opacity: loaded ? 1 : 0 }]}
+          style={[
+            { width: "100%", height: "100%" },
+            props.style,
+            { opacity: loaded ? 1 : 0 },
+          ]}
         />
       ) : null}
     </View>
@@ -58,3 +62,5 @@ const Image = (props: ImageProps) => {
 };
 
 export default Image;
+
+

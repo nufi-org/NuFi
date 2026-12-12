@@ -76,29 +76,28 @@ const DatePickerSlider = ({
     [step],
   );
   const handleSelectDate = (date: Date) => {
-    if (isSameDay(date, selectedDate) && !isSameDay(date, today)) {
-      const todayIndex = dates.findIndex((entry) => isSameDay(entry, today));
-      setSelectedDate(today);
-      onDateChange?.(today);
-      if (todayIndex >= 0) {
-        flatListRef.current?.scrollToOffset({
-          offset: getPressedCenteredOffset(todayIndex),
-          animated: true,
-        });
-      }
-      return;
-    }
+    const targetDate =
+      isSameDay(date, selectedDate) && !isSameDay(date, today) ? today : date;
+    const index = dates.findIndex((entry) => isSameDay(entry, targetDate));
 
-    const index = dates.findIndex((entry) => isSameDay(entry, date));
-
-    setSelectedDate(date);
-    onDateChange?.(date);
+    setSelectedDate(targetDate);
+    onDateChange?.(targetDate);
 
     if (index >= 0) {
-      flatListRef.current?.scrollToOffset({
-        offset: getPressedCenteredOffset(index),
-        animated: true,
-      });
+      setTimeout(() => {
+        try {
+          flatListRef.current?.scrollToIndex({
+            index,
+            animated: true,
+            viewPosition: 0.5,
+          });
+        } catch {
+          flatListRef.current?.scrollToOffset({
+            offset: getPressedCenteredOffset(index),
+            animated: true,
+          });
+        }
+      }, 50);
     }
   };
 
@@ -258,10 +257,15 @@ const DatePickerSlider = ({
             <Pressable
               key={date.toISOString()}
               onPress={() => handleSelectDate(date)}
-              style={{ height: itemHeight, width: itemWidth }}
+              style={{
+                height: itemHeight,
+                width: itemWidth,
+                transform: [{ translateY: isSelected ? -4 : 0 }],
+                zIndex: isSelected ? 10 : 1,
+              }}
               className={`items-center justify-center rounded-2xl border ${
                 isSelected
-                  ? "border-emerald-600 bg-emerald-600 shadow-sm dark:border-emerald-500 dark:bg-emerald-500"
+                  ? "border-emerald-600 bg-emerald-600 shadow-md dark:border-emerald-500 dark:bg-emerald-500"
                   : isCurrentToday
                     ? "border-emerald-500/60 bg-emerald-100 dark:border-emerald-400/60 dark:bg-emerald-900/60"
                     : "border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
