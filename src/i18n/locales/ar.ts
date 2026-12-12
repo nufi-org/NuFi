@@ -237,6 +237,10 @@ const ar = {
     dragItem: "سحب",
     resize: "تغيير الحجم",
     hideSymbol: "×",
+    selectItem: "تحديد {{item}}",
+    deselectItem: "إلغاء تحديد العنصر",
+    itemActionsTitle: "إجراءات {{item}}",
+    dragSelectedItem: "اسحب العنصر المحدد لتحريكه",
     size: "الحجم",
     sizes: {
       compact: "مصغّر",

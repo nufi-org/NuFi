@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { useCallback, useMemo, useState } from "react";
-import { View, useWindowDimensions } from "react-native";
+import { Pressable, View, useWindowDimensions } from "react-native";
 import { useTranslation } from "react-i18next";
-import type { LayoutItem, WidgetSize } from "@/src/store/customizationStore";
+import type { LayoutItem } from "@/src/store/customizationStore";
 import {
   GRID_COLUMNS,
   GRID_ROWS,
@@ -17,13 +17,10 @@ interface GridLayoutProps {
   items: LayoutItem[];
   renderItem: (item: LayoutItem) => ReactNode;
   editMode?: boolean;
-  getSupportedSizes?: (item: LayoutItem) => WidgetSize[];
+  selectedItemId?: string | null;
+  onSelectItem?: (item: LayoutItem | null) => void;
   canMoveItem?: (item: LayoutItem) => boolean;
-  canHideItem?: (item: LayoutItem) => boolean;
-  renderActions?: (item: LayoutItem) => ReactNode;
   onMoveItem?: (item: LayoutItem, row: number, col: number) => boolean;
-  onHideItem?: (item: LayoutItem) => void;
-  onResizeItem?: (item: LayoutItem, size: WidgetSize) => boolean | void;
 }
 
 interface DragPreviewState {
@@ -42,21 +39,18 @@ const GridLayout = ({
   items,
   renderItem,
   editMode = false,
-  getSupportedSizes,
+  selectedItemId = null,
+  onSelectItem,
   canMoveItem,
-  canHideItem,
-  renderActions,
   onMoveItem,
-  onHideItem,
-  onResizeItem,
 }: GridLayoutProps) => {
   const { width, height: windowHeight } = useWindowDimensions();
-  const { i18n } = useTranslation();
+  const { i18n, t } = useTranslation();
   const isRTL = i18n.dir() === "rtl";
   const [containerWidth, setContainerWidth] = useState(width);
-  const [measuredHeights, setMeasuredHeights] = useState<Record<string, number>>(
-    {},
-  );
+  const [measuredHeights, setMeasuredHeights] = useState<
+    Record<string, number>
+  >({});
   const [dragPreview, setDragPreview] = useState<DragPreviewState | null>(null);
 
   const rowHeight = Math.max(
@@ -199,7 +193,7 @@ const GridLayout = ({
 
   const containerHeight = editMode
     ? guideRowCount * rowHeight
-    : normalRowOffsets[rowCount] ?? 0;
+    : (normalRowOffsets[rowCount] ?? 0);
 
   return (
     <View
@@ -307,6 +301,19 @@ const GridLayout = ({
         </View>
       ) : null}
 
+      {editMode ? (
+        <Pressable
+          testID="grid-background-deselect"
+          accessibilityRole="button"
+          accessibilityLabel={t("customization.deselectItem")}
+          onPress={() => onSelectItem?.(null)}
+          style={{
+            position: "absolute",
+            inset: 0,
+          }}
+        />
+      ) : null}
+
       {visibleItems.map((item) => {
         const { colSpan, rowSpan } = getClampedItemSpan(item);
         const col = Math.min(
@@ -318,9 +325,7 @@ const GridLayout = ({
         if (editMode) {
           const editStyle = {
             position: "absolute" as const,
-            ...(isRTL
-              ? { right: col * cellWidth }
-              : { left: col * cellWidth }),
+            ...(isRTL ? { right: col * cellWidth } : { left: col * cellWidth }),
             top: row * rowHeight,
             width: Math.max(1, colSpan * cellWidth),
             height: Math.max(rowHeight, rowSpan * rowHeight),
@@ -330,14 +335,13 @@ const GridLayout = ({
               key={item.instanceId}
               item={item}
               editMode
+              selected={selectedItemId === item.instanceId}
+              onSelect={() => onSelectItem?.(item)}
               isRTL={isRTL}
               cellWidth={cellWidth}
               rowHeight={rowHeight}
-              supportedSizes={getSupportedSizes?.(item) ?? []}
               canMove={canMoveItem?.(item) ?? true}
-              canHide={canHideItem?.(item) ?? true}
               style={editStyle}
-              actions={renderActions?.(item)}
               resolveTarget={(it, targetRow, targetCol) => {
                 const { resolved } = resolveDropForItem(
                   it,
@@ -349,8 +353,6 @@ const GridLayout = ({
               onDragPreview={handleDragPreview}
               onDragEnd={handleDragEnd}
               onMove={onMoveItem}
-              onHide={onHideItem}
-              onResize={onResizeItem}
             >
               {renderItem(item)}
             </CustomizableGridItem>
@@ -361,9 +363,7 @@ const GridLayout = ({
         const horizontalGap = colSpan < GRID_COLUMNS ? 8 : 0;
         const normalStyle = {
           position: "absolute" as const,
-          ...(isRTL
-            ? { right: col * cellWidth }
-            : { left: col * cellWidth }),
+          ...(isRTL ? { right: col * cellWidth } : { left: col * cellWidth }),
           top: normalTop,
           width: Math.max(1, colSpan * cellWidth - horizontalGap),
         };

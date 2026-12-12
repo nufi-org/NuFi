@@ -157,6 +157,7 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
         <GridLayout
           items={items}
           editMode
+          selectedItemId="b"
           onMoveItem={onMoveItem}
           renderItem={(item) => <Text>{item.instanceId}</Text>}
         />,
@@ -169,16 +170,14 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
       container.props.onLayout({ nativeEvent: { layout: { width: 900, height: 800 } } });
     });
 
-    const handleB = renderer.root.findAllByProps({
-      testID: "customization-drag-handle-b",
-    })[0];
+    const itemB = renderer.root.findAllByProps({ testID: "grid-item-b" })[0];
 
     const fakeEvent = {} as GestureResponderEvent;
 
     await act(async () => {
-      handleB.props.onResponderGrant(fakeEvent, { dx: 0, dy: 0 });
+      itemB.props.onResponderGrant(fakeEvent, { dx: 0, dy: 0 });
       // Drag 1 cell right (+50px = +1 col -> col = 9)
-      handleB.props.onResponderMove(fakeEvent, { dx: 50, dy: 0 });
+      itemB.props.onResponderMove(fakeEvent, { dx: 50, dy: 0 });
     });
 
     const preview = renderer.root.findAllByProps({
@@ -191,7 +190,7 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
 
     // Drag left onto occupied item A (col 0: -400px -> col 0 overlaps col 0..3) -> collision preview appears and resolved drop snaps adjacent at col = 4
     await act(async () => {
-      handleB.props.onResponderMove(fakeEvent, { dx: -400, dy: 0 });
+      itemB.props.onResponderMove(fakeEvent, { dx: -400, dy: 0 });
     });
     expect(
       renderer.root.findAllByProps({ testID: "grid-collision-preview" }).length,
@@ -202,8 +201,60 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
     expect(resolvedPreview.props.style.left).toBe(200);
 
     await act(async () => {
-      handleB.props.onResponderRelease(fakeEvent, { dx: -400, dy: 0 });
+      itemB.props.onResponderRelease(fakeEvent, { dx: -400, dy: 0 });
     });
     expect(onMoveItem).toHaveBeenCalledWith(items[1], 0, 4);
+  });
+
+  it("selects an item on tap, shows selection styling, and omits persistent inline controls", async () => {
+    const items = [makeItem("a", 0, 0, 4, 4)];
+    const onSelectItem = jest.fn();
+
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <GridLayout
+          items={items}
+          editMode
+          selectedItemId="a"
+          onSelectItem={onSelectItem}
+          renderItem={(item) => <Text>{item.instanceId}</Text>}
+        />,
+      );
+      activeRenderer = renderer;
+    });
+
+    const selectButton = renderer.root.findByProps({
+      testID: "customization-select-item-a",
+    });
+    await act(async () => selectButton.props.onPress());
+
+    expect(onSelectItem).toHaveBeenCalledWith(items[0]);
+    const renderedItem = renderer.root.findByProps({ testID: "grid-item-a" });
+    expect(
+      renderedItem.findAll(
+        (node) =>
+          typeof node.props.className === "string" &&
+          node.props.className.includes(
+            "border-emerald-500 bg-emerald-500/15",
+          ),
+      ).length,
+    ).toBeGreaterThan(0);
+    const background = renderer.root.findByProps({
+      testID: "grid-background-deselect",
+    });
+    expect(background).toBeTruthy();
+    await act(async () => background.props.onPress());
+    expect(onSelectItem).toHaveBeenLastCalledWith(null);
+    expect(
+      renderer.root.findAllByProps({
+        testID: "customization-drag-handle-a",
+      }),
+    ).toHaveLength(0);
+    expect(
+      renderer.root.findAllByProps({
+        testID: "customization-resize-button-a",
+      }),
+    ).toHaveLength(0);
   });
 });

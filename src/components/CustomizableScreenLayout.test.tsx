@@ -8,7 +8,10 @@ import {
   getBuiltInWidgets,
   type CustomizableWidget,
 } from "@/src/screens/customization/builtInRegistry";
-import { useCustomizationStore } from "@/src/store/customizationStore";
+import {
+  useCustomizationStore,
+  type LayoutItem,
+} from "@/src/store/customizationStore";
 import en from "@/src/i18n/locales/en";
 
 let mockSearchParams: { customize?: string } = { customize: "1" };
@@ -130,18 +133,38 @@ jest.mock("@/src/utils/addonManager", () => ({
 
 jest.mock("@/src/components/GridLayout", () => {
   const ReactActual = jest.requireActual("react");
-  const { View } = jest.requireActual("react-native");
+  const {
+    View: MockView,
+    Pressable: MockPressable,
+    Text: MockText,
+  } = jest.requireActual("react-native");
   return function MockGridLayout({
     items,
     editMode,
+    onSelectItem,
   }: {
-    items: { instanceId: string }[];
+    items: LayoutItem[];
     editMode?: boolean;
+    onSelectItem?: (item: LayoutItem | null) => void;
   }) {
-    return ReactActual.createElement(View, {
-      testID: editMode ? "mock-grid-edit" : "mock-grid-normal",
-      itemsCount: items.length,
-    });
+    return ReactActual.createElement(
+      MockView,
+      {
+        testID: editMode ? "mock-grid-edit" : "mock-grid-normal",
+        itemsCount: items.length,
+      },
+      items.map((item) =>
+        ReactActual.createElement(
+          MockPressable,
+          {
+            key: item.instanceId,
+            testID: `mock-select-${item.instanceId}`,
+            onPress: () => onSelectItem?.(item),
+          },
+          ReactActual.createElement(MockText, null, item.instanceId),
+        ),
+      ),
+    );
   };
 });
 
@@ -321,6 +344,32 @@ describe("CustomizableScreenLayout Back exit & bottom bar restoration", () => {
         (node) => node.type === Text && node.props.children === "HomeTab",
       ).length,
     ).toBeGreaterThan(0);
+  });
+
+  it("shows item actions only after selecting an item and dismisses them on deselection", async () => {
+    const mockNav = createMockNav();
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <TestHarness nav={mockNav.leafNav} widgets={homeWidgets} />,
+      );
+      activeRenderer = renderer;
+    });
+
+    expect(hasTestId(renderer, "customization-item-action-bar")).toBe(false);
+    const firstItem = useCustomizationStore.getState().draftLayouts!.home.find(
+      (item) => item.visible,
+    )!;
+    const selectButton = renderer.root.findByProps({
+      testID: `mock-select-${firstItem.instanceId}`,
+    });
+    await act(async () => selectButton.props.onPress());
+
+    expect(hasTestId(renderer, "customization-item-action-bar")).toBe(true);
+    expect(hasTestId(renderer, "customization-deselect-item")).toBe(true);
+
+    await pressButton(renderer, "customization-deselect-item");
+    expect(hasTestId(renderer, "customization-item-action-bar")).toBe(false);
   });
 
   it("prompts on Back with unsaved changes and supports Keep editing, Discard & Exit, and Save & Exit", async () => {
