@@ -8,6 +8,7 @@ import {
   GRID_ROWS,
   GRID_RESOLUTIONS,
   type GridDimensions,
+  getLayoutItemGridSpan,
   gridItemsOverlap,
   resolveGridDropWithPush,
   snapToGridPosition,
@@ -38,10 +39,7 @@ interface DragPreviewState {
 const getClampedItemSpan = (
   item: LayoutItem,
   grid: GridDimensions = GRID_RESOLUTIONS.standard,
-) => ({
-  colSpan: Math.min(grid.columns, Math.max(1, item.colSpan ?? grid.columns)),
-  rowSpan: Math.min(grid.rows, Math.max(1, item.rowSpan ?? 1)),
-});
+) => getLayoutItemGridSpan(item, undefined, grid);
 
 const GridLayout = ({
   items,

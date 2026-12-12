@@ -91,18 +91,26 @@ export const resolveGridDropWithPush = (
   grid: GridDimensions = GRID_RESOLUTIONS.standard,
 ): { position: GridPosition; pushedItems: GridPushPlacement[] } => {
   const position = snapToGridPosition(requestedRow, requestedCol, span, grid);
+  const draggedItem = { ...position, ...span };
+  const activeOccupants = occupants.filter(
+    (occupant) => occupant.instanceId !== movingInstanceId,
+  );
+  if (
+    !activeOccupants.some((occupant) => gridItemsOverlap(draggedItem, occupant))
+  ) {
+    return { position, pushedItems: [] };
+  }
+
   const placed: (GridOccupant & { instanceId: string })[] = [
     { ...position, ...span, instanceId: movingInstanceId },
   ];
   const pushedItems: GridPushPlacement[] = [];
-  const orderedOccupants = occupants
-    .filter((occupant) => occupant.instanceId !== movingInstanceId)
-    .sort(
-      (left, right) =>
-        left.row - right.row ||
-        left.col - right.col ||
-        left.instanceId.localeCompare(right.instanceId),
-    );
+  const orderedOccupants = activeOccupants.sort(
+    (left, right) =>
+      left.row - right.row ||
+      left.col - right.col ||
+      left.instanceId.localeCompare(right.instanceId),
+  );
 
   for (const occupant of orderedOccupants) {
     let row = Math.max(0, occupant.row);

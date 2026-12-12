@@ -179,6 +179,60 @@ describe("layout grid", () => {
     ]);
   });
 
+  it("does not reposition unrelated occupants when the requested slot is collision-free", () => {
+    const result = resolveGridDropWithPush(
+      8,
+      8,
+      { colSpan: 4, rowSpan: 2 },
+      [
+        {
+          instanceId: "unrelated-a",
+          row: 0,
+          col: 0,
+          colSpan: 6,
+          rowSpan: 4,
+        },
+        {
+          instanceId: "unrelated-b",
+          row: 2,
+          col: 2,
+          colSpan: 6,
+          rowSpan: 4,
+        },
+      ],
+      "dragged",
+    );
+
+    expect(result).toEqual({
+      position: { row: 8, col: 8 },
+      pushedItems: [],
+    });
+  });
+
+  it("uses active-grid cell spans and allows exact border adjacency", () => {
+    const result = resolveGridDropWithPush(
+      12,
+      4,
+      { colSpan: 8, rowSpan: 4 },
+      [
+        {
+          instanceId: "adjacent",
+          row: 8,
+          col: 4,
+          colSpan: 8,
+          rowSpan: 4,
+        },
+      ],
+      "dragged",
+      GRID_RESOLUTIONS.highPrecision,
+    );
+
+    expect(result).toEqual({
+      position: { row: 12, col: 4 },
+      pushedItems: [],
+    });
+  });
+
   it("sanitizes invalid coordinates and spans while pushing overlap down", () => {
     const items = [
       {

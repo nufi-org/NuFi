@@ -264,13 +264,87 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
     expect(onMoveItem).toHaveBeenCalledWith(items[1], 0, 0);
   });
 
+  it("keeps the drag preview stable in open vertical space and pushes only on cell overlap", async () => {
+    const items = [
+      makeItem("moving", 8, 0, 4, 4),
+      makeItem("stationary", 0, 0, 4, 4),
+    ];
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <GridLayout
+          items={items}
+          grid={GRID_RESOLUTIONS.standard}
+          editMode
+          selectedItemId="moving"
+          renderItem={(item) => <Text>{item.instanceId}</Text>}
+        />,
+      );
+      activeRenderer = renderer;
+    });
+
+    const container = renderer.root.findByProps({ testID: "grid-layout-edit" });
+    await act(async () => {
+      container.props.onLayout({
+        nativeEvent: { layout: { width: 900, height: 800 } },
+      });
+    });
+
+    const movingItem = renderer.root.findByProps({ testID: "grid-item-moving" });
+    const itemStyle = Object.assign(
+      {},
+      ...(Array.isArray(movingItem.props.style)
+        ? movingItem.props.style
+        : [movingItem.props.style]),
+    );
+    const rowHeight = itemStyle.height / 4;
+    const fakeEvent = {} as GestureResponderEvent;
+
+    await act(async () => {
+      movingItem.props.onResponderGrant(fakeEvent, { dx: 0, dy: 0 });
+      movingItem.props.onResponderMove(fakeEvent, { dx: 0, dy: -4 * rowHeight });
+    });
+
+    let dropPreview = renderer.root.findByProps({ testID: "grid-drop-preview" });
+    expect(dropPreview.props.style.top).toBe(4 * rowHeight);
+    expect(
+      renderer.root.findAllByProps({ testID: "grid-collision-preview" }),
+    ).toHaveLength(0);
+    const stationaryItem = renderer.root.findByProps({
+      testID: "grid-item-stationary",
+    });
+    const stationaryStyle = Object.assign(
+      {},
+      ...(Array.isArray(stationaryItem.props.style)
+        ? stationaryItem.props.style
+        : [stationaryItem.props.style]),
+    );
+    expect(stationaryStyle.top).toBe(0);
+
+    await act(async () => {
+      movingItem.props.onResponderMove(fakeEvent, { dx: 0, dy: -5 * rowHeight });
+    });
+    dropPreview = renderer.root.findByProps({ testID: "grid-drop-preview" });
+    expect(dropPreview.props.style.top).toBe(3 * rowHeight);
+    expect(
+      renderer.root.findAllByProps({ testID: "grid-collision-preview" }).length,
+    ).toBeGreaterThan(0);
+
+    await act(async () => {
+      movingItem.props.onResponderRelease(fakeEvent, { dx: 0, dy: -5 * rowHeight });
+    });
+  });
+
   it.each([
     { edge: "lower", moveY: 10_000, startRow: 0, expectedRow: 1, direction: 1 },
     { edge: "upper", moveY: 0, startRow: 4, expectedRow: 3, direction: -1 },
   ])(
     "auto-scrolls at the $edge screen edge, updates the drop row, and stops when leaving the edge",
     async ({ moveY, startRow, expectedRow, direction }) => {
-      const items = [makeItem("a", startRow, 0, 4, 4)];
+      const items = [
+        makeItem("a", startRow, 0, 4, 4),
+        makeItem("stationary", 12, 0, 4, 4),
+      ];
       const onMoveItem = jest.fn(() => true);
       const scrollBy = jest.fn((delta: number) => delta);
       const callbacks = new Map<number, FrameRequestCallback>();
@@ -330,6 +404,19 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
       }
       expect(scrollBy).toHaveBeenCalledWith(expect.any(Number));
       expect(Math.sign(scrollBy.mock.calls[0][0])).toBe(direction);
+      const preview = renderer.root.findByProps({ testID: "grid-drop-preview" });
+      const itemStyle = Object.assign(
+        {},
+        ...(Array.isArray(item.props.style)
+          ? item.props.style
+          : [item.props.style]),
+      );
+      expect(preview.props.style.top).toBe(
+        expectedRow * (itemStyle.height / 4),
+      );
+      expect(
+        renderer.root.findAllByProps({ testID: "grid-collision-preview" }),
+      ).toHaveLength(0);
 
       await act(async () => {
         item.props.onResponderMove(fakeEvent, { dx: 0, dy: 0, moveY: 150 });

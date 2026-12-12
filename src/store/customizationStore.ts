@@ -1009,8 +1009,7 @@ export const createCustomizationStore = () =>
                       instanceId: entry.instanceId,
                       row: entry.row ?? 0,
                       col: entry.col ?? 0,
-                      colSpan: entry.colSpan ?? 1,
-                      rowSpan: entry.rowSpan ?? 1,
+                      ...getLayoutItemGridSpan(entry, undefined, grid),
                     }));
                   const { position, pushedItems } = resolveGridDropWithPush(
                     snapped.row,

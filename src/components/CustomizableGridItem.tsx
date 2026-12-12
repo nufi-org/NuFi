@@ -27,6 +27,7 @@ import {
   getGridColumnDeltaFromDrag,
   getGridColumnOffset,
   getGridRowDeltaFromDrag,
+  getLayoutItemGridSpan,
   type GridDimensions,
 } from "@/src/utils/layoutGrid";
 
@@ -120,10 +121,7 @@ const CustomizableGridItem = ({
 
   const computeTargetCoordinates = useCallback(
     (gesture: PanResponderGestureState) => {
-      const colSpan = Math.min(
-        grid.columns,
-        Math.max(1, item.colSpan ?? grid.columns),
-      );
+      const { colSpan } = getLayoutItemGridSpan(item, undefined, grid);
       const maxCol = Math.max(0, grid.columns - colSpan);
       const row = Math.max(
         0,
@@ -139,7 +137,7 @@ const CustomizableGridItem = ({
       );
       return { row, col };
     },
-    [cellWidth, grid.columns, isRTL, item.col, item.colSpan, item.row, rowHeight],
+    [cellWidth, grid, isRTL, item, rowHeight],
   );
 
   const stopAutoScroll = useCallback(() => {
