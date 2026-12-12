@@ -10,6 +10,15 @@ jest.mock("react-i18next", () => ({
   }),
 }));
 
+beforeAll(() => {
+  jest
+    .spyOn(window, "requestAnimationFrame")
+    .mockImplementation((callback: FrameRequestCallback) => {
+      callback(0);
+      return 1;
+    });
+});
+
 const getDates = (daysAgo: number) => {
   const today = startOfDay(new Date());
   return {
@@ -120,5 +129,39 @@ describe("DatePickerSlider", () => {
     });
 
     expect(onDateChange).toHaveBeenCalledWith(getDates(30).dates[targetIndex]);
+  });
+
+  it("extends both ends of the date range while the user scrolls", () => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+
+    act(() => {
+      renderer = TestRenderer.create(<DatePickerSlider daysAgo={30} />);
+    });
+
+    const flatList = renderer.root.findByType(FlatList);
+    act(() => {
+      flatList.props.onScroll({
+        nativeEvent: {
+          contentOffset: { x: 0, y: 0 },
+          contentSize: { width: 3704, height: 72 },
+          layoutMeasurement: { width: 296, height: 72 },
+        },
+      });
+    });
+
+    const extendedFlatList = renderer.root.findByType(FlatList);
+    expect(extendedFlatList.props.data).toHaveLength(91);
+
+    act(() => {
+      extendedFlatList.props.onScroll({
+        nativeEvent: {
+          contentOffset: { x: 3400, y: 0 },
+          contentSize: { width: 3704, height: 72 },
+          layoutMeasurement: { width: 296, height: 72 },
+        },
+      });
+    });
+
+    expect(renderer.root.findByType(FlatList).props.data).toHaveLength(121);
   });
 });
