@@ -6,15 +6,19 @@ import type { LayoutItem } from "@/src/store/customizationStore";
 import {
   GRID_COLUMNS,
   GRID_ROWS,
+  GRID_RESOLUTIONS,
+  type GridDimensions,
   gridItemsOverlap,
-  resolveNearestGridSlot,
+  resolveGridDropWithPush,
   snapToGridPosition,
   type GridCell,
+  type GridPushPlacement,
 } from "@/src/utils/layoutGrid";
 import CustomizableGridItem from "./CustomizableGridItem";
 
 interface GridLayoutProps {
   items: LayoutItem[];
+  grid: GridDimensions;
   renderItem: (item: LayoutItem) => ReactNode;
   editMode?: boolean;
   selectedItemId?: string | null;
@@ -28,15 +32,20 @@ interface DragPreviewState {
   hovered: GridCell;
   resolved: GridCell;
   hasCollision: boolean;
+  pushedItems: GridPushPlacement[];
 }
 
-const getClampedItemSpan = (item: LayoutItem) => ({
-  colSpan: Math.min(GRID_COLUMNS, Math.max(1, item.colSpan ?? GRID_COLUMNS)),
-  rowSpan: Math.max(1, item.rowSpan ?? 1),
+const getClampedItemSpan = (
+  item: LayoutItem,
+  grid: GridDimensions = GRID_RESOLUTIONS.standard,
+) => ({
+  colSpan: Math.min(grid.columns, Math.max(1, item.colSpan ?? grid.columns)),
+  rowSpan: Math.min(grid.rows, Math.max(1, item.rowSpan ?? 1)),
 });
 
 const GridLayout = ({
   items,
+  grid,
   renderItem,
   editMode = false,
   selectedItemId = null,
@@ -56,8 +65,8 @@ const GridLayout = ({
   const rowHeight = Math.max(
     22,
     Math.min(28, Math.round((windowHeight - 160) / GRID_ROWS)),
-  );
-  const cellWidth = containerWidth / GRID_COLUMNS;
+  ) * (GRID_COLUMNS / grid.columns);
+  const cellWidth = containerWidth / grid.columns;
 
   const visibleItems = useMemo(
     () =>
@@ -71,55 +80,54 @@ const GridLayout = ({
     (max, item) => Math.max(max, (item.row ?? 0) + (item.rowSpan ?? 1)),
     0,
   );
-  const guideRowCount = editMode ? Math.max(GRID_ROWS, rowCount) : rowCount;
+  const previewRowCount = dragPreview
+    ? Math.max(
+        dragPreview.resolved.row + dragPreview.resolved.rowSpan,
+        ...dragPreview.pushedItems.map(
+          (pushed) =>
+            pushed.row +
+            (visibleItems.find((item) => item.instanceId === pushed.instanceId)
+              ?.rowSpan ?? 1),
+        ),
+      )
+    : 0;
+  const guideRowCount = editMode
+    ? Math.max(grid.rows, rowCount, previewRowCount)
+    : rowCount;
 
   const resolveDropForItem = useCallback(
     (item: LayoutItem, targetRow: number, targetCol: number) => {
-      const span = getClampedItemSpan(item);
-      const hoveredPos = snapToGridPosition(targetRow, targetCol, span);
+      const span = getClampedItemSpan(item, grid);
+      const hoveredPos = snapToGridPosition(targetRow, targetCol, span, grid);
       const hovered: GridCell = { ...hoveredPos, ...span };
-      const occupied: GridCell[] = visibleItems
+      const occupied = visibleItems
         .filter((entry) => entry.instanceId !== item.instanceId)
         .map((entry) => ({
+          instanceId: entry.instanceId,
           row: Math.max(0, entry.row ?? 0),
           col: Math.max(0, entry.col ?? 0),
-          ...getClampedItemSpan(entry),
+          ...getClampedItemSpan(entry, grid),
         }));
       const hasCollision = occupied.some((entry) =>
         gridItemsOverlap(hovered, entry),
       );
-      let resolvedPos = hasCollision
-        ? resolveNearestGridSlot(hovered.row, hovered.col, span, occupied)
-        : hoveredPos;
-
-      if (
-        hasCollision &&
-        resolvedPos.row === (item.row ?? 0) &&
-        resolvedPos.col === (item.col ?? 0) &&
-        (hoveredPos.row !== (item.row ?? 0) ||
-          hoveredPos.col !== (item.col ?? 0))
-      ) {
-        const collided = occupied.find((entry) =>
-          gridItemsOverlap(hovered, entry),
-        );
-        if (collided) {
-          resolvedPos = {
-            row:
-              hoveredPos.row >= (item.row ?? 0)
-                ? Math.min(GRID_ROWS, collided.row + collided.rowSpan)
-                : Math.max(0, collided.row),
-            col: Math.min(GRID_COLUMNS - span.colSpan, hoveredPos.col),
-          };
-        }
-      }
+      const { position, pushedItems } = resolveGridDropWithPush(
+        hovered.row,
+        hovered.col,
+        span,
+        occupied,
+        item.instanceId,
+        grid,
+      );
 
       return {
         hovered,
-        resolved: { ...resolvedPos, ...span },
+        resolved: { ...position, ...span },
         hasCollision,
+        pushedItems,
       };
     },
-    [visibleItems],
+    [grid, visibleItems],
   );
 
   const handleDragPreview = useCallback(
@@ -133,7 +141,14 @@ const GridLayout = ({
           current.hovered.col === next.hovered.col &&
           current.resolved.row === next.resolved.row &&
           current.resolved.col === next.resolved.col &&
-          current.hasCollision === next.hasCollision
+          current.hasCollision === next.hasCollision &&
+          current.pushedItems.length === next.pushedItems.length &&
+          current.pushedItems.every(
+            (pushed, index) =>
+              pushed.instanceId === next.pushedItems[index].instanceId &&
+              pushed.row === next.pushedItems[index].row &&
+              pushed.col === next.pushedItems[index].col,
+          )
         ) {
           return current;
         }
@@ -142,6 +157,7 @@ const GridLayout = ({
           hovered: next.hovered,
           resolved: next.resolved,
           hasCollision: next.hasCollision,
+          pushedItems: next.pushedItems,
         };
       });
     },
@@ -225,7 +241,7 @@ const GridLayout = ({
             inset: 0,
           }}
         >
-          {Array.from({ length: GRID_COLUMNS }, (_, col) => (
+          {Array.from({ length: grid.columns }, (_, col) => (
             <View
               key={`grid-v-${col}`}
               testID={`grid-vertical-line-${col}`}
@@ -244,7 +260,7 @@ const GridLayout = ({
               }}
             />
           ))}
-          {Array.from({ length: guideRowCount }, (_, row) => (
+          {Array.from({ length: guideRowCount + 1 }, (_, row) => (
             <View
               key={`grid-h-${row}`}
               testID={`grid-horizontal-line-${row}`}
@@ -255,7 +271,7 @@ const GridLayout = ({
                 right: 0,
                 height: 1,
                 backgroundColor:
-                  row === 0 || row === GRID_ROWS
+                  row === 0 || row === grid.rows
                     ? "rgba(16, 185, 129, 0.42)"
                     : "rgba(16, 185, 129, 0.24)",
               }}
@@ -315,12 +331,15 @@ const GridLayout = ({
       ) : null}
 
       {visibleItems.map((item) => {
-        const { colSpan, rowSpan } = getClampedItemSpan(item);
-        const col = Math.min(
-          GRID_COLUMNS - colSpan,
-          Math.max(0, item.col ?? 0),
+        const { colSpan, rowSpan } = getClampedItemSpan(item, grid);
+        const previewedPosition = dragPreview?.pushedItems.find(
+          (pushed) => pushed.instanceId === item.instanceId,
         );
-        const row = Math.max(0, item.row ?? 0);
+        const col = Math.min(
+          grid.columns - colSpan,
+          Math.max(0, previewedPosition?.col ?? item.col ?? 0),
+        );
+        const row = Math.max(0, previewedPosition?.row ?? item.row ?? 0);
 
         if (editMode) {
           const editStyle = {
@@ -334,6 +353,7 @@ const GridLayout = ({
             <CustomizableGridItem
               key={item.instanceId}
               item={item}
+              grid={grid}
               editMode
               selected={selectedItemId === item.instanceId}
               onSelect={() => onSelectItem?.(item)}
@@ -360,7 +380,7 @@ const GridLayout = ({
         }
 
         const normalTop = normalRowOffsets[Math.min(rowCount, row)] ?? 0;
-        const horizontalGap = colSpan < GRID_COLUMNS ? 8 : 0;
+        const horizontalGap = colSpan < grid.columns ? 8 : 0;
         const normalStyle = {
           position: "absolute" as const,
           ...(isRTL ? { right: col * cellWidth } : { left: col * cellWidth }),

@@ -12,6 +12,8 @@ import type {
 } from "@/src/store/customizationStore";
 import {
   GRID_COLUMNS,
+  GRID_RESOLUTIONS,
+  type GridDimensions,
   getWidgetGridSpan,
   normalizeGridLayout,
 } from "@/src/utils/layoutGrid";
@@ -790,11 +792,12 @@ export const getUnifiedWidgetRegistry = async (
 
 export const createDefaultLayout = (
   screenId: string,
+  grid: GridDimensions = GRID_RESOLUTIONS.standard,
 ): LayoutItem[] => {
   const widgets = getBuiltInWidgets(screenId);
   const widgetMap = new Map(widgets.map((item) => [item.id, item]));
   const items = widgets.map((item, order) => {
-    const span = getWidgetGridSpan(item.defaultSize, item.sizing);
+    const span = getWidgetGridSpan(item.defaultSize, item.sizing, grid);
     return {
       instanceId: `${item.id}:default`,
       widgetId: item.id,
@@ -816,7 +819,7 @@ export const createDefaultLayout = (
       integration: item.integration,
     };
   });
-  return normalizeGridLayout(items, widgetMap);
+  return normalizeGridLayout(items, widgetMap, grid);
 };
 
 export const getWidgetSize = (

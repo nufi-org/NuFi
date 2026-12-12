@@ -455,7 +455,7 @@ describe("customization layouts", () => {
     });
   });
 
-  it("allows adjacent border-touching placement and resolves overlapping drops to the nearest valid boundary", () => {
+  it("allows adjacent placement and gives a dragged item priority by pushing overlaps down", () => {
     const first = makeWidget("quotes.daily", "quotes.daily", {
       defaultSize: "compact",
       supportedSizes: ["compact", "half", "full"],
@@ -483,7 +483,7 @@ describe("customization layouts", () => {
         ),
     ).toEqual(expect.objectContaining({ row: 0, col: 4, colSpan: 4 }));
 
-    // Dropping second directly onto (0, 0) resolves to closest adjacent bottom boundary (1, 0)
+    // Dropping second directly onto (0, 0) keeps it there and pushes the first item down.
     expect(
       store.getState().moveGridItem("home", two.item.instanceId, 0, 0, second),
     ).toBe(true);
@@ -493,9 +493,21 @@ describe("customization layouts", () => {
         .draftLayouts?.home.find(
           (item) => item.instanceId === two.item.instanceId,
         ),
-    ).toEqual(expect.objectContaining({ row: 1, col: 0, colSpan: 4 }));
+    ).toEqual(expect.objectContaining({ row: 0, col: 0, colSpan: 4 }));
+    expect(
+      store
+        .getState()
+        .draftLayouts?.home.find(
+          (item) => item.instanceId === one.item.instanceId,
+        ),
+    ).toEqual(
+      expect.objectContaining({
+        row: (one.item.row ?? 0) + (one.item.rowSpan ?? 1),
+        col: 0,
+      }),
+    );
 
-    // Dropping second onto (0, 3) overlaps first's right edge and resolves adjacent on the right at (0, 4)
+    // The dragged item can also be placed at an overlapping column without being deflected.
     expect(
       store.getState().moveGridItem("home", two.item.instanceId, 0, 3, second),
     ).toBe(true);
@@ -505,6 +517,101 @@ describe("customization layouts", () => {
         .draftLayouts?.home.find(
           (item) => item.instanceId === two.item.instanceId,
         ),
-    ).toEqual(expect.objectContaining({ row: 0, col: 4, colSpan: 4 }));
+    ).toEqual(expect.objectContaining({ row: 0, col: 3, colSpan: 4 }));
+  });
+
+  it("sanitizes draft layouts before committing them", () => {
+    const item = makeWidget("sanitize.item", "sanitize.item", {
+      defaultSize: "compact",
+      supportedSizes: ["compact"],
+    });
+    const added = store.getState().addItem("home", item);
+    expect(added.status).toBe("added");
+    if (added.status !== "added") return;
+    store.getState().beginEditing();
+    store.setState({
+      draftLayouts: {
+        home: [
+          { ...added.item, row: -4, col: 99, colSpan: 4, rowSpan: 1 },
+          {
+            ...added.item,
+            instanceId: "overlap",
+            row: -2,
+            col: 99,
+            colSpan: 4,
+            rowSpan: 2,
+            order: 1,
+          },
+        ],
+      },
+    });
+
+    store.getState().sanitizeDraftLayouts();
+    const sanitized = store.getState().draftLayouts?.home ?? [];
+    expect(sanitized[0]).toEqual(
+      expect.objectContaining({ row: 0, col: 14, colSpan: 4, rowSpan: 1 }),
+    );
+    expect(sanitized[1]).toEqual(
+      expect.objectContaining({ row: 1, col: 14, colSpan: 4, rowSpan: 2 }),
+    );
+
+    store.getState().saveEditing();
+    expect(store.getState().layouts.home).toEqual(sanitized);
+    expect(store.getState().isEditing).toBe(false);
+  });
+
+  it("persists grid resolution changes and proportionally rescales then sanitizes layouts", () => {
+    const compact = makeWidget("resone.item", "resone.item", {
+      defaultSize: "compact",
+      supportedSizes: ["compact"],
+    });
+    const first = store.getState().addItem("home", compact);
+    const second = store.getState().addItem(
+      "home",
+      makeWidget("restwo.item", "restwo.item", {
+        defaultSize: "compact",
+        supportedSizes: ["compact"],
+      }),
+    );
+    expect(first.status).toBe("added");
+    expect(second.status).toBe("added");
+    if (first.status !== "added" || second.status !== "added") return;
+    store.setState({
+      layouts: {
+        home: [
+          { ...first.item, sizing: undefined, row: 2, col: 3, rowSpan: 2, colSpan: 4 },
+          { ...second.item, sizing: undefined, row: 2, col: 4, rowSpan: 2, colSpan: 4 },
+        ],
+      },
+    });
+
+    store.getState().setGridResolution("highPrecision");
+    expect(store.getState().gridResolution).toBe("highPrecision");
+    expect(store.getState().layouts.home).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          instanceId: first.item.instanceId,
+          row: 4,
+          col: 6,
+          rowSpan: 4,
+          colSpan: 8,
+        }),
+        expect.objectContaining({
+          instanceId: second.item.instanceId,
+          row: 8,
+          col: 8,
+          rowSpan: 4,
+          colSpan: 8,
+        }),
+      ]),
+    );
+
+    store.getState().setGridResolution("standard");
+    expect(store.getState().gridResolution).toBe("standard");
+    const [rescaledFirst, rescaledSecond] = store.getState().layouts.home;
+    expect(rescaledFirst).toEqual(
+      expect.objectContaining({ row: 2, col: 3, rowSpan: 2, colSpan: 4 }),
+    );
+    expect(rescaledSecond.row).toBeGreaterThan(rescaledFirst.row!);
   });
 });

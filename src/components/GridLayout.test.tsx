@@ -7,8 +7,13 @@ import {
 } from "react-native";
 import TestRenderer, { act } from "react-test-renderer";
 import GridLayout from "@/src/components/GridLayout";
+import { ScreenScrollContext } from "@/src/components/ScreenView";
 import type { LayoutItem } from "@/src/store/customizationStore";
-import { GRID_COLUMNS, GRID_ROWS } from "@/src/utils/layoutGrid";
+import {
+  GRID_COLUMNS,
+  GRID_RESOLUTIONS,
+  GRID_ROWS,
+} from "@/src/utils/layoutGrid";
 
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -43,6 +48,7 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
   let activeRenderer: TestRenderer.ReactTestRenderer | null = null;
   let springSpy: jest.SpyInstance;
   let panResponderSpy: jest.SpyInstance;
+  let animationFrameSpies: jest.SpyInstance[] = [];
 
   beforeEach(() => {
     springSpy = jest.spyOn(Animated, "spring").mockReturnValue({
@@ -72,6 +78,8 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
   afterEach(async () => {
     springSpy.mockRestore();
     panResponderSpy.mockRestore();
+    animationFrameSpies.forEach((spy) => spy.mockRestore());
+    animationFrameSpies = [];
     if (activeRenderer) {
       const target = activeRenderer;
       activeRenderer = null;
@@ -89,6 +97,7 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
       renderer = TestRenderer.create(
         <GridLayout
           items={items}
+          grid={GRID_RESOLUTIONS.standard}
           editMode
           renderItem={(item) => <Text>{item.instanceId}</Text>}
         />,
@@ -134,6 +143,7 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
       renderer.update(
         <GridLayout
           items={items}
+          grid={GRID_RESOLUTIONS.standard}
           editMode={false}
           renderItem={(item) => <Text>{item.instanceId}</Text>}
         />,
@@ -147,6 +157,45 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
     ).toHaveLength(0);
   });
 
+  it("renders the high-precision grid with proportional item bounds", async () => {
+    const items = [makeItem("precision", 2, 10, 8, 2)];
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <GridLayout
+          items={items}
+          grid={GRID_RESOLUTIONS.highPrecision}
+          editMode
+          renderItem={(item) => <Text>{item.instanceId}</Text>}
+        />,
+      );
+      activeRenderer = renderer;
+    });
+
+    const container = renderer.root.findByProps({ testID: "grid-layout-edit" });
+    await act(async () => {
+      container.props.onLayout({
+        nativeEvent: { layout: { width: 900, height: 800 } },
+      });
+    });
+    expect(
+      renderer.root.findAllByProps({ testID: "grid-vertical-line-35" }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      renderer.root.findAllByProps({ testID: "grid-vertical-line-36" }),
+    ).toHaveLength(0);
+    expect(
+      renderer.root.findAllByProps({ testID: "grid-horizontal-line-64" }).length,
+    ).toBeGreaterThan(0);
+    const item = renderer.root.findByProps({ testID: "grid-item-precision" });
+    const style = Object.assign(
+      {},
+      ...(Array.isArray(item.props.style) ? item.props.style : [item.props.style]),
+    );
+    expect(style.left).toBe(250);
+    expect(style.width).toBe(200);
+  });
+
   it("wires drag gestures to grid coordinate steps, collision preview, and drop callbacks", async () => {
     const items = [makeItem("a", 0, 0, 4, 4), makeItem("b", 0, 8, 4, 4)];
     const onMoveItem = jest.fn(() => true);
@@ -156,6 +205,7 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
       renderer = TestRenderer.create(
         <GridLayout
           items={items}
+          grid={GRID_RESOLUTIONS.standard}
           editMode
           selectedItemId="b"
           onMoveItem={onMoveItem}
@@ -188,7 +238,7 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
       renderer.root.findAllByProps({ testID: "grid-collision-preview" }),
     ).toHaveLength(0);
 
-    // Drag left onto occupied item A (col 0: -400px -> col 0 overlaps col 0..3) -> collision preview appears and resolved drop snaps adjacent at col = 4
+    // Drag left onto occupied item A: the dragged item stays at col 0 while A is previewed below it.
     await act(async () => {
       itemB.props.onResponderMove(fakeEvent, { dx: -400, dy: 0 });
     });
@@ -198,13 +248,99 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
     const resolvedPreview = renderer.root.findAllByProps({
       testID: "grid-drop-preview",
     })[0];
-    expect(resolvedPreview.props.style.left).toBe(200);
+    expect(resolvedPreview.props.style.left).toBe(0);
+    const pushedItem = renderer.root.findByProps({ testID: "grid-item-a" });
+    const pushedItemStyle = Object.assign(
+      {},
+      ...(Array.isArray(pushedItem.props.style)
+        ? pushedItem.props.style
+        : [pushedItem.props.style]),
+    );
+    expect(pushedItemStyle.top).toBeGreaterThan(0);
 
     await act(async () => {
       itemB.props.onResponderRelease(fakeEvent, { dx: -400, dy: 0 });
     });
-    expect(onMoveItem).toHaveBeenCalledWith(items[1], 0, 4);
+    expect(onMoveItem).toHaveBeenCalledWith(items[1], 0, 0);
   });
+
+  it.each([
+    { edge: "lower", moveY: 10_000, startRow: 0, expectedRow: 1, direction: 1 },
+    { edge: "upper", moveY: 0, startRow: 4, expectedRow: 3, direction: -1 },
+  ])(
+    "auto-scrolls at the $edge screen edge, updates the drop row, and stops when leaving the edge",
+    async ({ moveY, startRow, expectedRow, direction }) => {
+      const items = [makeItem("a", startRow, 0, 4, 4)];
+      const onMoveItem = jest.fn(() => true);
+      const scrollBy = jest.fn((delta: number) => delta);
+      const callbacks = new Map<number, FrameRequestCallback>();
+      let nextFrameId = 0;
+      animationFrameSpies = [
+        jest
+          .spyOn(globalThis, "requestAnimationFrame")
+          .mockImplementation((callback) => {
+            const id = nextFrameId++;
+            callbacks.set(id, callback);
+            return id;
+          }),
+        jest
+          .spyOn(globalThis, "cancelAnimationFrame")
+          .mockImplementation((id) => {
+            if (typeof id === "number") callbacks.delete(id);
+          }),
+      ];
+
+      let renderer!: TestRenderer.ReactTestRenderer;
+      await act(async () => {
+        renderer = TestRenderer.create(
+          <ScreenScrollContext.Provider value={scrollBy}>
+            <GridLayout
+              items={items}
+              grid={GRID_RESOLUTIONS.standard}
+              editMode
+              selectedItemId="a"
+              onMoveItem={onMoveItem}
+              renderItem={(item) => <Text>{item.instanceId}</Text>}
+            />
+          </ScreenScrollContext.Provider>,
+        );
+        activeRenderer = renderer;
+      });
+
+      const item = renderer.root.findByProps({ testID: "grid-item-a" });
+      const fakeEvent = {} as GestureResponderEvent;
+      const gesture = { dx: 0, dy: 0, moveY };
+      await act(async () => {
+        item.props.onResponderGrant(fakeEvent, { dx: 0, dy: 0 });
+        item.props.onResponderMove(fakeEvent, gesture);
+      });
+      expect(callbacks.size).toBe(1);
+
+      const firstScheduledFrame = callbacks.entries().next().value;
+      expect(firstScheduledFrame).toBeDefined();
+      if (!firstScheduledFrame) return;
+      let frameId = firstScheduledFrame[0];
+      for (let frame = 0; frame < 2; frame += 1) {
+        const scheduledFrame = callbacks.entries().next().value;
+        expect(scheduledFrame).toBeDefined();
+        if (!scheduledFrame) return;
+        frameId = scheduledFrame[0];
+        callbacks.delete(frameId);
+        await act(async () => scheduledFrame[1](frame * 16));
+      }
+      expect(scrollBy).toHaveBeenCalledWith(expect.any(Number));
+      expect(Math.sign(scrollBy.mock.calls[0][0])).toBe(direction);
+
+      await act(async () => {
+        item.props.onResponderMove(fakeEvent, { dx: 0, dy: 0, moveY: 150 });
+      });
+      expect(callbacks.has(frameId + 1)).toBe(false);
+      expect(globalThis.cancelAnimationFrame).toHaveBeenCalledWith(frameId + 1);
+
+      await act(async () => item.props.onResponderRelease(fakeEvent, gesture));
+      expect(onMoveItem).toHaveBeenCalledWith(items[0], expectedRow, 0);
+    },
+  );
 
   it("selects an item on tap, shows selection styling, and omits persistent inline controls", async () => {
     const items = [makeItem("a", 0, 0, 4, 4)];
@@ -215,6 +351,7 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
       renderer = TestRenderer.create(
         <GridLayout
           items={items}
+          grid={GRID_RESOLUTIONS.standard}
           editMode
           selectedItemId="a"
           onSelectItem={onSelectItem}
@@ -230,16 +367,47 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
     await act(async () => selectButton.props.onPress());
 
     expect(onSelectItem).toHaveBeenCalledWith(items[0]);
+    const content = renderer.root.findByProps({
+      testID: "grid-item-content-a",
+    });
+    await act(async () => {
+      content.props.onLayout({
+        nativeEvent: {
+          layout: { x: 3, y: 5, width: 137, height: 53 },
+        },
+      });
+    });
+    const outline = renderer.root.findByProps({
+      testID: "grid-item-selection-outline-a",
+    });
+    expect(outline.props.style[1]).toEqual({
+      left: 3,
+      top: 5,
+      width: 137,
+      height: 53,
+    });
     const renderedItem = renderer.root.findByProps({ testID: "grid-item-a" });
     expect(
       renderedItem.findAll(
         (node) =>
-          typeof node.props.className === "string" &&
+          node.props.testID === "grid-item-selection-outline-a" &&
           node.props.className.includes(
             "border-emerald-500 bg-emerald-500/15",
           ),
       ).length,
     ).toBeGreaterThan(0);
+    await act(async () => {
+      content.props.onLayout({
+        nativeEvent: {
+          layout: { x: 0, y: 0, width: 137, height: 0 },
+        },
+      });
+    });
+    expect(
+      renderer.root.findAllByProps({
+        testID: "grid-item-selection-outline-a",
+      }),
+    ).toHaveLength(0);
     const background = renderer.root.findByProps({
       testID: "grid-background-deselect",
     });

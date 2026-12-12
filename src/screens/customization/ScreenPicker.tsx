@@ -9,9 +9,20 @@ import { router, type Href } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { useCustomizationStore } from "@/src/store/customizationStore";
+import type { GridResolution } from "@/src/utils/layoutGrid";
+
+const GRID_OPTIONS: {
+  resolution: GridResolution;
+  labelKey: string;
+}[] = [
+  { resolution: "standard", labelKey: "customization.gridStandard" },
+  { resolution: "highPrecision", labelKey: "customization.gridHighPrecision" },
+];
 
 const ScreenPicker = () => {
   const { t } = useTranslation();
+  const gridResolution = useCustomizationStore((state) => state.gridResolution);
   const [widgets, setWidgets] = useState<CustomizableWidget[]>([]);
   const [registryError, setRegistryError] = useState(false);
   const loadRegistry = useCallback(() => {
@@ -42,6 +53,48 @@ const ScreenPicker = () => {
         <Text className="mb-1 text-xl font-bold text-black dark:text-white">
           {t("customization.chooseScreen")}
         </Text>
+        <View
+          accessibilityRole="radiogroup"
+          className="gap-2 rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950/40"
+        >
+          <Text className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            {t("customization.gridDensity")}
+          </Text>
+          <View className="flex-row flex-wrap gap-2">
+            {GRID_OPTIONS.map(({ resolution, labelKey }) => {
+              const selected = gridResolution === resolution;
+              return (
+                <Pressable
+                  key={resolution}
+                  testID={`customization-grid-resolution-${resolution}`}
+                  accessibilityRole="radio"
+                  accessibilityLabel={t(labelKey)}
+                  accessibilityState={{ selected }}
+                  onPress={() =>
+                    useCustomizationStore
+                      .getState()
+                      .setGridResolution(resolution)
+                  }
+                  className={`flex-1 items-center rounded-lg border px-3 py-2 ${
+                    selected
+                      ? "border-emerald-600 bg-emerald-600"
+                      : "border-emerald-700/30 bg-white dark:border-emerald-300/30 dark:bg-zinc-900"
+                  }`}
+                >
+                  <Text
+                    className={`text-sm font-semibold ${
+                      selected
+                        ? "text-white"
+                        : "text-zinc-800 dark:text-zinc-200"
+                    }`}
+                  >
+                    {t(labelKey)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
         {registryError ? (
           <Pressable
             accessibilityRole="button"

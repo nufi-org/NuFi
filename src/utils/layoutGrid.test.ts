@@ -1,5 +1,6 @@
 import {
   GRID_COLUMNS,
+  GRID_RESOLUTIONS,
   GRID_ROWS,
   areGridItemsAdjacent,
   findFirstAvailableGridSlot,
@@ -10,7 +11,9 @@ import {
   getWidgetGridSpan,
   isGridPositionValid,
   gridItemsOverlap,
+  resolveGridDropWithPush,
   resolveNearestGridSlot,
+  sanitizeLayout,
   snapToGridPosition,
 } from "./layoutGrid";
 
@@ -53,6 +56,19 @@ describe("layout grid", () => {
         minHeight: 10_000,
       }).rowSpan,
     ).toBe(32);
+  });
+
+  it("scales size presets and sizing metadata for the 64x36 grid", () => {
+    expect(GRID_RESOLUTIONS.highPrecision).toEqual({
+      columns: 36,
+      rows: 64,
+    });
+    expect(getWidgetGridSpan("compact", undefined, GRID_RESOLUTIONS.highPrecision))
+      .toEqual({ colSpan: 8, rowSpan: 1 });
+    expect(getWidgetGridSpan("half", undefined, GRID_RESOLUTIONS.highPrecision))
+      .toEqual({ colSpan: 20, rowSpan: 1 });
+    expect(getWidgetGridSpan("full", undefined, GRID_RESOLUTIONS.highPrecision))
+      .toEqual({ colSpan: 36, rowSpan: 1 });
   });
 
   it("detects overlap, allows border-touching adjacency, and prevents out-of-grid positions", () => {
@@ -115,5 +131,116 @@ describe("layout grid", () => {
         [{ row: 0, col: 0, colSpan: 18, rowSpan: 3 }],
       ),
     ).toEqual({ row: 3, col: 2 });
+  });
+
+  it("keeps the dragged item at the requested slot and pushes overlapping items and their lower neighbors down", () => {
+    const result = resolveGridDropWithPush(
+      2,
+      2,
+      { colSpan: 4, rowSpan: 2 },
+      [
+        {
+          instanceId: "first",
+          row: 2,
+          col: 2,
+          colSpan: 4,
+          rowSpan: 1,
+        },
+        {
+          instanceId: "below-first",
+          row: 3,
+          col: 2,
+          colSpan: 4,
+          rowSpan: 2,
+        },
+        {
+          instanceId: "below-chain",
+          row: 5,
+          col: 2,
+          colSpan: 4,
+          rowSpan: 1,
+        },
+        {
+          instanceId: "adjacent",
+          row: 2,
+          col: 6,
+          colSpan: 4,
+          rowSpan: 1,
+        },
+      ],
+      "dragged",
+    );
+
+    expect(result.position).toEqual({ row: 2, col: 2 });
+    expect(result.pushedItems).toEqual([
+      { instanceId: "first", row: 4, col: 2 },
+      { instanceId: "below-first", row: 5, col: 2 },
+      { instanceId: "below-chain", row: 7, col: 2 },
+    ]);
+  });
+
+  it("sanitizes invalid coordinates and spans while pushing overlap down", () => {
+    const items = [
+      {
+        instanceId: "first",
+        widgetId: "first",
+        capabilityPrefix: "first",
+        source: "addon" as const,
+        size: "compact" as const,
+        visible: true,
+        order: 0,
+        row: -4,
+        col: 99,
+        colSpan: 4,
+        rowSpan: 2,
+      },
+      {
+        instanceId: "second",
+        widgetId: "second",
+        capabilityPrefix: "second",
+        source: "addon" as const,
+        size: "compact" as const,
+        visible: true,
+        order: 1,
+        row: 0,
+        col: 14,
+        colSpan: 4,
+        rowSpan: 2,
+      },
+      {
+        instanceId: "invalid-span",
+        widgetId: "invalid-span",
+        capabilityPrefix: "invalid-span",
+        source: "addon" as const,
+        size: "compact" as const,
+        visible: true,
+        order: 2,
+        row: 10,
+        col: 0,
+        colSpan: 0.5,
+        rowSpan: 1.5,
+      },
+    ];
+
+    const sanitized = sanitizeLayout(items, new Map());
+
+    expect(sanitized[0]).toEqual(
+      expect.objectContaining({ row: 0, col: 14, colSpan: 4, rowSpan: 2 }),
+    );
+    expect(sanitized[1]).toEqual(
+      expect.objectContaining({ row: 2, col: 14, colSpan: 4, rowSpan: 2 }),
+    );
+    expect(sanitized[2]).toEqual(
+      expect.objectContaining({ row: 10, col: 0, colSpan: 4, rowSpan: 1 }),
+    );
+
+    const highPrecision = sanitizeLayout(
+      [{ ...items[2], col: 99, colSpan: 0, rowSpan: 0 }],
+      new Map(),
+      GRID_RESOLUTIONS.highPrecision,
+    );
+    expect(highPrecision[0]).toEqual(
+      expect.objectContaining({ row: 10, col: 28, colSpan: 8, rowSpan: 1 }),
+    );
   });
 });
