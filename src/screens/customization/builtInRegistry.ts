@@ -242,7 +242,7 @@ const builtInWidgets: CustomizableWidget[] = [
   widget(
     "weight_tracker.selector",
     "home.WEIGHT_UPDATE",
-    "home",
+    "profile",
     "interactive_screen",
     "home.weight",
     {
@@ -251,6 +251,7 @@ const builtInWidgets: CustomizableWidget[] = [
       capabilities: ["health.weight.read", "health.weight.write"],
       dataSources: ["user.weight"],
       minHeight: 128,
+      targetScreens: ["home", "profile"],
     },
   ),
   widget(
