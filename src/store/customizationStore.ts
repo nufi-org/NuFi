@@ -65,6 +65,11 @@ export interface LayoutItem {
 
 export type ConflictStrategy =
   "replace" | "keep_both" | "another_screen" | "cancel";
+export type ResolveConflictAndAddOptions = {
+  conflictInstanceId?: string;
+  targetScreen?: string;
+};
+
 export type AddItemResult =
   | { status: "added"; item: LayoutItem }
   | { status: "conflict"; item: LayoutItem; screenId: string }
@@ -98,31 +103,67 @@ export const canMoveWidget = (
 export const canResizeWidget = (
   widget: Pick<CustomizableWidget, "locked" | "capabilities" | "supportedSizes" | "sizing"> | undefined,
   item?: LayoutPermissionItem,
-): boolean =>
-  Boolean(widget) &&
-  !widget?.locked &&
-  !item?.locked &&
-  (widget?.supportedSizes.length ?? 0) > 1 &&
-  Boolean(widget?.sizing.resizable) &&
-  !widget?.capabilities.includes("layout.resize.disabled");
+): boolean => canWidgetBeResized(widget, item);
+
 export const canHideWidget = (
   widget: Pick<CustomizableWidget, "locked" | "capabilities"> | undefined,
   item?: LayoutPermissionItem,
-): boolean =>
-  !widget?.locked &&
-  !item?.locked &&
-  !(widget?.capabilities ?? item?.capabilities ?? []).includes(
-    "layout.hide.disabled",
-  );
+): boolean => canWidgetBeHidden(widget, item);
+
 export const canRemoveWidget = (
   widget: Pick<CustomizableWidget, "locked" | "capabilities"> | undefined,
   item?: LayoutPermissionItem,
-): boolean =>
-  !widget?.locked &&
-  !item?.locked &&
-  !(widget?.capabilities ?? item?.capabilities ?? []).includes(
-    "layout.remove.disabled",
-  );
+): boolean => canWidgetBeRemoved(widget, item);
+
+const _isWidgetLocked = (widget: unknown, item: unknown): boolean =>
+  Boolean(widget?.locked) || Boolean(item?.locked);
+
+const _hasLayoutResizeDisabled = (widget: unknown): boolean =>
+  (widget?.capabilities ?? []).includes("layout.resize.disabled");
+
+const _hasLayoutHideDisabled = (widget: unknown): boolean =>
+  !(widget?.capabilities ?? []).includes("layout.hide.disabled");
+
+const _hasLayoutRemoveDisabled = (widget: unknown): boolean =>
+  !(widget?.capabilities ?? []).includes("layout.remove.disabled");
+
+const canWidgetBeResized = (
+  widget: Pick<CustomizableWidget, "locked" | "capabilities" | "supportedSizes" | "sizing"> | undefined,
+  item?: LayoutPermissionItem,
+): boolean => {
+  if (!widget) return false;
+  if (_isWidgetLocked(widget, item)) return false;
+  if ((widget?.supportedSizes.length ?? 0) <= 1) return false;
+  if (!_isWidgetSizingResizable(widget)) return false;
+  if (_hasLayoutResizeDisabled(widget)) return false;
+  return true;
+};
+
+const canWidgetBeHidden = (
+  widget: Pick<CustomizableWidget, "locked" | "capabilities"> | undefined,
+  item?: LayoutPermissionItem,
+): boolean => {
+  if (!widget) return false;
+  if (_isWidgetLocked(widget, item)) return false;
+  if (_hasLayoutHideDisabled(widget)) return false;
+  return true;
+};
+
+const canWidgetBeRemoved = (
+  widget: Pick<CustomizableWidget, "locked" | "capabilities"> | undefined,
+  item?: LayoutPermissionItem,
+): boolean => {
+  if (!widget) return false;
+  if (_isWidgetLocked(widget, item)) return false;
+  if (_hasLayoutRemoveDisabled(widget)) return false;
+  return true;
+};
+
+const _isWidgetSizingResizable = (
+  widget: Pick<CustomizableWidget, "sizing"> | undefined,
+): boolean => Boolean(widget?.sizing?.resizable);
+
+
 
 const createInstanceId = (widgetId: string) =>
   `${widgetId}:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 9)}`;
@@ -636,8 +677,7 @@ export interface CustomizationState {
     screenId: string,
     widget: CustomizableWidget,
     strategy: ConflictStrategy,
-    conflictInstanceId?: string,
-    targetScreen?: string,
+    options?: ResolveConflictAndAddOptions,
   ) => AddItemResult;
   replaceItem: (
     screenId: string,
@@ -922,7 +962,7 @@ export const createCustomizationStore = () =>
             const conflict =
               current.find(
                 (item) =>
-                  item.instanceId === conflictInstanceId && item.visible,
+                  item.instanceId === (options?.conflictInstanceId) && item.visible,
               ) ?? findPrefixConflict(current, widget);
             if (!conflict) return get().addItem(screenId, widget);
             return get().replaceItem(
@@ -932,7 +972,7 @@ export const createCustomizationStore = () =>
             );
           }
           const destination =
-            strategy === "another_screen" ? targetScreen : screenId;
+            strategy === "another_screen" ? (options?.targetScreen ?? screenId) : screenId;
           if (!destination || !isSupportedOnScreen(destination, widget)) {
             return { status: "unsupported_screen" };
           }
