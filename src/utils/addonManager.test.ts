@@ -19,6 +19,7 @@ import {
   resolveAddonDeliveryTarget,
   normalizeAddonScreenId,
 } from "./addonManager";
+import { buildStandaloneWidgetIndexEntry } from "./addonManager.index";
 
 jest.mock("expo-file-system/legacy", () => ({
   documentDirectory: "file:///documents/",
@@ -361,6 +362,84 @@ describe("addon catalog and definition validation", () => {
       resolveAddonDeliveryTarget(
         makeAddon({ id: "unknown.extension", type: "extension" }),
       ),
+    ).toBe("embedded_data");
+  });
+
+  it("parses manifests with omitted optional fields safely and populates defaults", () => {
+    const minimal = makeAddon();
+    delete (minimal as Record<string, unknown>).requiresNetwork;
+    delete (minimal as Record<string, unknown>).schemaVersion;
+
+    const parsed = parseAddonDefinition(minimal, "weather.current");
+    expect(parsed.id).toBe("weather.current");
+    expect(parsed.requiresNetwork).toBe(false);
+    expect(parsed.schemaVersion).toBe(1);
+    expect(parsed.version).toBe("1.0.0");
+  });
+
+  it("preserves custom and extensible manifest metadata generically in index entries", () => {
+    const custom = makeAddon({
+      author: "Health Lab",
+      license: "MIT",
+      tags: ["wellness", "sleep"],
+      themeConfig: { primary: "#38BDF8", rounded: true },
+    });
+
+    const parsed = parseAddonDefinition(custom, "weather.current");
+    expect(parsed.author).toBe("Health Lab");
+    expect(parsed.license).toBe("MIT");
+    expect(parsed.tags).toEqual(["wellness", "sleep"]);
+
+    const indexEntry = buildStandaloneWidgetIndexEntry(parsed, {
+      position: { x: 1, y: 2 },
+      size: "half",
+    });
+
+    expect(indexEntry.author).toBe("Health Lab");
+    expect(indexEntry.license).toBe("MIT");
+    expect(indexEntry.tags).toEqual(["wellness", "sleep"]);
+    expect(indexEntry.themeConfig).toEqual({ primary: "#38BDF8", rounded: true });
+    expect(indexEntry.deliveryTarget).toBe("standalone_widget");
+    expect(indexEntry.position).toEqual({ x: 1, y: 2 });
+    expect(indexEntry.size).toBe("half");
+  });
+
+  it("resiliently parses multi-entry catalogs without dropping valid addons when one entry is invalid", () => {
+    const mixedCatalog = {
+      schemaVersion: 1,
+      addons: [
+        { id: "weather.current", file: "addons/weather.current.json" },
+        { id: "broken.entry", file: "https://evil.com/hack.json" },
+        { id: "nutrition.keto", file: "addons/nutrition.keto.json", customField: "preserved" },
+      ],
+    };
+
+    const entries = parseAddonCatalog(mixedCatalog);
+    expect(entries).toHaveLength(2);
+    expect(entries[0].id).toBe("weather.current");
+    expect(entries[1].id).toBe("nutrition.keto");
+    expect(entries[1].customField).toBe("preserved");
+  });
+
+  it("resolves delivery targets for new standalone tools and data packs without hardcoded names", () => {
+    expect(
+      resolveAddonDeliveryTarget({
+        id: "habits.water_tracker",
+        type: "tool",
+        defaultSize: "compact",
+      }),
+    ).toBe("standalone_widget");
+    expect(
+      resolveAddonDeliveryTarget({
+        id: "timers.workout_clock",
+        type: "timer",
+      }),
+    ).toBe("standalone_widget");
+    expect(
+      resolveAddonDeliveryTarget({
+        id: "recipes.mediterranean",
+        type: "content_pack",
+      }),
     ).toBe("embedded_data");
   });
 

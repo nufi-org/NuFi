@@ -31,30 +31,47 @@ export const isValidCatalogEntry = (
   isValidAddonId(entry.id) &&
   typeof entry.file === "string";
 
+const isValidPositiveFiniteNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value > 0;
+
+const isValidOptionalString = (value: unknown): boolean =>
+  value === undefined || typeof value === "string";
+
 export const hasValidOptionalCatalogFields = (
   entry: Record<string, unknown>,
 ): boolean =>
-  (entry.version === undefined || typeof entry.version === "string") &&
+  isValidOptionalString(entry.version) &&
   (entry.deliveryTarget === undefined ||
     isAddonDeliveryTarget(entry.deliveryTarget)) &&
-  (entry.category === undefined || typeof entry.category === "string") &&
-  (entry.icon === undefined || typeof entry.icon === "string") &&
+  isValidOptionalString(entry.category) &&
+  isValidOptionalString(entry.icon) &&
   (entry.requiresNetwork === undefined ||
-    typeof entry.requiresNetwork === "boolean");
+    typeof entry.requiresNetwork === "boolean") &&
+  isValidOptionalString(entry.type) &&
+  (entry.renderKind === undefined ||
+    entry.renderKind === "action_button" ||
+    entry.renderKind === "static_widget" ||
+    entry.renderKind === "dynamic_widget" ||
+    entry.renderKind === "interactive_screen") &&
+  isValidOptionalString(entry.domain) &&
+  (entry.capabilities === undefined ||
+    (Array.isArray(entry.capabilities) &&
+      entry.capabilities.every((cap) => typeof cap === "string"))) &&
+  isValidOptionalString(entry.image) &&
+  isValidOptionalString(entry.imageUrl) &&
+  isValidOptionalString(entry.iconUrl) &&
+  isValidOptionalString(entry.thumbnail) &&
+  isValidOptionalString(entry.thumbnailUrl) &&
+  (entry.sizeBytes === undefined || isValidPositiveFiniteNumber(entry.sizeBytes)) &&
+  (entry.sizeKb === undefined || isValidPositiveFiniteNumber(entry.sizeKb)) &&
+  (entry.preview === undefined || isRecord(entry.preview));
 
 export const getOptionalCatalogFields = (
   entry: Record<string, unknown>,
-): Partial<AddonCatalogEntry> => ({
-  ...(typeof entry.version === "string" ? { version: entry.version } : {}),
-  ...(isAddonDeliveryTarget(entry.deliveryTarget)
-    ? { deliveryTarget: entry.deliveryTarget }
-    : {}),
-  ...(typeof entry.category === "string" ? { category: entry.category } : {}),
-  ...(typeof entry.icon === "string" ? { icon: entry.icon } : {}),
-  ...(typeof entry.requiresNetwork === "boolean"
-    ? { requiresNetwork: entry.requiresNetwork }
-    : {}),
-});
+): Partial<AddonCatalogEntry> => {
+  const { id: _id, file: _file, ...rest } = entry;
+  return rest as Partial<AddonCatalogEntry>;
+};
 
 const isValidSchemaVersion = (schemaVersion: unknown): boolean =>
   (typeof schemaVersion === "string" && schemaVersion.trim().length > 0) ||
@@ -68,14 +85,16 @@ const hasValidAddonIdentity = (
 ): boolean =>
   isValidAddonId(expectedId) &&
   value.id === expectedId &&
-  isValidSchemaVersion(value.schemaVersion);
+  (value.schemaVersion === undefined ||
+    isValidSchemaVersion(value.schemaVersion));
 
 const hasValidAddonVersionAndType = (value: Record<string, unknown>): boolean =>
   typeof value.version === "string" &&
   value.version.trim().length > 0 &&
   typeof value.type === "string" &&
   value.type.trim().length > 0 &&
-  typeof value.requiresNetwork === "boolean";
+  (value.requiresNetwork === undefined ||
+    typeof value.requiresNetwork === "boolean");
 
 const hasValidAddonPayload = (value: Record<string, unknown>): boolean =>
   isRecord(value.translations) &&
@@ -111,6 +130,10 @@ const hasValidSizingHeight = (value: Record<string, unknown>): boolean =>
 
 const hasValidSizingColumns = (value: Record<string, unknown>): boolean =>
   value.columns === undefined ||
+  (typeof value.columns === "number" &&
+    Number.isInteger(value.columns) &&
+    value.columns >= 1 &&
+    value.columns <= GRID_COLUMNS) ||
   (isRecord(value.columns) &&
     Object.entries(value.columns).every(
       ([size, columns]) =>
@@ -150,12 +173,20 @@ export const isValidAddonScreenAndSizing = (
     isValidAddonSize(value.defaultSize)) &&
   (value.sizing === undefined || isValidAddonSizing(value.sizing));
 
+const isValidAddonDataSources = (dataSources: unknown): boolean =>
+  dataSources === undefined ||
+  (Array.isArray(dataSources) &&
+    dataSources.every((source) => typeof source === "string")) ||
+  (isRecord(dataSources) &&
+    (dataSources.endpoint === undefined ||
+      typeof dataSources.endpoint === "string"));
+
 export const isValidAddonCapabilitiesIntegrationAndActions = (
   value: Record<string, unknown>,
 ): boolean =>
   (value.capabilityPrefix === undefined ||
     (typeof value.capabilityPrefix === "string" &&
-      /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+$/.test(value.capabilityPrefix))) &&
+      /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(value.capabilityPrefix))) &&
   (value.allowMultipleInstances === undefined ||
     typeof value.allowMultipleInstances === "boolean") &&
   (value.renderKind === undefined ||
@@ -163,9 +194,7 @@ export const isValidAddonCapabilitiesIntegrationAndActions = (
     value.renderKind === "static_widget" ||
     value.renderKind === "dynamic_widget" ||
     value.renderKind === "interactive_screen") &&
-  (value.dataSources === undefined ||
-    (Array.isArray(value.dataSources) &&
-      value.dataSources.every((source) => typeof source === "string"))) &&
+  isValidAddonDataSources(value.dataSources) &&
   (value.capabilities === undefined ||
     (Array.isArray(value.capabilities) &&
       value.capabilities.every(
@@ -173,13 +202,7 @@ export const isValidAddonCapabilitiesIntegrationAndActions = (
           typeof capability === "string" &&
           /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(capability),
       ))) &&
-  (value.integration === undefined ||
-    (isRecord(value.integration) &&
-      (value.integration.component === undefined ||
-        typeof value.integration.component === "string") &&
-      (value.integration.presentation === undefined ||
-        value.integration.presentation === "inline" ||
-        value.integration.presentation === "floating"))) &&
+  (value.integration === undefined || isRecord(value.integration)) &&
   (value.actions === undefined ||
     (Array.isArray(value.actions) &&
       value.actions.every(
@@ -220,7 +243,8 @@ const hasValidRequiredFields = (
   value.id === addonId &&
   typeof value.version === "string" &&
   typeof value.type === "string" &&
-  typeof value.requiresNetwork === "boolean" &&
+  (value.requiresNetwork === undefined ||
+    typeof value.requiresNetwork === "boolean") &&
   isRecord(value.config);
 
 const hasValidDisplayFields = (value: Record<string, unknown>): boolean =>

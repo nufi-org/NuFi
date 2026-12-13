@@ -8,6 +8,10 @@ import {
   getFallbackAddonDefinition,
 } from "./addonFallbacks";
 import {
+  getUtf8ByteLength,
+  resolveStoreItemSizeBytes,
+} from "./storeItemMetadata";
+import {
   getOptionalCatalogFields,
   hasValidAddonBaseFields,
   hasValidAddonTranslations,
@@ -111,6 +115,19 @@ export interface AddonCatalogEntry {
   category?: string;
   icon?: string;
   requiresNetwork?: boolean;
+  type?: string;
+  renderKind?: AddonRenderKind;
+  domain?: string;
+  capabilities?: string[];
+  image?: string;
+  imageUrl?: string;
+  iconUrl?: string;
+  thumbnail?: string;
+  thumbnailUrl?: string;
+  sizeBytes?: number;
+  sizeKb?: number;
+  preview?: Record<string, unknown>;
+  [key: string]: unknown;
 }
 
 export interface LoadedAddonCatalog {
@@ -152,6 +169,7 @@ export interface InstalledStandaloneWidget {
   size?: unknown;
   screenPlacements?: Record<string, AddonScreenPlacement[] | unknown>;
   instanceId?: string;
+  [key: string]: unknown;
 }
 
 export type AddonDeliveryTarget = "standalone_widget" | "embedded_data";
@@ -159,13 +177,18 @@ export type InstalledEmbeddedData = Record<string, AddonDefinition>;
 
 export interface AddonDeliveryDescriptor {
   id: string;
-  type: string;
+  type?: string;
   deliveryTarget?: AddonDeliveryTarget;
   defaultSize?: unknown;
   supportedSizes?: unknown[];
   defaultScreen?: string;
+  targetScreens?: unknown[];
   domain?: string;
   capabilityPrefix?: string;
+  renderKind?: string;
+  sizing?: unknown;
+  integration?: unknown;
+  [key: string]: unknown;
 }
 
 export interface AddonScreenPlacement {
@@ -373,9 +396,23 @@ export const parseAddonCatalog = (value: unknown): AddonCatalogEntry[] => {
   }
 
   const ids = new Set<string>();
-  return value.addons.map((entry: unknown) =>
-    parseAddonCatalogEntry(entry, ids),
-  );
+  const validEntries: AddonCatalogEntry[] = [];
+  let firstError: unknown = null;
+
+  for (const entry of value.addons) {
+    try {
+      validEntries.push(parseAddonCatalogEntry(entry, ids));
+    } catch (error) {
+      if (!firstError) firstError = error;
+      console.warn("Skipping invalid addon catalog entry:", error);
+    }
+  }
+
+  if (validEntries.length === 0 && value.addons.length > 0 && firstError) {
+    throw firstError;
+  }
+
+  return validEntries;
 };
 
 const isValidAddonBase = (
@@ -405,7 +442,21 @@ export const parseAddonDefinition = (
   if (!isValidAddonTranslations(value.translations)) {
     throw new Error("INVALID_ADDON_TRANSLATIONS");
   }
-  return value as AddonDefinition;
+  const raw = value as Record<string, unknown>;
+  return {
+    ...raw,
+    schemaVersion: raw.schemaVersion ?? 1,
+    id: expectedId,
+    version: typeof raw.version === "string" ? raw.version : "1.0.0",
+    type: typeof raw.type === "string" ? raw.type : "addon",
+    requiresNetwork: Boolean(raw.requiresNetwork),
+    translations: isRecord(raw.translations)
+      ? (raw.translations as Record<string, AddonTranslation>)
+      : {},
+    config: isRecord(raw.config)
+      ? (raw.config as Record<string, unknown>)
+      : {},
+  } as AddonDefinition;
 };
 
 const parseAddonFileContent = (
@@ -420,6 +471,45 @@ const parseAddonFileContent = (
     }
     throw error;
   }
+};
+
+const hasStandaloneAddonMetadata = (
+  addon: AddonDeliveryDescriptor,
+): boolean => {
+  const type = (addon.type ?? "").toLowerCase();
+  const renderKind = (addon.renderKind ?? "").toLowerCase();
+  return (
+    new Set([
+      "dynamic_card",
+      "builtin_component",
+      "widget",
+      "screen",
+      "button",
+      "action_button",
+      "static_widget",
+      "dynamic_widget",
+      "interactive_screen",
+    ]).has(type) ||
+    Boolean(renderKind) ||
+    addon.defaultSize !== undefined ||
+    addon.supportedSizes !== undefined ||
+    addon.defaultScreen !== undefined ||
+    addon.targetScreens !== undefined ||
+    addon.sizing !== undefined
+  );
+};
+
+const hasEmbeddedAddonMetadata = (
+  addon: AddonDeliveryDescriptor,
+): boolean => {
+  const type = (addon.type ?? "").toLowerCase();
+  return (
+    type === "data_pack" ||
+    type === "text_pack" ||
+    type === "content_pack" ||
+    (typeof addon.domain === "string" && Boolean(addon.domain.trim())) ||
+    Boolean(addon.integration && isRecord(addon.integration))
+  );
 };
 
 export const resolveAddonDeliveryTarget = (
@@ -437,31 +527,23 @@ export const resolveAddonDeliveryTarget = (
   }
 
   const keywords = getAddonDeliveryKeywords(addon);
-  if (/\b(widget|card|screen|button|quote|weather)\b/.test(keywords)) {
+  if (
+    /\b(widget|card|screen|button|component|tool|action|timer|calculator|tracker|clock|quote|weather)\b/.test(
+      keywords,
+    )
+  ) {
     return "standalone_widget";
   }
-  if (/\b(meal|food|nutrition|pack|data)\b/.test(keywords)) {
+  if (
+    /\b(pack|data|dataset|items|content|food|meal|recipe|tips|facts|nutrition)\b/.test(
+      keywords,
+    )
+  ) {
     return "embedded_data";
   }
 
   return "embedded_data";
 };
-
-const hasStandaloneAddonMetadata = (addon: AddonDeliveryDescriptor): boolean =>
-  new Set([
-    "dynamic_card",
-    "builtin_component",
-    "widget",
-    "screen",
-    "button",
-  ]).has(addon.type.toLowerCase()) ||
-  addon.defaultSize !== undefined ||
-  addon.supportedSizes !== undefined ||
-  addon.defaultScreen !== undefined;
-
-const hasEmbeddedAddonMetadata = (addon: AddonDeliveryDescriptor): boolean =>
-  addon.type.toLowerCase() === "data_pack" ||
-  (typeof addon.domain === "string" && Boolean(addon.domain));
 
 const getAddonDeliveryKeywords = (addon: AddonDeliveryDescriptor): string =>
   `${addon.type} ${addon.id}`
@@ -469,9 +551,14 @@ const getAddonDeliveryKeywords = (addon: AddonDeliveryDescriptor): string =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ");
 
-export const fetchAddonDefinition = async (
+export interface LoadedAddonDefinition {
+  addon: AddonDefinition;
+  sizeBytes: number;
+}
+
+export const fetchAddonDefinitionWithMetadata = async (
   entry: AddonCatalogEntry,
-): Promise<AddonDefinition> => {
+): Promise<LoadedAddonDefinition> => {
   const isNetworkUnavailable = async () =>
     entry.requiresNetwork && !(await checkAddonNetworkAvailability());
   const getFetchError = async (error: unknown): Promise<unknown> =>
@@ -493,8 +580,33 @@ export const fetchAddonDefinition = async (
     throw await getFetchError(new Error("ADDON_REQUEST_FAILED"));
   }
 
-  const addon = parseAddonDefinition(await response.json(), entry.id);
+  let rawJson: unknown;
+  let measuredBytes = 0;
+  if (typeof response.text === "function") {
+    const rawText = await response.text();
+    measuredBytes = getUtf8ByteLength(rawText);
+    try {
+      rawJson = JSON.parse(rawText);
+    } catch {
+      throw new Error("INVALID_ADDON_DEFINITION");
+    }
+  } else {
+    rawJson = await response.json();
+    measuredBytes = getUtf8ByteLength(JSON.stringify(rawJson));
+  }
+
+  const addon = parseAddonDefinition(rawJson, entry.id);
+  const explicitBytes =
+    resolveStoreItemSizeBytes(addon) ?? resolveStoreItemSizeBytes(entry);
+  const sizeBytes = explicitBytes ?? Math.max(1, measuredBytes);
   await cacheAddonDefinition(addon);
+  return { addon, sizeBytes };
+};
+
+export const fetchAddonDefinition = async (
+  entry: AddonCatalogEntry,
+): Promise<AddonDefinition> => {
+  const { addon } = await fetchAddonDefinitionWithMetadata(entry);
   return addon;
 };
 
@@ -529,7 +641,14 @@ export const getCachedAddonCatalog = async (): Promise<
   }
 };
 
-export const loadAddonCatalog = async (): Promise<LoadedAddonCatalog> => {
+export interface LoadAddonCatalogOptions {
+  allowBundledFallback?: boolean;
+}
+
+export const loadAddonCatalog = async (
+  options: LoadAddonCatalogOptions = {},
+): Promise<LoadedAddonCatalog> => {
+  const { allowBundledFallback = true } = options;
   try {
     const response = await fetchWithTimeout(ADDON_CATALOG_URL);
     if (!response.ok) {
@@ -551,9 +670,15 @@ export const loadAddonCatalog = async (): Promise<LoadedAddonCatalog> => {
   } catch {
     const cachedCatalog = await getCachedAddonCatalog();
     if (cachedCatalog) return cachedCatalog;
-    return getFallbackAddonCatalog();
+    if (allowBundledFallback) {
+      return getFallbackAddonCatalog();
+    }
+    throw new Error("LIVE_STORE_UNAVAILABLE");
   }
 };
+
+export const loadLiveAddonCatalog = (): Promise<LoadedAddonCatalog> =>
+  loadAddonCatalog({ allowBundledFallback: false });
 
 export { getFallbackAddonCatalog, getFallbackAddonDefinition };
 
@@ -1013,23 +1138,18 @@ export const downloadAddon = async (
 
     if (Platform.OS === "web") {
       onProgress(15);
-      let addon: AddonDefinition;
-      try {
-        const response = await fetchWithTimeout(downloadUrl);
-        if (!response.ok) {
-          throw new Error("ADDON_FETCH_FAILED");
-        }
-        onProgress(60);
-        const json = await response.json();
-        addon = parseAddonFileContent(JSON.stringify(json), addonId);
-      } catch (fetchError) {
-        const fallback = getFallbackAddonDefinition(addonId);
-        if (fallback) {
-          addon = fallback;
-        } else {
-          throw fetchError;
-        }
+      const response = await fetchWithTimeout(downloadUrl).catch((error) =>
+        throwDownloadFailure(error, requiresNetwork),
+      );
+      if (!response.ok) {
+        return throwDownloadFailure(
+          new Error("ADDON_FETCH_FAILED"),
+          requiresNetwork,
+        );
       }
+      onProgress(60);
+      const json = await response.json();
+      const addon = parseAddonFileContent(JSON.stringify(json), addonId);
       onProgress(85);
       const webUri = `web://${addonId}.json`;
       await saveDownloadedAddon(addon, addonId, file, webUri);

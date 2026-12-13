@@ -96,87 +96,41 @@ export const canMoveWidget = (
     "layout.move.disabled",
   );
 
-const _isWidgetLocked = (widget: unknown, item: unknown): boolean =>
-  Boolean(widget?.locked) || Boolean(item?.locked);
-
-const _hasLayoutResizeDisabled = (widget: unknown): boolean =>
-  (widget?.capabilities ?? []).includes("layout.resize.disabled");
-
-const _hasLayoutHideDisabled = (widget: unknown): boolean =>
-  !(widget?.capabilities ?? []).includes("layout.hide.disabled");
-
-const _hasLayoutRemoveDisabled = (widget: unknown): boolean =>
-  !(widget?.capabilities ?? []).includes("layout.remove.disabled");
-
 export const canResizeWidget = (
-  widget: Pick<CustomizableWidget, "locked" | "capabilities" | "supportedSizes" | "sizing"> | undefined,
+  widget:
+    | Pick<
+        CustomizableWidget,
+        "locked" | "capabilities" | "supportedSizes" | "sizing"
+      >
+    | undefined,
   item?: LayoutPermissionItem,
-): boolean => canWidgetBeResized(widget, item);
+): boolean =>
+  Boolean(widget) &&
   !widget?.locked &&
   !item?.locked &&
   (widget?.supportedSizes.length ?? 0) > 1 &&
   Boolean(widget?.sizing.resizable) &&
   !widget?.capabilities.includes("layout.resize.disabled");
 
-const canWidgetBeResized = (
-  widget: Pick<CustomizableWidget, "locked" | "capabilities" | "supportedSizes" | "sizing"> | undefined,
-  item?: LayoutPermissionItem,
-): boolean => {
-  if (!widget) return false;
-  if (_isWidgetLocked(widget, item)) return false;
-  if ((widget?.supportedSizes.length ?? 0) <= 1) return false;
-  if (_hasLayoutResizeDisabled(widget)) return false;
-  if (!widget?.sizing?.resizable) return false;
-  return true;
-};
-
-const canWidgetBeHidden = (
-  widget: Pick<CustomizableWidget, "locked" | "capabilities"> | undefined,
-  item?: LayoutPermissionItem,
-): boolean => {
-  if (!widget) return false;
-  if (_isWidgetLocked(widget, item)) return false;
-  if (_hasLayoutHideDisabled(widget)) return false;
-  return true;
-};
-
-const canWidgetBeRemoved = (
-  widget: Pick<CustomizableWidget, "locked" | "capabilities"> | undefined,
-  item?: LayoutPermissionItem,
-): boolean => {
-  if (!widget) return false;
-  if (_isWidgetLocked(widget, item)) return false;
-  if (_hasLayoutRemoveDisabled(widget)) return false;
-  return true;
-};
-
-
-};
-
-const canWidgetBeHidden = (
-  widget: Pick<CustomizableWidget, "locked" | "capabilities"> | undefined,
-  item?: LayoutPermissionItem,
-): boolean => {
-  if (!widget) return false;
-  if (_isWidgetLocked(widget, item)) return false;
-  if (_hasLayoutHideDisabled(widget)) return false;
-  return true;
-};
-
-const canWidgetBeRemoved = (
-  widget: Pick<CustomizableWidget, "locked" | "capabilities"> | undefined,
-  item?: LayoutPermissionItem,
-): boolean => {
-  if (!widget) return false;
-  if (_isWidgetLocked(widget, item)) return false;
-  if (_hasLayoutRemoveDisabled(widget)) return false;
-  return true;
-};
-
 export const canHideWidget = (
   widget: Pick<CustomizableWidget, "locked" | "capabilities"> | undefined,
   item?: LayoutPermissionItem,
-): boolean => canWidgetBeHidden(widget, item);
+): boolean =>
+  !widget?.locked &&
+  !item?.locked &&
+  !(widget?.capabilities ?? item?.capabilities ?? []).includes(
+    "layout.hide.disabled",
+  );
+
+export const canRemoveWidget = (
+  widget: Pick<CustomizableWidget, "locked" | "capabilities"> | undefined,
+  item?: LayoutPermissionItem,
+): boolean =>
+  !widget?.locked &&
+  !item?.locked &&
+  !(widget?.capabilities ?? item?.capabilities ?? []).includes(
+    "layout.remove.disabled",
+  );
 
 
 const createInstanceId = (widgetId: string) =>

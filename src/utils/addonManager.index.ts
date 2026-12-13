@@ -69,16 +69,24 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export const buildStandaloneWidgetIndexEntry = (
   addon: AddonDefinition,
   preservedPlacement: PreservedWidgetPlacement,
-): InstalledStandaloneWidget => ({
-  id: addon.id,
-  version: addon.version,
-  type: addon.type,
-  ...getAddonDisplayFields(addon),
-  requiresNetwork: addon.requiresNetwork,
-  deliveryTarget: "standalone_widget",
-  ...getAddonScreenFields(addon),
-  ...getAddonRenderFields(addon),
-  ...getAddonIntegrationFields(addon),
-  config: addon.config,
-  ...preservedPlacement,
-});
+): InstalledStandaloneWidget => {
+  const {
+    schemaVersion: _schemaVersion,
+    translations: _translations,
+    ...rest
+  } = addon;
+  return {
+    ...rest,
+    id: addon.id,
+    version: addon.version,
+    type: addon.type,
+    ...getAddonDisplayFields(addon),
+    requiresNetwork: Boolean(addon.requiresNetwork),
+    deliveryTarget: "standalone_widget",
+    ...getAddonScreenFields(addon),
+    ...getAddonRenderFields(addon),
+    ...getAddonIntegrationFields(addon),
+    config: isRecord(addon.config) ? addon.config : {},
+    ...preservedPlacement,
+  };
+};

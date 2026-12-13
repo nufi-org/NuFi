@@ -3,29 +3,61 @@ import {
   View,
   Text,
   FlatList,
+  Image,
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
   Alert,
+  AppState,
+  Platform,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import {
+  ADDON_CATALOG_URL,
   addStandaloneAddonToScreen,
   downloadAddon,
-  fetchAddonDefinition,
+  fetchAddonDefinitionWithMetadata,
   getCachedAddonCatalog,
   getCachedAddonDefinition,
-  getFallbackAddonCatalog,
-  getFallbackAddonDefinition,
   getInstalledAddons,
   getInstalledStandaloneWidgets,
   getAddonScreenPlacements,
-  loadAddonCatalog,
+  loadLiveAddonCatalog,
   normalizeAddonScreenId,
   removeAddon,
   removeStandaloneAddonFromScreen,
   resolveAddonDefaultScreen,
   resolveAddonDeliveryTarget,
 } from "../../utils/addonManager";
+import StoreStatusBar from "../../components/StoreStatusBar";
+import StoreCategoryGrid from "../../components/StoreCategoryGrid";
+import StoreItemDetailsModal from "../../components/StoreItemDetailsModal";
+import { useProportionalScale } from "../../utils/scaling";
+import {
+  classifySignalQuality,
+  countActiveDownloads,
+  resolveStoreConnectionStatus,
+} from "../../utils/storeStatusLogic";
+import {
+  countAddonsByCategory,
+  filterAddonsByCategory,
+  getStoreCategoryDescriptor,
+  resolveStoreCategory,
+  type StoreCategoryId,
+} from "../../utils/storeCategories";
+import {
+  resolveLiveStoreImageUrl,
+  resolveStoreItemSizeBytes,
+  resolveStoreItemTypeKey,
+} from "../../utils/storeItemMetadata";
+import {
+  enqueuePendingOfflineRequest,
+  getNavigatorNetworkInfo,
+  getPendingOfflineRequests,
+  probeStoreConnectivity,
+  removePendingOfflineRequest,
+  subscribeOfflineRequests,
+} from "../../utils/storeStatus";
 import { getUnifiedWidgetRegistry } from "../customization/builtInRegistry";
 import {
   useCustomizationStore,
@@ -33,7 +65,6 @@ import {
   type LayoutItem,
 } from "../../store/customizationStore";
 import type {
-  AddonDeliveryDescriptor,
   AddonDeliveryTarget,
   AddonCatalogEntry,
   AddonDefinition,
@@ -48,29 +79,16 @@ import { useRouter } from "expo-router";
 import type { Href } from "expo-router";
 
 type StoreAddon = Partial<AddonDefinition> &
-  AddonCatalogEntry & { definitionAvailable: boolean };
+  AddonCatalogEntry & {
+    definitionAvailable: boolean;
+    sizeBytes?: number;
+  };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
-const getDeliveryTarget = (addon: StoreAddon): AddonDeliveryTarget => {
-  const descriptor: AddonDeliveryDescriptor = {
-    id: addon.id,
-    type: addon.type ?? "",
-    ...(addon.deliveryTarget ? { deliveryTarget: addon.deliveryTarget } : {}),
-    ...(addon.defaultSize !== undefined
-      ? { defaultSize: addon.defaultSize }
-      : {}),
-    ...(Array.isArray(addon.supportedSizes)
-      ? { supportedSizes: addon.supportedSizes }
-      : {}),
-    ...(typeof addon.defaultScreen === "string"
-      ? { defaultScreen: addon.defaultScreen }
-      : {}),
-    ...(typeof addon.domain === "string" ? { domain: addon.domain } : {}),
-  };
-  return resolveAddonDeliveryTarget(descriptor);
-};
+const getDeliveryTarget = (addon: StoreAddon): AddonDeliveryTarget =>
+  resolveAddonDeliveryTarget(addon);
 
 const getAddonScreenDestination = (screenId: string) => {
   const normalizedScreenId = normalizeAddonScreenId(screenId);
@@ -158,6 +176,20 @@ const getAddonMessage = (
   return undefined;
 };
 
+const resolveAddonItemCount = (addon: StoreAddon): number | undefined => {
+  const config = addon.config;
+  if (!isRecord(config)) return undefined;
+  if (typeof config.count === "number" && Number.isFinite(config.count)) {
+    return config.count;
+  }
+  for (const value of Object.values(config)) {
+    if (Array.isArray(value)) {
+      return value.length;
+    }
+  }
+  return undefined;
+};
+
 const getLocalizedText = (addon: StoreAddon, language: string) => {
   const translations = addon.translations ?? {};
   const languageCode = language.toLowerCase().split("-")[0];
@@ -171,13 +203,50 @@ const getLocalizedText = (addon: StoreAddon, language: string) => {
     .map(findLocalizedText)
     .filter((translation) => translation !== undefined);
 
+  const rawDescription =
+    candidates.find((translation) => translation.description)?.description ??
+    (typeof addon.description === "string" ? addon.description : "");
+  const count = resolveAddonItemCount(addon);
+  let description =
+    count !== undefined
+      ? rawDescription.replace(/\{\{\s*count\s*\}\}/g, String(count))
+      : rawDescription;
+
+  if (isRecord(addon.config)) {
+    description = description.replace(
+      /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g,
+      (_, key) => {
+        const val =
+          (addon.config as Record<string, unknown>)[key] ??
+          (addon as Record<string, unknown>)[key];
+        return val !== undefined ? String(val) : `{{${key}}}`;
+      },
+    );
+  }
+
+  const directTitle =
+    (typeof addon.title === "string" && addon.title.trim()) ||
+    (typeof addon.name === "string" && addon.name.trim()) ||
+    undefined;
+
   return {
     title:
-      candidates.find((translation) => translation.title)?.title ?? addon.id,
-    description:
-      candidates.find((translation) => translation.description)?.description ??
-      "",
+      candidates.find((translation) => translation.title)?.title ??
+      directTitle ??
+      addon.id,
+    description,
   };
+};
+
+const VALID_IONICON_NAMES = new Set(Object.keys(Ionicons.glyphMap ?? {}));
+
+const resolveSafeIconName = (
+  candidate: string | undefined,
+): keyof typeof Ionicons.glyphMap => {
+  if (candidate && VALID_IONICON_NAMES.has(candidate)) {
+    return candidate as keyof typeof Ionicons.glyphMap;
+  }
+  return "cube-outline";
 };
 
 interface AddonStoreCardProps {
@@ -187,29 +256,29 @@ interface AddonStoreCardProps {
   updateAvailable: boolean;
   progress?: number;
   networkAvailable: boolean;
+  isRTL: boolean;
   language: string;
-  deliveryTarget: AddonDeliveryTarget;
+  imageUrl?: string;
+  fallbackIconName?: string;
+  accentColor: string;
   showQuickAdd: boolean;
   placedOnScreen: boolean;
   labels: {
     requiresNetwork: string;
-    worksOffline: string;
     offlineUnavailable: string;
     download: string;
     update: string;
     delete: string;
     installed: string;
     installedVersion: string;
-    standaloneWidget: string;
-    embeddedData: string;
     quickAdd: string;
     addedToScreen: string;
-    retry: string;
-    hide: string;
-    remove: string;
-    renderError: string;
+    infoMark: string;
+    detailsButtonA11y: (name: string) => string;
+    imageA11y: (name: string) => string;
     progress: (value: number) => string;
   };
+  onOpenDetails: (item: StoreAddon) => void;
   onDownload: (item: StoreAddon) => void;
   onDelete: (item: StoreAddon) => void;
   onQuickAdd: (item: StoreAddon) => void;
@@ -222,16 +291,32 @@ const AddonStoreCard = ({
   updateAvailable,
   progress,
   networkAvailable,
+  isRTL,
   language,
-  deliveryTarget,
+  imageUrl,
+  fallbackIconName,
+  accentColor,
   showQuickAdd,
   placedOnScreen,
   labels,
+  onOpenDetails,
   onDownload,
   onDelete,
   onQuickAdd,
 }: AddonStoreCardProps) => {
   const { t: tAddon } = useAddonTranslator(item.id);
+  const { scale, responsiveSize } = useProportionalScale();
+  const [imageStatusByUri, setImageStatusByUri] = useState<{
+    uri: string;
+    status: "loading" | "loaded" | "error";
+  } | null>(null);
+
+  const imageState: "idle" | "loading" | "loaded" | "error" = !imageUrl
+    ? "idle"
+    : imageStatusByUri?.uri === imageUrl
+      ? imageStatusByUri.status
+      : "loading";
+
   const addonText = getLocalizedText(item, language);
   const networkMessage =
     getAddonMessage(item, "internetRequired", language) ||
@@ -241,77 +326,259 @@ const AddonStoreCard = ({
     ? `${labels.installedVersion}: ${installedVersion}`
     : undefined;
 
+  const thumbSize = responsiveSize(28, { min: 26, max: 34 });
+  const iconSize = responsiveSize(15, { min: 14, max: 18 });
+  const infoCircleSize = responsiveSize(20, { min: 19, max: 24 });
+  const nameFontSize = responsiveSize(13.5, { min: 12.5, max: 16 });
+  const actionFontSize = responsiveSize(11.5, { min: 10.5, max: 12.5 });
+  const actionPadX = scale(10, { min: 8, max: 12 });
+  const actionPadY = responsiveSize(5, { min: 4, max: 6 });
+
+  const safeIconName = resolveSafeIconName(fallbackIconName);
+  const showLiveImage = Boolean(imageUrl) && imageState !== "error";
+
   return (
-    <View style={styles.card}>
-      <Text style={styles.title}>{addonText.title}</Text>
-      {addonText.description ? (
-        <Text style={styles.desc}>{addonText.description}</Text>
-      ) : null}
-      <Text style={styles.networkRequirement}>
-        {item.requiresNetwork
-          ? networkAvailable
-            ? labels.requiresNetwork
-            : networkMessage
-          : labels.worksOffline}
-      </Text>
-      <Text style={styles.destinationBadge}>
-        {deliveryTarget === "standalone_widget"
-          ? labels.standaloneWidget
-          : labels.embeddedData}
-      </Text>
-      {!item.definitionAvailable ? (
-        <Text style={styles.offlineNotice}>{labels.offlineUnavailable}</Text>
-      ) : null}
+    <View
+      testID={`store-addon-card-${item.id}`}
+      style={[styles.card, { direction: isRTL ? "rtl" : "ltr" }]}
+    >
+      <View
+        style={[
+          styles.cardHeaderRow,
+          { flexDirection: "row", direction: isRTL ? "rtl" : "ltr" },
+        ]}
+      >
+        <View
+          style={[
+            styles.cardTitleGroup,
+            { flexDirection: "row", direction: isRTL ? "rtl" : "ltr" },
+          ]}
+        >
+          <View
+            style={[
+              styles.thumbSlot,
+              {
+                width: thumbSize,
+                height: thumbSize,
+                borderColor: `${accentColor}44`,
+              },
+            ]}
+            accessible
+            accessibilityLabel={labels.imageA11y(addonText.title)}
+          >
+            {showLiveImage && imageUrl ? (
+              <>
+                <Image
+                  testID="store-item-image"
+                  source={{ uri: imageUrl }}
+                  style={styles.thumbImage}
+                  resizeMode="cover"
+                  onLoadStart={() =>
+                    setImageStatusByUri({ uri: imageUrl, status: "loading" })
+                  }
+                  onLoadEnd={() =>
+                    setImageStatusByUri((prev) =>
+                      prev?.uri === imageUrl && prev.status === "error"
+                        ? prev
+                        : { uri: imageUrl, status: "loaded" },
+                    )
+                  }
+                  onLoad={() =>
+                    setImageStatusByUri({ uri: imageUrl, status: "loaded" })
+                  }
+                  onError={() =>
+                    setImageStatusByUri({ uri: imageUrl, status: "error" })
+                  }
+                />
+                {imageState === "loading" ? (
+                  <View style={styles.thumbLoadingOverlay}>
+                    <ActivityIndicator size="small" color={accentColor} />
+                  </View>
+                ) : null}
+              </>
+            ) : (
+              <View testID="store-item-image-fallback">
+                <Ionicons
+                  name={safeIconName}
+                  size={iconSize}
+                  color={accentColor}
+                />
+              </View>
+            )}
+          </View>
+
+          <Text
+            testID="store-item-name"
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            style={[
+              styles.cardTitle,
+              {
+                fontSize: nameFontSize,
+                textAlign: isRTL ? "right" : "left",
+              },
+            ]}
+          >
+            {addonText.title}
+          </Text>
+
+          <TouchableOpacity
+            testID="store-item-details-btn"
+            accessibilityRole="button"
+            accessibilityLabel={labels.detailsButtonA11y(addonText.title)}
+            onPress={() => onOpenDetails(item)}
+            hitSlop={6}
+            style={[
+              styles.detailsCircleBtn,
+              {
+                width: infoCircleSize,
+                height: infoCircleSize,
+                borderRadius: infoCircleSize / 2,
+              },
+            ]}
+          >
+            <Text style={styles.detailsCircleText}>{labels.infoMark}</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View
+          style={[
+            styles.cardActionsGroup,
+            { flexDirection: "row", direction: isRTL ? "rtl" : "ltr" },
+          ]}
+        >
+          {installed ? (
+            <>
+              {updateAvailable ? (
+                progress !== undefined ? (
+                  <Text style={styles.progressText}>
+                    {labels.progress(progress)}
+                  </Text>
+                ) : (
+                  <TouchableOpacity
+                    testID="store-item-update-btn"
+                    accessibilityRole="button"
+                    accessibilityLabel={labels.update}
+                    style={[
+                      styles.compactActionBtn,
+                      styles.downloadBtn,
+                      {
+                        paddingHorizontal: actionPadX,
+                        paddingVertical: actionPadY,
+                      },
+                    ]}
+                    onPress={() => onDownload(item)}
+                  >
+                    <Text style={[styles.btnText, { fontSize: actionFontSize }]}>
+                      {labels.update}
+                    </Text>
+                  </TouchableOpacity>
+                )
+              ) : null}
+
+              {showQuickAdd ? (
+                <TouchableOpacity
+                  testID="store-item-quick-add-btn"
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    placedOnScreen ? labels.addedToScreen : labels.quickAdd
+                  }
+                  style={[
+                    styles.compactActionBtn,
+                    styles.quickAddBtn,
+                    {
+                      paddingHorizontal: actionPadX,
+                      paddingVertical: actionPadY,
+                    },
+                  ]}
+                  onPress={() => onQuickAdd(item)}
+                >
+                  <Text style={[styles.btnText, { fontSize: actionFontSize }]}>
+                    {placedOnScreen ? labels.addedToScreen : labels.quickAdd}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+
+              <TouchableOpacity
+                testID="store-item-delete-btn"
+                accessibilityRole="button"
+                accessibilityLabel={labels.delete}
+                style={[
+                  styles.compactActionBtn,
+                  styles.deleteBtn,
+                  {
+                    paddingHorizontal: actionPadX,
+                    paddingVertical: actionPadY,
+                  },
+                ]}
+                onPress={() => onDelete(item)}
+              >
+                <Text style={[styles.btnText, { fontSize: actionFontSize }]}>
+                  {labels.delete}
+                </Text>
+              </TouchableOpacity>
+            </>
+          ) : progress !== undefined ? (
+            <Text style={styles.progressText}>{labels.progress(progress)}</Text>
+          ) : (
+            <TouchableOpacity
+              testID="store-item-download-btn"
+              accessibilityRole="button"
+              accessibilityLabel={labels.download}
+              style={[
+                styles.compactActionBtn,
+                styles.downloadBtn,
+                {
+                  paddingHorizontal: actionPadX,
+                  paddingVertical: actionPadY,
+                },
+              ]}
+              onPress={() => onDownload(item)}
+            >
+              <Text style={[styles.btnText, { fontSize: actionFontSize }]}>
+                {labels.download}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
 
       {installed ? (
-        <>
+        <View
+          style={[
+            styles.statusRow,
+            { flexDirection: "row", direction: isRTL ? "rtl" : "ltr" },
+          ]}
+        >
           <Text style={styles.installedText}>{labels.installed}</Text>
           {installedVersionLabel ? (
             <Text style={styles.installedVersionText}>
               {installedVersionLabel}
             </Text>
           ) : null}
-          {updateAvailable ? (
-            progress !== undefined ? (
-              <Text style={styles.progressText}>
-                {labels.progress(progress)}
-              </Text>
-            ) : (
-              <TouchableOpacity
-                style={styles.downloadBtn}
-                onPress={() => onDownload(item)}
-              >
-                <Text style={styles.btnText}>{labels.update}</Text>
-              </TouchableOpacity>
-            )
-          ) : null}
-          <TouchableOpacity
-            style={styles.deleteBtn}
-            onPress={() => onDelete(item)}
-          >
-            <Text style={styles.btnText}>{labels.delete}</Text>
-          </TouchableOpacity>
-          {showQuickAdd ? (
-            <TouchableOpacity
-              style={styles.quickAddBtn}
-              onPress={() => onQuickAdd(item)}
-            >
-              <Text style={styles.btnText}>
-                {placedOnScreen ? labels.addedToScreen : labels.quickAdd}
-              </Text>
-            </TouchableOpacity>
-          ) : null}
-        </>
-      ) : progress !== undefined ? (
-        <Text style={styles.progressText}>{labels.progress(progress)}</Text>
-      ) : (
-        <TouchableOpacity
-          style={styles.downloadBtn}
-          onPress={() => onDownload(item)}
+        </View>
+      ) : null}
+
+      {item.requiresNetwork && !networkAvailable ? (
+        <Text
+          style={[
+            styles.networkRequirement,
+            { textAlign: isRTL ? "right" : "left" },
+          ]}
         >
-          <Text style={styles.btnText}>{labels.download}</Text>
-        </TouchableOpacity>
-      )}
+          {networkMessage}
+        </Text>
+      ) : null}
+      {!item.definitionAvailable ? (
+        <Text
+          style={[
+            styles.offlineNotice,
+            { textAlign: isRTL ? "right" : "left" },
+          ]}
+        >
+          {labels.offlineUnavailable}
+        </Text>
+      ) : null}
     </View>
   );
 };
@@ -327,33 +594,39 @@ const loadCatalogItems = async (
       if (source === "cache") {
         const cached =
           (await getCachedAddonDefinition(entry.id)) ??
-          installed[entry.id]?.addon ??
-          getFallbackAddonDefinition(entry.id);
+          installed[entry.id]?.addon;
         return cached
           ? {
-              ...cached,
               ...entry,
+              ...cached,
               file: entry.file,
+              sizeBytes: resolveStoreItemSizeBytes(entry, cached),
               definitionAvailable: true,
             }
           : {
               ...entry,
               schemaVersion: 1,
               version: entry.version ?? "unknown",
-              type: "catalog_entry",
+              type: entry.type ?? "catalog_entry",
               requiresNetwork: entry.requiresNetwork ?? false,
               translations: {},
               config: {},
+              sizeBytes: resolveStoreItemSizeBytes(entry),
               definitionAvailable: false,
             };
       }
 
       try {
-        const definition = await fetchAddonDefinition(entry);
+        const { addon: definition, sizeBytes } =
+          await fetchAddonDefinitionWithMetadata(entry);
         return {
           ...entry,
           ...definition,
           file: entry.file,
+          sizeBytes:
+            resolveStoreItemSizeBytes(definition) ??
+            resolveStoreItemSizeBytes(entry) ??
+            sizeBytes,
           definitionAvailable: true,
         };
       } catch (error) {
@@ -366,15 +639,15 @@ const loadCatalogItems = async (
         if (networkFailure) {
           requiredAddonUnavailable = true;
         }
-        const fallback =
+        const cached =
           (await getCachedAddonDefinition(entry.id)) ??
-          installed[entry.id]?.addon ??
-          getFallbackAddonDefinition(entry.id);
-        if (fallback) {
+          installed[entry.id]?.addon;
+        if (cached) {
           return {
-            ...fallback,
             ...entry,
+            ...cached,
             file: entry.file,
+            sizeBytes: resolveStoreItemSizeBytes(entry, cached),
             definitionAvailable: true,
           };
         }
@@ -383,10 +656,11 @@ const loadCatalogItems = async (
           ...entry,
           schemaVersion: 1,
           version: entry.version ?? "unknown",
-          type: "catalog_entry",
+          type: entry.type ?? "catalog_entry",
           requiresNetwork: entry.requiresNetwork ?? false,
           translations: {},
           config: {},
+          sizeBytes: resolveStoreItemSizeBytes(entry),
           definitionAvailable: false,
         };
       }
@@ -414,13 +688,49 @@ export default function AddonsStoreScreen() {
   const [networkState, setNetworkState] = useState<
     "checking" | "online" | "offline"
   >("checking");
+  const [storeError, setStoreError] = useState(false);
+  const [signalTelemetry, setSignalTelemetry] = useState<{
+    isOnline: boolean;
+    latencyMs: number | null;
+    effectiveType: string | null;
+    downlinkMbps: number | null;
+  }>(() => {
+    const info = getNavigatorNetworkInfo();
+    return {
+      isOnline: info.navigatorOnline !== false,
+      latencyMs: info.rttMs,
+      effectiveType: info.effectiveType,
+      downlinkMbps: info.downlinkMbps,
+    };
+  });
+  const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
+  const [selectedCategory, setSelectedCategory] =
+    useState<StoreCategoryId | null>(null);
+  const [detailsAddon, setDetailsAddon] = useState<StoreAddon | null>(null);
   const [hiddenAddonIds, setHiddenAddonIds] = useState<Record<string, boolean>>(
     {},
   );
 
+  const applyProbeSnapshot = (
+    probe: Awaited<ReturnType<typeof probeStoreConnectivity>>,
+  ) => {
+    setSignalTelemetry({
+      isOnline: probe.isOnline,
+      latencyMs: probe.latencyMs,
+      effectiveType: probe.effectiveType,
+      downlinkMbps: probe.downlinkMbps,
+    });
+  };
+
   const fetchCatalog = async () => {
     let hasCachedCatalog = false;
     let installedSnapshot: Record<string, InstalledAddon> = {};
+    const probePromise = probeStoreConnectivity(ADDON_CATALOG_URL).then(
+      (probe) => {
+        applyProbeSnapshot(probe);
+        return probe;
+      },
+    );
     try {
       installedSnapshot = await getInstalledAddons();
       setInstalled(installedSnapshot);
@@ -438,32 +748,36 @@ export default function AddonsStoreScreen() {
         setLoading(false);
       }
 
-      const catalog = await loadAddonCatalog();
+      const catalog = await loadLiveAddonCatalog();
       const freshItems = await loadCatalogItems(
         catalog.entries,
         catalog.source,
         installedSnapshot,
       );
+      const probe = await probePromise;
+      applyProbeSnapshot(probe);
       setAddons(freshItems.items);
-      setNetworkState(freshItems.networkAvailable ? "online" : "offline");
+      if (freshItems.networkAvailable) {
+        setNetworkState("online");
+        setStoreError(false);
+      } else {
+        setNetworkState("offline");
+        setStoreError(probe.isOnline && probe.hasHttpOrServerError);
+      }
 
       if (freshItems.items.some((addon) => !addon.definitionAvailable)) {
-        Alert.alert(
-          t("addonsStore.error_title"),
-          t("addonsStore.failed_load_addon"),
-        );
+        console.warn("Some addons definitions could not be fetched live.");
       }
     } catch (error) {
       console.warn("Could not load the addons catalog:", error);
+      const probe = await probePromise.catch(() =>
+        probeStoreConnectivity(ADDON_CATALOG_URL),
+      );
+      applyProbeSnapshot(probe);
       setNetworkState("offline");
+      setStoreError(probe.isOnline);
       if (!hasCachedCatalog) {
-        const fallbackCatalog = getFallbackAddonCatalog();
-        const fallbackItems = await loadCatalogItems(
-          fallbackCatalog.entries,
-          "cache",
-          installedSnapshot,
-        );
-        setAddons(fallbackItems.items);
+        setAddons([]);
       }
     } finally {
       setLoading(false);
@@ -487,6 +801,69 @@ export default function AddonsStoreScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    let active = true;
+
+    void getPendingOfflineRequests().then((items) => {
+      if (active) setPendingRequestsCount(items.length);
+    });
+    const unsubscribeQueue = subscribeOfflineRequests((items) => {
+      if (active) setPendingRequestsCount(items.length);
+    });
+
+    const refreshConnectivity = async () => {
+      const probe = await probeStoreConnectivity(ADDON_CATALOG_URL);
+      if (!active) return;
+      applyProbeSnapshot(probe);
+      if (!probe.isOnline) {
+        setNetworkState("offline");
+        setStoreError(false);
+      } else if (probe.catalogReachable) {
+        setNetworkState("online");
+        setStoreError(false);
+      } else if (probe.hasHttpOrServerError) {
+        setNetworkState("offline");
+        setStoreError(true);
+      }
+    };
+
+    const appStateSub = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active") {
+        void refreshConnectivity();
+      }
+    });
+
+    const navConnection = getNavigatorNetworkInfo().connection;
+    const handleWebNetworkEvent = () => {
+      void refreshConnectivity();
+    };
+
+    if (
+      Platform.OS === "web" &&
+      typeof window !== "undefined" &&
+      typeof window.addEventListener === "function"
+    ) {
+      window.addEventListener("online", handleWebNetworkEvent);
+      window.addEventListener("offline", handleWebNetworkEvent);
+      navConnection?.addEventListener?.("change", handleWebNetworkEvent);
+    }
+
+    return () => {
+      active = false;
+      unsubscribeQueue();
+      appStateSub.remove();
+      if (
+        Platform.OS === "web" &&
+        typeof window !== "undefined" &&
+        typeof window.removeEventListener === "function"
+      ) {
+        window.removeEventListener("online", handleWebNetworkEvent);
+        window.removeEventListener("offline", handleWebNetworkEvent);
+        navConnection?.removeEventListener?.("change", handleWebNetworkEvent);
+      }
+    };
+  }, []);
+
   const handleDownload = async (item: StoreAddon) => {
     try {
       if (!item.file) {
@@ -506,6 +883,7 @@ export default function AddonsStoreScreen() {
         delete next[item.id];
         return next;
       });
+      await removePendingOfflineRequest(`addon:${item.id}`);
       await loadInstalledStatus();
       const { title } = getLocalizedText(
         item,
@@ -521,6 +899,22 @@ export default function AddonsStoreScreen() {
         delete next[item.id];
         return next;
       });
+      if (
+        (error instanceof Error &&
+          error.message === "ADDON_NETWORK_UNAVAILABLE") ||
+        networkState === "offline" ||
+        !signalTelemetry.isOnline
+      ) {
+        void enqueuePendingOfflineRequest({
+          id: `addon:${item.id}`,
+          type: "addon_download",
+          createdAt: Date.now(),
+          payload: {
+            addonId: item.id,
+            file: item.file ?? "",
+          },
+        });
+      }
       console.error(`Could not install addon ${item.id}:`, error);
       Alert.alert(
         t("addonsStore.error_title"),
@@ -739,10 +1133,21 @@ export default function AddonsStoreScreen() {
   };
 
   const visibleAddons = addons.filter((addon) => !hiddenAddonIds[addon.id]);
+  const categoryCounts = countAddonsByCategory(visibleAddons, getDeliveryTarget);
+  const filteredAddons = filterAddonsByCategory(
+    visibleAddons,
+    selectedCategory,
+    getDeliveryTarget,
+  );
+  const selectedCategoryDescriptor = selectedCategory
+    ? getStoreCategoryDescriptor(selectedCategory)
+    : undefined;
+
+  const activeLanguage = i18n.resolvedLanguage ?? i18n.language;
+  const isRTL = i18n.dir() === "rtl";
 
   const labels = {
     requiresNetwork: t("addonsStore.requires_network"),
-    worksOffline: t("addonsStore.works_offline"),
     offlineUnavailable: t("addonsStore.details_unavailable", {
       defaultValue: "Details unavailable.",
     }),
@@ -752,12 +1157,6 @@ export default function AddonsStoreScreen() {
     installed: t("addonsStore.installed", { defaultValue: "Installed" }),
     installedVersion: t("addonsStore.installed_version", {
       defaultValue: "Version",
-    }),
-    standaloneWidget: t("addonsStore.standalone_widget", {
-      defaultValue: "Standalone widget",
-    }),
-    embeddedData: t("addonsStore.embedded_data", {
-      defaultValue: "Embedded data",
     }),
     quickAdd: t("addonsStore.quick_add", { defaultValue: "Add to screen" }),
     addedToScreen: t("addonsStore.added_to_screen", {
@@ -769,41 +1168,117 @@ export default function AddonsStoreScreen() {
     renderError: t("addonsStore.render_error", {
       defaultValue: "This add-on could not be displayed.",
     }),
+    infoMark: t("addonsStore.info_mark"),
+    detailsButtonA11y: (name: string) =>
+      t("addonsStore.details_button_a11y", { name }),
+    imageA11y: (name: string) => t("addonsStore.item_image_a11y", { name }),
     progress: (value: number) =>
       t("addonsStore.progress_display", { progress: value }),
   };
 
+  const activeDownloadsCount = countActiveDownloads(progress);
+  const connectionStatus = resolveStoreConnectionStatus({
+    isChecking: networkState === "checking",
+    isOnline: networkState === "online" ? true : signalTelemetry.isOnline,
+    catalogNetworkOk: networkState === "online",
+    hasHttpOrServerError: storeError,
+  });
+  const signalStatus = classifySignalQuality({
+    isOnline:
+      connectionStatus === "connected"
+        ? true
+        : connectionStatus === "disconnected"
+          ? false
+          : signalTelemetry.isOnline,
+    latencyMs: signalTelemetry.latencyMs,
+    effectiveType: signalTelemetry.effectiveType,
+    downlinkMbps: signalTelemetry.downlinkMbps,
+  });
+
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#4CAF50" />
-        <Text style={styles.loadingText}>{t("addonsStore.loading_store")}</Text>
+      <View style={styles.container}>
+        <StoreStatusBar
+          connectionStatus={connectionStatus}
+          signal={signalStatus}
+          pendingRequestsCount={pendingRequestsCount}
+          activeDownloadsCount={activeDownloadsCount}
+        />
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color="#4CAF50" />
+          <Text style={styles.loadingText}>
+            {t("addonsStore.loading_store")}
+          </Text>
+        </View>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <Text style={styles.connectionStatus}>
-        {networkState === "online"
-          ? t("addonsStore.online_catalog", {
-              defaultValue: "Connected to the add-on store.",
-            })
-          : networkState === "checking"
-            ? t("addonsStore.checking_catalog", {
-                defaultValue: "Checking connection; showing saved catalog.",
-              })
-            : t("addonsStore.offline_catalog", {
-                defaultValue: "Offline — showing the last saved catalog.",
-              })}
-      </Text>
+      <StoreStatusBar
+        connectionStatus={connectionStatus}
+        signal={signalStatus}
+        pendingRequestsCount={pendingRequestsCount}
+        activeDownloadsCount={activeDownloadsCount}
+      />
       <FlatList
-        data={visibleAddons}
+        style={styles.list}
+        contentContainerStyle={styles.listContent}
+        data={filteredAddons}
         keyExtractor={(item) => item.id}
+        ListHeaderComponent={
+          <StoreCategoryGrid
+            selectedCategory={selectedCategory}
+            counts={categoryCounts}
+            onSelectCategory={setSelectedCategory}
+          />
+        }
+        ListEmptyComponent={
+          selectedCategoryDescriptor ? (
+            <View testID="store-category-empty" style={styles.emptyCard}>
+              <Text style={styles.emptyText}>
+                {t(selectedCategoryDescriptor.emptyKey)}
+              </Text>
+              <TouchableOpacity
+                testID="store-category-empty-reset"
+                accessibilityRole="button"
+                accessibilityLabel={t("addonsStore.all_categories")}
+                style={styles.emptyResetBtn}
+                onPress={() => setSelectedCategory(null)}
+              >
+                <Text style={styles.btnText}>
+                  {t("addonsStore.all_categories")}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : addons.length === 0 ? (
+            <View testID="store-offline-empty" style={styles.emptyCard}>
+              <Text style={styles.emptyText}>
+                {t("addonsStore.offline_no_catalog")}
+              </Text>
+              <TouchableOpacity
+                testID="store-retry-button"
+                accessibilityRole="button"
+                accessibilityLabel={t("addonsStore.retry")}
+                style={styles.emptyResetBtn}
+                onPress={() => {
+                  setLoading(true);
+                  void fetchCatalog();
+                }}
+              >
+                <Text style={styles.btnText}>{t("addonsStore.retry")}</Text>
+              </TouchableOpacity>
+            </View>
+          ) : undefined
+        }
         renderItem={({ item }) => {
           const isInstalled = installed[item.id]?.installed;
           const installedVersion = installed[item.id]?.addon?.version;
           const deliveryTarget = getDeliveryTarget(item);
+          const storeCategory = resolveStoreCategory(item, deliveryTarget);
+          const categoryDescriptor = getStoreCategoryDescriptor(storeCategory);
+          const imageUrl = resolveLiveStoreImageUrl(item, ADDON_CATALOG_URL);
           const standaloneWidget = standaloneWidgets[item.id];
           const requestedScreen = standaloneWidget
             ? resolveAddonDefaultScreen(standaloneWidget)
@@ -840,8 +1315,15 @@ export default function AddonsStoreScreen() {
                 }
                 progress={currentProgress}
                 networkAvailable={networkState === "online"}
-                language={i18n.resolvedLanguage ?? i18n.language}
-                deliveryTarget={deliveryTarget}
+                isRTL={isRTL}
+                language={activeLanguage}
+                imageUrl={imageUrl}
+                fallbackIconName={
+                  typeof item.icon === "string" && item.icon.trim()
+                    ? item.icon
+                    : categoryDescriptor.iconName
+                }
+                accentColor={categoryDescriptor.accentColor}
                 showQuickAdd={
                   isInstalled &&
                   deliveryTarget === "standalone_widget" &&
@@ -854,6 +1336,7 @@ export default function AddonsStoreScreen() {
                     .length > 0
                 }
                 labels={labels}
+                onOpenDetails={setDetailsAddon}
                 onDownload={(addon) => void handleDownload(addon)}
                 onDelete={(addon) => void handleDelete(addon)}
                 onQuickAdd={(addon) => void handleQuickAdd(addon)}
@@ -862,12 +1345,53 @@ export default function AddonsStoreScreen() {
           );
         }}
       />
+      {(() => {
+        if (!detailsAddon) return null;
+        const deliveryTarget = getDeliveryTarget(detailsAddon);
+        const storeCategory = resolveStoreCategory(detailsAddon, deliveryTarget);
+        const categoryDescriptor = getStoreCategoryDescriptor(storeCategory);
+        const itemTypeKey = resolveStoreItemTypeKey(
+          detailsAddon,
+          storeCategory,
+          deliveryTarget,
+        );
+        const localized = getLocalizedText(detailsAddon, activeLanguage);
+        const networkMsg =
+          getAddonMessage(detailsAddon, "internetRequired", activeLanguage) ??
+          labels.requiresNetwork;
+        return (
+          <StoreItemDetailsModal
+            visible
+            onClose={() => setDetailsAddon(null)}
+            name={localized.title}
+            description={localized.description}
+            imageUrl={resolveLiveStoreImageUrl(detailsAddon, ADDON_CATALOG_URL)}
+            fallbackIconName={
+              typeof detailsAddon.icon === "string" && detailsAddon.icon.trim()
+                ? detailsAddon.icon
+                : categoryDescriptor.iconName
+            }
+            accentColor={categoryDescriptor.accentColor}
+            categoryLabel={t(categoryDescriptor.titleKey)}
+            itemTypeLabel={t(itemTypeKey)}
+            sizeBytes={detailsAddon.sizeBytes}
+            requiresNetwork={Boolean(detailsAddon.requiresNetwork)}
+            networkAvailable={networkState === "online"}
+            networkMessage={networkMsg}
+            version={detailsAddon.version}
+            installed={Boolean(installed[detailsAddon.id]?.installed)}
+            installedVersion={installed[detailsAddon.id]?.addon?.version}
+          />
+        );
+      })()}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#121212", padding: 16 },
+  container: { flex: 1, backgroundColor: "#121212" },
+  list: { flex: 1 },
+  listContent: { padding: 16 },
   center: {
     flex: 1,
     justifyContent: "center",
@@ -875,59 +1399,129 @@ const styles = StyleSheet.create({
     backgroundColor: "#121212",
   },
   loadingText: { color: "#fff", marginTop: 10 },
-  headerTitle: {
-    fontSize: 22,
-    fontWeight: "bold",
-    color: "#fff",
-    marginBottom: 20,
-    textAlign: "center",
-  },
   card: {
     backgroundColor: "#1e1e1e",
-    padding: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
     borderRadius: 12,
-    marginBottom: 15,
-  },
-  title: { fontSize: 18, fontWeight: "bold", color: "#fff", marginBottom: 5 },
-  desc: { color: "#aaa", fontSize: 14, marginBottom: 10 },
-  networkRequirement: { color: "#ff9800", fontSize: 12, marginBottom: 10 },
-  destinationBadge: {
-    color: "#90caf9",
-    fontSize: 12,
-    marginBottom: 10,
-  },
-  connectionStatus: {
-    color: "#aaa",
-    fontSize: 12,
+    borderWidth: 1,
+    borderColor: "#27272A",
     marginBottom: 12,
-    textAlign: "center",
+    gap: 6,
   },
-  installedText: { color: "#8bc34a", fontSize: 12, marginBottom: 8 },
-  installedVersionText: {
-    color: "#aaa",
+  cardHeaderRow: {
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  cardTitleGroup: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: "center",
+    gap: 7,
+  },
+  thumbSlot: {
+    borderRadius: 7,
+    borderWidth: 1,
+    backgroundColor: "#141418",
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  thumbImage: {
+    width: "100%",
+    height: "100%",
+  },
+  thumbLoadingOverlay: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(20, 20, 24, 0.65)",
+  },
+  cardTitle: {
+    flexShrink: 1,
+    minWidth: 0,
+    fontWeight: "700",
+    color: "#F4F4F5",
+  },
+  detailsCircleBtn: {
+    backgroundColor: "#27272A",
+    borderWidth: 1,
+    borderColor: "#3F3F46",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  detailsCircleText: {
+    color: "#E4E4E7",
     fontSize: 12,
-    marginBottom: 8,
+    fontWeight: "800",
+    lineHeight: 14,
+    includeFontPadding: false,
   },
-  offlineNotice: { color: "#ffb74d", fontSize: 12, marginBottom: 10 },
+  cardActionsGroup: {
+    alignItems: "center",
+    gap: 6,
+    flexShrink: 0,
+  },
+  compactActionBtn: {
+    borderRadius: 7,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  statusRow: {
+    alignItems: "center",
+    gap: 8,
+  },
+  networkRequirement: { color: "#ff9800", fontSize: 11.5 },
+  installedText: { color: "#8bc34a", fontSize: 11.5, fontWeight: "600" },
+  installedVersionText: {
+    color: "#A1A1AA",
+    fontSize: 11.5,
+  },
+  offlineNotice: { color: "#ffb74d", fontSize: 11.5 },
   downloadBtn: {
     backgroundColor: "#4CAF50",
-    padding: 10,
-    borderRadius: 8,
-    alignItems: "center",
   },
   deleteBtn: {
     backgroundColor: "#f44336",
-    padding: 10,
-    borderRadius: 8,
-    alignItems: "center",
   },
   quickAddBtn: {
     backgroundColor: "#1976d2",
-    padding: 10,
+  },
+  emptyCard: {
+    backgroundColor: "#1e1e1e",
+    padding: 18,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#27272A",
+    alignItems: "center",
+    gap: 12,
+  },
+  emptyText: {
+    color: "#D4D4D8",
+    fontSize: 13.5,
+    textAlign: "center",
+    lineHeight: 20,
+  },
+  emptyResetBtn: {
+    backgroundColor: "#2563EB",
+    paddingHorizontal: 16,
+    paddingVertical: 9,
     borderRadius: 8,
     alignItems: "center",
-    marginTop: 8,
   },
-  btnText: { color: "#fff", fontWeight: "bold" },
-  progressText: { color: "#ff9800", textAlign: "center", fontWeight: "bold" },
+  btnText: { color: "#fff", fontWeight: "700" },
+  progressText: {
+    color: "#ff9800",
+    textAlign: "center",
+    fontWeight: "700",
+    fontSize: 11.5,
+  },
 });

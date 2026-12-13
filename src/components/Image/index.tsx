@@ -26,7 +26,7 @@ const Image = (props: ImageProps) => {
       {hasSource && !loaded && (
         <View
           style={[
-            StyleSheet.absoluteFillObject,
+            StyleSheet.absoluteFill,
             {
               justifyContent: "center",
               alignItems: "center",
