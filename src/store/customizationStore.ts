@@ -311,6 +311,199 @@ const applyWorkingLayouts = (
   };
 };
 
+
+type LayoutSizing = Pick<WidgetSizing, "defaultSize" | "supportedSizes" | "resizable" | "columns" | "minHeight">;
+
+const determineWidgetSource = (
+  widget: ReturnType<typeof getBuiltInWidgets>[number] | undefined,
+  rawItemSource: unknown,
+): "builtin" | "addon" =>
+  widget?.source ?? (rawItemSource === "addon" ? "addon" : "builtin");
+
+const calculateSize = (
+  widget: ReturnType<typeof getBuiltInWidgets>[number] | undefined,
+  rawItemSize: unknown,
+  resolution: GridResolution,
+): WidgetSize => {
+  if (widget) {
+    return resolveSupportedSize(widget, rawItemSize);
+  }
+  return rawItemSize === "compact" ||
+    rawItemSize === "half" ||
+    rawItemSize === "full"
+    ? rawItemSize
+    : "full";
+};
+
+const processPersistedItem = (
+  rawItem: unknown,
+  index: number,
+  screenId: string,
+  widgets: ReturnType<typeof getBuiltInWidgets>[],
+  resolution: GridResolution,
+  canonicalizeBuiltinWidgetId: (id: string) => string,
+  createInstanceId: (widgetId: string) => string,
+  createLayoutItem: (widget: ReturnType<typeof getBuiltInWidgets>[number], order: number, instanceId?: string, size?: WidgetSize, grid: GridCell) => LayoutItem,
+  isRecord: (value: unknown) => boolean,
+  stringArray: (value: unknown) => string[],
+  resolveSupportedSize: (widget: Pick<CustomizableWidget, "defaultSize" | "supportedSizes">, requestedSize: unknown) => WidgetSize,
+  gridDimensions: (resolution: GridResolution) => GridCell,
+  normalizeGridLayout: (items: LayoutItem[], widgetMap: Map<string, ReturnType<typeof getBuiltInWidgets>[number]>, grid: GridCell) => LayoutItem[],
+  normalizeOrder: (items: LayoutItem[]) => LayoutItem[],
+  rawItemSource: unknown,
+): LayoutItem[] => {
+  if (!isRecord(rawItem) || typeof rawItem.widgetId !== "string") {
+    return [];
+  }
+  const oldWidgetId = rawItem.widgetId;
+  const widgetId = rawItem.source === "builtin"
+    ? canonicalizeBuiltinWidgetId(oldWidgetId)
+    : oldWidgetId;
+  const widget = widgets.find((entry) => entry.id === widgetId);
+  if (rawItem.source !== "addon" && !widget) return [];
+
+  const savedTargetScreens = Array.isArray(rawItem.targetScreens)
+    ? rawItem.targetScreens
+        .filter(
+          (target): target is string =>
+            typeof target === "string" && /^[A-Za-z0-9_-]+$/.test(target),
+        )
+        .map(normalizeCustomizationScreen)
+    : undefined;
+  const targetScreens =
+    widget?.targetScreens?.map(normalizeCustomizationScreen) ??
+    savedTargetScreens;
+  if (targetScreens?.length && !targetScreens.includes(screenId)) {
+    return [];
+  }
+
+  const source = determineWidgetSource(widget, rawItemSource);
+  const size = calculateSize(widget, rawItem.size, resolution);
+  const isLegacy4ColumnSpan =
+    rawItem.colSpan === (size === "compact" ? 1 : size === "half" ? 2 : 4);
+  const isLegacy9ColumnSpan =
+    rawItem.colSpan === (size === "compact" ? 2 : size === "half" ? 5 : 9);
+  const isLegacyColumnSpan = isLegacy4ColumnSpan || isLegacy9ColumnSpan;
+  const rawSizing = isRecord(rawItem.sizing) ? rawItem.sizing : undefined;
+  const rawSupportedSizes = Array.isArray(rawSizing?.supportedSizes)
+    ? rawSizing.supportedSizes.filter(
+        (value): value is WidgetSize =>
+          value === "compact" || value === "half" || value === "full",
+      )
+    : undefined;
+  const rawColumns = isRecord(rawSizing?.columns)
+    ? Object.fromEntries(
+        Object.entries(rawSizing.columns).filter(
+          ([key, value]) =>
+            (key === "compact" || key === "half" || key === "full") &&
+            typeof value === "number" &&
+            Number.isInteger(value) &&
+            value >= 1 &&
+            value <= grid.columns,
+        ),
+      )
+    : undefined;
+  const savedSizing: WidgetSizing | undefined = rawSizing
+    ? {
+        defaultSize:
+          rawSizing.defaultSize === "compact" ||
+          rawSizing.defaultSize === "half" ||
+          rawSizing.defaultSize === "full"
+            ? rawSizing.defaultSize
+            : size,
+        supportedSizes:
+          rawSupportedSizes?.length
+            ? rawSupportedSizes
+            : [size],
+        resizable:
+          typeof rawSizing.resizable === "boolean"
+            ? rawSizing.resizable
+            : (rawSupportedSizes?.length ?? 0) > 1,
+        ...(rawColumns ? { columns: rawColumns } : {}),
+        ...(typeof rawSizing.minHeight === "number" &&
+        Number.isFinite(rawSizing.minHeight) &&
+        rawSizing.minHeight >= 0
+          ? { minHeight: rawSizing.minHeight }
+          : {}),
+      }
+    : undefined;
+  const integration =
+    isRecord(rawItem.integration) &&
+    typeof rawItem.integration.component === "string"
+      ? {
+          component: rawItem.integration.component,
+          presentation:
+            rawItem.integration.presentation === "floating"
+              ? "floating" as const
+              : "inline" as const,
+        }
+      : undefined;
+  const rawRenderKind = rawItem.renderKind;
+  const renderKind =
+    rawRenderKind === "action_button" ||
+    rawRenderKind === "static_widget" ||
+    rawRenderKind === "dynamic_widget" ||
+    rawRenderKind === "interactive_screen"
+      ? rawRenderKind
+      : undefined;
+  const stringArray = (value: unknown) =>
+    Array.isArray(value)
+      ? value.filter((entry): entry is string => typeof entry === "string")
+      : undefined;
+  return [
+    {
+      instanceId:
+        typeof rawItem.instanceId === "string"
+          ? rawItem.instanceId
+          : createInstanceId(widgetId),
+      widgetId,
+      capabilityPrefix:
+        widget?.capabilityPrefix ??
+        (typeof rawItem.capabilityPrefix === "string"
+          ? rawItem.capabilityPrefix
+          : widgetId),
+      source,
+      size,
+      visible:
+        widget?.locked || typeof rawItem.visible !== "boolean"
+          ? true
+          : rawItem.visible,
+      order:
+        Number.isInteger(rawItem.order) && (rawItem.order as number) >= 0
+          ? (rawItem.order as number)
+          : index,
+      locked: widget?.locked ?? false,
+      row:
+        Number.isInteger(rawItem.row) && (rawItem.row as number) >= 0
+          ? (rawItem.row as number)
+          : undefined,
+      col:
+        Number.isInteger(rawItem.col) && (rawItem.col as number) >= 0
+          ? (rawItem.col as number)
+          : undefined,
+      colSpan:
+        Number.isInteger(rawItem.colSpan) &&
+        (rawItem.colSpan as number) > 0 &&
+        (rawItem.colSpan as number) <= grid.columns &&
+        !isLegacyColumnSpan
+          ? (rawItem.colSpan as number)
+          : undefined,
+      rowSpan:
+        Number.isInteger(rawItem.rowSpan) &&
+        (rawItem.rowSpan as number) > 0
+          ? (rawItem.rowSpan as number)
+          : undefined,
+      sizing: widget?.sizing ?? savedSizing,
+      renderKind: widget?.renderKind ?? renderKind,
+      capabilities:
+        widget?.capabilities ?? stringArray(rawItem.capabilities) ?? [],
+      dataSources:
+        widget?.dataSources ?? stringArray(rawItem.dataSources) ?? [],
+      targetScreens: targetScreens ?? [screenId],
+      integration: widget?.integration ?? integration,
+    },
+  ];
+};
 export const normalizePersistedLayouts = (
   persistedLayouts: unknown,
   resolution: GridResolution = "standard",
@@ -328,167 +521,25 @@ export const normalizePersistedLayouts = (
     if (!Array.isArray(rawItems)) continue;
     const screenId = normalizeCustomizationScreen(storedScreen);
     const widgets = getBuiltInWidgets(screenId);
-    const nextItems = rawItems.flatMap((rawItem, index) => {
-      if (!isRecord(rawItem) || typeof rawItem.widgetId !== "string") {
-        return [];
-      }
-      const oldWidgetId = rawItem.widgetId;
-      const widgetId =
-        rawItem.source === "builtin"
-          ? canonicalizeBuiltinWidgetId(oldWidgetId)
-          : oldWidgetId;
-      const widget = widgets.find((entry) => entry.id === widgetId);
-      if (rawItem.source !== "addon" && !widget) return [];
-      const savedTargetScreens = Array.isArray(rawItem.targetScreens)
-        ? rawItem.targetScreens
-            .filter(
-              (target): target is string =>
-                typeof target === "string" &&
-                /^[A-Za-z0-9_-]+$/.test(target),
-            )
-            .map(normalizeCustomizationScreen)
-        : undefined;
-      const targetScreens =
-        widget?.targetScreens?.map(normalizeCustomizationScreen) ??
-        savedTargetScreens;
-      if (targetScreens?.length && !targetScreens.includes(screenId)) {
-        return [];
-      }
-
-      const source =
-        widget?.source ?? (rawItem.source === "addon" ? "addon" : "builtin");
-      const size = widget
-        ? resolveSupportedSize(widget, rawItem.size)
-        : rawItem.size === "compact" ||
-            rawItem.size === "half" ||
-            rawItem.size === "full"
-          ? rawItem.size
-          : "full";
-      const isLegacy4ColumnSpan =
-        rawItem.colSpan === (size === "compact" ? 1 : size === "half" ? 2 : 4);
-      const isLegacy9ColumnSpan =
-        rawItem.colSpan === (size === "compact" ? 2 : size === "half" ? 5 : 9);
-      const isLegacyColumnSpan = isLegacy4ColumnSpan || isLegacy9ColumnSpan;
-      const rawSizing = isRecord(rawItem.sizing) ? rawItem.sizing : undefined;
-      const rawSupportedSizes = Array.isArray(rawSizing?.supportedSizes)
-        ? rawSizing.supportedSizes.filter(
-            (value): value is WidgetSize =>
-              value === "compact" || value === "half" || value === "full",
-          )
-        : undefined;
-      const rawColumns = isRecord(rawSizing?.columns)
-        ? Object.fromEntries(
-            Object.entries(rawSizing.columns).filter(
-              ([key, value]) =>
-                (key === "compact" || key === "half" || key === "full") &&
-                typeof value === "number" &&
-                Number.isInteger(value) &&
-                value >= 1 &&
-                value <= grid.columns,
-            ),
-          )
-        : undefined;
-      const savedSizing: WidgetSizing | undefined = rawSizing
-        ? {
-            defaultSize:
-              rawSizing.defaultSize === "compact" ||
-              rawSizing.defaultSize === "half" ||
-              rawSizing.defaultSize === "full"
-                ? rawSizing.defaultSize
-                : size,
-            supportedSizes:
-              rawSupportedSizes?.length
-                ? rawSupportedSizes
-                : [size],
-            resizable:
-              typeof rawSizing.resizable === "boolean"
-                ? rawSizing.resizable
-                : (rawSupportedSizes?.length ?? 0) > 1,
-            ...(rawColumns ? { columns: rawColumns } : {}),
-            ...(typeof rawSizing.minHeight === "number" &&
-            Number.isFinite(rawSizing.minHeight) &&
-            rawSizing.minHeight >= 0
-              ? { minHeight: rawSizing.minHeight }
-              : {}),
-          }
-        : undefined;
-      const integration =
-        isRecord(rawItem.integration) &&
-        typeof rawItem.integration.component === "string"
-          ? {
-              component: rawItem.integration.component,
-              presentation:
-                rawItem.integration.presentation === "floating"
-                  ? "floating" as const
-                  : "inline" as const,
-            }
-          : undefined;
-      const rawRenderKind = rawItem.renderKind;
-      const renderKind =
-        rawRenderKind === "action_button" ||
-        rawRenderKind === "static_widget" ||
-        rawRenderKind === "dynamic_widget" ||
-        rawRenderKind === "interactive_screen"
-          ? rawRenderKind
-          : undefined;
-      const stringArray = (value: unknown) =>
-        Array.isArray(value)
-          ? value.filter((entry): entry is string => typeof entry === "string")
-          : undefined;
-      return [
-        {
-          instanceId:
-            typeof rawItem.instanceId === "string"
-              ? rawItem.instanceId
-              : createInstanceId(widgetId),
-          widgetId,
-          capabilityPrefix:
-            widget?.capabilityPrefix ??
-            (typeof rawItem.capabilityPrefix === "string"
-              ? rawItem.capabilityPrefix
-              : widgetId),
-          source,
-          size,
-          visible:
-            widget?.locked || typeof rawItem.visible !== "boolean"
-              ? true
-              : rawItem.visible,
-          order:
-            Number.isInteger(rawItem.order) && (rawItem.order as number) >= 0
-              ? (rawItem.order as number)
-              : index,
-          locked: widget?.locked ?? false,
-          row:
-            Number.isInteger(rawItem.row) && (rawItem.row as number) >= 0
-              ? (rawItem.row as number)
-              : undefined,
-          col:
-            Number.isInteger(rawItem.col) && (rawItem.col as number) >= 0
-              ? (rawItem.col as number)
-              : undefined,
-          colSpan:
-            Number.isInteger(rawItem.colSpan) &&
-            (rawItem.colSpan as number) > 0 &&
-            (rawItem.colSpan as number) <= grid.columns &&
-            !isLegacyColumnSpan
-              ? (rawItem.colSpan as number)
-              : undefined,
-          rowSpan:
-            Number.isInteger(rawItem.rowSpan) &&
-            (rawItem.rowSpan as number) > 0
-              ? (rawItem.rowSpan as number)
-              : undefined,
-          sizing: widget?.sizing ?? savedSizing,
-          renderKind: widget?.renderKind ?? renderKind,
-          capabilities:
-            widget?.capabilities ?? stringArray(rawItem.capabilities) ?? [],
-          dataSources:
-            widget?.dataSources ?? stringArray(rawItem.dataSources) ?? [],
-          targetScreens: targetScreens ?? [screenId],
-          integration: widget?.integration ?? integration,
-        },
-      ];
-    });
+    const nextItems = rawItems.flatMap((rawItem, index) =>
+      processPersistedItem(
+        rawItem,
+        index,
+        screenId,
+        widgets,
+        resolution,
+        canonicalizeBuiltinWidgetId,
+        createInstanceId,
+        createLayoutItem,
+        isRecord,
+        stringArray,
+        resolveSupportedSize,
+        gridDimensions,
+        normalizeGridLayout,
+        normalizeOrder,
+        rawItem.source,
+      ),
+    );
     const restoredItems =
       nextItems.length === 0 && rawItems.length > 0
         ? createDefaultLayout(screenId, grid)
