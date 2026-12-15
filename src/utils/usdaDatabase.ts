@@ -357,8 +357,12 @@ async function loadChunk(chunkIdx: number): Promise<Record<string, PackedChunkRe
 }
 
 function roundNutrient(value: number, decimals = 2): number {
+  if (!Number.isFinite(value) || value <= 0) return 0;
   const factor = 10 ** decimals;
-  return Math.round(value * factor) / factor;
+  const rounded = Math.round(value * factor) / factor;
+  if (rounded > 0) return rounded;
+  const sig = Number(value.toPrecision(2));
+  return sig > 0 ? sig : value;
 }
 
 export function parseUsdaFoodId(foodId: string): number | null {
@@ -490,3 +494,40 @@ export async function getUsdaFoodDetails(
     additionalNutrients,
   };
 }
+
+export const LOCAL_TO_USDA_FOOD_ID: Record<string, string> = {
+  "local-apple": "usda-171688",
+  "local-banana": "usda-173944",
+  "local-chicken": "usda-171477",
+  "local-brown-rice": "usda-169704",
+  "local-egg": "usda-173424",
+  "local-oats": "usda-173905",
+};
+
+export async function hydrateLocalFoodDetails(
+  localFood: LocalFoodDetails,
+): Promise<LocalFoodDetails> {
+  const mappedUsdaId = LOCAL_TO_USDA_FOOD_ID[localFood.id];
+  if (!mappedUsdaId) {
+    return localFood;
+  }
+  const usdaFood = await getUsdaFoodDetails(mappedUsdaId).catch(() => null);
+  if (!usdaFood) {
+    return localFood;
+  }
+  return {
+    ...usdaFood,
+    id: localFood.id,
+    name: localFood.name,
+    name_en: localFood.name_en ?? localFood.name,
+    name_ar: localFood.name_ar ?? usdaFood.name_ar,
+    aliases: localFood.aliases ?? usdaFood.aliases,
+    foodName: localFood.foodName,
+    energy: localFood.energy,
+    protein: localFood.protein,
+    carbohydrate: localFood.carbohydrate,
+    fat: localFood.fat,
+    total_fat: localFood.total_fat,
+  };
+}
+

@@ -193,6 +193,7 @@ const en = {
     title: "Foods",
     description: "Your food list will be displayed here.",
     macroNutrients: "Macro Nutrients",
+    microNutrients: "Micro Nutrients",
     detail: "Details",
     otherNutrients: "Other Nutrients",
     vitamins: "Vitamins",
@@ -201,6 +202,13 @@ const en = {
     fattyAcids: "Fatty Acids",
     carbohydratesAndSugars: "Carbohydrates & Sugars",
     portions: "Serving Portions",
+    portionLabel: "Serving Size",
+    quantityLabel: "Quantity",
+    decreaseQuantity: "Decrease quantity",
+    increaseQuantity: "Increase quantity",
+    totalWeight: "Total Weight",
+    selectedServing: "Showing values for {{weight}} g",
+    noMicronutrients: "No non-zero micronutrients recorded for this serving.",
     standard100g: "Per 100g serving",
     availableCatalog: "Available in your local food catalog",
     cameraDetected: "Foods detected from camera",
@@ -246,6 +254,65 @@ const en = {
       description: "Description",
       consumptionOf: "Consumption of ",
       benefitsOf: "Benefits of ",
+      nutrientGroup: "Category",
+      amountInServing: "Amount in current serving",
+      generalInfo: "Nutrient Overview",
+      groups: {
+        vitamin: {
+          title: "Vitamins",
+          description:
+            "Essential organic micronutrients required in small amounts to support cellular metabolism, immunity, tissue repair, and enzyme reactions.",
+          benefits:
+            "Contributes to cellular protection, energy release, immune resilience, and normal physiological development.",
+          consumption:
+            "Daily requirements vary by vitamin, age, and sex; eating a diverse mix of whole vegetables, fruits, grains, and proteins helps meet needs naturally.",
+        },
+        mineral: {
+          title: "Minerals",
+          description:
+            "Inorganic essential elements that support fluid balance, bone structure, oxygen transport, nerve signaling, and enzyme activation.",
+          benefits:
+            "Helps regulate electrolyte balance, muscle contraction, skeletal strength, and metabolic enzyme activity.",
+          consumption:
+            "Balanced intake across legumes, leafy greens, nuts, dairy, seafood, and whole foods supports optimal mineral status.",
+        },
+        carbohydrate: {
+          title: "Carbohydrates & Sugars",
+          description:
+            "Specific carbohydrate fractions—such as dietary fibers, starches, and natural mono/disaccharides—that shape energy release and digestive health.",
+          benefits:
+            "Dietary fibers promote gut motility and blood sugar balance, while digestible carbohydrates supply ready cellular fuel.",
+          consumption:
+            "Prioritize naturally occurring fibers and complex carbohydrates from whole plant foods while moderating refined simple sugars.",
+        },
+        fatty_acid: {
+          title: "Fatty Acids & Lipids",
+          description:
+            "Individual saturated, monounsaturated, and polyunsaturated lipid compounds that make up dietary fats and cell membranes.",
+          benefits:
+            "Supports hormone synthesis, nutrient absorption, brain and cardiovascular signaling, and long-lasting energy reserves.",
+          consumption:
+            "Emphasize unsaturated fatty acids from olive oil, nuts, seeds, and fish while keeping saturated and trans fats balanced.",
+        },
+        amino_acid: {
+          title: "Amino Acids",
+          description:
+            "The fundamental molecular building blocks of proteins used to synthesize muscle fibers, enzymes, neurotransmitters, and immune antibodies.",
+          benefits:
+            "Essential for tissue recovery, lean muscle maintenance, metabolic enzyme production, and cellular repair.",
+          consumption:
+            "Combining varied plant and animal protein sources ensures a complete spectrum of essential amino acids throughout the day.",
+        },
+        other: {
+          title: "Other Nutrients & Compounds",
+          description:
+            "Bioactive food constituents, moisture, organic compounds, or energy-related components present in this food item.",
+          benefits:
+            "Contributes to overall hydration, nutrient bioavailability, or food-specific metabolic effects.",
+          consumption:
+            "Evaluate intake alongside your broader daily dietary pattern and individual health needs.",
+        },
+      },
     },
   },
   addonsStore: {

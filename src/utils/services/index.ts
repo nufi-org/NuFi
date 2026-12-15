@@ -10,6 +10,7 @@ import type { User } from "@/src/query/hooks/useMe";
 import {
   searchAllFoods,
   getUsdaFoodDetails,
+  hydrateLocalFoodDetails,
   localizeFoodDisplayName,
   getUsdaCategoryInfo,
 } from "@/src/utils/usdaDatabase";
@@ -191,7 +192,7 @@ export const fetchFoodDetails = async (
 ): Promise<LocalFoodDetails> => {
   const localFood = findFood(foodId);
   if (localFood) {
-    return localFood;
+    return hydrateLocalFoodDetails(localFood);
   }
   const usdaFood = await getUsdaFoodDetails(foodId);
   if (usdaFood) {

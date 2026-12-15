@@ -3,63 +3,39 @@ import useFoodDetails from "@/src/query/hooks/useFoodDetails";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useColorScheme } from "nativewind";
+import React, { useMemo, useState } from "react";
 import {
+  ActivityIndicator,
+  ImageSourcePropType,
+  Pressable,
+  Image as RNImage,
+  ScrollView,
   Text,
   View,
-  Image as RNImage,
-  ImageSourcePropType,
-  ActivityIndicator,
-  Pressable,
 } from "react-native";
 import { Defs, LinearGradient, Rect, Stop, Svg } from "react-native-svg";
 import { IconColors } from "@/src/constants/Colors";
 import {
-  CaffeineIcon,
-  CalciumIcon,
   CarbsIcon,
-  CholesterolIcon,
   EnergyIcon,
   FatIcon,
-  FiberIcon,
-  IronIcon,
-  MagnesiumIcon,
-  PotassiumIcon,
   ProteinIcon,
-  SeleniumIcon,
-  SodiumIcon,
-  SugarIcon,
-  Vitamin_AIcon,
-  Vitamin_CIcon,
-  Vitamin_DIcon,
-  Vitamin_EIcon,
-  Vitamin_KIcon,
 } from "@/src/assets/icons";
-import GenericNutrientIcon from "@/src/assets/icons/generic_nutrient.png";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
-import nutritionInfo from "../nutritionDetail/constants";
 import { getUsdaCategoryInfo } from "@/src/utils/usdaDatabase";
-
-const NutrientIconMap: Record<number, ImageSourcePropType> = {
-  1057: CaffeineIcon,
-  1087: CalciumIcon,
-  1253: CholesterolIcon,
-  1079: FiberIcon,
-  1089: IronIcon,
-  1090: MagnesiumIcon,
-  1092: PotassiumIcon,
-  1103: SeleniumIcon,
-  1093: SodiumIcon,
-  2000: SugarIcon,
-  1106: Vitamin_AIcon,
-  1104: Vitamin_AIcon,
-  1162: Vitamin_CIcon,
-  1114: Vitamin_DIcon,
-  1110: Vitamin_DIcon,
-  1109: Vitamin_EIcon,
-  1185: Vitamin_KIcon,
-};
+import {
+  buildDynamicMicronutrients,
+  computeScaledMacros,
+  type MicronutrientGroup,
+  type ScaledMicronutrient,
+} from "@/src/utils/micronutrients";
+import {
+  getGroupAccentColor,
+  getGroupBadgeBgClass,
+  getNutrientIconSource,
+} from "./nutrientIcons";
 
 const InfoCard = ({
   title,
@@ -77,47 +53,127 @@ const InfoCard = ({
   iconColor?: string;
   delay: number;
   onPress?: () => void;
-}) => (
-  <Animated.View entering={FadeIn.delay(delay)} className="flex-1">
-    <Pressable
-      onPress={onPress}
-      className="items-center justify-center rounded-lg bg-gray-100 p-2 dark:bg-gray-700"
-    >
-      <RNImage
-        source={icon}
-        className="h-8 w-8"
-        style={{ width: 32, height: 32, tintColor: iconColor }}
-      />
-      <View className="items-center justify-center">
-        <Text
-          numberOfLines={1}
-          className="text-xs font-semibold text-gray-500 dark:text-gray-400"
-        >
-          {title}
-        </Text>
-        <Text
-          numberOfLines={1}
-          className="text-lg font-extrabold text-black dark:text-white"
-        >
-          {value} <Text className="text-xs font-normal">{unit}</Text>
-        </Text>
-      </View>
-    </Pressable>
-  </Animated.View>
-);
+}) => {
+  const formattedValue = `${value} ${unit}`;
+  return (
+    <Animated.View entering={FadeIn.delay(delay)} className="flex-1">
+      <Pressable
+        onPress={onPress}
+        className="items-center justify-center rounded-xl bg-gray-100 p-2.5 dark:bg-gray-800"
+      >
+        <RNImage
+          source={icon}
+          className="h-8 w-8"
+          style={{ width: 32, height: 32, tintColor: iconColor }}
+        />
+        <View className="mt-1 items-center justify-center">
+          <Text
+            numberOfLines={1}
+            className="text-xs font-semibold text-gray-500 dark:text-gray-400"
+          >
+            {title}
+          </Text>
+          <Text
+            numberOfLines={1}
+            className="text-base font-extrabold text-black dark:text-white"
+          >
+            {formattedValue}
+          </Text>
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
+};
 
 const Row = ({ children }: { children: React.ReactNode }) => (
   <View className="flex flex-row justify-between gap-2">{children}</View>
 );
 
+function roundWeightGrams(grams: number): number {
+  if (!Number.isFinite(grams) || grams <= 0) return 100;
+  return Math.round(grams * 10) / 10;
+}
+
 const FoodDetail = () => {
   const { t, i18n } = useTranslation();
   const isArabic = i18n.language?.startsWith("ar");
   const { colorScheme } = useColorScheme();
-  const stopColor = colorScheme === "dark" ? "#000000" : "#ffffff";
+  const isDark = colorScheme === "dark";
+  const stopColor = isDark ? "#000000" : "#ffffff";
 
-  const { foodId } = useLocalSearchParams<{ foodId: string }>();
+  const { foodId: rawFoodId } = useLocalSearchParams<{
+    foodId: string | string[];
+  }>();
+  const foodId = Array.isArray(rawFoodId) ? rawFoodId[0] : rawFoodId;
   const { foodDetails, isLoading } = useFoodDetails(foodId);
+
+  const [servingState, setServingState] = useState<{
+    foodId?: string;
+    portionId: string;
+    quantity: number;
+  }>({
+    foodId,
+    portionId: "default-100g",
+    quantity: 1,
+  });
+
+  const isSameFood = servingState.foodId === foodId;
+  const selectedPortionId = isSameFood ? servingState.portionId : "default-100g";
+  const quantity = isSameFood ? servingState.quantity : 1;
+
+  const measurements = useMemo(() => {
+    const raw = foodDetails?.measurements ?? [];
+    const has100g = raw.some(
+      (m) => m.id === "default-100g" || Math.abs(m.unit - 100) < 0.01,
+    );
+    if (has100g) {
+      return raw;
+    }
+    return [
+      ...raw,
+      {
+        id: "default-100g",
+        type: "serving",
+        unit: 100,
+        description: t("foods.standard100g"),
+        description_en: "100 g standard serving",
+        description_ar: "حصة قياسية (100 غ)",
+      },
+    ];
+  }, [foodDetails?.measurements, t]);
+
+  const activeMeasurement = useMemo(() => {
+    if (measurements.length === 0) {
+      return {
+        id: "default-100g",
+        type: "serving",
+        unit: 100,
+        description: t("foods.standard100g"),
+        description_en: "100 g standard serving",
+        description_ar: "حصة قياسية (100 غ)",
+      };
+    }
+    return (
+      measurements.find((m, idx) => (m.id ?? `portion-${idx}`) === selectedPortionId) ??
+      measurements.find((m) => m.id === "default-100g") ??
+      measurements[0]
+    );
+  }, [measurements, selectedPortionId, t]);
+
+  const selectedWeightGrams = useMemo(
+    () => roundWeightGrams((activeMeasurement.unit || 100) * quantity),
+    [activeMeasurement.unit, quantity],
+  );
+
+  const scaledMacros = useMemo(
+    () => computeScaledMacros(foodDetails, selectedWeightGrams),
+    [foodDetails, selectedWeightGrams],
+  );
+
+  const micronutrientGroups = useMemo(
+    () => buildDynamicMicronutrients(foodDetails, selectedWeightGrams),
+    [foodDetails, selectedWeightGrams],
+  );
 
   if (isLoading) {
     return (
@@ -127,290 +183,217 @@ const FoodDetail = () => {
     );
   }
 
-  const categoryInfo = getUsdaCategoryInfo(foodDetails?.category_id, i18n.language);
+  const categoryInfo = getUsdaCategoryInfo(
+    foodDetails?.category_id,
+    i18n.language,
+  );
   const displayName = isArabic
     ? foodDetails?.name_ar || foodDetails?.name || foodDetails?.foodName || ""
     : foodDetails?.name_en || foodDetails?.name || foodDetails?.foodName || "";
 
   const categoryTitle = isArabic
-    ? foodDetails?.category_ar || categoryInfo.name || foodDetails?.category_description
-    : foodDetails?.category_description || categoryInfo.name || foodDetails?.category_ar;
+    ? foodDetails?.category_ar ||
+      categoryInfo.name ||
+      foodDetails?.category_description
+    : foodDetails?.category_description ||
+      categoryInfo.name ||
+      foodDetails?.category_ar;
 
   const mainDesc = isArabic
     ? foodDetails?.main_food_description_ar || foodDetails?.main_food_description
     : foodDetails?.main_food_description || foodDetails?.main_food_description_ar;
 
-  const infoCardData = [
-    [
-      {
-        id: "calories",
-        title: t("foods.nutrients.calories"),
-        value: foodDetails?.energy ?? 0,
-        unit: t("foods.units.cal"),
-        icon: EnergyIcon,
-        iconColor: IconColors.energy,
-        color: "#FFDDC1",
-        darkColor: "#FFABAB",
-      },
-      {
-        id: "protein",
-        title: t("foods.nutrients.protein"),
-        value: foodDetails?.protein ?? 0,
-        unit: t("foods.units.g"),
-        icon: ProteinIcon,
-        iconColor: IconColors.protein,
-        color: "#C1E1FF",
-        darkColor: "#A0D6E3",
-      },
-      {
-        id: "carbs",
-        title: t("foods.nutrients.carbs"),
-        value: foodDetails?.carbohydrate ?? 0,
-        unit: t("foods.units.g"),
-        icon: CarbsIcon,
-        iconColor: IconColors.carbohydrate,
-        color: "#FFECBC",
-        darkColor: "#FFE8A1",
-      },
-      {
-        id: "fat",
-        title: t("foods.nutrients.fat"),
-        value: foodDetails?.total_fat ?? foodDetails?.fat ?? 0,
-        unit: t("foods.units.g"),
-        icon: FatIcon,
-        iconColor: IconColors.fat,
-        color: "#C4E1C1",
-        darkColor: "#A8D8B9",
-      },
-    ],
-    [
-      {
-        id: "sugars",
-        title: t("foods.nutrients.sugars"),
-        value: foodDetails?.sugars_total ?? 0,
-        unit: t("foods.units.g"),
-        icon: SugarIcon,
-        color: "#FFB2B2",
-        darkColor: "#FF8D8D",
-      },
-      {
-        id: "calcium",
-        title: t("foods.nutrients.calcium"),
-        value: foodDetails?.calcium ?? 0,
-        unit: t("foods.units.mg"),
-        icon: CalciumIcon,
-        color: "#B2D3FF",
-        darkColor: "#A1C6FF",
-      },
-      {
-        id: "sodium",
-        title: t("foods.nutrients.sodium"),
-        value: foodDetails?.sodium ?? 0,
-        unit: t("foods.units.mg"),
-        icon: SodiumIcon,
-        color: "#FFC3B1",
-        darkColor: "#FFAB91",
-      },
-      {
-        id: "cholesterol",
-        title: t("foods.nutrients.cholesterol"),
-        value: foodDetails?.cholesterol ?? 0,
-        unit: t("foods.units.mg"),
-        icon: CholesterolIcon,
-        color: "#D1C4E9",
-        darkColor: "#B39DDB",
-      },
-      {
-        id: "fiber",
-        title: t("foods.nutrients.fiber"),
-        value: foodDetails?.fiber_total ?? 0,
-        unit: t("foods.units.g"),
-        icon: FiberIcon,
-        color: "#C8E6C9",
-        darkColor: "#A5D6A7",
-      },
-    ],
-    [
-      {
-        id: "iron",
-        title: t("foods.nutrients.iron"),
-        value: foodDetails?.iron ?? 0,
-        unit: t("foods.units.mg"),
-        icon: IronIcon,
-        color: "#FFCCBC",
-        darkColor: "#FFAB91",
-      },
-      {
-        id: "magnesium",
-        title: t("foods.nutrients.magnesium"),
-        value: foodDetails?.magnesium ?? 0,
-        unit: t("foods.units.mg"),
-        icon: MagnesiumIcon,
-        color: "#B3E5FC",
-        darkColor: "#81D4FA",
-      },
-      {
-        id: "caffeine",
-        title: t("foods.nutrients.caffeine"),
-        value: foodDetails?.caffeine ?? 0,
-        unit: t("foods.units.mg"),
-        icon: CaffeineIcon,
-        color: "#FFE57F",
-        darkColor: "#FFD740",
-      },
-      {
-        id: "potassium",
-        title: t("foods.nutrients.potassium"),
-        value: foodDetails?.potassium ?? 0,
-        unit: t("foods.units.mg"),
-        icon: PotassiumIcon,
-        color: "#B2DFDB",
-        darkColor: "#80CBC4",
-      },
-      {
-        id: "selenium",
-        title: t("foods.nutrients.selenium"),
-        value: foodDetails?.selenium ?? 0,
-        unit: t("foods.units.mcg"),
-        icon: SeleniumIcon,
-        color: "#FFABAB",
-        darkColor: "#FF6F6F",
-      },
-    ],
-    [
-      {
-        id: "vitamin_c",
-        title: t("foods.nutrients.vitamin_c"),
-        value: foodDetails?.vitamin_c ?? 0,
-        unit: t("foods.units.mg"),
-        icon: Vitamin_CIcon,
-        color: "#C5CAE9",
-        darkColor: "#9FA8DA",
-      },
-      {
-        id: "vitamin_d",
-        title: t("foods.nutrients.vitamin_d"),
-        value: foodDetails?.vitamin_d ?? 0,
-        unit: t("foods.units.mcg"),
-        icon: Vitamin_DIcon,
-        color: "#E1BEE7",
-        darkColor: "#D81B60",
-      },
-      {
-        id: "vitamin_k",
-        title: t("foods.nutrients.vitamin_k"),
-        value: foodDetails?.vitamin_k ?? 0,
-        unit: t("foods.units.mcg"),
-        icon: Vitamin_KIcon,
-        color: "#C8E6C9",
-        darkColor: "#A5D6A7",
-      },
-      {
-        id: "vitamin_a",
-        title: t("foods.nutrients.vitamin_a"),
-        value: foodDetails?.vitamin_a ?? 0,
-        unit: t("foods.units.mcg"),
-        icon: Vitamin_AIcon,
-        color: "#FFCCBC",
-        darkColor: "#FFAB91",
-      },
-      {
-        id: "vitamin_e",
-        title: t("foods.nutrients.vitamin_e"),
-        value: foodDetails?.vitamin_e ?? 0,
-        unit: t("foods.units.mg"),
-        icon: Vitamin_EIcon,
-        color: "#D1C4E9",
-        darkColor: "#B39DDB",
-      },
-    ],
+  const macroCards = [
+    {
+      id: "calories",
+      title: t("foods.nutrients.calories"),
+      value: scaledMacros.calories,
+      unit: t("foods.units.cal"),
+      icon: EnergyIcon,
+      iconColor: IconColors.energy,
+    },
+    {
+      id: "protein",
+      title: t("foods.nutrients.protein"),
+      value: scaledMacros.protein,
+      unit: t("foods.units.g"),
+      icon: ProteinIcon,
+      iconColor: IconColors.protein,
+    },
+    {
+      id: "carbs",
+      title: t("foods.nutrients.carbs"),
+      value: scaledMacros.carbohydrate,
+      unit: t("foods.units.g"),
+      icon: CarbsIcon,
+      iconColor: IconColors.carbohydrate,
+    },
+    {
+      id: "fat",
+      title: t("foods.nutrients.fat"),
+      value: scaledMacros.fat,
+      unit: t("foods.units.g"),
+      icon: FatIcon,
+      iconColor: IconColors.fat,
+    },
   ];
 
-  // Group all non-zero additional nutrients dynamically (filtering out zero values)
-  const additional = foodDetails?.additionalNutrients ?? [];
-  const groupedNutrients: Record<string, typeof additional> = {};
-  for (const item of additional) {
-    if (item.amount <= 0) continue;
-    const g = item.group || "other";
-    if (!groupedNutrients[g]) groupedNutrients[g] = [];
-    groupedNutrients[g].push(item);
-  }
-
-  const groupTitleMap: Record<string, string> = {
+  const groupTitleMap: Record<MicronutrientGroup, string> = {
     vitamin: t("foods.vitamins"),
     mineral: t("foods.minerals"),
+    carbohydrate: t("foods.carbohydratesAndSugars"),
     fatty_acid: t("foods.fattyAcids"),
     amino_acid: t("foods.aminoAcids"),
-    carbohydrate: t("foods.carbohydratesAndSugars"),
     other: t("foods.otherNutrients"),
   };
 
-  const measurements = foodDetails?.measurements ?? [];
+  const selectedServingSubtitle = t("foods.selectedServing", {
+    weight: selectedWeightGrams,
+  });
+
+  const handleOpenNutrientDetail = (item: ScaledMicronutrient) => {
+    router.push({
+      pathname: "/nutritionDetail",
+      params: {
+        foodId: foodId ?? "",
+        nutrientId: item.nutritionInfoKey ?? String(item.id),
+        usdaNutrientId: String(item.id),
+        nameEn: item.name_en,
+        nameAr: item.name_ar,
+        amount: String(item.amount),
+        unitEn: item.unit_en,
+        unitAr: item.unit_ar,
+        group: item.group,
+        weightGrams: String(selectedWeightGrams),
+      },
+    });
+  };
+
+  const handleDecreaseQuantity = () => {
+    const nextQty = Math.max(0.5, Math.round((quantity - 0.5) * 10) / 10);
+    setServingState({
+      foodId,
+      portionId: selectedPortionId,
+      quantity: nextQty,
+    });
+  };
+
+  const handleIncreaseQuantity = () => {
+    const nextQty = Math.min(20, Math.round((quantity + 0.5) * 10) / 10);
+    setServingState({
+      foodId,
+      portionId: selectedPortionId,
+      quantity: nextQty,
+    });
+  };
+
+  const totalWeightText = `${t("foods.totalWeight")}: ${selectedWeightGrams} ${t("foods.units.g")}`;
+  const quantityText = String(quantity);
+
+  const totalNonZeroCount = micronutrientGroups.reduce(
+    (sum, g) => sum + g.items.length,
+    0,
+  );
+  const microSectionTitle =
+    totalNonZeroCount > 0
+      ? `${t("foods.microNutrients")} (${totalNonZeroCount})`
+      : t("foods.microNutrients");
 
   return (
     <ScreenView scrollable>
-      <View className="h-80 items-center justify-center overflow-hidden bg-emerald-50 dark:bg-emerald-950/30">
+      <View className="min-h-64 justify-end overflow-hidden bg-emerald-50 dark:bg-emerald-950/30">
         {foodDetails?.highResImage ? (
-          <Image
-            source={{
-              uri: foodDetails.highResImage,
-            }}
-            style={{ width: "100%", height: "100%", position: "absolute" }}
-            transition={{
-              duration: 300,
-              effect: "cross-dissolve",
-            }}
-          />
-        ) : (
-          <View className="items-center justify-center">
-            <View className="mb-4 h-24 w-24 items-center justify-center rounded-3xl bg-emerald-100 shadow-sm dark:bg-emerald-900/60">
-              <Ionicons
-                name={(categoryInfo.icon as any) || "nutrition"}
-                size={48}
-                color="#059669"
-              />
+          <>
+            <Image
+              source={{
+                uri: foodDetails.highResImage,
+              }}
+              style={{ width: "100%", height: "100%", position: "absolute" }}
+              transition={{
+                duration: 300,
+                effect: "cross-dissolve",
+              }}
+            />
+            <Svg
+              width="100%"
+              height="100%"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+            >
+              <Defs>
+                <LinearGradient id="grad" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={stopColor} stopOpacity="0" />
+                  <Stop offset="0.35" stopColor={stopColor} stopOpacity="0.25" />
+                  <Stop offset="0.7" stopColor={stopColor} stopOpacity="0.75" />
+                  <Stop offset="1" stopColor={stopColor} stopOpacity="1" />
+                </LinearGradient>
+              </Defs>
+              <Rect x="0" y="0" width="100" height="100" fill="url(#grad)" />
+            </Svg>
+            <View className="z-10 px-4 pb-4 pt-28 items-center">
+              <Text
+                numberOfLines={2}
+                className="text-center text-2xl font-bold text-black dark:text-white"
+              >
+                {displayName}
+              </Text>
+              <Text
+                testID="selected-serving-subtitle"
+                className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+              >
+                {selectedServingSubtitle}
+              </Text>
             </View>
-            {categoryTitle ? (
-              <View className="rounded-full bg-emerald-100/90 px-3 py-1 dark:bg-emerald-900/80">
-                <Text className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">
-                  {categoryTitle}
-                </Text>
+          </>
+        ) : (
+          <>
+            <Svg
+              width="100%"
+              height="100%"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+            >
+              <Defs>
+                <LinearGradient id="gradNoImg" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={stopColor} stopOpacity="0" />
+                  <Stop offset="0.55" stopColor={stopColor} stopOpacity="0.45" />
+                  <Stop offset="1" stopColor={stopColor} stopOpacity="1" />
+                </LinearGradient>
+              </Defs>
+              <Rect x="0" y="0" width="100" height="100" fill="url(#gradNoImg)" />
+            </Svg>
+            <View className="z-10 w-full items-center px-4 pb-4 pt-8">
+              <View className="mb-3 h-20 w-20 items-center justify-center rounded-3xl bg-emerald-100 shadow-sm dark:bg-emerald-900/60">
+                <Ionicons
+                  name={(categoryInfo.icon as keyof typeof Ionicons.glyphMap) || "nutrition"}
+                  size={42}
+                  color="#059669"
+                />
               </View>
-            ) : null}
-          </View>
+              {categoryTitle ? (
+                <View className="mb-2.5 rounded-full bg-emerald-100 px-3 py-1 dark:bg-emerald-900/80">
+                  <Text className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+                    {categoryTitle}
+                  </Text>
+                </View>
+              ) : null}
+              <Text
+                numberOfLines={3}
+                className="text-center text-2xl font-bold text-black dark:text-white"
+              >
+                {displayName}
+              </Text>
+              <Text
+                testID="selected-serving-subtitle"
+                className="mt-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+              >
+                {selectedServingSubtitle}
+              </Text>
+            </View>
+          </>
         )}
-
-        <Svg
-          width="100%"
-          height="320"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          className="absolute"
-        >
-          <Defs>
-            <LinearGradient id="grad" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={stopColor} stopOpacity="0" />
-              <Stop offset="0.2" stopColor={stopColor} stopOpacity="0.1" />
-              <Stop offset="0.6" stopColor={stopColor} stopOpacity="0.7" />
-              <Stop offset="0.95" stopColor={stopColor} stopOpacity="1" />
-              <Stop offset="1" stopColor={stopColor} stopOpacity="1" />
-            </LinearGradient>
-          </Defs>
-
-          <Rect x="0" y="0" width="100" height="100" fill="url(#grad)" />
-        </Svg>
-
-        <View className="absolute bottom-4 left-4 right-4 z-10 items-center">
-          <Text
-            numberOfLines={2}
-            className="text-center text-2xl font-bold text-black dark:text-white"
-          >
-            {displayName}
-          </Text>
-          <Text className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-            {t("foods.standard100g")}
-          </Text>
-        </View>
       </View>
 
       <View
@@ -421,17 +404,25 @@ const FoodDetail = () => {
           {t("foods.macroNutrients")}
         </Text>
         <Row>
-          {infoCardData[0].map((card, index) => (
+          {macroCards.map((card, index) => (
             <InfoCard
-              key={index}
-              {...card}
-              delay={100 + (index + 1) * 100}
+              key={card.id}
+              title={card.title}
+              value={card.value}
+              unit={card.unit}
+              icon={card.icon}
+              iconColor={card.iconColor}
+              delay={100 + (index + 1) * 75}
               onPress={() => {
                 router.push({
                   pathname: "/nutritionDetail",
                   params: {
-                    foodId,
+                    foodId: foodId ?? "",
                     nutrientId: card.id,
+                    amount: String(card.value),
+                    unitEn: card.unit,
+                    unitAr: card.unit,
+                    weightGrams: String(selectedWeightGrams),
                   },
                 });
               }}
@@ -439,11 +430,120 @@ const FoodDetail = () => {
           ))}
         </Row>
 
-        <Text className="my-2 text-lg font-semibold text-black dark:text-white">
+        <View className="mt-4 rounded-xl bg-gray-100 p-3.5 dark:bg-gray-800">
+          <View className="mb-2.5 flex-row items-center justify-between">
+            <Text className="text-base font-semibold text-black dark:text-white">
+              {t("foods.portions")}
+            </Text>
+            <Pressable
+              onPress={() => {
+                router.push({
+                  pathname: "/measurement",
+                  params: { food: foodId ?? "" },
+                });
+              }}
+              className="rounded-full bg-emerald-600 px-3 py-1"
+            >
+              <Text className="text-xs font-semibold text-white">
+                {t("home.addMeal.MEASUREMENTS.ADD_MEAL")}
+              </Text>
+            </Pressable>
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8, paddingVertical: 2 }}
+          >
+            {measurements.map((m, idx) => {
+              const optionId = m.id ?? `portion-${idx}`;
+              const isSelected = optionId === (activeMeasurement.id ?? "default-100g");
+              const desc = isArabic
+                ? m.description_ar || m.description
+                : m.description_en || m.description;
+              const unitG = t("foods.units.g");
+              const hasWeightAlready =
+                desc.includes(`(${m.unit}`) || desc.includes(`${m.unit} ${unitG}`);
+              const chipLabel = hasWeightAlready
+                ? desc
+                : `${desc} (${m.unit} ${unitG})`;
+
+              return (
+                <Pressable
+                  key={optionId}
+                  testID={`portion-chip-${optionId}`}
+                  onPress={() =>
+                    setServingState({
+                      foodId,
+                      portionId: optionId,
+                      quantity,
+                    })
+                  }
+                  className={
+                    isSelected
+                      ? "rounded-xl border border-emerald-600 bg-emerald-600 px-3 py-2"
+                      : "rounded-xl border border-gray-200 bg-white px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
+                  }
+                >
+                  <Text
+                    numberOfLines={1}
+                    className={
+                      isSelected
+                        ? "text-xs font-bold text-white"
+                        : "text-xs font-medium text-gray-800 dark:text-gray-200"
+                    }
+                  >
+                    {chipLabel}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          <View className="mt-3 flex-row items-center justify-between border-t border-gray-200 pt-3 dark:border-gray-700">
+            <View>
+              <Text className="text-xs font-semibold text-gray-600 dark:text-gray-300">
+                {t("foods.quantityLabel")}
+              </Text>
+              <Text className="text-xs text-gray-500 dark:text-gray-400">
+                {totalWeightText}
+              </Text>
+            </View>
+            <View className="flex-row items-center gap-3">
+              <Pressable
+                testID="quantity-decrease"
+                accessibilityLabel={t("foods.decreaseQuantity")}
+                onPress={handleDecreaseQuantity}
+                className="h-9 w-9 items-center justify-center rounded-full bg-white shadow-sm dark:bg-gray-700"
+              >
+                <Ionicons
+                  name="remove"
+                  size={18}
+                  color={isDark ? "#F9FAFB" : "#111827"}
+                />
+              </Pressable>
+              <Text
+                testID="quantity-value"
+                className="min-w-[40px] text-center text-base font-bold text-black dark:text-white"
+              >
+                {quantityText}
+              </Text>
+              <Pressable
+                testID="quantity-increase"
+                accessibilityLabel={t("foods.increaseQuantity")}
+                onPress={handleIncreaseQuantity}
+                className="h-9 w-9 items-center justify-center rounded-full bg-emerald-600 shadow-sm"
+              >
+                <Ionicons name="add" size={18} color="#FFFFFF" />
+              </Pressable>
+            </View>
+          </View>
+        </View>
+
+        <Text className="mb-2 mt-5 text-lg font-semibold text-black dark:text-white">
           {t("foods.detail")}
         </Text>
-
-        <View className="flex flex-col gap-1 rounded-lg bg-gray-100 p-4 dark:bg-gray-800">
+        <View className="flex flex-col gap-1 rounded-xl bg-gray-100 p-4 dark:bg-gray-800">
           {categoryTitle ? (
             <Text className="text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
               {categoryTitle}
@@ -454,121 +554,92 @@ const FoodDetail = () => {
           </Text>
         </View>
 
-        {measurements.length > 0 ? (
-          <View className="mt-4">
-            <View className="mb-2 flex-row items-center justify-between">
-              <Text className="text-lg font-semibold text-black dark:text-white">
-                {t("foods.portions")}
-              </Text>
-              <Pressable
-                onPress={() => {
-                  router.push({
-                    pathname: "/measurement",
-                    params: { food: foodId },
-                  });
-                }}
-                className="rounded-full bg-emerald-600 px-3 py-1"
-              >
-                <Text className="text-xs font-semibold text-white">
-                  {t("home.addMeal.MEASUREMENTS.ADD_MEAL")}
-                </Text>
-              </Pressable>
-            </View>
-            <View className="flex flex-col gap-2 rounded-lg bg-gray-100 p-3 dark:bg-gray-800">
-              {measurements.map((m, idx) => {
-                const desc = isArabic
-                  ? m.description_ar || m.description
-                  : m.description_en || m.description;
-                return (
-                  <View
-                    key={m.id || `${m.type}-${idx}`}
-                    className="flex-row items-center justify-between border-b border-gray-200 py-1.5 last:border-b-0 dark:border-gray-700"
-                  >
-                    <Text className="flex-1 text-sm text-gray-800 dark:text-gray-200">
-                      {desc}
-                    </Text>
-                    <Text className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                      {m.unit} {t("foods.units.g")}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-        ) : null}
-
-        <Text className="my-2 mt-4 text-lg font-semibold text-black dark:text-white">
-          {t("foods.otherNutrients")}
+        <Text className="mb-2 mt-5 text-lg font-semibold text-black dark:text-white">
+          {microSectionTitle}
         </Text>
-        <View className="mb-4 flex flex-col gap-2">
-          {infoCardData.slice(1).map((row, index_row) => (
-            <Row key={index_row}>
-              {row.map((card, index) => (
-                <InfoCard
-                  onPress={() => {
-                    if (!Object.keys(nutritionInfo).includes(card.id)) {
-                      return;
-                    }
 
-                    router.push({
-                      pathname: "/nutritionDetail",
-                      params: {
-                        foodId,
-                        nutrientId: card.id,
-                      },
-                    });
-                  }}
-                  key={card.id}
-                  {...card}
-                  delay={500 + (index + 1) * 100 + (index_row + 1) * 100}
-                />
-              ))}
-            </Row>
-          ))}
-        </View>
+        {micronutrientGroups.length > 0 ? (
+          <View className="mb-6 flex flex-col gap-4">
+            {micronutrientGroups.map(({ group, items }) => {
+              const groupAccent = getGroupAccentColor(group, isDark);
+              const badgeBgClass = getGroupBadgeBgClass(group);
+              const groupHeaderText = `${groupTitleMap[group]} (${items.length})`;
 
-        {Object.keys(groupedNutrients).length > 0 ? (
-          <View className="mt-2 flex flex-col gap-4">
-            {Object.entries(groupedNutrients).map(([groupKey, items]) => (
-              <View
-                key={groupKey}
-                className="rounded-xl bg-gray-100 p-4 dark:bg-gray-800"
-              >
-                <Text className="mb-2 text-sm font-bold text-gray-900 dark:text-gray-100">
-                  {groupTitleMap[groupKey] || groupKey}
-                </Text>
-                <View className="flex flex-col gap-1.5">
-                  {items.map((item) => {
-                    const itemAmountText = `${item.amount} ${isArabic ? item.unit_ar : item.unit_en}`;
-                    const nutrientIcon = NutrientIconMap[item.id] || GenericNutrientIcon;
-                    const nutrientName = isArabic ? item.name_ar : item.name_en;
+              return (
+                <View
+                  key={group}
+                  testID={`micronutrient-group-${group}`}
+                  className="rounded-xl bg-gray-100 p-3.5 dark:bg-gray-800"
+                >
+                  <Text className="mb-2.5 text-sm font-bold text-gray-900 dark:text-gray-100">
+                    {groupHeaderText}
+                  </Text>
+                  <View className="flex flex-col gap-2">
+                    {items.map((item) => {
+                      const nutrientName = isArabic
+                        ? item.name_ar
+                        : item.name_en;
+                      const unitText = isArabic ? item.unit_ar : item.unit_en;
+                      const amountLabel = unitText
+                        ? `${item.amount} ${unitText}`
+                        : String(item.amount);
+                      const iconSource = getNutrientIconSource(item.iconKey);
 
-                    return (
-                      <View
-                        key={item.id}
-                        className="flex-row items-center justify-between py-1.5 border-b border-gray-200/50 dark:border-gray-700/50 last:border-b-0"
-                      >
-                        <View className="flex-row items-center flex-1 mr-2">
-                          <RNImage
-                            source={nutrientIcon}
-                            className="mr-2 h-5 w-5"
-                            style={{ width: 20, height: 20, resizeMode: "contain", tintColor: "#10B981" }}
-                          />
-                          <Text className="text-xs text-gray-700 dark:text-gray-300 flex-1" numberOfLines={1}>
-                            {nutrientName}
-                          </Text>
-                        </View>
-                        <Text className="text-xs font-semibold text-gray-900 dark:text-gray-100">
-                          {itemAmountText}
-                        </Text>
-                      </View>
-                    );
-                  })}
+                      return (
+                        <Pressable
+                          key={item.id}
+                          testID={`micronutrient-row-${item.id}`}
+                          onPress={() => handleOpenNutrientDetail(item)}
+                          className="flex-row items-center justify-between rounded-xl bg-white px-3 py-2.5 dark:bg-gray-900/70"
+                        >
+                          <View className="mr-2 flex-1 flex-row items-center gap-2.5">
+                            <View
+                              className={`h-9 w-9 items-center justify-center rounded-lg ${badgeBgClass}`}
+                            >
+                              <RNImage
+                                source={iconSource}
+                                style={{
+                                  width: 22,
+                                  height: 22,
+                                  resizeMode: "contain",
+                                  tintColor: groupAccent,
+                                }}
+                              />
+                            </View>
+                            <Text
+                              className="flex-1 text-sm font-medium text-gray-800 dark:text-gray-200"
+                              numberOfLines={2}
+                            >
+                              {nutrientName}
+                            </Text>
+                          </View>
+                          <View className="flex-row items-center gap-1.5">
+                            <Text className="text-sm font-bold text-gray-900 dark:text-white">
+                              {amountLabel}
+                            </Text>
+                            <Ionicons
+                              name={
+                                isArabic ? "chevron-back" : "chevron-forward"
+                              }
+                              size={16}
+                              color={isDark ? "#9CA3AF" : "#6B7280"}
+                            />
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
                 </View>
-              </View>
-            ))}
+              );
+            })}
           </View>
-        ) : null}
+        ) : (
+          <View className="mb-6 rounded-xl bg-gray-100 p-4 dark:bg-gray-800">
+            <Text className="text-sm text-gray-600 dark:text-gray-300">
+              {t("foods.noMicronutrients")}
+            </Text>
+          </View>
+        )}
       </View>
     </ScreenView>
   );
