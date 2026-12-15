@@ -18,6 +18,7 @@ import type {
 } from "@/src/types/nutritionSystem";
 import { getActivityLevelByKey } from "@/src/utils/measurementUnits";
 import {
+  applyEventDrivenProfileSync,
   averageSiteReadings,
   computeBodyComposition,
   computeCalibration,
@@ -28,7 +29,16 @@ import {
   computeRecommendedTierSummary,
   computeStandardTierSummary,
   createDefaultNutritionSystemState,
+  type DailyTrackedNutritionTotals,
   DAYS_OF_WEEK,
+  deriveProfileActivityFromSchedule,
+  deriveTier2FromStandardActivity,
+  evaluateNutritionCapabilities,
+  filterChangedCalibrationPatch,
+  filterChangedExecutionLogPatch,
+  filterChangedProfilePatch,
+  filterChangedSchedulePatch,
+  normalizePhysiologicalStatusForSex,
 } from "@/src/utils/nutritionSystem";
 
 const PERSIST_DEBOUNCE_MS = 350;
@@ -85,6 +95,7 @@ const readSeedFromAppStorage = (): Partial<CorePhysiologyProfile> => {
 
   const fixedActivity = Storage.getItem("USER_FIXED_ACTIVITY");
   const standardActivityLevel = getActivityLevelByKey(fixedActivity).key;
+  const appSignals = readAppUsageSignalsFromStorage();
 
   return {
     sex,
@@ -94,7 +105,175 @@ const readSeedFromAppStorage = (): Partial<CorePhysiologyProfile> => {
     goal,
     directBodyFatPct: parseNum(Storage.getItem("USER_BODY_FAT")) ?? null,
     standardActivityLevel,
+    ...(appSignals.todayWaterMl > 0
+      ? { dailyWaterLoggedMl: appSignals.todayWaterMl }
+      : {}),
   };
+};
+
+const ISO_DAY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+const TIER_RANK: Record<NutritionSystemMode, number> = {
+  standard: 1,
+  recommended: 2,
+  advanced: 3,
+};
+
+const CORE_FOOD_MICRO_FIELDS: { targetId: string; field: string }[] = [
+  { targetId: "sodium", field: "sodium" },
+  { targetId: "potassium", field: "potassium" },
+  { targetId: "magnesium", field: "magnesium" },
+  { targetId: "iron", field: "iron" },
+  { targetId: "zinc", field: "zinc" },
+  { targetId: "vitamin_b12", field: "vitamin_b_12" },
+  { targetId: "vitamin_d", field: "vitamin_d" },
+  { targetId: "vitamin_c", field: "vitamin_c" },
+  { targetId: "calcium", field: "calcium" },
+];
+
+const getOrCreateDayLog = (
+  map: Map<string, DailyTrackedNutritionTotals>,
+  date: string,
+): DailyTrackedNutritionTotals => {
+  const existing = map.get(date);
+  if (existing) return existing;
+  const fresh: DailyTrackedNutritionTotals = {
+    date,
+    mealsCount: 0,
+    calories: 0,
+    proteinGrams: 0,
+    carbsGrams: 0,
+    fatGrams: 0,
+    waterMl: 0,
+    hasMicronutrientData: false,
+    micronutrientTotals: {},
+  };
+  map.set(date, fresh);
+  return fresh;
+};
+
+export const readAppUsageSignalsFromStorage = (): {
+  waterEntriesCount: number;
+  todayWaterMl: number;
+  loggedMealsCount: number;
+  dailyLogs: DailyTrackedNutritionTotals[];
+} => {
+  const todayIso = new Date().toISOString().slice(0, 10);
+  let waterEntriesCount = 0;
+  let todayWaterMl = 0;
+  let loggedMealsCount = 0;
+  const dailyMap = new Map<string, DailyTrackedNutritionTotals>();
+
+  try {
+    const rawWater = Storage.getItem("WATER_INTAKES");
+    if (rawWater) {
+      const parsed = JSON.parse(rawWater) as {
+        createdAt?: string;
+        day?: string;
+        ml?: number;
+      }[];
+      if (Array.isArray(parsed)) {
+        waterEntriesCount = parsed.length;
+        for (const item of parsed) {
+          const itemDay = (
+            item.day ??
+            (typeof item.createdAt === "string"
+              ? item.createdAt.slice(0, 10)
+              : "")
+          ).slice(0, 10);
+          const ml = typeof item.ml === "number" && Number.isFinite(item.ml) ? item.ml : 0;
+          if (itemDay === todayIso) {
+            todayWaterMl += ml;
+          }
+          if (ISO_DAY_REGEX.test(itemDay) && ml > 0) {
+            const dayLog = getOrCreateDayLog(dailyMap, itemDay);
+            dayLog.waterMl += ml;
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore malformed water data
+  }
+
+  try {
+    const rawMeals = Storage.getItem("MEALS");
+    if (rawMeals) {
+      const parsed = JSON.parse(rawMeals) as {
+        createdAt?: string;
+        day?: string;
+        food?: Record<string, unknown>[];
+      }[];
+      if (Array.isArray(parsed)) {
+        loggedMealsCount = parsed.length;
+        for (const meal of parsed) {
+          const mealDay = (
+            meal.day ??
+            (typeof meal.createdAt === "string"
+              ? meal.createdAt.slice(0, 10)
+              : "")
+          ).slice(0, 10);
+          if (!ISO_DAY_REGEX.test(mealDay)) continue;
+          const dayLog = getOrCreateDayLog(dailyMap, mealDay);
+          dayLog.mealsCount += 1;
+          const foods = Array.isArray(meal.food) ? meal.food : [];
+          for (const food of foods) {
+            if (!food || typeof food !== "object") continue;
+            const rawMult = Number(food.multiplier);
+            const mult = Number.isFinite(rawMult) && rawMult > 0 ? rawMult : 1;
+
+            dayLog.calories += (Number(food.energy) || 0) * mult;
+            dayLog.proteinGrams += (Number(food.protein) || 0) * mult;
+            dayLog.carbsGrams += (Number(food.carbohydrate) || 0) * mult;
+            dayLog.fatGrams += (Number(food.total_fat ?? food.fat) || 0) * mult;
+
+            for (const { targetId, field } of CORE_FOOD_MICRO_FIELDS) {
+              const val = (Number(food[field]) || 0) * mult;
+              if (val > 0) {
+                dayLog.hasMicronutrientData = true;
+                dayLog.micronutrientTotals[targetId] =
+                  (dayLog.micronutrientTotals[targetId] ?? 0) + val;
+              }
+            }
+
+            const directFolate = (Number(food.folate) || 0) * mult;
+            if (directFolate > 0) {
+              dayLog.hasMicronutrientData = true;
+              dayLog.micronutrientTotals.folate =
+                (dayLog.micronutrientTotals.folate ?? 0) + directFolate;
+            } else if (Array.isArray(food.additionalNutrients)) {
+              for (const extra of food.additionalNutrients as {
+                id?: number;
+                name_en?: string;
+                value?: number;
+              }[]) {
+                if (
+                  extra &&
+                  (extra.id === 1177 ||
+                    extra.name_en?.toLowerCase().includes("folate"))
+                ) {
+                  const val = (Number(extra.value) || 0) * mult;
+                  if (val > 0) {
+                    dayLog.hasMicronutrientData = true;
+                    dayLog.micronutrientTotals.folate =
+                      (dayLog.micronutrientTotals.folate ?? 0) + val;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore malformed meals data
+  }
+
+  const dailyLogs = Array.from(dailyMap.values()).sort((a, b) =>
+    a.date.localeCompare(b.date),
+  );
+
+  return { waterEntriesCount, todayWaterMl, loggedMealsCount, dailyLogs };
 };
 
 const loadInitialState = (): NutritionSystemState => {
@@ -114,34 +293,35 @@ const loadInitialState = (): NutritionSystemState => {
     const normalizedSex = parsed.profile.sex ?? fallback.profile.sex;
     const rawStatus =
       parsed.profile.physiologicalStatus ?? fallback.profile.physiologicalStatus;
-    const normalizedStatus =
-      normalizedSex === "male" &&
-      (rawStatus === "pregnant" ||
-        rawStatus === "lactating" ||
-        rawStatus === "postpartum")
-        ? "standard"
-        : rawStatus;
+    const normalizedStatus = normalizePhysiologicalStatusForSex(
+      normalizedSex,
+      rawStatus,
+    );
+    const resolvedStandardActivity = getActivityLevelByKey(
+      parsed.profile.standardActivityLevel ??
+        fallback.profile.standardActivityLevel,
+    ).key;
+    const prefilledTier2 = deriveTier2FromStandardActivity(
+      resolvedStandardActivity,
+    );
 
     const mergedProfile: CorePhysiologyProfile = {
       ...fallback.profile,
       ...parsed.profile,
       sex: normalizedSex,
       physiologicalStatus: normalizedStatus,
-      standardActivityLevel: getActivityLevelByKey(
-        parsed.profile.standardActivityLevel ??
-          fallback.profile.standardActivityLevel,
-      ).key,
+      standardActivityLevel: resolvedStandardActivity,
       healthStatusConfirmed: Boolean(parsed.profile.healthStatusConfirmed),
       doesExercise:
         typeof parsed.profile.doesExercise === "boolean"
           ? parsed.profile.doesExercise
-          : fallback.profile.doesExercise,
+          : prefilledTier2.doesExercise,
       exerciseType:
         parsed.profile.exerciseType ?? fallback.profile.exerciseType,
       exerciseIntensity:
-        parsed.profile.exerciseIntensity ?? fallback.profile.exerciseIntensity,
+        parsed.profile.exerciseIntensity ?? prefilledTier2.exerciseIntensity,
       dailyWorkLevel:
-        parsed.profile.dailyWorkLevel ?? fallback.profile.dailyWorkLevel,
+        parsed.profile.dailyWorkLevel ?? prefilledTier2.dailyWorkLevel,
       currentEatingHabit:
         parsed.profile.currentEatingHabit ?? fallback.profile.currentEatingHabit,
       circumferences: {
@@ -200,7 +380,21 @@ const loadInitialState = (): NutritionSystemState => {
       parsed.systemTier === "recommended" ||
       parsed.systemTier === "advanced"
         ? parsed.systemTier
-        : "advanced";
+        : "standard";
+
+    const resolvedInitialTier: NutritionSystemMode =
+      parsed.progressionMeta?.initialTier === "standard" ||
+      parsed.progressionMeta?.initialTier === "recommended" ||
+      parsed.progressionMeta?.initialTier === "advanced"
+        ? parsed.progressionMeta.initialTier
+        : resolvedTier;
+
+    const resolvedEarlySwitchTier: NutritionSystemMode | null =
+      parsed.progressionMeta?.earlySwitchTier === "standard" ||
+      parsed.progressionMeta?.earlySwitchTier === "recommended" ||
+      parsed.progressionMeta?.earlySwitchTier === "advanced"
+        ? parsed.progressionMeta.earlySwitchTier
+        : null;
 
     return {
       systemTier: resolvedTier,
@@ -210,6 +404,16 @@ const loadInitialState = (): NutritionSystemState => {
       calibration: {
         ...fallback.calibration,
         ...(parsed.calibration ?? {}),
+      },
+      progressionMeta: {
+        initialTier: resolvedInitialTier,
+        earlySwitchTier: resolvedEarlySwitchTier,
+        dismissedNudges: {
+          recommended: Boolean(
+            parsed.progressionMeta?.dismissedNudges?.recommended,
+          ),
+          advanced: Boolean(parsed.progressionMeta?.dismissedNudges?.advanced),
+        },
       },
       updatedAt: parsed.updatedAt ?? fallback.updatedAt,
     };
@@ -376,27 +580,19 @@ const MEDICAL_ONLY_PROFILE_KEYS = new Set<keyof CorePhysiologyProfile>([
   "labResults",
 ]);
 
-const RECOMMENDED_ONLY_PROFILE_KEYS = new Set<keyof CorePhysiologyProfile>([
+const RECOMMENDED_DIET_ONLY_KEYS = new Set<keyof CorePhysiologyProfile>([
+  "currentEatingHabit",
+]);
+
+const ACTIVITY_SYNC_PROFILE_KEYS = new Set<keyof CorePhysiologyProfile>([
+  "standardActivityLevel",
   "doesExercise",
   "exerciseType",
   "exerciseIntensity",
   "dailyWorkLevel",
-  "currentEatingHabit",
 ]);
 
-const profileIsStandardActivityOnlyPatch = (
-  patch: Partial<CorePhysiologyProfile>,
-): boolean => {
-  const keys = Object.keys(patch) as (keyof CorePhysiologyProfile)[];
-  return (
-    keys.length > 0 &&
-    keys.every(
-      (k) => k === "standardActivityLevel" || NON_CALC_PROFILE_KEYS.has(k),
-    )
-  );
-};
-
-const profileIsRecommendedOnlyPatch = (
+const profileIsActivitySyncOnlyPatch = (
   patch: Partial<CorePhysiologyProfile>,
 ): boolean => {
   const keys = Object.keys(patch) as (keyof CorePhysiologyProfile)[];
@@ -404,7 +600,9 @@ const profileIsRecommendedOnlyPatch = (
     keys.length > 0 &&
     keys.every(
       (k) =>
-        RECOMMENDED_ONLY_PROFILE_KEYS.has(k) || NON_CALC_PROFILE_KEYS.has(k),
+        ACTIVITY_SYNC_PROFILE_KEYS.has(k) ||
+        RECOMMENDED_DIET_ONLY_KEYS.has(k) ||
+        NON_CALC_PROFILE_KEYS.has(k),
     )
   );
 };
@@ -416,6 +614,7 @@ const profileNeedsMicrosOnly = (patch: Partial<CorePhysiologyProfile>): boolean 
     (k) =>
       k === "sunExposure" ||
       k === "foodSources" ||
+      RECOMMENDED_DIET_ONLY_KEYS.has(k) ||
       NON_CALC_PROFILE_KEYS.has(k),
   );
 };
@@ -458,6 +657,7 @@ interface NutritionSystemStore {
   hydrate: () => void;
   flushPersistence: () => void;
   setSystemTier: (tier: NutritionSystemMode) => void;
+  dismissProgressionNudge: (targetTier: "recommended" | "advanced") => void;
   updateProfile: (patch: Partial<CorePhysiologyProfile>) => void;
   updateDaySchedule: (
     day: DayOfWeek,
@@ -501,9 +701,57 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
       const current = get().state;
       if (current.systemTier === tier) return;
       const prevPlan = get().plan;
+      const existingMeta = current.progressionMeta ?? {
+        initialTier: current.systemTier,
+        earlySwitchTier: null,
+        dismissedNudges: {},
+      };
+
+      let nextEarlySwitchTier = existingMeta.earlySwitchTier;
+      if (TIER_RANK[tier] > TIER_RANK[current.systemTier]) {
+        const evaluation = evaluateNutritionCapabilities(
+          current,
+          prevPlan,
+          undefined,
+          readAppUsageSignalsFromStorage(),
+        );
+        if (evaluation.progressionNudge?.targetTier !== tier) {
+          nextEarlySwitchTier = tier;
+        }
+      }
+
       const nextState: NutritionSystemState = {
         ...current,
         systemTier: tier,
+        progressionMeta: {
+          ...existingMeta,
+          earlySwitchTier: nextEarlySwitchTier,
+        },
+        updatedAt: new Date().toISOString(),
+      };
+      schedulePersistAndSync(nextState, prevPlan, true);
+      set({ state: nextState });
+    },
+
+    dismissProgressionNudge: (targetTier) => {
+      const current = get().state;
+      const prevPlan = get().plan;
+      const existingMeta = current.progressionMeta ?? {
+        initialTier: current.systemTier,
+        earlySwitchTier: null,
+        dismissedNudges: {},
+      };
+      if (existingMeta.dismissedNudges[targetTier]) return;
+
+      const nextState: NutritionSystemState = {
+        ...current,
+        progressionMeta: {
+          ...existingMeta,
+          dismissedNudges: {
+            ...existingMeta.dismissedNudges,
+            [targetTier]: true,
+          },
+        },
         updatedAt: new Date().toISOString(),
       };
       schedulePersistAndSync(nextState, prevPlan, true);
@@ -512,52 +760,31 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
 
     updateProfile: (patch) => {
       const current = get().state;
+      const changedPatch = filterChangedProfilePatch(current.profile, patch);
+      if (!changedPatch) return;
+
       const prevPlan = get().plan;
-      const nextSex = patch.sex ?? current.profile.sex;
-      const rawNextStatus =
-        patch.physiologicalStatus ?? current.profile.physiologicalStatus;
-      const nextStatus =
-        nextSex === "male" &&
-        (rawNextStatus === "pregnant" ||
-          rawNextStatus === "lactating" ||
-          rawNextStatus === "postpartum")
-          ? "standard"
-          : rawNextStatus;
+      const syncResult = applyEventDrivenProfileSync(
+        current.profile,
+        current.weeklySchedule,
+        changedPatch,
+      );
 
       const nextState: NutritionSystemState = {
         ...current,
-        profile: {
-          ...current.profile,
-          ...patch,
-          sex: nextSex,
-          physiologicalStatus: nextStatus,
-          circumferences: patch.circumferences
-            ? { ...current.profile.circumferences, ...patch.circumferences }
-            : current.profile.circumferences,
-          foodSources: patch.foodSources
-            ? { ...current.profile.foodSources, ...patch.foodSources }
-            : current.profile.foodSources,
-        },
+        profile: syncResult.nextProfile,
+        weeklySchedule: syncResult.nextSchedule,
         updatedAt: new Date().toISOString(),
       };
 
       let nextPlan: IntegratedNutritionPlan;
-      if (profileIsPureMetadataPatch(patch)) {
+      if (
+        profileIsPureMetadataPatch(changedPatch) &&
+        !syncResult.scheduleChanged &&
+        !syncResult.dietPatternChanged
+      ) {
         nextPlan = prevPlan;
-      } else if (profileIsStandardActivityOnlyPatch(patch)) {
-        nextPlan = {
-          ...prevPlan,
-          standard: computeStandardTierSummary(nextState.profile),
-        };
-      } else if (profileIsRecommendedOnlyPatch(patch)) {
-        nextPlan = {
-          ...prevPlan,
-          recommended: computeRecommendedTierSummary(
-            nextState.profile,
-            prevPlan.bodyComposition,
-          ),
-        };
-      } else if (profileIsBodyCompOnlyPatch(patch)) {
+      } else if (profileIsBodyCompOnlyPatch(changedPatch)) {
         const bodyComposition = computeBodyComposition(nextState.profile);
         nextPlan = {
           ...prevPlan,
@@ -568,7 +795,10 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
           ),
           bodyComposition,
         };
-      } else if (profileNeedsMicrosOnly(patch)) {
+      } else if (
+        profileNeedsMicrosOnly(changedPatch) &&
+        !syncResult.tier1OrTier2OrScheduleActivityChanged
+      ) {
         const micronutrients = computeMicronutrients(
           nextState.profile,
           nextState.weeklySchedule,
@@ -581,51 +811,12 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
           ),
           micronutrients,
         };
-      } else {
-        nextPlan = computeIntegratedNutritionPlan(nextState);
-      }
-
-      schedulePersistAndSync(nextState, nextPlan);
-      set({ state: nextState, plan: nextPlan });
-    },
-
-    updateDaySchedule: (day, patch) => {
-      const current = get().state;
-      const prevPlan = get().plan;
-      const prevDay = current.weeklySchedule[day];
-      const nextTier = patch.exertionTier ?? prevDay.exertionTier;
-      const tierHasTraining = nextTier === "moderate" || nextTier === "high";
-      const nextWorkoutTiming =
-        patch.workoutTiming ??
-        (patch.exertionTier
-          ? tierHasTraining
-            ? prevDay.workoutTiming === "none"
-              ? "afternoon"
-              : prevDay.workoutTiming
-            : "none"
-          : prevDay.workoutTiming);
-
-      const nextState: NutritionSystemState = {
-        ...current,
-        weeklySchedule: {
-          ...current.weeklySchedule,
-          [day]: {
-            ...prevDay,
-            ...patch,
-            exertionTier: nextTier,
-            hasTraining:
-              patch.hasTraining !== undefined
-                ? patch.hasTraining
-                : tierHasTraining,
-            workoutTiming: nextWorkoutTiming,
-            day,
-          },
-        },
-        updatedAt: new Date().toISOString(),
-      };
-
-      let nextPlan: IntegratedNutritionPlan = prevPlan;
-      if (schedulePatchAffectsEnergy(patch)) {
+      } else if (profileIsActivitySyncOnlyPatch(changedPatch)) {
+        const standard = computeStandardTierSummary(nextState.profile);
+        const recommended = computeRecommendedTierSummary(
+          nextState.profile,
+          prevPlan.bodyComposition,
+        );
         const energy = computeEnergyExpenditure(
           nextState.profile,
           prevPlan.bodyComposition,
@@ -650,8 +841,107 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
           nextState.calibration,
         );
         nextPlan = {
-          standard: prevPlan.standard,
-          recommended: prevPlan.recommended,
+          standard,
+          recommended,
+          bodyComposition: prevPlan.bodyComposition,
+          energy,
+          macros,
+          micronutrients,
+          calibration,
+        };
+      } else {
+        nextPlan = computeIntegratedNutritionPlan(nextState);
+      }
+
+      schedulePersistAndSync(nextState, nextPlan);
+      set({ state: nextState, plan: nextPlan });
+    },
+
+    updateDaySchedule: (day, patch) => {
+      const current = get().state;
+      const prevPlan = get().plan;
+      const prevDay = current.weeklySchedule[day];
+      const changedPatch = filterChangedSchedulePatch(prevDay, patch);
+      if (!changedPatch) return;
+
+      const nextTier = changedPatch.exertionTier ?? prevDay.exertionTier;
+      const tierHasTraining = nextTier === "moderate" || nextTier === "high";
+      const nextWorkoutTiming =
+        changedPatch.workoutTiming ??
+        (changedPatch.exertionTier
+          ? tierHasTraining
+            ? prevDay.workoutTiming === "none"
+              ? "afternoon"
+              : prevDay.workoutTiming
+            : "none"
+          : prevDay.workoutTiming);
+
+      const nextSchedule = {
+        ...current.weeklySchedule,
+        [day]: {
+          ...prevDay,
+          ...changedPatch,
+          exertionTier: nextTier,
+          hasTraining:
+            changedPatch.hasTraining !== undefined
+              ? changedPatch.hasTraining
+              : tierHasTraining,
+          workoutTiming: nextWorkoutTiming,
+          day,
+        },
+      };
+
+      const affectsEnergy = schedulePatchAffectsEnergy(changedPatch);
+      const activitySyncPatch = affectsEnergy
+        ? deriveProfileActivityFromSchedule(current.profile, nextSchedule)
+        : null;
+
+      const nextState: NutritionSystemState = {
+        ...current,
+        profile: activitySyncPatch
+          ? { ...current.profile, ...activitySyncPatch }
+          : current.profile,
+        weeklySchedule: nextSchedule,
+        updatedAt: new Date().toISOString(),
+      };
+
+      let nextPlan: IntegratedNutritionPlan = prevPlan;
+      if (affectsEnergy) {
+        const standard = activitySyncPatch
+          ? computeStandardTierSummary(nextState.profile)
+          : prevPlan.standard;
+        const recommended = activitySyncPatch
+          ? computeRecommendedTierSummary(
+              nextState.profile,
+              prevPlan.bodyComposition,
+            )
+          : prevPlan.recommended;
+        const energy = computeEnergyExpenditure(
+          nextState.profile,
+          prevPlan.bodyComposition,
+          nextState.weeklySchedule,
+        );
+        const macros = computeMacrosAndFiber(
+          nextState.profile,
+          prevPlan.bodyComposition,
+          energy,
+          nextState.weeklySchedule,
+          nextState.calibration,
+        );
+        const micronutrients = computeMicronutrients(
+          nextState.profile,
+          nextState.weeklySchedule,
+        );
+        const calibration = computeCalibration(
+          nextState.profile,
+          energy,
+          macros,
+          nextState.checkIns,
+          nextState.calibration,
+        );
+        nextPlan = {
+          standard,
+          recommended,
           bodyComposition: prevPlan.bodyComposition,
           energy,
           macros,
@@ -668,6 +958,12 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
       const current = get().state;
       const prevPlan = get().plan;
       const existingDay = current.weeklySchedule[day];
+      const changedLog = filterChangedExecutionLogPatch(
+        existingDay.executionLog,
+        patch,
+      );
+      if (!changedLog) return;
+
       const nextState: NutritionSystemState = {
         ...current,
         weeklySchedule: {
@@ -676,7 +972,7 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
             ...existingDay,
             executionLog: {
               ...existingDay.executionLog,
-              ...patch,
+              ...changedLog,
             },
           },
         },
@@ -684,7 +980,7 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
       };
 
       let nextPlan = prevPlan;
-      if (patch.adherenceStatus !== undefined) {
+      if (changedLog.adherenceStatus !== undefined) {
         const energy = computeEnergyExpenditure(
           nextState.profile,
           prevPlan.bodyComposition,
@@ -756,8 +1052,10 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
       const prevPlan = get().plan;
       const source = current.weeklySchedule[sourceDay];
       const updatedSchedule = { ...current.weeklySchedule };
+      let anyTarget = false;
       for (const target of targetDays) {
         if (target === sourceDay) continue;
+        anyTarget = true;
         updatedSchedule[target] = {
           ...source,
           day: target,
@@ -769,12 +1067,31 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
           },
         };
       }
+      if (!anyTarget) return;
+
+      const activitySyncPatch = deriveProfileActivityFromSchedule(
+        current.profile,
+        updatedSchedule,
+      );
+
       const nextState: NutritionSystemState = {
         ...current,
+        profile: activitySyncPatch
+          ? { ...current.profile, ...activitySyncPatch }
+          : current.profile,
         weeklySchedule: updatedSchedule,
         updatedAt: new Date().toISOString(),
       };
 
+      const standard = activitySyncPatch
+        ? computeStandardTierSummary(nextState.profile)
+        : prevPlan.standard;
+      const recommended = activitySyncPatch
+        ? computeRecommendedTierSummary(
+            nextState.profile,
+            prevPlan.bodyComposition,
+          )
+        : prevPlan.recommended;
       const energy = computeEnergyExpenditure(
         nextState.profile,
         prevPlan.bodyComposition,
@@ -799,8 +1116,8 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
         nextState.calibration,
       );
       const nextPlan: IntegratedNutritionPlan = {
-        standard: prevPlan.standard,
-        recommended: prevPlan.recommended,
+        standard,
+        recommended,
         bodyComposition: prevPlan.bodyComposition,
         energy,
         macros,
@@ -847,9 +1164,11 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
     removeCheckIn: (id) => {
       const current = get().state;
       const prevPlan = get().plan;
+      const nextCheckIns = current.checkIns.filter((item) => item.id !== id);
+      if (nextCheckIns.length === current.checkIns.length) return;
       const nextState: NutritionSystemState = {
         ...current,
-        checkIns: current.checkIns.filter((item) => item.id !== id),
+        checkIns: nextCheckIns,
         updatedAt: new Date().toISOString(),
       };
       const calibration = computeCalibration(
@@ -869,17 +1188,23 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
 
     updateCalibration: (patch) => {
       const current = get().state;
+      const changedPatch = filterChangedCalibrationPatch(
+        current.calibration,
+        patch,
+      );
+      if (!changedPatch) return;
+
       const prevPlan = get().plan;
       const nextState: NutritionSystemState = {
         ...current,
         calibration: {
           ...current.calibration,
-          ...patch,
+          ...changedPatch,
         },
         updatedAt: new Date().toISOString(),
       };
       const macros =
-        patch.manualCalorieAdjustmentKcal !== undefined
+        changedPatch.manualCalorieAdjustmentKcal !== undefined
           ? computeMacrosAndFiber(
               nextState.profile,
               prevPlan.bodyComposition,

@@ -189,7 +189,9 @@ const ActivityLevelSlider = ({ value, onChange }: ActivityLevelSliderProps) => {
             return (
               <Pressable
                 key={level.key}
-                onPress={() => onChange(level.key)}
+                onPress={() => {
+                  if (level.key !== value) onChange(level.key);
+                }}
                 className="flex-1 items-center py-0.5"
               >
                 <Text

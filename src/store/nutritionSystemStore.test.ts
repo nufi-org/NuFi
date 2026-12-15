@@ -1,6 +1,10 @@
 import Storage from "@/src/storage";
 import { _queryClient } from "@/src/query/QueryProvider";
-import { useNutritionSystemStore } from "./nutritionSystemStore";
+import { evaluateNutritionCapabilities } from "@/src/utils/nutritionSystem";
+import {
+  readAppUsageSignalsFromStorage,
+  useNutritionSystemStore,
+} from "./nutritionSystemStore";
 
 jest.mock("@/src/storage", () => {
   const store = new Map<string, string>();
@@ -155,7 +159,46 @@ describe("useNutritionSystemStore optimization behavior", () => {
     );
   });
 
-  it("supports switching between Tier 1 Standard and Tier 3 Advanced with incremental recompute and Home target sync", () => {
+  it("no-ops cleanly when updateProfile, updateDaySchedule, or updateCalibration receive unchanged values", () => {
+    const initialState = useNutritionSystemStore.getState().state;
+    const initialPlan = useNutritionSystemStore.getState().plan;
+
+    useNutritionSystemStore.getState().updateProfile({
+      weightKg: initialState.profile.weightKg,
+      standardActivityLevel: initialState.profile.standardActivityLevel,
+    });
+    expect(useNutritionSystemStore.getState().state).toBe(initialState);
+    expect(useNutritionSystemStore.getState().plan).toBe(initialPlan);
+    expect(mockedStorage.setItem).not.toHaveBeenCalled();
+
+    useNutritionSystemStore.getState().updateDaySchedule("saturday", {
+      exertionTier: initialState.weeklySchedule.saturday.exertionTier,
+    });
+    expect(useNutritionSystemStore.getState().state).toBe(initialState);
+
+    useNutritionSystemStore.getState().updateCalibration({
+      weeksInDeficit: initialState.calibration.weeksInDeficit,
+    });
+    expect(useNutritionSystemStore.getState().state).toBe(initialState);
+  });
+
+  it("starts at Tier 1 by default and defaults invalid persisted systemTier to standard", () => {
+    expect(useNutritionSystemStore.getState().state.systemTier).toBe("standard");
+
+    const legacyPayload = {
+      ...useNutritionSystemStore.getState().state,
+      systemTier: "unknown_legacy_mode",
+    };
+    mockedStorage.setItem(
+      "NUTRITION_SYSTEM_STATE",
+      JSON.stringify(legacyPayload),
+    );
+    useNutritionSystemStore.setState({ hydrated: false });
+    useNutritionSystemStore.getState().hydrate();
+    expect(useNutritionSystemStore.getState().state.systemTier).toBe("standard");
+  });
+
+  it("atomically syncs Tier 1 activity changes across Tier 2 and Tier 3 while preserving bodyComposition and Home target sync", () => {
     expect(useNutritionSystemStore.getState().state.systemTier).toBe("standard");
 
     const beforeStandard = useNutritionSystemStore.getState().plan;
@@ -170,11 +213,18 @@ describe("useNutritionSystemStore optimization behavior", () => {
     useNutritionSystemStore
       .getState()
       .updateProfile({ standardActivityLevel: "very" });
+    const afterActivityState = useNutritionSystemStore.getState().state;
     const afterActivity = useNutritionSystemStore.getState().plan;
+
+    // Cross-tier sync updates Tier 2 & Tier 3 atomically while skipping bodyComposition
+    expect(afterActivityState.profile.dailyWorkLevel).toBe("moderate_active");
+    expect(afterActivityState.profile.exerciseIntensity).toBe("heavy");
+    expect(afterActivityState.weeklySchedule.saturday.exertionTier).toBe("high");
     expect(afterActivity.standard).not.toBe(beforeStandard.standard);
+    expect(afterActivity.recommended).not.toBe(beforeStandard.recommended);
+    expect(afterActivity.energy).not.toBe(beforeStandard.energy);
+    expect(afterActivity.macros).not.toBe(beforeStandard.macros);
     expect(afterActivity.bodyComposition).toBe(beforeStandard.bodyComposition);
-    expect(afterActivity.energy).toBe(beforeStandard.energy);
-    expect(afterActivity.macros).toBe(beforeStandard.macros);
 
     useNutritionSystemStore.getState().flushPersistence();
     expect(mockedStorage.setItem).toHaveBeenCalledWith(
@@ -198,36 +248,167 @@ describe("useNutritionSystemStore optimization behavior", () => {
     expect(mockedSetQueryData).toHaveBeenCalledTimes(1);
   });
 
-  it("supports switching to Tier 2 Recommended with isolated recompute and synchronization to Home cache", () => {
+  it("atomically syncs Tier 2 edits across Tier 1 and Tier 3 and synchronizes Home cache", () => {
     useNutritionSystemStore.getState().setSystemTier("recommended");
     expect(useNutritionSystemStore.getState().state.systemTier).toBe("recommended");
 
     const initialPlan = useNutritionSystemStore.getState().plan;
 
-    // Updating Tier-2-only profile parameters triggers recommended slice recompute without touching Tier 3 weekly energy/macros
     useNutritionSystemStore.getState().updateProfile({
       dailyWorkLevel: "moderate_active",
       exerciseIntensity: "heavy",
-      currentEatingHabit: "high_protein_clean",
+      currentEatingHabit: "vegan_plant",
     });
 
+    const afterState = useNutritionSystemStore.getState().state;
     const afterRecommendedEdit = useNutritionSystemStore.getState().plan;
+    expect(afterState.profile.standardActivityLevel).toBe("very");
+    expect(afterState.profile.foodSources.dietaryPattern).toBe("vegan");
+    expect(afterState.weeklySchedule.saturday.workMovement).toBe(
+      "moderate_active",
+    );
     expect(afterRecommendedEdit.recommended).not.toBe(initialPlan.recommended);
+    expect(afterRecommendedEdit.standard).not.toBe(initialPlan.standard);
+    expect(afterRecommendedEdit.energy).not.toBe(initialPlan.energy);
+    expect(afterRecommendedEdit.macros).not.toBe(initialPlan.macros);
     expect(afterRecommendedEdit.bodyComposition).toBe(initialPlan.bodyComposition);
-    expect(afterRecommendedEdit.energy).toBe(initialPlan.energy);
-    expect(afterRecommendedEdit.macros).toBe(initialPlan.macros);
 
     useNutritionSystemStore.getState().flushPersistence();
 
-    // Verify synchronization of recommended targets to storage and queryClient
     expect(mockedStorage.setItem).toHaveBeenCalledWith(
       "LOCAL_TDEE",
-      String(afterRecommendedEdit.recommended.targetCalories),
+      String(afterRecommendedEdit.recommended.tdeeKcal),
     );
     expect(mockedStorage.setItem).toHaveBeenCalledWith(
       "NUTRITION_SYSTEM_STATE",
       expect.any(String),
     );
     expect(mockedSetQueryData).toHaveBeenCalled();
+  });
+
+  it("syncs Tier 3 schedule changes back to Tier 2 and Tier 1", () => {
+    useNutritionSystemStore.getState().setSystemTier("advanced");
+    useNutritionSystemStore.getState().updateDaySchedule("saturday", {
+      exertionTier: "rest",
+      workMovement: "sedentary",
+    });
+    useNutritionSystemStore
+      .getState()
+      .copyDaySchedule("saturday", [
+        "sunday",
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+      ]);
+
+    const syncedProfile = useNutritionSystemStore.getState().state.profile;
+    expect(syncedProfile.doesExercise).toBe(false);
+    expect(syncedProfile.dailyWorkLevel).toBe("desk");
+    expect(syncedProfile.standardActivityLevel).toBe("sedentary");
+  });
+
+  it("tracks early-switch exclusions, preserves earned progression, persists dismissals, and aggregates MEALS/WATER logs", () => {
+    // 1. Switching from Tier 1 to Tier 2 before meeting thresholds marks earlySwitchTier
+    useNutritionSystemStore.getState().setSystemTier("recommended");
+    expect(
+      useNutritionSystemStore.getState().state.progressionMeta?.earlySwitchTier,
+    ).toBe("recommended");
+
+    // Even if user switches back to Tier 1 later, progression nudge stays disabled
+    useNutritionSystemStore.getState().setSystemTier("standard");
+    useNutritionSystemStore.getState().updateProfile({
+      healthStatusConfirmed: true,
+    });
+    const planAfterSwitch = useNutritionSystemStore.getState().plan;
+    const stateAfterSwitch = useNutritionSystemStore.getState().state;
+    const earlyCheck = evaluateNutritionCapabilities(
+      {
+        ...stateAfterSwitch,
+        calibration: {
+          ...stateAfterSwitch.calibration,
+          programStartDate: "2026-12-01",
+        },
+      },
+      planAfterSwitch,
+      "2026-12-10",
+      {
+        dailyLogs: [1, 2, 3].map((d) => ({
+          date: `2026-12-0${d}`,
+          mealsCount: 3,
+          calories: planAfterSwitch.standard.targetCalories,
+          proteinGrams: planAfterSwitch.standard.proteinGrams,
+          carbsGrams: planAfterSwitch.standard.carbsGrams,
+          fatGrams: planAfterSwitch.standard.fatGrams,
+          waterMl: 2800,
+          hasMicronutrientData: false,
+          micronutrientTotals: {},
+        })),
+      },
+    );
+    expect(earlyCheck.progressionNudge).toBeNull();
+
+    // 2. Earned progression + persistent dismissal
+    useNutritionSystemStore.getState().resetAll();
+    useNutritionSystemStore.getState().updateProfile({
+      healthStatusConfirmed: true,
+    });
+    useNutritionSystemStore.getState().dismissProgressionNudge("recommended");
+    expect(
+      useNutritionSystemStore.getState().state.progressionMeta?.dismissedNudges
+        .recommended,
+    ).toBe(true);
+
+    // Rehydrating from Storage preserves dismissedNudges and inferred initialTier for legacy states
+    useNutritionSystemStore.setState({ hydrated: false });
+    useNutritionSystemStore.getState().hydrate();
+    expect(
+      useNutritionSystemStore.getState().state.progressionMeta?.dismissedNudges
+        .recommended,
+    ).toBe(true);
+
+    // 3. Aggregates MEALS & WATER_INTAKES into dailyLogs accurately
+    mockedStorage.setItem(
+      "WATER_INTAKES",
+      JSON.stringify([
+        { day: "2026-12-05", ml: 1500 },
+        { day: "2026-12-05", ml: 1200 },
+      ]),
+    );
+    mockedStorage.setItem(
+      "MEALS",
+      JSON.stringify([
+        {
+          id: "m1",
+          createdAt: "2026-12-05T12:00:00.000Z",
+          food: [
+            {
+              multiplier: 2,
+              energy: 500,
+              protein: 40,
+              carbohydrate: 50,
+              total_fat: 15,
+              sodium: 400,
+              potassium: 700,
+              magnesium: 90,
+            },
+          ],
+        },
+      ]),
+    );
+    const signals = readAppUsageSignalsFromStorage();
+    expect(signals.dailyLogs).toHaveLength(1);
+    expect(signals.dailyLogs[0]).toMatchObject({
+      date: "2026-12-05",
+      mealsCount: 1,
+      calories: 1000,
+      proteinGrams: 80,
+      carbsGrams: 100,
+      fatGrams: 30,
+      waterMl: 2700,
+      hasMicronutrientData: true,
+    });
+    expect(signals.dailyLogs[0].micronutrientTotals.potassium).toBe(1400);
   });
 });

@@ -18,6 +18,7 @@ import ScheduleSection from "./components/ScheduleSection";
 import EnergyMacrosSection from "./components/EnergyMacrosSection";
 import MicronutrientsSection from "./components/MicronutrientsSection";
 import CalibrationSection from "./components/CalibrationSection";
+import CapabilitiesInsightsCard from "./components/CapabilitiesInsightsCard";
 
 type SystemTab =
   | "physiology"
@@ -148,6 +149,8 @@ const NutritionSystemScreen = () => {
               {/* 3-Tier Mode Switcher */}
               <View className="mt-1 flex-row gap-2">
                 <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isStandard }}
                   onPress={() => handleSelectTier("standard")}
                   className={`flex-1 rounded-xl border px-2.5 py-2 ${
                     isStandard
@@ -177,6 +180,8 @@ const NutritionSystemScreen = () => {
                 </Pressable>
 
                 <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isRecommended }}
                   onPress={() => handleSelectTier("recommended")}
                   className={`flex-1 rounded-xl border px-2.5 py-2 ${
                     isRecommended
@@ -206,6 +211,8 @@ const NutritionSystemScreen = () => {
                 </Pressable>
 
                 <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isAdvanced }}
                   onPress={() => handleSelectTier("advanced")}
                   className={`flex-1 rounded-xl border px-2.5 py-2 ${
                     isAdvanced
@@ -308,19 +315,22 @@ const NutritionSystemScreen = () => {
 
             {/* Active Tier Content (mounted after push animation settles) */}
             {contentReady ? (
-              isStandard ? (
-                <StandardTierSection />
-              ) : isRecommended ? (
-                <RecommendedTierSection />
-              ) : (
-                <>
-                  {activeTab === "physiology" && <PhysiologySection />}
-                  {activeTab === "schedule" && <ScheduleSection />}
-                  {activeTab === "macros" && <EnergyMacrosSection />}
-                  {activeTab === "micros" && <MicronutrientsSection />}
-                  {activeTab === "calibration" && <CalibrationSection />}
-                </>
-              )
+              <>
+                {isStandard ? (
+                  <StandardTierSection />
+                ) : isRecommended ? (
+                  <RecommendedTierSection />
+                ) : (
+                  <>
+                    {activeTab === "physiology" && <PhysiologySection />}
+                    {activeTab === "schedule" && <ScheduleSection />}
+                    {activeTab === "macros" && <EnergyMacrosSection />}
+                    {activeTab === "micros" && <MicronutrientsSection />}
+                    {activeTab === "calibration" && <CalibrationSection />}
+                  </>
+                )}
+                <CapabilitiesInsightsCard />
+              </>
             ) : null}
           </View>
         </ScrollView>

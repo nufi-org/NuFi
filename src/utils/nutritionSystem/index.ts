@@ -22,6 +22,8 @@ export * from "./micronutrientsModel";
 export * from "./calibration";
 export * from "./standardTier";
 export * from "./recommendedTier";
+export * from "./tierSync";
+export * from "./capabilities";
 
 export const createDefaultDayScheduleEntry = (
   day: DayOfWeek,
@@ -149,6 +151,11 @@ export const createDefaultNutritionSystemState = (
     weeksInDeficit: 0,
     lastComprehensiveReviewDate: todayIso,
     manualCalorieAdjustmentKcal: 0,
+  },
+  progressionMeta: {
+    initialTier: systemTier,
+    earlySwitchTier: null,
+    dismissedNudges: {},
   },
   updatedAt: new Date().toISOString(),
 });

@@ -1218,6 +1218,65 @@ const en = {
       showFewerCheckIns: "Show latest 5",
       deleteCheckIn: "Delete",
     },
+    capabilities: {
+      unlockedTitle: "Live Unlocked Insights",
+      unlockedSubtitle: "{{unlocked}}/{{total}} advanced capabilities active from your entered data",
+      unlockNextTitle: "Unlock Higher Precision",
+      unlockNextSummary: "See missing data to unlock more insights",
+      progressCount: "{{unlocked}}/{{total}} unlocked",
+      missingPrefix: "Add: {{items}}",
+      precisionProteinRow: "Precision Protein (LBM-Based)",
+      satFatAndFiberRow: "Saturated Cap & Daily Fiber",
+      carbRangeRow: "7-Day Carb Cycling Range",
+      dismissNudge: "Dismiss suggestion",
+      prefillTier2Banner:
+        "Pre-filled from your Tier 1 baseline. Any changes here sync back to Tier 1 and Tier 3 automatically.",
+      prefillTier3Banner:
+        "Pre-filled from your Tier 1 and Tier 2 profile. Schedule or diet refinements sync back automatically.",
+      items: {
+        bodyCompTitle: "Body Composition, LBM, FFMI & Combined BMR",
+        waistRiskTitle: "Waist-to-Height Metabolic Risk",
+        precisionMacrosTitle: "LBM Protein, Saturated Fat Cap & Fiber Range",
+        hydrationMicrosTitle: "Sweat-Adjusted Hydration & Micronutrients",
+        carbPeriodizationTitle: "7-Day Carb Cycling & Meal Distribution",
+        trueTdeeTitle: "Adaptive True-TDEE Calibration",
+      },
+      missing: {
+        directBf: "Measured Body Fat %",
+        navyCircumferencesMale: "Morning Neck + Waist circumferences (cm)",
+        navyCircumferencesFemale: "Morning Neck + Waist + Hip circumferences (cm)",
+        waistCircumference: "Morning Waist circumference (cm)",
+        bodyFatOrEatingHabit: "Body Fat % or Eating Pattern",
+        waterOrSunDiet: "Daily water intake, sun exposure, or dietary pattern",
+        scheduleOrMealLog: "7-day training/rest schedule or meal logs",
+        calibrationCheckIns: "14–21 days of morning weight & calorie check-ins",
+      },
+      nudges: {
+        toTier2Title: "Consistent Progress — Ready for Tier 2?",
+        toTier2Body:
+          "You have consistently hit your daily targets. Upgrade to Tier 2 for sharper sport, work, and body-composition precision.",
+        toTier2BenefitSport:
+          "Sport type, training intensity & daily work NEAT calibration",
+        toTier2BenefitBodyFat:
+          "Body-fat %, lean mass (LBM) & FFMI precision equations",
+        toTier2BenefitMicros:
+          "Core daily micronutrients & sweat-adjusted hydration targets",
+        toTier2Cta: "Switch to Tier 2 (Recommended)",
+        toTier3Title: "Strong Mastery — Ready for Tier 3 Control?",
+        toTier3Body:
+          "Your Tier 2 tracking and target adherence are steady. Unlock full 7-day periodization and adaptive True-TDEE calibration in Tier 3.",
+        toTier3BenefitSchedule:
+          "7-day training & daily execution schedule control",
+        toTier3BenefitCarbs:
+          "Training-day vs. rest-day carb periodization & meal timing",
+        toTier3BenefitTdee:
+          "Adaptive True-TDEE feedback from check-ins & weight trends",
+        toTier3Cta: "Switch to Tier 3 (Advanced)",
+        prefilledHint:
+          "Your existing profile inputs are already pre-filled in the next tier.",
+        laterCta: "Maybe later",
+      },
+    },
   },
 };
 

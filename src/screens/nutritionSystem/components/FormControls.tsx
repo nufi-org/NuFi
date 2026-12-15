@@ -152,7 +152,9 @@ const OptionChipsInner = <T extends string>({
         return (
           <Pressable
             key={opt.value}
-            onPress={() => onChange(opt.value)}
+            onPress={() => {
+              if (!selected) onChange(opt.value);
+            }}
             className={`rounded-xl border px-3 py-2 ${
               selected
                 ? "border-emerald-600 bg-emerald-600 dark:border-lime-500 dark:bg-lime-500"

@@ -229,6 +229,11 @@ const RecommendedTierSection = memo(function RecommendedTierSection() {
 
   return (
     <View className="gap-4">
+      <NoticeBanner
+        tone="info"
+        body={t("nutritionSystem.capabilities.prefillTier2Banner")}
+      />
+
       {/* 1. Core Inputs, Goal & Pace/Style */}
       <SectionCard
         title={t("nutritionSystem.recommended.coreTitle")}

@@ -265,6 +265,11 @@ const PhysiologySection = () => {
 
   return (
     <View className="gap-4">
+      <NoticeBanner
+        tone="info"
+        body={t("nutritionSystem.capabilities.prefillTier3Banner")}
+      />
+
       <SectionCard title={t("nutritionSystem.body.coreTitle")}>
         <OptionChips<BiologicalSex>
           label={t("nutritionSystem.body.sex")}

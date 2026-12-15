@@ -225,12 +225,22 @@ export interface CalibrationSettings {
   manualCalorieAdjustmentKcal: number;
 }
 
+export interface TierProgressionMeta {
+  initialTier: NutritionSystemMode;
+  earlySwitchTier: NutritionSystemMode | null;
+  dismissedNudges: {
+    recommended?: boolean;
+    advanced?: boolean;
+  };
+}
+
 export interface NutritionSystemState {
   systemTier: NutritionSystemMode;
   profile: CorePhysiologyProfile;
   weeklySchedule: Record<DayOfWeek, DayScheduleEntry>;
   checkIns: CalibrationCheckIn[];
   calibration: CalibrationSettings;
+  progressionMeta?: TierProgressionMeta;
   updatedAt: string;
 }
 

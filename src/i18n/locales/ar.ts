@@ -1219,6 +1219,65 @@ const ar = {
       showFewerCheckIns: "عرض أحدث 5",
       deleteCheckIn: "حذف",
     },
+    capabilities: {
+      unlockedTitle: "رؤى ومؤشرات متقدمة مفعّلة تلقائيًا",
+      unlockedSubtitle: "{{unlocked}}/{{total}} ميزة متقدمة مفعّلة بناءً على بياناتك المدخلة",
+      unlockNextTitle: "افتح دقة ومزايا أعلى",
+      unlockNextSummary: "اعرف البيانات المطلوبة لتفعيل مزيد من الرؤى",
+      progressCount: "{{unlocked}}/{{total}} مفعّلة",
+      missingPrefix: "أضف: {{items}}",
+      precisionProteinRow: "البروتين الدقيق (حسب الكتلة الصافية)",
+      satFatAndFiberRow: "سقف الدهون المشبعة والألياف اليومية",
+      carbRangeRow: "نطاق تدوير الكربوهيدرات (7 أيام)",
+      dismissNudge: "إخفاء الاقتراح",
+      prefillTier2Banner:
+        "تمت تعبئة الحقول مسبقًا من بياناتك في المستوى 1، وأي تعديل هنا يتزامن تلقائيًا مع المستويين 1 و3.",
+      prefillTier3Banner:
+        "تمت تعبئة الحقول مسبقًا من المستويين 1 و2، وأي تحديث في الجدول أو النمط الغذائي يتزامن عكسيًا تلقائيًا.",
+      items: {
+        bodyCompTitle: "تركيب الجسم والكتلة الصافية وFFMI وBMR المدمج",
+        waistRiskTitle: "مؤشر الخصر إلى الطول والمخاطر الوسطية",
+        precisionMacrosTitle: "بروتين LBM وسقف الدهون المشبعة والألياف",
+        hydrationMicrosTitle: "الترطيب المعدّل بالمجهود والمغذيات الدقيقة",
+        carbPeriodizationTitle: "توزيع الكارب عبر 7 أيام والوجبات",
+        trueTdeeTitle: "معايرة TDEE الحقيقي التكيفية",
+      },
+      missing: {
+        directBf: "نسبة الدهون المقاسة (%)",
+        navyCircumferencesMale: "محيط الرقبة والخصر صباحًا (سم)",
+        navyCircumferencesFemale: "محيط الرقبة والخصر والورك صباحًا (سم)",
+        waistCircumference: "محيط الخصر صباحًا (سم)",
+        bodyFatOrEatingHabit: "نسبة الدهون أو نمط الأكل الحالي",
+        waterOrSunDiet: "تسجيل شرب الماء أو التعرض للشمس أو النمط الغذائي",
+        scheduleOrMealLog: "تخصيص جدول 7 أيام للتمرين أو تسجيل الوجبات",
+        calibrationCheckIns: "14–21 يومًا من قراءات الوزن الصباحي والسعرات",
+      },
+      nudges: {
+        toTier2Title: "التزام رائع — هل أنت جاهز للمستوى 2؟",
+        toTier2Body:
+          "حققت التزامًا ثابتًا بأهدافك اليومية. انتقل إلى المستوى 2 لدقة أعلى حسب نوع تمرينك وعملك وتركيب جسمك.",
+        toTier2BenefitSport:
+          "معايرة نوع الرياضة وشدة التمرين وحركة العمل اليومي (NEAT)",
+        toTier2BenefitBodyFat:
+          "معادلات دقيقة لنسبة الدهون والكتلة الصافية (LBM) ومؤشر FFMI",
+        toTier2BenefitMicros:
+          "أهداف الفيتامينات والمعادن الأساسية والترطيب المعدّل بالتعرق",
+        toTier2Cta: "الانتقال إلى المستوى 2 (موصى به)",
+        toTier3Title: "ثبات متقدم — جاهز لتحكم المستوى 3 الكامل؟",
+        toTier3Body:
+          "متابعتك والتزامك في المستوى 2 ممتازان. افتح التحكم الأسبوعي بجدول 7 أيام ومعايرة TDEE الحقيقي في المستوى 3.",
+        toTier3BenefitSchedule:
+          "تخصيص جدول 7 أيام للتمرين والراحة وسجلات التنفيذ اليومية",
+        toTier3BenefitCarbs:
+          "تدوير الكربوهيدرات بين أيام التمرين والراحة وتوزيع الوجبات",
+        toTier3BenefitTdee:
+          "معايرة TDEE الحقيقي تلقائيًا بناءً على قراءات الوزن والالتزام",
+        toTier3Cta: "الانتقال إلى المستوى 3 (متقدم)",
+        prefilledHint:
+          "بياناتك الحالية مُعبّأة مسبقًا في المستوى التالي — لن تبدأ من الصفر.",
+        laterCta: "لاحقًا",
+      },
+    },
   },
 } satisfies typeof en;
 
