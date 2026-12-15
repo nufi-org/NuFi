@@ -29,6 +29,7 @@ export const STORAGE_KEYS = {
   WATER_INTAKES: "WATER_INTAKES",
   CUSTOMIZATION_LAYOUTS: "CUSTOMIZATION_LAYOUTS",
   COLOR_SCHEME: "COLOR_SCHEME",
+  NUTRITION_SYSTEM_STATE: "NUTRITION_SYSTEM_STATE",
 };
 
 type StorageKey = keyof typeof STORAGE_KEYS;
@@ -50,6 +51,7 @@ const vaultFieldSet = new Set<string>([
   "USER_SPORTS_HABIT",
   "MEALS",
   "WATER_INTAKES",
+  "NUTRITION_SYSTEM_STATE",
 ]);
 const isVaultField = (key: StorageKey): key is VaultField =>
   vaultFieldSet.has(key);

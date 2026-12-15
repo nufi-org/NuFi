@@ -15,6 +15,7 @@ export const VAULT_FIELDS = [
   "USER_SPORTS_HABIT",
   "MEALS",
   "WATER_INTAKES",
+  "NUTRITION_SYSTEM_STATE",
 ] as const;
 
 export type VaultField = (typeof VAULT_FIELDS)[number];

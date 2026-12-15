@@ -180,6 +180,21 @@ const Profile = () => {
         </>
       );
     }
+    if (component === "profile.nutritionSystem") {
+      return (
+        <>
+          {settingsTitle}
+          <Container>
+            <Section
+              leftIcon="nutrition-outline"
+              text={t("profile.NUTRITION_SYSTEM")}
+              rightIcon={chevronIcon}
+              onPress={() => router.push("/(auth)/(tabs)/(profile)/nutritionSystem" as any)}
+            />
+          </Container>
+        </>
+      );
+    }
     if (component === "profile.customization") {
       return (
         <>

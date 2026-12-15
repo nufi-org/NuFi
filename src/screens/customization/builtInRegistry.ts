@@ -366,6 +366,20 @@ const builtInWidgets: CustomizableWidget[] = [
     },
   ),
   widget(
+    "settings.nutrition_system",
+    "profile.NUTRITION_SYSTEM",
+    "profile",
+    "action_button",
+    "profile.nutritionSystem",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      capabilities: ["nutrition.targets.read", "nutrition.targets.write"],
+      locked: true,
+      minHeight: 72,
+    },
+  ),
+  widget(
     "settings.customization",
     "profile.CUSTOMIZATION",
     "profile",

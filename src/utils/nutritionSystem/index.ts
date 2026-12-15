@@ -1,0 +1,200 @@
+import type {
+  CorePhysiologyProfile,
+  DayExertionTier,
+  DayOfWeek,
+  DayScheduleEntry,
+  IntegratedNutritionPlan,
+  NutritionSystemMode,
+  NutritionSystemState,
+} from "@/src/types/nutritionSystem";
+import { computeBodyComposition } from "./bodyComposition";
+import { computeCalibration } from "./calibration";
+import { computeEnergyExpenditure, DAYS_OF_WEEK } from "./energyExpenditure";
+import { computeMacrosAndFiber } from "./macrosAndFiber";
+import { computeMicronutrients } from "./micronutrientsModel";
+import { computeRecommendedTierSummary } from "./recommendedTier";
+import { computeStandardTierSummary } from "./standardTier";
+
+export * from "./bodyComposition";
+export * from "./energyExpenditure";
+export * from "./macrosAndFiber";
+export * from "./micronutrientsModel";
+export * from "./calibration";
+export * from "./standardTier";
+export * from "./recommendedTier";
+
+export const createDefaultDayScheduleEntry = (
+  day: DayOfWeek,
+  overrides: Partial<DayScheduleEntry> = {},
+): DayScheduleEntry => {
+  const isTrainingDay =
+    day === "saturday" ||
+    day === "monday" ||
+    day === "wednesday" ||
+    day === "thursday";
+
+  const derivedTier: DayExertionTier =
+    overrides.exertionTier ??
+    (overrides.hasTraining === true
+      ? "moderate"
+      : overrides.hasTraining === false
+        ? "rest"
+        : isTrainingDay
+          ? "moderate"
+          : "rest");
+
+  const tierHasTraining =
+    derivedTier === "moderate" || derivedTier === "high";
+
+  return {
+    day,
+    exertionTier: derivedTier,
+    workMovement: "sedentary",
+    nonExerciseSteps: null,
+    mandatoryWalkingMinutes: null,
+    walkingPace: "brisk",
+    hasTraining: overrides.hasTraining ?? tierHasTraining,
+    sportType: "",
+    targetMuscles: "",
+    effortMethod: tierHasTraining ? "near_failure" : "controlled_endurance",
+    setsCount: null,
+    trainingDurationMinutes: null,
+    workoutTiming: tierHasTraining ? "afternoon" : "none",
+    executionLog: {
+      adherenceStatus: "as_planned",
+      adjustmentNotes: "",
+      stateTags: [],
+      sleepHours: null,
+      sleepQuality: null,
+      wakeFeeling: null,
+      energyLevel: null,
+      mealsCompleted: null,
+      headachesOrSymptoms: "",
+      overallDayQuality: null,
+      caffeineTiming: "",
+      mealTimingNotes: "",
+      menstrualCyclePhase: "not_applicable",
+    },
+    ...overrides,
+  };
+};
+
+export const createDefaultWeeklySchedule = (): Record<
+  DayOfWeek,
+  DayScheduleEntry
+> => {
+  const schedule = {} as Record<DayOfWeek, DayScheduleEntry>;
+  for (const day of DAYS_OF_WEEK) {
+    schedule[day] = createDefaultDayScheduleEntry(day);
+  }
+  return schedule;
+};
+
+export const createDefaultNutritionSystemState = (
+  seed: Partial<CorePhysiologyProfile> = {},
+  todayIso = new Date().toISOString().slice(0, 10),
+  systemTier: NutritionSystemMode = "standard",
+): NutritionSystemState => ({
+  systemTier,
+  profile: {
+    sex: seed.sex ?? "male",
+    age: seed.age ?? 28,
+    heightCm: seed.heightCm ?? 175,
+    weightKg: seed.weightKg ?? 75,
+    goal: seed.goal ?? "maintain",
+    goalPace: seed.goalPace ?? "moderate",
+    physiologicalStatus: seed.physiologicalStatus ?? "standard",
+    healthConditions: seed.healthConditions ?? "",
+    medications: seed.medications ?? "",
+    labResults: seed.labResults ?? "",
+    bodyFatMethod:
+      seed.directBodyFatPct !== undefined && seed.directBodyFatPct !== null
+        ? "direct"
+        : "circumference",
+    directBodyFatPct: seed.directBodyFatPct ?? null,
+    circumferences: seed.circumferences ?? {
+      neck: [null, null],
+      waist: [null, null],
+      hip: [null, null],
+      chest: null,
+      thigh: null,
+    },
+    visualAssessmentNotes: seed.visualAssessmentNotes ?? "",
+    performanceNotes: seed.performanceNotes ?? "",
+    foodSources: seed.foodSources ?? {
+      dietaryPattern: "omnivore",
+      proteinSources: ["chicken", "eggs", "greek_yogurt", "legumes"],
+      fatSources: ["olive_oil", "nuts", "fatty_fish"],
+      fiberSources: ["oats", "vegetables", "berries", "lentils"],
+      notes: "",
+    },
+    sunExposure: seed.sunExposure ?? "moderate",
+    dailyWaterTargetMl: seed.dailyWaterTargetMl ?? 2800,
+    dailyWaterLoggedMl: seed.dailyWaterLoggedMl ?? 2000,
+    waterConsistencyDays: seed.waterConsistencyDays ?? 5,
+    mealsPerDay: seed.mealsPerDay ?? 4,
+    highMuscleMassAthlete: seed.highMuscleMassAthlete ?? false,
+    standardActivityLevel: seed.standardActivityLevel ?? "moderate",
+    healthStatusConfirmed: seed.healthStatusConfirmed ?? false,
+    doesExercise: seed.doesExercise ?? true,
+    exerciseType: seed.exerciseType ?? "mixed",
+    exerciseIntensity: seed.exerciseIntensity ?? "moderate",
+    dailyWorkLevel: seed.dailyWorkLevel ?? "desk",
+    currentEatingHabit: seed.currentEatingHabit ?? "typical_mixed",
+  },
+  weeklySchedule: createDefaultWeeklySchedule(),
+  checkIns: [],
+  calibration: {
+    programStartDate: todayIso,
+    weeksInDeficit: 0,
+    lastComprehensiveReviewDate: todayIso,
+    manualCalorieAdjustmentKcal: 0,
+  },
+  updatedAt: new Date().toISOString(),
+});
+
+export const computeIntegratedNutritionPlan = (
+  state: NutritionSystemState,
+  referenceNowIso?: string,
+): IntegratedNutritionPlan => {
+  const standard = computeStandardTierSummary(state.profile);
+  const bodyComposition = computeBodyComposition(state.profile);
+  const recommended = computeRecommendedTierSummary(
+    state.profile,
+    bodyComposition,
+  );
+  const energy = computeEnergyExpenditure(
+    state.profile,
+    bodyComposition,
+    state.weeklySchedule,
+  );
+  const macros = computeMacrosAndFiber(
+    state.profile,
+    bodyComposition,
+    energy,
+    state.weeklySchedule,
+    state.calibration,
+  );
+  const micronutrients = computeMicronutrients(
+    state.profile,
+    state.weeklySchedule,
+  );
+  const calibration = computeCalibration(
+    state.profile,
+    energy,
+    macros,
+    state.checkIns,
+    state.calibration,
+    referenceNowIso,
+  );
+
+  return {
+    standard,
+    recommended,
+    bodyComposition,
+    energy,
+    macros,
+    micronutrients,
+    calibration,
+  };
+};
