@@ -4,6 +4,7 @@ import type {
   AddonRenderKind,
   InstalledStandaloneWidget,
 } from "./addonManager";
+import { normalizeStringArray } from "./arrayUtils";
 
 type PreservedWidgetPlacement = Partial<
   Pick<InstalledStandaloneWidget, "position" | "size" | "screenPlacements">
@@ -22,8 +23,8 @@ const getAddonScreenFields = (
   ...(typeof addon.defaultScreen === "string"
     ? { defaultScreen: addon.defaultScreen }
     : {}),
-  ...(Array.isArray(addon.targetScreens)
-    ? { targetScreens: addon.targetScreens as string[] }
+  ...(addon.targetScreens !== undefined
+    ? { targetScreens: normalizeStringArray(addon.targetScreens) }
     : {}),
   ...(addon.defaultSize !== undefined
     ? { defaultSize: addon.defaultSize }
@@ -51,14 +52,14 @@ const getAddonRenderFields = (
 const getAddonIntegrationFields = (
   addon: AddonDefinition,
 ): Partial<InstalledStandaloneWidget> => ({
-  ...(Array.isArray(addon.dataSources)
-    ? { dataSources: addon.dataSources as string[] }
+  ...(addon.dataSources !== undefined
+    ? { dataSources: normalizeStringArray(addon.dataSources) }
     : {}),
   ...(Array.isArray(addon.actions)
     ? { actions: addon.actions as AddonAction[] }
     : {}),
-  ...(Array.isArray(addon.capabilities)
-    ? { capabilities: addon.capabilities as string[] }
+  ...(addon.capabilities !== undefined
+    ? { capabilities: normalizeStringArray(addon.capabilities) }
     : {}),
   ...(isRecord(addon.integration) ? { integration: addon.integration } : {}),
 });

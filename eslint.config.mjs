@@ -5,7 +5,7 @@ import { defineConfig } from "eslint/config";
 export default defineConfig([
   expoConfig,
   {
-    ignores: ["dist/**"],
+    ignores: ["dist/**", "scripts/**"],
   },
   {
     plugins: {

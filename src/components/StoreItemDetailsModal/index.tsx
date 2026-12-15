@@ -145,14 +145,14 @@ export default function StoreItemDetailsModal({
       animationType="fade"
       onRequestClose={onClose}
     >
-      <Pressable
-        testID="store-details-modal-backdrop"
-        style={styles.backdrop}
-        onPress={onClose}
-      >
+      <View style={styles.backdrop}>
         <Pressable
+          testID="store-details-modal-backdrop"
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+        />
+        <View
           testID="store-details-modal"
-          onPress={(event) => event.stopPropagation()}
           style={[
             styles.dialog,
             {
@@ -183,8 +183,10 @@ export default function StoreItemDetailsModal({
           </View>
 
           <ScrollView
+            testID="store-details-modal-scroll"
             style={styles.bodyScroll}
-            showsVerticalScrollIndicator={false}
+            showsVerticalScrollIndicator
+            nestedScrollEnabled
           >
             <View
               style={[
@@ -307,8 +309,8 @@ export default function StoreItemDetailsModal({
               {t("addonsStore.close_details")}
             </Text>
           </TouchableOpacity>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -325,6 +327,7 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 400,
     maxHeight: "80%",
+    overflow: "hidden",
     backgroundColor: "#18181B",
     borderRadius: 16,
     borderWidth: 1,
@@ -349,6 +352,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   bodyScroll: {
+    flexShrink: 1,
     marginBottom: 14,
   },
   heroRow: {

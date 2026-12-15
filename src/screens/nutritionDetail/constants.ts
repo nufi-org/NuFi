@@ -1,138 +1,318 @@
-const nutritionInfo = {
+export interface NutrientDetailItem {
+  name: string;
+  name_ar: string;
+  description: string;
+  description_ar: string;
+  benefits: string;
+  benefits_ar: string;
+  consumption: string;
+  consumption_ar: string;
+}
+
+const nutritionInfo: Record<string, NutrientDetailItem> = {
   calories: {
     name: "Calories",
+    name_ar: "السعرات الحرارية",
     description:
-      "Calories are a measure of energy that foods provide to the body. They are essential for sustaining life and supporting bodily functions. Each food item contains a specific number of calories based on its macronutrient content—carbohydrates, proteins, and fats. Understanding caloric intake is crucial for maintaining a healthy weight, as consuming more calories than the body expends leads to weight gain, while consuming fewer can result in weight loss.",
+      "Calories are a measure of energy that foods provide to the body. They are essential for sustaining life and supporting bodily functions.",
+    description_ar:
+      "السعرات الحرارية هي مقياس للطاقة التي يمد بها الطعام الجسم، وهي ضرورية للحفاظ على الحياة ودعم الوظائف الحيوية والنشاط اليومي.",
     benefits:
-      "Calories are necessary for all bodily functions, including metabolism, growth, and physical activity. They provide the energy required for everyday tasks, from basic cellular processes to intense exercise. Proper caloric intake supports brain function and cognitive performance. A balanced calorie intake ensures that the body has enough energy to function optimally, enhancing overall health and well-being.",
+      "Calories provide the energy required for everyday tasks, metabolism, growth, physical activity, and brain function.",
+    benefits_ar:
+      "توفر الطاقة الأساسية لجميع وظائف الأعضاء، وعمليات الأيض، والنشاط البدني والذهني اليومي.",
     consumption:
-      "Caloric needs vary based on age, sex, weight, and activity level. The average adult requires about 2,000 to 2,500 calories per day to maintain their weight. It's important to focus on the quality of calories consumed, choosing nutrient-dense foods over empty-calorie options. Regular monitoring of caloric intake can aid in achieving or maintaining a healthy weight. Consuming too many calories, especially from processed foods, can lead to obesity and associated health risks, while insufficient caloric intake can result in malnutrition and fatigue.",
-  },
-  iron: {
-    name: "Iron",
-    description:
-      "Iron is an essential mineral that plays a crucial role in the body. It is a key component of hemoglobin, responsible for transporting oxygen in the blood. Iron is also vital for energy production and metabolism. The body requires iron to maintain optimal health, and deficiencies can lead to anemia, characterized by fatigue and weakness. Iron is found in both animal and plant foods, but the type of iron differs between these sources.",
-    benefits:
-      "Iron is vital for the production of red blood cells, enhancing oxygen transport throughout the body. Adequate iron levels can improve energy levels, reduce fatigue, and enhance physical performance. It supports immune function, making the body more resilient against infections. Additionally, iron is important for cognitive development, especially in children and adolescents. Maintaining proper iron levels can contribute to better skin health and overall well-being.",
-    consumption:
-      "The recommended dietary allowance (RDA) for iron varies by age and sex, with adult men needing about 8 mg per day and women aged 19-50 requiring approximately 18 mg due to menstrual losses. Consuming iron-rich foods regularly, such as red meat, poultry, fish, legumes, and fortified cereals, is essential. It's crucial to balance iron intake with other nutrients like vitamin C, which enhances absorption. Excessive iron intake can lead to toxicity, causing symptoms like nausea, vomiting, and organ damage. Therefore, it's essential to adhere to recommended guidelines and consult a healthcare professional if considering iron supplements.",
+      "The average adult requires about 2,000 to 2,500 calories per day to maintain their weight, depending on age, sex, and activity level.",
+    consumption_ar:
+      "يحتاج البالغ في المتوسط من 2000 إلى 2500 سعرة يومياً للحفاظ على وزنه، وتختلف بحسب العمر والوزن والنشاط.",
   },
   protein: {
     name: "Protein",
+    name_ar: "البروتين",
     description:
-      "Protein is a vital macronutrient essential for growth, repair, and overall health. It is made up of amino acids, which are the building blocks for bones, muscles, cartilage, skin, and blood. Protein plays a critical role in enzyme and hormone production, immune function, and energy metabolism. Consuming adequate protein is essential for maintaining muscle mass and supporting metabolic processes.",
+      "Protein is a vital macronutrient made of amino acids, essential for building and repairing muscle, bone, skin, and blood.",
+    description_ar:
+      "البروتين عنصر غذائي أساسي مكوّن من أحماض أمينية، ضروري لبناء وترميم العضلات والأنسجة والعظام والجلد وإنتاج الإنزيمات.",
     benefits:
-      "Protein is crucial for muscle growth and repair, making it especially important for athletes and those engaged in physical activity. It helps in weight management by promoting satiety and reducing overall calorie intake. Protein also supports immune function, ensuring the body can effectively fight off illness. Furthermore, it contributes to healthy skin, hair, and nails, and is necessary for the production of enzymes and hormones that regulate bodily functions.",
+      "Promotes muscle repair and synthesis, enhances satiety for weight management, and supports a resilient immune system.",
+    benefits_ar:
+      "يساعد في بناء العضلات واستشفائها، ويعزز الشبع للتحكم بالوزن، ويدعم جهاز المناعة وتجدد الخلايا.",
     consumption:
-      "The recommended dietary allowance (RDA) for protein is about 46 grams per day for women and 56 grams per day for men. To meet these needs, individuals should include a variety of protein sources such as lean meats, fish, eggs, dairy, legumes, and nuts in their diet. It's beneficial to distribute protein intake throughout the day, particularly around meals and snacks. Excessive protein consumption can lead to kidney strain and dehydration, so it's important to maintain a balanced intake.",
+      "The recommended allowance is roughly 0.8 to 1.6 grams per kilogram of body weight, distributed across daily meals.",
+    consumption_ar:
+      "يوصى بتناول 0.8 إلى 1.6 غرام لكل كيلوغرام من وزن الجسم يومياً بحسب مستوى النشاط الرياضي.",
   },
   carbs: {
     name: "Carbohydrates",
+    name_ar: "الكربوهيدرات",
     description:
-      "Carbohydrates are one of the primary sources of energy for the body, classified into simple carbohydrates (sugars) and complex carbohydrates (starches and fibers). Carbs are broken down into glucose, which fuels cells, tissues, and organs. They are essential for brain function and physical performance, providing the energy necessary for daily activities. Carbohydrates also contribute to overall digestive health.",
+      "Carbohydrates are the primary fuel source for the brain and muscles, broken down into glucose for immediate and stored energy.",
+    description_ar:
+      "الكربوهيدرات هي المصدر الرئيسي المفضل لطاقة الدماغ والعضلات، وتتحلل إلى جلوكوز لتغذية الخلايا والتمارين.",
     benefits:
-      "Carbohydrates play a crucial role in providing energy for physical activities and maintaining optimal brain function. They help regulate blood sugar levels, promoting steady energy release. Fiber, a type of carbohydrate, supports digestive health and helps prevent constipation. Additionally, complex carbohydrates can reduce the risk of chronic diseases, such as heart disease and diabetes, by improving heart health and maintaining a healthy weight. A balanced intake of carbohydrates is essential for overall well-being.",
+      "Supplies steady cellular energy, optimizes athletic endurance, fuels cognitive focus, and supports digestive gut flora.",
+    benefits_ar:
+      "تزود الجسم بالطاقة المستدامة، وتعزز الأداء الرياضي والتركيز الذهني وتدعم صحة الجهاز الهضمي.",
     consumption:
-      "The Dietary Guidelines recommend that 45-65% of total daily calories come from carbohydrates. For a typical 2,000-calorie diet, this translates to about 225-325 grams of carbohydrates per day. It's best to prioritize complex carbohydrates, such as whole grains, fruits, and vegetables, over simple sugars. Eating a variety of carbohydrate sources can help maintain energy levels and support overall health. However, excessive consumption of refined carbohydrates can lead to weight gain and increased risk of chronic diseases, so monitoring intake is key.",
+      "Generally recommended to make up 45% to 65% of daily calories, prioritizing whole grains, legumes, and fruits.",
+    consumption_ar:
+      "يُنصح بأن تشكل 45% إلى 65% من إجمالي السعرات اليومية، مع تفضيل الحبوب الكاملة والبقوليات والفواكه.",
   },
   fat: {
     name: "Fats",
+    name_ar: "الدهون الصحية",
     description:
-      "Fats are essential nutrients that provide energy, support cell growth, and help the body absorb certain vitamins. They are classified into saturated, unsaturated, and trans fats, each having different effects on health. While fats have a bad reputation, they are crucial for hormone production, protecting organs, and maintaining healthy skin and hair. Including healthy fats in the diet is vital for overall health and well-being.",
+      "Fats are essential for hormone synthesis, cell membrane integrity, organ insulation, and the absorption of fat-soluble vitamins.",
+    description_ar:
+      "الدهون مغذيات حيوية لبناء أغشية الخلايا وإنتاج الهرمونات وامتصاص الفيتامينات الذائبة في الدهون وحماية الأعضاء.",
     benefits:
-      "Healthy fats, such as monounsaturated and polyunsaturated fats, can improve heart health by lowering bad cholesterol levels and reducing the risk of heart disease. Fats also play a role in brain health, supporting cognitive function and reducing inflammation. Adequate fat intake can enhance nutrient absorption and support skin health. Additionally, healthy fats contribute to satiety, helping with weight management and preventing overeating.",
+      "Supports cardiovascular wellness, brain health, cellular structure, sustained satiety, and hormonal balance.",
+    benefits_ar:
+      "تدعم صحة القلب والشرايين، ووظائف المخ والجهاز العصبي، وتمنح شبعاً طويلاً وتنظم الهرمونات.",
     consumption:
-      "The Dietary Guidelines recommend that 20-35% of total daily calories come from fats. For a 2,000-calorie diet, this translates to about 44-78 grams of fat per day. It is important to prioritize healthy fats found in foods such as avocados, nuts, seeds, and olive oil while limiting saturated and trans fats. Regularly incorporating healthy fats into meals can promote overall health and support energy levels. However, excessive fat intake can lead to weight gain and associated health issues, so moderation is key.",
+      "Recommended to provide 20% to 35% of daily calories, focusing on monounsaturated and polyunsaturated oils and nuts.",
+    consumption_ar:
+      "تشكل عادة 20% إلى 35% من السعرات اليومية، مع التركيز على زيت الزيتون والمكسرات والأسماك الدهنية.",
   },
   sugars: {
     name: "Sugars",
+    name_ar: "السكريات",
     description:
-      "Sugars are simple carbohydrates that provide a quick source of energy for the body. They are naturally found in fruits, vegetables, and dairy products, but they can also be added to processed foods. While sugars can provide immediate energy, excessive consumption, especially from added sugars, can lead to various health issues. Understanding the difference between natural and added sugars is important for making informed dietary choices.",
+      "Sugars are simple carbohydrates providing rapid cellular fuel, found naturally in fruits and dairy or added to foods.",
+    description_ar:
+      "السكريات كربوهيدرات بسيطة تمد الجسم بطاقة سريعة، وتوجد طبيعياً في الفواكه والحليب أو مضافة للأطعمة.",
     benefits:
-      "Natural sugars found in whole foods like fruits and vegetables come with essential vitamins, minerals, and fiber, contributing to overall health. They provide a quick energy boost, making them beneficial for athletes and individuals with active lifestyles. However, added sugars provide empty calories and lack nutritional value, leading to weight gain and increased risk of chronic diseases. Managing sugar intake can improve energy levels, mood stability, and overall health.",
+      "Offers quick energy replenishment during intense exertion; natural fruit sugars come paired with fiber and micronutrients.",
+    benefits_ar:
+      "تمد الجسم بطاقة فورية عند المجهود البدني؛ والسكريات الطبيعية في الفواكه تصاحبها ألياف وفيتامينات مفيدة.",
     consumption:
-      "The American Heart Association recommends limiting added sugars to no more than 6% of total daily calories, approximately 25 grams (6 teaspoons) for women and 38 grams (9 teaspoons) for men. Individuals should prioritize consuming natural sugars through whole foods while reducing intake of sugary beverages and processed snacks. Moderation is essential, as excessive sugar consumption can lead to weight gain, insulin resistance, and increased risk of heart disease. Regularly monitoring sugar intake is crucial for maintaining optimal health.",
+      "Keep added sugars below 25-36 grams per day while enjoying natural whole-food sources in moderation.",
+    consumption_ar:
+      "يُفضل الحد من السكر المضاف لأقل من 25 إلى 36 غراماً يومياً والاعتماد على الفواكه الكاملة.",
   },
   calcium: {
     name: "Calcium",
+    name_ar: "الكالسيوم",
     description:
-      "Calcium is a vital mineral that plays a crucial role in maintaining strong bones and teeth. It is also important for muscle function, nerve transmission, and hormonal secretion. The body requires an adequate supply of calcium to support various physiological functions, including blood clotting and maintaining a healthy heartbeat. Ensuring sufficient calcium intake is essential for overall health, particularly during childhood, adolescence, and older adulthood.",
+      "Calcium is the most abundant mineral in the body, essential for robust bone structure, teeth, and muscle contraction.",
+    description_ar:
+      "الكالسيوم أكثر المعادن وفرة في الجسم، وهو الركيزة الأساسية لكثافة العظام والأسنان وانقباض العضلات وإشارات الأعصاب.",
     benefits:
-      "Adequate calcium intake helps prevent osteoporosis and reduces the risk of fractures, especially in older adults. Calcium supports muscle contraction, ensuring proper movement and function. It also contributes to cardiovascular health by helping regulate blood pressure. Furthermore, calcium plays a role in nerve transmission and is essential for the release of certain hormones. A diet rich in calcium can promote overall skeletal health and support physical performance.",
+      "Prevents bone density loss, supports cardiovascular muscle pacing, enables blood clotting, and regulates nerve impulses.",
+    benefits_ar:
+      "يحمي من هشاشة العظام، ويدعم انتظام نبضات القلب وتجلط الدم الطبيعي وانقباض العضلات السليم.",
     consumption:
-      "The recommended dietary allowance (RDA) for calcium is 1,000 mg per day for most adults, increasing to 1,200 mg for women over 50 and men over 70. Good dietary sources of calcium include dairy products, leafy greens, fortified foods, and certain fish. Regularly including these foods in the diet is essential for maintaining optimal calcium levels. However, excessive calcium intake can lead to kidney stones and other health issues. It's important to balance calcium intake with other nutrients for overall health.",
+      "Adults require approximately 1,000 to 1,200 mg daily from dairy, fortified plant milks, sesame, or leafy greens.",
+    consumption_ar:
+      "يحتاج البالغ حوالي 1000 إلى 1200 ملغ يومياً من الألبان والسمسم والخضروات الورقية والأغذية المدعمة.",
   },
   sodium: {
     name: "Sodium",
+    name_ar: "الصوديوم",
     description:
-      "Sodium is an essential mineral that helps maintain fluid balance, nerve function, and muscle contraction. It is commonly found in table salt and processed foods. While sodium is necessary for various bodily functions, excessive intake can lead to health issues, particularly high blood pressure. Understanding sodium's role in the diet and managing intake is crucial for maintaining overall health.",
+      "Sodium is a key electrolyte regulating extracellular fluid volume, cellular hydration, and neuromuscular transmission.",
+    description_ar:
+      "الصوديوم كهرل رئيسي مسؤول عن توازن السوائل في الجسم، وترطيب الخلايا ونقل الإشارات العصبية.",
     benefits:
-      "Sodium is important for regulating blood pressure and blood volume. It helps transmit nerve impulses and supports muscle function. Adequate sodium levels are essential for maintaining proper hydration and fluid balance within the body. However, while sodium is necessary, it's important to consume it in moderation to prevent adverse health effects. Balancing sodium intake with potassium can also contribute to cardiovascular health.",
+      "Maintains blood pressure homeostasis, prevents cellular dehydration during workouts, and supports nerve conduction.",
+    benefits_ar:
+      "يحافظ على توازن ضغط الدم وحجم السوائل، ويقي من الجفاف أثناء التعرق ويدعم عمل الأعصاب.",
     consumption:
-      "The American Heart Association recommends limiting sodium intake to less than 2,300 mg per day, ideally aiming for no more than 1,500 mg for most adults. Most people consume much more sodium than necessary, primarily from processed foods and restaurant meals. Reading food labels and preparing meals at home can help manage sodium intake. Excessive sodium consumption can lead to hypertension, cardiovascular disease, and kidney problems, making it essential to monitor and reduce intake.",
+      "Keep daily sodium intake below 2,300 mg (about 1 teaspoon of table salt) for optimal cardiovascular and kidney health.",
+    consumption_ar:
+      "يوصى بألا يتجاوز 2300 ملغ يومياً (حوالي ملعقة صغيرة ملح) للحفاظ على صحة القلب والكلى وضغط الدم.",
   },
   cholesterol: {
     name: "Cholesterol",
+    name_ar: "الكوليسترول",
     description:
-      "Cholesterol is a waxy substance found in every cell of the body. It is essential for producing hormones, vitamin D, and bile acids that help digest fat. Cholesterol is produced by the liver and can also be obtained from certain foods. There are two main types: low-density lipoprotein (LDL) cholesterol, often referred to as 'bad' cholesterol, and high-density lipoprotein (HDL) cholesterol, known as 'good' cholesterol. Maintaining a healthy balance of these types is crucial for cardiovascular health.",
+      "Cholesterol is a lipid molecule integral to cellular membranes and precursor to steroid hormones, bile, and vitamin D.",
+    description_ar:
+      "الكوليسترول جزيء دهني يدخل في تركيب أغشية الخلايا وإنتاج فيتامين د والأحماض الصفراوية للهضم وهرمونات الجسم.",
     benefits:
-      "Cholesterol is vital for synthesizing hormones, which regulate various bodily functions. It also aids in the absorption of fat-soluble vitamins and the production of bile acids necessary for digestion. HDL cholesterol helps transport excess cholesterol back to the liver, preventing buildup in the arteries. Maintaining healthy cholesterol levels is essential for reducing the risk of heart disease and stroke. Regular monitoring and managing cholesterol intake can contribute to overall heart health.",
+      "Essential for brain tissue development, vitamin D synthesis, cell wall flexibility, and digestive bile production.",
+    benefits_ar:
+      "ضروري لبناء الهرمونات وغشاء الخلايا وإنتاج العصارة الصفراوية لهضم الدهون وحماية الخلايا العصبية.",
     consumption:
-      "Current dietary guidelines suggest that individuals should consume as little dietary cholesterol as possible while still following a healthy eating pattern. The American Heart Association recommends limiting saturated fats and trans fats to manage cholesterol levels effectively. Foods high in cholesterol include red meat, full-fat dairy products, and certain shellfish. Monitoring cholesterol intake, along with regular physical activity and a balanced diet, can help maintain healthy cholesterol levels and reduce the risk of heart disease.",
+      "Focus on balanced whole foods and keep trans fats low to maintain optimal HDL and LDL blood lipid ratios.",
+    consumption_ar:
+      "يُفضل الحفاظ على نظام غذائي متوازن قليل الدهون المتحولة للحفاظ على مستويات كوليسترول صحية بالدم.",
   },
   fiber: {
     name: "Dietary Fiber",
+    name_ar: "الألياف الغذائية",
     description:
-      "Dietary fiber is a type of carbohydrate that the body cannot digest. It plays a crucial role in maintaining digestive health and is found in fruits, vegetables, whole grains, legumes, and nuts. Fiber is classified into soluble and insoluble types, each serving different functions in the body. Soluble fiber can help lower cholesterol and stabilize blood sugar levels, while insoluble fiber promotes regular bowel movements and overall digestive health.",
+      "Dietary fiber comprises non-digestible plant carbohydrates that promote gut motility, microbiome diversity, and glycemic stability.",
+    description_ar:
+      "الألياف كربوهيدرات نباتية غير قابلة للهضم تدعم حركة الأمعاء وتغذي بكتيريا الجهاز الهضمي النافعة.",
     benefits:
-      "Adequate fiber intake supports digestive health by preventing constipation and promoting regularity. It can also help control blood sugar levels and lower cholesterol, reducing the risk of heart disease. Fiber-rich foods contribute to feelings of fullness, aiding in weight management. Additionally, a high-fiber diet has been associated with a reduced risk of developing certain diseases, including type 2 diabetes and colorectal cancer. Including a variety of fiber sources in the diet is beneficial for overall health.",
+      "Smooths blood glucose spikes, lowers LDL cholesterol, prevents constipation, and sustains lasting fullness.",
+    benefits_ar:
+      "تنظم مستويات السكر بالدم، وتخفض الكوليسترول الضار، وتدعم صحة القولون وتزيد الإحساس بالشبع.",
     consumption:
-      "The recommended daily intake of fiber is about 25 grams for women and 38 grams for men. To meet these recommendations, individuals should include a variety of fiber-rich foods in their diets, such as fruits, vegetables, whole grains, legumes, and nuts. Gradually increasing fiber intake and drinking plenty of water can help prevent digestive discomfort. However, excessive fiber intake may lead to gastrointestinal issues, so it’s important to find a balance and consult with a healthcare professional if needed.",
+      "Aim for 25 to 38 grams per day from vegetables, legumes, whole grains, seeds, and fruits.",
+    consumption_ar:
+      "يُنصح بتناول 25 إلى 38 غراماً يومياً من الخضار والبقوليات والحبوب الكاملة والمكسرات والفواكه.",
+  },
+  iron: {
+    name: "Iron",
+    name_ar: "الحديد",
+    description:
+      "Iron is a vital trace mineral constituting the core of hemoglobin and myoglobin, transporting oxygen from lungs to muscles.",
+    description_ar:
+      "الحديد معدن أساسي يدخل في تكوين الهيموغلوبين لنقل الأكسجين في الدم إلى العضلات وجميع أنسجة الجسم.",
+    benefits:
+      "Wards off fatigue and anemia, boosts physical stamina, aids energy metabolism, and supports mental acuity.",
+    benefits_ar:
+      "يقي من فقر الدم والإرهاق، ويعزز طاقة الجسم والتركيز الذهني والمناعة والأداء البدني.",
+    consumption:
+      "Daily requirement is 8 mg for men and 18 mg for premenopausal women, best paired with vitamin C for enhanced absorption.",
+    consumption_ar:
+      "يحتاج الرجال 8 ملغ والنساء 18 ملغ يومياً، ويفضل تناوله مع فيتامين سي لزيادة الامتصاص.",
+  },
+  magnesium: {
+    name: "Magnesium",
+    name_ar: "المغنيسيوم",
+    description:
+      "Magnesium is a mineral cofactor for more than 300 enzymatic reactions, including energy production and DNA synthesis.",
+    description_ar:
+      "المغنيسيوم معدن حيوي يدخل في أكثر من 300 تفاعل إنزيمي في الجسم لإنتاج الطاقة وتخليق البروتين.",
+    benefits:
+      "Relaxes muscles, supports restful sleep, regulates blood sugar, normalizes blood pressure, and calms nerve signaling.",
+    benefits_ar:
+      "يساعد على استرخاء العضلات، وتحسين جودة النوم، وتنظيم ضغط الدم وسكر الدم وتهدئة الأعصاب.",
+    consumption:
+      "Adults need 310 to 420 mg per day from leafy greens, nuts, seeds, dark chocolate, and whole grains.",
+    consumption_ar:
+      "يحتاج البالغ من 310 إلى 420 ملغ يومياً من الخضروات الورقية والمكسرات والبذور والشوكولاتة الداكنة.",
+  },
+  caffeine: {
+    name: "Caffeine",
+    name_ar: "الكافيين",
+    description:
+      "Caffeine is a natural central nervous system stimulant found in coffee, tea, cacao, and yerba mate.",
+    description_ar:
+      "الكافيين منبه طبيعي للجهاز العصبي المركزي يتواجد في القهوة والشاي والكاكاو ويعزز اليقظة والانتباه.",
+    benefits:
+      "Improves alertness, reduces perceived physical exertion during workouts, and sharpens cognitive reaction time.",
+    benefits_ar:
+      "يعزز اليقظة والتركيز الذهني، ويقلل الشعور بالإجهاد أثناء التمرين ويحسن سرعة رد الفعل.",
+    consumption:
+      "Up to 400 mg per day (about 3-4 cups of brewed coffee) is considered safe for most healthy adults.",
+    consumption_ar:
+      "تصل الكمية الآمنة لمعظم البالغين إلى 400 ملغ يومياً (حوالي 3 إلى 4 أكواب قهوة).",
+  },
+  potassium: {
+    name: "Potassium",
+    name_ar: "البوتاسيوم",
+    description:
+      "Potassium is an essential intracellular electrolyte that balances sodium to govern osmotic pressure and heart rhythm.",
+    description_ar:
+      "البوتاسيوم كهرل أساسي داخل الخلايا يوازن الصوديوم وينظم الضغط الإسموزي وإيقاع ضربات القلب.",
+    benefits:
+      "Helps lower blood pressure, prevents muscle cramps, offsets excess sodium, and supports renal health.",
+    benefits_ar:
+      "يساعد في خفض ضغط الدم، ويمنع الشد العضلي، ويوازن الصوديوم الزائد ويدعم وظائف الكلى والقلب.",
+    consumption:
+      "Adults should aim for 2,600 to 3,400 mg daily from bananas, potatoes, spinach, legumes, and avocados.",
+    consumption_ar:
+      "يوصى بـ 2600 إلى 3400 ملغ يومياً من الموز والبطاطس والسبانخ والأفوكادو والبقوليات.",
+  },
+  selenium: {
+    name: "Selenium",
+    name_ar: "السيلينيوم",
+    description:
+      "Selenium is an essential trace mineral forming selenoproteins that protect against cellular oxidation and aid thyroid enzymes.",
+    description_ar:
+      "السيلينيوم عنصر نادر أساسي يدخل في مضادات الأكسدة وتصنيع هرمونات الغدة الدرقية وحماية الحمض النووي.",
+    benefits:
+      "Powerful antioxidant shield, supports thyroid metabolism, strengthens immunity, and preserves cell longevity.",
+    benefits_ar:
+      "مضاد أكسدة قوي يحمي الخلايا، ويدعم نشاط الغدة الدرقية وصحة الجهاز المناعي والخصوبة.",
+    consumption:
+      "Recommended allowance is 55 µg daily, easily supplied by seafood, poultry, eggs, and Brazil nuts.",
+    consumption_ar:
+      "تبلغ الحصة اليومية الموصى بها 55 مكغ، وتتوفر في الأسماك والبيض والدواجن والجوز البرازيلي.",
   },
   vitamin_c: {
     name: "Vitamin C",
+    name_ar: "فيتامين سي",
     description:
-      "Vitamin C, also known as ascorbic acid, is a water-soluble vitamin essential for various bodily functions. It acts as a powerful antioxidant, protecting cells from damage caused by free radicals. Vitamin C is crucial for the synthesis of collagen, a protein that helps maintain healthy skin, blood vessels, and connective tissues. Additionally, it plays a role in immune function, enhancing the body's ability to fight infections.",
+      "Vitamin C (ascorbic acid) is a water-soluble antioxidant required for collagen biosynthesis and immune defenses.",
+    description_ar:
+      "فيتامين سي مضاد أكسدة مائي أساسي لتخليق الكولاجين، وترميم الأنسجة، وامتصاص الحديد وتقوية المناعة.",
     benefits:
-      "Adequate vitamin C intake is vital for supporting the immune system and reducing the duration and severity of colds. It also aids in wound healing by promoting collagen production and maintaining skin health. As an antioxidant, vitamin C helps protect against chronic diseases and supports cardiovascular health. Furthermore, vitamin C enhances the absorption of non-heme iron from plant-based foods, making it important for individuals at risk of iron deficiency.",
+      "Accelerates skin healing, boosts white blood cell resilience, protects against free radical damage, and optimizes iron uptake.",
+    benefits_ar:
+      "يعزز نضارة البشرة والتئام الجروح، ويقوي المناعة ضد العدوى، ويضاعف امتصاص الحديد النباتي.",
     consumption:
-      "The recommended dietary allowance (RDA) for vitamin C is 75 mg per day for women and 90 mg for men. Fruits and vegetables are the best sources of vitamin C, with citrus fruits, strawberries, kiwi, bell peppers, and broccoli being particularly rich in this vitamin. Regularly including these foods in the diet can help meet vitamin C needs. However, excessive vitamin C intake from supplements can lead to gastrointestinal disturbances. It's essential to consume vitamin C primarily through dietary sources for optimal health.",
+      "Adults require 75 to 90 mg daily, plentiful in citrus, bell peppers, kiwi, broccoli, and berries.",
+    consumption_ar:
+      "يحتاج البالغ من 75 إلى 90 ملغ يومياً، ويتوفر بكثرة في الحمضيات والفلفل الرومي والكيوي والفراولة.",
   },
   vitamin_d: {
     name: "Vitamin D",
+    name_ar: "فيتامين د",
     description:
-      "Vitamin D is a fat-soluble vitamin that plays a crucial role in maintaining bone health and calcium balance. It can be obtained through sunlight exposure, certain foods, and supplements. Vitamin D helps the body absorb calcium, which is essential for bone development and maintenance. Additionally, it supports immune function and has been linked to various health benefits beyond bone health.",
+      "Vitamin D is a secosteroid hormone synthesized in skin under sunlight, governing calcium absorption and immune balance.",
+    description_ar:
+      "فيتامين د هرمون دهني ينتجه الجلد عند التعرض لأشعة الشمس، وهو المنظم الأول لامتصاص الكالسيوم والفوسفور.",
     benefits:
-      "Adequate vitamin D levels are important for preventing osteoporosis and fractures by promoting calcium absorption. It also supports muscle function and has been associated with improved mood and mental health. Vitamin D plays a role in reducing the risk of chronic diseases, including certain cancers and autoimmune disorders. Ensuring sufficient vitamin D intake can contribute to overall health and well-being.",
+      "Builds and maintains bone density, strengthens innate immune response, elevates mood, and supports muscular strength.",
+    benefits_ar:
+      "يقوي العظام والأسنان، ويدعم كفاءة جهاز المناعة، ويحسن الحالة المزاجية وقوة العضلات.",
     consumption:
-      "The recommended dietary allowance (RDA) for vitamin D is 600 IU for adults up to age 70 and 800 IU for those over 70. Sunlight exposure is a primary source of vitamin D, but it can also be obtained from fatty fish, fortified dairy products, and supplements. Regular monitoring of vitamin D levels is important, especially for individuals with limited sun exposure. Excessive vitamin D intake can lead to toxicity, resulting in hypercalcemia and associated health issues, so moderation is key.",
+      "Recommended allowance is 600 to 800 IU (15-20 µg) per day from sunlight, fatty fish, eggs, and fortified milk.",
+    consumption_ar:
+      "الحصة الموصى بها 600 إلى 800 وحدة دولية (15-20 مكغ) يومياً من الشمس والأسماك الدهنية والبيض والمدعمات.",
   },
   vitamin_k: {
     name: "Vitamin K",
+    name_ar: "فيتامين ك",
     description:
-      "Vitamin K is a fat-soluble vitamin that plays a crucial role in blood clotting and bone health. It exists in two forms: K1 (phylloquinone) found in leafy greens and K2 (menaquinone) found in fermented foods and animal products. Vitamin K is essential for synthesizing proteins necessary for blood coagulation and preventing excessive bleeding. Additionally, it supports bone metabolism and may contribute to cardiovascular health.",
+      "Vitamin K acts as an essential cofactor for blood clotting cascades and osteocalcin carboxylation for bone mineralization.",
+    description_ar:
+      "فيتامين ك عنصر جوهري لتجلط الدم الطبيعي، وتثبيت الكالسيوم داخل العظام ومنع ترسبه في الشرايين.",
     benefits:
-      "Adequate vitamin K intake is important for preventing bleeding disorders and promoting proper wound healing. It plays a role in maintaining strong bones by regulating calcium levels in the body. Some studies suggest that vitamin K may help reduce the risk of fractures and support heart health by preventing arterial calcification. Including vitamin K-rich foods in the diet can contribute to overall health and well-being.",
+      "Regulates physiological blood clotting, preserves skeletal architecture, and protects arterial elasticity.",
+    benefits_ar:
+      "يمنع النزيف ويسرع التئام الجروح، ويقوي العظام ويحمي صحة الأوعية الدموية والقلب.",
     consumption:
-      "The recommended dietary allowance (RDA) for vitamin K is 90 mcg per day for women and 120 mcg for men. Leafy green vegetables, such as kale, spinach, and broccoli, are excellent sources of vitamin K1, while fermented foods like natto provide vitamin K2. Regularly incorporating these foods into the diet is essential for meeting vitamin K needs. There are generally no known toxic effects of excessive vitamin K from food sources, but individuals on blood-thinning medications should consult a healthcare professional for specific recommendations.",
+      "Adults require 90 to 120 µg per day from green leafy vegetables like kale, spinach, parsley, and broccoli.",
+    consumption_ar:
+      "يحتاج البالغ من 90 إلى 120 مكغ يومياً من الخضار الورقية كالسبانخ والملفوف والبقدونس والبروكلي.",
   },
   vitamin_a: {
     name: "Vitamin A",
+    name_ar: "فيتامين أ",
     description:
-      "Vitamin A is a fat-soluble vitamin essential for various bodily functions, including vision, immune function, and skin health. It exists in two primary forms: preformed vitamin A (retinol) found in animal products and provitamin A carotenoids found in plant-based foods. Vitamin A plays a critical role in maintaining healthy vision by supporting the function of retinal cells and is important for the health of the immune system.",
+      "Vitamin A encompasses retinoids and provitamin carotenoids crucial for vision, immune competence, and cellular differentiation.",
+    description_ar:
+      "فيتامين أ يشمل الريتينول والكاروتينات الضرورية لصحة البصر، ونضارة البشرة، وتمايز الخلايا ومناعة الجسم.",
     benefits:
-      "Adequate vitamin A intake is vital for preventing night blindness and maintaining overall eye health. It also supports immune function, helping the body fight off infections. Vitamin A contributes to healthy skin and cell growth, promoting tissue repair and regeneration. Additionally, it plays a role in reproduction and fetal development. A diet rich in vitamin A can enhance overall health and well-being.",
+      "Maintains low-light vision, supports mucous membrane barriers, protects epithelial tissues, and aids healthy reproduction.",
+    benefits_ar:
+      "يحافظ على الرؤية الليلية وصحة القرنية، ويجدد خلايا الجلد والأغشية المخاطية ويدعم المناعة.",
     consumption:
-      "The recommended dietary allowance (RDA) for vitamin A is 700 mcg for women and 900 mcg for men. Good sources include liver, fish, dairy products, and orange or dark green vegetables and fruits like carrots, sweet potatoes, and spinach. Regularly consuming these foods can help meet vitamin A needs. However, excessive vitamin A intake, especially from supplements, can lead to toxicity, causing symptoms such as nausea, dizziness, and even liver damage. It’s important to maintain a balanced intake through dietary sources.",
+      "Adults need 700 to 900 µg RAE daily from carrots, sweet potatoes, liver, eggs, and dark green vegetables.",
+    consumption_ar:
+      "يحتاج البالغ من 700 إلى 900 مكغ يومياً من الجزر والبطاطا الحلوة والبيض والورقيات الداكنة.",
   },
   vitamin_e: {
     name: "Vitamin E",
+    name_ar: "فيتامين هـ",
     description:
-      "Vitamin E is a fat-soluble vitamin that acts as a powerful antioxidant, protecting cells from damage caused by free radicals. It plays a vital role in immune function, skin health, and maintaining healthy blood vessels. Vitamin E exists in various forms, with alpha-tocopherol being the most biologically active. Including adequate vitamin E in the diet is essential for overall health and well-being.",
+      "Vitamin E (alpha-tocopherol) is a primary lipid-soluble antioxidant safeguarding cell membranes from lipid peroxidation.",
+    description_ar:
+      "فيتامين هـ مضاد أكسدة دهني رئيسي يحمي أغشية الخلايا من التلف التأكسدي ويدعم صحة الشرايين والبشرة.",
     benefits:
-      "Adequate vitamin E intake can support immune function and reduce the risk of chronic diseases, such as heart disease and cancer. It plays a role in maintaining healthy skin and may help prevent skin damage caused by UV exposure. Additionally, vitamin E supports eye health and has been linked to reducing the risk of age-related macular degeneration. Including vitamin E-rich foods in the diet can contribute to better health outcomes.",
+      "Neutralizes cellular oxidative stress, supports healthy skin and capillary vessels, and enhances immune defense.",
+    benefits_ar:
+      "يحمي الخلايا من الشيخوخة والتلف، ويعزز صحة الأوعية الدموية ومرونة الجلد والمناعة.",
     consumption:
-      "The recommended dietary allowance (RDA) for vitamin E is 15 mg per day for adults. Good dietary sources include nuts, seeds, vegetable oils, green leafy vegetables, and fortified foods. Regularly incorporating these foods into the diet can help meet vitamin E needs. While vitamin E from food sources is generally safe, excessive supplementation can lead to bleeding disorders and other health issues. It’s essential to prioritize dietary sources for optimal health.",
+      "Adults require 15 mg per day, abundant in sunflower seeds, almonds, vegetable oils, and leafy greens.",
+    consumption_ar:
+      "يحتاج البالغ حوالي 15 ملغ يومياً، ويتوفر بكثرة في بذور دوار الشمس واللوز والزيوت النباتية.",
   },
 };
 

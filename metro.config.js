@@ -5,8 +5,8 @@ const { getDefaultConfig } = require("expo/metro-config");
 /** @type {import('expo/metro-config').MetroConfig} */
 const config = getDefaultConfig(__dirname);
 
-// 1. إضافة امتداد tflite للملفات الثابتة
-config.resolver.assetExts = [...config.resolver.assetExts, "tflite"];
+// 1. إضافة امتداد tflite و bin للملفات الثابتة
+config.resolver.assetExts = [...config.resolver.assetExts, "tflite", "bin"];
 
 // 2. توجيه مكتبة react-native-pager-view إلى البديل الوهمي عند العمل على المتصفح
 const originalResolveRequest = config.resolver.resolveRequest;

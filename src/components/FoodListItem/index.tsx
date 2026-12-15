@@ -1,7 +1,9 @@
-import { translateText } from "@/src/i18n";
+import React from "react";
 import { Datum } from "@/src/query/hooks/useFoodSearch";
 import { router } from "expo-router";
 import { Pressable, Text, View, Image as RNImage } from "react-native";
+import { useTranslation } from "react-i18next";
+import { Ionicons } from "@expo/vector-icons";
 import Image from "../Image";
 
 import EnergyIcon from "@/src/assets/icons/energy.png";
@@ -9,8 +11,17 @@ import CarbsIcon from "@/src/assets/icons/carb.png";
 import FatIcon from "@/src/assets/icons/fat.png";
 import ProteinIcon from "@/src/assets/icons/protein.png";
 import { IconColors } from "@/src/constants/Colors";
+import { getUsdaCategoryInfo } from "@/src/utils/usdaDatabase";
 
-const FoodListItem = ({ food }: { food: Datum }) => {
+const FoodListItem = React.memo(({ food }: { food: Datum }) => {
+  const { t, i18n } = useTranslation();
+  const categoryMeta = getUsdaCategoryInfo(food.categoryId, i18n.language);
+
+  const energyText = `${food.energy} ${t("foods.units.cal")}`;
+  const proteinText = `${food.protein} ${t("foods.units.g")}`;
+  const carbsText = `${food.carbohydrate} ${t("foods.units.g")}`;
+  const fatText = `${food.fat} ${t("foods.units.g")}`;
+
   return (
     <Pressable
       onPress={() => {
@@ -24,23 +35,44 @@ const FoodListItem = ({ food }: { food: Datum }) => {
       className="w-full bg-white p-2 py-1 dark:bg-black"
     >
       <View className="flex-1 rounded-xl bg-gray-100 p-2 dark:bg-gray-800">
-        <View className="mb-2 flex-row">
+        <View className="mb-2 flex-row items-center">
           {food.image ? (
             <Image
               source={{ uri: food.image }}
-              style={{ width: 60, height: 60, borderRadius: 4 }}
+              style={{ width: 60, height: 60, borderRadius: 8 }}
             />
-          ) : null}
-          <View className="justify-center pl-4 pt-1">
+          ) : (
+            <View
+              className="items-center justify-center rounded-lg bg-green-100 dark:bg-gray-700"
+              style={{ width: 56, height: 56 }}
+            >
+              <Ionicons
+                name={(categoryMeta.icon as any) || "nutrition-outline"}
+                size={28}
+                color="#10B981"
+              />
+            </View>
+          )}
+          <View className="flex-1 justify-center px-3 py-1">
             <Text
               numberOfLines={1}
-              className="mb-1 ml-1 text-xl font-semibold color-black dark:color-white"
+              className="text-lg font-semibold color-black dark:color-white"
             >
               {food.name}
             </Text>
+            {categoryMeta.name ? (
+              <Text
+                numberOfLines={1}
+                className="mt-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400"
+              >
+                {categoryMeta.name}
+              </Text>
+            ) : null}
           </View>
         </View>
+
         <View className="border-b border-gray-200 dark:border-gray-700" />
+
         <View className="mt-2 flex-row justify-between px-2">
           <View className="flex-row items-center">
             <RNImage
@@ -49,11 +81,10 @@ const FoodListItem = ({ food }: { food: Datum }) => {
               style={{ width: 16, height: 16, tintColor: IconColors.energy }}
             />
             <Text className="text-xs color-black dark:color-white">
-              {translateText("Cal: ")}
+              {t("foods.calPrefix")}
               <Text className="text-xs font-semibold color-black dark:color-white">
-                {food.energy}
+                {energyText}
               </Text>
-              {translateText("cal ")}
             </Text>
           </View>
 
@@ -64,11 +95,10 @@ const FoodListItem = ({ food }: { food: Datum }) => {
               style={{ width: 16, height: 16, tintColor: IconColors.protein }}
             />
             <Text className="text-xs color-black dark:color-white">
-              {translateText("Protein: ")}
+              {t("foods.proteinPrefix")}
               <Text className="text-xs font-semibold color-black dark:color-white">
-                {food.protein}
+                {proteinText}
               </Text>
-              {translateText("g ")}
             </Text>
           </View>
 
@@ -83,11 +113,10 @@ const FoodListItem = ({ food }: { food: Datum }) => {
               }}
             />
             <Text className="text-xs color-black dark:color-white">
-              {translateText("Carbs: ")}
+              {t("foods.carbsPrefix")}
               <Text className="text-xs font-semibold color-black dark:color-white">
-                {food.carbohydrate}
+                {carbsText}
               </Text>
-              {translateText("g ")}
             </Text>
           </View>
 
@@ -98,17 +127,18 @@ const FoodListItem = ({ food }: { food: Datum }) => {
               style={{ width: 16, height: 16, tintColor: IconColors.fat }}
             />
             <Text className="text-xs color-black dark:color-white">
-              {translateText("Fat: ")}
+              {t("foods.fatPrefix")}
               <Text className="text-xs font-semibold color-black dark:color-white">
-                {food.fat}
+                {fatText}
               </Text>
-              {translateText("g ")}
             </Text>
           </View>
         </View>
       </View>
     </Pressable>
   );
-};
+});
+
+FoodListItem.displayName = "FoodListItem";
 
 export default FoodListItem;

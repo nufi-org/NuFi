@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { CommonActions, NavigationContext } from "@react-navigation/native";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { Alert, Modal, Pressable, Text, View } from "react-native";
+import { Alert, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import GridLayout from "@/src/components/GridLayout";
 import {
@@ -634,7 +634,18 @@ const CustomizableScreenLayout = ({
           onRequestClose={() => setAddPickerOpen(false)}
         >
           <View className="flex-1 justify-end bg-black/40">
-            <View className="max-h-[75%] rounded-t-3xl bg-white p-4 dark:bg-zinc-900">
+            <Pressable
+              testID="customization-add-picker-backdrop"
+              accessibilityRole="button"
+              accessibilityLabel={t("customization.close")}
+              onPress={() => setAddPickerOpen(false)}
+              className="flex-1"
+            />
+            <View
+              testID="customization-add-picker-sheet"
+              style={{ maxHeight: "75%" }}
+              className="overflow-hidden rounded-t-3xl bg-white p-4 dark:bg-zinc-900"
+            >
               <View className="mb-3 flex-row items-center justify-between">
                 <Text className="text-lg font-bold text-zinc-900 dark:text-white">
                   {t("customization.addPickerTitle")}
@@ -653,22 +664,31 @@ const CustomizableScreenLayout = ({
                   {t("customization.addPickerEmpty")}
                 </Text>
               ) : (
-                availableWidgets.map((widget) => (
-                  <Pressable
-                    key={widget.id}
-                    testID={`customization-add-${widget.id}`}
-                    accessibilityRole="button"
-                    onPress={() => performAdd(widget)}
-                    className="mb-2 flex-row items-center justify-between rounded-xl border border-gray-200 p-3 dark:border-zinc-700"
-                  >
-                    <Text className="flex-1 text-sm font-medium text-zinc-900 dark:text-white">
-                      {t(widget.titleKey, { defaultValue: widget.id })}
-                    </Text>
-                    <Text className="ml-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                      {t("customization.add")}
-                    </Text>
-                  </Pressable>
-                ))
+                <ScrollView
+                  testID="customization-add-picker-scroll"
+                  style={{ flexShrink: 1 }}
+                  contentContainerStyle={{ paddingBottom: 16 }}
+                  showsVerticalScrollIndicator
+                  keyboardShouldPersistTaps="handled"
+                  nestedScrollEnabled
+                >
+                  {availableWidgets.map((widget) => (
+                    <Pressable
+                      key={widget.id}
+                      testID={`customization-add-${widget.id}`}
+                      accessibilityRole="button"
+                      onPress={() => performAdd(widget)}
+                      className="mb-2 flex-row items-center justify-between rounded-xl border border-gray-200 p-3 dark:border-zinc-700"
+                    >
+                      <Text className="flex-1 text-sm font-medium text-zinc-900 dark:text-white">
+                        {t(widget.titleKey, { defaultValue: widget.id })}
+                      </Text>
+                      <Text className="ml-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                        {t("customization.add")}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
               )}
             </View>
           </View>

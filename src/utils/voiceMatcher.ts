@@ -1,3 +1,5 @@
+import { normalizeArabicText } from "./foodSearchEngine";
+
 export interface FoodItem {
   id: string;
   name: string;
@@ -8,7 +10,7 @@ export interface FoodItem {
 }
 
 const normalizeVoiceText = (text: string) =>
-  text
+  normalizeArabicText(text)
     .toLocaleLowerCase()
     .normalize("NFKD")
     .replace(/[^\p{L}\p{N}\s]/gu, " ")

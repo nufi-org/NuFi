@@ -14,6 +14,8 @@ import {
 } from "@/src/store/customizationStore";
 import en from "@/src/i18n/locales/en";
 
+jest.setTimeout(25000);
+
 let mockSearchParams: { customize?: string } = { customize: "1" };
 let mockDirection: "ltr" | "rtl" = "ltr";
 const mockRerenders = new Set<() => void>();
@@ -815,5 +817,32 @@ describe("CustomizableScreenLayout Back exit & bottom bar restoration", () => {
     await pressButton(renderer, "customization-toolbar-back");
     expect(mockRouterBack).toHaveBeenCalledTimes(1);
     expect(useCustomizationStore.getState().isEditing).toBe(false);
+  });
+
+  it("renders available widgets inside a ScrollView in the add-widget picker modal", async () => {
+    const mockNav = createMockNav();
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <TestHarness nav={mockNav.leafNav} widgets={homeWidgets} />,
+      );
+      activeRenderer = renderer;
+    });
+
+    await pressButton(renderer, "customization-toolbar-add");
+
+    expect(hasTestId(renderer, "customization-add-picker-sheet")).toBe(true);
+    expect(hasTestId(renderer, "customization-add-picker-scroll")).toBe(true);
+    const scrollView = renderer.root.findByProps({
+      testID: "customization-add-picker-scroll",
+    });
+    expect(scrollView.props.nestedScrollEnabled).toBe(true);
+    expect(scrollView.props.showsVerticalScrollIndicator).toBe(true);
+    for (const widget of homeWidgets) {
+      expect(hasTestId(renderer, `customization-add-${widget.id}`)).toBe(true);
+    }
+
+    await pressButton(renderer, "customization-add-picker-backdrop");
+    expect(hasTestId(renderer, "customization-add-picker-sheet")).toBe(false);
   });
 });

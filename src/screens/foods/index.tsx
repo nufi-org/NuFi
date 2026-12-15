@@ -1,4 +1,3 @@
-import { translateText } from "@/src/i18n";
 import EmptyLottieGreen from "@/src/assets/animations/empty-green.json";
 import FoodListItem from "@/src/components/FoodListItem";
 import InstalledAddonPlacements from "@/src/components/InstalledAddonPlacements";
@@ -13,7 +12,7 @@ import {
   useScrollToTop,
 } from "expo-router";
 import LottieView from "lottie-react-native";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -27,6 +26,8 @@ import {
   useCustomizationStore,
   type LayoutItem,
 } from "@/src/store/customizationStore";
+
+const PAGE_SIZE = 15;
 
 const FoodsScreen = () => {
   const { t } = useTranslation();
@@ -44,10 +45,20 @@ const FoodsScreen = () => {
   const removeItem = useCustomizationStore((state) => state.removeItem);
   const [widgets, setWidgets] = useState<CustomizableWidget[]>([]);
   const [searchTerm, setSearchTerm] = useState(() =>
-    resultsFromCamera ? translateText("Foods detected from camera") : "",
+    resultsFromCamera ? t("foods.cameraDetected") : "",
   );
 
-  const debouncedSearchTerm = useDebounce(searchTerm, 500);
+  // 250ms input debouncing
+  const debouncedSearchTerm = useDebounce(searchTerm, 250);
+
+  // Track search term change to reset display count during render (React recommended pattern)
+  const [prevSearchTerm, setPrevSearchTerm] = useState(debouncedSearchTerm);
+  const [displayCount, setDisplayCount] = useState(PAGE_SIZE);
+
+  if (debouncedSearchTerm !== prevSearchTerm) {
+    setPrevSearchTerm(debouncedSearchTerm);
+    setDisplayCount(PAGE_SIZE);
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -79,6 +90,19 @@ const FoodsScreen = () => {
       initialData: parsedCameraResults as any,
     });
 
+  // Memoize filtered/sorted results and slice for incremental rendering (infinite scroll / pagination)
+  const displayedResults = useMemo(() => {
+    return results.slice(0, displayCount);
+  }, [results, displayCount]);
+
+  const handleEndReached = useCallback(() => {
+    if (displayCount < results.length) {
+      setDisplayCount((prev) => Math.min(prev + PAGE_SIZE, results.length));
+    } else if (hasNextPage) {
+      fetchNextPage();
+    }
+  }, [displayCount, results.length, hasNextPage, fetchNextPage]);
+
   useScrollToTop(flashListRef);
 
   const renderWidget = (item: LayoutItem) => {
@@ -90,13 +114,12 @@ const FoodsScreen = () => {
       return (
         <FlashList
           ref={flashListRef}
-          data={results}
+          data={displayedResults}
           keyExtractor={(food) => food.id}
           renderItem={({ item }) => <FoodListItem food={item} />}
-          onEndReachedThreshold={1.8}
-          onEndReached={() => {
-            if (hasNextPage) fetchNextPage();
-          }}
+          estimatedItemSize={80}
+          onEndReachedThreshold={1.5}
+          onEndReached={handleEndReached}
           ListEmptyComponent={() => (
             <View className="flex-1 items-center justify-center">
               <LottieView
@@ -108,10 +131,10 @@ const FoodsScreen = () => {
               />
               <Text className="text-lg font-semibold text-gray-500 dark:text-gray-400">
                 {isError
-                  ? translateText("An error occurred while fetching data.")
+                  ? t("foods.fetchError")
                   : isLoading
-                    ? translateText("Loading...")
-                    : translateText("No results found.")}
+                    ? t("foods.loading")
+                    : t("foods.noResults")}
               </Text>
             </View>
           )}

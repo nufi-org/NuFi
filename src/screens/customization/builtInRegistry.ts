@@ -4,6 +4,7 @@ import {
   type AddonRenderKind,
   type InstalledStandaloneWidget,
 } from "@/src/utils/addonManager";
+import { normalizeStringArray } from "@/src/utils/arrayUtils";
 import type {
   CustomizationScreenId,
   LayoutItem,
@@ -721,6 +722,8 @@ const toAddonWidget = (
     builtin_component: "static_widget",
   };
 
+
+
   return {
     id: addon.id,
     titleKey: addon.id,
@@ -747,8 +750,8 @@ const toAddonWidget = (
     },
     defaultSize: resolvedDefault,
     supportedSizes: safeSupportedSizes,
-    capabilities: addon.capabilities ?? [],
-    dataSources: addon.dataSources ?? [],
+    capabilities: normalizeStringArray(addon.capabilities),
+    dataSources: normalizeStringArray(addon.dataSources),
     ...(addon.actions ? { actions: addon.actions } : {}),
     allowMultipleInstances: addon.allowMultipleInstances ?? false,
     locked: false,
@@ -826,9 +829,11 @@ export const createDefaultLayout = (
       rowSpan: span.rowSpan,
       sizing: item.sizing,
       renderKind: item.renderKind,
-      capabilities: [...item.capabilities],
-      dataSources: [...item.dataSources],
-      targetScreens: [...(item.targetScreens ?? [item.screenId])],
+      capabilities: normalizeStringArray(item.capabilities),
+      dataSources: normalizeStringArray(item.dataSources),
+      targetScreens: normalizeStringArray(
+        item.targetScreens?.length ? item.targetScreens : [item.screenId],
+      ),
       integration: item.integration,
     };
   });

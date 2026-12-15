@@ -811,6 +811,47 @@ export default function AddonsStoreScreen() {
       if (active) setPendingRequestsCount(items.length);
     });
 
+    const processPendingOfflineRequests = async () => {
+      try {
+        const pending = await getPendingOfflineRequests();
+        if (pending.length === 0) return;
+        for (const req of pending) {
+          if (req.type === "addon_download") {
+            const payload = req.payload as { addonId?: string; file?: string };
+            if (payload.addonId && payload.file) {
+              try {
+                setProgress((prev) => ({ ...prev, [payload.addonId!]: 0 }));
+                await downloadAddon(
+                  payload.addonId,
+                  payload.file,
+                  (p) => {
+                    setProgress((prev) => ({ ...prev, [payload.addonId!]: p }));
+                  },
+                  true,
+                );
+                setProgress((prev) => {
+                  const next = { ...prev };
+                  delete next[payload.addonId!];
+                  return next;
+                });
+                await removePendingOfflineRequest(req.id);
+              } catch (err) {
+                setProgress((prev) => {
+                  const next = { ...prev };
+                  delete next[payload.addonId!];
+                  return next;
+                });
+                console.warn(`Could not auto-resume download for ${payload.addonId}:`, err);
+              }
+            }
+          }
+        }
+        await loadInstalledStatus();
+      } catch (error) {
+        console.warn("Could not process pending offline requests:", error);
+      }
+    };
+
     const refreshConnectivity = async () => {
       const probe = await probeStoreConnectivity(ADDON_CATALOG_URL);
       if (!active) return;
@@ -821,6 +862,7 @@ export default function AddonsStoreScreen() {
       } else if (probe.catalogReachable) {
         setNetworkState("online");
         setStoreError(false);
+        void processPendingOfflineRequests();
       } else if (probe.hasHttpOrServerError) {
         setNetworkState("offline");
         setStoreError(true);
@@ -865,10 +907,23 @@ export default function AddonsStoreScreen() {
   }, []);
 
   const handleDownload = async (item: StoreAddon) => {
+    if (!item.file) {
+      throw new Error("ADDON_FILE_MISSING");
+    }
+    if (networkState === "offline" || !signalTelemetry.isOnline) {
+      await enqueuePendingOfflineRequest({
+        id: `addon:${item.id}`,
+        type: "addon_download",
+        createdAt: Date.now(),
+        payload: {
+          addonId: item.id,
+          file: item.file ?? "",
+        },
+      });
+      return;
+    }
+
     try {
-      if (!item.file) {
-        throw new Error("ADDON_FILE_MISSING");
-      }
       setProgress((prev) => ({ ...prev, [item.id]: 0 }));
       await downloadAddon(
         item.id,
@@ -902,8 +957,8 @@ export default function AddonsStoreScreen() {
       if (
         (error instanceof Error &&
           error.message === "ADDON_NETWORK_UNAVAILABLE") ||
-        networkState === "offline" ||
-        !signalTelemetry.isOnline
+        !signalTelemetry.isOnline ||
+        (typeof navigator !== "undefined" && !navigator.onLine)
       ) {
         void enqueuePendingOfflineRequest({
           id: `addon:${item.id}`,
@@ -914,17 +969,12 @@ export default function AddonsStoreScreen() {
             file: item.file ?? "",
           },
         });
+        return;
       }
       console.error(`Could not install addon ${item.id}:`, error);
       Alert.alert(
         t("addonsStore.error_title"),
-        error instanceof Error && error.message === "ADDON_NETWORK_UNAVAILABLE"
-          ? (getAddonMessage(
-              item,
-              "internetRequired",
-              i18n.resolvedLanguage ?? i18n.language,
-            ) ?? t("addonsStore.requires_network"))
-          : t("addonsStore.download_failed"),
+        t("addonsStore.download_failed"),
       );
     }
   };

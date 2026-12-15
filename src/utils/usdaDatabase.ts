@@ -1,0 +1,492 @@
+import { strFromU8, unzlibSync } from "fflate";
+import usdaMetadata from "@/src/assets/data/usda_metadata.json";
+import { FOOD_CATALOG, LocalFoodDetails } from "@/src/mocks/foodCatalog";
+import {
+  buildFoodSearchIndex,
+  FoodSearchIndex,
+  queryFoodSearchIndex,
+  SearchableFoodInput,
+  SearchPaginatedResponse,
+} from "./foodSearchEngine";
+
+export type UsdaNutrientGroup =
+  | "macro"
+  | "vitamin"
+  | "mineral"
+  | "carbohydrate"
+  | "fatty_acid"
+  | "amino_acid"
+  | "other";
+
+export interface UsdaNutrientMeta {
+  en: string;
+  ar: string;
+  unitEn: string;
+  unitAr: string;
+  group: UsdaNutrientGroup;
+}
+
+export interface UsdaCategoryMeta {
+  en: string;
+  ar: string;
+  icon: string;
+}
+
+export interface UsdaFoodNutrient {
+  id: number;
+  amount: number;
+  name_en: string;
+  name_ar: string;
+  unit_en: string;
+  unit_ar: string;
+  group: UsdaNutrientGroup;
+}
+
+type PackedSearchRow = [
+  fdcId: number,
+  categoryId: number,
+  nameEn: string,
+  nameAr: string,
+  aliases: string[],
+  energy: number,
+  protein: number,
+  carbohydrate: number,
+  fat: number,
+];
+
+type PackedPortion = [
+  amount: number,
+  measureUnitId: number,
+  iconType: string,
+  enLabel: string,
+  arLabel: string,
+  gramWeight: number,
+];
+
+type PackedChunkRecord = [
+  ndbNumber: string,
+  categoryId: number,
+  nameEn: string,
+  nameAr: string,
+  aliases: string[],
+  nutrients: [number, number][],
+  portions: PackedPortion[],
+];
+
+export type UsdaAssetKey =
+  | "usda_search_index.bin"
+  | "usda_chunk_0.bin"
+  | "usda_chunk_1.bin"
+  | "usda_chunk_2.bin"
+  | "usda_chunk_3.bin"
+  | "usda_chunk_4.bin"
+  | "usda_chunk_5.bin"
+  | "usda_chunk_6.bin"
+  | "usda_chunk_7.bin";
+
+function getAssetModule(key: UsdaAssetKey): any {
+  switch (key) {
+    case "usda_search_index.bin":
+      return require("@/src/assets/data/usda_search_index.bin");
+    case "usda_chunk_0.bin":
+      return require("@/src/assets/data/usda_chunk_0.bin");
+    case "usda_chunk_1.bin":
+      return require("@/src/assets/data/usda_chunk_1.bin");
+    case "usda_chunk_2.bin":
+      return require("@/src/assets/data/usda_chunk_2.bin");
+    case "usda_chunk_3.bin":
+      return require("@/src/assets/data/usda_chunk_3.bin");
+    case "usda_chunk_4.bin":
+      return require("@/src/assets/data/usda_chunk_4.bin");
+    case "usda_chunk_5.bin":
+      return require("@/src/assets/data/usda_chunk_5.bin");
+    case "usda_chunk_6.bin":
+      return require("@/src/assets/data/usda_chunk_6.bin");
+    case "usda_chunk_7.bin":
+      return require("@/src/assets/data/usda_chunk_7.bin");
+  }
+}
+
+export type UsdaAssetByteLoader = (key: UsdaAssetKey) => Promise<Uint8Array>;
+
+let customByteLoader: UsdaAssetByteLoader | null = null;
+let searchIndexPromise: Promise<FoodSearchIndex> | null = null;
+const chunkPromises = new Map<number, Promise<Record<string, PackedChunkRecord>>>();
+const chunkCaches = new Map<number, Record<string, PackedChunkRecord>>();
+
+export function setUsdaAssetByteLoader(loader: UsdaAssetByteLoader | null): void {
+  customByteLoader = loader;
+  searchIndexPromise = null;
+  chunkPromises.clear();
+  chunkCaches.clear();
+}
+
+export function resetUsdaDatabaseCache(): void {
+  searchIndexPromise = null;
+  chunkPromises.clear();
+  chunkCaches.clear();
+}
+
+async function readAssetBytes(key: UsdaAssetKey): Promise<Uint8Array> {
+  if (customByteLoader) {
+    return customByteLoader(key);
+  }
+
+  // Node.js test environment (Jest, tsx, CLI) direct read fallback
+  if (
+    typeof process !== "undefined" &&
+    (process.versions?.node || process.env.JEST_WORKER_ID !== undefined)
+  ) {
+    try {
+      const fs = require("fs");
+      const path = require("path");
+      const localPath = path.resolve(process.cwd(), "src/assets/data", key);
+      if (fs.existsSync(localPath)) {
+        return new Uint8Array(fs.readFileSync(localPath));
+      }
+    } catch {
+      // Fall through to Expo Asset loader
+    }
+  }
+
+  let platformOs = "web";
+  try {
+    const rn = require("react-native");
+    if (rn?.Platform?.OS) platformOs = rn.Platform.OS;
+  } catch {
+    platformOs = "web";
+  }
+
+  const { Asset } = require("expo-asset");
+  const moduleRef = getAssetModule(key);
+  const asset = Asset.fromModule(moduleRef);
+
+  if (platformOs !== "web") {
+    if (!asset.localUri) {
+      await asset.downloadAsync();
+    }
+    const localUri = asset.localUri;
+    if (localUri) {
+      try {
+        const { File: FSFile } = require("expo-file-system");
+        const buffer = await new FSFile(localUri).arrayBuffer();
+        return new Uint8Array(buffer);
+      } catch {
+        // Fallback to fetch below
+      }
+    }
+  }
+
+  const targetUri = asset.localUri ?? asset.uri;
+  if (!targetUri) {
+    throw new Error(`Unable to resolve offline database asset: ${key}`);
+  }
+
+  const response = await fetch(targetUri);
+  if (!response.ok) {
+    throw new Error(`Failed to read offline database asset ${key} (${response.status})`);
+  }
+  const buffer = await response.arrayBuffer();
+  return new Uint8Array(buffer);
+}
+
+function inflateJson<T>(bytes: Uint8Array): T {
+  const decompressed = unzlibSync(bytes);
+  const text = strFromU8(decompressed);
+  return JSON.parse(text) as T;
+}
+
+export function isArabicLanguage(language?: string): boolean {
+  return (language ?? "").toLowerCase().startsWith("ar");
+}
+
+export function getUsdaCategoriesMap(): Record<string, UsdaCategoryMeta> {
+  return usdaMetadata.categories as Record<string, UsdaCategoryMeta>;
+}
+
+export function getUsdaNutrientsMap(): Record<string, UsdaNutrientMeta> {
+  return usdaMetadata.nutrients as Record<string, UsdaNutrientMeta>;
+}
+
+export function getUsdaCategoryInfo(
+  categoryId: number | undefined,
+  language?: string,
+): { name: string; icon: string; name_en: string; name_ar: string } {
+  const cats = getUsdaCategoriesMap();
+  const entry = categoryId ? cats[String(categoryId)] : undefined;
+  if (!entry) {
+    return {
+      name: isArabicLanguage(language) ? "أطعمة" : "Foods",
+      name_en: "Foods",
+      name_ar: "أطعمة",
+      icon: "nutrition-outline",
+    };
+  }
+  return {
+    name: isArabicLanguage(language) ? entry.ar : entry.en,
+    name_en: entry.en,
+    name_ar: entry.ar,
+    icon: entry.icon || "nutrition-outline",
+  };
+}
+
+export function localizeFoodDisplayName(
+  food: { name?: string; name_en?: string; name_ar?: string },
+  language?: string,
+): string {
+  if (isArabicLanguage(language)) {
+    return food.name_ar || food.name_en || food.name || "";
+  }
+  return food.name_en || food.name || food.name_ar || "";
+}
+
+function buildLocalCatalogSearchInputs(): SearchableFoodInput[] {
+  return FOOD_CATALOG.map((item) => ({
+    id: item.id,
+    categoryId: item.category_id ?? 0,
+    name_en: item.name_en ?? item.name,
+    name_ar: item.name_ar ?? item.name,
+    aliases: item.aliases ?? [],
+    energy: item.energy,
+    protein: item.protein,
+    carbohydrate: item.carbohydrate,
+    fat: item.fat,
+    image: item.image,
+    priority: 5,
+  }));
+}
+
+export async function loadUsdaSearchIndex(): Promise<FoodSearchIndex> {
+  if (!searchIndexPromise) {
+    searchIndexPromise = (async () => {
+      const localInputs = buildLocalCatalogSearchInputs();
+      const bytes = await readAssetBytes("usda_search_index.bin");
+      const rows = inflateJson<PackedSearchRow[]>(bytes);
+      const usdaInputs: SearchableFoodInput[] = new Array(rows.length);
+
+      for (let i = 0; i < rows.length; i++) {
+        const [
+          fdcId,
+          categoryId,
+          name_en,
+          name_ar,
+          aliases,
+          energy,
+          protein,
+          carbohydrate,
+          fat,
+        ] = rows[i];
+        usdaInputs[i] = {
+          id: `usda-${fdcId}`,
+          fdcId,
+          categoryId,
+          name_en,
+          name_ar,
+          aliases,
+          energy,
+          protein,
+          carbohydrate,
+          fat,
+          image: "",
+          priority: 0,
+        };
+      }
+
+      return buildFoodSearchIndex([...localInputs, ...usdaInputs]);
+    })().catch((err) => {
+      searchIndexPromise = null;
+      throw err;
+    });
+  }
+  return searchIndexPromise;
+}
+
+export async function searchAllFoods({
+  searchTerm,
+  page = 1,
+  pageSize = 20,
+  language,
+  categoryId,
+}: {
+  searchTerm: string;
+  page?: number;
+  pageSize?: number;
+  language?: string;
+  categoryId?: number;
+}): Promise<SearchPaginatedResponse> {
+  const index = await loadUsdaSearchIndex();
+  return queryFoodSearchIndex(index, searchTerm, {
+    page,
+    pageSize,
+    language,
+    categoryId,
+  });
+}
+
+function findChunkIndexForFdc(fdcId: number): number {
+  const ranges = usdaMetadata.chunkRanges as [number, number][];
+  for (let i = 0; i < ranges.length; i++) {
+    const [minId, maxId] = ranges[i];
+    if (fdcId >= minId && fdcId <= maxId) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+async function loadChunk(chunkIdx: number): Promise<Record<string, PackedChunkRecord>> {
+  const cached = chunkCaches.get(chunkIdx);
+  if (cached) return cached;
+
+  let pending = chunkPromises.get(chunkIdx);
+  if (!pending) {
+    const key = `usda_chunk_${chunkIdx}.bin` as UsdaAssetKey;
+    pending = readAssetBytes(key)
+      .then((bytes) => {
+        const parsed = inflateJson<Record<string, PackedChunkRecord>>(bytes);
+        chunkCaches.set(chunkIdx, parsed);
+        return parsed;
+      })
+      .catch((err) => {
+        chunkPromises.delete(chunkIdx);
+        throw err;
+      });
+    chunkPromises.set(chunkIdx, pending);
+  }
+  return pending;
+}
+
+function roundNutrient(value: number, decimals = 2): number {
+  const factor = 10 ** decimals;
+  return Math.round(value * factor) / factor;
+}
+
+export function parseUsdaFoodId(foodId: string): number | null {
+  if (!foodId.startsWith("usda-")) return null;
+  const fdcId = Number(foodId.slice(5));
+  return Number.isInteger(fdcId) && fdcId > 0 ? fdcId : null;
+}
+
+export async function getUsdaFoodDetails(
+  foodId: string,
+): Promise<LocalFoodDetails | null> {
+  const fdcId = parseUsdaFoodId(foodId);
+  if (fdcId === null) return null;
+
+  const chunkIdx = findChunkIndexForFdc(fdcId);
+  if (chunkIdx < 0) return null;
+
+  const chunk = await loadChunk(chunkIdx);
+  const record = chunk[String(fdcId)];
+  if (!record) return null;
+
+  const [ndbNumber, categoryId, nameEn, nameAr, aliases, nutrientPairs, rawPortions] =
+    record;
+
+  const nutrientCatalog = getUsdaNutrientsMap();
+  const nutrientValues = new Map<number, number>();
+  const additionalNutrients: UsdaFoodNutrient[] = [];
+
+  for (const [nid, rawAmount] of nutrientPairs) {
+    const amount = roundNutrient(rawAmount, 3);
+    nutrientValues.set(nid, amount);
+    const meta = nutrientCatalog[String(nid)];
+    additionalNutrients.push({
+      id: nid,
+      amount,
+      name_en: meta?.en ?? `Nutrient ${nid}`,
+      name_ar: meta?.ar ?? `عنصر غذائي ${nid}`,
+      unit_en: meta?.unitEn ?? "",
+      unit_ar: meta?.unitAr ?? "",
+      group: (meta?.group as UsdaNutrientGroup) ?? "other",
+    });
+  }
+
+  const getVal = (id: number, decimals = 2) =>
+    roundNutrient(nutrientValues.get(id) ?? 0, decimals);
+
+  const catMeta = (usdaMetadata.categories as Record<string, UsdaCategoryMeta>)[
+    String(categoryId)
+  ];
+
+  const measurements = rawPortions.map((p, idx) => {
+    const [, , iconType, enLabel, arLabel, gramWeight] = p;
+    return {
+      id: `portion-${idx}`,
+      type: iconType || "serving",
+      unit: gramWeight,
+      description: enLabel,
+      description_en: enLabel,
+      description_ar: arLabel,
+    };
+  });
+
+  measurements.push({
+    id: "default-100g",
+    type: "serving",
+    unit: 100,
+    description: "100 g standard serving",
+    description_en: "100 g standard serving",
+    description_ar: "حصة قياسية (100 غ)",
+  });
+  measurements.push({
+    id: "default-1g",
+    type: "gram",
+    unit: 1,
+    description: "1 gram",
+    description_en: "1 gram",
+    description_ar: "1 غرام",
+  });
+
+  const vitaminA = getVal(nutrientValues.has(1106) ? 1106 : 1104, 2);
+  const vitaminD = getVal(nutrientValues.has(1114) ? 1114 : 1110, 2);
+
+  return {
+    id: foodId,
+    name: nameEn,
+    name_en: nameEn,
+    name_ar: nameAr,
+    aliases,
+    foodName: nameEn,
+    protein: getVal(1003),
+    fat: getVal(1004),
+    total_fat: getVal(1004),
+    energy: getVal(1008, 1),
+    carbohydrate: getVal(1005),
+    sugars_total: getVal(2000),
+    fiber_total: getVal(1079),
+    calcium: getVal(1087),
+    iron: getVal(1089),
+    magnesium: getVal(1090),
+    phosphorus: getVal(1091),
+    potassium: getVal(1092),
+    sodium: getVal(1093),
+    zinc: getVal(1095),
+    selenium: getVal(1103),
+    caffeine: getVal(1057),
+    cholesterol: getVal(1253),
+    fatty_acids: getVal(1258),
+    alcohol: getVal(1018),
+    water: getVal(1051),
+    vitamin_a: vitaminA,
+    vitamin_b_12: getVal(1178),
+    vitamin_c: getVal(1162),
+    vitamin_d: vitaminD,
+    vitamin_e: getVal(1109),
+    vitamin_k: getVal(1185),
+    category_id: categoryId,
+    category_description: catMeta?.en ?? "USDA SR Legacy",
+    category_ar: catMeta?.ar ?? "أطعمة قياسية",
+    main_food_description: `Nutrition values per 100 g (USDA #${ndbNumber || fdcId}).`,
+    main_food_description_ar: `القيم الغذائية لكل 100 غرام (رمز USDA: ${ndbNumber || fdcId}).`,
+    food_code: Number(ndbNumber) || fdcId,
+    wweia_category_number: categoryId,
+    image: "",
+    highResImage: "",
+    lowResImage: "",
+    imageName: "",
+    multiplier: 1,
+    measurements,
+    additionalNutrients,
+  };
+}

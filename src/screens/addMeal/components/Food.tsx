@@ -1,6 +1,8 @@
 import { Image } from "expo-image";
-import { Pressable, Text } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { Food as FoodType } from "@/src/query/hooks/useFoodSearch";
+import { useTranslation } from "react-i18next";
+import { Ionicons } from "@expo/vector-icons";
 
 interface FoodProps {
   food: FoodType;
@@ -9,30 +11,57 @@ interface FoodProps {
 }
 
 export const Food = ({ food, onSelectedFood, onLongPress }: FoodProps) => {
+  const { t, i18n } = useTranslation();
+  const isArabic = i18n.language?.startsWith("ar");
+  const displayName = isArabic
+    ? food.name_ar || food.name
+    : food.name_en || food.name;
+
+  const nutritionSummary = `${food.energy} ${t("foods.units.cal")} · ${food.protein}${t("foods.units.g")} · ${food.carbohydrate}${t("foods.units.g")} · ${food.fat}${t("foods.units.g")}`;
+
   return (
     <Pressable
-      className="mb-2 flex flex-row items-center justify-start gap-2 bg-gray-100 p-4 dark:bg-gray-800"
-      style={{ borderRadius: 10 }}
+      className="mb-2 flex flex-row items-center justify-start gap-3 bg-gray-100 p-3 dark:bg-gray-800"
+      style={{ borderRadius: 12 }}
       onPress={() => onSelectedFood(food)}
       onLongPress={() => onLongPress(food)}
     >
-      <Image
-        source={{ uri: food.image }}
-        style={{
-          width: 64,
-          height: 64,
-          borderRadius: 10,
-          borderWidth: 2,
-          borderColor: "#10B981",
-        }}
-        contentFit="cover"
-      />
-      <Text
-        numberOfLines={1}
-        className="flex-1 text-lg font-semibold text-gray-900 dark:text-gray-100"
-      >
-        {food.name}
-      </Text>
+      {food.image ? (
+        <Image
+          source={{ uri: food.image }}
+          style={{
+            width: 56,
+            height: 56,
+            borderRadius: 10,
+            borderWidth: 2,
+            borderColor: "#10B981",
+          }}
+          contentFit="cover"
+        />
+      ) : (
+        <View
+          className="items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-950/60"
+          style={{
+            width: 56,
+            height: 56,
+            borderWidth: 1.5,
+            borderColor: "#10B981",
+          }}
+        >
+          <Ionicons name="nutrition" size={26} color="#059669" />
+        </View>
+      )}
+      <View className="flex-1 justify-center">
+        <Text
+          numberOfLines={2}
+          className="text-base font-semibold text-gray-900 dark:text-gray-100"
+        >
+          {displayName}
+        </Text>
+        <Text className="text-xs text-gray-500 dark:text-gray-400">
+          {nutritionSummary}
+        </Text>
+      </View>
     </Pressable>
   );
 };

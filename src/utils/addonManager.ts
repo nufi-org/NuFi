@@ -66,6 +66,7 @@ export const withAddonStateLock = <T>(
   return result;
 };
 
+
 export interface AddonTranslation {
   title?: string;
   description?: string;

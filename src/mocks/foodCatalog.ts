@@ -1,6 +1,9 @@
 export type LocalFoodDetails = {
   id: string;
   name: string;
+  name_en?: string;
+  name_ar?: string;
+  aliases?: string[];
   protein: number;
   fat: number;
   energy: number;
@@ -9,7 +12,9 @@ export type LocalFoodDetails = {
   caffeine: number;
   calcium: number;
   carbohydrate: number;
+  category_id?: number;
   category_description: string;
+  category_ar?: string;
   cholesterol: number;
   fatty_acids: number;
   fiber_total: number;
@@ -21,6 +26,7 @@ export type LocalFoodDetails = {
   lowResImage: string;
   magnesium: number;
   main_food_description: string;
+  main_food_description_ar?: string;
   multiplier: number;
   phosphorus: number;
   potassium: number;
@@ -37,22 +43,45 @@ export type LocalFoodDetails = {
   water: number;
   wweia_category_number: number;
   zinc: number;
-  measurements: { type: string; unit: number; description: string }[];
+  measurements: {
+    id?: string;
+    type: string;
+    unit: number;
+    description: string;
+    description_en?: string;
+    description_ar?: string;
+  }[];
+  additionalNutrients?: {
+    id: number;
+    amount: number;
+    name_en: string;
+    name_ar: string;
+    unit_en: string;
+    unit_ar: string;
+    group: string;
+  }[];
 };
 
 const createFood = (
   id: string,
   name: string,
+  nameAr: string,
+  aliases: string[],
   energy: number,
   protein: number,
   carbohydrate: number,
   fat: number,
   fiber: number,
   category: string,
+  categoryAr: string,
+  categoryId: number,
   foodCode: number,
 ): LocalFoodDetails => ({
   id,
   name,
+  name_en: name,
+  name_ar: nameAr,
+  aliases,
   protein,
   fat,
   energy,
@@ -61,7 +90,9 @@ const createFood = (
   caffeine: 0,
   calcium: 0,
   carbohydrate,
+  category_id: categoryId,
   category_description: category,
+  category_ar: categoryAr,
   cholesterol: 0,
   fatty_acids: fat,
   fiber_total: fiber,
@@ -73,6 +104,7 @@ const createFood = (
   lowResImage: "",
   magnesium: 0,
   main_food_description: `Nutrition values per 100 g of ${name.toLowerCase()}.`,
+  main_food_description_ar: `القيم الغذائية لكل 100 غرام من ${nameAr}.`,
   multiplier: 1,
   phosphorus: 0,
   potassium: 0,
@@ -87,41 +119,119 @@ const createFood = (
   vitamin_e: 0,
   vitamin_k: 0,
   water: 0,
-  wweia_category_number: 0,
+  wweia_category_number: categoryId,
   zinc: 0,
   measurements: [
-    { type: "serving", unit: 100, description: "100 g serving" },
-    { type: "gram", unit: 1, description: "1 gram" },
+    {
+      id: "serving-100",
+      type: "serving",
+      unit: 100,
+      description: "100 g serving",
+      description_en: "100 g serving",
+      description_ar: "حصة 100 غرام",
+    },
+    {
+      id: "gram-1",
+      type: "gram",
+      unit: 1,
+      description: "1 gram",
+      description_en: "1 gram",
+      description_ar: "1 غرام",
+    },
   ],
 });
 
 export const FOOD_CATALOG: LocalFoodDetails[] = [
-  createFood("local-apple", "Apple", 52, 0.3, 13.8, 0.2, 2.4, "Fruit", 1),
-  createFood("local-banana", "Banana", 89, 1.1, 22.8, 0.3, 2.6, "Fruit", 2),
+  createFood(
+    "local-apple",
+    "Apple",
+    "تفاح",
+    ["تفاح", "تفاحة", "تفاحه", "apple"],
+    52,
+    0.3,
+    13.8,
+    0.2,
+    2.4,
+    "Fruit",
+    "الفواكه",
+    9,
+    1,
+  ),
+  createFood(
+    "local-banana",
+    "Banana",
+    "موز",
+    ["موز", "موزة", "بنان", "banana"],
+    89,
+    1.1,
+    22.8,
+    0.3,
+    2.6,
+    "Fruit",
+    "الفواكه",
+    9,
+    2,
+  ),
   createFood(
     "local-chicken",
     "Chicken breast, cooked",
+    "صدر دجاج مطبوخ",
+    ["دجاج", "فراخ", "فرخة", "صدور دجاج", "جاج", "chicken"],
     165,
     31,
     0,
     3.6,
     0,
     "Meat",
+    "الدواجن",
+    5,
     3,
   ),
   createFood(
     "local-brown-rice",
     "Brown rice, cooked",
+    "أرز بني مطبوخ",
+    ["أرز", "رز", "تمن", "أرز بني", "rice"],
     123,
     2.7,
     25.6,
     1,
     1.6,
     "Grain",
+    "الحبوب والمعكرونة",
+    20,
     4,
   ),
-  createFood("local-egg", "Egg, boiled", 155, 12.6, 1.1, 10.6, 0, "Protein", 5),
-  createFood("local-oats", "Oats, cooked", 71, 2.5, 12, 1.5, 1.7, "Grain", 6),
+  createFood(
+    "local-egg",
+    "Egg, boiled",
+    "بيض مسلوق",
+    ["بيض", "بيضة", "دحي", "بيض مسلوق", "egg"],
+    155,
+    12.6,
+    1.1,
+    10.6,
+    0,
+    "Protein",
+    "الألبان والبيض",
+    1,
+    5,
+  ),
+  createFood(
+    "local-oats",
+    "Oats, cooked",
+    "شوفان مطبوخ",
+    ["شوفان", "خرطال", "عصيدة شوفان", "oats", "oatmeal"],
+    71,
+    2.5,
+    12,
+    1.5,
+    1.7,
+    "Grain",
+    "حبوب الإفطار",
+    8,
+    6,
+  ),
 ];
 
 export const findFood = (id: string) =>

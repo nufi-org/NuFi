@@ -13,6 +13,7 @@ import {
   type WidgetSizing,
 } from "@/src/screens/customization/builtInRegistry";
 import type { AddonRenderKind } from "@/src/utils/addonManager";
+import { normalizeStringArray } from "@/src/utils/arrayUtils";
 import {
   GRID_RESOLUTIONS,
   findFirstAvailableGridSlot,
@@ -192,9 +193,11 @@ const createLayoutItem = (
     rowSpan: span.rowSpan,
     sizing: widget.sizing,
     renderKind: widget.renderKind,
-    capabilities: [...widget.capabilities],
-    dataSources: [...widget.dataSources],
-    targetScreens: [...(widget.targetScreens ?? [widget.screenId])],
+    capabilities: normalizeStringArray(widget.capabilities),
+    dataSources: normalizeStringArray(widget.dataSources),
+    targetScreens: normalizeStringArray(
+      widget.targetScreens?.length ? widget.targetScreens : [widget.screenId],
+    ),
     integration: widget.integration,
   };
 };
@@ -274,10 +277,14 @@ export interface DraftHistoryEntry {
 const cloneLayoutItems = (items: LayoutItem[]): LayoutItem[] =>
   items.map((item) => ({
     ...item,
-    ...(item.capabilities ? { capabilities: [...item.capabilities] } : null),
-    ...(item.dataSources ? { dataSources: [...item.dataSources] } : null),
+    ...(item.capabilities
+      ? { capabilities: normalizeStringArray(item.capabilities) }
+      : null),
+    ...(item.dataSources
+      ? { dataSources: normalizeStringArray(item.dataSources) }
+      : null),
     ...(item.targetScreens
-      ? { targetScreens: [...item.targetScreens] }
+      ? { targetScreens: normalizeStringArray(item.targetScreens) }
       : null),
   }));
 

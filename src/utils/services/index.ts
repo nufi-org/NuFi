@@ -7,6 +7,12 @@ import { SEARCH_FOOD_BY_IMAGE_API } from "@/src/constants/Api";
 import Storage from "@/src/storage";
 import { Food as MealFood, MealTime } from "@/src/screens/home/types";
 import type { User } from "@/src/query/hooks/useMe";
+import {
+  searchAllFoods,
+  getUsdaFoodDetails,
+  localizeFoodDisplayName,
+  getUsdaCategoryInfo,
+} from "@/src/utils/usdaDatabase";
 import { File, UploadType } from "expo-file-system";
 import { Platform } from "react-native";
 
@@ -25,6 +31,11 @@ export interface Food {
   name: string;
   id: string;
   image: string;
+  name_en?: string;
+  name_ar?: string;
+  categoryId?: number;
+  category?: string;
+  category_ar?: string;
 }
 
 export interface PageResponse {
@@ -114,16 +125,6 @@ const dateKey = (date: string | Date) => {
   return `${year}-${month}-${day}`;
 };
 
-const searchFood = (food: LocalFoodDetails): Food => ({
-  id: food.id,
-  name: food.name,
-  carbohydrate: food.carbohydrate,
-  protein: food.protein,
-  fat: food.fat,
-  energy: food.energy,
-  image: food.image,
-});
-
 export const fetchDailyTips = async (): Promise<DailyTip[]> => [
   {
     id: 1,
@@ -150,33 +151,53 @@ export const fetchDailyTips = async (): Promise<DailyTip[]> => [
 export const fetchFoodSearch = async ({
   searchTerm,
   page,
+  language,
 }: {
   searchTerm: string;
   page: number;
+  language?: string;
 }): Promise<PageResponse> => {
-  const normalizedTerm = searchTerm.trim().toLocaleLowerCase();
-  const matchingFoods = normalizedTerm
-    ? FOOD_CATALOG.filter((food) =>
-        food.name.toLocaleLowerCase().includes(normalizedTerm),
-      )
-    : FOOD_CATALOG;
-  const pageSize = 20;
-  const start = (page - 1) * pageSize;
+  const result = await searchAllFoods({
+    searchTerm,
+    page,
+    pageSize: 20,
+    language,
+  });
 
   return {
-    data: matchingFoods.slice(start, start + pageSize).map(searchFood),
-    page,
+    data: result.data.map((item) => {
+      const catInfo = getUsdaCategoryInfo(item.categoryId, language);
+      return {
+        id: item.id,
+        name: localizeFoodDisplayName(item, language),
+        name_en: item.name_en,
+        name_ar: item.name_ar,
+        carbohydrate: item.carbohydrate,
+        protein: item.protein,
+        fat: item.fat,
+        energy: item.energy,
+        image: item.image || "",
+        categoryId: item.categoryId,
+        category: catInfo.name,
+        category_ar: catInfo.name_ar,
+      };
+    }),
+    page: result.page,
   };
 };
 
 export const fetchFoodDetails = async (
   foodId: string,
 ): Promise<LocalFoodDetails> => {
-  const food = findFood(foodId);
-  if (!food) {
-    throw new Error(`Food "${foodId}" is not available in the local catalog.`);
+  const localFood = findFood(foodId);
+  if (localFood) {
+    return localFood;
   }
-  return food;
+  const usdaFood = await getUsdaFoodDetails(foodId);
+  if (usdaFood) {
+    return usdaFood;
+  }
+  throw new Error(`Food "${foodId}" is not available in the local catalog.`);
 };
 
 export const fetchMeals = async ({
@@ -247,13 +268,16 @@ const buildCustomMealFood = ({
   };
 };
 
-const resolveMealFood = ({
+const resolveMealFood = async ({
   id,
   multiplier,
   candidateFoods,
 }: ResolveMealFoodOptions) => {
   const catalogFood = findFood(id);
   if (catalogFood) return { ...catalogFood, multiplier };
+
+  const usdaFood = await getUsdaFoodDetails(id);
+  if (usdaFood) return { ...usdaFood, multiplier };
 
   const customFood = candidateFoods.find((item) => item.id === id);
   if (hasCompleteCustomNutrients(customFood)) {
@@ -266,9 +290,11 @@ const resolveMealFood = ({
   throw new Error(`Food "${id}" is not available in the local catalog.`);
 };
 
-const buildMealFoods = (foods: FoodToInsert[]) =>
-  foods.map(({ id, multiplier = 1 }) =>
-    resolveMealFood({ id, multiplier, candidateFoods: foods }),
+const buildMealFoods = async (foods: FoodToInsert[]) =>
+  Promise.all(
+    foods.map(({ id, multiplier = 1 }) =>
+      resolveMealFood({ id, multiplier, candidateFoods: foods }),
+    ),
   );
 
 export const insertMeal = async ({
@@ -287,7 +313,7 @@ export const insertMeal = async ({
     throw new Error("Select at least one food before saving a meal.");
   }
 
-  const mealFoods = buildMealFoods(foods);
+  const mealFoods = await buildMealFoods(foods);
   const id = `meal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const meals = readMeals();
   meals.push({

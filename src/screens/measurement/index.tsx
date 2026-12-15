@@ -1,4 +1,3 @@
-import { translateText } from "@/src/i18n";
 import ScreenView from "@/src/components/ScreenView";
 import useFoodDetails from "@/src/query/hooks/useFoodDetails";
 import { router, useLocalSearchParams } from "expo-router";
@@ -20,11 +19,16 @@ import { useColorScheme } from "nativewind";
 import { useState } from "react";
 import Button from "@/src/components/Button";
 import useInsertMeal from "@/src/query/hooks/useInsertMeal";
+import { Ionicons } from "@expo/vector-icons";
+import { getUsdaCategoryInfo } from "@/src/utils/usdaDatabase";
 
 type Measurement = {
+  id?: string;
   type: string;
   unit: number;
   description: string;
+  description_en?: string;
+  description_ar?: string;
   amount: number;
 };
 
@@ -54,17 +58,24 @@ const MeasurementScreen = () => {
   const startDate = getParam(params.startDate);
   const { colorScheme } = useColorScheme();
   const { foodDetails } = useFoodDetails(food);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isArabic = i18n.language?.startsWith("ar");
+
   const [amountsByFood, setAmountsByFood] = useState<
     Record<string, Record<string, number>>
   >({});
   const foodKey = food ?? "";
   const amounts = amountsByFood[foodKey] ?? {};
+
   const measurements: Measurement[] = (foodDetails?.measurements ?? []).map(
-    (measurement) => ({
-      ...measurement,
-      amount: amounts[measurement.type] ?? 0,
-    }),
+    (measurement, index) => {
+      const itemKey = measurement.id || `${measurement.type}-${index}`;
+      return {
+        ...measurement,
+        id: itemKey,
+        amount: amounts[itemKey] ?? 0,
+      };
+    },
   );
 
   const calculateTotalWeight = () => {
@@ -87,113 +98,152 @@ const MeasurementScreen = () => {
         : new Date(),
   });
 
-  const handleAmountChange = (type: string, amount: number) => {
+  const handleAmountChange = (key: string, amount: number) => {
     setAmountsByFood((previousByFood) => {
       const previous = previousByFood[foodKey] ?? {};
       return {
         ...previousByFood,
         [foodKey]: {
           ...previous,
-          [type]: Math.max(0, (previous[type] ?? 0) + amount),
+          [key]: Math.max(0, (previous[key] ?? 0) + amount),
         },
       };
     });
   };
 
+  const displayName = isArabic
+    ? foodDetails?.name_ar || foodDetails?.name || foodDetails?.foodName || ""
+    : foodDetails?.name_en || foodDetails?.name || foodDetails?.foodName || "";
+
+  const categoryInfo = getUsdaCategoryInfo(foodDetails?.category_id, i18n.language);
+
+  const totalWeight = Math.round(calculateTotalWeight() * 10) / 10;
+  const totalCalories =
+    Math.round(((calculateTotalWeight() / 100) * (foodDetails?.energy ?? 0)) * 10) / 10;
+
   return (
     <ScreenView padding scrollable>
       <View className="flex items-center justify-between gap-4">
-        <Text className="text-2xl font-bold text-black dark:text-white">
-          {foodDetails?.foodName}
+        <Text className="text-2xl font-bold text-center text-black dark:text-white">
+          {displayName}
         </Text>
-        <Image
-          className="h-[160px] w-full rounded-lg"
-          style={{ resizeMode: "cover" }}
-          source={{ uri: foodDetails?.highResImage }}
-        />
+
+        {foodDetails?.highResImage ? (
+          <Image
+            className="h-[160px] w-full rounded-lg"
+            style={{ resizeMode: "cover" }}
+            source={{ uri: foodDetails.highResImage }}
+          />
+        ) : (
+          <View className="h-32 w-full items-center justify-center rounded-2xl bg-emerald-50 dark:bg-emerald-950/40">
+            <Ionicons
+              name={(categoryInfo.icon as any) || "nutrition"}
+              size={48}
+              color="#059669"
+            />
+            {categoryInfo.name ? (
+              <Text className="mt-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                {categoryInfo.name}
+              </Text>
+            ) : null}
+          </View>
+        )}
 
         <View className="flex w-full flex-col gap-4">
-          {measurements.map((measurement) => (
-            <View
-              key={measurement.type}
-              className="flex w-full flex-col items-center justify-between rounded-lg bg-gray-100 pb-2 dark:bg-gray-800"
-            >
-              <View className="flex w-full flex-row items-center justify-between rounded-lg bg-gray-100 p-4 dark:bg-gray-800">
-                <View className="flex flex-row items-center">
-                  <Image
-                    source={
-                      MeasurementIcons[
-                        measurement.type as keyof typeof MeasurementIcons
-                      ] || MeasurementIcons.serving
-                    }
-                    className="mr-4 h-10 w-10 rounded-lg"
-                    style={{
-                      width: 40,
-                      height: 40,
-                      tintColor: colorScheme === "dark" ? "white" : "black",
-                      resizeMode: "contain",
-                    }}
-                  />
-                  <View className="flex flex-col gap-2">
-                    <Text className="text-lg font-bold text-black dark:text-white">
-                      {t(
-                        `home.addMeal.MEASUREMENTS.${measurement.type.toUpperCase()}`,
-                      )}
-                    </Text>
-                  </View>
-                </View>
+          {measurements.map((measurement, index) => {
+            const itemKey = measurement.id || `${measurement.type}-${index}`;
+            const desc = isArabic
+              ? measurement.description_ar || measurement.description
+              : measurement.description_en || measurement.description;
 
-                <View className="flex flex-row items-center gap-2">
-                  <TouchableOpacity
-                    onPress={() => handleAmountChange(measurement.type, -1)}
-                    className="rounded-lg bg-gray-200 px-4 py-2"
-                  >
-                    <Text className="text-2xl font-bold">
-                      {translateText("-")}
-                    </Text>
-                  </TouchableOpacity>
-                  <View className="flex w-10 flex-col items-center justify-center gap-2">
-                    <Text className="text-2xl font-bold text-black dark:text-white">
-                      {measurements.find((m) => m.type === measurement.type)
-                        ?.amount || 0}
-                    </Text>
+            const iconKey = measurement.type?.toLowerCase() as keyof typeof MeasurementIcons;
+            const iconSource = MeasurementIcons[iconKey] || MeasurementIcons.serving;
+
+            return (
+              <View
+                key={itemKey}
+                className="flex w-full flex-col items-center justify-between rounded-lg bg-gray-100 pb-2 dark:bg-gray-800"
+              >
+                <View className="flex w-full flex-row items-center justify-between rounded-lg bg-gray-100 p-4 dark:bg-gray-800">
+                  <View className="flex flex-row items-center flex-1 mr-2">
+                    <Image
+                      source={iconSource}
+                      className="mr-3 h-10 w-10 rounded-lg"
+                      style={{
+                        width: 40,
+                        height: 40,
+                        tintColor: colorScheme === "dark" ? "white" : "black",
+                        resizeMode: "contain",
+                      }}
+                    />
+                    <View className="flex flex-col flex-1">
+                      <Text className="text-base font-bold text-black dark:text-white">
+                        {t(
+                          `home.addMeal.MEASUREMENTS.${measurement.type.toUpperCase()}`,
+                          { defaultValue: measurement.type },
+                        )}
+                      </Text>
+                      {(() => {
+                        const subtitleText = `${desc} (${measurement.unit} ${t("foods.units.g")})`;
+                        return (
+                          <Text className="text-xs text-gray-500 dark:text-gray-400">
+                            {subtitleText}
+                          </Text>
+                        );
+                      })()}
+                    </View>
                   </View>
-                  <TouchableOpacity
-                    onPress={() => handleAmountChange(measurement.type, 1)}
-                    className="rounded-lg bg-gray-200 px-4 py-2"
-                  >
-                    <Text className="text-2xl font-bold">
-                      {translateText("+")}
-                    </Text>
-                  </TouchableOpacity>
+
+                  <View className="flex flex-row items-center gap-2">
+                    <TouchableOpacity
+                      onPress={() => handleAmountChange(itemKey, -1)}
+                      className="rounded-lg bg-gray-200 p-2 dark:bg-gray-700"
+                    >
+                      <Ionicons
+                        name="remove"
+                        size={18}
+                        color={colorScheme === "dark" ? "white" : "black"}
+                      />
+                    </TouchableOpacity>
+                    <View className="flex w-8 flex-col items-center justify-center">
+                      <Text className="text-xl font-bold text-black dark:text-white">
+                        {measurement.amount}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => handleAmountChange(itemKey, 1)}
+                      className="rounded-lg bg-gray-200 p-2 dark:bg-gray-700"
+                    >
+                      <Ionicons
+                        name="add"
+                        size={18}
+                        color={colorScheme === "dark" ? "white" : "black"}
+                      />
+                    </TouchableOpacity>
+                  </View>
                 </View>
               </View>
-              <Text className="text-sm text-gray-500">
-                {measurement.description}
-              </Text>
-            </View>
-          ))}
+            );
+          })}
         </View>
       </View>
+
       <View className="mt-4 flex flex-col items-center justify-center gap-2">
         <Text className="text-lg font-bold text-black dark:text-white">
-          {translateText("Total Weight: ")}
-          {calculateTotalWeight()}
-          {translateText(" gr ")}
+          {t("home.addMeal.MEASUREMENTS.TOTAL_WEIGHT")}
+          {totalWeight} {t("foods.units.g")}
         </Text>
         <Text className="text-lg font-bold text-black dark:text-white">
-          {translateText("Total Calories: ")}
-          {(calculateTotalWeight() / 100) * (foodDetails?.energy ?? 0)}
-          {translateText(" kcal ")}
+          {t("home.addMeal.MEASUREMENTS.TOTAL_CALORIES")}
+          {totalCalories} {t("foods.units.kcal")}
         </Text>
         <Button
           label={t("home.addMeal.MEASUREMENTS.ADD_MEAL")}
           onPress={() => {
-            //log total weight
-            const totalWeight = calculateTotalWeight();
-            const multiplier = totalWeight / 100;
+            const currentTotalWeight = calculateTotalWeight();
+            const multiplier = currentTotalWeight / 100;
 
-            if (totalWeight > 0 && multiplier > 0) {
+            if (currentTotalWeight > 0 && multiplier > 0) {
               insertMeal();
               router.replace("/(auth)/(tabs)/(home)");
             } else {

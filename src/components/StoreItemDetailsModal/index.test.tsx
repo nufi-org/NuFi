@@ -80,11 +80,24 @@ describe("StoreItemDetailsModal", () => {
       uri: "https://omarpatef2001-pixel.github.io/nufi-addons-store/addons/images/keto.png",
     });
 
+    const scrollView = tree.root.findByProps({
+      testID: "store-details-modal-scroll",
+    });
+    expect(scrollView.props.showsVerticalScrollIndicator).toBe(true);
+    expect(scrollView.props.nestedScrollEnabled).toBe(true);
+
     act(() => {
       tree.root
         .findByProps({ testID: "store-details-modal-close" })
         .props.onPress();
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: "store-details-modal-backdrop" })
+        .props.onPress();
+    });
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });
