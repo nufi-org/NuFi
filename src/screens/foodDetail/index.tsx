@@ -203,6 +203,15 @@ const FoodDetail = () => {
     ? foodDetails?.main_food_description_ar || foodDetails?.main_food_description
     : foodDetails?.main_food_description || foodDetails?.main_food_description_ar;
 
+  const foodSource = foodDetails?.food_source;
+  const sourceBadgeLabel =
+    foodSource === "foundation"
+      ? t("foods.sources.foundation")
+      : foodSource === "sr_legacy"
+        ? t("foods.sources.srLegacy")
+        : null;
+  const isFoundationSource = foodSource === "foundation";
+
   const macroCards = [
     {
       id: "calories",
@@ -332,6 +341,39 @@ const FoodDetail = () => {
               <Rect x="0" y="0" width="100" height="100" fill="url(#grad)" />
             </Svg>
             <View className="z-10 px-4 pb-4 pt-28 items-center">
+              {sourceBadgeLabel ? (
+                <View
+                  testID="food-source-badge"
+                  className={
+                    isFoundationSource
+                      ? "mb-2 flex-row items-center gap-1 rounded-full bg-sky-100/90 px-2.5 py-0.5 dark:bg-sky-900/70"
+                      : "mb-2 flex-row items-center gap-1 rounded-full bg-gray-200/85 px-2.5 py-0.5 dark:bg-gray-800/85"
+                  }
+                >
+                  <Ionicons
+                    name={isFoundationSource ? "shield-checkmark-outline" : "library-outline"}
+                    size={12}
+                    color={
+                      isFoundationSource
+                        ? isDark
+                          ? "#7DD3FC"
+                          : "#0369A1"
+                        : isDark
+                          ? "#D1D5DB"
+                          : "#4B5563"
+                    }
+                  />
+                  <Text
+                    className={
+                      isFoundationSource
+                        ? "text-[11px] font-semibold text-sky-800 dark:text-sky-200"
+                        : "text-[11px] font-medium text-gray-700 dark:text-gray-300"
+                    }
+                  >
+                    {sourceBadgeLabel}
+                  </Text>
+                </View>
+              ) : null}
               <Text
                 numberOfLines={2}
                 className="text-center text-2xl font-bold text-black dark:text-white"
@@ -372,11 +414,48 @@ const FoodDetail = () => {
                   color="#059669"
                 />
               </View>
-              {categoryTitle ? (
-                <View className="mb-2.5 rounded-full bg-emerald-100 px-3 py-1 dark:bg-emerald-900/80">
-                  <Text className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">
-                    {categoryTitle}
-                  </Text>
+              {categoryTitle || sourceBadgeLabel ? (
+                <View className="mb-2.5 flex-row flex-wrap items-center justify-center gap-1.5">
+                  {categoryTitle ? (
+                    <View className="rounded-full bg-emerald-100 px-3 py-1 dark:bg-emerald-900/80">
+                      <Text className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+                        {categoryTitle}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {sourceBadgeLabel ? (
+                    <View
+                      testID="food-source-badge"
+                      className={
+                        isFoundationSource
+                          ? "flex-row items-center gap-1 rounded-full bg-sky-100 px-2.5 py-1 dark:bg-sky-900/60"
+                          : "flex-row items-center gap-1 rounded-full bg-gray-200/80 px-2.5 py-1 dark:bg-gray-800"
+                      }
+                    >
+                      <Ionicons
+                        name={isFoundationSource ? "shield-checkmark-outline" : "library-outline"}
+                        size={12}
+                        color={
+                          isFoundationSource
+                            ? isDark
+                              ? "#7DD3FC"
+                              : "#0369A1"
+                            : isDark
+                              ? "#D1D5DB"
+                              : "#4B5563"
+                        }
+                      />
+                      <Text
+                        className={
+                          isFoundationSource
+                            ? "text-xs font-semibold text-sky-800 dark:text-sky-200"
+                            : "text-xs font-medium text-gray-700 dark:text-gray-300"
+                        }
+                      >
+                        {sourceBadgeLabel}
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
               ) : null}
               <Text

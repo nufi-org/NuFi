@@ -112,7 +112,7 @@ describe("Food Search Engine & USDA Dataset", () => {
     expect(resTypoEn.data[0].id).toBe("usda-171075");
   });
 
-  test("searchAllFoods queries full 7,793 USDA dataset offline with pagination", async () => {
+  test("searchAllFoods queries full merged USDA dataset offline with pagination", async () => {
     const result = await searchAllFoods({
       searchTerm: "eggplant",
       page: 1,
@@ -122,6 +122,7 @@ describe("Food Search Engine & USDA Dataset", () => {
     expect(result.data.length).toBeGreaterThan(0);
     expect(result.data[0].name_en.toLowerCase()).toContain("eggplant");
     expect(result.data[0].name_ar.length).toBeGreaterThan(0);
+    expect(result.data[0].source).toBe("foundation");
 
     // Pagination test
     const page2 = await searchAllFoods({
@@ -134,20 +135,69 @@ describe("Food Search Engine & USDA Dataset", () => {
     expect(page2.total).toBeGreaterThan(5);
   });
 
-  test("getUsdaFoodDetails resolves all micro and macro nutrients without loss", async () => {
+  test("queryFoodSearchIndex gives subtle priority to Foundation items on exact raw-food queries", () => {
+    const index = buildFoodSearchIndex([
+      {
+        id: "usda-sr",
+        categoryId: 11,
+        name_en: "Kale, raw",
+        name_ar: "كيل، نيء",
+        aliases: [],
+        energy: 49,
+        protein: 4.3,
+        carbohydrate: 8.8,
+        fat: 0.9,
+        source: "sr_legacy",
+      },
+      {
+        id: "usda-ff",
+        categoryId: 11,
+        name_en: "Kale, raw",
+        name_ar: "كيل، نيء",
+        aliases: [],
+        energy: 43,
+        protein: 2.9,
+        carbohydrate: 4.4,
+        fat: 1.5,
+        source: "foundation",
+      },
+    ]);
+
+    const res = queryFoodSearchIndex(index, "kale, raw");
+    expect(res.data[0].id).toBe("usda-ff");
+  });
+
+  test("getUsdaFoodDetails resolves Foundation exact-match replacement with SR Legacy fallback", async () => {
     const details = await getUsdaFoodDetails("usda-169228");
     expect(details).not.toBeNull();
     expect(details?.id).toBe("usda-169228");
-    expect(details?.energy).toBe(25);
+    expect(details?.food_source).toBe("foundation");
+    // Updated from Foundation Atwater General Energy (2047)
+    expect(details?.energy).toBe(26.1);
     expect(details?.name_ar).toContain("باذنجان");
     expect(Array.isArray(details?.additionalNutrients)).toBe(true);
-    expect(details!.additionalNutrients!.length).toBeGreaterThan(20);
+    expect(details!.additionalNutrients!.length).toBeGreaterThan(25);
+    // Retains SR Legacy micronutrient fallback (e.g. Vitamin B-6 1175)
+    expect(details!.additionalNutrients!.some((n) => n.id === 1175 && n.amount > 0)).toBe(true);
 
-    // Check portion sizes are preserved and localized
-    expect(details!.measurements.length).toBeGreaterThanOrEqual(2);
+    // Check portion sizes are deduplicated, preserved, and localized
+    expect(details!.measurements.length).toBeGreaterThanOrEqual(3);
     const serving = details!.measurements[0];
     expect(serving.unit).toBeGreaterThan(0);
     expect(serving.description.length).toBeGreaterThan(0);
+  });
+
+  test("getUsdaFoodDetails resolves newly added Foundation Foods and SR Legacy-only foods", async () => {
+    const grapeTomato = await getUsdaFoodDetails("usda-321360");
+    expect(grapeTomato).not.toBeNull();
+    expect(grapeTomato?.food_source).toBe("foundation");
+    expect(grapeTomato?.energy).toBeGreaterThan(0);
+    expect(grapeTomato?.name_ar?.length).toBeGreaterThan(0);
+    expect(grapeTomato!.additionalNutrients!.length).toBeGreaterThan(15);
+
+    const srApple = await getUsdaFoodDetails("usda-171688");
+    expect(srApple).not.toBeNull();
+    expect(srApple?.food_source).toBe("sr_legacy");
   });
 
   test("localization helpers format food names and categories correctly", () => {

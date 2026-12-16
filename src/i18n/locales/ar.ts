@@ -222,6 +222,10 @@ const ar = {
     proteinPrefix: "البروتين: ",
     carbsPrefix: "الكربوهيدرات: ",
     fatPrefix: "الدهون: ",
+    sources: {
+      foundation: "بيانات Foundation",
+      srLegacy: "بيانات SR Legacy",
+    },
     nutrients: {
       calories: "السعرات",
       protein: "البروتين",

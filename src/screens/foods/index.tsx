@@ -117,7 +117,6 @@ const FoodsScreen = () => {
           data={displayedResults}
           keyExtractor={(food) => food.id}
           renderItem={({ item }) => <FoodListItem food={item} />}
-          estimatedItemSize={80}
           onEndReachedThreshold={1.5}
           onEndReached={handleEndReached}
           ListEmptyComponent={() => (

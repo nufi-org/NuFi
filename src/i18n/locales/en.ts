@@ -220,6 +220,10 @@ const en = {
     proteinPrefix: "Protein: ",
     carbsPrefix: "Carbs: ",
     fatPrefix: "Fat: ",
+    sources: {
+      foundation: "Foundation",
+      srLegacy: "SR Legacy",
+    },
     nutrients: {
       calories: "Calories",
       protein: "Protein",

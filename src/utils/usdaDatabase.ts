@@ -52,6 +52,7 @@ type PackedSearchRow = [
   protein: number,
   carbohydrate: number,
   fat: number,
+  source?: "foundation" | "sr_legacy",
 ];
 
 type PackedPortion = [
@@ -71,6 +72,7 @@ type PackedChunkRecord = [
   aliases: string[],
   nutrients: [number, number][],
   portions: PackedPortion[],
+  source?: "foundation" | "sr_legacy",
 ];
 
 export type UsdaAssetKey =
@@ -82,7 +84,8 @@ export type UsdaAssetKey =
   | "usda_chunk_4.bin"
   | "usda_chunk_5.bin"
   | "usda_chunk_6.bin"
-  | "usda_chunk_7.bin";
+  | "usda_chunk_7.bin"
+  | "usda_chunk_8.bin";
 
 function getAssetModule(key: UsdaAssetKey): any {
   switch (key) {
@@ -104,6 +107,8 @@ function getAssetModule(key: UsdaAssetKey): any {
       return require("@/src/assets/data/usda_chunk_6.bin");
     case "usda_chunk_7.bin":
       return require("@/src/assets/data/usda_chunk_7.bin");
+    case "usda_chunk_8.bin":
+      return require("@/src/assets/data/usda_chunk_8.bin");
   }
 }
 
@@ -275,6 +280,7 @@ export async function loadUsdaSearchIndex(): Promise<FoodSearchIndex> {
           protein,
           carbohydrate,
           fat,
+          source,
         ] = rows[i];
         usdaInputs[i] = {
           id: `usda-${fdcId}`,
@@ -289,6 +295,7 @@ export async function loadUsdaSearchIndex(): Promise<FoodSearchIndex> {
           fat,
           image: "",
           priority: 0,
+          source: source === "foundation" ? "foundation" : "sr_legacy",
         };
       }
 
@@ -384,8 +391,18 @@ export async function getUsdaFoodDetails(
   const record = chunk[String(fdcId)];
   if (!record) return null;
 
-  const [ndbNumber, categoryId, nameEn, nameAr, aliases, nutrientPairs, rawPortions] =
-    record;
+  const [
+    ndbNumber,
+    categoryId,
+    nameEn,
+    nameAr,
+    aliases,
+    nutrientPairs,
+    rawPortions,
+    rawSource,
+  ] = record;
+  const foodSource: "foundation" | "sr_legacy" =
+    rawSource === "foundation" ? "foundation" : "sr_legacy";
 
   const nutrientCatalog = getUsdaNutrientsMap();
   const nutrientValues = new Map<number, number>();
@@ -455,7 +472,7 @@ export async function getUsdaFoodDetails(
     protein: getVal(1003),
     fat: getVal(1004),
     total_fat: getVal(1004),
-    energy: getVal(1008, 1),
+    energy: getVal(1008, 1) || getVal(2047, 1) || getVal(2048, 1),
     carbohydrate: getVal(1005),
     sugars_total: getVal(2000),
     fiber_total: getVal(1079),
@@ -476,14 +493,17 @@ export async function getUsdaFoodDetails(
     vitamin_b_12: getVal(1178),
     vitamin_c: getVal(1162),
     vitamin_d: vitaminD,
-    vitamin_e: getVal(1109),
+    vitamin_e: getVal(1109) || getVal(2068),
     vitamin_k: getVal(1185),
     category_id: categoryId,
-    category_description: catMeta?.en ?? "USDA SR Legacy",
+    category_description:
+      catMeta?.en ??
+      (foodSource === "foundation" ? "USDA Foundation" : "USDA SR Legacy"),
     category_ar: catMeta?.ar ?? "أطعمة قياسية",
     main_food_description: `Nutrition values per 100 g (USDA #${ndbNumber || fdcId}).`,
     main_food_description_ar: `القيم الغذائية لكل 100 غرام (رمز USDA: ${ndbNumber || fdcId}).`,
     food_code: Number(ndbNumber) || fdcId,
+    food_source: foodSource,
     wweia_category_number: categoryId,
     image: "",
     highResImage: "",

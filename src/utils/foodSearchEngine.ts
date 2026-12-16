@@ -11,6 +11,7 @@ export interface SearchableFoodInput {
   fat: number;
   image?: string;
   priority?: number;
+  source?: "foundation" | "sr_legacy";
 }
 
 export interface SearchFoodResult extends SearchableFoodInput {
@@ -444,6 +445,23 @@ export function queryFoodSearchIndex(
 
     // Gentle conciseness preference so plain "Eggplant, raw" precedes complex derivatives
     finalScore -= entry.nameLengthPenalty;
+
+    // Subtle priority for USDA Foundation Foods on exact / raw-food queries
+    if (entry.raw.source === "foundation") {
+      const isExactOrPrefix =
+        entry.normEn === normQuery ||
+        entry.normAr === normQuery ||
+        entry.normEn.startsWith(normQuery) ||
+        entry.normAr.startsWith(normQuery);
+      const isRawFood = entry.allTokens.has("raw") || entry.allTokens.has("نيء");
+      if (isExactOrPrefix && isRawFood) {
+        finalScore += 20;
+      } else if (isExactOrPrefix || isRawFood) {
+        finalScore += 10;
+      } else {
+        finalScore += 4;
+      }
+    }
 
     scored.push({ entry, score: finalScore });
   }
