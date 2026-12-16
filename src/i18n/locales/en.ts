@@ -223,6 +223,7 @@ const en = {
     sources: {
       foundation: "Foundation",
       srLegacy: "SR Legacy",
+      fndds: "FNDDS",
     },
     nutrients: {
       calories: "Calories",

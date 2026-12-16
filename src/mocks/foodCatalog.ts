@@ -20,7 +20,7 @@ export type LocalFoodDetails = {
   fiber_total: number;
   foodName: string;
   food_code: number;
-  food_source?: "foundation" | "sr_legacy";
+  food_source?: "foundation" | "sr_legacy" | "fndds";
   highResImage: string;
   imageName: string;
   iron: number;

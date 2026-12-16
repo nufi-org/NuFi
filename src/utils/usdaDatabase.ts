@@ -52,7 +52,7 @@ type PackedSearchRow = [
   protein: number,
   carbohydrate: number,
   fat: number,
-  source?: "foundation" | "sr_legacy",
+  source?: "foundation" | "sr_legacy" | "fndds",
 ];
 
 type PackedPortion = [
@@ -72,7 +72,7 @@ type PackedChunkRecord = [
   aliases: string[],
   nutrients: [number, number][],
   portions: PackedPortion[],
-  source?: "foundation" | "sr_legacy",
+  source?: "foundation" | "sr_legacy" | "fndds",
 ];
 
 export type UsdaAssetKey =
@@ -85,7 +85,12 @@ export type UsdaAssetKey =
   | "usda_chunk_5.bin"
   | "usda_chunk_6.bin"
   | "usda_chunk_7.bin"
-  | "usda_chunk_8.bin";
+  | "usda_chunk_8.bin"
+  | "usda_chunk_9.bin"
+  | "usda_chunk_10.bin"
+  | "usda_chunk_11.bin"
+  | "usda_chunk_12.bin"
+  | "usda_chunk_13.bin";
 
 function getAssetModule(key: UsdaAssetKey): any {
   switch (key) {
@@ -109,6 +114,16 @@ function getAssetModule(key: UsdaAssetKey): any {
       return require("@/src/assets/data/usda_chunk_7.bin");
     case "usda_chunk_8.bin":
       return require("@/src/assets/data/usda_chunk_8.bin");
+    case "usda_chunk_9.bin":
+      return require("@/src/assets/data/usda_chunk_9.bin");
+    case "usda_chunk_10.bin":
+      return require("@/src/assets/data/usda_chunk_10.bin");
+    case "usda_chunk_11.bin":
+      return require("@/src/assets/data/usda_chunk_11.bin");
+    case "usda_chunk_12.bin":
+      return require("@/src/assets/data/usda_chunk_12.bin");
+    case "usda_chunk_13.bin":
+      return require("@/src/assets/data/usda_chunk_13.bin");
   }
 }
 
@@ -295,7 +310,10 @@ export async function loadUsdaSearchIndex(): Promise<FoodSearchIndex> {
           fat,
           image: "",
           priority: 0,
-          source: source === "foundation" ? "foundation" : "sr_legacy",
+          source:
+            source === "foundation" || source === "fndds"
+              ? source
+              : "sr_legacy",
         };
       }
 
@@ -330,15 +348,17 @@ export async function searchAllFoods({
   });
 }
 
-function findChunkIndexForFdc(fdcId: number): number {
+function findCandidateChunkIndicesForFdc(fdcId: number): number[] {
   const ranges = usdaMetadata.chunkRanges as [number, number][];
-  for (let i = 0; i < ranges.length; i++) {
+  const matches: number[] = [];
+  // Iterate newest/narrower chunks (e.g. FNDDS 9..13) before wider Foundation span (chunk 8)
+  for (let i = ranges.length - 1; i >= 0; i--) {
     const [minId, maxId] = ranges[i];
     if (fdcId >= minId && fdcId <= maxId) {
-      return i;
+      matches.push(i);
     }
   }
-  return -1;
+  return matches;
 }
 
 async function loadChunk(chunkIdx: number): Promise<Record<string, PackedChunkRecord>> {
@@ -384,11 +404,17 @@ export async function getUsdaFoodDetails(
   const fdcId = parseUsdaFoodId(foodId);
   if (fdcId === null) return null;
 
-  const chunkIdx = findChunkIndexForFdc(fdcId);
-  if (chunkIdx < 0) return null;
+  const candidateChunks = findCandidateChunkIndicesForFdc(fdcId);
+  if (candidateChunks.length === 0) return null;
 
-  const chunk = await loadChunk(chunkIdx);
-  const record = chunk[String(fdcId)];
+  let record: PackedChunkRecord | undefined;
+  for (const chunkIdx of candidateChunks) {
+    const chunk = await loadChunk(chunkIdx);
+    if (chunk[String(fdcId)]) {
+      record = chunk[String(fdcId)];
+      break;
+    }
+  }
   if (!record) return null;
 
   const [
@@ -401,8 +427,10 @@ export async function getUsdaFoodDetails(
     rawPortions,
     rawSource,
   ] = record;
-  const foodSource: "foundation" | "sr_legacy" =
-    rawSource === "foundation" ? "foundation" : "sr_legacy";
+  const foodSource: "foundation" | "sr_legacy" | "fndds" =
+    rawSource === "foundation" || rawSource === "fndds"
+      ? rawSource
+      : "sr_legacy";
 
   const nutrientCatalog = getUsdaNutrientsMap();
   const nutrientValues = new Map<number, number>();
@@ -498,7 +526,11 @@ export async function getUsdaFoodDetails(
     category_id: categoryId,
     category_description:
       catMeta?.en ??
-      (foodSource === "foundation" ? "USDA Foundation" : "USDA SR Legacy"),
+      (foodSource === "foundation"
+        ? "USDA Foundation"
+        : foodSource === "fndds"
+          ? "USDA FNDDS"
+          : "USDA SR Legacy"),
     category_ar: catMeta?.ar ?? "أطعمة قياسية",
     main_food_description: `Nutrition values per 100 g (USDA #${ndbNumber || fdcId}).`,
     main_food_description_ar: `القيم الغذائية لكل 100 غرام (رمز USDA: ${ndbNumber || fdcId}).`,

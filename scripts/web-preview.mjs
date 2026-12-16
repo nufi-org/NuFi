@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -28,25 +27,6 @@ const MIME_TYPES = {
   ".webp": "image/webp",
   ".woff": "font/woff",
   ".woff2": "font/woff2",
-};
-
-let isBuilding = false;
-
-const ensureWebBundleBuiltAsync = () => {
-  const indexFile = path.join(DIST_DIR, "index.html");
-  if (fs.existsSync(indexFile) || isBuilding) return;
-  isBuilding = true;
-  console.log("Expo web bundle not found in dist/. Building in background...");
-  const child = spawn("npx", ["expo", "export", "--platform", "web"], {
-    cwd: ROOT_DIR,
-    stdio: "inherit",
-  });
-  child.on("exit", (code) => {
-    isBuilding = false;
-    if (code !== 0) {
-      console.error(`Expo web export exited with code ${code}`);
-    }
-  });
 };
 
 const resolveDistFile = (pathname) => {
@@ -87,21 +67,18 @@ const resolveDistFile = (pathname) => {
   return null;
 };
 
-ensureWebBundleBuiltAsync();
-
 const server = http.createServer((req, res) => {
   const reqUrl = new URL(req.url || "/", `http://${HOST}:${PORT}`);
   const filePath = resolveDistFile(reqUrl.pathname);
 
   if (!filePath) {
     if (!fs.existsSync(path.join(DIST_DIR, "index.html"))) {
-      ensureWebBundleBuiltAsync();
-      res.writeHead(200, {
+      res.writeHead(503, {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-cache",
       });
       res.end(
-        '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="2"><title>NuFi</title></head><body style="font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">Building NuFi web preview...</body></html>',
+        '<!doctype html><html><head><meta charset="utf-8"><title>NuFi</title></head><body style="font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">NuFi web bundle is not built yet. Run npm run build directly.</body></html>',
       );
       return;
     }

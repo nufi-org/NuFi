@@ -207,10 +207,13 @@ const FoodDetail = () => {
   const sourceBadgeLabel =
     foodSource === "foundation"
       ? t("foods.sources.foundation")
-      : foodSource === "sr_legacy"
-        ? t("foods.sources.srLegacy")
-        : null;
+      : foodSource === "fndds"
+        ? t("foods.sources.fndds")
+        : foodSource === "sr_legacy"
+          ? t("foods.sources.srLegacy")
+          : null;
   const isFoundationSource = foodSource === "foundation";
+  const isFnddsSource = foodSource === "fndds";
 
   const macroCards = [
     {
@@ -347,27 +350,41 @@ const FoodDetail = () => {
                   className={
                     isFoundationSource
                       ? "mb-2 flex-row items-center gap-1 rounded-full bg-sky-100/90 px-2.5 py-0.5 dark:bg-sky-900/70"
-                      : "mb-2 flex-row items-center gap-1 rounded-full bg-gray-200/85 px-2.5 py-0.5 dark:bg-gray-800/85"
+                      : isFnddsSource
+                        ? "mb-2 flex-row items-center gap-1 rounded-full bg-amber-100/90 px-2.5 py-0.5 dark:bg-amber-900/70"
+                        : "mb-2 flex-row items-center gap-1 rounded-full bg-gray-200/85 px-2.5 py-0.5 dark:bg-gray-800/85"
                   }
                 >
                   <Ionicons
-                    name={isFoundationSource ? "shield-checkmark-outline" : "library-outline"}
+                    name={
+                      isFoundationSource
+                        ? "shield-checkmark-outline"
+                        : isFnddsSource
+                          ? "restaurant-outline"
+                          : "library-outline"
+                    }
                     size={12}
                     color={
                       isFoundationSource
                         ? isDark
                           ? "#7DD3FC"
                           : "#0369A1"
-                        : isDark
-                          ? "#D1D5DB"
-                          : "#4B5563"
+                        : isFnddsSource
+                          ? isDark
+                            ? "#FCD34D"
+                            : "#B45309"
+                          : isDark
+                            ? "#D1D5DB"
+                            : "#4B5563"
                     }
                   />
                   <Text
                     className={
                       isFoundationSource
                         ? "text-[11px] font-semibold text-sky-800 dark:text-sky-200"
-                        : "text-[11px] font-medium text-gray-700 dark:text-gray-300"
+                        : isFnddsSource
+                          ? "text-[11px] font-semibold text-amber-800 dark:text-amber-200"
+                          : "text-[11px] font-medium text-gray-700 dark:text-gray-300"
                     }
                   >
                     {sourceBadgeLabel}
@@ -429,27 +446,41 @@ const FoodDetail = () => {
                       className={
                         isFoundationSource
                           ? "flex-row items-center gap-1 rounded-full bg-sky-100 px-2.5 py-1 dark:bg-sky-900/60"
-                          : "flex-row items-center gap-1 rounded-full bg-gray-200/80 px-2.5 py-1 dark:bg-gray-800"
+                          : isFnddsSource
+                            ? "flex-row items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 dark:bg-amber-900/60"
+                            : "flex-row items-center gap-1 rounded-full bg-gray-200/80 px-2.5 py-1 dark:bg-gray-800"
                       }
                     >
                       <Ionicons
-                        name={isFoundationSource ? "shield-checkmark-outline" : "library-outline"}
+                        name={
+                          isFoundationSource
+                            ? "shield-checkmark-outline"
+                            : isFnddsSource
+                              ? "restaurant-outline"
+                              : "library-outline"
+                        }
                         size={12}
                         color={
                           isFoundationSource
                             ? isDark
                               ? "#7DD3FC"
                               : "#0369A1"
-                            : isDark
-                              ? "#D1D5DB"
-                              : "#4B5563"
+                            : isFnddsSource
+                              ? isDark
+                                ? "#FCD34D"
+                                : "#B45309"
+                              : isDark
+                                ? "#D1D5DB"
+                                : "#4B5563"
                         }
                       />
                       <Text
                         className={
                           isFoundationSource
                             ? "text-xs font-semibold text-sky-800 dark:text-sky-200"
-                            : "text-xs font-medium text-gray-700 dark:text-gray-300"
+                            : isFnddsSource
+                              ? "text-xs font-semibold text-amber-800 dark:text-amber-200"
+                              : "text-xs font-medium text-gray-700 dark:text-gray-300"
                         }
                       >
                         {sourceBadgeLabel}

@@ -3119,6 +3119,13 @@ const WORD_MAP = {
 
 // Colloquial, dialect, spelling-variant, and bilingual synonyms keyed by normalized English food words/phrases
 export const COLLOQUIAL_ALIAS_RULES = [
+  { match: /\b(?:cheese)?burger(?:s)?\b/i, aliases: ["برجر", "همبرجر", "تشيز برجر", "burger"] },
+  { match: /\bpizza(?:s)?\b/i, aliases: ["بيتزا", "بيتزا مارجريتا", "بيتزا بيبروني", "pizza"] },
+  { match: /\bsandwich(?:es)?\b/i, aliases: ["ساندويتش", "ساندوتش", "شطيرة", "sandwich"] },
+  { match: /\b(?:spaghetti|pasta|macaroni|noodle(?:s)?)\b/i, aliases: ["مكرونة", "معكرونة", "سباغيتي", "باستا", "نودلز", "شعيرية", "pasta"] },
+  { match: /\bsoup(?:s)?\b/i, aliases: ["شوربة", "حساء", "soup"] },
+  { match: /\b(?:taco(?:s)?|burrito(?:s)?|quesadilla(?:s)?)\b/i, aliases: ["تاكو", "بوريتو", "كاساديا", "taco"] },
+  { match: /\bsalad(?:s)?\b/i, aliases: ["سلطة", "سلاطة", "salad"] },
   { match: /\beggplant\b/i, aliases: ["باذنجان", "برنجان", "بتنجان", "اسود", "aubergine", "brinjal"] },
   { match: /\btomato(?:es)?\b/i, aliases: ["طماطم", "بندورة", "قوطة", "طماطة", "مطيشة"] },
   { match: /\bfalafel\b/i, aliases: ["فلافل", "طعمية", "طعميه"] },
@@ -3263,7 +3270,7 @@ export function translateFoodNameToArabic(rawDescription) {
   return deduped.join("، ");
 }
 
-function translateClauseToArabic(clause) {
+export function translateClauseToArabic(clause) {
   let text = clause;
 
   // Preserve fraction specs cleanly in Arabic text (e.g. 1/8", 0", 1%, 2%)

@@ -210,4 +210,119 @@ describe("Food Search Engine & USDA Dataset", () => {
     const cat11En = getUsdaCategoryInfo(11, "en");
     expect(cat11En.name).toBe("Vegetables and Vegetable Products");
   });
+
+  test("deduplication preserves primary Foundation/SR Legacy records and enriches unique FNDDS portions", async () => {
+    // "Cream, heavy" exists in Foundation (fdcId=2346386) and FNDDS — must NOT be duplicated
+    const creamRes = await searchAllFoods({
+      searchTerm: "Cream, heavy",
+      page: 1,
+      pageSize: 10,
+    });
+    const exactCreams = creamRes.data.filter(
+      (item) => item.name_en.toLowerCase() === "cream, heavy",
+    );
+    expect(exactCreams.length).toBe(1);
+    expect(exactCreams[0].source).toBe("foundation");
+
+    const creamDetails = await getUsdaFoodDetails("usda-2346386");
+    expect(creamDetails).not.toBeNull();
+    expect(creamDetails?.food_source).toBe("foundation");
+    // Enriched with FNDDS portions (cup / fl oz) in addition to 15g serving
+    expect(
+      creamDetails!.measurements.some((m) =>
+        m.description.toLowerCase().includes("cup"),
+      ),
+    ).toBe(true);
+
+    // "Eggnog" exists in SR Legacy (fdcId=171258) and FNDDS — must stay sr_legacy
+    const eggnogRes = await searchAllFoods({
+      searchTerm: "Eggnog",
+      page: 1,
+      pageSize: 10,
+    });
+    const exactEggnogs = eggnogRes.data.filter(
+      (item) => item.name_en.toLowerCase() === "eggnog",
+    );
+    expect(exactEggnogs.length).toBe(1);
+    expect(exactEggnogs[0].source).toBe("sr_legacy");
+  });
+
+  test("getUsdaFoodDetails resolves FNDDS composite dishes with finite nutrients, Arabic labels, and >0 micronutrients", async () => {
+    // FNDDS dish: Cheeseburger (McDonalds) (fdcId=2706892)
+    const burger = await getUsdaFoodDetails("usda-2706892");
+    expect(burger).not.toBeNull();
+    expect(burger?.food_source).toBe("fndds");
+    expect(Number.isFinite(burger?.energy)).toBe(true);
+    expect(burger?.energy).toBeGreaterThan(0);
+    expect(Number.isFinite(burger?.protein)).toBe(true);
+    expect(Number.isFinite(burger?.carbohydrate)).toBe(true);
+    expect(Number.isFinite(burger?.fat)).toBe(true);
+    expect(burger?.name_ar?.length).toBeGreaterThan(0);
+    expect(burger?.measurements.length).toBeGreaterThanOrEqual(2);
+    expect(Array.isArray(burger?.additionalNutrients)).toBe(true);
+    expect(burger!.additionalNutrients!.every((n) => n.amount > 0)).toBe(true);
+
+    // Search surfaces FNDDS composite dishes on meal/dish queries (both EN and AR)
+    const dishEn = await searchAllFoods({
+      searchTerm: "cheeseburger mcdonalds",
+      page: 1,
+      pageSize: 10,
+    });
+    expect(dishEn.data.length).toBeGreaterThan(0);
+    expect(dishEn.data.some((d) => d.source === "fndds")).toBe(true);
+
+    const dishAr = await searchAllFoods({
+      searchTerm: "تشيز برجر",
+      page: 1,
+      pageSize: 10,
+    });
+    expect(dishAr.data.length).toBeGreaterThan(0);
+    expect(dishAr.data.some((d) => d.source === "fndds")).toBe(true);
+  });
+
+  test("ranking prefers Foundation > SR Legacy over FNDDS composite dishes on single-ingredient queries", () => {
+    const index = buildFoodSearchIndex([
+      {
+        id: "usda-fndds-dish",
+        categoryId: 22,
+        name_en: "Apple, baked",
+        name_ar: "تفاح، مخبوز",
+        aliases: [],
+        energy: 95,
+        protein: 0.3,
+        carbohydrate: 24,
+        fat: 0.2,
+        source: "fndds",
+      },
+      {
+        id: "usda-sr-raw",
+        categoryId: 9,
+        name_en: "Apples, raw",
+        name_ar: "تفاح، نيء",
+        aliases: [],
+        energy: 52,
+        protein: 0.26,
+        carbohydrate: 13.8,
+        fat: 0.17,
+        source: "sr_legacy",
+      },
+      {
+        id: "usda-ff-raw",
+        categoryId: 9,
+        name_en: "Apples, raw",
+        name_ar: "تفاح، نيء",
+        aliases: [],
+        energy: 52,
+        protein: 0.26,
+        carbohydrate: 13.8,
+        fat: 0.17,
+        source: "foundation",
+      },
+    ]);
+
+    const res = queryFoodSearchIndex(index, "apples");
+    expect(res.data[0].id).toBe("usda-ff-raw");
+    expect(res.data[1].id).toBe("usda-sr-raw");
+    expect(res.data[2].id).toBe("usda-fndds-dish");
+  });
 });

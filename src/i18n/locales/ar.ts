@@ -225,6 +225,7 @@ const ar = {
     sources: {
       foundation: "بيانات Foundation",
       srLegacy: "بيانات SR Legacy",
+      fndds: "بيانات FNDDS",
     },
     nutrients: {
       calories: "السعرات",

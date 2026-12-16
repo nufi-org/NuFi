@@ -11,7 +11,7 @@ export interface SearchableFoodInput {
   fat: number;
   image?: string;
   priority?: number;
-  source?: "foundation" | "sr_legacy";
+  source?: "foundation" | "sr_legacy" | "fndds";
 }
 
 export interface SearchFoodResult extends SearchableFoodInput {
@@ -446,20 +446,38 @@ export function queryFoodSearchIndex(
     // Gentle conciseness preference so plain "Eggplant, raw" precedes complex derivatives
     finalScore -= entry.nameLengthPenalty;
 
-    // Subtle priority for USDA Foundation Foods on exact / raw-food queries
+    // Source & ingredient-vs-dish ranking:
+    // Foundation > SR Legacy on raw/basic or single-ingredient queries,
+    // while FNDDS composite dishes surface naturally on meal/dish queries.
+    const isExactMatch =
+      entry.normEn === normQuery || entry.normAr === normQuery;
+    const isExactOrPrefix =
+      isExactMatch ||
+      entry.normEn.startsWith(normQuery) ||
+      entry.normAr.startsWith(normQuery);
+    const isRawFood = entry.allTokens.has("raw") || entry.allTokens.has("نيء");
+
     if (entry.raw.source === "foundation") {
-      const isExactOrPrefix =
-        entry.normEn === normQuery ||
-        entry.normAr === normQuery ||
-        entry.normEn.startsWith(normQuery) ||
-        entry.normAr.startsWith(normQuery);
-      const isRawFood = entry.allTokens.has("raw") || entry.allTokens.has("نيء");
       if (isExactOrPrefix && isRawFood) {
-        finalScore += 20;
+        finalScore += 24;
       } else if (isExactOrPrefix || isRawFood) {
-        finalScore += 10;
+        finalScore += 14;
       } else {
-        finalScore += 4;
+        finalScore += 6;
+      }
+    } else if (entry.raw.source === "sr_legacy") {
+      if (isExactOrPrefix && isRawFood) {
+        finalScore += 14;
+      } else if (isRawFood || (totalQueryTokens === 1 && isExactOrPrefix)) {
+        finalScore += 8;
+      } else {
+        finalScore += 2;
+      }
+    } else if (entry.raw.source === "fndds") {
+      // On single-ingredient queries where the item isn't an exact match for the query,
+      // nudge composite dishes slightly below plain raw/basic ingredients.
+      if (totalQueryTokens === 1 && !isExactMatch) {
+        finalScore -= 6;
       }
     }
 
