@@ -379,6 +379,11 @@ export interface MicronutrientTarget {
   exertionUpliftNoteKey?: string;
   bioavailabilityNoteKey?: string;
   nonExertionalNoticeKey?: string;
+  targetShiftReasonKey?: string;
+  targetShiftParams?: Record<string, string | number>;
+  isShiftedFromBaseline?: boolean;
+  shiftDelta?: number;
+  shiftPercent?: number;
 }
 
 export interface MicronutrientsResult {
@@ -426,6 +431,11 @@ export interface MicronutrientAnalyzedItem {
   bioavailabilityNoteKey?: string;
   nonExertionalNoticeKey?: string;
   isIodineSparse?: boolean;
+  targetShiftReasonKey?: string;
+  targetShiftParams?: Record<string, string | number>;
+  isShiftedFromBaseline?: boolean;
+  shiftDelta?: number;
+  shiftPercent?: number;
 }
 
 export interface MicronutrientInteractionAlert {
@@ -434,6 +444,14 @@ export interface MicronutrientInteractionAlert {
   titleKey: string;
   bodyKey: string;
   nutrientIds: string[];
+}
+
+export interface ActivityFallbackNotices {
+  hasMissingActivityInputs: boolean;
+  missingSport: boolean;
+  missingIntensity: boolean;
+  missingWork: boolean;
+  tier1StandardMode: boolean;
 }
 
 export interface MicronutrientsAnalysisResult {
@@ -455,6 +473,7 @@ export interface MicronutrientsAnalysisResult {
   todayWaterMl: number;
   completenessScore: number;
   missingInputKeys: string[];
+  activityFallbackNotices?: ActivityFallbackNotices;
   windowDays: number;
   loggedDaysCount: number;
   microLoggedDaysCount: number;

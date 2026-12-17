@@ -1256,6 +1256,35 @@ const en = {
           tier_high: "High Exertion",
           menstrual_phase: "Menstrual Phase Awareness",
         },
+        fallbackNoticeTitle: "Default Activity Fallback Active",
+        fallbackNoticeBody:
+          "Some sport or work intensity details aren't entered yet. Tap here to customize your training and occupation for sharper calibration.",
+        reasons: {
+          baseline: "Standard DRI baseline (no active sport/work shift)",
+          restDay: "Rest day (recovery baseline)",
+          mobilitySession: "Low-impact mobility session (baseline DRI)",
+          nonExertional: "Non-exertional micronutrient (standard DRI)",
+          sportEndurance:
+            "Adjusted for {{sport}} ({{intensity}}): +{{delta}} {{unit}} ({{percent}}) for oxygen transport & sweat",
+          sportResistance:
+            "Adjusted for {{sport}} ({{intensity}}): +{{delta}} {{unit}} ({{percent}}) for muscular repair & turnover",
+          sportExplosive:
+            "Adjusted for {{sport}} ({{intensity}}): +{{delta}} {{unit}} ({{percent}}) for neuromuscular power & energy",
+          sportMixed:
+            "Adjusted for {{sport}} ({{intensity}}): +{{delta}} {{unit}} ({{percent}}) for mixed metabolic demand",
+          plantBioavailability:
+            "Adjusted for plant-based diet: +{{delta}} {{unit}} ({{percent}}) for non-heme absorption",
+          plantAndEnduranceIron:
+            "Adjusted for plant diet & {{sport}}: +{{delta}} {{unit}} ({{percent}}) for iron absorption & endurance",
+          plantAndResistanceZinc:
+            "Adjusted for plant diet & {{sport}}: +{{delta}} {{unit}} ({{percent}}) for phytate buffering & recovery",
+          menstrualShift:
+            "Adjusted for menstrual phase: +{{delta}} {{unit}} ({{percent}}) for iron turnover",
+          heavyWork:
+            "Adjusted for {{work}} labor: +{{delta}} {{unit}} ({{percent}}) for occupational sweat/energy",
+          stackedSportAndWork:
+            "Adjusted for {{sport}} and {{work}} labor: +{{delta}} {{unit}} ({{percent}}) for high combined throughput",
+        },
         completenessTitle: "Data Completeness & Logging Precision",
         completenessScore: "{{score}}% Complete",
         windowSummary:

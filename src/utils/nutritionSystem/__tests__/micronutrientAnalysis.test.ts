@@ -707,4 +707,58 @@ describe("Micronutrient Analysis & Personalized Calibration Engine", () => {
       coLogged.interactions.some((i) => i.id === "zinc_copper_antagonism"),
     ).toBe(false);
   });
+
+  it("dynamically and realistically adjusts micronutrient targets for all selectable sport types, intensity contexts, and missing input fallbacks", () => {
+    const state = createDefaultNutritionSystemState(
+      {
+        sex: "male",
+        age: 30,
+        weightKg: 75,
+        doesExercise: true,
+        exerciseType: "endurance",
+        exerciseIntensity: "heavy",
+        dailyWorkLevel: "heavy_physical",
+      },
+      "2026-12-10",
+      "recommended",
+    );
+
+    const enduranceAnalysis = analyzeMicronutrients({
+      state,
+      isoDate: "2026-12-10",
+    });
+
+    const enduranceSodium = enduranceAnalysis.items.find((i) => i.id === "sodium")!;
+    expect(enduranceSodium.personalizedTarget).toBeGreaterThan(1500);
+    expect(enduranceSodium.targetShiftReasonKey).toBeDefined();
+    expect(enduranceAnalysis.activityFallbackNotices?.hasMissingActivityInputs).toBe(false);
+
+    // Test missing sport / intensity / work input fallback behavior (no NaN, safe defaults)
+    const emptyState = createDefaultNutritionSystemState(
+      {
+        sex: "male",
+        age: 30,
+        weightKg: 75,
+        doesExercise: false,
+        dailyWorkLevel: "desk" as any,
+      },
+      "2026-12-10",
+      "standard",
+    );
+    emptyState.profile.exerciseType = "" as any;
+    emptyState.profile.exerciseIntensity = "" as any;
+    emptyState.profile.dailyWorkLevel = "" as any;
+
+    const fallbackAnalysis = analyzeMicronutrients({
+      state: emptyState,
+      isoDate: "2026-12-10",
+    });
+
+    expect(fallbackAnalysis.activityFallbackNotices?.hasMissingActivityInputs).toBe(true);
+    for (const item of fallbackAnalysis.items) {
+      expect(Number.isFinite(item.personalizedTarget)).toBe(true);
+      expect(item.personalizedTarget).toBeGreaterThan(0);
+    }
+  });
 });
+

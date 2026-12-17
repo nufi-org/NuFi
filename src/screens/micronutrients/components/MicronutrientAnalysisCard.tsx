@@ -253,6 +253,14 @@ const MicronutrientAnalysisCard = memo(function MicronutrientAnalysisCard({
                     unit: unitLabel,
                   })}
             </Text>
+            {item.targetShiftReasonKey ? (
+              <Text
+                testID={`micro-shift-reason-${item.id}`}
+                className="mt-0.5 text-[11px] font-semibold text-teal-800 dark:text-teal-300"
+              >
+                {t(item.targetShiftReasonKey, item.targetShiftParams ?? {})}
+              </Text>
+            ) : null}
           </View>
 
           <View className="items-end gap-0.5">

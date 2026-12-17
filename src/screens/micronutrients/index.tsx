@@ -417,6 +417,25 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
               ))}
             </View>
           ) : null}
+
+          {analysis.activityFallbackNotices?.hasMissingActivityInputs ? (
+            <Pressable
+              testID="micro-activity-fallback-notice"
+              accessibilityRole="button"
+              onPress={handleOpenSettings}
+              className="flex-row items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50/90 p-2.5 active:opacity-80 dark:border-teal-900/50 dark:bg-teal-950/40"
+            >
+              <View className="flex-1 gap-0.5">
+                <Text className="text-xs font-extrabold text-teal-950 dark:text-teal-100">
+                  {t("nutritionSystem.micros.hub.fallbackNoticeTitle")}
+                </Text>
+                <Text className="text-[11px] font-medium leading-4 text-teal-800 dark:text-teal-300">
+                  {t("nutritionSystem.micros.hub.fallbackNoticeBody")}
+                </Text>
+              </View>
+              <Ionicons name="settings-outline" size={16} color="#0F766E" />
+            </Pressable>
+          ) : null}
         </View>
 
         {/* Two-Sided Status Summary Strip */}

@@ -1256,6 +1256,35 @@ const ar = {
           tier_high: "مجهود عالٍ",
           menstrual_phase: "مراعاة مرحلة الدورة الشهرية",
         },
+        fallbackNoticeTitle: "تم استخدام القيم الافتراضية للنشاط",
+        fallbackNoticeBody:
+          "لم يتم إدخال تفاصيل الرياضة أو العمل بعد. اضغط هنا لتخصيص جدولك وتدريباتك لمعايرة دقيقة.",
+        reasons: {
+          baseline: "المتطلبات الأساسية القياسية (بدون تعديل رياضي/مهني)",
+          restDay: "يوم راحة (مرجع الاستشفاء)",
+          mobilitySession: "جلسة مرونة خفيفة (المرجع الأساسي)",
+          nonExertional: "مغذٍ غير مرتبط بالمجهود (المرجع الأساسي)",
+          sportEndurance:
+            "معدّل لـ {{sport}} ({{intensity}}): +{{delta}} {{unit}} ({{percent}}) لنقل الأكسجين والتعرق",
+          sportResistance:
+            "معدّل لـ {{sport}} ({{intensity}}): +{{delta}} {{unit}} ({{percent}}) للاستشفاء العضلي والتجدد",
+          sportExplosive:
+            "معدّل لـ {{sport}} ({{intensity}}): +{{delta}} {{unit}} ({{percent}}) للقوة العصبية والطاقة",
+          sportMixed:
+            "معدّل لـ {{sport}} ({{intensity}}): +{{delta}} {{unit}} ({{percent}}) للمتطلبات الأيضية المختلطة",
+          plantBioavailability:
+            "معدّل للنظام النباتي: +{{delta}} {{unit}} ({{percent}}) لتعويض كفاءة الامتصاص",
+          plantAndEnduranceIron:
+            "معدّل للنظام النباتي و{{sport}}: +{{delta}} {{unit}} ({{percent}}) لامتصاص الحديد والتحمل",
+          plantAndResistanceZinc:
+            "معدّل للنظام النباتي و{{sport}}: +{{delta}} {{unit}} ({{percent}}) لتحييد الفايتات والاستشفاء",
+          menstrualShift:
+            "معدّل لمرحلة الدورة الشهرية: +{{delta}} {{unit}} ({{percent}}) لدورة الحديد",
+          heavyWork:
+            "معدّل للعمل البدني والشاق ({{work}}): +{{delta}} {{unit}} ({{percent}}) لتعرق العمل",
+          stackedSportAndWork:
+            "معدّل لـ {{sport}} والعمل البدني ({{work}}): +{{delta}} {{unit}} ({{percent}}) للمجهود المزدوج",
+        },
         completenessTitle: "اكتمال البيانات ودقة التقييم",
         completenessScore: "الاكتمال {{score}}%",
         windowSummary:

@@ -1,4 +1,5 @@
 import type {
+  ActivityFallbackNotices,
   AdherenceStatus,
   DayExertionTier,
   DayOfWeek,
@@ -82,7 +83,17 @@ export const classifySportType = (
   if (!normalized) return null;
 
   if (
-    /(run|jog|marathon|cycling|cycle|bike|swim|triathlon|endurance|cardio|row|soccer|football|running|ركض|جري|ماراثون|سباح|دراج|كارديو|تحمل|كرة)/.test(
+    normalized === "endurance" ||
+    normalized === "resistance" ||
+    normalized === "explosive" ||
+    normalized === "mixed" ||
+    normalized === "mobility"
+  ) {
+    return normalized as SportMicronutrientProfile;
+  }
+
+  if (
+    /(run|jog|marathon|cycling|cycle|bike|swim|triathlon|endurance|cardio|row|soccer|football|basketball|tennis|padel|squash|volleyball|running|ركض|جري|ماراثون|سباح|دراج|كارديو|تحمل|كرة|سلة|قدم|تنس|بادل|طائرة)/.test(
       normalized,
     )
   ) {
@@ -90,7 +101,7 @@ export const classifySportType = (
   }
 
   if (
-    /(hiit|sprint|box|kickbox|mma|combat|wrestling|crossfit|plyo|explosive|sprint|ملاكم|قتال|مصارع|انفجار|تقطيع)/.test(
+    /(hiit|sprint|box|kickbox|mma|combat|wrestling|crossfit|plyo|explosive|sprint|martial|ملاكم|قتال|مصارع|انفجار|تقطيع|كروس|فنون)/.test(
       normalized,
     )
   ) {
@@ -98,14 +109,18 @@ export const classifySportType = (
   }
 
   if (
-    /(lift|weight|strength|hypertrophy|powerlift|bodybuild|resistance|gym|upper|lower|push|pull|legs|حديد|مقاوم|أوزان|اوزان|كمال|قوة)/.test(
+    /(lift|weight|strength|hypertrophy|powerlift|bodybuild|resistance|gym|calisthenic|upper|lower|push|pull|legs|حديد|مقاوم|أوزان|اوزان|كمال|قوة|أثقال|اثقال|كاليستنكس|جيم)/.test(
       normalized,
     )
   ) {
     return "resistance";
   }
 
-  if (/(yoga|stretch|pilates|mobility|recovery|يوجا|مرون|اطال|إطال)/.test(normalized)) {
+  if (
+    /(yoga|stretch|pilates|mobility|recovery|يوجا|يوغا|مرون|اطال|إطال|استشفاء)/.test(
+      normalized,
+    )
+  ) {
     return "mobility";
   }
 
@@ -131,6 +146,7 @@ interface ResolvedMicronutrientDayContext {
   adherenceStatus: AdherenceStatus;
   sportLabel: string | null;
   sportCategory: SportMicronutrientProfile;
+  workoutIntensity: Tier2ExerciseIntensity;
   exertionTier: DayExertionTier;
   workDemandLevel: string;
   dailySweatMinutes: number;
@@ -138,6 +154,12 @@ interface ResolvedMicronutrientDayContext {
   menstrualPhaseActive: boolean;
   driverKeys: string[];
   hasScheduleSpecifics: boolean;
+  missingInputs: {
+    missingSportType: boolean;
+    missingExerciseIntensity: boolean;
+    missingWorkLevel: boolean;
+    tier1StandardMode: boolean;
+  };
 }
 
 const resolveMicronutrientDayContext = (
@@ -176,53 +198,75 @@ const resolveMicronutrientDayContext = (
       adherenceStatus: "as_planned",
       sportLabel: null,
       sportCategory: "none",
-      exertionTier: sweatMin >= 55 ? "high" : sweatMin >= 35 ? "moderate" : sweatMin > 0 ? "light" : "rest",
+      workoutIntensity: "moderate",
+      exertionTier:
+        sweatMin >= 55 ? "high" : sweatMin >= 35 ? "moderate" : sweatMin > 0 ? "light" : "rest",
       workDemandLevel: profile.standardActivityLevel,
       dailySweatMinutes: sweatMin,
       menstrualPhase: "not_applicable",
       menstrualPhaseActive: false,
       driverKeys,
       hasScheduleSpecifics: false,
+      missingInputs: {
+        missingSportType: true,
+        missingExerciseIntensity: true,
+        missingWorkLevel: true,
+        tier1StandardMode: true,
+      },
     };
   }
 
   if (systemTier === "recommended") {
     const workMin = TIER2_WORK_SWEAT_MINUTES[profile.dailyWorkLevel] ?? 8;
     const sportCategory: SportMicronutrientProfile = profile.doesExercise
-      ? profile.exerciseType
+      ? profile.exerciseType ?? "mixed"
       : "none";
+    const resolvedIntensity: Tier2ExerciseIntensity =
+      profile.exerciseIntensity ?? "moderate";
+
     const rawExerciseMin = profile.doesExercise
-      ? (TIER2_EXERCISE_SWEAT_MINUTES[profile.exerciseIntensity] ?? 35) *
-        (profile.exerciseType === "mobility" ? 0.5 : 1)
+      ? (TIER2_EXERCISE_SWEAT_MINUTES[resolvedIntensity] ?? 35) *
+        (sportCategory === "mobility" ? 0.5 : 1)
       : 0;
 
-    driverKeys.push(`work_${profile.dailyWorkLevel}`);
+    driverKeys.push(`work_${profile.dailyWorkLevel ?? "desk"}`);
     if (profile.doesExercise) {
-      driverKeys.push(`sport_${profile.exerciseType}`);
-      driverKeys.push(`intensity_${profile.exerciseIntensity}`);
+      driverKeys.push(`sport_${sportCategory}`);
+      driverKeys.push(`intensity_${resolvedIntensity}`);
     } else {
       driverKeys.push("no_exercise");
     }
+
+    const missingSport = Boolean(profile.doesExercise && !profile.exerciseType);
+    const missingIntensity = Boolean(profile.doesExercise && !profile.exerciseIntensity);
+    const missingWork = !profile.dailyWorkLevel;
 
     return {
       dayOfWeek,
       hasTrainingDay: profile.doesExercise,
       adherenceStatus: "as_planned",
-      sportLabel: profile.doesExercise ? profile.exerciseType : null,
+      sportLabel: profile.doesExercise ? (profile.exerciseType ?? "mixed") : null,
       sportCategory,
+      workoutIntensity: resolvedIntensity,
       exertionTier: !profile.doesExercise
         ? workMin >= 40
           ? "moderate"
           : "light"
-        : profile.exerciseIntensity === "heavy" || profile.exerciseIntensity === "very_heavy"
+        : resolvedIntensity === "heavy" || resolvedIntensity === "very_heavy"
           ? "high"
           : "moderate",
-      workDemandLevel: profile.dailyWorkLevel,
+      workDemandLevel: profile.dailyWorkLevel ?? "desk",
       dailySweatMinutes: Math.round(workMin + rawExerciseMin),
       menstrualPhase: "not_applicable",
       menstrualPhaseActive: false,
       driverKeys,
       hasScheduleSpecifics: true,
+      missingInputs: {
+        missingSportType: missingSport,
+        missingExerciseIntensity: missingIntensity,
+        missingWorkLevel: missingWork,
+        tier1StandardMode: false,
+      },
     };
   }
 
@@ -243,13 +287,20 @@ const resolveMicronutrientDayContext = (
       adherenceStatus: "as_planned",
       sportLabel: profile.doesExercise ? profile.exerciseType : null,
       sportCategory: fallbackSport,
+      workoutIntensity: profile.exerciseIntensity ?? "moderate",
       exertionTier: "moderate",
-      workDemandLevel: profile.dailyWorkLevel,
+      workDemandLevel: profile.dailyWorkLevel ?? "desk",
       dailySweatMinutes: Math.round(fallbackWorkMin + fallbackExMin),
       menstrualPhase: "not_applicable",
       menstrualPhaseActive: false,
       driverKeys,
       hasScheduleSpecifics: false,
+      missingInputs: {
+        missingSportType: Boolean(profile.doesExercise && !profile.exerciseType),
+        missingExerciseIntensity: Boolean(profile.doesExercise && !profile.exerciseIntensity),
+        missingWorkLevel: !profile.dailyWorkLevel,
+        tier1StandardMode: false,
+      },
     };
   }
 
@@ -308,10 +359,20 @@ const resolveMicronutrientDayContext = (
   }
 
   const sportFromText = classifySportType(entry.sportType);
+  const missingSport = Boolean(tierHasTraining && (!entry.sportType || !entry.sportType.trim()));
   const resolvedSportCategory: SportMicronutrientProfile =
     !tierHasTraining || adherenceStatus === "missed"
       ? "none"
       : sportFromText ?? (profile.doesExercise ? profile.exerciseType : "mixed");
+
+  const resolvedWorkoutIntensity: Tier2ExerciseIntensity =
+    entry.effortMethod === "explosive"
+      ? "very_heavy"
+      : entry.effortMethod === "near_failure" || plannedTier === "high"
+        ? "heavy"
+        : plannedTier === "moderate"
+          ? "moderate"
+          : profile.exerciseIntensity ?? "moderate";
 
   let trainSweatMin = 0;
   if (tierHasTraining && adherenceStatus !== "missed") {
@@ -339,6 +400,7 @@ const resolveMicronutrientDayContext = (
     if (resolvedSportCategory !== "none") {
       driverKeys.push(`sport_${resolvedSportCategory}`);
     }
+    driverKeys.push(`intensity_${resolvedWorkoutIntensity}`);
     driverKeys.push(`tier_${plannedTier}`);
   } else {
     driverKeys.push("rest_day");
@@ -371,8 +433,13 @@ const resolveMicronutrientDayContext = (
     dayOfWeek,
     hasTrainingDay: tierHasTraining && adherenceStatus !== "missed",
     adherenceStatus,
-    sportLabel: entry.sportType?.trim() || (tierHasTraining ? resolvedSportCategory : null),
+    sportLabel:
+      entry.sportType?.trim() ||
+      (tierHasTraining
+        ? (sportFromText ?? (profile.doesExercise ? profile.exerciseType : "mixed"))
+        : null),
     sportCategory: resolvedSportCategory,
+    workoutIntensity: resolvedWorkoutIntensity,
     exertionTier: effectiveExertionTier,
     workDemandLevel: entry.workMovement,
     dailySweatMinutes: Math.round(workSweatMin + effectiveWalkMin + trainSweatMin),
@@ -380,6 +447,12 @@ const resolveMicronutrientDayContext = (
     menstrualPhaseActive,
     driverKeys,
     hasScheduleSpecifics,
+    missingInputs: {
+      missingSportType: missingSport,
+      missingExerciseIntensity: false,
+      missingWorkLevel: !entry.workMovement || entry.workMovement === "sedentary",
+      tier1StandardMode: false,
+    },
   };
 };
 
@@ -588,7 +661,14 @@ export const analyzeMicronutrients = ({
     {
       veganOverride,
       sportProfile: dayContext.sportCategory,
+      sportLabel: dayContext.sportLabel,
+      workoutIntensity: dayContext.workoutIntensity,
+      workIntensity: dayContext.workDemandLevel as any,
+      hasTrainingDay: dayContext.hasTrainingDay,
+      isRestDay: !dayContext.hasTrainingDay,
       menstrualPhaseActive: dayContext.menstrualPhaseActive,
+      dailySweatMinutes: dayContext.dailySweatMinutes,
+      missingInputs: dayContext.missingInputs,
     },
   );
 
@@ -878,6 +958,11 @@ export const analyzeMicronutrients = ({
       bioavailabilityNoteKey: target.bioavailabilityNoteKey,
       nonExertionalNoticeKey: target.nonExertionalNoticeKey,
       isIodineSparse,
+      targetShiftReasonKey: target.targetShiftReasonKey,
+      targetShiftParams: target.targetShiftParams,
+      isShiftedFromBaseline: target.isShiftedFromBaseline,
+      shiftDelta: target.shiftDelta,
+      shiftPercent: target.shiftPercent,
     };
   });
 
@@ -1049,11 +1134,36 @@ export const analyzeMicronutrients = ({
     missingInputKeys.push("age_range_clamped");
   }
 
+  if (dayContext.missingInputs.missingSportType) {
+    missingInputKeys.push("missing_sport_type");
+  }
+  if (dayContext.missingInputs.missingExerciseIntensity) {
+    missingInputKeys.push("missing_exercise_intensity");
+  }
+  if (dayContext.missingInputs.missingWorkLevel) {
+    missingInputKeys.push("missing_work_level");
+  }
+  if (dayContext.missingInputs.tier1StandardMode) {
+    missingInputKeys.push("standard_baseline_mode");
+  }
+
   const completenessScore = Math.min(100, Math.max(0, completeness));
   const requiresMedicalReview =
     countsByStatus.critical_low > 0 ||
     countsByStatus.critical_high > 0 ||
     state.profile.physiologicalStatus === "medical_condition";
+
+  const activityFallbackNotices: ActivityFallbackNotices = {
+    hasMissingActivityInputs:
+      dayContext.missingInputs.missingSportType ||
+      dayContext.missingInputs.missingExerciseIntensity ||
+      dayContext.missingInputs.missingWorkLevel ||
+      dayContext.missingInputs.tier1StandardMode,
+    missingSport: dayContext.missingInputs.missingSportType,
+    missingIntensity: dayContext.missingInputs.missingExerciseIntensity,
+    missingWork: dayContext.missingInputs.missingWorkLevel,
+    tier1StandardMode: dayContext.missingInputs.tier1StandardMode,
+  };
 
   return {
     selectedDate,
@@ -1074,6 +1184,7 @@ export const analyzeMicronutrients = ({
     todayWaterMl,
     completenessScore,
     missingInputKeys,
+    activityFallbackNotices,
     windowDays: 7,
     loggedDaysCount,
     microLoggedDaysCount,
