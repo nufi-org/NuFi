@@ -238,6 +238,15 @@ const en = {
       itemsCount: "{{count}} items",
       allHiddenHint: "All food categories are currently unchecked",
     },
+    preSearch: {
+      contextualTitle: "Meal #{{mealOrder}} Picks · Around Now",
+      contextualSubtitle: "Usually eaten within ±3 hours at this meal",
+      otherHistoryTitle: "Previously Eaten",
+      otherHistorySubtitle: "Other foods from your meal history",
+      popularTitle: "Popular Foods",
+      popularSubtitle: "Common everyday staples to get started",
+      loggedCount: "Logged {{count}}×",
+    },
     nutrients: {
       calories: "Calories",
       protein: "Protein",

@@ -3,6 +3,7 @@ import usdaMetadata from "@/src/assets/data/usda_metadata.json";
 import { FOOD_CATALOG, LocalFoodDetails } from "@/src/mocks/foodCatalog";
 import {
   buildFoodSearchIndex,
+  FoodHabitSignal,
   FoodSearchIndex,
   queryFoodSearchIndex,
   SearchableFoodInput,
@@ -398,6 +399,7 @@ export async function searchAllFoods({
   language,
   categoryId,
   excludedCategoryIds,
+  habitSignals,
 }: {
   searchTerm: string;
   page?: number;
@@ -405,6 +407,7 @@ export async function searchAllFoods({
   language?: string;
   categoryId?: number;
   excludedCategoryIds?: number[];
+  habitSignals?: Map<string, FoodHabitSignal> | Record<string, FoodHabitSignal>;
 }): Promise<SearchPaginatedResponse> {
   const index = await loadUsdaSearchIndex();
   return queryFoodSearchIndex(index, searchTerm, {
@@ -413,6 +416,7 @@ export async function searchAllFoods({
     language,
     categoryId,
     excludedCategoryIds,
+    habitSignals,
   });
 }
 

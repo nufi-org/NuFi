@@ -454,6 +454,234 @@ describe("Food Search Engine & USDA Dataset", () => {
       ).toEqual([]);
     }
   });
+
+  test("multi-word queries require ALL words (AND logic) and match regardless of word order", () => {
+    const index = buildFoodSearchIndex([
+      {
+        id: "only-chicken",
+        categoryId: 5,
+        name_en: "Chicken breast, raw",
+        name_ar: "صدر دجاج نيء",
+        aliases: [],
+        energy: 120,
+        protein: 23,
+        carbohydrate: 0,
+        fat: 2.6,
+      },
+      {
+        id: "only-grilled",
+        categoryId: 15,
+        name_en: "Salmon, grilled",
+        name_ar: "سمك سلمون مشوي",
+        aliases: [],
+        energy: 182,
+        protein: 25,
+        carbohydrate: 0,
+        fat: 8.1,
+      },
+      {
+        id: "any-order-chicken",
+        categoryId: 5,
+        name_en: "Chicken, grilled",
+        name_ar: "دجاج، مشوي",
+        aliases: [],
+        energy: 165,
+        protein: 31,
+        carbohydrate: 0,
+        fat: 3.6,
+      },
+      {
+        id: "same-order-noncontig",
+        categoryId: 5,
+        name_en: "Grilled boneless chicken",
+        name_ar: "مشوي بدون عظم دجاج",
+        aliases: [],
+        energy: 165,
+        protein: 31,
+        carbohydrate: 0,
+        fat: 3.6,
+      },
+      {
+        id: "same-order-exact",
+        categoryId: 5,
+        name_en: "Grilled chicken",
+        name_ar: "مشوي دجاج",
+        aliases: [],
+        energy: 165,
+        protein: 31,
+        carbohydrate: 0,
+        fat: 3.6,
+      },
+    ]);
+
+    const res = queryFoodSearchIndex(index, "grilled chicken");
+    const ids = res.data.map((item) => item.id);
+
+    // Must NOT include single-word partial matches
+    expect(ids).not.toContain("only-chicken");
+    expect(ids).not.toContain("only-grilled");
+
+    // Must include all items matching both words (regardless of order),
+    // with exact/same-order ranked ahead of any-order
+    expect(ids).toEqual([
+      "same-order-exact",
+      "same-order-noncontig",
+      "any-order-chicken",
+    ]);
+  });
+
+  test("handles per-word Arabic normalization (optional 'ال', أ/إ/آ, ة/ه, ى/ي) and multi-word fuzzy typos", () => {
+    const index = buildFoodSearchIndex([
+      {
+        id: "ar-indef",
+        categoryId: 5,
+        name_en: "Chicken, grilled",
+        name_ar: "دجاج مشوي",
+        aliases: [],
+        energy: 165,
+        protein: 31,
+        carbohydrate: 0,
+        fat: 3.6,
+      },
+      {
+        id: "ar-def",
+        categoryId: 9,
+        name_en: "Green apple",
+        name_ar: "التفاح الأخضر",
+        aliases: [],
+        energy: 52,
+        protein: 0.3,
+        carbohydrate: 14,
+        fat: 0.2,
+      },
+      {
+        id: "ar-partial",
+        categoryId: 5,
+        name_en: "Chicken, boiled",
+        name_ar: "دجاج مسلوق",
+        aliases: [],
+        energy: 150,
+        protein: 29,
+        carbohydrate: 0,
+        fat: 3,
+      },
+    ]);
+
+    // Optional "ال" on both words matching indefinite stored Arabic words
+    const resAl = queryFoodSearchIndex(index, "الدجاج المشوى");
+    expect(resAl.data.map((d) => d.id)).toEqual(["ar-indef"]);
+
+    // Indefinite + letter variants matching definite stored Arabic words
+    const resIndef = queryFoodSearchIndex(index, "تفاح اخضر");
+    expect(resIndef.data.map((d) => d.id)).toEqual(["ar-def"]);
+
+    // Multi-word fuzzy typo on both tokens ("grild chiken")
+    const resFuzzy = queryFoodSearchIndex(index, "grild chiken");
+    expect(resFuzzy.data.map((d) => d.id)).toEqual(["ar-indef"]);
+  });
+
+  test("ranks exact/same-order > any-order > fuzzy, and applies contextual frequency boost among comparable matches", () => {
+    const index = buildFoodSearchIndex([
+      {
+        id: "same-order",
+        categoryId: 5,
+        name_en: "Grilled chicken",
+        name_ar: "دجاج مشوي",
+        aliases: [],
+        energy: 165,
+        protein: 31,
+        carbohydrate: 0,
+        fat: 3.6,
+      },
+      {
+        id: "any-order",
+        categoryId: 5,
+        name_en: "Chicken, grilled",
+        name_ar: "مشوي دجاج",
+        aliases: [],
+        energy: 165,
+        protein: 31,
+        carbohydrate: 0,
+        fat: 3.6,
+      },
+      {
+        id: "comparable-a",
+        categoryId: 5,
+        name_en: "Chicken, thigh, cooked",
+        name_ar: "فخذ دجاج مطبوخ",
+        aliases: [],
+        energy: 195,
+        protein: 25,
+        carbohydrate: 0,
+        fat: 10,
+      },
+      {
+        id: "comparable-b",
+        categoryId: 5,
+        name_en: "Chicken, wing, cooked",
+        name_ar: "جناح دجاج مطبوخ",
+        aliases: [],
+        energy: 210,
+        protein: 23,
+        carbohydrate: 0,
+        fat: 13,
+      },
+      {
+        id: "comparable-c",
+        categoryId: 5,
+        name_en: "Chicken, drumstick, cooked",
+        name_ar: "دبوس دجاج مطبوخ",
+        aliases: [],
+        energy: 175,
+        protein: 24,
+        carbohydrate: 0,
+        fat: 8,
+      },
+    ]);
+
+    // 1. Even if "any-order" is eaten frequently in context, "same-order" remains ahead of "any-order"
+    const orderedRes = queryFoodSearchIndex(index, "grilled chicken", {
+      habitSignals: {
+        "any-order": {
+          totalCount: 10,
+          withinTimeWindowCount: 10,
+          sameMealOrderCount: 10,
+          exactContextCount: 10,
+        },
+      },
+    });
+    expect(orderedRes.data.map((d) => d.id)).toEqual([
+      "same-order",
+      "any-order",
+    ]);
+
+    // 2. Among comparable text matches ("Chicken, ... cooked"), contextual frequency boost decides order
+    const comparableRes = queryFoodSearchIndex(index, "chicken cooked", {
+      habitSignals: {
+        "comparable-b": {
+          totalCount: 4,
+          withinTimeWindowCount: 4,
+          sameMealOrderCount: 4,
+          exactContextCount: 4,
+        },
+        "comparable-c": {
+          totalCount: 4,
+          withinTimeWindowCount: 0,
+          sameMealOrderCount: 0,
+          exactContextCount: 0,
+        },
+      },
+    });
+    const comparableIds = comparableRes.data
+      .map((d) => d.id)
+      .filter((id) => id.startsWith("comparable-"));
+    // comparable-b (in ±3h & mealOrder context) > comparable-c (frequent out of context) > comparable-a (never eaten)
+    expect(comparableIds).toEqual([
+      "comparable-b",
+      "comparable-c",
+      "comparable-a",
+    ]);
+  });
 });
 
 function detailsOrUndefined<T>(val: T | null): T | undefined {

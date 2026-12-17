@@ -14,6 +14,15 @@ import {
   localizeFoodDisplayName,
   getUsdaCategoryInfo,
 } from "@/src/utils/usdaDatabase";
+import {
+  buildFoodHabitSignals,
+  computeMealOrderForDay,
+  FOOD_LOG_HISTORY_STORAGE_KEY,
+  type FoodLogHistoryEntry,
+  getEffectiveFoodLogHistory,
+  resolveLogTimestamp,
+  writeFoodLogHistory,
+} from "@/src/utils/foodSearchHistory";
 import { File, UploadType } from "expo-file-system";
 import { Platform } from "react-native";
 
@@ -65,7 +74,9 @@ type StoredMeal = {
   id: string;
   mealTime: MealTime;
   createdAt: string;
+  loggedAt?: string;
   day?: string;
+  mealOrder?: number;
   food: MealFood[];
 };
 
@@ -156,19 +167,23 @@ export const fetchFoodSearch = async ({
   pageSize = 15,
   language,
   excludedCategoryIds,
+  now,
 }: {
   searchTerm: string;
   page: number;
   pageSize?: number;
   language?: string;
   excludedCategoryIds?: number[];
+  now?: Date;
 }): Promise<PageResponse> => {
+  const habitSignals = buildFoodHabitSignals({ now: now ?? new Date() });
   const result = await searchAllFoods({
     searchTerm,
     page,
     pageSize,
     language,
     excludedCategoryIds,
+    habitSignals,
   });
 
   return {
@@ -264,10 +279,14 @@ const buildCustomMealFood = ({
   multiplier,
 }: BuildCustomMealFoodInput) => {
   const template = FOOD_CATALOG[0];
+  const customName = customFood.name ?? "";
   return {
     ...template,
     id,
-    name: customFood.name ?? "",
+    name: customName,
+    name_en: customName,
+    name_ar: customName,
+    foodName: customName,
     protein: customFood.protein ?? 0,
     carbohydrate: customFood.carbohydrate ?? 0,
     fat: customFood.fat ?? 0,
@@ -309,10 +328,12 @@ export const insertMeal = async ({
   mealTime,
   foods,
   date,
+  loggedAt,
 }: {
   mealTime: string;
   foods: FoodToInsert[];
   date: Date;
+  loggedAt?: Date;
 }) => {
   if (!Object.values(MealTime).includes(mealTime as MealTime)) {
     throw new Error(`Invalid meal time: ${mealTime}`);
@@ -324,14 +345,51 @@ export const insertMeal = async ({
   const mealFoods = await buildMealFoods(foods);
   const id = `meal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const meals = readMeals();
+  const mealDay = dateKey(date);
+  const mealOrder = computeMealOrderForDay(meals, mealDay);
+  const effectiveLoggedAt = resolveLogTimestamp(date, loggedAt);
+  const loggedAtIso = effectiveLoggedAt.toISOString();
+
+  const existingHistory =
+    Storage.getItem(FOOD_LOG_HISTORY_STORAGE_KEY) === undefined &&
+    meals.length > 0
+      ? getEffectiveFoodLogHistory(meals)
+      : getEffectiveFoodLogHistory();
+
   meals.push({
     id,
     mealTime: mealTime as MealTime,
     createdAt: date.toISOString(),
-    day: dateKey(date),
+    loggedAt: loggedAtIso,
+    day: mealDay,
+    mealOrder,
     food: mealFoods,
   });
   Storage.setItem("MEALS", JSON.stringify(meals));
+
+  const newHistoryEntries: FoodLogHistoryEntry[] = mealFoods.map((item) => {
+    const typedItem = item as MealFood & Partial<LocalFoodDetails>;
+    const displayName = typedItem.name ?? typedItem.foodName;
+    const nameEn = typedItem.name_en ?? displayName;
+    const nameAr = typedItem.name_ar ?? displayName;
+    return {
+      foodId: typedItem.id,
+      name: displayName,
+      name_en: nameEn,
+      name_ar: nameAr,
+      energy: typedItem.energy,
+      protein: typedItem.protein,
+      carbohydrate: typedItem.carbohydrate,
+      fat: typedItem.fat ?? typedItem.total_fat,
+      image: typedItem.image ?? "",
+      categoryId: typedItem.category_id ?? typedItem.wweia_category_number,
+      timestamp: loggedAtIso,
+      day: mealDay,
+      mealOrder,
+      mealTime,
+    };
+  });
+  writeFoodLogHistory([...existingHistory, ...newHistoryEntries]);
 
   return { status: true, payload: { id } };
 };

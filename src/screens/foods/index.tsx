@@ -17,9 +17,10 @@ import {
 } from "expo-router";
 import LottieView from "lottie-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Text, View, useWindowDimensions } from "react-native";
+import { AppState, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
+import { Ionicons } from "@expo/vector-icons";
 import DynamicAddonRenderer from "@/src/components/DynamicAddonRenderer";
 import CustomizableScreenLayout from "@/src/components/CustomizableScreenLayout";
 import {
@@ -36,12 +37,31 @@ import {
   getAvailableFoodCategories,
   getStaticFoodCategories,
 } from "@/src/utils/usdaDatabase";
+import {
+  getPreSearchFoodGroups,
+  subscribeFoodLogHistory,
+} from "@/src/utils/foodSearchHistory";
 
 const PAGE_SIZE = FOOD_SEARCH_PAGE_SIZE;
 const SEARCH_HEADER_ESTIMATE = 72;
 
+type FoodsListRow =
+  | {
+      type: "section";
+      id: string;
+      title: string;
+      subtitle: string;
+      variant: "contextual" | "history" | "popular";
+    }
+  | {
+      type: "food";
+      id: string;
+      food: Datum;
+      frequency?: number;
+    };
+
 const FoodsScreen = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { height: windowHeight } = useWindowDimensions();
   const { responsiveSize } = useProportionalScale();
   const { resultsFromCamera, customize } = useLocalSearchParams<{
@@ -68,6 +88,8 @@ const FoodsScreen = () => {
     getStaticFoodCategories(),
   );
   const [excludedCategoryIds, setExcludedCategoryIds] = useState<number[]>([]);
+  const [evaluatedNow, setEvaluatedNow] = useState<Date>(() => new Date());
+  const [historyRevision, setHistoryRevision] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -81,6 +103,25 @@ const FoodsScreen = () => {
     );
     return () => {
       active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const unsubscribeHistory = subscribeFoodLogHistory(() => {
+      setEvaluatedNow(new Date());
+      setHistoryRevision((prev) => prev + 1);
+    });
+    const appStateSubscription = AppState.addEventListener(
+      "change",
+      (nextState) => {
+        if (nextState === "active") {
+          setEvaluatedNow(new Date());
+        }
+      },
+    );
+    return () => {
+      unsubscribeHistory();
+      appStateSubscription.remove();
     };
   }, []);
 
@@ -124,6 +165,10 @@ const FoodsScreen = () => {
 
   useFocusEffect(
     useCallback(() => {
+      // Evaluate current local device time whenever opening/returning to Food Search
+      setEvaluatedNow(new Date());
+      setHistoryRevision((prev) => prev + 1);
+
       let active = true;
       void getUnifiedWidgetRegistry("foods").then(
         (loaded) => {
@@ -146,6 +191,11 @@ const FoodsScreen = () => {
     }
   }
 
+  const hasCameraResults = Array.isArray(parsedCameraResults);
+  const isPreSearchMode =
+    !hasCameraResults &&
+    (searchTerm.trim().length === 0 || debouncedSearchTerm.trim().length === 0);
+
   const {
     results,
     isLoading,
@@ -158,14 +208,109 @@ const FoodsScreen = () => {
     pageSize: PAGE_SIZE,
     excludedCategoryIds,
     initialData: parsedCameraResults as any,
+    enabled: !isPreSearchMode,
   });
 
+  const preSearchRows = useMemo<FoodsListRow[]>(() => {
+    if (!isPreSearchMode) {
+      return [];
+    }
+    // Touch historyRevision so memo recomputes immediately after new meal logs
+    void historyRevision;
+    const groups = getPreSearchFoodGroups({
+      now: evaluatedNow,
+      language: i18n.language,
+      excludedCategoryIds,
+    });
+
+    const rows: FoodsListRow[] = [];
+
+    if (groups.mode === "fallback") {
+      if (groups.fallback.length > 0) {
+        rows.push({
+          type: "section",
+          id: "section-popular",
+          title: t("foods.preSearch.popularTitle"),
+          subtitle: t("foods.preSearch.popularSubtitle"),
+          variant: "popular",
+        });
+        for (const food of groups.fallback) {
+          rows.push({
+            type: "food",
+            id: `popular-${food.id}`,
+            food,
+          });
+        }
+      }
+      return rows;
+    }
+
+    if (groups.group1.length > 0) {
+      rows.push({
+        type: "section",
+        id: `section-contextual-${groups.currentMealOrder}`,
+        title: t("foods.preSearch.contextualTitle", {
+          mealOrder: groups.currentMealOrder,
+        }),
+        subtitle: t("foods.preSearch.contextualSubtitle"),
+        variant: "contextual",
+      });
+      for (const item of groups.group1) {
+        rows.push({
+          type: "food",
+          id: `group1-${item.food.id}`,
+          food: item.food,
+          frequency: item.frequency,
+        });
+      }
+    }
+
+    if (groups.group2.length > 0) {
+      rows.push({
+        type: "section",
+        id: "section-other-history",
+        title: t("foods.preSearch.otherHistoryTitle"),
+        subtitle: t("foods.preSearch.otherHistorySubtitle"),
+        variant: "history",
+      });
+      for (const item of groups.group2) {
+        rows.push({
+          type: "food",
+          id: `group2-${item.food.id}`,
+          food: item.food,
+          frequency: item.frequency,
+        });
+      }
+    }
+
+    return rows;
+  }, [
+    evaluatedNow,
+    excludedCategoryIds,
+    historyRevision,
+    i18n.language,
+    isPreSearchMode,
+    t,
+  ]);
+
   // Memoize filtered/sorted results and slice for incremental rendering (15-item pagination)
-  const displayedResults = useMemo(() => {
-    return results.slice(0, displayCount);
-  }, [results, displayCount]);
+  const displayedSearchRows = useMemo<FoodsListRow[]>(() => {
+    if (isPreSearchMode) {
+      return [];
+    }
+    return results.slice(0, displayCount).map((food) => ({
+      type: "food",
+      id: food.id,
+      food,
+    }));
+  }, [displayCount, isPreSearchMode, results]);
+
+  const listData = isPreSearchMode ? preSearchRows : displayedSearchRows;
 
   const handleEndReached = useCallback(() => {
+    if (isPreSearchMode) {
+      return;
+    }
     if (displayCount < results.length) {
       setDisplayCount((prev) => Math.min(prev + PAGE_SIZE, results.length));
     } else if (hasNextPage && !isFetchingNextPage) {
@@ -174,10 +319,11 @@ const FoodsScreen = () => {
     }
   }, [
     displayCount,
-    results.length,
+    fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-    fetchNextPage,
+    isPreSearchMode,
+    results.length,
   ]);
 
   useScrollToTop(flashListRef);
@@ -192,16 +338,52 @@ const FoodsScreen = () => {
         ? containerHeight
         : Math.max(360, Math.round(windowHeight * 0.78));
     return Math.max(260, effectiveContainer - searchBarHeight);
-  }, [containerHeight, isCustomizeMode, responsiveSize, searchBarHeight, windowHeight]);
+  }, [
+    containerHeight,
+    isCustomizeMode,
+    responsiveSize,
+    searchBarHeight,
+    windowHeight,
+  ]);
 
   const allCategoriesHidden =
     categories.length > 0 && excludedCategoryIds.length >= categories.length;
 
-  const keyExtractor = useCallback((food: Datum) => food.id, []);
-  const renderFoodItem = useCallback(
-    ({ item }: { item: Datum }) => <FoodListItem food={item} />,
-    [],
-  );
+  const keyExtractor = useCallback((row: FoodsListRow) => row.id, []);
+  const getItemType = useCallback((row: FoodsListRow) => row.type, []);
+  const renderListRow = useCallback(({ item }: { item: FoodsListRow }) => {
+    if (item.type === "section") {
+      const iconName =
+        item.variant === "contextual"
+          ? "time-outline"
+          : item.variant === "history"
+            ? "restaurant-outline"
+            : "flame-outline";
+      const iconColor =
+        item.variant === "contextual"
+          ? "#10B981"
+          : item.variant === "history"
+            ? "#6B7280"
+            : "#F59E0B";
+
+      return (
+        <View className="px-3 pb-1.5 pt-3">
+          <View className="flex-row items-center gap-2">
+            <Ionicons name={iconName} size={18} color={iconColor} />
+            <Text className="flex-1 text-base font-bold text-gray-900 dark:text-white">
+              {item.title}
+            </Text>
+          </View>
+          <Text className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+            {item.subtitle}
+          </Text>
+        </View>
+      );
+    }
+
+    return <FoodListItem food={item.food} frequency={item.frequency} />;
+  }, []);
+
   const emptyListComponent = useMemo(
     () => (
       <View className="flex-1 items-center justify-center px-6 py-6">
@@ -213,9 +395,9 @@ const FoodsScreen = () => {
           webStyle={{ width: 220, height: 220 }}
         />
         <Text className="text-center text-lg font-semibold text-gray-500 dark:text-gray-400">
-          {isError
+          {!isPreSearchMode && isError
             ? t("foods.fetchError")
-            : isLoading
+            : !isPreSearchMode && isLoading
               ? t("foods.loading")
               : allCategoriesHidden
                 ? t("foods.search.allHiddenHint")
@@ -223,7 +405,7 @@ const FoodsScreen = () => {
         </Text>
       </View>
     ),
-    [allCategoriesHidden, isError, isLoading, t],
+    [allCategoriesHidden, isError, isLoading, isPreSearchMode, t],
   );
 
   const renderWidget = (item: LayoutItem) => {
@@ -257,9 +439,10 @@ const FoodsScreen = () => {
           <FlashList
             ref={flashListRef}
             style={{ flex: 1 }}
-            data={displayedResults}
+            data={listData}
             keyExtractor={keyExtractor}
-            renderItem={renderFoodItem}
+            getItemType={getItemType}
+            renderItem={renderListRow}
             onEndReachedThreshold={0.4}
             onEndReached={handleEndReached}
             ListEmptyComponent={emptyListComponent}

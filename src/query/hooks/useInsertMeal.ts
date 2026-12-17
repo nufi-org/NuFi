@@ -26,6 +26,8 @@ const useInsertMeal = ({
       _queryClient.invalidateQueries({ queryKey: ["meals"] });
       _queryClient.invalidateQueries({ queryKey: ["summary"] });
       _queryClient.invalidateQueries({ queryKey: ["aiRecommendation"] });
+      _queryClient.invalidateQueries({ queryKey: ["food", "preSearch"] });
+      _queryClient.invalidateQueries({ queryKey: ["food", "search"] });
     },
   });
 

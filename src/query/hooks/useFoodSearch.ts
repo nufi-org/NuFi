@@ -28,6 +28,7 @@ export const useFoodSearch = ({
   initialData,
   language: customLanguage,
   excludedCategoryIds,
+  enabled = true,
 }: {
   searchTerm: string;
   initialPage?: number;
@@ -35,6 +36,7 @@ export const useFoodSearch = ({
   initialData?: Datum[];
   language?: string;
   excludedCategoryIds?: number[];
+  enabled?: boolean;
 }) => {
   const { i18n } = useTranslation();
   const language = customLanguage ?? i18n.language;
@@ -62,7 +64,8 @@ export const useFoodSearch = ({
     Error
   >({
     queryKey: ["food", "search", searchTerm, language, pageSize, excludedKey],
-    staleTime: 1000 * 60 * 60, // 1 hour
+    enabled,
+    staleTime: 1000 * 30, // 30 seconds so local time-window & meal-order habit boost stay fresh
     getNextPageParam: (lastPage) => {
       if (typeof lastPage?.hasNextPage === "boolean") {
         return lastPage.hasNextPage ? lastPage.page + 1 : undefined;

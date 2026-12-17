@@ -240,6 +240,15 @@ const ar = {
       itemsCount: "{{count}} عنصر",
       allHiddenHint: "تم إلغاء تحديد جميع أنواع الأطعمة حاليًا",
     },
+    preSearch: {
+      contextualTitle: "مقترحات الوجبة {{mealOrder}} · في هذا الوقت",
+      contextualSubtitle: "أطعمة تتناولها عادةً ضمن ±3 ساعات في هذه الوجبة",
+      otherHistoryTitle: "أطعمة تناولتها سابقاً",
+      otherHistorySubtitle: "أطعمة أخرى من سجل وجباتك",
+      popularTitle: "أطعمة شائعة",
+      popularSubtitle: "خيارات يومية شائعة للبدء",
+      loggedCount: "سُجِّل {{count}}×",
+    },
     nutrients: {
       calories: "السعرات",
       protein: "البروتين",

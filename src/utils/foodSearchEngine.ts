@@ -18,12 +18,21 @@ export interface SearchFoodResult extends SearchableFoodInput {
   score: number;
 }
 
+export interface FoodHabitSignal {
+  totalCount: number;
+  withinTimeWindowCount: number;
+  sameMealOrderCount: number;
+  exactContextCount: number;
+  lastLoggedAtMs?: number;
+}
+
 export interface SearchQueryOptions {
   language?: string;
   page?: number;
   pageSize?: number;
   categoryId?: number;
   excludedCategoryIds?: number[];
+  habitSignals?: Map<string, FoodHabitSignal> | Record<string, FoodHabitSignal>;
 }
 
 export interface SearchPaginatedResponse {
@@ -40,16 +49,30 @@ interface PreparedEntry {
   normEn: string;
   normAr: string;
   normAliases: string[];
+  tokensEn: string[];
+  tokensAr: string[];
+  tokensAliases: string[][];
   allTokens: Set<string>;
   nameLengthPenalty: number;
+}
+
+interface VocabTokenMeta {
+  token: string;
+  folded: string;
+  alStripped: string;
+  isArabic: boolean;
 }
 
 export interface FoodSearchIndex {
   entries: PreparedEntry[];
   tokenList: string[];
+  tokenMeta: VocabTokenMeta[];
   tokenToEntries: Map<string, number[]>;
   foldedToTokens: Map<string, string[]>;
+  alStrippedToTokens: Map<string, string[]>;
 }
+
+const ARABIC_CHAR_RE = /[\u0600-\u06FF]/;
 
 const ARABIC_INDIC_MAP: Record<string, string> = {
   "٠": "0",
@@ -84,6 +107,21 @@ export function normalizeArabicText(input: string): string {
 }
 
 /**
+ * Strips optional Arabic definite article "ال" from tokens of length >= 4
+ * so both definite and indefinite forms match seamlessly.
+ */
+export function stripArabicDefiniteArticle(token: string): string {
+  if (
+    token.length >= 4 &&
+    token.startsWith("ال") &&
+    ARABIC_CHAR_RE.test(token)
+  ) {
+    return token.slice(2);
+  }
+  return token;
+}
+
+/**
  * Bilingual search normalizer across Arabic and English.
  */
 export function normalizeSearchText(input: string): string {
@@ -91,7 +129,7 @@ export function normalizeSearchText(input: string): string {
   const arabicNorm = normalizeArabicText(input);
   return arabicNorm
     .toLowerCase()
-    .replace(/['’`".,;:!?()[\]{}\\/_-]+/g, " ")
+    .replace(/['’`".,;:!?()[\]{}\\/_\-\u060C\u061B\u061F]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -194,7 +232,7 @@ export function buildFoodSearchIndex(
   const tokenToEntries = new Map<string, number[]>();
 
   const addTokenOccurrence = (token: string, entryIdx: number) => {
-    let list = tokenToEntries.get(token);
+    const list = tokenToEntries.get(token);
     if (!list) {
       tokenToEntries.set(token, [entryIdx]);
     } else if (list[list.length - 1] !== entryIdx) {
@@ -216,14 +254,16 @@ export function buildFoodSearchIndex(
     }
 
     const allTokens = new Set<string>();
-    const addTokensFrom = (text: string) => {
-      if (!text) return;
+    const extractFieldTokens = (text: string): string[] => {
+      if (!text) return [];
+      const tokens: string[] = [];
       let start = 0;
       const len = text.length;
       for (let pos = 0; pos <= len; pos++) {
         if (pos === len || text.charCodeAt(pos) === 32) {
           if (pos > start) {
             const tok = text.slice(start, pos);
+            tokens.push(tok);
             if (!allTokens.has(tok)) {
               allTokens.add(tok);
               addTokenOccurrence(tok, i);
@@ -232,12 +272,14 @@ export function buildFoodSearchIndex(
           start = pos + 1;
         }
       }
+      return tokens;
     };
 
-    addTokensFrom(normEn);
-    addTokensFrom(normAr);
+    const tokensEn = extractFieldTokens(normEn);
+    const tokensAr = extractFieldTokens(normAr);
+    const tokensAliases: string[][] = [];
     for (let a = 0; a < normAliases.length; a++) {
-      addTokensFrom(normAliases[a]);
+      tokensAliases.push(extractFieldTokens(normAliases[a]));
     }
 
     entries[i] = {
@@ -246,16 +288,32 @@ export function buildFoodSearchIndex(
       normEn,
       normAr,
       normAliases,
+      tokensEn,
+      tokensAr,
+      tokensAliases,
       allTokens,
       nameLengthPenalty: Math.min(normEn.length, 80) * 0.25,
     };
   }
 
   const tokenList: string[] = [];
+  const tokenMeta: VocabTokenMeta[] = [];
   const foldedToTokens = new Map<string, string[]>();
+  const alStrippedToTokens = new Map<string, string[]>();
+
   for (const token of tokenToEntries.keys()) {
     tokenList.push(token);
-    const folded = foldSimilarLetters(token);
+    const isArabic = ARABIC_CHAR_RE.test(token);
+    const alStripped = isArabic ? stripArabicDefiniteArticle(token) : token;
+    const folded = foldSimilarLetters(alStripped);
+
+    tokenMeta.push({
+      token,
+      folded,
+      alStripped,
+      isArabic,
+    });
+
     if (folded) {
       let bucket = foldedToTokens.get(folded);
       if (!bucket) {
@@ -265,19 +323,173 @@ export function buildFoodSearchIndex(
         bucket.push(token);
       }
     }
+
+    if (isArabic) {
+      let alBucket = alStrippedToTokens.get(alStripped);
+      if (!alBucket) {
+        alBucket = [token];
+        alStrippedToTokens.set(alStripped, alBucket);
+      } else {
+        alBucket.push(token);
+      }
+    }
   }
 
   return {
     entries,
     tokenList,
+    tokenMeta,
     tokenToEntries,
     foldedToTokens,
+    alStrippedToTokens,
   };
 }
 
+type TokenMatchTier = "exact" | "normalized" | "fuzzy";
+
+// Higher numeric rank = higher match quality
+const TIER_RANK: Record<TokenMatchTier, number> = {
+  fuzzy: 1,
+  normalized: 2,
+  exact: 3,
+};
+
+function tokenMatchesFieldToken(
+  fieldTok: string,
+  qTok: string,
+  qStripped: string,
+  mode: TokenMatchTier,
+  qFolded: string,
+  sameScriptArabic: boolean,
+): boolean {
+  if (fieldTok === qTok) return true;
+  if (
+    qTok.length >= 3 &&
+    (fieldTok === `${qTok}s` || `${fieldTok}s` === qTok)
+  ) {
+    return true;
+  }
+  if (mode === "exact") return false;
+
+  const fieldStripped = stripArabicDefiniteArticle(fieldTok);
+  if (fieldStripped === qStripped) return true;
+  if (qTok.length >= 2 && fieldTok.startsWith(qTok)) return true;
+  if (mode === "normalized") return false;
+
+  if (qTok.length >= 3 && fieldTok.includes(qTok)) return true;
+  if (foldSimilarLetters(fieldStripped) === qFolded) return true;
+  if (qStripped.length >= 3) {
+    const fieldArabic = ARABIC_CHAR_RE.test(fieldTok);
+    if (sameScriptArabic === fieldArabic) {
+      const maxDist =
+        qStripped.length <= 3 ? 1 : qStripped.length <= 7 ? 2 : 3;
+      if (damerauLevenshtein(qStripped, fieldStripped, maxDist) <= maxDist) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function doesTokensMatchInOrder(
+  fieldTokens: string[],
+  queryTokens: string[],
+  queryMeta: { qStripped: string; qFolded: string; isArabic: boolean }[],
+  mode: TokenMatchTier,
+): boolean {
+  if (fieldTokens.length < queryTokens.length) return false;
+  let fi = 0;
+  for (let qi = 0; qi < queryTokens.length; qi++) {
+    const qTok = queryTokens[qi];
+    const { qStripped, qFolded, isArabic } = queryMeta[qi];
+    let matched = false;
+    while (fi < fieldTokens.length) {
+      if (
+        tokenMatchesFieldToken(
+          fieldTokens[fi],
+          qTok,
+          qStripped,
+          mode,
+          qFolded,
+          isArabic,
+        )
+      ) {
+        matched = true;
+        fi += 1;
+        break;
+      }
+      fi += 1;
+    }
+    if (!matched) return false;
+  }
+  return true;
+}
+
+function doesFieldContainAllTokens(
+  fieldTokens: string[],
+  queryTokens: string[],
+  queryMeta: { qStripped: string; qFolded: string; isArabic: boolean }[],
+  mode: TokenMatchTier,
+): boolean {
+  if (fieldTokens.length < queryTokens.length) return false;
+  for (let qi = 0; qi < queryTokens.length; qi++) {
+    const qTok = queryTokens[qi];
+    const { qStripped, qFolded, isArabic } = queryMeta[qi];
+    let found = false;
+    for (let fi = 0; fi < fieldTokens.length; fi++) {
+      if (
+        tokenMatchesFieldToken(
+          fieldTokens[fi],
+          qTok,
+          qStripped,
+          mode,
+          qFolded,
+          isArabic,
+        )
+      ) {
+        found = true;
+        break;
+      }
+    }
+    if (!found) return false;
+  }
+  return true;
+}
+
+function computeHabitBoost(
+  foodId: string,
+  habitSignals?: Map<string, FoodHabitSignal> | Record<string, FoodHabitSignal>,
+): number {
+  if (!habitSignals) return 0;
+  const habit =
+    habitSignals instanceof Map
+      ? habitSignals.get(foodId)
+      : habitSignals[foodId];
+  if (!habit || habit.totalCount <= 0) return 0;
+
+  const frequencyScore = Math.min(habit.totalCount * 6, 36);
+  const timeWindowScore =
+    habit.withinTimeWindowCount > 0
+      ? 24 + Math.min(habit.withinTimeWindowCount * 8, 32)
+      : 0;
+  const mealOrderScore =
+    habit.sameMealOrderCount > 0
+      ? 24 + Math.min(habit.sameMealOrderCount * 8, 32)
+      : 0;
+  const dualContextScore =
+    habit.exactContextCount > 0
+      ? 20 + Math.min(habit.exactContextCount * 6, 24)
+      : 0;
+
+  return frequencyScore + timeWindowScore + mealOrderScore + dualContextScore;
+}
+
 /**
- * Searches the indexed catalog with Arabic letter normalization, colloquial alias matching,
- * similar-letter folding, and Damerau-Levenshtein typo tolerance.
+ * Searches the indexed catalog with:
+ * - Multi-word strict AND matching (order-independent)
+ * - Per-word normalization (case, diacritics, أ/إ/آ->ا, ة->ه, ى->ي, optional "ال", plural s)
+ * - Phonetic & Damerau-Levenshtein typo tolerance
+ * - Ranked by exact/same-order > any-order > normalized/fuzzy, boosted by user eating frequency & context
  */
 export function queryFoodSearchIndex(
   index: FoodSearchIndex,
@@ -323,24 +535,48 @@ export function queryFoodSearchIndex(
     };
   }
 
-  const queryTokens = tokenizeNormalized(normQuery);
+  const rawQueryTokens = tokenizeNormalized(normQuery);
+  const queryTokens: string[] = [];
+  const seenQueryTokens = new Set<string>();
+  for (const token of rawQueryTokens) {
+    if (!seenQueryTokens.has(token)) {
+      seenQueryTokens.add(token);
+      queryTokens.push(token);
+    }
+  }
+
+  const totalQueryTokens = queryTokens.length;
   const scoreByEntry = new Map<number, number>();
   const matchedTokenCount = new Map<number, number>();
+  const minTokenTierByEntry = new Map<number, number>();
 
-  const addScore = (entryIdx: number, delta: number, tokenHit = false) => {
-    const prev = scoreByEntry.get(entryIdx) ?? 0;
-    scoreByEntry.set(entryIdx, prev + delta);
-    if (tokenHit) {
-      matchedTokenCount.set(entryIdx, (matchedTokenCount.get(entryIdx) ?? 0) + 1);
-    }
-  };
+  const queryMeta = queryTokens.map((qTok) => {
+    const isArabic = ARABIC_CHAR_RE.test(qTok);
+    const qStripped = isArabic ? stripArabicDefiniteArticle(qTok) : qTok;
+    const qFolded = foldSimilarLetters(qStripped);
+    return { qStripped, qFolded, isArabic };
+  });
 
-  for (const qTok of queryTokens) {
-    const perTokenBest = new Map<number, number>();
-    const markCandidate = (entryIdx: number, weight: number) => {
-      const existing = perTokenBest.get(entryIdx);
-      if (existing === undefined || weight > existing) {
-        perTokenBest.set(entryIdx, weight);
+  for (let qi = 0; qi < totalQueryTokens; qi++) {
+    const qTok = queryTokens[qi];
+    const { qStripped, qFolded, isArabic: sameScriptArabic } = queryMeta[qi];
+
+    const perTokenBestWeight = new Map<number, number>();
+    const perTokenBestTier = new Map<number, number>();
+
+    const markCandidate = (
+      entryIdx: number,
+      weight: number,
+      tier: TokenMatchTier,
+    ) => {
+      const existingWeight = perTokenBestWeight.get(entryIdx);
+      if (existingWeight === undefined || weight > existingWeight) {
+        perTokenBestWeight.set(entryIdx, weight);
+      }
+      const tierNum = TIER_RANK[tier];
+      const existingTier = perTokenBestTier.get(entryIdx);
+      if (existingTier === undefined || tierNum > existingTier) {
+        perTokenBestTier.set(entryIdx, tierNum);
       }
     };
 
@@ -348,84 +584,139 @@ export function queryFoodSearchIndex(
     const exactEntries = index.tokenToEntries.get(qTok);
     if (exactEntries) {
       for (const idx of exactEntries) {
-        markCandidate(idx, 120);
+        markCandidate(idx, 120, "exact");
       }
     }
 
-    // 2. Prefix / substring match across vocabulary tokens
-    if (qTok.length >= 2) {
-      for (const vocabToken of index.tokenList) {
-        if (vocabToken === qTok) continue;
-        if (vocabToken.startsWith(qTok)) {
-          const entries = index.tokenToEntries.get(vocabToken);
-          if (entries) {
-            for (const idx of entries) markCandidate(idx, 80);
-          }
-        } else if (qTok.length >= 3 && vocabToken.includes(qTok)) {
-          const entries = index.tokenToEntries.get(vocabToken);
-          if (entries) {
-            for (const idx of entries) markCandidate(idx, 55);
+    // 1b. Simple English singular/plural match (e.g. "apple" <-> "apples")
+    if (!sameScriptArabic && qTok.length >= 3) {
+      const pluralCandidate = `${qTok}s`;
+      const pluralEntries = index.tokenToEntries.get(pluralCandidate);
+      if (pluralEntries) {
+        for (const idx of pluralEntries) {
+          markCandidate(idx, 115, "exact");
+        }
+      }
+      if (qTok.endsWith("s") && qTok.length >= 4) {
+        const singularEntries = index.tokenToEntries.get(qTok.slice(0, -1));
+        if (singularEntries) {
+          for (const idx of singularEntries) {
+            markCandidate(idx, 115, "exact");
           }
         }
       }
     }
 
-    // 3. Phonetic / similar-letter folded match (e.g. تفاحه vs تفاحة, بتنجان vs باذنجان)
-    const foldedQ = foldSimilarLetters(qTok);
-    const foldedMatches = index.foldedToTokens.get(foldedQ);
-    if (foldedMatches) {
-      for (const vocabToken of foldedMatches) {
-        const entries = index.tokenToEntries.get(vocabToken);
-        if (entries) {
-          for (const idx of entries) markCandidate(idx, 75);
-        }
-      }
-    }
-
-    // 4. Damerau-Levenshtein typo tolerance on vocabulary tokens (handles typos in AR & EN)
-    const maxDist = qTok.length <= 3 ? 1 : qTok.length <= 7 ? 2 : 3;
-    if (qTok.length >= 3) {
-      const sameScriptArabic = /[\u0600-\u06FF]/.test(qTok);
-      for (const vocabToken of index.tokenList) {
-        if (vocabToken === qTok) continue;
-        if (Math.abs(vocabToken.length - qTok.length) > maxDist) continue;
-        // Skip comparing Arabic query token against English vocabulary and vice-versa
-        const vocabIsArabic = /[\u0600-\u06FF]/.test(vocabToken);
-        if (sameScriptArabic !== vocabIsArabic) continue;
-
-        const dist = damerauLevenshtein(qTok, vocabToken, maxDist);
-        if (dist <= maxDist) {
-          const weight = Math.max(15, 65 - dist * 20);
+    // 1c. Optional Arabic "ال" normalized exact match (e.g. "الدجاج" <-> "دجاج")
+    if (sameScriptArabic) {
+      const alMatches = index.alStrippedToTokens.get(qStripped);
+      if (alMatches) {
+        for (const vocabToken of alMatches) {
+          if (vocabToken === qTok) continue;
           const entries = index.tokenToEntries.get(vocabToken);
           if (entries) {
-            for (const idx of entries) markCandidate(idx, weight);
-          }
-        } else if (vocabToken.length >= qTok.length && foldedQ.length >= 3) {
-          const distFolded = damerauLevenshtein(
-            foldedQ,
-            foldSimilarLetters(vocabToken),
-            1,
-          );
-          if (distFolded <= 1) {
-            const entries = index.tokenToEntries.get(vocabToken);
-            if (entries) {
-              for (const idx of entries) markCandidate(idx, 40);
+            for (const idx of entries) {
+              markCandidate(idx, 110, "normalized");
             }
           }
         }
       }
     }
 
-    for (const [entryIdx, weight] of perTokenBest.entries()) {
-      addScore(entryIdx, weight, true);
+    // 2. Prefix / substring match across vocabulary tokens
+    if (qTok.length >= 2) {
+      for (let m = 0; m < index.tokenMeta.length; m++) {
+        const meta = index.tokenMeta[m];
+        const vocabToken = meta.token;
+        if (vocabToken === qTok) continue;
+        if (vocabToken.startsWith(qTok)) {
+          const entries = index.tokenToEntries.get(vocabToken);
+          if (entries) {
+            for (const idx of entries) {
+              markCandidate(idx, 90, "normalized");
+            }
+          }
+        } else if (qTok.length >= 3 && vocabToken.includes(qTok)) {
+          const entries = index.tokenToEntries.get(vocabToken);
+          if (entries) {
+            for (const idx of entries) {
+              markCandidate(idx, 60, "fuzzy");
+            }
+          }
+        }
+      }
+    }
+
+    // 3. Phonetic / similar-letter folded match (e.g. تفاحه vs تفاحة, بتنجان vs باذنجان)
+    const foldedMatches = index.foldedToTokens.get(qFolded);
+    if (foldedMatches) {
+      for (const vocabToken of foldedMatches) {
+        if (vocabToken === qTok) continue;
+        const entries = index.tokenToEntries.get(vocabToken);
+        if (entries) {
+          for (const idx of entries) {
+            markCandidate(idx, 78, "fuzzy");
+          }
+        }
+      }
+    }
+
+    // 4. Damerau-Levenshtein typo tolerance on vocabulary tokens (handles typos in AR & EN)
+    const maxDist = qStripped.length <= 3 ? 1 : qStripped.length <= 7 ? 2 : 3;
+    if (qStripped.length >= 3) {
+      for (let m = 0; m < index.tokenMeta.length; m++) {
+        const meta = index.tokenMeta[m];
+        if (meta.token === qTok) continue;
+        if (sameScriptArabic !== meta.isArabic) continue;
+
+        const targetTok = meta.alStripped;
+        if (Math.abs(targetTok.length - qStripped.length) > maxDist) continue;
+
+        const dist = damerauLevenshtein(qStripped, targetTok, maxDist);
+        if (dist <= maxDist) {
+          const weight = Math.max(15, 70 - dist * 20);
+          const entries = index.tokenToEntries.get(meta.token);
+          if (entries) {
+            for (const idx of entries) {
+              markCandidate(idx, weight, "fuzzy");
+            }
+          }
+        } else if (targetTok.length >= qStripped.length && qFolded.length >= 3) {
+          const distFolded = damerauLevenshtein(qFolded, meta.folded, 1);
+          if (distFolded <= 1) {
+            const entries = index.tokenToEntries.get(meta.token);
+            if (entries) {
+              for (const idx of entries) {
+                markCandidate(idx, 40, "fuzzy");
+              }
+            }
+          }
+        }
+      }
+    }
+
+    for (const [entryIdx, weight] of perTokenBestWeight.entries()) {
+      scoreByEntry.set(entryIdx, (scoreByEntry.get(entryIdx) ?? 0) + weight);
+      matchedTokenCount.set(entryIdx, (matchedTokenCount.get(entryIdx) ?? 0) + 1);
+      const tokenTier = perTokenBestTier.get(entryIdx) ?? TIER_RANK.fuzzy;
+      const prevMinTier = minTokenTierByEntry.get(entryIdx);
+      minTokenTierByEntry.set(
+        entryIdx,
+        prevMinTier === undefined ? tokenTier : Math.min(prevMinTier, tokenTier),
+      );
     }
   }
 
-  // Refine scores using full phrase & primary-name bonuses
+  // Filter & rank surviving candidates
   const scored: { entry: PreparedEntry; score: number }[] = [];
-  const totalQueryTokens = queryTokens.length;
 
   for (const [entryIdx, baseScore] of scoreByEntry.entries()) {
+    const hits = matchedTokenCount.get(entryIdx) ?? 0;
+    // Strict AND matching: multi-word queries require ALL words to match
+    if (hits < totalQueryTokens) {
+      continue;
+    }
+
     const entry = index.entries[entryIdx];
     if (
       (categoryFilter !== undefined &&
@@ -435,13 +726,85 @@ export function queryFoodSearchIndex(
       continue;
     }
 
-    let finalScore = baseScore + (entry.raw.priority ?? 0);
-    const hits = matchedTokenCount.get(entryIdx) ?? 0;
+    const minTier = minTokenTierByEntry.get(entryIdx) ?? TIER_RANK.fuzzy;
 
-    // Bonus for matching all query tokens
-    if (hits === totalQueryTokens && totalQueryTokens > 1) {
-      finalScore += 180;
+    // Evaluate primary match quality tier (same-order vs any-order vs normalized/fuzzy)
+    let tierScore = 0;
+    let sameOrderBonus = 0;
+
+    if (totalQueryTokens === 1) {
+      if (minTier === TIER_RANK.exact) {
+        tierScore = 2000;
+      } else if (minTier === TIER_RANK.normalized) {
+        tierScore = 700;
+      } else {
+        tierScore = 0;
+      }
+    } else {
+      const sameOrderExactPrimary =
+        doesTokensMatchInOrder(entry.tokensEn, queryTokens, queryMeta, "exact") ||
+        doesTokensMatchInOrder(entry.tokensAr, queryTokens, queryMeta, "exact");
+      const sameOrderExactAlias =
+        !sameOrderExactPrimary &&
+        entry.tokensAliases.some((aToks) =>
+          doesTokensMatchInOrder(aToks, queryTokens, queryMeta, "exact"),
+        );
+
+      if (minTier === TIER_RANK.exact && (sameOrderExactPrimary || sameOrderExactAlias)) {
+        tierScore = 2000;
+        sameOrderBonus = sameOrderExactPrimary ? 120 : 40;
+      } else if (minTier === TIER_RANK.exact) {
+        // All query words matched exactly, in any order
+        tierScore = 1400;
+      } else if (minTier === TIER_RANK.normalized) {
+        tierScore = 700;
+        const sameOrderNorm =
+          doesTokensMatchInOrder(
+            entry.tokensEn,
+            queryTokens,
+            queryMeta,
+            "normalized",
+          ) ||
+          doesTokensMatchInOrder(
+            entry.tokensAr,
+            queryTokens,
+            queryMeta,
+            "normalized",
+          );
+        if (sameOrderNorm) {
+          sameOrderBonus = 150;
+        }
+      } else {
+        tierScore = 0;
+        const sameOrderFuzzy =
+          doesTokensMatchInOrder(entry.tokensEn, queryTokens, queryMeta, "fuzzy") ||
+          doesTokensMatchInOrder(entry.tokensAr, queryTokens, queryMeta, "fuzzy");
+        if (sameOrderFuzzy) {
+          sameOrderBonus = 100;
+        }
+      }
+
+      // Intra-tier bonus if all words live together in the same primary field
+      const samePrimaryField =
+        doesFieldContainAllTokens(
+          entry.tokensEn,
+          queryTokens,
+          queryMeta,
+          "fuzzy",
+        ) ||
+        doesFieldContainAllTokens(
+          entry.tokensAr,
+          queryTokens,
+          queryMeta,
+          "fuzzy",
+        );
+      if (samePrimaryField) {
+        sameOrderBonus += 80;
+      }
     }
+
+    let finalScore =
+      tierScore + sameOrderBonus + baseScore + (entry.raw.priority ?? 0);
 
     // Exact / prefix / substring boost on primary AR or EN name (vs aliases/categories)
     if (entry.normEn === normQuery || entry.normAr === normQuery) {
@@ -462,16 +825,16 @@ export function queryFoodSearchIndex(
       finalScore += 120;
     }
 
-    // Prefer primary food head-word (first comma clause)
-    const firstClauseEn = entry.normEn.split(" ")[0] ?? "";
-    const firstClauseAr = entry.normAr.split(" ")[0] ?? "";
+    // Prefer primary food head-word (first word)
+    const firstWordEn = entry.tokensEn[0] ?? "";
+    const firstWordAr = entry.tokensAr[0] ?? "";
     if (
       queryTokens.some(
         (q) =>
-          firstClauseEn === q ||
-          firstClauseAr === q ||
-          firstClauseEn.startsWith(q) ||
-          firstClauseAr.startsWith(q),
+          firstWordEn === q ||
+          firstWordAr === q ||
+          firstWordEn.startsWith(q) ||
+          firstWordAr.startsWith(q),
       )
     ) {
       finalScore += 90;
@@ -508,12 +871,13 @@ export function queryFoodSearchIndex(
         finalScore += 2;
       }
     } else if (entry.raw.source === "fndds") {
-      // On single-ingredient queries where the item isn't an exact match for the query,
-      // nudge composite dishes slightly below plain raw/basic ingredients.
       if (totalQueryTokens === 1 && !isExactMatch) {
         finalScore -= 6;
       }
     }
+
+    // Contextual habit boost (frequency + ±3h local time window + current meal order)
+    finalScore += computeHabitBoost(entry.raw.id, options.habitSignals);
 
     scored.push({ entry, score: finalScore });
   }
