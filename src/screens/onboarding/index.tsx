@@ -2,6 +2,7 @@ import ActivityLevelSlider from "@/src/components/ActivityLevelSlider";
 import Stepper from "@/src/components/Stepper";
 import VerticalWheelPicker from "@/src/components/VerticalWheelPicker";
 import Storage from "@/src/storage";
+import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import {
   type ActivityLevelKey,
   type AgeUnit,
@@ -332,6 +333,17 @@ const Onboarding = () => {
         }),
       ),
     );
+
+    const store = useNutritionSystemStore.getState();
+    store.hydrate();
+    store.updateProfile({
+      weightKg,
+      heightCm,
+      age: ageYears,
+      ...(gender === "male" || gender === "female" ? { sex: gender } : {}),
+      standardActivityLevel: activityOption.key,
+    });
+    store.flushPersistence();
 
     router.replace("/(auth)/(tabs)/(home)");
   };

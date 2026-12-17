@@ -13,6 +13,7 @@ type MealSectionProps = {
       id: string;
       foodName: string;
       energy: number;
+      multiplier?: number;
       lowResImage: string;
       category_description: string;
     }[];

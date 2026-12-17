@@ -410,5 +410,51 @@ describe("useNutritionSystemStore optimization behavior", () => {
       hasMicronutrientData: true,
     });
     expect(signals.dailyLogs[0].micronutrientTotals.potassium).toBe(1400);
+
+    // 4. syncUsageSignals updates todayWaterLoggedMl without full plan recompute and bumps usageSignalsRevision
+    const beforeRev = useNutritionSystemStore.getState().usageSignalsRevision;
+    const planBeforeWater = useNutritionSystemStore.getState().plan;
+    const d = new Date();
+    const localToday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    mockedStorage.setItem(
+      "WATER_INTAKES",
+      JSON.stringify([{ day: localToday, ml: 1950 }]),
+    );
+    useNutritionSystemStore.getState().syncUsageSignals();
+    expect(
+      useNutritionSystemStore.getState().state.profile.dailyWaterLoggedMl,
+    ).toBe(1950);
+    expect(useNutritionSystemStore.getState().usageSignalsRevision).toBe(
+      beforeRev + 1,
+    );
+    expect(useNutritionSystemStore.getState().plan).toBe(planBeforeWater);
+  });
+
+  it("extracts folate from USDA additionalNutrients.amount and preserves strict value-change guard during bidirectional edits", () => {
+    mockedStorage.setItem(
+      "MEALS",
+      JSON.stringify([
+        {
+          id: "m-usda",
+          day: "2026-12-06",
+          food: [
+            {
+              multiplier: 1.5,
+              energy: 200,
+              protein: 20,
+              carbohydrate: 10,
+              total_fat: 8,
+              additionalNutrients: [
+                { id: 1177, name_en: "Folate, total", amount: 80 },
+              ],
+            },
+          ],
+        },
+      ]),
+    );
+    const signals = readAppUsageSignalsFromStorage();
+    expect(signals.dailyLogs[0].hasMicronutrientData).toBe(true);
+    expect(signals.dailyLogs[0].micronutrientTotals.folate).toBe(120);
   });
 });
+

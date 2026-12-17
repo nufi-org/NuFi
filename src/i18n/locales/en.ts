@@ -220,6 +220,12 @@ const en = {
     proteinPrefix: "Protein: ",
     carbsPrefix: "Carbs: ",
     fatPrefix: "Fat: ",
+    per100gShort: "Per 100g",
+    macroShort: {
+      protein: "Protein",
+      carbs: "Carbs",
+      fat: "Fat",
+    },
     sources: {
       foundation: "Foundation",
       srLegacy: "SR Legacy",
@@ -237,6 +243,10 @@ const en = {
       done: "Done",
       itemsCount: "{{count}} items",
       allHiddenHint: "All food categories are currently unchecked",
+      historySectionTitle: "From Your Meals",
+      historySectionSubtitle: "Matched from foods you logged before",
+      catalogSectionTitle: "Food Database",
+      catalogSectionSubtitle: "Standard nutrition values per 100g",
     },
     preSearch: {
       contextualTitle: "Meal #{{mealOrder}} Picks · Around Now",
@@ -1303,6 +1313,19 @@ const en = {
           "Your existing profile inputs are already pre-filled in the next tier.",
         laterCta: "Maybe later",
       },
+    },
+    dashboard: {
+      dailyTargetLabel: "Daily Target",
+      bmrShort: "BMR",
+      tdeeShort: "TDEE",
+      dayAdjustedTag: "Day-Adjusted",
+      manageTargets: "Adjust Plan",
+      fiberLabel: "Fiber",
+      satFatCapLabel: "Sat. Fat",
+      waterProgress: "{{consumed}} / {{target}} mL",
+      adherenceSummary: "{{adherent}} strong adherence days · {{usage}} days active",
+      unlockedInsightsTitle: "Active Precision Insights",
+      openNutritionSystem: "Open Plan",
     },
   },
 };

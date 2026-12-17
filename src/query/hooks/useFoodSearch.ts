@@ -16,6 +16,9 @@ export interface Datum {
   categoryId?: number;
   category?: string;
   category_ar?: string;
+  fromHistory?: boolean;
+  historyTier?: 1 | 2 | 3;
+  historyFrequency?: number;
 }
 export type Food = Datum;
 

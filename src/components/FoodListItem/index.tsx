@@ -1,30 +1,74 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Datum } from "@/src/query/hooks/useFoodSearch";
 import { router } from "expo-router";
-import { Pressable, Text, View, Image as RNImage } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
+import { useColorScheme } from "nativewind";
 import Image from "../Image";
-
-import EnergyIcon from "@/src/assets/icons/energy.png";
-import CarbsIcon from "@/src/assets/icons/carb.png";
-import FatIcon from "@/src/assets/icons/fat.png";
-import ProteinIcon from "@/src/assets/icons/protein.png";
-import { IconColors } from "@/src/constants/Colors";
+import { useProportionalScale } from "@/src/utils/scaling";
 import { getUsdaCategoryInfo } from "@/src/utils/usdaDatabase";
+import {
+  computeMacroCalorieShares,
+  formatCalorieValue,
+  formatMacroValue,
+  MACRO_BAR_COLORS,
+} from "./macroVisuals";
 
 const FoodListItem = React.memo(
   ({ food, frequency }: { food: Datum; frequency?: number }) => {
     const { t, i18n } = useTranslation();
+    const { colorScheme } = useColorScheme();
+    const { responsiveSize } = useProportionalScale();
+
+    const isDark = colorScheme === "dark";
+    const isRTL = i18n.dir() === "rtl";
     const categoryMeta = getUsdaCategoryInfo(food.categoryId, i18n.language);
 
-    const energyText = `${food.energy} ${t("foods.units.cal")}`;
-    const proteinText = `${food.protein} ${t("foods.units.g")}`;
-    const carbsText = `${food.carbohydrate} ${t("foods.units.g")}`;
-    const fatText = `${food.fat} ${t("foods.units.g")}`;
+    const effectiveFrequency =
+      typeof frequency === "number" && frequency > 0
+        ? frequency
+        : typeof food.historyFrequency === "number" && food.historyFrequency > 0
+          ? food.historyFrequency
+          : undefined;
+    const isHistoryEntry = Boolean(food.fromHistory || effectiveFrequency);
+
+    const shares = useMemo(
+      () =>
+        computeMacroCalorieShares({
+          protein: food.protein,
+          carbohydrate: food.carbohydrate,
+          fat: food.fat,
+        }),
+      [food.carbohydrate, food.fat, food.protein],
+    );
+
+    const calorieValueText = formatCalorieValue(food.energy);
+    const calorieUnitText = t("foods.units.cal");
+    const unitG = t("foods.units.g");
+
+    const proteinValueText = `${formatMacroValue(food.protein)} ${unitG}`;
+    const carbsValueText = `${formatMacroValue(food.carbohydrate)} ${unitG}`;
+    const fatValueText = `${formatMacroValue(food.fat)} ${unitG}`;
+
+    const loggedLabel =
+      effectiveFrequency !== undefined
+        ? t("foods.preSearch.loggedCount", { count: effectiveFrequency })
+        : null;
+    const per100gLabel = t("foods.per100gShort");
+    const dotSeparator = " · ";
+
+    const thumbSize = responsiveSize(46, { min: 42, max: 54 });
+    const categoryIconSize = responsiveSize(22, { min: 20, max: 26 });
+    const titleFontSize = responsiveSize(15, { min: 14, max: 17 });
+    const titleLineHeight = Math.round(titleFontSize * 1.33);
+    const calorieFontSize = responsiveSize(18, { min: 17, max: 21 });
 
     return (
       <Pressable
+        testID={`food-list-item-${food.id}`}
+        accessibilityRole="button"
+        accessibilityLabel={`${food.name}, ${calorieValueText} ${calorieUnitText}`}
         onPress={() => {
           router.push({
             pathname: "/foodDetail",
@@ -33,119 +77,232 @@ const FoodListItem = React.memo(
             },
           });
         }}
-        className="w-full bg-white p-2 py-1 dark:bg-black"
+        className="w-full px-3 py-1.5"
+        style={({ pressed }) => ({
+          opacity: pressed ? 0.88 : 1,
+          transform: [{ scale: pressed ? 0.99 : 1 }],
+        })}
       >
-        <View className="flex-1 rounded-xl bg-gray-100 p-2 dark:bg-gray-800">
-          <View className="mb-2 flex-row items-center">
+        <View
+          className={`rounded-2xl border bg-white px-3.5 py-3 dark:bg-zinc-900 ${
+            isHistoryEntry
+              ? "border-emerald-200/90 dark:border-emerald-900/70"
+              : "border-slate-200/80 dark:border-zinc-800"
+          }`}
+          style={{
+            direction: isRTL ? "rtl" : "ltr",
+            shadowColor: "#0F172A",
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: isDark ? 0.2 : 0.04,
+            shadowRadius: 8,
+            elevation: 1,
+          }}
+        >
+          {/* Chunk 1 (Identity + Context) & Chunk 2 (Hero Calorie Anchor) */}
+          <View
+            className="flex-row items-start"
+            style={{
+              gap: responsiveSize(12, { min: 10, max: 14 }),
+            }}
+          >
             {food.image ? (
               <Image
                 source={{ uri: food.image }}
-                style={{ width: 60, height: 60, borderRadius: 8 }}
+                style={{
+                  width: thumbSize,
+                  height: thumbSize,
+                  borderRadius: 12,
+                }}
               />
             ) : (
               <View
-                className="items-center justify-center rounded-lg bg-green-100 dark:bg-gray-700"
-                style={{ width: 56, height: 56 }}
+                className={`items-center justify-center rounded-xl ${
+                  isHistoryEntry
+                    ? "bg-emerald-50 dark:bg-emerald-950/60"
+                    : "bg-slate-100 dark:bg-zinc-800"
+                }`}
+                style={{ width: thumbSize, height: thumbSize }}
               >
                 <Ionicons
                   name={(categoryMeta.icon as any) || "nutrition-outline"}
-                  size={28}
-                  color="#10B981"
+                  size={categoryIconSize}
+                  color={
+                    isHistoryEntry
+                      ? isDark
+                        ? "#34D399"
+                        : "#059669"
+                      : isDark
+                        ? "#94A3B8"
+                        : "#475569"
+                  }
                 />
               </View>
             )}
-            <View className="flex-1 justify-center px-3 py-1">
+
+            <View className="min-w-0 flex-1">
               <Text
-                numberOfLines={1}
-                className="text-lg font-semibold color-black dark:color-white"
+                numberOfLines={2}
+                className="font-semibold text-slate-900 dark:text-slate-50"
+                style={{
+                  fontSize: titleFontSize,
+                  lineHeight: titleLineHeight,
+                  textAlign: isRTL ? "right" : "left",
+                }}
               >
                 {food.name}
               </Text>
-              <View className="mt-0.5 flex-row items-center justify-between gap-2">
+
+              <Text
+                numberOfLines={1}
+                className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400"
+                style={{ textAlign: isRTL ? "right" : "left" }}
+              >
                 {categoryMeta.name ? (
-                  <Text
-                    numberOfLines={1}
-                    className="flex-1 text-xs font-medium text-emerald-600 dark:text-emerald-400"
-                  >
+                  <Text className="text-slate-500 dark:text-slate-400">
                     {categoryMeta.name}
                   </Text>
                 ) : null}
-                {frequency !== undefined && frequency > 0 ? (
-                  <Text className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                    {t("foods.preSearch.loggedCount", { count: frequency })}
+                {categoryMeta.name && (loggedLabel || per100gLabel) ? (
+                  <Text className="text-slate-400 dark:text-zinc-500">
+                    {dotSeparator}
                   </Text>
                 ) : null}
-              </View>
+                {loggedLabel ? (
+                  <Text className="font-semibold text-emerald-600 dark:text-emerald-400">
+                    {loggedLabel}
+                  </Text>
+                ) : (
+                  <Text className="text-slate-400 dark:text-slate-500">
+                    {per100gLabel}
+                  </Text>
+                )}
+              </Text>
+            </View>
+
+            {/* Trailing Focal Calorie Anchor */}
+            <View className="shrink-0 items-end justify-center pt-0.5">
+              <Text
+                className="font-bold tracking-tight text-slate-900 dark:text-white"
+                style={{
+                  fontSize: calorieFontSize,
+                  lineHeight: calorieFontSize + 4,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {calorieValueText}
+              </Text>
+              <Text className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {calorieUnitText}
+              </Text>
             </View>
           </View>
 
-        <View className="border-b border-gray-200 dark:border-gray-700" />
+          {/* Chunk 3: Pre-attentive Macro Caloric Proportion Bar + Aligned Tabular Values */}
+          <View className="mt-3">
+            <View
+              className="w-full flex-row overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800"
+              style={{ height: 4 }}
+            >
+              {shares.hasMacros ? (
+                <>
+                  {shares.proteinPct > 0 ? (
+                    <View
+                      style={{
+                        width: `${shares.proteinPct}%`,
+                        height: 4,
+                        backgroundColor: MACRO_BAR_COLORS.protein,
+                      }}
+                    />
+                  ) : null}
+                  {shares.carbsPct > 0 ? (
+                    <View
+                      style={{
+                        width: `${shares.carbsPct}%`,
+                        height: 4,
+                        backgroundColor: MACRO_BAR_COLORS.carbs,
+                      }}
+                    />
+                  ) : null}
+                  {shares.fatPct > 0 ? (
+                    <View
+                      style={{
+                        width: `${shares.fatPct}%`,
+                        height: 4,
+                        backgroundColor: MACRO_BAR_COLORS.fat,
+                      }}
+                    />
+                  ) : null}
+                </>
+              ) : null}
+            </View>
 
-        <View className="mt-2 flex-row justify-between px-2">
-          <View className="flex-row items-center">
-            <RNImage
-              source={EnergyIcon}
-              className="mr-1 h-4 w-4"
-              style={{ width: 16, height: 16, tintColor: IconColors.energy }}
-            />
-            <Text className="text-xs color-black dark:color-white">
-              {t("foods.calPrefix")}
-              <Text className="text-xs font-semibold color-black dark:color-white">
-                {energyText}
-              </Text>
-            </Text>
-          </View>
+            <View className="mt-2 flex-row items-center justify-between gap-2">
+              <View className="flex-row items-center gap-1.5">
+                <View
+                  style={{
+                    width: 8,
+                    height: 3,
+                    borderRadius: 2,
+                    backgroundColor: MACRO_BAR_COLORS.protein,
+                  }}
+                />
+                <Text className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {t("foods.macroShort.protein")}
+                </Text>
+                <Text
+                  className="text-xs font-semibold text-slate-800 dark:text-slate-100"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {proteinValueText}
+                </Text>
+              </View>
 
-          <View className="flex-row items-center">
-            <RNImage
-              source={ProteinIcon}
-              className="mr-1 h-4 w-4"
-              style={{ width: 16, height: 16, tintColor: IconColors.protein }}
-            />
-            <Text className="text-xs color-black dark:color-white">
-              {t("foods.proteinPrefix")}
-              <Text className="text-xs font-semibold color-black dark:color-white">
-                {proteinText}
-              </Text>
-            </Text>
-          </View>
+              <View className="flex-row items-center gap-1.5">
+                <View
+                  style={{
+                    width: 8,
+                    height: 3,
+                    borderRadius: 2,
+                    backgroundColor: MACRO_BAR_COLORS.carbs,
+                  }}
+                />
+                <Text className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {t("foods.macroShort.carbs")}
+                </Text>
+                <Text
+                  className="text-xs font-semibold text-slate-800 dark:text-slate-100"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {carbsValueText}
+                </Text>
+              </View>
 
-          <View className="flex-row items-center">
-            <RNImage
-              source={CarbsIcon}
-              className="mr-1 h-4 w-4"
-              style={{
-                width: 16,
-                height: 16,
-                tintColor: IconColors.carbohydrate,
-              }}
-            />
-            <Text className="text-xs color-black dark:color-white">
-              {t("foods.carbsPrefix")}
-              <Text className="text-xs font-semibold color-black dark:color-white">
-                {carbsText}
-              </Text>
-            </Text>
-          </View>
-
-          <View className="flex-row items-center">
-            <RNImage
-              source={FatIcon}
-              className="mr-1 h-4 w-4"
-              style={{ width: 16, height: 16, tintColor: IconColors.fat }}
-            />
-            <Text className="text-xs color-black dark:color-white">
-              {t("foods.fatPrefix")}
-              <Text className="text-xs font-semibold color-black dark:color-white">
-                {fatText}
-              </Text>
-            </Text>
+              <View className="flex-row items-center gap-1.5">
+                <View
+                  style={{
+                    width: 8,
+                    height: 3,
+                    borderRadius: 2,
+                    backgroundColor: MACRO_BAR_COLORS.fat,
+                  }}
+                />
+                <Text className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {t("foods.macroShort.fat")}
+                </Text>
+                <Text
+                  className="text-xs font-semibold text-slate-800 dark:text-slate-100"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {fatValueText}
+                </Text>
+              </View>
+            </View>
           </View>
         </View>
-      </View>
-    </Pressable>
-  );
-});
+      </Pressable>
+    );
+  },
+);
 
 FoodListItem.displayName = "FoodListItem";
 

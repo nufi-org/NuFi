@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 
 import { FoodToInsert, insertMeal } from "@/src/utils/services";
+import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import { _queryClient } from "../QueryProvider";
 
 const useInsertMeal = ({
@@ -28,6 +29,7 @@ const useInsertMeal = ({
       _queryClient.invalidateQueries({ queryKey: ["aiRecommendation"] });
       _queryClient.invalidateQueries({ queryKey: ["food", "preSearch"] });
       _queryClient.invalidateQueries({ queryKey: ["food", "search"] });
+      useNutritionSystemStore.getState().syncUsageSignals();
     },
   });
 

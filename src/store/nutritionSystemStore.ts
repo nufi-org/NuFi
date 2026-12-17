@@ -38,6 +38,7 @@ import {
   filterChangedExecutionLogPatch,
   filterChangedProfilePatch,
   filterChangedSchedulePatch,
+  formatLocalDateKey,
   normalizePhysiologicalStatusForSex,
 } from "@/src/utils/nutritionSystem";
 
@@ -158,7 +159,7 @@ export const readAppUsageSignalsFromStorage = (): {
   loggedMealsCount: number;
   dailyLogs: DailyTrackedNutritionTotals[];
 } => {
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = formatLocalDateKey(new Date());
   let waterEntriesCount = 0;
   let todayWaterMl = 0;
   let loggedMealsCount = 0;
@@ -246,13 +247,14 @@ export const readAppUsageSignalsFromStorage = (): {
                 id?: number;
                 name_en?: string;
                 value?: number;
+                amount?: number;
               }[]) {
                 if (
                   extra &&
                   (extra.id === 1177 ||
                     extra.name_en?.toLowerCase().includes("folate"))
                 ) {
-                  const val = (Number(extra.value) || 0) * mult;
+                  const val = (Number(extra.amount ?? extra.value) || 0) * mult;
                   if (val > 0) {
                     dayLog.hasMicronutrientData = true;
                     dayLog.micronutrientTotals.folate =
@@ -654,7 +656,9 @@ interface NutritionSystemStore {
   state: NutritionSystemState;
   plan: IntegratedNutritionPlan;
   hydrated: boolean;
+  usageSignalsRevision: number;
   hydrate: () => void;
+  syncUsageSignals: () => void;
   flushPersistence: () => void;
   setSystemTier: (tier: NutritionSystemMode) => void;
   dismissProgressionNudge: (targetTier: "recommended" | "advanced") => void;
@@ -685,12 +689,50 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
     state: initialState,
     plan: initialPlan,
     hydrated: false,
+    usageSignalsRevision: 0,
 
     hydrate: () => {
       if (get().hydrated) return;
       const loaded = loadInitialState();
       const plan = computeIntegratedNutritionPlan(loaded);
-      set({ state: loaded, plan, hydrated: true });
+      set((prev) => ({
+        state: loaded,
+        plan,
+        hydrated: true,
+        usageSignalsRevision: prev.usageSignalsRevision + 1,
+      }));
+    },
+
+    syncUsageSignals: () => {
+      const signals = readAppUsageSignalsFromStorage();
+      const current = get().state;
+      const prevPlan = get().plan;
+      const nextWater =
+        signals.todayWaterMl > 0
+          ? signals.todayWaterMl
+          : current.profile.dailyWaterLoggedMl;
+      const waterChanged = nextWater !== current.profile.dailyWaterLoggedMl;
+
+      if (waterChanged) {
+        const nextState: NutritionSystemState = {
+          ...current,
+          profile: {
+            ...current.profile,
+            dailyWaterLoggedMl: nextWater,
+          },
+          updatedAt: new Date().toISOString(),
+        };
+        schedulePersistAndSync(nextState, prevPlan);
+        set((prev) => ({
+          state: nextState,
+          usageSignalsRevision: prev.usageSignalsRevision + 1,
+        }));
+        return;
+      }
+
+      set((prev) => ({
+        usageSignalsRevision: prev.usageSignalsRevision + 1,
+      }));
     },
 
     flushPersistence: () => {

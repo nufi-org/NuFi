@@ -19,6 +19,9 @@ const CapabilitiesInsightsCard = memo(function CapabilitiesInsightsCard() {
   const { t } = useTranslation();
   const state = useNutritionSystemStore((s) => s.state);
   const plan = useNutritionSystemStore((s) => s.plan);
+  const usageSignalsRevision = useNutritionSystemStore(
+    (s) => s.usageSignalsRevision,
+  );
   const setSystemTier = useNutritionSystemStore((s) => s.setSystemTier);
   const dismissProgressionNudge = useNutritionSystemStore(
     (s) => s.dismissProgressionNudge,
@@ -26,9 +29,9 @@ const CapabilitiesInsightsCard = memo(function CapabilitiesInsightsCard() {
 
   const appSignals = useMemo(
     () => readAppUsageSignalsFromStorage(),
-    // Re-read app usage signals when nutrition state updates or hydrates
+    // Re-read app usage signals when nutrition state updates or meals/water are logged
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state.updatedAt],
+    [state.updatedAt, usageSignalsRevision],
   );
 
   const evaluation = useMemo(

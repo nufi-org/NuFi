@@ -12,6 +12,11 @@ import IconButton from "../IconButton";
 import { MealSectionProps, MealsProps } from "./types";
 import { useTranslation } from "react-i18next";
 import { useProportionalScale } from "@/src/utils/scaling";
+import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
+import {
+  computeMealCalorieTargets,
+  resolveActiveDailyTargets,
+} from "@/src/utils/nutritionSystem";
 
 const MAX_RECORDS_TO_SHOW = 3;
 
@@ -183,16 +188,24 @@ const MealSection = ({
       {mealData.length === 0 ? (
         <NoRecords />
       ) : (
-        sortedMeals.map((meal) => (
-          <MealItem
-            key={meal.id}
-            title={meal.foodName}
-            calories={meal.energy}
-            image={meal.lowResImage}
-            description={meal.category_description}
-            onPress={handleMealPress}
-          />
-        ))
+        sortedMeals.map((meal) => {
+          const mult =
+            typeof meal.multiplier === "number" &&
+            Number.isFinite(meal.multiplier) &&
+            meal.multiplier > 0
+              ? meal.multiplier
+              : 1;
+          return (
+            <MealItem
+              key={meal.id}
+              title={meal.foodName}
+              calories={Math.round((meal.energy || 0) * mult)}
+              image={meal.lowResImage}
+              description={meal.category_description}
+              onPress={handleMealPress}
+            />
+          );
+        })
       )}
 
       {mealData.length > MAX_RECORDS_TO_SHOW && (
@@ -212,16 +225,21 @@ const Meals = ({
 }) => {
   const { meals } = useMeals({ startDate, endDate });
   const { me } = useMe();
+  const nutritionState = useNutritionSystemStore((s) => s.state);
+  const nutritionPlan = useNutritionSystemStore((s) => s.plan);
 
-  if (!me) return null;
+  const activeTargets = resolveActiveDailyTargets(
+    nutritionState,
+    nutritionPlan,
+    startDate,
+  );
 
-  // Calculate calorie distribution for each meal
-  const totalCalories = me.nutritionalNeed?.calories || 0;
-  const energyNeedPerMeal = {
-    breakfast: totalCalories * 0.3, // 30% of daily calories
-    lunch: totalCalories * 0.4, // 40% of daily calories
-    dinner: totalCalories * 0.3, // 30% of daily calories
-  };
+  // Calculate calorie distribution for each meal from active nutrition targets
+  const totalCalories =
+    activeTargets.targetCalories > 0
+      ? activeTargets.targetCalories
+      : me?.nutritionalNeed?.calories || 0;
+  const energyNeedPerMeal = computeMealCalorieTargets(totalCalories);
 
   const mealTypes = ["breakfast", "lunch", "dinner"] as const;
 

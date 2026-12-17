@@ -7,6 +7,7 @@ import type {
   NutritionSystemState,
 } from "@/src/types/nutritionSystem";
 import { DAYS_OF_WEEK } from "./energyExpenditure";
+import { resolveActiveDailyTargets } from "./activeTargets";
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 const ISO_DAY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -232,24 +233,7 @@ const evaluateDailyAdherence = (
     plan.bodyComposition,
   );
 
-  const isRecommended = state.systemTier === "recommended";
-  const targetCalories = isRecommended
-    ? plan.recommended.targetCalories
-    : plan.standard.targetCalories;
-  const targetProtein = isRecommended
-    ? plan.recommended.proteinGrams
-    : plan.standard.proteinGrams;
-  const targetFat = isRecommended
-    ? plan.recommended.fatGrams
-    : plan.standard.fatGrams;
-  const targetCarbs = isRecommended
-    ? plan.recommended.carbsGrams
-    : plan.standard.carbsGrams;
-  const hydrationTarget = isRecommended
-    ? plan.recommended.recommendedHydrationMl
-    : state.profile.dailyWaterTargetMl > 0
-      ? state.profile.dailyWaterTargetMl
-      : plan.recommended.recommendedHydrationMl;
+  const baseTargets = resolveActiveDailyTargets(state, plan);
 
   const logsByDate = new Map<string, DailyTrackedNutritionTotals>();
   for (const log of appSignals.dailyLogs ?? []) {
@@ -287,6 +271,22 @@ const evaluateDailyAdherence = (
   for (const date of nutritionDates) {
     const mealLog = logsByDate.get(date);
     const checkIn = checkInsByDate.get(date);
+    const dayTargets =
+      state.systemTier === "advanced"
+        ? resolveActiveDailyTargets(state, plan, date)
+        : baseTargets;
+    const targetCalories = dayTargets.targetCalories;
+    const targetProtein = dayTargets.proteinGrams;
+    const targetCarbs = dayTargets.carbsGrams;
+    const targetFat = dayTargets.fatGrams;
+    const hydrationTarget =
+      state.systemTier === "recommended"
+        ? plan.recommended.recommendedHydrationMl
+        : state.systemTier === "advanced"
+          ? plan.micronutrients.recommendedHydrationMl
+          : state.profile.dailyWaterTargetMl > 0
+            ? state.profile.dailyWaterTargetMl
+            : plan.recommended.recommendedHydrationMl;
 
     let caloriesAndMacrosOk = false;
     if (mealLog && mealLog.mealsCount > 0) {
@@ -496,7 +496,7 @@ export const evaluateNutritionCapabilities = (
       titleKey: "nutritionSystem.capabilities.items.hydrationMicrosTitle",
       missingDataKeys: hydrationMicrosMissing,
       summaryValue: hydrationMicrosUnlocked
-        ? `${micronutrients.recommendedHydrationMl} mL`
+        ? `${state.systemTier === "advanced" ? micronutrients.recommendedHydrationMl : recommended.recommendedHydrationMl} mL`
         : undefined,
     },
     {

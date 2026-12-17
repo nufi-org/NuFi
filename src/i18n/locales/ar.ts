@@ -222,6 +222,12 @@ const ar = {
     proteinPrefix: "البروتين: ",
     carbsPrefix: "الكربوهيدرات: ",
     fatPrefix: "الدهون: ",
+    per100gShort: "لكل 100 غ",
+    macroShort: {
+      protein: "بروتين",
+      carbs: "كارب",
+      fat: "دهون",
+    },
     sources: {
       foundation: "بيانات Foundation",
       srLegacy: "بيانات SR Legacy",
@@ -239,6 +245,10 @@ const ar = {
       done: "تم",
       itemsCount: "{{count}} عنصر",
       allHiddenHint: "تم إلغاء تحديد جميع أنواع الأطعمة حاليًا",
+      historySectionTitle: "من وجباتك السابقة",
+      historySectionSubtitle: "نتائج مطابقة لأطعمة سجلتها من قبل",
+      catalogSectionTitle: "قاعدة الأطعمة",
+      catalogSectionSubtitle: "قيم غذائية قياسية لكل 100 غرام",
     },
     preSearch: {
       contextualTitle: "مقترحات الوجبة {{mealOrder}} · في هذا الوقت",
@@ -1304,6 +1314,19 @@ const ar = {
           "بياناتك الحالية مُعبّأة مسبقًا في المستوى التالي — لن تبدأ من الصفر.",
         laterCta: "لاحقًا",
       },
+    },
+    dashboard: {
+      dailyTargetLabel: "الهدف اليومي",
+      bmrShort: "BMR",
+      tdeeShort: "TDEE",
+      dayAdjustedTag: "معدّل حسب اليوم",
+      manageTargets: "تعديل الخطة",
+      fiberLabel: "الألياف",
+      satFatCapLabel: "المشبعة",
+      waterProgress: "{{consumed}} / {{target}} مل",
+      adherenceSummary: "{{adherent}} أيام التزام قوي · {{usage}} يوم نشاط",
+      unlockedInsightsTitle: "مؤشرات الدقة المفعّلة",
+      openNutritionSystem: "فتح الخطة",
     },
   },
 } satisfies typeof en;

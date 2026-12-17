@@ -1,5 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { addWater } from "@/src/utils/services";
+import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
+import { formatLocalDateKey } from "@/src/utils/nutritionSystem";
 import { _queryClient } from "../QueryProvider";
 
 export type DailyIntake = {
@@ -21,11 +23,9 @@ const useAddWater = () => {
   >({
     mutationFn: (amount) => addWater({ amount, date: new Date() }),
     onSuccess: (result) => {
-      _queryClient.setQueryData(
-        ["water", new Date().toISOString().slice(0, 10)],
-        result,
-      );
+      _queryClient.setQueryData(["water", formatLocalDateKey(new Date())], result);
       _queryClient.invalidateQueries({ queryKey: ["water"] });
+      useNutritionSystemStore.getState().syncUsageSignals();
     },
   });
 

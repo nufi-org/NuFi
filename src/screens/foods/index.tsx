@@ -51,7 +51,7 @@ type FoodsListRow =
       id: string;
       title: string;
       subtitle: string;
-      variant: "contextual" | "history" | "popular";
+      variant: "contextual" | "history" | "popular" | "catalog";
     }
   | {
       type: "food";
@@ -298,12 +298,54 @@ const FoodsScreen = () => {
     if (isPreSearchMode) {
       return [];
     }
-    return results.slice(0, displayCount).map((food) => ({
-      type: "food",
-      id: food.id,
-      food,
-    }));
-  }, [displayCount, isPreSearchMode, results]);
+    const visibleFoods = results.slice(0, displayCount);
+    const hasHistoryMatches = visibleFoods.some((food) => food.fromHistory);
+    if (!hasHistoryMatches) {
+      return visibleFoods.map((food) => ({
+        type: "food",
+        id: food.id,
+        food,
+        frequency: food.historyFrequency,
+      }));
+    }
+
+    const rows: FoodsListRow[] = [];
+    let addedHistoryHeader = false;
+    let addedCatalogHeader = false;
+
+    for (const food of visibleFoods) {
+      if (food.fromHistory) {
+        if (!addedHistoryHeader) {
+          rows.push({
+            type: "section",
+            id: "section-search-history",
+            title: t("foods.search.historySectionTitle"),
+            subtitle: t("foods.search.historySectionSubtitle"),
+            variant: "history",
+          });
+          addedHistoryHeader = true;
+        }
+      } else if (!addedCatalogHeader) {
+        rows.push({
+          type: "section",
+          id: "section-search-catalog",
+          title: t("foods.search.catalogSectionTitle"),
+          subtitle: t("foods.search.catalogSectionSubtitle"),
+          variant: "catalog",
+        });
+        addedCatalogHeader = true;
+      }
+
+      rows.push({
+        type: "food",
+        id: food.id,
+        food,
+        frequency: food.historyFrequency,
+      });
+    }
+
+    return rows;
+  }, [displayCount, isPreSearchMode, results, t]);
 
   const listData = isPreSearchMode ? preSearchRows : displayedSearchRows;
 
@@ -349,40 +391,57 @@ const FoodsScreen = () => {
   const allCategoriesHidden =
     categories.length > 0 && excludedCategoryIds.length >= categories.length;
 
+  const isRTL = i18n.dir() === "rtl";
   const keyExtractor = useCallback((row: FoodsListRow) => row.id, []);
   const getItemType = useCallback((row: FoodsListRow) => row.type, []);
-  const renderListRow = useCallback(({ item }: { item: FoodsListRow }) => {
-    if (item.type === "section") {
-      const iconName =
-        item.variant === "contextual"
-          ? "time-outline"
-          : item.variant === "history"
-            ? "restaurant-outline"
-            : "flame-outline";
-      const iconColor =
-        item.variant === "contextual"
-          ? "#10B981"
-          : item.variant === "history"
-            ? "#6B7280"
-            : "#F59E0B";
+  const renderListRow = useCallback(
+    ({ item }: { item: FoodsListRow }) => {
+      if (item.type === "section") {
+        const iconName =
+          item.variant === "contextual"
+            ? "time-outline"
+            : item.variant === "history"
+              ? "restaurant-outline"
+              : item.variant === "catalog"
+                ? "library-outline"
+                : "flame-outline";
+        const iconColor =
+          item.variant === "contextual"
+            ? "#10B981"
+            : item.variant === "history"
+              ? "#059669"
+              : item.variant === "catalog"
+                ? "#64748B"
+                : "#F59E0B";
 
-      return (
-        <View className="px-3 pb-1.5 pt-3">
-          <View className="flex-row items-center gap-2">
-            <Ionicons name={iconName} size={18} color={iconColor} />
-            <Text className="flex-1 text-base font-bold text-gray-900 dark:text-white">
-              {item.title}
+        return (
+          <View
+            className="px-3.5 pb-1.5 pt-3.5"
+            style={{ direction: isRTL ? "rtl" : "ltr" }}
+          >
+            <View className="flex-row items-center gap-2">
+              <Ionicons name={iconName} size={17} color={iconColor} />
+              <Text
+                className="flex-1 text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100"
+                style={{ textAlign: isRTL ? "right" : "left" }}
+              >
+                {item.title}
+              </Text>
+            </View>
+            <Text
+              className="mt-0.5 text-xs text-slate-500 dark:text-slate-400"
+              style={{ textAlign: isRTL ? "right" : "left" }}
+            >
+              {item.subtitle}
             </Text>
           </View>
-          <Text className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-            {item.subtitle}
-          </Text>
-        </View>
-      );
-    }
+        );
+      }
 
-    return <FoodListItem food={item.food} frequency={item.frequency} />;
-  }, []);
+      return <FoodListItem food={item.food} frequency={item.frequency} />;
+    },
+    [isRTL],
+  );
 
   const emptyListComponent = useMemo(
     () => (
@@ -435,10 +494,14 @@ const FoodsScreen = () => {
     }
     if (descriptor?.integration?.component === "foods.results") {
       return (
-        <View style={{ height: resultsHeight, overflow: "hidden" }}>
+        <View
+          className="bg-slate-50/70 dark:bg-black"
+          style={{ height: resultsHeight, overflow: "hidden" }}
+        >
           <FlashList
             ref={flashListRef}
             style={{ flex: 1 }}
+            contentContainerStyle={{ paddingTop: 4, paddingBottom: 24 }}
             data={listData}
             keyExtractor={keyExtractor}
             getItemType={getItemType}

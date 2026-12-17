@@ -1,4 +1,7 @@
 import Storage from "@/src/storage";
+import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
+import { resolveActiveDailyTargets } from "@/src/utils/nutritionSystem";
+import type { CorePhysiologyProfile } from "@/src/types/nutritionSystem";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { _queryClient } from "../QueryProvider";
 
@@ -101,6 +104,57 @@ export const saveUpdatedUser = (changes: Partial<User>): User => {
     Storage.setItem("USER_GENDER", changes.gender);
   }
   Storage.setItem("USER", JSON.stringify(nextUser));
+
+  const profilePatch: Partial<CorePhysiologyProfile> = {};
+  if (
+    typeof changes.weight === "number" &&
+    Number.isFinite(changes.weight) &&
+    changes.weight > 0
+  ) {
+    profilePatch.weightKg = changes.weight;
+  }
+  if (
+    typeof changes.height === "number" &&
+    Number.isFinite(changes.height) &&
+    changes.height > 0
+  ) {
+    profilePatch.heightCm = changes.height;
+  }
+  if (
+    typeof changes.age === "number" &&
+    Number.isFinite(changes.age) &&
+    changes.age > 0
+  ) {
+    profilePatch.age = changes.age;
+  }
+  if (changes.gender === "male" || changes.gender === "female") {
+    profilePatch.sex = changes.gender;
+  }
+
+  if (Object.keys(profilePatch).length > 0) {
+    const store = useNutritionSystemStore.getState();
+    store.hydrate();
+    store.updateProfile(profilePatch);
+    const updatedStore = useNutritionSystemStore.getState();
+    const activeTargets = resolveActiveDailyTargets(
+      updatedStore.state,
+      updatedStore.plan,
+    );
+    if (!changes.nutritionalNeed) {
+      const syncedUser: User = {
+        ...nextUser,
+        nutritionalNeed: {
+          calories: activeTargets.targetCalories,
+          protein: activeTargets.proteinGrams,
+          fat: activeTargets.fatGrams,
+          carbs: activeTargets.carbsGrams,
+        },
+      };
+      Storage.setItem("USER", JSON.stringify(syncedUser));
+      return syncedUser;
+    }
+  }
+
   return nextUser;
 };
 

@@ -47,6 +47,9 @@ export interface Food {
   categoryId?: number;
   category?: string;
   category_ar?: string;
+  fromHistory?: boolean;
+  historyTier?: 1 | 2 | 3;
+  historyFrequency?: number;
 }
 
 export interface PageResponse {
@@ -212,6 +215,9 @@ export const fetchFoodSearch = async ({
           categoryId: item.food.categoryId,
           category: item.food.category,
           category_ar: item.food.category_ar,
+          fromHistory: true,
+          historyTier: item.tier,
+          historyFrequency: item.frequency,
         }))
       : [];
 
