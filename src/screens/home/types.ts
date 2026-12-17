@@ -5,8 +5,26 @@ export interface NutritionList {
   mealTime: MealTime;
 }
 
+export interface SupplementEntryMeta {
+  catalogId?: string;
+  nutrientId: string;
+  formId?: string;
+  formLabel?: string;
+  enteredDose: number;
+  enteredUnit: "mg" | "mcg" | "IU";
+  canonicalDose: number;
+  canonicalUnit: "mg" | "mcg";
+  isCompoundWeight?: boolean;
+  elementalAmount?: number;
+  isPreformedRetinol?: boolean;
+  preformedRetinolMcg?: number;
+  syntheticFolicAcidMcg?: number;
+}
+
 export interface Food {
   id: string;
+  source?: "food" | "supplement";
+  supplementMeta?: SupplementEntryMeta;
   multiplier: number;
   alcohol: number;
   caffeine: number;
@@ -47,4 +65,5 @@ export enum MealTime {
   Breakfast = "breakfast",
   Dinner = "dinner",
   Lunch = "lunch",
+  Supplements = "supplements",
 }

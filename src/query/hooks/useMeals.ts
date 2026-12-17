@@ -6,6 +6,7 @@ type MealList = {
   breakfast: Food[];
   lunch: Food[];
   dinner: Food[];
+  supplements: Food[];
 };
 
 const useMeals = ({
@@ -26,6 +27,7 @@ const useMeals = ({
       breakfast: [],
       lunch: [],
       dinner: [],
+      supplements: [],
     },
     queryFn: async () => fetchMeals({ startDate, endDate }),
   });

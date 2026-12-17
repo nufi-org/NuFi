@@ -20,6 +20,13 @@ const en = {
       FOOD_LIMIT_TITLE: "Meal limit reached",
       FOOD_LIMIT_MESSAGE: "You can only add 3 foods per meal.",
       ERROR_TITLE: "Unable to save meal",
+      ADD_SUPPLEMENT_HEADER: "Log Supplements",
+      SUPPLEMENT_DATE: "Supplement date",
+      SAVE_SUPPLEMENTS: "Save Supplements",
+      SELECT_SUPPLEMENT_TITLE: "No supplements queued",
+      SELECT_SUPPLEMENT_MESSAGE:
+        "Add at least one vitamin or mineral supplement before saving.",
+      ERROR_SAVE_SUPPLEMENT: "Unable to save supplement entry",
       MEASUREMENTS: {
         SERVING: "Serving",
         OUNCE: "Ounce",
@@ -112,6 +119,9 @@ const en = {
     BREAKFAST: "🥞 Breakfast",
     LUNCH: "🥘 Lunch",
     DINNER: "🍲 Dinner",
+    SUPPLEMENTS: "💊 Supplements",
+    SUPPLEMENTS_COUNT: "{{count}} item(s)",
+    SUPPLEMENT_DOSE_LINE: "{{dose}} {{unit}} · {{form}}",
   },
   NumberSelector: {
     UPDATE: "Update",
@@ -1250,6 +1260,8 @@ const en = {
         completenessScore: "{{score}}% Complete",
         windowSummary:
           "7-Day Window: {{logged}} food-logged days included · {{unlogged}} unlogged days excluded (not averaged as 0).",
+        supplementOnlyDaysNote:
+          "{{count}} supplement-only day(s): counted only for the supplemented nutrient(s); other unlogged food nutrients are excluded (not averaged as 0).",
         partialLoggingNote:
           "Also observed: {{macroOnly}} macro-only day(s) without vitamin/mineral assays & {{waterOnly}} water-only day(s).",
         missing: {
@@ -1337,6 +1349,8 @@ const en = {
         loggedZeroDaysRow: "{{logged}}d logged · {{zeroDays}}d with 0 intake",
         supplementBreakdownRow:
           "Tracked supplemental/fortified share: {{supp}} {{unit}}",
+        foodVsSupplementRow:
+          "Whole foods: {{food}} {{unit}} · Supplements/fortified: {{supp}} {{unit}}",
         foodSourcesLabel: "Whole-Food Sources",
         guidance: {
           optimal:
@@ -1534,6 +1548,140 @@ const en = {
       adherenceSummary: "{{adherent}} strong adherence days · {{usage}} days active",
       unlockedInsightsTitle: "Active Precision Insights",
       openNutritionSystem: "Open Plan",
+    },
+  },
+  supplements: {
+    ui: {
+      nihOdsBadge: "NIH ODS Generic Reference · Non-Commercial",
+      searchPlaceholder: "Search generic vitamin or mineral...",
+      modeCatalog: "NIH ODS Catalog",
+      modeCustom: "Custom Supplement",
+      filterAll: "All (22)",
+      filterVitamins: "Vitamins",
+      filterMinerals: "Minerals",
+      catalogTitle: "Select Generic Micronutrient",
+      formLabel: "Chemical Form",
+      quickPresetsLabel: "Common Dose Presets",
+      doseLabel: "Dose Amount",
+      unitLabel: "Unit",
+      elementalModeLabel: "Dose Entered As",
+      modeElemental: "Elemental Mineral",
+      modeCompound: "Compound Salt Weight",
+      explicitElementalPlaceholder: "Optional elemental override ({{unit}})",
+      folateContextLabel: "Folic Acid Intake Timing",
+      folateWithFood: "With Food (~1.67× DFE)",
+      folateFasted: "Empty Stomach (2.0× DFE)",
+      vitEVariantLabel: "Vitamin E Isomer",
+      vitENatural: "Natural d-alpha (0.67 mg/IU)",
+      vitESynthetic: "Synthetic dl-alpha (0.45 mg/IU)",
+      vitAVariantLabel: "Vitamin A Form",
+      vitARetinol: "Preformed Retinol (0.3 mcg RAE/IU · UL applies)",
+      vitABetaCarotene: "Beta-Carotene (no retinol UL load)",
+      customTitle: "Custom Generic Supplement Entry",
+      customNameLabel: "Supplement Label (generic)",
+      customNamePlaceholder: "e.g., Vitamin D3 softgel or Iron bisglycinate",
+      customNutrientLabel: "Target Micronutrient",
+      customFormPlaceholder: "Optional chemical form (e.g., Bisglycinate, Citrate)",
+      customElementalHintLabel: "Optional Elemental Amount Override",
+      customElementalHintPlaceholder: "Leave empty if entered dose is already elemental",
+      convertedPreview: "Normalized NIH ODS intake: {{amount}} {{unit}}",
+      elementalPreview: "Resolved elemental mineral: {{amount}} {{unit}}",
+      ulLimitHint: "Supplement UL ({{scope}}): {{amount}} {{unit}}/day",
+      ulScopes: {
+        total: "Total intake",
+        supplement_or_fortified: "Supplements & fortified",
+        preformed_retinol: "Preformed retinol",
+        cdrr: "CDRR limit",
+        none: "No UL",
+      },
+      ulNoneHint: "No established Tolerable Upper Intake Level (UL)",
+      ulExceededWarning:
+        "Dose exceeds the NIH ODS / IOM Tolerable Upper Intake Level ({{ul}} {{unit}}). Avoid exceeding without medical supervision.",
+      ulApproachingWarning:
+        "Dose reaches ≥80% of the Tolerable Upper Intake Level ({{ul}} {{unit}}). Watch stacked fortified foods or multivitamins.",
+      addToQueueBtn: "Add Supplement to List",
+      queuedTitle: "Supplements to Log ({{count}})",
+      queuedEmpty: "Select a generic supplement or create a custom entry above.",
+      saveQueueBtn: "Save Supplements ({{count}})",
+      isolationNotice:
+        "Pure micronutrient supplements do not inflate daily calories, macros, or food adherence progression.",
+      invalidDoseError: "Enter a dose greater than zero before adding.",
+      invalidCustomNameError: "Enter a generic supplement name before adding.",
+    },
+    units: {
+      mg: "mg",
+      mcg: "mcg",
+      IU: "IU",
+    },
+    forms: {
+      cholecalciferol_d3: "Vitamin D3 (Cholecalciferol)",
+      ergocalciferol_d2: "Vitamin D2 (Ergocalciferol)",
+      magnesium_glycinate: "Magnesium Glycinate (~14.1% elemental)",
+      magnesium_citrate: "Magnesium Citrate (~16.2% elemental)",
+      magnesium_oxide: "Magnesium Oxide (~60.3% elemental)",
+      magnesium_chloride: "Magnesium Chloride (~12% elemental)",
+      elemental_mineral: "Labeled Elemental Amount (100%)",
+      ferrous_sulfate: "Ferrous Sulfate (~20% elemental Fe)",
+      ferrous_fumarate: "Ferrous Fumarate (~33% elemental Fe)",
+      ferrous_gluconate: "Ferrous Gluconate (~12% elemental Fe)",
+      calcium_citrate: "Calcium Citrate (~21% elemental Ca)",
+      calcium_carbonate: "Calcium Carbonate (~40% elemental Ca)",
+      zinc_gluconate: "Zinc Gluconate (~14.3% elemental Zn)",
+      zinc_citrate: "Zinc Citrate (~31% elemental Zn)",
+      zinc_picolinate: "Zinc Picolinate (~21% elemental Zn)",
+      folic_acid: "Folic Acid (Synthetic)",
+      l_methylfolate: "L-Methylfolate (5-MTHF)",
+      cyanocobalamin: "Cyanocobalamin (B12)",
+      methylcobalamin: "Methylcobalamin (B12)",
+      ascorbic_acid: "Ascorbic Acid",
+      buffered_ascorbate: "Buffered Mineral Ascorbate",
+      preformed_retinol: "Preformed Retinol / Retinyl Palmitate",
+      beta_carotene: "Beta-Carotene (Provitamin A)",
+      d_alpha_tocopherol_natural: "d-alpha-Tocopherol (Natural)",
+      dl_alpha_tocopherol_synthetic: "dl-alpha-Tocopherol (Synthetic)",
+      phylloquinone_k1: "Phylloquinone (Vitamin K1)",
+      menaquinone_k2: "Menaquinone (Vitamin K2)",
+      thiamin_hcl: "Thiamin HCl (Vitamin B1)",
+      riboflavin: "Riboflavin (Vitamin B2)",
+      niacinamide: "Niacinamide (Non-flushing B3)",
+      nicotinic_acid: "Nicotinic Acid (Niacin B3)",
+      calcium_pantothenate: "Calcium D-Pantothenate (B5)",
+      pyridoxine_hcl: "Pyridoxine HCl (Vitamin B6)",
+      pyridoxal_5_phosphate: "Pyridoxal 5'-Phosphate (P5P)",
+      potassium_citrate: "Potassium Citrate (~36% elemental K)",
+      potassium_chloride: "Potassium Chloride (~52.4% elemental K)",
+      sodium_chloride: "Sodium Chloride (~39.3% elemental Na)",
+      sodium_citrate: "Sodium Citrate (~26.7% elemental Na)",
+      potassium_iodide: "Potassium Iodide (~76.4% elemental I)",
+      selenomethionine: "L-Selenomethionine",
+      copper_gluconate: "Copper Gluconate (~14% elemental Cu)",
+      copper_bisglycinate: "Copper Bisglycinate (~25% elemental Cu)",
+    },
+    notes: {
+      fatSolubleWithMeal:
+        "Fat-soluble vitamin: take with a meal containing dietary fat for optimal absorption.",
+      magnesiumChelated:
+        "Glycinate form is gentle on the GI tract; supplemental UL is 350 mg/day elemental.",
+      magnesiumCitrate:
+        "Well-absorbed organic salt; supplemental UL is 350 mg/day (loose stools at high doses).",
+      magnesiumOxide:
+        "High elemental density (~60%) but lower fractional absorption; supplemental UL is 350 mg/day.",
+      elementalMineralLabel:
+        "Standard labels list elemental mineral mg directly; switch to compound weight only if entering total salt weight.",
+      ironSpacing:
+        "Separate iron from calcium, coffee, and tea by 1–2 hours; Vitamin C enhances absorption.",
+      calciumCitrateAnytime:
+        "Calcium citrate absorbs well with or without food; divide doses >500 mg.",
+      calciumCarbonateWithFood:
+        "Calcium carbonate requires stomach acid—take directly with a meal.",
+      zincWithFood:
+        "Take with a meal to minimize nausea; sustained >40 mg/day can deplete copper.",
+      folicAcidDfe:
+        "NIH ODS: 1 mcg folic acid = 1.67 mcg DFE (with food) or 2.0 mcg DFE (fasted); 1,000 mcg/day UL applies strictly to folic acid.",
+      vitARetinolUl:
+        "3,000 mcg RAE UL applies strictly to preformed retinol; avoid unprescribed high doses during pregnancy.",
+      vitABetaCarotene:
+        "Provitamin A carotenoids do not contribute to preformed retinol UL toxicity.",
     },
   },
 };

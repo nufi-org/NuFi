@@ -11,6 +11,7 @@ export const transformMeals = (meals: MealEntry[] | undefined) => {
       breakfast: [],
       lunch: [],
       dinner: [],
+      supplements: [],
     };
   }
 
@@ -18,12 +19,13 @@ export const transformMeals = (meals: MealEntry[] | undefined) => {
     breakfast: [],
     lunch: [],
     dinner: [],
+    supplements: [],
   } as Record<string, Food[]>;
 
   meals.forEach((meal) => {
     const { mealTime, food } = meal;
-
-    categorizedMeals[mealTime] = categorizedMeals[mealTime].concat(food);
+    const existing = categorizedMeals[mealTime] ?? [];
+    categorizedMeals[mealTime] = existing.concat(food ?? []);
   });
 
   return categorizedMeals as Record<string, Food[]>;

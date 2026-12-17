@@ -62,6 +62,15 @@ export type CapabilityId =
 export interface DailyTrackedNutritionTotals {
   date: string; // YYYY-MM-DD
   mealsCount: number;
+  /** Number of regular food meals logged (excluding pure supplement entries) */
+  foodMealsCount?: number;
+  /** Number of supplement items logged on this date */
+  supplementEntriesCount?: number;
+  hasSupplementData?: boolean;
+  hasFoodMicronutrientData?: boolean;
+  foodMicronutrientTotals?: Partial<Record<string, number>>;
+  supplementMicronutrientTotals?: Partial<Record<string, number>>;
+  supplementedNutrientIds?: string[];
   calories: number;
   proteinGrams: number;
   carbsGrams: number;
@@ -197,13 +206,17 @@ const evaluateMicronutrientDayAdherence = (
   dayLog: DailyTrackedNutritionTotals,
   coreTargets: MicronutrientTarget[],
 ): boolean => {
-  if (!dayLog.hasMicronutrientData) {
+  const hasFoodMicros =
+    dayLog.hasFoodMicronutrientData ?? dayLog.hasMicronutrientData;
+  if (!hasFoodMicros) {
     // Safe fallback when logged foods lack micronutrient breakdown
     return true;
   }
 
+  const microSource = dayLog.foodMicronutrientTotals ?? dayLog.micronutrientTotals;
+
   const trackedTargets = coreTargets.filter((target) => {
-    const val = dayLog.micronutrientTotals[target.id];
+    const val = microSource[target.id];
     return typeof val === "number" && Number.isFinite(val) && val > 0;
   });
 
@@ -216,7 +229,7 @@ const evaluateMicronutrientDayAdherence = (
   let ratioSum = 0;
 
   for (const target of trackedTargets) {
-    const intake = dayLog.micronutrientTotals[target.id] ?? 0;
+    const intake = microSource[target.id] ?? 0;
     const ratio = target.adjustedTarget > 0 ? intake / target.adjustedTarget : 1;
     ratioSum += Math.min(1.5, ratio);
     if (ratio >= 0.65) {
@@ -262,10 +275,11 @@ const evaluateDailyAdherence = (
   const nutritionDates = new Set<string>();
 
   for (const [date, log] of logsByDate.entries()) {
-    if (log.mealsCount > 0 || log.waterMl > 0) {
+    const foodMealsCount = log.foodMealsCount ?? log.mealsCount;
+    if (foodMealsCount > 0 || log.waterMl > 0) {
       allUsageDates.add(date);
     }
-    if (log.mealsCount > 0) {
+    if (foodMealsCount > 0) {
       nutritionDates.add(date);
     }
   }
@@ -297,7 +311,10 @@ const evaluateDailyAdherence = (
             : plan.recommended.recommendedHydrationMl;
 
     let caloriesAndMacrosOk = false;
-    if (mealLog && mealLog.mealsCount > 0) {
+    const foodMealsCount = mealLog
+      ? (mealLog.foodMealsCount ?? mealLog.mealsCount)
+      : 0;
+    if (mealLog && foodMealsCount > 0) {
       const calRatio = targetCalories > 0 ? mealLog.calories / targetCalories : 0;
       const proRatio =
         targetProtein > 0 ? mealLog.proteinGrams / targetProtein : 1;
@@ -335,7 +352,7 @@ const evaluateDailyAdherence = (
 
     // Micronutrient adherence: checked when applicable for profile and food log contains micronutrient records
     let microsOk = true;
-    if (microsApplicable && mealLog && mealLog.mealsCount > 0) {
+    if (microsApplicable && mealLog && foodMealsCount > 0) {
       microsOk = evaluateMicronutrientDayAdherence(
         mealLog,
         plan.recommended.coreMicronutrients,

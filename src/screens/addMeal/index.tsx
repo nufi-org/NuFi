@@ -25,7 +25,9 @@ import useInsertMeal from "@/src/query/hooks/useInsertMeal";
 import { Food } from "./components/Food";
 import { SkeletonItem } from "./components/SkeletonItem";
 import { SelectedFoodsList } from "./components/SelectedFoodsList";
+import { SupplementEntrySection } from "./components/SupplementEntrySection";
 import { MealTime } from "./constants";
+import type { FoodToInsert } from "@/src/utils/services";
 
 const PAGE_SIZE = FOOD_SEARCH_PAGE_SIZE;
 
@@ -37,6 +39,7 @@ const AddMeals = () => {
     endDate: string;
   }>();
 
+  const isSupplementCategory = mealTime === "supplements";
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [selectedFoods, setSelectedFoods] = useState<FoodType[]>([]);
   const [selectedDate, setSelectedDate] = useState(() =>
@@ -46,6 +49,9 @@ const AddMeals = () => {
     format(parseLocalDate(startDate), "yyyy-MM-dd"),
   );
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const [supplementSaveError, setSupplementSaveError] = useState<string | null>(
+    null,
+  );
 
   const debouncedSearchTerm = useDebounce(searchTerm, 250);
   const [prevSearchTerm, setPrevSearchTerm] = useState(debouncedSearchTerm);
@@ -104,10 +110,16 @@ const AddMeals = () => {
   }, [isSuccess]);
 
   useEffect(() => {
-    if (isError && error) {
+    if (isError && error && !isSupplementCategory) {
       Alert.alert(t("home.addMeal.ERROR_TITLE"), error.message);
     }
-  }, [error, isError, t]);
+  }, [error, isError, isSupplementCategory, t]);
+
+  const effectiveSupplementSaveError =
+    supplementSaveError ??
+    (isSupplementCategory && isError && error
+      ? error.message || t("home.addMeal.ERROR_SAVE_SUPPLEMENT")
+      : null);
 
   const handleRemoveFood = useCallback((foodId: string) => {
     setSelectedFoods((foods) => foods.filter((f) => f.id !== foodId));
@@ -188,11 +200,30 @@ const AddMeals = () => {
     insertMeal();
   };
 
+  const handleSaveSupplements = useCallback(
+    (supplementFoods: FoodToInsert[]) => {
+      if (isPending) return;
+      setSupplementSaveError(null);
+      insertMeal({
+        foods: supplementFoods,
+        mealTime: "supplements",
+        date: selectedDate,
+      });
+    },
+    [insertMeal, isPending, selectedDate],
+  );
+
+  const dateFieldLabel = isSupplementCategory
+    ? t("home.addMeal.SUPPLEMENT_DATE")
+    : t("home.addMeal.MEAL_DATE");
+
   return (
     <View style={{ flex: 1 }} className="bg-white dark:bg-black">
       <View style={{ flex: 1 }} className="flex-col gap-2 p-4">
         <Text className="text-xl font-semibold text-gray-900 dark:text-gray-100">
-          {t("home.addMeal.HEADER_TITLE")}
+          {isSupplementCategory
+            ? t("home.addMeal.ADD_SUPPLEMENT_HEADER")
+            : t("home.addMeal.HEADER_TITLE")}
           {translateText(" /")}
           {translateText(" ")}
           {t(`Meals.${(mealTime ?? "breakfast").toUpperCase()}`)}
@@ -200,11 +231,11 @@ const AddMeals = () => {
 
         <View className="gap-2">
           <Text className="font-medium text-gray-700 dark:text-gray-200">
-            {t("home.addMeal.MEAL_DATE")}
+            {dateFieldLabel}
           </Text>
           {Platform.OS === "web" ? (
             <NativeTextInput
-              accessibilityLabel={t("home.addMeal.MEAL_DATE")}
+              accessibilityLabel={dateFieldLabel}
               value={dateText}
               onChangeText={(text) => {
                 setDateText(text);
@@ -262,41 +293,55 @@ const AddMeals = () => {
             )}
         </View>
 
-        <SelectedFoodsList
-          selectedFoods={selectedFoods}
-          onRemoveFood={handleRemoveFood}
-          onSave={handleSave}
-        />
-
-        <TextInput
-          placeholder={t("home.addMeal.SEARCH_FOOD")}
-          keyboardType="default"
-          value={searchTerm}
-          onChangeText={setSearchTerm}
-          icon={isLoading ? "autorenew" : "search"}
-        />
-
-        <View style={{ flex: 1, minHeight: 260, overflow: "hidden" }}>
-          {isLoading && displayedResults.length === 0 ? (
-            <View className="flex-1 opacity-50">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <SkeletonItem key={i} />
-              ))}
-            </View>
-          ) : (
-            <FlashList
-              style={{ flex: 1 }}
-              bounces={true}
-              data={displayedResults}
-              keyExtractor={keyExtractor}
-              renderItem={renderFoodItem}
-              showsVerticalScrollIndicator={false}
-              onEndReachedThreshold={0.4}
-              onEndReached={handleEndReached}
-              ListEmptyComponent={emptyListComponent}
+        {isSupplementCategory ? (
+          <SupplementEntrySection
+            dateValid={Platform.OS !== "web" || isValidDateString(dateText)}
+            isSaving={isPending}
+            saveErrorMessage={effectiveSupplementSaveError}
+            onInvalidDate={() =>
+              setSupplementSaveError(t("home.addMeal.INVALID_DATE"))
+            }
+            onSave={handleSaveSupplements}
+          />
+        ) : (
+          <>
+            <SelectedFoodsList
+              selectedFoods={selectedFoods}
+              onRemoveFood={handleRemoveFood}
+              onSave={handleSave}
             />
-          )}
-        </View>
+
+            <TextInput
+              placeholder={t("home.addMeal.SEARCH_FOOD")}
+              keyboardType="default"
+              value={searchTerm}
+              onChangeText={setSearchTerm}
+              icon={isLoading ? "autorenew" : "search"}
+            />
+
+            <View style={{ flex: 1, minHeight: 260, overflow: "hidden" }}>
+              {isLoading && displayedResults.length === 0 ? (
+                <View className="flex-1 opacity-50">
+                  {[0, 1, 2, 3, 4].map((i) => (
+                    <SkeletonItem key={i} />
+                  ))}
+                </View>
+              ) : (
+                <FlashList
+                  style={{ flex: 1 }}
+                  bounces={true}
+                  data={displayedResults}
+                  keyExtractor={keyExtractor}
+                  renderItem={renderFoodItem}
+                  showsVerticalScrollIndicator={false}
+                  onEndReachedThreshold={0.4}
+                  onEndReached={handleEndReached}
+                  ListEmptyComponent={emptyListComponent}
+                />
+              )}
+            </View>
+          </>
+        )}
       </View>
     </View>
   );

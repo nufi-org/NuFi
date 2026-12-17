@@ -492,4 +492,219 @@ describe("Micronutrient Analysis & Personalized Calibration Engine", () => {
     expect(vitCItem.evaluatedIntake).toBeNull();
     expect(vitCItem.status).toBe("no_data");
   });
+
+  it("applies supplement-only day rule cleanly without zero-averaging unlogged food nutrients", () => {
+    const state = createDefaultNutritionSystemState(
+      { sex: "male", age: 30 },
+      "2026-12-10",
+      "recommended",
+    );
+
+    // Mon (2026-12-08): ONLY Vitamin D supplement logged (50 mcg), zero regular meals
+    // Tue (2026-12-09) & Thu (2026-12-10): Regular food logged (Vit D 5 mcg, Vit C 90 mg, Iron 8 mg)
+    const logs: DailyTrackedNutritionTotals[] = [
+      buildLog("2026-12-08", {
+        mealsCount: 0,
+        foodMealsCount: 0,
+        supplementEntriesCount: 1,
+        hasSupplementData: true,
+        hasMicronutrientData: true,
+        hasFoodMicronutrientData: false,
+        calories: 0,
+        proteinGrams: 0,
+        carbsGrams: 0,
+        fatGrams: 0,
+        micronutrientTotals: { vitamin_d: 50 },
+        foodMicronutrientTotals: {},
+        supplementMicronutrientTotals: { vitamin_d: 50 },
+        supplementedNutrientIds: ["vitamin_d"],
+      }),
+      buildLog("2026-12-09", {
+        foodMealsCount: 2,
+        hasFoodMicronutrientData: true,
+        micronutrientTotals: {
+          ...buildLog("2026-12-09").micronutrientTotals,
+          vitamin_d: 5,
+          vitamin_c: 90,
+          iron: 8,
+        },
+        foodMicronutrientTotals: {
+          ...buildLog("2026-12-09").micronutrientTotals,
+          vitamin_d: 5,
+          vitamin_c: 90,
+          iron: 8,
+        },
+      }),
+      buildLog("2026-12-10", {
+        foodMealsCount: 2,
+        hasFoodMicronutrientData: true,
+        micronutrientTotals: {
+          ...buildLog("2026-12-10").micronutrientTotals,
+          vitamin_d: 5,
+          vitamin_c: 90,
+          iron: 8,
+        },
+        foodMicronutrientTotals: {
+          ...buildLog("2026-12-10").micronutrientTotals,
+          vitamin_d: 5,
+          vitamin_c: 90,
+          iron: 8,
+        },
+      }),
+    ];
+
+    const analysis = analyzeMicronutrients({
+      state,
+      isoDate: "2026-12-10",
+      appSignals: { dailyLogs: logs },
+    });
+
+    expect(analysis.microLoggedDaysCount).toBe(2);
+    expect(analysis.supplementOnlyDaysCount).toBe(1);
+
+    // Vitamin D averages across ALL 3 relevant days: (50 + 5 + 5) / 3 = 20 mcg, while food-only avg excludes supplement-only day: (5 + 5) / 2 = 5 mcg
+    const vitD = analysis.items.find((i) => i.id === "vitamin_d")!;
+    expect(vitD.weeklyAverageIntake).toBe(20);
+    expect(vitD.weeklyFoodAverageIntake).toBe(5);
+
+    // Vitamin C & Iron MUST exclude supplement-only day (2026-12-08) instead of averaging 0
+    const vitC = analysis.items.find((i) => i.id === "vitamin_c")!;
+    expect(vitC.weeklyAverageIntake).toBe(90);
+    const iron = analysis.items.find((i) => i.id === "iron")!;
+    expect(iron.weeklyAverageIntake).toBe(8);
+
+    // Pure supplement-only week (single Iron supplement, zero food): other 21 nutrients stay no_data
+    const pureSuppOnly = analyzeMicronutrients({
+      state,
+      isoDate: "2026-12-10",
+      appSignals: {
+        dailyLogs: [
+          buildLog("2026-12-10", {
+            mealsCount: 0,
+            foodMealsCount: 0,
+            supplementEntriesCount: 1,
+            hasSupplementData: true,
+            hasMicronutrientData: true,
+            hasFoodMicronutrientData: false,
+            calories: 0,
+            proteinGrams: 0,
+            carbsGrams: 0,
+            fatGrams: 0,
+            micronutrientTotals: { iron: 18 },
+            foodMicronutrientTotals: {},
+            supplementMicronutrientTotals: { iron: 18 },
+            supplementedNutrientIds: ["iron"],
+          }),
+        ],
+      },
+    });
+    expect(pureSuppOnly.items.find((i) => i.id === "iron")?.evaluatedIntake).toBe(
+      18,
+    );
+    expect(
+      pureSuppOnly.items.find((i) => i.id === "iron")?.evaluatedFoodIntake,
+    ).toBeNull();
+    expect(
+      pureSuppOnly.items.find((i) => i.id === "iron")?.evaluatedSupplementalIntake,
+    ).toBe(18);
+    expect(pureSuppOnly.items.find((i) => i.id === "vitamin_c")?.status).toBe(
+      "no_data",
+    );
+    expect(pureSuppOnly.countsByStatus.no_data).toBe(21);
+  });
+
+  it("enforces Magnesium 350 mg supplement-only UL and surfaces interactions strictly when both nutrients are co-logged", () => {
+    const state = createDefaultNutritionSystemState(
+      { sex: "male", age: 30 },
+      "2026-12-10",
+      "recommended",
+    );
+
+    // 1. Magnesium 500 mg food = optimal, whereas Magnesium 400 mg supplement = critical_high
+    const mgAnalysis = analyzeMicronutrients({
+      state,
+      isoDate: "2026-12-10",
+      appSignals: {
+        dailyLogs: [
+          buildLog("2026-12-10", {
+            foodMealsCount: 2,
+            hasFoodMicronutrientData: true,
+            hasSupplementData: true,
+            supplementEntriesCount: 1,
+            micronutrientTotals: {
+              ...buildLog("2026-12-10").micronutrientTotals,
+              magnesium: 900, // 500 food + 400 supp
+            },
+            foodMicronutrientTotals: {
+              ...buildLog("2026-12-10").micronutrientTotals,
+              magnesium: 500,
+            },
+            supplementMicronutrientTotals: { magnesium: 400 },
+            addedOrSupplementTotals: { magnesium: 400 },
+            supplementedNutrientIds: ["magnesium"],
+          }),
+        ],
+      },
+    });
+    const mgItem = mgAnalysis.items.find((i) => i.id === "magnesium")!;
+    expect(mgItem.status).toBe("critical_high");
+    expect(mgItem.evaluatedFoodIntake).toBe(500);
+    expect(mgItem.evaluatedSupplementalIntake).toBe(400);
+
+    // 2. Conditional interactions: single nutrient alone must NOT fire co-logged alerts
+    const calciumOnly = analyzeMicronutrients({
+      state,
+      isoDate: "2026-12-10",
+      appSignals: {
+        dailyLogs: [
+          buildLog("2026-12-10", {
+            mealsCount: 0,
+            foodMealsCount: 0,
+            supplementEntriesCount: 1,
+            hasSupplementData: true,
+            hasMicronutrientData: true,
+            micronutrientTotals: { calcium: 600 },
+            foodMicronutrientTotals: {},
+            supplementMicronutrientTotals: { calcium: 600 },
+            supplementedNutrientIds: ["calcium"],
+          }),
+        ],
+      },
+    });
+    expect(calciumOnly.interactions).toEqual([]);
+
+    // Calcium + Iron + Vitamin C co-logged on same day triggers both enhancer & timing alerts
+    const coLogged = analyzeMicronutrients({
+      state,
+      isoDate: "2026-12-10",
+      appSignals: {
+        dailyLogs: [
+          buildLog("2026-12-10", {
+            mealsCount: 0,
+            foodMealsCount: 0,
+            supplementEntriesCount: 3,
+            hasSupplementData: true,
+            hasMicronutrientData: true,
+            micronutrientTotals: { iron: 27, calcium: 500, vitamin_c: 250 },
+            foodMicronutrientTotals: {},
+            supplementMicronutrientTotals: {
+              iron: 27,
+              calcium: 500,
+              vitamin_c: 250,
+            },
+            supplementedNutrientIds: ["iron", "calcium", "vitamin_c"],
+          }),
+        ],
+      },
+    });
+    expect(coLogged.interactions.some((i) => i.id === "iron_vit_c_enhancer")).toBe(
+      true,
+    );
+    expect(
+      coLogged.interactions.some((i) => i.id === "iron_inhibitors_timing"),
+    ).toBe(true);
+    expect(
+      coLogged.interactions.some((i) => i.id === "zinc_copper_antagonism"),
+    ).toBe(false);
+  });
 });

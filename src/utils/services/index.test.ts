@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 import Storage from "@/src/storage";
 import {
+  fetchMeals,
   fetchSearchFoodByImage,
   insertMeal,
   readLocalUsers,
@@ -394,5 +395,82 @@ describe("fetchSummary", () => {
     expect(summaries[0].date).toBe("2026-01-05");
     expect(summaries[0].carbohydrate).toBe(13.8 * 2 + 22.8);
     expect(summaries[0].protein).toBe(0.3 * 2 + 1.1);
+  });
+
+  it("يدعم تصنيف المكملات، يحفظ الصيغ والتحويلات بدقة، ويعزلها عن ملخصات الماكرو ويعامل الوجبات القديمة بدون source كأطعمة", async () => {
+    const targetDate = new Date("2026-01-06T09:00:00.000Z");
+
+    await insertMeal({
+      mealTime: "supplements",
+      date: targetDate,
+      foods: [
+        {
+          id: "supp-d3-1",
+          source: "supplement",
+          supplementInput: {
+            id: "supp-d3-1",
+            catalogId: "supp-vitamin-d",
+            name: "Vitamin D",
+            nutrientId: "vitamin_d",
+            amount: 2000,
+            unit: "IU",
+            formId: "cholecalciferol_d3",
+            formLabel: "Vitamin D3 (Cholecalciferol)",
+          },
+        },
+        {
+          id: "supp-custom-fe",
+          source: "supplement",
+          supplementInput: {
+            id: "supp-custom-fe",
+            name: "Custom Iron Bisglycinate",
+            nutrientId: "iron",
+            amount: 25,
+            unit: "mg",
+            formLabel: "Ferrous Bisglycinate",
+          },
+        },
+      ],
+    });
+
+    // Inject a legacy meal missing `source` property directly into storage
+    const stored = JSON.parse(Storage.getItem("MEALS") as string);
+    stored.push({
+      id: "legacy-meal-1",
+      mealTime: "breakfast",
+      createdAt: "2026-01-06T07:30:00.000Z",
+      day: "2026-01-06",
+      food: [
+        {
+          id: "legacy-apple",
+          name: "Legacy Apple",
+          multiplier: 1,
+          energy: 95,
+          protein: 0.5,
+          carbohydrate: 25,
+          total_fat: 0.3,
+        },
+      ],
+    });
+    mockStorageStore.set("MEALS", JSON.stringify(stored));
+
+    const meals = await fetchMeals({
+      startDate: "2026-01-06",
+      endDate: "2026-01-06",
+    });
+    expect(meals.supplements).toHaveLength(2);
+    expect(meals.supplements[0].source).toBe("supplement");
+    expect(meals.supplements[0].vitamin_d).toBe(50); // 2000 IU -> 50 mcg
+    expect(meals.supplements[1].iron).toBe(25);
+    expect(meals.breakfast[0].source).toBe("food");
+
+    const summaries = await fetchSummary("2026-01-06", "2026-01-06");
+    expect(summaries).toHaveLength(1);
+    expect(summaries[0]).toEqual({
+      date: "2026-01-06",
+      carbohydrate: 25,
+      protein: 0.5,
+      fat: 0.3,
+    });
   });
 });

@@ -486,4 +486,45 @@ describe("Data-Driven Capability Unlocking & Progression Nudges", () => {
       ),
     ).toBe(true);
   });
+
+  it("isolates supplement-only days from calorie adherence and Tier 1 -> Tier 2 progression thresholds", () => {
+    const startDate = "2026-12-01";
+    const evalDate = "2026-12-10"; // 9 days active
+    const state = createDefaultNutritionSystemState(
+      { healthStatusConfirmed: true },
+      startDate,
+      "standard",
+    );
+    const plan = computeIntegratedNutritionPlan(state, evalDate);
+
+    // 7 consecutive supplement-only days (zero regular food meals/calories)
+    const supplementOnlyLogs = Array.from({ length: 7 }, (_, idx) => ({
+      date: new Date(Date.parse(startDate) + idx * 86400000)
+        .toISOString()
+        .slice(0, 10),
+      mealsCount: 0,
+      foodMealsCount: 0,
+      supplementEntriesCount: 2,
+      hasSupplementData: true,
+      hasFoodMicronutrientData: false,
+      calories: 0,
+      proteinGrams: 0,
+      carbsGrams: 0,
+      fatGrams: 0,
+      waterMl: 0,
+      hasMicronutrientData: true,
+      micronutrientTotals: { vitamin_d: 50, magnesium: 200 },
+      foodMicronutrientTotals: {},
+      supplementMicronutrientTotals: { vitamin_d: 50, magnesium: 200 },
+      supplementedNutrientIds: ["vitamin_d", "magnesium"],
+    }));
+
+    const evaluation = evaluateNutritionCapabilities(state, plan, evalDate, {
+      dailyLogs: supplementOnlyLogs,
+    });
+
+    expect(evaluation.adherence.trackedDaysCount).toBe(0);
+    expect(evaluation.adherence.adherentDaysCount).toBe(0);
+    expect(evaluation.progressionNudge).toBeNull();
+  });
 });

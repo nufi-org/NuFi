@@ -385,6 +385,17 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
             })}
           </Text>
 
+          {analysis.supplementOnlyDaysCount > 0 ? (
+            <Text
+              testID="micro-supplement-only-days-note"
+              className="text-[11px] leading-4 text-teal-700 dark:text-teal-300"
+            >
+              {t("nutritionSystem.micros.hub.supplementOnlyDaysNote", {
+                count: analysis.supplementOnlyDaysCount,
+              })}
+            </Text>
+          ) : null}
+
           {analysis.macroOnlyDaysCount > 0 || analysis.waterOnlyDaysCount > 0 ? (
             <Text className="text-[11px] leading-4 text-amber-700 dark:text-amber-300">
               {t("nutritionSystem.micros.hub.partialLoggingNote", {

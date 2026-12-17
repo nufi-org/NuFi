@@ -22,6 +22,12 @@ const ar = {
       FOOD_LIMIT_TITLE: "تم بلوغ الحد الأقصى للوجبة",
       FOOD_LIMIT_MESSAGE: "يمكنك إضافة ثلاثة أطعمة فقط لكل وجبة.",
       ERROR_TITLE: "تعذّر حفظ الوجبة",
+      ADD_SUPPLEMENT_HEADER: "تسجيل المكملات",
+      SUPPLEMENT_DATE: "تاريخ المكمل",
+      SAVE_SUPPLEMENTS: "حفظ المكملات",
+      SELECT_SUPPLEMENT_TITLE: "لم يتم اختيار مكمل",
+      SELECT_SUPPLEMENT_MESSAGE: "أضف مكمل فيتامين أو معدن واحد على الأقل قبل الحفظ.",
+      ERROR_SAVE_SUPPLEMENT: "تعذّر حفظ سجل المكمل",
       MEASUREMENTS: {
         SERVING: "حصة",
         OUNCE: "أونصة",
@@ -114,6 +120,9 @@ const ar = {
     BREAKFAST: "🥞 الإفطار",
     LUNCH: "🥘 الغداء",
     DINNER: "🍲 العشاء",
+    SUPPLEMENTS: "💊 المكملات",
+    SUPPLEMENTS_COUNT: "{{count}} مكمل",
+    SUPPLEMENT_DOSE_LINE: "{{dose}} {{unit}} · {{form}}",
   },
   NumberSelector: {
     UPDATE: "تحديث",
@@ -1251,6 +1260,8 @@ const ar = {
         completenessScore: "الاكتمال {{score}}%",
         windowSummary:
           "نافذة 7 أيام: {{logged}} أيام مسجلة بالوجبات · {{unlogged}} أيام غير مسجلة مستبعدة من المتوسط (لا تُحسب صفرًا).",
+        supplementOnlyDaysNote:
+          "{{count}} يوم مكملات فقط: يُحتسب للعنصر المكمّل وحده، وتُستبعد بقية العناصر الغذائية غير المسجلة في ذلك اليوم (لا تُحسب صفرًا).",
         partialLoggingNote:
           "كما لوحظ: {{macroOnly}} يوم سُجّل بالماكروز فقط دون مغذيات دقيقة، و{{waterOnly}} يوم سُجّل بالماء فقط.",
         missing: {
@@ -1338,6 +1349,8 @@ const ar = {
         loggedZeroDaysRow: "{{logged}} أيام مسجلة · {{zeroDays}} أيام بصفر",
         supplementBreakdownRow:
           "حصة المكملات/المدعمات المرصودة: {{supp}} {{unit}}",
+        foodVsSupplementRow:
+          "الغذاء الطبيعي: {{food}} {{unit}} · المكملات/المدعمات: {{supp}} {{unit}}",
         foodSourcesLabel: "مصادر غذائية طبيعية",
         guidance: {
           optimal:
@@ -1535,6 +1548,140 @@ const ar = {
       adherenceSummary: "{{adherent}} أيام التزام قوي · {{usage}} يوم نشاط",
       unlockedInsightsTitle: "مؤشرات الدقة المفعّلة",
       openNutritionSystem: "فتح الخطة",
+    },
+  },
+  supplements: {
+    ui: {
+      nihOdsBadge: "مرجع NIH ODS العام · عناصر غير تجارية",
+      searchPlaceholder: "ابحث عن فيتامين أو معدن عام...",
+      modeCatalog: "دليل NIH ODS",
+      modeCustom: "مكمل مخصص",
+      filterAll: "الكل (22)",
+      filterVitamins: "الفيتامينات",
+      filterMinerals: "المعادن",
+      catalogTitle: "اختر العنصر الغذائي العام",
+      formLabel: "الصيغة الكيميائية",
+      quickPresetsLabel: "جرعات شائعة",
+      doseLabel: "الجرعة",
+      unitLabel: "الوحدة",
+      elementalModeLabel: "نوع الجرعة المدخلة",
+      modeElemental: "كمية عنصرية صافية (Elemental)",
+      modeCompound: "وزن المركّب الملحي الكامل",
+      explicitElementalPlaceholder: "تحديد اختياري للكمية العنصرية ({{unit}})",
+      folateContextLabel: "توقيت تناول حمض الفوليك",
+      folateWithFood: "مع الطعام (~1.67× DFE)",
+      folateFasted: "على معدة فارغة (2.0× DFE)",
+      vitEVariantLabel: "صيغة فيتامين هـ",
+      vitENatural: "طبيعي d-alpha (0.67 ملغ/وحدة)",
+      vitESynthetic: "صناعي dl-alpha (0.45 ملغ/وحدة)",
+      vitAVariantLabel: "صيغة فيتامين أ",
+      vitARetinol: "ريتينول جاهز (0.3 مكغ RAE/وحدة · يخضع للحد الأعلى)",
+      vitABetaCarotene: "بيتاكاروتين (لا يُحسب ضمن حد الريتينول)",
+      customTitle: "إدخال مكمل عام مخصص",
+      customNameLabel: "اسم المكمل (عام بدون علامة تجارية)",
+      customNamePlaceholder: "مثال: كبسولة فيتامين د3 أو حديد ثنائي الغليسينات",
+      customNutrientLabel: "المغذّي المستهدف",
+      customFormPlaceholder: "الصيغة الاختيارية (مثل: بيسغليسينات، سترات)",
+      customElementalHintLabel: "كمية عنصرية مخصصة (اختياري)",
+      customElementalHintPlaceholder: "اتركه فارغًا إذا كانت الجرعة المدخلة عنصرية بالفعل",
+      convertedPreview: "الكمية المعيارية (NIH ODS): {{amount}} {{unit}}",
+      elementalPreview: "الكمية العنصرية الصافية: {{amount}} {{unit}}",
+      ulLimitHint: "الحد الأعلى للمكملات ({{scope}}): {{amount}} {{unit}}/يوم",
+      ulScopes: {
+        total: "إجمالي المتناول",
+        supplement_or_fortified: "المكملات والمدعّمات",
+        preformed_retinol: "الريتينول الجاهز",
+        cdrr: "حد خفض المخاطر المزمنة",
+        none: "بدون حد أعلى",
+      },
+      ulNoneHint: "لا يوجد حد أعلى محدد (UL) في المرجع",
+      ulExceededWarning:
+        "الجرعة تتجاوز الحد الأعلى الآمن في مرجع NIH ODS / IOM ({{ul}} {{unit}}). تجنب تجاوزه دون إشراف طبي.",
+      ulApproachingWarning:
+        "الجرعة تقترب من ≥80% من الحد الأعلى الآمن ({{ul}} {{unit}}). انتبه لتراكم المدعمات أو الفيتامينات المتعددة.",
+      addToQueueBtn: "إضافة المكمل للقائمة",
+      queuedTitle: "المكملات الجاهزة للحفظ ({{count}})",
+      queuedEmpty: "اختر مكملًا من الدليل أو أنشئ إدخالًا مخصصًا بالأعلى.",
+      saveQueueBtn: "حفظ المكملات ({{count}})",
+      isolationNotice:
+        "مكملات الفيتامينات والمعادن الصافية لا تغير السعرات أو الماكروز ولا تحسب كوجبة طعام في ترقية المستويات.",
+      invalidDoseError: "أدخل جرعة أكبر من الصفر قبل الإضافة.",
+      invalidCustomNameError: "أدخل اسمًا عامًا للمكمل قبل الإضافة.",
+    },
+    units: {
+      mg: "ملغ",
+      mcg: "مكغ",
+      IU: "وحدة دولية",
+    },
+    forms: {
+      cholecalciferol_d3: "فيتامين د3 (كوليكالسيفيرول)",
+      ergocalciferol_d2: "فيتامين د2 (إرغوكالسيفيرول)",
+      magnesium_glycinate: "غليسينات المغنيسيوم (~14.1% عنصري)",
+      magnesium_citrate: "سترات المغنيسيوم (~16.2% عنصري)",
+      magnesium_oxide: "أكسيد المغنيسيوم (~60.3% عنصري)",
+      magnesium_chloride: "كلوريد المغنيسيوم (~12% عنصري)",
+      elemental_mineral: "كمية عنصرية صافية مكتوبة (100%)",
+      ferrous_sulfate: "كبريتات الحديدوز (~20% حديد عنصري)",
+      ferrous_fumarate: "فومارات الحديدوز (~33% حديد عنصري)",
+      ferrous_gluconate: "غلوكونات الحديدوز (~12% حديد عنصري)",
+      calcium_citrate: "سترات الكالسيوم (~21% كالسيوم عنصري)",
+      calcium_carbonate: "كربونات الكالسيوم (~40% كالسيوم عنصري)",
+      zinc_gluconate: "غلوكونات الزنك (~14.3% زنك عنصري)",
+      zinc_citrate: "سترات الزنك (~31% زنك عنصري)",
+      zinc_picolinate: "بيكولينات الزنك (~21% زنك عنصري)",
+      folic_acid: "حمض الفوليك (صناعي)",
+      l_methylfolate: "إل-ميثيل فولات (5-MTHF)",
+      cyanocobalamin: "سيانوكوبالامين (ب12)",
+      methylcobalamin: "ميثيل كوبالامين (ب12)",
+      ascorbic_acid: "حمض الأسكوربيك",
+      buffered_ascorbate: "أسكوربات معدنية مخففة الحموضة",
+      preformed_retinol: "ريتينول جاهز / بالميتات الريتينيل",
+      beta_carotene: "بيتاكاروتين (طليعة فيتامين أ)",
+      d_alpha_tocopherol_natural: "d-alpha توكوفيرول (طبيعي)",
+      dl_alpha_tocopherol_synthetic: "dl-alpha توكوفيرول (صناعي)",
+      phylloquinone_k1: "فيلوكينون (فيتامين ك1)",
+      menaquinone_k2: "ميناكينون (فيتامين ك2)",
+      thiamin_hcl: "ثيامين HCl (فيتامين ب1)",
+      riboflavin: "ريبوفلافين (فيتامين ب2)",
+      niacinamide: "نياسيناميد (ب3 دون احمرار)",
+      nicotinic_acid: "حمض النيكوتينيك (نياسين ب3)",
+      calcium_pantothenate: "بانتوثينات الكالسيوم (ب5)",
+      pyridoxine_hcl: "بيريدوكسين HCl (فيتامين ب6)",
+      pyridoxal_5_phosphate: "بيريدوكسال 5-فوسفات (P5P)",
+      potassium_citrate: "سترات البوتاسيوم (~36% عنصري)",
+      potassium_chloride: "كلوريد البوتاسيوم (~52.4% عنصري)",
+      sodium_chloride: "كلوريد الصوديوم (~39.3% عنصري)",
+      sodium_citrate: "سترات الصوديوم (~26.7% عنصري)",
+      potassium_iodide: "يوديد البوتاسيوم (~76.4% يود عنصري)",
+      selenomethionine: "إل-سيلينوميثيونين",
+      copper_gluconate: "غلوكونات النحاس (~14% عنصري)",
+      copper_bisglycinate: "بيسغليسينات النحاس (~25% عنصري)",
+    },
+    notes: {
+      fatSolubleWithMeal:
+        "فيتامين ذائب في الدهون: تناوله مع وجبة تحتوي على دهون صحية لتحسين الامتصاص.",
+      magnesiumChelated:
+        "صيغة الغليسينات لطيفة على المعدة؛ الحد الأعلى للمكملات هو 350 ملغ/يوم عنصري.",
+      magnesiumCitrate:
+        "ملح عضوي جيد الامتصاص؛ الحد الأعلى للمكملات 350 ملغ/يوم (قد يلين البطن عند الجرعات العالية).",
+      magnesiumOxide:
+        "نسبة عنصرية عالية (~60%) لكن امتصاصه النسبي أقل؛ الحد الأعلى للمكملات 350 ملغ/يوم.",
+      elementalMineralLabel:
+        "تذكر ملصقات المكملات عادةً الكمية العنصرية الصافية مباشرة؛ اختر وزن المركّب فقط عند إدخال وزن الملح الكامل.",
+      ironSpacing:
+        "افصل الحديد عن الكالسيوم والقهوة والشاي بمقدار 1–2 ساعة؛ فيتامين سي يعزز امتصاصه.",
+      calciumCitrateAnytime:
+        "سترات الكالسيوم يُمتص مع الطعام أو بدونه؛ قسّم الجرعات الأكبر من 500 ملغ.",
+      calciumCarbonateWithFood:
+        "كربونات الكالسيوم يحتاج حمض المعدة—تناوله مع الوجبة مباشرة.",
+      zincWithFood:
+        "تناوله مع الطعام لتفادي الغثيان؛ الاستمرار فوق 40 ملغ/يوم قد يستنزف النحاس.",
+      folicAcidDfe:
+        "وفق NIH ODS: كل 1 مكغ حمض فوليك = 1.67 مكغ DFE مع الطعام (أو 2.0 على معدة فارغة)؛ الحد الأعلى 1000 مكغ يخص الفوليك الصناعي فقط.",
+      vitARetinolUl:
+        "الحد الأعلى 3000 مكغ RAE يخص الريتينول الجاهز فقط؛ يُمنع الإفراط فيه خصوصًا أثناء الحمل.",
+      vitABetaCarotene:
+        "البيتاكاروتين النباتي لا يضيف حملًا على الحد الأعلى لسمّية الريتينول.",
     },
   },
 } satisfies typeof en;

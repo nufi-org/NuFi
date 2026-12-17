@@ -22,32 +22,64 @@ type DaySummaryProps = {
 };
 
 type MealType = (typeof mealTypes)[number];
-const mealTypes = ["breakfast", "lunch", "dinner"] as const;
+const mealTypes = ["breakfast", "lunch", "dinner", "supplements"] as const;
 
 const MealItem = ({ meal }: { meal: Food }) => {
   const { t } = useTranslation();
+  const { colorScheme } = useColorScheme();
   const mult =
     typeof meal.multiplier === "number" &&
     Number.isFinite(meal.multiplier) &&
     meal.multiplier > 0
       ? meal.multiplier
       : 1;
+  const isSupplement =
+    meal.source === "supplement" || Boolean(meal.supplementMeta);
+  const meta = meal.supplementMeta;
   const itemKcal = Math.round((meal.energy || 0) * mult);
 
-  const itemCalText = `${itemKcal} ${t("General.CAL")}`;
+  const badgeText =
+    isSupplement && meta
+      ? `${Math.round(meta.enteredDose * mult * 100) / 100} ${t(`supplements.units.${meta.enteredUnit}`)}`
+      : `${itemKcal} ${t("General.CAL")}`;
+
+  const formText =
+    isSupplement && meta?.formId
+      ? t(`supplements.forms.${meta.formId}`, {
+          defaultValue: meta.formLabel ?? meal.category_description,
+        })
+      : meal.category_description;
+
+  const descriptionText =
+    isSupplement && meta
+      ? t("supplements.ui.convertedPreview", {
+          amount: Math.round(meta.canonicalDose * mult * 100) / 100,
+          unit: t(`supplements.units.${meta.canonicalUnit}`),
+        })
+      : meal.main_food_description;
 
   return (
     <View key={meal.id} className="mb-2 mt-2 flex flex-row items-center gap-2">
-      <Image
-        source={{ uri: meal.lowResImage }}
-        style={{
-          width: 60,
-          height: 60,
-          borderWidth: 1,
-          borderColor: "#00000030",
-          borderRadius: 4,
-        }}
-      />
+      {isSupplement ? (
+        <View className="h-[60px] w-[60px] items-center justify-center rounded bg-teal-50 dark:bg-teal-950/60">
+          <Ionicons
+            name="medkit-outline"
+            size={24}
+            color={colorScheme === "dark" ? "#2DD4BF" : "#0F766E"}
+          />
+        </View>
+      ) : (
+        <Image
+          source={{ uri: meal.lowResImage }}
+          style={{
+            width: 60,
+            height: 60,
+            borderWidth: 1,
+            borderColor: "#00000030",
+            borderRadius: 4,
+          }}
+        />
+      )}
       <View className="flex flex-1 flex-col space-y-1">
         <View className="flex-row items-center justify-between gap-2">
           <Text
@@ -60,17 +92,17 @@ const MealItem = ({ meal }: { meal: Food }) => {
             style={{ fontVariant: ["tabular-nums"] }}
             className="text-xs font-semibold text-gray-600 dark:text-gray-300"
           >
-            {itemCalText}
+            {badgeText}
           </Text>
         </View>
         <Text className="text-xs font-semibold text-gray-800 dark:text-gray-400">
-          {meal.category_description}
+          {formText}
         </Text>
         <Text
           numberOfLines={2}
           className="text-xs text-gray-800 dark:text-gray-400"
         >
-          {meal.main_food_description}
+          {descriptionText}
         </Text>
       </View>
     </View>
@@ -92,6 +124,7 @@ const MealSection = ({
 }) => {
   const { colorScheme } = useColorScheme();
   const { t } = useTranslation();
+  const isSupplementSection = type === "supplements";
   const consumedText = `${Math.round(consumedKcal)} `;
   const targetText = `/ ${Math.round(targetKcal)} ${t("General.CAL")}`;
 
@@ -104,19 +137,25 @@ const MealSection = ({
 
         <View className="mt-2 flex flex-row items-center gap-2">
           <Ionicons
-            name="flame"
+            name={isSupplementSection ? "medkit-outline" : "flame"}
             size={18}
             color={colorScheme === "dark" ? "white" : "black"}
           />
-          <Text
-            style={{ fontVariant: ["tabular-nums"] }}
-            className="text-xl font-semibold dark:text-white"
-          >
-            {consumedText}
-            <Text className="text-xs font-medium text-gray-600 dark:text-gray-300">
-              {targetText}
+          {isSupplementSection ? (
+            <Text className="text-sm font-semibold text-gray-700 dark:text-gray-200">
+              {t("Meals.SUPPLEMENTS_COUNT", { count: meals.length })}
             </Text>
-          </Text>
+          ) : (
+            <Text
+              style={{ fontVariant: ["tabular-nums"] }}
+              className="text-xl font-semibold dark:text-white"
+            >
+              {consumedText}
+              <Text className="text-xs font-medium text-gray-600 dark:text-gray-300">
+                {targetText}
+              </Text>
+            </Text>
+          )}
         </View>
 
         {meals.map((meal) => (
@@ -148,8 +187,10 @@ const DaySummary = ({ startDate, endDate }: DaySummaryProps) => {
               key={type}
               type={type}
               meals={meals?.[type] ?? []}
-              consumedKcal={calculated[type].energy}
-              targetKcal={mealTargets[type]}
+              consumedKcal={
+                type === "supplements" ? 0 : calculated[type].energy
+              }
+              targetKcal={type === "supplements" ? 0 : mealTargets[type]}
               index={index}
             />
           ))}

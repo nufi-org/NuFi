@@ -540,6 +540,33 @@ export interface AnalyzeMicronutrientsParams {
   appSignals?: AppUsageSignals;
 }
 
+const didSupplementNutrientOnDay = (
+  dayLog: DailyTrackedNutritionTotals | undefined,
+  nutrientId: string,
+): boolean => {
+  if (!dayLog) return false;
+  if (dayLog.supplementedNutrientIds?.includes(nutrientId)) return true;
+  const suppVal = safeNonNegative(dayLog.supplementMicronutrientTotals?.[nutrientId]);
+  if (suppVal > 0) return true;
+  const isSupplementOnlyDay =
+    (dayLog.foodMealsCount ?? dayLog.mealsCount) === 0 &&
+    ((dayLog.supplementEntriesCount ?? 0) > 0 || Boolean(dayLog.hasSupplementData));
+  return isSupplementOnlyDay && safeNonNegative(dayLog.micronutrientTotals?.[nutrientId]) > 0;
+};
+
+const getFoodNutrientValue = (
+  dayLog: DailyTrackedNutritionTotals | undefined,
+  nutrientId: string,
+): number => {
+  if (!dayLog) return 0;
+  if (dayLog.foodMicronutrientTotals !== undefined) {
+    return safeNonNegative(dayLog.foodMicronutrientTotals[nutrientId]);
+  }
+  const totalVal = safeNonNegative(dayLog.micronutrientTotals?.[nutrientId]);
+  const suppVal = safeNonNegative(dayLog.supplementMicronutrientTotals?.[nutrientId]);
+  return Math.max(0, totalVal - suppVal);
+};
+
 export const analyzeMicronutrients = ({
   state,
   isoDate,
@@ -575,34 +602,65 @@ export const analyzeMicronutrients = ({
 
   let loggedDaysCount = 0;
   let microLoggedDaysCount = 0;
+  let supplementOnlyDaysCount = 0;
   let unloggedDaysCount = 0;
   let waterOnlyDaysCount = 0;
   let macroOnlyDaysCount = 0;
   const microWindowLogs: DailyTrackedNutritionTotals[] = [];
+  const supplementOnlyWindowLogs: DailyTrackedNutritionTotals[] = [];
 
   for (const d of windowDates) {
     const log = logsByDate.get(d);
-    if (!log || log.mealsCount <= 0) {
+    const foodMealsCount = log ? (log.foodMealsCount ?? log.mealsCount) : 0;
+    const hasSupplement = Boolean(
+      log &&
+        ((log.supplementEntriesCount ?? 0) > 0 ||
+          log.hasSupplementData ||
+          (log.supplementedNutrientIds?.length ?? 0) > 0),
+    );
+    const hasFoodMicros = Boolean(
+      log && (log.hasFoodMicronutrientData ?? log.hasMicronutrientData),
+    );
+
+    if (!log || foodMealsCount <= 0) {
       unloggedDaysCount += 1;
-      if (log && safeNonNegative(log.waterMl) > 0) {
+      if (hasSupplement && log) {
+        supplementOnlyDaysCount += 1;
+        supplementOnlyWindowLogs.push(log);
+      } else if (log && safeNonNegative(log.waterMl) > 0) {
         waterOnlyDaysCount += 1;
       }
       continue;
     }
+
     loggedDaysCount += 1;
-    if (log.hasMicronutrientData) {
+    if (hasFoodMicros) {
       microLoggedDaysCount += 1;
       microWindowLogs.push(log);
     } else {
       macroOnlyDaysCount += 1;
+      if (hasSupplement) {
+        supplementOnlyWindowLogs.push(log);
+      }
     }
   }
 
   const todayLog = logsByDate.get(selectedDate);
-  const todayHasFoodLog = Boolean(todayLog && todayLog.mealsCount > 0);
-  const todayHasMicroData = Boolean(
-    todayHasFoodLog && todayLog?.hasMicronutrientData,
+  const todayFoodMealsCount = todayLog
+    ? (todayLog.foodMealsCount ?? todayLog.mealsCount)
+    : 0;
+  const todayHasFoodLog = todayFoodMealsCount > 0;
+  const todayHasFoodMicroData = Boolean(
+    todayHasFoodLog &&
+      (todayLog?.hasFoodMicronutrientData ?? todayLog?.hasMicronutrientData),
   );
+  const todayHasSupplementData = Boolean(
+    todayLog &&
+      ((todayLog.supplementEntriesCount ?? 0) > 0 ||
+        todayLog.hasSupplementData ||
+        (todayLog.supplementedNutrientIds?.length ?? 0) > 0),
+  );
+  const todayHasMicroData = todayHasFoodMicroData || todayHasSupplementData;
   const todayWaterMl = Math.round(
     safeNonNegative(todayLog?.waterMl) ||
       (selectedDate === formatLocalDateKey(new Date())
@@ -632,51 +690,87 @@ export const analyzeMicronutrients = ({
     const ulScope = target.ulScope ?? spec?.ulScope ?? "total";
     const decimals = target.unit === "mg" && target.adjustedTarget < 10 ? 2 : 1;
 
-    const rawToday = todayHasMicroData
+    const todaySupplementedThis = didSupplementNutrientOnDay(todayLog, target.id);
+    const todayHasNutrientData = todayHasFoodMicroData || todaySupplementedThis;
+
+    const rawToday = todayHasNutrientData
       ? safeNonNegative(todayLog?.micronutrientTotals?.[target.id])
       : null;
     const todayIntake = rawToday !== null ? roundTo(rawToday, decimals) : null;
-    const todaySupplementalIntake = todayHasMicroData
+    const todayFoodIntake = todayHasFoodMicroData
+      ? roundTo(getFoodNutrientValue(todayLog, target.id), decimals)
+      : null;
+    const todaySupplementalIntake = todayHasNutrientData
       ? roundTo(
-          safeNonNegative(todayLog?.addedOrSupplementTotals?.[target.id]),
+          safeNonNegative(
+            todayLog?.addedOrSupplementTotals?.[target.id] ??
+              todayLog?.supplementMicronutrientTotals?.[target.id],
+          ),
           decimals,
         )
       : 0;
 
+    // Supplement-only day rule: include supplement-only days ONLY for the supplemented nutrient(s),
+    // never treating all other unlogged food nutrients as 0 on that day.
+    const nutrientWindowLogs = [
+      ...microWindowLogs,
+      ...supplementOnlyWindowLogs.filter((dayLog) =>
+        didSupplementNutrientOnDay(dayLog, target.id),
+      ),
+    ];
+    const nutrientLoggedDaysCount = nutrientWindowLogs.length;
+
     let weeklyAverageIntake: number | null = null;
+    let weeklyFoodAverageIntake: number | null = null;
     let weeklySupplementalAverage = 0;
     let loggedZeroDays = 0;
     const dailyValues: number[] = [];
 
     if (microLoggedDaysCount > 0) {
+      let foodTotal = 0;
+      for (const dayLog of microWindowLogs) {
+        foodTotal += getFoodNutrientValue(dayLog, target.id);
+      }
+      weeklyFoodAverageIntake = roundTo(
+        foodTotal / microLoggedDaysCount,
+        decimals,
+      );
+    }
+
+    if (nutrientLoggedDaysCount > 0) {
       let total = 0;
       let supTotal = 0;
-      for (const dayLog of microWindowLogs) {
+      for (const dayLog of nutrientWindowLogs) {
         const val = safeNonNegative(dayLog.micronutrientTotals?.[target.id]);
         if (val === 0) {
           loggedZeroDays += 1;
         }
         total += val;
-        supTotal += safeNonNegative(dayLog.addedOrSupplementTotals?.[target.id]);
+        supTotal += safeNonNegative(
+          dayLog.addedOrSupplementTotals?.[target.id] ??
+            dayLog.supplementMicronutrientTotals?.[target.id],
+        );
         dailyValues.push(val);
       }
-      weeklyAverageIntake = roundTo(total / microLoggedDaysCount, decimals);
+      weeklyAverageIntake = roundTo(total / nutrientLoggedDaysCount, decimals);
       weeklySupplementalAverage = roundTo(
-        supTotal / microLoggedDaysCount,
+        supTotal / nutrientLoggedDaysCount,
         decimals,
       );
     }
 
     const todayRetinol =
-      target.id === "vitamin_a" && todayHasMicroData && todayLog?.hasRetinolAssayData
+      target.id === "vitamin_a" &&
+      todayHasNutrientData &&
+      todayLog?.hasRetinolAssayData
         ? roundTo(safeNonNegative(todayLog.preformedRetinolMcg), decimals)
         : null;
 
     let weeklyAverageRetinol: number | null = null;
-    if (target.id === "vitamin_a" && microLoggedDaysCount > 0) {
+    if (target.id === "vitamin_a" && nutrientLoggedDaysCount > 0) {
       let retinolSum = 0;
       let retinolDays = 0;
-      for (const dayLog of microWindowLogs) {
+      for (const dayLog of nutrientWindowLogs) {
         if (dayLog.hasRetinolAssayData) {
           retinolSum += safeNonNegative(dayLog.preformedRetinolMcg);
           retinolDays += 1;
@@ -687,15 +781,22 @@ export const analyzeMicronutrients = ({
       }
     }
 
-    // Cadence rule: weekly_averaged uses 7-day rolling mean when >=2 micro-logged days exist
+    // Cadence rule: weekly_averaged uses rolling mean when >=2 relevant days exist
     const useWeeklyPrimary =
-      cadence === "weekly_averaged" && microLoggedDaysCount >= 2;
+      cadence === "weekly_averaged" && nutrientLoggedDaysCount >= 2;
     const evaluatedIntake = useWeeklyPrimary
       ? weeklyAverageIntake
       : todayIntake !== null
         ? todayIntake
         : cadence === "weekly_averaged"
           ? weeklyAverageIntake
+          : null;
+    const evaluatedFoodIntake = useWeeklyPrimary
+      ? weeklyFoodAverageIntake
+      : todayIntake !== null
+        ? todayFoodIntake
+        : cadence === "weekly_averaged"
+          ? weeklyFoodAverageIntake
           : null;
     const evaluatedSupplementalIntake = useWeeklyPrimary
       ? weeklySupplementalAverage
@@ -717,6 +818,10 @@ export const analyzeMicronutrients = ({
       evaluatedIntake !== null &&
       evaluatedIntake === 0 &&
       microLoggedDaysCount > 0 &&
+      !todaySupplementedThis &&
+      !supplementOnlyWindowLogs.some((l) =>
+        didSupplementNutrientOnDay(l, "iodine"),
+      ) &&
       microWindowLogs.some((l) => (l.foodsWithMicroDataCount ?? 0) > 0);
 
     const { status, guidanceKey } = classifyStatus(
@@ -751,16 +856,19 @@ export const analyzeMicronutrients = ({
       ul: target.ul,
       ulScope,
       todayIntake,
+      todayFoodIntake,
       todaySupplementalIntake,
       weeklyAverageIntake,
+      weeklyFoodAverageIntake,
       weeklySupplementalAverage,
       evaluatedIntake,
+      evaluatedFoodIntake,
       evaluatedSupplementalIntake,
       delta,
       deltaPct,
       status,
       trendDirection: computeWeeklyTrend(dailyValues),
-      loggedDaysCount: microLoggedDaysCount,
+      loggedDaysCount: nutrientLoggedDaysCount,
       loggedZeroDays,
       unloggedDaysCount,
       foodSourcesKey:
@@ -776,6 +884,19 @@ export const analyzeMicronutrients = ({
   const itemMap = new Map(items.map((item) => [item.id, item]));
   const interactions: MicronutrientInteractionAlert[] = [];
 
+  const allActiveWindowLogs = [...microWindowLogs, ...supplementOnlyWindowLogs];
+  const hasCoLoggedPair = (idA: string, idB: string): boolean =>
+    allActiveWindowLogs.some(
+      (dayLog) =>
+        safeNonNegative(dayLog.micronutrientTotals?.[idA]) > 0 &&
+        safeNonNegative(dayLog.micronutrientTotals?.[idB]) > 0,
+    );
+  const hasIronWithCaffeine = allActiveWindowLogs.some(
+    (dayLog) =>
+      safeNonNegative(dayLog.micronutrientTotals?.iron) > 0 &&
+      safeNonNegative(dayLog.caffeineMg) >= 150,
+  );
+
   const ironItem = itemMap.get("iron");
   const vitCItem = itemMap.get("vitamin_c");
   const calciumItem = itemMap.get("calcium");
@@ -785,16 +906,14 @@ export const analyzeMicronutrients = ({
   const b12Item = itemMap.get("vitamin_b12");
   const folateItem = itemMap.get("folate");
 
-  const todayCaffeineMg = safeNonNegative(todayLog?.caffeineMg);
-
   if (
     ironItem &&
+    vitCItem &&
+    hasCoLoggedPair("iron", "vitamin_c") &&
     (personalizedMicros.plantIronBioavailabilityActive ||
       ironItem.status === "attention_low" ||
-      ironItem.status === "critical_low") &&
-    vitCItem &&
-    (vitCItem.evaluatedIntake === null ||
-      vitCItem.evaluatedIntake < vitCItem.personalizedTarget * 0.9)
+      ironItem.status === "critical_low" ||
+      (ironItem.evaluatedSupplementalIntake ?? 0) > 0)
   ) {
     interactions.push({
       id: "iron_vit_c_enhancer",
@@ -805,13 +924,20 @@ export const analyzeMicronutrients = ({
     });
   }
 
+  const calciumCoLoggedWithIron =
+    hasCoLoggedPair("iron", "calcium") &&
+    calciumItem !== undefined &&
+    ((calciumItem.evaluatedIntake ?? 0) >= 500 ||
+      calciumItem.evaluatedSupplementalIntake > 0);
+
   if (
     ironItem &&
+    (calciumCoLoggedWithIron || hasIronWithCaffeine) &&
     (ironItem.status === "attention_low" ||
       ironItem.status === "critical_low" ||
-      dayContext.menstrualPhaseActive) &&
-    (todayCaffeineMg >= 150 ||
-      (calciumItem?.evaluatedIntake ?? 0) >= 800)
+      dayContext.menstrualPhaseActive ||
+      (ironItem.evaluatedSupplementalIntake ?? 0) > 0 ||
+      calciumCoLoggedWithIron)
   ) {
     interactions.push({
       id: "iron_inhibitors_timing",
@@ -825,6 +951,7 @@ export const analyzeMicronutrients = ({
   if (
     zincItem &&
     copperItem &&
+    hasCoLoggedPair("zinc", "copper") &&
     (zincItem.evaluatedIntake ?? 0) >= 22 &&
     (copperItem.evaluatedIntake === null ||
       copperItem.evaluatedIntake < copperItem.personalizedTarget * 0.9)
@@ -840,13 +967,13 @@ export const analyzeMicronutrients = ({
 
   if (
     vitDItem &&
+    calciumItem &&
+    hasCoLoggedPair("vitamin_d", "calcium") &&
     (state.profile.sunExposure === "minimal" ||
       vitDItem.status === "attention_low" ||
-      vitDItem.status === "critical_low") &&
-    calciumItem &&
-    (calciumItem.status === "attention_low" ||
-      calciumItem.status === "critical_low" ||
-      state.profile.sunExposure === "minimal")
+      vitDItem.status === "critical_low" ||
+      calciumItem.status === "attention_low" ||
+      calciumItem.status === "critical_low")
   ) {
     interactions.push({
       id: "vit_d_sun_calcium",
@@ -863,6 +990,7 @@ export const analyzeMicronutrients = ({
   if (
     b12Item &&
     folateItem &&
+    hasCoLoggedPair("vitamin_b12", "folate") &&
     (b12Item.status === "attention_low" ||
       b12Item.status === "critical_low" ||
       veganOverride) &&
@@ -949,11 +1077,13 @@ export const analyzeMicronutrients = ({
     windowDays: 7,
     loggedDaysCount,
     microLoggedDaysCount,
+    supplementOnlyDaysCount,
     unloggedDaysCount,
     waterOnlyDaysCount,
     macroOnlyDaysCount,
     todayHasFoodLog,
     todayHasMicroData,
+    todayHasSupplementData,
     items,
     countsByStatus,
     interactions,

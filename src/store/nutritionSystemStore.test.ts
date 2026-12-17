@@ -530,5 +530,153 @@ describe("useNutritionSystemStore optimization behavior", () => {
     expect(updated.dailyLogs[0].date).toBe("2026-12-09");
     expect(updated.dailyLogs[0].micronutrientTotals.vitamin_d).toBeCloseTo(10, 5);
   });
+
+  it("isolates supplements from calories/macros/mealsCount, normalizes legacy entries missing source to food, and tracks retinol & folic acid ULs", () => {
+    mockedStorage.setItem(
+      "MEALS",
+      JSON.stringify([
+        {
+          id: "legacy-food-meal",
+          mealTime: "breakfast",
+          day: "2026-12-10",
+          food: [
+            {
+              // Legacy food item with NO `source` property
+              id: "legacy-oats",
+              multiplier: 1,
+              energy: 300,
+              protein: 10,
+              carbohydrate: 50,
+              total_fat: 6,
+              magnesium: 120,
+              iron: 3,
+            },
+          ],
+        },
+        {
+          id: "supp-meal",
+          mealTime: "supplements",
+          day: "2026-12-10",
+          food: [
+            {
+              id: "supp-mg",
+              source: "supplement",
+              multiplier: 1,
+              energy: 0,
+              protein: 0,
+              carbohydrate: 0,
+              total_fat: 0,
+              magnesium: 200,
+              supplementMeta: {
+                nutrientId: "magnesium",
+                enteredDose: 200,
+                enteredUnit: "mg",
+                canonicalDose: 200,
+                canonicalUnit: "mg",
+              },
+            },
+            {
+              id: "supp-beta",
+              source: "supplement",
+              multiplier: 1,
+              energy: 0,
+              protein: 0,
+              carbohydrate: 0,
+              total_fat: 0,
+              vitamin_a: 1500,
+              supplementMeta: {
+                nutrientId: "vitamin_a",
+                enteredDose: 3000,
+                enteredUnit: "mcg",
+                canonicalDose: 1500,
+                canonicalUnit: "mcg",
+                isPreformedRetinol: false,
+                preformedRetinolMcg: 0,
+              },
+            },
+            {
+              id: "supp-folic",
+              source: "supplement",
+              multiplier: 1,
+              energy: 0,
+              protein: 0,
+              carbohydrate: 0,
+              total_fat: 0,
+              folate: 667,
+              supplementMeta: {
+                nutrientId: "folate",
+                enteredDose: 400,
+                enteredUnit: "mcg",
+                canonicalDose: 667,
+                canonicalUnit: "mcg",
+                syntheticFolicAcidMcg: 400,
+              },
+            },
+          ],
+        },
+      ]),
+    );
+
+    const signals = readAppUsageSignalsFromStorage();
+    expect(signals.dailyLogs).toHaveLength(1);
+    const dayLog = signals.dailyLogs[0];
+
+    expect(dayLog.date).toBe("2026-12-10");
+    // Only legacy breakfast meal counts toward foodMealsCount / mealsCount / calories / macros
+    expect(dayLog.mealsCount).toBe(1);
+    expect(dayLog.foodMealsCount).toBe(1);
+    expect(dayLog.supplementEntriesCount).toBe(3);
+    expect(dayLog.calories).toBe(300);
+    expect(dayLog.proteinGrams).toBe(10);
+    expect(dayLog.carbsGrams).toBe(50);
+    expect(dayLog.fatGrams).toBe(6);
+
+    // Food vs Supplement micronutrients strictly separated without double-counting
+    expect(dayLog.foodMicronutrientTotals?.magnesium).toBe(120);
+    expect(dayLog.supplementMicronutrientTotals?.magnesium).toBe(200);
+    expect(dayLog.micronutrientTotals.magnesium).toBe(320);
+    expect(dayLog.supplementedNutrientIds).toEqual(
+      expect.arrayContaining(["magnesium", "vitamin_a", "folate"]),
+    );
+
+    // Beta-carotene adds 0 to preformedRetinolMcg while syntheticFolicAcidMcg tracks 400 mcg UL load
+    expect(dayLog.preformedRetinolMcg).toBe(0);
+    expect(dayLog.addedOrSupplementTotals?.folate).toBe(400);
+    expect(dayLog.addedOrSupplementTotals?.magnesium).toBe(200);
+
+    // syncUsageSignals invalidates cache when storage updates with a supplement-only day
+    mockedStorage.setItem(
+      "MEALS",
+      JSON.stringify([
+        {
+          id: "supp-only-day",
+          mealTime: "supplements",
+          day: "2026-12-11",
+          food: [
+            {
+              id: "supp-d3",
+              source: "supplement",
+              multiplier: 1,
+              energy: 0,
+              protein: 0,
+              carbohydrate: 0,
+              total_fat: 0,
+              vitamin_d: 50,
+            },
+          ],
+        },
+      ]),
+    );
+    const revBefore = useNutritionSystemStore.getState().usageSignalsRevision;
+    useNutritionSystemStore.getState().syncUsageSignals();
+    expect(useNutritionSystemStore.getState().usageSignalsRevision).toBe(
+      revBefore + 1,
+    );
+    const updatedSignals = readAppUsageSignalsFromStorage();
+    expect(updatedSignals).not.toBe(signals);
+    expect(updatedSignals.dailyLogs[0].foodMealsCount).toBe(0);
+    expect(updatedSignals.dailyLogs[0].supplementEntriesCount).toBe(1);
+    expect(updatedSignals.dailyLogs[0].calories).toBe(0);
+  });
 });
 

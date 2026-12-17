@@ -20,13 +20,15 @@ import {
 
 const MAX_RECORDS_TO_SHOW = 3;
 
-// Header component for each meal section showing title, calories and add button
+// Header component for each meal section showing title, calories (or supplement count) and add button
 const MealHeader = ({
   title,
   calories,
   mealTime,
   startDate,
   endDate,
+  isSupplementCategory,
+  itemCount = 0,
 }: MealsProps) => {
   const { colorScheme } = useColorScheme();
   const { t } = useTranslation();
@@ -38,17 +40,25 @@ const MealHeader = ({
     });
   };
 
+  const headerBadgeText = isSupplementCategory
+    ? t("Meals.SUPPLEMENTS_COUNT", { count: itemCount })
+    : `${Math.round(calories)} ${t("General.CAL")}`;
+
   return (
-    <View className="flex flex-row items-center justify-between rounded-lg bg-gray-100 px-2 dark:bg-gray-700">
-      <Text className="text-gray-900 py-2 text-lg font-semibold dark:text-gray-100">
+    <View
+      testID={`meal-section-header-${mealTime}`}
+      className="flex flex-row items-center justify-between rounded-lg bg-gray-100 px-2 dark:bg-gray-700"
+    >
+      <Text className="py-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
         {title}
         {translateText(" ")}
         <Text className="text-sm text-gray-400 dark:text-gray-300">
-          {Math.round(calories)} {t("General.CAL")}
+          {headerBadgeText}
         </Text>
       </Text>
 
       <IconButton
+        testID={`meal-add-btn-${mealTime}`}
         icon={
           <Ionicons
             name="add"
@@ -62,12 +72,14 @@ const MealHeader = ({
   );
 };
 
-// Individual meal item showing food details
+// Individual meal item showing food or supplement details
 type MealItemProps = {
   title: string;
   calories: number;
   image: string;
   description: string;
+  rightBadgeText?: string;
+  isSupplementItem?: boolean;
   onPress: () => void;
 };
 
@@ -76,12 +88,18 @@ const MealItem = ({
   calories,
   image,
   description,
+  rightBadgeText,
+  isSupplementItem,
   onPress,
 }: MealItemProps) => {
   const MemorizedImage = useMemo(() => Image, []);
   const { t } = useTranslation();
+  const { colorScheme } = useColorScheme();
   const { responsiveSize } = useProportionalScale();
   const mealImageSize = responsiveSize(60, { min: 52, max: 72 });
+  const suppIconBoxSize = responsiveSize(44, { min: 38, max: 52 });
+
+  const trailingText = rightBadgeText ?? `${calories} ${t("General.CAL")}`;
 
   return (
     <Animated.View entering={LightSpeedInLeft}>
@@ -90,7 +108,22 @@ const MealItem = ({
         className="flex flex-row items-center justify-between px-4 py-3"
       >
         <View className="flex-1 flex-row items-center">
-          {image ? (
+          {isSupplementItem ? (
+            <View
+              style={{
+                width: suppIconBoxSize,
+                height: suppIconBoxSize,
+                marginEnd: 10,
+              }}
+              className="items-center justify-center rounded-xl bg-teal-50 dark:bg-teal-950/60"
+            >
+              <Ionicons
+                name="medkit-outline"
+                size={20}
+                color={colorScheme === "dark" ? "#2DD4BF" : "#0F766E"}
+              />
+            </View>
+          ) : image ? (
             <MemorizedImage
               source={{ uri: image }}
               style={{
@@ -105,7 +138,7 @@ const MealItem = ({
           ) : null}
           <View className="flex-1">
             <Text
-              className="text-gray-900 text-md w-3/4 font-semibold dark:text-gray-100"
+              className="text-md w-3/4 font-semibold text-gray-900 dark:text-gray-100"
               numberOfLines={1}
             >
               {title}
@@ -118,8 +151,8 @@ const MealItem = ({
             </Text>
           </View>
         </View>
-        <Text className="text-xs text-gray-400 dark:text-gray-300">
-          {calories} {t("General.CAL")}
+        <Text className="text-xs font-semibold tabular-nums text-gray-500 dark:text-gray-300">
+          {trailingText}
         </Text>
       </Pressable>
     </Animated.View>
@@ -131,7 +164,7 @@ const NoRecords = () => {
   const { t } = useTranslation();
   return (
     <View className="flex flex-col justify-center px-4 py-3">
-      <Text className="text-gray-900 text-md dark:text-gray-100">
+      <Text className="text-md text-gray-900 dark:text-gray-100">
         {t("Meals.NO_RECORDS")}
       </Text>
     </View>
@@ -143,14 +176,14 @@ const MoreRecords = ({ count }: { count: number }) => {
   const { t } = useTranslation();
   return (
     <View className="mb-2 flex flex-col justify-center rounded-lg bg-gray-100 px-4 py-3 opacity-50 dark:bg-gray-700">
-      <Text className="text-gray-900 text-md dark:text-gray-100">
+      <Text className="text-md text-gray-900 dark:text-gray-100">
         {t("Meals.MORE_RECORDS", { count })}
       </Text>
     </View>
   );
 };
 
-// Section component for each meal type (breakfast/lunch/dinner)
+// Section component for each meal type (breakfast/lunch/dinner/supplements)
 const MealSection = ({
   mealType,
   meals,
@@ -159,17 +192,21 @@ const MealSection = ({
   endDate,
 }: MealSectionProps) => {
   const { t } = useTranslation();
+  const isSupplementSection = mealType === "supplements";
 
   const mealIcons = {
     breakfast: t("Meals.BREAKFAST"),
     lunch: t("Meals.LUNCH"),
     dinner: t("Meals.DINNER"),
+    supplements: t("Meals.SUPPLEMENTS"),
   };
 
   const mealData = meals[mealType] || [];
-  const sortedMeals = [...mealData]
-    .sort((a, b) => b.energy - a.energy)
-    .slice(0, MAX_RECORDS_TO_SHOW);
+  const sortedMeals = (
+    isSupplementSection
+      ? [...mealData]
+      : [...mealData].sort((a, b) => b.energy - a.energy)
+  ).slice(0, MAX_RECORDS_TO_SHOW);
 
   const handleMealPress = () => {
     router.push(`/daySummary?startDate=${startDate}&endDate=${endDate}`);
@@ -183,6 +220,8 @@ const MealSection = ({
         mealTime={mealType}
         startDate={startDate}
         endDate={endDate}
+        isSupplementCategory={isSupplementSection}
+        itemCount={mealData.length}
       />
 
       {mealData.length === 0 ? (
@@ -195,13 +234,39 @@ const MealSection = ({
             meal.multiplier > 0
               ? meal.multiplier
               : 1;
+          const isSuppItem =
+            isSupplementSection ||
+            meal.source === "supplement" ||
+            Boolean(meal.supplementMeta);
+          const meta = meal.supplementMeta;
+          const suppUnitLabel = meta
+            ? t(`supplements.units.${meta.enteredUnit}`)
+            : "";
+          const suppFormLabel = meta?.formId
+            ? t(`supplements.forms.${meta.formId}`, {
+                defaultValue: meta.formLabel ?? meal.category_description,
+              })
+            : meta?.formLabel || meal.category_description;
+          const descriptionText = isSuppItem && meta
+            ? t("Meals.SUPPLEMENT_DOSE_LINE", {
+                dose: Math.round(meta.enteredDose * mult * 100) / 100,
+                unit: suppUnitLabel,
+                form: suppFormLabel,
+              })
+            : meal.category_description;
+          const rightBadgeText = isSuppItem && meta
+            ? `${Math.round(meta.enteredDose * mult * 100) / 100} ${suppUnitLabel}`
+            : undefined;
+
           return (
             <MealItem
               key={meal.id}
               title={meal.foodName}
               calories={Math.round((meal.energy || 0) * mult)}
               image={meal.lowResImage}
-              description={meal.category_description}
+              description={descriptionText}
+              rightBadgeText={rightBadgeText}
+              isSupplementItem={isSuppItem}
               onPress={handleMealPress}
             />
           );
@@ -241,7 +306,7 @@ const Meals = ({
       : me?.nutritionalNeed?.calories || 0;
   const energyNeedPerMeal = computeMealCalorieTargets(totalCalories);
 
-  const mealTypes = ["breakfast", "lunch", "dinner"] as const;
+  const mealTypes = ["breakfast", "lunch", "dinner", "supplements"] as const;
 
   return (
     <View className="overflow-hidden rounded-lg bg-gray-50 p-2 dark:bg-gray-800">
@@ -250,7 +315,9 @@ const Meals = ({
           key={mealType}
           mealType={mealType}
           meals={meals || { [mealType]: [] }}
-          energyNeed={energyNeedPerMeal[mealType]}
+          energyNeed={
+            mealType === "supplements" ? 0 : energyNeedPerMeal[mealType]
+          }
           startDate={startDate}
           endDate={endDate}
         />

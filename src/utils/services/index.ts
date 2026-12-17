@@ -24,6 +24,13 @@ import {
   searchFoodHistory,
   writeFoodLogHistory,
 } from "@/src/utils/foodSearchHistory";
+import {
+  buildSupplementMealFoodItem,
+  type BuildSupplementFoodInput,
+  isPureMicronutrientSupplement,
+  isSupplementFoodEntry,
+  normalizeMealItemSource,
+} from "@/src/utils/nutritionSystem/supplementUtils";
 import { File, UploadType } from "expo-file-system";
 import { Platform } from "react-native";
 
@@ -66,6 +73,8 @@ export type FoodToInsert = {
   carbohydrate?: number;
   fat?: number;
   energy?: number;
+  source?: "food" | "supplement";
+  supplementInput?: BuildSupplementFoodInput;
 };
 
 export type WaterIntake = {
@@ -290,6 +299,7 @@ export const fetchMeals = async ({
     [MealTime.Breakfast]: [],
     [MealTime.Lunch]: [],
     [MealTime.Dinner]: [],
+    [MealTime.Supplements]: [],
   };
   const start = dateKey(startDate);
   const end = dateKey(endDate);
@@ -300,7 +310,16 @@ export const fetchMeals = async ({
       return mealDate >= start && mealDate <= end;
     })
     .forEach((meal) => {
-      mealsByTime[meal.mealTime].push(...meal.food);
+      const targetBucket = mealsByTime[meal.mealTime];
+      if (!targetBucket || !Array.isArray(meal.food)) return;
+      const normalizedFoods = meal.food.map((item) => ({
+        ...item,
+        source: normalizeMealItemSource(
+          item as Partial<MealFood> & Record<string, unknown>,
+          meal,
+        ),
+      }));
+      targetBucket.push(...normalizedFoods);
     });
 
   return mealsByTime;
@@ -355,31 +374,47 @@ const resolveMealFood = async ({
   id,
   multiplier,
   candidateFoods,
-}: ResolveMealFoodOptions) => {
+  item,
+}: ResolveMealFoodOptions & { item?: FoodToInsert }) => {
+  if (item?.supplementInput) {
+    const built = buildSupplementMealFoodItem(item.supplementInput);
+    return { ...built, id: item.id || built.id, multiplier };
+  }
+
   const catalogFood = findFood(id);
   if (catalogFood) {
     const hydrated = await hydrateLocalFoodDetails(catalogFood);
-    return { ...hydrated, multiplier };
+    return { ...hydrated, multiplier, source: item?.source ?? ("food" as const) };
   }
 
   const usdaFood = await getUsdaFoodDetails(id);
-  if (usdaFood) return { ...usdaFood, multiplier };
+  if (usdaFood) {
+    return { ...usdaFood, multiplier, source: item?.source ?? ("food" as const) };
+  }
 
-  const customFood = candidateFoods.find((item) => item.id === id);
+  const customFood = candidateFoods.find((candidate) => candidate.id === id);
   if (hasCompleteCustomNutrients(customFood)) {
-    return buildCustomMealFood({
-      customFood: customFood as FoodToInsert,
-      id,
-      multiplier,
-    });
+    return {
+      ...buildCustomMealFood({
+        customFood: customFood as FoodToInsert,
+        id,
+        multiplier,
+      }),
+      source: item?.source ?? ("food" as const),
+    };
   }
   throw new Error(`Food "${id}" is not available in the local catalog.`);
 };
 
 const buildMealFoods = async (foods: FoodToInsert[]) =>
   Promise.all(
-    foods.map(({ id, multiplier = 1 }) =>
-      resolveMealFood({ id, multiplier, candidateFoods: foods }),
+    foods.map((item) =>
+      resolveMealFood({
+        id: item.id,
+        multiplier: item.multiplier ?? 1,
+        candidateFoods: foods,
+        item,
+      }),
     ),
   );
 
@@ -415,6 +450,14 @@ export const insertMeal = async ({
       ? getEffectiveFoodLogHistory(meals)
       : getEffectiveFoodLogHistory();
 
+  const finalizedMealFoods = mealFoods.map((item) => ({
+    ...item,
+    source: normalizeMealItemSource(
+      item as Partial<MealFood> & Record<string, unknown>,
+      { mealTime },
+    ),
+  })) as MealFood[];
+
   meals.push({
     id,
     mealTime: mealTime as MealTime,
@@ -422,33 +465,45 @@ export const insertMeal = async ({
     loggedAt: loggedAtIso,
     day: mealDay,
     mealOrder,
-    food: mealFoods,
+    food: finalizedMealFoods,
   });
   Storage.setItem("MEALS", JSON.stringify(meals));
 
-  const newHistoryEntries: FoodLogHistoryEntry[] = mealFoods.map((item) => {
-    const typedItem = item as MealFood & Partial<LocalFoodDetails>;
-    const displayName = typedItem.name ?? typedItem.foodName;
-    const nameEn = typedItem.name_en ?? displayName;
-    const nameAr = typedItem.name_ar ?? displayName;
-    return {
-      foodId: typedItem.id,
-      name: displayName,
-      name_en: nameEn,
-      name_ar: nameAr,
-      energy: typedItem.energy,
-      protein: typedItem.protein,
-      carbohydrate: typedItem.carbohydrate,
-      fat: typedItem.fat ?? typedItem.total_fat,
-      image: typedItem.image ?? "",
-      categoryId: typedItem.category_id ?? typedItem.wweia_category_number,
-      timestamp: loggedAtIso,
-      day: mealDay,
-      mealOrder,
-      mealTime,
-    };
-  });
-  writeFoodLogHistory([...existingHistory, ...newHistoryEntries]);
+  if (mealTime !== MealTime.Supplements) {
+    const newHistoryEntries: FoodLogHistoryEntry[] = finalizedMealFoods
+      .filter(
+        (item) =>
+          !isSupplementFoodEntry(
+            item as Partial<MealFood> & Record<string, unknown>,
+            { mealTime },
+          ),
+      )
+      .map((item) => {
+        const typedItem = item as MealFood & Partial<LocalFoodDetails>;
+        const displayName = typedItem.name ?? typedItem.foodName;
+        const nameEn = typedItem.name_en ?? displayName;
+        const nameAr = typedItem.name_ar ?? displayName;
+        return {
+          foodId: typedItem.id,
+          name: displayName,
+          name_en: nameEn,
+          name_ar: nameAr,
+          energy: typedItem.energy,
+          protein: typedItem.protein,
+          carbohydrate: typedItem.carbohydrate,
+          fat: typedItem.fat ?? typedItem.total_fat,
+          image: typedItem.image ?? "",
+          categoryId: typedItem.category_id ?? typedItem.wweia_category_number,
+          timestamp: loggedAtIso,
+          day: mealDay,
+          mealOrder,
+          mealTime,
+        };
+      });
+    if (newHistoryEntries.length > 0) {
+      writeFoodLogHistory([...existingHistory, ...newHistoryEntries]);
+    }
+  }
 
   return { status: true, payload: { id } };
 };
@@ -505,6 +560,9 @@ const aggregateMealIntoSummary = (
   summaries: Map<string, MacroSummary>,
   meal: StoredMeal,
 ): Map<string, MacroSummary> => {
+  if (meal.mealTime === MealTime.Supplements) {
+    return summaries;
+  }
   const key = mealDateOf(meal);
   const summary = summaries.get(key) ?? {
     date: key,
@@ -513,6 +571,14 @@ const aggregateMealIntoSummary = (
     carbohydrate: 0,
   };
   meal.food.forEach((food) => {
+    if (
+      isPureMicronutrientSupplement(
+        food as Partial<MealFood> & Record<string, unknown>,
+        meal,
+      )
+    ) {
+      return;
+    }
     summary.fat += food.total_fat * food.multiplier;
     summary.protein += food.protein * food.multiplier;
     summary.carbohydrate += food.carbohydrate * food.multiplier;

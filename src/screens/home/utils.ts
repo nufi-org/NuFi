@@ -1,3 +1,4 @@
+import { isPureMicronutrientSupplement } from "@/src/utils/nutritionSystem/supplementUtils";
 import { Food } from "./types";
 
 type MacroBuckets = {
@@ -38,11 +39,12 @@ export const calculateTotalCalories = (
   }
 
   Object.keys(data).forEach((key) => {
+    if (key === "supplements") return;
     const bucket = data[key];
     if (!Array.isArray(bucket)) return;
 
     bucket.forEach((food) => {
-      if (!food) return;
+      if (!food || isPureMicronutrientSupplement(food)) return;
       const mult = getFoodMultiplier(food);
       const energy = (Number(food.energy) || 0) * mult;
       const carbs = (Number(food.carbohydrate) || 0) * mult;

@@ -26,6 +26,7 @@ export * from "./recommendedTier";
 export * from "./tierSync";
 export * from "./capabilities";
 export * from "./activeTargets";
+export * from "./supplementUtils";
 
 export const createDefaultDayScheduleEntry = (
   day: DayOfWeek,

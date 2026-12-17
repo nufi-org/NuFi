@@ -400,6 +400,17 @@ const MicronutrientAnalysisCard = memo(function MicronutrientAnalysisCard({
             </Text>
           </View>
 
+          {item.evaluatedFoodIntake !== null &&
+          item.evaluatedSupplementalIntake > 0 ? (
+            <Text className="text-[11px] leading-4 text-teal-700 dark:text-teal-300">
+              {t("nutritionSystem.micros.hub.foodVsSupplementRow", {
+                food: item.evaluatedFoodIntake,
+                supp: item.evaluatedSupplementalIntake,
+                unit: unitLabel,
+              })}
+            </Text>
+          ) : null}
+
           {item.evaluatedSupplementalIntake > 0 ||
           item.ulScope === "supplement_or_fortified" ? (
             <Text className="text-[11px] leading-4 text-sky-700 dark:text-sky-300">

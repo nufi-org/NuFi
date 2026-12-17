@@ -41,6 +41,11 @@ import {
   formatLocalDateKey,
   normalizePhysiologicalStatusForSex,
 } from "@/src/utils/nutritionSystem";
+import {
+  isPureMicronutrientSupplement,
+  isSupplementFoodEntry,
+} from "@/src/utils/nutritionSystem/supplementUtils";
+import type { SupplementEntryMeta } from "@/src/screens/home/types";
 
 const PERSIST_DEBOUNCE_MS = 350;
 
@@ -197,6 +202,13 @@ const getOrCreateDayLog = (
   const fresh: DailyTrackedNutritionTotals = {
     date,
     mealsCount: 0,
+    foodMealsCount: 0,
+    supplementEntriesCount: 0,
+    hasSupplementData: false,
+    hasFoodMicronutrientData: false,
+    foodMicronutrientTotals: {},
+    supplementMicronutrientTotals: {},
+    supplementedNutrientIds: [],
     calories: 0,
     proteinGrams: 0,
     carbsGrams: 0,
@@ -275,10 +287,11 @@ export const readAppUsageSignalsFromStorage = (): AppUsageSignalsSnapshot => {
       const parsed = JSON.parse(rawMeals) as {
         createdAt?: string;
         day?: string;
+        mealTime?: string;
+        source?: string;
         food?: Record<string, unknown>[];
       }[];
       if (Array.isArray(parsed)) {
-        loggedMealsCount = parsed.length;
         for (const meal of parsed) {
           const mealDay = (
             meal.day ??
@@ -288,23 +301,53 @@ export const readAppUsageSignalsFromStorage = (): AppUsageSignalsSnapshot => {
           ).slice(0, 10);
           if (!ISO_DAY_REGEX.test(mealDay)) continue;
           const dayLog = getOrCreateDayLog(dailyMap, mealDay);
-          dayLog.mealsCount += 1;
           const foods = Array.isArray(meal.food) ? meal.food : [];
+          const isSupplementMeal =
+            meal.mealTime === "supplements" || meal.source === "supplement";
+          const mealHasNonSupplementFood =
+            !isSupplementMeal &&
+            (foods.length === 0 ||
+              foods.some(
+                (f) =>
+                  f &&
+                  typeof f === "object" &&
+                  !isSupplementFoodEntry(f, meal),
+              ));
+
+          if (mealHasNonSupplementFood) {
+            loggedMealsCount += 1;
+            dayLog.mealsCount += 1;
+            dayLog.foodMealsCount = (dayLog.foodMealsCount ?? 0) + 1;
+          }
+
           for (const food of foods) {
             if (!food || typeof food !== "object") continue;
-            dayLog.totalFoodsCount = (dayLog.totalFoodsCount ?? 0) + 1;
+
+            const isExplicitSupplement = isSupplementFoodEntry(food, meal);
+            const isPureSupplement = isPureMicronutrientSupplement(food, meal);
+
+            if (isExplicitSupplement) {
+              dayLog.supplementEntriesCount =
+                (dayLog.supplementEntriesCount ?? 0) + 1;
+            } else {
+              dayLog.totalFoodsCount = (dayLog.totalFoodsCount ?? 0) + 1;
+            }
 
             const rawMult = Number(food.multiplier);
             const mult = Number.isFinite(rawMult) && rawMult > 0 ? rawMult : 1;
 
-            dayLog.calories += (Number(food.energy) || 0) * mult;
-            dayLog.proteinGrams += (Number(food.protein) || 0) * mult;
-            dayLog.carbsGrams += (Number(food.carbohydrate) || 0) * mult;
-            dayLog.fatGrams += (Number(food.total_fat ?? food.fat) || 0) * mult;
+            if (!isPureSupplement) {
+              dayLog.calories += (Number(food.energy) || 0) * mult;
+              dayLog.proteinGrams += (Number(food.protein) || 0) * mult;
+              dayLog.carbsGrams += (Number(food.carbohydrate) || 0) * mult;
+              dayLog.fatGrams += (Number(food.total_fat ?? food.fat) || 0) * mult;
+            }
 
             const perFoodMicros: Record<string, number> = {};
-            const isExplicitSupplement =
-              food.isSupplement === true || food.sourceType === "supplement";
+            const supplementMeta =
+              food.supplementMeta && typeof food.supplementMeta === "object"
+                ? (food.supplementMeta as SupplementEntryMeta)
+                : undefined;
 
             for (const { targetId, field } of SCALAR_FOOD_MICRO_FIELDS) {
               const rawVal = Number(food[field]);
@@ -315,19 +358,25 @@ export const readAppUsageSignalsFromStorage = (): AppUsageSignalsSnapshot => {
 
             let foodCaffeine = (Number(food.caffeine) || 0) * mult;
             let foodRetinolMcg =
-              Number.isFinite(Number(food.retinol)) && Number(food.retinol) > 0
-                ? Number(food.retinol) * mult
-                : isExplicitSupplement && perFoodMicros.vitamin_a !== undefined
-                  ? perFoodMicros.vitamin_a
-                  : 0;
-            let hasExplicitRetinolSource =
-              isExplicitSupplement ||
-              (Number.isFinite(Number(food.retinol)) && Number(food.retinol) >= 0);
+              isExplicitSupplement &&
+              typeof supplementMeta?.preformedRetinolMcg === "number"
+                ? supplementMeta.preformedRetinolMcg * mult
+                : Number.isFinite(Number(food.retinol)) && Number(food.retinol) > 0
+                  ? Number(food.retinol) * mult
+                  : isExplicitSupplement && perFoodMicros.vitamin_a !== undefined
+                    ? supplementMeta?.isPreformedRetinol === false
+                      ? 0
+                      : perFoodMicros.vitamin_a
+                    : 0;
+            let hasExplicitRetinolSource = isExplicitSupplement
+              ? perFoodMicros.vitamin_a !== undefined ||
+                typeof supplementMeta?.preformedRetinolMcg === "number"
+              : Number.isFinite(Number(food.retinol)) && Number(food.retinol) >= 0;
             let hasAdditionalList = false;
 
             if (Array.isArray(food.additionalNutrients)) {
               hasAdditionalList = food.additionalNutrients.length > 0;
-              if (hasAdditionalList) {
+              if (hasAdditionalList && !isExplicitSupplement) {
                 hasExplicitRetinolSource = true;
               }
               // Track best alternate priority (e.g., Folate DFE 1190 > 1177, Vit A RAE 1106 > 1105/1104, Vit D 1114 > 1111+1112 > 1110 IU)
@@ -363,7 +412,11 @@ export const readAppUsageSignalsFromStorage = (): AppUsageSignalsSnapshot => {
                   retinolFromUsda1105 += rawAmount * mult;
                 }
 
-                if (nid !== undefined && ADDED_FORTIFIED_USDA_IDS[nid]) {
+                if (
+                  !isExplicitSupplement &&
+                  nid !== undefined &&
+                  ADDED_FORTIFIED_USDA_IDS[nid]
+                ) {
                   const supTargetId = ADDED_FORTIFIED_USDA_IDS[nid];
                   if (!dayLog.addedOrSupplementTotals) {
                     dayLog.addedOrSupplementTotals = {};
@@ -456,8 +509,13 @@ export const readAppUsageSignalsFromStorage = (): AppUsageSignalsSnapshot => {
             const extractedEntries = Object.entries(perFoodMicros);
             if (extractedEntries.length > 0 || hasAdditionalList) {
               dayLog.hasMicronutrientData = true;
-              dayLog.foodsWithMicroDataCount =
-                (dayLog.foodsWithMicroDataCount ?? 0) + 1;
+              if (isExplicitSupplement) {
+                dayLog.hasSupplementData = true;
+              } else {
+                dayLog.hasFoodMicronutrientData = true;
+                dayLog.foodsWithMicroDataCount =
+                  (dayLog.foodsWithMicroDataCount ?? 0) + 1;
+              }
               if (hasExplicitRetinolSource) {
                 dayLog.hasRetinolAssayData = true;
                 dayLog.preformedRetinolMcg =
@@ -467,11 +525,33 @@ export const readAppUsageSignalsFromStorage = (): AppUsageSignalsSnapshot => {
                 dayLog.micronutrientTotals[targetId] =
                   (dayLog.micronutrientTotals[targetId] ?? 0) + val;
                 if (isExplicitSupplement) {
+                  if (!dayLog.supplementMicronutrientTotals) {
+                    dayLog.supplementMicronutrientTotals = {};
+                  }
+                  dayLog.supplementMicronutrientTotals[targetId] =
+                    (dayLog.supplementMicronutrientTotals[targetId] ?? 0) + val;
+                  if (!dayLog.supplementedNutrientIds) {
+                    dayLog.supplementedNutrientIds = [];
+                  }
+                  if (!dayLog.supplementedNutrientIds.includes(targetId)) {
+                    dayLog.supplementedNutrientIds.push(targetId);
+                  }
                   if (!dayLog.addedOrSupplementTotals) {
                     dayLog.addedOrSupplementTotals = {};
                   }
+                  const ulPortion =
+                    targetId === "folate" &&
+                    typeof supplementMeta?.syntheticFolicAcidMcg === "number"
+                      ? supplementMeta.syntheticFolicAcidMcg * mult
+                      : val;
                   dayLog.addedOrSupplementTotals[targetId] =
-                    (dayLog.addedOrSupplementTotals[targetId] ?? 0) + val;
+                    (dayLog.addedOrSupplementTotals[targetId] ?? 0) + ulPortion;
+                } else {
+                  if (!dayLog.foodMicronutrientTotals) {
+                    dayLog.foodMicronutrientTotals = {};
+                  }
+                  dayLog.foodMicronutrientTotals[targetId] =
+                    (dayLog.foodMicronutrientTotals[targetId] ?? 0) + val;
                 }
               }
             }

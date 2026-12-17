@@ -16,7 +16,6 @@ import RecommendedTierSection from "./components/RecommendedTierSection";
 import PhysiologySection from "./components/PhysiologySection";
 import ScheduleSection from "./components/ScheduleSection";
 import EnergyMacrosSection from "./components/EnergyMacrosSection";
-import MicronutrientsSection from "./components/MicronutrientsSection";
 import CalibrationSection from "./components/CalibrationSection";
 import CapabilitiesInsightsCard from "./components/CapabilitiesInsightsCard";
 
@@ -24,14 +23,12 @@ type SystemTab =
   | "physiology"
   | "schedule"
   | "macros"
-  | "micros"
   | "calibration";
 
 const TABS: SystemTab[] = [
   "physiology",
   "schedule",
   "macros",
-  "micros",
   "calibration",
 ];
 
@@ -325,7 +322,6 @@ const NutritionSystemScreen = () => {
                     {activeTab === "physiology" && <PhysiologySection />}
                     {activeTab === "schedule" && <ScheduleSection />}
                     {activeTab === "macros" && <EnergyMacrosSection />}
-                    {activeTab === "micros" && <MicronutrientsSection />}
                     {activeTab === "calibration" && <CalibrationSection />}
                   </>
                 )}

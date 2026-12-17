@@ -405,10 +405,13 @@ export interface MicronutrientAnalyzedItem {
   ul: number | null;
   ulScope: MicronutrientUlScope;
   todayIntake: number | null;
+  todayFoodIntake: number | null;
   todaySupplementalIntake: number;
   weeklyAverageIntake: number | null;
+  weeklyFoodAverageIntake: number | null;
   weeklySupplementalAverage: number;
   evaluatedIntake: number | null;
+  evaluatedFoodIntake: number | null;
   evaluatedSupplementalIntake: number;
   delta: number | null;
   deltaPct: number | null;
@@ -455,11 +458,13 @@ export interface MicronutrientsAnalysisResult {
   windowDays: number;
   loggedDaysCount: number;
   microLoggedDaysCount: number;
+  supplementOnlyDaysCount: number;
   unloggedDaysCount: number;
   waterOnlyDaysCount: number;
   macroOnlyDaysCount: number;
   todayHasFoodLog: boolean;
   todayHasMicroData: boolean;
+  todayHasSupplementData: boolean;
   items: MicronutrientAnalyzedItem[];
   countsByStatus: Record<MicronutrientSeverityStatus, number>;
   interactions: MicronutrientInteractionAlert[];
