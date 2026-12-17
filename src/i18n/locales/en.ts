@@ -1184,6 +1184,214 @@ const en = {
         vitDSunLow: "Minimal sun exposure noted: consider checking 25(OH)D lab levels.",
         calciumIronTiming: "Separate large calcium doses from iron-rich meals/supplements.",
       },
+      hub: {
+        homeEntryTitle: "Micronutrients Hub",
+        homeEntrySubtitle: "Personalized daily & 7-day targets, intake gaps & interactions",
+        homeEntryCta: "Details",
+        openHubCta: "Open Full Micronutrient Hub & Intake Comparison",
+        screenTitle: "Micronutrient Targets & Intake",
+        screenSubtitle:
+          "Dynamic DRI/UL analysis calibrated to your body, daily work, sport & 7-day food logs.",
+        hydrationPill: "Water {{logged}} / {{target}} mL",
+        prevDay: "Previous day",
+        nextDay: "Next day",
+        todayChip: "Today",
+        medicalReviewTitle: "Medical Review Recommended",
+        medicalReviewBody:
+          "One or more nutrients show a marked deficit/excess pattern or an active medical flag. Consult a qualified healthcare professional before making large supplement changes.",
+        driversTitle: "What Drives Your Targets Today",
+        editInputsCta: "Adjust Inputs",
+        dayContextLine:
+          "{{day}} · {{status}} · Est. sweat & movement load: ~{{sweatMin}} min",
+        contextTraining: "Training Day",
+        contextMissed: "Workout Missed (Rest Calibration)",
+        contextRest: "Rest / Recovery Day",
+        genericSport: "Scheduled Training",
+        drivers: {
+          pregnant: "Pregnancy DRIs",
+          lactating: "Lactation DRIs",
+          sex_age: "Sex & Age Life-Stage DRI",
+          plant_bioavailability: "Plant-Based Bioavailability (+Fe/+Zn)",
+          sun_low: "Minimal Sun Exposure",
+          activity_sedentary: "Sedentary Baseline",
+          activity_light: "Light Activity",
+          activity_moderate: "Moderate Activity",
+          activity_very: "High Activity",
+          activity_extra: "Very High Activity",
+          work_desk: "Desk Work",
+          work_sedentary: "Sedentary Work",
+          work_standing: "Standing Work",
+          work_light_standing: "Light Standing Work",
+          work_light_movement: "Light Active Work",
+          work_moderate_active: "Active Occupational Work",
+          work_heavy_physical: "Heavy Physical Labor",
+          sport_endurance: "Endurance Demand ({{sport}})",
+          sport_resistance: "Strength Recovery ({{sport}})",
+          sport_explosive: "Explosive Conditioning ({{sport}})",
+          sport_mixed: "Mixed Sport ({{sport}})",
+          sport_mobility: "Low-Impact Mobility ({{sport}})",
+          intensity_light: "Light Intensity",
+          intensity_moderate: "Moderate Intensity",
+          intensity_heavy: "Heavy Intensity",
+          intensity_very_heavy: "Very Heavy Intensity",
+          no_exercise: "Non-Athlete Baseline (No Sport Multiplier)",
+          schedule_fallback: "Profile Activity Fallback",
+          walking_load: "Elevated Daily Walking/Steps",
+          missed_training: "Sweat Uplift Removed (Missed Session)",
+          training_day: "Active Training Load",
+          rest_day: "Recovery Baseline",
+          tier_rest: "Rest Tier",
+          tier_light: "Light Tier",
+          tier_moderate: "Moderate Exertion",
+          tier_high: "High Exertion",
+          menstrual_phase: "Menstrual Phase Awareness",
+        },
+        completenessTitle: "Data Completeness & Logging Precision",
+        completenessScore: "{{score}}% Complete",
+        windowSummary:
+          "7-Day Window: {{logged}} food-logged days included · {{unlogged}} unlogged days excluded (not averaged as 0).",
+        partialLoggingNote:
+          "Also observed: {{macroOnly}} macro-only day(s) without vitamin/mineral assays & {{waterOnly}} water-only day(s).",
+        missing: {
+          demographics:
+            "• Add valid age, sex, and weight in Nutrition System to unlock life-stage DRIs.",
+          diet_or_sun:
+            "• Set your dietary pattern and sun exposure to tailor iron, B12, zinc, and vitamin D.",
+          tier1_activity_precision:
+            "• You are in Standard mode: upgrading to Tier 2 or 3 refines work, walking, and sport sweat needs.",
+          tier3_day_schedule_details:
+            "• Add daily sport type, walking minutes, or duration on your Tier 3 schedule for tighter daily calibration.",
+          food_micro_logs:
+            "• Log meals with verified USDA/whole-food items to measure real intake vs targets.",
+          macro_only_days:
+            "• Some logged meals only had macro totals; micronutrient averages skip macro-only days to avoid false zeros.",
+          age_range_clamped:
+            "• Adolescent DRI floor (14–18 y) applied safely.",
+        },
+        summaryCritical: "Risky / Critical",
+        summaryAttention: "Needs Attention",
+        summaryOptimal: "On Target",
+        summaryNoData: "Unlogged",
+        interactionsTitle: "Active Nutrient Interactions & Timing",
+        interactions: {
+          ironVitCTitle: "Pair Plant Iron with Vitamin C",
+          ironVitCBody:
+            "Vitamin C converts non-heme iron into a better-absorbed form. Include citrus, peppers, or tomatoes alongside legumes or grains.",
+          ironCalciumCaffeineTitle: "Separate Iron from Coffee, Tea & Calcium",
+          ironCalciumCaffeineBody:
+            "High caffeine or calcium in the same meal can reduce iron absorption. Space coffee/tea or calcium-rich foods 1–2 hours apart.",
+          zincCopperTitle: "Monitor Zinc-to-Copper Balance",
+          zincCopperBody:
+            "Sustained high zinc intake can reduce intestinal copper absorption. Prioritize copper-rich seeds, legumes, or shellfish if zinc stays elevated.",
+          vitDCalciumTitle: "Vitamin D Supports Calcium Absorption",
+          vitDCalciumBody:
+            "With limited sunlight or low dietary vitamin D, calcium utilization drops. Check 25(OH)D status and keep calcium foods consistent.",
+          b12FolateTitle: "Watch High Folic Acid Alongside Low B12",
+          b12FolateBody:
+            "High synthetic folic acid from fortified foods/supplements can mask B12 anemia signs while nerve symptoms progress. Keep B12 reliable.",
+        },
+        filters: {
+          all: "All (22)",
+          needsAttention: "Action Needed ({{count}})",
+          exertion: "Exertion & Sweat",
+          vitamins: "Vitamins",
+          minerals: "Minerals",
+          weeklyBaseline: "7-Day Baseline",
+        },
+        emptyFilterTitle: "Nothing Flagged Here",
+        emptyFilterBody: "No micronutrients currently fall inside this filter view.",
+        cadenceDaily: "Daily Target",
+        cadenceWeekly: "7d Avg Baseline",
+        categoryExertion: "Exertion, Sweat & Recovery",
+        categoryBaseline: "Baseline Food & Physiology",
+        status: {
+          optimal: "Safe Range",
+          attention_low: "Below Target",
+          attention_high: "Near Upper Limit",
+          critical_low: "Critical Deficit",
+          critical_high: "Exceeds Safe UL",
+          no_data: "No Logged Food",
+        },
+        trend: {
+          rising: "7d Rising",
+          falling: "7d Falling",
+          stable: "7d Stable",
+          insufficient: "Trend Needs 3+ Days",
+        },
+        units: {
+          mg: "mg",
+          mcg: "mcg",
+          g: "g",
+        },
+        evaluatedWeeklyLabel: "7-Day Rolling Average vs Target",
+        todayIntakeLabel: "Selected Day Intake vs Target",
+        valueWithTarget: "{{actual}} / {{target}} {{unit}}",
+        noIntakeWithTarget: "— / {{target}} {{unit}}",
+        noDeltaLabel: "No meal data",
+        todayAndWeeklyRow: "Today: {{today}} {{unit}} · 7d Avg: {{weekly}} {{unit}}",
+        weeklyOnlyRow: "7d Avg: {{weekly}} {{unit}} (selected day unlogged)",
+        ulSuppLabel: "Supp UL: {{val}} {{unit}}",
+        ulCdrrLabel: "CDRR: {{val}} {{unit}}",
+        driAndEarRow: "{{driType}}: {{dri}} {{unit}} · EAR: {{ear}}",
+        notEstablished: "N/A",
+        loggedZeroDaysRow: "{{logged}}d logged · {{zeroDays}}d with 0 intake",
+        supplementBreakdownRow:
+          "Tracked supplemental/fortified share: {{supp}} {{unit}}",
+        foodSourcesLabel: "Whole-Food Sources",
+        guidance: {
+          optimal:
+            "Intake sits within the recommended range below upper limits. Maintain diverse whole-food variety.",
+          attentionLow:
+            "Moderately below your personalized target. Add 1–2 whole-food servings listed below over the coming days.",
+          criticalLow:
+            "Markedly below Estimated Average Requirement (EAR). Prioritize rich food sources promptly and discuss blood testing with a healthcare professional.",
+          sodiumSweatLow:
+            "Very low sodium on a high-sweat day. Moderate light-salting of whole meals can help replenish sweat electrolytes alongside water.",
+          sodiumAttentionHigh:
+            "Above NASEM 2,300 mg CDRR / sweat threshold. Trim packaged or restaurant sauces and balance with potassium-rich vegetables.",
+          sodiumCriticalHigh:
+            "Well above 2,300 mg chronic risk level (≥ 3,400 mg). Shift toward fresh minimally processed foods and consult your clinician if managing blood pressure.",
+          supplementAttentionHigh:
+            "Supplemental/fortified portion is approaching the Tolerable Upper Intake Level (food sources do not trigger this UL).",
+          supplementCriticalHigh:
+            "Supplemental/fortified intake exceeds the established UL. Pause non-prescribed fortified products/supplements and review with a healthcare professional.",
+          vitAAttentionHigh:
+            "Vitamin A approaches the 3,000 mcg preformed retinol UL (plant beta-carotene does not cause hypervitaminosis A). Review liver or retinol supplements.",
+          vitACriticalHigh:
+            "High Vitamin A above the preformed retinol UL range. Avoid high-dose retinol supplements or frequent organ meats and review with a clinician.",
+          totalUlAttentionHigh:
+            "Total food + supplement intake is nearing the Tolerable Upper Intake Level (UL). Avoid stacking extra supplements.",
+          totalUlCriticalHigh:
+            "Total intake exceeds the Tolerable Upper Intake Level (UL). Discontinue unprescribed supplements containing this mineral/vitamin and consult a healthcare professional.",
+          iodineSparse:
+            "USDA food entries often omit iodine lab assays. If you use iodized salt, seafood, eggs, or dairy regularly, true intake may be higher than logged.",
+        },
+        sources: {
+          sodium: "Table/sea salt in moderation, broths, olives, fermented vegetables, cottage cheese.",
+          potassium: "Potatoes, lentils, white beans, bananas, spinach, avocados, yogurt, tomatoes.",
+          magnesium: "Pumpkin seeds, almonds, spinach, black beans, rolled oats, dark chocolate.",
+          iron: "Lean red meat, sardines, lentils, chickpeas, tofu, fortified oats (pair plant sources with vitamin C).",
+          zinc: "Oysters, beef, pumpkin seeds, chickpeas, cashews, yogurt, oats.",
+          vitamin_b1: "Whole grains, fortified oats, pork tenderloin, black beans, sunflower seeds.",
+          vitamin_b2: "Eggs, milk/yogurt, mushrooms, almonds, lean meats, spinach.",
+          vitamin_b3: "Chicken breast, tuna, salmon, peanuts, brown rice, mushrooms.",
+          vitamin_b5: "Avocados, eggs, sweet potatoes, chicken, yogurt, broccoli.",
+          vitamin_b6: "Chickpeas, salmon, poultry, potatoes, bananas, fortified cereals.",
+          vitamin_b12: "Fish, clams, eggs, dairy, fortified nutritional yeast or fortified plant milks.",
+          vitamin_a: "Sweet potatoes, carrots, spinach (beta-carotene); eggs, dairy, liver (retinol).",
+          vitamin_d: "Salmon, sardines, UV-exposed mushrooms, fortified milk/yogurt, safe midday sunlight.",
+          vitamin_e: "Sunflower seeds, almonds, hazelnuts, olive oil, avocado, spinach.",
+          vitamin_k: "Kale, spinach, broccoli, Brussels sprouts, parsley, green beans.",
+          vitamin_c: "Bell peppers, kiwi, oranges, strawberries, broccoli, guavas.",
+          folate: "Lentils, spinach, asparagus, chickpeas, avocados, broccoli.",
+          calcium: "Yogurt, milk, fortified tofu, sardines with bones, sesame/tahini, kale.",
+          phosphorus: "Greek yogurt, salmon, chicken, lentils, pumpkin seeds, oats.",
+          iodine: "Iodized salt, cod, shrimp, seaweed, milk, yogurt, eggs.",
+          selenium: "Brazil nuts (1–2/day), tuna, sardines, eggs, chicken, brown rice.",
+          copper: "Cashews, sunflower seeds, chickpeas, lentils, dark chocolate, shellfish.",
+          general: "Varied minimally processed whole foods across food groups.",
+        },
+      },
     },
     calibration: {
       stabilityTitle: "Data Stability Check",

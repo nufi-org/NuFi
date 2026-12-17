@@ -1,5 +1,7 @@
 import { memo, useMemo } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
@@ -585,6 +587,20 @@ const RecommendedTierSection = memo(function RecommendedTierSection() {
           tone="warning"
           body={t("nutritionSystem.micros.clinicalLabNotice")}
         />
+        <Pressable
+          testID="tier2-open-micros-hub"
+          accessibilityRole="button"
+          onPress={() => router.push("/(auth)/(tabs)/(home)/micronutrients")}
+          className="flex-row items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 active:opacity-85 dark:border-teal-900/50 dark:bg-teal-950/40"
+        >
+          <View className="flex-1 flex-row items-center gap-2">
+            <Ionicons name="flask-outline" size={16} color="#0F766E" />
+            <Text className="flex-1 text-xs font-extrabold text-teal-900 dark:text-teal-200">
+              {t("nutritionSystem.micros.hub.openHubCta")}
+            </Text>
+          </View>
+          <Ionicons name="open-outline" size={14} color="#0F766E" />
+        </Pressable>
       </CollapsibleCard>
     </View>
   );

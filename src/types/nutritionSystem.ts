@@ -340,6 +340,29 @@ export type MicronutrientCategory = "primary_exertion" | "secondary_reference";
 
 export type MicronutrientKind = "vitamin" | "mineral";
 
+export type MicronutrientUlScope =
+  | "total"
+  | "supplement_or_fortified"
+  | "preformed_retinol"
+  | "cdrr"
+  | "none";
+
+export type MicronutrientCadence = "daily" | "weekly_averaged";
+
+export type MicronutrientSeverityStatus =
+  | "optimal"
+  | "attention_low"
+  | "attention_high"
+  | "critical_low"
+  | "critical_high"
+  | "no_data";
+
+export type MicronutrientTrendDirection =
+  | "rising"
+  | "falling"
+  | "stable"
+  | "insufficient_data";
+
 export interface MicronutrientTarget {
   id: string;
   kind: MicronutrientKind;
@@ -350,6 +373,9 @@ export interface MicronutrientTarget {
   baseDri: number;
   adjustedTarget: number;
   ul: number | null; // null if no established UL
+  ear?: number | null; // Estimated Average Requirement when established
+  ulScope?: MicronutrientUlScope;
+  cadence?: MicronutrientCadence;
   exertionUpliftNoteKey?: string;
   bioavailabilityNoteKey?: string;
   nonExertionalNoticeKey?: string;
@@ -363,6 +389,82 @@ export interface MicronutrientsResult {
   plantIronBioavailabilityActive: boolean;
   sunExposureLowNotice: boolean;
   clinicalLabReferenceNoticeKey: string;
+}
+
+export interface MicronutrientAnalyzedItem {
+  id: string;
+  kind: MicronutrientKind;
+  category: MicronutrientCategory;
+  nameKey: string;
+  unit: "mg" | "mcg" | "g";
+  driType: "RDA" | "AI";
+  cadence: MicronutrientCadence;
+  baseDri: number;
+  ear: number | null;
+  personalizedTarget: number;
+  ul: number | null;
+  ulScope: MicronutrientUlScope;
+  todayIntake: number | null;
+  todaySupplementalIntake: number;
+  weeklyAverageIntake: number | null;
+  weeklySupplementalAverage: number;
+  evaluatedIntake: number | null;
+  evaluatedSupplementalIntake: number;
+  delta: number | null;
+  deltaPct: number | null;
+  status: MicronutrientSeverityStatus;
+  trendDirection: MicronutrientTrendDirection;
+  loggedDaysCount: number;
+  loggedZeroDays: number;
+  unloggedDaysCount: number;
+  foodSourcesKey: string;
+  guidanceKey: string | null;
+  exertionUpliftNoteKey?: string;
+  bioavailabilityNoteKey?: string;
+  nonExertionalNoticeKey?: string;
+  isIodineSparse?: boolean;
+}
+
+export interface MicronutrientInteractionAlert {
+  id: string;
+  severity: "info" | "warning";
+  titleKey: string;
+  bodyKey: string;
+  nutrientIds: string[];
+}
+
+export interface MicronutrientsAnalysisResult {
+  selectedDate: string;
+  dayOfWeek: DayOfWeek;
+  tier: NutritionSystemMode;
+  dayContext: {
+    hasTrainingDay: boolean;
+    adherenceStatus: AdherenceStatus;
+    sportLabel: string | null;
+    sportCategory: "endurance" | "resistance" | "explosive" | "mixed" | "mobility" | "none";
+    exertionTier: DayExertionTier;
+    workDemandLevel: string;
+    dailySweatMinutes: number;
+    menstrualPhase: MenstrualCyclePhase | "not_applicable";
+  };
+  targetDriverKeys: string[];
+  recommendedHydrationMl: number;
+  todayWaterMl: number;
+  completenessScore: number;
+  missingInputKeys: string[];
+  windowDays: number;
+  loggedDaysCount: number;
+  microLoggedDaysCount: number;
+  unloggedDaysCount: number;
+  waterOnlyDaysCount: number;
+  macroOnlyDaysCount: number;
+  todayHasFoodLog: boolean;
+  todayHasMicroData: boolean;
+  items: MicronutrientAnalyzedItem[];
+  countsByStatus: Record<MicronutrientSeverityStatus, number>;
+  interactions: MicronutrientInteractionAlert[];
+  requiresMedicalReview: boolean;
+  clinicalNoticeKey: string;
 }
 
 export interface StabilityCheckResult {

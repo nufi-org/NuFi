@@ -456,5 +456,79 @@ describe("useNutritionSystemStore optimization behavior", () => {
     expect(signals.dailyLogs[0].hasMicronutrientData).toBe(true);
     expect(signals.dailyLogs[0].micronutrientTotals.folate).toBe(120);
   });
+
+  it("converts USDA IU units (Vit D 1110, Vit A 1104), sums D2+D3, extracts retinol 1105, and memoizes until raw storage changes", () => {
+    mockedStorage.setItem(
+      "MEALS",
+      JSON.stringify([
+        {
+          id: "m-iu-retinol",
+          day: "2026-12-08",
+          food: [
+            {
+              multiplier: 1,
+              energy: 250,
+              protein: 15,
+              carbohydrate: 10,
+              fat: 12,
+              vitamin_a: 3500, // plant RAE + retinol
+              additionalNutrients: [
+                { id: 1110, amount: 400 }, // 400 IU Vit D -> 10 mcg
+                { id: 1105, amount: 90 }, // 90 mcg preformed retinol
+                { id: 1107, amount: 24000 }, // beta-carotene
+              ],
+            },
+            {
+              multiplier: 1,
+              energy: 120,
+              protein: 8,
+              carbohydrate: 4,
+              fat: 6,
+              additionalNutrients: [
+                { id: 1111, amount: 2 },
+                { id: 1112, amount: 3 },
+                { id: 1104, amount: 1000 }, // 1000 IU -> 300 mcg RAE
+              ],
+            },
+          ],
+        },
+      ]),
+    );
+
+    const first = readAppUsageSignalsFromStorage();
+    const second = readAppUsageSignalsFromStorage();
+    expect(second).toBe(first); // O(1) snapshot cache hit when Storage unchanged
+
+    expect(first.dailyLogs).toHaveLength(1);
+    expect(first.dailyLogs[0].micronutrientTotals.vitamin_d).toBeCloseTo(15, 5);
+    expect(first.dailyLogs[0].micronutrientTotals.vitamin_a).toBeCloseTo(3800, 5);
+    expect(first.dailyLogs[0].hasRetinolAssayData).toBe(true);
+    expect(first.dailyLogs[0].preformedRetinolMcg).toBe(90);
+
+    // Mutating MEALS invalidates raw-string cache immediately
+    mockedStorage.setItem(
+      "MEALS",
+      JSON.stringify([
+        {
+          id: "m-iu-2",
+          day: "2026-12-09",
+          food: [
+            {
+              multiplier: 2,
+              energy: 100,
+              protein: 5,
+              carbohydrate: 10,
+              fat: 2,
+              additionalNutrients: [{ id: 1110, amount: 200 }], // 2 * (200/40) = 10 mcg
+            },
+          ],
+        },
+      ]),
+    );
+    const updated = readAppUsageSignalsFromStorage();
+    expect(updated).not.toBe(first);
+    expect(updated.dailyLogs[0].date).toBe("2026-12-09");
+    expect(updated.dailyLogs[0].micronutrientTotals.vitamin_d).toBeCloseTo(10, 5);
+  });
 });
 

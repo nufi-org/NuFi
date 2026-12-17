@@ -22,6 +22,7 @@ import { _queryClient } from "@/src/query/QueryProvider";
 import { MealTime } from "@/src/screens/home/types";
 import { VoicePreviewModal } from "@/src/components/VoicePreviewModal";
 import { useProportionalScale } from "@/src/utils/scaling";
+import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -434,6 +435,7 @@ export const VoiceMicButton = ({ inline = false }: VoiceMicButtonProps) => {
         _queryClient.invalidateQueries({ queryKey: ["food", "preSearch"] }),
         _queryClient.invalidateQueries({ queryKey: ["food", "search"] }),
       ]);
+      useNutritionSystemStore.getState().syncUsageSignals();
       setModalVisible(false);
       setMatchedFood(null);
       Alert.alert(

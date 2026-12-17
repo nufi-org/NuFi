@@ -565,8 +565,30 @@ export async function getUsdaFoodDetails(
     description_ar: "1 غرام",
   });
 
-  const vitaminA = getVal(nutrientValues.has(1106) ? 1106 : 1104, 2);
-  const vitaminD = getVal(nutrientValues.has(1114) ? 1114 : 1110, 2);
+  const vitaminA = nutrientValues.has(1106)
+    ? getVal(1106, 2)
+    : nutrientValues.has(1105) || nutrientValues.has(1107)
+      ? roundNutrient(
+          (nutrientValues.get(1105) ?? 0) +
+            (nutrientValues.get(1107) ?? 0) / 12 +
+            (nutrientValues.get(1108) ?? 0) / 24 +
+            (nutrientValues.get(1120) ?? 0) / 24,
+          2,
+        )
+      : nutrientValues.has(1104)
+        ? roundNutrient((nutrientValues.get(1104) ?? 0) * 0.3, 2)
+        : 0;
+
+  const vitaminD = nutrientValues.has(1114)
+    ? getVal(1114, 2)
+    : nutrientValues.has(1111) || nutrientValues.has(1112)
+      ? roundNutrient(
+          (nutrientValues.get(1111) ?? 0) + (nutrientValues.get(1112) ?? 0),
+          2,
+        )
+      : nutrientValues.has(1110)
+        ? roundNutrient((nutrientValues.get(1110) ?? 0) / 40, 2)
+        : 0;
 
   return {
     id: foodId,

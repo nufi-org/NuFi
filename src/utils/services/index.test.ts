@@ -303,6 +303,9 @@ describe("insertMeal", () => {
     expect(stored[0].food[0].name).toBe("Apple");
     expect(stored[0].food[0].multiplier).toBe(2);
     expect(stored[0].food[0].energy).toBe(52);
+    expect(stored[0].food[0].potassium).toBeGreaterThan(0);
+    expect(Array.isArray(stored[0].food[0].additionalNutrients)).toBe(true);
+    expect(stored[0].food[0].additionalNutrients.length).toBeGreaterThan(20);
     expect(Storage.setItem).toHaveBeenCalledWith(
       "MEALS",
       JSON.stringify(stored),

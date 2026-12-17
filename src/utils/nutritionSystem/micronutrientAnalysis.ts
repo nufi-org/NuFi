@@ -1,0 +1,963 @@
+import type {
+  AdherenceStatus,
+  DayExertionTier,
+  DayOfWeek,
+  DayScheduleEntry,
+  IntegratedNutritionPlan,
+  MenstrualCyclePhase,
+  MicronutrientAnalyzedItem,
+  MicronutrientInteractionAlert,
+  MicronutrientsAnalysisResult,
+  MicronutrientSeverityStatus,
+  MicronutrientTarget,
+  MicronutrientTrendDirection,
+  NutritionSystemState,
+  StandardActivityLevel,
+  Tier2DailyWorkLevel,
+  Tier2ExerciseIntensity,
+  WorkMovementLevel,
+} from "@/src/types/nutritionSystem";
+import type {
+  AppUsageSignals,
+  DailyTrackedNutritionTotals,
+} from "./capabilities";
+import { parseIsoDateToDayOfWeek, formatLocalDateKey } from "./activeTargets";
+import {
+  EXERTION_TIER_DEFAULTS,
+  resolveEffectiveExertionTier,
+} from "./energyExpenditure";
+import {
+  computeMicronutrientsForLoad,
+  MICRONUTRIENT_SCIENTIFIC_SPECS,
+  type SportMicronutrientProfile,
+} from "./micronutrientsModel";
+
+const roundTo = (value: number, decimals = 1): number => {
+  if (!Number.isFinite(value)) return 0;
+  const factor = 10 ** decimals;
+  return Math.round(value * factor) / factor;
+};
+
+const safeNonNegative = (value: unknown): number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
+
+const STANDARD_SWEAT_MINUTES: Record<StandardActivityLevel, number> = {
+  sedentary: 0,
+  light: 20,
+  moderate: 35,
+  very: 55,
+  extra: 75,
+};
+
+const TIER2_WORK_SWEAT_MINUTES: Record<Tier2DailyWorkLevel, number> = {
+  desk: 8,
+  standing: 18,
+  light_movement: 28,
+  moderate_active: 42,
+  heavy_physical: 58,
+};
+
+const TIER2_EXERCISE_SWEAT_MINUTES: Record<Tier2ExerciseIntensity, number> = {
+  light: 20,
+  moderate: 35,
+  heavy: 50,
+  very_heavy: 70,
+};
+
+const TIER3_WORK_SWEAT_MINUTES: Record<WorkMovementLevel, number> = {
+  sedentary: 6,
+  light_standing: 16,
+  moderate_active: 32,
+  heavy_physical: 50,
+};
+
+/**
+ * Classifies free-text sportType (EN + AR) into evidence-backed physiological profiles
+ * without over-fitting unrelated inputs.
+ */
+export const classifySportType = (
+  rawSport: string | undefined,
+): SportMicronutrientProfile | null => {
+  const normalized = (rawSport ?? "").trim().toLowerCase();
+  if (!normalized) return null;
+
+  if (
+    /(run|jog|marathon|cycling|cycle|bike|swim|triathlon|endurance|cardio|row|soccer|football|running|ركض|جري|ماراثون|سباح|دراج|كارديو|تحمل|كرة)/.test(
+      normalized,
+    )
+  ) {
+    return "endurance";
+  }
+
+  if (
+    /(hiit|sprint|box|kickbox|mma|combat|wrestling|crossfit|plyo|explosive|sprint|ملاكم|قتال|مصارع|انفجار|تقطيع)/.test(
+      normalized,
+    )
+  ) {
+    return "explosive";
+  }
+
+  if (
+    /(lift|weight|strength|hypertrophy|powerlift|bodybuild|resistance|gym|upper|lower|push|pull|legs|حديد|مقاوم|أوزان|اوزان|كمال|قوة)/.test(
+      normalized,
+    )
+  ) {
+    return "resistance";
+  }
+
+  if (/(yoga|stretch|pilates|mobility|recovery|يوجا|مرون|اطال|إطال)/.test(normalized)) {
+    return "mobility";
+  }
+
+  return "mixed";
+};
+
+const buildRollingWindowDates = (selectedIso: string, days = 7): string[] => {
+  const clean = /^\d{4}-\d{2}-\d{2}$/.test(selectedIso)
+    ? selectedIso
+    : formatLocalDateKey(new Date());
+  const [y, m, d] = clean.split("-").map(Number);
+  const dates: string[] = [];
+  for (let offset = days - 1; offset >= 0; offset -= 1) {
+    const dt = new Date(y, m - 1, d - offset);
+    dates.push(formatLocalDateKey(dt));
+  }
+  return dates;
+};
+
+interface ResolvedMicronutrientDayContext {
+  dayOfWeek: DayOfWeek;
+  hasTrainingDay: boolean;
+  adherenceStatus: AdherenceStatus;
+  sportLabel: string | null;
+  sportCategory: SportMicronutrientProfile;
+  exertionTier: DayExertionTier;
+  workDemandLevel: string;
+  dailySweatMinutes: number;
+  menstrualPhase: MenstrualCyclePhase;
+  menstrualPhaseActive: boolean;
+  driverKeys: string[];
+  hasScheduleSpecifics: boolean;
+}
+
+const resolveMicronutrientDayContext = (
+  state: NutritionSystemState,
+  isoDate: string,
+): ResolvedMicronutrientDayContext => {
+  const { profile, systemTier, weeklySchedule } = state;
+  const dayOfWeek = parseIsoDateToDayOfWeek(isoDate);
+  const driverKeys: string[] = [];
+
+  if (profile.physiologicalStatus === "pregnant") {
+    driverKeys.push("pregnant");
+  } else if (profile.physiologicalStatus === "lactating") {
+    driverKeys.push("lactating");
+  } else {
+    driverKeys.push("sex_age");
+  }
+
+  const effectiveDiet =
+    profile.foodSources?.dietaryPattern ??
+    (profile.currentEatingHabit === "vegan_plant" ? "vegan" : "omnivore");
+  if (effectiveDiet === "vegan" || effectiveDiet === "vegetarian") {
+    driverKeys.push("plant_bioavailability");
+  }
+
+  if (profile.sunExposure === "minimal") {
+    driverKeys.push("sun_low");
+  }
+
+  if (systemTier === "standard") {
+    const sweatMin = STANDARD_SWEAT_MINUTES[profile.standardActivityLevel] ?? 20;
+    driverKeys.push(`activity_${profile.standardActivityLevel}`);
+    return {
+      dayOfWeek,
+      hasTrainingDay: sweatMin >= 35,
+      adherenceStatus: "as_planned",
+      sportLabel: null,
+      sportCategory: "none",
+      exertionTier: sweatMin >= 55 ? "high" : sweatMin >= 35 ? "moderate" : sweatMin > 0 ? "light" : "rest",
+      workDemandLevel: profile.standardActivityLevel,
+      dailySweatMinutes: sweatMin,
+      menstrualPhase: "not_applicable",
+      menstrualPhaseActive: false,
+      driverKeys,
+      hasScheduleSpecifics: false,
+    };
+  }
+
+  if (systemTier === "recommended") {
+    const workMin = TIER2_WORK_SWEAT_MINUTES[profile.dailyWorkLevel] ?? 8;
+    const sportCategory: SportMicronutrientProfile = profile.doesExercise
+      ? profile.exerciseType
+      : "none";
+    const rawExerciseMin = profile.doesExercise
+      ? (TIER2_EXERCISE_SWEAT_MINUTES[profile.exerciseIntensity] ?? 35) *
+        (profile.exerciseType === "mobility" ? 0.5 : 1)
+      : 0;
+
+    driverKeys.push(`work_${profile.dailyWorkLevel}`);
+    if (profile.doesExercise) {
+      driverKeys.push(`sport_${profile.exerciseType}`);
+      driverKeys.push(`intensity_${profile.exerciseIntensity}`);
+    } else {
+      driverKeys.push("no_exercise");
+    }
+
+    return {
+      dayOfWeek,
+      hasTrainingDay: profile.doesExercise,
+      adherenceStatus: "as_planned",
+      sportLabel: profile.doesExercise ? profile.exerciseType : null,
+      sportCategory,
+      exertionTier: !profile.doesExercise
+        ? workMin >= 40
+          ? "moderate"
+          : "light"
+        : profile.exerciseIntensity === "heavy" || profile.exerciseIntensity === "very_heavy"
+          ? "high"
+          : "moderate",
+      workDemandLevel: profile.dailyWorkLevel,
+      dailySweatMinutes: Math.round(workMin + rawExerciseMin),
+      menstrualPhase: "not_applicable",
+      menstrualPhaseActive: false,
+      driverKeys,
+      hasScheduleSpecifics: true,
+    };
+  }
+
+  // Tier 3 ("advanced"): day-by-day schedule calibration with safe fallback
+  const entry: DayScheduleEntry | undefined = weeklySchedule?.[dayOfWeek];
+  if (!entry) {
+    const fallbackWorkMin = TIER2_WORK_SWEAT_MINUTES[profile.dailyWorkLevel] ?? 8;
+    const fallbackSport: SportMicronutrientProfile = profile.doesExercise
+      ? profile.exerciseType
+      : "none";
+    const fallbackExMin = profile.doesExercise
+      ? TIER2_EXERCISE_SWEAT_MINUTES[profile.exerciseIntensity] ?? 35
+      : 0;
+    driverKeys.push("schedule_fallback");
+    return {
+      dayOfWeek,
+      hasTrainingDay: profile.doesExercise,
+      adherenceStatus: "as_planned",
+      sportLabel: profile.doesExercise ? profile.exerciseType : null,
+      sportCategory: fallbackSport,
+      exertionTier: "moderate",
+      workDemandLevel: profile.dailyWorkLevel,
+      dailySweatMinutes: Math.round(fallbackWorkMin + fallbackExMin),
+      menstrualPhase: "not_applicable",
+      menstrualPhaseActive: false,
+      driverKeys,
+      hasScheduleSpecifics: false,
+    };
+  }
+
+  const adherenceStatus: AdherenceStatus =
+    entry.executionLog?.adherenceStatus ?? "as_planned";
+  const plannedTier = resolveEffectiveExertionTier(entry);
+  const tierDefaults = EXERTION_TIER_DEFAULTS[plannedTier];
+  const tierHasTraining =
+    Boolean(entry.hasTraining) ||
+    plannedTier === "moderate" ||
+    plannedTier === "high";
+
+  const workSweatMin = TIER3_WORK_SWEAT_MINUTES[entry.workMovement] ?? 6;
+  if (entry.workMovement !== "sedentary") {
+    driverKeys.push(`work_${entry.workMovement}`);
+  }
+
+  // Walking & non-exercise steps contribution (avoiding artificial sport factors for non-athletes)
+  const explicitWalkMin =
+    typeof entry.mandatoryWalkingMinutes === "number" &&
+    Number.isFinite(entry.mandatoryWalkingMinutes) &&
+    entry.mandatoryWalkingMinutes >= 0
+      ? entry.mandatoryWalkingMinutes
+      : null;
+  const explicitSteps =
+    typeof entry.nonExerciseSteps === "number" &&
+    Number.isFinite(entry.nonExerciseSteps) &&
+    entry.nonExerciseSteps >= 0
+      ? entry.nonExerciseSteps
+      : null;
+  const stepsExtraMin =
+    explicitSteps !== null && explicitSteps > 4000
+      ? (explicitSteps - 4000) / 115
+      : 0;
+  const baseWalkMin =
+    explicitWalkMin !== null
+      ? explicitWalkMin
+      : explicitSteps !== null
+        ? stepsExtraMin
+        : tierDefaults.defaultWalkMin;
+  const paceFactor =
+    entry.walkingPace === "incline"
+      ? 1.25
+      : entry.walkingPace === "brisk"
+        ? 1.0
+        : 0.8;
+  const walkAdherenceFactor =
+    adherenceStatus === "missed" ? 0.6 : adherenceStatus === "adjusted" ? 0.85 : 1.0;
+  const effectiveWalkMin = Math.max(0, baseWalkMin * paceFactor * walkAdherenceFactor);
+
+  if (
+    (explicitWalkMin !== null && explicitWalkMin >= 30) ||
+    (explicitSteps !== null && explicitSteps >= 8000)
+  ) {
+    driverKeys.push("walking_load");
+  }
+
+  const sportFromText = classifySportType(entry.sportType);
+  const resolvedSportCategory: SportMicronutrientProfile =
+    !tierHasTraining || adherenceStatus === "missed"
+      ? "none"
+      : sportFromText ?? (profile.doesExercise ? profile.exerciseType : "mixed");
+
+  let trainSweatMin = 0;
+  if (tierHasTraining && adherenceStatus !== "missed") {
+    const rawDuration =
+      typeof entry.trainingDurationMinutes === "number" &&
+      Number.isFinite(entry.trainingDurationMinutes) &&
+      entry.trainingDurationMinutes > 0
+        ? entry.trainingDurationMinutes
+        : tierDefaults.defaultTrainMin;
+    const adherenceFactor = adherenceStatus === "adjusted" ? 0.78 : 1.0;
+    const effortFactor =
+      entry.effortMethod === "explosive"
+        ? 1.15
+        : entry.effortMethod === "near_failure"
+          ? 1.05
+          : 1.0;
+    const mobilityFactor = resolvedSportCategory === "mobility" ? 0.5 : 1.0;
+    trainSweatMin = rawDuration * adherenceFactor * effortFactor * mobilityFactor;
+  }
+
+  if (adherenceStatus === "missed" && tierHasTraining) {
+    driverKeys.push("missed_training");
+  } else if (tierHasTraining) {
+    driverKeys.push("training_day");
+    if (resolvedSportCategory !== "none") {
+      driverKeys.push(`sport_${resolvedSportCategory}`);
+    }
+    driverKeys.push(`tier_${plannedTier}`);
+  } else {
+    driverKeys.push("rest_day");
+  }
+
+  const menstrualPhase: MenstrualCyclePhase =
+    entry.executionLog?.menstrualCyclePhase ?? "not_applicable";
+  const hasMenstrualTag =
+    entry.executionLog?.stateTags?.includes("menstrual_shift") ?? false;
+  const menstrualPhaseActive =
+    profile.sex === "female" &&
+    (menstrualPhase === "menstrual" || hasMenstrualTag);
+  if (menstrualPhaseActive) {
+    driverKeys.push("menstrual_phase");
+  }
+
+  const effectiveExertionTier: DayExertionTier =
+    adherenceStatus === "missed" && tierHasTraining ? "rest" : plannedTier;
+
+  const hasScheduleSpecifics = Boolean(
+    entry.sportType?.trim() ||
+      typeof entry.trainingDurationMinutes === "number" ||
+      typeof entry.mandatoryWalkingMinutes === "number" ||
+      typeof entry.nonExerciseSteps === "number" ||
+      entry.workMovement !== "sedentary" ||
+      adherenceStatus !== "as_planned",
+  );
+
+  return {
+    dayOfWeek,
+    hasTrainingDay: tierHasTraining && adherenceStatus !== "missed",
+    adherenceStatus,
+    sportLabel: entry.sportType?.trim() || (tierHasTraining ? resolvedSportCategory : null),
+    sportCategory: resolvedSportCategory,
+    exertionTier: effectiveExertionTier,
+    workDemandLevel: entry.workMovement,
+    dailySweatMinutes: Math.round(workSweatMin + effectiveWalkMin + trainSweatMin),
+    menstrualPhase,
+    menstrualPhaseActive,
+    driverKeys,
+    hasScheduleSpecifics,
+  };
+};
+
+const classifyStatus = (
+  target: MicronutrientTarget,
+  evaluatedIntake: number | null,
+  evaluatedSupplemental: number,
+  evaluatedPreformedRetinol: number | null,
+  isIodineSparse: boolean,
+): { status: MicronutrientSeverityStatus; guidanceKey: string | null } => {
+  if (evaluatedIntake === null || !Number.isFinite(evaluatedIntake)) {
+    return { status: "no_data", guidanceKey: null };
+  }
+
+  const spec = MICRONUTRIENT_SCIENTIFIC_SPECS[target.id];
+  const ulScope = target.ulScope ?? spec?.ulScope ?? "total";
+  const ul = target.ul;
+  const ear = target.ear ?? null;
+
+  // 1. Check Upper Intake Risk (two-sided safety grounded in IOM UL & NASEM 2019 CDRR)
+  if (ul !== null && ul > 0) {
+    if (ulScope === "cdrr") {
+      // Sodium: NASEM 2019 CDRR 2300 mg/day, severe chronic concern >= 3400 mg
+      const upperAllow = Math.max(ul, target.adjustedTarget);
+      if (evaluatedIntake >= 3400) {
+        return {
+          status: "critical_high",
+          guidanceKey: "nutritionSystem.micros.hub.guidance.sodiumCriticalHigh",
+        };
+      }
+      if (evaluatedIntake > upperAllow) {
+        return {
+          status: "attention_high",
+          guidanceKey: "nutritionSystem.micros.hub.guidance.sodiumAttentionHigh",
+        };
+      }
+    } else if (ulScope === "supplement_or_fortified") {
+      // IOM UL applies ONLY to synthetic/supplemental/fortified sources (Mg 350, B3 35, Folate 1000, Vit E 1000)
+      if (evaluatedSupplemental > ul) {
+        return {
+          status: "critical_high",
+          guidanceKey: "nutritionSystem.micros.hub.guidance.supplementCriticalHigh",
+        };
+      }
+      if (evaluatedSupplemental >= ul * 0.8) {
+        return {
+          status: "attention_high",
+          guidanceKey: "nutritionSystem.micros.hub.guidance.supplementAttentionHigh",
+        };
+      }
+    } else if (ulScope === "preformed_retinol") {
+      // IOM 3,000 mcg UL applies strictly to preformed retinol (1105/animal/supplement), NOT plant beta-carotene
+      const retinolIntake = evaluatedPreformedRetinol ?? evaluatedIntake;
+      if (retinolIntake > ul * 1.25) {
+        return {
+          status: "critical_high",
+          guidanceKey: "nutritionSystem.micros.hub.guidance.vitACriticalHigh",
+        };
+      }
+      if (retinolIntake >= ul) {
+        return {
+          status: "attention_high",
+          guidanceKey: "nutritionSystem.micros.hub.guidance.vitAAttentionHigh",
+        };
+      }
+    } else if (ulScope === "total") {
+      if (evaluatedIntake > ul) {
+        return {
+          status: "critical_high",
+          guidanceKey: "nutritionSystem.micros.hub.guidance.totalUlCriticalHigh",
+        };
+      }
+      if (evaluatedIntake >= ul * 0.85) {
+        return {
+          status: "attention_high",
+          guidanceKey: "nutritionSystem.micros.hub.guidance.totalUlAttentionHigh",
+        };
+      }
+    }
+  }
+
+  // 2. Check Lower Bound Inadequacy (EAR vs RDA/AI)
+  if (isIodineSparse) {
+    return {
+      status: "attention_low",
+      guidanceKey: "nutritionSystem.micros.hub.guidance.iodineSparse",
+    };
+  }
+
+  const personalized = Math.max(0.01, target.adjustedTarget);
+
+  if (ear !== null && ear > 0) {
+    if (evaluatedIntake < ear * 0.7 || evaluatedIntake < personalized * 0.45) {
+      return {
+        status: "critical_low",
+        guidanceKey: "nutritionSystem.micros.hub.guidance.criticalLow",
+      };
+    }
+    if (evaluatedIntake < ear || evaluatedIntake < personalized * 0.85) {
+      return {
+        status: "attention_low",
+        guidanceKey: "nutritionSystem.micros.hub.guidance.attentionLow",
+      };
+    }
+  } else {
+    // AI nutrients (Sodium, Potassium, B5, Vitamin K)
+    if (target.id === "sodium") {
+      if (evaluatedIntake < 500 && personalized >= 1750) {
+        return {
+          status: "attention_low",
+          guidanceKey: "nutritionSystem.micros.hub.guidance.sodiumSweatLow",
+        };
+      }
+    } else if (evaluatedIntake < personalized * 0.35) {
+      return {
+        status: "critical_low",
+        guidanceKey: "nutritionSystem.micros.hub.guidance.criticalLow",
+      };
+    } else if (evaluatedIntake < personalized * 0.7) {
+      return {
+        status: "attention_low",
+        guidanceKey: "nutritionSystem.micros.hub.guidance.attentionLow",
+      };
+    }
+  }
+
+  return {
+    status: "optimal",
+    guidanceKey: "nutritionSystem.micros.hub.guidance.optimal",
+  };
+};
+
+const computeWeeklyTrend = (
+  values: number[],
+): MicronutrientTrendDirection => {
+  if (values.length < 3) return "insufficient_data";
+  const split = Math.floor(values.length / 2);
+  const earlier = values.slice(0, split);
+  const recent = values.slice(values.length - split);
+  const avgEarlier =
+    earlier.reduce((sum, v) => sum + v, 0) / Math.max(1, earlier.length);
+  const avgRecent =
+    recent.reduce((sum, v) => sum + v, 0) / Math.max(1, recent.length);
+
+  if (avgEarlier === 0 && avgRecent === 0) return "stable";
+  if (avgEarlier === 0 && avgRecent > 0) return "rising";
+
+  const relativeChange = (avgRecent - avgEarlier) / Math.max(0.001, avgEarlier);
+  if (relativeChange >= 0.12) return "rising";
+  if (relativeChange <= -0.12) return "falling";
+  return "stable";
+};
+
+export interface AnalyzeMicronutrientsParams {
+  state: NutritionSystemState;
+  plan?: IntegratedNutritionPlan;
+  isoDate?: string;
+  appSignals?: AppUsageSignals;
+}
+
+export const analyzeMicronutrients = ({
+  state,
+  isoDate,
+  appSignals = {},
+}: AnalyzeMicronutrientsParams): MicronutrientsAnalysisResult => {
+  const selectedDate =
+    isoDate && /^\d{4}-\d{2}-\d{2}$/.test(isoDate)
+      ? isoDate
+      : formatLocalDateKey(new Date());
+
+  const dayContext = resolveMicronutrientDayContext(state, selectedDate);
+  const veganOverride =
+    state.profile.currentEatingHabit === "vegan_plant" ||
+    state.profile.foodSources?.dietaryPattern === "vegan";
+
+  const personalizedMicros = computeMicronutrientsForLoad(
+    state.profile,
+    dayContext.dailySweatMinutes,
+    {
+      veganOverride,
+      sportProfile: dayContext.sportCategory,
+      menstrualPhaseActive: dayContext.menstrualPhaseActive,
+    },
+  );
+
+  const windowDates = buildRollingWindowDates(selectedDate, 7);
+  const logsByDate = new Map<string, DailyTrackedNutritionTotals>();
+  for (const log of appSignals.dailyLogs ?? []) {
+    if (log?.date && /^\d{4}-\d{2}-\d{2}$/.test(log.date)) {
+      logsByDate.set(log.date, log);
+    }
+  }
+
+  let loggedDaysCount = 0;
+  let microLoggedDaysCount = 0;
+  let unloggedDaysCount = 0;
+  let waterOnlyDaysCount = 0;
+  let macroOnlyDaysCount = 0;
+  const microWindowLogs: DailyTrackedNutritionTotals[] = [];
+
+  for (const d of windowDates) {
+    const log = logsByDate.get(d);
+    if (!log || log.mealsCount <= 0) {
+      unloggedDaysCount += 1;
+      if (log && safeNonNegative(log.waterMl) > 0) {
+        waterOnlyDaysCount += 1;
+      }
+      continue;
+    }
+    loggedDaysCount += 1;
+    if (log.hasMicronutrientData) {
+      microLoggedDaysCount += 1;
+      microWindowLogs.push(log);
+    } else {
+      macroOnlyDaysCount += 1;
+    }
+  }
+
+  const todayLog = logsByDate.get(selectedDate);
+  const todayHasFoodLog = Boolean(todayLog && todayLog.mealsCount > 0);
+  const todayHasMicroData = Boolean(
+    todayHasFoodLog && todayLog?.hasMicronutrientData,
+  );
+  const todayWaterMl = Math.round(
+    safeNonNegative(todayLog?.waterMl) ||
+      (selectedDate === formatLocalDateKey(new Date())
+        ? safeNonNegative(
+            appSignals.todayWaterMl ?? state.profile.dailyWaterLoggedMl,
+          )
+        : 0),
+  );
+
+  const allTargets: MicronutrientTarget[] = [
+    ...personalizedMicros.primaryExertion,
+    ...personalizedMicros.secondaryReference,
+  ];
+
+  const countsByStatus: Record<MicronutrientSeverityStatus, number> = {
+    optimal: 0,
+    attention_low: 0,
+    attention_high: 0,
+    critical_low: 0,
+    critical_high: 0,
+    no_data: 0,
+  };
+
+  const items: MicronutrientAnalyzedItem[] = allTargets.map((target) => {
+    const spec = MICRONUTRIENT_SCIENTIFIC_SPECS[target.id];
+    const cadence = target.cadence ?? spec?.cadence ?? "weekly_averaged";
+    const ulScope = target.ulScope ?? spec?.ulScope ?? "total";
+    const decimals = target.unit === "mg" && target.adjustedTarget < 10 ? 2 : 1;
+
+    const rawToday = todayHasMicroData
+      ? safeNonNegative(todayLog?.micronutrientTotals?.[target.id])
+      : null;
+    const todayIntake = rawToday !== null ? roundTo(rawToday, decimals) : null;
+    const todaySupplementalIntake = todayHasMicroData
+      ? roundTo(
+          safeNonNegative(todayLog?.addedOrSupplementTotals?.[target.id]),
+          decimals,
+        )
+      : 0;
+
+    let weeklyAverageIntake: number | null = null;
+    let weeklySupplementalAverage = 0;
+    let loggedZeroDays = 0;
+    const dailyValues: number[] = [];
+
+    if (microLoggedDaysCount > 0) {
+      let total = 0;
+      let supTotal = 0;
+      for (const dayLog of microWindowLogs) {
+        const val = safeNonNegative(dayLog.micronutrientTotals?.[target.id]);
+        if (val === 0) {
+          loggedZeroDays += 1;
+        }
+        total += val;
+        supTotal += safeNonNegative(dayLog.addedOrSupplementTotals?.[target.id]);
+        dailyValues.push(val);
+      }
+      weeklyAverageIntake = roundTo(total / microLoggedDaysCount, decimals);
+      weeklySupplementalAverage = roundTo(
+        supTotal / microLoggedDaysCount,
+        decimals,
+      );
+    }
+
+    const todayRetinol =
+      target.id === "vitamin_a" && todayHasMicroData && todayLog?.hasRetinolAssayData
+        ? roundTo(safeNonNegative(todayLog.preformedRetinolMcg), decimals)
+        : null;
+
+    let weeklyAverageRetinol: number | null = null;
+    if (target.id === "vitamin_a" && microLoggedDaysCount > 0) {
+      let retinolSum = 0;
+      let retinolDays = 0;
+      for (const dayLog of microWindowLogs) {
+        if (dayLog.hasRetinolAssayData) {
+          retinolSum += safeNonNegative(dayLog.preformedRetinolMcg);
+          retinolDays += 1;
+        }
+      }
+      if (retinolDays > 0) {
+        weeklyAverageRetinol = roundTo(retinolSum / retinolDays, decimals);
+      }
+    }
+
+    // Cadence rule: weekly_averaged uses 7-day rolling mean when >=2 micro-logged days exist
+    const useWeeklyPrimary =
+      cadence === "weekly_averaged" && microLoggedDaysCount >= 2;
+    const evaluatedIntake = useWeeklyPrimary
+      ? weeklyAverageIntake
+      : todayIntake !== null
+        ? todayIntake
+        : cadence === "weekly_averaged"
+          ? weeklyAverageIntake
+          : null;
+    const evaluatedSupplementalIntake = useWeeklyPrimary
+      ? weeklySupplementalAverage
+      : todayIntake !== null
+        ? todaySupplementalIntake
+        : weeklySupplementalAverage;
+    const evaluatedPreformedRetinol =
+      target.id === "vitamin_a"
+        ? useWeeklyPrimary
+          ? weeklyAverageRetinol
+          : todayIntake !== null
+            ? todayRetinol
+            : weeklyAverageRetinol
+        : null;
+
+    // USDA FoodData Central frequently omits iodine laboratory assays from standard whole foods
+    const isIodineSparse =
+      target.id === "iodine" &&
+      evaluatedIntake !== null &&
+      evaluatedIntake === 0 &&
+      microLoggedDaysCount > 0 &&
+      microWindowLogs.some((l) => (l.foodsWithMicroDataCount ?? 0) > 0);
+
+    const { status, guidanceKey } = classifyStatus(
+      target,
+      evaluatedIntake,
+      evaluatedSupplementalIntake,
+      evaluatedPreformedRetinol,
+      isIodineSparse,
+    );
+    countsByStatus[status] += 1;
+
+    const delta =
+      evaluatedIntake !== null
+        ? roundTo(evaluatedIntake - target.adjustedTarget, decimals)
+        : null;
+    const deltaPct =
+      delta !== null && target.adjustedTarget > 0
+        ? Math.round((delta / target.adjustedTarget) * 100)
+        : null;
+
+    return {
+      id: target.id,
+      kind: target.kind,
+      category: target.category,
+      nameKey: target.nameKey,
+      unit: target.unit,
+      driType: target.driType,
+      cadence,
+      baseDri: target.baseDri,
+      ear: target.ear ?? null,
+      personalizedTarget: target.adjustedTarget,
+      ul: target.ul,
+      ulScope,
+      todayIntake,
+      todaySupplementalIntake,
+      weeklyAverageIntake,
+      weeklySupplementalAverage,
+      evaluatedIntake,
+      evaluatedSupplementalIntake,
+      delta,
+      deltaPct,
+      status,
+      trendDirection: computeWeeklyTrend(dailyValues),
+      loggedDaysCount: microLoggedDaysCount,
+      loggedZeroDays,
+      unloggedDaysCount,
+      foodSourcesKey:
+        spec?.foodSourcesKey ?? "nutritionSystem.micros.hub.sources.general",
+      guidanceKey,
+      exertionUpliftNoteKey: target.exertionUpliftNoteKey,
+      bioavailabilityNoteKey: target.bioavailabilityNoteKey,
+      nonExertionalNoticeKey: target.nonExertionalNoticeKey,
+      isIodineSparse,
+    };
+  });
+
+  const itemMap = new Map(items.map((item) => [item.id, item]));
+  const interactions: MicronutrientInteractionAlert[] = [];
+
+  const ironItem = itemMap.get("iron");
+  const vitCItem = itemMap.get("vitamin_c");
+  const calciumItem = itemMap.get("calcium");
+  const zincItem = itemMap.get("zinc");
+  const copperItem = itemMap.get("copper");
+  const vitDItem = itemMap.get("vitamin_d");
+  const b12Item = itemMap.get("vitamin_b12");
+  const folateItem = itemMap.get("folate");
+
+  const todayCaffeineMg = safeNonNegative(todayLog?.caffeineMg);
+
+  if (
+    ironItem &&
+    (personalizedMicros.plantIronBioavailabilityActive ||
+      ironItem.status === "attention_low" ||
+      ironItem.status === "critical_low") &&
+    vitCItem &&
+    (vitCItem.evaluatedIntake === null ||
+      vitCItem.evaluatedIntake < vitCItem.personalizedTarget * 0.9)
+  ) {
+    interactions.push({
+      id: "iron_vit_c_enhancer",
+      severity: "info",
+      titleKey: "nutritionSystem.micros.hub.interactions.ironVitCTitle",
+      bodyKey: "nutritionSystem.micros.hub.interactions.ironVitCBody",
+      nutrientIds: ["iron", "vitamin_c"],
+    });
+  }
+
+  if (
+    ironItem &&
+    (ironItem.status === "attention_low" ||
+      ironItem.status === "critical_low" ||
+      dayContext.menstrualPhaseActive) &&
+    (todayCaffeineMg >= 150 ||
+      (calciumItem?.evaluatedIntake ?? 0) >= 800)
+  ) {
+    interactions.push({
+      id: "iron_inhibitors_timing",
+      severity: "warning",
+      titleKey: "nutritionSystem.micros.hub.interactions.ironCalciumCaffeineTitle",
+      bodyKey: "nutritionSystem.micros.hub.interactions.ironCalciumCaffeineBody",
+      nutrientIds: ["iron", "calcium"],
+    });
+  }
+
+  if (
+    zincItem &&
+    copperItem &&
+    (zincItem.evaluatedIntake ?? 0) >= 22 &&
+    (copperItem.evaluatedIntake === null ||
+      copperItem.evaluatedIntake < copperItem.personalizedTarget * 0.9)
+  ) {
+    interactions.push({
+      id: "zinc_copper_antagonism",
+      severity: "warning",
+      titleKey: "nutritionSystem.micros.hub.interactions.zincCopperTitle",
+      bodyKey: "nutritionSystem.micros.hub.interactions.zincCopperBody",
+      nutrientIds: ["zinc", "copper"],
+    });
+  }
+
+  if (
+    vitDItem &&
+    (state.profile.sunExposure === "minimal" ||
+      vitDItem.status === "attention_low" ||
+      vitDItem.status === "critical_low") &&
+    calciumItem &&
+    (calciumItem.status === "attention_low" ||
+      calciumItem.status === "critical_low" ||
+      state.profile.sunExposure === "minimal")
+  ) {
+    interactions.push({
+      id: "vit_d_sun_calcium",
+      severity:
+        vitDItem.status === "critical_low" || calciumItem.status === "critical_low"
+          ? "warning"
+          : "info",
+      titleKey: "nutritionSystem.micros.hub.interactions.vitDCalciumTitle",
+      bodyKey: "nutritionSystem.micros.hub.interactions.vitDCalciumBody",
+      nutrientIds: ["vitamin_d", "calcium"],
+    });
+  }
+
+  if (
+    b12Item &&
+    folateItem &&
+    (b12Item.status === "attention_low" ||
+      b12Item.status === "critical_low" ||
+      veganOverride) &&
+    folateItem.evaluatedSupplementalIntake >= folateItem.personalizedTarget * 0.85
+  ) {
+    interactions.push({
+      id: "b12_folate_masking",
+      severity: "warning",
+      titleKey: "nutritionSystem.micros.hub.interactions.b12FolateTitle",
+      bodyKey: "nutritionSystem.micros.hub.interactions.b12FolateBody",
+      nutrientIds: ["vitamin_b12", "folate"],
+    });
+  }
+
+  // Completeness score & actionable missing input alerts
+  const missingInputKeys: string[] = [];
+  let completeness = 0;
+
+  const hasDemographics =
+    Number.isFinite(state.profile.age) &&
+    state.profile.age > 0 &&
+    Number.isFinite(state.profile.weightKg) &&
+    state.profile.weightKg > 0 &&
+    (state.profile.sex === "male" || state.profile.sex === "female");
+  if (hasDemographics) completeness += 25;
+  else missingInputKeys.push("demographics");
+
+  if (state.profile.sunExposure && state.profile.foodSources?.dietaryPattern) {
+    completeness += 15;
+  } else {
+    missingInputKeys.push("diet_or_sun");
+  }
+
+  if (state.systemTier === "standard") {
+    completeness += 10;
+    missingInputKeys.push("tier1_activity_precision");
+  } else if (state.systemTier === "recommended") {
+    completeness += 25;
+  } else if (dayContext.hasScheduleSpecifics) {
+    completeness += 25;
+  } else {
+    completeness += 15;
+    missingInputKeys.push("tier3_day_schedule_details");
+  }
+
+  if (microLoggedDaysCount >= 4) completeness += 35;
+  else if (microLoggedDaysCount >= 2) completeness += 25;
+  else if (microLoggedDaysCount >= 1) completeness += 15;
+  else missingInputKeys.push("food_micro_logs");
+
+  if (macroOnlyDaysCount > 0) {
+    missingInputKeys.push("macro_only_days");
+  }
+
+  if (state.profile.sex === "female" && state.profile.age < 14) {
+    missingInputKeys.push("age_range_clamped");
+  }
+
+  const completenessScore = Math.min(100, Math.max(0, completeness));
+  const requiresMedicalReview =
+    countsByStatus.critical_low > 0 ||
+    countsByStatus.critical_high > 0 ||
+    state.profile.physiologicalStatus === "medical_condition";
+
+  return {
+    selectedDate,
+    dayOfWeek: dayContext.dayOfWeek,
+    tier: state.systemTier,
+    dayContext: {
+      hasTrainingDay: dayContext.hasTrainingDay,
+      adherenceStatus: dayContext.adherenceStatus,
+      sportLabel: dayContext.sportLabel,
+      sportCategory: dayContext.sportCategory,
+      exertionTier: dayContext.exertionTier,
+      workDemandLevel: dayContext.workDemandLevel,
+      dailySweatMinutes: dayContext.dailySweatMinutes,
+      menstrualPhase: dayContext.menstrualPhase,
+    },
+    targetDriverKeys: dayContext.driverKeys,
+    recommendedHydrationMl: personalizedMicros.recommendedHydrationMl,
+    todayWaterMl,
+    completenessScore,
+    missingInputKeys,
+    windowDays: 7,
+    loggedDaysCount,
+    microLoggedDaysCount,
+    unloggedDaysCount,
+    waterOnlyDaysCount,
+    macroOnlyDaysCount,
+    todayHasFoodLog,
+    todayHasMicroData,
+    items,
+    countsByStatus,
+    interactions,
+    requiresMedicalReview,
+    clinicalNoticeKey: personalizedMicros.clinicalLabReferenceNoticeKey,
+  };
+};

@@ -75,6 +75,15 @@ jest.mock("@/src/query/QueryProvider", () => ({
   },
 }));
 
+const mockSyncUsageSignals = jest.fn();
+jest.mock("@/src/store/nutritionSystemStore", () => ({
+  useNutritionSystemStore: {
+    getState: () => ({
+      syncUsageSignals: (...args: unknown[]) => mockSyncUsageSignals(...args),
+    }),
+  },
+}));
+
 jest.mock("@/src/components/VoicePreviewModal", () => ({
   VoicePreviewModal: ({
     visible,

@@ -7,7 +7,8 @@ import type {
 import type { CapabilityEvaluationResult } from "./capabilities";
 import { DAYS_OF_WEEK } from "./energyExpenditure";
 
-const JS_DAY_TO_DAY_OF_WEEK: readonly DayOfWeek[] = [
+// JavaScript Date.getDay(): 0 = Sunday .. 6 = Saturday
+const JS_DAY_INDEX_TO_DAY_OF_WEEK: readonly DayOfWeek[] = [
   "sunday",
   "monday",
   "tuesday",
@@ -17,8 +18,6 @@ const JS_DAY_TO_DAY_OF_WEEK: readonly DayOfWeek[] = [
   "saturday",
 ] as const;
 
-const ISO_DAY_REGEX = /^\d{4}-\d{2}-\d{2}/;
-
 export const formatLocalDateKey = (date: Date = new Date()): string => {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -26,145 +25,146 @@ export const formatLocalDateKey = (date: Date = new Date()): string => {
   return `${year}-${month}-${day}`;
 };
 
-export const getDayOfWeekFromIsoDate = (isoDate?: string): DayOfWeek => {
-  if (isoDate && ISO_DAY_REGEX.test(isoDate)) {
-    const [year, month, day] = isoDate.slice(0, 10).split("-").map(Number);
-    const parsed = new Date(year, month - 1, day);
-    if (
-      !Number.isNaN(parsed.getTime()) &&
-      parsed.getFullYear() === year &&
-      parsed.getMonth() === month - 1 &&
-      parsed.getDate() === day
-    ) {
-      return JS_DAY_TO_DAY_OF_WEEK[parsed.getDay()];
-    }
-  }
-  return JS_DAY_TO_DAY_OF_WEEK[new Date().getDay()];
-};
-
-export interface ActiveDailyNutritionTargets {
+export interface ActiveDailyTargets {
   tier: NutritionSystemMode;
-  dateKey: string;
-  dayOfWeek: DayOfWeek;
-  isDayAdjusted: boolean;
-  bmrKcal: number;
-  tdeeKcal: number;
-  weeklyAvgTdeeKcal: number;
   targetCalories: number;
+  tdeeKcal: number;
+  bmrKcal: number;
   proteinGrams: number;
   carbsGrams: number;
   fatGrams: number;
   fiberGrams: number;
   saturatedFatCapGrams: number;
   hydrationTargetMl: number;
-  recommendedHydrationMl: number;
-  hasTrainingDay: boolean;
+  dayOfWeek: DayOfWeek;
+  isDayAdjusted: boolean;
 }
+
+export interface MealCalorieTargets {
+  breakfast: number;
+  lunch: number;
+  dinner: number;
+}
+
+export const parseIsoDateToDayOfWeek = (isoDate?: string): DayOfWeek => {
+  if (isoDate && /^\d{4}-\d{2}-\d{2}/.test(isoDate)) {
+    const [y, m, d] = isoDate.slice(0, 10).split("-").map(Number);
+    if (
+      Number.isFinite(y) &&
+      Number.isFinite(m) &&
+      Number.isFinite(d) &&
+      m >= 1 &&
+      m <= 12 &&
+      d >= 1 &&
+      d <= 31
+    ) {
+      const localDate = new Date(y, m - 1, d);
+      return JS_DAY_INDEX_TO_DAY_OF_WEEK[localDate.getDay()] ?? DAYS_OF_WEEK[0];
+    }
+  }
+  const now = new Date();
+  return JS_DAY_INDEX_TO_DAY_OF_WEEK[now.getDay()] ?? DAYS_OF_WEEK[0];
+};
 
 export const resolveActiveDailyTargets = (
   state: NutritionSystemState,
   plan: IntegratedNutritionPlan,
-  dateIso?: string,
-  evaluation?: Pick<CapabilityEvaluationResult, "unlockedCapabilities">,
-): ActiveDailyNutritionTargets => {
-  const resolvedDate =
-    dateIso && ISO_DAY_REGEX.test(dateIso)
-      ? dateIso.slice(0, 10)
-      : formatLocalDateKey(new Date());
-  const dayOfWeek = getDayOfWeekFromIsoDate(resolvedDate);
+  isoDate?: string,
+  evaluation?: CapabilityEvaluationResult,
+): ActiveDailyTargets => {
+  const dayOfWeek = parseIsoDateToDayOfWeek(isoDate);
   const tier = state.systemTier;
 
-  const unlockedSet = new Set(
-    (evaluation?.unlockedCapabilities ?? []).map((item) => item.id),
-  );
-  const hydrationUnlocked =
-    tier !== "standard" || unlockedSet.has("hydration_and_bioavailability");
-
-  const hydrationTargetMl =
-    tier === "recommended"
-      ? plan.recommended.recommendedHydrationMl
-      : tier === "advanced"
-        ? plan.micronutrients.recommendedHydrationMl
-        : hydrationUnlocked
-          ? plan.recommended.recommendedHydrationMl
-          : state.profile.dailyWaterTargetMl > 0
-            ? state.profile.dailyWaterTargetMl
-            : plan.recommended.recommendedHydrationMl;
+  if (tier === "advanced") {
+    const dayMacro = plan.macros.days[dayOfWeek];
+    const dayEnergy = plan.energy.days[dayOfWeek];
+    return {
+      tier,
+      targetCalories: dayMacro.targetKcal,
+      tdeeKcal: dayEnergy.totalDayTdeeKcal,
+      bmrKcal: plan.energy.combinedBmrKcal,
+      proteinGrams: dayMacro.proteinGrams,
+      carbsGrams: dayMacro.carbsGrams,
+      fatGrams: dayMacro.fatGrams,
+      fiberGrams: dayMacro.fiberGrams,
+      saturatedFatCapGrams: plan.macros.fatBreakdown.saturatedCapGrams,
+      hydrationTargetMl: plan.micronutrients.recommendedHydrationMl,
+      dayOfWeek,
+      isDayAdjusted: true,
+    };
+  }
 
   if (tier === "recommended") {
     return {
       tier,
-      dateKey: resolvedDate,
-      dayOfWeek,
-      isDayAdjusted: false,
-      bmrKcal: plan.recommended.combinedBmrKcal,
-      tdeeKcal: plan.recommended.tdeeKcal,
-      weeklyAvgTdeeKcal: plan.recommended.tdeeKcal,
       targetCalories: plan.recommended.targetCalories,
+      tdeeKcal: plan.recommended.tdeeKcal,
+      bmrKcal: plan.recommended.combinedBmrKcal,
       proteinGrams: plan.recommended.proteinGrams,
       carbsGrams: plan.recommended.carbsGrams,
       fatGrams: plan.recommended.fatGrams,
       fiberGrams: plan.recommended.fiberGrams,
       saturatedFatCapGrams: plan.recommended.saturatedCapGrams,
-      hydrationTargetMl,
-      recommendedHydrationMl: plan.recommended.recommendedHydrationMl,
-      hasTrainingDay: state.profile.doesExercise,
-    };
-  }
-
-  if (tier === "advanced") {
-    const dayMacro =
-      plan.macros.days[dayOfWeek] ?? plan.macros.days[DAYS_OF_WEEK[0]];
-    const dayEnergy =
-      plan.energy.days[dayOfWeek] ?? plan.energy.days[DAYS_OF_WEEK[0]];
-    const scheduleEntry =
-      state.weeklySchedule[dayOfWeek] ?? state.weeklySchedule[DAYS_OF_WEEK[0]];
-
-    return {
-      tier,
-      dateKey: resolvedDate,
+      hydrationTargetMl: plan.recommended.recommendedHydrationMl,
       dayOfWeek,
-      isDayAdjusted: true,
-      bmrKcal: plan.energy.combinedBmrKcal,
-      tdeeKcal: dayEnergy?.totalDayTdeeKcal ?? plan.energy.weeklyAverageTdeeKcal,
-      weeklyAvgTdeeKcal: plan.energy.weeklyAverageTdeeKcal,
-      targetCalories: dayMacro?.targetKcal ?? plan.macros.weeklyAverageTargetKcal,
-      proteinGrams: dayMacro?.proteinGrams ?? plan.macros.proteinGramsPerDay,
-      carbsGrams: dayMacro?.carbsGrams ?? plan.macros.weeklyAverageCarbsGrams,
-      fatGrams: dayMacro?.fatGrams ?? plan.macros.fatBreakdown.totalGrams,
-      fiberGrams: dayMacro?.fiberGrams ?? plan.macros.fiberTargetGrams,
-      saturatedFatCapGrams: plan.macros.fatBreakdown.saturatedCapGrams,
-      hydrationTargetMl,
-      recommendedHydrationMl: plan.micronutrients.recommendedHydrationMl,
-      hasTrainingDay: Boolean(scheduleEntry?.hasTraining),
+      isDayAdjusted: false,
     };
   }
+
+  const precisionMacrosUnlocked = Boolean(
+    evaluation?.unlockedCapabilities.some(
+      (c) => c.id === "precision_macros_and_fiber",
+    ),
+  );
+  const hydrationUnlocked = Boolean(
+    evaluation?.unlockedCapabilities.some(
+      (c) => c.id === "hydration_and_bioavailability",
+    ),
+  );
+
+  const fallbackWater =
+    state.profile.dailyWaterTargetMl > 0
+      ? state.profile.dailyWaterTargetMl
+      : plan.recommended.recommendedHydrationMl;
 
   return {
-    tier: "standard",
-    dateKey: resolvedDate,
+    tier,
+    targetCalories: plan.standard.targetCalories,
+    tdeeKcal: plan.standard.tdeeKcal,
+    bmrKcal: plan.standard.bmrKcal,
+    proteinGrams: precisionMacrosUnlocked
+      ? plan.recommended.proteinGrams
+      : plan.standard.proteinGrams,
+    carbsGrams: precisionMacrosUnlocked
+      ? plan.recommended.carbsGrams
+      : plan.standard.carbsGrams,
+    fatGrams: precisionMacrosUnlocked
+      ? plan.recommended.fatGrams
+      : plan.standard.fatGrams,
+    fiberGrams: plan.recommended.fiberGrams,
+    saturatedFatCapGrams: plan.recommended.saturatedCapGrams,
+    hydrationTargetMl: hydrationUnlocked
+      ? plan.micronutrients.recommendedHydrationMl
+      : fallbackWater,
     dayOfWeek,
     isDayAdjusted: false,
-    bmrKcal: plan.standard.bmrKcal,
-    tdeeKcal: plan.standard.tdeeKcal,
-    weeklyAvgTdeeKcal: plan.standard.tdeeKcal,
-    targetCalories: plan.standard.targetCalories,
-    proteinGrams: plan.standard.proteinGrams,
-    carbsGrams: plan.standard.carbsGrams,
-    fatGrams: plan.standard.fatGrams,
-    fiberGrams: plan.recommended.fiberGrams,
-    saturatedFatCapGrams: plan.macros.fatBreakdown.saturatedCapGrams,
-    hydrationTargetMl,
-    recommendedHydrationMl: plan.recommended.recommendedHydrationMl,
-    hasTrainingDay: state.profile.doesExercise,
   };
 };
 
-export const computeMealCalorieTargets = (dailyTargetCalories: number) => {
-  const safeCalories = Math.max(0, Math.round(dailyTargetCalories));
-  return {
-    breakfast: Math.round(safeCalories * 0.3),
-    lunch: Math.round(safeCalories * 0.4),
-    dinner: Math.round(safeCalories * 0.3),
-  };
+export const computeMealCalorieTargets = (
+  totalCalories: number,
+): MealCalorieTargets => {
+  const safeTotal =
+    typeof totalCalories === "number" &&
+    Number.isFinite(totalCalories) &&
+    totalCalories > 0
+      ? Math.round(totalCalories)
+      : 0;
+  if (safeTotal <= 0) {
+    return { breakfast: 0, lunch: 0, dinner: 0 };
+  }
+  const breakfast = Math.round(safeTotal * 0.3);
+  const lunch = Math.round(safeTotal * 0.4);
+  const dinner = Math.max(0, safeTotal - breakfast - lunch);
+  return { breakfast, lunch, dinner };
 };

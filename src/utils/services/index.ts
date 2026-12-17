@@ -357,7 +357,10 @@ const resolveMealFood = async ({
   candidateFoods,
 }: ResolveMealFoodOptions) => {
   const catalogFood = findFood(id);
-  if (catalogFood) return { ...catalogFood, multiplier };
+  if (catalogFood) {
+    const hydrated = await hydrateLocalFoodDetails(catalogFood);
+    return { ...hydrated, multiplier };
+  }
 
   const usdaFood = await getUsdaFoodDetails(id);
   if (usdaFood) return { ...usdaFood, multiplier };

@@ -235,7 +235,7 @@ const Home = () => {
             startDate={selectedDateRange.startDate}
             endDate={selectedDateRange.endDate}
           />
-          <HomeNutritionInsightsCard />
+          <HomeNutritionInsightsCard startDate={selectedDateRange.startDate} />
         </View>
       );
     }

@@ -19,6 +19,7 @@ export * from "./bodyComposition";
 export * from "./energyExpenditure";
 export * from "./macrosAndFiber";
 export * from "./micronutrientsModel";
+export * from "./micronutrientAnalysis";
 export * from "./calibration";
 export * from "./standardTier";
 export * from "./recommendedTier";

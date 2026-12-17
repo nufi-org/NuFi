@@ -1,5 +1,7 @@
 import { memo } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import type { MicronutrientTarget } from "@/src/types/nutritionSystem";
@@ -74,6 +76,21 @@ const MicronutrientsSection = memo(function MicronutrientsSection() {
 
   return (
     <View className="gap-4">
+      <Pressable
+        testID="tier3-open-micros-hub"
+        accessibilityRole="button"
+        onPress={() => router.push("/(auth)/(tabs)/(home)/micronutrients")}
+        className="flex-row items-center justify-between gap-2 rounded-2xl border border-teal-200 bg-teal-50 px-3.5 py-2.5 active:opacity-85 dark:border-teal-900/50 dark:bg-teal-950/40"
+      >
+        <View className="flex-1 flex-row items-center gap-2">
+          <Ionicons name="flask-outline" size={17} color="#0F766E" />
+          <Text className="flex-1 text-xs font-extrabold text-teal-900 dark:text-teal-200">
+            {t("nutritionSystem.micros.hub.openHubCta")}
+          </Text>
+        </View>
+        <Ionicons name="open-outline" size={15} color="#0F766E" />
+      </Pressable>
+
       <NoticeBanner
         tone="success"
         body={t("nutritionSystem.micros.hydrationBanner", {

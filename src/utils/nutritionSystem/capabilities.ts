@@ -69,6 +69,14 @@ export interface DailyTrackedNutritionTotals {
   waterMl: number;
   hasMicronutrientData: boolean;
   micronutrientTotals: Partial<Record<string, number>>;
+  /** Supplemental or fortified portion of nutrients with supplemental-only ULs (Mg, B3, Folate, Vit E, B12) */
+  addedOrSupplementTotals?: Partial<Record<string, number>>;
+  /** Preformed retinol (USDA 1105 / supplement vit A) for IOM 3,000 mcg UL checks */
+  preformedRetinolMcg?: number;
+  hasRetinolAssayData?: boolean;
+  totalFoodsCount?: number;
+  foodsWithMicroDataCount?: number;
+  caffeineMg?: number;
 }
 
 export interface AppUsageSignals {
