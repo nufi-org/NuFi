@@ -1,5 +1,5 @@
 import { translateText } from "@/src/i18n";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Platform,
@@ -17,6 +17,7 @@ import { getDateLocale } from "@/src/i18n/dateLocale";
 import TextInput from "@/src/components/TextInput";
 import useDebounce from "@/src/hooks/useDebounce";
 import {
+  FOOD_SEARCH_PAGE_SIZE,
   Food as FoodType,
   useFoodSearch,
 } from "@/src/query/hooks/useFoodSearch";
@@ -25,6 +26,8 @@ import { Food } from "./components/Food";
 import { SkeletonItem } from "./components/SkeletonItem";
 import { SelectedFoodsList } from "./components/SelectedFoodsList";
 import { MealTime } from "./constants";
+
+const PAGE_SIZE = FOOD_SEARCH_PAGE_SIZE;
 
 const AddMeals = () => {
   const { t, i18n } = useTranslation();
@@ -44,10 +47,45 @@ const AddMeals = () => {
   );
   const [showDatePicker, setShowDatePicker] = useState(false);
 
-  const debouncedSearchTerm = useDebounce(searchTerm, 500);
-  const { results, fetchNextPage, isLoading } = useFoodSearch({
+  const debouncedSearchTerm = useDebounce(searchTerm, 250);
+  const [prevSearchTerm, setPrevSearchTerm] = useState(debouncedSearchTerm);
+  const [displayCount, setDisplayCount] = useState(PAGE_SIZE);
+
+  if (debouncedSearchTerm !== prevSearchTerm) {
+    setPrevSearchTerm(debouncedSearchTerm);
+    setDisplayCount(PAGE_SIZE);
+  }
+
+  const {
+    results,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isLoading,
+  } = useFoodSearch({
     searchTerm: debouncedSearchTerm,
+    pageSize: PAGE_SIZE,
   });
+
+  const displayedResults = useMemo(
+    () => results.slice(0, displayCount),
+    [results, displayCount],
+  );
+
+  const handleEndReached = useCallback(() => {
+    if (displayCount < results.length) {
+      setDisplayCount((prev) => Math.min(prev + PAGE_SIZE, results.length));
+    } else if (hasNextPage && !isFetchingNextPage) {
+      setDisplayCount((prev) => prev + PAGE_SIZE);
+      void fetchNextPage();
+    }
+  }, [
+    displayCount,
+    results.length,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  ]);
 
   const { insertMeal, isPending, isSuccess, isError, error } = useInsertMeal({
     foods: selectedFoods.map((food) => ({
@@ -70,38 +108,66 @@ const AddMeals = () => {
     }
   }, [error, isError, t]);
 
-  const handleRemoveFood = (foodId: string) => {
+  const handleRemoveFood = useCallback((foodId: string) => {
     setSelectedFoods((foods) => foods.filter((f) => f.id !== foodId));
-  };
+  }, []);
 
-  const handleFoodPress = (food: FoodType) => {
-    setSelectedFoods((foods) => {
-      // Prevent adding more than 3 foods
-      if (foods.length >= 3) {
-        Alert.alert(
-          t("home.addMeal.FOOD_LIMIT_TITLE"),
-          t("home.addMeal.FOOD_LIMIT_MESSAGE"),
-        );
-        return foods;
-      }
+  const handleFoodPress = useCallback(
+    (food: FoodType) => {
+      setSelectedFoods((foods) => {
+        // Prevent adding more than 3 foods
+        if (foods.length >= 3) {
+          Alert.alert(
+            t("home.addMeal.FOOD_LIMIT_TITLE"),
+            t("home.addMeal.FOOD_LIMIT_MESSAGE"),
+          );
+          return foods;
+        }
 
-      if (foods.some((f) => f.id === food.id)) {
-        return foods;
-      }
-      return [...foods, food];
-    });
-  };
+        if (foods.some((f) => f.id === food.id)) {
+          return foods;
+        }
+        return [...foods, food];
+      });
+    },
+    [t],
+  );
 
-  const handleLongPress = (food: FoodType) => {
-    router.push({
-      pathname: "/measurement",
-      params: {
-        food: food.id,
-        mealTime: mealTime,
-        startDate: format(selectedDate, "yyyy-MM-dd"),
-      },
-    });
-  };
+  const handleLongPress = useCallback(
+    (food: FoodType) => {
+      router.push({
+        pathname: "/measurement",
+        params: {
+          food: food.id,
+          mealTime: mealTime,
+          startDate: format(selectedDate, "yyyy-MM-dd"),
+        },
+      });
+    },
+    [mealTime, selectedDate],
+  );
+
+  const keyExtractor = useCallback((food: FoodType) => food.id, []);
+  const renderFoodItem = useCallback(
+    ({ item }: { item: FoodType }) => (
+      <Food
+        food={item}
+        onSelectedFood={handleFoodPress}
+        onLongPress={handleLongPress}
+      />
+    ),
+    [handleFoodPress, handleLongPress],
+  );
+  const emptyListComponent = useMemo(
+    () => (
+      <View className="flex-1 items-center justify-center gap-2 p-2">
+        <Text className="text-lg font-semibold text-gray-500 dark:text-gray-400">
+          {t("home.addMeal.NO_RESULTS")}
+        </Text>
+      </View>
+    ),
+    [t],
+  );
 
   const handleSave = () => {
     if (Platform.OS === "web" && !isValidDateString(dateText)) {
@@ -128,7 +194,7 @@ const AddMeals = () => {
           {t("home.addMeal.HEADER_TITLE")}
           {translateText(" /")}
           {translateText(" ")}
-          {t(`Meals.${mealTime.toUpperCase()}`)}
+          {t(`Meals.${(mealTime ?? "breakfast").toUpperCase()}`)}
         </Text>
 
         <View className="gap-2">
@@ -209,37 +275,26 @@ const AddMeals = () => {
           icon={isLoading ? "autorenew" : "search"}
         />
 
-        <View style={{ flex: 1, minHeight: 400 }}>
-          {isLoading && (
-            <View className="absolute bottom-0 left-0 right-0 top-0 z-50 flex-1 opacity-30">
-              {[...Array(7)].map((_, i) => (
+        <View style={{ flex: 1, minHeight: 260, overflow: "hidden" }}>
+          {isLoading && displayedResults.length === 0 ? (
+            <View className="flex-1 opacity-50">
+              {[0, 1, 2, 3, 4].map((i) => (
                 <SkeletonItem key={i} />
               ))}
             </View>
+          ) : (
+            <FlashList
+              style={{ flex: 1 }}
+              bounces={true}
+              data={displayedResults}
+              keyExtractor={keyExtractor}
+              renderItem={renderFoodItem}
+              showsVerticalScrollIndicator={false}
+              onEndReachedThreshold={0.4}
+              onEndReached={handleEndReached}
+              ListEmptyComponent={emptyListComponent}
+            />
           )}
-
-          <FlashList
-            bounces={true}
-            data={results}
-            keyExtractor={(food) => food.id}
-            renderItem={({ item }) => (
-              <Food
-                food={item}
-                onSelectedFood={handleFoodPress}
-                onLongPress={handleLongPress}
-              />
-            )}
-            showsVerticalScrollIndicator={false}
-            onEndReachedThreshold={3}
-            onEndReached={fetchNextPage}
-            ListEmptyComponent={() => (
-              <View className="flex-1 items-center justify-center gap-2 p-2">
-                <Text className="text-lg font-semibold text-gray-500 dark:text-gray-400">
-                  {t("home.addMeal.NO_RESULTS")}
-                </Text>
-              </View>
-            )}
-          />
         </View>
       </View>
     </View>

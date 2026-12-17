@@ -10,6 +10,9 @@ import {
   searchAllFoods,
   localizeFoodDisplayName,
   getUsdaCategoryInfo,
+  getAvailableFoodCategories,
+  getStaticFoodCategories,
+  getUsdaCategoriesMap,
 } from "./usdaDatabase";
 
 describe("Food Search Engine & USDA Dataset", () => {
@@ -259,7 +262,7 @@ describe("Food Search Engine & USDA Dataset", () => {
     expect(Number.isFinite(burger?.fat)).toBe(true);
     expect(burger?.name_ar?.length).toBeGreaterThan(0);
     expect(burger?.measurements.length).toBeGreaterThanOrEqual(2);
-    expect(Array.isArray(burger?.additionalNutrients)).toBe(true);
+    expect(Array.isArray(detailsOrUndefined(burger)?.additionalNutrients)).toBe(true);
     expect(burger!.additionalNutrients!.every((n) => n.amount > 0)).toBe(true);
 
     // Search surfaces FNDDS composite dishes on meal/dish queries (both EN and AR)
@@ -325,4 +328,134 @@ describe("Food Search Engine & USDA Dataset", () => {
     expect(res.data[1].id).toBe("usda-sr-raw");
     expect(res.data[2].id).toBe("usda-fndds-dish");
   });
+
+  test("excludedCategoryIds hides excluded categories during browse and search", async () => {
+    const index = buildFoodSearchIndex([
+      {
+        id: "fruit-1",
+        categoryId: 9,
+        name_en: "Apples, raw",
+        name_ar: "تفاح، نيء",
+        aliases: [],
+        energy: 52,
+        protein: 0.3,
+        carbohydrate: 14,
+        fat: 0.2,
+      },
+      {
+        id: "dairy-1",
+        categoryId: 1,
+        name_en: "Milk, whole",
+        name_ar: "حليب كامل الدسم",
+        aliases: [],
+        energy: 61,
+        protein: 3.2,
+        carbohydrate: 4.8,
+        fat: 3.3,
+      },
+      {
+        id: "baked-1",
+        categoryId: 18,
+        name_en: "Apple pie",
+        name_ar: "فطيرة تفاح",
+        aliases: [],
+        energy: 237,
+        protein: 1.9,
+        carbohydrate: 34,
+        fat: 11,
+      },
+    ]);
+
+    // Empty browse excludes category 9
+    const browseFiltered = queryFoodSearchIndex(index, "", {
+      excludedCategoryIds: [9],
+    });
+    expect(browseFiltered.data.some((d) => d.categoryId === 9)).toBe(false);
+    expect(browseFiltered.total).toBe(2);
+
+    // Search query "apple" excludes Fruits (9) while keeping Baked Products (18)
+    const searchFiltered = queryFoodSearchIndex(index, "apple", {
+      excludedCategoryIds: [9],
+    });
+    expect(searchFiltered.data.map((d) => d.id)).toEqual(["baked-1"]);
+
+    // Full dataset integration check
+    const categories = await getAvailableFoodCategories();
+    expect(categories.length).toBeGreaterThanOrEqual(20);
+    expect(categories.some((c) => c.id === 9)).toBe(true);
+
+    const noFruits = await searchAllFoods({
+      searchTerm: "apple",
+      page: 1,
+      pageSize: 15,
+      excludedCategoryIds: [9],
+    });
+    expect(noFruits.data.every((item) => item.categoryId !== 9)).toBe(true);
+
+    const restoredFruits = await searchAllFoods({
+      searchTerm: "apple",
+      page: 1,
+      pageSize: 15,
+      excludedCategoryIds: [],
+    });
+    expect(restoredFruits.data.some((item) => item.categoryId === 9)).toBe(true);
+  });
+
+  test("dataset completely excludes alcoholic beverages, wine, beer, liquor, and category 28", async () => {
+    const categoriesMap = getUsdaCategoriesMap();
+    expect(categoriesMap["28"]).toBeUndefined();
+    expect(categoriesMap["14"]?.icon).not.toBe("wine-outline");
+
+    const staticCategories = getStaticFoodCategories();
+    expect(staticCategories.some((c) => c.id === 28)).toBe(false);
+
+    const availableCategories = await getAvailableFoodCategories();
+    expect(availableCategories.some((c) => c.id === 28)).toBe(false);
+    expect(availableCategories.length).toBe(25);
+
+    const forbiddenTerms = [
+      "wine",
+      "beer",
+      "whiskey",
+      "vodka",
+      "rum",
+      "gin",
+      "tequila",
+      "champagne",
+      "liqueur",
+      "نبيذ",
+      "خمر",
+      "ويسكي",
+      "فودكا",
+      "كحول",
+    ];
+
+    for (const term of forbiddenTerms) {
+      const res = await searchAllFoods({
+        searchTerm: term,
+        page: 1,
+        pageSize: 50,
+      });
+      const nonVinegarRootBeer = res.data.filter(
+        (item) =>
+          !/\bvinegar\b/i.test(item.name_en) &&
+          !/\broot beer\b/i.test(item.name_en) &&
+          !/\bginger ale\b/i.test(item.name_en) &&
+          !/\bproduced by alcohol extraction\b/i.test(item.name_en) &&
+          !/\bno alcohol\b/i.test(item.name_en),
+      );
+      expect(nonVinegarRootBeer.filter((item) => item.categoryId === 28)).toEqual([]);
+      expect(
+        nonVinegarRootBeer.filter((item) =>
+          /\b(alcoholic|wine|beer|whiskey|vodka|rum|gin|tequila|champagne|liqueur)\b/i.test(
+            item.name_en,
+          ),
+        ),
+      ).toEqual([]);
+    }
+  });
 });
+
+function detailsOrUndefined<T>(val: T | null): T | undefined {
+  return val ?? undefined;
+}

@@ -23,6 +23,7 @@ export interface SearchQueryOptions {
   page?: number;
   pageSize?: number;
   categoryId?: number;
+  excludedCategoryIds?: number[];
 }
 
 export interface SearchPaginatedResponse {
@@ -191,25 +192,13 @@ export function buildFoodSearchIndex(
 ): FoodSearchIndex {
   const entries: PreparedEntry[] = new Array(items.length);
   const tokenToEntries = new Map<string, number[]>();
-  const foldedToTokensSet = new Map<string, Set<string>>();
 
-  const addIndexToken = (token: string, entryIdx: number) => {
+  const addTokenOccurrence = (token: string, entryIdx: number) => {
     let list = tokenToEntries.get(token);
     if (!list) {
-      list = [entryIdx];
-      tokenToEntries.set(token, list);
+      tokenToEntries.set(token, [entryIdx]);
     } else if (list[list.length - 1] !== entryIdx) {
       list.push(entryIdx);
-    }
-
-    const folded = foldSimilarLetters(token);
-    if (folded) {
-      let set = foldedToTokensSet.get(folded);
-      if (!set) {
-        set = new Set();
-        foldedToTokensSet.set(folded, set);
-      }
-      set.add(token);
     }
   };
 
@@ -217,19 +206,38 @@ export function buildFoodSearchIndex(
     const item = items[i];
     const normEn = normalizeSearchText(item.name_en);
     const normAr = normalizeSearchText(item.name_ar);
-    const normAliases = (item.aliases || [])
-      .map(normalizeSearchText)
-      .filter(Boolean);
-
-    const allTokens = new Set<string>();
-    for (const tok of tokenizeNormalized(normEn)) allTokens.add(tok);
-    for (const tok of tokenizeNormalized(normAr)) allTokens.add(tok);
-    for (const alias of normAliases) {
-      for (const tok of tokenizeNormalized(alias)) allTokens.add(tok);
+    const rawAliases = item.aliases;
+    const normAliases: string[] = [];
+    if (rawAliases && rawAliases.length > 0) {
+      for (let a = 0; a < rawAliases.length; a++) {
+        const na = normalizeSearchText(rawAliases[a]);
+        if (na) normAliases.push(na);
+      }
     }
 
-    for (const tok of allTokens) {
-      addIndexToken(tok, i);
+    const allTokens = new Set<string>();
+    const addTokensFrom = (text: string) => {
+      if (!text) return;
+      let start = 0;
+      const len = text.length;
+      for (let pos = 0; pos <= len; pos++) {
+        if (pos === len || text.charCodeAt(pos) === 32) {
+          if (pos > start) {
+            const tok = text.slice(start, pos);
+            if (!allTokens.has(tok)) {
+              allTokens.add(tok);
+              addTokenOccurrence(tok, i);
+            }
+          }
+          start = pos + 1;
+        }
+      }
+    };
+
+    addTokensFrom(normEn);
+    addTokensFrom(normAr);
+    for (let a = 0; a < normAliases.length; a++) {
+      addTokensFrom(normAliases[a]);
     }
 
     entries[i] = {
@@ -243,14 +251,25 @@ export function buildFoodSearchIndex(
     };
   }
 
+  const tokenList: string[] = [];
   const foldedToTokens = new Map<string, string[]>();
-  for (const [folded, set] of foldedToTokensSet.entries()) {
-    foldedToTokens.set(folded, [...set]);
+  for (const token of tokenToEntries.keys()) {
+    tokenList.push(token);
+    const folded = foldSimilarLetters(token);
+    if (folded) {
+      let bucket = foldedToTokens.get(folded);
+      if (!bucket) {
+        bucket = [token];
+        foldedToTokens.set(folded, bucket);
+      } else {
+        bucket.push(token);
+      }
+    }
   }
 
   return {
     entries,
-    tokenList: [...tokenToEntries.keys()],
+    tokenList,
     tokenToEntries,
     foldedToTokens,
   };
@@ -268,12 +287,26 @@ export function queryFoodSearchIndex(
   const page = Math.max(1, Math.floor(options.page ?? 1));
   const pageSize = Math.max(1, Math.min(100, Math.floor(options.pageSize ?? 20)));
   const categoryFilter = options.categoryId;
+  const excludedList = options.excludedCategoryIds;
+  const excludedSet =
+    excludedList && excludedList.length > 0 ? new Set(excludedList) : null;
 
   const normQuery = normalizeSearchText(rawQuery);
   if (!normQuery) {
     const filtered =
-      categoryFilter !== undefined
-        ? index.entries.filter((e) => e.raw.categoryId === categoryFilter)
+      categoryFilter !== undefined || excludedSet !== null
+        ? index.entries.filter((e) => {
+            if (
+              categoryFilter !== undefined &&
+              e.raw.categoryId !== categoryFilter
+            ) {
+              return false;
+            }
+            if (excludedSet && excludedSet.has(e.raw.categoryId)) {
+              return false;
+            }
+            return true;
+          })
         : index.entries;
     const total = filtered.length;
     const start = (page - 1) * pageSize;
@@ -395,8 +428,9 @@ export function queryFoodSearchIndex(
   for (const [entryIdx, baseScore] of scoreByEntry.entries()) {
     const entry = index.entries[entryIdx];
     if (
-      categoryFilter !== undefined &&
-      entry.raw.categoryId !== categoryFilter
+      (categoryFilter !== undefined &&
+        entry.raw.categoryId !== categoryFilter) ||
+      (excludedSet && excludedSet.has(entry.raw.categoryId))
     ) {
       continue;
     }

@@ -19,41 +19,68 @@ export interface Datum {
 }
 export type Food = Datum;
 
+export const FOOD_SEARCH_PAGE_SIZE = 15;
+
 export const useFoodSearch = ({
   searchTerm,
   initialPage = 1,
+  pageSize = FOOD_SEARCH_PAGE_SIZE,
   initialData,
   language: customLanguage,
+  excludedCategoryIds,
 }: {
   searchTerm: string;
   initialPage?: number;
+  pageSize?: number;
   initialData?: Datum[];
   language?: string;
+  excludedCategoryIds?: number[];
 }) => {
   const { i18n } = useTranslation();
   const language = customLanguage ?? i18n.language;
+  const excludedKey = useMemo(
+    () =>
+      excludedCategoryIds && excludedCategoryIds.length > 0
+        ? [...excludedCategoryIds].sort((a, b) => a - b).join(",")
+        : "",
+    [excludedCategoryIds],
+  );
 
-  const { data, isError, fetchNextPage, hasNextPage, isLoading } =
-    useInfiniteQuery<
-      {
-        data: Datum[];
-        page: number;
-      },
-      Error
-    >({
-      queryKey: ["food", "search", searchTerm, language],
-      staleTime: 1000 * 60 * 60, // 1 hour
-      getNextPageParam: (lastPage) => {
-        return lastPage?.data?.length === 20 ? lastPage.page + 1 : undefined;
-      },
-      initialPageParam: initialPage,
-      queryFn: ({ pageParam }) =>
-        fetchFoodSearch({
-          searchTerm,
-          page: Number(pageParam),
-          language,
-        }),
-    });
+  const {
+    data,
+    isError,
+    fetchNextPage,
+    hasNextPage,
+    isLoading,
+    isFetchingNextPage,
+  } = useInfiniteQuery<
+    {
+      data: Datum[];
+      page: number;
+      hasNextPage?: boolean;
+    },
+    Error
+  >({
+    queryKey: ["food", "search", searchTerm, language, pageSize, excludedKey],
+    staleTime: 1000 * 60 * 60, // 1 hour
+    getNextPageParam: (lastPage) => {
+      if (typeof lastPage?.hasNextPage === "boolean") {
+        return lastPage.hasNextPage ? lastPage.page + 1 : undefined;
+      }
+      return lastPage?.data?.length === pageSize
+        ? lastPage.page + 1
+        : undefined;
+    },
+    initialPageParam: initialPage,
+    queryFn: ({ pageParam }) =>
+      fetchFoodSearch({
+        searchTerm,
+        page: Number(pageParam),
+        pageSize,
+        language,
+        excludedCategoryIds,
+      }),
+  });
 
   const results = useMemo(() => {
     if (initialData) {
@@ -67,6 +94,7 @@ export const useFoodSearch = ({
     isLoading,
     isError,
     fetchNextPage,
-    hasNextPage,
+    hasNextPage: Boolean(hasNextPage),
+    isFetchingNextPage,
   };
 };

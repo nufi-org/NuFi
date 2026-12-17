@@ -326,18 +326,85 @@ export async function loadUsdaSearchIndex(): Promise<FoodSearchIndex> {
   return searchIndexPromise;
 }
 
+export interface FoodCategoryFilterOption {
+  id: number;
+  en: string;
+  ar: string;
+  icon: string;
+  count: number;
+}
+
+let cachedAvailableCategories: FoodCategoryFilterOption[] | null = null;
+
+export function getStaticFoodCategories(): FoodCategoryFilterOption[] {
+  const cats = getUsdaCategoriesMap();
+  return Object.entries(cats)
+    .map(([id, meta]) => ({
+      id: Number(id),
+      en: meta.en,
+      ar: meta.ar,
+      icon: meta.icon || "nutrition-outline",
+      count: 0,
+    }))
+    .filter(
+      (cat) =>
+        Number.isFinite(cat.id) &&
+        cat.id > 0 &&
+        cat.id !== 26 &&
+        cat.id !== 27 &&
+        cat.id !== 28,
+    )
+    .sort((a, b) => a.id - b.id);
+}
+
+export async function getAvailableFoodCategories(): Promise<
+  FoodCategoryFilterOption[]
+> {
+  if (cachedAvailableCategories) {
+    return cachedAvailableCategories;
+  }
+  const index = await loadUsdaSearchIndex();
+  const counts = new Map<number, number>();
+  for (const entry of index.entries) {
+    const cid = entry.raw.categoryId;
+    if (cid > 0) {
+      counts.set(cid, (counts.get(cid) ?? 0) + 1);
+    }
+  }
+  const cats = getUsdaCategoriesMap();
+  const options: FoodCategoryFilterOption[] = [];
+  for (const [id, meta] of Object.entries(cats)) {
+    const numericId = Number(id);
+    const count = counts.get(numericId) ?? 0;
+    if (count > 0) {
+      options.push({
+        id: numericId,
+        en: meta.en,
+        ar: meta.ar,
+        icon: meta.icon || "nutrition-outline",
+        count,
+      });
+    }
+  }
+  options.sort((a, b) => a.id - b.id);
+  cachedAvailableCategories = options;
+  return options;
+}
+
 export async function searchAllFoods({
   searchTerm,
   page = 1,
-  pageSize = 20,
+  pageSize = 15,
   language,
   categoryId,
+  excludedCategoryIds,
 }: {
   searchTerm: string;
   page?: number;
   pageSize?: number;
   language?: string;
   categoryId?: number;
+  excludedCategoryIds?: number[];
 }): Promise<SearchPaginatedResponse> {
   const index = await loadUsdaSearchIndex();
   return queryFoodSearchIndex(index, searchTerm, {
@@ -345,6 +412,7 @@ export async function searchAllFoods({
     pageSize,
     language,
     categoryId,
+    excludedCategoryIds,
   });
 }
 

@@ -15,7 +15,7 @@ export const USDA_CATEGORIES = {
   11: { en: "Vegetables and Vegetable Products", ar: "الخضروات ومنتجاتها", icon: "leaf-outline" },
   12: { en: "Nut and Seed Products", ar: "المكسرات والبذور", icon: "ellipse-outline" },
   13: { en: "Beef Products", ar: "منتجات اللحم البقري", icon: "restaurant-outline" },
-  14: { en: "Beverages", ar: "المشروبات", icon: "wine-outline" },
+  14: { en: "Beverages", ar: "المشروبات", icon: "cafe-outline" },
   15: { en: "Finfish and Shellfish Products", ar: "الأسماك والمأكولات البحرية", icon: "fish-outline" },
   16: { en: "Legumes and Legume Products", ar: "البقوليات ومنتجاتها", icon: "leaf-outline" },
   17: { en: "Lamb, Veal, and Game Products", ar: "لحم الضأن والعجل والطرائد", icon: "restaurant-outline" },
@@ -29,7 +29,6 @@ export const USDA_CATEGORIES = {
   25: { en: "Restaurant Foods", ar: "أطعمة المطاعم", icon: "storefront-outline" },
   26: { en: "Branded Food Products Database", ar: "منتجات العلامات التجارية", icon: "pricetag-outline" },
   27: { en: "Quality Control Materials", ar: "مواد ضبط الجودة", icon: "flask-outline" },
-  28: { en: "Alcoholic Beverages", ar: "المشروبات الكحولية", icon: "wine-outline" },
 };
 
 export const USDA_MEASURE_UNITS = {

@@ -30,7 +30,7 @@ const HomeMealInput = () => {
         <Pressable className="flex-1 flex-row items-center justify-center rounded-md bg-blue-50 px-2 py-3 dark:bg-blue-950/50">
           <View className="flex-1 flex-row items-center justify-start">
             <Ionicons
-              name="beer-outline"
+              name="cafe-outline"
               size={22}
               color={isDark ? "#93c5fd" : "darkblue"}
             />

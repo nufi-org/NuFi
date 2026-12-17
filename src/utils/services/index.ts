@@ -42,6 +42,7 @@ export interface Food {
 export interface PageResponse {
   data: Food[];
   page: number;
+  hasNextPage: boolean;
 }
 
 export type FoodToInsert = {
@@ -152,17 +153,22 @@ export const fetchDailyTips = async (): Promise<DailyTip[]> => [
 export const fetchFoodSearch = async ({
   searchTerm,
   page,
+  pageSize = 15,
   language,
+  excludedCategoryIds,
 }: {
   searchTerm: string;
   page: number;
+  pageSize?: number;
   language?: string;
+  excludedCategoryIds?: number[];
 }): Promise<PageResponse> => {
   const result = await searchAllFoods({
     searchTerm,
     page,
-    pageSize: 20,
+    pageSize,
     language,
+    excludedCategoryIds,
   });
 
   return {
@@ -184,6 +190,7 @@ export const fetchFoodSearch = async ({
       };
     }),
     page: result.page,
+    hasNextPage: result.hasNextPage,
   };
 };
 
