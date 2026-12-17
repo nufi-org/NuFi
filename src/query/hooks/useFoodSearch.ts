@@ -28,6 +28,7 @@ export const useFoodSearch = ({
   initialData,
   language: customLanguage,
   excludedCategoryIds,
+  mealTime,
   enabled = true,
 }: {
   searchTerm: string;
@@ -36,6 +37,7 @@ export const useFoodSearch = ({
   initialData?: Datum[];
   language?: string;
   excludedCategoryIds?: number[];
+  mealTime?: string;
   enabled?: boolean;
 }) => {
   const { i18n } = useTranslation();
@@ -63,7 +65,15 @@ export const useFoodSearch = ({
     },
     Error
   >({
-    queryKey: ["food", "search", searchTerm, language, pageSize, excludedKey],
+    queryKey: [
+      "food",
+      "search",
+      searchTerm,
+      language,
+      pageSize,
+      excludedKey,
+      mealTime ?? "",
+    ],
     enabled,
     staleTime: 1000 * 30, // 30 seconds so local time-window & meal-order habit boost stay fresh
     getNextPageParam: (lastPage) => {
@@ -82,6 +92,7 @@ export const useFoodSearch = ({
         pageSize,
         language,
         excludedCategoryIds,
+        mealTime,
       }),
   });
 

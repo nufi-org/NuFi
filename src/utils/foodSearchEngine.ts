@@ -30,8 +30,10 @@ export interface SearchQueryOptions {
   language?: string;
   page?: number;
   pageSize?: number;
+  offset?: number;
   categoryId?: number;
   excludedCategoryIds?: number[];
+  excludedFoodIds?: string[] | Set<string>;
   habitSignals?: Map<string, FoodHabitSignal> | Record<string, FoodHabitSignal>;
 }
 
@@ -65,6 +67,7 @@ interface VocabTokenMeta {
 
 export interface FoodSearchIndex {
   entries: PreparedEntry[];
+  idToEntry: Map<string, PreparedEntry>;
   tokenList: string[];
   tokenMeta: VocabTokenMeta[];
   tokenToEntries: Map<string, number[]>;
@@ -229,6 +232,7 @@ export function buildFoodSearchIndex(
   items: SearchableFoodInput[],
 ): FoodSearchIndex {
   const entries: PreparedEntry[] = new Array(items.length);
+  const idToEntry = new Map<string, PreparedEntry>();
   const tokenToEntries = new Map<string, number[]>();
 
   const addTokenOccurrence = (token: string, entryIdx: number) => {
@@ -282,7 +286,7 @@ export function buildFoodSearchIndex(
       tokensAliases.push(extractFieldTokens(normAliases[a]));
     }
 
-    entries[i] = {
+    const prepared: PreparedEntry = {
       index: i,
       raw: item,
       normEn,
@@ -294,6 +298,10 @@ export function buildFoodSearchIndex(
       allTokens,
       nameLengthPenalty: Math.min(normEn.length, 80) * 0.25,
     };
+    entries[i] = prepared;
+    if (!idToEntry.has(item.id)) {
+      idToEntry.set(item.id, prepared);
+    }
   }
 
   const tokenList: string[] = [];
@@ -337,6 +345,7 @@ export function buildFoodSearchIndex(
 
   return {
     entries,
+    idToEntry,
     tokenList,
     tokenMeta,
     tokenToEntries,
@@ -497,17 +506,38 @@ export function queryFoodSearchIndex(
   options: SearchQueryOptions = {},
 ): SearchPaginatedResponse {
   const page = Math.max(1, Math.floor(options.page ?? 1));
-  const pageSize = Math.max(1, Math.min(100, Math.floor(options.pageSize ?? 20)));
+  const rawPageSize = options.pageSize;
+  const pageSize =
+    rawPageSize === 0
+      ? 0
+      : Math.max(1, Math.min(100, Math.floor(rawPageSize ?? 20)));
+  const start =
+    options.offset !== undefined
+      ? Math.max(0, Math.floor(options.offset))
+      : (page - 1) * pageSize;
   const categoryFilter = options.categoryId;
   const excludedList = options.excludedCategoryIds;
   const excludedSet =
     excludedList && excludedList.length > 0 ? new Set(excludedList) : null;
+  const excludedFoodIds =
+    options.excludedFoodIds instanceof Set
+      ? options.excludedFoodIds.size > 0
+        ? options.excludedFoodIds
+        : null
+      : options.excludedFoodIds && options.excludedFoodIds.length > 0
+        ? new Set(options.excludedFoodIds)
+        : null;
 
   const normQuery = normalizeSearchText(rawQuery);
   if (!normQuery) {
     const filtered =
-      categoryFilter !== undefined || excludedSet !== null
+      categoryFilter !== undefined ||
+      excludedSet !== null ||
+      excludedFoodIds !== null
         ? index.entries.filter((e) => {
+            if (excludedFoodIds && excludedFoodIds.has(e.raw.id)) {
+              return false;
+            }
             if (
               categoryFilter !== undefined &&
               e.raw.categoryId !== categoryFilter
@@ -521,11 +551,13 @@ export function queryFoodSearchIndex(
           })
         : index.entries;
     const total = filtered.length;
-    const start = (page - 1) * pageSize;
-    const slice = filtered.slice(start, start + pageSize).map((e) => ({
-      ...e.raw,
-      score: e.raw.priority ?? 0,
-    }));
+    const slice =
+      pageSize > 0
+        ? filtered.slice(start, start + pageSize).map((e) => ({
+            ...e.raw,
+            score: e.raw.priority ?? 0,
+          }))
+        : [];
     return {
       data: slice,
       page,
@@ -719,6 +751,7 @@ export function queryFoodSearchIndex(
 
     const entry = index.entries[entryIdx];
     if (
+      (excludedFoodIds && excludedFoodIds.has(entry.raw.id)) ||
       (categoryFilter !== undefined &&
         entry.raw.categoryId !== categoryFilter) ||
       (excludedSet && excludedSet.has(entry.raw.categoryId))
@@ -885,11 +918,13 @@ export function queryFoodSearchIndex(
   scored.sort((a, b) => b.score - a.score || a.entry.index - b.entry.index);
 
   const total = scored.length;
-  const start = (page - 1) * pageSize;
-  const data = scored.slice(start, start + pageSize).map((s) => ({
-    ...s.entry.raw,
-    score: s.score,
-  }));
+  const data =
+    pageSize > 0
+      ? scored.slice(start, start + pageSize).map((s) => ({
+          ...s.entry.raw,
+          score: s.score,
+        }))
+      : [];
 
   return {
     data,
@@ -897,5 +932,396 @@ export function queryFoodSearchIndex(
     pageSize,
     total,
     hasNextPage: start + data.length < total,
+  };
+}
+
+export interface HistoryItemMatchResult {
+  tier: TokenMatchTier;
+  relevanceScore: number;
+  sameOrder: boolean;
+}
+
+function isOrderedSubsequence(needle: string, haystack: string): boolean {
+  if (!needle) return true;
+  if (needle.length > haystack.length) return false;
+  let ni = 0;
+  for (let hi = 0; hi < haystack.length && ni < needle.length; hi++) {
+    if (haystack[hi] === needle[ni]) {
+      ni += 1;
+    }
+  }
+  return ni === needle.length;
+}
+
+function matchHistoryToken(
+  fieldTok: string,
+  fieldStripped: string,
+  fieldFolded: string,
+  fieldArabic: boolean,
+  qTok: string,
+  qStripped: string,
+  qFolded: string,
+  qArabic: boolean,
+): { tier: TokenMatchTier; weight: number } | null {
+  if (fieldTok === qTok) {
+    return { tier: "exact", weight: 120 };
+  }
+  if (
+    !qArabic &&
+    qTok.length >= 3 &&
+    (fieldTok === `${qTok}s` || `${fieldTok}s` === qTok)
+  ) {
+    return { tier: "exact", weight: 115 };
+  }
+
+  if (fieldStripped === qStripped) {
+    return { tier: "normalized", weight: 110 };
+  }
+  if (qTok.length >= 2 && fieldTok.startsWith(qTok)) {
+    return { tier: "normalized", weight: 95 };
+  }
+  if (qStripped.length >= 2 && fieldStripped.startsWith(qStripped)) {
+    return { tier: "normalized", weight: 92 };
+  }
+
+  if (qTok.length >= 3 && (fieldTok.includes(qTok) || fieldStripped.includes(qStripped))) {
+    return { tier: "fuzzy", weight: 80 };
+  }
+  if (
+    fieldStripped.length >= 4 &&
+    qStripped.startsWith(fieldStripped) &&
+    qStripped.length - fieldStripped.length <= 3
+  ) {
+    return { tier: "fuzzy", weight: 85 };
+  }
+  if (fieldFolded === qFolded) {
+    return { tier: "fuzzy", weight: 82 };
+  }
+
+  if (qArabic === fieldArabic && qStripped.length >= 3) {
+    const maxLen = Math.max(qStripped.length, fieldStripped.length);
+    const maxDist =
+      qStripped.length <= 3
+        ? 1
+        : qStripped.length <= 5
+          ? 3
+          : qStripped.length <= 7
+            ? 3
+            : 4;
+
+    if (Math.abs(fieldStripped.length - qStripped.length) <= maxDist) {
+      const dist = damerauLevenshtein(qStripped, fieldStripped, maxDist);
+      if (dist <= maxDist) {
+        if (dist === 1) {
+          return { tier: "fuzzy", weight: 65 };
+        }
+        if (
+          dist === 2 &&
+          maxLen >= 5 &&
+          (qStripped.length >= 5 ||
+            qStripped[0] === fieldStripped[0] ||
+            isOrderedSubsequence(qStripped, fieldStripped))
+        ) {
+          return { tier: "fuzzy", weight: 48 };
+        }
+        if (
+          dist === 3 &&
+          maxLen >= 7 &&
+          dist / maxLen <= 0.45 &&
+          (qStripped.length >= 6 ||
+            (qStripped[0] === fieldStripped[0] &&
+              isOrderedSubsequence(qStripped, fieldStripped)))
+        ) {
+          return { tier: "fuzzy", weight: 32 };
+        }
+        if (
+          dist === 4 &&
+          maxLen >= 9 &&
+          qStripped.length >= 7 &&
+          dist / maxLen <= 0.45
+        ) {
+          return { tier: "fuzzy", weight: 22 };
+        }
+      }
+    }
+
+    if (qFolded.length >= 3) {
+      const maxFoldedLen = Math.max(qFolded.length, fieldFolded.length);
+      const maxFoldedDist = qFolded.length <= 6 ? 2 : 3;
+      if (Math.abs(fieldFolded.length - qFolded.length) <= maxFoldedDist) {
+        const fDist = damerauLevenshtein(qFolded, fieldFolded, maxFoldedDist);
+        if (fDist <= maxFoldedDist) {
+          if (fDist <= 1 && maxFoldedLen >= 4) {
+            return { tier: "fuzzy", weight: 52 };
+          }
+          if (
+            fDist === 2 &&
+            maxFoldedLen >= 5 &&
+            2 / maxFoldedLen <= 0.45 &&
+            (qFolded.length >= 5 ||
+              (qFolded[0] === fieldFolded[0] &&
+                isOrderedSubsequence(qFolded, fieldFolded)))
+          ) {
+            return { tier: "fuzzy", weight: 36 };
+          }
+          if (
+            fDist === 3 &&
+            maxFoldedLen >= 8 &&
+            qFolded.length >= 6 &&
+            3 / maxFoldedLen <= 0.45
+          ) {
+            return { tier: "fuzzy", weight: 24 };
+          }
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+function doesHistoryTokensMatchInOrder(
+  fieldTokens: string[],
+  queryTokens: string[],
+  queryMeta: { qStripped: string; qFolded: string; isArabic: boolean }[],
+): boolean {
+  if (fieldTokens.length < queryTokens.length) return false;
+  let fi = 0;
+  for (let qi = 0; qi < queryTokens.length; qi++) {
+    const qTok = queryTokens[qi];
+    const { qStripped, qFolded, isArabic } = queryMeta[qi];
+    let matched = false;
+    while (fi < fieldTokens.length) {
+      const ft = fieldTokens[fi];
+      const fArabic = ARABIC_CHAR_RE.test(ft);
+      const fStripped = fArabic ? stripArabicDefiniteArticle(ft) : ft;
+      const fFolded = foldSimilarLetters(fStripped);
+      if (
+        matchHistoryToken(
+          ft,
+          fStripped,
+          fFolded,
+          fArabic,
+          qTok,
+          qStripped,
+          qFolded,
+          isArabic,
+        ) !== null
+      ) {
+        matched = true;
+        fi += 1;
+        break;
+      }
+      fi += 1;
+    }
+    if (!matched) return false;
+  }
+  return true;
+}
+
+/**
+ * Evaluates whether a food item from the user's meal history matches the search query.
+ * Strictly requires query relevance (never surfaces unrelated history items), while applying
+ * looser fuzzy typo tolerance, compound-word joining, and word-order flexibility compared
+ * to the general catalog.
+ */
+export function matchHistoryFoodItem(
+  item: {
+    name?: string;
+    name_en?: string;
+    name_ar?: string;
+    aliases?: string[];
+  },
+  rawQuery: string,
+): HistoryItemMatchResult | null {
+  const normQuery = normalizeSearchText(rawQuery);
+  if (!normQuery) return null;
+
+  const rawQueryTokens = tokenizeNormalized(normQuery);
+  const queryTokens: string[] = [];
+  const seenQueryTokens = new Set<string>();
+  for (const token of rawQueryTokens) {
+    if (!seenQueryTokens.has(token)) {
+      seenQueryTokens.add(token);
+      queryTokens.push(token);
+    }
+  }
+  if (queryTokens.length === 0) return null;
+
+  const normEn = normalizeSearchText(item.name_en ?? "");
+  const normAr = normalizeSearchText(item.name_ar ?? "");
+  const normName = normalizeSearchText(item.name ?? "");
+  const normAliases = (item.aliases ?? [])
+    .map((a) => normalizeSearchText(a))
+    .filter(Boolean);
+
+  const tokensEn = tokenizeNormalized(normEn);
+  const tokensAr = tokenizeNormalized(normAr);
+  const tokensName = tokenizeNormalized(normName);
+  const tokensAliases = normAliases.map(tokenizeNormalized);
+
+  const uniqueFieldTokens = new Set<string>();
+  for (const t of tokensEn) uniqueFieldTokens.add(t);
+  for (const t of tokensAr) uniqueFieldTokens.add(t);
+  for (const t of tokensName) uniqueFieldTokens.add(t);
+  for (const aliasToks of tokensAliases) {
+    for (const t of aliasToks) uniqueFieldTokens.add(t);
+  }
+
+  const preparedFieldTokens = Array.from(uniqueFieldTokens).map((tok) => {
+    const isArabic = ARABIC_CHAR_RE.test(tok);
+    const stripped = isArabic ? stripArabicDefiniteArticle(tok) : tok;
+    const folded = foldSimilarLetters(stripped);
+    return { tok, stripped, folded, isArabic };
+  });
+
+  const queryMeta = queryTokens.map((qTok) => {
+    const isArabic = ARABIC_CHAR_RE.test(qTok);
+    const qStripped = isArabic ? stripArabicDefiniteArticle(qTok) : qTok;
+    const qFolded = foldSimilarLetters(qStripped);
+    return { qStripped, qFolded, isArabic };
+  });
+
+  let minTierNum = TIER_RANK.exact;
+  let baseWeight = 0;
+  let allTokensMatched = true;
+
+  for (let qi = 0; qi < queryTokens.length; qi++) {
+    const qTok = queryTokens[qi];
+    const { qStripped, qFolded, isArabic } = queryMeta[qi];
+
+    let bestWeight = -1;
+    let bestTierNum = 0;
+
+    for (let fi = 0; fi < preparedFieldTokens.length; fi++) {
+      const f = preparedFieldTokens[fi];
+      const match = matchHistoryToken(
+        f.tok,
+        f.stripped,
+        f.folded,
+        f.isArabic,
+        qTok,
+        qStripped,
+        qFolded,
+        isArabic,
+      );
+      if (match) {
+        const tierNum = TIER_RANK[match.tier];
+        if (
+          tierNum > bestTierNum ||
+          (tierNum === bestTierNum && match.weight > bestWeight)
+        ) {
+          bestTierNum = tierNum;
+          bestWeight = match.weight;
+        }
+      }
+    }
+
+    if (bestWeight < 0) {
+      allTokensMatched = false;
+      break;
+    }
+
+    baseWeight += bestWeight;
+    if (bestTierNum < minTierNum) {
+      minTierNum = bestTierNum;
+    }
+  }
+
+  // Fallback for joined/split compound words (e.g. "peanutbutter" <-> "Peanut butter", "oat meal" <-> "Oatmeal")
+  let matchedViaJoined = false;
+  if (!allTokensMatched) {
+    const qNoSpaces = normQuery.replace(/\s+/g, "");
+    if (qNoSpaces.length >= 5) {
+      const qJoinedFolded = foldSimilarLetters(qNoSpaces);
+      const qArabic = ARABIC_CHAR_RE.test(qNoSpaces);
+      const joinedFields = [normEn, normAr, normName, ...normAliases]
+        .map((s) => s.replace(/\s+/g, ""))
+        .filter(Boolean);
+
+      for (const fJoined of joinedFields) {
+        if (fJoined.includes(qNoSpaces) || qNoSpaces.includes(fJoined)) {
+          if (Math.min(fJoined.length, qNoSpaces.length) >= 5) {
+            matchedViaJoined = true;
+            baseWeight = 70;
+            minTierNum = TIER_RANK.fuzzy;
+            break;
+          }
+        }
+        const fArabic = ARABIC_CHAR_RE.test(fJoined);
+        if (
+          qArabic === fArabic &&
+          qNoSpaces.length >= 6 &&
+          Math.abs(fJoined.length - qNoSpaces.length) <= 2
+        ) {
+          const fJoinedFolded = foldSimilarLetters(fJoined);
+          const maxLen = Math.max(qJoinedFolded.length, fJoinedFolded.length);
+          const dist = damerauLevenshtein(qJoinedFolded, fJoinedFolded, 2);
+          if (dist <= 2 && dist / maxLen <= 0.25) {
+            matchedViaJoined = true;
+            baseWeight = 55;
+            minTierNum = TIER_RANK.fuzzy;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  if (!allTokensMatched && !matchedViaJoined) {
+    return null;
+  }
+
+  const tier: TokenMatchTier =
+    minTierNum === TIER_RANK.exact
+      ? "exact"
+      : minTierNum === TIER_RANK.normalized
+        ? "normalized"
+        : "fuzzy";
+
+  const sameOrder =
+    queryTokens.length <= 1 ||
+    doesHistoryTokensMatchInOrder(tokensEn, queryTokens, queryMeta) ||
+    doesHistoryTokensMatchInOrder(tokensAr, queryTokens, queryMeta) ||
+    doesHistoryTokensMatchInOrder(tokensName, queryTokens, queryMeta) ||
+    tokensAliases.some((aToks) =>
+      doesHistoryTokensMatchInOrder(aToks, queryTokens, queryMeta),
+    );
+
+  let relevanceScore = baseWeight;
+  if (tier === "exact") {
+    relevanceScore += 600;
+  } else if (tier === "normalized") {
+    relevanceScore += 450;
+  }
+
+  if (
+    normEn === normQuery ||
+    normAr === normQuery ||
+    normName === normQuery
+  ) {
+    relevanceScore += 180;
+  } else if (
+    normEn.startsWith(normQuery) ||
+    normAr.startsWith(normQuery) ||
+    normName.startsWith(normQuery)
+  ) {
+    relevanceScore += 100;
+  } else if (
+    normEn.includes(normQuery) ||
+    normAr.includes(normQuery) ||
+    normName.includes(normQuery)
+  ) {
+    relevanceScore += 55;
+  }
+
+  if (sameOrder && queryTokens.length > 1) {
+    relevanceScore += 40;
+  }
+
+  return {
+    tier,
+    relevanceScore,
+    sameOrder,
   };
 }

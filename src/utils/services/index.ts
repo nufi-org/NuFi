@@ -8,19 +8,20 @@ import Storage from "@/src/storage";
 import { Food as MealFood, MealTime } from "@/src/screens/home/types";
 import type { User } from "@/src/query/hooks/useMe";
 import {
-  searchAllFoods,
+  loadUsdaSearchIndex,
   getUsdaFoodDetails,
   hydrateLocalFoodDetails,
   localizeFoodDisplayName,
   getUsdaCategoryInfo,
 } from "@/src/utils/usdaDatabase";
+import { queryFoodSearchIndex } from "@/src/utils/foodSearchEngine";
 import {
-  buildFoodHabitSignals,
   computeMealOrderForDay,
   FOOD_LOG_HISTORY_STORAGE_KEY,
   type FoodLogHistoryEntry,
   getEffectiveFoodLogHistory,
   resolveLogTimestamp,
+  searchFoodHistory,
   writeFoodLogHistory,
 } from "@/src/utils/foodSearchHistory";
 import { File, UploadType } from "expo-file-system";
@@ -168,6 +169,7 @@ export const fetchFoodSearch = async ({
   language,
   excludedCategoryIds,
   now,
+  mealTime,
 }: {
   searchTerm: string;
   page: number;
@@ -175,37 +177,85 @@ export const fetchFoodSearch = async ({
   language?: string;
   excludedCategoryIds?: number[];
   now?: Date;
+  mealTime?: string;
 }): Promise<PageResponse> => {
-  const habitSignals = buildFoodHabitSignals({ now: now ?? new Date() });
-  const result = await searchAllFoods({
-    searchTerm,
-    page,
-    pageSize,
+  const effectiveNow = now ?? new Date();
+  const effectivePage = Math.max(1, Math.floor(page));
+  const effectivePageSize = Math.max(1, Math.min(100, Math.floor(pageSize)));
+  const start = (effectivePage - 1) * effectivePageSize;
+
+  const index = await loadUsdaSearchIndex();
+  const historyMatches = searchTerm.trim()
+    ? searchFoodHistory({
+        searchTerm,
+        now: effectiveNow,
+        mealTime,
+        language,
+        excludedCategoryIds,
+        catalogIndex: index,
+      })
+    : [];
+
+  const historyTotal = historyMatches.length;
+  const historySlice: Food[] =
+    start < historyTotal
+      ? historyMatches.slice(start, start + effectivePageSize).map((item) => ({
+          id: item.food.id,
+          name: item.food.name,
+          name_en: item.food.name_en,
+          name_ar: item.food.name_ar,
+          carbohydrate: item.food.carbohydrate,
+          protein: item.food.protein,
+          fat: item.food.fat,
+          energy: item.food.energy,
+          image: item.food.image || "",
+          categoryId: item.food.categoryId,
+          category: item.food.category,
+          category_ar: item.food.category_ar,
+        }))
+      : [];
+
+  const excludedFoodIds =
+    historyTotal > 0
+      ? new Set(historyMatches.map((item) => item.food.id))
+      : undefined;
+  const catalogOffset = Math.max(0, start - historyTotal);
+  const catalogLimit = effectivePageSize - historySlice.length;
+
+  const catalogResult = queryFoodSearchIndex(index, searchTerm, {
+    page: 1,
+    pageSize: catalogLimit,
+    offset: catalogOffset,
     language,
     excludedCategoryIds,
-    habitSignals,
+    excludedFoodIds,
   });
 
+  const catalogSlice: Food[] = catalogResult.data.map((item) => {
+    const catInfo = getUsdaCategoryInfo(item.categoryId, language);
+    return {
+      id: item.id,
+      name: localizeFoodDisplayName(item, language),
+      name_en: item.name_en,
+      name_ar: item.name_ar,
+      carbohydrate: item.carbohydrate,
+      protein: item.protein,
+      fat: item.fat,
+      energy: item.energy,
+      image: item.image || "",
+      categoryId: item.categoryId,
+      category: catInfo.name,
+      category_ar: catInfo.name_ar,
+    };
+  });
+
+  const data = [...historySlice, ...catalogSlice];
+  const total = historyTotal + catalogResult.total;
+
   return {
-    data: result.data.map((item) => {
-      const catInfo = getUsdaCategoryInfo(item.categoryId, language);
-      return {
-        id: item.id,
-        name: localizeFoodDisplayName(item, language),
-        name_en: item.name_en,
-        name_ar: item.name_ar,
-        carbohydrate: item.carbohydrate,
-        protein: item.protein,
-        fat: item.fat,
-        energy: item.energy,
-        image: item.image || "",
-        categoryId: item.categoryId,
-        category: catInfo.name,
-        category_ar: catInfo.name_ar,
-      };
-    }),
-    page: result.page,
-    hasNextPage: result.hasNextPage,
+    data,
+    page: effectivePage,
+    hasNextPage: start + data.length < total,
   };
 };
 

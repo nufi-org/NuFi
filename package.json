@@ -3,7 +3,8 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "scripts": {
-    "start": "expo start",
+    "start": "node ./scripts/web-preview.mjs",
+    "expo": "expo start",
     "dev": "node ./scripts/web-preview.mjs",
     "build": "npx expo export --platform web",
     "reset-project": "node ./scripts/reset-project.js",

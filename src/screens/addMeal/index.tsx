@@ -65,6 +65,7 @@ const AddMeals = () => {
   } = useFoodSearch({
     searchTerm: debouncedSearchTerm,
     pageSize: PAGE_SIZE,
+    mealTime,
   });
 
   const displayedResults = useMemo(

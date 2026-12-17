@@ -3,6 +3,8 @@ import type { Datum } from "@/src/query/hooks/useFoodSearch";
 import Storage from "@/src/storage";
 import {
   type FoodHabitSignal,
+  type FoodSearchIndex,
+  matchHistoryFoodItem,
 } from "@/src/utils/foodSearchEngine";
 import {
   getUsdaCategoryInfo,
@@ -683,5 +685,263 @@ export function buildFoodHabitSignals({
   }
 
   return signals;
+}
+
+export type HistorySearchTier = 1 | 2 | 3;
+
+export interface HistorySearchResultItem {
+  food: Datum;
+  tier: HistorySearchTier;
+  frequency: number;
+  tierFrequency: number;
+  score: number;
+  lastLoggedAt: string;
+}
+
+type HistorySearchAggregatedRecord = {
+  latestEntry: FoodLogHistoryEntry;
+  tier1Count: number;
+  tier2Count: number;
+  withinTimeWindowCount: number;
+  sameMealContextCount: number;
+  totalCount: number;
+  latestTier1Ms: number;
+  latestTier2Ms: number;
+  latestMs: number;
+};
+
+export function searchFoodHistory({
+  searchTerm,
+  now = new Date(),
+  history,
+  meals,
+  mealTime,
+  language,
+  categoryId,
+  excludedCategoryIds,
+  timeWindowHours = PRE_SEARCH_TIME_WINDOW_HOURS,
+  catalogIndex,
+}: {
+  searchTerm: string;
+  now?: Date;
+  history?: FoodLogHistoryEntry[];
+  meals?: MinimalMealRecord[];
+  mealTime?: string;
+  language?: string;
+  categoryId?: number;
+  excludedCategoryIds?: number[];
+  timeWindowHours?: number;
+  catalogIndex?: FoodSearchIndex;
+}): HistorySearchResultItem[] {
+  if (!searchTerm || !searchTerm.trim()) {
+    return [];
+  }
+
+  const effectiveHistory = history ?? getEffectiveFoodLogHistory(meals);
+  if (effectiveHistory.length === 0) {
+    return [];
+  }
+
+  const currentMealOrder = computeCurrentMealOrder(
+    now,
+    effectiveHistory,
+    meals,
+    history === undefined,
+  );
+  const normalizedMealTime = mealTime?.trim().toLowerCase() ?? "";
+  const hasCurrentMealTime = normalizedMealTime.length > 0;
+
+  const aggregated = new Map<string, HistorySearchAggregatedRecord>();
+
+  for (const entry of effectiveHistory) {
+    const entryMs = new Date(entry.timestamp).getTime();
+    const safeMs = Number.isFinite(entryMs) ? entryMs : 0;
+    const inTimeWindow = isWithinLocalTimeWindow(
+      entry.timestamp,
+      now,
+      timeWindowHours,
+    );
+    const sameMealOrder = entry.mealOrder === currentMealOrder;
+    const sameMealType =
+      hasCurrentMealTime &&
+      Boolean(
+        entry.mealTime &&
+          entry.mealTime.trim().toLowerCase() === normalizedMealTime,
+      );
+    const matchesMealContext = hasCurrentMealTime
+      ? entry.mealTime
+        ? sameMealType
+        : sameMealOrder
+      : sameMealOrder;
+
+    const isTier1 = inTimeWindow && matchesMealContext;
+    const isTier2 = !isTier1 && (inTimeWindow || matchesMealContext);
+
+    const existing = aggregated.get(entry.foodId);
+    if (!existing) {
+      aggregated.set(entry.foodId, {
+        latestEntry: entry,
+        tier1Count: isTier1 ? 1 : 0,
+        tier2Count: isTier2 ? 1 : 0,
+        withinTimeWindowCount: inTimeWindow ? 1 : 0,
+        sameMealContextCount: matchesMealContext ? 1 : 0,
+        totalCount: 1,
+        latestTier1Ms: isTier1 ? safeMs : -1,
+        latestTier2Ms: isTier2 ? safeMs : -1,
+        latestMs: safeMs,
+      });
+    } else {
+      existing.totalCount += 1;
+      if (safeMs >= existing.latestMs) {
+        existing.latestMs = safeMs;
+        existing.latestEntry = entry;
+      }
+      if (inTimeWindow) {
+        existing.withinTimeWindowCount += 1;
+      }
+      if (matchesMealContext) {
+        existing.sameMealContextCount += 1;
+      }
+      if (isTier1) {
+        existing.tier1Count += 1;
+        if (safeMs >= existing.latestTier1Ms) {
+          existing.latestTier1Ms = safeMs;
+        }
+      } else if (isTier2) {
+        existing.tier2Count += 1;
+        if (safeMs >= existing.latestTier2Ms) {
+          existing.latestTier2Ms = safeMs;
+        }
+      }
+    }
+  }
+
+  const excludedSet =
+    excludedCategoryIds && excludedCategoryIds.length > 0
+      ? new Set(excludedCategoryIds)
+      : null;
+
+  const localCatalogById = catalogIndex
+    ? null
+    : new Map(FOOD_CATALOG.map((item) => [item.id, item]));
+
+  const ranked: (HistorySearchResultItem & {
+    tierLatestMs: number;
+    latestMs: number;
+  })[] = [];
+
+  for (const record of aggregated.values()) {
+    const entry = record.latestEntry;
+    const indexEntry = catalogIndex?.idToEntry.get(entry.foodId)?.raw;
+    const localFallback = localCatalogById?.get(entry.foodId);
+
+    const resolvedCategoryId =
+      entry.categoryId ?? indexEntry?.categoryId ?? localFallback?.category_id;
+
+    if (categoryId !== undefined && resolvedCategoryId !== categoryId) {
+      continue;
+    }
+    if (
+      excludedSet &&
+      resolvedCategoryId !== undefined &&
+      excludedSet.has(resolvedCategoryId)
+    ) {
+      continue;
+    }
+
+    const nameEn =
+      indexEntry?.name_en ??
+      localFallback?.name_en ??
+      entry.name_en ??
+      entry.name;
+    const nameAr =
+      indexEntry?.name_ar ??
+      localFallback?.name_ar ??
+      entry.name_ar ??
+      entry.name;
+    const aliases = indexEntry?.aliases ?? localFallback?.aliases ?? [];
+
+    const match = matchHistoryFoodItem(
+      {
+        name: entry.name,
+        name_en: nameEn,
+        name_ar: nameAr,
+        aliases,
+      },
+      searchTerm,
+    );
+
+    if (!match) {
+      continue;
+    }
+
+    let tier: HistorySearchTier = 3;
+    let tierFrequency = record.totalCount;
+    let tierLatestMs = record.latestMs;
+    let freqScore = Math.min(record.totalCount, 25) * 35;
+
+    if (record.tier1Count > 0) {
+      tier = 1;
+      tierFrequency = record.tier1Count;
+      tierLatestMs = record.latestTier1Ms;
+      freqScore =
+        Math.min(record.tier1Count, 25) * 45 +
+        Math.min(record.totalCount, 25) * 4;
+    } else if (
+      record.withinTimeWindowCount > 0 ||
+      record.sameMealContextCount > 0
+    ) {
+      tier = 2;
+      tierFrequency = record.tier2Count;
+      tierLatestMs = record.latestTier2Ms;
+      freqScore =
+        (record.withinTimeWindowCount > 0 ? 60 : 0) +
+        Math.min(record.withinTimeWindowCount, 25) * 35 +
+        Math.min(record.sameMealContextCount, 25) * 25 +
+        Math.min(record.totalCount, 25) * 4;
+    }
+
+    const food = toLocalizedDatum(
+      {
+        id: entry.foodId,
+        name: entry.name,
+        name_en: nameEn,
+        name_ar: nameAr,
+        energy: entry.energy ?? indexEntry?.energy ?? 0,
+        protein: entry.protein ?? indexEntry?.protein ?? 0,
+        carbohydrate: entry.carbohydrate ?? indexEntry?.carbohydrate ?? 0,
+        fat: entry.fat ?? indexEntry?.fat ?? 0,
+        image: entry.image || indexEntry?.image || localFallback?.image || "",
+        categoryId: resolvedCategoryId,
+      },
+      language,
+    );
+
+    ranked.push({
+      food,
+      tier,
+      frequency: record.totalCount,
+      tierFrequency,
+      score: match.relevanceScore + freqScore,
+      lastLoggedAt: entry.timestamp,
+      tierLatestMs,
+      latestMs: record.latestMs,
+    });
+  }
+
+  ranked.sort((a, b) => {
+    if (a.tier !== b.tier) {
+      return a.tier - b.tier;
+    }
+    if (b.score !== a.score) {
+      return b.score - a.score;
+    }
+    if (b.tierLatestMs !== a.tierLatestMs) {
+      return b.tierLatestMs - a.tierLatestMs;
+    }
+    return b.latestMs - a.latestMs;
+  });
+
+  return ranked.map(({ tierLatestMs: _t, latestMs: _l, ...rest }) => rest);
 }
 

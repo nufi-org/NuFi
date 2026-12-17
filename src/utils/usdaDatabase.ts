@@ -396,26 +396,32 @@ export async function searchAllFoods({
   searchTerm,
   page = 1,
   pageSize = 15,
+  offset,
   language,
   categoryId,
   excludedCategoryIds,
+  excludedFoodIds,
   habitSignals,
 }: {
   searchTerm: string;
   page?: number;
   pageSize?: number;
+  offset?: number;
   language?: string;
   categoryId?: number;
   excludedCategoryIds?: number[];
+  excludedFoodIds?: string[] | Set<string>;
   habitSignals?: Map<string, FoodHabitSignal> | Record<string, FoodHabitSignal>;
 }): Promise<SearchPaginatedResponse> {
   const index = await loadUsdaSearchIndex();
   return queryFoodSearchIndex(index, searchTerm, {
     page,
     pageSize,
+    offset,
     language,
     categoryId,
     excludedCategoryIds,
+    excludedFoodIds,
     habitSignals,
   });
 }

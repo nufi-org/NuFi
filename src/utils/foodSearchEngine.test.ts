@@ -3,6 +3,7 @@ import {
   damerauLevenshtein,
   buildFoodSearchIndex,
   queryFoodSearchIndex,
+  matchHistoryFoodItem,
   SearchableFoodInput,
 } from "./foodSearchEngine";
 import {
@@ -681,6 +682,138 @@ describe("Food Search Engine & USDA Dataset", () => {
       "comparable-c",
       "comparable-a",
     ]);
+  });
+
+  test("matchHistoryFoodItem applies looser fuzzy typo & compound tolerance while remaining strictly query-relevant", () => {
+    const chicken = {
+      name_en: "Chicken, breast, meat only, cooked, roasted",
+      name_ar: "دجاج، صدر، مطبوخ، مشوي",
+      aliases: ["فراخ", "جاج"],
+    };
+    const peanutButter = {
+      name_en: "Peanut butter, smooth style",
+      name_ar: "زبدة الفول السوداني",
+      aliases: [],
+    };
+    const salmon = {
+      name_en: "Salmon, Atlantic, grilled",
+      name_ar: "سمك سلمون مشوي",
+      aliases: [],
+    };
+    const spaghetti = {
+      name_en: "Spaghetti, cooked",
+      name_ar: "سباغيتي مطبوخ",
+      aliases: [],
+    };
+    const eggplant = {
+      name_en: "Eggplant, raw",
+      name_ar: "باذنجان، نيء",
+      aliases: ["بتنجان"],
+    };
+
+    const catalogIndex = buildFoodSearchIndex([
+      {
+        id: "c-1",
+        categoryId: 5,
+        ...chicken,
+        energy: 165,
+        protein: 31,
+        carbohydrate: 0,
+        fat: 3.6,
+      },
+      {
+        id: "c-2",
+        categoryId: 12,
+        ...peanutButter,
+        energy: 588,
+        protein: 25,
+        carbohydrate: 20,
+        fat: 50,
+      },
+      {
+        id: "c-3",
+        categoryId: 20,
+        ...spaghetti,
+        energy: 158,
+        protein: 5.8,
+        carbohydrate: 31,
+        fat: 0.9,
+      },
+    ]);
+
+    // General catalog rejects heavier typos & joined compound queries
+    expect(queryFoodSearchIndex(catalogIndex, "rosted chkn").total).toBe(0);
+    expect(queryFoodSearchIndex(catalogIndex, "spagti").total).toBe(0);
+    expect(queryFoodSearchIndex(catalogIndex, "peanutbutter").total).toBe(0);
+
+    // History matcher accepts them with looser fuzzy & word-order flexibility
+    expect(matchHistoryFoodItem(chicken, "rosted chkn")).not.toBeNull();
+    expect(matchHistoryFoodItem(chicken, "مشوي فراخ")).not.toBeNull();
+    expect(matchHistoryFoodItem(spaghetti, "spagti")).not.toBeNull();
+    expect(matchHistoryFoodItem(peanutButter, "peanutbutter")).not.toBeNull();
+    expect(matchHistoryFoodItem(eggplant, "بتنجن")).not.toBeNull();
+
+    // Strictly excludes unrelated items and incomplete multi-word matches
+    expect(matchHistoryFoodItem(salmon, "rosted chkn")).toBeNull();
+    expect(matchHistoryFoodItem(salmon, "grilled chicken")).toBeNull();
+    expect(matchHistoryFoodItem(peanutButter, "chocolate")).toBeNull();
+    expect(matchHistoryFoodItem(spaghetti, "banana")).toBeNull();
+  });
+
+  test("queryFoodSearchIndex supports excludedFoodIds and offset pagination", () => {
+    const index = buildFoodSearchIndex([
+      {
+        id: "a",
+        categoryId: 9,
+        name_en: "Apple",
+        name_ar: "تفاح",
+        aliases: [],
+        energy: 52,
+        protein: 0.3,
+        carbohydrate: 14,
+        fat: 0.2,
+      },
+      {
+        id: "b",
+        categoryId: 9,
+        name_en: "Apple juice",
+        name_ar: "عصير تفاح",
+        aliases: [],
+        energy: 46,
+        protein: 0.1,
+        carbohydrate: 11,
+        fat: 0.1,
+      },
+      {
+        id: "c",
+        categoryId: 9,
+        name_en: "Apple pie",
+        name_ar: "فطيرة تفاح",
+        aliases: [],
+        energy: 237,
+        protein: 1.9,
+        carbohydrate: 34,
+        fat: 11,
+      },
+    ]);
+
+    const page0 = queryFoodSearchIndex(index, "apple", {
+      excludedFoodIds: ["a"],
+      offset: 0,
+      pageSize: 1,
+    });
+    expect(page0.total).toBe(2);
+    expect(page0.data.map((d) => d.id)).toEqual(["c"]);
+    expect(page0.hasNextPage).toBe(true);
+
+    const page1 = queryFoodSearchIndex(index, "apple", {
+      excludedFoodIds: ["a"],
+      offset: 1,
+      pageSize: 1,
+    });
+    expect(page1.total).toBe(2);
+    expect(page1.data.map((d) => d.id)).toEqual(["b"]);
+    expect(page1.hasNextPage).toBe(false);
   });
 });
 

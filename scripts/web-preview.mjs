@@ -1,11 +1,42 @@
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const HOST = "0.0.0.0";
 const ROOT_DIR = process.cwd();
 const DIST_DIR = path.resolve(ROOT_DIR, "dist");
+
+let buildProcess = null;
+let lastBuildError = null;
+
+const ensureWebBuild = () => {
+  if (fs.existsSync(path.join(DIST_DIR, "index.html"))) {
+    return;
+  }
+  if (buildProcess) {
+    return;
+  }
+  lastBuildError = null;
+  buildProcess = spawn("npm", ["run", "build"], {
+    cwd: ROOT_DIR,
+    stdio: "inherit",
+    env: process.env,
+  });
+  buildProcess.on("exit", (code) => {
+    if (code !== 0) {
+      lastBuildError = `Web bundle build exited with code ${code ?? "unknown"}.`;
+      console.error(lastBuildError);
+    }
+    buildProcess = null;
+  });
+  buildProcess.on("error", (err) => {
+    lastBuildError = err.message;
+    console.error("Failed to start web bundle build:", err);
+    buildProcess = null;
+  });
+};
 
 const MIME_TYPES = {
   ".bin": "application/octet-stream",
@@ -73,12 +104,16 @@ const server = http.createServer((req, res) => {
 
   if (!filePath) {
     if (!fs.existsSync(path.join(DIST_DIR, "index.html"))) {
-      res.writeHead(503, {
+      ensureWebBuild();
+      const message = lastBuildError
+        ? `Unable to build NuFi web bundle: ${lastBuildError}`
+        : "Building NuFi web preview... This page will refresh automatically.";
+      res.writeHead(200, {
         "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "no-cache",
+        "Cache-Control": "no-store",
       });
       res.end(
-        '<!doctype html><html><head><meta charset="utf-8"><title>NuFi</title></head><body style="font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">NuFi web bundle is not built yet. Run npm run build directly.</body></html>',
+        `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="3"><title>NuFi</title></head><body style="font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center;padding:24px">${message}</body></html>`,
       );
       return;
     }
@@ -99,4 +134,5 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`Expo web preview serving ${DIST_DIR} on http://${HOST}:${PORT}`);
+  ensureWebBuild();
 });
