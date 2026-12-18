@@ -183,7 +183,10 @@ const Home = () => {
           testID="home-daily-targets-card"
           accessibilityRole="button"
           onPress={() =>
-            router.push("/(auth)/(tabs)/(profile)/nutritionSystem" as any)
+            router.push({
+              pathname: "/(auth)/(tabs)/(profile)/nutritionSystem",
+              params: { returnTo: "/(auth)/(tabs)/(home)" },
+            } as any)
           }
           className="gap-1.5 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2.5 active:opacity-85 dark:border-emerald-900/40 dark:bg-emerald-950/40"
         >

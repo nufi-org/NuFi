@@ -23,6 +23,9 @@ export interface SupplementEntryMeta {
 
 export interface Food {
   id: string;
+  storedMealId?: string;
+  storedFoodIndex?: number;
+  loggedDay?: string;
   source?: "food" | "supplement";
   supplementMeta?: SupplementEntryMeta;
   multiplier: number;
@@ -30,19 +33,26 @@ export interface Food {
   caffeine: number;
   calcium: number;
   carbohydrate: number;
+  category_id?: number;
   category_description: string;
+  category_ar?: string;
   cholesterol: number;
   energy: number;
   fatty_acids: number;
   fiber_total: number;
   foodName: string;
+  name?: string;
+  name_en?: string;
+  name_ar?: string;
   food_code: number | string;
+  food_source?: "foundation" | "sr_legacy" | "fndds";
   highResImage: string;
   imageName: string;
   iron: number;
   lowResImage: string;
   magnesium: number;
   main_food_description: string;
+  main_food_description_ar?: string;
   phosphorus: number;
   potassium: number;
   protein: number;

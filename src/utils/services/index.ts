@@ -31,6 +31,14 @@ import {
   isSupplementFoodEntry,
   normalizeMealItemSource,
 } from "@/src/utils/nutritionSystem/supplementUtils";
+import {
+  applyDeleteMealItem,
+  applyMoveMealItemType,
+  applyReplaceMealItem,
+  applyUpdateMealItemQuantity,
+  locateStoredMealItem,
+  type LoggedMealItemRef,
+} from "./mealMutations";
 import { File, UploadType } from "expo-file-system";
 import { Platform } from "react-native";
 
@@ -69,6 +77,8 @@ export type FoodToInsert = {
   id: string;
   multiplier?: number;
   name?: string;
+  name_en?: string;
+  name_ar?: string;
   protein?: number;
   carbohydrate?: number;
   fat?: number;
@@ -304,23 +314,89 @@ export const fetchMeals = async ({
   const start = dateKey(startDate);
   const end = dateKey(endDate);
 
-  readMeals()
-    .filter((meal) => {
-      const mealDate = meal.day ?? dateKey(meal.createdAt);
-      return mealDate >= start && mealDate <= end;
-    })
-    .forEach((meal) => {
-      const targetBucket = mealsByTime[meal.mealTime];
-      if (!targetBucket || !Array.isArray(meal.food)) return;
-      const normalizedFoods = meal.food.map((item) => ({
+  const matchingMeals = readMeals().filter((meal) => {
+    const mealDate = meal.day ?? dateKey(meal.createdAt);
+    return mealDate >= start && mealDate <= end;
+  });
+
+  const needsUsdaIndex = matchingMeals.some((meal) =>
+    Array.isArray(meal.food) &&
+    meal.food.some(
+      (item) =>
+        typeof item?.id === "string" &&
+        item.id.startsWith("usda-") &&
+        (!item.name_ar || !item.name_en),
+    ),
+  );
+  const usdaSearchIndex = needsUsdaIndex
+    ? await loadUsdaSearchIndex().catch(() => null)
+    : null;
+
+  matchingMeals.forEach((meal) => {
+    const targetBucket = mealsByTime[meal.mealTime];
+    if (!targetBucket || !Array.isArray(meal.food)) return;
+    const loggedDay = meal.day ?? dateKey(meal.createdAt);
+    const normalizedFoods = meal.food.map((item, foodIndex) => {
+      const provenance = {
+        storedMealId: meal.id,
+        storedFoodIndex: foodIndex,
+        loggedDay,
+      };
+      const source = normalizeMealItemSource(
+        item as Partial<MealFood> & Record<string, unknown>,
+        meal,
+      );
+      if (source === "supplement") {
+        return { ...item, ...provenance, source };
+      }
+
+      const localCatalog =
+        typeof item.id === "string" ? findFood(item.id) : undefined;
+      const usdaEntry =
+        typeof item.id === "string"
+          ? usdaSearchIndex?.idToEntry.get(item.id)?.raw
+          : undefined;
+      const catId =
+        item.category_id ??
+        (item.wweia_category_number > 0
+          ? item.wweia_category_number
+          : undefined) ??
+        usdaEntry?.categoryId ??
+        localCatalog?.category_id;
+      const catInfo =
+        typeof catId === "number" && catId > 0
+          ? getUsdaCategoryInfo(catId, "en")
+          : undefined;
+
+      return {
         ...item,
-        source: normalizeMealItemSource(
-          item as Partial<MealFood> & Record<string, unknown>,
-          meal,
-        ),
-      }));
-      targetBucket.push(...normalizedFoods);
+        ...provenance,
+        source,
+        name_en:
+          item.name_en ??
+          localCatalog?.name_en ??
+          usdaEntry?.name_en ??
+          item.name ??
+          item.foodName,
+        name_ar:
+          item.name_ar ??
+          localCatalog?.name_ar ??
+          usdaEntry?.name_ar,
+        category_id: item.category_id ?? catId,
+        category_description:
+          item.category_description ||
+          catInfo?.name_en ||
+          localCatalog?.category_description ||
+          "",
+        category_ar:
+          item.category_ar ?? catInfo?.name_ar ?? localCatalog?.category_ar,
+        main_food_description_ar:
+          item.main_food_description_ar ??
+          localCatalog?.main_food_description_ar,
+      };
     });
+    targetBucket.push(...normalizedFoods);
+  });
 
   return mealsByTime;
 };
@@ -359,9 +435,15 @@ const buildCustomMealFood = ({
     ...template,
     id,
     name: customName,
-    name_en: customName,
-    name_ar: customName,
+    name_en: customFood.name_en ?? customName,
+    name_ar: customFood.name_ar ?? customName,
     foodName: customName,
+    category_id: 0,
+    wweia_category_number: 0,
+    category_description: "Custom food",
+    category_ar: "طعام مخصص",
+    main_food_description: "Custom food nutrition values per serving.",
+    main_food_description_ar: "القيم الغذائية للطعام المخصص لكل حصة.",
     protein: customFood.protein ?? 0,
     carbohydrate: customFood.carbohydrate ?? 0,
     fat: customFood.fat ?? 0,
@@ -506,6 +588,98 @@ export const insertMeal = async ({
   }
 
   return { status: true, payload: { id } };
+};
+
+export type { LoggedMealItemRef };
+
+export const updateLoggedMealItemQuantity = async ({
+  ref,
+  multiplier,
+}: {
+  ref: LoggedMealItemRef;
+  multiplier: number;
+}) => {
+  const meals = readMeals();
+  const nextMeals = applyUpdateMealItemQuantity(meals, ref, multiplier);
+  Storage.setItem("MEALS", JSON.stringify(nextMeals));
+  return { status: true };
+};
+
+export const moveLoggedMealItemType = async ({
+  ref,
+  targetMealTime,
+}: {
+  ref: LoggedMealItemRef;
+  targetMealTime: MealTime;
+}) => {
+  const meals = readMeals();
+  const nextMeals = applyMoveMealItemType(meals, ref, targetMealTime);
+  Storage.setItem("MEALS", JSON.stringify(nextMeals));
+  return { status: true };
+};
+
+export const deleteLoggedMealItem = async ({
+  ref,
+}: {
+  ref: LoggedMealItemRef;
+}) => {
+  const meals = readMeals();
+  const nextMeals = applyDeleteMealItem(meals, ref);
+  Storage.setItem("MEALS", JSON.stringify(nextMeals));
+  return { status: true };
+};
+
+export const replaceLoggedMealItem = async ({
+  ref,
+  replacementFood,
+  targetMealTime,
+}: {
+  ref: LoggedMealItemRef;
+  replacementFood: FoodToInsert;
+  targetMealTime?: MealTime;
+}) => {
+  const meals = readMeals();
+  const located = locateStoredMealItem(meals, ref);
+  if (!located) {
+    throw new Error("Logged meal item could not be found.");
+  }
+
+  const targetMeal = meals[located.mealIndex];
+  const existingItem = targetMeal.food[located.foodIndex];
+  const effectiveMealTime = targetMealTime ?? targetMeal.mealTime;
+  const effectiveMultiplier =
+    replacementFood.multiplier ?? existingItem?.multiplier ?? 1;
+
+  const resolvedFood = await resolveMealFood({
+    id: replacementFood.id,
+    multiplier: effectiveMultiplier,
+    candidateFoods: [replacementFood],
+    item: replacementFood,
+  });
+
+  const finalizedReplacement = {
+    ...resolvedFood,
+    source: normalizeMealItemSource(
+      resolvedFood as Partial<MealFood> & Record<string, unknown>,
+      { mealTime: effectiveMealTime },
+    ),
+  } as MealFood;
+
+  let nextMeals = applyReplaceMealItem(meals, ref, finalizedReplacement);
+  if (targetMealTime && targetMealTime !== targetMeal.mealTime) {
+    nextMeals = applyMoveMealItemType(
+      nextMeals,
+      {
+        storedMealId: targetMeal.id,
+        storedFoodIndex: located.foodIndex,
+        foodId: finalizedReplacement.id,
+      },
+      targetMealTime,
+    );
+  }
+
+  Storage.setItem("MEALS", JSON.stringify(nextMeals));
+  return { status: true };
 };
 
 export const fetchWater = async (date: string) => {

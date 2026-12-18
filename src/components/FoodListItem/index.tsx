@@ -7,7 +7,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { useColorScheme } from "nativewind";
 import Image from "../Image";
 import { useProportionalScale } from "@/src/utils/scaling";
-import { getUsdaCategoryInfo } from "@/src/utils/usdaDatabase";
+import {
+  getUsdaCategoryInfo,
+  localizeFoodDisplayName,
+} from "@/src/utils/usdaDatabase";
 import {
   computeMacroCalorieShares,
   formatCalorieValue,
@@ -24,6 +27,7 @@ const FoodListItem = React.memo(
     const isDark = colorScheme === "dark";
     const isRTL = i18n.dir() === "rtl";
     const categoryMeta = getUsdaCategoryInfo(food.categoryId, i18n.language);
+    const displayName = localizeFoodDisplayName(food, i18n.language);
 
     const effectiveFrequency =
       typeof frequency === "number" && frequency > 0
@@ -68,7 +72,7 @@ const FoodListItem = React.memo(
       <Pressable
         testID={`food-list-item-${food.id}`}
         accessibilityRole="button"
-        accessibilityLabel={`${food.name}, ${calorieValueText} ${calorieUnitText}`}
+        accessibilityLabel={`${displayName}, ${calorieValueText} ${calorieUnitText}`}
         onPress={() => {
           router.push({
             pathname: "/foodDetail",
@@ -149,7 +153,7 @@ const FoodListItem = React.memo(
                   textAlign: isRTL ? "right" : "left",
                 }}
               >
-                {food.name}
+                {displayName}
               </Text>
 
               <Text

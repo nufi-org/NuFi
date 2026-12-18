@@ -8,12 +8,14 @@ export interface StackHeaderBackButtonProps {
   tintColor?: ColorValue;
   canGoBack?: boolean;
   onPress?: () => void;
+  preferCustomOnPress?: boolean;
 }
 
 const StackHeaderBackButton = ({
   tintColor,
   canGoBack = true,
   onPress,
+  preferCustomOnPress = false,
 }: StackHeaderBackButtonProps) => {
   const { t, i18n } = useTranslation();
   const { colorScheme } = useColorScheme();
@@ -29,6 +31,10 @@ const StackHeaderBackButton = ({
         : "#000000";
 
   const handlePress = () => {
+    if (preferCustomOnPress && onPress) {
+      onPress();
+      return;
+    }
     if (typeof router.canGoBack === "function" ? router.canGoBack() : true) {
       router.back();
       return;

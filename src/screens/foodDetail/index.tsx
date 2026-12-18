@@ -184,7 +184,7 @@ const FoodDetail = () => {
   }
 
   const categoryInfo = getUsdaCategoryInfo(
-    foodDetails?.category_id,
+    foodDetails?.category_id ?? foodDetails?.wweia_category_number,
     i18n.language,
   );
   const displayName = isArabic

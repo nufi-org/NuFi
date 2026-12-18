@@ -132,20 +132,29 @@ export type UsdaAssetByteLoader = (key: UsdaAssetKey) => Promise<Uint8Array>;
 
 let customByteLoader: UsdaAssetByteLoader | null = null;
 let searchIndexPromise: Promise<FoodSearchIndex> | null = null;
+let cachedSearchIndex: FoodSearchIndex | null = null;
 const chunkPromises = new Map<number, Promise<Record<string, PackedChunkRecord>>>();
 const chunkCaches = new Map<number, Record<string, PackedChunkRecord>>();
 
 export function setUsdaAssetByteLoader(loader: UsdaAssetByteLoader | null): void {
   customByteLoader = loader;
   searchIndexPromise = null;
+  cachedSearchIndex = null;
   chunkPromises.clear();
   chunkCaches.clear();
 }
 
 export function resetUsdaDatabaseCache(): void {
   searchIndexPromise = null;
+  cachedSearchIndex = null;
   chunkPromises.clear();
   chunkCaches.clear();
+}
+
+export function getCachedUsdaSearchEntry(
+  foodId: string,
+): SearchableFoodInput | undefined {
+  return cachedSearchIndex?.idToEntry.get(foodId)?.raw;
 }
 
 async function readAssetBytes(key: UsdaAssetKey): Promise<Uint8Array> {
@@ -318,9 +327,12 @@ export async function loadUsdaSearchIndex(): Promise<FoodSearchIndex> {
         };
       }
 
-      return buildFoodSearchIndex([...localInputs, ...usdaInputs]);
+      const built = buildFoodSearchIndex([...localInputs, ...usdaInputs]);
+      cachedSearchIndex = built;
+      return built;
     })().catch((err) => {
       searchIndexPromise = null;
+      cachedSearchIndex = null;
       throw err;
     });
   }

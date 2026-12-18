@@ -96,7 +96,10 @@ const HomeNutritionInsightsCard = memo(function HomeNutritionInsightsCard({
         accessibilityRole="button"
         accessibilityLabel={t("nutritionSystem.dashboard.openNutritionSystem")}
         onPress={() =>
-          router.push("/(auth)/(tabs)/(profile)/nutritionSystem" as any)
+          router.push({
+            pathname: "/(auth)/(tabs)/(profile)/nutritionSystem",
+            params: { returnTo: "/(auth)/(tabs)/(home)" },
+          } as any)
         }
         className="flex-row items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 active:opacity-85 dark:border-zinc-800 dark:bg-zinc-900"
       >

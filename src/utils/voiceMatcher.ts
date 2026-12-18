@@ -3,6 +3,8 @@ import { normalizeArabicText } from "./foodSearchEngine";
 export interface FoodItem {
   id: string;
   name: string;
+  name_en?: string;
+  name_ar?: string;
   calories: number;
   protein: number;
   carbs: number;
@@ -36,7 +38,12 @@ export const findFoodFromVoiceText = (spokenText: string, localFoodDatabase: Foo
 
   return (
     localFoodDatabase.find((food) => {
-      const names = [food.name, ...(aliases[food.id] ?? [])];
+      const names = [
+        food.name,
+        ...(food.name_en ? [food.name_en] : []),
+        ...(food.name_ar ? [food.name_ar] : []),
+        ...(aliases[food.id] ?? []),
+      ];
       return names.some((name) => {
         const normalizedName = normalizeVoiceText(name);
         return normalizedName.length > 0 && cleanedText.includes(normalizedName);

@@ -23,6 +23,7 @@ import { MealTime } from "@/src/screens/home/types";
 import { VoicePreviewModal } from "@/src/components/VoicePreviewModal";
 import { useProportionalScale } from "@/src/utils/scaling";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
+import { localizeFoodDisplayName } from "@/src/utils/usdaDatabase";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -342,7 +343,9 @@ export const VoiceMicButton = ({ inline = false }: VoiceMicButtonProps) => {
   const getBaseFoods = (): FoodItem[] =>
     FOOD_CATALOG.map((food) => ({
       id: food.id,
-      name: food.name,
+      name: localizeFoodDisplayName(food, i18n.language),
+      name_en: food.name_en ?? food.name,
+      name_ar: food.name_ar ?? food.name,
       calories: food.energy,
       protein: food.protein,
       carbs: food.carbohydrate,
@@ -360,14 +363,24 @@ export const VoiceMicButton = ({ inline = false }: VoiceMicButtonProps) => {
 
         items.forEach((value: unknown, index: number) => {
           if (!isRecord(value)) return;
-          const name = [value.name, value.foodName, value.title].find(
+          const nameEn = [value.name_en, value.name, value.foodName, value.title].find(
             (candidate): candidate is string =>
               typeof candidate === "string" && candidate.trim().length > 0,
           );
-          if (!name) return;
+          const nameAr = [value.name_ar, value.name, value.foodName, value.title].find(
+            (candidate): candidate is string =>
+              typeof candidate === "string" && candidate.trim().length > 0,
+          );
+          const fallbackName = nameEn ?? nameAr;
+          if (!fallbackName) return;
           foods.push({
             id: String(value.id ?? `${id}_${index}`),
-            name,
+            name: localizeFoodDisplayName(
+              { name: fallbackName, name_en: nameEn, name_ar: nameAr },
+              i18n.language,
+            ),
+            name_en: nameEn ?? fallbackName,
+            name_ar: nameAr ?? fallbackName,
             calories: getFiniteNumber(value.calories ?? value.energy),
             protein: getFiniteNumber(value.protein),
             carbs: getFiniteNumber(value.carbs ?? value.carbohydrate),
@@ -413,12 +426,15 @@ export const VoiceMicButton = ({ inline = false }: VoiceMicButtonProps) => {
     if (isSaving) return;
     setIsSaving(true);
     try {
+      const displayName = localizeFoodDisplayName(food, i18n.language);
       await insertMeal({
         foods: [
           {
             id: food.id,
             multiplier: 1,
-            name: food.name,
+            name: food.name_en ?? food.name,
+            name_en: food.name_en ?? food.name,
+            name_ar: food.name_ar ?? food.name,
             protein: food.protein,
             carbohydrate: food.carbs,
             fat: food.fat,
@@ -440,7 +456,7 @@ export const VoiceMicButton = ({ inline = false }: VoiceMicButtonProps) => {
       setMatchedFood(null);
       Alert.alert(
         t("voice.successTitle"),
-        t("voice.addSuccess", { name: food.name }),
+        t("voice.addSuccess", { name: displayName }),
       );
     } catch (error) {
       Alert.alert(

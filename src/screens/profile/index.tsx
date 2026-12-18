@@ -189,7 +189,12 @@ const Profile = () => {
               leftIcon="nutrition-outline"
               text={t("profile.NUTRITION_SYSTEM")}
               rightIcon={chevronIcon}
-              onPress={() => router.push("/(auth)/(tabs)/(profile)/nutritionSystem" as any)}
+              onPress={() =>
+                router.push({
+                  pathname: "/(auth)/(tabs)/(profile)/nutritionSystem",
+                  params: { returnTo: "/(auth)/(tabs)/(profile)" },
+                } as any)
+              }
             />
           </Container>
         </>

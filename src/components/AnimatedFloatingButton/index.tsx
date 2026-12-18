@@ -44,18 +44,15 @@ const AnimatedFloatingButton = ({
       style={{
         position: "absolute",
         zIndex: 2,
-        flex: 1,
-        width: "100%",
-        height: "100%",
-        pointerEvents: "box-none",
+        bottom: offset,
+        right: offset,
+        width: buttonSize,
+        height: buttonSize,
       }}
     >
       <Pressable
         onPress={onButtonPress}
         style={{
-          position: "absolute",
-          bottom: offset,
-          right: offset,
           width: buttonSize,
           height: buttonSize,
           borderRadius,

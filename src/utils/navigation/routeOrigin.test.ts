@@ -1,0 +1,158 @@
+import {
+  buildRouteHref,
+  getPreviousVisitedRoute,
+  getRouteHistorySnapshot,
+  getTabGroup,
+  popVisitedRoute,
+  recordVisitedRoute,
+  resetRouteHistory,
+  resolveBackPlan,
+  sanitizeReturnTo,
+} from "./routeOrigin";
+
+describe("routeOrigin", () => {
+  beforeEach(() => {
+    resetRouteHistory();
+  });
+
+  it("normalizes route segments and omits internal returnTo params", () => {
+    expect(buildRouteHref(["(auth)", "(tabs)", "(home)", "index"])).toBe(
+      "/(auth)/(tabs)/(home)",
+    );
+    expect(
+      buildRouteHref(["(auth)", "(tabs)", "(home)", "micronutrients"], {
+        date: "2026-12-18",
+        returnTo: "/(auth)/(tabs)/(profile)/nutritionSystem",
+      }),
+    ).toBe("/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18");
+    expect(buildRouteHref([])).toBeNull();
+  });
+
+  it("sanitizes returnTo to block invalid, external, or self targets", () => {
+    expect(
+      sanitizeReturnTo(
+        "/(auth)/(tabs)/(home)",
+        "/(auth)/(tabs)/(profile)/nutritionSystem",
+      ),
+    ).toBe("/(auth)/(tabs)/(home)");
+    expect(
+      sanitizeReturnTo(
+        ["/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18"],
+        "/(auth)/(tabs)/(profile)/nutritionSystem",
+      ),
+    ).toBe("/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18");
+    expect(
+      sanitizeReturnTo(
+        "/(auth)/(tabs)/(profile)/nutritionSystem?x=1",
+        "/(auth)/(tabs)/(profile)/nutritionSystem",
+      ),
+    ).toBeNull();
+    expect(sanitizeReturnTo("https://evil.example.com")).toBeNull();
+    expect(sanitizeReturnTo("//evil.example.com")).toBeNull();
+    expect(sanitizeReturnTo("relative/path")).toBeNull();
+  });
+
+  it("extracts tab groups accurately", () => {
+    expect(getTabGroup("/(auth)/(tabs)/(profile)/nutritionSystem")).toBe(
+      "(profile)",
+    );
+    expect(
+      getTabGroup("/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18"),
+    ).toBe("(home)");
+    expect(getTabGroup("/addonsStore")).toBeNull();
+  });
+
+  it("records route history and unwinds cleanly on back navigation", () => {
+    recordVisitedRoute("/(auth)/(tabs)/(home)");
+    recordVisitedRoute("/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18");
+    recordVisitedRoute("/(auth)/(tabs)/(profile)/nutritionSystem");
+
+    expect(
+      getPreviousVisitedRoute("/(auth)/(tabs)/(profile)/nutritionSystem"),
+    ).toBe("/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18");
+
+    recordVisitedRoute("/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18");
+    expect(getRouteHistorySnapshot()).toEqual([
+      "/(auth)/(tabs)/(home)",
+      "/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18",
+    ]);
+    expect(
+      getPreviousVisitedRoute(
+        "/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18",
+      ),
+    ).toBe("/(auth)/(tabs)/(home)");
+
+    popVisitedRoute("/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18");
+    expect(getRouteHistorySnapshot()).toEqual(["/(auth)/(tabs)/(home)"]);
+  });
+
+  it("pops local stack when entered from same tab (Profile -> NutritionSystem)", () => {
+    recordVisitedRoute("/(auth)/(tabs)/(profile)");
+    recordVisitedRoute("/(auth)/(tabs)/(profile)/nutritionSystem");
+
+    expect(
+      resolveBackPlan({
+        currentRoute: "/(auth)/(tabs)/(profile)/nutritionSystem",
+        returnToParam: "/(auth)/(tabs)/(profile)",
+        localStackCanGoBack: true,
+        routerCanGoBack: true,
+        fallbackRoute: "/(auth)/(tabs)/(profile)",
+      }),
+    ).toEqual({ type: "pop_local_stack" });
+  });
+
+  it("returns to Home even if Profile was visited earlier in the session", () => {
+    recordVisitedRoute("/(auth)/(tabs)/(profile)");
+    recordVisitedRoute("/(auth)/(tabs)/(home)");
+    recordVisitedRoute("/(auth)/(tabs)/(profile)/nutritionSystem");
+
+    expect(
+      resolveBackPlan({
+        currentRoute: "/(auth)/(tabs)/(profile)/nutritionSystem",
+        returnToParam: undefined,
+        localStackCanGoBack: true,
+        routerCanGoBack: true,
+        fallbackRoute: "/(auth)/(tabs)/(profile)",
+      }),
+    ).toEqual({
+      type: "cross_tab_navigate",
+      target: "/(auth)/(tabs)/(home)",
+      popLocalStack: true,
+    });
+  });
+
+  it("returns to Micronutrients with preserved query parameters", () => {
+    recordVisitedRoute("/(auth)/(tabs)/(home)");
+    recordVisitedRoute("/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18");
+    recordVisitedRoute("/(auth)/(tabs)/(profile)/nutritionSystem");
+
+    expect(
+      resolveBackPlan({
+        currentRoute: "/(auth)/(tabs)/(profile)/nutritionSystem",
+        returnToParam: "/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18",
+        localStackCanGoBack: false,
+        routerCanGoBack: true,
+        fallbackRoute: "/(auth)/(tabs)/(profile)",
+      }),
+    ).toEqual({
+      type: "cross_tab_navigate",
+      target: "/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18",
+      popLocalStack: false,
+    });
+  });
+
+  it("falls back safely when opened directly with no history", () => {
+    expect(
+      resolveBackPlan({
+        currentRoute: "/(auth)/(tabs)/(profile)/nutritionSystem",
+        returnToParam: undefined,
+        localStackCanGoBack: false,
+        routerCanGoBack: false,
+        fallbackRoute: "/(auth)/(tabs)/(profile)",
+      }),
+    ).toEqual({
+      type: "replace_fallback",
+      target: "/(auth)/(tabs)/(profile)",
+    });
+  });
+});

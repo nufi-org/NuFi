@@ -13,6 +13,7 @@ import { LanguageProvider } from "../i18n/LanguageProvider";
 import Storage from "../storage";
 import { View } from "react-native";
 import StackHeaderBackButton from "../components/StackHeaderBackButton";
+import RouteOriginTracker from "../components/RouteOriginTracker";
 import {
   configureReanimatedLogger,
   ReanimatedLogLevel,
@@ -56,6 +57,7 @@ const InitialLayout = () => {
   const appContent = (
     <View style={{ flex: 1, backgroundColor: isDark ? "#000000" : "#ffffff" }}>
       <ThemeProvider value={currentTheme}>
+        <RouteOriginTracker />
         <StatusBar style={statusBarStyle} />
         <Stack
           screenOptions={{

@@ -225,9 +225,10 @@ export const SupplementEntrySection: React.FC<SupplementEntrySectionProps> = ({
       entryMode === "custom" ? customName.trim() : undefined,
     );
 
+    const customForm = entryMode === "custom" ? customFormText.trim() : "";
     const formLabel =
-      entryMode === "custom" && customFormText.trim().length > 0
-        ? customFormText.trim()
+      customForm.length > 0
+        ? customForm
         : activeForm
           ? t(activeForm.labelKey)
           : t(selectedCatalog.nameKey);
@@ -243,7 +244,7 @@ export const SupplementEntrySection: React.FC<SupplementEntrySectionProps> = ({
       nutrientId: selectedCatalog.nutrientId,
       amount: parsedDose,
       unit: selectedUnit,
-      formId: activeForm?.id,
+      formId: customForm.length > 0 ? undefined : activeForm?.id,
       formLabel,
       isCompoundWeight:
         selectedCatalog.supportsElementalCompound && isCompoundWeight,

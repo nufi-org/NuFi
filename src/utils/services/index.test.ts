@@ -473,4 +473,57 @@ describe("fetchSummary", () => {
       fat: 0.3,
     });
   });
+
+  it("يدعم تعبئة الحقول الثنائية للوجبات القديمة من USDA ويفصل الأطعمة المخصصة عن تصنيف التفاح", async () => {
+    await insertMeal({
+      mealTime: "dinner",
+      date: new Date("2026-01-07T19:00:00.000Z"),
+      foods: [
+        {
+          id: "custom-bowl",
+          name: "Custom Bowl",
+          protein: 20,
+          carbohydrate: 40,
+          fat: 10,
+          energy: 330,
+        },
+      ],
+    });
+
+    const stored = JSON.parse(Storage.getItem("MEALS") as string);
+    stored.push({
+      id: "legacy-usda-meal",
+      mealTime: "lunch",
+      createdAt: "2026-01-07T13:00:00.000Z",
+      day: "2026-01-07",
+      food: [
+        {
+          id: "usda-171477",
+          name: "Chicken, broilers or fryers, breast, meat only, cooked, roasted",
+          foodName:
+            "Chicken, broilers or fryers, breast, meat only, cooked, roasted",
+          multiplier: 1,
+          energy: 165,
+          protein: 31,
+          carbohydrate: 0,
+          total_fat: 3.6,
+          category_id: 5,
+          category_description: "Poultry Products",
+          main_food_description: "Nutrition values per 100 g (USDA #05062).",
+        },
+      ],
+    });
+    mockStorageStore.set("MEALS", JSON.stringify(stored));
+
+    const meals = await fetchMeals({
+      startDate: "2026-01-07",
+      endDate: "2026-01-07",
+    });
+
+    expect(meals.dinner[0].category_description).toBe("Custom food");
+    expect(meals.dinner[0].category_ar).toBe("طعام مخصص");
+    expect(meals.lunch[0].name_ar).toBeTruthy();
+    expect(meals.lunch[0].category_ar).toBe("منتجات الدواجن");
+  });
 });
+

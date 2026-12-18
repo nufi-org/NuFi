@@ -76,7 +76,7 @@ function useDateRange(mode: "daily" | "weekly" | "monthly") {
     });
   };
 
-  return { startDate, endDate, days, next, prev };
+  return { currentDate, setCurrentDate, startDate, endDate, days, next, prev };
 }
 
 export default useDateRange;

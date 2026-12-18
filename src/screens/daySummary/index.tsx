@@ -1,20 +1,31 @@
 import AnimatedFloatingButton from "@/src/components/AnimatedFloatingButton";
 import ScreenView from "@/src/components/ScreenView";
+import { getDateLocale } from "@/src/i18n/dateLocale";
+import useMealMutations from "@/src/query/hooks/useMealMutations";
 import useMeals from "@/src/query/hooks/useMeals";
-import { Food } from "@/src/screens/home/types";
+import { Food, MealTime } from "@/src/screens/home/types";
 import { calculateTotalCalories } from "@/src/screens/home/utils";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
+import { resolveLocalizedMealFood } from "@/src/utils/localizeMealFood";
 import {
   computeMealCalorieTargets,
   resolveActiveDailyTargets,
 } from "@/src/utils/nutritionSystem";
+import { useProportionalScale } from "@/src/utils/scaling";
+import { FoodToInsert, LoggedMealItemRef } from "@/src/utils/services";
 import { Ionicons } from "@expo/vector-icons";
+import { format } from "date-fns";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useColorScheme } from "nativewind";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
+import {
+  EditableMealItem,
+  EditMealItemModal,
+} from "./components/EditMealItemModal";
 
 type DaySummaryProps = {
   startDate: string;
@@ -22,88 +33,199 @@ type DaySummaryProps = {
 };
 
 type MealType = (typeof mealTypes)[number];
-const mealTypes = ["breakfast", "lunch", "dinner", "supplements"] as const;
+const mealTypes = [
+  MealTime.Breakfast,
+  MealTime.Lunch,
+  MealTime.Dinner,
+  MealTime.Supplements,
+] as const;
 
-const MealItem = ({ meal }: { meal: Food }) => {
-  const { t } = useTranslation();
+const parseLocalDateKey = (value?: string): Date => {
+  if (value && /^\d{4}-\d{2}-\d{2}/.test(value)) {
+    const [y, m, d] = value.slice(0, 10).split("-").map(Number);
+    const candidate = new Date(y, m - 1, d);
+    if (
+      candidate.getFullYear() === y &&
+      candidate.getMonth() === m - 1 &&
+      candidate.getDate() === d
+    ) {
+      return candidate;
+    }
+  }
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+};
+
+const MealItem = ({
+  meal,
+  mealTime,
+  onEdit,
+  onRequestDelete,
+}: {
+  meal: Food;
+  mealTime: MealTime;
+  onEdit: (item: EditableMealItem) => void;
+  onRequestDelete: (item: EditableMealItem) => void;
+}) => {
+  const { t, i18n } = useTranslation();
   const { colorScheme } = useColorScheme();
-  const mult =
-    typeof meal.multiplier === "number" &&
-    Number.isFinite(meal.multiplier) &&
-    meal.multiplier > 0
-      ? meal.multiplier
-      : 1;
-  const isSupplement =
-    meal.source === "supplement" || Boolean(meal.supplementMeta);
-  const meta = meal.supplementMeta;
-  const itemKcal = Math.round((meal.energy || 0) * mult);
+  const isDark = colorScheme === "dark";
+  const isRTL = i18n.dir() === "rtl";
+  const { responsiveSize } = useProportionalScale();
+  const localized = resolveLocalizedMealFood(meal, {
+    language: i18n.language,
+    t,
+  });
 
+  const thumbSize = responsiveSize(56, { min: 48, max: 64 });
+  const actionBtnSize = responsiveSize(34, { min: 32, max: 40 });
   const badgeText =
-    isSupplement && meta
-      ? `${Math.round(meta.enteredDose * mult * 100) / 100} ${t(`supplements.units.${meta.enteredUnit}`)}`
-      : `${itemKcal} ${t("General.CAL")}`;
+    localized.rightBadgeText ??
+    `${localized.scaledCalories} ${t("General.CAL")}`;
 
-  const formText =
-    isSupplement && meta?.formId
-      ? t(`supplements.forms.${meta.formId}`, {
-          defaultValue: meta.formLabel ?? meal.category_description,
-        })
-      : meal.category_description;
+  const scaledProtein = Math.round((meal.protein || 0) * localized.multiplier);
+  const scaledCarbs = Math.round(
+    (meal.carbohydrate || 0) * localized.multiplier,
+  );
+  const scaledFat = Math.round((meal.total_fat || 0) * localized.multiplier);
 
-  const descriptionText =
-    isSupplement && meta
-      ? t("supplements.ui.convertedPreview", {
-          amount: Math.round(meta.canonicalDose * mult * 100) / 100,
-          unit: t(`supplements.units.${meta.canonicalUnit}`),
-        })
-      : meal.main_food_description;
+  const editablePayload: EditableMealItem = { ...meal, mealTime };
 
   return (
-    <View key={meal.id} className="mb-2 mt-2 flex flex-row items-center gap-2">
-      {isSupplement ? (
-        <View className="h-[60px] w-[60px] items-center justify-center rounded bg-teal-50 dark:bg-teal-950/60">
-          <Ionicons
-            name="medkit-outline"
-            size={24}
-            color={colorScheme === "dark" ? "#2DD4BF" : "#0F766E"}
+    <View className="mt-2.5 flex-row items-center gap-2 rounded-xl border border-gray-200/80 bg-white p-2.5 dark:border-gray-700/80 dark:bg-gray-900/60">
+      <Pressable
+        testID={`day-summary-item-${meal.id}`}
+        accessibilityRole="button"
+        accessibilityLabel={t("daySummary.editItemA11y", {
+          name: localized.title,
+        })}
+        onPress={() => onEdit(editablePayload)}
+        className="flex-1 flex-row items-center gap-2.5 active:opacity-85"
+      >
+        {localized.isSupplement ? (
+          <View
+            style={{ width: thumbSize, height: thumbSize }}
+            className="items-center justify-center rounded-lg bg-teal-50 dark:bg-teal-950/60"
+          >
+            <Ionicons
+              name="medkit-outline"
+              size={24}
+              color={isDark ? "#2DD4BF" : "#0F766E"}
+            />
+          </View>
+        ) : meal.lowResImage ? (
+          <Image
+            source={{ uri: meal.lowResImage }}
+            style={{
+              width: thumbSize,
+              height: thumbSize,
+              borderWidth: 1,
+              borderColor: "#00000020",
+              borderRadius: 8,
+            }}
           />
-        </View>
-      ) : (
-        <Image
-          source={{ uri: meal.lowResImage }}
-          style={{
-            width: 60,
-            height: 60,
-            borderWidth: 1,
-            borderColor: "#00000030",
-            borderRadius: 4,
-          }}
-        />
-      )}
-      <View className="flex flex-1 flex-col space-y-1">
-        <View className="flex-row items-center justify-between gap-2">
+        ) : (
+          <View
+            style={{ width: thumbSize, height: thumbSize }}
+            className="items-center justify-center rounded-lg bg-emerald-50 dark:bg-emerald-950/50"
+          >
+            <Ionicons
+              name="restaurant-outline"
+              size={22}
+              color={isDark ? "#34D399" : "#059669"}
+            />
+          </View>
+        )}
+
+        <View className="flex-1 gap-0.5">
+          <View className="flex-row items-center justify-between gap-2">
+            <Text
+              numberOfLines={1}
+              style={{ textAlign: isRTL ? "right" : "left" }}
+              className="flex-1 text-sm font-bold text-black dark:text-white"
+            >
+              {localized.title}
+            </Text>
+            <View className="flex-row items-center gap-1.5">
+              <View className="rounded-md bg-emerald-50 px-1.5 py-0.5 dark:bg-emerald-950/60">
+                <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300"
+                >
+                  {t("daySummary.quantityBadge", {
+                    multiplier: localized.multiplier,
+                  })}
+                </Text>
+              </View>
+              <Text
+                style={{ fontVariant: ["tabular-nums"] }}
+                className="text-xs font-semibold text-gray-700 dark:text-gray-200"
+              >
+                {badgeText}
+              </Text>
+            </View>
+          </View>
+
           <Text
             numberOfLines={1}
-            className="flex-1 text-base font-bold text-black dark:text-white"
+            style={{ textAlign: isRTL ? "right" : "left" }}
+            className="text-[11px] font-medium text-gray-500 dark:text-gray-400"
           >
-            {meal.foodName}
+            {localized.category}
           </Text>
+
           <Text
-            style={{ fontVariant: ["tabular-nums"] }}
-            className="text-xs font-semibold text-gray-600 dark:text-gray-300"
+            numberOfLines={1}
+            style={{
+              textAlign: isRTL ? "right" : "left",
+              fontVariant: ["tabular-nums"],
+            }}
+            className="text-[11px] text-gray-600 dark:text-gray-300"
           >
-            {badgeText}
+            {localized.isSupplement
+              ? localized.mainDescription
+              : t("daySummary.macrosLine", {
+                  protein: scaledProtein,
+                  carbs: scaledCarbs,
+                  fat: scaledFat,
+                })}
           </Text>
         </View>
-        <Text className="text-xs font-semibold text-gray-800 dark:text-gray-400">
-          {formText}
-        </Text>
-        <Text
-          numberOfLines={2}
-          className="text-xs text-gray-800 dark:text-gray-400"
+      </Pressable>
+
+      <View className="flex-row items-center gap-1">
+        <Pressable
+          testID={`day-summary-edit-item-${meal.id}`}
+          accessibilityRole="button"
+          accessibilityLabel={t("daySummary.editItemA11y", {
+            name: localized.title,
+          })}
+          onPress={() => onEdit(editablePayload)}
+          style={{ width: actionBtnSize, height: actionBtnSize }}
+          className="items-center justify-center rounded-lg bg-gray-100 active:opacity-75 dark:bg-gray-800"
         >
-          {descriptionText}
-        </Text>
+          <Ionicons
+            name="create-outline"
+            size={17}
+            color={isDark ? "#34D399" : "#059669"}
+          />
+        </Pressable>
+        <Pressable
+          testID={`day-summary-delete-item-${meal.id}`}
+          accessibilityRole="button"
+          accessibilityLabel={t("daySummary.deleteItemA11y", {
+            name: localized.title,
+          })}
+          onPress={() => onRequestDelete(editablePayload)}
+          style={{ width: actionBtnSize, height: actionBtnSize }}
+          className="items-center justify-center rounded-lg bg-red-50 active:opacity-75 dark:bg-red-950/50"
+        >
+          <Ionicons
+            name="trash-outline"
+            size={16}
+            color={isDark ? "#F87171" : "#DC2626"}
+          />
+        </Pressable>
       </View>
     </View>
   );
@@ -115,93 +237,282 @@ const MealSection = ({
   consumedKcal,
   targetKcal,
   index,
+  onAddMeal,
+  onEditItem,
+  onDeleteItem,
 }: {
   type: MealType;
   meals: Food[];
   consumedKcal: number;
   targetKcal: number;
   index: number;
+  onAddMeal: (type: MealType) => void;
+  onEditItem: (item: EditableMealItem) => void;
+  onDeleteItem: (item: EditableMealItem) => void;
 }) => {
   const { colorScheme } = useColorScheme();
   const { t } = useTranslation();
-  const isSupplementSection = type === "supplements";
+  const { responsiveSize } = useProportionalScale();
+  const isDark = colorScheme === "dark";
+  const isSupplementSection = type === MealTime.Supplements;
   const consumedText = `${Math.round(consumedKcal)} `;
   const targetText = `/ ${Math.round(targetKcal)} ${t("General.CAL")}`;
+  const addBtnSize = responsiveSize(36, { min: 34, max: 42 });
 
   return (
-    <Animated.View className="p-0" entering={FadeIn.delay(300 * (index + 1))}>
-      <View className="flex flex-col space-y-2 rounded-lg bg-gray-50 p-4 dark:bg-gray-800">
-        <Text className="text-xl font-semibold text-green-600 dark:text-lime-400">
-          {t(`Meals.${type.toUpperCase()}`)}
-        </Text>
+    <Animated.View className="p-0" entering={FadeIn.delay(220 * (index + 1))}>
+      <View className="flex flex-col rounded-xl border border-gray-200/70 bg-gray-50 p-4 dark:border-gray-800 dark:bg-gray-800">
+        <View className="flex-row items-center justify-between gap-2">
+          <View className="flex-1">
+            <Text className="text-lg font-bold text-green-700 dark:text-lime-400">
+              {t(`Meals.${type.toUpperCase()}`)}
+            </Text>
 
-        <View className="mt-2 flex flex-row items-center gap-2">
-          <Ionicons
-            name={isSupplementSection ? "medkit-outline" : "flame"}
-            size={18}
-            color={colorScheme === "dark" ? "white" : "black"}
-          />
-          {isSupplementSection ? (
-            <Text className="text-sm font-semibold text-gray-700 dark:text-gray-200">
-              {t("Meals.SUPPLEMENTS_COUNT", { count: meals.length })}
-            </Text>
-          ) : (
-            <Text
-              style={{ fontVariant: ["tabular-nums"] }}
-              className="text-xl font-semibold dark:text-white"
-            >
-              {consumedText}
-              <Text className="text-xs font-medium text-gray-600 dark:text-gray-300">
-                {targetText}
-              </Text>
-            </Text>
-          )}
+            <View className="mt-1 flex-row items-center gap-2">
+              <Ionicons
+                name={isSupplementSection ? "medkit-outline" : "flame"}
+                size={16}
+                color={isDark ? "#E5E7EB" : "#111827"}
+              />
+              {isSupplementSection ? (
+                <Text className="text-xs font-semibold text-gray-700 dark:text-gray-200">
+                  {t("Meals.SUPPLEMENTS_COUNT", { count: meals.length })}
+                </Text>
+              ) : (
+                <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="text-base font-semibold text-gray-900 dark:text-white"
+                >
+                  {consumedText}
+                  <Text className="text-xs font-medium text-gray-600 dark:text-gray-300">
+                    {targetText}
+                  </Text>
+                </Text>
+              )}
+            </View>
+          </View>
+
+          <Pressable
+            testID={`day-summary-add-${type}`}
+            accessibilityRole="button"
+            accessibilityLabel={t("daySummary.addSectionItem", {
+              meal: t(`Meals.${type.toUpperCase()}`),
+            })}
+            onPress={() => onAddMeal(type)}
+            style={{ width: addBtnSize, height: addBtnSize }}
+            className="items-center justify-center rounded-xl bg-emerald-600 active:opacity-85 dark:bg-emerald-500"
+          >
+            <Ionicons name="add" size={20} color="#FFFFFF" />
+          </Pressable>
         </View>
 
-        {meals.map((meal) => (
-          <MealItem key={meal.id} meal={meal} />
-        ))}
+        {meals.length === 0 ? (
+          <Text className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+            {t("daySummary.emptySection")}
+          </Text>
+        ) : (
+          meals.map((meal, mealIdx) => (
+            <MealItem
+              key={
+                meal.storedMealId
+                  ? `${meal.storedMealId}-${meal.storedFoodIndex ?? mealIdx}`
+                  : `${meal.id}-${mealIdx}`
+              }
+              meal={meal}
+              mealTime={type}
+              onEdit={onEditItem}
+              onRequestDelete={onDeleteItem}
+            />
+          ))
+        )}
       </View>
     </Animated.View>
   );
 };
 
 const DaySummary = ({ startDate, endDate }: DaySummaryProps) => {
-  const { meals } = useMeals({ startDate, endDate });
+  const { t, i18n } = useTranslation();
+  const effectiveStartDate =
+    startDate && /^\d{4}-\d{2}-\d{2}/.test(startDate)
+      ? startDate.slice(0, 10)
+      : format(new Date(), "yyyy-MM-dd");
+  const effectiveEndDate =
+    endDate && /^\d{4}-\d{2}-\d{2}/.test(endDate)
+      ? endDate.slice(0, 10)
+      : effectiveStartDate;
+
+  const formattedDate = format(parseLocalDateKey(effectiveStartDate), "PPP", {
+    locale: getDateLocale(i18n.language),
+  });
+
+  const { meals } = useMeals({
+    startDate: effectiveStartDate,
+    endDate: effectiveEndDate,
+  });
   const nutritionState = useNutritionSystemStore((s) => s.state);
   const nutritionPlan = useNutritionSystemStore((s) => s.plan);
   const activeTargets = resolveActiveDailyTargets(
     nutritionState,
     nutritionPlan,
-    startDate,
+    effectiveStartDate,
   );
   const mealTargets = computeMealCalorieTargets(activeTargets.targetCalories);
   const calculated = calculateTotalCalories(meals as Record<string, Food[]>);
 
+  const {
+    updateQuantity,
+    moveMealType,
+    replaceFood,
+    deleteMealItem,
+    isPending,
+  } = useMealMutations();
+
+  const [selectedItem, setSelectedItem] = useState<EditableMealItem | null>(
+    null,
+  );
+  const [modalConfirmDelete, setModalConfirmDelete] = useState(false);
+
+  const handleOpenAddMeal = (mealTime: MealType) => {
+    router.push({
+      pathname: "/addMeal",
+      params: {
+        mealTime,
+        startDate: effectiveStartDate,
+        endDate: effectiveEndDate,
+      },
+    });
+  };
+
+  const buildItemRef = (item: EditableMealItem): LoggedMealItemRef => ({
+    storedMealId: item.storedMealId,
+    storedFoodIndex: item.storedFoodIndex,
+    foodId: item.id,
+    day: item.loggedDay ?? effectiveStartDate,
+    mealTime: item.mealTime,
+  });
+
+  const closeModal = () => {
+    setSelectedItem(null);
+    setModalConfirmDelete(false);
+  };
+
+  const handleSaveEdit = async ({
+    multiplier,
+    mealTime,
+  }: {
+    multiplier: number;
+    mealTime: MealTime;
+  }) => {
+    if (!selectedItem) return;
+    const ref = buildItemRef(selectedItem);
+    const currentMultiplier =
+      typeof selectedItem.multiplier === "number" &&
+      selectedItem.multiplier > 0
+        ? selectedItem.multiplier
+        : 1;
+
+    if (Math.abs(multiplier - currentMultiplier) > 0.001) {
+      await updateQuantity({ ref, multiplier });
+    }
+    if (mealTime !== selectedItem.mealTime) {
+      await moveMealType({ ref, targetMealTime: mealTime });
+    }
+    closeModal();
+  };
+
+  const handleReplaceItem = async ({
+    replacementFood,
+    targetMealTime,
+  }: {
+    replacementFood: FoodToInsert;
+    targetMealTime: MealTime;
+  }) => {
+    if (!selectedItem) return;
+    const ref = buildItemRef(selectedItem);
+    await replaceFood({ ref, replacementFood, targetMealTime });
+    closeModal();
+  };
+
+  const handleDeleteItem = async () => {
+    if (!selectedItem) return;
+    const ref = buildItemRef(selectedItem);
+    await deleteMealItem({ ref });
+    closeModal();
+  };
+
   return (
-    <View className="flex-1">
+    <View className="flex-1 bg-white dark:bg-black">
       <ScreenView scrollable>
-        <View className="gap-2 p-4">
+        <View className="gap-3 p-4 pb-24">
+          <View
+            testID="day-summary-header-bar"
+            className="flex-row items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3.5 dark:border-emerald-800/60 dark:bg-emerald-950/40"
+          >
+            <View className="flex-1 gap-0.5">
+              <Text className="text-base font-bold text-emerald-950 dark:text-emerald-100">
+                {t("daySummary.dayMealsHeader", { date: formattedDate })}
+              </Text>
+              <Text className="text-xs text-emerald-800/90 dark:text-emerald-200/80">
+                {t("daySummary.editModeSubtitle")}
+              </Text>
+            </View>
+            <Pressable
+              testID="day-summary-add-meal-btn"
+              accessibilityRole="button"
+              onPress={() => handleOpenAddMeal(MealTime.Breakfast)}
+              className="flex-row items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 active:opacity-85 dark:bg-emerald-500"
+            >
+              <Ionicons name="add" size={16} color="#FFFFFF" />
+              <Text className="text-xs font-bold text-white">
+                {t("daySummary.addMealToDay")}
+              </Text>
+            </Pressable>
+          </View>
+
           {mealTypes.map((type, index) => (
             <MealSection
               key={type}
               type={type}
               meals={meals?.[type] ?? []}
               consumedKcal={
-                type === "supplements" ? 0 : calculated[type].energy
+                type === MealTime.Supplements ? 0 : calculated[type].energy
               }
-              targetKcal={type === "supplements" ? 0 : mealTargets[type]}
+              targetKcal={
+                type === MealTime.Supplements ? 0 : mealTargets[type]
+              }
               index={index}
+              onAddMeal={handleOpenAddMeal}
+              onEditItem={(item) => {
+                setModalConfirmDelete(false);
+                setSelectedItem(item);
+              }}
+              onDeleteItem={(item) => {
+                setModalConfirmDelete(true);
+                setSelectedItem(item);
+              }}
             />
           ))}
         </View>
       </ScreenView>
+
       <AnimatedFloatingButton
         onButtonPress={() => {
           router.push(
-            `/aiRecommendation?startDate=${startDate}&endDate=${endDate}`,
+            `/aiRecommendation?startDate=${effectiveStartDate}&endDate=${effectiveEndDate}`,
           );
         }}
+      />
+
+      <EditMealItemModal
+        visible={Boolean(selectedItem)}
+        item={selectedItem}
+        dateLabel={formattedDate}
+        isPending={isPending}
+        initialConfirmDelete={modalConfirmDelete}
+        onClose={closeModal}
+        onSave={handleSaveEdit}
+        onReplace={handleReplaceItem}
+        onDelete={handleDeleteItem}
       />
     </View>
   );

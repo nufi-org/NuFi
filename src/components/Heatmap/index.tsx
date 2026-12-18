@@ -20,6 +20,7 @@ import { useProportionalScale } from "@/src/utils/scaling";
 
 type SquareProps = {
   isInCurrentMonth: boolean;
+  isSelected?: boolean;
   date: Date;
   languageCode: string;
   onPress?: () => void;
@@ -32,6 +33,7 @@ type SquareProps = {
 
 const Square = ({
   isInCurrentMonth,
+  isSelected = false,
   date,
   languageCode,
   onPress,
@@ -56,10 +58,13 @@ const Square = ({
     >
       <Pressable
         onPress={onPress}
+        testID={`heatmap-day-${format(date, "yyyy-MM-dd")}`}
         className={`h-full w-full items-center justify-evenly rounded-md ${
-          isWeekend(date)
-            ? "bg-gray-200 dark:bg-gray-900"
-            : "bg-gray-100 dark:bg-gray-800"
+          isSelected
+            ? "border-2 border-emerald-600 bg-emerald-50 dark:border-lime-400 dark:bg-emerald-950/50"
+            : isWeekend(date)
+              ? "bg-gray-200 dark:bg-gray-900"
+              : "bg-gray-100 dark:bg-gray-800"
         }`}
       >
         <View className="items-center justify-center">
@@ -128,10 +133,16 @@ const Row = ({ children }: { children?: React.ReactNode }) => {
 type HeatmapProps = {
   year: number;
   month: number;
+  selectedDateKey?: string;
   onPressDate?: (date: Date) => void;
 };
 
-const Heatmap = ({ year, month, onPressDate }: HeatmapProps) => {
+const Heatmap = ({
+  year,
+  month,
+  selectedDateKey,
+  onPressDate,
+}: HeatmapProps) => {
   const language = useSelectedLanguage();
   const selectedMonth = new Date(year, month - 1);
 
@@ -176,7 +187,8 @@ const Heatmap = ({ year, month, onPressDate }: HeatmapProps) => {
             return (
               <Square
                 key={format(day, "dd-MM-yyyy")}
-                isInCurrentMonth={isSameMonth(day, new Date(2024, month - 1))}
+                isInCurrentMonth={isSameMonth(day, new Date(year, month - 1))}
+                isSelected={selectedDateKey === dateKey}
                 date={day}
                 languageCode={language}
                 onPress={() => onPressDate?.(day)}

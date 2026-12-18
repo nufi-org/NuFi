@@ -1,8 +1,12 @@
-import { FOOD_CATALOG } from "@/src/mocks/foodCatalog";
+import { findFood, FOOD_CATALOG } from "@/src/mocks/foodCatalog";
 import Storage from "@/src/storage";
 import type { Datum } from "@/src/query/hooks/useFoodSearch";
 import { normalizeSearchText, type FoodSearchIndex } from "./foodSearchEngine";
-import { getUsdaCategoryInfo, localizeFoodDisplayName } from "./usdaDatabase";
+import {
+  getCachedUsdaSearchEntry,
+  getUsdaCategoryInfo,
+  localizeFoodDisplayName,
+} from "./usdaDatabase";
 
 export const FOOD_LOG_HISTORY_STORAGE_KEY = "FOOD_LOG_HISTORY" as const;
 
@@ -133,25 +137,34 @@ const toFoodDatum = (
   frequency?: number,
   tier: 1 | 2 | 3 = 2,
 ): Datum => {
-  const indexed = catalogIndex?.idToEntry.get(entry.foodId)?.raw;
-  const catId = entry.categoryId ?? indexed?.categoryId;
+  const indexed =
+    catalogIndex?.idToEntry.get(entry.foodId)?.raw ??
+    getCachedUsdaSearchEntry(entry.foodId);
+  const localCatalog = findFood(entry.foodId);
+  const catId =
+    entry.categoryId ?? indexed?.categoryId ?? localCatalog?.category_id;
   const catInfo = getUsdaCategoryInfo(catId, language);
   const name = indexed
     ? localizeFoodDisplayName(indexed, language)
-    : language?.startsWith("ar")
-      ? entry.name_ar || entry.name
-      : entry.name_en || entry.name;
+    : localCatalog
+      ? localizeFoodDisplayName(localCatalog, language)
+      : language?.startsWith("ar")
+        ? entry.name_ar || entry.name
+        : entry.name_en || entry.name;
 
   return {
     id: entry.foodId,
     name,
-    name_en: indexed?.name_en ?? entry.name_en ?? entry.name,
-    name_ar: indexed?.name_ar ?? entry.name_ar ?? entry.name,
-    energy: indexed?.energy ?? entry.energy,
-    protein: indexed?.protein ?? entry.protein,
-    carbohydrate: indexed?.carbohydrate ?? entry.carbohydrate,
-    fat: indexed?.fat ?? entry.fat,
-    image: indexed?.image ?? entry.image ?? "",
+    name_en:
+      indexed?.name_en ?? localCatalog?.name_en ?? entry.name_en ?? entry.name,
+    name_ar:
+      indexed?.name_ar ?? localCatalog?.name_ar ?? entry.name_ar ?? entry.name,
+    energy: indexed?.energy ?? localCatalog?.energy ?? entry.energy,
+    protein: indexed?.protein ?? localCatalog?.protein ?? entry.protein,
+    carbohydrate:
+      indexed?.carbohydrate ?? localCatalog?.carbohydrate ?? entry.carbohydrate,
+    fat: indexed?.fat ?? localCatalog?.fat ?? entry.fat,
+    image: indexed?.image ?? localCatalog?.image ?? entry.image ?? "",
     categoryId: catId,
     category: catInfo.name,
     category_ar: catInfo.name_ar,
@@ -270,6 +283,7 @@ export const getPreSearchFoodGroups = ({
         item.category_id === undefined || !excludedSet.has(item.category_id),
     ).map((item) => {
       const isAr = language?.startsWith("ar");
+      const catInfo = getUsdaCategoryInfo(item.category_id, language);
       return {
         id: item.id,
         name: isAr ? item.name_ar || item.name : item.name_en || item.name,
@@ -281,8 +295,10 @@ export const getPreSearchFoodGroups = ({
         fat: item.fat,
         image: item.image ?? "",
         categoryId: item.category_id,
-        category: item.category_description,
-        category_ar: item.category_ar,
+        category: isAr
+          ? item.category_ar || catInfo.name || item.category_description
+          : item.category_description || catInfo.name || item.category_ar,
+        category_ar: item.category_ar || catInfo.name_ar,
       };
     });
     return { mode: "fallback", fallback };

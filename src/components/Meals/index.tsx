@@ -18,6 +18,8 @@ import {
   resolveActiveDailyTargets,
 } from "@/src/utils/nutritionSystem";
 
+import { resolveLocalizedMealFood } from "@/src/utils/localizeMealFood";
+
 const MAX_RECORDS_TO_SHOW = 3;
 
 // Header component for each meal section showing title, calories (or supplement count) and add button
@@ -191,7 +193,7 @@ const MealSection = ({
   startDate,
   endDate,
 }: MealSectionProps) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isSupplementSection = mealType === "supplements";
 
   const mealIcons = {
@@ -228,44 +230,20 @@ const MealSection = ({
         <NoRecords />
       ) : (
         sortedMeals.map((meal) => {
-          const mult =
-            typeof meal.multiplier === "number" &&
-            Number.isFinite(meal.multiplier) &&
-            meal.multiplier > 0
-              ? meal.multiplier
-              : 1;
-          const isSuppItem =
-            isSupplementSection ||
-            meal.source === "supplement" ||
-            Boolean(meal.supplementMeta);
-          const meta = meal.supplementMeta;
-          const suppUnitLabel = meta
-            ? t(`supplements.units.${meta.enteredUnit}`)
-            : "";
-          const suppFormLabel = meta?.formId
-            ? t(`supplements.forms.${meta.formId}`, {
-                defaultValue: meta.formLabel ?? meal.category_description,
-              })
-            : meta?.formLabel || meal.category_description;
-          const descriptionText = isSuppItem && meta
-            ? t("Meals.SUPPLEMENT_DOSE_LINE", {
-                dose: Math.round(meta.enteredDose * mult * 100) / 100,
-                unit: suppUnitLabel,
-                form: suppFormLabel,
-              })
-            : meal.category_description;
-          const rightBadgeText = isSuppItem && meta
-            ? `${Math.round(meta.enteredDose * mult * 100) / 100} ${suppUnitLabel}`
-            : undefined;
+          const localized = resolveLocalizedMealFood(meal, {
+            language: i18n.language,
+            t,
+          });
+          const isSuppItem = isSupplementSection || localized.isSupplement;
 
           return (
             <MealItem
               key={meal.id}
-              title={meal.foodName}
-              calories={Math.round((meal.energy || 0) * mult)}
+              title={localized.title}
+              calories={localized.scaledCalories}
               image={meal.lowResImage}
-              description={descriptionText}
-              rightBadgeText={rightBadgeText}
+              description={localized.mealsListDescription}
+              rightBadgeText={localized.rightBadgeText}
               isSupplementItem={isSuppItem}
               onPress={handleMealPress}
             />

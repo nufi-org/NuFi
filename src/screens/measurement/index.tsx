@@ -115,7 +115,17 @@ const MeasurementScreen = () => {
     ? foodDetails?.name_ar || foodDetails?.name || foodDetails?.foodName || ""
     : foodDetails?.name_en || foodDetails?.name || foodDetails?.foodName || "";
 
-  const categoryInfo = getUsdaCategoryInfo(foodDetails?.category_id, i18n.language);
+  const categoryInfo = getUsdaCategoryInfo(
+    foodDetails?.category_id ?? foodDetails?.wweia_category_number,
+    i18n.language,
+  );
+  const categoryTitle = isArabic
+    ? foodDetails?.category_ar ||
+      categoryInfo.name ||
+      foodDetails?.category_description
+    : foodDetails?.category_description ||
+      categoryInfo.name ||
+      foodDetails?.category_ar;
 
   const totalWeight = Math.round(calculateTotalWeight() * 10) / 10;
   const totalCalories =
@@ -141,9 +151,9 @@ const MeasurementScreen = () => {
               size={48}
               color="#059669"
             />
-            {categoryInfo.name ? (
+            {categoryTitle ? (
               <Text className="mt-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-                {categoryInfo.name}
+                {categoryTitle}
               </Text>
             ) : null}
           </View>

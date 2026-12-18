@@ -144,8 +144,14 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
   }, [analysis.items, activeFilter]);
 
   const handleOpenSettings = useCallback(() => {
-    router.push("/(auth)/(tabs)/(profile)/nutritionSystem" as any);
-  }, []);
+    const returnTo = selectedDate
+      ? `/(auth)/(tabs)/(home)/micronutrients?date=${encodeURIComponent(selectedDate)}`
+      : "/(auth)/(tabs)/(home)/micronutrients";
+    router.push({
+      pathname: "/(auth)/(tabs)/(profile)/nutritionSystem",
+      params: { returnTo },
+    } as any);
+  }, [selectedDate]);
 
   const prevChevron = isRtl ? "chevron-forward" : "chevron-back";
   const nextChevron = isRtl ? "chevron-back" : "chevron-forward";

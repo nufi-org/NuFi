@@ -590,7 +590,12 @@ const RecommendedTierSection = memo(function RecommendedTierSection() {
         <Pressable
           testID="tier2-open-micros-hub"
           accessibilityRole="button"
-          onPress={() => router.push("/(auth)/(tabs)/(home)/micronutrients")}
+          onPress={() =>
+            router.push({
+              pathname: "/(auth)/(tabs)/(home)/micronutrients",
+              params: { returnTo: "/(auth)/(tabs)/(profile)/nutritionSystem" },
+            } as any)
+          }
           className="flex-row items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 active:opacity-85 dark:border-teal-900/50 dark:bg-teal-950/40"
         >
           <View className="flex-1 flex-row items-center gap-2">

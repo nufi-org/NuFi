@@ -1,7 +1,7 @@
 import { translateText } from "@/src/i18n";
 import useSummary from "@/src/query/hooks/useSummary";
 import { eachDayOfInterval, format } from "date-fns";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
   withTiming,
@@ -21,6 +21,8 @@ type WeeklyChartProps = {
     start: Date;
     end: Date;
   };
+  selectedDateKey?: string;
+  onPressDate?: (date: Date) => void;
 };
 
 const Bar = ({
@@ -65,7 +67,11 @@ const EmptyBar = ({ label }: { label: string }) => {
   );
 };
 
-const WeeklyChart = ({ dateRange }: WeeklyChartProps) => {
+const WeeklyChart = ({
+  dateRange,
+  selectedDateKey,
+  onPressDate,
+}: WeeklyChartProps) => {
   const { t, i18n } = useTranslation();
   const locale = getDateLocale(i18n.language);
   const days = eachDayOfInterval({
@@ -96,9 +102,18 @@ const WeeklyChart = ({ dateRange }: WeeklyChartProps) => {
             daySummary.percentageProtein
           );
 
+        const isSelected = selectedDateKey === formattedDate;
+
         return (
-          <View
-            className="h-full flex-1 items-center justify-center rounded-lg"
+          <Pressable
+            accessibilityRole="button"
+            testID={`weekly-chart-day-${formattedDate}`}
+            onPress={() => onPressDate?.(day)}
+            className={`h-full flex-1 items-center justify-center rounded-lg p-0.5 ${
+              isSelected
+                ? "border-2 border-emerald-600 bg-emerald-50/60 dark:border-lime-400 dark:bg-emerald-950/30"
+                : ""
+            }`}
             key={formattedDate}
           >
             <Animated.View className="bg-transparent w-full flex-1 gap-2 pb-10">
@@ -137,7 +152,7 @@ const WeeklyChart = ({ dateRange }: WeeklyChartProps) => {
                 {format(day, "MMM", { locale })}
               </Text>
             </View>
-          </View>
+          </Pressable>
         );
       })}
     </View>

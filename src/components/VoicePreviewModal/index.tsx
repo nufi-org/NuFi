@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
 import { FoodItem } from "@/src/utils/voiceMatcher";
 import { useTranslation } from 'react-i18next';
 import { useColorScheme } from 'nativewind';
+import { localizeFoodDisplayName } from '@/src/utils/usdaDatabase';
 
 interface VoicePreviewModalProps {
   visible: boolean;
@@ -21,7 +22,7 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
   onCancel,
   isSaving = false,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
 
@@ -61,7 +62,7 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
               ]}
             >
               <Text style={[styles.foodName, isDark && { color: "#6ee7b7" }]}>
-                {matchedFood.name}
+                {localizeFoodDisplayName(matchedFood, i18n.language)}
               </Text>
               <Text style={[styles.macros, isDark && { color: "#a7f3d0" }]}>
                 {matchedFood.calories} {t("voice.calories")}

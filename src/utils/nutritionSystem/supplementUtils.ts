@@ -389,6 +389,7 @@ export const buildSupplementMealFoodItem = (
     calcium: 0,
     carbohydrate: 0,
     category_description: input.formLabel || "NIH ODS Generic Supplement",
+    category_ar: input.formLabel || "مكمل غذائي عام (NIH ODS)",
     cholesterol: 0,
     energy: 0,
     fatty_acids: 0,

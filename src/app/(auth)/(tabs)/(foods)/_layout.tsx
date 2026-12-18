@@ -1,6 +1,6 @@
 import { Stack } from "expo-router/stack";
 import { useColorScheme } from "nativewind";
-import StackHeaderBackButton from "@/src/components/StackHeaderBackButton";
+import OriginStackHeaderBackButton from "@/src/components/StackHeaderBackButton/OriginStackHeaderBackButton";
 
 const FoodsStackLayout = () => {
   const { colorScheme } = useColorScheme();
@@ -16,7 +16,15 @@ const FoodsStackLayout = () => {
           backgroundColor: isDark ? "#000000" : "#ffffff",
         },
         headerTintColor: isDark ? "#ffffff" : "#000000",
-        headerLeft: (props) => <StackHeaderBackButton {...props} />,
+        headerLeftContainerStyle: {
+          paddingStart: 8,
+        },
+        headerLeft: (props) => (
+          <OriginStackHeaderBackButton
+            {...props}
+            fallbackRoute="/(auth)/(tabs)/(foods)"
+          />
+        ),
         contentStyle: {
           backgroundColor: isDark ? "#000000" : "#ffffff",
         },

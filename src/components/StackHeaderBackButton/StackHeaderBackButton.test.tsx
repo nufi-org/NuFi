@@ -109,4 +109,28 @@ describe("StackHeaderBackButton", () => {
     });
     expect(customOnPress).toHaveBeenCalledTimes(1);
   });
+
+  it("prefers custom onPress over router.back when preferCustomOnPress is true", () => {
+    const customOnPress = jest.fn();
+    mockCanGoBack = true;
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(
+        <StackHeaderBackButton
+          canGoBack
+          preferCustomOnPress
+          onPress={customOnPress}
+        />,
+      );
+    });
+
+    const button = renderer.root.findByProps({
+      testID: "stack-header-back-button",
+    });
+    act(() => {
+      button.props.onPress();
+    });
+    expect(customOnPress).toHaveBeenCalledTimes(1);
+    expect(mockRouterBack).not.toHaveBeenCalled();
+  });
 });
