@@ -5,6 +5,7 @@ import type {
   InstalledStandaloneWidget,
 } from "./addonManager";
 import { GRID_COLUMNS } from "./layoutGrid";
+import { isSafeExternalUrl } from "./addonRuntime";
 
 const ADDON_ID_PATTERN =
   /^[A-Za-z0-9][A-Za-z0-9_-]*\.[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -179,7 +180,23 @@ const isValidAddonDataSources = (dataSources: unknown): boolean =>
     dataSources.every((source) => typeof source === "string")) ||
   (isRecord(dataSources) &&
     (dataSources.endpoint === undefined ||
-      typeof dataSources.endpoint === "string"));
+      typeof dataSources.endpoint === "string") &&
+    (dataSources.refreshIntervalMinutes === undefined ||
+      isValidPositiveFiniteNumber(dataSources.refreshIntervalMinutes)) &&
+    (dataSources.queryParams === undefined ||
+      isRecord(dataSources.queryParams)) &&
+    (dataSources.method === undefined ||
+      typeof dataSources.method === "string") &&
+    (dataSources.dataPath === undefined ||
+      typeof dataSources.dataPath === "string") &&
+    (dataSources.unitsPath === undefined ||
+      typeof dataSources.unitsPath === "string"));
+
+const isValidAddonActionType = (type: unknown): boolean =>
+  type === "open_store" ||
+  type === "navigate" ||
+  type === "refresh" ||
+  type === "open_url";
 
 export const isValidAddonCapabilitiesIntegrationAndActions = (
   value: Record<string, unknown>,
@@ -208,9 +225,12 @@ export const isValidAddonCapabilitiesIntegrationAndActions = (
       value.actions.every(
         (action) =>
           isRecord(action) &&
-          (action.type === "open_store" || action.type === "navigate") &&
+          isValidAddonActionType(action.type) &&
           (action.screen === undefined || typeof action.screen === "string") &&
-          (action.label === undefined || typeof action.label === "string"),
+          (action.url === undefined || isSafeExternalUrl(action.url)) &&
+          (action.label === undefined || typeof action.label === "string") &&
+          (action.labelKey === undefined ||
+            typeof action.labelKey === "string"),
       ))) &&
   (value.renderKind !== "action_button" ||
     (Array.isArray(value.actions) && value.actions.length > 0));
@@ -232,9 +252,11 @@ const isStringArray = (value: unknown): value is string[] =>
 
 const isAddonAction = (value: unknown): value is AddonAction =>
   isRecord(value) &&
-  (value.type === "open_store" || value.type === "navigate") &&
+  isValidAddonActionType(value.type) &&
   (value.screen === undefined || typeof value.screen === "string") &&
-  (value.label === undefined || typeof value.label === "string");
+  (value.url === undefined || isSafeExternalUrl(value.url)) &&
+  (value.label === undefined || typeof value.label === "string") &&
+  (value.labelKey === undefined || typeof value.labelKey === "string");
 
 const hasValidRequiredFields = (
   value: Record<string, unknown>,
@@ -270,7 +292,7 @@ const hasValidRenderFields = (value: Record<string, unknown>): boolean =>
   (value.sizing === undefined || isRecord(value.sizing));
 
 const hasValidActionFields = (value: Record<string, unknown>): boolean =>
-  (value.dataSources === undefined || isStringArray(value.dataSources)) &&
+  isValidAddonDataSources(value.dataSources) &&
   (value.actions === undefined ||
     (Array.isArray(value.actions) && value.actions.every(isAddonAction))) &&
   (value.deliveryTarget === undefined ||

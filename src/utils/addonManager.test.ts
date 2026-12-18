@@ -1178,4 +1178,45 @@ describe("addon catalog and definition validation", () => {
       {},
     );
   });
+
+  it("preserves object-shaped dataSources and extensible actions in standalone widget index", () => {
+    const parsed = parseAddonDefinition(
+      makeAddon({
+        id: "acme.remote_card",
+        renderKind: "dynamic_widget",
+        dataSources: {
+          endpoint: "https://api.example.com/v1/current",
+          refreshIntervalMinutes: 20,
+          queryParams: { unit: "metric" },
+        },
+        actions: [
+          { type: "refresh", labelKey: "actions.reload" },
+          { type: "open_url", url: "https://example.com/docs", label: "Docs" },
+        ],
+      }),
+      "acme.remote_card",
+    );
+
+    const indexed = buildStandaloneWidgetIndexEntry(parsed, {});
+    expect(indexed.dataSources).toEqual({
+      endpoint: "https://api.example.com/v1/current",
+      refreshIntervalMinutes: 20,
+      queryParams: { unit: "metric" },
+    });
+    expect(indexed.actions).toEqual([
+      { type: "refresh", labelKey: "actions.reload" },
+      { type: "open_url", url: "https://example.com/docs", label: "Docs" },
+    ]);
+
+    expect(() =>
+      parseAddonDefinition(
+        makeAddon({
+          id: "acme.unsafe_action",
+          renderKind: "action_button",
+          actions: [{ type: "open_url", url: "http://insecure.example.com" }],
+        }),
+        "acme.unsafe_action",
+      ),
+    ).toThrow();
+  });
 });

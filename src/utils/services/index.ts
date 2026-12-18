@@ -41,6 +41,15 @@ import {
 } from "./mealMutations";
 import { File, UploadType } from "expo-file-system";
 import { Platform } from "react-native";
+import {
+  analyzeMicronutrients,
+  formatLocalDateKey,
+} from "@/src/utils/nutritionSystem";
+import {
+  generateStructuredAIRecommendation,
+  localizeAIRecommendation,
+  type AIRecommendation,
+} from "@/src/utils/aiRecommendations";
 
 export type DailyTip = {
   id: number;
@@ -776,36 +785,71 @@ export const fetchSummary = async (
   return [...summaries.values()];
 };
 
-const totalCaloriesOfMeals = (meals: Record<MealTime, MealFood[]>): number =>
-  Object.values(meals)
-    .flat()
-    .reduce((total, food) => total + food.energy * food.multiplier, 0);
+export const fetchAiRecommendation = async (
+  date: string,
+  options?: { now?: Date; language?: string },
+): Promise<AIRecommendation> => {
+  const effectiveNow = options?.now ?? new Date();
+  const targetDate =
+    date && /^\d{4}-\d{2}-\d{2}/.test(date)
+      ? date.slice(0, 10)
+      : formatLocalDateKey(effectiveNow);
 
-export const fetchAiRecommendation = async (date: string) => {
-  const [meals, summary] = await Promise.all([
-    fetchMeals({ startDate: date, endDate: date }),
-    fetchSummary(date, date),
+  const {
+    useNutritionSystemStore,
+    readAppUsageSignalsFromStorage,
+  } =
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require("@/src/store/nutritionSystemStore") as typeof import("@/src/store/nutritionSystemStore");
+
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const i18nModule = require("@/src/i18n") as typeof import("@/src/i18n");
+  const i18n = i18nModule.default;
+
+  const storeState = useNutritionSystemStore.getState();
+  const [meals, water] = await Promise.all([
+    fetchMeals({ startDate: targetDate, endDate: targetDate }),
+    fetchWater(targetDate),
   ]);
-  const totals = summary[0] ?? {
-    fat: 0,
-    protein: 0,
-    carbohydrate: 0,
-  };
-  const calorieTotal = totalCaloriesOfMeals(meals);
 
-  return {
-    comments: calorieTotal
-      ? `You logged about ${Math.round(calorieTotal)} calories today.`
-      : "Start by logging a meal to see your daily nutrition summary.",
-    "healthiness-point": Math.min(
-      10,
-      Math.round((totals.protein + totals.carbohydrate + totals.fat) / 20),
-    ),
-    suggestions:
-      totals.protein < 20
-        ? "Consider including a protein-rich food in your next meal."
-        : "Keep building balanced meals and drinking water throughout the day.",
-  };
+  const appSignals = readAppUsageSignalsFromStorage();
+  const micronutrientAnalysis = analyzeMicronutrients({
+    state: storeState.state,
+    isoDate: targetDate,
+    appSignals: {
+      ...appSignals,
+      todayWaterMl: water.daily_total,
+    },
+  });
+
+  const foodHistory = getEffectiveFoodLogHistory(
+    readMeals() as unknown as Parameters<typeof getEffectiveFoodLogHistory>[0],
+  );
+
+  const language = options?.language ?? i18n.language ?? "en";
+  const structured = generateStructuredAIRecommendation(
+    {
+      date: targetDate,
+      now: effectiveNow,
+      meals,
+      waterMl: water.daily_total,
+      waterEntriesCount: water.daily_intakes.length,
+      foodHistory,
+      nutritionState: storeState.state,
+      nutritionPlan: storeState.plan,
+      micronutrientAnalysis,
+      dailyLogs: appSignals.dailyLogs,
+    },
+    language,
+  );
+
+  const fixedT = i18n.getFixedT ? i18n.getFixedT(language) : i18n.t.bind(i18n);
+
+  return localizeAIRecommendation(
+    structured,
+    (key, params) => String(params ? fixedT(key, params) : fixedT(key)),
+    language,
+  );
 };
 
 /* ---------- البحث عن الطعام بالصورة (تفكيك foods) ---------- */

@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 import { syncAddonTranslations } from "../i18n/addonTranslations";
 import { buildStandaloneWidgetIndexEntry } from "./addonManager.index";
+import type { AddonDataSources } from "./addonRuntime";
 import {
   getFallbackAddonCatalog,
   getFallbackAddonDefinition,
@@ -84,7 +85,7 @@ export interface AddonDefinition {
   allowMultipleInstances?: boolean;
   renderKind?: AddonRenderKind;
   sizing?: Record<string, unknown>;
-  dataSources?: string[];
+  dataSources?: AddonDataSources;
   actions?: AddonAction[];
   capabilities?: string[];
   integration?: Record<string, unknown>;
@@ -94,10 +95,15 @@ export interface AddonDefinition {
 export type AddonRenderKind =
   "action_button" | "static_widget" | "dynamic_widget" | "interactive_screen";
 
+export type AddonActionType =
+  "open_store" | "navigate" | "refresh" | "open_url";
+
 export interface AddonAction {
-  type: "open_store" | "navigate";
+  type: AddonActionType;
   screen?: string;
+  url?: string;
   label?: string;
+  labelKey?: string;
 }
 
 export interface AddonSizing {
@@ -160,7 +166,7 @@ export interface InstalledStandaloneWidget {
   allowMultipleInstances?: boolean;
   renderKind?: AddonRenderKind;
   sizing?: Record<string, unknown>;
-  dataSources?: string[];
+  dataSources?: AddonDataSources;
   actions?: AddonAction[];
   deliveryTarget?: AddonDeliveryTarget;
   capabilities?: string[];
@@ -683,15 +689,42 @@ export const loadLiveAddonCatalog = (): Promise<LoadedAddonCatalog> =>
 
 export { getFallbackAddonCatalog, getFallbackAddonDefinition };
 
-export const checkAddonNetworkAvailability = async (): Promise<boolean> => {
+export const checkAddonNetworkAvailability = async (
+  targetUrl?: string,
+): Promise<boolean> => {
+  const probeUrl =
+    typeof targetUrl === "string" && targetUrl.startsWith("https://")
+      ? targetUrl
+      : ADDON_CATALOG_URL;
   try {
     const response = await fetchWithTimeout(
-      ADDON_CATALOG_URL,
+      probeUrl,
       { method: "HEAD" },
       5000,
     );
-    return response.ok;
+    if (response.ok) return true;
+    if (probeUrl !== ADDON_CATALOG_URL) {
+      const getResponse = await fetchWithTimeout(
+        probeUrl,
+        { method: "GET" },
+        5000,
+      );
+      return getResponse.ok;
+    }
+    return false;
   } catch {
+    if (probeUrl !== ADDON_CATALOG_URL) {
+      try {
+        const getResponse = await fetchWithTimeout(
+          probeUrl,
+          { method: "GET" },
+          5000,
+        );
+        return getResponse.ok;
+      } catch {
+        return false;
+      }
+    }
     return false;
   }
 };
@@ -1358,8 +1391,7 @@ const readFastInstalledAddons = async (): Promise<
       if (
         !isValidAddonId(id) ||
         !isRecord(status) ||
-        status.installed !== true ||
-        status.localUri !== `${ADDONS_DIR}${id}.json` ||
+        !isValidInstalledAddonStatus(id, status) ||
         !isRecord(status.addon)
       ) {
         return undefined;

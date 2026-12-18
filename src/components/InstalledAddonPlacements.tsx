@@ -155,6 +155,13 @@ const InstalledAddonPlacements = ({
         <DynamicAddonRenderer
           key={widget.instanceId ?? widget.id}
           widget={widget}
+          size={
+            widget.size === "compact" ||
+            widget.size === "half" ||
+            widget.size === "full"
+              ? widget.size
+              : undefined
+          }
           screenId={screenId}
           instanceId={widget.instanceId}
           onHide={() => void hideWidget(widget.id, widget.instanceId)}

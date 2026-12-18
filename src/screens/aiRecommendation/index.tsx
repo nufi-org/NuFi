@@ -1,41 +1,40 @@
-import useMeals from "@/src/query/hooks/useMeals";
-import LottieView from "lottie-react-native";
-import { useEffect } from "react";
-import { Text, useWindowDimensions, View } from "react-native";
 import BlobAnim from "@/src/assets/animations/blob.json";
+import AiRecommendationView from "@/src/components/AIRecommendation";
+import useMeals from "@/src/query/hooks/useMeals";
+import { formatLocalDateKey } from "@/src/utils/nutritionSystem";
+import { useProportionalScale } from "@/src/utils/scaling";
+import { useLocalSearchParams } from "expo-router";
+import LottieView from "lottie-react-native";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import Animated, {
   Easing,
-  interpolate,
   SlideInDown,
   useAnimatedStyle,
   useSharedValue,
-  withDelay,
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import { useLocalSearchParams } from "expo-router";
-import AiRecommendationView from "@/src/components/AIRecommendation";
-import { useTranslation } from "react-i18next";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 const MAX_ROTATING_IMAGES = 5;
 
 const RotatingImage = ({
   initialDegree = 0,
   uri,
+  boxSize,
 }: {
   initialDegree?: number;
   uri?: string;
+  boxSize: number;
 }) => {
-  const { width } = useWindowDimensions();
-  const boxSize = width - 32;
-
   const degree = useSharedValue(initialDegree);
+  const thumbSize = Math.round(Math.max(40, Math.min(68, boxSize * 0.28)));
 
-  const animatedStyle = useAnimatedStyle(() => {
-    return {
-      transform: [{ rotate: `${degree.value}deg` }],
-    };
-  });
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${degree.value}deg` }],
+  }));
 
   useEffect(() => {
     degree.value = withRepeat(
@@ -63,15 +62,15 @@ const RotatingImage = ({
     >
       {uri ? (
         <Animated.Image
-          entering={SlideInDown.delay(initialDegree * 4)}
+          entering={SlideInDown.delay(initialDegree * 2)}
           source={{ uri }}
           style={{
-            width: 80,
-            height: 80,
+            width: thumbSize,
+            height: thumbSize,
             borderWidth: 1,
-            borderColor: "black",
-            borderRadius: 40,
-            marginTop: boxSize - 120,
+            borderColor: "#10B981",
+            borderRadius: thumbSize / 2,
+            marginTop: boxSize - thumbSize * 1.35,
             backgroundColor: "white",
           }}
         />
@@ -80,133 +79,123 @@ const RotatingImage = ({
   );
 };
 
-const AiRecommendation = () => {
-  const { width } = useWindowDimensions();
-  const boxSize = width - 32;
-  const scaleSV = useSharedValue(1);
-  const scaleUpSV = useSharedValue(0.7);
-
+const AiRecommendationScreen = () => {
   const { t } = useTranslation();
+  const { responsiveSize } = useProportionalScale();
+  const [showReport, setShowReport] = useState(false);
 
-  const params = useLocalSearchParams<{ startDate: string; endDate: string }>();
+  const params = useLocalSearchParams<{ startDate?: string; endDate?: string }>();
+  const todayIso = formatLocalDateKey(new Date());
+  const effectiveDate =
+    params.startDate && /^\d{4}-\d{2}-\d{2}/.test(params.startDate)
+      ? params.startDate.slice(0, 10)
+      : todayIso;
+  const effectiveEndDate =
+    params.endDate && /^\d{4}-\d{2}-\d{2}/.test(params.endDate)
+      ? params.endDate.slice(0, 10)
+      : effectiveDate;
 
   const { meals } = useMeals({
-    startDate: params.startDate!,
-    endDate: params.endDate!,
+    startDate: effectiveDate,
+    endDate: effectiveEndDate,
   });
 
-  const arr = Object.entries(meals).flatMap(([mealType, items]) =>
+  const loggedFoods = Object.entries(meals).flatMap(([mealType, items]) =>
     items.map((item) => ({ ...item, mealType })),
   );
 
-  const scaleDownAnimatedStyle = useAnimatedStyle(() => {
-    return {
-      transform: [{ scale: scaleSV.value }],
-    };
-  });
-
-  const textFadeInAnimatedStyle = useAnimatedStyle(() => {
-    return {
-      opacity: interpolate(scaleSV.value, [0, 1], [0, 1]),
-    };
-  });
-
-  const scaleUpAnimatedStyle = useAnimatedStyle(() => {
-    return {
-      transform: [{ scale: scaleUpSV.value }],
-      opacity: interpolate(scaleUpSV.value, [0.7, 1], [0, 1]),
-    };
-  });
-
   useEffect(() => {
-    // Reanimated shared values are intentionally mutated in an effect.
-    // eslint-disable-next-line react-hooks/immutability
-    scaleSV.value = withDelay(
-      4000,
-      withTiming(0, { duration: 300, easing: Easing.out(Easing.ease) }),
-    );
+    const timer = setTimeout(() => {
+      setShowReport(true);
+    }, 950);
+    return () => clearTimeout(timer);
+  }, []);
 
-    // Reanimated shared values are intentionally mutated in an effect.
-    // eslint-disable-next-line react-hooks/immutability
-    scaleUpSV.value = withDelay(
-      5000,
-      withTiming(1, { duration: 300, easing: Easing.out(Easing.ease) }),
+  const introBoxSize = Math.round(
+    responsiveSize(220, { min: 150, max: 240 }),
+  );
+
+  if (showReport) {
+    return (
+      <SafeAreaView
+        edges={["bottom"]}
+        className="flex-1 bg-gray-50 dark:bg-zinc-950"
+      >
+        <ScrollView
+          testID="ai-recommendation-scroll"
+          showsVerticalScrollIndicator={false}
+          contentContainerClassName="w-full max-w-3xl self-center p-4 pb-24"
+        >
+          <AiRecommendationView date={effectiveDate} />
+        </ScrollView>
+      </SafeAreaView>
     );
-  }, [scaleSV, scaleUpSV]);
+  }
 
   return (
-    <View className="flex-1 justify-center p-4">
+    <SafeAreaView
+      edges={["bottom"]}
+      className="flex-1 items-center justify-center bg-gray-50 p-6 dark:bg-zinc-950"
+    >
       <View
         style={{
-          width: boxSize,
-          height: boxSize,
-          borderRadius: 18,
+          width: introBoxSize,
+          height: introBoxSize,
+          borderRadius: 24,
           overflow: "hidden",
         }}
+        className="items-center justify-center"
       >
-        <Animated.View
-          style={[
-            {
-              width: boxSize,
-              height: boxSize,
-            },
-            scaleDownAnimatedStyle,
-          ]}
-        >
-          <LottieView
-            source={BlobAnim}
-            autoPlay
-            loop
-            speed={3}
-            style={{
-              position: "absolute",
-              width: boxSize,
-              height: boxSize,
-            }}
-            webStyle={{
-              position: "absolute",
-              width: boxSize,
-              height: boxSize,
-            }}
+        <LottieView
+          source={BlobAnim}
+          autoPlay
+          loop
+          speed={2.5}
+          style={{
+            position: "absolute",
+            width: introBoxSize,
+            height: introBoxSize,
+          }}
+          webStyle={{
+            position: "absolute",
+            width: introBoxSize,
+            height: introBoxSize,
+          }}
+        />
+        {loggedFoods.slice(0, MAX_ROTATING_IMAGES).map((item, index) => (
+          <RotatingImage
+            key={`${item.id}-${item.mealType}-${index}`}
+            initialDegree={index * (360 / MAX_ROTATING_IMAGES)}
+            uri={item.lowResImage}
+            boxSize={introBoxSize}
           />
-          {arr.slice(0, MAX_ROTATING_IMAGES).map((item, index) => (
-            <RotatingImage
-              key={item.id + item.mealType + String(index)}
-              initialDegree={index * (360 / MAX_ROTATING_IMAGES)}
-              uri={item.lowResImage}
-            />
-          ))}
-        </Animated.View>
+        ))}
       </View>
 
-      <Animated.View className="mt-4" style={textFadeInAnimatedStyle}>
-        <Text className="text-center text-xl font-semibold text-black dark:text-white">
+      <View className="mt-5 max-w-md items-center gap-1.5">
+        <Text className="text-center text-xl font-extrabold text-gray-950 dark:text-white">
           {t("aiRecommendation.title")}
         </Text>
         <Text className="text-center text-sm text-gray-600 dark:text-gray-400">
           {t("aiRecommendation.description")}
         </Text>
-        <Text className="text-center text-sm text-gray-600 dark:text-gray-400">
-          {t("aiRecommendation.description")}
+        <Text className="text-center text-xs font-medium text-emerald-700 dark:text-emerald-400">
+          {t("aiRecommendation.description2")}
         </Text>
-      </Animated.View>
+      </View>
 
-      <Animated.View
-        style={[
-          {
-            width: "100%",
-            height: "100%",
-            position: "absolute",
-            zIndex: 10,
-            start: 16,
-          },
-          scaleUpAnimatedStyle,
-        ]}
+      <Pressable
+        testID="ai-recommendation-skip-intro"
+        accessibilityRole="button"
+        onPress={() => setShowReport(true)}
+        className="mt-6 rounded-xl border border-gray-300 bg-white px-4 py-2 active:opacity-80 dark:border-zinc-700 dark:bg-zinc-900"
       >
-        <AiRecommendationView date={params.startDate!} />
-      </Animated.View>
-    </View>
+        <Text className="text-xs font-bold text-gray-800 dark:text-gray-200">
+          {t("aiRecommendation.skipIntro")}
+        </Text>
+      </Pressable>
+    </SafeAreaView>
   );
 };
 
-export default AiRecommendation;
+export default AiRecommendationScreen;

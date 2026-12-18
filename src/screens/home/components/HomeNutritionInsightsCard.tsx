@@ -7,7 +7,11 @@ import {
   readAppUsageSignalsFromStorage,
   useNutritionSystemStore,
 } from "@/src/store/nutritionSystemStore";
-import { evaluateNutritionCapabilities } from "@/src/utils/nutritionSystem";
+import {
+  evaluateNutritionCapabilities,
+  formatLocalDateKey,
+} from "@/src/utils/nutritionSystem";
+import useAIRecommendation from "@/src/query/hooks/useAIRecommendation";
 
 interface HomeNutritionInsightsCardProps {
   startDate?: string;
@@ -24,6 +28,9 @@ const HomeNutritionInsightsCard = memo(function HomeNutritionInsightsCard({
   const usageSignalsRevision = useNutritionSystemStore(
     (s) => s.usageSignalsRevision,
   );
+
+  const effectiveDate = startDate ?? formatLocalDateKey(new Date());
+  const { recommendation } = useAIRecommendation({ date: effectiveDate });
 
   const appSignals = useMemo(
     () => readAppUsageSignalsFromStorage(),
@@ -53,8 +60,78 @@ const HomeNutritionInsightsCard = memo(function HomeNutritionInsightsCard({
     total: evaluation.totalCount,
   });
 
+  const aiScore = recommendation?.scoreBreakdown.overall;
+  const aiSignalsCount = recommendation?.inputsActiveCount ?? 0;
+
   return (
     <View className="mt-2.5 gap-2">
+      <Pressable
+        testID="home-ai-recommendation-entry"
+        accessibilityRole="button"
+        accessibilityLabel={t("aiRecommendation.title")}
+        onPress={() =>
+          router.push({
+            pathname: "/(auth)/(tabs)/(home)/aiRecommendation",
+            params: { startDate: effectiveDate, endDate: effectiveDate },
+          })
+        }
+        className="flex-row items-center justify-between gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2.5 active:opacity-85 dark:border-emerald-900/50 dark:bg-emerald-950/40"
+      >
+        <View className="flex-1 flex-row items-center gap-2.5">
+          <View className="h-8 w-8 items-center justify-center rounded-xl bg-emerald-600/15 dark:bg-emerald-400/15">
+            <Ionicons name="sparkles-outline" size={18} color="#059669" />
+          </View>
+          <View className="flex-1 gap-0.5">
+            <View className="flex-row items-center gap-1.5">
+              <Text className="text-xs font-extrabold text-emerald-950 dark:text-emerald-100">
+                {t("aiRecommendation.title")}
+              </Text>
+              {typeof aiScore === "number" ? (
+                <View className="rounded-md bg-emerald-600 px-1.5 py-0.5 dark:bg-emerald-500">
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className="text-[10px] font-black text-white"
+                  >
+                    {t("aiRecommendation.homeCard.scoreLabel", {
+                      score: aiScore,
+                    })}
+                  </Text>
+                </View>
+              ) : recommendation ? (
+                <View className="rounded-md bg-gray-200/90 px-1.5 py-0.5 dark:bg-zinc-700">
+                  <Text className="text-[10px] font-bold text-gray-700 dark:text-gray-200">
+                    {t("aiRecommendation.homeCard.notRated")}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            <Text
+              numberOfLines={1}
+              className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300"
+            >
+              {typeof aiScore === "number"
+                ? (recommendation?.suggestions ??
+                  t("aiRecommendation.homeCard.emptyHint"))
+                : t("aiRecommendation.homeCard.emptyHint")}
+            </Text>
+            {aiSignalsCount > 0 ? (
+              <Text className="text-[10px] font-semibold text-emerald-700/85 dark:text-emerald-400">
+                {t("aiRecommendation.homeCard.inputsActive", {
+                  count: aiSignalsCount,
+                })}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+
+        <View className="flex-row items-center gap-1 rounded-lg border border-emerald-200 bg-white/90 px-2 py-1 dark:border-emerald-800/60 dark:bg-zinc-900/80">
+          <Text className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+            {t("aiRecommendation.homeCard.openCta")}
+          </Text>
+          <Ionicons name={chevronName} size={13} color="#059669" />
+        </View>
+      </Pressable>
+
       <Pressable
         testID="home-micronutrients-entry"
         accessibilityRole="button"

@@ -1,4 +1,5 @@
 import ActivityOverview from "@/src/components/ActivityOverview";
+import AiRecommendationView from "@/src/components/AIRecommendation";
 import DailyTips from "@/src/components/DailyTips";
 import DatePickerSlider from "@/src/components/DatePickerSlider";
 import DynamicAddonRenderer from "@/src/components/DynamicAddonRenderer";
@@ -297,6 +298,15 @@ const Home = () => {
         >
           <VoiceMicButton inline />
         </View>
+      );
+    }
+    if (component === "home.aiRecommendation") {
+      return (
+        <AiRecommendationView
+          date={selectedDateRange.startDate}
+          compact
+          size={item.size}
+        />
       );
     }
     const addon = descriptor?.installedWidget;

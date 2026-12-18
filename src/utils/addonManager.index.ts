@@ -5,6 +5,7 @@ import type {
   InstalledStandaloneWidget,
 } from "./addonManager";
 import { normalizeStringArray } from "./arrayUtils";
+import { sanitizeDataSourceObject } from "./addonRuntime";
 
 type PreservedWidgetPlacement = Partial<
   Pick<InstalledStandaloneWidget, "position" | "size" | "screenPlacements">
@@ -52,9 +53,11 @@ const getAddonRenderFields = (
 const getAddonIntegrationFields = (
   addon: AddonDefinition,
 ): Partial<InstalledStandaloneWidget> => ({
-  ...(addon.dataSources !== undefined
+  ...(Array.isArray(addon.dataSources)
     ? { dataSources: normalizeStringArray(addon.dataSources) }
-    : {}),
+    : isRecord(addon.dataSources)
+      ? { dataSources: sanitizeDataSourceObject(addon.dataSources) }
+      : {}),
   ...(Array.isArray(addon.actions)
     ? { actions: addon.actions as AddonAction[] }
     : {}),

@@ -25,6 +25,7 @@ const useAddWater = () => {
     onSuccess: (result) => {
       _queryClient.setQueryData(["water", formatLocalDateKey(new Date())], result);
       _queryClient.invalidateQueries({ queryKey: ["water"] });
+      _queryClient.invalidateQueries({ queryKey: ["aiRecommendation"] });
       useNutritionSystemStore.getState().syncUsageSignals();
     },
   });

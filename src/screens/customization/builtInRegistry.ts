@@ -4,6 +4,7 @@ import {
   type AddonRenderKind,
   type InstalledStandaloneWidget,
 } from "@/src/utils/addonManager";
+import { resolveAddonRenderKind } from "@/src/utils/addonRuntime";
 import { normalizeStringArray } from "@/src/utils/arrayUtils";
 import type {
   CustomizationScreenId,
@@ -728,16 +729,6 @@ const toAddonWidget = (
   const placedScreens = Object.keys(addon.screenPlacements ?? {}).map(
     normalizeCustomizationScreen,
   );
-  const renderKinds: Record<string, AddonRenderKind> = {
-    button: "action_button",
-    screen: "interactive_screen",
-    dynamic_card: "dynamic_widget",
-    widget: "dynamic_widget",
-    builtin_component: "static_widget",
-  };
-
-
-
   return {
     id: addon.id,
     titleKey: addon.id,
@@ -749,7 +740,7 @@ const toAddonWidget = (
     capabilityPrefix: addon.capabilityPrefix ?? addon.id,
     source: "addon",
     deliveryTarget: "standalone_widget",
-    renderKind: addon.renderKind ?? renderKinds[addon.type] ?? "static_widget",
+    renderKind: resolveAddonRenderKind(addon),
     sizing: {
       defaultSize: resolvedDefault,
       supportedSizes: safeSupportedSizes,

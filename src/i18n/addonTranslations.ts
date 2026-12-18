@@ -141,6 +141,10 @@ export const syncAddonTranslations = (
         false,
         true,
       );
+      const resourceStore = i18next.store as {
+        emit?: (event: string, ...args: unknown[]) => void;
+      };
+      resourceStore?.emit?.("added", language, "addons");
     } catch (error) {
       console.warn(
         `Could not inject addon translations for language ${language}:`,
@@ -168,5 +172,16 @@ export const useAddonTranslator = (addonId: string) => {
       }),
     );
 
-  return { t: translate, i18n: activeI18n, ready };
+  const getRaw = (key: string): unknown => {
+    const fullKey = `${keyPrefix}.${key}`;
+    if (!activeI18n.exists(fullKey, { ns: "addons" })) {
+      return undefined;
+    }
+    return activeI18n.t(fullKey, {
+      ns: "addons",
+      returnObjects: true,
+    });
+  };
+
+  return { t: translate, getRaw, i18n: activeI18n, ready };
 };

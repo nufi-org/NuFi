@@ -2,8 +2,22 @@ import { Ionicons } from "@expo/vector-icons";
 import { CommonActions, NavigationContext } from "@react-navigation/native";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import {
+  Alert,
+  Linking,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import { useTranslation } from "react-i18next";
+import { getAddonTranslationKey } from "@/src/i18n/addonTranslations";
+import {
+  isSafeExternalUrl,
+  resolveAddonActionLabel,
+  resolveAddonActionRoute,
+} from "@/src/utils/addonRuntime";
 import GridLayout from "@/src/components/GridLayout";
 import {
   ItemActionsCollapseButton,
@@ -319,6 +333,21 @@ const CustomizableScreenLayout = ({
     [screenId, t],
   );
 
+  const resolveWidgetTitle = useCallback(
+    (widget: CustomizableWidget) => {
+      if (widget.source === "addon") {
+        const addonKey = `${getAddonTranslationKey(widget.id)}.title`;
+        const translated = i18n.t(addonKey, {
+          ns: "addons",
+          defaultValue: "",
+        });
+        if (translated && translated !== addonKey) return translated;
+      }
+      return t(widget.titleKey, { defaultValue: widget.id });
+    },
+    [i18n, t],
+  );
+
   const invokeRegistryAction = useCallback(
     (widget: CustomizableWidget, actionIndex: number) => {
       const action = widget.actions?.[actionIndex];
@@ -327,15 +356,16 @@ const CustomizableScreenLayout = ({
         router.push("/addonsStore");
         return;
       }
-      const routes: Record<string, string> = {
-        home: "/(auth)/(tabs)/(home)",
-        foods: "/(auth)/(tabs)/(foods)",
-        transformation: "/(auth)/(tabs)/(transformation)",
-        achievements: "/(auth)/(tabs)/(achievements)",
-        profile: "/(auth)/(tabs)/(profile)",
-      };
-      const route = action.screen ? routes[action.screen] : undefined;
-      if (route) router.push(route as Href);
+      if (action.type === "open_url") {
+        if (isSafeExternalUrl(action.url)) {
+          void Linking.openURL(action.url);
+        }
+        return;
+      }
+      if (action.type === "navigate") {
+        const route = resolveAddonActionRoute(action.screen);
+        if (route) router.push(route as Href);
+      }
     },
     [],
   );
@@ -376,9 +406,7 @@ const CustomizableScreenLayout = ({
           >
             {t("customization.itemActionsTitle", {
               item: selectedWidget
-                ? t(selectedWidget.titleKey, {
-                    defaultValue: selectedWidget.id,
-                  })
+                ? resolveWidgetTitle(selectedWidget)
                 : selectedItem.widgetId,
             })}
           </Text>
@@ -533,10 +561,31 @@ const CustomizableScreenLayout = ({
               className={`${actionButtonClass} border-emerald-600/40 bg-emerald-50 dark:bg-emerald-950/50`}
             >
               <Text className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">
-                {action.label ??
-                  (action.type === "open_store"
-                    ? t("addonsStore.title")
-                    : (action.screen ?? t("customization.openScreen")))}
+                {resolveAddonActionLabel(
+                  action,
+                  (key, options) => {
+                    if (!selectedWidget) return "";
+                    const addonKey = `${getAddonTranslationKey(selectedWidget.id)}.${key}`;
+                    const translated = i18n.t(addonKey, {
+                      ...options,
+                      ns: "addons",
+                      defaultValue: "",
+                    });
+                    return translated && translated !== addonKey
+                      ? translated
+                      : "";
+                  },
+                  (key, options) =>
+                    String(
+                      t(key, {
+                        ...options,
+                        defaultValue:
+                          typeof options?.defaultValue === "string"
+                            ? options.defaultValue
+                            : key,
+                      }),
+                    ),
+                )}
               </Text>
             </Pressable>
           ))}
@@ -545,8 +594,10 @@ const CustomizableScreenLayout = ({
     );
   }, [
     activeEditMode,
+    i18n,
     isRTL,
     invokeRegistryAction,
+    resolveWidgetTitle,
     screenId,
     selectedItem,
     selectedWidget,
@@ -681,7 +732,7 @@ const CustomizableScreenLayout = ({
                       className="mb-2 flex-row items-center justify-between rounded-xl border border-gray-200 p-3 dark:border-zinc-700"
                     >
                       <Text className="flex-1 text-sm font-medium text-zinc-900 dark:text-white">
-                        {t(widget.titleKey, { defaultValue: widget.id })}
+                        {resolveWidgetTitle(widget)}
                       </Text>
                       <Text className="ml-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                         {t("customization.add")}
