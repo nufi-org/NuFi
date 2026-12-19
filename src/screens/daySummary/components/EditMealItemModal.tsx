@@ -1,7 +1,12 @@
 import useDebounce from "@/src/hooks/useDebounce";
 import { Datum, useFoodSearch } from "@/src/query/hooks/useFoodSearch";
 import { Food, MealTime } from "@/src/screens/home/types";
+import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import { resolveLocalizedMealFood } from "@/src/utils/localizeMealFood";
+import {
+  resolveConfiguredMainMealSlots,
+  resolveMealSlotLabel,
+} from "@/src/utils/nutritionSystem";
 import { useProportionalScale } from "@/src/utils/scaling";
 import { FoodToInsert } from "@/src/utils/services";
 import { localizeFoodDisplayName } from "@/src/utils/usdaDatabase";
@@ -42,12 +47,6 @@ type EditMealItemModalProps = {
 };
 
 const QUICK_QUANTITIES = [0.5, 1, 1.5, 2] as const;
-const MEAL_TYPE_OPTIONS: MealTime[] = [
-  MealTime.Breakfast,
-  MealTime.Lunch,
-  MealTime.Dinner,
-  MealTime.Supplements,
-];
 
 const formatMultiplierText = (value: number): string => {
   const rounded = Math.round(value * 100) / 100;
@@ -78,6 +77,72 @@ const EditMealItemModalContent = ({
   const isDark = colorScheme === "dark";
   const isRTL = i18n.dir() === "rtl";
   const { responsiveSize } = useProportionalScale();
+  const profile = useNutritionSystemStore((s) => s.state.profile);
+
+  const orderedMainSlots = useMemo(
+    () =>
+      resolveConfiguredMainMealSlots(
+        profile.mealsPerDay,
+        profile.mainMealOrder,
+      ),
+    [profile.mainMealOrder, profile.mealsPerDay],
+  );
+
+  const mealTypeOptions = useMemo<MealTime[]>(() => {
+    const options: MealTime[] = [...orderedMainSlots];
+    const pushUnique = (slot: MealTime) => {
+      if (!options.includes(slot)) {
+        options.push(slot);
+      }
+    };
+
+    if (!options.includes(item.mealTime) && (
+      item.mealTime === MealTime.Breakfast ||
+      item.mealTime === MealTime.Lunch ||
+      item.mealTime === MealTime.Dinner ||
+      item.mealTime === MealTime.Meal4 ||
+      item.mealTime === MealTime.Meal5 ||
+      item.mealTime === MealTime.Meal6
+    )) {
+      pushUnique(item.mealTime);
+    }
+
+    pushUnique(MealTime.Snack);
+
+    if (profile.doesExercise && profile.showWorkoutMeals) {
+      pushUnique(MealTime.PreWorkout);
+      pushUnique(MealTime.PostWorkout);
+    } else if (
+      item.mealTime === MealTime.PreWorkout ||
+      item.mealTime === MealTime.PostWorkout
+    ) {
+      pushUnique(item.mealTime);
+    }
+
+    if (profile.showDrinkShortcut || item.mealTime === MealTime.Drink) {
+      pushUnique(MealTime.Drink);
+    }
+
+    if (item.mealTime === MealTime.QuickMeal) {
+      pushUnique(MealTime.QuickMeal);
+    }
+
+    if (
+      profile.takesSupplements ||
+      item.mealTime === MealTime.Supplements
+    ) {
+      pushUnique(MealTime.Supplements);
+    }
+
+    return options;
+  }, [
+    item.mealTime,
+    orderedMainSlots,
+    profile.doesExercise,
+    profile.showDrinkShortcut,
+    profile.showWorkoutMeals,
+    profile.takesSupplements,
+  ]);
 
   const initialQty =
     typeof item.multiplier === "number" &&
@@ -549,7 +614,7 @@ const EditMealItemModalContent = ({
                   {t("daySummary.mealTypeLabel")}
                 </Text>
                 <View className="flex-row flex-wrap gap-2">
-                  {MEAL_TYPE_OPTIONS.map((mt) => {
+                  {mealTypeOptions.map((mt) => {
                     const selected = draftMealTime === mt;
                     return (
                       <Pressable
@@ -572,7 +637,12 @@ const EditMealItemModalContent = ({
                               : "text-gray-700 dark:text-gray-300"
                           }`}
                         >
-                          {t(`Meals.${mt.toUpperCase()}`)}
+                          {resolveMealSlotLabel({
+                            mealTime: mt,
+                            orderedMainSlots,
+                            t,
+                            variant: "full",
+                          })}
                         </Text>
                       </Pressable>
                     );

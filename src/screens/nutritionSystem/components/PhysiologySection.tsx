@@ -12,6 +12,7 @@ import type {
   SunExposureLevel,
 } from "@/src/types/nutritionSystem";
 import BodyFatSection from "./BodyFatSection";
+import MealPreferencesSection from "./MealPreferencesSection";
 import {
   CollapsibleCard,
   MultiSelectChips,
@@ -61,7 +62,6 @@ const PhysiologySection = () => {
       weightKg: s.state.profile.weightKg,
       goal: s.state.profile.goal,
       goalPace: s.state.profile.goalPace,
-      mealsPerDay: s.state.profile.mealsPerDay,
       highMuscleMassAthlete: s.state.profile.highMuscleMassAthlete,
       physiologicalStatus: s.state.profile.physiologicalStatus,
       healthConditions: s.state.profile.healthConditions,
@@ -333,19 +333,6 @@ const PhysiologySection = () => {
           />
         ) : null}
 
-        <NumericField
-          label={t("nutritionSystem.body.mealsPerDay")}
-          value={profile.mealsPerDay}
-          decimal={false}
-          min={3}
-          max={6}
-          onChangeNumber={(v) =>
-            updateProfile({
-              mealsPerDay: v ? Math.min(6, Math.max(3, v)) : 4,
-            })
-          }
-        />
-
         <SwitchRow
           label={t("nutritionSystem.body.highMuscleMass")}
           value={profile.highMuscleMassAthlete}
@@ -354,6 +341,8 @@ const PhysiologySection = () => {
           }
         />
       </SectionCard>
+
+      <MealPreferencesSection />
 
       <CollapsibleCard
         title={t("nutritionSystem.body.physiologyTitle")}

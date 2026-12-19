@@ -179,8 +179,8 @@ const MicronutrientAnalysisCard = memo(function MicronutrientAnalysisCard({
 
   const isUsingWeeklyEvaluated =
     item.cadence === "weekly_averaged" &&
-    (item.loggedDaysCount >= 2 ||
-      (item.todayIntake === null && item.weeklyAverageIntake !== null));
+    item.todayIntake !== null &&
+    item.loggedDaysCount >= 2;
 
   const isCritical =
     item.status === "critical_low" || item.status === "critical_high";
@@ -282,12 +282,14 @@ const MicronutrientAnalysisCard = memo(function MicronutrientAnalysisCard({
               </Text>
             )}
 
-            <View className="flex-row items-center gap-1">
-              <Ionicons name={trend.icon} size={12} color={trend.color} />
-              <Text className="text-[10px] font-semibold text-gray-500 dark:text-gray-400">
-                {t(trend.key)}
-              </Text>
-            </View>
+            {item.evaluatedIntake !== null ? (
+              <View className="flex-row items-center gap-1">
+                <Ionicons name={trend.icon} size={12} color={trend.color} />
+                <Text className="text-[10px] font-semibold text-gray-500 dark:text-gray-400">
+                  {t(trend.key)}
+                </Text>
+              </View>
+            ) : null}
           </View>
         </View>
 
@@ -320,16 +322,11 @@ const MicronutrientAnalysisCard = memo(function MicronutrientAnalysisCard({
                     weekly: item.weeklyAverageIntake,
                     unit: unitLabel,
                   })
-                : item.weeklyAverageIntake !== null
-                  ? t("nutritionSystem.micros.hub.weeklyOnlyRow", {
-                      weekly: item.weeklyAverageIntake,
-                      unit: unitLabel,
-                    })
-                  : t("nutritionSystem.micros.driLabel", {
-                      type: item.driType,
-                      val: item.baseDri,
-                      unit: unitLabel,
-                    })}
+                : t("nutritionSystem.micros.driLabel", {
+                    type: item.driType,
+                    val: item.baseDri,
+                    unit: unitLabel,
+                  })}
             </Text>
 
             <View className="flex-row items-center gap-1">

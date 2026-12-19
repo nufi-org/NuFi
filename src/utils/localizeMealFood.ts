@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import {
   findGenericSupplementById,
   findGenericSupplementByNutrientId,
@@ -29,10 +30,9 @@ export type LocalizableMealFood = {
   supplementMeta?: SupplementEntryMeta;
 };
 
-export type TranslateFn = (
-  key: string,
-  options?: Record<string, unknown>,
-) => string;
+export type TranslateFn =
+  | TFunction
+  | ((key: string, options?: Record<string, unknown>) => string);
 
 export interface LocalizedMealFoodResult {
   isSupplement: boolean;

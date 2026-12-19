@@ -22,11 +22,16 @@ import type {
   AppUsageSignals,
   DailyTrackedNutritionTotals,
 } from "./capabilities";
-import { parseIsoDateToDayOfWeek, formatLocalDateKey } from "./activeTargets";
+import {
+  formatLocalDateKey,
+  parseIsoDateToDayOfWeek,
+  resolveActiveDailyTargets,
+} from "./activeTargets";
 import {
   EXERTION_TIER_DEFAULTS,
   resolveEffectiveExertionTier,
 } from "./energyExpenditure";
+import { computeStandardTierSummary } from "./standardTier";
 import {
   computeMicronutrientsForLoad,
   MICRONUTRIENT_SCIENTIFIC_SPECS,
@@ -610,8 +615,66 @@ export interface AnalyzeMicronutrientsParams {
   state: NutritionSystemState;
   plan?: IntegratedNutritionPlan;
   isoDate?: string;
+  referenceTodayIso?: string;
   appSignals?: AppUsageSignals;
 }
+
+const resolveDailyTargetCalories = (
+  state: NutritionSystemState,
+  plan: IntegratedNutritionPlan | undefined,
+  isoDate: string,
+): number => {
+  if (plan) {
+    const active = resolveActiveDailyTargets(state, plan, isoDate);
+    if (Number.isFinite(active.targetCalories) && active.targetCalories > 0) {
+      return Math.round(active.targetCalories);
+    }
+  }
+  const std = computeStandardTierSummary(state.profile);
+  return Number.isFinite(std.targetCalories) && std.targetCalories > 0
+    ? Math.round(std.targetCalories)
+    : 0;
+};
+
+/**
+ * Minimum plausible full-day calorie intake threshold before warning a user that
+ * a past day's food log looks implausibly sparse (40% of target, clamped to 500–900 kcal).
+ */
+export const computeMinPlausibleDayCalories = (
+  dailyTargetKcal: number,
+): number => {
+  if (!Number.isFinite(dailyTargetKcal) || dailyTargetKcal <= 0) {
+    return 700;
+  }
+  return Math.max(500, Math.min(900, Math.round(dailyTargetKcal * 0.4)));
+};
+
+/**
+ * Returns true strictly for past days (date < referenceTodayIso) where regular food
+ * was logged (foodMealsCount > 0) but total calories are implausibly low for an entire day.
+ * Completely unlogged, water-only, and supplement-only days return false.
+ */
+export const isDayUnderlogged = (params: {
+  date: string;
+  referenceTodayIso?: string;
+  dayLog?: DailyTrackedNutritionTotals;
+  dailyTargetKcal: number;
+}): boolean => {
+  const todayIso =
+    params.referenceTodayIso &&
+    /^\d{4}-\d{2}-\d{2}$/.test(params.referenceTodayIso)
+      ? params.referenceTodayIso
+      : formatLocalDateKey(new Date());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(params.date) || params.date >= todayIso) {
+    return false;
+  }
+  const dayLog = params.dayLog;
+  if (!dayLog) return false;
+  const foodMealsCount = dayLog.foodMealsCount ?? dayLog.mealsCount;
+  if (foodMealsCount <= 0) return false;
+  const loggedCalories = safeNonNegative(dayLog.calories);
+  return loggedCalories < computeMinPlausibleDayCalories(params.dailyTargetKcal);
+};
 
 const didSupplementNutrientOnDay = (
   dayLog: DailyTrackedNutritionTotals | undefined,
@@ -642,13 +705,19 @@ const getFoodNutrientValue = (
 
 export const analyzeMicronutrients = ({
   state,
+  plan,
   isoDate,
+  referenceTodayIso,
   appSignals = {},
 }: AnalyzeMicronutrientsParams): MicronutrientsAnalysisResult => {
+  const effectiveTodayIso =
+    referenceTodayIso && /^\d{4}-\d{2}-\d{2}$/.test(referenceTodayIso)
+      ? referenceTodayIso
+      : formatLocalDateKey(new Date());
   const selectedDate =
     isoDate && /^\d{4}-\d{2}-\d{2}$/.test(isoDate)
       ? isoDate
-      : formatLocalDateKey(new Date());
+      : effectiveTodayIso;
 
   const dayContext = resolveMicronutrientDayContext(state, selectedDate);
   const veganOverride =
@@ -861,39 +930,40 @@ export const analyzeMicronutrients = ({
       }
     }
 
-    // Cadence rule: weekly_averaged uses rolling mean when >=2 relevant days exist
+    // Cadence rule: weekly_averaged uses rolling mean when >=2 relevant days exist.
+    // Unlogged-day rule: if the selected day has NO logged data for this nutrient
+    // (todayIntake === null), never fall back to prior days' weekly average or emit
+    // an evaluation/status/delta. Unlogged days stay excluded from weeklyAverageIntake.
+    const hasSelectedDayNutrientData = todayIntake !== null;
     const useWeeklyPrimary =
-      cadence === "weekly_averaged" && nutrientLoggedDaysCount >= 2;
-    const evaluatedIntake = useWeeklyPrimary
-      ? weeklyAverageIntake
-      : todayIntake !== null
-        ? todayIntake
-        : cadence === "weekly_averaged"
-          ? weeklyAverageIntake
-          : null;
-    const evaluatedFoodIntake = useWeeklyPrimary
-      ? weeklyFoodAverageIntake
-      : todayIntake !== null
-        ? todayFoodIntake
-        : cadence === "weekly_averaged"
-          ? weeklyFoodAverageIntake
-          : null;
-    const evaluatedSupplementalIntake = useWeeklyPrimary
-      ? weeklySupplementalAverage
-      : todayIntake !== null
-        ? todaySupplementalIntake
-        : weeklySupplementalAverage;
+      hasSelectedDayNutrientData &&
+      cadence === "weekly_averaged" &&
+      nutrientLoggedDaysCount >= 2;
+    const evaluatedIntake = !hasSelectedDayNutrientData
+      ? null
+      : useWeeklyPrimary
+        ? weeklyAverageIntake
+        : todayIntake;
+    const evaluatedFoodIntake = !hasSelectedDayNutrientData
+      ? null
+      : useWeeklyPrimary
+        ? weeklyFoodAverageIntake
+        : todayFoodIntake;
+    const evaluatedSupplementalIntake = !hasSelectedDayNutrientData
+      ? 0
+      : useWeeklyPrimary
+        ? weeklySupplementalAverage
+        : todaySupplementalIntake;
     const evaluatedPreformedRetinol =
-      target.id === "vitamin_a"
+      target.id === "vitamin_a" && hasSelectedDayNutrientData
         ? useWeeklyPrimary
           ? weeklyAverageRetinol
-          : todayIntake !== null
-            ? todayRetinol
-            : weeklyAverageRetinol
+          : todayRetinol
         : null;
 
     // USDA FoodData Central frequently omits iodine laboratory assays from standard whole foods
     const isIodineSparse =
+      hasSelectedDayNutrientData &&
       target.id === "iodine" &&
       evaluatedIntake !== null &&
       evaluatedIntake === 0 &&
@@ -991,103 +1061,116 @@ export const analyzeMicronutrients = ({
   const b12Item = itemMap.get("vitamin_b12");
   const folateItem = itemMap.get("folate");
 
-  if (
-    ironItem &&
-    vitCItem &&
-    hasCoLoggedPair("iron", "vitamin_c") &&
-    (personalizedMicros.plantIronBioavailabilityActive ||
-      ironItem.status === "attention_low" ||
-      ironItem.status === "critical_low" ||
-      (ironItem.evaluatedSupplementalIntake ?? 0) > 0)
-  ) {
-    interactions.push({
-      id: "iron_vit_c_enhancer",
-      severity: "info",
-      titleKey: "nutritionSystem.micros.hub.interactions.ironVitCTitle",
-      bodyKey: "nutritionSystem.micros.hub.interactions.ironVitCBody",
-      nutrientIds: ["iron", "vitamin_c"],
-    });
-  }
+  // Only emit nutrient interaction alerts when the selected day actually has logged
+  // micronutrient/supplement data for the relevant nutrients.
+  if (todayHasMicroData) {
+    if (
+      ironItem &&
+      vitCItem &&
+      ironItem.evaluatedIntake !== null &&
+      vitCItem.evaluatedIntake !== null &&
+      hasCoLoggedPair("iron", "vitamin_c") &&
+      (personalizedMicros.plantIronBioavailabilityActive ||
+        ironItem.status === "attention_low" ||
+        ironItem.status === "critical_low" ||
+        (ironItem.evaluatedSupplementalIntake ?? 0) > 0)
+    ) {
+      interactions.push({
+        id: "iron_vit_c_enhancer",
+        severity: "info",
+        titleKey: "nutritionSystem.micros.hub.interactions.ironVitCTitle",
+        bodyKey: "nutritionSystem.micros.hub.interactions.ironVitCBody",
+        nutrientIds: ["iron", "vitamin_c"],
+      });
+    }
 
-  const calciumCoLoggedWithIron =
-    hasCoLoggedPair("iron", "calcium") &&
-    calciumItem !== undefined &&
-    ((calciumItem.evaluatedIntake ?? 0) >= 500 ||
-      calciumItem.evaluatedSupplementalIntake > 0);
+    const calciumCoLoggedWithIron =
+      hasCoLoggedPair("iron", "calcium") &&
+      calciumItem !== undefined &&
+      calciumItem.evaluatedIntake !== null &&
+      (calciumItem.evaluatedIntake >= 500 ||
+        calciumItem.evaluatedSupplementalIntake > 0);
 
-  if (
-    ironItem &&
-    (calciumCoLoggedWithIron || hasIronWithCaffeine) &&
-    (ironItem.status === "attention_low" ||
-      ironItem.status === "critical_low" ||
-      dayContext.menstrualPhaseActive ||
-      (ironItem.evaluatedSupplementalIntake ?? 0) > 0 ||
-      calciumCoLoggedWithIron)
-  ) {
-    interactions.push({
-      id: "iron_inhibitors_timing",
-      severity: "warning",
-      titleKey: "nutritionSystem.micros.hub.interactions.ironCalciumCaffeineTitle",
-      bodyKey: "nutritionSystem.micros.hub.interactions.ironCalciumCaffeineBody",
-      nutrientIds: ["iron", "calcium"],
-    });
-  }
+    if (
+      ironItem &&
+      ironItem.evaluatedIntake !== null &&
+      (calciumCoLoggedWithIron || hasIronWithCaffeine) &&
+      (ironItem.status === "attention_low" ||
+        ironItem.status === "critical_low" ||
+        dayContext.menstrualPhaseActive ||
+        (ironItem.evaluatedSupplementalIntake ?? 0) > 0 ||
+        calciumCoLoggedWithIron)
+    ) {
+      interactions.push({
+        id: "iron_inhibitors_timing",
+        severity: "warning",
+        titleKey: "nutritionSystem.micros.hub.interactions.ironCalciumCaffeineTitle",
+        bodyKey: "nutritionSystem.micros.hub.interactions.ironCalciumCaffeineBody",
+        nutrientIds: ["iron", "calcium"],
+      });
+    }
 
-  if (
-    zincItem &&
-    copperItem &&
-    hasCoLoggedPair("zinc", "copper") &&
-    (zincItem.evaluatedIntake ?? 0) >= 22 &&
-    (copperItem.evaluatedIntake === null ||
-      copperItem.evaluatedIntake < copperItem.personalizedTarget * 0.9)
-  ) {
-    interactions.push({
-      id: "zinc_copper_antagonism",
-      severity: "warning",
-      titleKey: "nutritionSystem.micros.hub.interactions.zincCopperTitle",
-      bodyKey: "nutritionSystem.micros.hub.interactions.zincCopperBody",
-      nutrientIds: ["zinc", "copper"],
-    });
-  }
+    if (
+      zincItem &&
+      copperItem &&
+      zincItem.evaluatedIntake !== null &&
+      hasCoLoggedPair("zinc", "copper") &&
+      zincItem.evaluatedIntake >= 22 &&
+      (copperItem.evaluatedIntake === null ||
+        copperItem.evaluatedIntake < copperItem.personalizedTarget * 0.9)
+    ) {
+      interactions.push({
+        id: "zinc_copper_antagonism",
+        severity: "warning",
+        titleKey: "nutritionSystem.micros.hub.interactions.zincCopperTitle",
+        bodyKey: "nutritionSystem.micros.hub.interactions.zincCopperBody",
+        nutrientIds: ["zinc", "copper"],
+      });
+    }
 
-  if (
-    vitDItem &&
-    calciumItem &&
-    hasCoLoggedPair("vitamin_d", "calcium") &&
-    (state.profile.sunExposure === "minimal" ||
-      vitDItem.status === "attention_low" ||
-      vitDItem.status === "critical_low" ||
-      calciumItem.status === "attention_low" ||
-      calciumItem.status === "critical_low")
-  ) {
-    interactions.push({
-      id: "vit_d_sun_calcium",
-      severity:
-        vitDItem.status === "critical_low" || calciumItem.status === "critical_low"
-          ? "warning"
-          : "info",
-      titleKey: "nutritionSystem.micros.hub.interactions.vitDCalciumTitle",
-      bodyKey: "nutritionSystem.micros.hub.interactions.vitDCalciumBody",
-      nutrientIds: ["vitamin_d", "calcium"],
-    });
-  }
+    if (
+      vitDItem &&
+      calciumItem &&
+      vitDItem.evaluatedIntake !== null &&
+      calciumItem.evaluatedIntake !== null &&
+      hasCoLoggedPair("vitamin_d", "calcium") &&
+      (state.profile.sunExposure === "minimal" ||
+        vitDItem.status === "attention_low" ||
+        vitDItem.status === "critical_low" ||
+        calciumItem.status === "attention_low" ||
+        calciumItem.status === "critical_low")
+    ) {
+      interactions.push({
+        id: "vit_d_sun_calcium",
+        severity:
+          vitDItem.status === "critical_low" || calciumItem.status === "critical_low"
+            ? "warning"
+            : "info",
+        titleKey: "nutritionSystem.micros.hub.interactions.vitDCalciumTitle",
+        bodyKey: "nutritionSystem.micros.hub.interactions.vitDCalciumBody",
+        nutrientIds: ["vitamin_d", "calcium"],
+      });
+    }
 
-  if (
-    b12Item &&
-    folateItem &&
-    hasCoLoggedPair("vitamin_b12", "folate") &&
-    (b12Item.status === "attention_low" ||
-      b12Item.status === "critical_low" ||
-      veganOverride) &&
-    folateItem.evaluatedSupplementalIntake >= folateItem.personalizedTarget * 0.85
-  ) {
-    interactions.push({
-      id: "b12_folate_masking",
-      severity: "warning",
-      titleKey: "nutritionSystem.micros.hub.interactions.b12FolateTitle",
-      bodyKey: "nutritionSystem.micros.hub.interactions.b12FolateBody",
-      nutrientIds: ["vitamin_b12", "folate"],
-    });
+    if (
+      b12Item &&
+      folateItem &&
+      b12Item.evaluatedIntake !== null &&
+      folateItem.evaluatedIntake !== null &&
+      hasCoLoggedPair("vitamin_b12", "folate") &&
+      (b12Item.status === "attention_low" ||
+        b12Item.status === "critical_low" ||
+        veganOverride) &&
+      folateItem.evaluatedSupplementalIntake >= folateItem.personalizedTarget * 0.85
+    ) {
+      interactions.push({
+        id: "b12_folate_masking",
+        severity: "warning",
+        titleKey: "nutritionSystem.micros.hub.interactions.b12FolateTitle",
+        bodyKey: "nutritionSystem.micros.hub.interactions.b12FolateBody",
+        nutrientIds: ["vitamin_b12", "folate"],
+      });
+    }
   }
 
   // Completeness score & actionable missing input alerts
@@ -1165,6 +1248,30 @@ export const analyzeMicronutrients = ({
     tier1StandardMode: dayContext.missingInputs.tier1StandardMode,
   };
 
+  const dailyCalorieTarget = resolveDailyTargetCalories(
+    state,
+    plan,
+    selectedDate,
+  );
+  const minPlausibleDayCalories =
+    computeMinPlausibleDayCalories(dailyCalorieTarget);
+  const selectedDayCalories = Math.round(safeNonNegative(todayLog?.calories));
+  const isSelectedDayUnderlogged = isDayUnderlogged({
+    date: selectedDate,
+    referenceTodayIso: effectiveTodayIso,
+    dayLog: todayLog,
+    dailyTargetKcal: dailyCalorieTarget,
+  });
+
+  const underloggedWindowDates = windowDates.filter((d) =>
+    isDayUnderlogged({
+      date: d,
+      referenceTodayIso: effectiveTodayIso,
+      dayLog: logsByDate.get(d),
+      dailyTargetKcal: resolveDailyTargetCalories(state, plan, d),
+    }),
+  );
+
   return {
     selectedDate,
     dayOfWeek: dayContext.dayOfWeek,
@@ -1195,6 +1302,11 @@ export const analyzeMicronutrients = ({
     todayHasFoodLog,
     todayHasMicroData,
     todayHasSupplementData,
+    dailyCalorieTarget,
+    minPlausibleDayCalories,
+    selectedDayCalories,
+    isSelectedDayUnderlogged,
+    underloggedWindowDates,
     items,
     countsByStatus,
     interactions,

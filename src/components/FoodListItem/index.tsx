@@ -18,11 +18,32 @@ import {
   MACRO_BAR_COLORS,
 } from "./macroVisuals";
 
+export interface FoodListItemProps {
+  food: Datum;
+  frequency?: number;
+  onPress?: (food: Datum) => void;
+  onLongPress?: (food: Datum) => void;
+  selectedQuantity?: number;
+  onIncrementQuantity?: (food: Datum) => void;
+  onDecrementQuantity?: (food: Datum) => void;
+  quantityDisplay?: string;
+}
+
 const FoodListItem = React.memo(
-  ({ food, frequency }: { food: Datum; frequency?: number }) => {
+  ({
+    food,
+    frequency,
+    onPress,
+    onLongPress,
+    selectedQuantity,
+    onIncrementQuantity,
+    onDecrementQuantity,
+    quantityDisplay,
+  }: FoodListItemProps) => {
     const { t, i18n } = useTranslation();
     const { colorScheme } = useColorScheme();
     const { responsiveSize } = useProportionalScale();
+    const isSelected = typeof selectedQuantity === "number" && selectedQuantity > 0;
 
     const isDark = colorScheme === "dark";
     const isRTL = i18n.dir() === "rtl";
@@ -72,8 +93,13 @@ const FoodListItem = React.memo(
       <Pressable
         testID={`food-list-item-${food.id}`}
         accessibilityRole="button"
+        accessibilityState={isSelected ? { selected: true } : undefined}
         accessibilityLabel={`${displayName}, ${calorieValueText} ${calorieUnitText}`}
         onPress={() => {
+          if (onPress) {
+            onPress(food);
+            return;
+          }
           router.push({
             pathname: "/foodDetail",
             params: {
@@ -81,6 +107,7 @@ const FoodListItem = React.memo(
             },
           });
         }}
+        onLongPress={onLongPress ? () => onLongPress(food) : undefined}
         className="w-full px-3 py-1.5"
         style={({ pressed }) => ({
           opacity: pressed ? 0.88 : 1,
@@ -88,18 +115,20 @@ const FoodListItem = React.memo(
         })}
       >
         <View
-          className={`rounded-2xl border bg-white px-3.5 py-3 dark:bg-zinc-900 ${
-            isHistoryEntry
-              ? "border-emerald-200/90 dark:border-emerald-900/70"
-              : "border-slate-200/80 dark:border-zinc-800"
+          className={`rounded-2xl border px-3.5 py-3 ${
+            isSelected
+              ? "border-emerald-500 bg-emerald-50/45 dark:border-emerald-500 dark:bg-emerald-950/30"
+              : isHistoryEntry
+                ? "border-emerald-200/90 bg-white dark:border-emerald-900/70 dark:bg-zinc-900"
+                : "border-slate-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-900"
           }`}
           style={{
             direction: isRTL ? "rtl" : "ltr",
-            shadowColor: "#0F172A",
+            shadowColor: isSelected ? "#10B981" : "#0F172A",
             shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: isDark ? 0.2 : 0.04,
-            shadowRadius: 8,
-            elevation: 1,
+            shadowOpacity: isDark ? 0.2 : isSelected ? 0.1 : 0.04,
+            shadowRadius: isSelected ? 10 : 8,
+            elevation: isSelected ? 2 : 1,
           }}
         >
           {/* Chunk 1 (Identity + Context) & Chunk 2 (Hero Calorie Anchor) */}
@@ -302,6 +331,76 @@ const FoodListItem = React.memo(
               </View>
             </View>
           </View>
+
+          {isSelected && (onIncrementQuantity || onDecrementQuantity) ? (
+            <View
+              className="mt-2.5 flex-row items-center justify-between border-t border-emerald-200/70 pt-2.5 dark:border-emerald-800/60"
+              style={{ direction: isRTL ? "rtl" : "ltr" }}
+            >
+              <View className="flex-row items-center gap-1.5">
+                <Ionicons
+                  name="checkmark-circle"
+                  size={16}
+                  color={isDark ? "#34D399" : "#059669"}
+                />
+                <Text
+                  className="text-xs font-bold text-emerald-700 dark:text-emerald-300"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {quantityDisplay ?? String(selectedQuantity)}
+                </Text>
+              </View>
+
+              <View className="flex-row items-center gap-2">
+                {onDecrementQuantity ? (
+                  <Pressable
+                    testID={`food-qty-dec-${food.id}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("home.addMeal.DECREASE_QTY")}
+                    onPress={(event) => {
+                      event.stopPropagation?.();
+                      onDecrementQuantity(food);
+                    }}
+                    className="h-7 w-7 items-center justify-center rounded-lg border border-emerald-300 bg-white dark:border-emerald-700 dark:bg-zinc-900"
+                  >
+                    <Ionicons
+                      name={selectedQuantity <= 0.5 ? "trash-outline" : "remove"}
+                      size={15}
+                      color={
+                        selectedQuantity <= 0.5
+                          ? "#EF4444"
+                          : isDark
+                            ? "#34D399"
+                            : "#059669"
+                      }
+                    />
+                  </Pressable>
+                ) : null}
+
+                <Text
+                  className="min-w-[28px] text-center text-xs font-bold text-slate-900 dark:text-slate-100"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {selectedQuantity}
+                </Text>
+
+                {onIncrementQuantity ? (
+                  <Pressable
+                    testID={`food-qty-inc-${food.id}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={t("home.addMeal.INCREASE_QTY")}
+                    onPress={(event) => {
+                      event.stopPropagation?.();
+                      onIncrementQuantity(food);
+                    }}
+                    className="h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 dark:bg-emerald-500"
+                  >
+                    <Ionicons name="add" size={16} color="#FFFFFF" />
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+          ) : null}
         </View>
       </Pressable>
     );

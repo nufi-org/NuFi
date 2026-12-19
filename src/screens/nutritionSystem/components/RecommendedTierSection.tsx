@@ -16,6 +16,7 @@ import type {
   Tier2ExerciseType,
 } from "@/src/types/nutritionSystem";
 import BodyFatSection from "./BodyFatSection";
+import MealPreferencesSection from "./MealPreferencesSection";
 import {
   CollapsibleCard,
   MetricRow,
@@ -303,6 +304,8 @@ const RecommendedTierSection = memo(function RecommendedTierSection() {
           />
         ) : null}
       </SectionCard>
+
+      <MealPreferencesSection />
 
       {/* 2. Health Status & Confirmation */}
       <SectionCard

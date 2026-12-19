@@ -116,7 +116,7 @@ const distributeAcrossMeals = (
   hasTraining: boolean,
   workoutTiming: DayScheduleEntry["workoutTiming"],
 ): MealMacroSlice[] => {
-  const count = Math.min(6, Math.max(3, Math.round(mealsPerDay || 4)));
+  const count = Math.min(6, Math.max(1, Math.round(mealsPerDay || 3)));
 
   const carbWeights = Array.from({ length: count }, () => 1);
   if (hasTraining && workoutTiming !== "none") {

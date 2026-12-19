@@ -107,6 +107,10 @@ export interface CorePhysiologyProfile {
   dailyWaterLoggedMl: number;
   waterConsistencyDays: number;
   mealsPerDay: number;
+  mainMealOrder?: string[];
+  takesSupplements: boolean;
+  showWorkoutMeals: boolean;
+  showDrinkShortcut: boolean;
   highMuscleMassAthlete: boolean;
   standardActivityLevel: StandardActivityLevel;
   healthStatusConfirmed: boolean;
@@ -484,6 +488,11 @@ export interface MicronutrientsAnalysisResult {
   todayHasFoodLog: boolean;
   todayHasMicroData: boolean;
   todayHasSupplementData: boolean;
+  dailyCalorieTarget?: number;
+  minPlausibleDayCalories?: number;
+  selectedDayCalories?: number;
+  isSelectedDayUnderlogged?: boolean;
+  underloggedWindowDates?: string[];
   items: MicronutrientAnalyzedItem[];
   countsByStatus: Record<MicronutrientSeverityStatus, number>;
   interactions: MicronutrientInteractionAlert[];

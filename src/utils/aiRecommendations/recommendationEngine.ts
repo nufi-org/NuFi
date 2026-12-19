@@ -580,6 +580,14 @@ export const generateStructuredAIRecommendation = (
     MealTime.Breakfast,
     MealTime.Lunch,
     MealTime.Dinner,
+    MealTime.Meal4,
+    MealTime.Meal5,
+    MealTime.Meal6,
+    MealTime.Snack,
+    MealTime.QuickMeal,
+    MealTime.PreWorkout,
+    MealTime.PostWorkout,
+    MealTime.Drink,
     MealTime.Supplements,
   ];
 

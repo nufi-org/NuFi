@@ -413,6 +413,7 @@ export async function searchAllFoods({
   categoryId,
   excludedCategoryIds,
   excludedFoodIds,
+  filterPredicate,
   habitSignals,
 }: {
   searchTerm: string;
@@ -423,6 +424,7 @@ export async function searchAllFoods({
   categoryId?: number;
   excludedCategoryIds?: number[];
   excludedFoodIds?: string[] | Set<string>;
+  filterPredicate?: (item: SearchableFoodInput) => boolean;
   habitSignals?: Map<string, FoodHabitSignal> | Record<string, FoodHabitSignal>;
 }): Promise<SearchPaginatedResponse> {
   const index = await loadUsdaSearchIndex();
@@ -434,6 +436,7 @@ export async function searchAllFoods({
     categoryId,
     excludedCategoryIds,
     excludedFoodIds,
+    filterPredicate,
     habitSignals,
   });
 }

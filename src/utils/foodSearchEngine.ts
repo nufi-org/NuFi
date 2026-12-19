@@ -34,6 +34,7 @@ export interface SearchQueryOptions {
   categoryId?: number;
   excludedCategoryIds?: number[];
   excludedFoodIds?: string[] | Set<string>;
+  filterPredicate?: (item: SearchableFoodInput) => boolean;
   habitSignals?: Map<string, FoodHabitSignal> | Record<string, FoodHabitSignal>;
 }
 
@@ -528,12 +529,14 @@ export function queryFoodSearchIndex(
         ? new Set(options.excludedFoodIds)
         : null;
 
+  const filterPredicate = options.filterPredicate;
   const normQuery = normalizeSearchText(rawQuery);
   if (!normQuery) {
     const filtered =
       categoryFilter !== undefined ||
       excludedSet !== null ||
-      excludedFoodIds !== null
+      excludedFoodIds !== null ||
+      filterPredicate !== undefined
         ? index.entries.filter((e) => {
             if (excludedFoodIds && excludedFoodIds.has(e.raw.id)) {
               return false;
@@ -545,6 +548,9 @@ export function queryFoodSearchIndex(
               return false;
             }
             if (excludedSet && excludedSet.has(e.raw.categoryId)) {
+              return false;
+            }
+            if (filterPredicate && !filterPredicate(e.raw)) {
               return false;
             }
             return true;
@@ -754,7 +760,8 @@ export function queryFoodSearchIndex(
       (excludedFoodIds && excludedFoodIds.has(entry.raw.id)) ||
       (categoryFilter !== undefined &&
         entry.raw.categoryId !== categoryFilter) ||
-      (excludedSet && excludedSet.has(entry.raw.categoryId))
+      (excludedSet && excludedSet.has(entry.raw.categoryId)) ||
+      (filterPredicate && !filterPredicate(entry.raw))
     ) {
       continue;
     }

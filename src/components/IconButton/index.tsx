@@ -3,11 +3,14 @@ import { IconButtonProps } from "./types";
 import { useProportionalScale } from "@/src/utils/scaling";
 
 const IconButton = (props: IconButtonProps) => {
-  const { icon, onPress } = props;
+  const { icon, onPress, testID, accessibilityLabel } = props;
   const { responsiveSize } = useProportionalScale();
 
   return (
     <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       className="rounded-full p-2 active:bg-gray-200 dark:active:bg-gray-700"
       style={{

@@ -229,19 +229,6 @@ const builtInWidgets: CustomizableWidget[] = [
     },
   ),
   widget(
-    "activities_tracker.overview",
-    "home.ACTIVITIES",
-    "home",
-    "dynamic_widget",
-    "home.activities",
-    {
-      defaultSize: "full",
-      supportedSizes: ["full"],
-      capabilities: [],
-      minHeight: 120,
-    },
-  ),
-  widget(
     "weight_tracker.selector",
     "home.WEIGHT_UPDATE",
     "profile",
@@ -652,7 +639,6 @@ const LEGACY_BUILTIN_WIDGET_IDS: Record<string, string> = {
   "home.tips": "daily_tips.cards",
   "home.water": "water_tracker.overview",
   "home.weight": "weight_tracker.selector",
-  "home.activities": "activities_tracker.overview",
   "home.dateSelector": "calendar_selector.slider",
   "home.voiceInput": "voice_input.floating_mic",
   "navigation.addon_store": "addons_store.shortcut",

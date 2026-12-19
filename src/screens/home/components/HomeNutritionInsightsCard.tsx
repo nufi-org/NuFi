@@ -10,6 +10,8 @@ import {
 import {
   evaluateNutritionCapabilities,
   formatLocalDateKey,
+  isDayUnderlogged,
+  resolveActiveDailyTargets,
 } from "@/src/utils/nutritionSystem";
 import useAIRecommendation from "@/src/query/hooks/useAIRecommendation";
 
@@ -63,8 +65,52 @@ const HomeNutritionInsightsCard = memo(function HomeNutritionInsightsCard({
   const aiScore = recommendation?.scoreBreakdown.overall;
   const aiSignalsCount = recommendation?.inputsActiveCount ?? 0;
 
+  const underloggedInfo = useMemo(() => {
+    const dayLog = appSignals.dailyLogs?.find((l) => l.date === effectiveDate);
+    if (!dayLog) return null;
+    const activeTargets = resolveActiveDailyTargets(
+      nutritionState,
+      nutritionPlan,
+      effectiveDate,
+      evaluation,
+    );
+    const flagged = isDayUnderlogged({
+      date: effectiveDate,
+      dayLog,
+      dailyTargetKcal: activeTargets.targetCalories,
+    });
+    if (!flagged) return null;
+    return {
+      calories: Math.round(
+        typeof dayLog.calories === "number" && Number.isFinite(dayLog.calories)
+          ? Math.max(0, dayLog.calories)
+          : 0,
+      ),
+      target: Math.round(activeTargets.targetCalories),
+    };
+  }, [appSignals.dailyLogs, effectiveDate, nutritionState, nutritionPlan, evaluation]);
+
   return (
     <View className="mt-2.5 gap-2">
+      {underloggedInfo ? (
+        <View
+          testID="home-underlogged-day-banner"
+          className="flex-row items-start gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-3 py-2.5 dark:border-amber-800/70 dark:bg-amber-950/40"
+        >
+          <Ionicons name="warning-outline" size={17} color="#B45309" />
+          <View className="flex-1 gap-0.5">
+            <Text className="text-xs font-extrabold text-amber-950 dark:text-amber-200">
+              {t("nutritionSystem.micros.hub.underloggedDayTitle")}
+            </Text>
+            <Text className="text-[11px] leading-4 text-amber-900 dark:text-amber-100/90">
+              {t("nutritionSystem.micros.hub.homeUnderloggedBody", {
+                calories: underloggedInfo.calories,
+                target: underloggedInfo.target,
+              })}
+            </Text>
+          </View>
+        </View>
+      ) : null}
       <Pressable
         testID="home-ai-recommendation-entry"
         accessibilityRole="button"

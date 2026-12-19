@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
@@ -63,6 +63,10 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
   const [selectedDate, setSelectedDate] = useState<string>(initialDate);
   const [activeFilter, setActiveFilter] = useState<HubFilterKey>("all");
 
+  useEffect(() => {
+    setSelectedDate(initialDate);
+  }, [initialDate]);
+
   const nutritionState = useNutritionSystemStore((s) => s.state);
   const nutritionPlan = useNutritionSystemStore((s) => s.plan);
   const usageSignalsRevision = useNutritionSystemStore(
@@ -102,6 +106,18 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
       },
     );
   }, [selectedDate, i18n.language]);
+
+  const otherUnderloggedDateLabels = useMemo(() => {
+    const list = (analysis.underloggedWindowDates ?? []).filter(
+      (d) => d !== selectedDate,
+    );
+    const locale = i18n.language?.startsWith("ar") ? "ar" : "en-US";
+    return list.map((iso) => {
+      const [y, m, d] = iso.split("-").map(Number);
+      const dt = new Date(y, (m || 1) - 1, d || 1);
+      return dt.toLocaleDateString(locale, { month: "short", day: "numeric" });
+    });
+  }, [analysis.underloggedWindowDates, selectedDate, i18n.language]);
 
   const criticalCount =
     analysis.countsByStatus.critical_low +
@@ -293,6 +309,66 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
           </View>
         </View>
 
+        {/* Unlogged-day notice: shown ONLY on days with no logged meals or supplements */}
+        {!analysis.todayHasMicroData ? (
+          <View
+            testID="micro-unlogged-day-banner"
+            className="flex-row items-start gap-2.5 rounded-2xl border border-slate-300 bg-slate-50 p-3.5 dark:border-zinc-700 dark:bg-zinc-900"
+          >
+            <Ionicons
+              name="information-circle-outline"
+              size={20}
+              color={isDark ? "#94A3B8" : "#475569"}
+            />
+            <View className="flex-1 gap-1">
+              <Text className="text-xs font-extrabold text-slate-900 dark:text-slate-100">
+                {t("nutritionSystem.micros.hub.unloggedDayTitle")}
+              </Text>
+              <Text className="text-xs leading-5 text-slate-700 dark:text-slate-300">
+                {t("nutritionSystem.micros.hub.unloggedDayBody")}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
+        {/* Underlogged past-day warning: shown strictly when a past day has implausibly low food logged */}
+        {analysis.isSelectedDayUnderlogged ? (
+          <View
+            testID="micro-underlogged-day-banner"
+            className="gap-2.5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 dark:border-amber-800/70 dark:bg-amber-950/40"
+          >
+            <View className="flex-row items-start gap-2.5">
+              <Ionicons
+                name="warning-outline"
+                size={20}
+                color={isDark ? "#FBBF24" : "#B45309"}
+              />
+              <View className="flex-1 gap-1">
+                <Text className="text-xs font-extrabold text-amber-950 dark:text-amber-200">
+                  {t("nutritionSystem.micros.hub.underloggedDayTitle")}
+                </Text>
+                <Text className="text-xs leading-5 text-amber-900 dark:text-amber-100/90">
+                  {t("nutritionSystem.micros.hub.underloggedDayBody", {
+                    calories: analysis.selectedDayCalories ?? 0,
+                    target: analysis.dailyCalorieTarget ?? 0,
+                  })}
+                </Text>
+              </View>
+            </View>
+            <Pressable
+              testID="micro-underlogged-review-cta"
+              accessibilityRole="button"
+              onPress={() => router.push("/(auth)/(tabs)/(home)/mealHistory")}
+              className="flex-row items-center justify-center gap-1.5 self-start rounded-xl bg-amber-600 px-3 py-1.5 active:opacity-85 dark:bg-amber-500"
+            >
+              <Ionicons name="create-outline" size={14} color="#FFFFFF" />
+              <Text className="text-xs font-bold text-white">
+                {t("nutritionSystem.micros.hub.underloggedDayActionCta")}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+
         {/* Medical Consultation Alert Banner when critical values or medical condition detected */}
         {analysis.requiresMedicalReview ? (
           <View
@@ -411,6 +487,18 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
             </Text>
           ) : null}
 
+          {otherUnderloggedDateLabels.length > 0 ? (
+            <Text
+              testID="micro-window-underlogged-note"
+              className="text-[11px] font-semibold leading-4 text-amber-800 dark:text-amber-300"
+            >
+              {t("nutritionSystem.micros.hub.underloggedWindowNote", {
+                count: otherUnderloggedDateLabels.length,
+                dates: otherUnderloggedDateLabels.join(isRtl ? "، " : ", "),
+              })}
+            </Text>
+          ) : null}
+
           {analysis.missingInputKeys.length > 0 ? (
             <View className="gap-1 rounded-xl bg-amber-50/70 p-2.5 dark:bg-amber-950/30">
               {analysis.missingInputKeys.map((key) => (
@@ -444,60 +532,62 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
           ) : null}
         </View>
 
-        {/* Two-Sided Status Summary Strip */}
-        <View className="flex-row gap-2">
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setActiveFilter("needs_attention")}
-            className="flex-1 items-center rounded-xl border border-rose-200 bg-rose-50/80 px-1.5 py-2 dark:border-rose-900/50 dark:bg-rose-950/35"
-          >
-            <Text className="text-base font-black tabular-nums text-rose-700 dark:text-rose-300">
-              {criticalCount}
-            </Text>
-            <Text className="text-center text-[10px] font-bold text-rose-800 dark:text-rose-200">
-              {t("nutritionSystem.micros.hub.summaryCritical")}
-            </Text>
-          </Pressable>
+        {/* Two-Sided Status Summary Strip (only shown on days with logged data) */}
+        {analysis.todayHasMicroData ? (
+          <View className="flex-row gap-2">
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setActiveFilter("needs_attention")}
+              className="flex-1 items-center rounded-xl border border-rose-200 bg-rose-50/80 px-1.5 py-2 dark:border-rose-900/50 dark:bg-rose-950/35"
+            >
+              <Text className="text-base font-black tabular-nums text-rose-700 dark:text-rose-300">
+                {criticalCount}
+              </Text>
+              <Text className="text-center text-[10px] font-bold text-rose-800 dark:text-rose-200">
+                {t("nutritionSystem.micros.hub.summaryCritical")}
+              </Text>
+            </Pressable>
 
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setActiveFilter("needs_attention")}
-            className="flex-1 items-center rounded-xl border border-amber-200 bg-amber-50/80 px-1.5 py-2 dark:border-amber-900/50 dark:bg-amber-950/35"
-          >
-            <Text className="text-base font-black tabular-nums text-amber-700 dark:text-amber-300">
-              {attentionCount}
-            </Text>
-            <Text className="text-center text-[10px] font-bold text-amber-800 dark:text-amber-200">
-              {t("nutritionSystem.micros.hub.summaryAttention")}
-            </Text>
-          </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setActiveFilter("needs_attention")}
+              className="flex-1 items-center rounded-xl border border-amber-200 bg-amber-50/80 px-1.5 py-2 dark:border-amber-900/50 dark:bg-amber-950/35"
+            >
+              <Text className="text-base font-black tabular-nums text-amber-700 dark:text-amber-300">
+                {attentionCount}
+              </Text>
+              <Text className="text-center text-[10px] font-bold text-amber-800 dark:text-amber-200">
+                {t("nutritionSystem.micros.hub.summaryAttention")}
+              </Text>
+            </Pressable>
 
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setActiveFilter("all")}
-            className="flex-1 items-center rounded-xl border border-emerald-200 bg-emerald-50/80 px-1.5 py-2 dark:border-emerald-900/50 dark:bg-emerald-950/35"
-          >
-            <Text className="text-base font-black tabular-nums text-emerald-700 dark:text-emerald-300">
-              {optimalCount}
-            </Text>
-            <Text className="text-center text-[10px] font-bold text-emerald-800 dark:text-emerald-200">
-              {t("nutritionSystem.micros.hub.summaryOptimal")}
-            </Text>
-          </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setActiveFilter("all")}
+              className="flex-1 items-center rounded-xl border border-emerald-200 bg-emerald-50/80 px-1.5 py-2 dark:border-emerald-900/50 dark:bg-emerald-950/35"
+            >
+              <Text className="text-base font-black tabular-nums text-emerald-700 dark:text-emerald-300">
+                {optimalCount}
+              </Text>
+              <Text className="text-center text-[10px] font-bold text-emerald-800 dark:text-emerald-200">
+                {t("nutritionSystem.micros.hub.summaryOptimal")}
+              </Text>
+            </Pressable>
 
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setActiveFilter("all")}
-            className="flex-1 items-center rounded-xl border border-gray-200 bg-white px-1.5 py-2 dark:border-zinc-800 dark:bg-zinc-900"
-          >
-            <Text className="text-base font-black tabular-nums text-gray-700 dark:text-gray-300">
-              {noDataCount}
-            </Text>
-            <Text className="text-center text-[10px] font-bold text-gray-500 dark:text-gray-400">
-              {t("nutritionSystem.micros.hub.summaryNoData")}
-            </Text>
-          </Pressable>
-        </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setActiveFilter("all")}
+              className="flex-1 items-center rounded-xl border border-gray-200 bg-white px-1.5 py-2 dark:border-zinc-800 dark:bg-zinc-900"
+            >
+              <Text className="text-base font-black tabular-nums text-gray-700 dark:text-gray-300">
+                {noDataCount}
+              </Text>
+              <Text className="text-center text-[10px] font-bold text-gray-500 dark:text-gray-400">
+                {t("nutritionSystem.micros.hub.summaryNoData")}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         {/* Evidence-Backed Interactions Card (shown when active interactions apply) */}
         {analysis.interactions.length > 0 ? (

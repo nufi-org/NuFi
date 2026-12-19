@@ -5,6 +5,7 @@ import {
   analyzeMicronutrients,
   computeIntegratedNutritionPlan,
   createDefaultNutritionSystemState,
+  createEmptyMealsByTime,
 } from "@/src/utils/nutritionSystem";
 import {
   generateStructuredAIRecommendation,
@@ -75,12 +76,7 @@ const makeFood = (overrides: TestFoodOverrides): Food => ({
   ...overrides,
 });
 
-const emptyMeals = (): Record<MealTime, Food[]> => ({
-  [MealTime.Breakfast]: [],
-  [MealTime.Lunch]: [],
-  [MealTime.Dinner]: [],
-  [MealTime.Supplements]: [],
-});
+const emptyMeals = (): Record<MealTime, Food[]> => createEmptyMealsByTime<Food>();
 
 const buildInput = (
   mutateState?: (state: NutritionSystemState) => void,
@@ -1090,6 +1086,87 @@ describe("Evidence-Based AI Recommendation Engine", () => {
     expect(shiftRec.recommendations.some((r) => r.id === "night_shift_nutrition")).toBe(true);
     expect(shiftRec.recommendations.some((r) => r.id === "skipped_breakfast_pattern")).toBe(false);
     expect(shiftRec.recommendations.some((r) => r.id === "late_night_circadian")).toBe(false);
+  });
+
+  it("does not leak weekly micronutrient scores or recommendations onto an unlogged day", () => {
+    const date = "2026-12-18";
+    const state = createDefaultNutritionSystemState(
+      { sex: "male", age: 30, sunExposure: "minimal" },
+      date,
+      "recommended",
+    );
+    const plan = computeIntegratedNutritionPlan(state);
+    const priorLogs = [
+      {
+        date: "2026-12-15",
+        mealsCount: 2,
+        foodMealsCount: 2,
+        calories: 2000,
+        proteinGrams: 120,
+        carbsGrams: 220,
+        fatGrams: 65,
+        waterMl: 2000,
+        hasMicronutrientData: true,
+        hasFoodMicronutrientData: true,
+        micronutrientTotals: {
+          iron: 4,
+          vitamin_d: 3,
+          calcium: 500,
+          vitamin_c: 90,
+          sodium: 3600,
+        },
+      },
+      {
+        date: "2026-12-16",
+        mealsCount: 2,
+        foodMealsCount: 2,
+        calories: 2000,
+        proteinGrams: 120,
+        carbsGrams: 220,
+        fatGrams: 65,
+        waterMl: 2000,
+        hasMicronutrientData: true,
+        hasFoodMicronutrientData: true,
+        micronutrientTotals: {
+          iron: 5,
+          vitamin_d: 4,
+          calcium: 600,
+          vitamin_c: 85,
+          sodium: 3500,
+        },
+      },
+    ];
+    const microAnalysis = analyzeMicronutrients({
+      state,
+      isoDate: date,
+      appSignals: { todayWaterMl: 0, dailyLogs: priorLogs },
+    });
+
+    const rec = generateStructuredAIRecommendation(
+      {
+        date,
+        now: new Date(`${date}T14:00:00`),
+        meals: emptyMeals(),
+        waterMl: 0,
+        foodHistory: [],
+        nutritionState: state,
+        nutritionPlan: plan,
+        micronutrientAnalysis: microAnalysis,
+        dailyLogs: priorLogs,
+      },
+      "en",
+    );
+
+    expect(rec.scoreBreakdown.micronutrients).toBeNull();
+    expect(rec.scoreBreakdown.overall).toBeNull();
+    expect(
+      rec.recommendations.some(
+        (r) =>
+          r.id.startsWith("micro_gap_") ||
+          r.id.startsWith("micro_high_") ||
+          r.id.startsWith("micro_interaction_"),
+      ),
+    ).toBe(false);
   });
 });
 

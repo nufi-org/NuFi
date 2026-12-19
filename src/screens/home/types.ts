@@ -75,5 +75,13 @@ export enum MealTime {
   Breakfast = "breakfast",
   Dinner = "dinner",
   Lunch = "lunch",
+  Meal4 = "meal_4",
+  Meal5 = "meal_5",
+  Meal6 = "meal_6",
+  Snack = "snack",
+  QuickMeal = "quick_meal",
+  PreWorkout = "pre_workout",
+  PostWorkout = "post_workout",
+  Drink = "drink",
   Supplements = "supplements",
 }

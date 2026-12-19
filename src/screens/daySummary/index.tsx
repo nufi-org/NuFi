@@ -8,8 +8,11 @@ import { calculateTotalCalories } from "@/src/screens/home/utils";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import { resolveLocalizedMealFood } from "@/src/utils/localizeMealFood";
 import {
-  computeMealCalorieTargets,
+  computeMealCalorieTargetsForSlots,
+  isQuickExtraMealSlot,
   resolveActiveDailyTargets,
+  resolveMealSlotLabel,
+  resolveVisibleMealSlots,
 } from "@/src/utils/nutritionSystem";
 import { useProportionalScale } from "@/src/utils/scaling";
 import { FoodToInsert, LoggedMealItemRef } from "@/src/utils/services";
@@ -32,13 +35,7 @@ type DaySummaryProps = {
   endDate: string;
 };
 
-type MealType = (typeof mealTypes)[number];
-const mealTypes = [
-  MealTime.Breakfast,
-  MealTime.Lunch,
-  MealTime.Dinner,
-  MealTime.Supplements,
-] as const;
+type MealType = MealTime;
 
 const parseLocalDateKey = (value?: string): Date => {
   if (value && /^\d{4}-\d{2}-\d{2}/.test(value)) {
@@ -234,6 +231,7 @@ const MealItem = ({
 const MealSection = ({
   type,
   meals,
+  orderedMainSlots,
   consumedKcal,
   targetKcal,
   index,
@@ -243,6 +241,7 @@ const MealSection = ({
 }: {
   type: MealType;
   meals: Food[];
+  orderedMainSlots: MealTime[];
   consumedKcal: number;
   targetKcal: number;
   index: number;
@@ -255,9 +254,25 @@ const MealSection = ({
   const { responsiveSize } = useProportionalScale();
   const isDark = colorScheme === "dark";
   const isSupplementSection = type === MealTime.Supplements;
+  const isFlexibleExtra = isQuickExtraMealSlot(type);
   const consumedText = `${Math.round(consumedKcal)} `;
   const targetText = `/ ${Math.round(targetKcal)} ${t("General.CAL")}`;
+  const flexibleText = t("Meals.EXTRA_LOGGED_CALORIES", {
+    calories: Math.round(consumedKcal),
+  });
   const addBtnSize = responsiveSize(36, { min: 34, max: 42 });
+  const sectionTitle = resolveMealSlotLabel({
+    mealTime: type,
+    orderedMainSlots,
+    t,
+    variant: "full",
+  });
+  const shortLabel = resolveMealSlotLabel({
+    mealTime: type,
+    orderedMainSlots,
+    t,
+    variant: "short",
+  });
 
   return (
     <Animated.View className="p-0" entering={FadeIn.delay(220 * (index + 1))}>
@@ -265,7 +280,7 @@ const MealSection = ({
         <View className="flex-row items-center justify-between gap-2">
           <View className="flex-1">
             <Text className="text-lg font-bold text-green-700 dark:text-lime-400">
-              {t(`Meals.${type.toUpperCase()}`)}
+              {sectionTitle}
             </Text>
 
             <View className="mt-1 flex-row items-center gap-2">
@@ -277,6 +292,13 @@ const MealSection = ({
               {isSupplementSection ? (
                 <Text className="text-xs font-semibold text-gray-700 dark:text-gray-200">
                   {t("Meals.SUPPLEMENTS_COUNT", { count: meals.length })}
+                </Text>
+              ) : isFlexibleExtra ? (
+                <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="text-sm font-semibold text-gray-900 dark:text-white"
+                >
+                  {flexibleText}
                 </Text>
               ) : (
                 <Text
@@ -296,7 +318,7 @@ const MealSection = ({
             testID={`day-summary-add-${type}`}
             accessibilityRole="button"
             accessibilityLabel={t("daySummary.addSectionItem", {
-              meal: t(`Meals.${type.toUpperCase()}`),
+              meal: shortLabel,
             })}
             onPress={() => onAddMeal(type)}
             style={{ width: addBtnSize, height: addBtnSize }}
@@ -356,8 +378,43 @@ const DaySummary = ({ startDate, endDate }: DaySummaryProps) => {
     nutritionPlan,
     effectiveStartDate,
   );
-  const mealTargets = computeMealCalorieTargets(activeTargets.targetCalories);
+  const visibleSlots = resolveVisibleMealSlots({
+    mealsPerDay: nutritionState.profile.mealsPerDay,
+    mainMealOrder: nutritionState.profile.mainMealOrder,
+    takesSupplements: nutritionState.profile.takesSupplements,
+    doesExercise: nutritionState.profile.doesExercise,
+    showWorkoutMeals: nutritionState.profile.showWorkoutMeals,
+    showDrinkShortcut: nutritionState.profile.showDrinkShortcut,
+    loggedMealsByType: meals,
+    keepLoggedSupplements: true,
+  });
+  const mealTargets = computeMealCalorieTargetsForSlots(
+    activeTargets.targetCalories,
+    visibleSlots.configuredMainSlots,
+  );
   const calculated = calculateTotalCalories(meals as Record<string, Food[]>);
+  const daySummarySections: MealTime[] = [
+    ...visibleSlots.mainSlots,
+    MealTime.Snack,
+    ...(visibleSlots.showWorkoutButtons ||
+    (meals?.[MealTime.PreWorkout]?.length ?? 0) > 0
+      ? [MealTime.PreWorkout]
+      : []),
+    ...(visibleSlots.showWorkoutButtons ||
+    (meals?.[MealTime.PostWorkout]?.length ?? 0) > 0
+      ? [MealTime.PostWorkout]
+      : []),
+    ...(visibleSlots.showDrinkButton ||
+    (meals?.[MealTime.Drink]?.length ?? 0) > 0
+      ? [MealTime.Drink]
+      : []),
+    ...((meals?.[MealTime.QuickMeal]?.length ?? 0) > 0
+      ? [MealTime.QuickMeal]
+      : []),
+    ...(visibleSlots.showSupplements ? [MealTime.Supplements] : []),
+  ];
+  const primaryAddMealSlot =
+    visibleSlots.configuredMainSlots[0] ?? MealTime.Breakfast;
 
   const {
     updateQuantity,
@@ -459,7 +516,7 @@ const DaySummary = ({ startDate, endDate }: DaySummaryProps) => {
             <Pressable
               testID="day-summary-add-meal-btn"
               accessibilityRole="button"
-              onPress={() => handleOpenAddMeal(MealTime.Breakfast)}
+              onPress={() => handleOpenAddMeal(primaryAddMealSlot)}
               className="flex-row items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 active:opacity-85 dark:bg-emerald-500"
             >
               <Ionicons name="add" size={16} color="#FFFFFF" />
@@ -469,29 +526,45 @@ const DaySummary = ({ startDate, endDate }: DaySummaryProps) => {
             </Pressable>
           </View>
 
-          {mealTypes.map((type, index) => (
-            <MealSection
-              key={type}
-              type={type}
-              meals={meals?.[type] ?? []}
-              consumedKcal={
-                type === MealTime.Supplements ? 0 : calculated[type].energy
-              }
-              targetKcal={
-                type === MealTime.Supplements ? 0 : mealTargets[type]
-              }
-              index={index}
-              onAddMeal={handleOpenAddMeal}
-              onEditItem={(item) => {
-                setModalConfirmDelete(false);
-                setSelectedItem(item);
-              }}
-              onDeleteItem={(item) => {
-                setModalConfirmDelete(true);
-                setSelectedItem(item);
-              }}
-            />
-          ))}
+          {daySummarySections.map((type, index) => {
+            const slotItems = meals?.[type] ?? [];
+            const slotEnergy =
+              type === MealTime.Supplements
+                ? 0
+                : (calculated as Record<string, { energy: number }>)[type]
+                    ?.energy ??
+                  slotItems.reduce((sum, item) => {
+                    const mult =
+                      typeof item.multiplier === "number" && item.multiplier > 0
+                        ? item.multiplier
+                        : 1;
+                    return sum + (Number(item.energy) || 0) * mult;
+                  }, 0);
+            const slotTarget =
+              type === MealTime.Supplements || isQuickExtraMealSlot(type)
+                ? 0
+                : (mealTargets[type] ?? 0);
+            return (
+              <MealSection
+                key={type}
+                type={type}
+                meals={slotItems}
+                orderedMainSlots={visibleSlots.configuredMainSlots}
+                consumedKcal={slotEnergy}
+                targetKcal={slotTarget}
+                index={index}
+                onAddMeal={handleOpenAddMeal}
+                onEditItem={(item) => {
+                  setModalConfirmDelete(false);
+                  setSelectedItem(item);
+                }}
+                onDeleteItem={(item) => {
+                  setModalConfirmDelete(true);
+                  setSelectedItem(item);
+                }}
+              />
+            );
+          })}
         </View>
       </ScreenView>
 

@@ -7,7 +7,6 @@ const en = {
     DAILY_TIPS: "Daily Tips",
     WATER_INTAKE: "Water Intake",
     WEIGHT_UPDATE: "Update Weight",
-    ACTIVITIES: "Activities",
     addMeal: {
       HEADER_TITLE: "Add Meal",
       MEAL_DATE: "Meal date",
@@ -27,6 +26,57 @@ const en = {
       SELECT_SUPPLEMENT_MESSAGE:
         "Add at least one vitamin or mineral supplement before saving.",
       ERROR_SAVE_SUPPLEMENT: "Unable to save supplement entry",
+      ADDING_TO_MEAL: "Adding to {{meal}}",
+      TAP_TO_SELECT_HINT: "Tap any food to add to {{meal}}",
+      SUMMARY_TITLE: "Selected for {{meal}}",
+      SUMMARY_SUBTITLE: "These items will be added to {{meal}} · {{date}}",
+      SAVE_TO_MEAL: "Add to {{meal}}",
+      ITEM_COUNT_ONE: "{{count}} item",
+      ITEM_COUNT_OTHER: "{{count}} items",
+      SERVING_MULTIPLIER: "×{{qty}} · {{grams}} g",
+      DECREASE_QTY: "Decrease quantity",
+      INCREASE_QTY: "Increase quantity",
+      REMOVE_ITEM: "Remove item",
+      CHANGE_DATE: "Change date",
+      TOTAL_LABEL: "Total",
+      LONG_PRESS_TIP: "Hold any food to pick exact units",
+      CLOSE_SUMMARY: "Close",
+      CLEAR_ALL: "Clear all",
+      MEAL_NAMES_SHORT: {
+        BREAKFAST: "Breakfast",
+        LUNCH: "Lunch",
+        DINNER: "Dinner",
+        FIRST_MEAL: "First Meal",
+        POSITIONAL_MEAL: "Meal {{position}}",
+        MEAL_4: "Meal 4",
+        MEAL_5: "Meal 5",
+        MEAL_6: "Meal 6",
+        SNACK: "Snack",
+        QUICK_MEAL: "Quick Meal",
+        PRE_WORKOUT: "Pre-Workout",
+        POST_WORKOUT: "Post-Workout",
+        DRINK: "Drink",
+      },
+      MEAL_PRE_SEARCH: {
+        BREAKFAST_TITLE: "Your Breakfast Picks",
+        BREAKFAST_SUBTITLE: "Foods you usually log for breakfast",
+        LUNCH_TITLE: "Your Lunch Picks",
+        LUNCH_SUBTITLE: "Foods you usually log for lunch",
+        DINNER_TITLE: "Your Dinner Picks",
+        DINNER_SUBTITLE: "Foods you usually log for dinner",
+        EXTRA_MEAL_TITLE: "Your Meal Picks",
+        EXTRA_MEAL_SUBTITLE: "Foods you frequently log throughout the day",
+        SNACK_TITLE: "Your Snack Picks",
+        SNACK_SUBTITLE: "Light bites and snacks you usually log",
+        QUICK_MEAL_TITLE: "Quick Meal Picks",
+        QUICK_MEAL_SUBTITLE: "Fast, go-to meals you log on the fly",
+        PRE_WORKOUT_TITLE: "Pre-Workout Picks",
+        PRE_WORKOUT_SUBTITLE: "Light carbs and energy foods you log before training",
+        POST_WORKOUT_TITLE: "Post-Workout Picks",
+        POST_WORKOUT_SUBTITLE: "Protein and recovery foods you log after training",
+        DRINK_TITLE: "Drink & Smoothie Picks",
+        DRINK_SUBTITLE: "Beverages, smoothies, and drink-ready ingredients",
+      },
       MEASUREMENTS: {
         SERVING: "Serving",
         OUNCE: "Ounce",
@@ -119,6 +169,22 @@ const en = {
     BREAKFAST: "🥞 Breakfast",
     LUNCH: "🥘 Lunch",
     DINNER: "🍲 Dinner",
+    FIRST_MEAL: "🌅 First Meal",
+    POSITIONAL_MEAL: "🍽️ Meal {{position}}",
+    MEAL_4: "🍽️ Meal 4",
+    MEAL_5: "🥗 Meal 5",
+    MEAL_6: "🥣 Meal 6",
+    SNACK: "🍎 Snack",
+    QUICK_MEAL: "⚡ Quick Meal",
+    PRE_WORKOUT: "🏋️ Pre-Workout",
+    POST_WORKOUT: "💪 Post-Workout",
+    DRINK: "🥤 Drink",
+    ADD_SNACK: "Add Snack",
+    ADD_QUICK_MEAL: "Quick Meal",
+    ADD_PRE_WORKOUT: "Pre-Workout",
+    ADD_POST_WORKOUT: "Post-Workout",
+    ADD_DRINK: "Add Drink",
+    EXTRA_LOGGED_CALORIES: "{{calories}} cal",
     SUPPLEMENTS: "💊 Supplements",
     SUPPLEMENTS_COUNT: "{{count}} item(s)",
     SUPPLEMENT_DOSE_LINE: "{{dose}} {{unit}} · {{form}}",
@@ -1358,6 +1424,41 @@ const en = {
       microsSummary:
         "Electrolytes, minerals, and essential vitamins adjusted for your sex, sweat load & diet pattern",
     },
+    mealPrefs: {
+      title: "Meals & Supplements Preferences",
+      subtitle:
+        "Choose your daily meal count, order extra meals, and pick optional Home buttons",
+      mealsCountHint: "Choose between {{min}} and {{max}} realistic main meals per day",
+      decreaseMeals: "Decrease meals per day",
+      increaseMeals: "Increase meals per day",
+      selectMealsCount: "Set {{count}} meals per day",
+      slotSeparator: " · ",
+      homeSlotsPreview: "Home meal slots: {{slots}}",
+      orderTitle: "Order of Main Meals",
+      orderHint:
+        "Extra meals automatically take their name based on their position (e.g., First Meal or Meal 2).",
+      resetOrder: "Reset default order",
+      moveUpLabel: "Move {{meal}} earlier",
+      moveDownLabel: "Move {{meal}} later",
+      takesSupplementsQuestion: "Do you take supplements?",
+      takesSupplementsHint:
+        "Refers to dietary supplements such as iron, vitamins, minerals, and similar.",
+      supplementsShownStatus: "Supplements add option is shown on Home",
+      supplementsHiddenStatus: "Supplements add option is hidden from Home",
+      workoutMealsQuestion: "Add Pre-Workout & Post-Workout buttons on Home?",
+      workoutMealsHint:
+        "Appears because you exercise, letting you log pre- and post-workout meals separately.",
+      workoutMealsShownStatus:
+        "Pre-Workout & Post-Workout buttons are shown on Home",
+      workoutMealsHiddenStatus: "Workout meal buttons are hidden from Home",
+      drinkShortcutQuestion: "Add a Drink shortcut button on Home?",
+      drinkShortcutHint:
+        "Opens a filtered search showing only beverages and drink-compatible ingredients.",
+      drinkShortcutShownStatus: "Add Drink shortcut is shown on Home",
+      drinkShortcutHiddenStatus: "Add Drink shortcut is hidden from Home",
+      quickExtrasNote:
+        "Snack stays available inside the Home meals card anytime, along with any optional buttons you enable above.",
+    },
     body: {
       coreTitle: "Core Inputs & Goal",
       sex: "Biological Sex",
@@ -1798,6 +1899,17 @@ const en = {
         },
         completenessTitle: "Data Completeness & Logging Precision",
         completenessScore: "{{score}}% Complete",
+        unloggedDayTitle: "No data logged for this day",
+        unloggedDayBody:
+          "Nothing was logged on this day, so it does not affect your weekly average (not counted as zero), and no vitamin or mineral evaluation is shown for unlogged days.",
+        underloggedDayTitle: "Very little food logged for this day",
+        underloggedDayBody:
+          "Only {{calories}} kcal were logged out of an estimated {{target}} kcal daily target, which looks unrealistic for a full day of eating. Please either remove it from that day's food log or log the rest of your foods for an accurate evaluation, because every day affects the rest of the week and your overall average.",
+        underloggedDayActionCta: "Review food log",
+        underloggedWindowNote:
+          "Weekly average alert: {{count}} past day(s) in this 7-day window have very little food logged ({{dates}}). Remove those entries or log the remaining foods, since every day affects the week and overall average.",
+        homeUnderloggedBody:
+          "Only {{calories}} kcal were logged out of ~{{target}} kcal on this past day. Remove it from the food log below or add the rest of your meals for an accurate evaluation, as every day affects the week and overall average.",
         windowSummary:
           "7-Day Window: {{logged}} food-logged days included · {{unlogged}} unlogged days excluded (not averaged as 0).",
         supplementOnlyDaysNote:
@@ -2223,6 +2335,214 @@ const en = {
         "3,000 mcg RAE UL applies strictly to preformed retinol; avoid unprescribed high doses during pregnancy.",
       vitABetaCarotene:
         "Provitamin A carotenoids do not contribute to preformed retinol UL toxicity.",
+    },
+  },
+  dailyTips: {
+    heading: "Daily Practice",
+    loading: "Preparing tips for your day...",
+    sourcePrefix: "Source",
+    whyPrefix: "Why now",
+    studyDetails: "Study detail",
+    hideStudyDetails: "Hide detail",
+    markDone: "Mark done",
+    completed: "Done",
+    prevTip: "Previous tip",
+    nextTip: "Next tip",
+    allDoneTitle: "All habits checked for this day",
+    allDoneBody:
+      "You reviewed every evidence-backed tip tailored to your inputs today.",
+    resetDone: "Review again",
+    categories: {
+      food_science: "Food Science",
+      bioavailability: "Absorption",
+      behavior: "Eating Habit",
+      timing: "Meal Timing",
+      recovery: "Sleep & Recovery",
+      prep: "Preparation",
+    },
+    actions: {
+      waitOneHour: "Keep a 1–2 h gap",
+      morningEveryOtherDay: "Every other morning",
+      separateMeals: "Split from iron meal",
+      takeWithFatMeal: "Pair with dietary fat",
+      veggiesProteinFirst: "Veggies & protein first",
+      walkTenMinutes: "2–15 min gentle walk",
+      chillAndReheat: "Chill 24h & reheat",
+      addMustardPinch: "Pinch of raw mustard",
+      cookWithOliveOil: "Simmer in olive oil",
+      soakAndRinse: "Soak & discard water",
+      addOneServing: "1 fermented serving",
+      spreadAcrossMeals: "Spread evenly",
+      thirtyMinBeforeMeal: "30 min before meals",
+      twentyMinMeal: "Pace over 20–30 min",
+      putScreensAway: "Eat screen-free",
+      switchToHerbal: "Switch to decaf/herbal",
+      finishThreeHoursEarly: "2–3 h before bed",
+      frontLoadCalories: "Shift calories earlier",
+      caseinBeforeSleep: "Slow dairy protein",
+    },
+    why: {
+      teaWithIronLogged: "You logged coffee/tea alongside an iron source today",
+      ironRiskWithCoffee: "Coffee/tea logged while your profile needs iron support",
+      teaOrCoffeeLogged: "Based on the coffee or tea logged today",
+      ironRiskProfile: "Tailored to your iron-support profile",
+      ironFoodLogged: "Based on iron-rich food logged today",
+      plantBasedIron: "Relevant to your plant-based eating pattern",
+      supplementAnemia: "Supplements enabled with low-iron history",
+      takesSupplementsIron: "Supplements enabled in your preferences",
+      dairyAndIronLogged: "Both calcium-rich dairy and iron sources logged today",
+      dairyLoggedIronCare: "Dairy logged today alongside iron care",
+      vitDLogged: "Vitamin D entry logged today",
+      vitDLowProfile: "Based on your vitamin D profile note",
+      takesSupplementsGeneral: "Supplements enabled in your preferences",
+      glycemicProfile: "Tailored for blood-glucose control",
+      carbMealLogged: "You logged a higher-carb meal today",
+      cutGoal: "Matches your fat-loss goal",
+      generalMealOrder: "High-impact daily eating order habit",
+      dinnerLogged: "Based on your dinner logged today",
+      olderAdult: "Tailored for healthy aging (60+)",
+      restDay: "Useful low-effort movement on a rest day",
+      generalPostMeal: "Simple habit to steady post-meal energy",
+      riceOrPotatoLogged: "Based on rice, potato, or pasta logged today",
+      glycemicOrCutPrep: "Smart meal-prep tweak for your goal",
+      cruciferousLogged: "Based on broccoli or cruciferous veg logged today",
+      plantBasedCooking: "Cooking tip for your eating pattern",
+      tomatoLogged: "Based on tomatoes logged today",
+      heartHealthProfile: "Matches your cardiometabolic focus",
+      legumesLogged: "Based on legumes or whole grains logged today",
+      giComfort: "Gentle prep method for digestion",
+      antibioticsRecovery: "Supports gut recovery alongside antibiotics",
+      noFermentedToday: "No fermented food logged yet today",
+      skewedProtein: "Today's protein is low at breakfast vs later meals",
+      mealsPerDayConfigured: "Matched to your {{meals}} planned meals/day",
+      cutAndOlderAdult: "Cut goal with strongest clinical evidence at 55+",
+      stressDay: "Tailored for today's higher stress or fatigue",
+      glp1Care: "Helps comfort and satiety alongside GLP-1 therapy",
+      generalSatiety: "Supports natural fullness signaling",
+      mealMemory: "Protects portion awareness later in the day",
+      poorSleepDay: "Based on your shorter or low-quality sleep",
+      afternoonWindow: "Key afternoon sleep-protection cutoff",
+      refluxCare: "Tailored for reflux / GERD comfort",
+      eveningWindow: "Matches this evening phase of your day",
+      generalCircadian: "Aligns eating with circadian rhythm",
+      resistanceTrainingDay: "Supports overnight recovery after lifting",
+      bulkGoal: "Matches your muscle-gain goal",
+    },
+    tips: {
+      ironTeaGap: {
+        title: "Keep tea & coffee 1–2 hours away from iron",
+        body: "Polyphenols bind non-heme iron in your gut. Pair lentils, spinach, or iron tablets with vitamin C (lemon, bell pepper) and drink coffee or tea at least an hour apart.",
+        study:
+          "Hurrell & Egli (2010) and Ahmad Fuzi et al. (2017) show tea/coffee polyphenols can cut non-heme iron absorption by 40–90% when taken with a meal, while a 1-hour gap significantly restores absorption.",
+      },
+      alternateDayIron: {
+        title: "Ask about morning alternate-day iron dosing",
+        body: "Taking iron every morning raises hepcidin for 24 hours, which blocks the next day's absorption. Morning alternate-day dosing is absorbed better with fewer stomach issues.",
+        study:
+          "Stoffel et al. (Lancet Haematology, 2017) found iron-depleted women absorbed 21.8% of oral iron on alternate days vs 16.3% on consecutive days, with lower hepcidin suppression.",
+      },
+      calciumIronGap: {
+        title: "Separate dairy or calcium from your iron meal",
+        body: "Calcium (~300 mg or more, like milk, yogurt, or cheese) competes with both plant and meat iron inside the same meal. Enjoy dairy at a different meal or snack.",
+        study:
+          "Hallberg et al. (AJCN, 1991) demonstrated dose-dependent inhibition of both heme and non-heme iron absorption up to ~300 mg of calcium in a single meal.",
+      },
+      vitaminDFat: {
+        title: "Take vitamin D₃ with a meal containing fat",
+        body: "Vitamin D is fat-soluble. Swallowing it with water or a fat-free snack wastes a big share—pair it with eggs, olive oil, nuts, avocado, or a regular main meal.",
+        study:
+          "Dawson-Hughes et al. (JAND, 2015) showed peak plasma vitamin D₃ rose 32% when taken with a meal containing 30% fat calories compared to a fat-free meal.",
+      },
+      mealOrder: {
+        title: "Eat vegetables & protein before your carbs",
+        body: "Without removing foods you love, simply finish salad/vegetables and protein first, then eat rice, bread, or pasta last to blunt post-meal sugar spikes.",
+        study:
+          "Shukla et al. (Diabetes Care, 2015; DOM, 2017) found eating vegetables and protein before carbohydrates reduced post-meal glucose peaks by roughly 40–70% and lowered insulin demand.",
+      },
+      postMealWalk: {
+        title: "Take a 2–15 minute easy walk after eating",
+        body: "Contracting leg muscles pull glucose straight from the blood right as digestion peaks. Even a gentle stroll around the room after lunch or dinner makes a difference.",
+        study:
+          "Buffey et al. (Sports Medicine, 2022) showed short 2–5 min light walks attenuate post-meal glucose; DiPietro et al. (Diabetes Care, 2013) found three 15-min post-meal walks beat one 45-min walk for evening glucose.",
+      },
+      cooledRice: {
+        title: "Cook rice ahead, chill 24h, then reheat",
+        body: "Cooling cooked rice or potatoes forms resistant starch (RS3) that resists rapid digestion—and reheating preserves the benefit for a gentler blood sugar curve.",
+        study:
+          "Sonia et al. (Asia Pac J Clin Nutr, 2015) reported rice cooled 24h at 4°C and reheated had 2.6× more resistant starch (1.65 vs 0.64 g/100g) and a significantly lower glycemic response than fresh rice.",
+      },
+      broccoliMustard: {
+        title: "Sprinkle raw mustard powder on cooked broccoli",
+        body: "Cooking destroys broccoli's myrosinase enzyme. Adding a small pinch (~1 g) of raw mustard seed powder or fresh radish after cooking reactivates sulforaphane production.",
+        study:
+          "Okunade et al. (Mol Nutr Food Res, 2018) found adding 1 g powdered brown mustard seed to cooked broccoli boosted bioavailable sulforaphane metabolites over fourfold in humans.",
+      },
+      tomatoOliveOil: {
+        title: "Cook tomatoes gently in extra virgin olive oil",
+        body: "Heat frees lycopene from tomato cell walls and olive oil lets your gut absorb it. Sauces, shakshuka, or warm tomato dishes deliver far more than raw oil-free tomatoes.",
+        study:
+          "Fielding et al. (Asia Pac J Clin Nutr, 2005) found tomatoes cooked with olive oil raised plasma trans-lycopene by 82%, vs no significant change without olive oil.",
+      },
+      soakLegumes: {
+        title: "Soak dry lentils, beans & grains before cooking",
+        body: "Soaking activates natural phytase enzymes and leaches compounds that bind iron, zinc, and magnesium. Always discard the soaking water and rinse before boiling.",
+        study:
+          "Hotz & Gibson (Journal of Nutrition, 2007) reviewed how soaking, rinsing, and cooking lower phytate-to-mineral ratios and improve iron, zinc, and calcium bioavailability in plant foods.",
+      },
+      fermentedFoods: {
+        title: "Include one fermented food serving today",
+        body: "Plain yogurt, kefir, kimchi, miso, or naturally fermented pickles deliver live microbes that broaden gut diversity—start small if you are sensitive.",
+        study:
+          "Wastyk & Sonnenburg et al. (Cell, 2021) found a fermented-food diet significantly increased microbiome diversity and reduced 19 circulating inflammatory proteins over 10 weeks.",
+      },
+      proteinPacing: {
+        title: "Spread protein evenly across your {{meals}} meals",
+        body: "Instead of saving most protein for dinner, anchor each of your {{meals}} daily meals with a solid protein serving so muscles receive repeated synthesis triggers all day.",
+        study:
+          "Mamerow et al. (Journal of Nutrition, 2014) showed even protein distribution across meals raised 24-hour muscle protein synthesis by 25% compared to the exact same total protein skewed toward dinner.",
+      },
+      preMealWater: {
+        title: "Drink 500 mL of water 30 min before main meals",
+        body: "Pre-meal water gently stretches stomach receptors before your first bite, helping natural fullness arrive sooner without changing what you cook.",
+        study:
+          "Dennis et al. (Obesity, 2010) reported adults who drank 500 mL water 30 min before main meals lost ~2 kg more over 12 weeks than diet alone (effect strongest in middle-aged and older adults).",
+      },
+      slowEating: {
+        title: "Stretch main meals to 20–30 minutes",
+        body: "Put your fork down between bites and chew thoroughly. Gut fullness hormones take time to rise—rushing through a meal overrides them before you feel satisfied.",
+        study:
+          "Kokkinos et al. (JCEM, 2010) showed eating over 30 min vs 5 min boosted GLP-1 and PYY satiety hormones; Hurst & Fukuda (BMJ Open, 2018) linked slower eating to lower BMI and waist size.",
+      },
+      attentiveEating: {
+        title: "Step away from screens while eating",
+        body: "Watching videos or scrolling weakens your brain's memory of what you ate, quietly driving larger bites now and extra snacking later in the day.",
+        study:
+          "Robinson et al. (AJCN, 2013) meta-analysis found distracted eating significantly raised both immediate (SMD 0.39) and later-day (SMD 0.76) food intake compared to attentive eating.",
+      },
+      caffeineCutoff: {
+        title: "Set your caffeine cutoff 6–9 hours before bed",
+        body: "Even if you fall asleep fine, afternoon coffee or strong tea quietly trims deep restorative sleep. Switch to water, mint, or chamomile for the rest of the day.",
+        study:
+          "Drake et al. (JCSM, 2013) showed caffeine 6 h before bed cut sleep by >1 h; Gardiner et al. (Sleep Med Rev, 2023) recommended ~8.8 h before bedtime for standard coffee (~107 mg).",
+      },
+      dinnerGap: {
+        title: "Finish your last meal 2–3 hours before sleep",
+        body: "Leaving an upright digestion window before lying down improves overnight blood-sugar stability, fat oxidation, and protects against nighttime acid reflux.",
+        study:
+          "Gu et al. (JCEM, 2020) found late dinners caused nocturnal glucose intolerance and lower fat oxidation; ACG GERD guidelines advise avoiding meals within 2–3 h of bedtime.",
+      },
+      earlyWindow: {
+        title: "Place more of your food earlier in daylight",
+        body: "Insulin sensitivity and digestive efficiency peak earlier in the day. Shifting hearty meals slightly earlier supports steadier blood sugar and blood pressure.",
+        study:
+          "Sutton et al. (Cell Metabolism, 2018) showed early time-restricted feeding improved insulin sensitivity, blood pressure, and oxidative stress even without weight loss.",
+      },
+      preSleepProtein: {
+        title: "Consider slow-digesting protein before sleep",
+        body: "On lifting days or for healthy aging, a light slow protein like cottage cheese, Greek yogurt, or casein supplies amino acids overnight without disrupting sleep.",
+        study:
+          "Trommelen & van Loon (Nutrients, 2016) and Snijders et al. (Front Nutr, 2019) confirmed pre-sleep protein is digested overnight and supports muscle protein synthesis and training gains.",
+      },
     },
   },
 };

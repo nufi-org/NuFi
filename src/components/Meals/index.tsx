@@ -14,9 +14,13 @@ import { useTranslation } from "react-i18next";
 import { useProportionalScale } from "@/src/utils/scaling";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import {
-  computeMealCalorieTargets,
+  computeMealCalorieTargetsForSlots,
+  isQuickExtraMealSlot,
   resolveActiveDailyTargets,
+  resolveMealSlotLabel,
+  resolveVisibleMealSlots,
 } from "@/src/utils/nutritionSystem";
+import { MealTime } from "@/src/screens/home/types";
 
 import { resolveLocalizedMealFood } from "@/src/utils/localizeMealFood";
 
@@ -30,6 +34,7 @@ const MealHeader = ({
   startDate,
   endDate,
   isSupplementCategory,
+  isFlexibleExtra = false,
   itemCount = 0,
 }: MealsProps) => {
   const { colorScheme } = useColorScheme();
@@ -42,9 +47,12 @@ const MealHeader = ({
     });
   };
 
+  const roundedCalories = Math.round(calories);
   const headerBadgeText = isSupplementCategory
     ? t("Meals.SUPPLEMENTS_COUNT", { count: itemCount })
-    : `${Math.round(calories)} ${t("General.CAL")}`;
+    : isFlexibleExtra
+      ? t("Meals.EXTRA_LOGGED_CALORIES", { calories: roundedCalories })
+      : `${roundedCalories} ${t("General.CAL")}`;
 
   return (
     <View
@@ -188,22 +196,30 @@ const MoreRecords = ({ count }: { count: number }) => {
 // Section component for each meal type (breakfast/lunch/dinner/supplements)
 const MealSection = ({
   mealType,
+  orderedMainSlots,
   meals,
   energyNeed,
   startDate,
   endDate,
-}: MealSectionProps) => {
+}: MealSectionProps & { orderedMainSlots: readonly MealTime[] }) => {
   const { t, i18n } = useTranslation();
-  const isSupplementSection = mealType === "supplements";
+  const isSupplementSection = mealType === MealTime.Supplements;
+  const isFlexibleExtra = isQuickExtraMealSlot(mealType);
 
-  const mealIcons = {
-    breakfast: t("Meals.BREAKFAST"),
-    lunch: t("Meals.LUNCH"),
-    dinner: t("Meals.DINNER"),
-    supplements: t("Meals.SUPPLEMENTS"),
-  };
-
+  const sectionTitle = resolveMealSlotLabel({
+    mealTime: mealType,
+    orderedMainSlots,
+    t,
+    variant: "full",
+  });
   const mealData = meals[mealType] || [];
+  const loggedCaloriesSum = mealData.reduce((sum, item) => {
+    const mult =
+      typeof item.multiplier === "number" && item.multiplier > 0
+        ? item.multiplier
+        : 1;
+    return sum + (Number(item.energy) || 0) * mult;
+  }, 0);
   const sortedMeals = (
     isSupplementSection
       ? [...mealData]
@@ -217,12 +233,13 @@ const MealSection = ({
   return (
     <>
       <MealHeader
-        title={mealIcons[mealType]}
-        calories={energyNeed}
+        title={sectionTitle}
+        calories={isFlexibleExtra ? loggedCaloriesSum : energyNeed}
         mealTime={mealType}
         startDate={startDate}
         endDate={endDate}
         isSupplementCategory={isSupplementSection}
+        isFlexibleExtra={isFlexibleExtra}
         itemCount={mealData.length}
       />
 
@@ -266,6 +283,9 @@ const Meals = ({
   startDate: string;
   endDate: string;
 }) => {
+  const { t } = useTranslation();
+  const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === "dark";
   const { meals } = useMeals({ startDate, endDate });
   const { me } = useMe();
   const nutritionState = useNutritionSystemStore((s) => s.state);
@@ -277,29 +297,146 @@ const Meals = ({
     startDate,
   );
 
-  // Calculate calorie distribution for each meal from active nutrition targets
   const totalCalories =
     activeTargets.targetCalories > 0
       ? activeTargets.targetCalories
       : me?.nutritionalNeed?.calories || 0;
-  const energyNeedPerMeal = computeMealCalorieTargets(totalCalories);
 
-  const mealTypes = ["breakfast", "lunch", "dinner", "supplements"] as const;
+  const visibleSlots = resolveVisibleMealSlots({
+    mealsPerDay: nutritionState.profile.mealsPerDay,
+    mainMealOrder: nutritionState.profile.mainMealOrder,
+    takesSupplements: nutritionState.profile.takesSupplements,
+    doesExercise: nutritionState.profile.doesExercise,
+    showWorkoutMeals: nutritionState.profile.showWorkoutMeals,
+    showDrinkShortcut: nutritionState.profile.showDrinkShortcut,
+    loggedMealsByType: meals,
+  });
+
+  const energyNeedPerMeal = computeMealCalorieTargetsForSlots(
+    totalCalories,
+    visibleSlots.configuredMainSlots,
+  );
+
+  const handleOpenQuickSlot = (mealTime: MealTime) => {
+    router.push({
+      pathname: `/addMeal`,
+      params: { mealTime, startDate, endDate },
+    });
+  };
 
   return (
     <View className="overflow-hidden rounded-lg bg-gray-50 p-2 dark:bg-gray-800">
-      {mealTypes.map((mealType) => (
+      {visibleSlots.orderedSections.map((mealType) => (
         <MealSection
           key={mealType}
           mealType={mealType}
+          orderedMainSlots={visibleSlots.mainSlots}
           meals={meals || { [mealType]: [] }}
           energyNeed={
-            mealType === "supplements" ? 0 : energyNeedPerMeal[mealType]
+            mealType === MealTime.Supplements || isQuickExtraMealSlot(mealType)
+              ? 0
+              : (energyNeedPerMeal[mealType] ?? 0)
           }
           startDate={startDate}
           endDate={endDate}
         />
       ))}
+
+      {/* Quick additions: Snack + optional Pre-Workout, Post-Workout, and Drink */}
+      <View
+        testID="meals-quick-extras-bar"
+        className="mt-2 flex-row flex-wrap gap-2 border-t border-gray-200/80 pt-2 dark:border-gray-700/80"
+      >
+        <Pressable
+          testID="meal-quick-add-snack"
+          accessibilityRole="button"
+          accessibilityLabel={t("Meals.ADD_SNACK")}
+          onPress={() => handleOpenQuickSlot(MealTime.Snack)}
+          style={{ minWidth: "46%", flexGrow: 1, minHeight: 44 }}
+          className="flex-row items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/90 px-2.5 py-2.5 active:opacity-80 dark:border-amber-800/60 dark:bg-amber-950/40"
+        >
+          <Ionicons
+            name="cafe-outline"
+            size={16}
+            color={isDark ? "#FCD34D" : "#B45309"}
+          />
+          <Text
+            numberOfLines={1}
+            className="text-xs font-bold text-amber-900 dark:text-amber-200"
+          >
+            {t("Meals.ADD_SNACK")}
+          </Text>
+        </Pressable>
+
+        {visibleSlots.showWorkoutButtons ? (
+          <>
+            <Pressable
+              testID="meal-quick-add-pre_workout"
+              accessibilityRole="button"
+              accessibilityLabel={t("Meals.ADD_PRE_WORKOUT")}
+              onPress={() => handleOpenQuickSlot(MealTime.PreWorkout)}
+              style={{ minWidth: "46%", flexGrow: 1, minHeight: 44 }}
+              className="flex-row items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/90 px-2.5 py-2.5 active:opacity-80 dark:border-emerald-800/60 dark:bg-emerald-950/40"
+            >
+              <Ionicons
+                name="barbell-outline"
+                size={16}
+                color={isDark ? "#6EE7B7" : "#047857"}
+              />
+              <Text
+                numberOfLines={1}
+                className="text-xs font-bold text-emerald-900 dark:text-emerald-200"
+              >
+                {t("Meals.ADD_PRE_WORKOUT")}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              testID="meal-quick-add-post_workout"
+              accessibilityRole="button"
+              accessibilityLabel={t("Meals.ADD_POST_WORKOUT")}
+              onPress={() => handleOpenQuickSlot(MealTime.PostWorkout)}
+              style={{ minWidth: "46%", flexGrow: 1, minHeight: 44 }}
+              className="flex-row items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50/90 px-2.5 py-2.5 active:opacity-80 dark:border-teal-800/60 dark:bg-teal-950/40"
+            >
+              <Ionicons
+                name="fitness-outline"
+                size={16}
+                color={isDark ? "#5EEAD4" : "#0F766E"}
+              />
+              <Text
+                numberOfLines={1}
+                className="text-xs font-bold text-teal-900 dark:text-teal-200"
+              >
+                {t("Meals.ADD_POST_WORKOUT")}
+              </Text>
+            </Pressable>
+          </>
+        ) : null}
+
+        {visibleSlots.showDrinkButton ? (
+          <Pressable
+            testID="meal-quick-add-drink"
+            accessibilityRole="button"
+            accessibilityLabel={t("Meals.ADD_DRINK")}
+            onPress={() => handleOpenQuickSlot(MealTime.Drink)}
+            style={{ minWidth: "46%", flexGrow: 1, minHeight: 44 }}
+            className="flex-row items-center justify-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50/90 px-2.5 py-2.5 active:opacity-80 dark:border-sky-800/60 dark:bg-sky-950/40"
+          >
+            <Ionicons
+              name="water-outline"
+              size={16}
+              color={isDark ? "#7DD3FC" : "#0369A1"}
+            />
+            <Text
+              numberOfLines={1}
+              className="text-xs font-bold text-sky-900 dark:text-sky-200"
+            >
+              {t("Meals.ADD_DRINK")}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 };

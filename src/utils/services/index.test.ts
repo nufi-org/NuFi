@@ -360,10 +360,22 @@ describe("insertMeal", () => {
     );
   });
 
-  it("يرفع خطأ عند وقت وجبة غير صالح", async () => {
+  it("يقبل وجبات الخفيفة والتمرين والمشروبات ويرفع خطأ عند وقت وجبة غير صالح", async () => {
     await expect(
       insertMeal({ mealTime: "snack", foods: [{ id: "local-apple" }], date }),
-    ).rejects.toThrow("Invalid meal time: snack");
+    ).resolves.toMatchObject({ status: true });
+    await expect(
+      insertMeal({ mealTime: "pre_workout", foods: [{ id: "local-banana" }], date }),
+    ).resolves.toMatchObject({ status: true });
+    await expect(
+      insertMeal({ mealTime: "post_workout", foods: [{ id: "local-oats" }], date }),
+    ).resolves.toMatchObject({ status: true });
+    await expect(
+      insertMeal({ mealTime: "drink", foods: [{ id: "local-apple" }], date }),
+    ).resolves.toMatchObject({ status: true });
+    await expect(
+      insertMeal({ mealTime: "invalid_slot", foods: [{ id: "local-apple" }], date }),
+    ).rejects.toThrow("Invalid meal time: invalid_slot");
   });
 
   it("يرفض قائمة أطعمة فارغة", async () => {

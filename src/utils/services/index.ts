@@ -44,6 +44,7 @@ import { Platform } from "react-native";
 import {
   analyzeMicronutrients,
   formatLocalDateKey,
+  isFoodAllowedForDrinkSearch,
 } from "@/src/utils/nutritionSystem";
 import {
   generateStructuredAIRecommendation,
@@ -256,6 +257,8 @@ export const fetchFoodSearch = async ({
   const catalogOffset = Math.max(0, start - historyTotal);
   const catalogLimit = effectivePageSize - historySlice.length;
 
+  const isDrinkMode = mealTime === MealTime.Drink;
+
   const catalogResult = queryFoodSearchIndex(index, searchTerm, {
     page: 1,
     pageSize: catalogLimit,
@@ -263,6 +266,7 @@ export const fetchFoodSearch = async ({
     language,
     excludedCategoryIds,
     excludedFoodIds,
+    filterPredicate: isDrinkMode ? isFoodAllowedForDrinkSearch : undefined,
   });
 
   const catalogSlice: Food[] = catalogResult.data.map((item) => {
@@ -318,6 +322,14 @@ export const fetchMeals = async ({
     [MealTime.Breakfast]: [],
     [MealTime.Lunch]: [],
     [MealTime.Dinner]: [],
+    [MealTime.Meal4]: [],
+    [MealTime.Meal5]: [],
+    [MealTime.Meal6]: [],
+    [MealTime.Snack]: [],
+    [MealTime.QuickMeal]: [],
+    [MealTime.PreWorkout]: [],
+    [MealTime.PostWorkout]: [],
+    [MealTime.Drink]: [],
     [MealTime.Supplements]: [],
   };
   const start = dateKey(startDate);

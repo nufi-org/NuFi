@@ -1,4 +1,4 @@
-import type { SupplementEntryMeta } from "@/src/screens/home/types";
+import type { MealTime, SupplementEntryMeta } from "@/src/screens/home/types";
 
 type MealsProps = {
   title: string;
@@ -7,11 +7,12 @@ type MealsProps = {
   startDate: string;
   endDate: string;
   isSupplementCategory?: boolean;
+  isFlexibleExtra?: boolean;
   itemCount?: number;
 };
 
 type MealSectionProps = {
-  mealType: "breakfast" | "lunch" | "dinner" | "supplements";
+  mealType: MealTime;
   meals: {
     [key: string]: {
       id: string;

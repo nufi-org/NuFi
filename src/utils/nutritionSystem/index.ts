@@ -27,6 +27,8 @@ export * from "./tierSync";
 export * from "./capabilities";
 export * from "./activeTargets";
 export * from "./supplementUtils";
+export * from "./mealSlots";
+export * from "./drinkFoodFilter";
 
 export const createDefaultDayScheduleEntry = (
   day: DayOfWeek,
@@ -137,7 +139,11 @@ export const createDefaultNutritionSystemState = (
     dailyWaterTargetMl: seed.dailyWaterTargetMl ?? 2800,
     dailyWaterLoggedMl: seed.dailyWaterLoggedMl ?? 2000,
     waterConsistencyDays: seed.waterConsistencyDays ?? 5,
-    mealsPerDay: seed.mealsPerDay ?? 4,
+    mealsPerDay: seed.mealsPerDay ?? 3,
+    mainMealOrder: seed.mainMealOrder,
+    takesSupplements: seed.takesSupplements ?? false,
+    showWorkoutMeals: seed.showWorkoutMeals ?? false,
+    showDrinkShortcut: seed.showDrinkShortcut ?? false,
     highMuscleMassAthlete: seed.highMuscleMassAthlete ?? false,
     standardActivityLevel: seed.standardActivityLevel ?? "moderate",
     healthStatusConfirmed: seed.healthStatusConfirmed ?? false,

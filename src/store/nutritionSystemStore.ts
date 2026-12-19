@@ -20,6 +20,7 @@ import { getActivityLevelByKey } from "@/src/utils/measurementUnits";
 import {
   applyEventDrivenProfileSync,
   averageSiteReadings,
+  clampMealsPerDay,
   computeBodyComposition,
   computeCalibration,
   computeEnergyExpenditure,
@@ -613,6 +614,18 @@ const loadInitialState = (): NutritionSystemState => {
       sex: normalizedSex,
       physiologicalStatus: normalizedStatus,
       standardActivityLevel: resolvedStandardActivity,
+      mealsPerDay: clampMealsPerDay(
+        parsed.profile.mealsPerDay,
+        fallback.profile.mealsPerDay,
+      ),
+      mainMealOrder: Array.isArray(parsed.profile.mainMealOrder)
+        ? parsed.profile.mainMealOrder.filter(
+            (v): v is string => typeof v === "string",
+          )
+        : undefined,
+      takesSupplements: Boolean(parsed.profile.takesSupplements),
+      showWorkoutMeals: Boolean(parsed.profile.showWorkoutMeals),
+      showDrinkShortcut: Boolean(parsed.profile.showDrinkShortcut),
       healthStatusConfirmed: Boolean(parsed.profile.healthStatusConfirmed),
       doesExercise:
         typeof parsed.profile.doesExercise === "boolean"
@@ -874,6 +887,10 @@ const NON_CALC_PROFILE_KEYS = new Set<keyof CorePhysiologyProfile>([
   "dailyWaterLoggedMl",
   "waterConsistencyDays",
   "healthStatusConfirmed",
+  "takesSupplements",
+  "mainMealOrder",
+  "showWorkoutMeals",
+  "showDrinkShortcut",
 ]);
 
 const MEDICAL_ONLY_PROFILE_KEYS = new Set<keyof CorePhysiologyProfile>([

@@ -10,6 +10,7 @@ import type {
   NutritionGoal,
   PhysiologicalStatus,
 } from "@/src/types/nutritionSystem";
+import MealPreferencesSection from "./MealPreferencesSection";
 import {
   MetricRow,
   NoticeBanner,
@@ -197,6 +198,8 @@ const StandardTierSection = memo(function StandardTierSection() {
           />
         ) : null}
       </SectionCard>
+
+      <MealPreferencesSection />
 
       <SectionCard
         title={t("nutritionSystem.standard.activityTitle")}

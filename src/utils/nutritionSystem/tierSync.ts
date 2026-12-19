@@ -239,6 +239,21 @@ export const filterChangedProfilePatch = (
       continue;
     }
 
+    if (rawKey === "mainMealOrder") {
+      const nextArr = Array.isArray(nextVal) ? (nextVal as string[]) : [];
+      const curArr = Array.isArray(current.mainMealOrder)
+        ? current.mainMealOrder
+        : [];
+      const sameLength = nextArr.length === curArr.length;
+      const sameElems =
+        sameLength && nextArr.every((v, idx) => v === curArr[idx]);
+      if (!sameElems) {
+        changed.mainMealOrder = nextArr;
+        hasChanges = true;
+      }
+      continue;
+    }
+
     if (!Object.is(nextVal, current[rawKey])) {
       (changed as Record<string, unknown>)[rawKey] = nextVal;
       hasChanges = true;

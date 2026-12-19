@@ -1,7 +1,14 @@
 import { findFood, FOOD_CATALOG } from "@/src/mocks/foodCatalog";
-import Storage from "@/src/storage";
 import type { Datum } from "@/src/query/hooks/useFoodSearch";
-import { normalizeSearchText, type FoodSearchIndex } from "./foodSearchEngine";
+import Storage from "@/src/storage";
+import {
+  damerauLevenshtein,
+  foldSimilarLetters,
+  normalizeSearchText,
+  type FoodHabitSignal,
+  type FoodSearchIndex,
+} from "./foodSearchEngine";
+import { isFoodAllowedForDrinkSearch } from "./nutritionSystem/drinkFoodFilter";
 import {
   getCachedUsdaSearchEntry,
   getUsdaCategoryInfo,
@@ -27,6 +34,30 @@ export interface FoodLogHistoryEntry {
   mealTime?: string;
 }
 
+const DEFAULT_TIME_WINDOW_MINUTES = 180;
+
+// Curated popular starter foods shown only when the user has zero history (eggs first per starter order)
+export const CURATED_POPULAR_FOODS = (() => {
+  const byId = new Map(FOOD_CATALOG.map((item) => [item.id, item]));
+  const preferredOrder = [
+    "local-egg",
+    "local-oats",
+    "local-chicken",
+    "local-brown-rice",
+    "local-banana",
+    "local-apple",
+  ];
+  const ordered = preferredOrder
+    .map((id) => byId.get(id))
+    .filter((item): item is (typeof FOOD_CATALOG)[number] => Boolean(item));
+  for (const item of FOOD_CATALOG) {
+    if (!preferredOrder.includes(item.id)) {
+      ordered.push(item);
+    }
+  }
+  return ordered;
+})();
+
 const historySubscribers = new Set<() => void>();
 
 export const subscribeFoodLogHistory = (listener: () => void): (() => void) => {
@@ -36,13 +67,47 @@ export const subscribeFoodLogHistory = (listener: () => void): (() => void) => {
   };
 };
 
+export const isWithinLocalTimeWindow = (
+  entryTimestamp: string | Date,
+  now: Date,
+  windowHours = 3,
+): boolean => {
+  const entryDate =
+    entryTimestamp instanceof Date ? entryTimestamp : new Date(entryTimestamp);
+  if (!Number.isFinite(entryDate.getTime()) || !Number.isFinite(now.getTime())) {
+    return false;
+  }
+  const entryMinutes = entryDate.getHours() * 60 + entryDate.getMinutes();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const diffMinutes = Math.abs(nowMinutes - entryMinutes);
+  const circularDiff = Math.min(diffMinutes, 1440 - diffMinutes);
+  return circularDiff <= Math.round(windowHours * 60);
+};
+
 export const resolveLogTimestamp = (date: Date, loggedAt?: Date): Date => {
   if (loggedAt instanceof Date && Number.isFinite(loggedAt.getTime())) {
     return loggedAt;
   }
+  const isLocalMidnight =
+    date.getHours() === 0 &&
+    date.getMinutes() === 0 &&
+    date.getSeconds() === 0 &&
+    date.getMilliseconds() === 0;
+  const isUtcMidnight =
+    date.getUTCHours() === 0 &&
+    date.getUTCMinutes() === 0 &&
+    date.getUTCSeconds() === 0 &&
+    date.getUTCMilliseconds() === 0;
+
+  if (!isLocalMidnight && !isUtcMidnight) {
+    return date;
+  }
+
   const now = new Date();
-  const resolved = new Date(date.getTime());
-  resolved.setHours(
+  const resolved = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
     now.getHours(),
     now.getMinutes(),
     now.getSeconds(),
@@ -51,11 +116,19 @@ export const resolveLogTimestamp = (date: Date, loggedAt?: Date): Date => {
   return resolved;
 };
 
+const localDateKey = (date: Date): string => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
+
 export const computeMealOrderForDay = (
-  meals: { day?: string; createdAt?: string }[],
+  meals: { day?: string; createdAt?: string; mealTime?: string }[],
   day: string,
 ): number => {
   const countOnDay = meals.filter((meal) => {
+    if (meal.mealTime === "supplements") return false;
     const mealDay =
       meal.day ??
       (typeof meal.createdAt === "string" ? meal.createdAt.slice(0, 10) : "");
@@ -71,7 +144,7 @@ export const getEffectiveFoodLogHistory = (
     loggedAt?: string;
     mealTime?: string;
     mealOrder?: number;
-    food?: Record<string, unknown>[];
+    food?: (Record<string, unknown> | object)[];
   }[],
 ): FoodLogHistoryEntry[] => {
   try {
@@ -90,13 +163,16 @@ export const getEffectiveFoodLogHistory = (
 
   const derived: FoodLogHistoryEntry[] = [];
   for (const meal of mealsFallback) {
+    if (meal.mealTime === "supplements") continue;
     const day =
       meal.day ??
       (typeof meal.createdAt === "string" ? meal.createdAt.slice(0, 10) : "");
     const timestamp = meal.loggedAt ?? meal.createdAt ?? new Date().toISOString();
     const mealOrder = meal.mealOrder ?? 1;
-    for (const food of meal.food ?? []) {
-      if (!food || typeof food !== "object" || !food.id) continue;
+    for (const rawFood of meal.food ?? []) {
+      if (!rawFood || typeof rawFood !== "object") continue;
+      const food = rawFood as Record<string, unknown>;
+      if (!food.id) continue;
       const name = String(food.name ?? food.foodName ?? "");
       derived.push({
         foodId: String(food.id),
@@ -130,12 +206,84 @@ export const writeFoodLogHistory = (entries: FoodLogHistoryEntry[]): void => {
   historySubscribers.forEach((listener) => listener());
 };
 
+const normalizeExplicitMealTime = (mealTime?: string): string | undefined => {
+  if (
+    mealTime &&
+    mealTime !== "supplements" &&
+    [
+      "breakfast",
+      "lunch",
+      "dinner",
+      "meal_4",
+      "meal_5",
+      "meal_6",
+      "snack",
+      "quick_meal",
+      "pre_workout",
+      "post_workout",
+      "drink",
+    ].includes(mealTime)
+  ) {
+    return mealTime;
+  }
+  return undefined;
+};
+
+const computeCurrentMealOrder = (
+  entries: FoodLogHistoryEntry[],
+  now: Date,
+  explicitMealTime?: string,
+): number => {
+  const todayKey = localDateKey(now);
+  let maxOrderToday = 0;
+  const distinctTimestamps = new Set<string>();
+
+  for (const entry of entries) {
+    if (entry.day !== todayKey) continue;
+    if (typeof entry.mealOrder === "number" && entry.mealOrder > maxOrderToday) {
+      maxOrderToday = entry.mealOrder;
+    }
+    distinctTimestamps.add(entry.timestamp);
+  }
+
+  if (maxOrderToday > 0 || distinctTimestamps.size > 0) {
+    return Math.max(maxOrderToday, distinctTimestamps.size) + 1;
+  }
+
+  if (explicitMealTime === "breakfast") return 1;
+  if (explicitMealTime === "lunch") return 2;
+  if (explicitMealTime === "dinner") return 3;
+  if (explicitMealTime === "meal_4") return 4;
+  if (explicitMealTime === "meal_5") return 5;
+  if (explicitMealTime === "meal_6") return 6;
+
+  return 1;
+};
+
+const matchesMealContext = ({
+  entry,
+  explicitMealTime,
+  currentMealOrder,
+}: {
+  entry: FoodLogHistoryEntry;
+  explicitMealTime?: string;
+  currentMealOrder: number;
+}): boolean => {
+  if (explicitMealTime) {
+    if (entry.mealTime) {
+      return entry.mealTime === explicitMealTime;
+    }
+    return entry.mealOrder === currentMealOrder;
+  }
+  return entry.mealOrder === currentMealOrder;
+};
+
 const toFoodDatum = (
   entry: FoodLogHistoryEntry,
   language?: string,
   catalogIndex?: FoodSearchIndex,
   frequency?: number,
-  tier: 1 | 2 | 3 = 2,
+  tier?: 1 | 2 | 3,
 ): Datum => {
   const indexed =
     catalogIndex?.idToEntry.get(entry.foodId)?.raw ??
@@ -174,6 +322,118 @@ const toFoodDatum = (
   };
 };
 
+const isOrderedSubsequence = (needle: string, haystack: string): boolean => {
+  if (!needle || needle.length > haystack.length) return false;
+  if (needle.length >= 3 && needle[0] !== haystack[0]) return false;
+  let ni = 0;
+  for (let hi = 0; hi < haystack.length && ni < needle.length; hi++) {
+    if (needle[ni] === haystack[hi]) ni++;
+  }
+  return ni === needle.length;
+};
+
+const matchesHistoryQuery = (
+  entry: FoodLogHistoryEntry,
+  normQuery: string,
+): boolean => {
+  const searchable = normalizeSearchText(
+    `${entry.name} ${entry.name_en ?? ""} ${entry.name_ar ?? ""}`,
+  );
+  if (!searchable) return false;
+  if (searchable.includes(normQuery)) return true;
+
+  const queryTokens = normQuery.split(" ").filter(Boolean);
+  const targetTokens = searchable.split(" ").filter(Boolean);
+  if (queryTokens.length === 0 || targetTokens.length === 0) return false;
+
+  const foldedTargets = targetTokens.map((t) => foldSimilarLetters(t));
+
+  return queryTokens.every((qToken) => {
+    const qFold = foldSimilarLetters(qToken);
+    if (!qFold) return false;
+
+    for (let i = 0; i < targetTokens.length; i++) {
+      const tNorm = targetTokens[i];
+      const tFold = foldedTargets[i];
+      if (tNorm.includes(qToken) || (tNorm.length >= 3 && qToken.includes(tNorm))) {
+        return true;
+      }
+      if (tFold.includes(qFold) || (tFold.length >= 3 && qFold.includes(tFold))) {
+        return true;
+      }
+      if (qFold.length >= 3 && isOrderedSubsequence(qFold, tFold)) {
+        return true;
+      }
+      const maxLen = Math.max(qFold.length, tFold.length);
+      const maxDist = qFold.length <= 4 ? 1 : maxLen <= 7 ? 2 : 3;
+      if (damerauLevenshtein(qFold, tFold, maxDist) <= maxDist) {
+        return true;
+      }
+    }
+    return false;
+  });
+};
+
+export const buildFoodHabitSignals = ({
+  now = new Date(),
+  mealTime,
+  history,
+}: {
+  now?: Date;
+  mealTime?: string;
+  history?: FoodLogHistoryEntry[];
+} = {}): Map<string, FoodHabitSignal> => {
+  const entries = history ?? getEffectiveFoodLogHistory();
+  const signals = new Map<string, FoodHabitSignal>();
+  if (entries.length === 0) return signals;
+
+  const explicitMealTime = normalizeExplicitMealTime(mealTime);
+  const currentMealOrder = computeCurrentMealOrder(
+    entries,
+    now,
+    explicitMealTime,
+  );
+
+  for (const entry of entries) {
+    const withinWindow = isWithinLocalTimeWindow(
+      entry.timestamp,
+      now,
+      DEFAULT_TIME_WINDOW_MINUTES / 60,
+    );
+    const sameMeal = matchesMealContext({
+      entry,
+      explicitMealTime,
+      currentMealOrder,
+    });
+    const parsedMs = Date.parse(entry.timestamp);
+    const existing = signals.get(entry.foodId);
+
+    if (!existing) {
+      signals.set(entry.foodId, {
+        totalCount: 1,
+        withinTimeWindowCount: withinWindow ? 1 : 0,
+        sameMealOrderCount: sameMeal ? 1 : 0,
+        exactContextCount: withinWindow && sameMeal ? 1 : 0,
+        lastLoggedAtMs: Number.isFinite(parsedMs) ? parsedMs : undefined,
+      });
+    } else {
+      existing.totalCount += 1;
+      if (withinWindow) existing.withinTimeWindowCount += 1;
+      if (sameMeal) existing.sameMealOrderCount += 1;
+      if (withinWindow && sameMeal) existing.exactContextCount += 1;
+      if (
+        Number.isFinite(parsedMs) &&
+        (existing.lastLoggedAtMs === undefined ||
+          parsedMs > existing.lastLoggedAtMs)
+      ) {
+        existing.lastLoggedAtMs = parsedMs;
+      }
+    }
+  }
+
+  return signals;
+};
+
 export const searchFoodHistory = ({
   searchTerm,
   now,
@@ -181,6 +441,7 @@ export const searchFoodHistory = ({
   language,
   excludedCategoryIds,
   catalogIndex,
+  history,
 }: {
   searchTerm: string;
   now: Date;
@@ -188,20 +449,30 @@ export const searchFoodHistory = ({
   language?: string;
   excludedCategoryIds?: number[];
   catalogIndex?: FoodSearchIndex;
+  history?: FoodLogHistoryEntry[];
 }): { food: Datum; tier: 1 | 2 | 3; frequency: number }[] => {
   const normQuery = normalizeSearchText(searchTerm);
   if (!normQuery) return [];
   const excludedSet = new Set(excludedCategoryIds ?? []);
-  const entries = getEffectiveFoodLogHistory();
+  const entries = history ?? getEffectiveFoodLogHistory();
   if (entries.length === 0) return [];
 
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const explicitMealTime = normalizeExplicitMealTime(mealTime);
+  const currentMealOrder = computeCurrentMealOrder(
+    entries,
+    now,
+    explicitMealTime,
+  );
+  const isDrinkMode = mealTime === "drink";
+
   const grouped = new Map<
     string,
     {
       latest: FoodLogHistoryEntry;
-      count: number;
-      timeWindowMatches: number;
+      totalCount: number;
+      tier1Count: number;
+      timeWindowCount: number;
+      sameMealCount: number;
     }
   >();
 
@@ -209,29 +480,33 @@ export const searchFoodHistory = ({
     if (entry.categoryId !== undefined && excludedSet.has(entry.categoryId)) {
       continue;
     }
-    const searchable = normalizeSearchText(
-      `${entry.name} ${entry.name_en ?? ""} ${entry.name_ar ?? ""}`,
-    );
-    if (!searchable.includes(normQuery)) continue;
+    if (isDrinkMode && !isFoodAllowedForDrinkSearch(entry)) {
+      continue;
+    }
+    if (!matchesHistoryQuery(entry, normQuery)) continue;
 
-    const entryDate = new Date(entry.timestamp);
-    const entryMinutes = Number.isFinite(entryDate.getTime())
-      ? entryDate.getHours() * 60 + entryDate.getMinutes()
-      : nowMinutes;
-    const diffMin = Math.abs(nowMinutes - entryMinutes);
-    const circularDiff = Math.min(diffMin, 1440 - diffMin);
-    const withinWindow = circularDiff <= 180 || (mealTime && entry.mealTime === mealTime);
+    const withinWindow = isWithinLocalTimeWindow(entry.timestamp, now, 3);
+    const sameMeal = matchesMealContext({
+      entry,
+      explicitMealTime,
+      currentMealOrder,
+    });
+    const isTier1 = withinWindow && sameMeal;
 
     const existing = grouped.get(entry.foodId);
     if (!existing) {
       grouped.set(entry.foodId, {
         latest: entry,
-        count: 1,
-        timeWindowMatches: withinWindow ? 1 : 0,
+        totalCount: 1,
+        tier1Count: isTier1 ? 1 : 0,
+        timeWindowCount: withinWindow ? 1 : 0,
+        sameMealCount: sameMeal ? 1 : 0,
       });
     } else {
-      existing.count += 1;
-      if (withinWindow) existing.timeWindowMatches += 1;
+      existing.totalCount += 1;
+      if (isTier1) existing.tier1Count += 1;
+      if (withinWindow) existing.timeWindowCount += 1;
+      if (sameMeal) existing.sameMealCount += 1;
       if (entry.timestamp > existing.latest.timestamp) {
         existing.latest = entry;
       }
@@ -239,48 +514,81 @@ export const searchFoodHistory = ({
   }
 
   return Array.from(grouped.values())
-    .sort(
-      (a, b) =>
-        b.timeWindowMatches - a.timeWindowMatches ||
-        b.count - a.count ||
-        b.latest.timestamp.localeCompare(a.latest.timestamp),
-    )
     .map((group) => {
       const tier: 1 | 2 | 3 =
-        group.timeWindowMatches > 0 ? 1 : group.count >= 2 ? 2 : 3;
-      return {
-        food: toFoodDatum(group.latest, language, catalogIndex, group.count, tier),
+        group.tier1Count > 0
+          ? 1
+          : group.timeWindowCount > 0 || group.sameMealCount > 0
+            ? 2
+            : 3;
+      const tier2SubRank =
+        group.timeWindowCount > 0 ? 2 : group.sameMealCount > 0 ? 1 : 0;
+      const sortFrequency =
+        tier === 1 ? group.tier1Count : group.totalCount;
+      return { group, tier, tier2SubRank, sortFrequency };
+    })
+    .sort(
+      (a, b) =>
+        a.tier - b.tier ||
+        b.tier2SubRank - a.tier2SubRank ||
+        b.sortFrequency - a.sortFrequency ||
+        b.group.totalCount - a.group.totalCount ||
+        b.group.latest.timestamp.localeCompare(a.group.latest.timestamp),
+    )
+    .map(({ group, tier }) => ({
+      food: toFoodDatum(
+        group.latest,
+        language,
+        catalogIndex,
+        group.totalCount,
         tier,
-        frequency: group.count,
-      };
-    });
+      ),
+      tier,
+      frequency: group.totalCount,
+    }));
 };
 
 export const getPreSearchFoodGroups = ({
   now,
   language,
   excludedCategoryIds,
+  mealTime,
+  history,
 }: {
   now: Date;
   language?: string;
   excludedCategoryIds?: number[];
+  mealTime?: string;
+  history?: FoodLogHistoryEntry[];
 }):
-  | { mode: "fallback"; fallback: Datum[] }
+  | {
+      mode: "fallback";
+      currentMealOrder: number;
+      group1: { food: Datum; frequency: number }[];
+      group2: { food: Datum; frequency: number }[];
+      fallback: Datum[];
+    }
   | {
       mode: "history";
       currentMealOrder: number;
       group1: { food: Datum; frequency: number }[];
       group2: { food: Datum; frequency: number }[];
+      fallback: Datum[];
     } => {
   const excludedSet = new Set(excludedCategoryIds ?? []);
-  const entries = getEffectiveFoodLogHistory().filter(
-    (e) => e.categoryId === undefined || !excludedSet.has(e.categoryId),
+  const isDrinkMode = mealTime === "drink";
+  const allEntries = history ?? getEffectiveFoodLogHistory();
+  const entries = allEntries.filter(
+    (e) =>
+      (e.categoryId === undefined || !excludedSet.has(e.categoryId)) &&
+      (!isDrinkMode || isFoodAllowedForDrinkSearch(e)),
   );
 
   if (entries.length === 0) {
-    const fallback: Datum[] = FOOD_CATALOG.filter(
+    const fallback: Datum[] = CURATED_POPULAR_FOODS.filter(
       (item) =>
-        item.category_id === undefined || !excludedSet.has(item.category_id),
+        (item.category_id === undefined || !excludedSet.has(item.category_id)) &&
+        (!isDrinkMode || isFoodAllowedForDrinkSearch(item)),
     ).map((item) => {
       const isAr = language?.startsWith("ar");
       const catInfo = getUsdaCategoryInfo(item.category_id, language);
@@ -301,74 +609,110 @@ export const getPreSearchFoodGroups = ({
         category_ar: item.category_ar || catInfo.name_ar,
       };
     });
-    return { mode: "fallback", fallback };
+    return {
+      mode: "fallback",
+      currentMealOrder: computeCurrentMealOrder(
+        allEntries,
+        now,
+        normalizeExplicitMealTime(mealTime),
+      ),
+      group1: [],
+      group2: [],
+      fallback,
+    };
   }
 
-  const hour = now.getHours();
-  const currentMealOrder = hour < 11 ? 1 : hour < 17 ? 2 : 3;
-  const nowMinutes = hour * 60 + now.getMinutes();
+  const explicitMealTime = normalizeExplicitMealTime(mealTime);
+  const currentMealOrder = computeCurrentMealOrder(
+    allEntries,
+    now,
+    explicitMealTime,
+  );
 
   const grouped = new Map<
     string,
-    { latest: FoodLogHistoryEntry; frequency: number; contextual: boolean }
+    {
+      latest: FoodLogHistoryEntry;
+      totalFrequency: number;
+      inContextFrequency: number;
+    }
   >();
 
   for (const entry of entries) {
-    const d = new Date(entry.timestamp);
-    const entryMin = Number.isFinite(d.getTime())
-      ? d.getHours() * 60 + d.getMinutes()
-      : nowMinutes;
-    const diff = Math.abs(nowMinutes - entryMin);
-    const circularDiff = Math.min(diff, 1440 - diff);
-    const contextual = circularDiff <= 180 || entry.mealOrder === currentMealOrder;
+    const withinWindow = isWithinLocalTimeWindow(entry.timestamp, now, 3);
+    const sameMeal = matchesMealContext({
+      entry,
+      explicitMealTime,
+      currentMealOrder,
+    });
+    const inContext = explicitMealTime
+      ? (withinWindow && sameMeal) || entry.mealTime === explicitMealTime
+      : withinWindow && sameMeal;
 
     const existing = grouped.get(entry.foodId);
     if (!existing) {
       grouped.set(entry.foodId, {
         latest: entry,
-        frequency: 1,
-        contextual,
+        totalFrequency: 1,
+        inContextFrequency: inContext ? 1 : 0,
       });
     } else {
-      existing.frequency += 1;
-      if (contextual) existing.contextual = true;
+      existing.totalFrequency += 1;
+      if (inContext) existing.inContextFrequency += 1;
       if (entry.timestamp > existing.latest.timestamp) {
         existing.latest = entry;
       }
     }
   }
 
-  const group1: { food: Datum; frequency: number }[] = [];
-  const group2: { food: Datum; frequency: number }[] = [];
+  const group1Items = Array.from(grouped.values())
+    .filter((item) => item.inContextFrequency > 0)
+    .sort(
+      (a, b) =>
+        b.inContextFrequency - a.inContextFrequency ||
+        b.totalFrequency - a.totalFrequency ||
+        b.latest.timestamp.localeCompare(a.latest.timestamp),
+    )
+    .slice(0, 8);
 
-  const sorted = Array.from(grouped.values()).sort(
-    (a, b) =>
-      b.frequency - a.frequency ||
-      b.latest.timestamp.localeCompare(a.latest.timestamp),
-  );
+  const group1Ids = new Set(group1Items.map((item) => item.latest.foodId));
 
-  for (const item of sorted) {
-    const formatted = {
-      food: toFoodDatum(
-        item.latest,
-        language,
-        undefined,
-        item.frequency,
-        item.contextual ? 1 : 2,
-      ),
-      frequency: item.frequency,
-    };
-    if (item.contextual && group1.length < 8) {
-      group1.push(formatted);
-    } else if (group2.length < 15) {
-      group2.push(formatted);
-    }
-  }
+  const group2Items = Array.from(grouped.values())
+    .filter((item) => !group1Ids.has(item.latest.foodId))
+    .sort(
+      (a, b) =>
+        b.totalFrequency - a.totalFrequency ||
+        b.latest.timestamp.localeCompare(a.latest.timestamp),
+    )
+    .slice(0, 15);
+
+  const group1 = group1Items.map((item) => ({
+    food: toFoodDatum(
+      item.latest,
+      language,
+      undefined,
+      item.inContextFrequency,
+      1,
+    ),
+    frequency: item.inContextFrequency,
+  }));
+
+  const group2 = group2Items.map((item) => ({
+    food: toFoodDatum(
+      item.latest,
+      language,
+      undefined,
+      item.totalFrequency,
+      2,
+    ),
+    frequency: item.totalFrequency,
+  }));
 
   return {
     mode: "history",
     currentMealOrder,
     group1,
     group2,
+    fallback: [],
   };
 };

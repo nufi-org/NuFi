@@ -1,7 +1,9 @@
 import {
   analyzeMicronutrients,
+  computeMinPlausibleDayCalories,
   createDefaultDayScheduleEntry,
   createDefaultNutritionSystemState,
+  isDayUnderlogged,
 } from "../index";
 import type { DailyTrackedNutritionTotals } from "../capabilities";
 
@@ -486,11 +488,13 @@ describe("Micronutrient Analysis & Personalized Calibration Engine", () => {
     const vitCItem = onePriorDayAnalysis.items.find((i) => i.id === "vitamin_c")!;
     expect(ironItem.todayIntake).toBeNull();
     expect(ironItem.weeklyAverageIntake).toBe(8);
-    expect(ironItem.evaluatedIntake).toBe(8);
-    expect(ironItem.status).toBe("optimal");
+    expect(ironItem.evaluatedIntake).toBeNull();
+    expect(ironItem.status).toBe("no_data");
     expect(vitCItem.todayIntake).toBeNull();
     expect(vitCItem.evaluatedIntake).toBeNull();
     expect(vitCItem.status).toBe("no_data");
+    expect(onePriorDayAnalysis.countsByStatus.no_data).toBe(22);
+    expect(onePriorDayAnalysis.interactions).toEqual([]);
   });
 
   it("applies supplement-only day rule cleanly without zero-averaging unlogged food nutrients", () => {
@@ -759,6 +763,240 @@ describe("Micronutrient Analysis & Personalized Calibration Engine", () => {
       expect(Number.isFinite(item.personalizedTarget)).toBe(true);
       expect(item.personalizedTarget).toBeGreaterThan(0);
     }
+  });
+
+  it("suppresses all evaluations, deltas, medical alerts, and interactions on unlogged days even after multiple prior logged days", () => {
+    const state = createDefaultNutritionSystemState(
+      { sex: "male", age: 30, sunExposure: "minimal" },
+      "2026-12-10",
+      "recommended",
+    );
+
+    const priorLogs: DailyTrackedNutritionTotals[] = [
+      buildLog("2026-12-07", {
+        micronutrientTotals: {
+          ...buildLog("2026-12-07").micronutrientTotals,
+          iron: 27,
+          calcium: 600,
+          vitamin_c: 250,
+          zinc: 48, // exceeds UL on prior day
+          copper: 300,
+          sodium: 3800,
+        },
+        addedOrSupplementTotals: { iron: 27 },
+      }),
+      buildLog("2026-12-08", {
+        micronutrientTotals: {
+          ...buildLog("2026-12-08").micronutrientTotals,
+          iron: 10,
+          calcium: 700,
+          vitamin_c: 120,
+          zinc: 48,
+          copper: 300,
+          sodium: 3800,
+        },
+      }),
+    ];
+
+    // Selected day 2026-12-10 has NO meals and NO supplements (only water)
+    const unloggedDay = analyzeMicronutrients({
+      state,
+      isoDate: "2026-12-10",
+      appSignals: {
+        dailyLogs: [
+          ...priorLogs,
+          buildLog("2026-12-10", {
+            mealsCount: 0,
+            foodMealsCount: 0,
+            waterMl: 1500,
+            hasMicronutrientData: false,
+            hasFoodMicronutrientData: false,
+            micronutrientTotals: {},
+          }),
+        ],
+      },
+    });
+
+    expect(unloggedDay.todayHasMicroData).toBe(false);
+    expect(unloggedDay.countsByStatus.no_data).toBe(22);
+    expect(unloggedDay.countsByStatus.optimal).toBe(0);
+    expect(unloggedDay.countsByStatus.attention_low).toBe(0);
+    expect(unloggedDay.countsByStatus.attention_high).toBe(0);
+    expect(unloggedDay.countsByStatus.critical_low).toBe(0);
+    expect(unloggedDay.countsByStatus.critical_high).toBe(0);
+    expect(unloggedDay.interactions).toEqual([]);
+    expect(unloggedDay.requiresMedicalReview).toBe(false);
+
+    // Every nutrient preserves its unaffected weekly average (excluding unlogged day)
+    // while keeping selected-day evaluation strictly null / no_data.
+    const iron = unloggedDay.items.find((i) => i.id === "iron")!;
+    expect(iron.todayIntake).toBeNull();
+    expect(iron.weeklyAverageIntake).toBe(18.5);
+    expect(iron.evaluatedIntake).toBeNull();
+    expect(iron.evaluatedFoodIntake).toBeNull();
+    expect(iron.evaluatedSupplementalIntake).toBe(0);
+    expect(iron.delta).toBeNull();
+    expect(iron.deltaPct).toBeNull();
+    expect(iron.status).toBe("no_data");
+    expect(iron.guidanceKey).toBeNull();
+
+    // Supplement-only day logging ONLY Vitamin D must NOT fire stale Iron/Calcium/Zinc interactions from prior days
+    const vitDOnlyDay = analyzeMicronutrients({
+      state,
+      isoDate: "2026-12-10",
+      appSignals: {
+        dailyLogs: [
+          ...priorLogs,
+          buildLog("2026-12-10", {
+            mealsCount: 0,
+            foodMealsCount: 0,
+            supplementEntriesCount: 1,
+            hasSupplementData: true,
+            hasMicronutrientData: true,
+            hasFoodMicronutrientData: false,
+            micronutrientTotals: { vitamin_d: 25 },
+            foodMicronutrientTotals: {},
+            supplementMicronutrientTotals: { vitamin_d: 25 },
+            supplementedNutrientIds: ["vitamin_d"],
+          }),
+        ],
+      },
+    });
+    expect(vitDOnlyDay.todayHasMicroData).toBe(true);
+    expect(vitDOnlyDay.items.find((i) => i.id === "vitamin_d")?.status).not.toBe("no_data");
+    expect(vitDOnlyDay.items.find((i) => i.id === "iron")?.status).toBe("no_data");
+    expect(vitDOnlyDay.interactions).toEqual([]);
+  });
+
+  it("flags past days with implausibly low food logged while sparing today, unlogged, water-only, and supplement-only days", () => {
+    expect(computeMinPlausibleDayCalories(1200)).toBe(500);
+    expect(computeMinPlausibleDayCalories(2000)).toBe(800);
+    expect(computeMinPlausibleDayCalories(3200)).toBe(900);
+    expect(computeMinPlausibleDayCalories(0)).toBe(700);
+
+    const state = createDefaultNutritionSystemState(
+      { sex: "male", age: 30, weightKg: 75 },
+      "2026-12-10",
+      "recommended",
+    );
+
+    const tinyPastMeal = buildLog("2026-12-08", {
+      mealsCount: 1,
+      foodMealsCount: 1,
+      calories: 220,
+    });
+    const adequatePastDay = buildLog("2026-12-09", {
+      mealsCount: 3,
+      foodMealsCount: 3,
+      calories: 1850,
+    });
+    const tinyTodayMeal = buildLog("2026-12-10", {
+      mealsCount: 1,
+      foodMealsCount: 1,
+      calories: 220,
+    });
+    const suppOnlyPastDay = buildLog("2026-12-07", {
+      mealsCount: 0,
+      foodMealsCount: 0,
+      supplementEntriesCount: 1,
+      hasSupplementData: true,
+      hasFoodMicronutrientData: false,
+      calories: 0,
+      micronutrientTotals: { vitamin_d: 25 },
+      supplementMicronutrientTotals: { vitamin_d: 25 },
+      supplementedNutrientIds: ["vitamin_d"],
+    });
+    const waterOnlyPastDay = buildLog("2026-12-06", {
+      mealsCount: 0,
+      foodMealsCount: 0,
+      calories: 0,
+      waterMl: 1800,
+      hasMicronutrientData: false,
+      hasFoodMicronutrientData: false,
+      micronutrientTotals: {},
+    });
+
+    // Direct helper checks
+    expect(
+      isDayUnderlogged({
+        date: "2026-12-08",
+        referenceTodayIso: "2026-12-10",
+        dayLog: tinyPastMeal,
+        dailyTargetKcal: 2200,
+      }),
+    ).toBe(true);
+    expect(
+      isDayUnderlogged({
+        date: "2026-12-10",
+        referenceTodayIso: "2026-12-10",
+        dayLog: tinyTodayMeal,
+        dailyTargetKcal: 2200,
+      }),
+    ).toBe(false);
+    expect(
+      isDayUnderlogged({
+        date: "2026-12-07",
+        referenceTodayIso: "2026-12-10",
+        dayLog: suppOnlyPastDay,
+        dailyTargetKcal: 2200,
+      }),
+    ).toBe(false);
+    expect(
+      isDayUnderlogged({
+        date: "2026-12-06",
+        referenceTodayIso: "2026-12-10",
+        dayLog: waterOnlyPastDay,
+        dailyTargetKcal: 2200,
+      }),
+    ).toBe(false);
+    expect(
+      isDayUnderlogged({
+        date: "2026-12-05",
+        referenceTodayIso: "2026-12-10",
+        dayLog: undefined,
+        dailyTargetKcal: 2200,
+      }),
+    ).toBe(false);
+
+    const logs = [
+      waterOnlyPastDay,
+      suppOnlyPastDay,
+      tinyPastMeal,
+      adequatePastDay,
+      tinyTodayMeal,
+    ];
+
+    // Viewing the past underlogged day itself
+    const pastAnalysis = analyzeMicronutrients({
+      state,
+      isoDate: "2026-12-08",
+      referenceTodayIso: "2026-12-10",
+      appSignals: { dailyLogs: logs },
+    });
+    expect(pastAnalysis.isSelectedDayUnderlogged).toBe(true);
+    expect(pastAnalysis.selectedDayCalories).toBe(220);
+    expect(pastAnalysis.underloggedWindowDates).toEqual(["2026-12-08"]);
+
+    // Viewing today (tiny meal logged so far today) -> NOT flagged itself,
+    // but surfaces past underlogged day 2026-12-08 in underloggedWindowDates
+    const todayAnalysis = analyzeMicronutrients({
+      state,
+      isoDate: "2026-12-10",
+      referenceTodayIso: "2026-12-10",
+      appSignals: { dailyLogs: logs },
+    });
+    expect(todayAnalysis.isSelectedDayUnderlogged).toBe(false);
+    expect(todayAnalysis.underloggedWindowDates).toEqual(["2026-12-08"]);
+
+    // Viewing adequate past day -> NOT flagged itself, still reports 2026-12-08
+    const adequateAnalysis = analyzeMicronutrients({
+      state,
+      isoDate: "2026-12-09",
+      referenceTodayIso: "2026-12-10",
+      appSignals: { dailyLogs: logs },
+    });
+    expect(adequateAnalysis.isSelectedDayUnderlogged).toBe(false);
+    expect(adequateAnalysis.underloggedWindowDates).toEqual(["2026-12-08"]);
   });
 });
 

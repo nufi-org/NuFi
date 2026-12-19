@@ -1,4 +1,3 @@
-import ActivityOverview from "@/src/components/ActivityOverview";
 import AiRecommendationView from "@/src/components/AIRecommendation";
 import DailyTips from "@/src/components/DailyTips";
 import DatePickerSlider from "@/src/components/DatePickerSlider";
@@ -269,7 +268,6 @@ const Home = () => {
         </View>
       );
     }
-    if (component === "home.activities") return <ActivityOverview />;
     if (component === "home.weight") {
       return (
         <View>
@@ -286,7 +284,7 @@ const Home = () => {
           <Text className="pb-1 text-base font-bold text-gray-900 dark:text-white">
             {t("home.DAILY_TIPS")}
           </Text>
-          <DailyTips />
+          <DailyTips date={selectedDateRange.startDate} />
         </View>
       );
     }

@@ -6,21 +6,24 @@ type MealEntry = {
 };
 
 export const transformMeals = (meals: MealEntry[] | undefined) => {
-  if (!meals) {
-    return {
-      breakfast: [],
-      lunch: [],
-      dinner: [],
-      supplements: [],
-    };
-  }
-
-  const categorizedMeals = {
+  const categorizedMeals: Record<string, Food[]> = {
     breakfast: [],
     lunch: [],
     dinner: [],
+    meal_4: [],
+    meal_5: [],
+    meal_6: [],
+    snack: [],
+    quick_meal: [],
+    pre_workout: [],
+    post_workout: [],
+    drink: [],
     supplements: [],
-  } as Record<string, Food[]>;
+  };
+
+  if (!meals) {
+    return categorizedMeals;
+  }
 
   meals.forEach((meal) => {
     const { mealTime, food } = meal;

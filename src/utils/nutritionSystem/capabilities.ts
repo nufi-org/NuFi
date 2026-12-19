@@ -431,7 +431,7 @@ export const evaluateNutritionCapabilities = (
   const hasPeriodizationSignals =
     hasScheduleCustomization &&
     (hasRealBodyFat ||
-      profile.mealsPerDay !== 4 ||
+      profile.mealsPerDay !== 3 ||
       (appSignals.loggedMealsCount ?? 0) > 0 ||
       DAYS_OF_WEEK.some(
         (d) =>
