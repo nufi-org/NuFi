@@ -264,7 +264,11 @@ const FoodImpactCard = ({ item }: { item: LocalizedFoodImpact }) => {
   const { t } = useTranslation();
   const tierStyle = getFoodTierStyle(item.qualityTier);
   const impactStyle = getFoodImpactStyle(item.impactTone);
-  const macroMetaText = `${t(`aiRecommendation.mealTimes.${item.mealTime}`)} · ${item.calories} ${t("aiRecommendation.ui.kcalUnit")} · ${item.protein}${t("aiRecommendation.ui.gramsUnit")} ${t("aiRecommendation.ui.proteinLabel")}`;
+  const sequencePrefix =
+    typeof item.mealSequenceIndex === "number"
+      ? `${t("aiRecommendation.ui.mealSequenceBadge", { index: item.mealSequenceIndex })}${item.timestampLocal ? ` (${item.timestampLocal})` : ""} · `
+      : "";
+  const macroMetaText = `${sequencePrefix}${t(`aiRecommendation.mealTimes.${item.mealTime}`)} · ${item.calories} ${t("aiRecommendation.ui.kcalUnit")} · ${item.protein}${t("aiRecommendation.ui.gramsUnit")} ${t("aiRecommendation.ui.proteinLabel")}`;
 
   return (
     <View
@@ -288,12 +292,22 @@ const FoodImpactCard = ({ item }: { item: LocalizedFoodImpact }) => {
         </View>
       </View>
 
-      {item.lookupSource || item.novaGroup !== null || item.lookupStatus === "unverified_lookup" ? (
+      {item.lookupSource ||
+      item.novaGroup !== null ||
+      item.lookupStatus === "unverified_lookup" ||
+      item.groundingStatus ? (
         <View className="flex-row flex-wrap items-center gap-1.5">
           {item.novaGroup !== null ? (
             <View className="rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 dark:border-zinc-700 dark:bg-zinc-800">
               <Text className="text-[10px] font-bold text-gray-700 dark:text-gray-300">
                 {t("aiRecommendation.ui.novaGroupLabel", { group: item.novaGroup })}
+              </Text>
+            </View>
+          ) : null}
+          {item.groundingStatus ? (
+            <View className="rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 dark:border-sky-800/60 dark:bg-sky-950/40">
+              <Text className="text-[10px] font-bold text-sky-800 dark:text-sky-200">
+                {t(`aiRecommendation.ui.groundingStatusLabels.${item.groundingStatus}`)}
               </Text>
             </View>
           ) : null}
@@ -440,7 +454,17 @@ const AiRecommendationView = memo(function AiRecommendationView({
 
   const scoreValue = recommendation.scoreBreakdown.overall;
   const hasScore = typeof scoreValue === "number";
-  const isEarlyDayFocus = Boolean(recommendation.dailyContext?.suppressDayVerdict);
+  const evaluationScope =
+    recommendation.evaluationScope ??
+    recommendation.dailyContext?.evaluationScope ??
+    (recommendation.dailyContext?.loggedMealsCount === 0
+      ? "day_plan"
+      : "partial_day");
+  const isDayPlan = evaluationScope === "day_plan";
+  const isEarlyDayFocus = Boolean(
+    recommendation.dailyContext?.suppressDayVerdict ||
+      evaluationScope === "partial_day",
+  );
 
   if (compact) {
     return (
@@ -463,22 +487,30 @@ const AiRecommendationView = memo(function AiRecommendationView({
               className={`items-center justify-center rounded-2xl ${
                 hasScore
                   ? "bg-emerald-600 dark:bg-emerald-500"
-                  : "bg-gray-200 dark:bg-zinc-700"
+                  : isDayPlan
+                    ? "bg-emerald-100 dark:bg-emerald-950/70"
+                    : "bg-sky-100 dark:bg-sky-950/70"
               }`}
             >
               <Text
                 style={hasScore ? { fontVariant: ["tabular-nums"] } : undefined}
-                className={`text-sm font-black ${
-                  hasScore ? "text-white" : "text-gray-600 dark:text-gray-300"
+                className={`text-center font-black ${
+                  hasScore
+                    ? "text-sm text-white"
+                    : isDayPlan
+                      ? "px-1 text-[10px] text-emerald-800 dark:text-emerald-200"
+                      : "px-1 text-[10px] text-sky-800 dark:text-sky-200"
                 }`}
               >
                 {hasScore
                   ? t("aiRecommendation.homeCard.scoreLabel", {
                       score: scoreValue,
                     })
-                  : isEarlyDayFocus
-                    ? t("aiRecommendation.ui.earlyDayScoreShort")
-                    : t("aiRecommendation.ui.noScoreShort")}
+                  : isDayPlan
+                    ? t("aiRecommendation.ui.dayPlanScoreShort")
+                    : isEarlyDayFocus
+                      ? t("aiRecommendation.ui.earlyDayScoreShort")
+                      : t("aiRecommendation.ui.noScoreShort")}
               </Text>
             </View>
             <View className="flex-1 gap-0.5">
@@ -535,36 +567,50 @@ const AiRecommendationView = memo(function AiRecommendationView({
       },
     ];
 
+  const targetsConfigured =
+    recommendation.dailyContext?.targetsConfigured !== false;
   const targetTiles = [
     {
       id: "calories",
       label: t("aiRecommendation.ui.caloriesLabel"),
-      value: `${targetsSnapshot.caloriesConsumed} / ${targetsSnapshot.caloriesTarget} ${t("aiRecommendation.ui.kcalUnit")}`,
+      value: targetsConfigured
+        ? `${targetsSnapshot.caloriesConsumed} / ${targetsSnapshot.caloriesTarget} ${t("aiRecommendation.ui.kcalUnit")}`
+        : `${targetsSnapshot.caloriesConsumed} ${t("aiRecommendation.ui.kcalUnit")}`,
     },
     {
       id: "protein",
       label: t("aiRecommendation.ui.proteinLabel"),
-      value: `${targetsSnapshot.proteinConsumed} / ${targetsSnapshot.proteinTarget} ${t("aiRecommendation.ui.gramsUnit")}`,
+      value: targetsConfigured
+        ? `${targetsSnapshot.proteinConsumed} / ${targetsSnapshot.proteinTarget} ${t("aiRecommendation.ui.gramsUnit")}`
+        : `${targetsSnapshot.proteinConsumed} ${t("aiRecommendation.ui.gramsUnit")}`,
     },
     {
       id: "carbs",
       label: t("aiRecommendation.ui.carbsLabel"),
-      value: `${targetsSnapshot.carbsConsumed} / ${targetsSnapshot.carbsTarget} ${t("aiRecommendation.ui.gramsUnit")}`,
+      value: targetsConfigured
+        ? `${targetsSnapshot.carbsConsumed} / ${targetsSnapshot.carbsTarget} ${t("aiRecommendation.ui.gramsUnit")}`
+        : `${targetsSnapshot.carbsConsumed} ${t("aiRecommendation.ui.gramsUnit")}`,
     },
     {
       id: "fat",
       label: t("aiRecommendation.ui.fatLabel"),
-      value: `${targetsSnapshot.fatConsumed} / ${targetsSnapshot.fatTarget} ${t("aiRecommendation.ui.gramsUnit")}`,
+      value: targetsConfigured
+        ? `${targetsSnapshot.fatConsumed} / ${targetsSnapshot.fatTarget} ${t("aiRecommendation.ui.gramsUnit")}`
+        : `${targetsSnapshot.fatConsumed} ${t("aiRecommendation.ui.gramsUnit")}`,
     },
     {
       id: "fiber",
       label: t("aiRecommendation.ui.fiberLabel"),
-      value: `${targetsSnapshot.fiberConsumed} / ${targetsSnapshot.fiberTarget} ${t("aiRecommendation.ui.gramsUnit")}`,
+      value: targetsConfigured
+        ? `${targetsSnapshot.fiberConsumed} / ${targetsSnapshot.fiberTarget} ${t("aiRecommendation.ui.gramsUnit")}`
+        : `${targetsSnapshot.fiberConsumed} ${t("aiRecommendation.ui.gramsUnit")}`,
     },
     {
       id: "water",
       label: t("aiRecommendation.ui.waterLabel"),
-      value: `${targetsSnapshot.waterConsumedMl} / ${targetsSnapshot.waterTargetMl} ${t("aiRecommendation.ui.mlUnit")}`,
+      value: targetsConfigured
+        ? `${targetsSnapshot.waterConsumedMl} / ${targetsSnapshot.waterTargetMl} ${t("aiRecommendation.ui.mlUnit")}`
+        : `${targetsSnapshot.waterConsumedMl} ${t("aiRecommendation.ui.mlUnit")}`,
     },
     {
       id: "caffeine",
@@ -593,9 +639,11 @@ const AiRecommendationView = memo(function AiRecommendationView({
                   : "text-gray-500 dark:text-gray-400"
               }`}
             >
-              {isEarlyDayFocus
-                ? t("aiRecommendation.ui.earlyDayScoreLabel")
-                : t("aiRecommendation.ui.healthScoreLabel")}
+              {isDayPlan
+                ? t("aiRecommendation.ui.dayPlanScoreLabel")
+                : isEarlyDayFocus
+                  ? t("aiRecommendation.ui.earlyDayScoreLabel")
+                  : t("aiRecommendation.ui.healthScoreLabel")}
             </Text>
             <Text
               style={{
@@ -607,9 +655,11 @@ const AiRecommendationView = memo(function AiRecommendationView({
             >
               {hasScore
                 ? t("aiRecommendation.ui.scoreOutOfTen", { score: scoreValue })
-                : isEarlyDayFocus
-                  ? t("aiRecommendation.ui.earlyDayScoreTitle")
-                  : t("aiRecommendation.ui.noScoreTitle")}
+                : isDayPlan
+                  ? t("aiRecommendation.ui.dayPlanScoreTitle")
+                  : isEarlyDayFocus
+                    ? t("aiRecommendation.ui.earlyDayScoreTitle")
+                    : t("aiRecommendation.ui.noScoreTitle")}
             </Text>
             <Text
               style={{ textAlign: i18n.dir() === "rtl" ? "right" : "left" }}
@@ -619,14 +669,20 @@ const AiRecommendationView = memo(function AiRecommendationView({
                 ? t("aiRecommendation.ui.inputsTracked", {
                     count: recommendation.inputsActiveCount,
                   })
-                : isEarlyDayFocus
-                  ? t("aiRecommendation.ui.earlyDayScoreSubtitle", {
+                : isDayPlan
+                  ? t("aiRecommendation.ui.dayPlanScoreSubtitle", {
                       time:
                         recommendation.dailyContext.localTime ??
                         t("aiRecommendation.ui.timeUnverifiedBadge"),
-                      count: recommendation.dailyContext.loggedMealsCount,
                     })
-                  : t("aiRecommendation.ui.noScoreSubtitle")}
+                  : isEarlyDayFocus
+                    ? t("aiRecommendation.ui.earlyDayScoreSubtitle", {
+                        time:
+                          recommendation.dailyContext.localTime ??
+                          t("aiRecommendation.ui.timeUnverifiedBadge"),
+                        count: recommendation.dailyContext.loggedMealsCount,
+                      })
+                    : t("aiRecommendation.ui.noScoreSubtitle")}
             </Text>
           </View>
 
@@ -636,20 +692,24 @@ const AiRecommendationView = memo(function AiRecommendationView({
               className={`items-center justify-center rounded-2xl ${
                 hasScore
                   ? "bg-emerald-600 dark:bg-emerald-500"
-                  : isEarlyDayFocus
-                    ? "bg-sky-100 dark:bg-sky-950/70"
-                    : "bg-gray-200 dark:bg-zinc-700"
+                  : isDayPlan
+                    ? "bg-emerald-100 dark:bg-emerald-950/70"
+                    : isEarlyDayFocus
+                      ? "bg-sky-100 dark:bg-sky-950/70"
+                      : "bg-gray-200 dark:bg-zinc-700"
               }`}
             >
               <Text
                 style={hasScore ? { fontVariant: ["tabular-nums"] } : undefined}
-                className={`${hasScore ? "text-lg font-black text-white" : isEarlyDayFocus ? "px-1 text-center text-[10px] font-bold text-sky-800 dark:text-sky-200" : "text-lg font-black text-gray-600 dark:text-gray-300"}`}
+                className={`${hasScore ? "text-lg font-black text-white" : isDayPlan ? "px-1 text-center text-[10px] font-bold text-emerald-800 dark:text-emerald-200" : isEarlyDayFocus ? "px-1 text-center text-[10px] font-bold text-sky-800 dark:text-sky-200" : "text-lg font-black text-gray-600 dark:text-gray-300"}`}
               >
                 {hasScore
                   ? scoreValue
-                  : isEarlyDayFocus
-                    ? t("aiRecommendation.ui.earlyDayScoreShort")
-                    : t("aiRecommendation.ui.noScoreShort")}
+                  : isDayPlan
+                    ? t("aiRecommendation.ui.dayPlanScoreShort")
+                    : isEarlyDayFocus
+                      ? t("aiRecommendation.ui.earlyDayScoreShort")
+                      : t("aiRecommendation.ui.noScoreShort")}
               </Text>
             </View>
             <Pressable

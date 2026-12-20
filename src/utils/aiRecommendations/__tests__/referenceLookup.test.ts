@@ -701,9 +701,436 @@ describe("Lookup-First Food Reference & Time-Aware Advisor Guardrails", () => {
     expect(rateLimitedRec).toBeDefined();
     const failedImpact = rateLimitedFreshRec.foodImpacts[0];
     expect(failedImpact.lookupStatus).toBe("unverified_lookup");
+    expect(failedImpact.groundingStatus).toBe("unverified");
     expect(failedImpact.sourceType).toBe("unverified");
     expect(failedImpact.novaGroup).toBeNull();
     expect(failedImpact.lookupSource).toBeNull();
     expect(failedImpact.lookupErrorReason).toBe("rate_limited");
+    expect(rateLimitedFreshRec.evaluationScope).toBe("partial_day");
+    expect(rateLimitedFreshRec.diagnostics.lookupFailureCount).toBe(1);
+    expect(rateLimitedFreshRec.diagnostics.verdictMode).toBe("provisional");
+  });
+
+  it("(f) emits day_plan at 9 AM with 0 meals, maps groundingStatus cleanly, and omits fabricated targets when unconfigured", () => {
+    // (a) 0 meals at 9 AM -> day_plan (opening plan, never not_evaluated_yet / لم يُقيّم بعد)
+    const emptyMorning = createEmptyMealsByTime<Food>();
+    for (const lang of ["en", "ar"] as const) {
+      const rec = generateStructuredAIRecommendation(
+        buildInput(emptyMorning, {
+          now: new Date("2026-12-18T09:00:00"),
+          timezone: "UTC",
+          waterMl: 0,
+        }),
+        lang,
+      );
+      expect(rec.evaluationScope).toBe("day_plan");
+      expect(rec.dailyContext.evaluationScope).toBe("day_plan");
+      expect(rec.dailyContext.verdictMode).toBe("opening_plan");
+      expect(rec.diagnostics.evaluationScope).toBe("day_plan");
+      expect(rec.scoreBreakdown.overall).toBeNull();
+      expect(rec.recommendations.some((r) => r.id === "morning_start_fuel")).toBe(true);
+      expect(rec.recommendations.some((r) => r.id === "strong_daily_alignment")).toBe(false);
+
+      const recWithWater = generateStructuredAIRecommendation(
+        buildInput(emptyMorning, {
+          now: new Date("2026-12-18T09:00:00"),
+          timezone: "UTC",
+          waterMl: 300,
+        }),
+        lang,
+      );
+      expect(recWithWater.evaluationScope).toBe("day_plan");
+      expect(recWithWater.dailyContext.verdictMode).toBe("opening_plan");
+      expect(recWithWater.scoreBreakdown.macroAlignment).toBeNull();
+      expect(recWithWater.scoreBreakdown.foodQuality).toBeNull();
+
+      const tFn = i18n.getFixedT(lang);
+      const localized = localizeAIRecommendation(
+        rec,
+        (k, p) => (p ? String(tFn(k, p)) : String(tFn(k))),
+        lang,
+      );
+      expect(localized.comments).not.toMatch(/not[_\s]?(evaluated|rated)[_\s]?yet|لم\s*يُ?قي[َّ]?م\s*بعد/i);
+      expect(localized.comments).not.toMatch(/\{\{.*?\}\}/);
+      expect(localized.suggestions).not.toMatch(/\{\{.*?\}\}/);
+    }
+
+    // (b) 0 meals with missing timestamp/timezone -> day_plan + opening plan (no morning/night inference)
+    const unverifiedEmpty = generateStructuredAIRecommendation(
+      buildInput(emptyMorning, { now: null, waterMl: 0 }),
+      "en",
+    );
+    expect(unverifiedEmpty.evaluationScope).toBe("day_plan");
+    expect(unverifiedEmpty.dailyContext.timeBindingApplied).toBe(false);
+    expect(unverifiedEmpty.dailyContext.timeBasis).toBe("time_unverified");
+    expect(unverifiedEmpty.recommendations[0].id).toBe("day_plan_unverified_time");
+    expect(unverifiedEmpty.recommendations.some((r) => r.id === "strong_daily_alignment")).toBe(false);
+
+    // (c) Unconfigured targets (weight=0, height=0) -> qualitative guidance, no fabricated kcal/budget
+    const unconfiguredRec = generateStructuredAIRecommendation(
+      buildInput(emptyMorning, {
+        now: new Date("2026-12-18T09:00:00"),
+        waterMl: 0,
+        mutateState: (s) => {
+          s.profile.weightKg = 0;
+          s.profile.heightCm = 0;
+        },
+      }),
+      "en",
+    );
+    expect(unconfiguredRec.dailyContext.targetsConfigured).toBe(false);
+    expect(unconfiguredRec.dailyContext.budgetState).toBe("unconfigured");
+    expect(unconfiguredRec.diagnostics.remainingBudgetRatio).toBeNull();
+    expect(unconfiguredRec.commentsRef.key).toBe("aiRecommendation.summary.noFoodQualitative");
+    expect(unconfiguredRec.recommendations[0].body.key).toBe(
+      "aiRecommendation.recs.morningStartQualitativeBody",
+    );
+
+    // (d) Single meal always remains partial_day even when over budget at 22:30
+    const feastMeals = createEmptyMealsByTime<Food>();
+    feastMeals[MealTime.Dinner] = [
+      makeFood({
+        id: "single-feast",
+        name: "Giant Restaurant Combo",
+        name_en: "Giant Restaurant Combo",
+        category_id: 21,
+        energy: 2850,
+        protein: 90,
+        carbohydrate: 280,
+        total_fat: 135,
+        sodium: 3100,
+      }),
+    ];
+    const singleOverRec = generateStructuredAIRecommendation(
+      buildInput(feastMeals, { now: new Date("2026-12-18T22:30:00"), waterMl: 1000 }),
+      "en",
+    );
+    expect(singleOverRec.evaluationScope).toBe("partial_day");
+    expect(singleOverRec.dailyContext.verdictMode).toBe("provisional");
+    expect(singleOverRec.dailyContext.budgetState).toBe("over_budget");
+    expect(singleOverRec.dailyContext.suppressDayVerdict).toBe(false);
+
+    // (e) GroundingStatus across verified, ambiguous, low_confidence, and unverified
+    const mixedMeals = createEmptyMealsByTime<Food>();
+    mixedMeals[MealTime.Lunch] = [
+      makeFood({
+        id: "g-verified",
+        name: "Boiled Eggs",
+        name_en: "Boiled Eggs",
+        category_id: 1,
+      }),
+      makeFood({
+        id: "g-ambiguous",
+        name: "Plain Cottage Cheese",
+        name_en: "Plain Cottage Cheese",
+        category_id: 1,
+      }),
+      makeFood({
+        id: "g-unverified",
+        name: "Zyxq Unknown Dish",
+        name_en: "Zyxq Unknown Dish",
+        category_id: undefined,
+        wweia_category_number: 0,
+      }),
+    ];
+    const mixedRec = generateStructuredAIRecommendation(
+      buildInput(mixedMeals, { now: new Date("2026-12-18T13:00:00") }),
+      "en",
+    );
+    expect(mixedRec.foodImpacts.find((f) => f.id === "g-verified")?.groundingStatus).toBe("verified");
+    expect(mixedRec.foodImpacts.find((f) => f.id === "g-ambiguous")?.groundingStatus).toBe("ambiguous");
+    expect(mixedRec.foodImpacts.find((f) => f.id === "g-unverified")?.groundingStatus).toBe("unverified");
+    expect(mixedRec.foodQualitySummary.groundingStatus).toBe("low_confidence");
+
+    const lowConfProvider: FoodReferenceLookupProvider = () => ({
+      lookupStatus: "verified",
+      novaGroup: 1,
+      sourceName: "Approximate Category Match",
+      sourceNoteKey: "aiRecommendation.lookup.wholeFoodNote",
+      isContextDependent: false,
+      matchConfidence: "low",
+    });
+    const lowConfRec = generateStructuredAIRecommendation(
+      buildInput(
+        {
+          ...createEmptyMealsByTime<Food>(),
+          [MealTime.Lunch]: [
+            makeFood({ id: "g-low", name: "Homemade Lentil Soup", name_en: "Homemade Lentil Soup" }),
+          ],
+        },
+        { now: new Date("2026-12-18T13:00:00"), referenceLookup: lowConfProvider },
+      ),
+      "en",
+    );
+    expect(lowConfRec.foodImpacts[0].groundingStatus).toBe("low_confidence");
+    expect(lowConfRec.foodQualitySummary.lowConfidenceCount).toBe(1);
+    expect(lowConfRec.foodQualitySummary.groundingStatus).toBe("low_confidence");
+  });
+
+  it("(g) couples mealSequenceIndex, mealSpacingHours, and cumulativeCaloriesSoFar to day-fit scoring and cites concrete sequence facts", () => {
+    const tEn = i18n.getFixedT("en");
+    const loc = (rec: ReturnType<typeof generateStructuredAIRecommendation>) =>
+      localizeAIRecommendation(
+        rec,
+        (k, p) => (p ? String(tEn(k, p)) : String(tEn(k))),
+        "en",
+      );
+
+    // 1. Meal 1 of 1 at 10:10 vs. missing timestamps
+    const oneMeal = createEmptyMealsByTime<Food>();
+    oneMeal[MealTime.Breakfast] = [
+      makeFood({
+        id: "seq-chicken",
+        name: "Grilled Chicken Salad",
+        name_en: "Grilled Chicken Salad",
+        category_id: 1,
+        energy: 420,
+        protein: 40,
+        carbohydrate: 24,
+        total_fat: 14,
+        fiber_total: 6,
+        sodium: 380,
+        loggedAt: "2026-12-18T10:10:00Z",
+      }),
+    ];
+    const singleRec = generateStructuredAIRecommendation(
+      buildInput(oneMeal, {
+        now: new Date("2026-12-18T10:30:00Z"),
+        timezone: "UTC",
+        waterMl: 400,
+      }),
+      "en",
+    );
+    expect(singleRec.dailyContext.mealSequenceIndex).toBe(1);
+    expect(singleRec.dailyContext.mealTimestampsLocal).toEqual(["10:10"]);
+    expect(singleRec.dailyContext.remainingDayFraction).toBeCloseTo(0.78, 1);
+    expect(singleRec.diagnostics.sequenceVerified).toBe(true);
+    expect(singleRec.recommendations.some((r) => r.id === "early_light_density_need")).toBe(true);
+    const singleLoc = loc(singleRec);
+    expect(singleLoc.sequenceFact).toContain("Meal 1 of 1 at 10:10");
+    expect(singleLoc.comments).toContain("Meal 1 of 1 at 10:10");
+
+    // Missing timestamps -> explicitly state sequence/time pacing could not be verified
+    const untimestamped = createEmptyMealsByTime<Food>();
+    untimestamped[MealTime.Breakfast] = [
+      makeFood({
+        id: "seq-no-ts",
+        name: "Grilled Chicken Salad",
+        name_en: "Grilled Chicken Salad",
+        category_id: 1,
+        energy: 420,
+        protein: 40,
+        carbohydrate: 24,
+        total_fat: 14,
+        sodium: 380,
+      }),
+    ];
+    const noTsRec = generateStructuredAIRecommendation(
+      buildInput(untimestamped, {
+        now: new Date("2026-12-18T10:30:00Z"),
+        timezone: "UTC",
+      }),
+      "en",
+    );
+    expect(noTsRec.diagnostics.sequenceVerified).toBe(false);
+    expect(loc(noTsRec).sequenceFact.toLowerCase()).toContain("could not be verified");
+
+    // 2. Changing ONLY mealSpacingHours (same 2 meals, same total kcal/macros)
+    const buildTwoMeals = (firstIso: string, secondIso: string) => {
+      const m = createEmptyMealsByTime<Food>();
+      m[MealTime.Breakfast] = [
+        makeFood({
+          id: "sp-1",
+          name: "Oats and Yogurt",
+          name_en: "Oats and Yogurt",
+          category_id: 1,
+          energy: 450,
+          protein: 28,
+          carbohydrate: 54,
+          total_fat: 12,
+          fiber_total: 7,
+          sodium: 200,
+          loggedAt: firstIso,
+        }),
+      ];
+      m[MealTime.Lunch] = [
+        makeFood({
+          id: "sp-2",
+          name: "Grilled Chicken Salad",
+          name_en: "Grilled Chicken Salad",
+          category_id: 1,
+          energy: 500,
+          protein: 42,
+          carbohydrate: 36,
+          total_fat: 16,
+          fiber_total: 6,
+          sodium: 450,
+          loggedAt: secondIso,
+        }),
+      ];
+      return m;
+    };
+
+    const clusteredRec = generateStructuredAIRecommendation(
+      buildInput(buildTwoMeals("2026-12-18T11:00:00Z", "2026-12-18T11:45:00Z"), {
+        now: new Date("2026-12-18T18:30:00Z"),
+        timezone: "UTC",
+        waterMl: 1200,
+      }),
+      "en",
+    );
+    const balancedRec = generateStructuredAIRecommendation(
+      buildInput(buildTwoMeals("2026-12-18T08:30:00Z", "2026-12-18T13:30:00Z"), {
+        now: new Date("2026-12-18T18:30:00Z"),
+        timezone: "UTC",
+        waterMl: 1200,
+      }),
+      "en",
+    );
+    const longGapRec = generateStructuredAIRecommendation(
+      buildInput(buildTwoMeals("2026-12-18T07:30:00Z", "2026-12-18T17:30:00Z"), {
+        now: new Date("2026-12-18T18:30:00Z"),
+        timezone: "UTC",
+        waterMl: 1200,
+      }),
+      "en",
+    );
+
+    expect(clusteredRec.dailyContext.mealTimeline.spacingPattern).toBe("clustered");
+    expect(balancedRec.dailyContext.mealTimeline.spacingPattern).toBe("balanced");
+    expect(longGapRec.dailyContext.mealTimeline.spacingPattern).toBe("long_gap");
+    expect(clusteredRec.dailyContext.mealSpacingHours).toEqual([0.8]);
+    expect(balancedRec.dailyContext.mealSpacingHours).toEqual([5]);
+    expect(longGapRec.dailyContext.mealSpacingHours).toEqual([10]);
+    expect(clusteredRec.recommendations.some((r) => r.id === "meal_spacing_clustered")).toBe(true);
+    expect(balancedRec.recommendations.some((r) => r.id === "meal_spacing_clustered")).toBe(false);
+    expect(balancedRec.recommendations.some((r) => r.id === "meal_spacing_long_gap")).toBe(false);
+    expect(longGapRec.recommendations.some((r) => r.id === "meal_spacing_long_gap")).toBe(true);
+    expect(clusteredRec.scoreBreakdown.recoveryAndTiming!).toBeLessThan(
+      balancedRec.scoreBreakdown.recoveryAndTiming!,
+    );
+    expect(longGapRec.scoreBreakdown.recoveryAndTiming!).toBeLessThan(
+      balancedRec.scoreBreakdown.recoveryAndTiming!,
+    );
+    expect(loc(balancedRec).sequenceFact).toContain("Meal 2 of 2 at 13:30 after a 5h gap");
+
+    // 3. Changing ONLY mealSequenceIndex: same Grilled Chicken Salad as 1st meal vs 2nd meal (after light lunch)
+    const sameFoodAsSecond = balancedRec;
+    expect(sameFoodAsSecond.dailyContext.mealSequenceIndex).toBe(2);
+    expect(singleRec.dailyContext.mealSequenceIndex).toBe(1);
+    expect(loc(sameFoodAsSecond).sequenceFact).not.toBe(loc(singleRec).sequenceFact);
+
+    // 4. Changing ONLY cumulativeCaloriesSoFar before the exact same evening chicken dinner
+    const buildEveningWithPrior = (priorCalories: number) => {
+      const m = createEmptyMealsByTime<Food>();
+      m[MealTime.Lunch] = [
+        makeFood({
+          id: "prior-meal",
+          name: "Chicken Rice Bowl",
+          name_en: "Chicken Rice Bowl",
+          category_id: 1,
+          energy: priorCalories,
+          protein: 50,
+          carbohydrate: 80,
+          total_fat: 18,
+          fiber_total: 6,
+          sodium: 500,
+          loggedAt: "2026-12-18T13:00:00Z",
+        }),
+      ];
+      m[MealTime.Dinner] = [
+        makeFood({
+          id: "shared-dinner",
+          name: "Grilled Chicken Salad",
+          name_en: "Grilled Chicken Salad",
+          category_id: 1,
+          energy: 520,
+          protein: 44,
+          carbohydrate: 30,
+          total_fat: 18,
+          fiber_total: 7,
+          sodium: 420,
+          loggedAt: "2026-12-18T20:00:00Z",
+        }),
+      ];
+      return m;
+    };
+
+    const lowCumRec = generateStructuredAIRecommendation(
+      buildInput(buildEveningWithPrior(450), {
+        now: new Date("2026-12-18T20:30:00Z"),
+        timezone: "UTC",
+        waterMl: 1800,
+      }),
+      "en",
+    );
+    const highCumRec = generateStructuredAIRecommendation(
+      buildInput(buildEveningWithPrior(1450), {
+        now: new Date("2026-12-18T20:30:00Z"),
+        timezone: "UTC",
+        waterMl: 1800,
+      }),
+      "en",
+    );
+
+    expect(lowCumRec.dailyContext.mealTimeline.pacingStatus).toBe("on_pace");
+    expect(highCumRec.dailyContext.mealTimeline.pacingStatus).toBe("late_low_budget");
+    expect(highCumRec.dailyContext.cumulativeCaloriesSoFar).toBeGreaterThan(
+      lowCumRec.dailyContext.cumulativeCaloriesSoFar,
+    );
+    expect(highCumRec.recommendations.some((r) => r.id === "late_low_budget_fit")).toBe(true);
+    expect(highCumRec.scoreBreakdown.overall!).toBeLessThan(
+      lowCumRec.scoreBreakdown.overall!,
+    );
+    expect(highCumRec.diagnostics.dayFitDelta).toBeLessThan(0);
+    // Meal-level groundingStatus remains completely separate from day-fit downgrade
+    expect(
+      highCumRec.foodImpacts.find((f) => f.id === "shared-dinner")?.groundingStatus,
+    ).toBe("verified");
+    expect(
+      lowCumRec.foodImpacts.find((f) => f.id === "shared-dinner")?.groundingStatus,
+    ).toBe("verified");
+
+    // 5. Front-loaded before evening (>=70% consumed while remainingDayFraction >= 0.25)
+    const frontLoadedMeals = createEmptyMealsByTime<Food>();
+    frontLoadedMeals[MealTime.Breakfast] = [
+      makeFood({
+        id: "fl-1",
+        name: "Steak and Eggs",
+        name_en: "Steak and Eggs",
+        category_id: 1,
+        energy: 850,
+        protein: 52,
+        carbohydrate: 40,
+        total_fat: 48,
+        sodium: 700,
+        loggedAt: "2026-12-18T09:00:00Z",
+      }),
+    ];
+    frontLoadedMeals[MealTime.Lunch] = [
+      makeFood({
+        id: "fl-2",
+        name: "Chicken Rice Bowl",
+        name_en: "Chicken Rice Bowl",
+        category_id: 1,
+        energy: 800,
+        protein: 46,
+        carbohydrate: 85,
+        total_fat: 26,
+        sodium: 700,
+        loggedAt: "2026-12-18T14:00:00Z",
+      }),
+    ];
+    const frontRec = generateStructuredAIRecommendation(
+      buildInput(frontLoadedMeals, {
+        now: new Date("2026-12-18T15:30:00Z"),
+        timezone: "UTC",
+        waterMl: 1400,
+      }),
+      "en",
+    );
+    expect(frontRec.dailyContext.mealTimeline.pacingStatus).toBe("front_loaded");
+    expect(frontRec.recommendations.some((r) => r.id === "budget_front_loaded")).toBe(true);
+    expect(loc(frontRec).sequenceFact).toContain("before evening");
   });
 });

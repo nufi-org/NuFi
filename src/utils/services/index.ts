@@ -807,13 +807,22 @@ export const fetchSummary = async (
 
 export const fetchAiRecommendation = async (
   date: string,
-  options?: { now?: Date; language?: string },
+  options?: {
+    now?: Date | null;
+    timezone?: string | null;
+    timeVerified?: boolean;
+    language?: string;
+    referenceLookup?: import("@/src/utils/aiRecommendations").FoodReferenceLookupProvider;
+  },
 ): Promise<AIRecommendation> => {
-  const effectiveNow = options?.now ?? new Date();
+  const effectiveNow =
+    options && "now" in options ? options.now : new Date();
   const targetDate =
     date && /^\d{4}-\d{2}-\d{2}/.test(date)
       ? date.slice(0, 10)
-      : formatLocalDateKey(effectiveNow);
+      : effectiveNow instanceof Date && !Number.isNaN(effectiveNow.getTime())
+        ? formatLocalDateKey(effectiveNow)
+        : formatLocalDateKey(new Date());
 
   const {
     useNutritionSystemStore,
@@ -847,15 +856,25 @@ export const fetchAiRecommendation = async (
   );
 
   const language = options?.language ?? i18n.language ?? "en";
-  const resolvedTimezone =
-    typeof Intl !== "undefined"
-      ? Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
-      : undefined;
+  let resolvedTimezone: string | null | undefined;
+  if (options && "timezone" in options) {
+    resolvedTimezone = options.timezone;
+  } else {
+    try {
+      resolvedTimezone =
+        typeof Intl !== "undefined"
+          ? Intl.DateTimeFormat().resolvedOptions().timeZone || null
+          : null;
+    } catch {
+      resolvedTimezone = null;
+    }
+  }
   const structured = generateStructuredAIRecommendation(
     {
       date: targetDate,
       now: effectiveNow,
       timezone: resolvedTimezone,
+      timeVerified: options?.timeVerified,
       meals,
       waterMl: water.daily_total,
       waterEntriesCount: water.daily_intakes.length,
@@ -864,6 +883,7 @@ export const fetchAiRecommendation = async (
       nutritionPlan: storeState.plan,
       micronutrientAnalysis,
       dailyLogs: appSignals.dailyLogs,
+      referenceLookup: options?.referenceLookup,
     },
     language,
   );

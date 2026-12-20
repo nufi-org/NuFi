@@ -57,6 +57,46 @@ export type LookupErrorReason =
   | "unavailable"
   | null;
 
+export type UsdaSourceDataType =
+  | "foundation"
+  | "sr_legacy"
+  | "fndds"
+  | "branded"
+  | "local_catalog"
+  | "custom_user"
+  | "unknown";
+
+export type IngredientCompleteness = "complete" | "partial" | "missing";
+
+export type PreparationOriginContract =
+  | "homemade"
+  | "whole_or_minimal"
+  | "commercial_standard"
+  | "commercial_ultra_processed"
+  | "unknown_origin";
+
+export type RecordGroundingStatusContract =
+  | "verified_item"
+  | "low_confidence"
+  | "ambiguous"
+  | "unverified_item"
+  | "needs_ingredient_check";
+
+export type NutritionalCaveatKind =
+  | "cooking_method"
+  | "saturated_fat"
+  | "trans_fat"
+  | "sodium"
+  | "liquid_sugar"
+  | "added_sugar"
+  | "portion_density";
+
+export interface NutritionalCaveatNote {
+  kind: NutritionalCaveatKind;
+  noteKey: string;
+  severity?: "info" | "caution";
+}
+
 export interface FoodReferenceLookupResult {
   lookupStatus: FoodReferenceLookupStatus;
   novaGroup: 1 | 2 | 3 | 4 | null;
@@ -69,6 +109,21 @@ export interface FoodReferenceLookupResult {
   matchConfidence?: MatchConfidence;
   lookupErrorReason?: LookupErrorReason;
   fromCache?: boolean;
+  groundingStatus?: GroundingStatus;
+  fdcId?: number | null;
+  dataType?: UsdaSourceDataType;
+  ingredientsInspected?: boolean;
+  ingredientCompleteness?: IngredientCompleteness;
+  sourceSyncDate?: string | null;
+  preparationOrigin?: PreparationOriginContract;
+  recordGroundingStatus?: RecordGroundingStatusContract;
+  upfAdditiveFlags?: string[];
+  suppressVerifiedBadge?: boolean;
+  referenceCitation?: string | null;
+  nutritionalCaveats?: NutritionalCaveatNote[];
+  schemaVersion?: string;
+  taxonomyVersion?: string;
+  rulesetVersion?: string;
 }
 
 export type FoodReferenceLookupProvider = (query: {
@@ -90,7 +145,21 @@ export type AdvisorTimeBasis =
   | "past_day"
   | "time_unverified";
 
-export type BudgetState = "within_budget" | "near_limit" | "over_budget";
+export type EvaluationScope = "day_plan" | "partial_day" | "full_day";
+
+export type VerdictMode = "opening_plan" | "provisional" | "full_day";
+
+export type GroundingStatus =
+  | "verified"
+  | "low_confidence"
+  | "ambiguous"
+  | "unverified";
+
+export type BudgetState =
+  | "within_budget"
+  | "near_limit"
+  | "over_budget"
+  | "unconfigured";
 
 export interface RemainingMacrosSnapshot {
   calories: number;
@@ -99,7 +168,84 @@ export interface RemainingMacrosSnapshot {
   fat: number;
 }
 
+export type MealSpacingPattern =
+  | "none"
+  | "single_meal"
+  | "clustered"
+  | "balanced"
+  | "long_gap"
+  | "unverified";
+
+export type MealPacingStatus =
+  | "unlogged"
+  | "early_light"
+  | "on_pace"
+  | "front_loaded"
+  | "late_low_budget"
+  | "over_budget"
+  | "unverified";
+
+export interface MealTimelineEntry {
+  mealSequenceIndex: number;
+  mealTime: MealTime;
+  timestampIso: string | null;
+  timestampLocal: string | null;
+  timestampVerified: boolean;
+  gapFromPreviousHours: number | null;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  cumulativeCaloriesSoFar: number;
+  cumulativeMacrosSoFar: RemainingMacrosSnapshot;
+}
+
+export interface MealTimelineSummary {
+  entries: MealTimelineEntry[];
+  mealTimestampsLocal: string[];
+  mealSpacingHours: number[];
+  lastMealSpacingHours: number | null;
+  maxGapHours: number | null;
+  minGapHours: number | null;
+  spacingPattern: MealSpacingPattern;
+  pacingStatus: MealPacingStatus;
+  cumulativeCaloriesSoFar: number;
+  cumulativeMacrosSoFar: RemainingMacrosSnapshot;
+  remainingDayFraction: number | null;
+  consumedBudgetPct: number | null;
+  hasVerifiedMealTimestamps: boolean;
+  dayFitAdjusted: boolean;
+  dayFitDelta: number;
+  sequenceFactRef: LocalizedTextRef;
+}
+
+export interface AdvisorDiagnostics {
+  evaluationScope: EvaluationScope;
+  verdictMode: VerdictMode;
+  timeBindingApplied: boolean;
+  timeBasis: AdvisorTimeBasis;
+  targetsConfigured: boolean;
+  remainingBudgetRatio: number | null;
+  budgetState: BudgetState;
+  groundingStatus: GroundingStatus;
+  lookupFailureCount: number;
+  unverifiedItemsCount: number;
+  conflictPrecedence: string[];
+  mealSequenceCount: number;
+  mealSpacingHours: number[];
+  remainingDayFraction: number | null;
+  pacingStatus: MealPacingStatus;
+  spacingPattern: MealSpacingPattern;
+  sequenceVerified: boolean;
+  dayFitDelta: number;
+  schemaVersion?: string;
+  taxonomyVersion?: string;
+  rulesetVersion?: string;
+}
+
 export interface DailyAdvisorContext {
+  evaluationScope: EvaluationScope;
+  verdictMode: VerdictMode;
   timeBindingApplied: boolean;
   timeBasis: AdvisorTimeBasis;
   localTime: string | null;
@@ -108,9 +254,17 @@ export interface DailyAdvisorContext {
   firstMealLocalTime: string | null;
   hoursSinceLastMeal: number | null;
   loggedMealsCount: number;
+  mealSequenceIndex: number | null;
+  mealTimestampsLocal: string[];
+  mealSpacingHours: number[];
+  cumulativeCaloriesSoFar: number;
+  cumulativeMacrosSoFar: RemainingMacrosSnapshot;
+  remainingDayFraction: number | null;
+  mealTimeline: MealTimelineSummary;
   isFirstMealOfDay: boolean;
   isEarlyInDay: boolean;
   suppressDayVerdict: boolean;
+  targetsConfigured: boolean;
   remainingCalories: number;
   remainingMacros: RemainingMacrosSnapshot;
   remainingProtein: number;
@@ -219,10 +373,13 @@ export interface AnalyzedFoodImpact {
   name_en?: string;
   name_ar?: string;
   mealTime: MealTime;
+  mealSequenceIndex?: number | null;
+  timestampLocal?: string | null;
   categoryId?: number;
   qualityTier: FoodQualityTier;
   impactTone: FoodImpactTone;
   lookupStatus: FoodReferenceLookupStatus;
+  groundingStatus: GroundingStatus;
   novaGroup: 1 | 2 | 3 | 4 | null;
   lookupSource: string | null;
   sourceType?: ProcessingSourceType;
@@ -236,6 +393,16 @@ export interface AnalyzedFoodImpact {
   nutrients: ExtractedFoodNutrients;
   qualityReasons: LocalizedTextRef[];
   personalImpact: LocalizedTextRef;
+  fdcId?: number | null;
+  dataType?: UsdaSourceDataType;
+  ingredientsInspected?: boolean;
+  ingredientCompleteness?: IngredientCompleteness;
+  sourceSyncDate?: string | null;
+  preparationOrigin?: PreparationOriginContract;
+  recordGroundingStatus?: RecordGroundingStatusContract;
+  referenceCitation?: string | null;
+  suppressVerifiedBadge?: boolean;
+  nutritionalCaveats?: NutritionalCaveatNote[];
 }
 
 export interface FoodQualitySummary {
@@ -245,8 +412,10 @@ export interface FoodQualitySummary {
   cautionCount: number;
   ultraProcessedCount: number;
   contextDependentCount: number;
+  lowConfidenceCount: number;
   unverifiedCount: number;
   supplementCount: number;
+  groundingStatus: GroundingStatus;
   wholeCaloriesPct: number;
   processedCaloriesPct: number;
   fiberPer1000Kcal: number;
@@ -319,11 +488,17 @@ export interface StructuredAIRecommendation {
   date: string;
   dayOfWeek: DayOfWeek;
   timeOfDayPhase: TimeOfDayPhase;
+  evaluationScope: EvaluationScope;
+  schemaVersion?: string;
+  taxonomyVersion?: string;
+  rulesetVersion?: string;
   dailyContext: DailyAdvisorContext;
+  diagnostics: AdvisorDiagnostics;
   goal: NutritionGoal;
   "healthiness-point": number | null;
   scoreBreakdown: ScoreBreakdown;
   commentsRef: LocalizedTextRef;
+  sequenceFactRef: LocalizedTextRef;
   suggestionsRef: LocalizedTextRef;
   extraCommentRefs: LocalizedTextRef[];
   activeScenarios: DailyScenarioBadge[];
@@ -350,9 +525,12 @@ export interface LocalizedFoodImpact {
   id: string;
   name: string;
   mealTime: MealTime;
+  mealSequenceIndex?: number | null;
+  timestampLocal?: string | null;
   qualityTier: FoodQualityTier;
   impactTone: FoodImpactTone;
   lookupStatus: FoodReferenceLookupStatus;
+  groundingStatus: GroundingStatus;
   novaGroup: 1 | 2 | 3 | 4 | null;
   lookupSource: string | null;
   sourceType?: ProcessingSourceType;
@@ -373,6 +551,16 @@ export interface LocalizedFoodImpact {
   saturatedFat: number;
   qualityReasons: string[];
   personalImpact: string;
+  fdcId?: number | null;
+  dataType?: UsdaSourceDataType;
+  ingredientsInspected?: boolean;
+  ingredientCompleteness?: IngredientCompleteness;
+  sourceSyncDate?: string | null;
+  preparationOrigin?: PreparationOriginContract;
+  recordGroundingStatus?: RecordGroundingStatusContract;
+  referenceCitation?: string | null;
+  suppressVerifiedBadge?: boolean;
+  nutritionalCaveats?: NutritionalCaveatNote[];
 }
 
 export interface LocalizedScenarioBadge {
@@ -394,8 +582,14 @@ export interface LocalizedRecommendationItem {
 export interface AIRecommendation {
   date: string;
   timeOfDayPhase: TimeOfDayPhase;
+  evaluationScope: EvaluationScope;
+  schemaVersion?: string;
+  taxonomyVersion?: string;
+  rulesetVersion?: string;
   dailyContext: DailyAdvisorContext;
+  diagnostics: AdvisorDiagnostics;
   comments: string;
+  sequenceFact: string;
   "healthiness-point": number | null;
   suggestions: string;
   scoreBreakdown: ScoreBreakdown;

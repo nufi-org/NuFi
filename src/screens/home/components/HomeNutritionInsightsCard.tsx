@@ -145,9 +145,11 @@ const HomeNutritionInsightsCard = memo(function HomeNutritionInsightsCard({
                   </Text>
                 </View>
               ) : recommendation ? (
-                <View className="rounded-md bg-gray-200/90 px-1.5 py-0.5 dark:bg-zinc-700">
-                  <Text className="text-[10px] font-bold text-gray-700 dark:text-gray-200">
-                    {t("aiRecommendation.homeCard.notRated")}
+                <View className="rounded-md bg-emerald-100 px-1.5 py-0.5 dark:bg-emerald-950/70">
+                  <Text className="text-[10px] font-bold text-emerald-800 dark:text-emerald-200">
+                    {recommendation.evaluationScope === "partial_day"
+                      ? t("aiRecommendation.homeCard.partialDayBadge")
+                      : t("aiRecommendation.homeCard.dayPlanBadge")}
                   </Text>
                 </View>
               ) : null}
@@ -156,10 +158,8 @@ const HomeNutritionInsightsCard = memo(function HomeNutritionInsightsCard({
               numberOfLines={1}
               className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300"
             >
-              {typeof aiScore === "number"
-                ? (recommendation?.suggestions ??
-                  t("aiRecommendation.homeCard.emptyHint"))
-                : t("aiRecommendation.homeCard.emptyHint")}
+              {recommendation?.suggestions ??
+                t("aiRecommendation.homeCard.emptyHint")}
             </Text>
             {aiSignalsCount > 0 ? (
               <Text className="text-[10px] font-semibold text-emerald-700/85 dark:text-emerald-400">

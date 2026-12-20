@@ -95,7 +95,8 @@ const createFood = (
   category_description: category,
   category_ar: categoryAr,
   cholesterol: 0,
-  fatty_acids: fat,
+  // Hydrated from USDA via LOCAL_TO_USDA_FOOD_ID; do not fabricate saturated fat from total fat.
+  fatty_acids: 0,
   fiber_total: fiber,
   foodName: name,
   food_code: foodCode,

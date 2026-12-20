@@ -1,8 +1,26 @@
 import type { Food } from "@/src/screens/home/types";
+import {
+  TAXONOMY_VERSION,
+  detectBrandOwnerFromDescription,
+  evaluateFoodRecordIntent,
+  extractUpfAdditiveFlags,
+  normalizeUsdaDataType,
+  type UsdaDataType,
+} from "@/src/utils/foodTaxonomy";
+import {
+  ADVISOR_CONTRACT_VERSIONS,
+  RULESET_VERSION,
+  SCHEMA_VERSION,
+  buildLookupCacheKey,
+  invalidateVersionedAdvisorCache,
+  isCacheEnvelopeCurrent,
+  type AdvisorContractVersions,
+} from "./contracts";
 import type {
   ExtractedFoodNutrients,
   FoodReferenceLookupProvider,
   FoodReferenceLookupResult,
+  GroundingStatus,
   LookupErrorReason,
   MatchConfidence,
   NutrientSourceType,
@@ -66,9 +84,21 @@ export const PROCESSED_CAUTION_CATEGORY_IDS = new Set([
  * falsely forced into NOVA Group 4 without industrial evidence.
  */
 export const INDUSTRIAL_UPF_NAME_REGEX =
-  /(burger|hamburger|cheeseburger|pizza|fried chicken|nugget|hot dog|sausage|bacon|pepperoni|salami|bologna|luncheon|soda|cola|pepsi|energy drink|candy|chocolate bar|donut|doughnut|cake|pastry|cookie|ice cream|milkshake|chips|cheetos|doritos|shawarma|broast|crispy chicken|fast food|frozen fries|restaurant fries|drive.?thru|instant noodle|ramen packet|sweetened|syrup|برجر|بيتزا|ناجتس|سجق|نقانق|بيبروني|ببروني|سلامي|لانشون|مشروب غازي|كولا|بيبسي|مشروب طاقة|حلوى|شوكولاتة|دونات|كيك|بسكويت|آيس كريم|شيبس|شاورما|بروستد|وجبة سريعة|بطاطس مجمدة|نودلز سريعة)/i;
+  /(burger|hamburger|cheeseburger|pizza|fried chicken|nugget|hot dog|sausage|bacon|pepperoni|salami|bologna|luncheon|soda|cola|pepsi|energy drink|candy|chocolate bar|donut|doughnut|(?<!pan)cake|pastry(?!\s*flour)|cookie|ice cream|milkshake|chips|cheetos|doritos|shawarma|broast|crispy chicken|fast food|frozen fries|restaurant fries|drive.?thru|instant noodle|ramen packet|\bsweetened\b|syrup|برجر|بيتزا|ناجتس|سجق|نقانق|بيبروني|ببروني|سلامي|لانشون|مشروب غازي|كولا|بيبسي|مشروب طاقة|حلوى|شوكولاتة|دونات|كيك|بسكويت|آيس كريم|شيبس|شاورما|بروستد|وجبة سريعة|بطاطس مجمدة|نودلز سريعة)/i;
+
+const UNSWEETENED_GUARD_REGEX =
+  /\b(unsweetened|not\s+sweetened|no\s+sugar(?:\s+added)?|without\s+added\s+sugar|sugar[\s-]?free|100%\s*(?:pure|juice)?)\b/i;
+
+const PICKLE_RELISH_REGEX = /^pickle\s+relish\b/i;
+
+const CULINARY_INGREDIENT_REGEX =
+  /^(sugars?,\s*(?:granulated|brown|powdered|raw|turbinado)|honey|maple\s+syrup|molasses|flour,\s*(?:wheat|pastry|all[\s-]purpose|whole|rice|corn|oat|almond|rye|barley|chickpea|buckwheat|semolina)|cornstarch|oil,\s*(?:olive|canola|sunflower|avocado|coconut|corn|soybean|vegetable|sesame|peanut)|cocoa,\s*dry\s+powder,\s*unsweetened)/i;
+
+const PURE_JUICE_OR_PLANT_MILK_REGEX =
+  /\b((?:apple|orange|grape|grapefruit|pineapple|cranberry|pomegranate|lemon|lime|tomato|carrot|celery|beet|pear|mango|prune|cherry|blueberry|orange[\s-]grapefruit)\s+(?:juice|sauce)|applesauce|(?:soy|almond|oat|coconut|rice|cashew|hemp|pea)\s+milk)\b/i;
 
 const COTTAGE_CHEESE_REGEX = /(cottage cheese|جبن قريش|جبنة قريش|قريش)/i;
+const COTTAGE_DESSERT_REGEX = /(gelatin\s+dessert|with\s+fruit|flavored|sweetened)/i;
 
 const INDUSTRIAL_ADDITIVE_REGEX =
   /(modified starch|guar gum|xanthan|carrageenan|polysorbate|maltodextrin|artificial flavor|artificial color|high fructose|hydrogenated|stabilizer|emulsifier|preservative|نكهة صناعية|نشا معدل|صمغ|مثبت|مواد حافظة|مهدرج)/i;
@@ -97,6 +127,9 @@ export const TRADITIONAL_MODERATE_NAME_REGEX =
 export interface FoodReferenceLookupQuery {
   name: string;
   categoryId?: number;
+  fdcId?: number | null;
+  dataType?: UsdaDataType | string | null;
+  brandOwner?: string | null;
   nutrients?: Pick<
     ExtractedFoodNutrients,
     "calories" | "sugars" | "fiber" | "transFat" | "saturatedFat" | "sodiumMg" | "alcoholG"
@@ -105,18 +138,39 @@ export interface FoodReferenceLookupQuery {
 }
 
 /**
- * In-memory TTL cache for external processing-tier provider lookups so repeated
- * food checks avoid redundant calls and degrade safely on rate-limit / timeout.
+ * In-memory TTL + taxonomy-versioned cache for external processing-tier provider
+ * lookups so repeated food checks avoid redundant calls, stale entries auto-evict
+ * idempotently across `TAXONOMY_VERSION` bumps, and failures degrade safely.
  */
 const EXTERNAL_LOOKUP_CACHE_TTL_MS = 1000 * 60 * 15;
 const EXTERNAL_LOOKUP_CACHE_MAX = 250;
 const externalLookupCache = new Map<
   string,
-  { cachedAt: number; result: FoodReferenceLookupResult }
+  {
+    cachedAt: number;
+    schemaVersion: string;
+    taxonomyVersion: string;
+    rulesetVersion: string;
+    result: FoodReferenceLookupResult;
+  }
 >();
 
 export const clearReferenceLookupCache = (): void => {
   externalLookupCache.clear();
+};
+
+export const invalidateStaleReferenceLookupCache = (
+  expected: string | AdvisorContractVersions = ADVISOR_CONTRACT_VERSIONS,
+): number => {
+  const expectedVersions: AdvisorContractVersions =
+    typeof expected === "string"
+      ? {
+          schemaVersion: SCHEMA_VERSION,
+          taxonomyVersion: expected,
+          rulesetVersion: RULESET_VERSION,
+        }
+      : expected;
+  return invalidateVersionedAdvisorCache(externalLookupCache, expectedVersions);
 };
 
 export const getReferenceLookupCacheSize = (): number => externalLookupCache.size;
@@ -131,38 +185,108 @@ const classifyProviderError = (err: unknown): LookupErrorReason => {
   return "unavailable";
 };
 
+export const resolveGroundingStatus = (
+  lookup: Pick<
+    FoodReferenceLookupResult,
+    | "lookupStatus"
+    | "matchConfidence"
+    | "lookupErrorReason"
+    | "isContextDependent"
+    | "groundingStatus"
+  >,
+): GroundingStatus => {
+  if (lookup.lookupErrorReason) return "unverified";
+  if (lookup.lookupStatus === "unverified_lookup") return "unverified";
+  if (lookup.lookupStatus === "context_dependent" || lookup.isContextDependent) {
+    return "ambiguous";
+  }
+  if (lookup.groundingStatus) return lookup.groundingStatus;
+  if (lookup.matchConfidence === "low") return "low_confidence";
+  return "verified";
+};
+
 export const resolveWithExternalLookupCache = (
   provider: FoodReferenceLookupProvider,
-  query: { name: string; categoryId?: number; ingredientsText?: string },
+  query: {
+    name: string;
+    categoryId?: number;
+    fdcId?: number | null;
+    dataType?: UsdaDataType | string | null;
+    ingredientsText?: string;
+  },
 ): FoodReferenceLookupResult | null => {
-  const cacheKey = `${query.name.trim().toLowerCase()}|${query.categoryId ?? ""}|${(query.ingredientsText ?? "").trim().toLowerCase()}`;
+  const cacheKey = buildLookupCacheKey({
+    name: query.name,
+    categoryId: query.categoryId,
+    fdcId: query.fdcId,
+    dataType: query.dataType,
+    ingredientsText: query.ingredientsText,
+  });
   const nowMs = Date.now();
   const cached = externalLookupCache.get(cacheKey);
-  if (cached && nowMs - cached.cachedAt <= EXTERNAL_LOOKUP_CACHE_TTL_MS) {
+  if (
+    cached &&
+    isCacheEnvelopeCurrent(cached, ADVISOR_CONTRACT_VERSIONS) &&
+    nowMs - cached.cachedAt <= EXTERNAL_LOOKUP_CACHE_TTL_MS
+  ) {
     return { ...cached.result, fromCache: true };
   }
+  if (cached && !isCacheEnvelopeCurrent(cached, ADVISOR_CONTRACT_VERSIONS)) {
+    externalLookupCache.delete(cacheKey);
+  }
+
+  const ingredientsInspected = Boolean((query.ingredientsText ?? "").trim());
+  const normalizedDataType = normalizeUsdaDataType(
+    query.dataType ?? null,
+    query.categoryId,
+  );
 
   try {
     const raw = provider(query);
     if (!raw) return null;
+    const matchConfidence =
+      raw.matchConfidence ??
+      (raw.lookupStatus === "verified"
+        ? "high"
+        : raw.lookupStatus === "context_dependent"
+          ? "medium"
+          : "low");
+    const lookupErrorReason = raw.lookupErrorReason ?? null;
     const normalized: FoodReferenceLookupResult = {
       ...raw,
       sourceType: raw.sourceType ?? "external_provider",
-      matchConfidence:
-        raw.matchConfidence ??
-        (raw.lookupStatus === "verified"
-          ? "high"
-          : raw.lookupStatus === "context_dependent"
-            ? "medium"
-            : "low"),
-      lookupErrorReason: raw.lookupErrorReason ?? null,
+      matchConfidence,
+      lookupErrorReason,
+      groundingStatus: resolveGroundingStatus({
+        lookupStatus: raw.lookupStatus,
+        matchConfidence,
+        lookupErrorReason,
+        isContextDependent: raw.isContextDependent,
+        groundingStatus: raw.groundingStatus,
+      }),
+      fdcId: raw.fdcId ?? (typeof query.fdcId === "number" ? query.fdcId : null),
+      dataType: raw.dataType ?? normalizedDataType,
+      ingredientsInspected: raw.ingredientsInspected ?? ingredientsInspected,
+      ingredientCompleteness:
+        raw.ingredientCompleteness ?? (ingredientsInspected ? "complete" : "missing"),
+      sourceSyncDate: raw.sourceSyncDate ?? null,
+      referenceCitation: raw.referenceCitation ?? raw.sourceName ?? null,
+      schemaVersion: SCHEMA_VERSION,
+      taxonomyVersion: TAXONOMY_VERSION,
+      rulesetVersion: RULESET_VERSION,
       fromCache: false,
     };
     if (externalLookupCache.size >= EXTERNAL_LOOKUP_CACHE_MAX) {
       const oldestKey = externalLookupCache.keys().next().value;
       if (oldestKey) externalLookupCache.delete(oldestKey);
     }
-    externalLookupCache.set(cacheKey, { cachedAt: nowMs, result: normalized });
+    externalLookupCache.set(cacheKey, {
+      cachedAt: nowMs,
+      schemaVersion: SCHEMA_VERSION,
+      taxonomyVersion: TAXONOMY_VERSION,
+      rulesetVersion: RULESET_VERSION,
+      result: normalized,
+    });
     return normalized;
   } catch (err) {
     return {
@@ -174,9 +298,43 @@ export const resolveWithExternalLookupCache = (
       sourceType: "unverified",
       matchConfidence: "low",
       lookupErrorReason: classifyProviderError(err),
+      groundingStatus: "unverified",
+      fdcId: typeof query.fdcId === "number" ? query.fdcId : null,
+      dataType: normalizedDataType,
+      ingredientsInspected,
+      ingredientCompleteness: ingredientsInspected ? "complete" : "missing",
+      sourceSyncDate: null,
+      referenceCitation: null,
+      schemaVersion: SCHEMA_VERSION,
+      taxonomyVersion: TAXONOMY_VERSION,
+      rulesetVersion: RULESET_VERSION,
       fromCache: false,
     };
   }
+};
+
+const attachLookupContractMetadata = (
+  result: FoodReferenceLookupResult,
+  query: FoodReferenceLookupQuery,
+): FoodReferenceLookupResult => {
+  const ingredientsInspected = Boolean((query.ingredientsText ?? "").trim());
+  return {
+    ...result,
+    fdcId:
+      result.fdcId ?? (typeof query.fdcId === "number" ? query.fdcId : null),
+    dataType:
+      result.dataType ??
+      normalizeUsdaDataType(query.dataType ?? null, query.categoryId),
+    ingredientsInspected: result.ingredientsInspected ?? ingredientsInspected,
+    ingredientCompleteness:
+      result.ingredientCompleteness ??
+      (ingredientsInspected ? "complete" : "missing"),
+    sourceSyncDate: result.sourceSyncDate ?? null,
+    referenceCitation: result.referenceCitation ?? result.sourceName ?? null,
+    schemaVersion: SCHEMA_VERSION,
+    taxonomyVersion: TAXONOMY_VERSION,
+    rulesetVersion: RULESET_VERSION,
+  };
 };
 
 /**
@@ -185,6 +343,11 @@ export const resolveWithExternalLookupCache = (
  * citation when no verified match exists.
  */
 export const lookupFoodClassification = (
+  query: FoodReferenceLookupQuery,
+): FoodReferenceLookupResult =>
+  attachLookupContractMetadata(lookupFoodClassificationInternal(query), query);
+
+const lookupFoodClassificationInternal = (
   query: FoodReferenceLookupQuery,
 ): FoodReferenceLookupResult => {
   const name = (query.name ?? "").trim();
@@ -206,15 +369,195 @@ export const lookupFoodClassification = (
         : null;
 
   const hasIndustrialAdditives = INDUSTRIAL_ADDITIVE_REGEX.test(ingredients);
+  const upfAdditiveFlags = extractUpfAdditiveFlags(ingredients);
   const isHomemade = HOMEMADE_INDICATOR_REGEX.test(combined);
   const isIndustrialFry = INDUSTRIAL_FRY_INDICATOR_REGEX.test(combined);
+  const isExplicitlyUnsweetened = UNSWEETENED_GUARD_REGEX.test(name);
+  const isPureJuiceOrPlantMilk =
+    isExplicitlyUnsweetened && PURE_JUICE_OR_PLANT_MILK_REGEX.test(name);
+  const isCulinaryIngredient = CULINARY_INGREDIENT_REGEX.test(name);
+  const detectedBrand =
+    query.brandOwner?.trim() || detectBrandOwnerFromDescription(name);
+
+  // When explicit USDA dataType / brandOwner is provided, enforce the Phase 1
+  // USDA Record Intent & Data-Quality Gate so Foundation / SR Legacy never
+  // auto-label NOVA 4 and Branded/commercial without ingredients gets
+  // `needs_ingredient_check` instead of forced NOVA 4 or "verified".
+  if (query.dataType !== undefined && query.dataType !== null) {
+    const intent = evaluateFoodRecordIntent({
+      fdcId: query.fdcId,
+      dataType: query.dataType,
+      description: name,
+      foodCategoryId: categoryId,
+      brandOwner: detectedBrand,
+      ingredients,
+      hasNutrientData: nutrients !== undefined,
+    });
+
+    if (intent.groundingStatus === "needs_ingredient_check") {
+      return {
+        lookupStatus: "context_dependent",
+        novaGroup: null,
+        sourceName: intent.referenceCitation,
+        sourceNoteKey: COTTAGE_CHEESE_REGEX.test(name) && COTTAGE_DESSERT_REGEX.test(name)
+          ? "aiRecommendation.lookup.cottageCheeseDessertNote"
+          : "aiRecommendation.lookup.needsIngredientCheckNote",
+        isContextDependent: true,
+        isHomemadePrepared: intent.preparationOrigin === "homemade",
+        cookingMethodFlag,
+        sourceType: "fao_nova_reference",
+        matchConfidence: "low",
+        lookupErrorReason: null,
+        groundingStatus: "ambiguous",
+        preparationOrigin: intent.preparationOrigin,
+        recordGroundingStatus: intent.groundingStatus,
+        upfAdditiveFlags: intent.upfAdditiveFlags,
+        suppressVerifiedBadge: true,
+        referenceCitation: intent.referenceCitation,
+        taxonomyVersion: TAXONOMY_VERSION,
+      };
+    }
+
+    if (intent.novaGroup === 4) {
+      return {
+        lookupStatus: "verified",
+        novaGroup: 4,
+        sourceName: intent.referenceCitation,
+        sourceNoteKey: COTTAGE_CHEESE_REGEX.test(combined)
+          ? "aiRecommendation.lookup.commercialCottageAdditivesNote"
+          : "aiRecommendation.lookup.industrialUpfNote",
+        isContextDependent: false,
+        isHomemadePrepared: false,
+        cookingMethodFlag,
+        sourceType: "off_nova_additive",
+        matchConfidence: "high",
+        lookupErrorReason: null,
+        groundingStatus: "verified",
+        preparationOrigin: intent.preparationOrigin,
+        recordGroundingStatus: intent.groundingStatus,
+        upfAdditiveFlags: intent.upfAdditiveFlags,
+        suppressVerifiedBadge: false,
+        referenceCitation: intent.referenceCitation,
+        taxonomyVersion: TAXONOMY_VERSION,
+      };
+    }
+
+    if (intent.novaGroup === 2) {
+      return {
+        lookupStatus: "verified",
+        novaGroup: 2,
+        sourceName: intent.referenceCitation,
+        sourceNoteKey: "aiRecommendation.lookup.culinaryIngredientNote",
+        isContextDependent: false,
+        isHomemadePrepared: isHomemade,
+        cookingMethodFlag: null,
+        sourceType: "fao_nova_reference",
+        matchConfidence: "high",
+        lookupErrorReason: null,
+        groundingStatus: "verified",
+        preparationOrigin: intent.preparationOrigin,
+        recordGroundingStatus: intent.groundingStatus,
+        upfAdditiveFlags: [],
+        suppressVerifiedBadge: false,
+        referenceCitation: intent.referenceCitation,
+        taxonomyVersion: TAXONOMY_VERSION,
+      };
+    }
+
+    if (intent.novaGroup === 3) {
+      return {
+        lookupStatus: "context_dependent",
+        novaGroup: 3,
+        sourceName: intent.referenceCitation,
+        sourceNoteKey: "aiRecommendation.lookup.cottageCheeseNuanceNote",
+        isContextDependent: true,
+        isHomemadePrepared: false,
+        cookingMethodFlag: null,
+        sourceType: "fao_nova_reference",
+        matchConfidence: "medium",
+        lookupErrorReason: null,
+        groundingStatus: "ambiguous",
+        preparationOrigin: intent.preparationOrigin,
+        recordGroundingStatus: intent.groundingStatus,
+        upfAdditiveFlags: [],
+        suppressVerifiedBadge: false,
+        referenceCitation: intent.referenceCitation,
+        taxonomyVersion: TAXONOMY_VERSION,
+      };
+    }
+
+    if (intent.novaGroup === 1) {
+      return {
+        lookupStatus: isFried && !isHomemade ? "context_dependent" : "verified",
+        novaGroup: 1,
+        sourceName: intent.referenceCitation,
+        sourceNoteKey: isPureJuiceOrPlantMilk
+          ? "aiRecommendation.lookup.unsweetenedJuiceNote"
+          : POTATO_FRIES_REGEX.test(name) && isHomemade
+            ? "aiRecommendation.lookup.homemadeFriedPotatoesNote"
+            : isFried && !isHomemade
+              ? "aiRecommendation.lookup.friedWholeFoodNuanceNote"
+              : "aiRecommendation.lookup.wholeFoodNote",
+        isContextDependent: isFried && !isHomemade,
+        isHomemadePrepared: intent.preparationOrigin === "homemade",
+        cookingMethodFlag,
+        sourceType: "fao_nova_reference",
+        matchConfidence: isFried && !isHomemade ? "medium" : "high",
+        lookupErrorReason: null,
+        groundingStatus: isFried && !isHomemade ? "ambiguous" : "verified",
+        preparationOrigin: intent.preparationOrigin,
+        recordGroundingStatus: intent.groundingStatus,
+        upfAdditiveFlags: [],
+        suppressVerifiedBadge: false,
+        referenceCitation: intent.referenceCitation,
+        taxonomyVersion: TAXONOMY_VERSION,
+      };
+    }
+
+    return {
+      lookupStatus:
+        intent.groundingStatus === "unverified_item"
+          ? "unverified_lookup"
+          : "context_dependent",
+      novaGroup: null,
+      sourceName: intent.referenceCitation,
+      sourceNoteKey:
+        intent.groundingStatus === "unverified_item"
+          ? "aiRecommendation.lookup.unverifiedLimitNote"
+          : POTATO_FRIES_REGEX.test(name)
+            ? "aiRecommendation.lookup.friedPotatoesNuanceNote"
+            : "aiRecommendation.lookup.culinaryDishNuanceNote",
+      isContextDependent: intent.groundingStatus !== "unverified_item",
+      isHomemadePrepared: intent.preparationOrigin === "homemade",
+      cookingMethodFlag,
+      sourceType:
+        intent.groundingStatus === "unverified_item"
+          ? "unverified"
+          : "fao_nova_reference",
+      matchConfidence:
+        intent.groundingStatus === "unverified_item" ? "low" : "medium",
+      lookupErrorReason: null,
+      groundingStatus:
+        intent.groundingStatus === "unverified_item"
+          ? "unverified"
+          : "ambiguous",
+      preparationOrigin: intent.preparationOrigin,
+      recordGroundingStatus: intent.groundingStatus,
+      upfAdditiveFlags: [],
+      suppressVerifiedBadge: intent.suppressVerifiedBadge,
+      referenceCitation: intent.referenceCitation,
+      taxonomyVersion: TAXONOMY_VERSION,
+    };
+  }
+
   const isSugaryDrink =
     SUGARY_BEVERAGE_OR_JUICE_REGEX.test(name) &&
+    !isExplicitlyUnsweetened &&
     nutrients !== undefined &&
     nutrients.sugars >= 12 &&
     nutrients.fiber < 1.5;
 
-  // 1. Plain vs additive-laden cottage cheese (FAO 2019: plain traditional cheese = NOVA 3)
+  // 1. Plain vs additive-laden vs gelatin-dessert cottage cheese
   if (COTTAGE_CHEESE_REGEX.test(combined)) {
     if (hasIndustrialAdditives) {
       return {
@@ -227,6 +570,31 @@ export const lookupFoodClassification = (
         sourceType: "off_nova_additive",
         matchConfidence: "high",
         lookupErrorReason: null,
+        preparationOrigin: "commercial_ultra_processed",
+        recordGroundingStatus: "verified_item",
+        upfAdditiveFlags,
+        suppressVerifiedBadge: false,
+        referenceCitation: REF_FAO_NOVA_2019,
+        taxonomyVersion: TAXONOMY_VERSION,
+      };
+    }
+    if (COTTAGE_DESSERT_REGEX.test(name)) {
+      return {
+        lookupStatus: "context_dependent",
+        novaGroup: null,
+        sourceName: REF_FAO_NOVA_2019,
+        sourceNoteKey: "aiRecommendation.lookup.cottageCheeseDessertNote",
+        isContextDependent: true,
+        cookingMethodFlag: null,
+        sourceType: "fao_nova_reference",
+        matchConfidence: "low",
+        lookupErrorReason: null,
+        preparationOrigin: "commercial_standard",
+        recordGroundingStatus: "needs_ingredient_check",
+        upfAdditiveFlags: [],
+        suppressVerifiedBadge: true,
+        referenceCitation: REF_FAO_NOVA_2019,
+        taxonomyVersion: TAXONOMY_VERSION,
       };
     }
     return {
@@ -239,6 +607,56 @@ export const lookupFoodClassification = (
       sourceType: "fao_nova_reference",
       matchConfidence: "medium",
       lookupErrorReason: null,
+      preparationOrigin: "commercial_standard",
+      recordGroundingStatus: "ambiguous",
+      upfAdditiveFlags: [],
+      suppressVerifiedBadge: false,
+      referenceCitation: REF_FAO_NOVA_2019,
+      taxonomyVersion: TAXONOMY_VERSION,
+    };
+  }
+
+  // 1b. Culinary ingredients (NOVA 2) — e.g. granulated sugar, plain pastry flour, pure oils
+  if (isCulinaryIngredient && !hasIndustrialAdditives) {
+    return {
+      lookupStatus: "verified",
+      novaGroup: 2,
+      sourceName: REF_FAO_USDA,
+      sourceNoteKey: "aiRecommendation.lookup.culinaryIngredientNote",
+      isContextDependent: false,
+      isHomemadePrepared: isHomemade,
+      cookingMethodFlag: null,
+      sourceType: "fao_nova_reference",
+      matchConfidence: "high",
+      lookupErrorReason: null,
+      preparationOrigin: "whole_or_minimal",
+      recordGroundingStatus: "verified_item",
+      upfAdditiveFlags: [],
+      suppressVerifiedBadge: false,
+      referenceCitation: REF_FAO_USDA,
+      taxonomyVersion: TAXONOMY_VERSION,
+    };
+  }
+
+  // 1c. Unsweetened 100% fruit/vegetable juice or unsweetened plant milk (not auto-UPF)
+  if (isPureJuiceOrPlantMilk && !hasIndustrialAdditives) {
+    return {
+      lookupStatus: "verified",
+      novaGroup: 1,
+      sourceName: REF_FAO_WHO,
+      sourceNoteKey: "aiRecommendation.lookup.unsweetenedJuiceNote",
+      isContextDependent: false,
+      isHomemadePrepared: isHomemade,
+      cookingMethodFlag: null,
+      sourceType: "fao_nova_reference",
+      matchConfidence: "high",
+      lookupErrorReason: null,
+      preparationOrigin: "whole_or_minimal",
+      recordGroundingStatus: "verified_item",
+      upfAdditiveFlags: [],
+      suppressVerifiedBadge: false,
+      referenceCitation: REF_FAO_WHO,
+      taxonomyVersion: TAXONOMY_VERSION,
     };
   }
 
@@ -256,6 +674,12 @@ export const lookupFoodClassification = (
         sourceType: "fao_nova_reference",
         matchConfidence: "high",
         lookupErrorReason: null,
+        preparationOrigin: "homemade",
+        recordGroundingStatus: "verified_item",
+        upfAdditiveFlags: [],
+        suppressVerifiedBadge: false,
+        referenceCitation: REF_FAO_WHO,
+        taxonomyVersion: TAXONOMY_VERSION,
       };
     }
     if (isIndustrialFry || categoryId === 21 || hasIndustrialAdditives) {
@@ -272,6 +696,12 @@ export const lookupFoodClassification = (
           : "fao_nova_reference",
         matchConfidence: "high",
         lookupErrorReason: null,
+        preparationOrigin: "commercial_ultra_processed",
+        recordGroundingStatus: "verified_item",
+        upfAdditiveFlags,
+        suppressVerifiedBadge: false,
+        referenceCitation: REF_FAO_WHO,
+        taxonomyVersion: TAXONOMY_VERSION,
       };
     }
     // Unspecified source: preserve FAO 2019 homemade vs industrial nuance
@@ -285,13 +715,24 @@ export const lookupFoodClassification = (
       sourceType: "fao_nova_reference",
       matchConfidence: "medium",
       lookupErrorReason: null,
+      preparationOrigin: "unknown_origin",
+      recordGroundingStatus: "ambiguous",
+      upfAdditiveFlags: [],
+      suppressVerifiedBadge: true,
+      referenceCitation: REF_FAO_NOVA_2019,
+      taxonomyVersion: TAXONOMY_VERSION,
     };
   }
 
   // 3. Verified industrial / ultra-processed entries (FAO 2019 NOVA 4 / WHO 2023)
+  const matchesIndustrialName =
+    !PICKLE_RELISH_REGEX.test(name) &&
+    INDUSTRIAL_UPF_NAME_REGEX.test(name) &&
+    !(isExplicitlyUnsweetened && /\bsweetened\b/i.test(name) && !/(candy|soda|cola|cookie|donut|cake|chips|burger|pizza|nugget|sausage|bacon|hot dog)/i.test(name));
+
   if (
     (categoryId !== undefined && ULTRA_PROCESSED_CATEGORY_IDS.has(categoryId)) ||
-    INDUSTRIAL_UPF_NAME_REGEX.test(name) ||
+    matchesIndustrialName ||
     hasIndustrialAdditives ||
     (nutrients !== undefined && nutrients.transFat >= 0.5) ||
     isSugaryDrink ||
@@ -309,6 +750,12 @@ export const lookupFoodClassification = (
         : "fao_nova_reference",
       matchConfidence: "high",
       lookupErrorReason: null,
+      preparationOrigin: "commercial_ultra_processed",
+      recordGroundingStatus: "verified_item",
+      upfAdditiveFlags,
+      suppressVerifiedBadge: false,
+      referenceCitation: REF_FAO_WHO,
+      taxonomyVersion: TAXONOMY_VERSION,
     };
   }
 

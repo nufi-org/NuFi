@@ -3,7 +3,10 @@ import { useTranslation } from "react-i18next";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import { formatLocalDateKey } from "@/src/utils/nutritionSystem";
 import { fetchAiRecommendation } from "@/src/utils/services";
-import type { AIRecommendation } from "@/src/utils/aiRecommendations";
+import {
+  buildAdvisorQueryKey,
+  type AIRecommendation,
+} from "@/src/utils/aiRecommendations";
 
 export type { AIRecommendation };
 
@@ -23,13 +26,12 @@ const useAIRecommendation = ({ date }: { date?: string }) => {
     AIRecommendation,
     Error
   >({
-    queryKey: [
-      "aiRecommendation",
-      effectiveDate,
-      i18n.language,
+    queryKey: buildAdvisorQueryKey({
+      date: effectiveDate,
+      language: i18n.language,
       stateUpdatedAt,
       usageSignalsRevision,
-    ],
+    }),
     queryFn: () => fetchAiRecommendation(effectiveDate),
     staleTime: 1000 * 60 * 5,
   });

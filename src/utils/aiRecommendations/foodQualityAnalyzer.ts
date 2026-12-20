@@ -11,6 +11,7 @@ import {
   isVerifiedUltraProcessedEntry,
   lookupFoodClassification,
   MODERATE_CATEGORY_IDS,
+  resolveGroundingStatus,
   resolveNutrientMathGrounding,
   resolveWithExternalLookupCache,
   SUGARY_BEVERAGE_OR_JUICE_REGEX,
@@ -27,6 +28,7 @@ import type {
   FoodQualityTier,
   FoodReferenceLookupProvider,
   FoodReferenceLookupResult,
+  GroundingStatus,
   LocalizedTextRef,
   ResolvedSportContext,
 } from "./types";
@@ -713,6 +715,19 @@ export const evaluateFoodImpactForUser = (
     qualityTier: tier,
     impactTone,
     lookupStatus: lookup.lookupStatus,
+    groundingStatus: resolveGroundingStatus({
+      lookupStatus: lookup.lookupStatus,
+      matchConfidence:
+        lookup.matchConfidence ??
+        (lookup.lookupStatus === "verified"
+          ? "high"
+          : lookup.lookupStatus === "context_dependent"
+            ? "medium"
+            : "low"),
+      lookupErrorReason: lookup.lookupErrorReason ?? null,
+      isContextDependent: lookup.isContextDependent,
+      groundingStatus: lookup.groundingStatus,
+    }),
     novaGroup: lookup.novaGroup,
     lookupSource: lookup.sourceName,
     sourceType:
@@ -747,6 +762,7 @@ export const summarizeFoodQuality = (
   let cautionCount = 0;
   let ultraProcessedCount = 0;
   let contextDependentCount = 0;
+  let lowConfidenceCount = 0;
   let unverifiedCount = 0;
   let supplementCount = 0;
 
@@ -803,18 +819,38 @@ export const summarizeFoodQuality = (
       ultraProcessedCount += 1;
       processedCalories += kcal;
     }
+
+    if (item.groundingStatus === "low_confidence") {
+      lowConfidenceCount += 1;
+    }
   }
+
+  const nonSupplementCount = analyzedFoods.length - supplementCount;
+  const overallGroundingStatus: GroundingStatus =
+    nonSupplementCount === 0
+      ? "verified"
+      : unverifiedCount > 0 && unverifiedCount === nonSupplementCount
+        ? "unverified"
+        : unverifiedCount > 0
+          ? "low_confidence"
+          : lowConfidenceCount > 0
+            ? "low_confidence"
+            : contextDependentCount > 0
+              ? "ambiguous"
+              : "verified";
 
   const denomKcal = Math.max(1, totalCalories);
   return {
-    totalFoodItems: analyzedFoods.length - supplementCount,
+    totalFoodItems: nonSupplementCount,
     wholeCount,
     moderateCount,
     cautionCount,
     ultraProcessedCount,
     contextDependentCount,
+    lowConfidenceCount,
     unverifiedCount,
     supplementCount,
+    groundingStatus: overallGroundingStatus,
     wholeCaloriesPct:
       totalCalories > 0 ? Math.round((wholeCalories / denomKcal) * 100) : 0,
     processedCaloriesPct:

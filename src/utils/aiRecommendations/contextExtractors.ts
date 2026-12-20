@@ -15,6 +15,11 @@ import type {
   AdvisorTimeOfDay,
   BudgetState,
   ClinicalConditionFlags,
+  LocalizedTextRef,
+  MealPacingStatus,
+  MealSpacingPattern,
+  MealTimelineEntry,
+  MealTimelineSummary,
   ResolvedSportContext,
   TimeOfDayPhase,
 } from "./types";
@@ -256,7 +261,11 @@ export const deriveBudgetState = (
   caloriesTarget: number,
   caloriesConsumed: number,
   goal: "cut" | "bulk" | "maintain",
+  targetsConfigured = true,
 ): { remainingBudgetRatio: number; budgetState: BudgetState } => {
+  if (!targetsConfigured || !Number.isFinite(caloriesTarget) || caloriesTarget <= 0) {
+    return { remainingBudgetRatio: 0, budgetState: "unconfigured" };
+  }
   const safeTarget = Math.max(1, caloriesTarget);
   const ratio =
     Math.round(((caloriesTarget - caloriesConsumed) / safeTarget) * 100) / 100;
@@ -268,6 +277,388 @@ export const deriveBudgetState = (
       ? "near_limit"
       : "within_budget";
   return { remainingBudgetRatio: ratio, budgetState };
+};
+
+export const resolveEvaluationScope = (params: {
+  loggedMealsCount: number;
+  timeOfDayPhase: TimeOfDayPhase;
+  timeBindingApplied: boolean;
+  configuredMealsPerDay?: number;
+}): "day_plan" | "partial_day" | "full_day" => {
+  const {
+    loggedMealsCount,
+    timeOfDayPhase,
+    timeBindingApplied,
+    configuredMealsPerDay,
+  } = params;
+
+  if (loggedMealsCount <= 0) return "day_plan";
+  // A single logged meal must always remain partial_day (never emit final_day verdict).
+  if (loggedMealsCount === 1) return "partial_day";
+
+  const fullDayMealThreshold = Math.max(
+    3,
+    typeof configuredMealsPerDay === "number" && configuredMealsPerDay > 0
+      ? Math.round(configuredMealsPerDay)
+      : 3,
+  );
+
+  if (timeOfDayPhase === "past_day") return "full_day";
+  if (loggedMealsCount >= fullDayMealThreshold) return "full_day";
+  if (!timeBindingApplied) return "partial_day";
+  if (timeOfDayPhase === "evening" || timeOfDayPhase === "night") {
+    return "full_day";
+  }
+  return "partial_day";
+};
+
+const ACTIVE_DAY_START_HOUR = 7;
+const ACTIVE_DAY_END_HOUR = 23;
+const ACTIVE_DAY_SPAN_HOURS = ACTIVE_DAY_END_HOUR - ACTIVE_DAY_START_HOUR;
+
+const CANONICAL_SLOT_ORDER: Record<string, number> = {
+  breakfast: 0,
+  lunch: 1,
+  dinner: 2,
+  meal4: 3,
+  meal5: 4,
+  meal6: 5,
+  snack: 6,
+  quickMeal: 7,
+  preWorkout: 8,
+  postWorkout: 9,
+  drink: 10,
+  supplements: 11,
+};
+
+export const computeRemainingDayFraction = (params: {
+  timeBindingApplied: boolean;
+  timeOfDayPhase: TimeOfDayPhase;
+  localTime: string | null;
+}): number | null => {
+  const { timeBindingApplied, timeOfDayPhase, localTime } = params;
+  if (timeOfDayPhase === "past_day") return 0;
+  if (!timeBindingApplied || !localTime) return null;
+  const match = localTime.match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return null;
+  const decimalHour = hour + minute / 60;
+  // Early morning (before 07:00) keeps full active day remaining
+  if (decimalHour <= ACTIVE_DAY_START_HOUR) return 1;
+  if (decimalHour >= ACTIVE_DAY_END_HOUR) return 0;
+  const elapsed = decimalHour - ACTIVE_DAY_START_HOUR;
+  return Math.round(((ACTIVE_DAY_SPAN_HOURS - elapsed) / ACTIVE_DAY_SPAN_HOURS) * 100) / 100;
+};
+
+export interface RawTimelineSlotInput {
+  mealTime: MealTime;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  timestampIso: string | null;
+  timestampMs: number | null;
+}
+
+export const buildMealTimeline = (params: {
+  slots: RawTimelineSlotInput[];
+  timeBindingApplied: boolean;
+  timeOfDayPhase: TimeOfDayPhase;
+  localTime: string | null;
+  timezone: string | null;
+  caloriesTarget: number;
+  targetsConfigured: boolean;
+  budgetState: BudgetState;
+  remainingBudgetRatio: number;
+  lateNightCaveatActive: boolean;
+}): MealTimelineSummary => {
+  const {
+    slots,
+    timeBindingApplied,
+    timeOfDayPhase,
+    localTime,
+    timezone,
+    caloriesTarget,
+    targetsConfigured,
+    budgetState,
+    remainingBudgetRatio,
+    lateNightCaveatActive,
+  } = params;
+
+  const remainingDayFraction = computeRemainingDayFraction({
+    timeBindingApplied,
+    timeOfDayPhase,
+    localTime,
+  });
+
+  if (slots.length === 0) {
+    const remainingPct =
+      remainingDayFraction !== null ? Math.round(remainingDayFraction * 100) : null;
+    const sequenceFactRef: LocalizedTextRef =
+      timeBindingApplied && localTime && remainingPct !== null
+        ? {
+            key: "aiRecommendation.sequence.noMealsTime",
+            params: { localTime, remainingPct },
+          }
+        : {
+            key: "aiRecommendation.sequence.noMealsUnverified",
+          };
+    return {
+      entries: [],
+      mealTimestampsLocal: [],
+      mealSpacingHours: [],
+      lastMealSpacingHours: null,
+      maxGapHours: null,
+      minGapHours: null,
+      spacingPattern: "none",
+      pacingStatus: "unlogged",
+      cumulativeCaloriesSoFar: 0,
+      cumulativeMacrosSoFar: { calories: 0, protein: 0, carbs: 0, fat: 0 },
+      remainingDayFraction,
+      consumedBudgetPct: targetsConfigured && caloriesTarget > 0 ? 0 : null,
+      hasVerifiedMealTimestamps: false,
+      dayFitAdjusted: false,
+      dayFitDelta: 0,
+      sequenceFactRef,
+    };
+  }
+
+  const allSlotsHaveTimestamps = slots.every(
+    (s) => s.timestampMs !== null && Number.isFinite(s.timestampMs),
+  );
+  const hasVerifiedMealTimestamps = timeBindingApplied && allSlotsHaveTimestamps;
+
+  const sorted = [...slots].sort((a, b) => {
+    const aHas = a.timestampMs !== null && Number.isFinite(a.timestampMs);
+    const bHas = b.timestampMs !== null && Number.isFinite(b.timestampMs);
+    if (aHas && bHas) return (a.timestampMs as number) - (b.timestampMs as number);
+    if (aHas !== bHas) return aHas ? -1 : 1;
+    return (
+      (CANONICAL_SLOT_ORDER[a.mealTime] ?? 99) -
+      (CANONICAL_SLOT_ORDER[b.mealTime] ?? 99)
+    );
+  });
+
+  const entries: MealTimelineEntry[] = [];
+  const mealTimestampsLocal: string[] = [];
+  const mealSpacingHours: number[] = [];
+
+  let cumCalories = 0;
+  let cumProtein = 0;
+  let cumCarbs = 0;
+  let cumFat = 0;
+  let prevMs: number | null = null;
+
+  sorted.forEach((slot, idx) => {
+    const hasTs = slot.timestampMs !== null && Number.isFinite(slot.timestampMs);
+    const tsVerified = timeBindingApplied && hasTs;
+    const timestampLocal = tsVerified
+      ? getClockPartsInTimezone(new Date(slot.timestampMs as number), timezone).hhmm
+      : null;
+
+    if (timestampLocal) {
+      mealTimestampsLocal.push(timestampLocal);
+    }
+
+    let gapFromPreviousHours: number | null = null;
+    if (tsVerified && prevMs !== null) {
+      const rawGap = ((slot.timestampMs as number) - prevMs) / (1000 * 60 * 60);
+      if (rawGap >= 0 && rawGap <= 36) {
+        gapFromPreviousHours = Math.round(rawGap * 10) / 10;
+        mealSpacingHours.push(gapFromPreviousHours);
+      }
+    }
+    prevMs = tsVerified ? (slot.timestampMs as number) : null;
+
+    cumCalories += Math.round(slot.calories);
+    cumProtein += Math.round(slot.protein);
+    cumCarbs += Math.round(slot.carbs);
+    cumFat += Math.round(slot.fat);
+
+    entries.push({
+      mealSequenceIndex: idx + 1,
+      mealTime: slot.mealTime,
+      timestampIso: slot.timestampIso,
+      timestampLocal,
+      timestampVerified: tsVerified,
+      gapFromPreviousHours,
+      calories: Math.round(slot.calories),
+      protein: Math.round(slot.protein),
+      carbs: Math.round(slot.carbs),
+      fat: Math.round(slot.fat),
+      cumulativeCaloriesSoFar: cumCalories,
+      cumulativeMacrosSoFar: {
+        calories: cumCalories,
+        protein: cumProtein,
+        carbs: cumCarbs,
+        fat: cumFat,
+      },
+    });
+  });
+
+  const lastMealSpacingHours =
+    mealSpacingHours.length > 0
+      ? mealSpacingHours[mealSpacingHours.length - 1]
+      : null;
+  const maxGapHours =
+    mealSpacingHours.length > 0 ? Math.max(...mealSpacingHours) : null;
+  const minGapHours =
+    mealSpacingHours.length > 0 ? Math.min(...mealSpacingHours) : null;
+
+  let spacingPattern: MealSpacingPattern = "balanced";
+  if (entries.length === 1) {
+    spacingPattern = hasVerifiedMealTimestamps ? "single_meal" : "unverified";
+  } else if (!hasVerifiedMealTimestamps && mealSpacingHours.length === 0) {
+    spacingPattern = "unverified";
+  } else if (minGapHours !== null && minGapHours <= 1.75) {
+    spacingPattern = "clustered";
+  } else if (maxGapHours !== null && maxGapHours >= 8.0) {
+    spacingPattern = "long_gap";
+  } else {
+    spacingPattern = "balanced";
+  }
+
+  const consumedBudgetPct =
+    targetsConfigured && caloriesTarget > 0
+      ? Math.round((cumCalories / caloriesTarget) * 100)
+      : null;
+
+  const isEveningOrLate =
+    timeOfDayPhase === "evening" || timeOfDayPhase === "night";
+  const lastEntry = entries[entries.length - 1];
+  const lastMealHeavy =
+    lastEntry.calories >= Math.max(550, (caloriesTarget || 2000) * 0.3) ||
+    lastEntry.fat >= 22;
+
+  let pacingStatus: MealPacingStatus = "on_pace";
+  if (budgetState === "over_budget") {
+    pacingStatus = "over_budget";
+  } else if (!timeBindingApplied || remainingDayFraction === null) {
+    pacingStatus = "unverified";
+  } else if (targetsConfigured && consumedBudgetPct !== null) {
+    if (
+      (isEveningOrLate && consumedBudgetPct >= 80) ||
+      (lateNightCaveatActive && remainingBudgetRatio <= 0.25) ||
+      (isEveningOrLate && lastMealHeavy && remainingBudgetRatio <= 0.25)
+    ) {
+      pacingStatus = "late_low_budget";
+    } else if (remainingDayFraction >= 0.25 && consumedBudgetPct >= 70) {
+      pacingStatus = "front_loaded";
+    } else if (
+      (entries.length === 1 || remainingDayFraction >= 0.5) &&
+      consumedBudgetPct <= 40
+    ) {
+      pacingStatus = "early_light";
+    } else {
+      pacingStatus = "on_pace";
+    }
+  } else {
+    pacingStatus =
+      entries.length === 1 && remainingDayFraction >= 0.5
+        ? "early_light"
+        : "on_pace";
+  }
+
+  // Build deterministic concrete sequence/time citation
+  const count = entries.length;
+  const remainingPct =
+    remainingDayFraction !== null ? Math.round(remainingDayFraction * 100) : null;
+  let sequenceFactRef: LocalizedTextRef;
+  if (!hasVerifiedMealTimestamps || !timeBindingApplied || !lastEntry.timestampLocal) {
+    sequenceFactRef = {
+      key: "aiRecommendation.sequence.unverifiedTimestamps",
+      params: { count },
+    };
+  } else if (count === 1) {
+    sequenceFactRef =
+      targetsConfigured && consumedBudgetPct !== null && remainingPct !== null
+        ? {
+            key: "aiRecommendation.sequence.singleMealVerified",
+            params: {
+              timestamp: lastEntry.timestampLocal,
+              consumedPct: consumedBudgetPct,
+              remainingPct,
+            },
+          }
+        : {
+            key: "aiRecommendation.sequence.singleMealQualitative",
+            params: {
+              timestamp: lastEntry.timestampLocal,
+              remainingPct: remainingPct ?? 0,
+            },
+          };
+  } else if (lastEntry.gapFromPreviousHours !== null) {
+    if (
+      targetsConfigured &&
+      consumedBudgetPct !== null &&
+      remainingDayFraction !== null &&
+      remainingDayFraction >= 0.25 &&
+      consumedBudgetPct >= 70
+    ) {
+      sequenceFactRef = {
+        key: "aiRecommendation.sequence.multiMealFrontLoaded",
+        params: {
+          index: lastEntry.mealSequenceIndex,
+          count,
+          timestamp: lastEntry.timestampLocal,
+          gap: lastEntry.gapFromPreviousHours,
+          consumedPct: consumedBudgetPct,
+        },
+      };
+    } else if (targetsConfigured && consumedBudgetPct !== null) {
+      sequenceFactRef = {
+        key: "aiRecommendation.sequence.multiMealVerified",
+        params: {
+          index: lastEntry.mealSequenceIndex,
+          count,
+          timestamp: lastEntry.timestampLocal,
+          gap: lastEntry.gapFromPreviousHours,
+          consumedPct: consumedBudgetPct,
+        },
+      };
+    } else {
+      sequenceFactRef = {
+        key: "aiRecommendation.sequence.multiMealQualitative",
+        params: {
+          index: lastEntry.mealSequenceIndex,
+          count,
+          timestamp: lastEntry.timestampLocal,
+          gap: lastEntry.gapFromPreviousHours,
+        },
+      };
+    }
+  } else {
+    sequenceFactRef = {
+      key: "aiRecommendation.sequence.unverifiedTimestamps",
+      params: { count },
+    };
+  }
+
+  return {
+    entries,
+    mealTimestampsLocal,
+    mealSpacingHours,
+    lastMealSpacingHours,
+    maxGapHours,
+    minGapHours,
+    spacingPattern,
+    pacingStatus,
+    cumulativeCaloriesSoFar: cumCalories,
+    cumulativeMacrosSoFar: {
+      calories: cumCalories,
+      protein: cumProtein,
+      carbs: cumCarbs,
+      fat: cumFat,
+    },
+    remainingDayFraction,
+    consumedBudgetPct,
+    hasVerifiedMealTimestamps,
+    dayFitAdjusted: false,
+    dayFitDelta: 0,
+    sequenceFactRef,
+  };
 };
 
 /**

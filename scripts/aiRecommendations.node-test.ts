@@ -93,3 +93,25 @@ test("every static aiRecommendation.* key used in engine and UI exists in en and
     assert.ok(key in arLeaves, `Missing key in ar.ts: ${key}`);
   }
 });
+
+test("aiRecommendation locales contain no stale not-evaluated-yet copy", () => {
+  const enLeaves = flattenLeaves(en.aiRecommendation, "aiRecommendation");
+  const arLeaves = flattenLeaves(ar.aiRecommendation, "aiRecommendation");
+  const forbiddenEn = /not[_\s]?(evaluated|rated)[_\s]?yet/i;
+  const forbiddenAr = /لم\s*يُ?قي[َّ]?م\s*بعد/;
+
+  for (const [key, value] of Object.entries(enLeaves)) {
+    assert.equal(
+      forbiddenEn.test(value),
+      false,
+      `Forbidden stale EN copy in ${key}: "${value}"`,
+    );
+  }
+  for (const [key, value] of Object.entries(arLeaves)) {
+    assert.equal(
+      forbiddenAr.test(value),
+      false,
+      `Forbidden stale AR copy in ${key}: "${value}"`,
+    );
+  }
+});
