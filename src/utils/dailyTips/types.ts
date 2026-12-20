@@ -1,5 +1,11 @@
 import type { Food, MealTime } from "@/src/screens/home/types";
 import type { NutritionSystemState } from "@/src/types/nutritionSystem";
+import type {
+  FoodHistoryInsights,
+  FoodQualitySummary,
+  ScoreBreakdown,
+  TargetsSnapshot,
+} from "@/src/utils/aiRecommendations/types";
 
 export type DailyTipCategory =
   | "food_science"
@@ -28,11 +34,26 @@ export interface PersonalizedDailyTip {
   isTimeSensitive: boolean;
 }
 
+export interface DailyTipsCoachSnapshot {
+  scoreBreakdown?: Partial<ScoreBreakdown>;
+  foodQualitySummary?: Partial<FoodQualitySummary>;
+  targetsSnapshot?: Partial<TargetsSnapshot>;
+  historyInsights?: Partial<FoodHistoryInsights>;
+  activeScenarios?: { id: string; tone: string }[];
+  inputsActiveCount?: number;
+}
+
 export interface DailyTipsEngineInput {
   date: string;
   now?: Date;
   nutritionState: NutritionSystemState;
   meals: Partial<Record<MealTime | string, Food[]>>;
   waterMl?: number;
+  aiRecommendation?: DailyTipsCoachSnapshot | null;
   maxTips?: number;
+}
+
+export interface DailyTipRotationState {
+  index: number;
+  userMoved: boolean;
 }

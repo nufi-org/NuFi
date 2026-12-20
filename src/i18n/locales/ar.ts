@@ -1,4 +1,5 @@
 import type en from "./en";
+import { dailyTipsCatalogAr } from "./dailyTipsCatalog.ar";
 
 const ar = {
   home: {
@@ -303,6 +304,15 @@ const ar = {
       mgUnit: "ملغ",
       overviewSummaryTitle: "الخلاصة التدريبية ليومك",
       topPriorityLabel: "الأولوية القصوى",
+      earlyDayScoreLabel: "تركيز بداية اليوم",
+      earlyDayScoreTitle: "اليوم لا يزال في بدايته",
+      earlyDayScoreSubtitle: "من المبكر إصدار حكم نهائي على اليوم ({{time}}، تم تسجيل {{count}} وجبة). ركّز على موازنة الوجبات المتبقية.",
+      earlyDayScoreShort: "قيد التقدّم",
+      novaGroupLabel: "NOVA {{group}}",
+      unverifiedSourceLabel: "مرجع غير متحقق منه",
+      cookingNotesTitle: "طريقة الطهي والمغذيات",
+      positiveHighlightsTitle: "المغذيات الإيجابية",
+      timeUnverifiedBadge: "توقيت غير متحقق",
     },
     mealTimes: {
       breakfast: "الإفطار",
@@ -327,7 +337,33 @@ const ar = {
       balanced_moderate: "متوازن / متوسط التصنيع",
       processed_caution: "مصنّع · انتبه للكمية",
       ultra_processed_limit: "فائق التصنيع · يُفضّل تقليله",
+      context_dependent: "يعتمد على المصدر/المكونات",
+      unverified: "غير متحقق منه مرجعيًا",
       supplement: "مكمّل غذائي",
+    },
+    lookup: {
+      cottageCheeseNuanceNote: "FAO 2019 (NOVA): الجبن القريش السادة (حليب ومنفحة وملح) يُعد طعامًا معالجًا (المجموعة 3) وليس فائق التصنيع. قد تنتقل الأصناف التجارية المحتوية على صمغ أو نشا معدل أو نكهات إلى المجموعة 4.",
+      commercialCottageAdditivesNote: "قائمة المكونات تتضمن إضافات صناعية (مثل الصمغ أو النشا المعدل أو النكهات)، ما يتوافق مع المجموعة 4 (FAO 2019).",
+      homemadeFriedPotatoesNote: "FAO 2019 (NOVA): البطاطس الطازجة المقلية في المنزل بزيت الطهي تُعد طبقًا منزليًا (مكونات المجموعة 1 + 2) وليست فائقة التصنيع. يبقى الزيت والصوديوم ملاحظة غذائية منفصلة (WHO 2023).",
+      industrialFriesNote: "FAO 2019 (NOVA): البطاطس المجمدة أو بطاطس المطاعم السريعة تمر بقلي صناعي مسبق وإضافات، فتندرج ضمن المجموعة 4 (فائقة التصنيع).",
+      friedPotatoesNuanceNote: "المصدر غير محدد: البطاطس المقلية بيتيًا ليست فائقة التصنيع (مجموعة 1 + زيت)، بينما المجمدة/الوجبات السريعة غالبًا مجموعة 4 (FAO 2019).",
+      industrialUpfNote: "تركيبة صناعية/فائقة التصنيع متحقق منها (المجموعة 4 NOVA) حسب الفئة أو مؤشرات المكونات.",
+      friedWholeFoodNuanceNote: "الأصل الغذائي كامل قليل المعالجة (المجموعة 1)، لكن طريقة القلي ونوع الزيت يحددان الدهون والصوديوم المضافين (WHO 2023).",
+      wholeFoodNote: "طعام كامل أو قليل المعالجة متحقق منه (المجموعة 1 NOVA).",
+      culinaryDishNuanceNote: "طبق مطهو أو صنف حبوب/لحوم بدون قائمة مكونات كاملة؛ يعتمد مستوى التصنيع على التحضير المنزلي مقابل التجاري.",
+      brandedOrRestaurantNuanceNote: "فئة منتج معبأ أو مطعم بدون قائمة مكونات؛ لا يمكن تأكيد فئة NOVA الدقيقة.",
+      unverifiedLimitNote: "لا يتوفر تطابق مرجعي متحقق منه في البحث المحلي الحالي. تُرك مستوى التصنيع غير مؤكد بدل التخمين.",
+    },
+    cookingNotes: {
+      homemadeFryingFatNote: "ملاحظة تحضير: القلي المنزلي يضيف سعرات ودهون الزيت — صفِّ الزيت الزائد وراقب حرارته (WHO 2023).",
+      fryingOilFatNote: "ملاحظة تحضير: الأطعمة المقلية ترفع الدهون؛ توصي WHO بالحد من المشبعة (<10% طاقة) والمتحولة الصناعية (<1%).",
+      creamyAddedFatNote: "ملاحظة تحضير: الأطباق الكريمية أو بالزبدة ترفع الدهون المشبعة — وهو أمر منفصل عن التصنيع الفائق.",
+    },
+    positives: {
+      proteinSatiety: "يوفّر {{protein}} غ بروتين داعم للشبع وصيانة العضلات",
+      calciumSupport: "يزودك بـ {{calcium}} ملغ كالسيوم لدعم العظام والعضلات",
+      ironSource: "يوفّر {{iron}} ملغ حديد داعم لنقل الأكسجين",
+      wholeBaseEnergy: "قاعدة البطاطس الكاملة توفر طاقة مستقرة وبوتاسيوم",
     },
     impactTones: {
       positive: "مناسب جدًا لك",
@@ -380,6 +416,10 @@ const ar = {
       fiberGlycemicSatietyPositive: "يوفّر {{fiber}} غ ألياف، ما يبطئ امتصاص الجلوكوز ويعزز الشبع بما يخدم هدفك.",
       potassiumBpPositive: "غني طبيعيًا بالبوتاسيوم ومنخفض الصوديوم جدًا — دعم مثالي لضغط الدم وفق نظام DASH.",
       wholeFoodPositive: "خيار كامل يحافظ على بنيته الطبيعية ويدعم الطاقة المستقرة والشبع وكثافة المغذيات.",
+      unverifiedLookupCaution: "حالة التصنيع غير متحققة لعدم العثور على مرجع موثوق مطابق. يُفضّل مراجعة المكونات يدويًا عند الحاجة.",
+      contextDependentNuance: "مستوى التصنيع يعتمد على المكونات وطريقة التحضير (منزلي مقابل تجاري)؛ ركّز على التوازن العام وملف المغذيات.",
+      cottageCheeseBalancedFit: "الجبن القريش السادة غني بالبروتين ({{protein}} غ) والكالسيوم؛ تحقق من الملصق لمستوى الصوديوم أو الإضافات الصناعية.",
+      homemadePotatoesBalancedFit: "البطاطس المقلية بيتيًا ليست فائقة التصنيع — وازن زيت القلي والملح مع بروتين صافي وخضار طازج.",
     },
     history: {
       empty: "سجّل وجباتك لعدة أيام متتالية لفتح تحليل التنوع الغذائي وانتظام الخضار والأطعمة المصنّعة.",
@@ -400,6 +440,7 @@ const ar = {
         evening: "الفترة المسائية",
         night: "الاستشفاء الليلي",
         past_day: "مراجعة يوم سابق",
+        unverified: "التوقيت غير مؤكد",
       },
       sport: {
         endurance: "رياضة تحمّل",
@@ -468,8 +509,11 @@ const ar = {
         evening: "حل المساء دون وجبات مسجلة لخطتك البالغة {{caloriesTarget}} سعرة ({{waterMl}} / {{waterTarget}} مل ماء). سجّل طعامك اليوم أو اختر عشاءً خفيفًا كامل المكونات.",
         night: "ساعة متأخرة دون تسجيل وجبات اليوم ({{waterMl}} / {{waterTarget}} مل ماء). ركّز على ترطيب هادئ وتجنّب الوجبات الثقيلة قبل النوم.",
         past_day: "لم تُسجَّل أي وجبات في هذا التاريخ السابق ({{waterMl}} / {{waterTarget}} مل ماء مقابل هدف {{caloriesTarget}} سعرة).",
+        unverified: "تعذر التحقق من ساعة الجهاز أو المنطقة الزمنية، لذا تم تعطيل تقييم التوقيت الزمني مؤقتًا. هدفك اليومي {{caloriesTarget}} سعرة والماء المسجل {{waterMl}} / {{waterTarget}} مل.",
       },
       loggedOverview: "سجّلت اليوم {{calories}} / {{targetCalories}} سعرة و{{protein}} / {{proteinTarget}} غ بروتين. تأتي {{wholePct}}% من السعرات من أطعمة كاملة قليلة التصنيع و{{processedPct}}% من عناصر مصنّعة أو فائقة التصنيع.",
+      earlyDayMealFocus: "حتى الساعة {{localTime}} (تم تسجيل {{mealsCount}} وجبة)، تناولت {{calories}} / {{targetCalories}} سعرة و{{protein}} غ بروتين. من المبكر إصدار حكم نهائي على يومك — يتبقى لك نحو {{remainingCalories}} سعرة و{{remainingProtein}} غ بروتين لموازنة بقية اليوم.",
+      timeUnverifiedMealFocus: "تم تسجيل {{mealsCount}} وجبة دون وقت محلي أو منطقة زمنية متحققة، لذا أُوقفت أحكام توقيت اليوم. سجّلت {{calories}} / {{targetCalories}} سعرة ويتبقى لك نحو {{remainingCalories}} سعرة ({{remainingProtein}} غ بروتين) في ميزانية اليوم.",
       loggedOverCalories: "تجاوزت حدك اليومي بـ {{over}} سعرة ({{calories}} / {{targetCalories}} سعرة، و{{protein}} / {{proteinTarget}} غ بروتين). يوم واحد لا يفسد تقدمك — لا تصم غدًا ولا تعاقب نفسك بتمارين قاسية، بل اكتفِ بالماء وعد لوجباتك المعتادة غدًا.",
     },
     recs: {
@@ -485,6 +529,9 @@ const ar = {
       skippedBreakfastTitle: "وزّع البروتين باكرًا في الأيام القادمة",
       skippedBreakfastBody: "بدأت الطعام متأخرًا اليوم دون إفطار؛ توزيع البروتين منذ الصباح يحسن التحكم بالشهية والبناء العضلي.",
       skippedBreakfastAction: "جهّز خيارًا صباحيًا سريعًا في 5 دقائق (زبادي يوناني أو بيض مسلوق أو شوفان بالشيا).",
+      lateFirstMealTitle: "بداية وجبات متأخرة ({{firstTime}})",
+      lateFirstMealBody: "بدأت وجبتك الأولى متأخرًا اليوم مع بقاء ~{{remainingCalories}} سعرة و{{remainingProtein}} غ بروتين في ميزانيتك — نمط مناسب للصيام أو التأخير المقصود دون اعتباره تفويتًا للإفطار.",
+      lateFirstMealAction: "وزّع البروتين والألياف المتبقية بهدوء على الوجبة أو الوجبتين القادمتين دون تكديس عشاء ثقيل.",
       lateHeavyDinnerTitle: "حمل سعرات مسائي مرتفع ({{calories}} سعرة)",
       lateHeavyDinnerBody: "شكّل العشاء {{calories}} سعرة؛ حساسية الأنسولين والهضم يبطآن ليلًا مما يرفع احتمالية الارتجاع وتذبذب السكر.",
       lateHeavyDinnerAction: "امشِ مشيًا هادئًا 10–15 دقيقة بعد الأكل وانقل نحو 20% من السعرات لوقت أبكر غدًا.",
@@ -1113,9 +1160,57 @@ const ar = {
     calories: "سعرة",
     protein: "البروتين",
     carbs: "الكربوهيدرات",
+    fat: "الدهون",
     notFound: "تعذّر العثور على هذا الطعام في القاعدة المتاحة.",
     microphone: "بدء الإدخال الصوتي",
     listening: "جارٍ الاستماع...",
+    listeningHint: "اذكر وجبتك، مثل: \"2 بيض مسلوق وموزة\"",
+    stopListening: "إنهاء",
+    cancel: "إلغاء",
+    previewTitle: "تم التقاط كلامك",
+    previewHint: "اضغط للتخطي · مراجعة الوجبات خلال ثانية",
+    skip: "تخطي",
+    edit: "تعديل",
+    retry: "إعادة المحاولة",
+    manualSelect: "بحث / اختيار يدوي",
+    verifyBadge: "تحقق",
+    defaultQtyHint: "كمية افتراضية — اختر الكمية المناسبة",
+    correctedHint: "تم التحديث بعد تصحيحك — يُرجى المراجعة",
+    lowConfidenceHint: "يرجى التأكد من ربط الكمية والطعام",
+    unmatchedTitle: "غير موجود في قاعدة البيانات",
+    alternativesTitle: "أقرب خيارات من القاعدة:",
+    noMatchesMessage:
+      "لم نتمكن من مطابقة أي وجبة من قاعدة البيانات. يمكنك إعادة المحاولة أو البحث يدويًا.",
+    noSpeechMessage:
+      "لم يتم التقاط صوت واضح. حاول مرة أخرى وتحدث بوضوح بالقرب من الميكروفون.",
+    httpsRequiredMessage:
+      "يتطلب المتصفح اتصالاً آمناً (HTTPS) للوصول إلى الميكروفون.",
+    noMicFoundMessage: "لم يتم العثور على ميكروفون متصل بجهازك.",
+    networkErrorMessage:
+      "انقطع التعرف على الصوت. تأكد من الاتصال ثم أعد المحاولة.",
+    editTranscriptLabel: "تعديل النص المسموع",
+    reparseAction: "تحليل",
+    totalLabel: "الإجمالي",
+    saveCount: "حفظ ({{count}})",
+    undo: "تراجع",
+    savedToast: "تم حفظ {{count}} عنصر من الوجبة",
+    undoneToast: "تم التراجع عن حفظ الوجبة",
+    removeItem: "إزالة",
+    rawSpoken: "المسموع: {{name}}",
+    previewDuration: "{{ms}} مللي",
+    unmatchedItem: "{{title}}: {{name}}",
+    macroGrams: "{{label}}: {{value}}{{unit}}",
+    totalsSummary:
+      "{{calories}} سعرة · ب {{protein}}غ · ك {{carbs}}غ · د {{fat}}غ",
+    units: {
+      piece: "قطعة",
+      gram: "غ",
+      serving: "حصة",
+      cup: "كوب",
+      plate: "طبق",
+      bowl: "بولة",
+      tablespoon: "ملعقة",
+    },
     permissionTitle: "مطلوب إذن الميكروفون",
     permissionMessage: "اسمح بالوصول إلى الميكروفون لاستخدام الإدخال الصوتي.",
     errorTitle: "خطأ في الإدخال الصوتي",
@@ -2387,6 +2482,7 @@ const ar = {
       finishThreeHoursEarly: "قبل النوم بـ2–3 ساعات",
       frontLoadCalories: "اجعل الأكل أبكر",
       caseinBeforeSleep: "بروتين بطيء الهضم",
+      ...dailyTipsCatalogAr.actions,
     },
     why: {
       teaWithIronLogged: "سجّلت اليوم شاي أو قهوة مع مصدر حديد",
@@ -2434,6 +2530,7 @@ const ar = {
       generalCircadian: "يوائم أكلك مع الساعة البيولوجية",
       resistanceTrainingDay: "يدعم الاستشفاء الليلي بعد تمرين المقاومة",
       bulkGoal: "يناسب هدفك في زيادة الكتلة العضلية",
+      ...dailyTipsCatalogAr.why,
     },
     tips: {
       ironTeaGap: {
@@ -2550,6 +2647,7 @@ const ar = {
         study:
           "أكدت مراجعتا Trommelen & van Loon (2016) وSnijders et al. (2019) أن البروتين قبل النوم يُهضم بفعالية ليلًا ويعزز تخليق البروتين العضلي ومكاسب التدريب.",
       },
+      ...dailyTipsCatalogAr.tips,
     },
   },
 } satisfies typeof en;

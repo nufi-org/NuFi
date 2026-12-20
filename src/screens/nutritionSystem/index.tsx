@@ -1,16 +1,24 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   Keyboard,
   Pressable,
   ScrollView,
   Text,
   View,
+  type ScrollViewInstance,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import ScreenView from "@/src/components/ScreenView";
+import { FocusHighlightProvider } from "@/src/components/FocusHighlight";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import type { NutritionSystemMode } from "@/src/types/nutritionSystem";
+import {
+  resolveNutritionFocusDestination,
+  type NutritionSystemTab,
+  type ResolvedNutritionFocus,
+} from "@/src/utils/navigation/focusTarget";
 import StandardTierSection from "./components/StandardTierSection";
 import RecommendedTierSection from "./components/RecommendedTierSection";
 import PhysiologySection from "./components/PhysiologySection";
@@ -19,11 +27,7 @@ import EnergyMacrosSection from "./components/EnergyMacrosSection";
 import CalibrationSection from "./components/CalibrationSection";
 import CapabilitiesInsightsCard from "./components/CapabilitiesInsightsCard";
 
-type SystemTab =
-  | "physiology"
-  | "schedule"
-  | "macros"
-  | "calibration";
+type SystemTab = NutritionSystemTab;
 
 const TABS: SystemTab[] = [
   "physiology",
@@ -34,8 +38,22 @@ const TABS: SystemTab[] = [
 
 const NutritionSystemScreen = () => {
   const { t } = useTranslation();
+  const params = useLocalSearchParams<{
+    focusIntent?: string | string[];
+    focusTab?: string | string[];
+    focusSection?: string | string[];
+    focusDay?: string | string[];
+    focusExpand?: string | string[];
+    focusTs?: string | string[];
+  }>();
   const [activeTab, setActiveTab] = useState<SystemTab>("physiology");
   const [contentReady, setContentReady] = useState(false);
+  const [activeFocus, setActiveFocus] = useState<ResolvedNutritionFocus | null>(
+    null,
+  );
+  const [lastHandledFocus, setLastHandledFocus] = useState<string | null>(null);
+  const scrollViewRef = useRef<ScrollViewInstance | null>(null);
+  const contentRef = useRef<ComponentRef<typeof View> | null>(null);
 
   const hydrate = useNutritionSystemStore((s) => s.hydrate);
   const flushPersistence = useNutritionSystemStore((s) => s.flushPersistence);
@@ -81,6 +99,52 @@ const NutritionSystemScreen = () => {
     };
   }, [hydrate, flushPersistence]);
 
+  const resolvedFocus = useMemo(
+    () =>
+      resolveNutritionFocusDestination(
+        {
+          focusIntent: params.focusIntent,
+          focusTab: params.focusTab,
+          focusSection: params.focusSection,
+          focusDay: params.focusDay,
+          focusExpand: params.focusExpand,
+          focusTs: params.focusTs,
+        },
+        systemTier,
+      ),
+    [
+      params.focusIntent,
+      params.focusTab,
+      params.focusSection,
+      params.focusDay,
+      params.focusExpand,
+      params.focusTs,
+      systemTier,
+    ],
+  );
+
+  const focusHasTarget = Boolean(
+    resolvedFocus.tab ||
+      resolvedFocus.section ||
+      resolvedFocus.day ||
+      resolvedFocus.expand,
+  );
+  const focusSignature = focusHasTarget
+    ? (resolvedFocus.nonce ??
+      `${resolvedFocus.tab ?? ""}:${resolvedFocus.section ?? ""}:${resolvedFocus.day ?? ""}:${resolvedFocus.expand ?? ""}`)
+    : null;
+
+  if (contentReady && focusSignature && focusSignature !== lastHandledFocus) {
+    setLastHandledFocus(focusSignature);
+    if (resolvedFocus.tab) {
+      setActiveTab(resolvedFocus.tab);
+    }
+    setActiveFocus({
+      ...resolvedFocus,
+      nonce: focusSignature,
+    });
+  }
+
   const handleSelectTier = (tier: NutritionSystemMode) => {
     if (tier === systemTier) return;
     Keyboard.dismiss();
@@ -122,14 +186,14 @@ const NutritionSystemScreen = () => {
     <SafeAreaView edges={["bottom"]} className="flex-1 bg-white dark:bg-black">
       <ScreenView>
         <ScrollView
+          ref={scrollViewRef}
           className="flex-1"
           showsVerticalScrollIndicator={false}
           showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          removeClippedSubviews
           bounces={false}
         >
-          <View className="gap-4 p-4 pb-12">
+          <View ref={contentRef} collapsable={false} className="gap-4 p-4 pb-12">
             {/* Header & Live Summary Strip */}
             <View className="gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/30">
               <Text className="text-lg font-extrabold text-emerald-950 dark:text-emerald-100">
@@ -312,21 +376,37 @@ const NutritionSystemScreen = () => {
 
             {/* Active Tier Content (mounted after push animation settles) */}
             {contentReady ? (
-              <>
+              <FocusHighlightProvider
+                scrollViewRef={scrollViewRef}
+                contentRef={contentRef}
+                targetId={activeFocus?.section ?? null}
+                targetNonce={activeFocus?.nonce ?? null}
+              >
                 {isStandard ? (
                   <StandardTierSection />
                 ) : isRecommended ? (
                   <RecommendedTierSection />
                 ) : (
                   <>
-                    {activeTab === "physiology" && <PhysiologySection />}
-                    {activeTab === "schedule" && <ScheduleSection />}
+                    {activeTab === "physiology" && (
+                      <PhysiologySection
+                        focusExpand={activeFocus?.expand}
+                        focusNonce={activeFocus?.nonce}
+                      />
+                    )}
+                    {activeTab === "schedule" && (
+                      <ScheduleSection
+                        focusDay={activeFocus?.day}
+                        focusExpand={activeFocus?.expand}
+                        focusNonce={activeFocus?.nonce}
+                      />
+                    )}
                     {activeTab === "macros" && <EnergyMacrosSection />}
                     {activeTab === "calibration" && <CalibrationSection />}
                   </>
                 )}
                 <CapabilitiesInsightsCard />
-              </>
+              </FocusHighlightProvider>
             ) : null}
           </View>
         </ScrollView>

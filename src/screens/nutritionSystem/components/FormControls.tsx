@@ -39,14 +39,26 @@ export const CollapsibleCard = memo(function CollapsibleCard({
   title,
   summary,
   defaultExpanded = false,
+  expandTrigger,
   children,
 }: {
   title: string;
   summary?: string;
   defaultExpanded?: boolean;
+  expandTrigger?: string | null;
   children: React.ReactNode;
 }) {
-    const [expanded, setExpanded] = useState(defaultExpanded);
+    const [expanded, setExpanded] = useState(
+      defaultExpanded || Boolean(expandTrigger),
+    );
+    const [lastExpandTrigger, setLastExpandTrigger] = useState<string | null>(
+      expandTrigger ?? null,
+    );
+
+    if (expandTrigger && expandTrigger !== lastExpandTrigger) {
+      setLastExpandTrigger(expandTrigger);
+      setExpanded(true);
+    }
 
     return (
       <View className="rounded-2xl border border-gray-200 bg-gray-50 p-4 dark:border-zinc-800 dark:bg-zinc-900">

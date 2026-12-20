@@ -23,6 +23,9 @@ describe("routeOrigin", () => {
       buildRouteHref(["(auth)", "(tabs)", "(home)", "micronutrients"], {
         date: "2026-12-18",
         returnTo: "/(auth)/(tabs)/(profile)/nutritionSystem",
+        focusSection: "status_summary",
+        focusIntent: "daily_targets",
+        focusTs: "123-1",
       }),
     ).toBe("/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18");
     expect(buildRouteHref([])).toBeNull();

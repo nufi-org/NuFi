@@ -488,6 +488,7 @@ const FoodsScreen = () => {
             onSelectAllCategories={handleSelectAllCategories}
             onClearAllCategories={handleClearAllCategories}
             disabled={isCustomizeMode}
+            showVoiceButton
           />
         </View>
       );

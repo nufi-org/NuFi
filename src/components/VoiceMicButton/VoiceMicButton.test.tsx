@@ -11,17 +11,18 @@ const mockRequestPermissionsAsync = jest.fn(async () => ({ granted: true }));
 const mockSpeechStart = jest.fn();
 const mockSpeechStop = jest.fn();
 const mockGetInstalledEmbeddedData = jest.fn(async (_category: string) => ({}));
-const mockInsertMeal = jest.fn(async (_meal: unknown) => undefined);
-const mockFindFoodFromVoiceText = jest.fn(
-  (_text: string, _foods: unknown) => ({
-    id: "apple",
-    name: "Apple",
-    calories: 95,
-    protein: 0.5,
-    carbs: 25,
-    fat: 0.3,
-  }),
-);
+const mockInsertMeal = jest.fn(async (_meal: unknown) => ({
+  status: true,
+  payload: { id: "meal-voice-1" },
+}));
+const mockDeleteMealById = jest.fn(async (_id: string) => ({ status: true }));
+const mockRouterPush = jest.fn();
+
+jest.mock("expo-router", () => ({
+  router: {
+    push: (path: string) => mockRouterPush(path),
+  },
+}));
 
 jest.mock("expo-speech-recognition", () => ({
   ExpoSpeechRecognitionModule: {
@@ -60,13 +61,14 @@ jest.mock("@/src/utils/addonManager", () => ({
     mockGetInstalledEmbeddedData(category),
 }));
 
-jest.mock("@/src/utils/voiceMatcher", () => ({
-  findFoodFromVoiceText: (text: string, foods: unknown) =>
-    mockFindFoodFromVoiceText(text, foods),
-}));
-
 jest.mock("@/src/utils/services", () => ({
   insertMeal: (meal: unknown) => mockInsertMeal(meal),
+  deleteMealById: (id: string) => mockDeleteMealById(id),
+}));
+
+jest.mock("@/src/utils/usdaDatabase", () => ({
+  localizeFoodDisplayName: (food: { name?: string }) => food.name ?? "",
+  searchAllFoods: jest.fn(async () => ({ data: [] })),
 }));
 
 jest.mock("@/src/query/QueryProvider", () => ({
@@ -87,17 +89,57 @@ jest.mock("@/src/store/nutritionSystemStore", () => ({
 jest.mock("@/src/components/VoicePreviewModal", () => ({
   VoicePreviewModal: ({
     visible,
+    flowState,
     spokenText,
+    items,
+    onSkipPreview,
+    onUpdateQuantity,
+    onConfirmSave,
+    onManualSearch,
+    onRetry,
   }: {
     visible: boolean;
+    flowState: string;
     spokenText: string;
+    items: { matched_meal_id: string | null; quantity: number }[];
+    onSkipPreview: (openEditor?: boolean) => void;
+    onUpdateQuantity: (index: number, qty: number) => void;
+    onConfirmSave: () => void;
+    onManualSearch: () => void;
+    onRetry: () => void;
   }) => {
     const ReactActual = jest.requireActual("react");
     const { View } = jest.requireActual("react-native");
     return visible
       ? ReactActual.createElement(View, {
           testID: "voice-preview-modal",
-          accessibilityLabel: spokenText,
+          accessibilityLabel: `${flowState}:${spokenText}`,
+          items,
+          onSkipPreview,
+          onUpdateQuantity,
+          onConfirmSave,
+          onManualSearch,
+          onRetry,
+        })
+      : null;
+  },
+}));
+
+jest.mock("@/src/components/VoicePreviewModal/VoiceUndoToast", () => ({
+  VoiceUndoToast: ({
+    undoState,
+    onUndo,
+  }: {
+    undoState: { mealId: string; status: string } | null;
+    onUndo: () => void;
+  }) => {
+    const ReactActual = jest.requireActual("react");
+    const { View } = jest.requireActual("react-native");
+    return undoState
+      ? ReactActual.createElement(View, {
+          testID: "voice-undo-toast",
+          accessibilityLabel: `${undoState.status}:${undoState.mealId}`,
+          onUndo,
         })
       : null;
   },
@@ -109,13 +151,23 @@ jest.mock("@/src/utils/scaling", () => ({
   }),
 }));
 
-describe("VoiceMicButton", () => {
+const flushAsync = async () => {
+  await Promise.resolve();
+  await Promise.resolve();
+};
+
+describe("VoiceMicButton state machine", () => {
   beforeEach(() => {
+    jest.useFakeTimers();
     jest.clearAllMocks();
     mockDir = "ltr";
     Object.keys(speechListeners).forEach((key) => {
       delete speechListeners[key];
     });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   it("renders only the circular microphone button without mode labels above it", () => {
@@ -183,7 +235,7 @@ describe("VoiceMicButton", () => {
     );
   });
 
-  it("uses local speech matching directly without any Cloud AI checks or prompts", async () => {
+  it("transitions idle -> listening -> transcript_preview (1000ms) -> review_cards -> save -> undo", async () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(jest.fn());
 
     let renderer!: TestRenderer.ReactTestRenderer;
@@ -205,20 +257,106 @@ describe("VoiceMicButton", () => {
 
     await act(async () => {
       speechListeners.result?.({
-        results: [{ transcript: "apple" }],
+        results: [{ transcript: "2 apple and banana" }],
       });
-      await speechListeners.end?.();
+      speechListeners.end?.();
+      await flushAsync();
     });
 
-    expect(mockGetInstalledEmbeddedData).toHaveBeenCalledWith("nutrition");
-    expect(mockFindFoodFromVoiceText).toHaveBeenCalledWith(
-      "apple",
-      expect.any(Array),
+    // Shows transcript_preview first
+    const previewModal = renderer.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.testID === "voice-preview-modal",
     );
-    expect(
-      renderer.root.findByProps({ testID: "voice-preview-modal" }),
-    ).toBeTruthy();
+    expect(previewModal.props.accessibilityLabel).toBe(
+      "transcript_preview:2 apple and banana",
+    );
 
+    // Advances to review_cards after 1000ms
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+      await flushAsync();
+    });
+
+    const reviewModal = renderer.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.testID === "voice-preview-modal",
+    );
+    expect(reviewModal.props.accessibilityLabel).toBe(
+      "review_cards:2 apple and banana",
+    );
+    expect(reviewModal.props.items).toHaveLength(2);
+
+    // Update first item quantity via quick chip handler
+    act(() => {
+      reviewModal.props.onUpdateQuantity(0, 3);
+    });
+
+    // Save meal
+    await act(async () => {
+      reviewModal.props.onConfirmSave();
+      await flushAsync();
+    });
+
+    expect(mockInsertMeal).toHaveBeenCalledTimes(1);
+    const toast = renderer.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.testID === "voice-undo-toast",
+    );
+    expect(toast.props.accessibilityLabel).toBe("saved:meal-voice-1");
+
+    // Undo deletes the saved meal
+    await act(async () => {
+      toast.props.onUndo();
+      await flushAsync();
+    });
+
+    expect(mockDeleteMealById).toHaveBeenCalledWith("meal-voice-1");
     alertSpy.mockRestore();
+  });
+
+  it("transitions to error_fallback when no catalog item matches and supports manual search", async () => {
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(<VoiceMicButton inline />);
+    });
+
+    const micButton = renderer.root.findByProps({
+      testID: "voice-mic-button",
+    });
+
+    await act(async () => {
+      await micButton.props.onPress();
+    });
+
+    await act(async () => {
+      speechListeners.result?.({
+        results: [{ transcript: "زلابيا غريبة" }],
+      });
+      speechListeners.end?.();
+      await flushAsync();
+    });
+
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+      await flushAsync();
+    });
+
+    const errorModal = renderer.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.testID === "voice-preview-modal",
+    );
+    expect(errorModal.props.accessibilityLabel).toBe(
+      "error_fallback:زلابيا غريبة",
+    );
+
+    act(() => {
+      errorModal.props.onManualSearch();
+    });
+    expect(mockRouterPush).toHaveBeenCalledWith("/foods");
   });
 });

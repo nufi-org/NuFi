@@ -8,6 +8,7 @@ import type {
   CalibrationCheckIn,
   DailyStateTag,
 } from "@/src/types/nutritionSystem";
+import { FocusHighlight } from "@/src/components/FocusHighlight";
 import Button from "@/src/components/Button";
 import {
   MetricRow,
@@ -138,325 +139,335 @@ const CalibrationSection = memo(function CalibrationSection() {
 
   return (
     <View className="gap-4">
-      <SectionCard
-        title={t("nutritionSystem.calibration.stabilityTitle")}
-        subtitle={t("nutritionSystem.calibration.stabilityScore", {
-          score: cal.stability.score,
-        })}
-      >
-        <NoticeBanner
-          tone={cal.stability.isStable ? "success" : "warning"}
-          body={
-            cal.stability.isStable
-              ? t("nutritionSystem.calibration.stableBadge")
-              : t("nutritionSystem.calibration.unstableBadge")
-          }
-        />
+      <FocusHighlight id="calibration-stability">
+        <SectionCard
+          title={t("nutritionSystem.calibration.stabilityTitle")}
+          subtitle={t("nutritionSystem.calibration.stabilityScore", {
+            score: cal.stability.score,
+          })}
+        >
+          <NoticeBanner
+            tone={cal.stability.isStable ? "success" : "warning"}
+            body={
+              cal.stability.isStable
+                ? t("nutritionSystem.calibration.stableBadge")
+                : t("nutritionSystem.calibration.unstableBadge")
+            }
+          />
 
-        <View className="gap-1.5 rounded-xl border border-gray-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950">
-          {(
-            Object.entries(cal.stability.checks) as [
-              keyof typeof cal.stability.checks,
-              boolean,
-            ][]
-          ).map(([key, passed]) => (
-            <View key={key} className="flex-row items-center gap-2 py-0.5">
-              <Ionicons
-                name={passed ? "checkmark-circle" : "ellipse-outline"}
-                size={16}
-                color={passed ? "#10B981" : "#9CA3AF"}
-              />
-              <Text className="flex-1 text-xs text-gray-800 dark:text-gray-200">
-                {t(`nutritionSystem.calibration.checks.${key}`)}
-              </Text>
-            </View>
-          ))}
-        </View>
-
-        {cal.stability.blockerKeys.length > 0 ? (
-          <View className="gap-1">
-            {cal.stability.blockerKeys.map((blockerKey) => (
-              <Text
-                key={blockerKey}
-                className="text-xs leading-4 text-amber-700 dark:text-amber-300"
-              >
-                {formatBullet(t(blockerKey))}
-              </Text>
-            ))}
-          </View>
-        ) : null}
-      </SectionCard>
-
-      {/* Weekly Adherence & Optional State Tag Summary */}
-      <SectionCard
-        title={t("nutritionSystem.calibration.weeklyReviewStateTitle")}
-        subtitle={t("nutritionSystem.calibration.weeklyAdherenceRow", {
-          planned: weeklySummary.adherenceCounts.as_planned,
-          adjusted: weeklySummary.adherenceCounts.adjusted,
-          missed: weeklySummary.adherenceCounts.missed,
-          notes: weeklySummary.notesDaysCount,
-        })}
-      >
-        {activeSummaryTags.length > 0 ? (
-          <View className="flex-row flex-wrap gap-1.5">
-            {activeSummaryTags.map(([tag, count]) => (
-              <View
-                key={tag}
-                className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 dark:border-emerald-800 dark:bg-emerald-950/40"
-              >
-                <Text className="text-xs font-medium text-emerald-900 dark:text-emerald-200">
-                  {formatWeeklyTagBadge(tag, count)}
+          <View className="gap-1.5 rounded-xl border border-gray-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950">
+            {(
+              Object.entries(cal.stability.checks) as [
+                keyof typeof cal.stability.checks,
+                boolean,
+              ][]
+            ).map(([key, passed]) => (
+              <View key={key} className="flex-row items-center gap-2 py-0.5">
+                <Ionicons
+                  name={passed ? "checkmark-circle" : "ellipse-outline"}
+                  size={16}
+                  color={passed ? "#10B981" : "#9CA3AF"}
+                />
+                <Text className="flex-1 text-xs text-gray-800 dark:text-gray-200">
+                  {t(`nutritionSystem.calibration.checks.${key}`)}
                 </Text>
               </View>
             ))}
           </View>
-        ) : (
-          <Text className="text-xs text-gray-500 dark:text-gray-400">
-            {t("nutritionSystem.calibration.weeklyNoTagsNotice")}
-          </Text>
-        )}
-      </SectionCard>
 
-      <SectionCard
-        title={t("nutritionSystem.calibration.trueTdeeTitle")}
-        subtitle={t("nutritionSystem.calibration.shiftExclusionNote", {
-          excluded: cal.excludedShiftDays,
-          analyzable: cal.analyzableDays,
-        })}
-      >
-        <View className="rounded-xl border border-gray-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950">
-          <MetricRow
-            label={t("nutritionSystem.calibration.trueTdeeTitle")}
-            value={
-              cal.trueTdeeReady && cal.trueTdeeKcal !== null
-                ? `${cal.trueTdeeKcal} ${kcalUnit}`
-                : t("nutritionSystem.calibration.trueTdeePending")
-            }
-            highlight={cal.trueTdeeReady}
-            isLast={!hasDelta && !hasTrend && !hasAvgIntake}
-          />
-          {hasDelta && cal.estimatedVsTrueDeltaKcal !== null ? (
+          {cal.stability.blockerKeys.length > 0 ? (
+            <View className="gap-1">
+              {cal.stability.blockerKeys.map((blockerKey) => (
+                <Text
+                  key={blockerKey}
+                  className="text-xs leading-4 text-amber-700 dark:text-amber-300"
+                >
+                  {formatBullet(t(blockerKey))}
+                </Text>
+              ))}
+            </View>
+          ) : null}
+        </SectionCard>
+      </FocusHighlight>
+
+      {/* Weekly Adherence & Optional State Tag Summary */}
+      <FocusHighlight id="calibration-weekly-review">
+        <SectionCard
+          title={t("nutritionSystem.calibration.weeklyReviewStateTitle")}
+          subtitle={t("nutritionSystem.calibration.weeklyAdherenceRow", {
+            planned: weeklySummary.adherenceCounts.as_planned,
+            adjusted: weeklySummary.adherenceCounts.adjusted,
+            missed: weeklySummary.adherenceCounts.missed,
+            notes: weeklySummary.notesDaysCount,
+          })}
+        >
+          {activeSummaryTags.length > 0 ? (
+            <View className="flex-row flex-wrap gap-1.5">
+              {activeSummaryTags.map(([tag, count]) => (
+                <View
+                  key={tag}
+                  className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 dark:border-emerald-800 dark:bg-emerald-950/40"
+                >
+                  <Text className="text-xs font-medium text-emerald-900 dark:text-emerald-200">
+                    {formatWeeklyTagBadge(tag, count)}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text className="text-xs text-gray-500 dark:text-gray-400">
+              {t("nutritionSystem.calibration.weeklyNoTagsNotice")}
+            </Text>
+          )}
+        </SectionCard>
+      </FocusHighlight>
+
+      <FocusHighlight id="calibration-true-tdee">
+        <SectionCard
+          title={t("nutritionSystem.calibration.trueTdeeTitle")}
+          subtitle={t("nutritionSystem.calibration.shiftExclusionNote", {
+            excluded: cal.excludedShiftDays,
+            analyzable: cal.analyzableDays,
+          })}
+        >
+          <View className="rounded-xl border border-gray-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950">
             <MetricRow
-              label={t("nutritionSystem.calibration.estimatedDelta", {
-                delta: formatSigned(cal.estimatedVsTrueDeltaKcal),
+              label={t("nutritionSystem.calibration.trueTdeeTitle")}
+              value={
+                cal.trueTdeeReady && cal.trueTdeeKcal !== null
+                  ? `${cal.trueTdeeKcal} ${kcalUnit}`
+                  : t("nutritionSystem.calibration.trueTdeePending")
+              }
+              highlight={cal.trueTdeeReady}
+              isLast={!hasDelta && !hasTrend && !hasAvgIntake}
+            />
+            {hasDelta && cal.estimatedVsTrueDeltaKcal !== null ? (
+              <MetricRow
+                label={t("nutritionSystem.calibration.estimatedDelta", {
+                  delta: formatSigned(cal.estimatedVsTrueDeltaKcal),
+                })}
+                value=""
+                isLast={!hasTrend && !hasAvgIntake}
+              />
+            ) : null}
+            {hasTrend && cal.weightTrendKgPerWeek !== null ? (
+              <MetricRow
+                label={t("nutritionSystem.calibration.weightTrend", {
+                  trend: formatSigned(cal.weightTrendKgPerWeek),
+                })}
+                value=""
+                isLast={!hasAvgIntake}
+              />
+            ) : null}
+            {hasAvgIntake && cal.avgIntakeInWindowKcal !== null ? (
+              <MetricRow
+                label={t("nutritionSystem.calibration.avgIntake", {
+                  kcal: cal.avgIntakeInWindowKcal,
+                })}
+                value=""
+                isLast
+              />
+            ) : null}
+          </View>
+        </SectionCard>
+      </FocusHighlight>
+
+      <FocusHighlight id="calibration-adjustment">
+        <SectionCard title={t("nutritionSystem.calibration.adjustmentTitle")}>
+          <NoticeBanner tone="info" body={t(cal.adjustmentReasonKey)} />
+
+          <View className="rounded-xl border border-gray-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950">
+            <MetricRow
+              label={t("nutritionSystem.calibration.recommendedDelta", {
+                delta: formatSigned(cal.recommendedAdjustmentKcal),
               })}
               value=""
-              isLast={!hasTrend && !hasAvgIntake}
+              highlight={cal.recommendedAdjustmentKcal !== 0}
             />
-          ) : null}
-          {hasTrend && cal.weightTrendKgPerWeek !== null ? (
             <MetricRow
-              label={t("nutritionSystem.calibration.weightTrend", {
-                trend: formatSigned(cal.weightTrendKgPerWeek),
-              })}
-              value=""
-              isLast={!hasAvgIntake}
-            />
-          ) : null}
-          {hasAvgIntake && cal.avgIntakeInWindowKcal !== null ? (
-            <MetricRow
-              label={t("nutritionSystem.calibration.avgIntake", {
-                kcal: cal.avgIntakeInWindowKcal,
+              label={t("nutritionSystem.calibration.currentManualAdj", {
+                delta: formatSigned(calSettings.manualCalorieAdjustmentKcal),
               })}
               value=""
               isLast
             />
+          </View>
+
+          {cal.recommendedAdjustmentKcal !== 0 ? (
+            <Button
+              label={t("nutritionSystem.calibration.applyAdjustment", {
+                delta: formatSigned(cal.recommendedAdjustmentKcal),
+              })}
+              onPress={applyRecommendedAdjustment}
+            />
           ) : null}
-        </View>
-      </SectionCard>
 
-      <SectionCard title={t("nutritionSystem.calibration.adjustmentTitle")}>
-        <NoticeBanner tone="info" body={t(cal.adjustmentReasonKey)} />
-
-        <View className="rounded-xl border border-gray-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950">
-          <MetricRow
-            label={t("nutritionSystem.calibration.recommendedDelta", {
-              delta: formatSigned(cal.recommendedAdjustmentKcal),
-            })}
-            value=""
-            highlight={cal.recommendedAdjustmentKcal !== 0}
+          <NumericField
+            label={t("nutritionSystem.calibration.weeksInDeficit")}
+            value={calSettings.weeksInDeficit}
+            decimal={false}
+            min={0}
+            max={52}
+            onChangeNumber={(v) =>
+              updateCalibration({ weeksInDeficit: v ?? 0 })
+            }
           />
-          <MetricRow
-            label={t("nutritionSystem.calibration.currentManualAdj", {
-              delta: formatSigned(calSettings.manualCalorieAdjustmentKcal),
-            })}
-            value=""
-            isLast
+
+          {cal.comprehensiveReviewDue ? (
+            <NoticeBanner
+              tone="warning"
+              body={t("nutritionSystem.calibration.reviewDueNotice")}
+            />
+          ) : null}
+
+          {cal.dietBreakRecommended ? (
+            <NoticeBanner
+              tone="warning"
+              body={t("nutritionSystem.calibration.dietBreakNotice")}
+            />
+          ) : null}
+
+          <Pressable
+            onPress={markComprehensiveReviewDone}
+            className="items-center rounded-xl border border-emerald-600 py-2.5 dark:border-lime-500"
+          >
+            <Text className="text-xs font-bold text-emerald-700 dark:text-lime-400">
+              {t("nutritionSystem.calibration.markReviewDone")}
+            </Text>
+          </Pressable>
+        </SectionCard>
+      </FocusHighlight>
+
+      <FocusHighlight id="calibration-checkin">
+        <SectionCard title={t("nutritionSystem.calibration.logCheckInTitle")}>
+          <TextField
+            label={t("nutritionSystem.calibration.dateLabel")}
+            value={date}
+            onChangeText={setDate}
+            placeholder="YYYY-MM-DD"
+            debounceMs={0}
           />
-        </View>
 
-        {cal.recommendedAdjustmentKcal !== 0 ? (
-          <Button
-            label={t("nutritionSystem.calibration.applyAdjustment", {
-              delta: formatSigned(cal.recommendedAdjustmentKcal),
-            })}
-            onPress={applyRecommendedAdjustment}
-          />
-        ) : null}
-
-        <NumericField
-          label={t("nutritionSystem.calibration.weeksInDeficit")}
-          value={calSettings.weeksInDeficit}
-          decimal={false}
-          min={0}
-          max={52}
-          onChangeNumber={(v) =>
-            updateCalibration({ weeksInDeficit: v ?? 0 })
-          }
-        />
-
-        {cal.comprehensiveReviewDue ? (
-          <NoticeBanner
-            tone="warning"
-            body={t("nutritionSystem.calibration.reviewDueNotice")}
-          />
-        ) : null}
-
-        {cal.dietBreakRecommended ? (
-          <NoticeBanner
-            tone="warning"
-            body={t("nutritionSystem.calibration.dietBreakNotice")}
-          />
-        ) : null}
-
-        <Pressable
-          onPress={markComprehensiveReviewDone}
-          className="items-center rounded-xl border border-emerald-600 py-2.5 dark:border-lime-500"
-        >
-          <Text className="text-xs font-bold text-emerald-700 dark:text-lime-400">
-            {t("nutritionSystem.calibration.markReviewDone")}
-          </Text>
-        </Pressable>
-      </SectionCard>
-
-      <SectionCard title={t("nutritionSystem.calibration.logCheckInTitle")}>
-        <TextField
-          label={t("nutritionSystem.calibration.dateLabel")}
-          value={date}
-          onChangeText={setDate}
-          placeholder="YYYY-MM-DD"
-          debounceMs={0}
-        />
-
-        <View className="flex-row gap-2.5">
-          <View className="flex-1">
-            <NumericField
-              label={t("nutritionSystem.calibration.morningWeightLabel")}
-              value={morningWeightKg}
-              decimal
-              min={25}
-              max={350}
-              debounceMs={0}
-              onChangeNumber={setMorningWeightKg}
-            />
-          </View>
-          <View className="flex-1">
-            <NumericField
-              label={t("nutritionSystem.calibration.waistLabel")}
-              value={waistCm}
-              decimal
-              min={40}
-              max={200}
-              debounceMs={0}
-              onChangeNumber={setWaistCm}
-            />
-          </View>
-        </View>
-
-        <View className="flex-row gap-2.5">
-          <View className="flex-1">
-            <NumericField
-              label={t("nutritionSystem.calibration.caloriesLabel")}
-              value={caloriesLogged}
-              decimal={false}
-              min={500}
-              max={8000}
-              debounceMs={0}
-              onChangeNumber={setCaloriesLogged}
-            />
-          </View>
-          <View className="flex-1">
-            <NumericField
-              label={t("nutritionSystem.calibration.adherenceLabel")}
-              value={adherencePct}
-              decimal={false}
-              min={0}
-              max={100}
-              debounceMs={0}
-              onChangeNumber={setAdherencePct}
-            />
-          </View>
-          <View className="flex-1">
-            <NumericField
-              label={t("nutritionSystem.calibration.sleepLabel")}
-              value={sleepHours}
-              decimal
-              min={0}
-              max={16}
-              placeholder="7.5"
-              debounceMs={0}
-              onChangeNumber={setSleepHours}
-            />
-          </View>
-        </View>
-
-        <SwitchRow
-          label={t("nutritionSystem.calibration.fastedToggle")}
-          value={fasted}
-          onValueChange={setFasted}
-        />
-        <SwitchRow
-          label={t("nutritionSystem.calibration.hydrationToggle")}
-          value={hydrationConsistent}
-          onValueChange={setHydrationConsistent}
-        />
-        <SwitchRow
-          label={t("nutritionSystem.calibration.symptomsToggle")}
-          value={hasSymptoms}
-          onValueChange={setHasSymptoms}
-        />
-
-        <Button
-          label={t("nutritionSystem.calibration.addCheckInBtn")}
-          onPress={handleSaveCheckIn}
-        />
-
-        {checkIns.length > 0 ? (
-          <View className="gap-1.5 pt-2">
-            <View className="flex-row items-center justify-between">
-              <Text className="text-xs font-bold text-gray-700 dark:text-gray-300">
-                {t("nutritionSystem.calibration.recentCheckIns", {
-                  count: checkIns.length,
-                })}
-              </Text>
-              {checkIns.length > DEFAULT_VISIBLE_CHECKINS ? (
-                <Pressable
-                  onPress={() => setShowAllCheckIns((prev) => !prev)}
-                  className="px-1 py-0.5"
-                >
-                  <Text className="text-xs font-semibold text-emerald-700 dark:text-lime-400">
-                    {showAllCheckIns
-                      ? t("nutritionSystem.calibration.showFewerCheckIns")
-                      : t("nutritionSystem.calibration.showAllCheckIns", {
-                          count: checkIns.length,
-                        })}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-            {visibleCheckIns.map((item) => (
-              <CheckInRow
-                key={item.id}
-                item={item}
-                kgUnit={kgUnit}
-                kcalUnit={kcalUnit}
-                deleteLabel={deleteLabel}
-                onRemove={removeCheckIn}
+          <View className="flex-row gap-2.5">
+            <View className="flex-1">
+              <NumericField
+                label={t("nutritionSystem.calibration.morningWeightLabel")}
+                value={morningWeightKg}
+                decimal
+                min={25}
+                max={350}
+                debounceMs={0}
+                onChangeNumber={setMorningWeightKg}
               />
-            ))}
+            </View>
+            <View className="flex-1">
+              <NumericField
+                label={t("nutritionSystem.calibration.waistLabel")}
+                value={waistCm}
+                decimal
+                min={40}
+                max={200}
+                debounceMs={0}
+                onChangeNumber={setWaistCm}
+              />
+            </View>
           </View>
-        ) : null}
-      </SectionCard>
+
+          <View className="flex-row gap-2.5">
+            <View className="flex-1">
+              <NumericField
+                label={t("nutritionSystem.calibration.caloriesLabel")}
+                value={caloriesLogged}
+                decimal={false}
+                min={500}
+                max={8000}
+                debounceMs={0}
+                onChangeNumber={setCaloriesLogged}
+              />
+            </View>
+            <View className="flex-1">
+              <NumericField
+                label={t("nutritionSystem.calibration.adherenceLabel")}
+                value={adherencePct}
+                decimal={false}
+                min={0}
+                max={100}
+                debounceMs={0}
+                onChangeNumber={setAdherencePct}
+              />
+            </View>
+            <View className="flex-1">
+              <NumericField
+                label={t("nutritionSystem.calibration.sleepLabel")}
+                value={sleepHours}
+                decimal
+                min={0}
+                max={16}
+                placeholder="7.5"
+                debounceMs={0}
+                onChangeNumber={setSleepHours}
+              />
+            </View>
+          </View>
+
+          <SwitchRow
+            label={t("nutritionSystem.calibration.fastedToggle")}
+            value={fasted}
+            onValueChange={setFasted}
+          />
+          <SwitchRow
+            label={t("nutritionSystem.calibration.hydrationToggle")}
+            value={hydrationConsistent}
+            onValueChange={setHydrationConsistent}
+          />
+          <SwitchRow
+            label={t("nutritionSystem.calibration.symptomsToggle")}
+            value={hasSymptoms}
+            onValueChange={setHasSymptoms}
+          />
+
+          <Button
+            label={t("nutritionSystem.calibration.addCheckInBtn")}
+            onPress={handleSaveCheckIn}
+          />
+
+          {checkIns.length > 0 ? (
+            <View className="gap-1.5 pt-2">
+              <View className="flex-row items-center justify-between">
+                <Text className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                  {t("nutritionSystem.calibration.recentCheckIns", {
+                    count: checkIns.length,
+                  })}
+                </Text>
+                {checkIns.length > DEFAULT_VISIBLE_CHECKINS ? (
+                  <Pressable
+                    onPress={() => setShowAllCheckIns((prev) => !prev)}
+                    className="px-1 py-0.5"
+                  >
+                    <Text className="text-xs font-semibold text-emerald-700 dark:text-lime-400">
+                      {showAllCheckIns
+                        ? t("nutritionSystem.calibration.showFewerCheckIns")
+                        : t("nutritionSystem.calibration.showAllCheckIns", {
+                            count: checkIns.length,
+                          })}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              {visibleCheckIns.map((item) => (
+                <CheckInRow
+                  key={item.id}
+                  item={item}
+                  kgUnit={kgUnit}
+                  kcalUnit={kcalUnit}
+                  deleteLabel={deleteLabel}
+                  onRemove={removeCheckIn}
+                />
+              ))}
+            </View>
+          ) : null}
+        </SectionCard>
+      </FocusHighlight>
     </View>
   );
 });

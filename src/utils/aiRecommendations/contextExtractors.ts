@@ -11,26 +11,263 @@ import {
 } from "@/src/utils/nutritionSystem/energyExpenditure";
 import { formatLocalDateKey } from "@/src/utils/nutritionSystem/activeTargets";
 import type {
+  AdvisorTimeBasis,
+  AdvisorTimeOfDay,
+  BudgetState,
   ClinicalConditionFlags,
   ResolvedSportContext,
   TimeOfDayPhase,
 } from "./types";
 
+const isValidDateInstance = (d: Date | null | undefined): d is Date =>
+  d instanceof Date && !Number.isNaN(d.getTime());
+
+export const isValidIanaTimezone = (tz: string | null | undefined): tz is string => {
+  if (typeof tz !== "string" || !tz.trim()) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz.trim() }).format(new Date(0));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const getClockPartsInTimezone = (
+  date: Date,
+  timezone?: string | null,
+): { dateIso: string; hour: number; minute: number; hhmm: string } => {
+  if (timezone && isValidIanaTimezone(timezone)) {
+    try {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: timezone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).formatToParts(date);
+      const getPart = (type: string) =>
+        parts.find((p) => p.type === type)?.value ?? "";
+      const y = getPart("year");
+      const m = getPart("month");
+      const d = getPart("day");
+      const rawH = Number(getPart("hour"));
+      const hour = Number.isFinite(rawH) ? rawH % 24 : date.getHours();
+      const rawMin = Number(getPart("minute"));
+      const minute = Number.isFinite(rawMin) ? rawMin : date.getMinutes();
+      const hh = String(hour).padStart(2, "0");
+      const mm = String(minute).padStart(2, "0");
+      return {
+        dateIso: y && m && d ? `${y}-${m}-${d}` : formatLocalDateKey(date),
+        hour,
+        minute,
+        hhmm: `${hh}:${mm}`,
+      };
+    } catch {
+      // Fall through to host local clock
+    }
+  }
+  const hour = date.getHours();
+  const minute = date.getMinutes();
+  return {
+    dateIso: formatLocalDateKey(date),
+    hour,
+    minute,
+    hhmm: `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`,
+  };
+};
+
+export interface VerifiedTimeResolution {
+  timeBindingApplied: boolean;
+  timeBasis: AdvisorTimeBasis;
+  timeOfDayPhase: TimeOfDayPhase;
+  timeOfDay: AdvisorTimeOfDay;
+  localTime: string | null;
+  timezone: string | null;
+  localHour: number | null;
+}
+
+export const resolveVerifiedTimeContext = (params: {
+  targetDateIso: string;
+  now?: Date | null;
+  timezone?: string | null;
+  timeVerified?: boolean;
+}): VerifiedTimeResolution => {
+  const { targetDateIso, now, timezone, timeVerified } = params;
+
+  if (timeVerified === false || !isValidDateInstance(now)) {
+    return {
+      timeBindingApplied: false,
+      timeBasis: "time_unverified",
+      timeOfDayPhase: "unverified",
+      timeOfDay: "unverified",
+      localTime: null,
+      timezone: isValidIanaTimezone(timezone) ? timezone.trim() : null,
+      localHour: null,
+    };
+  }
+
+  // If timezone was explicitly passed as null, empty, or an invalid IANA zone -> unverified
+  if (timezone !== undefined) {
+    if (!isValidIanaTimezone(timezone)) {
+      return {
+        timeBindingApplied: false,
+        timeBasis: "time_unverified",
+        timeOfDayPhase: "unverified",
+        timeOfDay: "unverified",
+        localTime: null,
+        timezone: null,
+        localHour: null,
+      };
+    }
+  }
+
+  const resolvedTz =
+    timezone !== undefined
+      ? timezone.trim()
+      : (typeof Intl !== "undefined"
+          ? Intl.DateTimeFormat().resolvedOptions().timeZone || null
+          : null);
+  const timeBasis: AdvisorTimeBasis =
+    timezone !== undefined ? "explicit_timezone" : "local_clock";
+
+  const clock = getClockPartsInTimezone(now, resolvedTz);
+  const cleanDate = targetDateIso.slice(0, 10);
+  if (cleanDate !== clock.dateIso) {
+    return {
+      timeBindingApplied: false,
+      timeBasis: "past_day",
+      timeOfDayPhase: "past_day",
+      timeOfDay: "unverified",
+      localTime: clock.hhmm,
+      timezone: resolvedTz,
+      localHour: clock.hour,
+    };
+  }
+
+  const h = clock.hour;
+  const timeOfDayPhase: TimeOfDayPhase =
+    h >= 5 && h < 11
+      ? "morning"
+      : h >= 11 && h < 16
+        ? "midday"
+        : h >= 16 && h < 19
+          ? "afternoon"
+          : h >= 19 && h < 22
+            ? "evening"
+            : "night";
+
+  const timeOfDay: AdvisorTimeOfDay =
+    h >= 5 && h < 11
+      ? "morning"
+      : h >= 11 && h < 17
+        ? "afternoon"
+        : h >= 17 && h < 22
+          ? "evening"
+          : "late_night";
+
+  return {
+    timeBindingApplied: true,
+    timeBasis,
+    timeOfDayPhase,
+    timeOfDay,
+    localTime: clock.hhmm,
+    timezone: resolvedTz,
+    localHour: h,
+  };
+};
+
 export const resolveTimeOfDayPhase = (
   targetDateIso: string,
   now: Date = new Date(),
-): TimeOfDayPhase => {
-  const todayIso = formatLocalDateKey(now);
-  const cleanDate = targetDateIso.slice(0, 10);
-  if (cleanDate !== todayIso) {
-    return "past_day";
-  }
+): TimeOfDayPhase =>
+  resolveVerifiedTimeContext({ targetDateIso, now }).timeOfDayPhase;
+
+export const resolveAdvisorTimeOfDay = (
+  now: Date = new Date(),
+): AdvisorTimeOfDay => {
+  if (!isValidDateInstance(now)) return "unverified";
   const hour = now.getHours();
   if (hour >= 5 && hour < 11) return "morning";
-  if (hour >= 11 && hour < 16) return "midday";
-  if (hour >= 16 && hour < 19) return "afternoon";
-  if (hour >= 19 && hour < 22) return "evening";
-  return "night";
+  if (hour >= 11 && hour < 17) return "afternoon";
+  if (hour >= 17 && hour < 22) return "evening";
+  return "late_night";
+};
+
+export const formatLocalTimeHHMM = (now: Date = new Date()): string => {
+  if (!isValidDateInstance(now)) return "00:00";
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+};
+
+export const deriveMealTimingSignals = (params: {
+  meals: Record<MealTime, Food[]>;
+  mealTimestamps?: Partial<Record<MealTime, string>>;
+  now?: Date | null;
+  timezone?: string | null;
+  timeBindingApplied: boolean;
+}): { firstMealLocalTime: string | null; hoursSinceLastMeal: number | null } => {
+  const { meals, mealTimestamps, now, timezone, timeBindingApplied } = params;
+  if (!timeBindingApplied || !isValidDateInstance(now)) {
+    return { firstMealLocalTime: null, hoursSinceLastMeal: null };
+  }
+
+  const timestampsMs: number[] = [];
+  for (const [slot, items] of Object.entries(meals) as [MealTime, Food[]][]) {
+    if (slot === "supplements" || !Array.isArray(items) || items.length === 0) {
+      continue;
+    }
+    const slotTs = mealTimestamps?.[slot];
+    if (slotTs) {
+      const parsed = Date.parse(slotTs);
+      if (Number.isFinite(parsed)) timestampsMs.push(parsed);
+    }
+    for (const item of items) {
+      if (item.loggedAt) {
+        const parsed = Date.parse(item.loggedAt);
+        if (Number.isFinite(parsed)) timestampsMs.push(parsed);
+      }
+    }
+  }
+
+  if (timestampsMs.length === 0) {
+    return { firstMealLocalTime: null, hoursSinceLastMeal: null };
+  }
+
+  timestampsMs.sort((a, b) => a - b);
+  const earliest = new Date(timestampsMs[0]);
+  const latestMs = timestampsMs[timestampsMs.length - 1];
+  const diffHours = (now.getTime() - latestMs) / (1000 * 60 * 60);
+  const hoursSinceLastMeal =
+    diffHours >= -0.05 && diffHours <= 36
+      ? Math.max(0, Math.round(diffHours * 10) / 10)
+      : null;
+
+  const firstClock = getClockPartsInTimezone(earliest, timezone);
+  return {
+    firstMealLocalTime: firstClock.hhmm,
+    hoursSinceLastMeal,
+  };
+};
+
+export const deriveBudgetState = (
+  caloriesTarget: number,
+  caloriesConsumed: number,
+  goal: "cut" | "bulk" | "maintain",
+): { remainingBudgetRatio: number; budgetState: BudgetState } => {
+  const safeTarget = Math.max(1, caloriesTarget);
+  const ratio =
+    Math.round(((caloriesTarget - caloriesConsumed) / safeTarget) * 100) / 100;
+  const over = caloriesConsumed - caloriesTarget;
+  const isOver = over >= 150 || (goal !== "bulk" && over > 0);
+  const budgetState: BudgetState = isOver
+    ? "over_budget"
+    : ratio <= 0.15
+      ? "near_limit"
+      : "within_budget";
+  return { remainingBudgetRatio: ratio, budgetState };
 };
 
 /**
@@ -329,8 +566,9 @@ export const resolveSportContext = (
 export const detectLateCaffeineFromInputs = (
   dayEntry: DayScheduleEntry | undefined,
   meals: Record<MealTime, Food[]>,
-  now: Date,
+  now: Date | null | undefined,
   targetDateIso: string,
+  timeBindingApplied = true,
 ): boolean => {
   const tags = dayEntry?.executionLog?.stateTags ?? [];
   if (tags.includes("late_caffeine")) return true;
@@ -359,12 +597,14 @@ export const detectLateCaffeineFromInputs = (
   );
   if (dinnerCaffeinated) return true;
 
-  const isToday = targetDateIso.slice(0, 10) === formatLocalDateKey(now);
-  if (isToday && now.getHours() >= 16) {
-    const anyRecentCaffeine = Object.values(meals)
-      .flat()
-      .some((item) => (Number(item.caffeine) || 0) * (item.multiplier || 1) >= 40);
-    if (anyRecentCaffeine && tags.includes("poor_sleep")) return true;
+  if (timeBindingApplied && isValidDateInstance(now)) {
+    const isToday = targetDateIso.slice(0, 10) === formatLocalDateKey(now);
+    if (isToday && now.getHours() >= 16) {
+      const anyRecentCaffeine = Object.values(meals)
+        .flat()
+        .some((item) => (Number(item.caffeine) || 0) * (item.multiplier || 1) >= 40);
+      if (anyRecentCaffeine && tags.includes("poor_sleep")) return true;
+    }
   }
 
   return false;

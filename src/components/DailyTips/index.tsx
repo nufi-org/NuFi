@@ -1,11 +1,18 @@
-import { useCallback, useMemo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AppState, Platform, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
 import useDailyTips from "@/src/query/hooks/useDailyTips";
 import Storage from "@/src/storage";
-import type { PersonalizedDailyTip } from "@/src/utils/dailyTips";
+import {
+  resolveTipIndexOnAppEntry,
+  resolveTipIndexOnDirectSelect,
+  resolveTipIndexOnManualMove,
+  shouldAdvanceOnForeground,
+  type DailyTipRotationState,
+  type PersonalizedDailyTip,
+} from "@/src/utils/dailyTips";
 import { useProportionalScale } from "@/src/utils/scaling";
 
 const readDoneMap = (): Record<string, string[]> => {
@@ -37,6 +44,60 @@ const writeDoneIds = (date: string, ids: string[]): void => {
   }
 };
 
+const readRotationMap = (): Record<string, DailyTipRotationState> => {
+  try {
+    const raw = Storage.getItem("DAILY_TIPS_ROTATION");
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, DailyTipRotationState>)
+      : {};
+  } catch {
+    return {};
+  }
+};
+
+const readRotationState = (date: string): DailyTipRotationState | null => {
+  const entry = readRotationMap()[date];
+  if (!entry || typeof entry !== "object") return null;
+  if (typeof entry.index !== "number" || !Number.isFinite(entry.index)) {
+    return null;
+  }
+  return {
+    index: entry.index,
+    userMoved: Boolean(entry.userMoved),
+  };
+};
+
+const writeRotationState = (
+  date: string,
+  state: DailyTipRotationState,
+): void => {
+  try {
+    const next = { ...readRotationMap(), [date]: state };
+    Storage.setItem("DAILY_TIPS_ROTATION", JSON.stringify(next));
+  } catch {
+    // Ignore storage write errors on restricted preview contexts
+  }
+};
+
+// Module-level cache prevents React Strict Mode double-mounting from advancing
+// twice in the same app session, while resetting naturally on a real app restart
+// or web page reload so re-entering always moves to the next tip.
+const resolvedColdEntryByDate = new Map<string, DailyTipRotationState>();
+
+const resolveColdEntryForSession = (
+  date: string,
+  totalTips: number,
+): DailyTipRotationState => {
+  const cached = resolvedColdEntryByDate.get(date);
+  if (cached) return cached;
+  const stored = readRotationState(date);
+  const { nextState } = resolveTipIndexOnAppEntry(stored, totalTips);
+  resolvedColdEntryByDate.set(date, nextState);
+  return nextState;
+};
+
 interface DailyTipsCardProps {
   effectiveDate: string;
   tips: PersonalizedDailyTip[];
@@ -49,15 +110,92 @@ const DailyTipsCard = ({ effectiveDate, tips }: DailyTipsCardProps) => {
   const isDark = colorScheme === "dark";
   const { responsiveSize } = useProportionalScale();
 
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState<number>(() =>
+    resolveColdEntryForSession(effectiveDate, tips.length).index,
+  );
   const [showStudy, setShowStudy] = useState(false);
   const [doneIds, setDoneIds] = useState<string[]>(() =>
     readDoneIds(effectiveDate),
   );
 
+  const tipsLengthRef = useRef(tips.length);
+  const backgroundAtRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    tipsLengthRef.current = tips.length;
+  }, [tips.length]);
+
+  // Persist the resolved cold-entry state once on mount (no synchronous setState).
+  useEffect(() => {
+    const resolved = resolvedColdEntryByDate.get(effectiveDate);
+    if (resolved) {
+      writeRotationState(effectiveDate, resolved);
+    }
+  }, [effectiveDate]);
+
+  // Advance to the next tip whenever the user returns from background to foreground
+  // on native (AppState) or switches back to the tab/window on web (visibilitychange),
+  // unless they manually moved the tip during the previous stay.
+  useEffect(() => {
+    const advanceOnReturn = () => {
+      const hiddenAt = backgroundAtRef.current;
+      backgroundAtRef.current = null;
+      if (hiddenAt === null) return;
+      if (!shouldAdvanceOnForeground(Date.now() - hiddenAt)) return;
+      const total = tipsLengthRef.current;
+      if (total <= 1) return;
+      const { index, nextState } = resolveTipIndexOnAppEntry(
+        readRotationState(effectiveDate),
+        total,
+      );
+      resolvedColdEntryByDate.set(effectiveDate, nextState);
+      writeRotationState(effectiveDate, nextState);
+      setActiveIndex(index);
+      setShowStudy(false);
+    };
+
+    const appStateSub = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "background" || nextState === "inactive") {
+        if (backgroundAtRef.current === null) {
+          backgroundAtRef.current = Date.now();
+        }
+        return;
+      }
+      if (nextState === "active") {
+        advanceOnReturn();
+      }
+    });
+
+    const handleVisibilityChange = () => {
+      if (typeof document === "undefined") return;
+      if (document.hidden) {
+        if (backgroundAtRef.current === null) {
+          backgroundAtRef.current = Date.now();
+        }
+      } else {
+        advanceOnReturn();
+      }
+    };
+
+    const webDoc =
+      Platform.OS === "web" && typeof document !== "undefined"
+        ? document
+        : null;
+    if (webDoc) {
+      webDoc.addEventListener("visibilitychange", handleVisibilityChange);
+    }
+
+    return () => {
+      appStateSub.remove();
+      if (webDoc) {
+        webDoc.removeEventListener("visibilitychange", handleVisibilityChange);
+      }
+    };
+  }, [effectiveDate]);
+
   const safeIndex = useMemo(() => {
     if (tips.length === 0) return 0;
-    return Math.min(activeIndex, tips.length - 1);
+    return Math.min(Math.max(activeIndex, 0), tips.length - 1);
   }, [activeIndex, tips.length]);
 
   const currentTip = tips[safeIndex];
@@ -79,7 +217,13 @@ const DailyTipsCard = ({ effectiveDate, tips }: DailyTipsCardProps) => {
         (tip, idx) => idx !== safeIndex && !nextDone.includes(tip.id),
       );
       if (nextUndoneIdx >= 0) {
-        setActiveIndex(nextUndoneIdx);
+        const { index, nextState } = resolveTipIndexOnDirectSelect(
+          nextUndoneIdx,
+          tips.length,
+        );
+        resolvedColdEntryByDate.set(effectiveDate, nextState);
+        writeRotationState(effectiveDate, nextState);
+        setActiveIndex(index);
         setShowStudy(false);
       }
     }
@@ -88,21 +232,38 @@ const DailyTipsCard = ({ effectiveDate, tips }: DailyTipsCardProps) => {
   const handleResetDone = useCallback(() => {
     setDoneIds([]);
     writeDoneIds(effectiveDate, []);
+    const resetState: DailyTipRotationState = { index: 0, userMoved: false };
+    resolvedColdEntryByDate.set(effectiveDate, resetState);
+    writeRotationState(effectiveDate, resetState);
     setActiveIndex(0);
     setShowStudy(false);
   }, [effectiveDate]);
 
   const handlePrev = useCallback(() => {
     if (tips.length <= 1) return;
-    setActiveIndex((prev) => (prev - 1 + tips.length) % tips.length);
+    const { index, nextState } = resolveTipIndexOnManualMove(
+      safeIndex,
+      -1,
+      tips.length,
+    );
+    resolvedColdEntryByDate.set(effectiveDate, nextState);
+    writeRotationState(effectiveDate, nextState);
+    setActiveIndex(index);
     setShowStudy(false);
-  }, [tips.length]);
+  }, [effectiveDate, safeIndex, tips.length]);
 
   const handleNext = useCallback(() => {
     if (tips.length <= 1) return;
-    setActiveIndex((prev) => (prev + 1) % tips.length);
+    const { index, nextState } = resolveTipIndexOnManualMove(
+      safeIndex,
+      1,
+      tips.length,
+    );
+    resolvedColdEntryByDate.set(effectiveDate, nextState);
+    writeRotationState(effectiveDate, nextState);
+    setActiveIndex(index);
     setShowStudy(false);
-  }, [tips.length]);
+  }, [effectiveDate, safeIndex, tips.length]);
 
   const cardPadding = responsiveSize(16, { min: 14, max: 20 });
   const titleFontSize = responsiveSize(16, { min: 15, max: 18 });

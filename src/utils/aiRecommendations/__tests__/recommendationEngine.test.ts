@@ -457,7 +457,9 @@ describe("Evidence-Based AI Recommendation Engine", () => {
     expect(serviceResult.foodImpacts).toHaveLength(1);
     expect(serviceResult.foodImpacts[0].name).toBe("صدر دجاج مشوي");
     expect(serviceResult.targetsSnapshot.waterConsumedMl).toBe(1500);
-    expect(serviceResult["healthiness-point"]).toBeGreaterThanOrEqual(5);
+    expect(serviceResult.dailyContext.isFirstMealOfDay).toBe(true);
+    expect(serviceResult.dailyContext.suppressDayVerdict).toBe(true);
+    expect(serviceResult["healthiness-point"]).toBeNull();
   });
 
   it("never leaves unresolved {{placeholder}} tokens in localized output across scenarios in en and ar", () => {

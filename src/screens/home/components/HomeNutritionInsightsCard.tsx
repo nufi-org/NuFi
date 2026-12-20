@@ -13,6 +13,7 @@ import {
   isDayUnderlogged,
   resolveActiveDailyTargets,
 } from "@/src/utils/nutritionSystem";
+import { buildFocusNonce } from "@/src/utils/navigation/focusTarget";
 import useAIRecommendation from "@/src/query/hooks/useAIRecommendation";
 
 interface HomeNutritionInsightsCardProps {
@@ -185,7 +186,11 @@ const HomeNutritionInsightsCard = memo(function HomeNutritionInsightsCard({
         onPress={() =>
           router.push({
             pathname: "/(auth)/(tabs)/(home)/micronutrients",
-            params: startDate ? { date: startDate } : undefined,
+            params: {
+              ...(startDate ? { date: startDate } : {}),
+              focusSection: "status_summary",
+              focusTs: buildFocusNonce(),
+            },
           })
         }
         className="flex-row items-center justify-between gap-2.5 rounded-2xl border border-teal-200 bg-teal-50/90 px-3.5 py-2.5 active:opacity-85 dark:border-teal-900/50 dark:bg-teal-950/35"
@@ -221,7 +226,11 @@ const HomeNutritionInsightsCard = memo(function HomeNutritionInsightsCard({
         onPress={() =>
           router.push({
             pathname: "/(auth)/(tabs)/(profile)/nutritionSystem",
-            params: { returnTo: "/(auth)/(tabs)/(home)" },
+            params: {
+              returnTo: "/(auth)/(tabs)/(home)",
+              focusIntent: "adherence_and_capabilities",
+              focusTs: buildFocusNonce(),
+            },
           } as any)
         }
         className="flex-row items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 active:opacity-85 dark:border-zinc-800 dark:bg-zinc-900"

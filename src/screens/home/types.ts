@@ -26,6 +26,8 @@ export interface Food {
   storedMealId?: string;
   storedFoodIndex?: number;
   loggedDay?: string;
+  loggedAt?: string;
+  ingredients_text?: string;
   source?: "food" | "supplement";
   supplementMeta?: SupplementEntryMeta;
   multiplier: number;

@@ -1,37 +1,13 @@
-import React, { useEffect, useRef, useState } from "react";
-import {
-  Alert,
-  Platform,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import React from "react";
+import { Platform, StyleSheet, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import {
-  ExpoSpeechRecognitionModule,
-  useSpeechRecognitionEvent,
-} from "expo-speech-recognition";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
-import { getInstalledEmbeddedData } from "@/src/utils/addonManager";
-import { FOOD_CATALOG } from "@/src/mocks/foodCatalog";
-import { findFoodFromVoiceText, FoodItem } from "@/src/utils/voiceMatcher";
-import { insertMeal } from "@/src/utils/services";
-import { _queryClient } from "@/src/query/QueryProvider";
-import { MealTime } from "@/src/screens/home/types";
 import { VoicePreviewModal } from "@/src/components/VoicePreviewModal";
+import { VoiceUndoToast } from "@/src/components/VoicePreviewModal/VoiceUndoToast";
+import { useVoiceFoodInput } from "@/src/hooks/useVoiceFoodInput";
 import { useProportionalScale } from "@/src/utils/scaling";
-import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
-import { localizeFoodDisplayName } from "@/src/utils/usdaDatabase";
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
-
-const getFiniteNumber = (value: unknown): number => {
-  const parsed = Number(value ?? 0);
-  return Number.isFinite(parsed) ? parsed : 0;
-};
 
 interface VoiceMicButtonProps {
   inline?: boolean;
@@ -43,430 +19,7 @@ export const VoiceMicButton = ({ inline = false }: VoiceMicButtonProps) => {
   const micSize = responsiveSize(65, { min: 56, max: 78 });
   const offset = responsiveSize(20, { min: 16, max: 28 });
   const insets = useSafeAreaInsets();
-  const [modalVisible, setModalVisible] = useState(false);
-  const [spokenText, setSpokenText] = useState("");
-  const [matchedFood, setMatchedFood] = useState<FoodItem | null>(null);
-  const [isListening, setIsListening] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const spokenTextRef = useRef("");
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const mediaStreamRef = useRef<MediaStream | null>(null);
-  const webRecognitionRef = useRef<any>(null);
-
-  useSpeechRecognitionEvent("result", (event) => {
-    const transcript = event.results[0]?.transcript;
-    if (transcript) {
-      spokenTextRef.current = transcript;
-      setSpokenText(transcript);
-    }
-  });
-
-  const getWebAudioStream = async (): Promise<MediaStream> => {
-    if (typeof window === "undefined" || typeof navigator === "undefined") {
-      throw new Error("WINDOW_UNAVAILABLE");
-    }
-
-    if (
-      navigator.mediaDevices &&
-      typeof navigator.mediaDevices.getUserMedia === "function"
-    ) {
-      return await navigator.mediaDevices.getUserMedia({ audio: true });
-    }
-
-    const legacyGetUserMedia =
-      (navigator as any).getUserMedia ||
-      (navigator as any).webkitGetUserMedia ||
-      (navigator as any).mozGetUserMedia ||
-      (navigator as any).msGetUserMedia;
-
-    if (typeof legacyGetUserMedia === "function") {
-      return new Promise<MediaStream>((resolve, reject) => {
-        legacyGetUserMedia.call(navigator, { audio: true }, resolve, reject);
-      });
-    }
-
-    throw new Error("MEDIA_DEVICES_NOT_SUPPORTED");
-  };
-
-  const handleStartListeningWeb = async () => {
-    spokenTextRef.current = "";
-    setSpokenText("");
-
-    if (typeof window === "undefined") {
-      Alert.alert(t("voice.errorTitle"), t("voice.recordingError"));
-      return;
-    }
-
-    if (
-      window.isSecureContext === false &&
-      window.location.hostname !== "localhost" &&
-      window.location.hostname !== "127.0.0.1"
-    ) {
-      Alert.alert(
-        t("voice.permissionTitle"),
-        i18n.language === "ar"
-          ? "يتطلب المتصفح اتصالاً آمناً (HTTPS) لعرض طلب إذن الميكروفون. يرجى فتح الرابط عبر HTTPS أو السماح بالإذن في إعدادات الموقع."
-          : "The browser requires HTTPS to request microphone access. Please open via HTTPS or grant permission in browser settings.",
-      );
-      return;
-    }
-
-    let stream: MediaStream | null = null;
-    try {
-      stream = await getWebAudioStream();
-      mediaStreamRef.current = stream;
-    } catch (mediaErr: any) {
-      console.warn("Web getUserMedia error:", mediaErr);
-      const errName = mediaErr?.name || "";
-      if (
-        errName === "NotAllowedError" ||
-        errName === "PermissionDeniedError" ||
-        errName === "SecurityError"
-      ) {
-        Alert.alert(
-          t("voice.permissionTitle"),
-          i18n.language === "ar"
-            ? "يرجى السماح بالوصول إلى الميكروفون من نافذة المتصفح أو إعدادات الموقع لاستخدام التسجيل الصوتي."
-            : t("voice.permissionMessage"),
-        );
-        return;
-      }
-      if (
-        errName === "NotFoundError" ||
-        errName === "DevicesNotFoundError"
-      ) {
-        Alert.alert(
-          t("voice.errorTitle"),
-          i18n.language === "ar"
-            ? "لم يتم العثور على ميكروفون متصل بجهازك. يرجى توصيل ميكروفون والمحاولة ثانية."
-            : "No microphone device was found on your device.",
-        );
-        return;
-      }
-
-      if (mediaErr?.message === "MEDIA_DEVICES_NOT_SUPPORTED") {
-        console.warn(
-          "Media devices not directly supported, checking Speech Recognition.",
-        );
-      } else {
-        Alert.alert(t("voice.permissionTitle"), t("voice.permissionMessage"));
-        return;
-      }
-    }
-
-    if (stream && typeof MediaRecorder !== "undefined") {
-      try {
-        const audioChunks: Blob[] = [];
-        const recorder = new MediaRecorder(stream);
-        recorder.ondataavailable = (event) => {
-          if (event.data && event.data.size > 0) {
-            audioChunks.push(event.data);
-          }
-        };
-        mediaRecorderRef.current = recorder;
-        recorder.start(250);
-      } catch (recorderErr) {
-        console.warn("MediaRecorder start notice:", recorderErr);
-      }
-    }
-
-    const SpeechRecognition =
-      typeof window !== "undefined"
-        ? (window as any).SpeechRecognition ||
-          (window as any).webkitSpeechRecognition
-        : null;
-
-    if (SpeechRecognition) {
-      try {
-        const recognition = new SpeechRecognition();
-        webRecognitionRef.current = recognition;
-        recognition.lang = i18n.language === "ar" ? "ar-SA" : i18n.language;
-        recognition.interimResults = true;
-        recognition.continuous = true;
-        recognition.maxAlternatives = 1;
-
-        recognition.onresult = (event: any) => {
-          let fullTranscript = "";
-          for (let i = 0; i < event.results.length; i++) {
-            const item = event.results[i];
-            if (item?.[0]?.transcript) {
-              fullTranscript += item[0].transcript + " ";
-            }
-          }
-          const text = fullTranscript.trim();
-          if (text) {
-            spokenTextRef.current = text;
-            setSpokenText(text);
-          }
-        };
-
-        recognition.onerror = (event: any) => {
-          console.warn("SpeechRecognition notice:", event?.error);
-          if (event?.error === "not-allowed") {
-            Alert.alert(
-              t("voice.permissionTitle"),
-              i18n.language === "ar"
-                ? "يرجى السماح بالوصول إلى الميكروفون من نافذة المتصفح لاستخدام التسجيل الصوتي."
-                : t("voice.permissionMessage"),
-            );
-            handleStopListeningWeb();
-          }
-        };
-
-        recognition.onend = () => {
-          // Keep listening until user explicitly stops or stream stops
-        };
-
-        recognition.start();
-      } catch (recognitionErr) {
-        console.warn("Could not start Web Speech Recognition:", recognitionErr);
-      }
-    }
-
-    if (stream || webRecognitionRef.current) {
-      setIsListening(true);
-      return;
-    }
-
-    Alert.alert(t("voice.permissionTitle"), t("voice.permissionMessage"));
-  };
-
-  const handleStopListeningWeb = () => {
-    setIsListening(false);
-
-    if (webRecognitionRef.current) {
-      try {
-        webRecognitionRef.current.stop();
-      } catch {}
-      webRecognitionRef.current = null;
-    }
-
-    if (mediaRecorderRef.current) {
-      try {
-        if (mediaRecorderRef.current.state !== "inactive") {
-          mediaRecorderRef.current.stop();
-        }
-      } catch {}
-      mediaRecorderRef.current = null;
-    }
-
-    if (mediaStreamRef.current) {
-      try {
-        mediaStreamRef.current.getTracks().forEach((track) => track.stop());
-      } catch {}
-      mediaStreamRef.current = null;
-    }
-
-    const recognized = spokenTextRef.current.trim();
-    if (recognized) {
-      void handleProcessInput(recognized);
-    } else {
-      Alert.alert(
-        t("voice.analysisTitle"),
-        i18n.language === "ar"
-          ? "لم يتم التقاط صوت واضح. يمكنك المحاولة مرة أخرى والتحدث بوضوح بالقرب من الميكروفون."
-          : "No speech was detected. Please try again and speak clearly into your microphone.",
-      );
-    }
-  };
-
-  const handleStartListeningNative = async () => {
-    try {
-      const result =
-        await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-      if (!result.granted) {
-        Alert.alert(t("voice.permissionTitle"), t("voice.permissionMessage"));
-        return;
-      }
-
-      spokenTextRef.current = "";
-      setSpokenText("");
-      setIsListening(true);
-      ExpoSpeechRecognitionModule.start({
-        lang: i18n.language === "ar" ? "ar-SA" : i18n.language,
-        interimResults: true,
-        maxAlternatives: 1,
-      });
-    } catch {
-      setIsListening(false);
-      Alert.alert(t("voice.errorTitle"), t("voice.recordingError"));
-    }
-  };
-
-  const handleStopListeningNative = () => {
-    try {
-      ExpoSpeechRecognitionModule.stop();
-    } catch {}
-    setIsListening(false);
-  };
-
-  const onMicPress = () => {
-    if (Platform.OS === "web") {
-      if (isListening) {
-        handleStopListeningWeb();
-      } else {
-        void handleStartListeningWeb();
-      }
-    } else {
-      if (isListening) {
-        handleStopListeningNative();
-      } else {
-        void handleStartListeningNative();
-      }
-    }
-  };
-
-  useEffect(() => {
-    return () => {
-      if (Platform.OS === "web") {
-        if (webRecognitionRef.current) {
-          try {
-            webRecognitionRef.current.stop();
-          } catch {}
-        }
-        if (mediaRecorderRef.current) {
-          try {
-            if (mediaRecorderRef.current.state !== "inactive") {
-              mediaRecorderRef.current.stop();
-            }
-          } catch {}
-        }
-        if (mediaStreamRef.current) {
-          try {
-            mediaStreamRef.current.getTracks().forEach((track) => track.stop());
-          } catch {}
-        }
-      }
-    };
-  }, []);
-
-  const getBaseFoods = (): FoodItem[] =>
-    FOOD_CATALOG.map((food) => ({
-      id: food.id,
-      name: localizeFoodDisplayName(food, i18n.language),
-      name_en: food.name_en ?? food.name,
-      name_ar: food.name_ar ?? food.name,
-      calories: food.energy,
-      protein: food.protein,
-      carbs: food.carbohydrate,
-      fat: food.fat,
-    }));
-
-  const getAddonFoods = async (): Promise<FoodItem[]> => {
-    const addons = await getInstalledEmbeddedData("nutrition");
-    const foods: FoodItem[] = [];
-
-    Object.entries(addons).forEach(([id, addon]) => {
-      try {
-        const items = addon.config.foods;
-        if (!Array.isArray(items)) return;
-
-        items.forEach((value: unknown, index: number) => {
-          if (!isRecord(value)) return;
-          const nameEn = [value.name_en, value.name, value.foodName, value.title].find(
-            (candidate): candidate is string =>
-              typeof candidate === "string" && candidate.trim().length > 0,
-          );
-          const nameAr = [value.name_ar, value.name, value.foodName, value.title].find(
-            (candidate): candidate is string =>
-              typeof candidate === "string" && candidate.trim().length > 0,
-          );
-          const fallbackName = nameEn ?? nameAr;
-          if (!fallbackName) return;
-          foods.push({
-            id: String(value.id ?? `${id}_${index}`),
-            name: localizeFoodDisplayName(
-              { name: fallbackName, name_en: nameEn, name_ar: nameAr },
-              i18n.language,
-            ),
-            name_en: nameEn ?? fallbackName,
-            name_ar: nameAr ?? fallbackName,
-            calories: getFiniteNumber(value.calories ?? value.energy),
-            protein: getFiniteNumber(value.protein),
-            carbs: getFiniteNumber(value.carbs ?? value.carbohydrate),
-            fat: getFiniteNumber(value.fat),
-          });
-        });
-      } catch (error) {
-        console.warn(`Could not read nutrition data from addon ${id}:`, error);
-      }
-    });
-    return foods;
-  };
-
-  const getFoodsIncludingAddons = async (): Promise<FoodItem[]> => [
-    ...getBaseFoods(),
-    ...(await getAddonFoods()),
-  ];
-
-  const handleProcessInput = async (text: string) => {
-    const result = findFoodFromVoiceText(
-      text,
-      await getFoodsIncludingAddons(),
-    );
-    setMatchedFood(result);
-    setModalVisible(true);
-  };
-
-  useSpeechRecognitionEvent("end", () => {
-    setIsListening(false);
-    if (spokenTextRef.current) {
-      void handleProcessInput(spokenTextRef.current);
-    }
-  });
-
-  const inferMealTime = () => {
-    const hour = new Date().getHours();
-    if (hour < 11) return MealTime.Breakfast;
-    if (hour < 16) return MealTime.Lunch;
-    return MealTime.Dinner;
-  };
-
-  const handleConfirmAdd = async (food: FoodItem) => {
-    if (isSaving) return;
-    setIsSaving(true);
-    try {
-      const displayName = localizeFoodDisplayName(food, i18n.language);
-      await insertMeal({
-        foods: [
-          {
-            id: food.id,
-            multiplier: 1,
-            name: food.name_en ?? food.name,
-            name_en: food.name_en ?? food.name,
-            name_ar: food.name_ar ?? food.name,
-            protein: food.protein,
-            carbohydrate: food.carbs,
-            fat: food.fat,
-            energy: food.calories,
-          },
-        ],
-        mealTime: inferMealTime(),
-        date: new Date(),
-      });
-      await Promise.all([
-        _queryClient.invalidateQueries({ queryKey: ["meals"] }),
-        _queryClient.invalidateQueries({ queryKey: ["summary"] }),
-        _queryClient.invalidateQueries({ queryKey: ["aiRecommendation"] }),
-        _queryClient.invalidateQueries({ queryKey: ["food", "preSearch"] }),
-        _queryClient.invalidateQueries({ queryKey: ["food", "search"] }),
-      ]);
-      useNutritionSystemStore.getState().syncUsageSignals();
-      setModalVisible(false);
-      setMatchedFood(null);
-      Alert.alert(
-        t("voice.successTitle"),
-        t("voice.addSuccess", { name: displayName }),
-      );
-    } catch (error) {
-      Alert.alert(
-        t("voice.errorTitle"),
-        error instanceof Error ? error.message : t("voice.saveError"),
-      );
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  const voice = useVoiceFoodInput();
 
   const isRTL = i18n.dir() === "rtl";
 
@@ -494,7 +47,7 @@ export const VoiceMicButton = ({ inline = false }: VoiceMicButtonProps) => {
         testID="voice-mic-button"
         accessibilityRole="button"
         accessibilityLabel={
-          isListening ? t("voice.listening") : t("voice.microphone")
+          voice.isListening ? t("voice.listening") : t("voice.microphone")
         }
         style={[
           styles.fabMicButton,
@@ -503,25 +56,51 @@ export const VoiceMicButton = ({ inline = false }: VoiceMicButtonProps) => {
             height: micSize,
             borderRadius: micSize / 2,
           },
-          isListening && styles.listeningButton,
+          voice.isListening && styles.listeningButton,
         ]}
-        onPress={onMicPress}
+        onPress={voice.onMicPress}
         activeOpacity={0.8}
       >
         <Ionicons
-          name={isListening ? "mic" : "mic-outline"}
+          name={voice.isListening ? "mic" : "mic-outline"}
           size={responsiveSize(28, { min: 24, max: 34 })}
           color="#FFFFFF"
         />
       </TouchableOpacity>
 
       <VoicePreviewModal
-        visible={modalVisible}
-        spokenText={spokenText}
-        matchedFood={matchedFood}
-        isSaving={isSaving}
-        onConfirm={handleConfirmAdd}
-        onCancel={() => setModalVisible(false)}
+        visible={voice.modalVisible}
+        flowState={voice.flowState}
+        spokenText={voice.spokenText}
+        parseResult={voice.parseResult}
+        items={voice.items}
+        errorKind={voice.errorKind}
+        errorMessage={voice.errorMessage}
+        isSaving={voice.isSaving}
+        editingTranscript={voice.editingTranscript}
+        onSetEditingTranscript={voice.setEditingTranscript}
+        onStopListening={voice.stopListening}
+        onSkipPreview={voice.skipPreview}
+        onCancel={voice.cancelFlow}
+        onRetry={voice.startListening}
+        onManualSearch={voice.openManualSearch}
+        onReparseTranscript={(text) => {
+          void voice.reparseTranscript(text);
+        }}
+        onUpdateQuantity={voice.updateItemQuantity}
+        onSelectAlternative={voice.selectAlternative}
+        onRemoveItem={voice.removeItem}
+        onConfirmSave={() => {
+          void voice.handleConfirmSave();
+        }}
+      />
+
+      <VoiceUndoToast
+        undoState={voice.undoState}
+        onUndo={() => {
+          void voice.handleUndoSave();
+        }}
+        onDismiss={voice.dismissUndo}
       />
     </View>
   );

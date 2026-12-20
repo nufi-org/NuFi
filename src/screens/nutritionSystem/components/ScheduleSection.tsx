@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -17,6 +17,8 @@ import type {
   WorkMovementLevel,
   WorkoutTiming,
 } from "@/src/types/nutritionSystem";
+import { FocusHighlight } from "@/src/components/FocusHighlight";
+import type { NutritionExpandKey } from "@/src/utils/navigation/focusTarget";
 import {
   MultiSelectChips,
   NoticeBanner,
@@ -89,12 +91,43 @@ const DaySelectorPill = memo(function DaySelectorPill({
     );
 });
 
-const ScheduleSection = memo(function ScheduleSection() {
+interface ScheduleSectionProps {
+  focusDay?: DayOfWeek;
+  focusExpand?: NutritionExpandKey;
+  focusNonce?: string | null;
+}
+
+const ScheduleSection = memo(function ScheduleSection({
+  focusDay,
+  focusExpand,
+  focusNonce,
+}: ScheduleSectionProps) {
   const { t } = useTranslation();
-  const [selectedDay, setSelectedDay] = useState<DayOfWeek>("saturday");
-  const [showWorkoutDetails, setShowWorkoutDetails] = useState(false);
-  const [showStateTagsDrawer, setShowStateTagsDrawer] = useState(false);
+  const [selectedDay, setSelectedDay] = useState<DayOfWeek>(
+    focusDay ?? "saturday",
+  );
+  const [showWorkoutDetails, setShowWorkoutDetails] = useState(
+    focusExpand === "workout_details",
+  );
+  const [showStateTagsDrawer, setShowStateTagsDrawer] = useState(
+    focusExpand === "state_tags",
+  );
   const [showDetailedNotes, setShowDetailedNotes] = useState(false);
+  const lastFocusNonceRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!focusNonce || lastFocusNonceRef.current === focusNonce) return;
+    lastFocusNonceRef.current = focusNonce;
+    if (focusDay) {
+      setSelectedDay(focusDay);
+    }
+    if (focusExpand === "workout_details") {
+      setShowWorkoutDetails(true);
+    }
+    if (focusExpand === "state_tags") {
+      setShowStateTagsDrawer(true);
+    }
+  }, [focusDay, focusExpand, focusNonce]);
 
   const sex = useNutritionSystemStore((s) => s.state.profile.sex);
   const dayEntry = useNutritionSystemStore(
@@ -289,7 +322,8 @@ const ScheduleSection = memo(function ScheduleSection() {
 
   return (
     <View className="gap-4">
-      <SectionCard title={t("nutritionSystem.schedule.title")}>
+      <FocusHighlight id="schedule-day">
+        <SectionCard title={t("nutritionSystem.schedule.title")}>
         {/* 7-Day Selector (Sat -> Fri) */}
         <View className="flex-row flex-wrap gap-1.5">
           {DAYS_OF_WEEK.map((day, idx) => (
@@ -383,13 +417,15 @@ const ScheduleSection = memo(function ScheduleSection() {
             </Pressable>
           </View>
         </View>
-      </SectionCard>
+        </SectionCard>
+      </FocusHighlight>
 
       {/* Collapsible Optional Workout & Movement Details */}
-      <SectionCard
-        title={t("nutritionSystem.schedule.optionalDetailsToggle")}
-        subtitle={t("nutritionSystem.schedule.optionalDetailsHint")}
-      >
+      <FocusHighlight id="schedule-workout-details">
+        <SectionCard
+          title={t("nutritionSystem.schedule.optionalDetailsToggle")}
+          subtitle={t("nutritionSystem.schedule.optionalDetailsHint")}
+        >
         <Pressable
           onPress={() => setShowWorkoutDetails((prev) => !prev)}
           className="flex-row items-center justify-between rounded-xl border border-gray-300 bg-white px-3 py-2.5 dark:border-zinc-700 dark:bg-zinc-800"
@@ -526,13 +562,15 @@ const ScheduleSection = memo(function ScheduleSection() {
             ) : null}
           </View>
         ) : null}
-      </SectionCard>
+        </SectionCard>
+      </FocusHighlight>
 
       {/* Optional On-Demand Daily State Tags & Notes */}
-      <SectionCard
-        title={t("nutritionSystem.schedule.executionLogTitle")}
-        subtitle={t("nutritionSystem.schedule.optionalStateHint")}
-      >
+      <FocusHighlight id="schedule-state-tags">
+        <SectionCard
+          title={t("nutritionSystem.schedule.executionLogTitle")}
+          subtitle={t("nutritionSystem.schedule.optionalStateHint")}
+        >
         <Pressable
           onPress={() => setShowStateTagsDrawer((prev) => !prev)}
           className="flex-row items-center justify-between rounded-xl border border-gray-300 bg-white px-3 py-2.5 dark:border-zinc-700 dark:bg-zinc-800"
@@ -697,7 +735,8 @@ const ScheduleSection = memo(function ScheduleSection() {
             ) : null}
           </View>
         ) : null}
-      </SectionCard>
+        </SectionCard>
+      </FocusHighlight>
     </View>
   );
 });

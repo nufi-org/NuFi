@@ -6,6 +6,7 @@ import type {
 
 export * from "./types";
 export * from "./contextExtractors";
+export * from "./referenceLookup";
 export * from "./foodQualityAnalyzer";
 export * from "./recommendationEngine";
 
@@ -53,6 +54,7 @@ export const localizeAIRecommendation = (
   return {
     date: structured.date,
     timeOfDayPhase: structured.timeOfDayPhase,
+    dailyContext: structured.dailyContext,
     comments,
     "healthiness-point": structured["healthiness-point"],
     suggestions,
@@ -83,6 +85,21 @@ export const localizeAIRecommendation = (
       mealTime: item.mealTime,
       qualityTier: item.qualityTier,
       impactTone: item.impactTone,
+      lookupStatus: item.lookupStatus,
+      novaGroup: item.novaGroup,
+      lookupSource: item.lookupSource,
+      sourceType: item.sourceType,
+      matchConfidence: item.matchConfidence,
+      nutrientSourceType: item.nutrientSourceType,
+      nutrientMatchConfidence: item.nutrientMatchConfidence,
+      lookupErrorReason: item.lookupErrorReason ?? null,
+      lookupNote: resolveLocalizedText(item.lookupNoteRef, t),
+      cookingAndNutrientNotes: item.cookingAndNutrientNoteRefs.map((ref) =>
+        resolveLocalizedText(ref, t),
+      ),
+      positiveHighlights: item.positiveHighlightRefs.map((ref) =>
+        resolveLocalizedText(ref, t),
+      ),
       calories: Math.round(item.nutrients.calories),
       protein: Math.round(item.nutrients.protein),
       carbs: Math.round(item.nutrients.carbs),

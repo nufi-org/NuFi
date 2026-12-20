@@ -11,6 +11,7 @@ import {
   evaluateNutritionCapabilities,
   type CapabilityId,
 } from "@/src/utils/nutritionSystem";
+import { FocusHighlight } from "@/src/components/FocusHighlight";
 import { CollapsibleCard, MetricRow, SectionCard } from "./FormControls";
 
 const formatSigned = (val: number): string => (val > 0 ? `+${val}` : `${val}`);
@@ -84,7 +85,7 @@ const CapabilitiesInsightsCard = memo(function CapabilitiesInsightsCard() {
   });
 
   return (
-    <View className="gap-4">
+    <FocusHighlight id="capabilities" className="gap-4">
       {showUnlockedCard ? (
         <SectionCard
           title={t("nutritionSystem.capabilities.unlockedTitle")}
@@ -287,7 +288,7 @@ const CapabilitiesInsightsCard = memo(function CapabilitiesInsightsCard() {
           </View>
         </View>
       ) : null}
-    </View>
+    </FocusHighlight>
   );
 });
 

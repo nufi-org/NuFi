@@ -36,6 +36,7 @@ import {
   evaluateNutritionCapabilities,
   resolveActiveDailyTargets,
 } from "@/src/utils/nutritionSystem";
+import { buildFocusNonce } from "@/src/utils/navigation/focusTarget";
 import HomeNutritionInsightsCard from "./components/HomeNutritionInsightsCard";
 
 const TIER_TITLE_KEYS = {
@@ -185,7 +186,16 @@ const Home = () => {
           onPress={() =>
             router.push({
               pathname: "/(auth)/(tabs)/(profile)/nutritionSystem",
-              params: { returnTo: "/(auth)/(tabs)/(home)" },
+              params: {
+                returnTo: "/(auth)/(tabs)/(home)",
+                focusIntent: activeTargets.isDayAdjusted
+                  ? "day_schedule"
+                  : "daily_targets",
+                ...(activeTargets.isDayAdjusted
+                  ? { focusDay: activeTargets.dayOfWeek }
+                  : {}),
+                focusTs: buildFocusNonce(),
+              },
             } as any)
           }
           className="gap-1.5 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2.5 active:opacity-85 dark:border-emerald-900/40 dark:bg-emerald-950/40"

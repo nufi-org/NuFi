@@ -5,6 +5,18 @@ import type {
 } from "@/src/types/nutritionSystem";
 import type { FoodLogHistoryEntry } from "@/src/utils/foodSearchHistory";
 import { isSupplementFoodEntry } from "@/src/utils/nutritionSystem/supplementUtils";
+import {
+  FRIED_OR_HEAVY_NAME_REGEX,
+  getFoodIngredientsText,
+  isVerifiedUltraProcessedEntry,
+  lookupFoodClassification,
+  MODERATE_CATEGORY_IDS,
+  resolveNutrientMathGrounding,
+  resolveWithExternalLookupCache,
+  SUGARY_BEVERAGE_OR_JUICE_REGEX,
+  WHOLE_FOOD_CATEGORY_IDS,
+  WHOLE_FOOD_NAME_REGEX,
+} from "./referenceLookup";
 import type {
   AnalyzedFoodImpact,
   ClinicalConditionFlags,
@@ -13,6 +25,8 @@ import type {
   FoodImpactTone,
   FoodQualitySummary,
   FoodQualityTier,
+  FoodReferenceLookupProvider,
+  FoodReferenceLookupResult,
   LocalizedTextRef,
   ResolvedSportContext,
 } from "./types";
@@ -106,70 +120,63 @@ export const extractFoodNutrients = (food: Food): ExtractedFoodNutrients => {
   };
 };
 
-// USDA WWEIA / Food Group IDs from src/assets/data/usda_metadata.json
-const WHOLE_FOOD_CATEGORY_IDS = new Set([
-  1, // Dairy and Egg Products (filtered for added sugar below)
-  2, // Spices and Herbs
-  5, // Poultry Products
-  9, // Fruits and Fruit Juices (juices checked by name/fiber)
-  11, // Vegetables and Vegetable Products
-  12, // Nut and Seed Products
-  15, // Finfish and Shellfish Products
-  16, // Legumes and Legume Products
-]);
-
-const MODERATE_CATEGORY_IDS = new Set([
-  4, // Fats and Oils
-  6, // Soups, Sauces, and Gravies
-  8, // Breakfast Cereals
-  13, // Beef Products
-  17, // Lamb, Veal, and Game Products
-  20, // Cereal Grains and Pasta
-  22, // Meals, Entrees, and Side Dishes
-  24, // Native Foods
-]);
-
-const ULTRA_PROCESSED_CATEGORY_IDS = new Set([
-  7, // Sausages and Luncheon Meats (WHO IARC / processed meat)
-  19, // Sweets
-  21, // Fast Foods
-]);
-
-const PROCESSED_CAUTION_CATEGORY_IDS = new Set([
-  10, // Pork Products
-  14, // Beverages (check sugar/caffeine)
-  18, // Baked Products
-  23, // Snacks
-  25, // Restaurant Foods
-  26, // Branded Food Products Database
-]);
-
-const ULTRA_PROCESSED_NAME_REGEX =
-  /(burger|hamburger|cheeseburger|pizza|fries|french fries|fried chicken|nugget|hot dog|sausage|bacon|pepperoni|salami|bologna|luncheon|soda|cola|pepsi|energy drink|candy|chocolate bar|donut|doughnut|cake|pastry|cookie|ice cream|milkshake|chips|cheetos|doritos|shawarma|broast|crispy|fast food|sweetened|syrup|برجر|بيتزا|بطاطس مقلية|مقلي|ناجتس|سجق|نقانق|بيبروني|سلامي|لانشون|مشروب غازي|كولا|بيبسي|مشروب طاقة|حلوى|شوكولاتة|دونات|كيك|بسكويت|آيس كريم|شيبس|شاورما|بروستد|وجبة سريعة)/i;
-
-const WHOLE_FOOD_NAME_REGEX =
-  /(apple|banana|orange|berry|berries|strawberry|blueberry|avocado|spinach|broccoli|kale|tomato|cucumber|carrot|salad|lettuce|chicken breast|turkey|salmon|tuna|sardine|mackerel|shrimp|cod|fish|egg|eggs|oats|oatmeal|quinoa|brown rice|lentil|chickpea|bean|beans|hummus|almonds|walnut|chia|flax|olive oil|greek yogurt|milk|kefir|تفاح|موز|برتقال|توت|فراولة|أفوكادو|سبانخ|بروكلي|طماطم|خيار|جزر|سلطة|صدر دجاج|ديك رومي|سلمون|تونة|سردين|سمك|بيض|شوفان|كينوا|أرز بني|عدس|حمص|فول|لوز|جوز|شيا|كتان|زيت زيتون|زبادي يوناني|حليب)/i;
-
-const SUGARY_BEVERAGE_OR_JUICE_REGEX =
-  /(juice|nectar|soda|cola|lemonade|sweet tea|iced tea|latte|frappuccino|mocha|milkshake|smoothie|عصير|صودا|مشروب غازي|موكا|لاتيه|ميلك شيك)/i;
-
-const FRIED_OR_HEAVY_NAME_REGEX =
-  /(fried|deep-fried|crispy|breaded|creamy|alfredo|mayo|mayonnaise|butter|ghee|مقلي|مقلية|مقرمش|كريمي|مايونيز|زبدة|سمن)/i;
+export interface FoodQualityClassificationResult {
+  tier: FoodQualityTier;
+  reasons: LocalizedTextRef[];
+  lookup: FoodReferenceLookupResult;
+  cookingAndNutrientNotes: LocalizedTextRef[];
+  positiveHighlights: LocalizedTextRef[];
+}
 
 export const classifyFoodQuality = (
   name: string,
   categoryId: number | undefined,
   nutrients: ExtractedFoodNutrients,
   isSupplement: boolean,
-): { tier: FoodQualityTier; reasons: LocalizedTextRef[] } => {
+  options?: {
+    ingredientsText?: string;
+    referenceLookup?: FoodReferenceLookupProvider;
+  },
+): FoodQualityClassificationResult => {
   if (isSupplement) {
     return {
       tier: "supplement",
       reasons: [{ key: "aiRecommendation.foodReasons.supplementEntry" }],
+      lookup: {
+        lookupStatus: "verified",
+        novaGroup: null,
+        sourceName: null,
+        sourceNoteKey: "aiRecommendation.foodReasons.supplementEntry",
+        isContextDependent: false,
+        cookingMethodFlag: null,
+        sourceType: "fao_nova_reference",
+        matchConfidence: "high",
+        lookupErrorReason: null,
+      },
+      cookingAndNutrientNotes: [],
+      positiveHighlights: [],
     };
   }
 
-  const reasons: LocalizedTextRef[] = [];
+  const ingredientsText = options?.ingredientsText;
+  const externalResult = options?.referenceLookup
+    ? resolveWithExternalLookupCache(options.referenceLookup, {
+        name,
+        categoryId,
+        ingredientsText,
+      })
+    : null;
+  const lookup =
+    externalResult ??
+    lookupFoodClassification({
+      name,
+      categoryId,
+      nutrients,
+      ingredientsText,
+    });
+
+  const cookingAndNutrientNotes: LocalizedTextRef[] = [];
+  const positiveHighlights: LocalizedTextRef[] = [];
   const kcal = Math.max(1, nutrients.calories);
   const satFatPct = ((nutrients.saturatedFat * 9) / kcal) * 100;
   const sugarPct = ((nutrients.sugars * 4) / kcal) * 100;
@@ -177,15 +184,34 @@ export const classifyFoodQuality = (
   const proteinPct = ((nutrients.protein * 4) / kcal) * 100;
 
   const isWholeName = WHOLE_FOOD_NAME_REGEX.test(name);
-  const isUltraName = ULTRA_PROCESSED_NAME_REGEX.test(name);
   const isJuiceOrSugaryDrink = SUGARY_BEVERAGE_OR_JUICE_REGEX.test(name);
-  const isFriedName = FRIED_OR_HEAVY_NAME_REGEX.test(name);
+  const isFriedName =
+    FRIED_OR_HEAVY_NAME_REGEX.test(name) || lookup.cookingMethodFlag === "fried" || lookup.cookingMethodFlag === "deep_fried";
+  const isIndustrialUpf =
+    lookup.lookupStatus === "verified" && lookup.novaGroup === 4;
+
+  // 1. Separated cooking-method & nutrient notes (WHO 2023 — distinct from industrial UPF status)
+  if (lookup.cookingMethodFlag === "deep_fried" || lookup.cookingMethodFlag === "fried") {
+    cookingAndNutrientNotes.push({
+      key: lookup.isHomemadePrepared
+        ? "aiRecommendation.cookingNotes.homemadeFryingFatNote"
+        : "aiRecommendation.cookingNotes.fryingOilFatNote",
+    });
+  } else if (lookup.cookingMethodFlag === "creamy_butter") {
+    cookingAndNutrientNotes.push({
+      key: "aiRecommendation.cookingNotes.creamyAddedFatNote",
+    });
+  }
 
   if (nutrients.transFat >= 0.5) {
-    reasons.push({ key: "aiRecommendation.foodReasons.containsTransFat" });
+    cookingAndNutrientNotes.push({
+      key: "aiRecommendation.foodReasons.containsTransFat",
+    });
   }
   if (satFatPct >= 15 && nutrients.saturatedFat >= 3) {
-    reasons.push({ key: "aiRecommendation.foodReasons.highSaturatedFat" });
+    cookingAndNutrientNotes.push({
+      key: "aiRecommendation.foodReasons.highSaturatedFat",
+    });
   }
   if (
     sugarPct >= 25 &&
@@ -193,73 +219,163 @@ export const classifyFoodQuality = (
     categoryId !== 9 &&
     !isWholeName
   ) {
-    reasons.push({ key: "aiRecommendation.foodReasons.highFreeSugar" });
+    cookingAndNutrientNotes.push({
+      key: "aiRecommendation.foodReasons.highFreeSugar",
+    });
   } else if (isJuiceOrSugaryDrink && nutrients.sugars >= 10 && nutrients.fiber < 1.5) {
-    reasons.push({ key: "aiRecommendation.foodReasons.liquidSugar" });
+    cookingAndNutrientNotes.push({
+      key: "aiRecommendation.foodReasons.liquidSugar",
+    });
   }
   if (nutrients.sodiumMg >= 600 || (nutrients.sodiumMg >= 350 && kcal <= 180)) {
-    reasons.push({ key: "aiRecommendation.foodReasons.highSodium" });
+    cookingAndNutrientNotes.push({
+      key: "aiRecommendation.foodReasons.highSodium",
+    });
   }
   if (nutrients.alcoholG > 0) {
-    reasons.push({ key: "aiRecommendation.foodReasons.containsAlcohol" });
+    cookingAndNutrientNotes.push({
+      key: "aiRecommendation.foodReasons.containsAlcohol",
+    });
   }
 
-  if (proteinPct >= 30 && nutrients.saturatedFat < 4 && !isUltraName) {
-    reasons.push({ key: "aiRecommendation.foodReasons.leanProtein" });
+  // 2. Verified positive nutrient highlights (paired fairly with any drawbacks)
+  if (nutrients.protein >= 10 && !isIndustrialUpf) {
+    positiveHighlights.push({
+      key:
+        proteinPct >= 30 && nutrients.saturatedFat < 4
+          ? "aiRecommendation.foodReasons.leanProtein"
+          : "aiRecommendation.positives.proteinSatiety",
+      params: { protein: Math.round(nutrients.protein) },
+    });
+  } else if (proteinPct >= 30 && nutrients.saturatedFat < 4 && !isIndustrialUpf) {
+    positiveHighlights.push({
+      key: "aiRecommendation.foodReasons.leanProtein",
+    });
   }
   if (fiberPer100 >= 1.8 || (nutrients.fiber >= 4 && kcal <= 350)) {
-    reasons.push({ key: "aiRecommendation.foodReasons.fiberRich" });
+    positiveHighlights.push({
+      key: "aiRecommendation.foodReasons.fiberRich",
+    });
   }
   if (nutrients.omega3G >= 0.4) {
-    reasons.push({ key: "aiRecommendation.foodReasons.omega3Rich" });
+    positiveHighlights.push({
+      key: "aiRecommendation.foodReasons.omega3Rich",
+    });
   }
   if (
     nutrients.potassiumMg >= 300 &&
     nutrients.potassiumMg > nutrients.sodiumMg * 1.5
   ) {
-    reasons.push({ key: "aiRecommendation.foodReasons.potassiumRich" });
+    positiveHighlights.push({
+      key: "aiRecommendation.foodReasons.potassiumRich",
+    });
+  }
+  if (nutrients.calciumMg >= 80) {
+    positiveHighlights.push({
+      key: "aiRecommendation.positives.calciumSupport",
+      params: { calcium: Math.round(nutrients.calciumMg) },
+    });
+  }
+  if (nutrients.ironMg >= 2.2) {
+    positiveHighlights.push({
+      key: "aiRecommendation.positives.ironSource",
+      params: { iron: nutrients.ironMg.toFixed(1) },
+    });
+  }
+  if (
+    positiveHighlights.length === 0 &&
+    lookup.isHomemadePrepared &&
+    nutrients.potassiumMg >= 200
+  ) {
+    positiveHighlights.push({
+      key: "aiRecommendation.positives.wholeBaseEnergy",
+    });
   }
 
-  // Ultra-processed / Fast Food / Processed Meat / Sweets (NIH NOVA 4 + WHO)
-  if (
-    (categoryId !== undefined && ULTRA_PROCESSED_CATEGORY_IDS.has(categoryId)) ||
-    isUltraName ||
-    nutrients.transFat >= 0.5 ||
-    (isJuiceOrSugaryDrink && nutrients.sugars >= 12 && nutrients.fiber < 1.5) ||
-    nutrients.alcoholG >= 5
-  ) {
+  const reasons: LocalizedTextRef[] = [
+    ...cookingAndNutrientNotes,
+    ...positiveHighlights,
+  ];
+
+  // 3. Map lookup-backed NOVA classification to FoodQualityTier (NO blind regex UPF forcing)
+  if (lookup.lookupStatus === "unverified_lookup") {
+    return {
+      tier: "unverified",
+      reasons:
+        reasons.length > 0
+          ? reasons.slice(0, 3)
+          : [{ key: "aiRecommendation.lookup.unverifiedLimitNote" }],
+      lookup,
+      cookingAndNutrientNotes,
+      positiveHighlights,
+    };
+  }
+
+  if (lookup.lookupStatus === "verified" && lookup.novaGroup === 4) {
     if (reasons.length === 0) {
       reasons.push({ key: "aiRecommendation.foodReasons.ultraProcessedMatrix" });
     }
-    return { tier: "ultra_processed_limit", reasons: reasons.slice(0, 3) };
+    return {
+      tier: "ultra_processed_limit",
+      reasons: reasons.slice(0, 3),
+      lookup,
+      cookingAndNutrientNotes,
+      positiveHighlights,
+    };
   }
 
-  // Processed caution (Restaurant/Baked/Snacks/Branded or fried/high-sat-fat/high-sodium)
-  if (
-    (categoryId !== undefined && PROCESSED_CAUTION_CATEGORY_IDS.has(categoryId) && !isWholeName) ||
-    isFriedName ||
-    (satFatPct >= 18 && nutrients.saturatedFat >= 5 && !WHOLE_FOOD_CATEGORY_IDS.has(categoryId ?? -1)) ||
-    nutrients.sodiumMg >= 700
-  ) {
+  if (lookup.lookupStatus === "context_dependent") {
     if (reasons.length === 0) {
-      reasons.push({ key: "aiRecommendation.foodReasons.processedModerateCaution" });
+      reasons.push({ key: lookup.sourceNoteKey });
     }
-    return { tier: "processed_caution", reasons: reasons.slice(0, 3) };
+    return {
+      tier: "context_dependent",
+      reasons: reasons.slice(0, 3),
+      lookup,
+      cookingAndNutrientNotes,
+      positiveHighlights,
+    };
   }
 
-  // Whole Nutrient-Dense
-  const isWholeCategory =
-    (categoryId !== undefined && WHOLE_FOOD_CATEGORY_IDS.has(categoryId)) ||
-    isWholeName;
-  if (
-    isWholeCategory &&
-    !isJuiceOrSugaryDrink &&
-    !(sugarPct >= 30 && nutrients.sugars >= 12 && categoryId === 1)
-  ) {
+  // Homemade fried whole potatoes: NOVA 1 base + culinary oil (NOT ultra-processed!)
+  if (lookup.isHomemadePrepared && isFriedName) {
+    if (reasons.length === 0) {
+      reasons.push({ key: "aiRecommendation.cookingNotes.homemadeFryingFatNote" });
+    }
+    return {
+      tier: "balanced_moderate",
+      reasons: reasons.slice(0, 3),
+      lookup,
+      cookingAndNutrientNotes,
+      positiveHighlights,
+    };
+  }
+
+  // Verified whole / minimally processed (NOVA 1)
+  if (lookup.lookupStatus === "verified" && lookup.novaGroup === 1) {
+    if (
+      satFatPct >= 18 &&
+      nutrients.saturatedFat >= 5 &&
+      !WHOLE_FOOD_CATEGORY_IDS.has(categoryId ?? -1)
+    ) {
+      return {
+        tier: "balanced_moderate",
+        reasons: reasons.slice(0, 3),
+        lookup,
+        cookingAndNutrientNotes,
+        positiveHighlights,
+      };
+    }
     if (reasons.length === 0) {
       reasons.push({ key: "aiRecommendation.foodReasons.wholeMinimallyProcessed" });
     }
-    return { tier: "whole_nutrient_dense", reasons: reasons.slice(0, 3) };
+    return {
+      tier: "whole_nutrient_dense",
+      reasons: reasons.slice(0, 3),
+      lookup,
+      cookingAndNutrientNotes,
+      positiveHighlights,
+    };
   }
 
   if (
@@ -271,13 +387,25 @@ export const classifyFoodQuality = (
     if (reasons.length === 0) {
       reasons.push({ key: "aiRecommendation.foodReasons.wholeGrainOrBalanced" });
     }
-    return { tier: "whole_nutrient_dense", reasons: reasons.slice(0, 3) };
+    return {
+      tier: "whole_nutrient_dense",
+      reasons: reasons.slice(0, 3),
+      lookup,
+      cookingAndNutrientNotes,
+      positiveHighlights,
+    };
   }
 
   if (reasons.length === 0) {
     reasons.push({ key: "aiRecommendation.foodReasons.balancedNutrientProfile" });
   }
-  return { tier: "balanced_moderate", reasons: reasons.slice(0, 3) };
+  return {
+    tier: "balanced_moderate",
+    reasons: reasons.slice(0, 3),
+    lookup,
+    cookingAndNutrientNotes,
+    positiveHighlights,
+  };
 };
 
 export interface FoodUserContext {
@@ -287,6 +415,7 @@ export interface FoodUserContext {
   menstrualPhase: MenstrualCyclePhase;
   poorSleep: boolean;
   lateCaffeine: boolean;
+  referenceLookup?: FoodReferenceLookupProvider;
 }
 
 export const evaluateFoodImpactForUser = (
@@ -308,12 +437,12 @@ export const evaluateFoodImpactForUser = (
     food.category_id ??
     (food.wweia_category_number > 0 ? food.wweia_category_number : undefined);
 
-  const { tier, reasons } = classifyFoodQuality(
-    `${food.name_en ?? food.name ?? ""} ${food.name_ar ?? ""}`,
-    categoryId,
-    nutrients,
-    isSupplement,
-  );
+  const combinedFoodName = `${food.name_en ?? food.name ?? ""} ${food.name_ar ?? ""}`;
+  const { tier, reasons, lookup, cookingAndNutrientNotes, positiveHighlights } =
+    classifyFoodQuality(combinedFoodName, categoryId, nutrients, isSupplement, {
+      ingredientsText: getFoodIngredientsText(food),
+      referenceLookup: ctx.referenceLookup,
+    });
 
   // Personalized impact evaluation based on THIS user's clinical, athletic, sleep, and goal inputs
   let impactTone: FoodImpactTone =
@@ -325,8 +454,6 @@ export const evaluateFoodImpactForUser = (
   let personalImpact: LocalizedTextRef = {
     key: "aiRecommendation.foodImpacts.balancedNeutral",
   };
-
-  const combinedFoodName = `${food.name_en ?? food.name ?? ""} ${food.name_ar ?? ""}`;
 
   if (isSupplement) {
     impactTone = "neutral";
@@ -544,12 +671,37 @@ export const evaluateFoodImpactForUser = (
     personalImpact = {
       key: "aiRecommendation.foodImpacts.potassiumBpPositive",
     };
+  } else if (tier === "unverified") {
+    impactTone = "neutral";
+    personalImpact = {
+      key: "aiRecommendation.foodImpacts.unverifiedLookupCaution",
+    };
+  } else if (tier === "context_dependent") {
+    if (/(cottage cheese|جبن قريش|جبنة قريش|قريش)/i.test(combinedFoodName)) {
+      impactTone = nutrients.protein >= 12 ? "positive" : "neutral";
+      personalImpact = {
+        key: "aiRecommendation.foodImpacts.cottageCheeseBalancedFit",
+        params: { protein: Math.round(nutrients.protein) },
+      };
+    } else {
+      impactTone = "neutral";
+      personalImpact = {
+        key: "aiRecommendation.foodImpacts.contextDependentNuance",
+      };
+    }
+  } else if (lookup.isHomemadePrepared && lookup.cookingMethodFlag === "fried") {
+    impactTone = "neutral";
+    personalImpact = {
+      key: "aiRecommendation.foodImpacts.homemadePotatoesBalancedFit",
+    };
   } else if (tier === "whole_nutrient_dense") {
     impactTone = "positive";
     personalImpact = {
       key: "aiRecommendation.foodImpacts.wholeFoodPositive",
     };
   }
+
+  const nutrientGrounding = resolveNutrientMathGrounding(food, nutrients);
 
   return {
     id: food.id,
@@ -560,6 +712,27 @@ export const evaluateFoodImpactForUser = (
     categoryId,
     qualityTier: tier,
     impactTone,
+    lookupStatus: lookup.lookupStatus,
+    novaGroup: lookup.novaGroup,
+    lookupSource: lookup.sourceName,
+    sourceType:
+      lookup.sourceType ??
+      (lookup.lookupStatus === "unverified_lookup"
+        ? "unverified"
+        : "fao_nova_reference"),
+    matchConfidence:
+      lookup.matchConfidence ??
+      (lookup.lookupStatus === "verified"
+        ? "high"
+        : lookup.lookupStatus === "context_dependent"
+          ? "medium"
+          : "low"),
+    nutrientSourceType: nutrientGrounding.nutrientSourceType,
+    nutrientMatchConfidence: nutrientGrounding.nutrientMatchConfidence,
+    lookupErrorReason: lookup.lookupErrorReason ?? null,
+    lookupNoteRef: { key: lookup.sourceNoteKey },
+    cookingAndNutrientNoteRefs: cookingAndNutrientNotes,
+    positiveHighlightRefs: positiveHighlights,
     nutrients,
     qualityReasons: reasons,
     personalImpact,
@@ -573,6 +746,8 @@ export const summarizeFoodQuality = (
   let moderateCount = 0;
   let cautionCount = 0;
   let ultraProcessedCount = 0;
+  let contextDependentCount = 0;
+  let unverifiedCount = 0;
   let supplementCount = 0;
 
   let totalCalories = 0;
@@ -615,6 +790,12 @@ export const summarizeFoodQuality = (
       wholeCalories += kcal;
     } else if (item.qualityTier === "balanced_moderate") {
       moderateCount += 1;
+    } else if (item.qualityTier === "context_dependent") {
+      // Do NOT distort processed/UPF penalties when classification depends on unprovided source/ingredients
+      contextDependentCount += 1;
+    } else if (item.qualityTier === "unverified") {
+      // Do NOT distort processed/UPF penalties when no verified lookup match exists
+      unverifiedCount += 1;
     } else if (item.qualityTier === "processed_caution") {
       cautionCount += 1;
       processedCalories += kcal;
@@ -631,6 +812,8 @@ export const summarizeFoodQuality = (
     moderateCount,
     cautionCount,
     ultraProcessedCount,
+    contextDependentCount,
+    unverifiedCount,
     supplementCount,
     wholeCaloriesPct:
       totalCalories > 0 ? Math.round((wholeCalories / denomKcal) * 100) : 0,
@@ -716,11 +899,7 @@ export const analyzeFoodLogHistory = (
     });
 
     const combinedName = `${entry.name_en ?? entry.name} ${entry.name_ar ?? ""}`;
-    if (
-      (entry.categoryId !== undefined &&
-        ULTRA_PROCESSED_CATEGORY_IDS.has(entry.categoryId)) ||
-      ULTRA_PROCESSED_NAME_REGEX.test(combinedName)
-    ) {
+    if (isVerifiedUltraProcessedEntry(combinedName, entry.categoryId)) {
       ultraCount += 1;
     }
     if (
@@ -737,11 +916,11 @@ export const analyzeFoodLogHistory = (
   let lowProduceDaysCount = 0;
 
   for (const entries of dayEntriesMap.values()) {
-    const hasUltra = entries.some(
-      (e) =>
-        (e.categoryId !== undefined &&
-          ULTRA_PROCESSED_CATEGORY_IDS.has(e.categoryId)) ||
-        ULTRA_PROCESSED_NAME_REGEX.test(`${e.name_en ?? e.name} ${e.name_ar ?? ""}`),
+    const hasUltra = entries.some((e) =>
+      isVerifiedUltraProcessedEntry(
+        `${e.name_en ?? e.name} ${e.name_ar ?? ""}`,
+        e.categoryId,
+      ),
     );
     if (hasUltra) ultraProcessedDaysCount += 1;
 

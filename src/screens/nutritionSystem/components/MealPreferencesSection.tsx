@@ -15,6 +15,7 @@ import {
   resolveConfiguredMainMealSlots,
   resolveMealSlotLabel,
 } from "@/src/utils/nutritionSystem/mealSlots";
+import { FocusHighlight } from "@/src/components/FocusHighlight";
 import { useProportionalScale } from "@/src/utils/scaling";
 import { SectionCard } from "./FormControls";
 
@@ -179,10 +180,11 @@ const MealPreferencesSection = () => {
   const canIncrement = normalizedMeals < MAX_MEALS_PER_DAY;
 
   return (
-    <SectionCard
-      title={t("nutritionSystem.mealPrefs.title")}
-      subtitle={t("nutritionSystem.mealPrefs.subtitle")}
-    >
+    <FocusHighlight id="meal-preferences">
+      <SectionCard
+        title={t("nutritionSystem.mealPrefs.title")}
+        subtitle={t("nutritionSystem.mealPrefs.subtitle")}
+      >
       {/* Meals per day selector (supports realistic 1–6 meals) */}
       <View
         testID="meal-prefs-count-section"
@@ -476,7 +478,8 @@ const MealPreferencesSection = () => {
       <Text className="text-[11px] leading-4 text-gray-500 dark:text-gray-400">
         {t("nutritionSystem.mealPrefs.quickExtrasNote")}
       </Text>
-    </SectionCard>
+      </SectionCard>
+    </FocusHighlight>
   );
 };
 

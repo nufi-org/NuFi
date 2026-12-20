@@ -9,6 +9,9 @@ import {
   FoodCategoryFilterOption,
   getStaticFoodCategories,
 } from "@/src/utils/usdaDatabase";
+import { VoicePreviewModal } from "@/src/components/VoicePreviewModal";
+import { VoiceUndoToast } from "@/src/components/VoicePreviewModal/VoiceUndoToast";
+import { useVoiceFoodInput } from "@/src/hooks/useVoiceFoodInput";
 import FoodCategoryFilterModal from "./FoodCategoryFilterModal";
 
 type SearchBarProps = {
@@ -20,6 +23,7 @@ type SearchBarProps = {
   onSelectAllCategories?: () => void;
   onClearAllCategories?: () => void;
   disabled?: boolean;
+  showVoiceButton?: boolean;
 };
 
 const SearchBar = ({
@@ -31,6 +35,7 @@ const SearchBar = ({
   onSelectAllCategories,
   onClearAllCategories,
   disabled = false,
+  showVoiceButton = false,
 }: SearchBarProps) => {
   const { t, i18n } = useTranslation();
   const { colorScheme } = useColorScheme();
@@ -38,6 +43,9 @@ const SearchBar = ({
   const [isFocused, setIsFocused] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [internalText, setInternalText] = useState("");
+  const voice = useVoiceFoodInput({
+    enabled: showVoiceButton && !disabled,
+  });
 
   const isDark = colorScheme === "dark";
   const isRTL = i18n.dir() === "rtl";
@@ -187,6 +195,44 @@ const SearchBar = ({
           ) : null}
         </Pressable>
 
+        {/* Voice input button (reuses Home VoiceMicButton logic) */}
+        {showVoiceButton ? (
+          <Pressable
+            onPress={() => {
+              if (!disabled) voice.onMicPress();
+            }}
+            disabled={disabled}
+            testID="foods-voice-input-btn"
+            accessibilityRole="button"
+            accessibilityLabel={
+              voice.isListening ? t("voice.listening") : t("voice.microphone")
+            }
+            className={`items-center justify-center rounded-xl ${
+              voice.isListening
+                ? "bg-red-600"
+                : "bg-blue-50 dark:bg-blue-950/70"
+            }`}
+            style={{
+              width: actionSize,
+              height: actionSize,
+              marginLeft: isRTL ? 0 : 6,
+              marginRight: isRTL ? 6 : 0,
+            }}
+          >
+            <Ionicons
+              name={voice.isListening ? "mic" : "mic-outline"}
+              size={responsiveSize(19, { min: 17, max: 22 })}
+              color={
+                voice.isListening
+                  ? "#FFFFFF"
+                  : isDark
+                    ? "#60A5FA"
+                    : "#2563EB"
+              }
+            />
+          </Pressable>
+        ) : null}
+
         {/* Camera scan button */}
         <Pressable
           onPress={() => {
@@ -221,6 +267,44 @@ const SearchBar = ({
         onSelectAll={() => onSelectAllCategories?.()}
         onClearAll={() => onClearAllCategories?.()}
       />
+
+      {showVoiceButton ? (
+        <>
+          <VoicePreviewModal
+            visible={voice.modalVisible}
+            flowState={voice.flowState}
+            spokenText={voice.spokenText}
+            parseResult={voice.parseResult}
+            items={voice.items}
+            errorKind={voice.errorKind}
+            errorMessage={voice.errorMessage}
+            isSaving={voice.isSaving}
+            editingTranscript={voice.editingTranscript}
+            onSetEditingTranscript={voice.setEditingTranscript}
+            onStopListening={voice.stopListening}
+            onSkipPreview={voice.skipPreview}
+            onCancel={voice.cancelFlow}
+            onRetry={voice.startListening}
+            onManualSearch={voice.openManualSearch}
+            onReparseTranscript={(text) => {
+              void voice.reparseTranscript(text);
+            }}
+            onUpdateQuantity={voice.updateItemQuantity}
+            onSelectAlternative={voice.selectAlternative}
+            onRemoveItem={voice.removeItem}
+            onConfirmSave={() => {
+              void voice.handleConfirmSave();
+            }}
+          />
+          <VoiceUndoToast
+            undoState={voice.undoState}
+            onUndo={() => {
+              void voice.handleUndoSave();
+            }}
+            onDismiss={voice.dismissUndo}
+          />
+        </>
+      ) : null}
     </View>
   );
 };

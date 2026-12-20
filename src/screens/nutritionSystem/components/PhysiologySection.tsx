@@ -11,6 +11,8 @@ import type {
   PhysiologicalStatus,
   SunExposureLevel,
 } from "@/src/types/nutritionSystem";
+import { FocusHighlight } from "@/src/components/FocusHighlight";
+import type { NutritionExpandKey } from "@/src/utils/navigation/focusTarget";
 import BodyFatSection from "./BodyFatSection";
 import MealPreferencesSection from "./MealPreferencesSection";
 import {
@@ -52,7 +54,15 @@ const FIBER_SOURCE_KEYS = [
   "chia_flax",
 ] as const;
 
-const PhysiologySection = () => {
+interface PhysiologySectionProps {
+  focusExpand?: NutritionExpandKey;
+  focusNonce?: string | null;
+}
+
+const PhysiologySection = ({
+  focusExpand,
+  focusNonce,
+}: PhysiologySectionProps) => {
   const { t } = useTranslation();
   const profile = useNutritionSystemStore(
     useShallow((s) => ({
@@ -270,13 +280,14 @@ const PhysiologySection = () => {
         body={t("nutritionSystem.capabilities.prefillTier3Banner")}
       />
 
-      <SectionCard title={t("nutritionSystem.body.coreTitle")}>
-        <OptionChips<BiologicalSex>
-          label={t("nutritionSystem.body.sex")}
-          value={profile.sex}
-          onChange={(sex) => updateProfile({ sex })}
-          options={sexOptions}
-        />
+      <FocusHighlight id="physiology-core">
+        <SectionCard title={t("nutritionSystem.body.coreTitle")}>
+          <OptionChips<BiologicalSex>
+            label={t("nutritionSystem.body.sex")}
+            value={profile.sex}
+            onChange={(sex) => updateProfile({ sex })}
+            options={sexOptions}
+          />
 
         <View className="flex-row gap-2.5">
           <View className="flex-1">
@@ -340,15 +351,17 @@ const PhysiologySection = () => {
             updateProfile({ highMuscleMassAthlete })
           }
         />
-      </SectionCard>
+        </SectionCard>
+      </FocusHighlight>
 
       <MealPreferencesSection />
 
-      <CollapsibleCard
-        title={t("nutritionSystem.body.physiologyTitle")}
-        summary={physiologySummary}
-        defaultExpanded={bodyComp.medicalConsultationRequired}
-      >
+      <FocusHighlight id="physiology-status">
+        <CollapsibleCard
+          title={t("nutritionSystem.body.physiologyTitle")}
+          summary={physiologySummary}
+          defaultExpanded={bodyComp.medicalConsultationRequired}
+        >
         <OptionChips<PhysiologicalStatus>
           label={t("nutritionSystem.body.status")}
           value={profile.physiologicalStatus}
@@ -387,15 +400,22 @@ const PhysiologySection = () => {
             body={medicalNoticeBody}
           />
         ) : null}
-      </CollapsibleCard>
+        </CollapsibleCard>
+      </FocusHighlight>
 
-      <BodyFatSection />
+      <FocusHighlight id="physiology-body-fat">
+        <BodyFatSection />
+      </FocusHighlight>
 
-      <CollapsibleCard
-        title={t("nutritionSystem.body.foodSourcesTitle")}
-        summary={foodSourcesSummary}
-        defaultExpanded={false}
-      >
+      <FocusHighlight id="physiology-food-sources">
+        <CollapsibleCard
+          title={t("nutritionSystem.body.foodSourcesTitle")}
+          summary={foodSourcesSummary}
+          defaultExpanded={false}
+          expandTrigger={
+            focusExpand === "food_sources" ? (focusNonce ?? "open") : null
+          }
+        >
         <OptionChips<DietaryPattern>
           label={t("nutritionSystem.body.dietaryPattern")}
           value={profile.foodSources.dietaryPattern}
@@ -481,7 +501,8 @@ const PhysiologySection = () => {
             ml: recommendedHydrationMl,
           })}
         />
-      </CollapsibleCard>
+        </CollapsibleCard>
+      </FocusHighlight>
     </View>
   );
 };

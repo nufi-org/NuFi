@@ -2,6 +2,7 @@ import { MealTime, type Food } from "@/src/screens/home/types";
 import type {
   DayScheduleEntry,
   MenstrualCyclePhase,
+  NutritionGoal,
   NutritionSystemState,
 } from "@/src/types/nutritionSystem";
 import { isSupplementFoodEntry } from "@/src/utils/nutritionSystem/supplementUtils";
@@ -13,10 +14,13 @@ import {
 import { evaluateNutritionCapabilities } from "@/src/utils/nutritionSystem/capabilities";
 import { resolveConfiguredMainMealSlots } from "@/src/utils/nutritionSystem/mealSlots";
 import {
+  deriveBudgetState,
+  deriveMealTimingSignals,
   detectLateCaffeineFromInputs,
   extractClinicalFlags,
+  getClockPartsInTimezone,
   resolveSportContext,
-  resolveTimeOfDayPhase,
+  resolveVerifiedTimeContext,
 } from "./contextExtractors";
 import {
   analyzeFoodLogHistory,
@@ -24,7 +28,10 @@ import {
   summarizeFoodQuality,
 } from "./foodQualityAnalyzer";
 import type {
+  AdvisorTimeOfDay,
   AnalyzedFoodImpact,
+  BudgetState,
+  DailyAdvisorContext,
   DailyScenarioBadge,
   LocalizedTextRef,
   RecommendationActionItem,
@@ -41,16 +48,14 @@ const clamp = (value: number, min: number, max: number): number =>
 
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
-const EXPECTED_PROGRESS_BY_PHASE: Record<
-  TimeOfDayPhase,
-  { min: number; max: number; ideal: number }
-> = {
-  morning: { min: 0.15, max: 0.42, ideal: 0.28 },
-  midday: { min: 0.4, max: 0.72, ideal: 0.58 },
-  afternoon: { min: 0.55, max: 0.86, ideal: 0.72 },
-  evening: { min: 0.78, max: 1.08, ideal: 0.94 },
-  night: { min: 0.82, max: 1.12, ideal: 1.0 },
-  past_day: { min: 0.82, max: 1.15, ideal: 1.0 },
+const EXPECTED_WATER_FRACTION_BY_PHASE: Record<TimeOfDayPhase, number> = {
+  morning: 0.28,
+  midday: 0.58,
+  afternoon: 0.72,
+  evening: 0.94,
+  night: 1.0,
+  past_day: 1.0,
+  unverified: 0.5,
 };
 
 const countActiveInputs = (
@@ -131,9 +136,21 @@ const resolveClinicalWaterTargetMl = (
 
 const computeScoreBreakdown = (params: {
   timeOfDayPhase: TimeOfDayPhase;
+  timeOfDay: AdvisorTimeOfDay;
+  timeBindingApplied: boolean;
   targets: TargetsSnapshot;
-  breakfastCalories: number;
-  dinnerCalories: number;
+  budgetState: BudgetState;
+  remainingBudgetRatio: number;
+  expectedRemainingMeals: number;
+  isFirstMealOfDay: boolean;
+  lateMealCalories: number;
+  lateMealFat: number;
+  userGoal: NutritionGoal;
+  eveningWorkout: boolean;
+  giRefluxOrIbs: boolean;
+  nightShift: boolean;
+  ramadanFasting: boolean;
+  heavyLateDinnerNote: boolean;
   foodCount: number;
   foodSummary: ReturnType<typeof summarizeFoodQuality>;
   micronutrientItemsCount: number;
@@ -156,8 +173,21 @@ const computeScoreBreakdown = (params: {
 }): ScoreBreakdown => {
   const {
     timeOfDayPhase,
+    timeOfDay,
+    timeBindingApplied,
     targets,
-    dinnerCalories,
+    budgetState,
+    remainingBudgetRatio,
+    expectedRemainingMeals,
+    isFirstMealOfDay,
+    lateMealCalories,
+    lateMealFat,
+    userGoal,
+    eveningWorkout,
+    giRefluxOrIbs,
+    nightShift,
+    ramadanFasting,
+    heavyLateDinnerNote,
     foodCount,
     foodSummary,
     micronutrientItemsCount,
@@ -178,34 +208,51 @@ const computeScoreBreakdown = (params: {
     diabetesOrIR,
   } = params;
 
-  const expected = EXPECTED_PROGRESS_BY_PHASE[timeOfDayPhase];
   const calRatio = targets.caloriesConsumed / Math.max(1, targets.caloriesTarget);
   const proRatio = targets.proteinConsumed / Math.max(1, targets.proteinTarget);
 
-  // 1. Macro Alignment (0-10) — only scored when at least one food item is logged
+  // 1. Macro Alignment (0-10) — capacity/budget weighted; never uses timeOfDay alone as a punitive deficit rule
   let macroAlignment: number | null = null;
   if (foodCount > 0) {
-    let calScore = 10;
-    if (calRatio < expected.min) {
-      const deficitGap = (expected.min - calRatio) / Math.max(0.15, expected.min);
-      calScore = clamp(10 - deficitGap * 6.5, 2, 9.2);
-    } else if (calRatio > expected.max) {
-      const surplusGap = calRatio - expected.max;
-      calScore = clamp(10 - surplusGap * 11.5, 1.5, 9.2);
+    let calScore = 9.4;
+    if (budgetState === "over_budget") {
+      const overRatio = Math.max(0, -remainingBudgetRatio);
+      calScore = clamp(9.4 - overRatio * 14, 1.5, 8.6);
+    } else if (
+      !timeBindingApplied ||
+      timeOfDayPhase === "unverified" ||
+      isFirstMealOfDay
+    ) {
+      calScore = calRatio >= 0.75 ? 9.6 : 8.9;
+    } else if (timeOfDayPhase === "past_day" || expectedRemainingMeals === 0) {
+      if (calRatio >= 0.85 && calRatio <= 1.1) {
+        calScore = 9.7;
+      } else if (calRatio < 0.55) {
+        calScore = clamp(5.2 + calRatio * 5.0, 3.0, 8.2);
+      } else {
+        calScore = clamp(7.8 + calRatio * 2.0, 7.2, 9.5);
+      }
     } else {
-      const dist = Math.abs(calRatio - expected.ideal);
-      calScore = clamp(10 - dist * 4, 7.8, 10);
+      const perRemainingMealShare =
+        Math.max(0, remainingBudgetRatio) / Math.max(1, expectedRemainingMeals);
+      calScore =
+        perRemainingMealShare > 0.65
+          ? clamp(8.4 - (perRemainingMealShare - 0.65) * 3.0, 6.6, 8.5)
+          : 9.4;
     }
 
-    let proScore = 10;
-    const expectedProMin = expected.min * 0.85;
-    if (proRatio < expectedProMin) {
-      const pGap = (expectedProMin - proRatio) / Math.max(0.15, expectedProMin);
-      proScore = clamp(10 - pGap * 6.5, 2, 9.2);
-    } else if (proRatio >= 0.85 && proRatio <= 1.35) {
-      proScore = 9.8;
-    } else if (proRatio > 1.5) {
+    let proScore = 9.4;
+    if (proRatio > 1.5) {
       proScore = 7.8;
+    } else if (
+      !timeBindingApplied ||
+      isFirstMealOfDay ||
+      expectedRemainingMeals >= 1
+    ) {
+      proScore = proRatio >= 0.85 ? 9.8 : 8.9;
+    } else {
+      proScore =
+        proRatio >= 0.85 ? 9.8 : clamp(5.8 + proRatio * 4.2, 3.5, 9.2);
     }
 
     macroAlignment = round1(clamp(calScore * 0.55 + proScore * 0.45, 1, 10));
@@ -254,7 +301,9 @@ const computeScoreBreakdown = (params: {
   // 3. Hydration (0-10) — only scored when water intake is actually logged (> 0 mL)
   let hydration: number | null = null;
   if (waterConsumedMl > 0) {
-    const expectedWaterRatio = Math.max(0.25, expected.ideal);
+    const expectedWaterRatio = !timeBindingApplied
+      ? 0.5
+      : Math.max(0.25, EXPECTED_WATER_FRACTION_BY_PHASE[timeOfDayPhase]);
     const adjustedWaterTargetForHour = Math.max(
       450,
       waterTargetMl * expectedWaterRatio,
@@ -262,6 +311,7 @@ const computeScoreBreakdown = (params: {
     const waterPaceRatio = waterConsumedMl / adjustedWaterTargetForHour;
     let hydrationScore = clamp(waterPaceRatio * 9.2, 1.5, 10);
     if (
+      timeBindingApplied &&
       dailySweatMinutes >= 45 &&
       waterConsumedMl < waterTargetMl * 0.45 &&
       timeOfDayPhase !== "morning"
@@ -305,11 +355,29 @@ const computeScoreBreakdown = (params: {
     if (targets.caffeineMg > targets.caffeineLimitMg) recoveryScore -= 1.6;
     if (highStress) recoveryScore -= 0.9;
     if (missedTraining) recoveryScore -= 0.6;
-    if (
-      (timeOfDayPhase === "evening" || timeOfDayPhase === "night") &&
-      dinnerCalories > targets.caloriesTarget * 0.55
-    ) {
-      recoveryScore -= 1.1; // AHA circadian insulin sensitivity decline
+
+    // Late-night heavy/fatty meal caveat: requires verified time + heavy/high-fat or GI/sleep trigger
+    const isTrueLateHeavyMeal =
+      timeBindingApplied &&
+      !nightShift &&
+      !ramadanFasting &&
+      (timeOfDay === "late_night" ||
+        (timeOfDay === "evening" &&
+          lateMealCalories >= Math.max(700, targets.caloriesTarget * 0.48)) ||
+        heavyLateDinnerNote) &&
+      (lateMealCalories >= Math.max(550, targets.caloriesTarget * 0.3) ||
+        lateMealFat >= 22 ||
+        giRefluxOrIbs ||
+        poorSleep);
+
+    if (isTrueLateHeavyMeal) {
+      let latePenalty = 1.2;
+      if (eveningWorkout && lateMealFat < 28 && !giRefluxOrIbs && !poorSleep) {
+        latePenalty = 0.5;
+      } else if (giRefluxOrIbs || poorSleep || userGoal === "cut") {
+        latePenalty = 1.5;
+      }
+      recoveryScore -= latePenalty; // AHA circadian insulin sensitivity & reflux impact
     }
     recoveryAndTiming = round1(clamp(recoveryScore, 1.5, 10));
   }
@@ -454,8 +522,11 @@ export const generateStructuredAIRecommendation = (
 ): StructuredAIRecommendation => {
   const {
     date,
-    now = new Date(),
+    now: inputNow,
+    timezone: inputTimezone,
+    timeVerified,
     meals,
+    mealTimestamps,
     waterMl,
     foodHistory,
     nutritionState,
@@ -464,19 +535,38 @@ export const generateStructuredAIRecommendation = (
     dailyLogs = [],
   } = input;
 
+  const rawNow = inputNow === undefined ? new Date() : inputNow;
+  const validNow =
+    rawNow instanceof Date && !Number.isNaN(rawNow.getTime()) ? rawNow : null;
   const cleanDate =
     date && /^\d{4}-\d{2}-\d{2}/.test(date)
       ? date.slice(0, 10)
-      : formatLocalDateKey(now);
-  const dayOfWeek = parseIsoDateToDayOfWeek(cleanDate);
-  const timeOfDayPhase = resolveTimeOfDayPhase(cleanDate, now);
+      : validNow
+        ? formatLocalDateKey(validNow)
+        : "";
+  const dayOfWeek = parseIsoDateToDayOfWeek(cleanDate || formatLocalDateKey(new Date()));
+  const timeCtx = resolveVerifiedTimeContext({
+    targetDateIso: cleanDate,
+    now: validNow,
+    timezone: inputTimezone,
+    timeVerified,
+  });
+  const {
+    timeBindingApplied,
+    timeBasis,
+    timeOfDayPhase,
+    timeOfDay: advisorTimeOfDay,
+    localTime,
+    timezone: resolvedTimezone,
+  } = timeCtx;
+
   const dayEntry = nutritionState.weeklySchedule?.[dayOfWeek];
   const executionLog = dayEntry?.executionLog;
 
   const evaluation = evaluateNutritionCapabilities(
     nutritionState,
     nutritionPlan,
-    cleanDate,
+    cleanDate || formatLocalDateKey(new Date()),
     {
       dailyLogs,
       todayWaterMl: waterMl,
@@ -485,7 +575,7 @@ export const generateStructuredAIRecommendation = (
   const activeTargets = resolveActiveDailyTargets(
     nutritionState,
     nutritionPlan,
-    cleanDate,
+    cleanDate || formatLocalDateKey(new Date()),
     evaluation,
   );
 
@@ -498,8 +588,9 @@ export const generateStructuredAIRecommendation = (
   const lateCaffeine = detectLateCaffeineFromInputs(
     dayEntry,
     meals,
-    now,
+    validNow,
     cleanDate,
+    timeBindingApplied,
   );
 
   const stateTags = executionLog?.stateTags ?? [];
@@ -575,6 +666,7 @@ export const generateStructuredAIRecommendation = (
     menstrualPhase,
     poorSleep,
     lateCaffeine,
+    referenceLookup: input.referenceLookup,
   };
 
   const mealTimeOrder: MealTime[] = [
@@ -601,7 +693,11 @@ export const generateStructuredAIRecommendation = (
   let breakfastCalories = 0;
   let lunchCalories = 0;
   let dinnerCalories = 0;
+  let lateWindowCalories = 0;
+  let lateWindowFat = 0;
+  let anyFoodHasExplicitLoggedAt = false;
   const mealCaloriesBySlot = new Map<MealTime, number>();
+  const loggedMealSlots = new Set<MealTime>();
 
   for (const mt of mealTimeOrder) {
     const list: Food[] = meals[mt] ?? [];
@@ -619,6 +715,7 @@ export const generateStructuredAIRecommendation = (
         { mealTime: mt },
       );
       if (!isSupplement) {
+        loggedMealSlots.add(mt);
         caloriesConsumed += analyzed.nutrients.calories;
         proteinConsumed += analyzed.nutrients.protein;
         carbsConsumed += analyzed.nutrients.carbs;
@@ -636,14 +733,44 @@ export const generateStructuredAIRecommendation = (
         } else if (mt === MealTime.Dinner) {
           dinnerCalories += analyzed.nutrients.calories;
         }
+
+        const parsedLoggedAt = food.loggedAt ? Date.parse(food.loggedAt) : NaN;
+        const hasValidLoggedAt = Number.isFinite(parsedLoggedAt);
+        if (hasValidLoggedAt) anyFoodHasExplicitLoggedAt = true;
+
+        const isLateLoggedAt =
+          hasValidLoggedAt &&
+          timeBindingApplied &&
+          getClockPartsInTimezone(new Date(parsedLoggedAt), resolvedTimezone).hour >= 19;
+        if (mt === MealTime.Dinner || isLateLoggedAt) {
+          lateWindowCalories += analyzed.nutrients.calories;
+          lateWindowFat += analyzed.nutrients.fat;
+        }
       }
     }
   }
 
+  const lateMealCalories =
+    lateWindowCalories === 0 &&
+    !anyFoodHasExplicitLoggedAt &&
+    timeBindingApplied &&
+    advisorTimeOfDay === "late_night" &&
+    loggedMealSlots.size === 1
+      ? caloriesConsumed
+      : lateWindowCalories;
+  const lateMealFat =
+    lateWindowCalories === 0 &&
+    !anyFoodHasExplicitLoggedAt &&
+    timeBindingApplied &&
+    advisorTimeOfDay === "late_night" &&
+    loggedMealSlots.size === 1
+      ? fatConsumed
+      : lateWindowFat;
+
   const foodQualitySummary = summarizeFoodQuality(foodImpacts);
   const historyInsights = analyzeFoodLogHistory(
     foodHistory,
-    cleanDate,
+    cleanDate || formatLocalDateKey(new Date()),
     language,
   );
 
@@ -694,11 +821,126 @@ export const generateStructuredAIRecommendation = (
     (i) => i.status === "critical_high" || i.status === "attention_high",
   );
 
-  const scoreBreakdown = computeScoreBreakdown({
+  const loggedMealsCount = loggedMealSlots.size;
+  const isFirstMealOfDay = loggedMealsCount === 1;
+  const configuredMainSlots = resolveConfiguredMainMealSlots(
+    nutritionState.profile.mealsPerDay,
+    nutritionState.profile.mainMealOrder,
+  );
+  const remainingConfiguredMainSlots = configuredMainSlots.filter(
+    (slot) => (mealCaloriesBySlot.get(slot) ?? 0) === 0,
+  ).length;
+
+  const { remainingBudgetRatio, budgetState } = deriveBudgetState(
+    targetsSnapshot.caloriesTarget,
+    targetsSnapshot.caloriesConsumed,
+    nutritionState.profile.goal,
+  );
+  const expectedRemainingMeals =
+    timeOfDayPhase === "past_day" ||
+    budgetState === "over_budget" ||
+    advisorTimeOfDay === "late_night"
+      ? 0
+      : advisorTimeOfDay === "evening"
+        ? Math.min(1, remainingConfiguredMainSlots)
+        : remainingConfiguredMainSlots;
+
+  const { firstMealLocalTime, hoursSinceLastMeal } = deriveMealTimingSignals({
+    meals,
+    mealTimestamps,
+    now: validNow,
+    timezone: resolvedTimezone,
+    timeBindingApplied,
+  });
+
+  const caloriesOver =
+    targetsSnapshot.caloriesConsumed - targetsSnapshot.caloriesTarget;
+  const isOverCalories =
+    foodQualitySummary.totalFoodItems > 0 &&
+    (budgetState === "over_budget" ||
+      caloriesOver >= 150 ||
+      (nutritionState.profile.goal !== "bulk" && caloriesOver > 0));
+  const isMeaningfullyOverCalories = isOverCalories;
+
+  const proteinOver =
+    targetsSnapshot.proteinConsumed - targetsSnapshot.proteinTarget;
+  const isOverProtein =
+    foodQualitySummary.totalFoodItems > 0 &&
+    ((clinicalFlags.kidneyCaution &&
+      proteinOver >= 15 &&
+      targetsSnapshot.proteinConsumed > targetsSnapshot.proteinTarget * 1.15) ||
+      (proteinOver >= 25 &&
+        targetsSnapshot.proteinConsumed > targetsSnapshot.proteinTarget * 1.35));
+
+  const isOverWater =
+    waterMl >= 4500 || (waterMl > waterTargetMl * 1.45 && waterMl >= 3800);
+
+  const userAge = nutritionState.profile.age ?? 30;
+  const hasClinicalAlert =
+    clinicalFlags.hasAnyClinicalNote ||
+    nutritionState.profile.physiologicalStatus !== "standard" ||
+    userAge < 18 ||
+    foodQualitySummary.alcoholG > 0 ||
+    isOverWater;
+
+  const wouldApplyFirstMealLeniency =
+    timeOfDayPhase !== "past_day" &&
+    foodQualitySummary.totalFoodItems > 0 &&
+    (isFirstMealOfDay || loggedMealsCount < 2 || advisorTimeOfDay === "morning");
+
+  const lateNightCaveatActive =
+    timeBindingApplied &&
+    !ramadanFasting &&
+    !nightShift &&
+    foodQualitySummary.totalFoodItems > 0 &&
+    (advisorTimeOfDay === "late_night" ||
+      (advisorTimeOfDay === "evening" &&
+        lateMealCalories >= Math.max(700, targetsSnapshot.caloriesTarget * 0.48)) ||
+      heavyLateDinnerNote) &&
+    (lateMealCalories >= Math.max(550, targetsSnapshot.caloriesTarget * 0.3) ||
+      lateMealFat >= 22 ||
+      clinicalFlags.giRefluxOrIbs ||
+      poorSleep);
+
+  // Explicit conflict precedence:
+  // Clinical safety > Over-budget / Goal guardrails > Late-night caveat > First-meal leniency
+  const appliedConflictPrecedence: string[] = [];
+  if (
+    hasClinicalAlert &&
+    (isOverCalories || lateNightCaveatActive || wouldApplyFirstMealLeniency)
+  ) {
+    appliedConflictPrecedence.push("clinical_guardrails > lower_tiers");
+  }
+  if (isOverCalories && lateNightCaveatActive) {
+    appliedConflictPrecedence.push("over_budget > late_night_caveat");
+  }
+  if (isOverCalories && wouldApplyFirstMealLeniency) {
+    appliedConflictPrecedence.push("over_budget > first_meal_leniency");
+  }
+  if (!isOverCalories && lateNightCaveatActive && wouldApplyFirstMealLeniency) {
+    appliedConflictPrecedence.push("late_night_caveat > first_meal_leniency");
+  }
+
+  const suppressDayVerdict = wouldApplyFirstMealLeniency && !isOverCalories;
+
+  const rawScoreBreakdown = computeScoreBreakdown({
     timeOfDayPhase,
+    timeOfDay: advisorTimeOfDay,
+    timeBindingApplied,
     targets: targetsSnapshot,
-    breakfastCalories,
-    dinnerCalories,
+    budgetState,
+    remainingBudgetRatio,
+    expectedRemainingMeals,
+    isFirstMealOfDay,
+    lateMealCalories,
+    lateMealFat,
+    userGoal: nutritionState.profile.goal,
+    eveningWorkout:
+      sportContext.hasTrainingToday && sportContext.workoutTiming === "evening",
+    giRefluxOrIbs: clinicalFlags.giRefluxOrIbs,
+    nightShift,
+    ramadanFasting,
+    heavyLateDinnerNote,
     foodCount: foodQualitySummary.totalFoodItems,
     foodSummary: foodQualitySummary,
     micronutrientItemsCount: evaluatedMicros.length,
@@ -723,29 +965,64 @@ export const generateStructuredAIRecommendation = (
     diabetesOrIR: clinicalFlags.diabetesOrInsulinResistance,
   });
 
-  const caloriesOver =
-    targetsSnapshot.caloriesConsumed - targetsSnapshot.caloriesTarget;
-  const isOverCalories =
-    foodQualitySummary.totalFoodItems > 0 &&
-    (caloriesOver >= 150 ||
-      (nutritionState.profile.goal !== "bulk" && caloriesOver > 0));
-  const isMeaningfullyOverCalories =
-    foodQualitySummary.totalFoodItems > 0 &&
-    (caloriesOver >= 150 ||
-      (nutritionState.profile.goal !== "bulk" && caloriesOver > 0));
+  const isEarlyInDay =
+    timeBindingApplied &&
+    timeOfDayPhase !== "past_day" &&
+    (advisorTimeOfDay === "morning" || advisorTimeOfDay === "afternoon");
 
-  const proteinOver =
-    targetsSnapshot.proteinConsumed - targetsSnapshot.proteinTarget;
-  const isOverProtein =
-    foodQualitySummary.totalFoodItems > 0 &&
-    ((clinicalFlags.kidneyCaution &&
-      proteinOver >= 15 &&
-      targetsSnapshot.proteinConsumed > targetsSnapshot.proteinTarget * 1.15) ||
-      (proteinOver >= 25 &&
-        targetsSnapshot.proteinConsumed > targetsSnapshot.proteinTarget * 1.35));
+  const remainingCalories = Math.max(
+    0,
+    targetsSnapshot.caloriesTarget - targetsSnapshot.caloriesConsumed,
+  );
+  const remainingProtein = Math.max(
+    0,
+    targetsSnapshot.proteinTarget - targetsSnapshot.proteinConsumed,
+  );
+  const remainingCarbs = Math.max(
+    0,
+    targetsSnapshot.carbsTarget - targetsSnapshot.carbsConsumed,
+  );
+  const remainingFat = Math.max(
+    0,
+    targetsSnapshot.fatTarget - targetsSnapshot.fatConsumed,
+  );
 
-  const isOverWater =
-    waterMl >= 4500 || (waterMl > waterTargetMl * 1.45 && waterMl >= 3800);
+  const dailyContext: DailyAdvisorContext = {
+    timeBindingApplied,
+    timeBasis,
+    localTime,
+    timezone: resolvedTimezone,
+    timeOfDay: advisorTimeOfDay,
+    firstMealLocalTime,
+    hoursSinceLastMeal,
+    loggedMealsCount,
+    isFirstMealOfDay,
+    isEarlyInDay,
+    suppressDayVerdict,
+    remainingCalories,
+    remainingMacros: {
+      calories: remainingCalories,
+      protein: remainingProtein,
+      carbs: remainingCarbs,
+      fat: remainingFat,
+    },
+    remainingProtein,
+    remainingCarbs,
+    remainingFat,
+    remainingBudgetRatio,
+    budgetState,
+    expectedRemainingMeals,
+    appliedConflictPrecedence,
+  };
+
+  // Suppress final end-of-day verdict/score on the first meal or early in the day unless over_budget overrides
+  const scoreBreakdown: ScoreBreakdown = suppressDayVerdict
+    ? {
+        ...rawScoreBreakdown,
+        overall: null,
+        macroAlignment: null,
+      }
+    : rawScoreBreakdown;
 
   const sodiumLimit =
     clinicalFlags.hypertension || clinicalFlags.heartFailure ? 1500 : 2300;
@@ -756,9 +1033,9 @@ export const generateStructuredAIRecommendation = (
   const isVegan = dietaryPattern === "vegan";
   const isVegetarian = dietaryPattern === "vegetarian";
   const isPlantBased = isVegan || isVegetarian;
-  const userAge = nutritionState.profile.age ?? 30;
   const isPastDay = timeOfDayPhase === "past_day";
   const severeUndereating =
+    timeBindingApplied &&
     foodQualitySummary.totalFoodItems > 0 &&
     (timeOfDayPhase === "evening" || timeOfDayPhase === "night" || isPastDay) &&
     targetsSnapshot.caloriesConsumed > 0 &&
@@ -778,10 +1055,11 @@ export const generateStructuredAIRecommendation = (
     },
   });
 
-  // Scenario 2: Time of Day & Meal Timing
+  // Scenario 2: Time of Day & Meal Timing (only emit time-bound scenarios when timeBindingApplied)
   activeScenarios.push({
     id: `phase_${timeOfDayPhase}`,
     tone:
+      timeBindingApplied &&
       foodQualitySummary.totalFoodItems === 0 &&
       (timeOfDayPhase === "afternoon" ||
         timeOfDayPhase === "evening" ||
@@ -792,7 +1070,9 @@ export const generateStructuredAIRecommendation = (
   });
 
   if (foodQualitySummary.totalFoodItems === 0) {
-    if (timeOfDayPhase === "morning") {
+    if (!timeBindingApplied) {
+      // Unverified or past-day unlogged date: do not emit morning/midday/late time penalties
+    } else if (timeOfDayPhase === "morning") {
       recommendations.push({
         id: "morning_start_fuel",
         priority: "high",
@@ -838,10 +1118,6 @@ export const generateStructuredAIRecommendation = (
       });
     }
   } else {
-    const configuredMainSlots = resolveConfiguredMainMealSlots(
-      nutritionState.profile.mealsPerDay,
-      nutritionState.profile.mainMealOrder,
-    );
     const breakfastConfigured = configuredMainSlots.includes(MealTime.Breakfast);
     const firstConfiguredSlot =
       configuredMainSlots[0] ?? MealTime.Breakfast;
@@ -850,11 +1126,49 @@ export const generateStructuredAIRecommendation = (
     const laterMainCalories = configuredMainSlots
       .slice(1)
       .reduce((sum, slot) => sum + (mealCaloriesBySlot.get(slot) ?? 0), 0);
+    const isFastingPattern =
+      ramadanFasting ||
+      /(intermittent.?fast|fasting|omad|16:8|صيام.?متقطع)/i.test(lifestyleText) ||
+      (nutritionState.profile.mealsPerDay ?? 3) <= 2;
 
     if (
+      timeBindingApplied &&
+      isFirstMealOfDay &&
+      !isOverCalories &&
       !ramadanFasting &&
       !nightShift &&
+      (timeOfDayPhase === "midday" ||
+        timeOfDayPhase === "afternoon" ||
+        timeOfDayPhase === "evening" ||
+        (firstMealLocalTime !== null && firstMealLocalTime >= "11:30"))
+    ) {
+      recommendations.push({
+        id: "late_first_meal_pacing",
+        priority: "info",
+        category: "timing",
+        title: {
+          key: "aiRecommendation.recs.lateFirstMealTitle",
+          params: {
+            firstTime: firstMealLocalTime ?? localTime ?? "",
+          },
+        },
+        body: {
+          key: "aiRecommendation.recs.lateFirstMealBody",
+          params: {
+            remainingCalories,
+            remainingProtein,
+          },
+        },
+        actionTip: { key: "aiRecommendation.recs.lateFirstMealAction" },
+        evidenceSource: "ISSN / AHA",
+      });
+    } else if (
+      timeBindingApplied &&
+      !ramadanFasting &&
+      !nightShift &&
+      !isFastingPattern &&
       !isMeaningfullyOverCalories &&
+      loggedMealsCount >= 2 &&
       breakfastConfigured &&
       firstSlotCalories === 0 &&
       breakfastCalories === 0 &&
@@ -874,15 +1188,7 @@ export const generateStructuredAIRecommendation = (
       });
     }
 
-    if (
-      !ramadanFasting &&
-      !nightShift &&
-      (timeOfDayPhase === "evening" ||
-        timeOfDayPhase === "night" ||
-        heavyLateDinnerNote) &&
-      (dinnerCalories >= Math.max(700, targetsSnapshot.caloriesTarget * 0.48) ||
-        heavyLateDinnerNote)
-    ) {
+    if (lateNightCaveatActive) {
       activeScenarios.push({
         id: "late_heavy_meal",
         tone: "warning",
@@ -890,15 +1196,18 @@ export const generateStructuredAIRecommendation = (
       });
       recommendations.push({
         id: "late_night_circadian",
-        priority: clinicalFlags.diabetesOrInsulinResistance ? "high" : "medium",
+        priority:
+          clinicalFlags.diabetesOrInsulinResistance || clinicalFlags.giRefluxOrIbs
+            ? "high"
+            : "medium",
         category: "timing",
         title: {
           key: "aiRecommendation.recs.lateHeavyDinnerTitle",
-          params: { calories: Math.round(dinnerCalories) },
+          params: { calories: Math.round(lateMealCalories) },
         },
         body: {
           key: "aiRecommendation.recs.lateHeavyDinnerBody",
-          params: { calories: Math.round(dinnerCalories) },
+          params: { calories: Math.round(lateMealCalories) },
         },
         actionTip: { key: "aiRecommendation.recs.lateHeavyDinnerAction" },
         evidenceSource: "AHA",
@@ -1056,12 +1365,9 @@ export const generateStructuredAIRecommendation = (
     }
   }
 
-  // Scenario 4: Food Quality vs Ultra-Processed Differentiation (WHO & NIH Hall 2019)
+  // Scenario 4: Food Quality vs Verified Ultra-Processed Differentiation (FAO 2019 NOVA / WHO 2023)
   if (foodQualitySummary.totalFoodItems > 0) {
-    if (
-      foodQualitySummary.ultraProcessedCount > 0 ||
-      foodQualitySummary.processedCaloriesPct >= 35
-    ) {
+    if (foodQualitySummary.ultraProcessedCount > 0) {
       activeScenarios.push({
         id: "ultra_processed_alert",
         tone: "warning",
@@ -1368,8 +1674,9 @@ export const generateStructuredAIRecommendation = (
   }
 
   // Scenario 6: Hydration & Electrolytes (ACSM / WHO / NHS)
-  const expectedFluidFraction =
-    timeOfDayPhase === "morning"
+  const expectedFluidFraction = !timeBindingApplied
+    ? 0.4
+    : timeOfDayPhase === "morning"
       ? 0.22
       : timeOfDayPhase === "midday"
         ? 0.45
@@ -1411,7 +1718,9 @@ export const generateStructuredAIRecommendation = (
   ) {
     const isUrgent =
       dehydrationSymptom ||
-      (timeOfDayPhase !== "morning" && waterMl < waterTargetMl * 0.38);
+      (timeBindingApplied &&
+        timeOfDayPhase !== "morning" &&
+        waterMl < waterTargetMl * 0.38);
     activeScenarios.push({
       id: "hydration_behind",
       tone: isUrgent ? "critical" : "warning",
@@ -2417,17 +2726,41 @@ export const generateStructuredAIRecommendation = (
               proteinTarget: targetsSnapshot.proteinTarget,
             },
           }
-        : {
-            key: "aiRecommendation.summary.loggedOverview",
-            params: {
-              calories: targetsSnapshot.caloriesConsumed,
-              targetCalories: targetsSnapshot.caloriesTarget,
-              protein: targetsSnapshot.proteinConsumed,
-              proteinTarget: targetsSnapshot.proteinTarget,
-              wholePct: foodQualitySummary.wholeCaloriesPct,
-              processedPct: foodQualitySummary.processedCaloriesPct,
-            },
-          };
+        : suppressDayVerdict
+          ? timeBindingApplied && dailyContext.localTime !== null
+            ? {
+                key: "aiRecommendation.summary.earlyDayMealFocus",
+                params: {
+                  localTime: dailyContext.localTime,
+                  mealsCount: dailyContext.loggedMealsCount,
+                  calories: targetsSnapshot.caloriesConsumed,
+                  targetCalories: targetsSnapshot.caloriesTarget,
+                  remainingCalories: dailyContext.remainingCalories,
+                  protein: targetsSnapshot.proteinConsumed,
+                  remainingProtein: dailyContext.remainingProtein,
+                },
+              }
+            : {
+                key: "aiRecommendation.summary.timeUnverifiedMealFocus",
+                params: {
+                  mealsCount: dailyContext.loggedMealsCount,
+                  calories: targetsSnapshot.caloriesConsumed,
+                  targetCalories: targetsSnapshot.caloriesTarget,
+                  remainingCalories: dailyContext.remainingCalories,
+                  remainingProtein: dailyContext.remainingProtein,
+                },
+              }
+          : {
+              key: "aiRecommendation.summary.loggedOverview",
+              params: {
+                calories: targetsSnapshot.caloriesConsumed,
+                targetCalories: targetsSnapshot.caloriesTarget,
+                protein: targetsSnapshot.proteinConsumed,
+                proteinTarget: targetsSnapshot.proteinTarget,
+                wholePct: foodQualitySummary.wholeCaloriesPct,
+                processedPct: foodQualitySummary.processedCaloriesPct,
+              },
+            };
 
   const topRec = finalRecommendations[0];
   const suggestionsRef: LocalizedTextRef = topRec
@@ -2450,6 +2783,7 @@ export const generateStructuredAIRecommendation = (
     date: cleanDate,
     dayOfWeek,
     timeOfDayPhase,
+    dailyContext,
     goal: nutritionState.profile.goal,
     "healthiness-point":
       scoreBreakdown.overall === null

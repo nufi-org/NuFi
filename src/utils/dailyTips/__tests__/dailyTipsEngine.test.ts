@@ -1,6 +1,8 @@
 import { MealTime, type Food } from "@/src/screens/home/types";
 import type { NutritionSystemState } from "@/src/types/nutritionSystem";
 import { createDefaultNutritionSystemState } from "@/src/utils/nutritionSystem";
+import { dailyTipsCatalogAr } from "@/src/i18n/locales/dailyTipsCatalog.ar";
+import { dailyTipsCatalogEn } from "@/src/i18n/locales/dailyTipsCatalog.en";
 import { generatePersonalizedDailyTips } from "../dailyTipsEngine";
 
 const makeFood = (
@@ -332,5 +334,152 @@ describe("generatePersonalizedDailyTips", () => {
     });
     const walkTip = eveningTips.find((t) => t.id === "post_meal_light_walk");
     expect(walkTip?.whyRef.key).toBe("dailyTips.why.dinnerLogged");
+  });
+
+  it("includes 160 catalog tips with full bilingual coverage and produces 5 diverse daily tips", () => {
+    const enIds = Object.keys(dailyTipsCatalogEn.tips);
+    const arIds = Object.keys(dailyTipsCatalogAr.tips);
+    expect(enIds.length).toBe(160);
+    expect(arIds.length).toBe(160);
+
+    const state = baseState();
+    const tips = generatePersonalizedDailyTips({
+      date: "2026-12-19",
+      now: new Date("2026-12-19T12:30:00"),
+      nutritionState: state,
+      meals: {
+        lunch: [makeFood({ name: "Chicken & Rice", protein: 30, carbohydrate: 40 })],
+      },
+      maxTips: 5,
+    });
+    expect(tips).toHaveLength(5);
+    expect(new Set(tips.map((t) => t.id)).size).toBe(5);
+    expect(new Set(tips.map((t) => t.category)).size).toBeGreaterThanOrEqual(4);
+  });
+
+  it("adapts tips to AI Coach weak dimensions and dynamic nutrition parameters", () => {
+    const state = baseState();
+    const tips = generatePersonalizedDailyTips({
+      date: "2026-12-19",
+      now: new Date("2026-12-19T13:00:00"),
+      nutritionState: state,
+      waterMl: 500,
+      meals: {
+        lunch: [
+          makeFood({
+            name: "Instant Noodles",
+            sodium: 2400,
+            fiber_total: 2,
+            energy: 480,
+          }),
+        ],
+      },
+      aiRecommendation: {
+        scoreBreakdown: {
+          overall: 4.5,
+          foodQuality: 3.8,
+          hydration: 3.2,
+          macroAlignment: 5.5,
+          micronutrients: 4.9,
+          recoveryAndTiming: 6.0,
+        },
+        foodQualitySummary: {
+          ultraProcessedCount: 2,
+          sodiumMg: 2400,
+          freeSugarPctOfEnergy: 14,
+          satFatPctOfEnergy: 13,
+          transFatGrams: 0.8,
+        },
+        targetsSnapshot: {
+          waterTargetMl: 2500,
+          waterConsumedMl: 500,
+          fiberConsumed: 2,
+          proteinTarget: 130,
+          proteinConsumed: 15,
+        },
+        historyInsights: {
+          recentDaysCount: 5,
+          uniqueFoodsCount: 4,
+          lowProduceDaysCount: 4,
+          hasFishInHistory: false,
+        },
+      },
+      maxTips: 25,
+    });
+
+    const ids = tips.map((t) => t.id);
+    expect(ids).toContain("transFatZero");
+    expect(ids).toContain("whoSodiumLimit");
+    expect(ids).toContain("whoFiberFloor");
+    expect(ids).toContain("upfSwapOne");
+    expect(ids).toContain("spreadWaterEvenly");
+
+    const fiberTip = tips.find((t) => t.id === "whoFiberFloor");
+    expect(fiberTip?.bodyRef.params?.fiberG).toBe(2);
+    const waterTip = tips.find((t) => t.id === "preFillDeskBottle");
+    expect(waterTip?.bodyRef.params?.waterGapMl).toBe(2000);
+    const sodiumTip = tips.find((t) => t.id === "whoSodiumLimit");
+    expect(sodiumTip?.bodyRef.params?.sodiumMg).toBe(2400);
+  });
+
+  it("reinforces habits when AI Coach overall score is high", () => {
+    const state = baseState();
+    const tips = generatePersonalizedDailyTips({
+      date: "2026-12-19",
+      now: new Date("2026-12-19T18:00:00"),
+      nutritionState: state,
+      meals: {
+        lunch: [makeFood({ name: "Salmon Salad", protein: 32, energy: 420 })],
+      },
+      aiRecommendation: {
+        scoreBreakdown: {
+          overall: 8.8,
+          foodQuality: 9.0,
+          hydration: 8.5,
+          macroAlignment: 8.7,
+        },
+      },
+      maxTips: 20,
+    });
+
+    const winTip = tips.find((t) => t.id === "celebrateHabitStreak");
+    expect(winTip).toBeDefined();
+    expect(winTip?.bodyRef.params?.aiScore).toBe(8.8);
+  });
+
+  it("enforces Ramadan, night-shift, warfarin, and kidney-caution safety rules", () => {
+    const ramadanState = baseState();
+    ramadanState.weeklySchedule.saturday.executionLog = {
+      ...ramadanState.weeklySchedule.saturday.executionLog,
+      mealTimingNotes: "Ramadan fasting Suhoor and Iftar",
+    };
+    const ramadanTips = generatePersonalizedDailyTips({
+      date: "2026-12-19",
+      now: new Date("2026-12-19T12:00:00"),
+      nutritionState: ramadanState,
+      meals: {},
+      maxTips: 30,
+    });
+    const rIds = ramadanTips.map((t) => t.id);
+    expect(rIds).toContain("ramadanSuhoorSlow");
+    expect(rIds).toContain("ramadanIftarGentle");
+    expect(rIds).not.toContain("pre_meal_water_loading");
+    expect(rIds).not.toContain("morningWaterFrontLoad");
+
+    const clinicalState = baseState();
+    clinicalState.profile.medications = "warfarin";
+    clinicalState.profile.healthConditions = "chronic kidney disease CKD";
+    const cTips = generatePersonalizedDailyTips({
+      date: "2026-12-19",
+      now: new Date("2026-12-19T12:00:00"),
+      nutritionState: clinicalState,
+      meals: {},
+      maxTips: 40,
+    });
+    const cIds = cTips.map((t) => t.id);
+    expect(cIds).toContain("warfarinConsistentK");
+    expect(cIds).toContain("kidneyProteinCaution");
+    expect(cIds).not.toContain("potassiumSodiumRatio");
+    expect(cIds).not.toContain("potassiumLowNaSnacks");
   });
 });

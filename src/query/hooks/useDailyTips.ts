@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import useAIRecommendation from "@/src/query/hooks/useAIRecommendation";
 import useMeals from "@/src/query/hooks/useMeals";
 import useWater from "@/src/query/hooks/useWater";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
@@ -30,6 +31,7 @@ const useDailyTips = (date?: string): UseDailyTipsResult => {
     endDate: effectiveDate,
   });
   const { water } = useWater({ date: effectiveDate });
+  const { recommendation } = useAIRecommendation({ date: effectiveDate });
 
   const waterRecord = water as unknown as
     | { water?: unknown; amount?: unknown }
@@ -48,11 +50,19 @@ const useDailyTips = (date?: string): UseDailyTipsResult => {
         nutritionState,
         meals: meals ?? {},
         waterMl,
+        aiRecommendation: recommendation ?? null,
         maxTips: 5,
       }),
     // usageSignalsRevision ensures immediate recompute when meals/water/preferences change
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [effectiveDate, nutritionState, meals, waterMl, usageSignalsRevision],
+    [
+      effectiveDate,
+      nutritionState,
+      meals,
+      waterMl,
+      recommendation,
+      usageSignalsRevision,
+    ],
   );
 
   return {

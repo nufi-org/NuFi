@@ -24,6 +24,15 @@ export function getTabGroup(route: string | null | undefined): string | null {
   return match ? match[1] : null;
 }
 
+const EPHEMERAL_FOCUS_PARAMS: ReadonlySet<string> = new Set([
+  "focusIntent",
+  "focusTab",
+  "focusSection",
+  "focusDay",
+  "focusExpand",
+  "focusTs",
+]);
+
 export function buildRouteHref(
   segments: readonly string[],
   searchParams?: SearchParamRecord,
@@ -41,7 +50,13 @@ export function buildRouteHref(
   const queryParts: string[] = [];
   const keys = Object.keys(searchParams).sort();
   for (const key of keys) {
-    if (key === "returnTo" || key.startsWith("__EXPO_ROUTER")) continue;
+    if (
+      key === "returnTo" ||
+      key.startsWith("__EXPO_ROUTER") ||
+      EPHEMERAL_FOCUS_PARAMS.has(key)
+    ) {
+      continue;
+    }
     const raw = searchParams[key];
     const value = Array.isArray(raw) ? raw[0] : raw;
     if (typeof value === "string" && value.length > 0) {

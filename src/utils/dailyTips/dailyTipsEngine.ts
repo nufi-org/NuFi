@@ -2,11 +2,17 @@ import type { Food } from "@/src/screens/home/types";
 import { parseIsoDateToDayOfWeek } from "@/src/utils/nutritionSystem/activeTargets";
 import { resolveConfiguredMainMealSlots } from "@/src/utils/nutritionSystem/mealSlots";
 import {
+  detectLateCaffeineFromInputs,
   extractClinicalFlags,
   resolveSportContext,
   resolveTimeOfDayPhase,
 } from "@/src/utils/aiRecommendations/contextExtractors";
 import type { TimeOfDayPhase } from "@/src/utils/aiRecommendations/types";
+import {
+  buildCatalogDailyTips,
+  type DailyTipEvalContext,
+  type DailyTipFoodEval,
+} from "./tipCatalogRules";
 import type { DailyTipsEngineInput, PersonalizedDailyTip } from "./types";
 
 const MAX_DEFAULT_TIPS = 5;
@@ -32,32 +38,20 @@ const hashDateSeed = (dateIso: string): number => {
   return Math.abs(hash);
 };
 
-interface DetectedFoodSignals {
-  totalItems: number;
-  hasTeaOrCoffee: boolean;
-  hasRiceOrPotato: boolean;
-  hasCruciferous: boolean;
-  hasTomato: boolean;
-  hasLegumesOrWholeGrains: boolean;
-  hasDairyOrHighCalcium: boolean;
-  hasFermentedFood: boolean;
-  hasIronFoodOrSupplement: boolean;
-  hasVitaminDSupplement: boolean;
-  hasFatInCurrentMeals: boolean;
-  hasHeavyCarbMeal: boolean;
-  hasLoggedDinner: boolean;
-  dinnerCalories: number;
-  breakfastProtein: number;
-  eveningOrTotalProtein: number;
-  totalCalories: number;
-  caffeineItems: number;
-}
+const getOptionalNumber = (food: Food, key: string): number => {
+  const val = (food as unknown as Record<string, unknown>)[key];
+  const n = Number(val ?? 0);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
 
 const detectFoodSignals = (
   meals: DailyTipsEngineInput["meals"],
   firstMainSlot: string = "breakfast",
   lastMainSlot: string = "dinner",
-): DetectedFoodSignals => {
+  waterMl: number = 0,
+  targetWaterMl: number = 2200,
+  targetProteinG: number = 100,
+): DailyTipFoodEval => {
   const entries = Object.entries(meals ?? {});
   let totalItems = 0;
   let hasTeaOrCoffee = false;
@@ -72,25 +66,58 @@ const detectFoodSignals = (
   let hasFatInCurrentMeals = false;
   let hasHeavyCarbMeal = false;
   let hasLoggedDinner = false;
+  let hasFishOrSeafood = false;
+  let hasLeafyGreens = false;
+  let hasGarlicOrOnion = false;
+  let hasBerriesOrFruit = false;
+  let hasOatsOrBarley = false;
+  let hasJuiceOrSugaryDrink = false;
+  let hasNutsOrSeeds = false;
+  let hasEggs = false;
+  let hasCannedOrSaltyFood = false;
   let dinnerCalories = 0;
   let breakfastProtein = 0;
-  let eveningOrTotalProtein = 0;
+  let totalProtein = 0;
   let totalCalories = 0;
   let caffeineItems = 0;
+  let fiberG = 0;
+  let sodiumMg = 0;
+  let sugarsG = 0;
+  let satFatG = 0;
+  let transFatG = 0;
+  let caffeineMg = 0;
+  let alcoholG = 0;
+  let omega3G = 0;
 
   for (const [bucket, items] of entries) {
     if (!Array.isArray(items)) continue;
     for (const food of items) {
       totalItems += 1;
+      const mult =
+        typeof food.multiplier === "number" &&
+        Number.isFinite(food.multiplier) &&
+        food.multiplier > 0
+          ? food.multiplier
+          : 1;
       const text = getFoodText(food);
-      const calories = Number(food.energy ?? 0) || 0;
-      const protein = Number(food.protein ?? 0) || 0;
-      const carbs = Number(food.carbohydrate ?? 0) || 0;
+      const calories = (Number(food.energy ?? 0) || 0) * mult;
+      const protein = (Number(food.protein ?? 0) || 0) * mult;
+      const carbs = (Number(food.carbohydrate ?? 0) || 0) * mult;
       const fat =
-        Number(food.total_fat ?? (food as { fat?: number }).fat ?? 0) || 0;
+        (Number(food.total_fat ?? (food as { fat?: number }).fat ?? 0) || 0) *
+        mult;
 
       totalCalories += calories;
-      eveningOrTotalProtein += protein;
+      totalProtein += protein;
+      fiberG += (Number(food.fiber_total ?? 0) || 0) * mult;
+      sodiumMg += (Number(food.sodium ?? 0) || 0) * mult;
+      sugarsG += (Number(food.sugars_total ?? 0) || 0) * mult;
+      satFatG += (Number(food.fatty_acids ?? 0) || 0) * mult;
+      transFatG += getOptionalNumber(food, "trans_fat") * mult;
+      caffeineMg += (Number(food.caffeine ?? 0) || 0) * mult;
+      alcoholG += (Number(food.alcohol ?? 0) || 0) * mult;
+      omega3G += getOptionalNumber(food, "omega_3") * mult;
+
       if (bucket === "breakfast" || bucket === firstMainSlot) {
         breakfastProtein += protein;
       }
@@ -175,8 +202,78 @@ const detectFoodSignals = (
       ) {
         hasVitaminDSupplement = true;
       }
+
+      if (
+        /(salmon|sardine|mackerel|tuna|trout|fish|shrimp|seafood|سمك|سلمون|سردين|تونة|تونه|ماكريل|جمبري|مأكولات بحرية)/.test(
+          text,
+        )
+      ) {
+        hasFishOrSeafood = true;
+      }
+
+      if (
+        /(spinach|arugula|lettuce|kale|parsley|chard|collard|greens|سبانخ|جرجير|خس|بقدونس|ملوخية|سلق|ورقيات)/.test(
+          text,
+        )
+      ) {
+        hasLeafyGreens = true;
+      }
+
+      if (/(garlic|onion|leek|shallot|ثوم|بصل|كراث)/.test(text)) {
+        hasGarlicOrOnion = true;
+      }
+
+      if (
+        /(berry|berries|blueberry|strawberry|raspberry|blackberry|apple|orange|banana|kiwi|pomegranate|توت|فراولة|تفاح|برتقال|موز|كيوي|رمان)/.test(
+          text,
+        )
+      ) {
+        hasBerriesOrFruit = true;
+      }
+
+      if (/(oat|oatmeal|porridge|barley|شوفان|شعير)/.test(text)) {
+        hasOatsOrBarley = true;
+      }
+
+      if (
+        /(soda|cola|soft drink|energy drink|juice|sweetened tea|syrup|frappuccino|مشروب غازي|كولا|بيبسي|عصير|مشروب طاقة|شراب محلى)/.test(
+          text,
+        )
+      ) {
+        hasJuiceOrSugaryDrink = true;
+      }
+
+      if (
+        /(almond|walnut|pistachio|cashew|nut|chia|flax|pumpkin seed|sesame|tahini|لوز|جوز|فستق|كاجو|مكسرات|شيا|كتان|بذور|سمسم|طحينة)/.test(
+          text,
+        )
+      ) {
+        hasNutsOrSeeds = true;
+      }
+
+      if (/(egg|omelet|omelette|بيض|أومليت|اومليت)/.test(text)) {
+        hasEggs = true;
+      }
+
+      if (
+        /(canned|soup|noodle|instant|chips|pickle|salami|sausage|bacon|cured|fast food|burger|pizza|fries|معلب|شوربة جاهزة|اندومي|نودلز|شيبس|مخلل|سجق|مرتديلا|لانشون|برجر|بيتزا|مقلي)/.test(
+          text,
+        )
+      ) {
+        hasCannedOrSaltyFood = true;
+      }
     }
   }
+
+  const safeWaterTarget = targetWaterMl > 0 ? targetWaterMl : 2200;
+  const safeWaterMl = Math.max(0, Number(waterMl) || 0);
+  const waterGapMl = Math.max(0, safeWaterTarget - safeWaterMl);
+  const waterPct = safeWaterTarget > 0 ? (safeWaterMl / safeWaterTarget) * 100 : 0;
+  const sugarPct =
+    totalCalories > 0 ? ((sugarsG * 4) / totalCalories) * 100 : 0;
+  const satFatPct =
+    totalCalories > 0 ? ((satFatG * 9) / totalCalories) * 100 : 0;
+  const proteinGapG = Math.max(0, targetProteinG - totalProtein);
 
   return {
     totalItems,
@@ -192,11 +289,33 @@ const detectFoodSignals = (
     hasFatInCurrentMeals,
     hasHeavyCarbMeal,
     hasLoggedDinner,
+    hasFishOrSeafood,
+    hasLeafyGreens,
+    hasGarlicOrOnion,
+    hasBerriesOrFruit,
+    hasOatsOrBarley,
+    hasJuiceOrSugaryDrink,
+    hasNutsOrSeeds,
+    hasEggs,
+    hasCannedOrSaltyFood,
     dinnerCalories,
     breakfastProtein,
-    eveningOrTotalProtein,
+    totalProtein,
     totalCalories,
     caffeineItems,
+    fiberG,
+    sodiumMg,
+    sugarPct,
+    satFatPct,
+    transFatG,
+    caffeineMg,
+    alcoholG,
+    omega3G,
+    proteinGapG,
+    waterMl: safeWaterMl,
+    waterTargetMl: safeWaterTarget,
+    waterGapMl,
+    waterPct,
   };
 };
 
@@ -210,9 +329,9 @@ const phaseWeight = (
 
 /**
  * Generates personalized, science-backed, non-overlapping Daily Tips that
- * complement (never duplicate) the AI Nutrition Coach by focusing on practical
- * food-science, bioavailability, meal sequencing, prep, eating behavior, and
- * circadian habit briefs grounded in peer-reviewed research.
+ * complement (never duplicate) the AI Nutrition Coach by combining 19 core
+ * high-priority clinical/food-synergy rules with 160 evidence-backed adaptive
+ * catalog tips (179 total distinct tips).
  */
 export const generatePersonalizedDailyTips = (
   input: DailyTipsEngineInput,
@@ -222,6 +341,8 @@ export const generatePersonalizedDailyTips = (
     now = new Date(),
     nutritionState,
     meals,
+    waterMl = 0,
+    aiRecommendation = null,
     maxTips = MAX_DEFAULT_TIPS,
   } = input;
 
@@ -231,10 +352,23 @@ export const generatePersonalizedDailyTips = (
   const phase = resolveTimeOfDayPhase(cleanDate, now);
   const isPastDay = phase === "past_day";
   const dayOfWeek = parseIsoDateToDayOfWeek(cleanDate);
+  const isWeekend = dayOfWeek === "friday" || dayOfWeek === "saturday" || dayOfWeek === "sunday";
   const dayEntry = nutritionState.weeklySchedule?.[dayOfWeek];
   const profile = nutritionState.profile;
   const clinical = extractClinicalFlags(profile);
-  const sport = resolveSportContext(nutritionState, dayEntry, 0);
+  const estimatedSweatMinutes =
+    dayEntry?.hasTraining &&
+    typeof dayEntry.trainingDurationMinutes === "number" &&
+    dayEntry.trainingDurationMinutes > 0
+      ? Math.round(dayEntry.trainingDurationMinutes)
+      : profile.doesExercise
+        ? 45
+        : 0;
+  const sport = resolveSportContext(
+    nutritionState,
+    dayEntry,
+    estimatedSweatMinutes,
+  );
   const configuredMainSlots = resolveConfiguredMainMealSlots(
     profile.mealsPerDay,
     profile.mainMealOrder,
@@ -242,7 +376,75 @@ export const generatePersonalizedDailyTips = (
   const firstMainSlot = configuredMainSlots[0] ?? "breakfast";
   const lastMainSlot =
     configuredMainSlots[configuredMainSlots.length - 1] ?? "dinner";
-  const foods = detectFoodSignals(meals, firstMainSlot, lastMainSlot);
+
+  const coachWaterTarget = aiRecommendation?.targetsSnapshot?.waterTargetMl;
+  const coachWaterConsumed = aiRecommendation?.targetsSnapshot?.waterConsumedMl;
+  const coachProteinTarget = aiRecommendation?.targetsSnapshot?.proteinTarget;
+  const effectiveWaterMl =
+    waterMl > 0
+      ? waterMl
+      : typeof coachWaterConsumed === "number" && coachWaterConsumed > 0
+        ? coachWaterConsumed
+        : 0;
+  const effectiveWaterTargetMl =
+    typeof coachWaterTarget === "number" && coachWaterTarget > 0
+      ? coachWaterTarget
+      : Math.max(2000, Math.round((profile.weightKg || 70) * 32));
+  const effectiveProteinTargetG =
+    typeof coachProteinTarget === "number" && coachProteinTarget > 0
+      ? coachProteinTarget
+      : Math.max(60, Math.round((profile.weightKg || 70) * 1.4));
+
+  const foodsRaw = detectFoodSignals(
+    meals,
+    firstMainSlot,
+    lastMainSlot,
+    effectiveWaterMl,
+    effectiveWaterTargetMl,
+    effectiveProteinTargetG,
+  );
+
+  // Prefer AI Coach aggregated nutrient summaries when available and non-zero
+  const fq = aiRecommendation?.foodQualitySummary;
+  const foods: DailyTipFoodEval = {
+    ...foodsRaw,
+    sodiumMg:
+      typeof fq?.sodiumMg === "number" && fq.sodiumMg > foodsRaw.sodiumMg
+        ? fq.sodiumMg
+        : foodsRaw.sodiumMg,
+    sugarPct:
+      typeof fq?.freeSugarPctOfEnergy === "number" &&
+      fq.freeSugarPctOfEnergy > foodsRaw.sugarPct
+        ? fq.freeSugarPctOfEnergy
+        : foodsRaw.sugarPct,
+    satFatPct:
+      typeof fq?.satFatPctOfEnergy === "number" &&
+      fq.satFatPctOfEnergy > foodsRaw.satFatPct
+        ? fq.satFatPctOfEnergy
+        : foodsRaw.satFatPct,
+    transFatG:
+      typeof fq?.transFatGrams === "number" &&
+      fq.transFatGrams > foodsRaw.transFatG
+        ? fq.transFatGrams
+        : foodsRaw.transFatG,
+    caffeineMg:
+      typeof fq?.caffeineMg === "number" && fq.caffeineMg > foodsRaw.caffeineMg
+        ? fq.caffeineMg
+        : foodsRaw.caffeineMg,
+    alcoholG:
+      typeof fq?.alcoholG === "number" && fq.alcoholG > foodsRaw.alcoholG
+        ? fq.alcoholG
+        : foodsRaw.alcoholG,
+    omega3G:
+      typeof fq?.omega3G === "number" && fq.omega3G > foodsRaw.omega3G
+        ? fq.omega3G
+        : foodsRaw.omega3G,
+    fiberG:
+      typeof aiRecommendation?.targetsSnapshot?.fiberConsumed === "number" &&
+      aiRecommendation.targetsSnapshot.fiberConsumed > foodsRaw.fiberG
+        ? aiRecommendation.targetsSnapshot.fiberConsumed
+        : foodsRaw.fiberG,
+  };
 
   const age = profile.age ?? 30;
   const isOlderAdult = age >= 60;
@@ -253,18 +455,39 @@ export const generatePersonalizedDailyTips = (
     dietaryPattern === "vegan" || dietaryPattern === "vegetarian";
   const isCutting = profile.goal === "cut";
   const isBulking = profile.goal === "bulk";
+  const fastCutPace = isCutting && profile.goalPace === "aggressive";
   const executionLog = dayEntry?.executionLog;
   const stateTags = executionLog?.stateTags ?? [];
+  const sleepHours =
+    typeof executionLog?.sleepHours === "number" &&
+    Number.isFinite(executionLog.sleepHours)
+      ? executionLog.sleepHours
+      : null;
   const hasPoorSleep =
-    (executionLog?.sleepHours !== null &&
-      executionLog?.sleepHours !== undefined &&
-      executionLog.sleepHours < 6.5) ||
+    (sleepHours !== null && sleepHours < 6.5) ||
     (executionLog?.sleepQuality !== null &&
       executionLog?.sleepQuality !== undefined &&
       executionLog.sleepQuality <= 2) ||
     stateTags.includes("poor_sleep");
   const hasHighStress =
     stateTags.includes("high_stress") || stateTags.includes("low_energy");
+  const lowEnergy =
+    stateTags.includes("low_energy") ||
+    (typeof executionLog?.energyLevel === "number" &&
+      executionLog.energyLevel <= 2);
+  const poorWakeFeeling = executionLog?.wakeFeeling === "fatigued";
+  const symptomsText = (executionLog?.headachesOrSymptoms ?? "").toLowerCase();
+  const hasHeadacheGiTag = stateTags.includes("headache_gi");
+  const giSymptoms =
+    hasHeadacheGiTag ||
+    /(stomach|nausea|bloat|reflux|diarrhea|constipat|gi\b|معدة|غثيان|انتفاخ|ارتجاع|اسهال|إسهال|امساك|إمساك|قولون)/.test(
+      symptomsText,
+    );
+  const headache =
+    hasHeadacheGiTag ||
+    /(headache|migraine|dizzy|صداع|شقيقة|دوخة)/.test(symptomsText);
+  const menstrualPhase = executionLog?.menstrualCyclePhase === "menstrual";
+  const lutealPhase = executionLog?.menstrualCyclePhase === "luteal";
   const lifestyleText = [
     executionLog?.mealTimingNotes ?? "",
     profile.foodSources?.notes ?? "",
@@ -281,14 +504,33 @@ export const generatePersonalizedDailyTips = (
       lifestyleText,
     );
   const isMenstrualOrLowIronRisk =
-    executionLog?.menstrualCyclePhase === "menstrual" ||
+    menstrualPhase ||
     clinical.anemiaOrLowIron ||
     profile.physiologicalStatus === "pregnant" ||
     profile.physiologicalStatus === "postpartum";
+
+  const lateCaffeine = detectLateCaffeineFromInputs(
+    dayEntry,
+    meals as Record<string, Food[]>,
+    now,
+    cleanDate,
+  );
   const hasCaffeineEveningOrLogged =
-    foods.hasTeaOrCoffee ||
-    stateTags.includes("late_caffeine") ||
-    hasPoorSleep;
+    foods.hasTeaOrCoffee || lateCaffeine || hasPoorSleep;
+
+  const isDeskWork =
+    profile.dailyWorkLevel === "desk" ||
+    dayEntry?.workMovement === "sedentary";
+  const isPhysicalWork =
+    profile.dailyWorkLevel === "moderate_active" ||
+    profile.dailyWorkLevel === "heavy_physical" ||
+    dayEntry?.workMovement === "moderate_active" ||
+    dayEntry?.workMovement === "heavy_physical";
+  const hasOliveOilPref = (profile.foodSources?.fatSources ?? []).some((s) =>
+    /olive|زيتون/i.test(s),
+  );
+  const hasEveningWorkout = sport.workoutTiming === "evening";
+
   const seed = hashDateSeed(cleanDate);
 
   const candidates: PersonalizedDailyTip[] = [];
@@ -321,6 +563,8 @@ export const generatePersonalizedDailyTips = (
     } else if (foods.hasIronFoodOrSupplement) {
       score = 78;
       whyKey = "dailyTips.why.ironFoodLogged";
+    } else if (isPlantBased) {
+      score = 76;
     }
     score += phaseWeight(phase, ["morning", "midday"]);
 
@@ -518,7 +762,8 @@ export const generatePersonalizedDailyTips = (
   // 8. Rescue cooked broccoli sulforaphane with raw mustard seed — Okunade et al. 2018 & Dosz & Jeffery 2013
   if (foods.hasCruciferous || isPlantBased || clinical.fattyLiver) {
     const score =
-      (foods.hasCruciferous ? 94 : 62) + phaseWeight(phase, ["midday", "evening"]);
+      (foods.hasCruciferous ? 94 : isPlantBased ? 76 : 62) +
+      phaseWeight(phase, ["midday", "evening"]);
     pushTip({
       id: "broccoli_mustard_myrosinase",
       category: "food_science",
@@ -543,9 +788,7 @@ export const generatePersonalizedDailyTips = (
     foods.hasTomato ||
     clinical.dyslipidemia ||
     clinical.hypertension ||
-    (profile.foodSources?.fatSources ?? []).some((s) =>
-      /olive|زيتون/i.test(s),
-    )
+    hasOliveOilPref
   ) {
     const score =
       (foods.hasTomato ? 89 : 66) + phaseWeight(phase, ["midday", "evening"]);
@@ -571,7 +814,7 @@ export const generatePersonalizedDailyTips = (
   // 10. Soaking legumes & grains to reduce phytates — Hotz & Gibson 2007 J Nutr
   if (foods.hasLegumesOrWholeGrains || isPlantBased || clinical.giRefluxOrIbs) {
     const score =
-      (foods.hasLegumesOrWholeGrains ? 85 : 70) +
+      (foods.hasLegumesOrWholeGrains ? 85 : isPlantBased ? 79 : 70) +
       phaseWeight(phase, ["afternoon", "evening"]);
     pushTip({
       id: "soak_legumes_phytate",
@@ -627,7 +870,10 @@ export const generatePersonalizedDailyTips = (
 
   // 12. Even protein pacing across user's configured mealsPerDay — Mamerow et al., J Nutr 2014
   if (mealsPerDay >= 2) {
-    const isSkewedBreakfast = foods.totalItems > 0 && foods.breakfastProtein < 15 && foods.eveningOrTotalProtein >= 40;
+    const isSkewedBreakfast =
+      foods.totalItems > 0 &&
+      foods.breakfastProtein < 15 &&
+      foods.totalProtein >= 40;
     const score =
       (isSkewedBreakfast
         ? 88
@@ -861,24 +1107,141 @@ export const generatePersonalizedDailyTips = (
     });
   }
 
+  // ── 160-tip evidence-backed adaptive catalog ──────────────────────────────
+  const scoreBreakdown = aiRecommendation?.scoreBreakdown;
+  const historyInsights = aiRecommendation?.historyInsights;
+  const evalCtx: DailyTipEvalContext = {
+    cleanDate,
+    phase,
+    isPastDay,
+    dayOfWeek,
+    isWeekend,
+    seed,
+    age,
+    isOlderAdult,
+    mealsPerDay,
+    takesSupplements,
+    dietaryPattern,
+    isPlantBased,
+    isCutting,
+    isBulking,
+    fastCutPace,
+    physiologicalStatus: profile.physiologicalStatus ?? "standard",
+    hasOliveOilPref,
+    clinical,
+    sport,
+    isDeskWork,
+    isPhysicalWork,
+    hasPoorSleep,
+    sleepHours,
+    hasHighStress,
+    poorWakeFeeling,
+    lowEnergy,
+    giSymptoms,
+    headache,
+    menstrualPhase,
+    lutealPhase,
+    isRamadan,
+    isNightShift,
+    lateCaffeine,
+    hasEveningWorkout,
+    foods,
+    ai: {
+      overall:
+        typeof scoreBreakdown?.overall === "number"
+          ? scoreBreakdown.overall
+          : null,
+      macroAlignment:
+        typeof scoreBreakdown?.macroAlignment === "number"
+          ? scoreBreakdown.macroAlignment
+          : null,
+      foodQuality:
+        typeof scoreBreakdown?.foodQuality === "number"
+          ? scoreBreakdown.foodQuality
+          : null,
+      hydration:
+        typeof scoreBreakdown?.hydration === "number"
+          ? scoreBreakdown.hydration
+          : null,
+      micronutrients:
+        typeof scoreBreakdown?.micronutrients === "number"
+          ? scoreBreakdown.micronutrients
+          : null,
+      recoveryAndTiming:
+        typeof scoreBreakdown?.recoveryAndTiming === "number"
+          ? scoreBreakdown.recoveryAndTiming
+          : null,
+      upfCount:
+        typeof fq?.ultraProcessedCount === "number"
+          ? fq.ultraProcessedCount
+          : 0,
+      lowProduceHistory:
+        typeof historyInsights?.lowProduceDaysCount === "number" &&
+        historyInsights.lowProduceDaysCount >= 2,
+      lowDiversityHistory:
+        typeof historyInsights?.uniqueFoodsCount === "number" &&
+        historyInsights.recentDaysCount !== undefined &&
+        historyInsights.recentDaysCount >= 3 &&
+        historyInsights.uniqueFoodsCount <= 8,
+      noFishHistory:
+        historyInsights?.hasFishInHistory === false &&
+        (historyInsights?.recentDaysCount ?? 0) >= 2,
+      inputsActiveCount: aiRecommendation?.inputsActiveCount ?? 0,
+    },
+  };
+
+  for (const tip of buildCatalogDailyTips(evalCtx)) {
+    candidates.push(tip);
+  }
+
   // Rank deterministically: priority score desc, then gentle date-based rotation on close ties
+  // so tips adapt to user inputs and evolve across days without jumping randomly mid-day.
   const ranked = candidates.sort((a, b) => {
     const diff = b.priorityScore - a.priorityScore;
     if (Math.abs(diff) > 3) return diff;
     const hashA = (hashDateSeed(`${a.id}:${cleanDate}`) + seed) % 97;
     const hashB = (hashDateSeed(`${b.id}:${cleanDate}`) + seed) % 97;
-    return hashB - hashA;
+    if (hashB !== hashA) return hashB - hashA;
+    return diff;
   });
 
-  // Deduplicate and return top N
+  // Deduplicate first
   const seen = new Set<string>();
-  const result: PersonalizedDailyTip[] = [];
+  const uniqueRanked: PersonalizedDailyTip[] = [];
   for (const tip of ranked) {
     if (seen.has(tip.id)) continue;
     seen.add(tip.id);
-    result.push(tip);
-    if (result.length >= maxTips) break;
+    uniqueRanked.push(tip);
   }
 
-  return result;
+  // For the standard 5-tip daily deck, pick the top tip first and then favor
+  // distinct categories across the remaining slots so the user gets balanced,
+  // varied, evidence-backed daily practice instead of 5 repeats of one category.
+  if (maxTips <= 5 && uniqueRanked.length > 0) {
+    const result: PersonalizedDailyTip[] = [uniqueRanked[0]];
+    const pickedIds = new Set<string>([uniqueRanked[0].id]);
+    const pickedCategories = new Set<string>([uniqueRanked[0].category]);
+    const topScore = uniqueRanked[0].priorityScore;
+
+    for (const tip of uniqueRanked) {
+      if (result.length >= maxTips) break;
+      if (pickedIds.has(tip.id)) continue;
+      if (pickedCategories.has(tip.category)) continue;
+      if (tip.priorityScore < topScore - 34) continue;
+      pickedIds.add(tip.id);
+      pickedCategories.add(tip.category);
+      result.push(tip);
+    }
+
+    for (const tip of uniqueRanked) {
+      if (result.length >= maxTips) break;
+      if (pickedIds.has(tip.id)) continue;
+      pickedIds.add(tip.id);
+      result.push(tip);
+    }
+
+    return result;
+  }
+
+  return uniqueRanked.slice(0, maxTips);
 };

@@ -19,14 +19,108 @@ export type TimeOfDayPhase =
   | "afternoon"
   | "evening"
   | "night"
-  | "past_day";
+  | "past_day"
+  | "unverified";
 
 export type FoodQualityTier =
   | "whole_nutrient_dense"
   | "balanced_moderate"
   | "processed_caution"
   | "ultra_processed_limit"
+  | "context_dependent"
+  | "unverified"
   | "supplement";
+
+export type FoodReferenceLookupStatus =
+  | "verified"
+  | "context_dependent"
+  | "unverified_lookup";
+
+export type ProcessingSourceType =
+  | "off_nova_additive"
+  | "fao_nova_reference"
+  | "usda_category_rule"
+  | "external_provider"
+  | "unverified";
+
+export type NutrientSourceType =
+  | "usda_fdc"
+  | "app_catalog"
+  | "custom_user"
+  | "unknown";
+
+export type MatchConfidence = "high" | "medium" | "low";
+
+export type LookupErrorReason =
+  | "rate_limited"
+  | "timeout"
+  | "unavailable"
+  | null;
+
+export interface FoodReferenceLookupResult {
+  lookupStatus: FoodReferenceLookupStatus;
+  novaGroup: 1 | 2 | 3 | 4 | null;
+  sourceName: string | null;
+  sourceNoteKey: string;
+  isContextDependent: boolean;
+  isHomemadePrepared?: boolean;
+  cookingMethodFlag?: "fried" | "deep_fried" | "creamy_butter" | null;
+  sourceType?: ProcessingSourceType;
+  matchConfidence?: MatchConfidence;
+  lookupErrorReason?: LookupErrorReason;
+  fromCache?: boolean;
+}
+
+export type FoodReferenceLookupProvider = (query: {
+  name: string;
+  categoryId?: number;
+  ingredientsText?: string;
+}) => FoodReferenceLookupResult | null | undefined;
+
+export type AdvisorTimeOfDay =
+  | "morning"
+  | "afternoon"
+  | "evening"
+  | "late_night"
+  | "unverified";
+
+export type AdvisorTimeBasis =
+  | "explicit_timezone"
+  | "local_clock"
+  | "past_day"
+  | "time_unverified";
+
+export type BudgetState = "within_budget" | "near_limit" | "over_budget";
+
+export interface RemainingMacrosSnapshot {
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export interface DailyAdvisorContext {
+  timeBindingApplied: boolean;
+  timeBasis: AdvisorTimeBasis;
+  localTime: string | null;
+  timezone: string | null;
+  timeOfDay: AdvisorTimeOfDay;
+  firstMealLocalTime: string | null;
+  hoursSinceLastMeal: number | null;
+  loggedMealsCount: number;
+  isFirstMealOfDay: boolean;
+  isEarlyInDay: boolean;
+  suppressDayVerdict: boolean;
+  remainingCalories: number;
+  remainingMacros: RemainingMacrosSnapshot;
+  remainingProtein: number;
+  remainingCarbs: number;
+  remainingFat: number;
+  remainingBudgetRatio: number;
+  budgetState: BudgetState;
+  expectedRemainingMeals: number;
+  appliedConflictPrecedence: string[];
+}
 
 export type FoodImpactTone = "positive" | "neutral" | "caution";
 
@@ -128,6 +222,17 @@ export interface AnalyzedFoodImpact {
   categoryId?: number;
   qualityTier: FoodQualityTier;
   impactTone: FoodImpactTone;
+  lookupStatus: FoodReferenceLookupStatus;
+  novaGroup: 1 | 2 | 3 | 4 | null;
+  lookupSource: string | null;
+  sourceType?: ProcessingSourceType;
+  matchConfidence?: MatchConfidence;
+  nutrientSourceType?: NutrientSourceType;
+  nutrientMatchConfidence?: MatchConfidence;
+  lookupErrorReason?: LookupErrorReason;
+  lookupNoteRef: LocalizedTextRef;
+  cookingAndNutrientNoteRefs: LocalizedTextRef[];
+  positiveHighlightRefs: LocalizedTextRef[];
   nutrients: ExtractedFoodNutrients;
   qualityReasons: LocalizedTextRef[];
   personalImpact: LocalizedTextRef;
@@ -139,6 +244,8 @@ export interface FoodQualitySummary {
   moderateCount: number;
   cautionCount: number;
   ultraProcessedCount: number;
+  contextDependentCount: number;
+  unverifiedCount: number;
   supplementCount: number;
   wholeCaloriesPct: number;
   processedCaloriesPct: number;
@@ -212,6 +319,7 @@ export interface StructuredAIRecommendation {
   date: string;
   dayOfWeek: DayOfWeek;
   timeOfDayPhase: TimeOfDayPhase;
+  dailyContext: DailyAdvisorContext;
   goal: NutritionGoal;
   "healthiness-point": number | null;
   scoreBreakdown: ScoreBreakdown;
@@ -244,6 +352,17 @@ export interface LocalizedFoodImpact {
   mealTime: MealTime;
   qualityTier: FoodQualityTier;
   impactTone: FoodImpactTone;
+  lookupStatus: FoodReferenceLookupStatus;
+  novaGroup: 1 | 2 | 3 | 4 | null;
+  lookupSource: string | null;
+  sourceType?: ProcessingSourceType;
+  matchConfidence?: MatchConfidence;
+  nutrientSourceType?: NutrientSourceType;
+  nutrientMatchConfidence?: MatchConfidence;
+  lookupErrorReason?: LookupErrorReason;
+  lookupNote: string;
+  cookingAndNutrientNotes: string[];
+  positiveHighlights: string[];
   calories: number;
   protein: number;
   carbs: number;
@@ -275,6 +394,7 @@ export interface LocalizedRecommendationItem {
 export interface AIRecommendation {
   date: string;
   timeOfDayPhase: TimeOfDayPhase;
+  dailyContext: DailyAdvisorContext;
   comments: string;
   "healthiness-point": number | null;
   suggestions: string;
@@ -291,8 +411,11 @@ export interface AIRecommendation {
 
 export interface RecommendationEngineInput {
   date: string;
-  now?: Date;
+  now?: Date | null;
+  timezone?: string | null;
+  timeVerified?: boolean;
   meals: Record<MealTime, Food[]>;
+  mealTimestamps?: Partial<Record<MealTime, string>>;
   waterMl: number;
   waterEntriesCount?: number;
   foodHistory: FoodLogHistoryEntry[];
@@ -300,4 +423,5 @@ export interface RecommendationEngineInput {
   nutritionPlan: IntegratedNutritionPlan;
   micronutrientAnalysis: MicronutrientsAnalysisResult;
   dailyLogs?: DailyTrackedNutritionTotals[];
+  referenceLookup?: FoodReferenceLookupProvider;
 }

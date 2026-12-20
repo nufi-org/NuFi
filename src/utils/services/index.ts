@@ -362,6 +362,7 @@ export const fetchMeals = async ({
         storedMealId: meal.id,
         storedFoodIndex: foodIndex,
         loggedDay,
+        loggedAt: meal.createdAt,
       };
       const source = normalizeMealItemSource(
         item as Partial<MealFood> & Record<string, unknown>,
@@ -650,6 +651,13 @@ export const deleteLoggedMealItem = async ({
   return { status: true };
 };
 
+export const deleteMealById = async (mealId: string) => {
+  const meals = readMeals();
+  const nextMeals = meals.filter((meal) => meal.id !== mealId);
+  Storage.setItem("MEALS", JSON.stringify(nextMeals));
+  return { status: true };
+};
+
 export const replaceLoggedMealItem = async ({
   ref,
   replacementFood,
@@ -839,10 +847,15 @@ export const fetchAiRecommendation = async (
   );
 
   const language = options?.language ?? i18n.language ?? "en";
+  const resolvedTimezone =
+    typeof Intl !== "undefined"
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone || undefined
+      : undefined;
   const structured = generateStructuredAIRecommendation(
     {
       date: targetDate,
       now: effectiveNow,
+      timezone: resolvedTimezone,
       meals,
       waterMl: water.daily_total,
       waterEntriesCount: water.daily_intakes.length,

@@ -102,6 +102,16 @@ const getFoodTierStyle = (tier: FoodQualityTier) => {
         badge: "bg-amber-100 dark:bg-amber-950/70",
         text: "text-amber-800 dark:text-amber-300",
       };
+    case "context_dependent":
+      return {
+        badge: "bg-sky-100 dark:bg-sky-950/70",
+        text: "text-sky-800 dark:text-sky-300",
+      };
+    case "unverified":
+      return {
+        badge: "bg-slate-200 dark:bg-zinc-800",
+        text: "text-slate-700 dark:text-slate-300",
+      };
     case "supplement":
       return {
         badge: "bg-indigo-100 dark:bg-indigo-950/70",
@@ -278,7 +288,64 @@ const FoodImpactCard = ({ item }: { item: LocalizedFoodImpact }) => {
         </View>
       </View>
 
-      {item.qualityReasons.length > 0 ? (
+      {item.lookupSource || item.novaGroup !== null || item.lookupStatus === "unverified_lookup" ? (
+        <View className="flex-row flex-wrap items-center gap-1.5">
+          {item.novaGroup !== null ? (
+            <View className="rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 dark:border-zinc-700 dark:bg-zinc-800">
+              <Text className="text-[10px] font-bold text-gray-700 dark:text-gray-300">
+                {t("aiRecommendation.ui.novaGroupLabel", { group: item.novaGroup })}
+              </Text>
+            </View>
+          ) : null}
+          <Text className="text-[10px] font-medium text-gray-500 dark:text-gray-400">
+            {item.lookupSource ?? t("aiRecommendation.ui.unverifiedSourceLabel")}
+          </Text>
+        </View>
+      ) : null}
+
+      {item.positiveHighlights.length > 0 ? (
+        <View className="gap-1">
+          <Text className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+            {t("aiRecommendation.ui.positiveHighlightsTitle")}
+          </Text>
+          <View className="flex-row flex-wrap gap-1.5">
+            {item.positiveHighlights.map((note, idx) => (
+              <View
+                key={`${item.id}-pos-${idx}`}
+                className="rounded-md bg-emerald-50 px-2 py-1 dark:bg-emerald-950/40"
+              >
+                <Text className="text-[11px] text-emerald-800 dark:text-emerald-200">
+                  {note}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {item.cookingAndNutrientNotes.length > 0 ? (
+        <View className="gap-1">
+          <Text className="text-[10px] font-bold text-amber-700 dark:text-amber-400">
+            {t("aiRecommendation.ui.cookingNotesTitle")}
+          </Text>
+          <View className="flex-row flex-wrap gap-1.5">
+            {item.cookingAndNutrientNotes.map((note, idx) => (
+              <View
+                key={`${item.id}-cook-${idx}`}
+                className="rounded-md bg-amber-50 px-2 py-1 dark:bg-amber-950/40"
+              >
+                <Text className="text-[11px] text-amber-900 dark:text-amber-200">
+                  {note}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {item.positiveHighlights.length === 0 &&
+      item.cookingAndNutrientNotes.length === 0 &&
+      item.qualityReasons.length > 0 ? (
         <View className="flex-row flex-wrap gap-1.5">
           {item.qualityReasons.map((reason, idx) => (
             <View
@@ -373,6 +440,7 @@ const AiRecommendationView = memo(function AiRecommendationView({
 
   const scoreValue = recommendation.scoreBreakdown.overall;
   const hasScore = typeof scoreValue === "number";
+  const isEarlyDayFocus = Boolean(recommendation.dailyContext?.suppressDayVerdict);
 
   if (compact) {
     return (
@@ -408,7 +476,9 @@ const AiRecommendationView = memo(function AiRecommendationView({
                   ? t("aiRecommendation.homeCard.scoreLabel", {
                       score: scoreValue,
                     })
-                  : t("aiRecommendation.ui.noScoreShort")}
+                  : isEarlyDayFocus
+                    ? t("aiRecommendation.ui.earlyDayScoreShort")
+                    : t("aiRecommendation.ui.noScoreShort")}
               </Text>
             </View>
             <View className="flex-1 gap-0.5">
@@ -523,7 +593,9 @@ const AiRecommendationView = memo(function AiRecommendationView({
                   : "text-gray-500 dark:text-gray-400"
               }`}
             >
-              {t("aiRecommendation.ui.healthScoreLabel")}
+              {isEarlyDayFocus
+                ? t("aiRecommendation.ui.earlyDayScoreLabel")
+                : t("aiRecommendation.ui.healthScoreLabel")}
             </Text>
             <Text
               style={{
@@ -535,7 +607,9 @@ const AiRecommendationView = memo(function AiRecommendationView({
             >
               {hasScore
                 ? t("aiRecommendation.ui.scoreOutOfTen", { score: scoreValue })
-                : t("aiRecommendation.ui.noScoreTitle")}
+                : isEarlyDayFocus
+                  ? t("aiRecommendation.ui.earlyDayScoreTitle")
+                  : t("aiRecommendation.ui.noScoreTitle")}
             </Text>
             <Text
               style={{ textAlign: i18n.dir() === "rtl" ? "right" : "left" }}
@@ -545,7 +619,14 @@ const AiRecommendationView = memo(function AiRecommendationView({
                 ? t("aiRecommendation.ui.inputsTracked", {
                     count: recommendation.inputsActiveCount,
                   })
-                : t("aiRecommendation.ui.noScoreSubtitle")}
+                : isEarlyDayFocus
+                  ? t("aiRecommendation.ui.earlyDayScoreSubtitle", {
+                      time:
+                        recommendation.dailyContext.localTime ??
+                        t("aiRecommendation.ui.timeUnverifiedBadge"),
+                      count: recommendation.dailyContext.loggedMealsCount,
+                    })
+                  : t("aiRecommendation.ui.noScoreSubtitle")}
             </Text>
           </View>
 
@@ -555,18 +636,20 @@ const AiRecommendationView = memo(function AiRecommendationView({
               className={`items-center justify-center rounded-2xl ${
                 hasScore
                   ? "bg-emerald-600 dark:bg-emerald-500"
-                  : "bg-gray-200 dark:bg-zinc-700"
+                  : isEarlyDayFocus
+                    ? "bg-sky-100 dark:bg-sky-950/70"
+                    : "bg-gray-200 dark:bg-zinc-700"
               }`}
             >
               <Text
                 style={hasScore ? { fontVariant: ["tabular-nums"] } : undefined}
-                className={`text-lg font-black ${
-                  hasScore ? "text-white" : "text-gray-600 dark:text-gray-300"
-                }`}
+                className={`${hasScore ? "text-lg font-black text-white" : isEarlyDayFocus ? "px-1 text-center text-[10px] font-bold text-sky-800 dark:text-sky-200" : "text-lg font-black text-gray-600 dark:text-gray-300"}`}
               >
                 {hasScore
                   ? scoreValue
-                  : t("aiRecommendation.ui.noScoreShort")}
+                  : isEarlyDayFocus
+                    ? t("aiRecommendation.ui.earlyDayScoreShort")
+                    : t("aiRecommendation.ui.noScoreShort")}
               </Text>
             </View>
             <Pressable
