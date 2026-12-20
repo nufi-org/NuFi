@@ -1,5 +1,6 @@
 import type { Food } from "@/src/screens/home/types";
 import { parseIsoDateToDayOfWeek } from "@/src/utils/nutritionSystem/activeTargets";
+import { resolveConfiguredMainMealSlots } from "@/src/utils/nutritionSystem/mealSlots";
 import {
   extractClinicalFlags,
   resolveSportContext,
@@ -54,6 +55,8 @@ interface DetectedFoodSignals {
 
 const detectFoodSignals = (
   meals: DailyTipsEngineInput["meals"],
+  firstMainSlot: string = "breakfast",
+  lastMainSlot: string = "dinner",
 ): DetectedFoodSignals => {
   const entries = Object.entries(meals ?? {});
   let totalItems = 0;
@@ -83,14 +86,15 @@ const detectFoodSignals = (
       const calories = Number(food.energy ?? 0) || 0;
       const protein = Number(food.protein ?? 0) || 0;
       const carbs = Number(food.carbohydrate ?? 0) || 0;
-      const fat = Number(food.total_fat ?? 0) || 0;
+      const fat =
+        Number(food.total_fat ?? (food as { fat?: number }).fat ?? 0) || 0;
 
       totalCalories += calories;
       eveningOrTotalProtein += protein;
-      if (bucket === "breakfast") {
+      if (bucket === "breakfast" || bucket === firstMainSlot) {
         breakfastProtein += protein;
       }
-      if (bucket === "dinner") {
+      if (bucket === "dinner" || bucket === lastMainSlot) {
         hasLoggedDinner = true;
         dinnerCalories += calories;
       }
@@ -231,7 +235,14 @@ export const generatePersonalizedDailyTips = (
   const profile = nutritionState.profile;
   const clinical = extractClinicalFlags(profile);
   const sport = resolveSportContext(nutritionState, dayEntry, 0);
-  const foods = detectFoodSignals(meals);
+  const configuredMainSlots = resolveConfiguredMainMealSlots(
+    profile.mealsPerDay,
+    profile.mainMealOrder,
+  );
+  const firstMainSlot = configuredMainSlots[0] ?? "breakfast";
+  const lastMainSlot =
+    configuredMainSlots[configuredMainSlots.length - 1] ?? "dinner";
+  const foods = detectFoodSignals(meals, firstMainSlot, lastMainSlot);
 
   const age = profile.age ?? 30;
   const isOlderAdult = age >= 60;

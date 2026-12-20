@@ -11,6 +11,7 @@ import {
   resolveActiveDailyTargets,
 } from "@/src/utils/nutritionSystem/activeTargets";
 import { evaluateNutritionCapabilities } from "@/src/utils/nutritionSystem/capabilities";
+import { resolveConfiguredMainMealSlots } from "@/src/utils/nutritionSystem/mealSlots";
 import {
   detectLateCaffeineFromInputs,
   extractClinicalFlags,
@@ -600,6 +601,7 @@ export const generateStructuredAIRecommendation = (
   let breakfastCalories = 0;
   let lunchCalories = 0;
   let dinnerCalories = 0;
+  const mealCaloriesBySlot = new Map<MealTime, number>();
 
   for (const mt of mealTimeOrder) {
     const list: Food[] = meals[mt] ?? [];
@@ -623,6 +625,10 @@ export const generateStructuredAIRecommendation = (
         fatConsumed += analyzed.nutrients.fat;
         fiberConsumed += analyzed.nutrients.fiber;
 
+        mealCaloriesBySlot.set(
+          mt,
+          (mealCaloriesBySlot.get(mt) ?? 0) + analyzed.nutrients.calories,
+        );
         if (mt === MealTime.Breakfast) {
           breakfastCalories += analyzed.nutrients.calories;
         } else if (mt === MealTime.Lunch) {
@@ -832,12 +838,27 @@ export const generateStructuredAIRecommendation = (
       });
     }
   } else {
+    const configuredMainSlots = resolveConfiguredMainMealSlots(
+      nutritionState.profile.mealsPerDay,
+      nutritionState.profile.mainMealOrder,
+    );
+    const breakfastConfigured = configuredMainSlots.includes(MealTime.Breakfast);
+    const firstConfiguredSlot =
+      configuredMainSlots[0] ?? MealTime.Breakfast;
+    const firstSlotCalories =
+      mealCaloriesBySlot.get(firstConfiguredSlot) ?? breakfastCalories;
+    const laterMainCalories = configuredMainSlots
+      .slice(1)
+      .reduce((sum, slot) => sum + (mealCaloriesBySlot.get(slot) ?? 0), 0);
+
     if (
       !ramadanFasting &&
       !nightShift &&
       !isMeaningfullyOverCalories &&
+      breakfastConfigured &&
+      firstSlotCalories === 0 &&
       breakfastCalories === 0 &&
-      (lunchCalories > 0 || dinnerCalories > 0) &&
+      (lunchCalories > 0 || dinnerCalories > 0 || laterMainCalories > 0) &&
       (timeOfDayPhase === "midday" ||
         timeOfDayPhase === "afternoon" ||
         timeOfDayPhase === "evening")

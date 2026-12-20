@@ -275,13 +275,14 @@ export const convertSupplementDoseToCanonical = (
 };
 
 export const normalizeMealItemSource = (
-  food?: Partial<MealFood> & Record<string, unknown>,
+  food?: Partial<MealFood> | (Partial<MealFood> & Record<string, unknown>),
   meal?: { mealTime?: string; source?: string },
 ): "food" | "supplement" => {
+  const extra = food as Record<string, unknown> | undefined;
   if (
     food?.source === "supplement" ||
-    food?.isSupplement === true ||
-    food?.sourceType === "supplement" ||
+    extra?.isSupplement === true ||
+    extra?.sourceType === "supplement" ||
     meal?.source === "supplement" ||
     meal?.mealTime === "supplements"
   ) {
@@ -291,19 +292,20 @@ export const normalizeMealItemSource = (
 };
 
 export const isSupplementFoodEntry = (
-  food?: Partial<MealFood> & Record<string, unknown>,
+  food?: Partial<MealFood> | (Partial<MealFood> & Record<string, unknown>),
   meal?: { mealTime?: string; source?: string },
 ): boolean => normalizeMealItemSource(food, meal) === "supplement";
 
 export const isPureMicronutrientSupplement = (
-  food?: Partial<MealFood> & Record<string, unknown>,
+  food?: Partial<MealFood> | (Partial<MealFood> & Record<string, unknown>),
   meal?: { mealTime?: string; source?: string },
 ): boolean => {
   if (!isSupplementFoodEntry(food, meal)) return false;
+  const extra = food as Record<string, unknown> | undefined;
   const energy = Number(food?.energy ?? 0) || 0;
   const protein = Number(food?.protein ?? 0) || 0;
   const carbs = Number(food?.carbohydrate ?? 0) || 0;
-  const fat = Number(food?.total_fat ?? food?.fat ?? 0) || 0;
+  const fat = Number(food?.total_fat ?? extra?.fat ?? 0) || 0;
   return energy < 2 && protein < 0.5 && carbs < 0.5 && fat < 0.5;
 };
 

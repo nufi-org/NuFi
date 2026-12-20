@@ -1931,6 +1931,14 @@ const en = {
             "• Some logged meals only had macro totals; micronutrient averages skip macro-only days to avoid false zeros.",
           age_range_clamped:
             "• Adolescent DRI floor (14–18 y) applied safely.",
+          missing_sport_type:
+            "• Choose your sport or exercise discipline to refine electrolyte and sweat mineral targets.",
+          missing_exercise_intensity:
+            "• Set your exercise intensity so training sweat and energy-vitamin adjustments match your output.",
+          missing_work_level:
+            "• Select your daily work/movement level to calibrate occupational fluid and electrolyte needs.",
+          standard_baseline_mode:
+            "• Using Standard baseline assumptions — switch to Tier 2 or Tier 3 for day-by-day precision.",
         },
         summaryCritical: "Risky / Critical",
         summaryAttention: "Needs Attention",

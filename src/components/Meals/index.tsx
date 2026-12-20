@@ -15,6 +15,7 @@ import { useProportionalScale } from "@/src/utils/scaling";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import {
   computeMealCalorieTargetsForSlots,
+  isPureMicronutrientSupplement,
   isQuickExtraMealSlot,
   resolveActiveDailyTargets,
   resolveMealSlotLabel,
@@ -214,6 +215,7 @@ const MealSection = ({
   });
   const mealData = meals[mealType] || [];
   const loggedCaloriesSum = mealData.reduce((sum, item) => {
+    if (isPureMicronutrientSupplement(item)) return sum;
     const mult =
       typeof item.multiplier === "number" && item.multiplier > 0
         ? item.multiplier

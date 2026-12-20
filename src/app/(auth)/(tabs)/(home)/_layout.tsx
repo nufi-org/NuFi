@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import { Stack } from "expo-router/stack";
 import { useColorScheme } from "nativewind";
 import OriginStackHeaderBackButton from "@/src/components/StackHeaderBackButton/OriginStackHeaderBackButton";
@@ -16,14 +17,13 @@ const HomeStackLayout = () => {
           backgroundColor: isDark ? "#000000" : "#ffffff",
         },
         headerTintColor: isDark ? "#ffffff" : "#000000",
-        headerLeftContainerStyle: {
-          paddingStart: 8,
-        },
         headerLeft: (props) => (
-          <OriginStackHeaderBackButton
-            {...props}
-            fallbackRoute="/(auth)/(tabs)/(home)"
-          />
+          <View style={{ paddingStart: 8 }}>
+            <OriginStackHeaderBackButton
+              {...props}
+              fallbackRoute="/(auth)/(tabs)/(home)"
+            />
+          </View>
         ),
         contentStyle: {
           backgroundColor: isDark ? "#000000" : "#ffffff",

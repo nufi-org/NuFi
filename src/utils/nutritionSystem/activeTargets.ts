@@ -66,6 +66,8 @@ export const parseIsoDateToDayOfWeek = (isoDate?: string): DayOfWeek => {
   return JS_DAY_INDEX_TO_DAY_OF_WEEK[now.getDay()] ?? DAYS_OF_WEEK[0];
 };
 
+export const getDayOfWeekFromIsoDate = parseIsoDateToDayOfWeek;
+
 export const resolveActiveDailyTargets = (
   state: NutritionSystemState,
   plan: IntegratedNutritionPlan,
@@ -144,7 +146,7 @@ export const resolveActiveDailyTargets = (
     fiberGrams: plan.recommended.fiberGrams,
     saturatedFatCapGrams: plan.recommended.saturatedCapGrams,
     hydrationTargetMl: hydrationUnlocked
-      ? plan.micronutrients.recommendedHydrationMl
+      ? plan.recommended.recommendedHydrationMl
       : fallbackWater,
     dayOfWeek,
     isDayAdjusted: false,

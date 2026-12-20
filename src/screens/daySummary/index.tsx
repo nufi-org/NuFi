@@ -9,6 +9,7 @@ import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import { resolveLocalizedMealFood } from "@/src/utils/localizeMealFood";
 import {
   computeMealCalorieTargetsForSlots,
+  isPureMicronutrientSupplement,
   isQuickExtraMealSlot,
   resolveActiveDailyTargets,
   resolveMealSlotLabel,
@@ -534,6 +535,7 @@ const DaySummary = ({ startDate, endDate }: DaySummaryProps) => {
                 : (calculated as Record<string, { energy: number }>)[type]
                     ?.energy ??
                   slotItems.reduce((sum, item) => {
+                    if (isPureMicronutrientSupplement(item)) return sum;
                     const mult =
                       typeof item.multiplier === "number" && item.multiplier > 0
                         ? item.multiplier
@@ -549,7 +551,7 @@ const DaySummary = ({ startDate, endDate }: DaySummaryProps) => {
                 key={type}
                 type={type}
                 meals={slotItems}
-                orderedMainSlots={visibleSlots.configuredMainSlots}
+                orderedMainSlots={visibleSlots.mainSlots}
                 consumedKcal={slotEnergy}
                 targetKcal={slotTarget}
                 index={index}

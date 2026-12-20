@@ -19,6 +19,7 @@ import type { MealTime as HomeMealTime } from "@/src/screens/home/types";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import {
   isCategoryRelevantForDrink,
+  isFoodAllowedForDrinkSearch,
   resolveConfiguredMainMealSlots,
   resolveMealSlotLabel,
 } from "@/src/utils/nutritionSystem";
@@ -152,23 +153,25 @@ const AddMeals = () => {
     }).then(
       (res) => {
         if (!active) return;
-        const mapped: Datum[] = res.data.map((item) => {
-          const catInfo = getUsdaCategoryInfo(item.categoryId, i18n.language);
-          return {
-            id: item.id,
-            name: localizeFoodDisplayName(item, i18n.language),
-            name_en: item.name_en,
-            name_ar: item.name_ar,
-            carbohydrate: item.carbohydrate,
-            protein: item.protein,
-            fat: item.fat,
-            energy: item.energy,
-            image: item.image || "",
-            categoryId: item.categoryId,
-            category: catInfo.name,
-            category_ar: catInfo.name_ar,
-          };
-        });
+        const mapped: Datum[] = res.data
+          .filter((item) => isFoodAllowedForDrinkSearch(item))
+          .map((item) => {
+            const catInfo = getUsdaCategoryInfo(item.categoryId, i18n.language);
+            return {
+              id: item.id,
+              name: localizeFoodDisplayName(item, i18n.language),
+              name_en: item.name_en,
+              name_ar: item.name_ar,
+              carbohydrate: item.carbohydrate,
+              protein: item.protein,
+              fat: item.fat,
+              energy: item.energy,
+              image: item.image || "",
+              categoryId: item.categoryId,
+              category: catInfo.name,
+              category_ar: catInfo.name_ar,
+            };
+          });
         setDrinkFallbackPicks(mapped);
       },
       () => undefined,
