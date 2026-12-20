@@ -137,6 +137,9 @@ export const classifyFoodQuality = (
   isSupplement: boolean,
   options?: {
     ingredientsText?: string;
+    dataType?: string | null;
+    fdcId?: number | null;
+    brandOwner?: string | null;
     referenceLookup?: FoodReferenceLookupProvider;
   },
 ): FoodQualityClassificationResult => {
@@ -154,6 +157,9 @@ export const classifyFoodQuality = (
         sourceType: "fao_nova_reference",
         matchConfidence: "high",
         lookupErrorReason: null,
+        preparationOrigin: "commercial_standard",
+        recordGroundingStatus: "verified_item",
+        suppressVerifiedBadge: false,
       },
       cookingAndNutrientNotes: [],
       positiveHighlights: [],
@@ -165,6 +171,8 @@ export const classifyFoodQuality = (
     ? resolveWithExternalLookupCache(options.referenceLookup, {
         name,
         categoryId,
+        fdcId: options?.fdcId,
+        dataType: options?.dataType,
         ingredientsText,
       })
     : null;
@@ -173,6 +181,9 @@ export const classifyFoodQuality = (
     lookupFoodClassification({
       name,
       categoryId,
+      fdcId: options?.fdcId,
+      dataType: options?.dataType,
+      brandOwner: options?.brandOwner,
       nutrients,
       ingredientsText,
     });
@@ -439,10 +450,33 @@ export const evaluateFoodImpactForUser = (
     food.category_id ??
     (food.wweia_category_number > 0 ? food.wweia_category_number : undefined);
 
+  const rawFood = food as Food & Record<string, unknown>;
+  const rawDataType =
+    (typeof rawFood.dataType === "string" && rawFood.dataType) ||
+    (typeof food.food_source === "string" && food.food_source) ||
+    null;
+  const rawFdcId =
+    typeof rawFood.fdc_id === "number" && Number.isFinite(rawFood.fdc_id)
+      ? rawFood.fdc_id
+      : typeof rawFood.fdcId === "number" && Number.isFinite(rawFood.fdcId)
+        ? rawFood.fdcId
+        : /^\d+$/.test(String(food.id ?? ""))
+          ? Number(food.id)
+          : null;
+  const rawBrandOwner =
+    typeof rawFood.brandOwner === "string"
+      ? rawFood.brandOwner
+      : typeof rawFood.brand_owner === "string"
+        ? rawFood.brand_owner
+        : null;
+
   const combinedFoodName = `${food.name_en ?? food.name ?? ""} ${food.name_ar ?? ""}`;
   const { tier, reasons, lookup, cookingAndNutrientNotes, positiveHighlights } =
     classifyFoodQuality(combinedFoodName, categoryId, nutrients, isSupplement, {
       ingredientsText: getFoodIngredientsText(food),
+      dataType: rawDataType,
+      fdcId: rawFdcId,
+      brandOwner: rawBrandOwner,
       referenceLookup: ctx.referenceLookup,
     });
 
@@ -704,6 +738,47 @@ export const evaluateFoodImpactForUser = (
   }
 
   const nutrientGrounding = resolveNutrientMathGrounding(food, nutrients);
+  const resolvedMatchConfidence =
+    lookup.matchConfidence ??
+    (lookup.lookupStatus === "verified"
+      ? "high"
+      : lookup.lookupStatus === "context_dependent"
+        ? "medium"
+        : "low");
+  const resolvedGroundingStatus = resolveGroundingStatus({
+    lookupStatus: lookup.lookupStatus,
+    matchConfidence: resolvedMatchConfidence,
+    lookupErrorReason: lookup.lookupErrorReason ?? null,
+    isContextDependent: lookup.isContextDependent,
+    groundingStatus: lookup.groundingStatus,
+  });
+  const resolvedRecordGroundingStatus =
+    lookup.recordGroundingStatus ??
+    (resolvedGroundingStatus === "verified"
+      ? "verified_item"
+      : resolvedGroundingStatus === "low_confidence"
+        ? "low_confidence"
+        : resolvedGroundingStatus === "ambiguous"
+          ? "ambiguous"
+          : "unverified_item");
+  const resolvedPreparationOrigin =
+    lookup.preparationOrigin ??
+    (lookup.isHomemadePrepared
+      ? "homemade"
+      : lookup.lookupStatus === "verified" && lookup.novaGroup === 1
+        ? "whole_or_minimal"
+        : lookup.lookupStatus === "verified" && lookup.novaGroup === 4
+          ? "commercial_ultra_processed"
+          : "unknown_origin");
+  const resolvedSuppressVerifiedBadge =
+    lookup.suppressVerifiedBadge === true ||
+    resolvedMatchConfidence === "low" ||
+    resolvedRecordGroundingStatus === "needs_ingredient_check" ||
+    resolvedRecordGroundingStatus === "unverified_item" ||
+    resolvedRecordGroundingStatus === "low_confidence" ||
+    (lookup.ingredientCompleteness === "missing" &&
+      (resolvedPreparationOrigin === "commercial_standard" ||
+        resolvedPreparationOrigin === "unknown_origin"));
 
   return {
     id: food.id,
@@ -715,19 +790,7 @@ export const evaluateFoodImpactForUser = (
     qualityTier: tier,
     impactTone,
     lookupStatus: lookup.lookupStatus,
-    groundingStatus: resolveGroundingStatus({
-      lookupStatus: lookup.lookupStatus,
-      matchConfidence:
-        lookup.matchConfidence ??
-        (lookup.lookupStatus === "verified"
-          ? "high"
-          : lookup.lookupStatus === "context_dependent"
-            ? "medium"
-            : "low"),
-      lookupErrorReason: lookup.lookupErrorReason ?? null,
-      isContextDependent: lookup.isContextDependent,
-      groundingStatus: lookup.groundingStatus,
-    }),
+    groundingStatus: resolvedGroundingStatus,
     novaGroup: lookup.novaGroup,
     lookupSource: lookup.sourceName,
     sourceType:
@@ -735,13 +798,7 @@ export const evaluateFoodImpactForUser = (
       (lookup.lookupStatus === "unverified_lookup"
         ? "unverified"
         : "fao_nova_reference"),
-    matchConfidence:
-      lookup.matchConfidence ??
-      (lookup.lookupStatus === "verified"
-        ? "high"
-        : lookup.lookupStatus === "context_dependent"
-          ? "medium"
-          : "low"),
+    matchConfidence: resolvedMatchConfidence,
     nutrientSourceType: nutrientGrounding.nutrientSourceType,
     nutrientMatchConfidence: nutrientGrounding.nutrientMatchConfidence,
     lookupErrorReason: lookup.lookupErrorReason ?? null,
@@ -751,6 +808,26 @@ export const evaluateFoodImpactForUser = (
     nutrients,
     qualityReasons: reasons,
     personalImpact,
+    ...(lookup.fdcId !== undefined ? { fdcId: lookup.fdcId } : {}),
+    ...(lookup.dataType !== undefined ? { dataType: lookup.dataType } : {}),
+    ...(lookup.ingredientsInspected !== undefined
+      ? { ingredientsInspected: lookup.ingredientsInspected }
+      : {}),
+    ...(lookup.ingredientCompleteness !== undefined
+      ? { ingredientCompleteness: lookup.ingredientCompleteness }
+      : {}),
+    ...(lookup.sourceSyncDate !== undefined
+      ? { sourceSyncDate: lookup.sourceSyncDate }
+      : {}),
+    preparationOrigin: resolvedPreparationOrigin,
+    recordGroundingStatus: resolvedRecordGroundingStatus,
+    suppressVerifiedBadge: resolvedSuppressVerifiedBadge,
+    ...(lookup.referenceCitation !== undefined
+      ? { referenceCitation: lookup.referenceCitation }
+      : {}),
+    ...(lookup.nutritionalCaveats !== undefined
+      ? { nutritionalCaveats: lookup.nutritionalCaveats }
+      : {}),
   };
 };
 

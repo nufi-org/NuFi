@@ -266,7 +266,7 @@ describe("Phase 2 Advisor Contracts, Expand-Contract Parsers, Cache Versioning &
         language: "ar",
         stateUpdatedAt: "2026-12-20T00:00:00Z",
         usageSignalsRevision: 4,
-        rulesetVersion: "2026.12.r3",
+        rulesetVersion: "2026.12.r99",
       }),
     ).not.toBe(baseKey);
 

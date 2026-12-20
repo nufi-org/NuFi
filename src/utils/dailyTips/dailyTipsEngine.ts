@@ -7,7 +7,11 @@ import {
   resolveSportContext,
   resolveTimeOfDayPhase,
 } from "@/src/utils/aiRecommendations/contextExtractors";
-import type { TimeOfDayPhase } from "@/src/utils/aiRecommendations/types";
+import { selectUnifiedAdvisorState } from "@/src/utils/aiRecommendations/contracts";
+import type {
+  AIRecommendation,
+  TimeOfDayPhase,
+} from "@/src/utils/aiRecommendations/types";
 import {
   buildCatalogDailyTips,
   type DailyTipEvalContext,
@@ -265,7 +269,7 @@ const detectFoodSignals = (
     }
   }
 
-  const safeWaterTarget = targetWaterMl > 0 ? targetWaterMl : 2200;
+  const safeWaterTarget = Math.max(0, Number(targetWaterMl) || 0);
   const safeWaterMl = Math.max(0, Number(waterMl) || 0);
   const waterGapMl = Math.max(0, safeWaterTarget - safeWaterMl);
   const waterPct = safeWaterTarget > 0 ? (safeWaterMl / safeWaterTarget) * 100 : 0;
@@ -349,8 +353,24 @@ export const generatePersonalizedDailyTips = (
   const cleanDate = /^\d{4}-\d{2}-\d{2}/.test(date)
     ? date.slice(0, 10)
     : now.toISOString().slice(0, 10);
-  const phase = resolveTimeOfDayPhase(cleanDate, now);
-  const isPastDay = phase === "past_day";
+  const unifiedState = selectUnifiedAdvisorState(
+    aiRecommendation as Partial<AIRecommendation> | null,
+    "daily_tips",
+  );
+  const unifiedTimeVerified =
+    !unifiedState.isUnifiedContractValid ||
+    (unifiedState.timeBindingApplied &&
+      unifiedState.timeBasis !== "time_unverified");
+  const rawUnifiedTimeOfDay = aiRecommendation?.dailyContext?.timeOfDay;
+  const phase: TimeOfDayPhase =
+    unifiedState.isUnifiedContractValid && rawUnifiedTimeOfDay
+      ? rawUnifiedTimeOfDay === "late_night"
+        ? "night"
+        : rawUnifiedTimeOfDay
+      : resolveTimeOfDayPhase(cleanDate, now);
+  const isPastDay =
+    phase === "past_day" ||
+    (unifiedState.isUnifiedContractValid && !unifiedTimeVerified);
   const dayOfWeek = parseIsoDateToDayOfWeek(cleanDate);
   const isWeekend = dayOfWeek === "friday" || dayOfWeek === "saturday" || dayOfWeek === "sunday";
   const dayEntry = nutritionState.weeklySchedule?.[dayOfWeek];
@@ -386,12 +406,16 @@ export const generatePersonalizedDailyTips = (
       : typeof coachWaterConsumed === "number" && coachWaterConsumed > 0
         ? coachWaterConsumed
         : 0;
-  const effectiveWaterTargetMl =
-    typeof coachWaterTarget === "number" && coachWaterTarget > 0
+  const targetsExplicitlyUnconfigured =
+    unifiedState.isUnifiedContractValid && !unifiedState.targetsConfigured;
+  const effectiveWaterTargetMl = targetsExplicitlyUnconfigured
+    ? 0
+    : typeof coachWaterTarget === "number" && coachWaterTarget > 0
       ? coachWaterTarget
       : Math.max(2000, Math.round((profile.weightKg || 70) * 32));
-  const effectiveProteinTargetG =
-    typeof coachProteinTarget === "number" && coachProteinTarget > 0
+  const effectiveProteinTargetG = targetsExplicitlyUnconfigured
+    ? 0
+    : typeof coachProteinTarget === "number" && coachProteinTarget > 0
       ? coachProteinTarget
       : Math.max(60, Math.round((profile.weightKg || 70) * 1.4));
 
@@ -496,25 +520,33 @@ export const generatePersonalizedDailyTips = (
     .join(" ")
     .toLowerCase();
   const isRamadan =
-    /(ramadan|suhoor|suhur|iftar|sahoor|رمضان|سحور|إفطار.?صائم|صيام.?رمضان|صائم|صيام.?إسلامي)/.test(
-      lifestyleText,
-    );
+    unifiedState.isUnifiedContractValid && unifiedState.stateFlags
+      ? unifiedState.stateFlags.ramadanFasting
+      : /(ramadan|suhoor|suhur|iftar|sahoor|رمضان|سحور|إفطار.?صائم|صيام.?رمضان|صائم|صيام.?إسلامي)/.test(
+          lifestyleText,
+        );
   const isNightShift =
-    /(night shift|shift work|graveyard shift|overnight shift|مناوبة.?ليلية|شفت.?ليلي|عمل.?ليلي|دوام.?ليلي|وردية.?ليلية)/.test(
-      lifestyleText,
-    );
+    unifiedState.isUnifiedContractValid && unifiedState.stateFlags
+      ? unifiedState.stateFlags.nightShift
+      : /(night shift|shift work|graveyard shift|overnight shift|مناوبة.?ليلية|شفت.?ليلي|عمل.?ليلي|دوام.?ليلي|وردية.?ليلية)/.test(
+          lifestyleText,
+        );
   const isMenstrualOrLowIronRisk =
     menstrualPhase ||
     clinical.anemiaOrLowIron ||
     profile.physiologicalStatus === "pregnant" ||
     profile.physiologicalStatus === "postpartum";
 
-  const lateCaffeine = detectLateCaffeineFromInputs(
-    dayEntry,
-    meals as Record<string, Food[]>,
-    now,
-    cleanDate,
-  );
+  const lateCaffeine =
+    unifiedState.isUnifiedContractValid && unifiedState.stateFlags
+      ? unifiedState.stateFlags.lateCaffeineFlag
+      : detectLateCaffeineFromInputs(
+          dayEntry,
+          meals as Record<string, Food[]>,
+          now,
+          cleanDate,
+          aiRecommendation?.dailyContext?.timezone,
+        );
   const hasCaffeineEveningOrLogged =
     foods.hasTeaOrCoffee || lateCaffeine || hasPoorSleep;
 

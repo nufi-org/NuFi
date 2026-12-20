@@ -185,9 +185,61 @@ export type MealPacingStatus =
   | "over_budget"
   | "unverified";
 
+export type SurfaceConsumerScope =
+  | "primary_advisor"
+  | "home_insights_card"
+  | "compact_widget"
+  | "daily_tips"
+  | "secondary_unknown";
+
+export interface SuppressedCaveat {
+  id: string;
+  reason: string;
+  supersededBy: string;
+}
+
+export interface SourceBasisCaveat {
+  dataType: UsdaSourceDataType;
+  count: number;
+  noteKey: string;
+  affectsPrecision: boolean;
+}
+
+export interface DataGapSummary {
+  lookupFailureCount: number;
+  unverifiedItemsCount: number;
+  lowConfidenceCount: number;
+  missingTimestampCount: number;
+  missingIngredientCount: number;
+  loqGapCount: number;
+  timezoneShiftDetected: boolean;
+  targetsConfigured: boolean;
+  hasAnyGap: boolean;
+}
+
+export interface CompactSignalCounts {
+  critical: number;
+  caution: number;
+  info: number;
+  dataGaps: number;
+  unverified: number;
+}
+
+export interface AdvisorStateFlags {
+  lateCaffeineFlag: boolean;
+  ramadanFasting: boolean;
+  nightShift: boolean;
+  giRefluxOrIbs: boolean;
+  poorSleep: boolean;
+  lateNightCaveatActive: boolean;
+  isFastingPattern: boolean;
+}
+
 export interface MealTimelineEntry {
   mealSequenceIndex: number;
   mealTime: MealTime;
+  mealId?: string | null;
+  loggedAt?: string | null;
   timestampIso: string | null;
   timestampLocal: string | null;
   timestampVerified: boolean;
@@ -214,6 +266,8 @@ export interface MealTimelineSummary {
   remainingDayFraction: number | null;
   consumedBudgetPct: number | null;
   hasVerifiedMealTimestamps: boolean;
+  timezoneShiftDetected: boolean;
+  detectedTimezoneOffsets: string[];
   dayFitAdjusted: boolean;
   dayFitDelta: number;
   sequenceFactRef: LocalizedTextRef;
@@ -231,6 +285,13 @@ export interface AdvisorDiagnostics {
   lookupFailureCount: number;
   unverifiedItemsCount: number;
   conflictPrecedence: string[];
+  appliedPrecedenceOrder: string[];
+  suppressedCaveats: SuppressedCaveat[];
+  dataGapsSummary: DataGapSummary;
+  sourceBasisCaveats: SourceBasisCaveat[];
+  signalCounts: CompactSignalCounts;
+  timezoneShiftDetected: boolean;
+  detectedTimezoneOffsets: string[];
   mealSequenceCount: number;
   mealSpacingHours: number[];
   remainingDayFraction: number | null;
@@ -238,6 +299,8 @@ export interface AdvisorDiagnostics {
   spacingPattern: MealSpacingPattern;
   sequenceVerified: boolean;
   dayFitDelta: number;
+  unmappedInputs?: string[];
+  surfaceScope?: SurfaceConsumerScope;
   schemaVersion?: string;
   taxonomyVersion?: string;
   rulesetVersion?: string;
@@ -265,15 +328,24 @@ export interface DailyAdvisorContext {
   isEarlyInDay: boolean;
   suppressDayVerdict: boolean;
   targetsConfigured: boolean;
-  remainingCalories: number;
-  remainingMacros: RemainingMacrosSnapshot;
-  remainingProtein: number;
-  remainingCarbs: number;
-  remainingFat: number;
-  remainingBudgetRatio: number;
+  remainingCalories: number | null;
+  remainingMacros: RemainingMacrosSnapshot | null;
+  remainingProtein: number | null;
+  remainingCarbs: number | null;
+  remainingFat: number | null;
+  remainingBudgetRatio: number | null;
   budgetState: BudgetState;
   expectedRemainingMeals: number;
+  timezoneShiftDetected: boolean;
+  detectedTimezoneOffsets: string[];
   appliedConflictPrecedence: string[];
+  appliedPrecedenceOrder: string[];
+  suppressedCaveats: SuppressedCaveat[];
+  dataGapsSummary: DataGapSummary;
+  sourceBasisCaveats: SourceBasisCaveat[];
+  signalCounts: CompactSignalCounts;
+  stateFlags: AdvisorStateFlags;
+  unmappedInputs: string[];
 }
 
 export type FoodImpactTone = "positive" | "neutral" | "caution";
@@ -608,6 +680,7 @@ export interface RecommendationEngineInput {
   now?: Date | null;
   timezone?: string | null;
   timeVerified?: boolean;
+  surfaceScope?: SurfaceConsumerScope;
   meals: Record<MealTime, Food[]>;
   mealTimestamps?: Partial<Record<MealTime, string>>;
   waterMl: number;
@@ -618,4 +691,24 @@ export interface RecommendationEngineInput {
   micronutrientAnalysis: MicronutrientsAnalysisResult;
   dailyLogs?: DailyTrackedNutritionTotals[];
   referenceLookup?: FoodReferenceLookupProvider;
+}
+
+export interface UnifiedAdvisorSelection {
+  isUnifiedContractValid: boolean;
+  downgradedToUnverified: boolean;
+  downgradeReason: string | null;
+  consumerScope: SurfaceConsumerScope;
+  evaluationScope: EvaluationScope | null;
+  groundingStatus: GroundingStatus | null;
+  timeBindingApplied: boolean;
+  timeBasis: AdvisorTimeBasis;
+  budgetState: BudgetState;
+  targetsConfigured: boolean;
+  signalCounts: CompactSignalCounts;
+  dataGapsSummary: DataGapSummary | null;
+  sourceBasisCaveats: SourceBasisCaveat[];
+  suppressedCaveats: SuppressedCaveat[];
+  appliedPrecedenceOrder: string[];
+  stateFlags: AdvisorStateFlags | null;
+  rulesetVersion: string | null;
 }

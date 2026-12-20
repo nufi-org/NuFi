@@ -47,6 +47,7 @@ import {
   isFoodAllowedForDrinkSearch,
 } from "@/src/utils/nutritionSystem";
 import {
+  buildDeterministicAdvisorFallback,
   generateStructuredAIRecommendation,
   localizeAIRecommendation,
   type AIRecommendation,
@@ -812,6 +813,7 @@ export const fetchAiRecommendation = async (
     timezone?: string | null;
     timeVerified?: boolean;
     language?: string;
+    surfaceScope?: import("@/src/utils/aiRecommendations").SurfaceConsumerScope;
     referenceLookup?: import("@/src/utils/aiRecommendations").FoodReferenceLookupProvider;
   },
 ): Promise<AIRecommendation> => {
@@ -869,32 +871,49 @@ export const fetchAiRecommendation = async (
       resolvedTimezone = null;
     }
   }
-  const structured = generateStructuredAIRecommendation(
-    {
+  try {
+    const structured = generateStructuredAIRecommendation(
+      {
+        date: targetDate,
+        now: effectiveNow,
+        timezone: resolvedTimezone,
+        timeVerified: options?.timeVerified,
+        surfaceScope: options?.surfaceScope ?? "primary_advisor",
+        meals,
+        waterMl: water.daily_total,
+        waterEntriesCount: water.daily_intakes.length,
+        foodHistory,
+        nutritionState: storeState.state,
+        nutritionPlan: storeState.plan,
+        micronutrientAnalysis,
+        dailyLogs: appSignals.dailyLogs,
+        referenceLookup: options?.referenceLookup,
+      },
+      language,
+    );
+
+    const fixedT = i18n.getFixedT ? i18n.getFixedT(language) : i18n.t.bind(i18n);
+
+    return localizeAIRecommendation(
+      structured,
+      (key, params) => String(params ? fixedT(key, params) : fixedT(key)),
+      language,
+    );
+  } catch {
+    const loggedMealsCount = Object.values(meals ?? {}).reduce(
+      (sum, list) => sum + (Array.isArray(list) ? list.length : 0),
+      0,
+    );
+    return buildDeterministicAdvisorFallback({
       date: targetDate,
-      now: effectiveNow,
-      timezone: resolvedTimezone,
-      timeVerified: options?.timeVerified,
-      meals,
-      waterMl: water.daily_total,
-      waterEntriesCount: water.daily_intakes.length,
-      foodHistory,
-      nutritionState: storeState.state,
-      nutritionPlan: storeState.plan,
-      micronutrientAnalysis,
-      dailyLogs: appSignals.dailyLogs,
-      referenceLookup: options?.referenceLookup,
-    },
-    language,
-  );
-
-  const fixedT = i18n.getFixedT ? i18n.getFixedT(language) : i18n.t.bind(i18n);
-
-  return localizeAIRecommendation(
-    structured,
-    (key, params) => String(params ? fixedT(key, params) : fixedT(key)),
-    language,
-  );
+      loggedMealsCount,
+      timeBindingApplied: false,
+      timeBasis: "time_unverified",
+      targetsConfigured: false,
+      language,
+      failureReason: "transient_generation_error",
+    });
+  }
 };
 
 /* ---------- البحث عن الطعام بالصورة (تفكيك foods) ---------- */

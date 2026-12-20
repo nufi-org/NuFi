@@ -8,6 +8,7 @@ import {
   generatePersonalizedDailyTips,
   type PersonalizedDailyTip,
 } from "@/src/utils/dailyTips";
+import { computeMealSnapshotHash } from "@/src/utils/aiRecommendations";
 
 export interface UseDailyTipsResult {
   tips: PersonalizedDailyTip[];
@@ -31,7 +32,6 @@ const useDailyTips = (date?: string): UseDailyTipsResult => {
     endDate: effectiveDate,
   });
   const { water } = useWater({ date: effectiveDate });
-  const { recommendation } = useAIRecommendation({ date: effectiveDate });
 
   const waterRecord = water as unknown as
     | { water?: unknown; amount?: unknown }
@@ -42,6 +42,17 @@ const useDailyTips = (date?: string): UseDailyTipsResult => {
       : typeof waterRecord?.amount === "number"
         ? waterRecord.amount
         : 0;
+
+  const mealSnapshotHash = useMemo(
+    () => computeMealSnapshotHash(meals ?? {}, waterMl),
+    [meals, waterMl],
+  );
+
+  const { recommendation } = useAIRecommendation({
+    date: effectiveDate,
+    surfaceScope: "daily_tips",
+    mealSnapshotHash,
+  });
 
   const tips = useMemo(
     () =>

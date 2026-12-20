@@ -9,6 +9,7 @@ import type {
   ScenarioTone,
   ScoreBreakdown,
 } from "@/src/utils/aiRecommendations";
+import { safeTranslate } from "@/src/i18n/safeTranslate";
 import { useProportionalScale, type WidgetGridSize } from "@/src/utils/scaling";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -225,7 +226,12 @@ const RecommendationCard = ({ item }: { item: LocalizedRecommendationItem }) => 
       <View className="flex-row flex-wrap items-center justify-between gap-2">
         <View className={`rounded-md px-2 py-0.5 ${style.badge}`}>
           <Text className={`text-[11px] font-bold ${style.badgeText}`}>
-            {t(`aiRecommendation.priorities.${item.priority}`)}
+            {safeTranslate(
+              t,
+              `aiRecommendation.priorities.${item.priority}`,
+              undefined,
+              { language: i18n.language },
+            )}
           </Text>
         </View>
         <Text className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
@@ -261,14 +267,93 @@ const RecommendationCard = ({ item }: { item: LocalizedRecommendationItem }) => 
 };
 
 const FoodImpactCard = ({ item }: { item: LocalizedFoodImpact }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const tierStyle = getFoodTierStyle(item.qualityTier);
   const impactStyle = getFoodImpactStyle(item.impactTone);
+  const lang = i18n.language;
   const sequencePrefix =
     typeof item.mealSequenceIndex === "number"
-      ? `${t("aiRecommendation.ui.mealSequenceBadge", { index: item.mealSequenceIndex })}${item.timestampLocal ? ` (${item.timestampLocal})` : ""} · `
+      ? `${safeTranslate(t, "aiRecommendation.ui.mealSequenceBadge", { index: item.mealSequenceIndex }, { language: lang })}${item.timestampLocal ? ` (${item.timestampLocal})` : ""} · `
       : "";
-  const macroMetaText = `${sequencePrefix}${t(`aiRecommendation.mealTimes.${item.mealTime}`)} · ${item.calories} ${t("aiRecommendation.ui.kcalUnit")} · ${item.protein}${t("aiRecommendation.ui.gramsUnit")} ${t("aiRecommendation.ui.proteinLabel")}`;
+  const mealTimeLabel = safeTranslate(
+    t,
+    `aiRecommendation.mealTimes.${item.mealTime || "unknown"}`,
+    undefined,
+    { language: lang },
+  );
+  const macroMetaText = `${sequencePrefix}${mealTimeLabel} · ${item.calories} ${t("aiRecommendation.ui.kcalUnit")} · ${item.protein}${t("aiRecommendation.ui.gramsUnit")} ${t("aiRecommendation.ui.proteinLabel")}`;
+
+  // Two-signal UI rendering & strict badge suppression (Phase 4):
+  // Never merge general FAO/WHO/NOVA citations into an item-level verified badge.
+  const effectiveOrigin = item.preparationOrigin ?? null;
+  const rawRecordGrounding =
+    item.recordGroundingStatus ??
+    (item.groundingStatus === "verified"
+      ? "verified_item"
+      : item.groundingStatus === "unverified"
+        ? "unverified_item"
+        : item.groundingStatus);
+  const mustSuppressVerified =
+    item.suppressVerifiedBadge === true ||
+    item.matchConfidence === "low" ||
+    item.lookupStatus === "unverified_lookup" ||
+    rawRecordGrounding === "needs_ingredient_check" ||
+    rawRecordGrounding === "unverified_item" ||
+    rawRecordGrounding === "low_confidence" ||
+    (item.ingredientCompleteness === "missing" &&
+      (effectiveOrigin === "commercial_standard" ||
+        effectiveOrigin === "unknown_origin"));
+  const displayedGrounding =
+    mustSuppressVerified &&
+    (rawRecordGrounding === "verified_item" || rawRecordGrounding === "verified")
+      ? item.ingredientCompleteness === "missing"
+        ? "needs_ingredient_check"
+        : "unverified_item"
+      : rawRecordGrounding;
+  const isVerifiedBadgeAllowed =
+    !mustSuppressVerified &&
+    (displayedGrounding === "verified_item" || displayedGrounding === "verified");
+  const groundingBadgeClasses = isVerifiedBadgeAllowed
+    ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800/60 dark:bg-emerald-950/40"
+    : displayedGrounding === "needs_ingredient_check" ||
+        displayedGrounding === "low_confidence"
+      ? "border-amber-200 bg-amber-50 dark:border-amber-800/60 dark:bg-amber-950/40"
+      : "border-slate-200 bg-slate-100 dark:border-zinc-700 dark:bg-zinc-800";
+  const groundingTextClasses = isVerifiedBadgeAllowed
+    ? "text-emerald-800 dark:text-emerald-200"
+    : displayedGrounding === "needs_ingredient_check" ||
+        displayedGrounding === "low_confidence"
+      ? "text-amber-900 dark:text-amber-200"
+      : "text-slate-700 dark:text-slate-300";
+
+  const originLabel = effectiveOrigin
+    ? safeTranslate(
+        t,
+        `aiRecommendation.ui.preparationOriginLabels.${effectiveOrigin}`,
+        undefined,
+        { language: lang },
+      )
+    : null;
+  const groundingLabel = displayedGrounding
+    ? safeTranslate(
+        t,
+        `aiRecommendation.ui.groundingStatusLabels.${displayedGrounding}`,
+        undefined,
+        { language: lang },
+      )
+    : null;
+  const originBadgeText = originLabel
+    ? `${safeTranslate(t, "aiRecommendation.ui.originLabel", undefined, { language: lang })}: ${originLabel}`
+    : null;
+  const groundingBadgeText = groundingLabel
+    ? `${safeTranslate(t, "aiRecommendation.ui.groundingLabel", undefined, { language: lang })}: ${groundingLabel}`
+    : null;
+  const referenceText =
+    item.referenceCitation ??
+    item.lookupSource ??
+    safeTranslate(t, "aiRecommendation.ui.unverifiedSourceLabel", undefined, {
+      language: lang,
+    });
 
   return (
     <View
@@ -287,32 +372,59 @@ const FoodImpactCard = ({ item }: { item: LocalizedFoodImpact }) => {
 
         <View className={`rounded-md px-2 py-0.5 ${tierStyle.badge}`}>
           <Text className={`text-[11px] font-bold ${tierStyle.text}`}>
-            {t(`aiRecommendation.tiers.${item.qualityTier}`)}
+            {safeTranslate(
+              t,
+              `aiRecommendation.tiers.${item.qualityTier}`,
+              undefined,
+              { language: lang },
+            )}
           </Text>
         </View>
       </View>
 
       {item.lookupSource ||
+      item.referenceCitation ||
       item.novaGroup !== null ||
       item.lookupStatus === "unverified_lookup" ||
-      item.groundingStatus ? (
-        <View className="flex-row flex-wrap items-center gap-1.5">
-          {item.novaGroup !== null ? (
-            <View className="rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 dark:border-zinc-700 dark:bg-zinc-800">
-              <Text className="text-[10px] font-bold text-gray-700 dark:text-gray-300">
-                {t("aiRecommendation.ui.novaGroupLabel", { group: item.novaGroup })}
-              </Text>
-            </View>
-          ) : null}
-          {item.groundingStatus ? (
-            <View className="rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 dark:border-sky-800/60 dark:bg-sky-950/40">
-              <Text className="text-[10px] font-bold text-sky-800 dark:text-sky-200">
-                {t(`aiRecommendation.ui.groundingStatusLabels.${item.groundingStatus}`)}
-              </Text>
-            </View>
-          ) : null}
+      originLabel ||
+      groundingLabel ? (
+        <View className="gap-1">
+          <View className="flex-row flex-wrap items-center gap-1.5">
+            {item.novaGroup !== null ? (
+              <View className="rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 dark:border-zinc-700 dark:bg-zinc-800">
+                <Text className="text-[10px] font-bold text-gray-700 dark:text-gray-300">
+                  {safeTranslate(
+                    t,
+                    "aiRecommendation.ui.novaGroupLabel",
+                    { group: item.novaGroup },
+                    { language: lang },
+                  )}
+                </Text>
+              </View>
+            ) : null}
+            {originBadgeText ? (
+              <View
+                testID={`ai-food-origin-${item.id}`}
+                className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 dark:border-indigo-800/60 dark:bg-indigo-950/40"
+              >
+                <Text className="text-[10px] font-bold text-indigo-800 dark:text-indigo-200">
+                  {originBadgeText}
+                </Text>
+              </View>
+            ) : null}
+            {groundingBadgeText ? (
+              <View
+                testID={`ai-food-grounding-${item.id}`}
+                className={`rounded-md border px-2 py-0.5 ${groundingBadgeClasses}`}
+              >
+                <Text className={`text-[10px] font-bold ${groundingTextClasses}`}>
+                  {groundingBadgeText}
+                </Text>
+              </View>
+            ) : null}
+          </View>
           <Text className="text-[10px] font-medium text-gray-500 dark:text-gray-400">
-            {item.lookupSource ?? t("aiRecommendation.ui.unverifiedSourceLabel")}
+            {referenceText}
           </Text>
         </View>
       ) : null}
@@ -385,7 +497,12 @@ const FoodImpactCard = ({ item }: { item: LocalizedFoodImpact }) => {
         />
         <View className="flex-1 gap-0.5">
           <Text className={`text-[11px] font-bold ${impactStyle.text}`}>
-            {t(`aiRecommendation.impactTones.${item.impactTone}`)}
+            {safeTranslate(
+              t,
+              `aiRecommendation.impactTones.${item.impactTone}`,
+              undefined,
+              { language: lang },
+            )}
           </Text>
           <Text className="text-xs leading-4 text-gray-800 dark:text-gray-200">
             {item.personalImpact}
@@ -736,10 +853,29 @@ const AiRecommendationView = memo(function AiRecommendationView({
             {t("aiRecommendation.ui.activeScenariosTitle")}
           </Text>
           <View className="flex-row flex-wrap gap-1.5">
+            {!unifiedState.timeBindingApplied ? (
+              <View
+                testID="ai-time-unverified-badge"
+                className="flex-row items-center gap-1 rounded-lg border border-slate-300 bg-slate-100 px-2.5 py-1 dark:border-zinc-700 dark:bg-zinc-800"
+              >
+                <Ionicons name="time-outline" size={13} color="#475569" />
+                <Text className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {t("aiRecommendation.ui.timeUnverifiedBadge")}
+                </Text>
+              </View>
+            ) : null}
             {recommendation.activeScenarios.map((badge) => (
               <ScenarioPill key={badge.id} badge={badge} />
             ))}
           </View>
+          {(unifiedState.dataGapsSummary?.lookupFailureCount ?? 0) > 0 ? (
+            <Text
+              testID="ai-degraded-lookup-notice"
+              className="mt-1 text-[11px] font-medium text-amber-800 dark:text-amber-300"
+            >
+              {t("aiRecommendation.ui.degradedLookupNotice")}
+            </Text>
+          ) : null}
         </View>
       </View>
 

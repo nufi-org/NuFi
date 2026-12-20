@@ -1,6 +1,9 @@
 import type { Food, MealTime } from "@/src/screens/home/types";
 import type { NutritionSystemState } from "@/src/types/nutritionSystem";
 import type {
+  AdvisorDiagnostics,
+  DailyAdvisorContext,
+  EvaluationScope,
   FoodHistoryInsights,
   FoodQualitySummary,
   ScoreBreakdown,
@@ -35,6 +38,10 @@ export interface PersonalizedDailyTip {
 }
 
 export interface DailyTipsCoachSnapshot {
+  evaluationScope?: EvaluationScope;
+  rulesetVersion?: string;
+  dailyContext?: Partial<DailyAdvisorContext>;
+  diagnostics?: Partial<AdvisorDiagnostics>;
   scoreBreakdown?: Partial<ScoreBreakdown>;
   foodQualitySummary?: Partial<FoodQualitySummary>;
   targetsSnapshot?: Partial<TargetsSnapshot>;

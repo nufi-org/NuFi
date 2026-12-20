@@ -15,6 +15,8 @@ import {
 } from "@/src/utils/nutritionSystem";
 import { buildFocusNonce } from "@/src/utils/navigation/focusTarget";
 import useAIRecommendation from "@/src/query/hooks/useAIRecommendation";
+import { selectUnifiedAdvisorState } from "@/src/utils/aiRecommendations";
+import { safeTranslate } from "@/src/i18n/safeTranslate";
 
 interface HomeNutritionInsightsCardProps {
   startDate?: string;
@@ -33,7 +35,14 @@ const HomeNutritionInsightsCard = memo(function HomeNutritionInsightsCard({
   );
 
   const effectiveDate = startDate ?? formatLocalDateKey(new Date());
-  const { recommendation } = useAIRecommendation({ date: effectiveDate });
+  const { recommendation } = useAIRecommendation({
+    date: effectiveDate,
+    surfaceScope: "home_insights_card",
+  });
+  const unifiedAdvisorState = useMemo(
+    () => selectUnifiedAdvisorState(recommendation ?? null, "home_insights_card"),
+    [recommendation],
+  );
 
   const appSignals = useMemo(
     () => readAppUsageSignalsFromStorage(),
@@ -145,13 +154,53 @@ const HomeNutritionInsightsCard = memo(function HomeNutritionInsightsCard({
                   </Text>
                 </View>
               ) : recommendation ? (
-                <View className="rounded-md bg-emerald-100 px-1.5 py-0.5 dark:bg-emerald-950/70">
-                  <Text className="text-[10px] font-bold text-emerald-800 dark:text-emerald-200">
-                    {recommendation.evaluationScope === "partial_day"
-                      ? t("aiRecommendation.homeCard.partialDayBadge")
-                      : t("aiRecommendation.homeCard.dayPlanBadge")}
-                  </Text>
-                </View>
+                unifiedAdvisorState.downgradedToUnverified ? (
+                  <View
+                    testID="home-ai-unverified-badge"
+                    className="rounded-md bg-slate-200 px-1.5 py-0.5 dark:bg-zinc-800"
+                  >
+                    <Text className="text-[10px] font-bold text-slate-700 dark:text-slate-300">
+                      {safeTranslate(
+                        t,
+                        "aiRecommendation.ui.fallbackNeutralLabel",
+                        undefined,
+                        { language: i18n.language },
+                      )}
+                    </Text>
+                  </View>
+                ) : !unifiedAdvisorState.timeBindingApplied ? (
+                  <View
+                    testID="home-ai-time-unverified-badge"
+                    className="rounded-md bg-slate-200 px-1.5 py-0.5 dark:bg-zinc-800"
+                  >
+                    <Text className="text-[10px] font-bold text-slate-700 dark:text-slate-300">
+                      {safeTranslate(
+                        t,
+                        "aiRecommendation.ui.timeUnverifiedBadge",
+                        undefined,
+                        { language: i18n.language },
+                      )}
+                    </Text>
+                  </View>
+                ) : (
+                  <View className="rounded-md bg-emerald-100 px-1.5 py-0.5 dark:bg-emerald-950/70">
+                    <Text className="text-[10px] font-bold text-emerald-800 dark:text-emerald-200">
+                      {unifiedAdvisorState.evaluationScope === "partial_day"
+                        ? safeTranslate(
+                            t,
+                            "aiRecommendation.homeCard.partialDayBadge",
+                            undefined,
+                            { language: i18n.language },
+                          )
+                        : safeTranslate(
+                            t,
+                            "aiRecommendation.homeCard.dayPlanBadge",
+                            undefined,
+                            { language: i18n.language },
+                          )}
+                    </Text>
+                  </View>
+                )
               ) : null}
             </View>
             <Text

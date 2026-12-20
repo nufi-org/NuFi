@@ -5,12 +5,22 @@ import { formatLocalDateKey } from "@/src/utils/nutritionSystem";
 import { fetchAiRecommendation } from "@/src/utils/services";
 import {
   buildAdvisorQueryKey,
+  resolveAdvisorCacheTtlMs,
   type AIRecommendation,
+  type SurfaceConsumerScope,
 } from "@/src/utils/aiRecommendations";
 
 export type { AIRecommendation };
 
-const useAIRecommendation = ({ date }: { date?: string }) => {
+const useAIRecommendation = ({
+  date,
+  surfaceScope = "primary_advisor",
+  mealSnapshotHash,
+}: {
+  date?: string;
+  surfaceScope?: SurfaceConsumerScope;
+  mealSnapshotHash?: string | null;
+}) => {
   const { i18n } = useTranslation();
   const stateUpdatedAt = useNutritionSystemStore((s) => s.state.updatedAt);
   const usageSignalsRevision = useNutritionSystemStore(
@@ -22,6 +32,13 @@ const useAIRecommendation = ({ date }: { date?: string }) => {
       ? date.slice(0, 10)
       : formatLocalDateKey(new Date());
 
+  // Hour-granularity bucket prevents morning cache from masking evening states
+  const nowBucketDate = new Date();
+  const timeBucket =
+    effectiveDate === formatLocalDateKey(nowBucketDate)
+      ? `h${String(nowBucketDate.getHours()).padStart(2, "0")}`
+      : "past_day";
+
   const { data, isLoading, isFetching, isError, refetch } = useQuery<
     AIRecommendation,
     Error
@@ -31,9 +48,17 @@ const useAIRecommendation = ({ date }: { date?: string }) => {
       language: i18n.language,
       stateUpdatedAt,
       usageSignalsRevision,
+      surfaceScope,
+      mealSnapshotHash: mealSnapshotHash ?? undefined,
+      timeBucket,
     }),
-    queryFn: () => fetchAiRecommendation(effectiveDate),
-    staleTime: 1000 * 60 * 5,
+    queryFn: () => fetchAiRecommendation(effectiveDate, { surfaceScope }),
+    staleTime: (query) =>
+      resolveAdvisorCacheTtlMs(
+        query.state.data?.evaluationScope,
+        query.state.data?.dailyContext?.timeBindingApplied,
+        query.state.data?.dailyContext?.timeBasis,
+      ),
   });
 
   return {

@@ -10,10 +10,14 @@
  */
 
 import { TAXONOMY_VERSION } from "@/src/utils/foodTaxonomy";
+import type { Food, MealTime } from "@/src/screens/home/types";
 import type {
   AIRecommendation,
   AdvisorDiagnostics,
   AdvisorTimeBasis,
+  BudgetState,
+  CompactSignalCounts,
+  DataGapSummary,
   EvaluationScope,
   FoodReferenceLookupResult,
   GroundingStatus,
@@ -22,13 +26,62 @@ import type {
   NutritionalCaveatNote,
   PreparationOriginContract,
   RecordGroundingStatusContract,
+  SurfaceConsumerScope,
+  UnifiedAdvisorSelection,
   UsdaSourceDataType,
   VerdictMode,
 } from "./types";
 
 export { TAXONOMY_VERSION };
 export const SCHEMA_VERSION = "2.0.0";
-export const RULESET_VERSION = "2026.12.r2";
+export const RULESET_VERSION = "2026.12.r3";
+
+export const TIMING_AND_PACING_THRESHOLDS = Object.freeze({
+  rulesetVersion: RULESET_VERSION,
+  activeDayStartHour: 7,
+  activeDayEndHour: 23,
+  maxValidSpacingHours: 36,
+  clusteredGapHours: 1.75,
+  longGapHours: 8.0,
+  frontLoadedRemainingDayFraction: 0.25,
+  frontLoadedConsumedBudgetPct: 70,
+  earlyLightRemainingDayFraction: 0.5,
+  earlyLightConsumedBudgetPct: 40,
+  nearLimitRemainingRatio: 0.15,
+  lateLowBudgetConsumedPct: 80,
+  lateLowBudgetRemainingRatio: 0.25,
+  overBudgetBufferKcal: 150,
+  lateMealHeavyKcalFloor: 550,
+  lateMealHeavyPctOfTarget: 0.3,
+  lateMealHeavyFatGrams: 22,
+  eveningHeavyKcalFloor: 700,
+  eveningHeavyPctOfTarget: 0.48,
+  lateCaffeineHour: 16,
+  lateFirstMealTimeHHMM: "11:30",
+});
+
+export const ADVISOR_CACHE_TTL_MS = Object.freeze({
+  dayPlanVerified: 1000 * 60 * 2,
+  partialDayVerified: 1000 * 60 * 2,
+  fullDayLive: 1000 * 60 * 5,
+  pastDay: 1000 * 60 * 30,
+  unverified: 1000 * 60 * 1,
+});
+
+export const resolveAdvisorCacheTtlMs = (
+  evaluationScope?: EvaluationScope | null,
+  timeBindingApplied?: boolean,
+  timeBasis?: AdvisorTimeBasis | null,
+): number => {
+  if (timeBasis === "past_day") return ADVISOR_CACHE_TTL_MS.pastDay;
+  if (!timeBindingApplied || timeBasis === "time_unverified") {
+    return ADVISOR_CACHE_TTL_MS.unverified;
+  }
+  if (evaluationScope === "day_plan") return ADVISOR_CACHE_TTL_MS.dayPlanVerified;
+  if (evaluationScope === "partial_day") return ADVISOR_CACHE_TTL_MS.partialDayVerified;
+  if (evaluationScope === "full_day") return ADVISOR_CACHE_TTL_MS.fullDayLive;
+  return ADVISOR_CACHE_TTL_MS.unverified;
+};
 
 export interface AdvisorContractVersions {
   schemaVersion: string;
@@ -77,6 +130,43 @@ export const resetDeprecatedFieldCounters = (): void => {
   deprecatedFieldCounters.clear();
 };
 
+const secondaryShimDiagnostics = new Map<
+  string,
+  { count: number; reasons: Set<string> }
+>();
+
+export const recordSecondaryShimUse = (surface: string, reason: string): void => {
+  const key = surface.trim() || "unknown";
+  const existing = secondaryShimDiagnostics.get(key);
+  if (existing) {
+    existing.count += 1;
+    if (reason) existing.reasons.add(reason);
+  } else {
+    secondaryShimDiagnostics.set(key, {
+      count: 1,
+      reasons: new Set(reason ? [reason] : []),
+    });
+  }
+};
+
+export const getSecondaryShimDiagnostics = (): Record<
+  string,
+  { count: number; reasons: string[] }
+> => {
+  const out: Record<string, { count: number; reasons: string[] }> = {};
+  for (const [k, v] of secondaryShimDiagnostics.entries()) {
+    out[k] = {
+      count: v.count,
+      reasons: Array.from(v.reasons).sort(),
+    };
+  }
+  return out;
+};
+
+export const resetSecondaryShimDiagnostics = (): void => {
+  secondaryShimDiagnostics.clear();
+};
+
 export interface AdvisorCacheEnvelope<T> {
   schemaVersion: string;
   taxonomyVersion: string;
@@ -106,6 +196,10 @@ export interface AdvisorCacheKeyInput {
   language?: string;
   stateUpdatedAt?: string | null;
   usageSignalsRevision?: number | string | null;
+  evaluationScope?: EvaluationScope | null;
+  surfaceScope?: SurfaceConsumerScope | null;
+  mealSnapshotHash?: string | null;
+  timeBucket?: string | null;
   schemaVersion?: string;
   taxonomyVersion?: string;
   rulesetVersion?: string;
@@ -207,6 +301,63 @@ const canonicalizeValue = (value: unknown): unknown => {
 export const canonicalStableStringify = (value: unknown): string =>
   JSON.stringify(canonicalizeValue(value));
 
+const fnv1aHex = (input: string): string => {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+};
+
+/**
+ * Computes a deterministic, insertion-order-independent snapshot hash of logged
+ * meals, timestamps, quantities, water, and optional target signature so edits,
+ * deletes, and out-of-order reloads invalidate stale advisor cache entries.
+ */
+export const computeMealSnapshotHash = (
+  meals: Partial<Record<MealTime | string, Food[]>> | null | undefined,
+  waterMl = 0,
+  mealTimestamps?: Partial<Record<MealTime | string, string>>,
+  targetSignature?: string | null,
+): string => {
+  const tokens: string[] = [];
+  if (meals && typeof meals === "object") {
+    const slotKeys = Object.keys(meals).sort();
+    for (const slot of slotKeys) {
+      const items = meals[slot];
+      if (!Array.isArray(items) || items.length === 0) continue;
+      const slotTs = (mealTimestamps?.[slot] ?? "").trim();
+      const itemTokens = items
+        .filter((f): f is Food => Boolean(f))
+        .map((f) => {
+          const mult =
+            typeof f.multiplier === "number" && Number.isFinite(f.multiplier)
+              ? Math.round(f.multiplier * 1000) / 1000
+              : 1;
+          const kcal = Math.round((Number(f.energy) || 0) * mult);
+          const p = Math.round((Number(f.protein) || 0) * mult);
+          const c = Math.round((Number(f.carbohydrate) || 0) * mult);
+          const fat = Math.round(
+            (Number(f.total_fat ?? (f as { fat?: number }).fat) || 0) * mult,
+          );
+          const id = String(f.id ?? f.name ?? "");
+          const loggedAt = String(f.loggedAt ?? slotTs ?? "");
+          return `${id}:${kcal}:${p}:${c}:${fat}:${mult}:${loggedAt}`;
+        })
+        .sort();
+      tokens.push(`${slot}[${slotTs}]=${itemTokens.join(",")}`);
+    }
+  }
+  const safeWater = Number.isFinite(waterMl) ? Math.round(Math.max(0, waterMl)) : 0;
+  const sig = [
+    tokens.join(";"),
+    `w:${safeWater}`,
+    ...(targetSignature ? [`t:${targetSignature}`] : []),
+  ].join("|");
+  return fnv1aHex(sig);
+};
+
 export const buildAdvisorCacheKey = (input: AdvisorCacheKeyInput): string => {
   const schemaVersion = input.schemaVersion ?? SCHEMA_VERSION;
   const taxonomyVersion = input.taxonomyVersion ?? TAXONOMY_VERSION;
@@ -221,7 +372,7 @@ export const buildAdvisorCacheKey = (input: AdvisorCacheKeyInput): string => {
       ? ""
       : String(input.usageSignalsRevision);
 
-  return [
+  const parts = [
     "advisor",
     `s:${schemaVersion}`,
     `t:${taxonomyVersion}`,
@@ -230,12 +381,17 @@ export const buildAdvisorCacheKey = (input: AdvisorCacheKeyInput): string => {
     `l:${langPart}`,
     `u:${updatedPart}`,
     `v:${revPart}`,
-  ].join("|");
+  ];
+  if (input.evaluationScope) parts.push(`es:${input.evaluationScope}`);
+  if (input.surfaceScope) parts.push(`sf:${input.surfaceScope}`);
+  if (input.mealSnapshotHash) parts.push(`mh:${input.mealSnapshotHash}`);
+  if (input.timeBucket) parts.push(`tb:${input.timeBucket}`);
+  return parts.join("|");
 };
 
 export const buildAdvisorQueryKey = (
   input: AdvisorCacheKeyInput,
-): readonly [string, string, string, string, string, string, string, number | string] => {
+): readonly (string | number)[] => {
   const schemaVersion = input.schemaVersion ?? SCHEMA_VERSION;
   const taxonomyVersion = input.taxonomyVersion ?? TAXONOMY_VERSION;
   const rulesetVersion = input.rulesetVersion ?? RULESET_VERSION;
@@ -246,7 +402,7 @@ export const buildAdvisorQueryKey = (
   const updatedPart = (input.stateUpdatedAt ?? "").trim();
   const revPart = input.usageSignalsRevision ?? 0;
 
-  return [
+  const base: (string | number)[] = [
     "aiRecommendation",
     schemaVersion,
     taxonomyVersion,
@@ -255,7 +411,21 @@ export const buildAdvisorQueryKey = (
     langPart,
     updatedPart,
     revPart,
-  ] as const;
+  ];
+  const hasExtendedScope =
+    Boolean(input.evaluationScope) ||
+    Boolean(input.surfaceScope) ||
+    Boolean(input.mealSnapshotHash) ||
+    Boolean(input.timeBucket);
+  if (hasExtendedScope) {
+    base.push(
+      `es:${input.evaluationScope ?? "any"}`,
+      `sf:${input.surfaceScope ?? "primary_advisor"}`,
+      `mh:${input.mealSnapshotHash ?? ""}`,
+      `tb:${input.timeBucket ?? ""}`,
+    );
+  }
+  return base;
 };
 
 export const buildLookupCacheKey = (input: LookupCacheKeyInput): string => {
@@ -808,12 +978,55 @@ export const parsePersistedAdvisorPayload = (
           : "opening_plan";
 
   const rawDiag = isPlainObject(body.diagnostics) ? body.diagnostics : {};
+  const fallbackDataGaps: DataGapSummary = isPlainObject(rawDiag.dataGapsSummary)
+    ? (rawDiag.dataGapsSummary as unknown as DataGapSummary)
+    : {
+        lookupFailureCount:
+          typeof rawDiag.lookupFailureCount === "number"
+            ? rawDiag.lookupFailureCount
+            : 0,
+        unverifiedItemsCount:
+          typeof rawDiag.unverifiedItemsCount === "number"
+            ? rawDiag.unverifiedItemsCount
+            : 0,
+        lowConfidenceCount: 0,
+        missingTimestampCount: timeBindingApplied ? 0 : 1,
+        missingIngredientCount: 0,
+        loqGapCount: 0,
+        timezoneShiftDetected: rawDiag.timezoneShiftDetected === true,
+        targetsConfigured: rawDailyCtx.targetsConfigured === true,
+        hasAnyGap: !timeBindingApplied,
+      };
+  const fallbackSignals: CompactSignalCounts = isPlainObject(rawDiag.signalCounts)
+    ? (rawDiag.signalCounts as unknown as CompactSignalCounts)
+    : {
+        critical: 0,
+        caution: 0,
+        info: 0,
+        dataGaps: fallbackDataGaps.hasAnyGap ? 1 : 0,
+        unverified: fallbackDataGaps.unverifiedItemsCount,
+      };
   const diagnostics: AdvisorDiagnostics = {
     ...(rawDiag as unknown as AdvisorDiagnostics),
     evaluationScope,
     verdictMode,
     timeBindingApplied,
     timeBasis,
+    timezoneShiftDetected: rawDiag.timezoneShiftDetected === true,
+    detectedTimezoneOffsets: Array.isArray(rawDiag.detectedTimezoneOffsets)
+      ? rawDiag.detectedTimezoneOffsets.filter((x): x is string => typeof x === "string")
+      : [],
+    appliedPrecedenceOrder: Array.isArray(rawDiag.appliedPrecedenceOrder)
+      ? rawDiag.appliedPrecedenceOrder.filter((x): x is string => typeof x === "string")
+      : [],
+    suppressedCaveats: Array.isArray(rawDiag.suppressedCaveats)
+      ? (rawDiag.suppressedCaveats as AdvisorDiagnostics["suppressedCaveats"])
+      : [],
+    dataGapsSummary: fallbackDataGaps,
+    sourceBasisCaveats: Array.isArray(rawDiag.sourceBasisCaveats)
+      ? (rawDiag.sourceBasisCaveats as AdvisorDiagnostics["sourceBasisCaveats"])
+      : [],
+    signalCounts: fallbackSignals,
     schemaVersion: expectedVersions.schemaVersion,
     taxonomyVersion: expectedVersions.taxonomyVersion,
     rulesetVersion: expectedVersions.rulesetVersion,
@@ -831,6 +1044,28 @@ export const parsePersistedAdvisorPayload = (
       verdictMode,
       timeBindingApplied,
       timeBasis,
+      timezoneShiftDetected: rawDailyCtx.timezoneShiftDetected === true,
+      detectedTimezoneOffsets: Array.isArray(rawDailyCtx.detectedTimezoneOffsets)
+        ? rawDailyCtx.detectedTimezoneOffsets.filter((x): x is string => typeof x === "string")
+        : [],
+      appliedPrecedenceOrder: Array.isArray(rawDailyCtx.appliedPrecedenceOrder)
+        ? rawDailyCtx.appliedPrecedenceOrder.filter((x): x is string => typeof x === "string")
+        : diagnostics.appliedPrecedenceOrder,
+      suppressedCaveats: Array.isArray(rawDailyCtx.suppressedCaveats)
+        ? (rawDailyCtx.suppressedCaveats as AdvisorDiagnostics["suppressedCaveats"])
+        : diagnostics.suppressedCaveats,
+      dataGapsSummary: isPlainObject(rawDailyCtx.dataGapsSummary)
+        ? (rawDailyCtx.dataGapsSummary as unknown as DataGapSummary)
+        : diagnostics.dataGapsSummary,
+      sourceBasisCaveats: Array.isArray(rawDailyCtx.sourceBasisCaveats)
+        ? (rawDailyCtx.sourceBasisCaveats as AdvisorDiagnostics["sourceBasisCaveats"])
+        : diagnostics.sourceBasisCaveats,
+      signalCounts: isPlainObject(rawDailyCtx.signalCounts)
+        ? (rawDailyCtx.signalCounts as unknown as CompactSignalCounts)
+        : diagnostics.signalCounts,
+      unmappedInputs: Array.isArray(rawDailyCtx.unmappedInputs)
+        ? rawDailyCtx.unmappedInputs.filter((x): x is string => typeof x === "string")
+        : [],
     },
     diagnostics,
     foodImpacts: normalizedImpacts,
@@ -842,6 +1077,118 @@ export const parsePersistedAdvisorPayload = (
     migratedFromLegacy,
     warnings,
     deprecatedFieldsRead,
+  };
+};
+
+/**
+ * Shared read selector for secondary surfaces (Home insights card, compact
+ * widget, Daily Tips, etc.). Validates that the payload carries unified
+ * `evaluationScope` and `groundingStatus`; otherwise downgrades conservatively
+ * to neutral/unverified and records a shim diagnostic instead of fabricating
+ * legacy verdict badges.
+ */
+export const selectUnifiedAdvisorState = (
+  recommendation: Partial<AIRecommendation> | null | undefined,
+  consumerScope: SurfaceConsumerScope = "secondary_unknown",
+): UnifiedAdvisorSelection => {
+  const emptySignals: CompactSignalCounts = {
+    critical: 0,
+    caution: 0,
+    info: 0,
+    dataGaps: 1,
+    unverified: 1,
+  };
+
+  if (!recommendation) {
+    recordSecondaryShimUse(consumerScope, "missing_recommendation_payload");
+    return {
+      isUnifiedContractValid: false,
+      downgradedToUnverified: true,
+      downgradeReason: "missing_recommendation_payload",
+      consumerScope,
+      evaluationScope: null,
+      groundingStatus: null,
+      timeBindingApplied: false,
+      timeBasis: "time_unverified",
+      budgetState: "unconfigured",
+      targetsConfigured: false,
+      signalCounts: emptySignals,
+      dataGapsSummary: null,
+      sourceBasisCaveats: [],
+      suppressedCaveats: [],
+      appliedPrecedenceOrder: [],
+      stateFlags: null,
+      rulesetVersion: null,
+    };
+  }
+
+  const rawScope =
+    recommendation.evaluationScope ?? recommendation.dailyContext?.evaluationScope;
+  const hasValidScope =
+    typeof rawScope === "string" &&
+    VALID_EVALUATION_SCOPES.has(rawScope as EvaluationScope);
+
+  const rawGrounding =
+    recommendation.diagnostics?.groundingStatus ??
+    recommendation.foodQualitySummary?.groundingStatus;
+  const hasValidGrounding =
+    typeof rawGrounding === "string" &&
+    VALID_COARSE_GROUNDING.has(rawGrounding as GroundingStatus);
+
+  if (!hasValidScope || !hasValidGrounding) {
+    const reason =
+      !hasValidScope && !hasValidGrounding
+        ? "missing_evaluationScope_and_groundingStatus"
+        : !hasValidScope
+          ? "missing_evaluationScope"
+          : "missing_groundingStatus";
+    recordSecondaryShimUse(consumerScope, reason);
+    return {
+      isUnifiedContractValid: false,
+      downgradedToUnverified: true,
+      downgradeReason: reason,
+      consumerScope,
+      evaluationScope: null,
+      groundingStatus: "unverified",
+      timeBindingApplied: false,
+      timeBasis: "time_unverified",
+      budgetState: "unconfigured",
+      targetsConfigured: recommendation.dailyContext?.targetsConfigured === true,
+      signalCounts: recommendation.dailyContext?.signalCounts ?? emptySignals,
+      dataGapsSummary: recommendation.dailyContext?.dataGapsSummary ?? null,
+      sourceBasisCaveats: recommendation.dailyContext?.sourceBasisCaveats ?? [],
+      suppressedCaveats: recommendation.dailyContext?.suppressedCaveats ?? [],
+      appliedPrecedenceOrder:
+        recommendation.dailyContext?.appliedPrecedenceOrder ?? [],
+      stateFlags: recommendation.dailyContext?.stateFlags ?? null,
+      rulesetVersion: recommendation.rulesetVersion ?? null,
+    };
+  }
+
+  const ctx = recommendation.dailyContext;
+  const diag = recommendation.diagnostics;
+  const budgetState: BudgetState =
+    ctx?.budgetState ?? diag?.budgetState ?? "unconfigured";
+
+  return {
+    isUnifiedContractValid: true,
+    downgradedToUnverified: false,
+    downgradeReason: null,
+    consumerScope,
+    evaluationScope: rawScope as EvaluationScope,
+    groundingStatus: rawGrounding as GroundingStatus,
+    timeBindingApplied: ctx?.timeBindingApplied === true,
+    timeBasis: ctx?.timeBasis ?? diag?.timeBasis ?? "time_unverified",
+    budgetState,
+    targetsConfigured: ctx?.targetsConfigured === true,
+    signalCounts: ctx?.signalCounts ?? diag?.signalCounts ?? emptySignals,
+    dataGapsSummary: ctx?.dataGapsSummary ?? diag?.dataGapsSummary ?? null,
+    sourceBasisCaveats: ctx?.sourceBasisCaveats ?? diag?.sourceBasisCaveats ?? [],
+    suppressedCaveats: ctx?.suppressedCaveats ?? diag?.suppressedCaveats ?? [],
+    appliedPrecedenceOrder:
+      ctx?.appliedPrecedenceOrder ?? diag?.appliedPrecedenceOrder ?? [],
+    stateFlags: ctx?.stateFlags ?? null,
+    rulesetVersion: recommendation.rulesetVersion ?? diag?.rulesetVersion ?? null,
   };
 };
 

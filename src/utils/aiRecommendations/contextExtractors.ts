@@ -10,6 +10,7 @@ import {
   resolveEffectiveExertionTier,
 } from "@/src/utils/nutritionSystem/energyExpenditure";
 import { formatLocalDateKey } from "@/src/utils/nutritionSystem/activeTargets";
+import { TIMING_AND_PACING_THRESHOLDS } from "./contracts";
 import type {
   AdvisorTimeBasis,
   AdvisorTimeOfDay,
@@ -23,6 +24,39 @@ import type {
   ResolvedSportContext,
   TimeOfDayPhase,
 } from "./types";
+
+/**
+ * Extracts normalized ISO-8601 UTC offset (e.g. "+00:00", "+02:00", "-05:00")
+ * when explicitly present on a timestamp string; returns null for naive local strings.
+ */
+export const extractIsoTimezoneOffset = (
+  isoString: string | null | undefined,
+): string | null => {
+  if (typeof isoString !== "string") return null;
+  const trimmed = isoString.trim();
+  if (!trimmed) return null;
+  if (/[zZ]$/.test(trimmed)) return "+00:00";
+  const match = trimmed.match(/([+-])(\d{2}):?(\d{2})$/);
+  if (!match) return null;
+  const [, sign, hh, mm] = match;
+  if (hh === "00" && mm === "00") return "+00:00";
+  return `${sign}${hh}:${mm}`;
+};
+
+export const detectTimezoneShifts = (
+  timestamps: (string | null | undefined)[],
+): { timezoneShiftDetected: boolean; detectedTimezoneOffsets: string[] } => {
+  const offsets = new Set<string>();
+  for (const ts of timestamps) {
+    const off = extractIsoTimezoneOffset(ts);
+    if (off) offsets.add(off);
+  }
+  const detectedTimezoneOffsets = Array.from(offsets).sort();
+  return {
+    timezoneShiftDetected: detectedTimezoneOffsets.length > 1,
+    detectedTimezoneOffsets,
+  };
+};
 
 const isValidDateInstance = (d: Date | null | undefined): d is Date =>
   d instanceof Date && !Number.isNaN(d.getTime());
@@ -191,20 +225,22 @@ export const resolveTimeOfDayPhase = (
 
 export const resolveAdvisorTimeOfDay = (
   now: Date = new Date(),
+  timezone?: string | null,
 ): AdvisorTimeOfDay => {
   if (!isValidDateInstance(now)) return "unverified";
-  const hour = now.getHours();
+  const { hour } = getClockPartsInTimezone(now, timezone);
   if (hour >= 5 && hour < 11) return "morning";
   if (hour >= 11 && hour < 17) return "afternoon";
   if (hour >= 17 && hour < 22) return "evening";
   return "late_night";
 };
 
-export const formatLocalTimeHHMM = (now: Date = new Date()): string => {
+export const formatLocalTimeHHMM = (
+  now: Date = new Date(),
+  timezone?: string | null,
+): string => {
   if (!isValidDateInstance(now)) return "00:00";
-  const hh = String(now.getHours()).padStart(2, "0");
-  const mm = String(now.getMinutes()).padStart(2, "0");
-  return `${hh}:${mm}`;
+  return getClockPartsInTimezone(now, timezone).hhmm;
 };
 
 export const deriveMealTimingSignals = (params: {
@@ -246,7 +282,7 @@ export const deriveMealTimingSignals = (params: {
   const latestMs = timestampsMs[timestampsMs.length - 1];
   const diffHours = (now.getTime() - latestMs) / (1000 * 60 * 60);
   const hoursSinceLastMeal =
-    diffHours >= -0.05 && diffHours <= 36
+    diffHours >= -0.05 && diffHours <= TIMING_AND_PACING_THRESHOLDS.maxValidSpacingHours
       ? Math.max(0, Math.round(diffHours * 10) / 10)
       : null;
 
@@ -262,18 +298,25 @@ export const deriveBudgetState = (
   caloriesConsumed: number,
   goal: "cut" | "bulk" | "maintain",
   targetsConfigured = true,
-): { remainingBudgetRatio: number; budgetState: BudgetState } => {
-  if (!targetsConfigured || !Number.isFinite(caloriesTarget) || caloriesTarget <= 0) {
-    return { remainingBudgetRatio: 0, budgetState: "unconfigured" };
+): { remainingBudgetRatio: number | null; budgetState: BudgetState } => {
+  if (
+    !targetsConfigured ||
+    !Number.isFinite(caloriesTarget) ||
+    caloriesTarget <= 0 ||
+    !Number.isFinite(caloriesConsumed)
+  ) {
+    return { remainingBudgetRatio: null, budgetState: "unconfigured" };
   }
   const safeTarget = Math.max(1, caloriesTarget);
   const ratio =
     Math.round(((caloriesTarget - caloriesConsumed) / safeTarget) * 100) / 100;
   const over = caloriesConsumed - caloriesTarget;
-  const isOver = over >= 150 || (goal !== "bulk" && over > 0);
+  const isOver =
+    over >= TIMING_AND_PACING_THRESHOLDS.overBudgetBufferKcal ||
+    (goal !== "bulk" && over > 0);
   const budgetState: BudgetState = isOver
     ? "over_budget"
-    : ratio <= 0.15
+    : ratio <= TIMING_AND_PACING_THRESHOLDS.nearLimitRemainingRatio
       ? "near_limit"
       : "within_budget";
   return { remainingBudgetRatio: ratio, budgetState };
@@ -312,8 +355,8 @@ export const resolveEvaluationScope = (params: {
   return "partial_day";
 };
 
-const ACTIVE_DAY_START_HOUR = 7;
-const ACTIVE_DAY_END_HOUR = 23;
+const ACTIVE_DAY_START_HOUR = TIMING_AND_PACING_THRESHOLDS.activeDayStartHour;
+const ACTIVE_DAY_END_HOUR = TIMING_AND_PACING_THRESHOLDS.activeDayEndHour;
 const ACTIVE_DAY_SPAN_HOURS = ACTIVE_DAY_END_HOUR - ACTIVE_DAY_START_HOUR;
 
 const CANONICAL_SLOT_ORDER: Record<string, number> = {
@@ -354,6 +397,9 @@ export const computeRemainingDayFraction = (params: {
 
 export interface RawTimelineSlotInput {
   mealTime: MealTime;
+  mealId?: string | null;
+  loggedAt?: string | null;
+  rawTimestamps?: (string | null | undefined)[];
   calories: number;
   protein: number;
   carbs: number;
@@ -371,7 +417,7 @@ export const buildMealTimeline = (params: {
   caloriesTarget: number;
   targetsConfigured: boolean;
   budgetState: BudgetState;
-  remainingBudgetRatio: number;
+  remainingBudgetRatio: number | null;
   lateNightCaveatActive: boolean;
 }): MealTimelineSummary => {
   const {
@@ -419,26 +465,49 @@ export const buildMealTimeline = (params: {
       remainingDayFraction,
       consumedBudgetPct: targetsConfigured && caloriesTarget > 0 ? 0 : null,
       hasVerifiedMealTimestamps: false,
+      timezoneShiftDetected: false,
+      detectedTimezoneOffsets: [],
       dayFitAdjusted: false,
       dayFitDelta: 0,
       sequenceFactRef,
     };
   }
 
+  const allRawTimestamps: (string | null | undefined)[] = [];
+  for (const s of slots) {
+    if (s.timestampIso) allRawTimestamps.push(s.timestampIso);
+    if (s.loggedAt) allRawTimestamps.push(s.loggedAt);
+    if (Array.isArray(s.rawTimestamps)) {
+      allRawTimestamps.push(...s.rawTimestamps);
+    }
+  }
+  const { timezoneShiftDetected, detectedTimezoneOffsets } =
+    detectTimezoneShifts(allRawTimestamps);
+
   const allSlotsHaveTimestamps = slots.every(
     (s) => s.timestampMs !== null && Number.isFinite(s.timestampMs),
   );
   const hasVerifiedMealTimestamps = timeBindingApplied && allSlotsHaveTimestamps;
 
+  // Deterministic sort: normalized UTC epoch ms -> ISO string -> mealId -> canonical slot order -> calories
   const sorted = [...slots].sort((a, b) => {
     const aHas = a.timestampMs !== null && Number.isFinite(a.timestampMs);
     const bHas = b.timestampMs !== null && Number.isFinite(b.timestampMs);
-    if (aHas && bHas) return (a.timestampMs as number) - (b.timestampMs as number);
+    if (aHas && bHas && a.timestampMs !== b.timestampMs) {
+      return (a.timestampMs as number) - (b.timestampMs as number);
+    }
     if (aHas !== bHas) return aHas ? -1 : 1;
-    return (
+    const aIso = a.timestampIso ?? a.loggedAt ?? "";
+    const bIso = b.timestampIso ?? b.loggedAt ?? "";
+    if (aIso && bIso && aIso !== bIso) return aIso.localeCompare(bIso);
+    const aId = a.mealId ?? "";
+    const bId = b.mealId ?? "";
+    if (aId && bId && aId !== bId) return aId.localeCompare(bId);
+    const slotDiff =
       (CANONICAL_SLOT_ORDER[a.mealTime] ?? 99) -
-      (CANONICAL_SLOT_ORDER[b.mealTime] ?? 99)
-    );
+      (CANONICAL_SLOT_ORDER[b.mealTime] ?? 99);
+    if (slotDiff !== 0) return slotDiff;
+    return Math.round(a.calories) - Math.round(b.calories);
   });
 
   const entries: MealTimelineEntry[] = [];
@@ -464,8 +533,9 @@ export const buildMealTimeline = (params: {
 
     let gapFromPreviousHours: number | null = null;
     if (tsVerified && prevMs !== null) {
+      // Epoch-ms delta stays accurate across DST spring-forward/fall-back & midnight wraps
       const rawGap = ((slot.timestampMs as number) - prevMs) / (1000 * 60 * 60);
-      if (rawGap >= 0 && rawGap <= 36) {
+      if (rawGap >= 0 && rawGap <= TIMING_AND_PACING_THRESHOLDS.maxValidSpacingHours) {
         gapFromPreviousHours = Math.round(rawGap * 10) / 10;
         mealSpacingHours.push(gapFromPreviousHours);
       }
@@ -480,6 +550,8 @@ export const buildMealTimeline = (params: {
     entries.push({
       mealSequenceIndex: idx + 1,
       mealTime: slot.mealTime,
+      mealId: slot.mealId ?? null,
+      loggedAt: slot.loggedAt ?? slot.timestampIso ?? null,
       timestampIso: slot.timestampIso,
       timestampLocal,
       timestampVerified: tsVerified,
@@ -512,9 +584,15 @@ export const buildMealTimeline = (params: {
     spacingPattern = hasVerifiedMealTimestamps ? "single_meal" : "unverified";
   } else if (!hasVerifiedMealTimestamps && mealSpacingHours.length === 0) {
     spacingPattern = "unverified";
-  } else if (minGapHours !== null && minGapHours <= 1.75) {
+  } else if (
+    minGapHours !== null &&
+    minGapHours <= TIMING_AND_PACING_THRESHOLDS.clusteredGapHours
+  ) {
     spacingPattern = "clustered";
-  } else if (maxGapHours !== null && maxGapHours >= 8.0) {
+  } else if (
+    maxGapHours !== null &&
+    maxGapHours >= TIMING_AND_PACING_THRESHOLDS.longGapHours
+  ) {
     spacingPattern = "long_gap";
   } else {
     spacingPattern = "balanced";
@@ -529,8 +607,11 @@ export const buildMealTimeline = (params: {
     timeOfDayPhase === "evening" || timeOfDayPhase === "night";
   const lastEntry = entries[entries.length - 1];
   const lastMealHeavy =
-    lastEntry.calories >= Math.max(550, (caloriesTarget || 2000) * 0.3) ||
-    lastEntry.fat >= 22;
+    lastEntry.calories >=
+      Math.max(
+        TIMING_AND_PACING_THRESHOLDS.lateMealHeavyKcalFloor,
+        (caloriesTarget || 2000) * TIMING_AND_PACING_THRESHOLDS.lateMealHeavyPctOfTarget,
+      ) || lastEntry.fat >= TIMING_AND_PACING_THRESHOLDS.lateMealHeavyFatGrams;
 
   let pacingStatus: MealPacingStatus = "on_pace";
   if (budgetState === "over_budget") {
@@ -538,17 +619,27 @@ export const buildMealTimeline = (params: {
   } else if (!timeBindingApplied || remainingDayFraction === null) {
     pacingStatus = "unverified";
   } else if (targetsConfigured && consumedBudgetPct !== null) {
+    const lowRatio =
+      remainingBudgetRatio !== null &&
+      remainingBudgetRatio <= TIMING_AND_PACING_THRESHOLDS.lateLowBudgetRemainingRatio;
     if (
-      (isEveningOrLate && consumedBudgetPct >= 80) ||
-      (lateNightCaveatActive && remainingBudgetRatio <= 0.25) ||
-      (isEveningOrLate && lastMealHeavy && remainingBudgetRatio <= 0.25)
+      (isEveningOrLate &&
+        consumedBudgetPct >= TIMING_AND_PACING_THRESHOLDS.lateLowBudgetConsumedPct) ||
+      (lateNightCaveatActive && lowRatio) ||
+      (isEveningOrLate && lastMealHeavy && lowRatio)
     ) {
       pacingStatus = "late_low_budget";
-    } else if (remainingDayFraction >= 0.25 && consumedBudgetPct >= 70) {
+    } else if (
+      remainingDayFraction >=
+        TIMING_AND_PACING_THRESHOLDS.frontLoadedRemainingDayFraction &&
+      consumedBudgetPct >= TIMING_AND_PACING_THRESHOLDS.frontLoadedConsumedBudgetPct
+    ) {
       pacingStatus = "front_loaded";
     } else if (
-      (entries.length === 1 || remainingDayFraction >= 0.5) &&
-      consumedBudgetPct <= 40
+      (entries.length === 1 ||
+        remainingDayFraction >=
+          TIMING_AND_PACING_THRESHOLDS.earlyLightRemainingDayFraction) &&
+      consumedBudgetPct <= TIMING_AND_PACING_THRESHOLDS.earlyLightConsumedBudgetPct
     ) {
       pacingStatus = "early_light";
     } else {
@@ -556,7 +647,9 @@ export const buildMealTimeline = (params: {
     }
   } else {
     pacingStatus =
-      entries.length === 1 && remainingDayFraction >= 0.5
+      entries.length === 1 &&
+      remainingDayFraction >=
+        TIMING_AND_PACING_THRESHOLDS.earlyLightRemainingDayFraction
         ? "early_light"
         : "on_pace";
   }
@@ -594,8 +687,9 @@ export const buildMealTimeline = (params: {
       targetsConfigured &&
       consumedBudgetPct !== null &&
       remainingDayFraction !== null &&
-      remainingDayFraction >= 0.25 &&
-      consumedBudgetPct >= 70
+      remainingDayFraction >=
+        TIMING_AND_PACING_THRESHOLDS.frontLoadedRemainingDayFraction &&
+      consumedBudgetPct >= TIMING_AND_PACING_THRESHOLDS.frontLoadedConsumedBudgetPct
     ) {
       sequenceFactRef = {
         key: "aiRecommendation.sequence.multiMealFrontLoaded",
@@ -655,6 +749,8 @@ export const buildMealTimeline = (params: {
     remainingDayFraction,
     consumedBudgetPct,
     hasVerifiedMealTimestamps,
+    timezoneShiftDetected,
+    detectedTimezoneOffsets,
     dayFitAdjusted: false,
     dayFitDelta: 0,
     sequenceFactRef,
@@ -960,6 +1056,7 @@ export const detectLateCaffeineFromInputs = (
   now: Date | null | undefined,
   targetDateIso: string,
   timeBindingApplied = true,
+  timezone?: string | null,
 ): boolean => {
   const tags = dayEntry?.executionLog?.stateTags ?? [];
   if (tags.includes("late_caffeine")) return true;
@@ -976,7 +1073,11 @@ export const detectLateCaffeineFromInputs = (
       return true;
     }
     const hourMatch = rawTiming.match(/\b(\d{1,2})(?::\d{2})?\b/);
-    if (hourMatch && !/\bam\b/i.test(rawTiming) && !/\b(?:12|1|2)\s*(?::\d{2})?\s*pm\b/i.test(rawTiming)) {
+    if (
+      hourMatch &&
+      !/\bam\b/i.test(rawTiming) &&
+      !/\b(?:12|1|2)\s*(?::\d{2})?\s*pm\b/i.test(rawTiming)
+    ) {
       const hr = Number(hourMatch[1]);
       if (Number.isFinite(hr) && hr >= 15 && hr <= 23) return true;
     }
@@ -989,8 +1090,9 @@ export const detectLateCaffeineFromInputs = (
   if (dinnerCaffeinated) return true;
 
   if (timeBindingApplied && isValidDateInstance(now)) {
-    const isToday = targetDateIso.slice(0, 10) === formatLocalDateKey(now);
-    if (isToday && now.getHours() >= 16) {
+    const clock = getClockPartsInTimezone(now, timezone);
+    const isToday = targetDateIso.slice(0, 10) === clock.dateIso;
+    if (isToday && clock.hour >= TIMING_AND_PACING_THRESHOLDS.lateCaffeineHour) {
       const anyRecentCaffeine = Object.values(meals)
         .flat()
         .some((item) => (Number(item.caffeine) || 0) * (item.multiplier || 1) >= 40);

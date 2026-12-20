@@ -665,6 +665,7 @@ describe("Lookup-First Food Reference & Time-Aware Advisor Guardrails", () => {
     const cachedRes = resolveWithExternalLookupCache(countingProvider, {
       name: `${food.name_en} ${food.name_ar}`,
       categoryId: 5,
+      dataType: "foundation",
     });
     expect(calls).toHaveLength(1);
     expect(cachedRes?.fromCache).toBe(true);
