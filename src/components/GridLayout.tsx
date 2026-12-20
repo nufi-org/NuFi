@@ -16,6 +16,7 @@ import {
   type GridSpan,
   getLayoutItemGridSpan,
   gridItemsOverlap,
+  resolveMeasuredGridPositions,
   resolveGridDropWithPush,
   snapToGridPosition,
   type GridCell,
@@ -108,11 +109,18 @@ const GridLayout = ({
     return map;
   }, [cellWidth, grid, measuredElements, rowHeight, visibleItems]);
 
+  const editPositionsById = useMemo(
+    () => resolveMeasuredGridPositions(visibleItems, effectiveSpansById, grid),
+    [effectiveSpansById, grid, visibleItems],
+  );
+
   const rowCount = visibleItems.reduce(
     (max, item) =>
       Math.max(
         max,
-        (item.row ?? 0) +
+        (editMode
+          ? (editPositionsById[item.instanceId]?.row ?? item.row ?? 0)
+          : (item.row ?? 0)) +
           (editMode
             ? (effectiveSpansById[item.instanceId]?.rowSpan ??
               item.rowSpan ??
@@ -148,8 +156,16 @@ const GridLayout = ({
         .filter((entry) => entry.instanceId !== item.instanceId)
         .map((entry) => ({
           instanceId: entry.instanceId,
-          row: Math.max(0, entry.row ?? 0),
-          col: Math.max(0, entry.col ?? 0),
+          row: Math.max(
+            0,
+            (editMode ? editPositionsById[entry.instanceId]?.row : entry.row) ??
+              0,
+          ),
+          col: Math.max(
+            0,
+            (editMode ? editPositionsById[entry.instanceId]?.col : entry.col) ??
+              0,
+          ),
           ...(effectiveSpansById[entry.instanceId] ??
             getClampedItemSpan(entry, grid)),
         }));
@@ -172,7 +188,7 @@ const GridLayout = ({
         pushedItems,
       };
     },
-    [effectiveSpansById, grid, visibleItems],
+    [editMode, editPositionsById, effectiveSpansById, grid, visibleItems],
   );
 
   const resolveTarget = useCallback(
@@ -443,11 +459,18 @@ const GridLayout = ({
         const previewedPosition = dragPreview?.pushedItems.find(
           (pushed) => pushed.instanceId === item.instanceId,
         );
+        const editPosition = editPositionsById[item.instanceId];
         const col = Math.min(
           grid.columns - colSpan,
-          Math.max(0, previewedPosition?.col ?? item.col ?? 0),
+          Math.max(
+            0,
+            previewedPosition?.col ?? editPosition?.col ?? item.col ?? 0,
+          ),
         );
-        const row = Math.max(0, previewedPosition?.row ?? item.row ?? 0);
+        const row = Math.max(
+          0,
+          previewedPosition?.row ?? editPosition?.row ?? item.row ?? 0,
+        );
 
         if (editMode) {
           const editStyle = {
@@ -460,7 +483,7 @@ const GridLayout = ({
           return (
             <CustomizableGridItem
               key={item.instanceId}
-              item={item}
+              item={{ ...item, row, col }}
               grid={grid}
               editMode
               selected={selectedItemId === item.instanceId}

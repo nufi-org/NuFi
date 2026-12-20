@@ -240,7 +240,7 @@ const HomeNutritionInsightsCard = memo(function HomeNutritionInsightsCard({
               focusSection: "status_summary",
               focusTs: buildFocusNonce(),
             },
-          })
+          } as unknown as Parameters<typeof router.push>[0])
         }
         className="flex-row items-center justify-between gap-2.5 rounded-2xl border border-teal-200 bg-teal-50/90 px-3.5 py-2.5 active:opacity-85 dark:border-teal-900/50 dark:bg-teal-950/35"
       >

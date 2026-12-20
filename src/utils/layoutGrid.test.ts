@@ -14,6 +14,7 @@ import {
   isGridPositionValid,
   gridItemsOverlap,
   resolveGridDropWithPush,
+  resolveMeasuredGridPositions,
   resolveNearestGridSlot,
   sanitizeLayout,
   snapToGridPosition,
@@ -86,6 +87,62 @@ describe("layout grid", () => {
         minHeight: 10_000,
       }).rowSpan,
     ).toBe(32);
+  });
+
+  it("pushes later edit-mode items down when measured content grows beyond its saved span", () => {
+    const items = [
+      {
+        instanceId: "overview",
+        widgetId: "overview",
+        capabilityPrefix: "overview",
+        source: "addon" as const,
+        size: "full" as const,
+        visible: true,
+        order: 0,
+        row: 0,
+        col: 0,
+        colSpan: 18,
+        rowSpan: 4,
+      },
+      {
+        instanceId: "meals",
+        widgetId: "meals",
+        capabilityPrefix: "meals",
+        source: "addon" as const,
+        size: "full" as const,
+        visible: true,
+        order: 1,
+        row: 4,
+        col: 0,
+        colSpan: 18,
+        rowSpan: 3,
+      },
+      {
+        instanceId: "water",
+        widgetId: "water",
+        capabilityPrefix: "water",
+        source: "addon" as const,
+        size: "full" as const,
+        visible: true,
+        order: 2,
+        row: 4,
+        col: 0,
+        colSpan: 18,
+        rowSpan: 2,
+      },
+    ];
+
+    expect(
+      resolveMeasuredGridPositions(
+        items,
+        { overview: { colSpan: 18, rowSpan: 10 } },
+        GRID_RESOLUTIONS.standard,
+      ),
+    ).toEqual({
+      overview: { row: 0, col: 0 },
+      meals: { row: 10, col: 0 },
+      water: { row: 13, col: 0 },
+    });
   });
 
   it("scales size presets and sizing metadata for the 64x36 grid", () => {

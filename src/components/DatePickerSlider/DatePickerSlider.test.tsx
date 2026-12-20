@@ -4,6 +4,8 @@ import TestRenderer, { act } from "react-test-renderer";
 import { addDays, startOfDay, subDays } from "date-fns";
 import DatePickerSlider from "./index";
 
+const mountedRenderers: TestRenderer.ReactTestRenderer[] = [];
+
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({
     i18n: { language: "en" },
@@ -17,6 +19,14 @@ beforeAll(() => {
       callback(0);
       return 1;
     });
+});
+
+afterEach(() => {
+  for (const renderer of mountedRenderers.splice(0)) {
+    act(() => {
+      renderer.unmount();
+    });
+  }
 });
 
 const getDates = (daysAgo: number) => {
@@ -39,6 +49,7 @@ describe("DatePickerSlider", () => {
         <DatePickerSlider daysAgo={14} onDateChange={onDateChange} />,
       );
     });
+    mountedRenderers.push(renderer);
 
     const container = renderer.root
       .findAllByType(View)
@@ -74,6 +85,7 @@ describe("DatePickerSlider", () => {
         <DatePickerSlider daysAgo={daysAgo} onDateChange={onDateChange} />,
       );
     });
+    mountedRenderers.push(renderer);
 
     const pastDateIndex = 20;
     const pastDate = getDates(daysAgo).dates[pastDateIndex];
@@ -108,6 +120,7 @@ describe("DatePickerSlider", () => {
         <DatePickerSlider daysAgo={30} onDateChange={onDateChange} />,
       );
     });
+    mountedRenderers.push(renderer);
 
     const container = renderer.root
       .findAllByType(View)
@@ -137,6 +150,7 @@ describe("DatePickerSlider", () => {
     act(() => {
       renderer = TestRenderer.create(<DatePickerSlider daysAgo={30} />);
     });
+    mountedRenderers.push(renderer);
 
     const flatList = renderer.root.findByType(FlatList);
     act(() => {

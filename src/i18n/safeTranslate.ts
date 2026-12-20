@@ -97,7 +97,7 @@ const pickNeutralFallback = (
  *   never emits synthetic "verified", "approved", or "evaluated" labels).
  */
 export const safeTranslate = (
-  t: SafeTranslateFn,
+  t: unknown,
   key: string,
   params?: Record<string, string | number>,
   options?: { fallback?: string; language?: string },
@@ -110,7 +110,8 @@ export const safeTranslate = (
 
   let raw: unknown;
   try {
-    raw = params ? t(cleanKey, params) : t(cleanKey);
+    const translate = t as (key: string, options?: Record<string, unknown>) => unknown;
+    raw = params ? translate(cleanKey, params) : translate(cleanKey);
   } catch {
     recordMissingKey(cleanKey, "invalid_value");
     return pickNeutralFallback(options?.fallback, options?.language);

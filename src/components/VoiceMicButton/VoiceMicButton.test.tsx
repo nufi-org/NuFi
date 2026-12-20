@@ -357,6 +357,6 @@ describe("VoiceMicButton state machine", () => {
     act(() => {
       errorModal.props.onManualSearch();
     });
-    expect(mockRouterPush).toHaveBeenCalledWith("/foods");
+    expect(mockRouterPush).toHaveBeenCalledWith("/(auth)/(tabs)/(foods)");
   });
 });

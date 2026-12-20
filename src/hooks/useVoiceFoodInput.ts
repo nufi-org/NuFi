@@ -706,7 +706,7 @@ export const useVoiceFoodInput = ({
     if (onManualSearch) {
       onManualSearch();
     } else {
-      router.push("/foods");
+      router.push("/(auth)/(tabs)/(foods)");
     }
   }, [cancelFlow, onManualSearch]);
 

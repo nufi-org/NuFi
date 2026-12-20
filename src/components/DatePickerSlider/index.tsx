@@ -84,20 +84,18 @@ const DatePickerSlider = ({
     onDateChange?.(targetDate);
 
     if (index >= 0) {
-      setTimeout(() => {
-        try {
-          flatListRef.current?.scrollToIndex({
-            index,
-            animated: true,
-            viewPosition: 0.5,
-          });
-        } catch {
-          flatListRef.current?.scrollToOffset({
-            offset: getPressedCenteredOffset(index),
-            animated: true,
-          });
-        }
-      }, 50);
+      try {
+        flatListRef.current?.scrollToIndex({
+          index,
+          animated: true,
+          viewPosition: 0.5,
+        });
+      } catch {
+        flatListRef.current?.scrollToOffset({
+          offset: getPressedCenteredOffset(index),
+          animated: true,
+        });
+      }
     }
   };
 

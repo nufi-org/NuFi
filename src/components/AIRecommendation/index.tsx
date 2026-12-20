@@ -305,14 +305,14 @@ const FoodImpactCard = ({ item }: { item: LocalizedFoodImpact }) => {
         effectiveOrigin === "unknown_origin"));
   const displayedGrounding =
     mustSuppressVerified &&
-    (rawRecordGrounding === "verified_item" || rawRecordGrounding === "verified")
+    rawRecordGrounding === "verified_item"
       ? item.ingredientCompleteness === "missing"
         ? "needs_ingredient_check"
         : "unverified_item"
       : rawRecordGrounding;
   const isVerifiedBadgeAllowed =
     !mustSuppressVerified &&
-    (displayedGrounding === "verified_item" || displayedGrounding === "verified");
+    displayedGrounding === "verified_item";
   const groundingBadgeClasses = isVerifiedBadgeAllowed
     ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800/60 dark:bg-emerald-950/40"
     : displayedGrounding === "needs_ingredient_check" ||
@@ -853,7 +853,7 @@ const AiRecommendationView = memo(function AiRecommendationView({
             {t("aiRecommendation.ui.activeScenariosTitle")}
           </Text>
           <View className="flex-row flex-wrap gap-1.5">
-            {!unifiedState.timeBindingApplied ? (
+            {!recommendation.diagnostics.timeBindingApplied ? (
               <View
                 testID="ai-time-unverified-badge"
                 className="flex-row items-center gap-1 rounded-lg border border-slate-300 bg-slate-100 px-2.5 py-1 dark:border-zinc-700 dark:bg-zinc-800"
@@ -868,7 +868,7 @@ const AiRecommendationView = memo(function AiRecommendationView({
               <ScenarioPill key={badge.id} badge={badge} />
             ))}
           </View>
-          {(unifiedState.dataGapsSummary?.lookupFailureCount ?? 0) > 0 ? (
+          {(recommendation.diagnostics.dataGapsSummary?.lookupFailureCount ?? 0) > 0 ? (
             <Text
               testID="ai-degraded-lookup-notice"
               className="mt-1 text-[11px] font-medium text-amber-800 dark:text-amber-300"

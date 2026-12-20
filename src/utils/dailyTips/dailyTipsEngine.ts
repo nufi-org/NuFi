@@ -545,6 +545,7 @@ export const generatePersonalizedDailyTips = (
           meals as Record<string, Food[]>,
           now,
           cleanDate,
+          true,
           aiRecommendation?.dailyContext?.timezone,
         );
   const hasCaffeineEveningOrLogged =

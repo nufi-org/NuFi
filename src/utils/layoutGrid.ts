@@ -278,6 +278,46 @@ export const gridItemsOverlap = (
   first.col < second.col + second.colSpan &&
   first.col + first.colSpan > second.col;
 
+export const resolveMeasuredGridPositions = (
+  items: LayoutItem[],
+  measuredSpans: Record<string, GridSpan>,
+  grid: GridDimensions = GRID_RESOLUTIONS.standard,
+): Record<string, GridPosition> => {
+  const occupied: GridCell[] = [];
+  const positions: Record<string, GridPosition> = {};
+  const sortedItems = items
+    .filter((item) => item.visible)
+    .sort(
+      (left, right) =>
+        (left.row ?? 0) - (right.row ?? 0) ||
+        (left.col ?? 0) - (right.col ?? 0) ||
+        left.order - right.order,
+    );
+
+  for (const item of sortedItems) {
+    const span =
+      measuredSpans[item.instanceId] ?? getLayoutItemGridSpan(item, undefined, grid);
+    const col = Math.min(
+      grid.columns - span.colSpan,
+      Math.max(0, item.col ?? 0),
+    );
+    let row = Math.max(0, item.row ?? 0);
+    let candidate = { row, col, ...span };
+    let overlaps = occupied.filter((entry) => gridItemsOverlap(candidate, entry));
+
+    while (overlaps.length > 0) {
+      row = Math.max(...overlaps.map((entry) => entry.row + entry.rowSpan));
+      candidate = { row, col, ...span };
+      overlaps = occupied.filter((entry) => gridItemsOverlap(candidate, entry));
+    }
+
+    positions[item.instanceId] = { row, col };
+    occupied.push(candidate);
+  }
+
+  return positions;
+};
+
 export const areGridItemsAdjacent = (
   first: GridCell,
   second: GridCell,
