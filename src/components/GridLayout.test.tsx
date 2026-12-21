@@ -266,6 +266,83 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
     expect(onMoveItem).toHaveBeenCalledWith(items[1], 0, 0);
   });
 
+  it("uses the measured item bounds for the drag preview instead of its stored span", async () => {
+    const item = makeItem("measured", 0, 0, 2, 2);
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <GridLayout
+          items={[item]}
+          grid={GRID_RESOLUTIONS.standard}
+          editMode
+          selectedItemId={item.instanceId}
+          renderItem={() => <View testID="measured-content" />}
+        />,
+      );
+      activeRenderer = renderer;
+    });
+
+    const container = renderer.root.findByProps({ testID: "grid-layout-edit" });
+    await act(async () => {
+      container.props.onLayout({
+        nativeEvent: { layout: { width: 900, height: 800 } },
+      });
+    });
+
+    const content = renderer.root.findByProps({
+      testID: `grid-item-content-${item.instanceId}`,
+    });
+    const itemContainer = renderer.root.findByProps({
+      testID: `grid-item-${item.instanceId}`,
+    });
+    const itemStyle = Object.assign(
+      {},
+      ...(Array.isArray(itemContainer.props.style)
+        ? itemContainer.props.style
+        : [itemContainer.props.style]),
+    );
+    const rowHeight = itemStyle.height / 2;
+    const cellWidth = 900 / GRID_COLUMNS;
+    const renderedContent = renderer.root.findByProps({
+      testID: "measured-content",
+    });
+
+    await act(async () => {
+      content.props.onLayout({
+        nativeEvent: {
+          layout: {
+            x: 0,
+            y: 0,
+            width: cellWidth * 2,
+            height: rowHeight * 2,
+          },
+        },
+      });
+      renderedContent.props.onLayout({
+        nativeEvent: {
+          layout: {
+            x: 0,
+            y: 0,
+            width: cellWidth * 4,
+            height: rowHeight * 4 + 1,
+          },
+        },
+      });
+    });
+
+    const measuredItem = renderer.root.findByProps({
+      testID: `grid-item-${item.instanceId}`,
+    });
+    const fakeEvent = {} as GestureResponderEvent;
+    await act(async () => {
+      measuredItem.props.onResponderGrant(fakeEvent, { dx: 0, dy: 0 });
+    });
+
+    const preview = renderer.root.findByProps({ testID: "grid-drop-preview" });
+    expect(preview.props.style.width).toBe(cellWidth * 4);
+    expect(preview.props.style.height).toBe(rowHeight * 5);
+  });
+
   it("keeps the drag preview stable in open vertical space and pushes only on cell overlap", async () => {
     const items = [
       makeItem("moving", 8, 0, 4, 4),
