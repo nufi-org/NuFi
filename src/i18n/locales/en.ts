@@ -3055,6 +3055,7 @@ const en = {
       screenStepHint: "Place a standard bank or ID card over the frame and slide until edges match.",
       cardSizeSliderLabel: "Card frame width",
       cardSizeSliderA11y: "Adjust card frame width to match a real ISO ID-1 card",
+      cardGestureHint: "Pinch, drag up/down on the card, or use the slider",
       moreCalibrationOptions: "More calibration options",
       precisionMeasureToggle: "Fine-tune individual measurements",
       nextToHand: "Continue to hand size",
@@ -3071,6 +3072,7 @@ const en = {
     silhouette: {
       hint: "Place your hand on the screen and adjust the outline until it matches.",
       handBadge: "{{hand}} hand",
+      flipHandHint: "Switch left or right hand outline",
       gestureHint: "Pinch, drag up/down, or use slider",
       sliderLabel: "Hand outline size",
       scaleReadout: "{{pct}}%",
@@ -3078,6 +3080,12 @@ const en = {
       shrinkButton: "Shrink hand outline",
       enlargeButton: "Enlarge hand outline",
       zoomNote: "Physical scale locked at {{ratio}} px/mm · Browser zoom stays isolated",
+      presets: {
+        s: "S",
+        m: "M",
+        l: "L",
+        xl: "XL",
+      },
     },
   },
 };

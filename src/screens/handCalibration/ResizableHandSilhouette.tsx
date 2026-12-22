@@ -1,14 +1,25 @@
-import React, { useCallback, useRef, useState } from "react";
-import { Platform, Text, View } from "react-native";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Platform,
+  Pressable,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import Svg, { G, Line, Path, Rect } from "react-native-svg";
+import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
-import type { HandCalibrationSession } from "@/src/types/handCalibration";
+import type {
+  DominantHand,
+  HandCalibrationSession,
+} from "@/src/types/handCalibration";
 import {
   HAND_SILHOUETTE_DEFAULTS,
+  HAND_SILHOUETTE_PRESETS,
   clampHandSilhouetteScale,
-  computeHandSilhouetteMetrics,
   deriveScaleFromPalmWidthMm,
+  type HandSilhouettePresetKey,
 } from "@/src/utils/handCalibration";
 import { SmoothRangeSlider } from "./SmoothRangeSlider";
 
@@ -17,6 +28,9 @@ export interface ResizableHandSilhouetteProps {
   splitMode: boolean;
   isRtl: boolean;
   onApplySilhouetteScale: (scale: number) => void;
+  onGestureStart?: () => void;
+  onGestureEnd?: () => void;
+  onQuickToggleHand?: (nextHand: DominantHand) => void;
 }
 
 const SILHOUETTE_VIEWBOX_W = 200;
@@ -39,24 +53,36 @@ const PALM_LENGTH_X = 110;
 const PALM_LENGTH_Y1 = 112;
 const PALM_LENGTH_Y2 = 212;
 
+const PRESET_KEYS: readonly HandSilhouettePresetKey[] = ["s", "m", "l", "xl"];
+
 export const ResizableHandSilhouette: React.FC<ResizableHandSilhouetteProps> = ({
   session,
   splitMode,
   isRtl,
   onApplySilhouetteScale,
+  onGestureStart,
+  onGestureEnd,
+  onQuickToggleHand,
 }) => {
   const { t } = useTranslation();
   const { colorScheme } = useColorScheme();
+  const { height: windowHeight } = useWindowDimensions();
   const isDark = colorScheme === "dark";
 
   const { handMetrics, screenCalibration: screen } = session;
   const isLeftHand = handMetrics.dominantHand === "left";
 
   const currentScale = deriveScaleFromPalmWidthMm(handMetrics.palm.widthMm);
-  const preview = computeHandSilhouetteMetrics(currentScale);
+  const latestScaleRef = useRef(currentScale);
+  useEffect(() => {
+    latestScaleRef.current = currentScale;
+  }, [currentScale]);
 
-  const [stageWidth, setStageWidth] = useState(300);
-  const stageHeight = splitMode ? 240 : 300;
+  const [stageWidth, setStageWidth] = useState(320);
+  // Spacious responsive surface (~56% viewport height) so Large & XL hands truly fit on screen
+  const stageHeight = splitMode
+    ? Math.min(400, Math.max(300, Math.round(windowHeight * 0.48)))
+    : Math.min(540, Math.max(380, Math.round(windowHeight * 0.56)));
 
   // Transient pinch & drag gesture state (never persisted to storage)
   const pinchStartDistRef = useRef<number | null>(null);
@@ -67,55 +93,65 @@ export const ResizableHandSilhouette: React.FC<ResizableHandSilhouetteProps> = (
   const commitScale = useCallback(
     (rawScale: number) => {
       const next = clampHandSilhouetteScale(rawScale);
-      if (Math.abs(next - currentScale) < 0.005) return;
+      if (Math.abs(next - latestScaleRef.current) < 0.005) return;
+      latestScaleRef.current = next;
       onApplySilhouetteScale(next);
     },
-    [currentScale, onApplySilhouetteScale],
+    [onApplySilhouetteScale],
   );
 
-  // Compute physical silhouette size mapped via calibrated pxPerMm while fitting stage cleanly
+  // Linearly scale the SVG hand silhouette across [minScale..maxScale] so the
+  // hand itself visibly shrinks small and grows to fill the stage for XL hands.
   const pxScaleX = Math.max(screen.pxPerMmX, 1);
-  const pxScaleY = Math.max(screen.pxPerMmY, 1);
-  const rawHandHeightPx = preview.palm.lengthMm * 1.72 * pxScaleY;
-  const rawHandWidthPx = (rawHandHeightPx * SILHOUETTE_VIEWBOX_W) / SILHOUETTE_VIEWBOX_H;
+  const maxFitW = Math.max(180, stageWidth - 20);
+  const maxFitH = Math.max(220, stageHeight - 44);
+  const widthAtMaxH = (maxFitH * SILHOUETTE_VIEWBOX_W) / SILHOUETTE_VIEWBOX_H;
+  const xlRenderH =
+    widthAtMaxH <= maxFitW
+      ? maxFitH
+      : (maxFitW * SILHOUETTE_VIEWBOX_H) / SILHOUETTE_VIEWBOX_W;
+  const visualScaleRatio = currentScale / HAND_SILHOUETTE_DEFAULTS.maxScale;
+  const renderH = Math.max(96, Math.round(xlRenderH * visualScaleRatio));
+  const renderW = Math.round(
+    (renderH * SILHOUETTE_VIEWBOX_W) / SILHOUETTE_VIEWBOX_H,
+  );
 
-  // Display fit factor only prevents clipping off-screen; true mm readouts stay unmutated
-  const maxRenderW = Math.max(120, stageWidth - 36);
-  const maxRenderH = Math.max(140, stageHeight - 36);
-  const fitFactor = Math.min(1, maxRenderW / Math.max(rawHandWidthPx, 1), maxRenderH / Math.max(rawHandHeightPx, 1));
-  const renderW = Math.round(rawHandWidthPx * fitFactor);
-  const renderH = Math.round(rawHandHeightPx * fitFactor);
-
-  // Two-finger pinch gesture on native touchscreens
+  // Two-finger pinch gesture + single-finger vertical relative drag on native touchscreens
   const nativeGestureHandlers =
     Platform.OS !== "web"
       ? {
           onStartShouldSetResponder: () => true,
           onMoveShouldSetResponder: () => true,
           onResponderGrant: (e: any) => {
+            onGestureStart?.();
             const touches = e.nativeEvent.touches ?? [];
             if (touches.length >= 2) {
               const dx = touches[0].pageX - touches[1].pageX;
               const dy = touches[0].pageY - touches[1].pageY;
               pinchStartDistRef.current = Math.hypot(dx, dy);
-              pinchStartScaleRef.current = currentScale;
+              pinchStartScaleRef.current = latestScaleRef.current;
               dragStartYRef.current = null;
             } else {
               pinchStartDistRef.current = null;
               dragStartYRef.current = e.nativeEvent.pageY ?? 0;
-              dragStartScaleRef.current = currentScale;
+              dragStartScaleRef.current = latestScaleRef.current;
             }
           },
           onResponderMove: (e: any) => {
             const touches = e.nativeEvent.touches ?? [];
-            if (touches.length >= 2 && pinchStartDistRef.current) {
+            if (touches.length >= 2) {
               const dx = touches[0].pageX - touches[1].pageX;
               const dy = touches[0].pageY - touches[1].pageY;
               const dist = Math.hypot(dx, dy);
-              const ratio = dist / Math.max(pinchStartDistRef.current, 1);
-              commitScale(pinchStartScaleRef.current * ratio);
+              if (!pinchStartDistRef.current) {
+                pinchStartDistRef.current = dist;
+                pinchStartScaleRef.current = latestScaleRef.current;
+                dragStartYRef.current = null;
+              } else {
+                const ratio = dist / Math.max(pinchStartDistRef.current, 1);
+                commitScale(pinchStartScaleRef.current * ratio);
+              }
             } else if (dragStartYRef.current !== null) {
-              // Vertical drag up enlarges silhouette, down shrinks it
               const deltaY = dragStartYRef.current - (e.nativeEvent.pageY ?? 0);
               commitScale(dragStartScaleRef.current + deltaY / 260);
             }
@@ -123,10 +159,12 @@ export const ResizableHandSilhouette: React.FC<ResizableHandSilhouetteProps> = (
           onResponderRelease: () => {
             pinchStartDistRef.current = null;
             dragStartYRef.current = null;
+            onGestureEnd?.();
           },
           onResponderTerminate: () => {
             pinchStartDistRef.current = null;
             dragStartYRef.current = null;
+            onGestureEnd?.();
           },
         }
       : {};
@@ -137,13 +175,16 @@ export const ResizableHandSilhouette: React.FC<ResizableHandSilhouetteProps> = (
       ? ({
           onWheel: (e: any) => {
             e.preventDefault?.();
+            onGestureStart?.();
             const step = e.deltaY < 0 ? 0.03 : -0.03;
-            commitScale(currentScale + step);
+            commitScale(latestScaleRef.current + step);
+            onGestureEnd?.();
           },
           onPointerDown: (e: any) => {
             if (e.button !== undefined && e.button !== 0) return;
+            onGestureStart?.();
             dragStartYRef.current = e.clientY ?? 0;
-            dragStartScaleRef.current = currentScale;
+            dragStartScaleRef.current = latestScaleRef.current;
             e.currentTarget?.setPointerCapture?.(e.pointerId);
           },
           onPointerMove: (e: any) => {
@@ -152,11 +193,17 @@ export const ResizableHandSilhouette: React.FC<ResizableHandSilhouetteProps> = (
             commitScale(dragStartScaleRef.current + deltaY / 240);
           },
           onPointerUp: (e: any) => {
-            dragStartYRef.current = null;
+            if (dragStartYRef.current !== null) {
+              dragStartYRef.current = null;
+              onGestureEnd?.();
+            }
             e.currentTarget?.releasePointerCapture?.(e.pointerId);
           },
           onPointerCancel: () => {
-            dragStartYRef.current = null;
+            if (dragStartYRef.current !== null) {
+              dragStartYRef.current = null;
+              onGestureEnd?.();
+            }
           },
         } as Record<string, unknown>)
       : {};
@@ -165,27 +212,36 @@ export const ResizableHandSilhouette: React.FC<ResizableHandSilhouetteProps> = (
   const outlineFill = isDark
     ? "rgba(52, 211, 153, 0.14)"
     : "rgba(16, 185, 129, 0.12)";
-  const guideStroke = isDark ? "rgba(255,255,255,0.28)" : "rgba(0,0,0,0.2)";
+  const guideStroke = isDark ? "rgba(255,255,255,0.22)" : "rgba(0,0,0,0.16)";
 
   return (
-    <View className="gap-3.5">
-      {/* One-line calm instruction */}
+    <View className="gap-3">
+      {/* One-line calm instruction + 1-tap Left/Right hand mirror toggle */}
       <View className="flex-row items-center justify-between gap-2">
         <Text className="flex-1 text-xs leading-5 text-neutral-600 dark:text-neutral-400">
           {t("handCalibration.silhouette.hint")}
         </Text>
-        <Text
-          className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400"
-          style={{ fontVariant: ["tabular-nums"] }}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("handCalibration.silhouette.flipHandHint")}
+          onPress={() => onQuickToggleHand?.(isLeftHand ? "right" : "left")}
+          className="min-h-[38px] flex-row items-center gap-1.5 rounded-xl border border-neutral-300 bg-white px-2.5 dark:border-neutral-700 dark:bg-neutral-900"
         >
-          {t("handCalibration.silhouette.handBadge", {
-            hand: t(
-              isLeftHand
-                ? "handCalibration.profile.handLeft"
-                : "handCalibration.profile.handRight",
-            ),
-          })}
-        </Text>
+          <Ionicons
+            name="swap-horizontal-outline"
+            size={14}
+            color={isDark ? "#34d399" : "#059669"}
+          />
+          <Text className="text-[11px] font-semibold text-neutral-800 dark:text-neutral-200">
+            {t("handCalibration.silhouette.handBadge", {
+              hand: t(
+                isLeftHand
+                  ? "handCalibration.profile.handLeft"
+                  : "handCalibration.profile.handRight",
+              ),
+            })}
+          </Text>
+        </Pressable>
       </View>
 
       {/* Interactive Resizable Hand Silhouette Surface */}
@@ -205,7 +261,7 @@ export const ResizableHandSilhouette: React.FC<ResizableHandSilhouetteProps> = (
         {...(nativeGestureHandlers as any)}
         {...(webGestureHandlers as any)}
       >
-        {/* Subtle physical grid corners */}
+        {/* Subtle crosshair guides */}
         <Svg
           pointerEvents="none"
           width={stageWidth}
@@ -214,7 +270,7 @@ export const ResizableHandSilhouette: React.FC<ResizableHandSilhouetteProps> = (
         >
           <Line
             x1={stageWidth / 2}
-            y1={12}
+            y1={36}
             x2={stageWidth / 2}
             y2={stageHeight - 12}
             stroke={guideStroke}
@@ -232,10 +288,37 @@ export const ResizableHandSilhouette: React.FC<ResizableHandSilhouetteProps> = (
           />
         </Svg>
 
+        {/* Occlusion-free live badge anchored ABOVE the fingertips (never covered by the palm) */}
+        <View
+          pointerEvents="none"
+          className="absolute top-2.5 flex-row items-center gap-2 rounded-full bg-white/92 px-3 py-1 shadow-sm dark:bg-neutral-900/92"
+        >
+          <Text
+            className="text-xs font-semibold text-emerald-700 dark:text-emerald-400"
+            style={{ fontVariant: ["tabular-nums"] }}
+          >
+            {t("handCalibration.silhouette.scaleReadout", {
+              pct: Math.round(currentScale * 100),
+            })}
+          </Text>
+          <Text className="text-[11px] text-neutral-400">
+            {t("handCalibration.common.separator")}
+          </Text>
+          <Text
+            className="text-[11px] font-medium text-neutral-700 dark:text-neutral-300"
+            style={{ fontVariant: ["tabular-nums"] }}
+          >
+            {t("handCalibration.calibration.cardSizeReadout", {
+              w: handMetrics.palm.widthMm.toFixed(0),
+              h: handMetrics.palm.lengthMm.toFixed(0),
+            })}
+          </Text>
+        </View>
+
         {/* Scaled Hand Outline */}
         <View
           pointerEvents="none"
-          style={{ width: renderW, height: renderH }}
+          style={{ width: renderW, height: renderH, marginTop: 18 }}
           className="items-center justify-center"
         >
           <Svg
@@ -292,16 +375,40 @@ export const ResizableHandSilhouette: React.FC<ResizableHandSilhouetteProps> = (
             </G>
           </Svg>
         </View>
+      </View>
 
-        {/* Floating minimal gesture hint at bottom */}
-        <View
-          pointerEvents="none"
-          className="absolute bottom-2.5 flex-row items-center gap-1.5 rounded-full bg-white/85 px-3 py-1 dark:bg-neutral-900/85"
-        >
-          <Text className="text-[11px] font-medium text-neutral-600 dark:text-neutral-300">
-            {t("handCalibration.silhouette.gestureHint")}
-          </Text>
-        </View>
+      {/* One-tap S / M / L / XL quick anchors (Weber's Law: fast coarse jump, then fine slider) */}
+      <View className="flex-row gap-1.5">
+        {PRESET_KEYS.map((key) => {
+          const presetScale = HAND_SILHOUETTE_PRESETS[key];
+          const active = Math.abs(currentScale - presetScale) <= 0.06;
+          return (
+            <Pressable
+              key={key}
+              accessibilityRole="button"
+              onPress={() => {
+                onGestureStart?.();
+                commitScale(presetScale);
+                onGestureEnd?.();
+              }}
+              className={`min-h-[42px] flex-1 items-center justify-center rounded-xl border ${
+                active
+                  ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
+                  : "border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
+              }`}
+            >
+              <Text
+                className={`text-xs font-semibold ${
+                  active
+                    ? "text-emerald-700 dark:text-emerald-300"
+                    : "text-neutral-700 dark:text-neutral-300"
+                }`}
+              >
+                {t(`handCalibration.silhouette.presets.${key}`)}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       {/* Primary continuous slider (replaces multi-button rows) */}
@@ -311,6 +418,8 @@ export const ResizableHandSilhouette: React.FC<ResizableHandSilhouetteProps> = (
         max={HAND_SILHOUETTE_DEFAULTS.maxScale}
         step={HAND_SILHOUETTE_DEFAULTS.stepScale}
         onChange={commitScale}
+        onDragStart={onGestureStart}
+        onDragEnd={onGestureEnd}
         isRtl={isRtl}
         label={t("handCalibration.silhouette.sliderLabel")}
         formatValue={(v) =>
@@ -380,8 +489,10 @@ export const ResizableHandSilhouette: React.FC<ResizableHandSilhouetteProps> = (
         </View>
       </View>
 
-      {/* Brief zoom-isolation reassurance */}
+      {/* Brief non-occluded gesture + zoom-isolation note */}
       <Text className="text-center text-[11px] text-neutral-500 dark:text-neutral-400">
+        {t("handCalibration.silhouette.gestureHint")}
+        {t("handCalibration.common.separator")}
         {t("handCalibration.silhouette.zoomNote", {
           ratio: pxScaleX.toFixed(1),
         })}

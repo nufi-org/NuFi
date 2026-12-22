@@ -9,6 +9,8 @@ export interface SmoothRangeSliderProps {
   max: number;
   step: number;
   onChange: (nextValue: number) => void;
+  onDragStart?: () => void;
+  onDragEnd?: () => void;
   accessibilityLabel: string;
   minusAccessibilityLabel?: string;
   plusAccessibilityLabel?: string;
@@ -29,7 +31,11 @@ const snapToStep = (val: number, min: number, max: number, step: number): number
 
 /**
  * Zero-dependency accessible continuous slider for iOS, Android, and Web Live Preview.
- * Supports direct touch/pointer scrubbing, RTL mirroring, Web Arrow keys, and optional ± fine buttons.
+ * Applies UX psychology mitigations for mobile touchscreens:
+ * - Relative pageX offset drag on native (fixes Android locationX jumps across child views)
+ * - Floating value bubble above the thumb while dragging (prevents finger occlusion)
+ * - Instant tactile thumb expansion on active drag (<100ms Doherty Threshold feedback)
+ * - onDragStart / onDragEnd hooks so 1 drag gesture creates 1 Undo snapshot
  */
 export const SmoothRangeSlider: React.FC<SmoothRangeSliderProps> = ({
   value,
@@ -37,6 +43,8 @@ export const SmoothRangeSlider: React.FC<SmoothRangeSliderProps> = ({
   max,
   step,
   onChange,
+  onDragStart,
+  onDragEnd,
   accessibilityLabel,
   minusAccessibilityLabel,
   plusAccessibilityLabel,
@@ -48,7 +56,11 @@ export const SmoothRangeSlider: React.FC<SmoothRangeSliderProps> = ({
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
   const [trackWidth, setTrackWidth] = useState(240);
+  const [isDragging, setIsDragging] = useState(false);
+
   const draggingRef = useRef(false);
+  const dragStartPageXRef = useRef(0);
+  const dragStartValRef = useRef(value);
 
   const safeSpan = Math.max(max - min, 0.0001);
   const ratio = clamp((value - min) / safeSpan, 0, 1);
@@ -66,9 +78,11 @@ export const SmoothRangeSlider: React.FC<SmoothRangeSliderProps> = ({
 
   const handleStep = useCallback(
     (dir: -1 | 1) => {
+      onDragStart?.();
       onChange(snapToStep(value + dir * step, min, max, step));
+      onDragEnd?.();
     },
-    [value, step, min, max, onChange],
+    [value, step, min, max, onChange, onDragStart, onDragEnd],
   );
 
   const webPointerHandlers =
@@ -78,6 +92,8 @@ export const SmoothRangeSlider: React.FC<SmoothRangeSliderProps> = ({
             const rect = e.currentTarget?.getBoundingClientRect?.();
             if (!rect) return;
             draggingRef.current = true;
+            setIsDragging(true);
+            onDragStart?.();
             e.currentTarget?.setPointerCapture?.(e.pointerId);
             updateFromX(e.clientX - rect.left);
           },
@@ -88,11 +104,19 @@ export const SmoothRangeSlider: React.FC<SmoothRangeSliderProps> = ({
             updateFromX(e.clientX - rect.left);
           },
           onPointerUp: (e: any) => {
-            draggingRef.current = false;
+            if (draggingRef.current) {
+              draggingRef.current = false;
+              setIsDragging(false);
+              onDragEnd?.();
+            }
             e.currentTarget?.releasePointerCapture?.(e.pointerId);
           },
           onPointerCancel: () => {
-            draggingRef.current = false;
+            if (draggingRef.current) {
+              draggingRef.current = false;
+              setIsDragging(false);
+              onDragEnd?.();
+            }
           },
           onKeyDown: (e: any) => {
             if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
@@ -107,21 +131,47 @@ export const SmoothRangeSlider: React.FC<SmoothRangeSliderProps> = ({
         } as Record<string, unknown>)
       : {};
 
+  // Native relative pageX delta avoids erratic jumps when crossing track subviews
   const nativeHandlers =
     Platform.OS !== "web"
       ? {
           onStartShouldSetResponder: () => true,
           onMoveShouldSetResponder: () => true,
           onResponderGrant: (e: any) => {
-            updateFromX(e.nativeEvent.locationX ?? 0);
+            draggingRef.current = true;
+            setIsDragging(true);
+            dragStartPageXRef.current = e.nativeEvent.pageX ?? 0;
+            dragStartValRef.current = value;
+            onDragStart?.();
           },
           onResponderMove: (e: any) => {
-            updateFromX(e.nativeEvent.locationX ?? 0);
+            if (!draggingRef.current || trackWidth <= 0) return;
+            const deltaX = (e.nativeEvent.pageX ?? 0) - dragStartPageXRef.current;
+            const signedDelta = isRtl ? -deltaX : deltaX;
+            const nextVal =
+              dragStartValRef.current + (signedDelta / trackWidth) * safeSpan;
+            onChange(snapToStep(nextVal, min, max, step));
+          },
+          onResponderRelease: () => {
+            if (draggingRef.current) {
+              draggingRef.current = false;
+              setIsDragging(false);
+              onDragEnd?.();
+            }
+          },
+          onResponderTerminate: () => {
+            if (draggingRef.current) {
+              draggingRef.current = false;
+              setIsDragging(false);
+              onDragEnd?.();
+            }
           },
         }
       : {};
 
   const thumbOffsetPct = `${Math.round(ratio * 1000) / 10}%`;
+  const thumbSize = isDragging ? 30 : 24;
+  const displayValue = formatValue ? formatValue(value) : String(value);
 
   return (
     <View className="gap-1.5">
@@ -139,7 +189,7 @@ export const SmoothRangeSlider: React.FC<SmoothRangeSliderProps> = ({
               className="text-xs font-semibold text-emerald-700 dark:text-emerald-400"
               style={{ fontVariant: ["tabular-nums"] }}
             >
-              {formatValue(value)}
+              {displayValue}
             </Text>
           ) : null}
         </View>
@@ -179,12 +229,38 @@ export const SmoothRangeSlider: React.FC<SmoothRangeSliderProps> = ({
                 } as any)
               : undefined
           }
-          className="relative min-h-[44px] flex-1 justify-center"
+          className="relative min-h-[48px] flex-1 justify-center"
           {...(nativeHandlers as any)}
           {...(webPointerHandlers as any)}
         >
+          {/* Floating occlusion-free value callout bubble while dragging */}
+          {isDragging ? (
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: -26,
+                ...(isRtl
+                  ? { right: thumbOffsetPct as any, marginRight: -28 }
+                  : { left: thumbOffsetPct as any, marginLeft: -28 }),
+                minWidth: 56,
+              }}
+              className="items-center rounded-lg bg-emerald-700 px-2 py-0.5 shadow-sm"
+            >
+              <Text
+                className="text-[11px] font-semibold text-white"
+                style={{ fontVariant: ["tabular-nums"] }}
+              >
+                {displayValue}
+              </Text>
+            </View>
+          ) : null}
+
           {/* Track background */}
-          <View className="h-2 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
+          <View
+            pointerEvents="none"
+            className="h-2.5 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800"
+          >
             <View
               style={{
                 width: thumbOffsetPct as any,
@@ -194,19 +270,20 @@ export const SmoothRangeSlider: React.FC<SmoothRangeSliderProps> = ({
             />
           </View>
 
-          {/* Draggable Thumb */}
+          {/* Draggable Thumb with cross-platform active ring */}
           <View
             pointerEvents="none"
             style={{
               position: "absolute",
-              width: 24,
-              height: 24,
-              borderRadius: 12,
+              width: thumbSize,
+              height: thumbSize,
+              borderRadius: thumbSize / 2,
+              borderWidth: isDragging ? 3 : 2,
               ...(isRtl
-                ? { right: thumbOffsetPct as any, marginRight: -12 }
-                : { left: thumbOffsetPct as any, marginLeft: -12 }),
+                ? { right: thumbOffsetPct as any, marginRight: -(thumbSize / 2) }
+                : { left: thumbOffsetPct as any, marginLeft: -(thumbSize / 2) }),
             }}
-            className="border-2 border-emerald-600 bg-white shadow-sm dark:bg-neutral-950"
+            className="border-emerald-600 bg-white shadow-sm dark:bg-neutral-950"
           />
         </View>
 

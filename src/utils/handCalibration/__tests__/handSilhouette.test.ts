@@ -1,6 +1,9 @@
 import {
+  CARD_STAGE_SCALE_BOUNDS,
   HAND_SILHOUETTE_DEFAULTS,
+  ISO_ID1_CARD,
   clampHandSilhouetteScale,
+  computeCardStageFrameSize,
   computeHandSilhouetteMetrics,
   deriveCuppedHandMetric,
   deriveScaleFromPalmWidthMm,
@@ -10,22 +13,59 @@ import ar from "@/src/i18n/locales/ar";
 
 describe("Hand Silhouette scaling helpers", () => {
   it("clamps scale strictly inside [minScale, maxScale] and handles non-finite inputs", () => {
+    expect(HAND_SILHOUETTE_DEFAULTS.minScale).toBeLessThanOrEqual(0.65);
+    expect(HAND_SILHOUETTE_DEFAULTS.maxScale).toBeGreaterThanOrEqual(1.65);
     expect(clampHandSilhouetteScale(0.2)).toBe(HAND_SILHOUETTE_DEFAULTS.minScale);
     expect(clampHandSilhouetteScale(2.5)).toBe(HAND_SILHOUETTE_DEFAULTS.maxScale);
     expect(clampHandSilhouetteScale(Number.NaN)).toBe(1);
     expect(clampHandSilhouetteScale(1.123)).toBe(1.12);
   });
 
-  it("derives proportional palm, fist, and thumb dimensions in mm/mm²", () => {
+  it("derives proportional palm, fist, and thumb dimensions in mm/mm² including XL hands", () => {
     const nominal = computeHandSilhouetteMetrics(1.0);
     expect(nominal.palm.widthMm).toBe(85);
     expect(nominal.palm.lengthMm).toBe(105);
     expect(nominal.palm.areaMm2).toBe(8925);
 
-    const larger = computeHandSilhouetteMetrics(1.2);
-    expect(larger.palm.widthMm).toBeGreaterThan(nominal.palm.widthMm);
-    expect(larger.fist.widthMm).toBeGreaterThan(nominal.fist.widthMm);
-    expect(larger.thumb.lengthMm).toBeGreaterThan(nominal.thumb.lengthMm);
+    const large = computeHandSilhouetteMetrics(1.3);
+    const xl = computeHandSilhouetteMetrics(HAND_SILHOUETTE_DEFAULTS.maxScale);
+    expect(large.palm.widthMm).toBeGreaterThan(nominal.palm.widthMm);
+    expect(xl.palm.widthMm).toBeGreaterThan(large.palm.widthMm);
+    expect(xl.palm.widthMm).toBeGreaterThanOrEqual(140);
+    expect(xl.fist.widthMm).toBeGreaterThan(large.fist.widthMm);
+    expect(xl.thumb.lengthMm).toBeGreaterThan(large.thumb.lengthMm);
+  });
+
+  it("resizes the rendered card frame monotonically and keeps rulers synced to ISO ID-1 dimensions", () => {
+    const scales = [
+      CARD_STAGE_SCALE_BOUNDS.minScale,
+      0.85,
+      1.0,
+      1.35,
+      CARD_STAGE_SCALE_BOUNDS.maxScale,
+    ];
+    const frames = scales.map((cardScale) =>
+      computeCardStageFrameSize({
+        orientationDeg: 0,
+        cardScale,
+        aspectLock: true,
+        stageInnerWidthPx: 320,
+        stageInnerHeightPx: 360,
+      }),
+    );
+
+    for (let i = 1; i < frames.length; i += 1) {
+      expect(frames[i].widthPx).toBeGreaterThan(frames[i - 1].widthPx);
+      expect(frames[i].heightPx).toBeGreaterThan(frames[i - 1].heightPx);
+      expect(frames[i].rulerPxPerMmX).toBeCloseTo(
+        frames[i].widthPx / ISO_ID1_CARD.widthMm,
+        1,
+      );
+      expect(frames[i].rulerPxPerMmY).toBeCloseTo(
+        frames[i].heightPx / ISO_ID1_CARD.heightMm,
+        1,
+      );
+    }
   });
 
   it("round-trips scale from palm width safely", () => {

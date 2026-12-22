@@ -25,6 +25,9 @@ export const shouldUseSplitMode = (
 /**
  * Computes physical card template size (CSS px) respecting orientationDeg,
  * cardScale, Aspect Lock, and keeping `browserZoom` strictly separate.
+ *
+ * Uses `pxPerMm` directly for physical readouts; `displayScaleFactor` only
+ * caps overflowing cards cleanly at the stage edge.
  */
 export const computeCardTemplateRenderSize = (input: {
   pxPerMmX: number;
@@ -74,6 +77,79 @@ export const computeCardTemplateRenderSize = (input: {
   };
 };
 
+export const CARD_STAGE_SCALE_BOUNDS = {
+  minScale: 0.5,
+  maxScale: 1.65,
+} as const;
+
+/**
+ * Computes the on-screen card frame size (CSS px) so the card rectangle itself
+ * visibly shrinks and grows linearly across the entire slider range without
+ * getting prematurely pinned to the stage edge. Also returns matching
+ * `rulerPxPerMmX/Y` so the surrounding cm/mm rulers always stay locked to the
+ * rendered card's true ISO/IEC 7810 ID-1 dimensions.
+ */
+export const computeCardStageFrameSize = (input: {
+  orientationDeg: 0 | 90;
+  cardScale: number;
+  aspectLock: boolean;
+  stageInnerWidthPx: number;
+  stageInnerHeightPx: number;
+}): {
+  widthPx: number;
+  heightPx: number;
+  widthMm: number;
+  heightMm: number;
+  cornerRadiusPx: number;
+  rulerPxPerMmX: number;
+  rulerPxPerMmY: number;
+} => {
+  const baseWidthMm =
+    input.orientationDeg === 0 ? ISO_ID1_CARD.widthMm : ISO_ID1_CARD.heightMm;
+  const baseHeightMm =
+    input.orientationDeg === 0 ? ISO_ID1_CARD.heightMm : ISO_ID1_CARD.widthMm;
+
+  const safeScale = clamp(
+    Number.isFinite(input.cardScale) ? input.cardScale : 1,
+    CARD_STAGE_SCALE_BOUNDS.minScale,
+    CARD_STAGE_SCALE_BOUNDS.maxScale,
+  );
+  const safeInnerW = Math.max(160, input.stageInnerWidthPx);
+  const safeInnerH = Math.max(140, input.stageInnerHeightPx);
+
+  // Reserve the full stage for maxScale (1.65×) so scaling from 0.50× -> 1.65×
+  // produces continuous, unmistakable visual resizing of the card frame itself.
+  const fitAtMaxX = safeInnerW / (baseWidthMm * CARD_STAGE_SCALE_BOUNDS.maxScale);
+  const fitAtMaxY = safeInnerH / (baseHeightMm * CARD_STAGE_SCALE_BOUNDS.maxScale);
+  const basePxPerMm = Math.min(fitAtMaxX, fitAtMaxY);
+
+  const widthMm = round2(baseWidthMm * safeScale);
+  const heightMm = input.aspectLock
+    ? round2(baseHeightMm * safeScale)
+    : round2(baseHeightMm);
+
+  const widthPx = round2(widthMm * basePxPerMm);
+  const heightPx = round2(heightMm * basePxPerMm);
+
+  return {
+    widthPx,
+    heightPx,
+    widthMm,
+    heightMm,
+    cornerRadiusPx: round2(
+      Math.max(
+        4,
+        ISO_ID1_CARD.cornerRadiusNominalMm *
+          basePxPerMm *
+          (input.aspectLock ? safeScale : 1),
+      ),
+    ),
+    // Keep rulers synced to the rendered ISO card size (85.60 × 53.98 mm)
+    rulerPxPerMmX: round2(Math.max(1, widthPx / baseWidthMm)),
+    rulerPxPerMmY: round2(Math.max(1, heightPx / baseHeightMm)),
+  };
+};
+
 /**
  * Fine-tunes ISO ID-1 card calibration by ±0.5 mm (adjusting pxPerMm/cardScale
  * without touching browserZoom).
@@ -88,7 +164,11 @@ export const tuneCardWidthByMm = (
   const baseWidthMm =
     screen.orientationDeg === 0 ? ISO_ID1_CARD.widthMm : ISO_ID1_CARD.heightMm;
   const currentWidthMm = baseWidthMm * screen.cardScale;
-  const nextWidthMm = clamp(currentWidthMm + deltaMm, baseWidthMm * 0.5, baseWidthMm * 2.0);
+  const nextWidthMm = clamp(
+    currentWidthMm + deltaMm,
+    baseWidthMm * CARD_STAGE_SCALE_BOUNDS.minScale,
+    baseWidthMm * CARD_STAGE_SCALE_BOUNDS.maxScale,
+  );
   const nextCardScale = Math.round((nextWidthMm / baseWidthMm) * 10_000) / 10_000;
 
   const nextTolerance = computeCardFitToleranceMm({
@@ -99,9 +179,13 @@ export const tuneCardWidthByMm = (
     edgeBowFlag: screen.edgeBowFlag,
   });
 
-  const nextPxPerMmX = Math.round((screen.pxPerMmX * (nextCardScale / screen.cardScale)) * 10_000) / 10_000;
+  const nextPxPerMmX =
+    Math.round(screen.pxPerMmX * (nextCardScale / screen.cardScale) * 10_000) /
+    10_000;
   const nextPxPerMmY = aspectLock
-    ? Math.round((screen.pxPerMmY * (nextCardScale / screen.cardScale)) * 10_000) / 10_000
+    ? Math.round(
+        screen.pxPerMmY * (nextCardScale / screen.cardScale) * 10_000,
+      ) / 10_000
     : screen.pxPerMmY;
 
   return applyScreenCalibrationUpdate(
@@ -208,10 +292,19 @@ export const HAND_SILHOUETTE_DEFAULTS = {
   baseFistLengthRatio: 0.92,
   baseThumbWidthRatio: 0.28,
   baseThumbLengthRatio: 0.57,
-  minScale: 0.7,
-  maxScale: 1.35,
+  minScale: 0.65,
+  maxScale: 1.65,
   stepScale: 0.02,
 } as const;
+
+export const HAND_SILHOUETTE_PRESETS = {
+  s: 0.85,
+  m: 1.0,
+  l: 1.25,
+  xl: 1.55,
+} as const;
+
+export type HandSilhouettePresetKey = keyof typeof HAND_SILHOUETTE_PRESETS;
 
 export interface HandSilhouetteMetrics {
   scale: number;

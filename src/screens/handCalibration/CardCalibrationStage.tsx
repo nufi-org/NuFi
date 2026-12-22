@@ -1,13 +1,20 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, Pressable, Text, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
 import type { HandCalibrationSession } from "@/src/types/handCalibration";
 import {
+  CARD_STAGE_SCALE_BOUNDS,
   INTERACTION_DEFAULTS,
   ISO_ID1_CARD,
-  computeCardTemplateRenderSize,
+  computeCardStageFrameSize,
   createCardTouchSession,
   estimatePxPerMmFromCardPoints,
   extractCoalescedSampleCount,
@@ -29,6 +36,8 @@ export interface CardCalibrationStageProps {
   onTogglePivotLock: () => void;
   onRotate90: () => void;
   onTuneCardMm: (deltaMm: number, aspectLock: boolean) => void;
+  onGestureStart?: () => void;
+  onGestureEnd?: () => void;
   onSwitchToTemplate: () => void;
   onApplyTouchCalibration: (
     pxPerMmX: number,
@@ -39,9 +48,6 @@ export interface CardCalibrationStageProps {
   canUndo: boolean;
 }
 
-const STAGE_HEIGHT_NORMAL = 250;
-const STAGE_HEIGHT_SPLIT = 200;
-
 export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
   session,
   splitMode,
@@ -49,6 +55,8 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
   onTogglePivotLock,
   onRotate90,
   onTuneCardMm,
+  onGestureStart,
+  onGestureEnd,
   onSwitchToTemplate,
   onApplyTouchCalibration,
   onUndo,
@@ -56,13 +64,17 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const { colorScheme } = useColorScheme();
+  const { height: windowHeight } = useWindowDimensions();
   const isRtl = i18n.dir() === "rtl";
   const isDark = colorScheme === "dark";
 
   const [aspectLock, setAspectLock] = useState(true);
   const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [stageWidth, setStageWidth] = useState(320);
-  const stageHeight = splitMode ? STAGE_HEIGHT_SPLIT : STAGE_HEIGHT_NORMAL;
+  // Generous responsive stage so the card frame itself has clear room to scale up and down
+  const stageHeight = splitMode
+    ? Math.min(340, Math.max(260, Math.round(windowHeight * 0.38)))
+    : Math.min(440, Math.max(320, Math.round(windowHeight * 0.46)));
 
   const [touchState, setTouchState] = useState<CardTouchSessionState>(() =>
     createCardTouchSession(),
@@ -128,14 +140,36 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
     screen.orientationDeg === 0 ? ISO_ID1_CARD.widthMm : ISO_ID1_CARD.heightMm;
   const currentCardWidthMm = Math.round(baseWidthMm * screen.cardScale * 10) / 10;
 
-  const renderCard = computeCardTemplateRenderSize({
-    pxPerMmX: screen.pxPerMmX,
-    pxPerMmY: screen.pxPerMmY,
+  // Keep latest card width in a ref (updated in effect) for smooth direct pinch/drag gestures
+  const latestWidthMmRef = useRef(currentCardWidthMm);
+  useEffect(() => {
+    latestWidthMmRef.current = currentCardWidthMm;
+  }, [currentCardWidthMm]);
+  const cardPinchStartDistRef = useRef<number | null>(null);
+  const cardPinchStartMmRef = useRef<number>(currentCardWidthMm);
+  const cardDragStartYRef = useRef<number | null>(null);
+  const cardDragStartMmRef = useRef<number>(currentCardWidthMm);
+
+  const applyCardTargetWidthMm = useCallback(
+    (targetMm: number) => {
+      const clampedMm = Math.min(
+        baseWidthMm * CARD_STAGE_SCALE_BOUNDS.maxScale,
+        Math.max(baseWidthMm * CARD_STAGE_SCALE_BOUNDS.minScale, targetMm),
+      );
+      const deltaMm = clampedMm - latestWidthMmRef.current;
+      if (Math.abs(deltaMm) < 0.2) return;
+      latestWidthMmRef.current = clampedMm;
+      onTuneCardMm(deltaMm, aspectLock);
+    },
+    [baseWidthMm, aspectLock, onTuneCardMm],
+  );
+
+  const renderCard = computeCardStageFrameSize({
     orientationDeg: screen.orientationDeg,
     cardScale: screen.cardScale,
     aspectLock,
-    maxWidthPx: Math.max(180, stageWidth - 56),
-    maxHeightPx: Math.max(120, stageHeight - 52),
+    stageInnerWidthPx: Math.max(180, stageWidth - 48),
+    stageInnerHeightPx: Math.max(140, stageHeight - 56),
   });
 
   const capturedCorners = Object.keys(touchState.classifiedPoints).length;
@@ -278,6 +312,98 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
         }
       : {};
 
+  const webTemplateResizeHandlers =
+    Platform.OS === "web" && screen.method !== "card_touch"
+      ? ({
+          onWheel: (e: any) => {
+            e.preventDefault?.();
+            onGestureStart?.();
+            applyCardTargetWidthMm(
+              latestWidthMmRef.current + (e.deltaY < 0 ? 1.5 : -1.5),
+            );
+            onGestureEnd?.();
+          },
+          onPointerDown: (e: any) => {
+            if (e.button !== undefined && e.button !== 0) return;
+            onGestureStart?.();
+            cardDragStartYRef.current = e.clientY ?? 0;
+            cardDragStartMmRef.current = latestWidthMmRef.current;
+            e.currentTarget?.setPointerCapture?.(e.pointerId);
+          },
+          onPointerMove: (e: any) => {
+            if (cardDragStartYRef.current === null) return;
+            const deltaY = cardDragStartYRef.current - (e.clientY ?? 0);
+            applyCardTargetWidthMm(cardDragStartMmRef.current + deltaY * 0.25);
+          },
+          onPointerUp: (e: any) => {
+            if (cardDragStartYRef.current !== null) {
+              cardDragStartYRef.current = null;
+              onGestureEnd?.();
+            }
+            e.currentTarget?.releasePointerCapture?.(e.pointerId);
+          },
+          onPointerCancel: () => {
+            if (cardDragStartYRef.current !== null) {
+              cardDragStartYRef.current = null;
+              onGestureEnd?.();
+            }
+          },
+        } as Record<string, unknown>)
+      : {};
+
+  const nativeTemplateResizeHandlers =
+    Platform.OS !== "web" && screen.method !== "card_touch"
+      ? {
+          onStartShouldSetResponder: () => true,
+          onMoveShouldSetResponder: () => true,
+          onResponderGrant: (e: any) => {
+            onGestureStart?.();
+            const touches = e.nativeEvent.touches ?? [];
+            if (touches.length >= 2) {
+              const dx = touches[0].pageX - touches[1].pageX;
+              const dy = touches[0].pageY - touches[1].pageY;
+              cardPinchStartDistRef.current = Math.hypot(dx, dy);
+              cardPinchStartMmRef.current = latestWidthMmRef.current;
+              cardDragStartYRef.current = null;
+            } else {
+              cardPinchStartDistRef.current = null;
+              cardDragStartYRef.current = e.nativeEvent.pageY ?? 0;
+              cardDragStartMmRef.current = latestWidthMmRef.current;
+            }
+          },
+          onResponderMove: (e: any) => {
+            const touches = e.nativeEvent.touches ?? [];
+            if (touches.length >= 2) {
+              const dx = touches[0].pageX - touches[1].pageX;
+              const dy = touches[0].pageY - touches[1].pageY;
+              const dist = Math.hypot(dx, dy);
+              if (!cardPinchStartDistRef.current) {
+                cardPinchStartDistRef.current = dist;
+                cardPinchStartMmRef.current = latestWidthMmRef.current;
+                cardDragStartYRef.current = null;
+              } else {
+                const ratio = dist / Math.max(cardPinchStartDistRef.current, 1);
+                applyCardTargetWidthMm(cardPinchStartMmRef.current * ratio);
+              }
+            } else if (cardDragStartYRef.current !== null) {
+              const deltaY =
+                cardDragStartYRef.current - (e.nativeEvent.pageY ?? 0);
+              applyCardTargetWidthMm(cardDragStartMmRef.current + deltaY * 0.25);
+            }
+          },
+          onResponderRelease: () => {
+            cardPinchStartDistRef.current = null;
+            cardDragStartYRef.current = null;
+            onGestureEnd?.();
+          },
+          onResponderTerminate: () => {
+            cardPinchStartDistRef.current = null;
+            cardDragStartYRef.current = null;
+            onGestureEnd?.();
+          },
+        }
+      : {};
+
   const methodOptions: (
     | "card_template"
     | "card_touch"
@@ -302,33 +428,111 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
         onLayout={(e) => setStageWidth(e.nativeEvent.layout.width)}
         style={{
           height: stageHeight,
-          ...(Platform.OS === "web" && screen.method === "card_touch"
-            ? ({ touchAction: "none", userSelect: "none" } as any)
+          ...(Platform.OS === "web"
+            ? ({
+                touchAction: "none",
+                userSelect: "none",
+                cursor: screen.method === "card_touch" ? "crosshair" : "ns-resize",
+              } as any)
             : undefined),
         }}
         className="items-center justify-center overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900/70"
-        {...(nativeTouchHandlers as any)}
-        {...(webPointerHandlers as any)}
+        {...(screen.method === "card_touch"
+          ? (nativeTouchHandlers as any)
+          : (nativeTemplateResizeHandlers as any))}
+        {...(screen.method === "card_touch"
+          ? (webPointerHandlers as any)
+          : (webTemplateResizeHandlers as any))}
       >
         <DualRulersOverlay
           widthPx={stageWidth}
           heightPx={stageHeight}
-          pxPerMmX={screen.pxPerMmX}
-          pxPerMmY={screen.pxPerMmY}
+          pxPerMmX={renderCard.rulerPxPerMmX}
+          pxPerMmY={renderCard.rulerPxPerMmY}
           safeAreaInsets={screen.safeAreaInsets}
           isRtl={isRtl}
         />
 
-        {/* ISO/IEC 7810 ID-1 card frame */}
+        {/* Occlusion-free live readout pill anchored near top ruler */}
+        <View
+          pointerEvents="none"
+          className="absolute top-6 flex-row items-center gap-1.5 rounded-full bg-white/92 px-3 py-1 shadow-sm dark:bg-neutral-900/92"
+        >
+          <Text
+            className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400"
+            style={{ fontVariant: ["tabular-nums"] }}
+          >
+            {t("handCalibration.calibration.cardSizeReadout", {
+              w: renderCard.widthMm.toFixed(1),
+              h: renderCard.heightMm.toFixed(1),
+            })}
+          </Text>
+        </View>
+
+        {/* ISO/IEC 7810 ID-1 card frame with corner alignment brackets */}
         <View
           pointerEvents="none"
           style={{
             width: renderCard.widthPx,
             height: renderCard.heightPx,
             borderRadius: renderCard.cornerRadiusPx,
+            marginTop: 12,
           }}
           className="items-center justify-center border-2 border-emerald-600 bg-emerald-500/10 px-3"
         >
+          <View
+            style={{
+              position: "absolute",
+              top: -2,
+              left: -2,
+              width: 14,
+              height: 14,
+              borderTopWidth: 4,
+              borderLeftWidth: 4,
+              borderTopLeftRadius: Math.max(4, renderCard.cornerRadiusPx),
+            }}
+            className="border-emerald-700 dark:border-emerald-400"
+          />
+          <View
+            style={{
+              position: "absolute",
+              top: -2,
+              right: -2,
+              width: 14,
+              height: 14,
+              borderTopWidth: 4,
+              borderRightWidth: 4,
+              borderTopRightRadius: Math.max(4, renderCard.cornerRadiusPx),
+            }}
+            className="border-emerald-700 dark:border-emerald-400"
+          />
+          <View
+            style={{
+              position: "absolute",
+              bottom: -2,
+              left: -2,
+              width: 14,
+              height: 14,
+              borderBottomWidth: 4,
+              borderLeftWidth: 4,
+              borderBottomLeftRadius: Math.max(4, renderCard.cornerRadiusPx),
+            }}
+            className="border-emerald-700 dark:border-emerald-400"
+          />
+          <View
+            style={{
+              position: "absolute",
+              bottom: -2,
+              right: -2,
+              width: 14,
+              height: 14,
+              borderBottomWidth: 4,
+              borderRightWidth: 4,
+              borderBottomRightRadius: Math.max(4, renderCard.cornerRadiusPx),
+            }}
+            className="border-emerald-700 dark:border-emerald-400"
+          />
+
           <Text
             className="text-center text-xs font-semibold text-emerald-800 dark:text-emerald-300"
             style={{ fontVariant: ["tabular-nums"] }}
@@ -476,8 +680,8 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
           {/* Continuous slider replaces multi-button ±0.5 mm rows */}
           <SmoothRangeSlider
             value={currentCardWidthMm}
-            min={Math.round(baseWidthMm * 0.55)}
-            max={Math.round(baseWidthMm * 1.65)}
+            min={Math.round(baseWidthMm * CARD_STAGE_SCALE_BOUNDS.minScale)}
+            max={Math.round(baseWidthMm * CARD_STAGE_SCALE_BOUNDS.maxScale)}
             step={INTERACTION_DEFAULTS.cardFineStepMm}
             isRtl={isRtl}
             label={t("handCalibration.flow.cardSizeSliderLabel")}
@@ -489,13 +693,20 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
             accessibilityLabel={t("handCalibration.flow.cardSizeSliderA11y")}
             minusAccessibilityLabel={t("handCalibration.calibration.fineMinus")}
             plusAccessibilityLabel={t("handCalibration.calibration.finePlus")}
+            onDragStart={onGestureStart}
+            onDragEnd={onGestureEnd}
             onChange={(nextWidthMm) => {
-              const deltaMm = nextWidthMm - currentCardWidthMm;
+              const deltaMm = nextWidthMm - latestWidthMmRef.current;
               if (Math.abs(deltaMm) >= 0.05) {
+                latestWidthMmRef.current = nextWidthMm;
                 onTuneCardMm(deltaMm, aspectLock);
               }
             }}
           />
+
+          <Text className="text-center text-[11px] text-neutral-500 dark:text-neutral-400">
+            {t("handCalibration.flow.cardGestureHint")}
+          </Text>
 
           {/* Compact 2-action secondary strip: Rotate & Undo */}
           <View className="flex-row items-center gap-2">

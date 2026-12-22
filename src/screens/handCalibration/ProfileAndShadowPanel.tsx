@@ -59,7 +59,13 @@ export const ProfileAndShadowPanel: React.FC<ProfileAndShadowPanelProps> = ({
   const isDark = colorScheme === "dark";
 
   const [labelDraft, setLabelDraft] = useState(session.profileLabel);
+  const [prevProfileLabel, setPrevProfileLabel] = useState(session.profileLabel);
   const [labelError, setLabelError] = useState(false);
+  if (session.profileLabel !== prevProfileLabel) {
+    setPrevProfileLabel(session.profileLabel);
+    setLabelDraft(session.profileLabel);
+    setLabelError(false);
+  }
 
   // Two-step confirmations
   const [pendingDominantHand, setPendingDominantHand] =

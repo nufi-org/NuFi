@@ -113,6 +113,38 @@ export const HandCalibrationScreen: React.FC = () => {
   useEffect(() => {
     sessionRef.current = session;
   }, [session]);
+  const gestureUndoCapturedRef = useRef(false);
+
+  const handleGestureStart = useCallback(() => {
+    if (gestureUndoCapturedRef.current) return;
+    gestureUndoCapturedRef.current = true;
+    setFeedbackKey(null);
+    setUndoStack((stack) => pushUndoSnapshot(stack, sessionRef.current));
+  }, []);
+
+  const handleGestureEnd = useCallback(() => {
+    gestureUndoCapturedRef.current = false;
+  }, []);
+
+  const commitContinuousChange = useCallback(
+    (
+      updater: (
+        prev: HandCalibrationSession,
+        nowIso: string,
+      ) => HandCalibrationSession,
+    ) => {
+      setFeedbackKey(null);
+      const nowIso = new Date().toISOString();
+      setSession((prev) => {
+        // Fallback: capture one undo snapshot if caller didn't invoke handleGestureStart
+        if (!gestureUndoCapturedRef.current) {
+          setUndoStack((stack) => pushUndoSnapshot(stack, prev));
+        }
+        return updater(prev, nowIso);
+      });
+    },
+    [],
+  );
 
   const sessionWithInsets = useMemo<HandCalibrationSession>(() => {
     const prevInsets = session.screenCalibration.safeAreaInsets;
@@ -195,7 +227,7 @@ export const HandCalibrationScreen: React.FC = () => {
   const handleApplySilhouetteScale = useCallback(
     (scale: number) => {
       const derived = computeHandSilhouetteMetrics(scale);
-      commitChange((prev, nowIso) => {
+      commitContinuousChange((prev, nowIso) => {
         const source: "device_estimate" | "card_calibration" =
           prev.screenCalibration.method === "device"
             ? "device_estimate"
@@ -247,7 +279,7 @@ export const HandCalibrationScreen: React.FC = () => {
         };
       });
     },
-    [commitChange],
+    [commitContinuousChange],
   );
 
   const handleSave = useCallback(() => {
@@ -325,8 +357,20 @@ export const HandCalibrationScreen: React.FC = () => {
   const handlePrimaryCta = () => {
     if (step === "screen") {
       setStep("hand");
+      const nowIso = new Date().toISOString();
+      setSession((prev) =>
+        prev.state === "idle" || prev.state === "calibrating"
+          ? transitionSessionState(prev, "measuring", nowIso).session
+          : prev,
+      );
     } else if (step === "hand") {
       setStep("review");
+      const nowIso = new Date().toISOString();
+      setSession((prev) =>
+        prev.state === "measuring"
+          ? transitionSessionState(prev, "review", nowIso).session
+          : prev,
+      );
     } else {
       handleSave();
     }
@@ -689,10 +733,28 @@ export const HandCalibrationScreen: React.FC = () => {
                   })
                 }
                 onTuneCardMm={(deltaMm, aspectLock) =>
-                  commitChange((prev, nowIso) =>
-                    tuneCardWidthByMm(prev, deltaMm, aspectLock, nowIso),
-                  )
+                  commitContinuousChange((prev, nowIso) => {
+                    let next = tuneCardWidthByMm(prev, deltaMm, aspectLock, nowIso);
+                    // Mental-model fix: manually matching the card promotes device fallback to card_template
+                    if (next.screenCalibration.method === "device") {
+                      next = applyScreenCalibrationUpdate(
+                        next,
+                        {
+                          method: "card_template",
+                          confidence: 0.9,
+                          verifiedAt: nowIso,
+                        },
+                        nowIso,
+                      );
+                    }
+                    if (next.state === "idle") {
+                      next = transitionSessionState(next, "calibrating", nowIso).session;
+                    }
+                    return next;
+                  })
                 }
+                onGestureStart={handleGestureStart}
+                onGestureEnd={handleGestureEnd}
                 onSwitchToTemplate={() =>
                   commitChange((prev, nowIso) =>
                     switchToTemplatePreservingDraft(prev, nowIso),
@@ -736,6 +798,24 @@ export const HandCalibrationScreen: React.FC = () => {
                 canUndo={undoStack.length > 0}
                 onUndo={handleUndo}
                 onApplySilhouetteScale={handleApplySilhouetteScale}
+                onGestureStart={handleGestureStart}
+                onGestureEnd={handleGestureEnd}
+                onQuickToggleHand={(nextHand) =>
+                  commitChange((prev, nowIso) => {
+                    const next = {
+                      ...prev,
+                      handMetrics: {
+                        ...prev.handMetrics,
+                        dominantHand: nextHand,
+                      },
+                      updatedAt: nowIso,
+                    };
+                    return {
+                      ...next,
+                      blockChecksums: computeBlockChecksums(next),
+                    };
+                  })
+                }
                 onUpdatePalmMm={(widthMm, lengthMm) =>
                   commitChange((prev, nowIso) =>
                     updateSessionPalmMetric(

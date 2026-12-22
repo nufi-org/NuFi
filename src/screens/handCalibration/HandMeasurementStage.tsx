@@ -4,7 +4,10 @@ import Svg, { Circle, Line, Polygon } from "react-native-svg";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { useColorScheme } from "nativewind";
-import type { HandCalibrationSession } from "@/src/types/handCalibration";
+import type {
+  DominantHand,
+  HandCalibrationSession,
+} from "@/src/types/handCalibration";
 import {
   INTERACTION_DEFAULTS,
   computePalmBoundsFromPoints,
@@ -18,6 +21,9 @@ export interface HandMeasurementStageProps {
   session: HandCalibrationSession;
   splitMode: boolean;
   onApplySilhouetteScale: (scale: number) => void;
+  onGestureStart?: () => void;
+  onGestureEnd?: () => void;
+  onQuickToggleHand?: (nextHand: DominantHand) => void;
   onUpdatePalmMm: (widthMm: number, lengthMm: number) => void;
   onUpdateFistMm: (widthMm: number, lengthMm: number) => void;
   onUpdateThumbLengthMm: (lengthMm: number) => void;
@@ -36,6 +42,9 @@ export const HandMeasurementStage: React.FC<HandMeasurementStageProps> = ({
   session,
   splitMode,
   onApplySilhouetteScale,
+  onGestureStart,
+  onGestureEnd,
+  onQuickToggleHand,
   onUpdatePalmMm,
   onUpdateFistMm,
   onUpdateThumbLengthMm,
@@ -127,6 +136,9 @@ export const HandMeasurementStage: React.FC<HandMeasurementStageProps> = ({
         splitMode={splitMode}
         isRtl={isRtl}
         onApplySilhouetteScale={onApplySilhouetteScale}
+        onGestureStart={onGestureStart}
+        onGestureEnd={onGestureEnd}
+        onQuickToggleHand={onQuickToggleHand}
       />
 
       {/* Compact secondary bar: Undo + Progressive Disclosure for precision measurements */}

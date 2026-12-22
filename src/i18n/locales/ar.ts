@@ -3053,6 +3053,7 @@ const ar = {
       screenStepHint: "ضع بطاقة بنكية أو هوية قياسية فوق الإطار وحرّك الشريط حتى تتطابق الحواف.",
       cardSizeSliderLabel: "عرض إطار البطاقة",
       cardSizeSliderA11y: "اضبط عرض إطار البطاقة لمطابقة بطاقة قياسية ISO ID-1",
+      cardGestureHint: "قرّب بإصبعين أو اسحب لأعلى/أسفل على البطاقة أو استخدم الشريط",
       moreCalibrationOptions: "خيارات معايرة إضافية",
       precisionMeasureToggle: "تعديل القياسات الفردية بدقة",
       nextToHand: "المتابعة لحجم اليد",
@@ -3069,6 +3070,7 @@ const ar = {
     silhouette: {
       hint: "ضع يدك على الشاشة وكبّر أو صغّر رسم اليد حتى يطابق حجم يدك.",
       handBadge: "اليد {{hand}}",
+      flipHandHint: "تبديل رسم اليد بين اليسرى واليمنى",
       gestureHint: "قرّب بإصبعين أو اسحب لأعلى/أسفل أو استخدم الشريط",
       sliderLabel: "حجم رسم اليد",
       scaleReadout: "{{pct}}%",
@@ -3076,6 +3078,12 @@ const ar = {
       shrinkButton: "تصغير رسم اليد",
       enlargeButton: "تكبير رسم اليد",
       zoomNote: "المقياس الفعلي مثبت عند {{ratio}} بكسل/مم · تكبير المتصفح معزول",
+      presets: {
+        s: "صغير",
+        m: "متوسط",
+        l: "كبير",
+        xl: "كبير جدًا",
+      },
     },
   },
 } satisfies typeof en;
