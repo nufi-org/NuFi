@@ -13,6 +13,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
 
+import { ConsumedAtChip } from "@/src/components/ConsumedAtChip";
 import { localizeFoodDisplayName } from "@/src/utils/usdaDatabase";
 import {
   VOICE_PREVIEW_DURATION_MS,
@@ -297,6 +298,14 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
                     {t("voice.edit")}
                   </Text>
                 </TouchableOpacity>
+              </View>
+
+              <View className="mb-2.5">
+                <ConsumedAtChip
+                  variant="form"
+                  disabled={isSaving}
+                  testID="voice-consumed-at-chip"
+                />
               </View>
 
               {/* Transcript display or editable box */}

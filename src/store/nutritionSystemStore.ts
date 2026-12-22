@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import Storage from "@/src/storage";
+import { resolveRecordConsumedDay } from "@/src/utils/consumedAt";
 import { _queryClient } from "@/src/query/QueryProvider";
 import type { User } from "@/src/query/hooks/useMe";
 import type {
@@ -255,18 +256,16 @@ export const readAppUsageSignalsFromStorage = (): AppUsageSignalsSnapshot => {
     if (rawWater) {
       const parsed = JSON.parse(rawWater) as {
         createdAt?: string;
+        consumedAt?: string;
+        timezone?: string;
+        utcOffsetMinutes?: number;
         day?: string;
         ml?: number;
       }[];
       if (Array.isArray(parsed)) {
         waterEntriesCount = parsed.length;
         for (const item of parsed) {
-          const itemDay = (
-            item.day ??
-            (typeof item.createdAt === "string"
-              ? item.createdAt.slice(0, 10)
-              : "")
-          ).slice(0, 10);
+          const itemDay = resolveRecordConsumedDay(item).slice(0, 10);
           const ml =
             typeof item.ml === "number" && Number.isFinite(item.ml) ? item.ml : 0;
           if (itemDay === todayIso) {
@@ -287,6 +286,10 @@ export const readAppUsageSignalsFromStorage = (): AppUsageSignalsSnapshot => {
     if (rawMeals) {
       const parsed = JSON.parse(rawMeals) as {
         createdAt?: string;
+        loggedAt?: string;
+        consumedAt?: string;
+        timezone?: string;
+        utcOffsetMinutes?: number;
         day?: string;
         mealTime?: string;
         source?: string;
@@ -294,12 +297,7 @@ export const readAppUsageSignalsFromStorage = (): AppUsageSignalsSnapshot => {
       }[];
       if (Array.isArray(parsed)) {
         for (const meal of parsed) {
-          const mealDay = (
-            meal.day ??
-            (typeof meal.createdAt === "string"
-              ? meal.createdAt.slice(0, 10)
-              : "")
-          ).slice(0, 10);
+          const mealDay = resolveRecordConsumedDay(meal).slice(0, 10);
           if (!ISO_DAY_REGEX.test(mealDay)) continue;
           const dayLog = getOrCreateDayLog(dailyMap, mealDay);
           const foods = Array.isArray(meal.food) ? meal.food : [];
@@ -1631,7 +1629,7 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
     markComprehensiveReviewDone: () => {
       const current = get().state;
       const prevPlan = get().plan;
-      const todayIso = new Date().toISOString().slice(0, 10);
+      const todayIso = formatLocalDateKey(new Date());
       const nextState: NutritionSystemState = {
         ...current,
         calibration: {

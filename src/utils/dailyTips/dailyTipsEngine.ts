@@ -1,4 +1,5 @@
 import type { Food } from "@/src/screens/home/types";
+import { formatLocalDayKey } from "@/src/utils/consumedAt";
 import { parseIsoDateToDayOfWeek } from "@/src/utils/nutritionSystem/activeTargets";
 import { resolveConfiguredMainMealSlots } from "@/src/utils/nutritionSystem/mealSlots";
 import {
@@ -352,7 +353,7 @@ export const generatePersonalizedDailyTips = (
 
   const cleanDate = /^\d{4}-\d{2}-\d{2}/.test(date)
     ? date.slice(0, 10)
-    : now.toISOString().slice(0, 10);
+    : formatLocalDayKey(now);
   const unifiedState = selectUnifiedAdvisorState(
     aiRecommendation as Partial<AIRecommendation> | null,
     "daily_tips",

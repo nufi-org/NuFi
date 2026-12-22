@@ -1,7 +1,11 @@
+import { ConsumedAtChip } from "@/src/components/ConsumedAtChip";
+import { useEntryTimestamp } from "@/src/context/EntryTimestampContext";
 import { translateText } from "@/src/i18n";
 import useAddWater from "@/src/query/hooks/useAddWater";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import LottieView from "lottie-react-native";
+import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { PanResponder, Pressable, Text, TextInput, View } from "react-native";
 import Animated, {
   useAnimatedProps,
@@ -22,7 +26,24 @@ const AnimatedText = Animated.createAnimatedComponent(TextInput);
 
 const AddWater = () => {
   "use no memo";
+  const { t } = useTranslation();
+  const { date: routeDateParam } = useLocalSearchParams<{
+    date?: string | string[];
+  }>();
+  const routeDate = Array.isArray(routeDateParam)
+    ? routeDateParam[0]
+    : routeDateParam;
+
   const { mutate } = useAddWater();
+  const { initializeForDay, getSubmitPayload, resetToNow } =
+    useEntryTimestamp();
+
+  useEffect(() => {
+    initializeForDay(routeDate);
+    return () => {
+      resetToNow();
+    };
+  }, [initializeForDay, resetToNow, routeDate]);
 
   const glassRatio = useSharedValue(0);
   const glassHeight = useSharedValue(0);
@@ -77,11 +98,30 @@ const AddWater = () => {
 
   return (
     <View className="flex-1 bg-white p-4 dark:bg-black">
+      <View className="z-20 flex-row items-center justify-between gap-2 pb-2">
+        <Text className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+          {t("consumedAt.chipLabel")}
+        </Text>
+        <ConsumedAtChip testID="add-water-consumed-at-chip" />
+      </View>
+
       <View className="absolute inset-x-0 bottom-0 z-10 flex-1 flex-row items-center justify-center gap-4 pb-4">
         <Animated.View style={[bounceAnimation]}>
           <Pressable
+            testID="add-water-submit-btn"
             onPress={() => {
-              mutate(Math.round(glassRatio.value * 250));
+              const amount = Math.round(glassRatio.value * 250);
+              if (amount > 0) {
+                const payload = getSubmitPayload();
+                mutate({
+                  amount,
+                  date: payload.date,
+                  consumedAt: payload.consumedAt,
+                  timezone: payload.timezone,
+                  utcOffsetMinutes: payload.utcOffsetMinutes,
+                });
+              }
+              resetToNow();
               router.back();
             }}
             className="z-30 h-20 w-36 flex-col items-center justify-center rounded-2xl border-2 border-white bg-lime-500 active:bg-lime-400 dark:border-black"
@@ -97,6 +137,7 @@ const AddWater = () => {
           </Pressable>
         </Animated.View>
         <Pressable
+          testID="add-water-full-btn"
           onPress={() => {
             // Reanimated shared values are intentionally mutated in event handlers.
             // eslint-disable-next-line react-hooks/immutability

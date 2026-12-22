@@ -15,8 +15,10 @@ import {
   PortionIcon,
   PlateIcon,
 } from "@/src/assets/icons";
+import { ConsumedAtChip } from "@/src/components/ConsumedAtChip";
+import { useEntryTimestamp } from "@/src/context/EntryTimestampContext";
 import { useColorScheme } from "nativewind";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Button from "@/src/components/Button";
 import useInsertMeal from "@/src/query/hooks/useInsertMeal";
 import { Ionicons } from "@expo/vector-icons";
@@ -50,12 +52,23 @@ const MeasurementScreen = () => {
     food?: string | string[];
     mealTime?: string | string[];
     startDate?: string | string[];
+    preserveTimestamp?: string | string[];
   }>();
   const getParam = (value?: string | string[]) =>
     Array.isArray(value) ? value[0] : value;
   const food = getParam(params.food);
   const mealTime = getParam(params.mealTime) ?? "breakfast";
   const startDate = getParam(params.startDate);
+  const preserveTimestamp = getParam(params.preserveTimestamp) === "1";
+  const { initializeForDay, getSubmitPayload, resetToNow } =
+    useEntryTimestamp();
+
+  useEffect(() => {
+    if (!preserveTimestamp) {
+      initializeForDay(startDate);
+    }
+  }, [initializeForDay, preserveTimestamp, startDate]);
+
   const { colorScheme } = useColorScheme();
   const { foodDetails } = useFoodDetails(food);
   const { t, i18n } = useTranslation();
@@ -137,6 +150,13 @@ const MeasurementScreen = () => {
         <Text className="text-2xl font-bold text-center text-black dark:text-white">
           {displayName}
         </Text>
+
+        <View className="w-full">
+          <ConsumedAtChip
+            variant="form"
+            testID="measurement-consumed-at-chip"
+          />
+        </View>
 
         {foodDetails?.highResImage ? (
           <Image
@@ -254,7 +274,21 @@ const MeasurementScreen = () => {
             const multiplier = currentTotalWeight / 100;
 
             if (currentTotalWeight > 0 && multiplier > 0) {
-              insertMeal();
+              const payload = getSubmitPayload();
+              insertMeal({
+                foods: [
+                  {
+                    id: food ?? "",
+                    multiplier,
+                  },
+                ],
+                mealTime,
+                date: payload.date,
+                consumedAt: payload.consumedAt,
+                timezone: payload.timezone,
+                utcOffsetMinutes: payload.utcOffsetMinutes,
+              });
+              resetToNow();
               router.replace("/(auth)/(tabs)/(home)");
             } else {
               Alert.alert(t("home.addMeal.MEASUREMENTS.NO_MEASUREMENT"));

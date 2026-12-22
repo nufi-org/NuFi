@@ -800,7 +800,8 @@ export const generateStructuredAIRecommendation = (
           dinnerCalories += analyzed.nutrients.calories;
         }
 
-        const parsedLoggedAt = food.loggedAt ? Date.parse(food.loggedAt) : NaN;
+        const effectiveFoodTs = food.consumedAt ?? food.loggedAt;
+        const parsedLoggedAt = effectiveFoodTs ? Date.parse(effectiveFoodTs) : NaN;
         const hasValidLoggedAt = Number.isFinite(parsedLoggedAt);
         if (hasValidLoggedAt) anyFoodHasExplicitLoggedAt = true;
 
@@ -812,19 +813,19 @@ export const generateStructuredAIRecommendation = (
             ? parsedSlotTs
             : null;
         const itemTsIso = hasValidLoggedAt
-          ? (food.loggedAt ?? null)
+          ? (effectiveFoodTs ?? null)
           : Number.isFinite(parsedSlotTs)
             ? (slotTsRaw ?? null)
             : null;
 
         const existingAgg = slotAggregates.get(mt);
         const itemId = String(food.id ?? food.name ?? "");
-        const rawTsList = [food.loggedAt, slotTsRaw].filter(Boolean) as string[];
+        const rawTsList = [effectiveFoodTs, slotTsRaw].filter(Boolean) as string[];
         if (!existingAgg) {
           slotAggregates.set(mt, {
             mealTime: mt,
             mealId: itemId || null,
-            loggedAt: food.loggedAt ?? null,
+            loggedAt: effectiveFoodTs ?? null,
             rawTimestamps: rawTsList,
             calories: analyzed.nutrients.calories,
             protein: analyzed.nutrients.protein,
@@ -851,7 +852,7 @@ export const generateStructuredAIRecommendation = (
           if (isEarlier) {
             existingAgg.timestampMs = itemTsMs;
             existingAgg.timestampIso = itemTsIso;
-            existingAgg.loggedAt = food.loggedAt ?? existingAgg.loggedAt ?? null;
+            existingAgg.loggedAt = effectiveFoodTs ?? existingAgg.loggedAt ?? null;
             if (itemId) existingAgg.mealId = itemId;
           } else if (itemId && (!existingAgg.mealId || itemId.localeCompare(existingAgg.mealId) < 0)) {
             existingAgg.mealId = itemId;
@@ -860,7 +861,6 @@ export const generateStructuredAIRecommendation = (
 
         const isLateLoggedAt =
           hasValidLoggedAt &&
-          timeBindingApplied &&
           getClockPartsInTimezone(new Date(parsedLoggedAt), resolvedTimezone).hour >= 19;
         if (mt === MealTime.Dinner || isLateLoggedAt) {
           lateWindowCalories += analyzed.nutrients.calories;

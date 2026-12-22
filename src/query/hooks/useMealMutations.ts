@@ -7,11 +7,18 @@ import {
   LoggedMealItemRef,
   moveLoggedMealItemType,
   replaceLoggedMealItem,
+  updateLoggedMealConsumedAt,
   updateLoggedMealItemQuantity,
 } from "@/src/utils/services";
 import { _queryClient } from "../QueryProvider";
 
-const invalidateMealQueries = () => {
+const invalidateMealQueries = (affectedDays?: string[]) => {
+  if (affectedDays && affectedDays.length > 0) {
+    affectedDays.forEach((day) => {
+      _queryClient.invalidateQueries({ queryKey: ["meals", "date", day, day] });
+      _queryClient.invalidateQueries({ queryKey: ["summary", day, day] });
+    });
+  }
   _queryClient.invalidateQueries({ queryKey: ["meals"] });
   _queryClient.invalidateQueries({ queryKey: ["summary"] });
   _queryClient.invalidateQueries({ queryKey: ["aiRecommendation"] });
@@ -29,7 +36,7 @@ const useMealMutations = () => {
       ref: LoggedMealItemRef;
       multiplier: number;
     }) => updateLoggedMealItemQuantity({ ref, multiplier }),
-    onSettled: invalidateMealQueries,
+    onSettled: () => invalidateMealQueries(),
   });
 
   const moveMealTypeMutation = useMutation({
@@ -40,7 +47,28 @@ const useMealMutations = () => {
       ref: LoggedMealItemRef;
       targetMealTime: MealTime;
     }) => moveLoggedMealItemType({ ref, targetMealTime }),
-    onSettled: invalidateMealQueries,
+    onSettled: () => invalidateMealQueries(),
+  });
+
+  const updateConsumedAtMutation = useMutation({
+    mutationFn: ({
+      ref,
+      consumedAt,
+      timezone,
+      utcOffsetMinutes,
+    }: {
+      ref: LoggedMealItemRef;
+      consumedAt: Date | string;
+      timezone?: string;
+      utcOffsetMinutes?: number;
+    }) =>
+      updateLoggedMealConsumedAt({
+        ref,
+        consumedAt,
+        timezone,
+        utcOffsetMinutes,
+      }),
+    onSettled: (data) => invalidateMealQueries(data?.affectedDays),
   });
 
   const replaceFoodMutation = useMutation({
@@ -58,24 +86,26 @@ const useMealMutations = () => {
         replacementFood,
         targetMealTime,
       }),
-    onSettled: invalidateMealQueries,
+    onSettled: () => invalidateMealQueries(),
   });
 
   const deleteMealItemMutation = useMutation({
     mutationFn: ({ ref }: { ref: LoggedMealItemRef }) =>
       deleteLoggedMealItem({ ref }),
-    onSettled: invalidateMealQueries,
+    onSettled: () => invalidateMealQueries(),
   });
 
   const isPending =
     updateQuantityMutation.isPending ||
     moveMealTypeMutation.isPending ||
+    updateConsumedAtMutation.isPending ||
     replaceFoodMutation.isPending ||
     deleteMealItemMutation.isPending;
 
   return {
     updateQuantity: updateQuantityMutation.mutateAsync,
     moveMealType: moveMealTypeMutation.mutateAsync,
+    updateConsumedAt: updateConsumedAtMutation.mutateAsync,
     replaceFood: replaceFoodMutation.mutateAsync,
     deleteMealItem: deleteMealItemMutation.mutateAsync,
     isPending,

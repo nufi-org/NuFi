@@ -20,6 +20,7 @@ import {
 } from "@/src/utils/voiceMealParser";
 import { deleteMealById, insertMeal } from "@/src/utils/services";
 import { _queryClient } from "@/src/query/QueryProvider";
+import { useEntryTimestamp } from "@/src/context/EntryTimestampContext";
 import { MealTime } from "@/src/screens/home/types";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import {
@@ -112,6 +113,7 @@ export const useVoiceFoodInput = ({
   onManualSearch,
 }: UseVoiceFoodInputOptions = {}) => {
   const { t, i18n } = useTranslation();
+  const { getSubmitPayload, resetToNow } = useEntryTimestamp();
 
   const [flowState, setFlowState] = useState<VoiceFlowState>("idle");
   const [spokenText, setSpokenText] = useState("");
@@ -698,8 +700,9 @@ export const useVoiceFoodInput = ({
     setEditingTranscript(false);
     setErrorKind(null);
     setErrorMessage(null);
+    resetToNow();
     setFlowState("idle");
-  }, [cleanupWebCapture, clearPreviewTimer, clearSilenceTimer]);
+  }, [cleanupWebCapture, clearPreviewTimer, clearSilenceTimer, resetToNow]);
 
   const openManualSearch = useCallback(() => {
     cancelFlow();
@@ -759,8 +762,8 @@ export const useVoiceFoodInput = ({
     setItems((prev) => prev.filter((_, idx) => idx !== index));
   }, []);
 
-  const inferMealTime = () => {
-    const hour = new Date().getHours();
+  const inferMealTime = (consumedDate: Date) => {
+    const hour = consumedDate.getHours();
     if (hour < 11) return MealTime.Breakfast;
     if (hour < 16) return MealTime.Lunch;
     return MealTime.Dinner;
@@ -790,6 +793,7 @@ export const useVoiceFoodInput = ({
 
     setIsSaving(true);
     try {
+      const payload = getSubmitPayload();
       const response = await insertMeal({
         foods: matchedItems.map((item) => {
           const food = item.matched_food;
@@ -805,11 +809,15 @@ export const useVoiceFoodInput = ({
             energy: food.calories,
           };
         }),
-        mealTime: inferMealTime(),
-        date: new Date(),
+        mealTime: inferMealTime(payload.date),
+        date: payload.date,
+        consumedAt: payload.consumedAt,
+        timezone: payload.timezone,
+        utcOffsetMinutes: payload.utcOffsetMinutes,
       });
 
       await invalidateNutritionQueries();
+      resetToNow();
 
       const insertedId = response?.payload?.id ?? "";
       clearUndoTimer();

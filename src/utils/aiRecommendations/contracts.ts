@@ -342,7 +342,7 @@ export const computeMealSnapshotHash = (
             (Number(f.total_fat ?? (f as { fat?: number }).fat) || 0) * mult,
           );
           const id = String(f.id ?? f.name ?? "");
-          const loggedAt = String(f.loggedAt ?? slotTs ?? "");
+          const loggedAt = String(f.consumedAt ?? f.loggedAt ?? slotTs ?? "");
           return `${id}:${kcal}:${p}:${c}:${fat}:${mult}:${loggedAt}`;
         })
         .sort();

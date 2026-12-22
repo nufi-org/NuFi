@@ -93,6 +93,7 @@ const WaterOverview = ({ date, targetMl }: WaterOverviewProps) => {
       onPress={() => {
         router.push({
           pathname: "/(auth)/(tabs)/(home)/addWater",
+          params: { date: resolvedDate },
         });
       }}
       className="gap-2 overflow-hidden rounded-2xl border border-gray-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-900"

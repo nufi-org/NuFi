@@ -1,7 +1,9 @@
+import { ConsumedAtChip } from "@/src/components/ConsumedAtChip";
 import useDebounce from "@/src/hooks/useDebounce";
 import { Datum, useFoodSearch } from "@/src/query/hooks/useFoodSearch";
 import { Food, MealTime } from "@/src/screens/home/types";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
+import { parseValidDate } from "@/src/utils/consumedAt";
 import { resolveLocalizedMealFood } from "@/src/utils/localizeMealFood";
 import {
   resolveConfiguredMainMealSlots,
@@ -38,7 +40,11 @@ type EditMealItemModalProps = {
   isPending: boolean;
   initialConfirmDelete?: boolean;
   onClose: () => void;
-  onSave: (payload: { multiplier: number; mealTime: MealTime }) => Promise<void>;
+  onSave: (payload: {
+    multiplier: number;
+    mealTime: MealTime;
+    consumedAt: Date;
+  }) => Promise<void>;
   onReplace: (payload: {
     replacementFood: FoodToInsert;
     targetMealTime: MealTime;
@@ -151,11 +157,23 @@ const EditMealItemModalContent = ({
       ? item.multiplier
       : 1;
 
+  const initialConsumedAt = useMemo(() => {
+    return (
+      parseValidDate(item.consumedAt) ??
+      parseValidDate(item.loggedAt) ??
+      parseValidDate(item.loggedDay) ??
+      new Date()
+    );
+  }, [item.consumedAt, item.loggedAt, item.loggedDay]);
+
   const [mode, setMode] = useState<"edit" | "replace">("edit");
   const [qtyInput, setQtyInput] = useState(() =>
     formatMultiplierText(initialQty),
   );
   const [draftMealTime, setDraftMealTime] = useState<MealTime>(item.mealTime);
+  const [draftConsumedAt, setDraftConsumedAt] = useState<Date>(
+    () => initialConsumedAt,
+  );
   const [searchTerm, setSearchTerm] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(
     Boolean(initialConfirmDelete),
@@ -210,6 +228,7 @@ const EditMealItemModalContent = ({
       await onSave({
         multiplier: effectiveQty,
         mealTime: draftMealTime,
+        consumedAt: draftConsumedAt,
       });
     } catch {
       setErrorMessage(t("daySummary.actionError"));
@@ -648,6 +667,26 @@ const EditMealItemModalContent = ({
                     );
                   })}
                 </View>
+              </View>
+
+              {/* Actual Consumption Timestamp Editor */}
+              <View className="gap-1.5">
+                <Text
+                  style={{ textAlign: isRTL ? "right" : "left" }}
+                  className="text-xs font-semibold text-gray-700 dark:text-gray-300"
+                >
+                  {t("consumedAt.editFieldLabel")}
+                </Text>
+                <ConsumedAtChip
+                  variant="form"
+                  value={draftConsumedAt}
+                  disabled={isPending}
+                  testID="edit-meal-consumed-at-chip"
+                  onChange={(nextDate) => {
+                    setDraftConsumedAt(nextDate);
+                    setErrorMessage(null);
+                  }}
+                />
               </View>
 
               {/* Replace CTA */}

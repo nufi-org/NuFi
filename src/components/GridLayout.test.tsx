@@ -338,9 +338,207 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
       measuredItem.props.onResponderGrant(fakeEvent, { dx: 0, dy: 0 });
     });
 
+    const outline = renderer.root.findByProps({
+      testID: `grid-item-selection-outline-${item.instanceId}`,
+    });
+    const outlineRect = outline.props.style[1];
     const preview = renderer.root.findByProps({ testID: "grid-drop-preview" });
+    // Engine slot, selection outline, and drag overlay all share the exact measured bounds (no Math.ceil cell inflation)
+    expect(preview.props.style.width).toBe(outlineRect.width);
+    expect(preview.props.style.height).toBe(outlineRect.height);
     expect(preview.props.style.width).toBe(cellWidth * 4);
-    expect(preview.props.style.height).toBe(rowHeight * 5);
+    expect(preview.props.style.height).toBe(rowHeight * 4 + 1);
+    const updatedSlotStyle = Object.assign(
+      {},
+      ...(Array.isArray(measuredItem.props.style)
+        ? measuredItem.props.style
+        : [measuredItem.props.style]),
+    );
+    expect(updatedSlotStyle.width).toBe(cellWidth * 4);
+    expect(updatedSlotStyle.height).toBe(rowHeight * 4 + 1);
+  });
+
+  it("keeps drag preview and collision preview locked 1:1 to selection bounds and shape for intrinsic circular widgets", async () => {
+    const items = [
+      makeItem("mic", 0, 2, 4, 4),
+      makeItem("target", 4, 2, 4, 4),
+    ];
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <GridLayout
+          items={items}
+          grid={GRID_RESOLUTIONS.standard}
+          editMode
+          selectedItemId="mic"
+          renderItem={(item) =>
+            item.instanceId === "mic" ? (
+              <View style={{ width: 64, height: 64, borderRadius: 32 }} />
+            ) : (
+              <Text>{item.instanceId}</Text>
+            )
+          }
+        />,
+      );
+      activeRenderer = renderer;
+    });
+
+    const container = renderer.root.findByProps({ testID: "grid-layout-edit" });
+    await act(async () => {
+      container.props.onLayout({
+        nativeEvent: { layout: { width: 900, height: 800 } },
+      });
+    });
+
+    const micItem = renderer.root.findByProps({ testID: "grid-item-mic" });
+    const micStyle = Object.assign(
+      {},
+      ...(Array.isArray(micItem.props.style)
+        ? micItem.props.style
+        : [micItem.props.style]),
+    );
+    const cellWidth = 900 / GRID_COLUMNS;
+    const rowHeight = micStyle.height / 4;
+
+    const micContent = renderer.root.findByProps({
+      testID: "grid-item-content-mic",
+    });
+    await act(async () => {
+      micContent.props.onLayout({
+        nativeEvent: {
+          layout: { x: 6, y: 4, width: 64, height: 64 },
+        },
+      });
+    });
+
+    const updatedMicStyle = Object.assign(
+      {},
+      ...(Array.isArray(micItem.props.style)
+        ? micItem.props.style
+        : [micItem.props.style]),
+    );
+    // Engine slot itself matches exact measured bounds in grid coordinates
+    expect(updatedMicStyle.left).toBe(2 * cellWidth + 6);
+    expect(updatedMicStyle.top).toBe(4);
+    expect(updatedMicStyle.width).toBe(64);
+    expect(updatedMicStyle.height).toBe(64);
+
+    const outlineBefore = renderer.root.findByProps({
+      testID: "grid-item-selection-outline-mic",
+    });
+    expect(outlineBefore.props.style[1]).toEqual({
+      left: 0,
+      top: 0,
+      width: 64,
+      height: 64,
+    });
+
+    const fakeEvent = {} as GestureResponderEvent;
+    await act(async () => {
+      micItem.props.onResponderGrant(fakeEvent, { dx: 0, dy: 0 });
+    });
+
+    const dropAtStart = renderer.root.findByProps({
+      testID: "grid-drop-preview",
+    });
+    expect(dropAtStart.props.style.left).toBe(2 * cellWidth + 6);
+    expect(dropAtStart.props.style.top).toBe(4);
+    expect(dropAtStart.props.style.width).toBe(64);
+    expect(dropAtStart.props.style.height).toBe(64);
+    expect(dropAtStart.props.style.borderRadius).toBe(32);
+
+    // Drag down onto occupied item "target" and simulate mid-drag layout mutation
+    await act(async () => {
+      micItem.props.onResponderMove(fakeEvent, { dx: 0, dy: 4 * rowHeight });
+      micContent.props.onLayout({
+        nativeEvent: {
+          layout: { x: 0, y: 0, width: 220, height: 140 },
+        },
+      });
+    });
+
+    const collisionPreview = renderer.root.findByProps({
+      testID: "grid-collision-preview",
+    });
+    expect(collisionPreview.props.style.left).toBe(2 * cellWidth + 6);
+    expect(collisionPreview.props.style.top).toBe(4 * rowHeight + 4);
+    expect(collisionPreview.props.style.width).toBe(64);
+    expect(collisionPreview.props.style.height).toBe(64);
+    expect(collisionPreview.props.style.borderRadius).toBe(32);
+
+    const dropDuringDrag = renderer.root.findByProps({
+      testID: "grid-drop-preview",
+    });
+    expect(dropDuringDrag.props.style.width).toBe(64);
+    expect(dropDuringDrag.props.style.height).toBe(64);
+    expect(dropDuringDrag.props.style.borderRadius).toBe(32);
+
+    const outlineDuringDrag = renderer.root.findByProps({
+      testID: "grid-item-selection-outline-mic",
+    });
+    expect(outlineDuringDrag.props.style[1]).toEqual({
+      left: 0,
+      top: 0,
+      width: 64,
+      height: 64,
+    });
+
+    await act(async () => {
+      micItem.props.onResponderRelease(fakeEvent, { dx: 0, dy: 0 });
+    });
+
+    // Exit editMode (cancel/reset simulation) and re-enter editMode: zero stale previews or bounds persist
+    await act(async () => {
+      renderer.update(
+        <GridLayout
+          items={items}
+          grid={GRID_RESOLUTIONS.standard}
+          editMode={false}
+          selectedItemId={null}
+          renderItem={(item) =>
+            item.instanceId === "mic" ? (
+              <View style={{ width: 64, height: 64, borderRadius: 32 }} />
+            ) : (
+              <Text>{item.instanceId}</Text>
+            )
+          }
+        />,
+      );
+    });
+    expect(
+      renderer.root.findAllByProps({ testID: "grid-drop-preview" }),
+    ).toHaveLength(0);
+    expect(
+      renderer.root.findAllByProps({
+        testID: "grid-item-selection-outline-mic",
+      }),
+    ).toHaveLength(0);
+
+    await act(async () => {
+      renderer.update(
+        <GridLayout
+          items={items}
+          grid={GRID_RESOLUTIONS.standard}
+          editMode
+          selectedItemId="mic"
+          renderItem={(item) =>
+            item.instanceId === "mic" ? (
+              <View style={{ width: 64, height: 64, borderRadius: 32 }} />
+            ) : (
+              <Text>{item.instanceId}</Text>
+            )
+          }
+        />,
+      );
+    });
+    expect(
+      renderer.root.findAllByProps({ testID: "grid-drop-preview" }),
+    ).toHaveLength(0);
+    expect(
+      renderer.root.findAllByProps({
+        testID: "grid-item-selection-outline-mic",
+      }),
+    ).toHaveLength(0);
   });
 
   it("keeps the drag preview stable in open vertical space and pushes only on cell overlap", async () => {
@@ -543,12 +741,24 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
         },
       });
     });
+    const renderedA = renderer.root.findByProps({ testID: "grid-item-a" });
+    const styleA = Object.assign(
+      {},
+      ...(Array.isArray(renderedA.props.style)
+        ? renderedA.props.style
+        : [renderedA.props.style]),
+    );
+    expect(styleA.left).toBe(3);
+    expect(styleA.top).toBe(5);
+    expect(styleA.width).toBe(137);
+    expect(styleA.height).toBe(53);
+
     const outline = renderer.root.findByProps({
       testID: "grid-item-selection-outline-a",
     });
     expect(outline.props.style[1]).toEqual({
-      left: 3,
-      top: 5,
+      left: 0,
+      top: 0,
       width: 137,
       height: 53,
     });
@@ -805,5 +1015,90 @@ describe("GridLayout 18x32 coordinate grid & drag behavior", () => {
     });
     expect(polygonOutline.findAllByType(Polygon)).toHaveLength(1);
     expect(Circle).toBeDefined();
+  });
+
+  it("invalidates stale layout measurements on container resize and commits pixel-resolved neighbor pushes", async () => {
+    const items = [
+      makeItem("small", 0, 0, 4, 2),
+      makeItem("neighbor", 0, 1, 4, 2),
+    ];
+    const onCommitGridMove = jest.fn(() => true);
+
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <GridLayout
+          items={items}
+          grid={GRID_RESOLUTIONS.standard}
+          editMode
+          selectedItemId="small"
+          onCommitGridMove={onCommitGridMove}
+          renderItem={(item) => <Text>{item.instanceId}</Text>}
+        />,
+      );
+      activeRenderer = renderer;
+    });
+
+    const container = renderer.root.findByProps({ testID: "grid-layout-edit" });
+    await act(async () => {
+      container.props.onLayout({
+        nativeEvent: { layout: { width: 900, height: 800 } },
+      });
+    });
+
+    // small renders at only 40px wide (< 50px cellWidth); neighbor renders at 40px wide at col 1 (x = 50)
+    await act(async () => {
+      renderer.root
+        .findByProps({ testID: "grid-item-content-small" })
+        .props.onLayout({
+          nativeEvent: { layout: { x: 0, y: 0, width: 40, height: 40 } },
+        });
+      renderer.root
+        .findByProps({ testID: "grid-item-content-neighbor" })
+        .props.onLayout({
+          nativeEvent: { layout: { x: 0, y: 0, width: 40, height: 40 } },
+        });
+    });
+
+    // Because real widths are 40px (not bloated 200px 4-col slots), neighbor stays on row 0 without being pushed down!
+    const neighborSlot = renderer.root.findByProps({
+      testID: "grid-item-neighbor",
+    });
+    const neighborStyle = Object.assign(
+      {},
+      ...(Array.isArray(neighborSlot.props.style)
+        ? neighborSlot.props.style
+        : [neighborSlot.props.style]),
+    );
+    expect(neighborStyle.top).toBe(0);
+    expect(neighborStyle.width).toBe(40);
+
+    // Drag small 1 col right (onto neighbor at col 1): pushes neighbor and commits exact resolved move
+    const smallSlot = renderer.root.findByProps({ testID: "grid-item-small" });
+    const fakeEvent = {} as GestureResponderEvent;
+    await act(async () => {
+      smallSlot.props.onResponderGrant(fakeEvent, { dx: 0, dy: 0 });
+      smallSlot.props.onResponderMove(fakeEvent, { dx: 50, dy: 0 });
+      smallSlot.props.onResponderRelease(fakeEvent, { dx: 50, dy: 0 });
+    });
+    expect(onCommitGridMove).toHaveBeenCalledWith(
+      expect.objectContaining({ instanceId: "small" }),
+      0,
+      1,
+      [expect.objectContaining({ instanceId: "neighbor", row: 2, col: 1 })],
+      expect.objectContaining({ colSpan: 1, rowSpan: 2 }),
+    );
+
+    // Container resize clears stale measured selection outline until re-measured
+    await act(async () => {
+      container.props.onLayout({
+        nativeEvent: { layout: { width: 360, height: 800 } },
+      });
+    });
+    expect(
+      renderer.root.findAllByProps({
+        testID: "grid-item-selection-outline-small",
+      }),
+    ).toHaveLength(0);
   });
 });

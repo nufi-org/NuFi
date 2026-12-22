@@ -27,6 +27,9 @@ export interface Food {
   storedFoodIndex?: number;
   loggedDay?: string;
   loggedAt?: string;
+  consumedAt?: string;
+  timezone?: string;
+  utcOffsetMinutes?: number;
   ingredients_text?: string;
   source?: "food" | "supplement";
   supplementMeta?: SupplementEntryMeta;

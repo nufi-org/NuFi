@@ -36,6 +36,305 @@ export interface MeasuredElementInfo {
   isIntrinsicWidth: boolean;
 }
 
+export interface WidgetCornerRadii {
+  topLeft: number;
+  topRight: number;
+  bottomRight: number;
+  bottomLeft: number;
+}
+
+export interface WidgetGeometry {
+  bounds: RenderedBounds;
+  center: { x: number; y: number };
+  shapeKind: RenderedShapeKind;
+  radii: WidgetCornerRadii;
+  uniformRadius?: number;
+  rotationDeg?: number;
+  overflow?: "visible" | "hidden" | "clip";
+  hasShadow?: boolean;
+  shape: RenderedShape;
+}
+
+export interface DragBoundsSnapshot {
+  geometry: WidgetGeometry;
+  bounds: RenderedBounds;
+  shape: RenderedShape;
+  cellBoxWidth: number;
+  cellBoxHeight: number;
+  isRTL: boolean;
+}
+
+export const isSvgGeometricShape = (shape: RenderedShape): boolean =>
+  shape.kind === "ellipse" ||
+  shape.kind === "polygon" ||
+  shape.kind === "path";
+
+export const cloneRenderedShape = (shape: RenderedShape): RenderedShape => ({
+  ...shape,
+  ...(shape.points
+    ? { points: shape.points.map((point) => ({ ...point })) }
+    : null),
+  ...(shape.viewBox ? { viewBox: { ...shape.viewBox } } : null),
+});
+
+export const deriveWidgetGeometry = (
+  bounds: RenderedBounds,
+  shape: RenderedShape,
+  meta?: {
+    overflow?: "visible" | "hidden" | "clip";
+    hasShadow?: boolean;
+  },
+): WidgetGeometry => {
+  const safeWidth = Math.max(0, Number.isFinite(bounds.width) ? bounds.width : 0);
+  const safeHeight = Math.max(0, Number.isFinite(bounds.height) ? bounds.height : 0);
+  const safeBounds: RenderedBounds = {
+    x: Number.isFinite(bounds.x) ? bounds.x : 0,
+    y: Number.isFinite(bounds.y) ? bounds.y : 0,
+    width: safeWidth,
+    height: safeHeight,
+  };
+  const finalized = finalizeRenderedShape(cloneRenderedShape(shape), safeBounds);
+  const halfMin = Math.min(safeWidth, safeHeight) / 2;
+  const clampR = (val: number | undefined) =>
+    val === undefined ? 0 : Math.max(0, Math.min(halfMin, val));
+
+  const isSvg = isSvgGeometricShape(finalized);
+  const radii: WidgetCornerRadii = isSvg
+    ? { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 }
+    : finalized.kind === "circle"
+      ? {
+          topLeft: halfMin,
+          topRight: halfMin,
+          bottomRight: halfMin,
+          bottomLeft: halfMin,
+        }
+      : {
+          topLeft: clampR(finalized.borderTopLeftRadius ?? finalized.borderRadius),
+          topRight: clampR(
+            finalized.borderTopRightRadius ?? finalized.borderRadius,
+          ),
+          bottomRight: clampR(
+            finalized.borderBottomRightRadius ?? finalized.borderRadius,
+          ),
+          bottomLeft: clampR(
+            finalized.borderBottomLeftRadius ?? finalized.borderRadius,
+          ),
+        };
+
+  const isUniform =
+    radii.topLeft === radii.topRight &&
+    radii.topRight === radii.bottomRight &&
+    radii.bottomRight === radii.bottomLeft;
+  const uniformRadius =
+    !isSvg && isUniform && radii.topLeft > 0 ? radii.topLeft : undefined;
+
+  return {
+    bounds: safeBounds,
+    center: {
+      x: Math.round((safeBounds.x + safeWidth / 2) * 100) / 100,
+      y: Math.round((safeBounds.y + safeHeight / 2) * 100) / 100,
+    },
+    shapeKind: finalized.kind,
+    radii,
+    ...(uniformRadius !== undefined ? { uniformRadius } : null),
+    ...(finalized.rotationDeg !== undefined
+      ? { rotationDeg: finalized.rotationDeg }
+      : null),
+    ...(meta?.overflow !== undefined ? { overflow: meta.overflow } : null),
+    ...(meta?.hasShadow !== undefined ? { hasShadow: meta.hasShadow } : null),
+    shape: finalized,
+  };
+};
+
+export const createDragBoundsSnapshot = ({
+  bounds,
+  shape,
+  cellBoxWidth,
+  cellBoxHeight,
+  isRTL,
+  overflow,
+  hasShadow,
+}: {
+  bounds: RenderedBounds | null;
+  shape: RenderedShape;
+  cellBoxWidth: number;
+  cellBoxHeight: number;
+  isRTL: boolean;
+  overflow?: "visible" | "hidden" | "clip";
+  hasShadow?: boolean;
+}): DragBoundsSnapshot => {
+  const safeCellWidth = Math.max(1, Number.isFinite(cellBoxWidth) ? cellBoxWidth : 1);
+  const safeCellHeight = Math.max(1, Number.isFinite(cellBoxHeight) ? cellBoxHeight : 1);
+  const resolvedBounds: RenderedBounds =
+    bounds && bounds.width > 0 && bounds.height > 0
+      ? {
+          x: bounds.x,
+          y: bounds.y,
+          width: bounds.width,
+          height: bounds.height,
+        }
+      : {
+          x: 0,
+          y: 0,
+          width: safeCellWidth,
+          height: safeCellHeight,
+        };
+  const geometry = deriveWidgetGeometry(resolvedBounds, shape, {
+    overflow,
+    hasShadow,
+  });
+  return {
+    geometry,
+    bounds: geometry.bounds,
+    shape: geometry.shape,
+    cellBoxWidth: safeCellWidth,
+    cellBoxHeight: safeCellHeight,
+    isRTL,
+  };
+};
+
+export const resolveItemLeadingOffsetX = (
+  bounds: Pick<RenderedBounds, "x" | "width">,
+  cellBoxWidth: number,
+  isRTL: boolean,
+): number => {
+  if (!isRTL) return Math.max(0, bounds.x);
+  return Math.max(0, cellBoxWidth - (bounds.x + bounds.width));
+};
+
+export const resolveItemEngineSlotStyle = ({
+  row,
+  col,
+  cellWidth,
+  rowHeight,
+  isRTL,
+  bounds,
+  cellBoxWidth,
+}: {
+  row: number;
+  col: number;
+  cellWidth: number;
+  rowHeight: number;
+  isRTL: boolean;
+  bounds: RenderedBounds;
+  cellBoxWidth: number;
+}): {
+  left?: number;
+  right?: number;
+  top: number;
+  width: number;
+  height: number;
+} => {
+  const leadingOffset = resolveItemLeadingOffsetX(bounds, cellBoxWidth, isRTL);
+  const top = Math.max(0, row * rowHeight + bounds.y);
+  const width = Math.max(1, bounds.width);
+  const height = Math.max(1, bounds.height);
+  if (isRTL) {
+    return {
+      right: Math.max(0, col * cellWidth + leadingOffset),
+      top,
+      width,
+      height,
+    };
+  }
+  return {
+    left: Math.max(0, col * cellWidth + leadingOffset),
+    top,
+    width,
+    height,
+  };
+};
+
+export const resolveDragOverlayRect = (
+  row: number,
+  col: number,
+  cellWidth: number,
+  rowHeight: number,
+  isRTL: boolean,
+  snapshot: DragBoundsSnapshot,
+): {
+  left?: number;
+  right?: number;
+  top: number;
+  width: number;
+  height: number;
+} => {
+  const { bounds } = snapshot.geometry;
+  const { cellBoxWidth } = snapshot;
+  const top = row * rowHeight + bounds.y;
+  if (isRTL) {
+    const trailingInset = cellBoxWidth - (bounds.x + bounds.width);
+    return {
+      right: col * cellWidth + trailingInset,
+      top,
+      width: bounds.width,
+      height: bounds.height,
+    };
+  }
+  return {
+    left: col * cellWidth + bounds.x,
+    top,
+    width: bounds.width,
+    height: bounds.height,
+  };
+};
+
+export const buildGeometryOutlineStyle = (
+  geometry: WidgetGeometry,
+  strokeColor: string,
+  fillColor: string,
+): ViewStyle => {
+  const hasAnyRadius =
+    geometry.radii.topLeft > 0 ||
+    geometry.radii.topRight > 0 ||
+    geometry.radii.bottomRight > 0 ||
+    geometry.radii.bottomLeft > 0;
+  return {
+    borderColor: strokeColor,
+    backgroundColor: fillColor,
+    ...(geometry.uniformRadius !== undefined
+      ? { borderRadius: geometry.uniformRadius }
+      : hasAnyRadius
+        ? {
+            borderTopLeftRadius: geometry.radii.topLeft,
+            borderTopRightRadius: geometry.radii.topRight,
+            borderBottomRightRadius: geometry.radii.bottomRight,
+            borderBottomLeftRadius: geometry.radii.bottomLeft,
+          }
+        : null),
+    ...(geometry.rotationDeg !== undefined
+      ? { transform: [{ rotate: `${geometry.rotationDeg}deg` }] }
+      : null),
+  };
+};
+
+export const buildShapeOutlineStyle = (
+  shape: RenderedShape,
+  strokeColor: string,
+  fillColor: string,
+): ViewStyle => ({
+  borderColor: strokeColor,
+  backgroundColor: fillColor,
+  ...(shape.borderRadius !== undefined
+    ? { borderRadius: shape.borderRadius }
+    : null),
+  ...(shape.borderTopLeftRadius !== undefined
+    ? { borderTopLeftRadius: shape.borderTopLeftRadius }
+    : null),
+  ...(shape.borderTopRightRadius !== undefined
+    ? { borderTopRightRadius: shape.borderTopRightRadius }
+    : null),
+  ...(shape.borderBottomRightRadius !== undefined
+    ? { borderBottomRightRadius: shape.borderBottomRightRadius }
+    : null),
+  ...(shape.borderBottomLeftRadius !== undefined
+    ? { borderBottomLeftRadius: shape.borderBottomLeftRadius }
+    : null),
+  ...(shape.rotationDeg !== undefined
+    ? { transform: [{ rotate: `${shape.rotationDeg}deg` }] }
+    : null),
+});
+
 const TAILWIND_RADIUS_MAP: Record<string, number> = {
   "rounded-none": 0,
   "rounded-sm": 2,
@@ -99,12 +398,11 @@ export const computeGridSpanFromBounds = (
 
   let colSpan = baseSpan.colSpan;
   if (Number.isFinite(cellWidth) && cellWidth > 0) {
-    const occupiedWidth = Math.max(0, bounds.x) + bounds.width;
     const measuredCols = Math.max(
       1,
-      Math.min(grid.columns, Math.ceil(occupiedWidth / cellWidth)),
+      Math.min(grid.columns, Math.ceil((bounds.width - 0.5) / cellWidth)),
     );
-    if (isIntrinsicWidth || measuredCols > baseSpan.colSpan) {
+    if (isIntrinsicWidth || measuredCols !== baseSpan.colSpan) {
       colSpan = measuredCols;
     }
   }
@@ -191,6 +489,7 @@ const getComponentDisplayName = (type: unknown): string => {
 
 export const extractShapeFromProps = (
   props: Record<string, unknown> | undefined,
+  isRTL = false,
 ): {
   shape: RenderedShape;
   hasIntrinsicSizing: boolean;
@@ -204,6 +503,23 @@ export const extractShapeFromProps = (
   ) as Record<string, unknown> | undefined;
   const tokens = parseClassNameTokens(props.className);
 
+  const topStart =
+    typeof flattened?.borderTopStartRadius === "number"
+      ? flattened.borderTopStartRadius
+      : undefined;
+  const topEnd =
+    typeof flattened?.borderTopEndRadius === "number"
+      ? flattened.borderTopEndRadius
+      : undefined;
+  const bottomStart =
+    typeof flattened?.borderBottomStartRadius === "number"
+      ? flattened.borderBottomStartRadius
+      : undefined;
+  const bottomEnd =
+    typeof flattened?.borderBottomEndRadius === "number"
+      ? flattened.borderBottomEndRadius
+      : undefined;
+
   let borderRadius: number | undefined =
     typeof flattened?.borderRadius === "number"
       ? flattened.borderRadius
@@ -211,27 +527,27 @@ export const extractShapeFromProps = (
   let borderTopLeftRadius: number | undefined =
     typeof flattened?.borderTopLeftRadius === "number"
       ? flattened.borderTopLeftRadius
-      : typeof flattened?.borderTopStartRadius === "number"
-        ? flattened.borderTopStartRadius
-        : undefined;
+      : isRTL
+        ? topEnd
+        : topStart;
   let borderTopRightRadius: number | undefined =
     typeof flattened?.borderTopRightRadius === "number"
       ? flattened.borderTopRightRadius
-      : typeof flattened?.borderTopEndRadius === "number"
-        ? flattened.borderTopEndRadius
-        : undefined;
+      : isRTL
+        ? topStart
+        : topEnd;
   let borderBottomRightRadius: number | undefined =
     typeof flattened?.borderBottomRightRadius === "number"
       ? flattened.borderBottomRightRadius
-      : typeof flattened?.borderBottomEndRadius === "number"
-        ? flattened.borderBottomEndRadius
-        : undefined;
+      : isRTL
+        ? bottomStart
+        : bottomEnd;
   let borderBottomLeftRadius: number | undefined =
     typeof flattened?.borderBottomLeftRadius === "number"
       ? flattened.borderBottomLeftRadius
-      : typeof flattened?.borderBottomStartRadius === "number"
-        ? flattened.borderBottomStartRadius
-        : undefined;
+      : isRTL
+        ? bottomEnd
+        : bottomStart;
 
   let rotationDeg: number | undefined;
   if (Array.isArray(flattened?.transform)) {
@@ -275,20 +591,60 @@ export const extractShapeFromProps = (
         } else if (dir === "b") {
           borderBottomLeftRadius = val;
           borderBottomRightRadius = val;
-        } else if (dir === "l" || dir === "s") {
+        } else if (dir === "l") {
           borderTopLeftRadius = val;
           borderBottomLeftRadius = val;
-        } else if (dir === "r" || dir === "e") {
+        } else if (dir === "r") {
           borderTopRightRadius = val;
           borderBottomRightRadius = val;
-        } else if (dir === "tl" || dir === "ss") {
+        } else if (dir === "s") {
+          if (isRTL) {
+            borderTopRightRadius = val;
+            borderBottomRightRadius = val;
+          } else {
+            borderTopLeftRadius = val;
+            borderBottomLeftRadius = val;
+          }
+        } else if (dir === "e") {
+          if (isRTL) {
+            borderTopLeftRadius = val;
+            borderBottomLeftRadius = val;
+          } else {
+            borderTopRightRadius = val;
+            borderBottomRightRadius = val;
+          }
+        } else if (dir === "tl") {
           borderTopLeftRadius = val;
-        } else if (dir === "tr" || dir === "se") {
+        } else if (dir === "tr") {
           borderTopRightRadius = val;
-        } else if (dir === "bl" || dir === "es") {
+        } else if (dir === "bl") {
           borderBottomLeftRadius = val;
-        } else if (dir === "br" || dir === "ee") {
+        } else if (dir === "br") {
           borderBottomRightRadius = val;
+        } else if (dir === "ss") {
+          if (isRTL) {
+            borderTopRightRadius = val;
+          } else {
+            borderTopLeftRadius = val;
+          }
+        } else if (dir === "se") {
+          if (isRTL) {
+            borderTopLeftRadius = val;
+          } else {
+            borderTopRightRadius = val;
+          }
+        } else if (dir === "es") {
+          if (isRTL) {
+            borderBottomRightRadius = val;
+          } else {
+            borderBottomLeftRadius = val;
+          }
+        } else if (dir === "ee") {
+          if (isRTL) {
+            borderBottomLeftRadius = val;
+          } else {
+            borderBottomRightRadius = val;
+          }
         }
       }
       continue;
@@ -399,6 +755,7 @@ const extractSvgPrimitiveShape = (
 
 export const extractShapeFromReactNode = (
   node: ReactNode,
+  isRTL = false,
 ): {
   shape: RenderedShape;
   hasIntrinsicSizing: boolean;
@@ -412,6 +769,7 @@ export const extractShapeFromReactNode = (
   if (React.isValidElement(current) && current.type === React.Fragment) {
     return extractShapeFromReactNode(
       (current.props as { children?: ReactNode }).children,
+      isRTL,
     );
   }
 
@@ -424,6 +782,7 @@ export const extractShapeFromReactNode = (
     const svgShape = extractSvgPrimitiveShape(current);
     const { shape: propShape, hasIntrinsicSizing } = extractShapeFromProps(
       current.props,
+      isRTL,
     );
     if (svgShape) {
       return {
@@ -440,7 +799,7 @@ export const extractShapeFromReactNode = (
     }
   }
 
-  const own = extractShapeFromProps(current.props);
+  const own = extractShapeFromProps(current.props, isRTL);
   if (own.shape.kind !== "rect" || own.shape.rotationDeg !== undefined) {
     return own;
   }
@@ -483,7 +842,6 @@ export const finalizeRenderedShape = (
   }
 
   const minAxis = Math.min(bounds.width, bounds.height);
-  const maxAxis = Math.max(bounds.width, bounds.height);
   const halfMin = minAxis / 2;
   const isSquare = Math.abs(bounds.width - bounds.height) <= 2;
 
@@ -491,7 +849,7 @@ export const finalizeRenderedShape = (
     return {
       ...shape,
       kind: isSquare ? "circle" : "ellipse",
-      borderRadius: maxAxis / 2,
+      borderRadius: halfMin,
     };
   }
 
@@ -520,7 +878,7 @@ export const finalizeRenderedShape = (
   if (isFullCircle) {
     return {
       kind: "circle",
-      borderRadius: maxAxis / 2,
+      borderRadius: halfMin,
       ...(shape.rotationDeg !== undefined
         ? { rotationDeg: shape.rotationDeg }
         : {}),
@@ -661,6 +1019,37 @@ const hasVisualWebDecoration = (el: Element): boolean => {
   return Boolean(hasBg || hasBorder || hasRadius || hasClip || hasShadow);
 };
 
+const isOverflowScroll = (value: string | null | undefined): boolean =>
+  value === "auto" || value === "scroll";
+
+const isOverflowClipped = (value: string | null | undefined): boolean =>
+  value === "hidden" || value === "clip";
+
+const isWebClipOrScrollBoundary = (el: Element, child: Element): boolean => {
+  const cs = window.getComputedStyle(el);
+  if (isOverflowScroll(cs.overflowX) || isOverflowScroll(cs.overflowY)) {
+    return true;
+  }
+  const clipX = isOverflowClipped(cs.overflowX);
+  const clipY = isOverflowClipped(cs.overflowY);
+  if (!clipX && !clipY) return false;
+  const elRect = el.getBoundingClientRect();
+  const childRect = child.getBoundingClientRect();
+  if (
+    clipX &&
+    (childRect.left < elRect.left - 1 || childRect.right > elRect.right + 1)
+  ) {
+    return true;
+  }
+  if (
+    clipY &&
+    (childRect.top < elRect.top - 1 || childRect.bottom > elRect.bottom + 1)
+  ) {
+    return true;
+  }
+  return false;
+};
+
 export const measureWebElementBounds = (
   containerEl: unknown,
 ): MeasuredElementInfo | null => {
@@ -695,6 +1084,7 @@ export const measureWebElementBounds = (
         return rect.width > 0 && rect.height > 0;
       });
       if (innerChildren.length !== 1) break;
+      if (isWebClipOrScrollBoundary(cursor, innerChildren[0])) break;
       cursor = innerChildren[0];
     }
     targetEl = cursor;

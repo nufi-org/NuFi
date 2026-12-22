@@ -6,6 +6,9 @@ import { _queryClient } from "../QueryProvider";
 
 export type DailyIntake = {
   createdAt: Date;
+  consumedAt?: string;
+  timezone?: string;
+  utcOffsetMinutes?: number;
   ml?: number;
 };
 
@@ -15,22 +18,45 @@ export type ResponseType = {
   daily_total: number;
 };
 
-const useAddWater = () => {
-  const { data, error, mutate, isPending, isSuccess } = useMutation<
-    ResponseType,
-    Error,
-    number
-  >({
-    mutationFn: (amount) => addWater({ amount, date: new Date() }),
-    onSuccess: (result) => {
-      _queryClient.setQueryData(["water", formatLocalDateKey(new Date())], result);
-      _queryClient.invalidateQueries({ queryKey: ["water"] });
-      _queryClient.invalidateQueries({ queryKey: ["aiRecommendation"] });
-      useNutritionSystemStore.getState().syncUsageSignals();
-    },
-  });
+export type AddWaterVariables =
+  | number
+  | {
+      amount: number;
+      date?: Date;
+      consumedAt?: Date | string;
+      timezone?: string;
+      utcOffsetMinutes?: number;
+    };
 
-  return { data, error, mutate, isPending, isSuccess };
+const useAddWater = () => {
+  const { data, error, mutate, mutateAsync, isPending, isSuccess } =
+    useMutation<ResponseType, Error, AddWaterVariables>({
+      mutationFn: (input) => {
+        if (typeof input === "number") {
+          return addWater({ amount: input, date: new Date() });
+        }
+        return addWater({
+          amount: input.amount,
+          date: input.date,
+          consumedAt: input.consumedAt,
+          timezone: input.timezone,
+          utcOffsetMinutes: input.utcOffsetMinutes,
+        });
+      },
+      onSuccess: (result) => {
+        const targetDay =
+          typeof result.date === "string" && /^\d{4}-\d{2}-\d{2}/.test(result.date)
+            ? result.date.slice(0, 10)
+            : formatLocalDateKey(new Date());
+        _queryClient.setQueryData(["water", targetDay], result);
+        _queryClient.invalidateQueries({ queryKey: ["water", targetDay] });
+        _queryClient.invalidateQueries({ queryKey: ["water"] });
+        _queryClient.invalidateQueries({ queryKey: ["aiRecommendation"] });
+        useNutritionSystemStore.getState().syncUsageSignals();
+      },
+    });
+
+  return { data, error, mutate, mutateAsync, isPending, isSuccess };
 };
 
 export default useAddWater;

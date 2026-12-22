@@ -14,6 +14,10 @@ import {
   getUsdaCategoryInfo,
   localizeFoodDisplayName,
 } from "./usdaDatabase";
+import {
+  resolveRecordConsumedAtIso,
+  resolveRecordConsumedDay,
+} from "./consumedAt";
 
 export const FOOD_LOG_HISTORY_STORAGE_KEY = "FOOD_LOG_HISTORY" as const;
 
@@ -124,15 +128,20 @@ const localDateKey = (date: Date): string => {
 };
 
 export const computeMealOrderForDay = (
-  meals: { day?: string; createdAt?: string; mealTime?: string }[],
+  meals: {
+    day?: string;
+    createdAt?: string;
+    loggedAt?: string;
+    consumedAt?: string;
+    timezone?: string;
+    utcOffsetMinutes?: number;
+    mealTime?: string;
+  }[],
   day: string,
 ): number => {
   const countOnDay = meals.filter((meal) => {
     if (meal.mealTime === "supplements") return false;
-    const mealDay =
-      meal.day ??
-      (typeof meal.createdAt === "string" ? meal.createdAt.slice(0, 10) : "");
-    return mealDay === day;
+    return resolveRecordConsumedDay(meal) === day;
   }).length;
   return countOnDay + 1;
 };
@@ -142,6 +151,9 @@ export const getEffectiveFoodLogHistory = (
     day?: string;
     createdAt?: string;
     loggedAt?: string;
+    consumedAt?: string;
+    timezone?: string;
+    utcOffsetMinutes?: number;
     mealTime?: string;
     mealOrder?: number;
     food?: (Record<string, unknown> | object)[];
@@ -164,10 +176,9 @@ export const getEffectiveFoodLogHistory = (
   const derived: FoodLogHistoryEntry[] = [];
   for (const meal of mealsFallback) {
     if (meal.mealTime === "supplements") continue;
-    const day =
-      meal.day ??
-      (typeof meal.createdAt === "string" ? meal.createdAt.slice(0, 10) : "");
-    const timestamp = meal.loggedAt ?? meal.createdAt ?? new Date().toISOString();
+    const day = resolveRecordConsumedDay(meal);
+    const timestamp =
+      resolveRecordConsumedAtIso(meal) ?? new Date().toISOString();
     const mealOrder = meal.mealOrder ?? 1;
     for (const rawFood of meal.food ?? []) {
       if (!rawFood || typeof rawFood !== "object") continue;

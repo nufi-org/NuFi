@@ -648,6 +648,26 @@ const CustomizableScreenLayout = ({
     [screenId, widgets],
   );
 
+  const handleCommitGridMove = useCallback(
+    (
+      item: LayoutItem,
+      row: number,
+      col: number,
+      pushedItems: { instanceId: string; row: number; col: number }[],
+      span: { colSpan: number; rowSpan: number },
+    ) =>
+      useCustomizationStore.getState().applyGridMove(
+        screenId,
+        item.instanceId,
+        row,
+        col,
+        pushedItems,
+        span,
+        widgets.find((widget) => widget.id === item.widgetId),
+      ),
+    [screenId, widgets],
+  );
+
   const handleMeasuredSpanChange = useCallback(
     (item: LayoutItem, span: { colSpan: number; rowSpan: number }) => {
       useCustomizationStore
@@ -668,6 +688,7 @@ const CustomizableScreenLayout = ({
         renderItem={renderItem}
         canMoveItem={handleCanMoveItem}
         onMoveItem={handleMoveItem}
+        onCommitGridMove={handleCommitGridMove}
         onMeasuredSpanChange={handleMeasuredSpanChange}
       />
       {activeEditMode ? (

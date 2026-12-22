@@ -1,28 +1,36 @@
 import type { ReactNode } from "react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View, useWindowDimensions } from "react-native";
 import { useTranslation } from "react-i18next";
 import type { LayoutItem } from "@/src/store/customizationStore";
 import {
+  buildGeometryOutlineStyle,
   computeGridSpanFromBounds,
   hasMeaningfulBoundsChange,
+  isSvgGeometricShape,
+  resolveDragOverlayRect,
+  resolveItemEngineSlotStyle,
+  resolveItemLeadingOffsetX,
+  type DragBoundsSnapshot,
   type MeasuredElementInfo,
+  type RenderedBounds,
 } from "@/src/utils/itemBounds";
 import {
   GRID_COLUMNS,
   GRID_ROWS,
   GRID_RESOLUTIONS,
   type GridDimensions,
+  type GridPixelBounds,
+  type GridPixelOccupant,
+  type GridPixelSize,
   type GridSpan,
   getLayoutItemGridSpan,
-  gridItemsOverlap,
-  resolveMeasuredGridPositions,
-  resolveGridDropWithPush,
-  snapToGridPosition,
+  resolveGridDropWithPixelPush,
+  resolveMeasuredPixelPositions,
   type GridCell,
   type GridPushPlacement,
 } from "@/src/utils/layoutGrid";
-import CustomizableGridItem from "./CustomizableGridItem";
+import CustomizableGridItem, { ShapeOutlineSvg } from "./CustomizableGridItem";
 
 interface GridLayoutProps {
   items: LayoutItem[];
@@ -33,15 +41,25 @@ interface GridLayoutProps {
   onSelectItem?: (item: LayoutItem | null) => void;
   canMoveItem?: (item: LayoutItem) => boolean;
   onMoveItem?: (item: LayoutItem, row: number, col: number) => boolean;
+  onCommitGridMove?: (
+    item: LayoutItem,
+    row: number,
+    col: number,
+    pushedItems: GridPushPlacement[],
+    span: GridSpan,
+  ) => boolean;
   onMeasuredSpanChange?: (item: LayoutItem, span: GridSpan) => void;
 }
 
 interface DragPreviewState {
   instanceId: string;
   hovered: GridCell;
+  hoveredRect: GridPixelBounds;
   resolved: GridCell;
+  resolvedRect: GridPixelBounds;
   hasCollision: boolean;
   pushedItems: GridPushPlacement[];
+  snapshot: DragBoundsSnapshot | null;
 }
 
 const getClampedItemSpan = (
@@ -58,6 +76,7 @@ const GridLayout = ({
   onSelectItem,
   canMoveItem,
   onMoveItem,
+  onCommitGridMove,
   onMeasuredSpanChange,
 }: GridLayoutProps) => {
   const { width, height: windowHeight } = useWindowDimensions();
@@ -72,6 +91,7 @@ const GridLayout = ({
   >({});
   const [dragPreview, setDragPreview] = useState<DragPreviewState | null>(null);
   const activeDragInstanceRef = useRef<string | null>(null);
+  const activeDragSnapshotRef = useRef<DragBoundsSnapshot | null>(null);
   const lastReportedSpansRef = useRef<Record<string, GridSpan>>({});
 
   const rowHeight =
@@ -82,6 +102,25 @@ const GridLayout = ({
     (GRID_COLUMNS / grid.columns);
   const cellWidth = containerWidth / grid.columns;
 
+  // Invalidate cached layout measurements on edit-mode enter/exit, resize/scale, grid resolution, or RTL/LTR flip
+  const layoutCacheKey = `${editMode ? 1 : 0}|${isRTL ? 1 : 0}|${Math.round(containerWidth)}|${Math.round(rowHeight * 10)}|${grid.columns}x${grid.rows}`;
+  const [prevCacheKey, setPrevCacheKey] = useState(layoutCacheKey);
+  const [measurementEpoch, setMeasurementEpoch] = useState(0);
+
+  if (prevCacheKey !== layoutCacheKey) {
+    setPrevCacheKey(layoutCacheKey);
+    setDragPreview(null);
+    setMeasuredElements({});
+    setMeasuredHeights({});
+    setMeasurementEpoch((epoch) => epoch + 1);
+  }
+
+  useEffect(() => {
+    activeDragInstanceRef.current = null;
+    activeDragSnapshotRef.current = null;
+    lastReportedSpansRef.current = {};
+  }, [layoutCacheKey]);
+
   const visibleItems = useMemo(
     () =>
       items
@@ -90,10 +129,18 @@ const GridLayout = ({
     [items],
   );
 
+  const baseSpansById = useMemo(() => {
+    const map: Record<string, GridSpan> = {};
+    for (const item of visibleItems) {
+      map[item.instanceId] = getClampedItemSpan(item, grid);
+    }
+    return map;
+  }, [grid, visibleItems]);
+
   const effectiveSpansById = useMemo(() => {
     const map: Record<string, GridSpan> = {};
     for (const item of visibleItems) {
-      const baseSpan = getClampedItemSpan(item, grid);
+      const baseSpan = baseSpansById[item.instanceId] ?? getClampedItemSpan(item, grid);
       const measured = measuredElements[item.instanceId];
       map[item.instanceId] = measured
         ? computeGridSpanFromBounds(
@@ -107,39 +154,92 @@ const GridLayout = ({
         : baseSpan;
     }
     return map;
-  }, [cellWidth, grid, measuredElements, rowHeight, visibleItems]);
+  }, [baseSpansById, cellWidth, grid, measuredElements, rowHeight, visibleItems]);
+
+  const contentBoxWidthById = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const item of visibleItems) {
+      const baseSpan = baseSpansById[item.instanceId] ?? getClampedItemSpan(item, grid);
+      const baseWidth = Math.max(1, baseSpan.colSpan * cellWidth);
+      const measured = measuredElements[item.instanceId];
+      map[item.instanceId] = measured
+        ? Math.max(baseWidth, measured.bounds.width)
+        : baseWidth;
+    }
+    return map;
+  }, [baseSpansById, cellWidth, grid, measuredElements, visibleItems]);
+
+  const pixelSizesById = useMemo(() => {
+    const map: Record<string, GridPixelSize> = {};
+    for (const item of visibleItems) {
+      const baseSpan = baseSpansById[item.instanceId] ?? getClampedItemSpan(item, grid);
+      const measured = measuredElements[item.instanceId];
+      const cellBoxWidth = contentBoxWidthById[item.instanceId] ?? Math.max(1, baseSpan.colSpan * cellWidth);
+      if (measured && measured.bounds.width > 0 && measured.bounds.height > 0) {
+        map[item.instanceId] = {
+          width: Math.max(1, measured.bounds.width),
+          height: Math.max(1, measured.bounds.height),
+          offsetX: resolveItemLeadingOffsetX(measured.bounds, cellBoxWidth, isRTL),
+          offsetY: Math.max(0, measured.bounds.y),
+        };
+      } else {
+        map[item.instanceId] = {
+          width: Math.max(1, baseSpan.colSpan * cellWidth),
+          height: Math.max(rowHeight, baseSpan.rowSpan * rowHeight),
+          offsetX: 0,
+          offsetY: 0,
+        };
+      }
+    }
+    return map;
+  }, [baseSpansById, cellWidth, contentBoxWidthById, grid, isRTL, measuredElements, rowHeight, visibleItems]);
 
   const editPositionsById = useMemo(
-    () => resolveMeasuredGridPositions(visibleItems, effectiveSpansById, grid),
-    [effectiveSpansById, grid, visibleItems],
+    () =>
+      resolveMeasuredPixelPositions(
+        visibleItems,
+        pixelSizesById,
+        cellWidth,
+        rowHeight,
+        grid,
+      ),
+    [cellWidth, grid, pixelSizesById, rowHeight, visibleItems],
   );
 
-  const rowCount = visibleItems.reduce(
-    (max, item) =>
-      Math.max(
-        max,
-        (editMode
-          ? (editPositionsById[item.instanceId]?.row ?? item.row ?? 0)
-          : (item.row ?? 0)) +
-          (editMode
-            ? (effectiveSpansById[item.instanceId]?.rowSpan ??
-              item.rowSpan ??
-              1)
-            : (item.rowSpan ?? 1)),
-      ),
-    0,
-  );
+  const rowCount = visibleItems.reduce((max, item) => {
+    if (editMode) {
+      const posRow = editPositionsById[item.instanceId]?.row ?? item.row ?? 0;
+      const size = pixelSizesById[item.instanceId];
+      const bottomRows = size
+        ? Math.ceil(((posRow * rowHeight) + (size.offsetY ?? 0) + size.height - 0.5) / rowHeight)
+        : posRow + (effectiveSpansById[item.instanceId]?.rowSpan ?? item.rowSpan ?? 1);
+      return Math.max(max, bottomRows);
+    }
+    return Math.max(max, (item.row ?? 0) + (item.rowSpan ?? 1));
+  }, 0);
+
   const previewRowCount = dragPreview
     ? Math.max(
-        dragPreview.resolved.row + dragPreview.resolved.rowSpan,
-        ...dragPreview.pushedItems.map(
-          (pushed) =>
+        Math.ceil(
+          (dragPreview.resolvedRect.y + dragPreview.resolvedRect.height - 0.5) /
+            rowHeight,
+        ),
+        ...dragPreview.pushedItems.map((pushed) => {
+          const size = pixelSizesById[pushed.instanceId];
+          if (size) {
+            return Math.ceil(
+              (pushed.row * rowHeight + (size.offsetY ?? 0) + size.height - 0.5) /
+                rowHeight,
+            );
+          }
+          return (
             pushed.row +
             (effectiveSpansById[pushed.instanceId]?.rowSpan ??
               visibleItems.find((item) => item.instanceId === pushed.instanceId)
                 ?.rowSpan ??
-              1),
-        ),
+              1)
+          );
+        }),
       )
     : 0;
   const guideRowCount = editMode
@@ -147,48 +247,110 @@ const GridLayout = ({
     : rowCount;
 
   const resolveDropForItem = useCallback(
-    (item: LayoutItem, targetRow: number, targetCol: number) => {
+    (
+      item: LayoutItem,
+      targetRow: number,
+      targetCol: number,
+      snapshotOverride?: DragBoundsSnapshot | null,
+    ) => {
       const span =
         effectiveSpansById[item.instanceId] ?? getClampedItemSpan(item, grid);
-      const hoveredPos = snapToGridPosition(targetRow, targetCol, span, grid);
-      const hovered: GridCell = { ...hoveredPos, ...span };
-      const occupied = visibleItems
+      const activeSnapshot =
+        snapshotOverride ??
+        (activeDragInstanceRef.current === item.instanceId
+          ? activeDragSnapshotRef.current
+          : null);
+      const baseMovingSize = pixelSizesById[item.instanceId] ?? {
+        width: Math.max(1, span.colSpan * cellWidth),
+        height: Math.max(rowHeight, span.rowSpan * rowHeight),
+        offsetX: 0,
+        offsetY: 0,
+      };
+      const movingSize: GridPixelSize = activeSnapshot
+        ? {
+            width: Math.max(1, activeSnapshot.geometry.bounds.width),
+            height: Math.max(1, activeSnapshot.geometry.bounds.height),
+            offsetX: resolveItemLeadingOffsetX(
+              activeSnapshot.geometry.bounds,
+              activeSnapshot.cellBoxWidth,
+              isRTL,
+            ),
+            offsetY: Math.max(0, activeSnapshot.geometry.bounds.y),
+          }
+        : baseMovingSize;
+
+      const occupied: GridPixelOccupant[] = visibleItems
         .filter((entry) => entry.instanceId !== item.instanceId)
-        .map((entry) => ({
-          instanceId: entry.instanceId,
-          row: Math.max(
+        .map((entry) => {
+          const entryRow = Math.max(
             0,
             (editMode ? editPositionsById[entry.instanceId]?.row : entry.row) ??
               0,
-          ),
-          col: Math.max(
+          );
+          const entryCol = Math.max(
             0,
             (editMode ? editPositionsById[entry.instanceId]?.col : entry.col) ??
               0,
-          ),
-          ...(effectiveSpansById[entry.instanceId] ??
-            getClampedItemSpan(entry, grid)),
-        }));
-      const hasCollision = occupied.some((entry) =>
-        gridItemsOverlap(hovered, entry),
-      );
-      const { position, pushedItems } = resolveGridDropWithPush(
-        hovered.row,
-        hovered.col,
-        span,
+          );
+          const entrySpan =
+            effectiveSpansById[entry.instanceId] ??
+            getClampedItemSpan(entry, grid);
+          const entrySize = pixelSizesById[entry.instanceId] ?? {
+            width: Math.max(1, entrySpan.colSpan * cellWidth),
+            height: Math.max(rowHeight, entrySpan.rowSpan * rowHeight),
+            offsetX: 0,
+            offsetY: 0,
+          };
+          const maxStartX = Math.max(0, grid.columns * cellWidth - entrySize.width);
+          const rectX = Math.max(
+            0,
+            Math.min(maxStartX, entryCol * cellWidth + (entrySize.offsetX ?? 0)),
+          );
+          return {
+            instanceId: entry.instanceId,
+            row: entryRow,
+            col: entryCol,
+            ...entrySpan,
+            x: rectX,
+            y: Math.max(0, entryRow * rowHeight + (entrySize.offsetY ?? 0)),
+            width: Math.max(1, entrySize.width),
+            height: Math.max(1, entrySize.height),
+          };
+        });
+
+      const drop = resolveGridDropWithPixelPush(
+        targetRow,
+        targetCol,
+        movingSize,
+        cellWidth,
+        rowHeight,
         occupied,
         item.instanceId,
         grid,
       );
 
+      const hovered: GridCell = { ...drop.position, ...span };
       return {
         hovered,
-        resolved: { ...position, ...span },
-        hasCollision,
-        pushedItems,
+        hoveredRect: drop.rect,
+        resolved: { ...drop.position, ...span },
+        resolvedRect: drop.rect,
+        hasCollision: drop.hasCollision,
+        pushedItems: drop.pushedItems,
+        span,
       };
     },
-    [editMode, editPositionsById, effectiveSpansById, grid, visibleItems],
+    [
+      cellWidth,
+      editMode,
+      editPositionsById,
+      effectiveSpansById,
+      grid,
+      isRTL,
+      pixelSizesById,
+      rowHeight,
+      visibleItems,
+    ],
   );
 
   const resolveTarget = useCallback(
@@ -200,10 +362,23 @@ const GridLayout = ({
   );
 
   const handleDragPreview = useCallback(
-    (item: LayoutItem, row: number, col: number) => {
+    (
+      item: LayoutItem,
+      row: number,
+      col: number,
+      snapshot?: DragBoundsSnapshot,
+    ) => {
       activeDragInstanceRef.current = item.instanceId;
-      const next = resolveDropForItem(item, row, col);
+      if (snapshot && !activeDragSnapshotRef.current) {
+        activeDragSnapshotRef.current = snapshot;
+      }
+      const frozenRef = activeDragSnapshotRef.current ?? snapshot ?? null;
+      const next = resolveDropForItem(item, row, col, frozenRef);
       setDragPreview((current) => {
+        const frozenSnapshot =
+          current && current.instanceId === item.instanceId && current.snapshot
+            ? current.snapshot
+            : frozenRef;
         if (
           current &&
           current.instanceId === item.instanceId &&
@@ -212,6 +387,7 @@ const GridLayout = ({
           current.resolved.row === next.resolved.row &&
           current.resolved.col === next.resolved.col &&
           current.hasCollision === next.hasCollision &&
+          current.snapshot === frozenSnapshot &&
           current.pushedItems.length === next.pushedItems.length &&
           current.pushedItems.every(
             (pushed, index) =>
@@ -225,9 +401,12 @@ const GridLayout = ({
         return {
           instanceId: item.instanceId,
           hovered: next.hovered,
+          hoveredRect: next.hoveredRect,
           resolved: next.resolved,
+          resolvedRect: next.resolvedRect,
           hasCollision: next.hasCollision,
           pushedItems: next.pushedItems,
+          snapshot: frozenSnapshot,
         };
       });
     },
@@ -236,8 +415,26 @@ const GridLayout = ({
 
   const handleDragEnd = useCallback(() => {
     activeDragInstanceRef.current = null;
+    activeDragSnapshotRef.current = null;
     setDragPreview(null);
   }, []);
+
+  const handleCommitItemMove = useCallback(
+    (item: LayoutItem, targetRow: number, targetCol: number) => {
+      const next = resolveDropForItem(item, targetRow, targetCol);
+      if (onCommitGridMove) {
+        return onCommitGridMove(
+          item,
+          next.resolved.row,
+          next.resolved.col,
+          next.pushedItems,
+          next.span,
+        );
+      }
+      return onMoveItem?.(item, next.resolved.row, next.resolved.col) ?? false;
+    },
+    [onCommitGridMove, onMoveItem, resolveDropForItem],
+  );
 
   const handleItemBoundsChange = useCallback(
     (instanceId: string, info: MeasuredElementInfo | null) => {
@@ -266,7 +463,7 @@ const GridLayout = ({
       );
       if (!targetItem || !info) return;
 
-      const baseSpan = getClampedItemSpan(targetItem, grid);
+      const baseSpan = baseSpansById[instanceId] ?? getClampedItemSpan(targetItem, grid);
       const nextSpan = computeGridSpanFromBounds(
         info.bounds,
         cellWidth,
@@ -285,7 +482,7 @@ const GridLayout = ({
         onMeasuredSpanChange?.(targetItem, nextSpan);
       }
     },
-    [cellWidth, grid, onMeasuredSpanChange, rowHeight, visibleItems],
+    [baseSpansById, cellWidth, grid, onMeasuredSpanChange, rowHeight, visibleItems],
   );
 
   const normalRowOffsets = useMemo(() => {
@@ -339,12 +536,6 @@ const GridLayout = ({
         height: containerHeight,
         position: "relative",
         width: "100%",
-        ...(editMode
-          ? {
-              borderWidth: 1,
-              borderColor: "rgba(16, 185, 129, 0.35)",
-            }
-          : null),
       }}
       onLayout={(event) => {
         if (activeDragInstanceRef.current) return;
@@ -363,6 +554,15 @@ const GridLayout = ({
             inset: 0,
           }}
         >
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              inset: 0,
+              borderWidth: 1,
+              borderColor: "rgba(16, 185, 129, 0.35)",
+            }}
+          />
           {Array.from({ length: grid.columns }, (_, col) => (
             <View
               key={`grid-v-${col}`}
@@ -400,42 +600,148 @@ const GridLayout = ({
             />
           ))}
 
-          {dragPreview?.hasCollision ? (
-            <View
-              testID="grid-collision-preview"
-              style={{
-                position: "absolute",
-                ...(isRTL
-                  ? { right: dragPreview.hovered.col * cellWidth }
-                  : { left: dragPreview.hovered.col * cellWidth }),
-                top: dragPreview.hovered.row * rowHeight,
-                width: dragPreview.hovered.colSpan * cellWidth,
-                height: dragPreview.hovered.rowSpan * rowHeight,
-                borderWidth: 2,
-                borderStyle: "dashed",
-                borderColor: "rgba(245, 158, 11, 0.9)",
-                backgroundColor: "rgba(245, 158, 11, 0.14)",
-              }}
-            />
-          ) : null}
+          {dragPreview?.hasCollision
+            ? (() => {
+                const snapshot = dragPreview.snapshot;
+                const overlayRect = snapshot
+                  ? resolveDragOverlayRect(
+                      dragPreview.hovered.row,
+                      dragPreview.hovered.col,
+                      cellWidth,
+                      rowHeight,
+                      isRTL,
+                      snapshot,
+                    )
+                  : {
+                      ...(isRTL
+                        ? { right: dragPreview.hoveredRect.x }
+                        : { left: dragPreview.hoveredRect.x }),
+                      top: dragPreview.hoveredRect.y,
+                      width: dragPreview.hoveredRect.width,
+                      height: dragPreview.hoveredRect.height,
+                    };
+                const strokeColor = "rgba(245, 158, 11, 0.9)";
+                const fillColor = "rgba(245, 158, 11, 0.14)";
+                if (snapshot && isSvgGeometricShape(snapshot.shape)) {
+                  return (
+                    <View
+                      testID="grid-collision-preview"
+                      style={{
+                        position: "absolute",
+                        ...overlayRect,
+                        ...(snapshot.shape.rotationDeg !== undefined
+                          ? {
+                              transform: [
+                                { rotate: `${snapshot.shape.rotationDeg}deg` },
+                              ],
+                            }
+                          : null),
+                      }}
+                    >
+                      <ShapeOutlineSvg
+                        width={overlayRect.width}
+                        height={overlayRect.height}
+                        shape={snapshot.shape}
+                        strokeColor={strokeColor}
+                        fillColor={fillColor}
+                      />
+                    </View>
+                  );
+                }
+                return (
+                  <View
+                    testID="grid-collision-preview"
+                    style={{
+                      position: "absolute",
+                      ...overlayRect,
+                      borderWidth: 2,
+                      borderStyle: "dashed",
+                      ...(snapshot
+                        ? buildGeometryOutlineStyle(
+                            snapshot.geometry,
+                            strokeColor,
+                            fillColor,
+                          )
+                        : {
+                            borderColor: strokeColor,
+                            backgroundColor: fillColor,
+                          }),
+                    }}
+                  />
+                );
+              })()
+            : null}
 
-          {dragPreview ? (
-            <View
-              testID="grid-drop-preview"
-              style={{
-                position: "absolute",
-                ...(isRTL
-                  ? { right: dragPreview.resolved.col * cellWidth }
-                  : { left: dragPreview.resolved.col * cellWidth }),
-                top: dragPreview.resolved.row * rowHeight,
-                width: dragPreview.resolved.colSpan * cellWidth,
-                height: dragPreview.resolved.rowSpan * rowHeight,
-                borderWidth: 2,
-                borderColor: "rgba(16, 185, 129, 0.95)",
-                backgroundColor: "rgba(16, 185, 129, 0.2)",
-              }}
-            />
-          ) : null}
+          {dragPreview
+            ? (() => {
+                const snapshot = dragPreview.snapshot;
+                const overlayRect = snapshot
+                  ? resolveDragOverlayRect(
+                      dragPreview.resolved.row,
+                      dragPreview.resolved.col,
+                      cellWidth,
+                      rowHeight,
+                      isRTL,
+                      snapshot,
+                    )
+                  : {
+                      ...(isRTL
+                        ? { right: dragPreview.resolvedRect.x }
+                        : { left: dragPreview.resolvedRect.x }),
+                      top: dragPreview.resolvedRect.y,
+                      width: dragPreview.resolvedRect.width,
+                      height: dragPreview.resolvedRect.height,
+                    };
+                const strokeColor = "rgba(16, 185, 129, 0.95)";
+                const fillColor = "rgba(16, 185, 129, 0.2)";
+                if (snapshot && isSvgGeometricShape(snapshot.shape)) {
+                  return (
+                    <View
+                      testID="grid-drop-preview"
+                      style={{
+                        position: "absolute",
+                        ...overlayRect,
+                        ...(snapshot.shape.rotationDeg !== undefined
+                          ? {
+                              transform: [
+                                { rotate: `${snapshot.shape.rotationDeg}deg` },
+                              ],
+                            }
+                          : null),
+                      }}
+                    >
+                      <ShapeOutlineSvg
+                        width={overlayRect.width}
+                        height={overlayRect.height}
+                        shape={snapshot.shape}
+                        strokeColor={strokeColor}
+                        fillColor={fillColor}
+                      />
+                    </View>
+                  );
+                }
+                return (
+                  <View
+                    testID="grid-drop-preview"
+                    style={{
+                      position: "absolute",
+                      ...overlayRect,
+                      borderWidth: 2,
+                      ...(snapshot
+                        ? buildGeometryOutlineStyle(
+                            snapshot.geometry,
+                            strokeColor,
+                            fillColor,
+                          )
+                        : {
+                            borderColor: strokeColor,
+                            backgroundColor: fillColor,
+                          }),
+                    }}
+                  />
+                );
+              })()
+            : null}
         </View>
       ) : null}
 
@@ -460,12 +766,9 @@ const GridLayout = ({
           (pushed) => pushed.instanceId === item.instanceId,
         );
         const editPosition = editPositionsById[item.instanceId];
-        const col = Math.min(
-          grid.columns - colSpan,
-          Math.max(
-            0,
-            previewedPosition?.col ?? editPosition?.col ?? item.col ?? 0,
-          ),
+        const col = Math.max(
+          0,
+          previewedPosition?.col ?? editPosition?.col ?? item.col ?? 0,
         );
         const row = Math.max(
           0,
@@ -473,13 +776,37 @@ const GridLayout = ({
         );
 
         if (editMode) {
-          const editStyle = {
-            position: "absolute" as const,
-            ...(isRTL ? { right: col * cellWidth } : { left: col * cellWidth }),
-            top: row * rowHeight,
-            width: Math.max(1, colSpan * cellWidth),
-            height: Math.max(rowHeight, rowSpan * rowHeight),
-          };
+          const measured = measuredElements[item.instanceId];
+          const baseSpan = baseSpansById[item.instanceId] ?? span;
+          const contentBoxWidth =
+            contentBoxWidthById[item.instanceId] ??
+            Math.max(1, baseSpan.colSpan * cellWidth);
+          const engineBounds: RenderedBounds | null =
+            measured && measured.bounds.width > 0 && measured.bounds.height > 0
+              ? measured.bounds
+              : null;
+          const editStyle = engineBounds
+            ? {
+                position: "absolute" as const,
+                ...resolveItemEngineSlotStyle({
+                  row,
+                  col,
+                  cellWidth,
+                  rowHeight,
+                  isRTL,
+                  bounds: engineBounds,
+                  cellBoxWidth: contentBoxWidth,
+                }),
+              }
+            : {
+                position: "absolute" as const,
+                ...(isRTL
+                  ? { right: col * cellWidth }
+                  : { left: col * cellWidth }),
+                top: row * rowHeight,
+                width: Math.max(1, colSpan * cellWidth),
+                height: Math.max(rowHeight, rowSpan * rowHeight),
+              };
           return (
             <CustomizableGridItem
               key={item.instanceId}
@@ -493,11 +820,16 @@ const GridLayout = ({
               rowHeight={rowHeight}
               canMove={canMoveItem?.(item) ?? true}
               effectiveSpan={span}
+              engineBounds={engineBounds}
+              contentBoxWidth={contentBoxWidth}
+              measurementEpoch={measurementEpoch}
               style={editStyle}
               resolveTarget={resolveTarget}
               onDragPreview={handleDragPreview}
               onDragEnd={handleDragEnd}
-              onMove={onMoveItem}
+              onMove={
+                onCommitGridMove || onMoveItem ? handleCommitItemMove : undefined
+              }
               onItemBoundsChange={handleItemBoundsChange}
             >
               {renderItem(item)}

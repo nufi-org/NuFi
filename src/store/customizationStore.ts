@@ -29,6 +29,7 @@ import {
   sanitizeLayout,
   snapToGridPosition,
   type GridCell,
+  type GridPushPlacement,
   type GridResolution,
   type GridSpan,
 } from "@/src/utils/layoutGrid";
@@ -579,6 +580,15 @@ export interface CustomizationState {
     col: number,
     widget?: CustomizableWidget,
   ) => boolean;
+  applyGridMove: (
+    screenId: string,
+    instanceId: string,
+    row: number,
+    col: number,
+    pushedItems: GridPushPlacement[],
+    span?: GridSpan,
+    widget?: CustomizableWidget,
+  ) => boolean;
   resizeGridItem: (
     screenId: string,
     instanceId: string,
@@ -642,6 +652,7 @@ export const createCustomizationStore = () =>
           set((state) => ({
             isEditing: true,
             draftHistory: {},
+            measuredSpans: {},
             draftLayouts: Object.fromEntries(
               Object.entries(state.layouts).map(([screenId, items]) => [
                 screenId,
@@ -1243,6 +1254,98 @@ export const createCustomizationStore = () =>
                     return state;
                   }
                   moved = true;
+                  return applyWorkingLayouts(state, {
+                    ...working,
+                    [screenId]: updated,
+                  });
+                });
+                return moved;
+              })()
+            : false,
+        applyGridMove: (
+          screenId,
+          instanceId,
+          row,
+          col,
+          pushedItems,
+          span,
+          widget,
+        ) =>
+          get().isEditing
+            ? (() => {
+                let moved = false;
+                set((state) => {
+                  const working = getWorkingLayouts(state);
+                  const items = working[screenId] ?? [];
+                  const item = items.find(
+                    (entry) => entry.instanceId === instanceId,
+                  );
+                  if (
+                    !item ||
+                    !canMoveWidget(widget, item) ||
+                    (widget && !isSupportedOnScreen(screenId, widget))
+                  ) {
+                    return state;
+                  }
+                  const grid = getGridDimensions(state.gridResolution);
+                  const screenMeasured = state.measuredSpans[screenId] ?? {};
+                  const resolvedSpan =
+                    span ??
+                    getEffectiveItemGridSpan(
+                      item,
+                      widget,
+                      grid,
+                      screenMeasured[item.instanceId],
+                    );
+                  const snapped = snapToGridPosition(
+                    row,
+                    col,
+                    {
+                      colSpan: Math.min(
+                        grid.columns,
+                        Math.max(1, Math.round(resolvedSpan.colSpan)),
+                      ),
+                      rowSpan: Math.min(
+                        grid.rows,
+                        Math.max(1, Math.round(resolvedSpan.rowSpan)),
+                      ),
+                    },
+                    grid,
+                  );
+                  const pushedPositions = new Map(
+                    pushedItems.map((pushed) => [pushed.instanceId, pushed]),
+                  );
+                  const updated = items.map((entry) => {
+                    if (entry.instanceId === instanceId) {
+                      return {
+                        ...entry,
+                        row: snapped.row,
+                        col: snapped.col,
+                        colSpan: resolvedSpan.colSpan,
+                        rowSpan: resolvedSpan.rowSpan,
+                      };
+                    }
+                    const pushed = pushedPositions.get(entry.instanceId);
+                    return pushed
+                      ? {
+                          ...entry,
+                          row: Math.max(0, Math.round(pushed.row)),
+                          col: Math.max(0, Math.round(pushed.col)),
+                        }
+                      : entry;
+                  });
+                  moved = true;
+                  if (
+                    updated.every(
+                      (entry, index) =>
+                        entry.row === items[index].row &&
+                        entry.col === items[index].col &&
+                        entry.colSpan === items[index].colSpan &&
+                        entry.rowSpan === items[index].rowSpan,
+                    )
+                  ) {
+                    return state;
+                  }
                   return applyWorkingLayouts(state, {
                     ...working,
                     [screenId]: updated,

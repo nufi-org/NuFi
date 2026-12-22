@@ -35,10 +35,17 @@ import {
   applyDeleteMealItem,
   applyMoveMealItemType,
   applyReplaceMealItem,
+  applyUpdateMealConsumedAt,
   applyUpdateMealItemQuantity,
   locateStoredMealItem,
   type LoggedMealItemRef,
 } from "./mealMutations";
+import {
+  collectAffectedDays,
+  normalizeConsumedAtPayload,
+  resolveRecordConsumedAtIso,
+  resolveRecordConsumedDay,
+} from "@/src/utils/consumedAt";
 import { File, UploadType } from "expo-file-system";
 import { Platform } from "react-native";
 import {
@@ -100,6 +107,9 @@ export type FoodToInsert = {
 
 export type WaterIntake = {
   createdAt: string;
+  consumedAt?: string;
+  timezone?: string;
+  utcOffsetMinutes?: number;
   day?: string;
   ml: number;
 };
@@ -109,6 +119,9 @@ type StoredMeal = {
   mealTime: MealTime;
   createdAt: string;
   loggedAt?: string;
+  consumedAt?: string;
+  timezone?: string;
+  utcOffsetMinutes?: number;
   day?: string;
   mealOrder?: number;
   food: MealFood[];
@@ -337,7 +350,7 @@ export const fetchMeals = async ({
   const end = dateKey(endDate);
 
   const matchingMeals = readMeals().filter((meal) => {
-    const mealDate = meal.day ?? dateKey(meal.createdAt);
+    const mealDate = resolveRecordConsumedDay(meal);
     return mealDate >= start && mealDate <= end;
   });
 
@@ -357,13 +370,17 @@ export const fetchMeals = async ({
   matchingMeals.forEach((meal) => {
     const targetBucket = mealsByTime[meal.mealTime];
     if (!targetBucket || !Array.isArray(meal.food)) return;
-    const loggedDay = meal.day ?? dateKey(meal.createdAt);
+    const loggedDay = resolveRecordConsumedDay(meal);
+    const effectiveConsumedAt = resolveRecordConsumedAtIso(meal);
     const normalizedFoods = meal.food.map((item, foodIndex) => {
       const provenance = {
         storedMealId: meal.id,
         storedFoodIndex: foodIndex,
         loggedDay,
-        loggedAt: meal.createdAt,
+        loggedAt: effectiveConsumedAt,
+        consumedAt: effectiveConsumedAt,
+        timezone: meal.timezone,
+        utcOffsetMinutes: meal.utcOffsetMinutes,
       };
       const source = normalizeMealItemSource(
         item as Partial<MealFood> & Record<string, unknown>,
@@ -528,11 +545,17 @@ export const insertMeal = async ({
   foods,
   date,
   loggedAt,
+  consumedAt,
+  timezone,
+  utcOffsetMinutes,
 }: {
   mealTime: string;
   foods: FoodToInsert[];
   date: Date;
   loggedAt?: Date;
+  consumedAt?: Date | string;
+  timezone?: string;
+  utcOffsetMinutes?: number;
 }) => {
   if (!Object.values(MealTime).includes(mealTime as MealTime)) {
     throw new Error(`Invalid meal time: ${mealTime}`);
@@ -542,12 +565,21 @@ export const insertMeal = async ({
   }
 
   const mealFoods = await buildMealFoods(foods);
+  const auditCreatedAtIso = new Date().toISOString();
   const id = `meal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const meals = readMeals();
-  const mealDay = dateKey(date);
+
+  const rawConsumedSource =
+    consumedAt !== undefined
+      ? consumedAt
+      : resolveLogTimestamp(date, loggedAt);
+  const normalizedConsumed = normalizeConsumedAtPayload(rawConsumedSource, {
+    timezone,
+    utcOffsetMinutes,
+  });
+  const mealDay = normalizedConsumed.day;
   const mealOrder = computeMealOrderForDay(meals, mealDay);
-  const effectiveLoggedAt = resolveLogTimestamp(date, loggedAt);
-  const loggedAtIso = effectiveLoggedAt.toISOString();
+  const consumedAtIso = normalizedConsumed.consumedAt;
 
   const existingHistory =
     Storage.getItem(FOOD_LOG_HISTORY_STORAGE_KEY) === undefined &&
@@ -566,8 +598,11 @@ export const insertMeal = async ({
   meals.push({
     id,
     mealTime: mealTime as MealTime,
-    createdAt: date.toISOString(),
-    loggedAt: loggedAtIso,
+    createdAt: auditCreatedAtIso,
+    loggedAt: consumedAtIso,
+    consumedAt: consumedAtIso,
+    timezone: normalizedConsumed.timezone,
+    utcOffsetMinutes: normalizedConsumed.utcOffsetMinutes,
     day: mealDay,
     mealOrder,
     food: finalizedMealFoods,
@@ -599,7 +634,7 @@ export const insertMeal = async ({
           fat: typedItem.fat ?? typedItem.total_fat,
           image: typedItem.image ?? "",
           categoryId: typedItem.category_id ?? typedItem.wweia_category_number,
-          timestamp: loggedAtIso,
+          timestamp: consumedAtIso,
           day: mealDay,
           mealOrder,
           mealTime,
@@ -610,7 +645,16 @@ export const insertMeal = async ({
     }
   }
 
-  return { status: true, payload: { id } };
+  return {
+    status: true,
+    payload: {
+      id,
+      consumedAt: consumedAtIso,
+      day: mealDay,
+      timezone: normalizedConsumed.timezone,
+      utcOffsetMinutes: normalizedConsumed.utcOffsetMinutes,
+    },
+  };
 };
 
 export type { LoggedMealItemRef };
@@ -712,16 +756,84 @@ export const replaceLoggedMealItem = async ({
   return { status: true };
 };
 
+export const updateLoggedMealConsumedAt = async ({
+  ref,
+  consumedAt,
+  timezone,
+  utcOffsetMinutes,
+}: {
+  ref: LoggedMealItemRef;
+  consumedAt: Date | string;
+  timezone?: string;
+  utcOffsetMinutes?: number;
+}) => {
+  const meals = readMeals();
+  const normalized = normalizeConsumedAtPayload(consumedAt, {
+    timezone,
+    utcOffsetMinutes,
+  });
+  const result = applyUpdateMealConsumedAt(meals, ref, {
+    consumedAt: normalized.consumedAt,
+    timezone: normalized.timezone,
+    utcOffsetMinutes: normalized.utcOffsetMinutes,
+    day: normalized.day,
+  });
+  Storage.setItem("MEALS", JSON.stringify(result.meals));
+
+  // Best-effort sync of FOOD_LOG_HISTORY entry timestamp/day for ranking parity
+  const existingHistory = getEffectiveFoodLogHistory();
+  if (existingHistory.length > 0) {
+    let updated = false;
+    const nextHistory = existingHistory.map((entry) => {
+      if (
+        !updated &&
+        entry.foodId === ref.foodId &&
+        entry.day === result.previousDay &&
+        (!ref.mealTime || entry.mealTime === ref.mealTime)
+      ) {
+        updated = true;
+        return {
+          ...entry,
+          timestamp: normalized.consumedAt,
+          day: normalized.day,
+        };
+      }
+      return entry;
+    });
+    if (updated) {
+      writeFoodLogHistory(nextHistory);
+    }
+  }
+
+  return {
+    status: true,
+    previousDay: result.previousDay,
+    nextDay: result.nextDay,
+    affectedDays: collectAffectedDays(result.previousDay, result.nextDay),
+    consumedAt: normalized.consumedAt,
+    timezone: normalized.timezone,
+    utcOffsetMinutes: normalized.utcOffsetMinutes,
+    targetMealId: result.targetMealId,
+  };
+};
+
 export const fetchWater = async (date: string) => {
+  const targetDay = dateKey(date);
   const dailyIntakes = readWaterIntakes().filter(
-    (intake) => (intake.day ?? dateKey(intake.createdAt)) === dateKey(date),
+    (intake) => resolveRecordConsumedDay(intake) === targetDay,
   );
   return {
-    date,
-    daily_intakes: dailyIntakes.map((intake) => ({
-      createdAt: new Date(intake.createdAt),
-      ml: intake.ml,
-    })),
+    date: targetDay,
+    daily_intakes: dailyIntakes.map((intake) => {
+      const effectiveIso = resolveRecordConsumedAtIso(intake) ?? intake.createdAt;
+      return {
+        createdAt: new Date(intake.createdAt),
+        consumedAt: effectiveIso,
+        timezone: intake.timezone,
+        utcOffsetMinutes: intake.utcOffsetMinutes,
+        ml: intake.ml,
+      };
+    }),
     daily_total: dailyIntakes.reduce((total, intake) => total + intake.ml, 0),
   };
 };
@@ -729,26 +841,39 @@ export const fetchWater = async (date: string) => {
 export const addWater = async ({
   amount,
   date,
+  consumedAt,
+  timezone,
+  utcOffsetMinutes,
 }: {
   amount: number;
-  date: Date;
+  date?: Date;
+  consumedAt?: Date | string;
+  timezone?: string;
+  utcOffsetMinutes?: number;
 }) => {
   if (!Number.isFinite(amount) || amount <= 0) {
     throw new Error("Water amount must be greater than zero.");
   }
+  const normalized = normalizeConsumedAtPayload(
+    consumedAt ?? date ?? new Date(),
+    { timezone, utcOffsetMinutes },
+  );
   const intakes = readWaterIntakes();
   intakes.push({
-    createdAt: date.toISOString(),
-    day: dateKey(date),
+    createdAt: new Date().toISOString(),
+    consumedAt: normalized.consumedAt,
+    timezone: normalized.timezone,
+    utcOffsetMinutes: normalized.utcOffsetMinutes,
+    day: normalized.day,
     ml: amount,
   });
   Storage.setItem("WATER_INTAKES", JSON.stringify(intakes));
-  return fetchWater(dateKey(date));
+  return fetchWater(normalized.day);
 };
 
 /* ---------- الملخص الغذائي اليومي ---------- */
 
-const mealDateOf = (meal: StoredMeal) => meal.day ?? dateKey(meal.createdAt);
+const mealDateOf = (meal: StoredMeal) => resolveRecordConsumedDay(meal);
 
 const filterMealsInRange = (
   meals: StoredMeal[],

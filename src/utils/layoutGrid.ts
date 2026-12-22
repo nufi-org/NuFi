@@ -134,6 +134,244 @@ export const resolveGridDropWithPush = (
   return { position, pushedItems };
 };
 
+export interface GridPixelBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface GridPixelSize {
+  width: number;
+  height: number;
+  offsetX?: number;
+  offsetY?: number;
+}
+
+export interface GridPixelOccupant extends GridPixelBounds {
+  instanceId: string;
+  row: number;
+  col: number;
+  colSpan: number;
+  rowSpan: number;
+}
+
+const PIXEL_OVERLAP_EPSILON = 0.5;
+
+export const getMaxGridColForPixelWidth = (
+  pixelWidth: number,
+  cellWidth: number,
+  grid: GridDimensions = GRID_RESOLUTIONS.standard,
+): number => {
+  if (
+    !Number.isFinite(cellWidth) ||
+    cellWidth <= 0 ||
+    !Number.isFinite(pixelWidth) ||
+    pixelWidth <= 0
+  ) {
+    return Math.max(0, grid.columns - 1);
+  }
+  const gridWidth = grid.columns * cellWidth;
+  return Math.max(
+    0,
+    Math.min(
+      grid.columns - 1,
+      Math.floor((gridWidth - pixelWidth + PIXEL_OVERLAP_EPSILON) / cellWidth),
+    ),
+  );
+};
+
+export const pixelRectsOverlap = (
+  first: GridPixelBounds,
+  second: GridPixelBounds,
+  epsilon = PIXEL_OVERLAP_EPSILON,
+): boolean =>
+  first.x < second.x + second.width - epsilon &&
+  first.x + first.width > second.x + epsilon &&
+  first.y < second.y + second.height - epsilon &&
+  first.y + first.height > second.y + epsilon;
+
+export const resolveGridDropWithPixelPush = (
+  requestedRow: number,
+  requestedCol: number,
+  movingSize: GridPixelSize,
+  cellWidth: number,
+  rowHeight: number,
+  occupants: GridPixelOccupant[],
+  movingInstanceId: string,
+  grid: GridDimensions = GRID_RESOLUTIONS.standard,
+): {
+  position: GridPosition;
+  rect: GridPixelBounds;
+  hasCollision: boolean;
+  pushedItems: GridPushPlacement[];
+} => {
+  const safeCellWidth =
+    Number.isFinite(cellWidth) && cellWidth > 0 ? cellWidth : 1;
+  const safeRowHeight =
+    Number.isFinite(rowHeight) && rowHeight > 0 ? rowHeight : 1;
+  const safeWidth = Math.max(1, Number.isFinite(movingSize.width) ? movingSize.width : 1);
+  const safeHeight = Math.max(1, Number.isFinite(movingSize.height) ? movingSize.height : 1);
+  const offsetX = Number.isFinite(movingSize.offsetX) ? movingSize.offsetX! : 0;
+  const offsetY = Number.isFinite(movingSize.offsetY) ? movingSize.offsetY! : 0;
+
+  const maxCol = getMaxGridColForPixelWidth(safeWidth, safeCellWidth, grid);
+  const position: GridPosition = {
+    row: Math.max(0, Math.round(requestedRow)),
+    col: Math.max(0, Math.min(maxCol, Math.round(requestedCol))),
+  };
+
+  const maxStartX = Math.max(0, grid.columns * safeCellWidth - safeWidth);
+  const rectX = Math.max(
+    0,
+    Math.min(maxStartX, position.col * safeCellWidth + offsetX),
+  );
+  const rectY = Math.max(0, position.row * safeRowHeight + offsetY);
+  const draggedRect: GridPixelBounds = {
+    x: rectX,
+    y: rectY,
+    width: safeWidth,
+    height: safeHeight,
+  };
+
+  const activeOccupants = occupants.filter(
+    (occupant) => occupant.instanceId !== movingInstanceId,
+  );
+  const hasCollision = activeOccupants.some((occupant) =>
+    pixelRectsOverlap(draggedRect, occupant),
+  );
+  if (!hasCollision) {
+    return { position, rect: draggedRect, hasCollision: false, pushedItems: [] };
+  }
+
+  const placed: GridPixelBounds[] = [draggedRect];
+  const pushedItems: GridPushPlacement[] = [];
+  const orderedOccupants = [...activeOccupants].sort(
+    (left, right) =>
+      left.y - right.y ||
+      left.x - right.x ||
+      left.row - right.row ||
+      left.col - right.col ||
+      left.instanceId.localeCompare(right.instanceId),
+  );
+
+  for (const occupant of orderedOccupants) {
+    const internalYOffset = occupant.y - occupant.row * safeRowHeight;
+    let row = Math.max(0, occupant.row);
+    let candidate: GridPixelBounds = {
+      x: occupant.x,
+      y: occupant.y,
+      width: occupant.width,
+      height: occupant.height,
+    };
+    let overlapping: GridPixelBounds[];
+
+    do {
+      overlapping = placed.filter((entry) => pixelRectsOverlap(candidate, entry));
+      if (overlapping.length > 0) {
+        const minClearY = Math.max(
+          ...overlapping.map((entry) => entry.y + entry.height),
+        );
+        const nextRow = Math.max(
+          row + 1,
+          Math.ceil(
+            (minClearY - internalYOffset - PIXEL_OVERLAP_EPSILON) /
+              safeRowHeight,
+          ),
+        );
+        row = nextRow;
+        candidate = {
+          ...candidate,
+          y: Math.max(0, row * safeRowHeight + internalYOffset),
+        };
+      }
+    } while (overlapping.length > 0);
+
+    placed.push(candidate);
+    if (row !== occupant.row) {
+      pushedItems.push({
+        instanceId: occupant.instanceId,
+        row,
+        col: occupant.col,
+      });
+    }
+  }
+
+  return { position, rect: draggedRect, hasCollision: true, pushedItems };
+};
+
+export const resolveMeasuredPixelPositions = (
+  items: LayoutItem[],
+  pixelSizesById: Record<string, GridPixelSize>,
+  cellWidth: number,
+  rowHeight: number,
+  grid: GridDimensions = GRID_RESOLUTIONS.standard,
+): Record<string, GridPosition> => {
+  const safeCellWidth =
+    Number.isFinite(cellWidth) && cellWidth > 0 ? cellWidth : 1;
+  const safeRowHeight =
+    Number.isFinite(rowHeight) && rowHeight > 0 ? rowHeight : 1;
+  const occupied: GridPixelBounds[] = [];
+  const positions: Record<string, GridPosition> = {};
+  const sortedItems = items
+    .filter((item) => item.visible)
+    .sort(
+      (left, right) =>
+        (left.row ?? 0) - (right.row ?? 0) ||
+        (left.col ?? 0) - (right.col ?? 0) ||
+        left.order - right.order,
+    );
+
+  for (const item of sortedItems) {
+    const fallbackSpan = getLayoutItemGridSpan(item, undefined, grid);
+    const size = pixelSizesById[item.instanceId] ?? {
+      width: Math.max(1, fallbackSpan.colSpan * safeCellWidth),
+      height: Math.max(safeRowHeight, fallbackSpan.rowSpan * safeRowHeight),
+      offsetX: 0,
+      offsetY: 0,
+    };
+    const safeWidth = Math.max(1, size.width);
+    const safeHeight = Math.max(1, size.height);
+    const offsetX = Number.isFinite(size.offsetX) ? size.offsetX! : 0;
+    const offsetY = Number.isFinite(size.offsetY) ? size.offsetY! : 0;
+    const maxCol = getMaxGridColForPixelWidth(safeWidth, safeCellWidth, grid);
+    const col = Math.max(0, Math.min(maxCol, item.col ?? 0));
+    const maxStartX = Math.max(0, grid.columns * safeCellWidth - safeWidth);
+    const rectX = Math.max(
+      0,
+      Math.min(maxStartX, col * safeCellWidth + offsetX),
+    );
+    let row = Math.max(0, item.row ?? 0);
+    let candidate: GridPixelBounds = {
+      x: rectX,
+      y: Math.max(0, row * safeRowHeight + offsetY),
+      width: safeWidth,
+      height: safeHeight,
+    };
+    let overlaps = occupied.filter((entry) => pixelRectsOverlap(candidate, entry));
+
+    while (overlaps.length > 0) {
+      const minClearY = Math.max(
+        ...overlaps.map((entry) => entry.y + entry.height),
+      );
+      row = Math.max(
+        row + 1,
+        Math.ceil((minClearY - offsetY - PIXEL_OVERLAP_EPSILON) / safeRowHeight),
+      );
+      candidate = {
+        ...candidate,
+        y: Math.max(0, row * safeRowHeight + offsetY),
+      };
+      overlaps = occupied.filter((entry) => pixelRectsOverlap(candidate, entry));
+    }
+
+    positions[item.instanceId] = { row, col };
+    occupied.push(candidate);
+  }
+
+  return positions;
+};
+
 export const getGridRowDeltaFromDrag = (
   deltaY: number,
   rowHeight: number,

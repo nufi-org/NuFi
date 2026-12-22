@@ -1,10 +1,17 @@
 import { Food as MealFood, MealTime } from "@/src/screens/home/types";
+import {
+  resolveRecordConsumedDay,
+  type ConsumedAtMetadata,
+} from "@/src/utils/consumedAt";
 
 export type StoredMealRecord = {
   id: string;
   mealTime: MealTime;
   createdAt: string;
   loggedAt?: string;
+  consumedAt?: string;
+  timezone?: string;
+  utcOffsetMinutes?: number;
   day?: string;
   mealOrder?: number;
   food: MealFood[];
@@ -36,16 +43,8 @@ export const normalizeMealMultiplier = (value: number): number => {
   return Math.round(clamped * 100) / 100;
 };
 
-const resolveStoredMealDay = (meal: StoredMealRecord): string => {
-  if (meal.day && /^\d{4}-\d{2}-\d{2}/.test(meal.day)) {
-    return meal.day.slice(0, 10);
-  }
-  const d = new Date(meal.createdAt);
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-};
+const resolveStoredMealDay = (meal: StoredMealRecord): string =>
+  resolveRecordConsumedDay(meal);
 
 export function locateStoredMealItem(
   meals: StoredMealRecord[],
@@ -203,3 +202,73 @@ export function applyReplaceMealItem(
     };
   });
 }
+
+export function applyUpdateMealConsumedAt(
+  meals: StoredMealRecord[],
+  ref: LoggedMealItemRef,
+  nextMeta: ConsumedAtMetadata & { day: string },
+  createId: () => string = () =>
+    `meal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+): {
+  meals: StoredMealRecord[];
+  previousDay: string;
+  nextDay: string;
+  targetMealId: string;
+} {
+  const located = locateStoredMealItem(meals, ref);
+  if (!located) {
+    throw new Error("Logged meal item could not be found.");
+  }
+
+  const sourceMeal = meals[located.mealIndex];
+  const previousDay = resolveStoredMealDay(sourceMeal);
+  const nextDay = nextMeta.day;
+
+  const patch: Pick<
+    StoredMealRecord,
+    "consumedAt" | "loggedAt" | "timezone" | "utcOffsetMinutes" | "day"
+  > = {
+    consumedAt: nextMeta.consumedAt,
+    loggedAt: nextMeta.consumedAt,
+    timezone: nextMeta.timezone,
+    utcOffsetMinutes: nextMeta.utcOffsetMinutes,
+    day: nextDay,
+  };
+
+  if (sourceMeal.food.length === 1) {
+    const updatedMeals = meals.map((meal, mIdx) =>
+      mIdx === located.mealIndex ? { ...meal, ...patch } : meal,
+    );
+    return {
+      meals: updatedMeals,
+      previousDay,
+      nextDay,
+      targetMealId: sourceMeal.id,
+    };
+  }
+
+  const movedFood = sourceMeal.food[located.foodIndex];
+  const targetMealId = createId();
+  const updatedMeals = meals.map((meal, mIdx) => {
+    if (mIdx !== located.mealIndex) return meal;
+    return {
+      ...meal,
+      food: meal.food.filter((_, fIdx) => fIdx !== located.foodIndex),
+    };
+  });
+
+  updatedMeals.push({
+    ...sourceMeal,
+    ...patch,
+    id: targetMealId,
+    food: [movedFood],
+  });
+
+  return {
+    meals: updatedMeals,
+    previousDay,
+    nextDay,
+    targetMealId,
+  };
+}
+

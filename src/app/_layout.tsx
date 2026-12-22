@@ -14,6 +14,7 @@ import Storage from "../storage";
 import { View } from "react-native";
 import StackHeaderBackButton from "../components/StackHeaderBackButton";
 import RouteOriginTracker from "../components/RouteOriginTracker";
+import { EntryTimestampProvider } from "../context/EntryTimestampContext";
 import {
   configureReanimatedLogger,
   ReanimatedLogLevel,
@@ -132,7 +133,9 @@ const InitialLayout = () => {
     <LanguageProvider>
       <QueryProvider>
         <WebAlertProvider>
-          <SecureUserVaultGate>{appContent}</SecureUserVaultGate>
+          <EntryTimestampProvider>
+            <SecureUserVaultGate>{appContent}</SecureUserVaultGate>
+          </EntryTimestampProvider>
         </WebAlertProvider>
       </QueryProvider>
     </LanguageProvider>

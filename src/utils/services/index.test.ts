@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 import Storage from "@/src/storage";
 import {
+  addWater,
   fetchMeals,
   fetchSearchFoodByImage,
   insertMeal,
@@ -8,6 +9,7 @@ import {
   saveLocalUser,
   fetchSummary,
   fetchWater,
+  updateLoggedMealConsumedAt,
   type FoodToInsert,
 } from "@/src/utils/services";
 import type { User } from "@/src/query/hooks/useMe";
@@ -291,14 +293,23 @@ describe("insertMeal", () => {
 
     expect(result).toEqual({
       status: true,
-      payload: { id: expect.stringMatching(/^meal-\d+-[a-z0-9]+$/) },
+      payload: {
+        id: expect.stringMatching(/^meal-\d+-[a-z0-9]+$/),
+        consumedAt: "2026-01-05T08:30:00.000Z",
+        day: "2026-01-05",
+        timezone: expect.any(String),
+        utcOffsetMinutes: expect.any(Number),
+      },
     });
 
     const stored = JSON.parse(Storage.getItem("MEALS") as string);
     expect(stored).toHaveLength(1);
     expect(stored[0].mealTime).toBe("breakfast");
     expect(stored[0].day).toBe("2026-01-05");
-    expect(stored[0].createdAt).toBe("2026-01-05T08:30:00.000Z");
+    expect(stored[0].consumedAt).toBe("2026-01-05T08:30:00.000Z");
+    expect(stored[0].loggedAt).toBe("2026-01-05T08:30:00.000Z");
+    expect(stored[0].createdAt).not.toBe("2026-01-05T08:30:00.000Z");
+    expect(Number.isFinite(Date.parse(stored[0].createdAt))).toBe(true);
     expect(stored[0].food).toHaveLength(1);
     expect(stored[0].food[0].id).toBe("local-apple");
     expect(stored[0].food[0].name).toBe("Apple");
@@ -538,4 +549,198 @@ describe("fetchSummary", () => {
     expect(meals.lunch[0].category_ar).toBe("منتجات الدواجن");
   });
 });
+
+describe("consumedAt single source of truth", () => {
+  beforeEach(() => {
+    clearStorage();
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("morning meal logged in evening separates consumedAt from audit createdAt", async () => {
+    jest.setSystemTime(new Date("2026-03-10T20:15:00.000Z"));
+    const morningIso = "2026-03-10T08:00:00.000Z";
+
+    const result = await insertMeal({
+      mealTime: "breakfast",
+      foods: [{ id: "local-oats", multiplier: 1 }],
+      date: new Date("2026-03-10T20:15:00.000Z"),
+      consumedAt: morningIso,
+      timezone: "UTC",
+      utcOffsetMinutes: 0,
+    });
+
+    expect(result.payload.consumedAt).toBe(morningIso);
+    expect(result.payload.day).toBe("2026-03-10");
+
+    const stored = JSON.parse(Storage.getItem("MEALS") as string);
+    expect(stored[0].consumedAt).toBe(morningIso);
+    expect(stored[0].loggedAt).toBe(morningIso);
+    expect(stored[0].createdAt).toBe("2026-03-10T20:15:00.000Z");
+
+    const meals = await fetchMeals({
+      startDate: "2026-03-10",
+      endDate: "2026-03-10",
+    });
+    expect(meals.breakfast[0].consumedAt).toBe(morningIso);
+    expect(meals.breakfast[0].loggedAt).toBe(morningIso);
+  });
+
+  it("water logged 1 hour ago preserves consumedAt and audit createdAt", async () => {
+    jest.setSystemTime(new Date("2026-03-10T15:00:00.000Z"));
+    const oneHourAgoIso = "2026-03-10T14:00:00.000Z";
+
+    const water = await addWater({
+      amount: 350,
+      date: new Date("2026-03-10T15:00:00.000Z"),
+      consumedAt: oneHourAgoIso,
+      timezone: "UTC",
+      utcOffsetMinutes: 0,
+    });
+
+    expect(water.date).toBe("2026-03-10");
+    expect(water.daily_total).toBe(350);
+    expect(water.daily_intakes[0].consumedAt).toBe(oneHourAgoIso);
+    expect(water.daily_intakes[0].createdAt.toISOString()).toBe(
+      "2026-03-10T15:00:00.000Z",
+    );
+    const storedWater = JSON.parse(Storage.getItem("WATER_INTAKES") as string);
+    expect(storedWater[0].createdAt).toBe("2026-03-10T15:00:00.000Z");
+    expect(storedWater[0].consumedAt).toBe(oneHourAgoIso);
+  });
+
+  it("yesterday meal appears strictly under yesterday's rollup and fetchMeals", async () => {
+    jest.setSystemTime(new Date("2026-03-10T10:00:00.000Z"));
+    const yesterdayIso = "2026-03-09T19:30:00.000Z";
+
+    await insertMeal({
+      mealTime: "dinner",
+      foods: [{ id: "local-apple", multiplier: 1 }],
+      date: new Date("2026-03-10T10:00:00.000Z"),
+      consumedAt: yesterdayIso,
+      timezone: "UTC",
+      utcOffsetMinutes: 0,
+    });
+
+    const todayMeals = await fetchMeals({
+      startDate: "2026-03-10",
+      endDate: "2026-03-10",
+    });
+    const yesterdayMeals = await fetchMeals({
+      startDate: "2026-03-09",
+      endDate: "2026-03-09",
+    });
+    expect(todayMeals.dinner).toHaveLength(0);
+    expect(yesterdayMeals.dinner).toHaveLength(1);
+    expect(yesterdayMeals.dinner[0].consumedAt).toBe(yesterdayIso);
+
+    const summaries = await fetchSummary("2026-03-09", "2026-03-10");
+    expect(summaries).toHaveLength(1);
+    expect(summaries[0].date).toBe("2026-03-09");
+  });
+
+  it("editing consumedAt across days moves record, returns affectedDays, and syncs history", async () => {
+    jest.setSystemTime(new Date("2026-03-10T12:00:00.000Z"));
+    const inserted = await insertMeal({
+      mealTime: "lunch",
+      foods: [{ id: "local-banana", multiplier: 1 }],
+      date: new Date("2026-03-10T12:00:00.000Z"),
+      consumedAt: "2026-03-10T12:00:00.000Z",
+      timezone: "UTC",
+      utcOffsetMinutes: 0,
+    });
+
+    const edited = await updateLoggedMealConsumedAt({
+      ref: {
+        storedMealId: inserted.payload.id,
+        storedFoodIndex: 0,
+        foodId: "local-banana",
+        day: "2026-03-10",
+        mealTime: "lunch" as never,
+      },
+      consumedAt: "2026-03-08T13:15:00.000Z",
+      timezone: "UTC",
+      utcOffsetMinutes: 0,
+    });
+
+    expect(edited.previousDay).toBe("2026-03-10");
+    expect(edited.nextDay).toBe("2026-03-08");
+    expect(edited.affectedDays).toEqual(["2026-03-10", "2026-03-08"]);
+
+    const oldDayMeals = await fetchMeals({
+      startDate: "2026-03-10",
+      endDate: "2026-03-10",
+    });
+    const newDayMeals = await fetchMeals({
+      startDate: "2026-03-08",
+      endDate: "2026-03-08",
+    });
+    expect(oldDayMeals.lunch).toHaveLength(0);
+    expect(newDayMeals.lunch).toHaveLength(1);
+    expect(newDayMeals.lunch[0].consumedAt).toBe("2026-03-08T13:15:00.000Z");
+
+    const history = JSON.parse(
+      Storage.getItem("FOOD_LOG_HISTORY") as string,
+    ) as { foodId: string; day: string; timestamp: string }[];
+    expect(history[0].day).toBe("2026-03-08");
+    expect(history[0].timestamp).toBe("2026-03-08T13:15:00.000Z");
+
+    const stored = JSON.parse(Storage.getItem("MEALS") as string);
+    expect(stored[0].createdAt).toBe("2026-03-10T12:00:00.000Z");
+  });
+
+  it("legacy records lacking consumedAt fall back safely via loggedAt -> createdAt without breaking rollups", async () => {
+    mockStorageStore.set(
+      "MEALS",
+      JSON.stringify([
+        {
+          id: "legacy-logged-at",
+          mealTime: "breakfast",
+          createdAt: "2026-03-10T22:00:00.000Z",
+          loggedAt: "2026-03-09T07:30:00.000Z",
+          food: [
+            {
+              id: "legacy-oats",
+              name: "Legacy Oats",
+              multiplier: 1,
+              energy: 150,
+              protein: 5,
+              carbohydrate: 27,
+              total_fat: 3,
+            },
+          ],
+        },
+      ]),
+    );
+    mockStorageStore.set(
+      "WATER_INTAKES",
+      JSON.stringify([
+        {
+          createdAt: "2026-03-09T11:00:00.000Z",
+          day: "2026-03-09",
+          ml: 250,
+        },
+      ]),
+    );
+
+    const meals = await fetchMeals({
+      startDate: "2026-03-09",
+      endDate: "2026-03-09",
+    });
+    expect(meals.breakfast).toHaveLength(1);
+    expect(meals.breakfast[0].consumedAt).toBe("2026-03-09T07:30:00.000Z");
+
+    const water = await fetchWater("2026-03-09");
+    expect(water.daily_total).toBe(250);
+    expect(water.daily_intakes[0].consumedAt).toBe("2026-03-09T11:00:00.000Z");
+
+    const summaries = await fetchSummary("2026-03-09", "2026-03-10");
+    expect(summaries).toHaveLength(1);
+    expect(summaries[0].date).toBe("2026-03-09");
+  });
+});
+
 

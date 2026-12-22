@@ -1,6 +1,8 @@
 import EmptyLottieGreen from "@/src/assets/animations/empty-green.json";
+import { ConsumedAtChip } from "@/src/components/ConsumedAtChip";
 import FoodListItem from "@/src/components/FoodListItem";
 import SearchBar from "@/src/components/SearchBar";
+import { useEntryTimestamp } from "@/src/context/EntryTimestampContext";
 import useDebounce from "@/src/hooks/useDebounce";
 import { getDateLocale } from "@/src/i18n/dateLocale";
 import {
@@ -32,21 +34,16 @@ import {
   searchAllFoods,
 } from "@/src/utils/usdaDatabase";
 import { Ionicons } from "@expo/vector-icons";
-import DateTimePicker from "@react-native-community/datetimepicker";
 import { FlashList } from "@shopify/flash-list";
 import { format } from "date-fns";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import LottieView from "lottie-react-native";
-import { useColorScheme } from "nativewind";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
   AppState,
-  Platform,
-  Pressable,
   Text,
-  TextInput as NativeTextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -82,8 +79,6 @@ type FoodsListRow =
 
 const AddMeals = () => {
   const { t, i18n } = useTranslation();
-  const { colorScheme } = useColorScheme();
-  const isDark = colorScheme === "dark";
   const isRTL = i18n.dir() === "rtl";
 
   const { mealTime, startDate } = useLocalSearchParams<{
@@ -105,15 +100,14 @@ const AddMeals = () => {
   );
   const flashListRef = useRef(null);
 
+  const {
+    consumedAt: entryConsumedAt,
+    initializeForDay,
+    getSubmitPayload,
+    resetToNow,
+  } = useEntryTimestamp();
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [selectedItems, setSelectedItems] = useState<SelectedMealFood[]>([]);
-  const [selectedDate, setSelectedDate] = useState(() =>
-    parseLocalDate(startDate),
-  );
-  const [dateText, setDateText] = useState(() =>
-    format(parseLocalDate(startDate), "yyyy-MM-dd"),
-  );
-  const [showDatePicker, setShowDatePicker] = useState(false);
   const [supplementSaveError, setSupplementSaveError] = useState<string | null>(
     null,
   );
@@ -124,6 +118,14 @@ const AddMeals = () => {
   const [excludedCategoryIds, setExcludedCategoryIds] = useState<number[]>([]);
   const [evaluatedNow, setEvaluatedNow] = useState<Date>(() => new Date());
   const [historyRevision, setHistoryRevision] = useState(0);
+
+  const startDateParam = Array.isArray(startDate) ? startDate[0] : startDate;
+  useEffect(() => {
+    initializeForDay(startDateParam);
+    return () => {
+      resetToNow();
+    };
+  }, [initializeForDay, resetToNow, startDateParam]);
 
   useEffect(() => {
     if (isSupplementCategory) return;
@@ -459,14 +461,15 @@ const AddMeals = () => {
         multiplier: entry.quantity,
       })),
       mealTime: isSupplementCategory ? "supplements" : mealMeta.mealTime,
-      date: selectedDate,
+      date: entryConsumedAt,
     });
 
   useEffect(() => {
     if (isSuccess) {
+      resetToNow();
       router.back();
     }
-  }, [isSuccess]);
+  }, [isSuccess, resetToNow]);
 
   useEffect(() => {
     if (isSaveError && error && !isSupplementCategory) {
@@ -540,23 +543,21 @@ const AddMeals = () => {
 
   const handleLongPress = useCallback(
     (food: FoodType) => {
+      const payload = getSubmitPayload();
       router.push({
         pathname: "/measurement",
         params: {
           food: food.id,
           mealTime: mealMeta.mealTime,
-          startDate: format(selectedDate, "yyyy-MM-dd"),
+          startDate: payload.day,
+          preserveTimestamp: "1",
         },
       });
     },
-    [mealMeta.mealTime, selectedDate],
+    [getSubmitPayload, mealMeta.mealTime],
   );
 
   const handleSave = () => {
-    if (Platform.OS === "web" && !isValidDateString(dateText)) {
-      Alert.alert(t("home.addMeal.INVALID_DATE"));
-      return;
-    }
     if (selectedItems.length === 0) {
       Alert.alert(
         t("home.addMeal.SELECT_FOOD_TITLE"),
@@ -567,20 +568,35 @@ const AddMeals = () => {
     if (isPending) {
       return;
     }
-    insertMeal();
+    const payload = getSubmitPayload();
+    insertMeal({
+      foods: selectedItems.map((entry) => ({
+        id: entry.food.id,
+        multiplier: entry.quantity,
+      })),
+      mealTime: mealMeta.mealTime,
+      date: payload.date,
+      consumedAt: payload.consumedAt,
+      timezone: payload.timezone,
+      utcOffsetMinutes: payload.utcOffsetMinutes,
+    });
   };
 
   const handleSaveSupplements = useCallback(
     (supplementFoods: FoodToInsert[]) => {
       if (isPending) return;
       setSupplementSaveError(null);
+      const payload = getSubmitPayload();
       insertMeal({
         foods: supplementFoods,
         mealTime: "supplements",
-        date: selectedDate,
+        date: payload.date,
+        consumedAt: payload.consumedAt,
+        timezone: payload.timezone,
+        utcOffsetMinutes: payload.utcOffsetMinutes,
       });
     },
-    [insertMeal, isPending, selectedDate],
+    [getSubmitPayload, insertMeal, isPending],
   );
 
   const allCategoriesHidden =
@@ -589,13 +605,13 @@ const AddMeals = () => {
 
   const formattedDateChip = useMemo(() => {
     try {
-      return format(selectedDate, "MMM d", {
+      return format(entryConsumedAt, "MMM d", {
         locale: getDateLocale(i18n.language),
       });
     } catch {
-      return format(selectedDate, "yyyy-MM-dd");
+      return format(entryConsumedAt, "yyyy-MM-dd");
     }
-  }, [i18n.language, selectedDate]);
+  }, [entryConsumedAt, i18n.language]);
 
   const keyExtractor = useCallback((row: FoodsListRow) => row.id, []);
   const getItemType = useCallback((row: FoodsListRow) => row.type, []);
@@ -703,9 +719,8 @@ const AddMeals = () => {
     [allCategoriesHidden, isError, isLoading, isPreSearchMode, t],
   );
 
-  // Preserve the existing Supplements entry experience untouched
+  // Preserve the existing Supplements entry experience with shared consumedAt override chip
   if (isSupplementCategory) {
-    const dateFieldLabel = t("home.addMeal.SUPPLEMENT_DATE");
     const supplementHeaderText = `${t("home.addMeal.ADD_SUPPLEMENT_HEADER")} / ${t("Meals.SUPPLEMENTS")}`;
     return (
       <View style={{ flex: 1 }} className="bg-white dark:bg-black">
@@ -714,72 +729,15 @@ const AddMeals = () => {
             {supplementHeaderText}
           </Text>
 
-          <View className="gap-2">
-            <Text className="font-medium text-gray-700 dark:text-gray-200">
-              {dateFieldLabel}
-            </Text>
-            {Platform.OS === "web" ? (
-              <NativeTextInput
-                accessibilityLabel={dateFieldLabel}
-                value={dateText}
-                onChangeText={(text) => {
-                  setDateText(text);
-                  const parsed = parseLocalDate(text);
-                  if (isValidDateString(text)) {
-                    setSelectedDate(parsed);
-                  }
-                }}
-                placeholder="YYYY-MM-DD"
-                className="rounded-lg border border-gray-300 p-3 text-black dark:border-gray-700 dark:text-white"
-              />
-            ) : (
-              <>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setShowDatePicker((visible) => !visible)}
-                  className="rounded-lg border border-gray-300 p-3 dark:border-gray-700"
-                >
-                  <Text className="text-black dark:text-white">
-                    {format(selectedDate, "PPP", {
-                      locale: getDateLocale(i18n.language),
-                    })}
-                  </Text>
-                </Pressable>
-                {showDatePicker && (
-                  <DateTimePicker
-                    value={selectedDate}
-                    mode="date"
-                    maximumDate={new Date()}
-                    display={Platform.OS === "ios" ? "spinner" : "default"}
-                    onChange={(_, date) => {
-                      if (date) {
-                        const localDate = new Date(
-                          date.getFullYear(),
-                          date.getMonth(),
-                          date.getDate(),
-                        );
-                        setSelectedDate(localDate);
-                        setDateText(format(localDate, "yyyy-MM-dd"));
-                      }
-                      if (Platform.OS === "android") {
-                        setShowDatePicker(false);
-                      }
-                    }}
-                  />
-                )}
-              </>
-            )}
-            {Platform.OS === "web" &&
-              dateText.length > 0 &&
-              !isValidDateString(dateText) && (
-                <Text className="text-sm text-red-600">
-                  {t("home.addMeal.INVALID_DATE")}
-                </Text>
-              )}
+          <View className="gap-1.5">
+            <ConsumedAtChip
+              variant="form"
+              testID="add-supplement-consumed-at-chip"
+            />
           </View>
 
           <SupplementEntrySection
-            dateValid={Platform.OS !== "web" || isValidDateString(dateText)}
+            dateValid
             isSaving={isPending}
             saveErrorMessage={effectiveSupplementSaveError}
             onInvalidDate={() =>
@@ -833,80 +791,8 @@ const AddMeals = () => {
             </Text>
           </View>
 
-          <Pressable
-            testID="add-meal-date-toggle"
-            accessibilityRole="button"
-            accessibilityLabel={t("home.addMeal.CHANGE_DATE")}
-            onPress={() => setShowDatePicker((visible) => !visible)}
-            className="shrink-0 flex-row items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 dark:border-zinc-700 dark:bg-zinc-900"
-          >
-            <Ionicons
-              name="calendar-outline"
-              size={13}
-              color={isDark ? "#CBD5E1" : "#475569"}
-            />
-            <Text
-              className="text-xs font-semibold text-slate-700 dark:text-slate-200"
-              style={{ fontVariant: ["tabular-nums"] }}
-            >
-              {formattedDateChip}
-            </Text>
-          </Pressable>
+          <ConsumedAtChip testID="add-meal-consumed-at-chip" />
         </View>
-
-        {/* Inline date editor shown only when the user taps the date chip */}
-        {showDatePicker ? (
-          <View
-            className="px-3 pb-2"
-            style={{ direction: isRTL ? "rtl" : "ltr" }}
-          >
-            {Platform.OS === "web" ? (
-              <View className="gap-1">
-                <NativeTextInput
-                  testID="add-meal-date-input"
-                  accessibilityLabel={t("home.addMeal.MEAL_DATE")}
-                  value={dateText}
-                  onChangeText={(text) => {
-                    setDateText(text);
-                    const parsed = parseLocalDate(text);
-                    if (isValidDateString(text)) {
-                      setSelectedDate(parsed);
-                    }
-                  }}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor={isDark ? "#6B7280" : "#9CA3AF"}
-                  className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-slate-100"
-                />
-                {dateText.length > 0 && !isValidDateString(dateText) ? (
-                  <Text className="text-xs text-red-600">
-                    {t("home.addMeal.INVALID_DATE")}
-                  </Text>
-                ) : null}
-              </View>
-            ) : (
-              <DateTimePicker
-                value={selectedDate}
-                mode="date"
-                maximumDate={new Date()}
-                display={Platform.OS === "ios" ? "spinner" : "default"}
-                onChange={(_, date) => {
-                  if (date) {
-                    const localDate = new Date(
-                      date.getFullYear(),
-                      date.getMonth(),
-                      date.getDate(),
-                    );
-                    setSelectedDate(localDate);
-                    setDateText(format(localDate, "yyyy-MM-dd"));
-                  }
-                  if (Platform.OS === "android") {
-                    setShowDatePicker(false);
-                  }
-                }}
-              />
-            )}
-          </View>
-        ) : null}
 
         {/* Exact FoodsScreen SearchBar (search, clear, category filter, camera scan) */}
         <SearchBar
@@ -958,29 +844,5 @@ const AddMeals = () => {
     </SafeAreaView>
   );
 };
-
-function isValidDateString(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-  const [year, month, day] = value.split("-").map(Number);
-  const parsed = new Date(year, month - 1, day);
-  return (
-    parsed.getFullYear() === year &&
-    parsed.getMonth() === month - 1 &&
-    parsed.getDate() === day &&
-    parsed <= new Date()
-  );
-}
-
-function parseLocalDate(value?: string | string[]) {
-  const dateValue = Array.isArray(value) ? value[0] : value;
-  if (dateValue && isValidDateString(dateValue)) {
-    const [year, month, day] = dateValue.split("-").map(Number);
-    return new Date(year, month - 1, day);
-  }
-  const today = new Date();
-  return new Date(today.getFullYear(), today.getMonth(), today.getDate());
-}
 
 export default AddMeals;

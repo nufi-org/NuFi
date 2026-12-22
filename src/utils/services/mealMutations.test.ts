@@ -4,6 +4,7 @@ import {
   applyDeleteMealItem,
   applyMoveMealItemType,
   applyReplaceMealItem,
+  applyUpdateMealConsumedAt,
   applyUpdateMealItemQuantity,
   type StoredMealRecord,
 } from "./mealMutations";
@@ -126,5 +127,60 @@ describe("mealMutations", () => {
     expect(replaced[0].food[0].id).toBe(FOOD_CATALOG[2].id);
     expect(replaced[0].food[0].multiplier).toBe(1.5);
     expect(replaced[0].food[1].id).toBe(FOOD_CATALOG[1].id);
+  });
+
+  it("updates consumedAt in-place for single-item meals and preserves audit createdAt", () => {
+    const meals: StoredMealRecord[] = [
+      makeMeal("m1", MealTime.Breakfast, "2026-12-15", [0]),
+    ];
+    const result = applyUpdateMealConsumedAt(
+      meals,
+      { storedMealId: "m1", storedFoodIndex: 0, foodId: FOOD_CATALOG[0].id },
+      {
+        consumedAt: "2026-12-14T08:00:00.000Z",
+        timezone: "UTC",
+        utcOffsetMinutes: 0,
+        day: "2026-12-14",
+      },
+    );
+
+    expect(result.previousDay).toBe("2026-12-15");
+    expect(result.nextDay).toBe("2026-12-14");
+    expect(result.targetMealId).toBe("m1");
+    expect(result.meals).toHaveLength(1);
+    expect(result.meals[0].consumedAt).toBe("2026-12-14T08:00:00.000Z");
+    expect(result.meals[0].loggedAt).toBe("2026-12-14T08:00:00.000Z");
+    expect(result.meals[0].day).toBe("2026-12-14");
+    expect(result.meals[0].createdAt).toBe("2026-12-15T10:00:00.000Z");
+  });
+
+  it("splits a multi-item meal when one item's consumedAt moves to another day", () => {
+    const meals: StoredMealRecord[] = [
+      makeMeal("m2", MealTime.Lunch, "2026-12-15", [0, 1]),
+    ];
+    const result = applyUpdateMealConsumedAt(
+      meals,
+      { storedMealId: "m2", storedFoodIndex: 1, foodId: FOOD_CATALOG[1].id },
+      {
+        consumedAt: "2026-12-13T13:30:00.000Z",
+        timezone: "UTC",
+        utcOffsetMinutes: 0,
+        day: "2026-12-13",
+      },
+      () => "m2-split",
+    );
+
+    expect(result.previousDay).toBe("2026-12-15");
+    expect(result.nextDay).toBe("2026-12-13");
+    expect(result.targetMealId).toBe("m2-split");
+    expect(result.meals).toHaveLength(2);
+    expect(result.meals[0].id).toBe("m2");
+    expect(result.meals[0].day).toBe("2026-12-15");
+    expect(result.meals[0].food).toHaveLength(1);
+    expect(result.meals[0].food[0].id).toBe(FOOD_CATALOG[0].id);
+    expect(result.meals[1].id).toBe("m2-split");
+    expect(result.meals[1].day).toBe("2026-12-13");
+    expect(result.meals[1].consumedAt).toBe("2026-12-13T13:30:00.000Z");
+    expect(result.meals[1].food[0].id).toBe(FOOD_CATALOG[1].id);
   });
 });

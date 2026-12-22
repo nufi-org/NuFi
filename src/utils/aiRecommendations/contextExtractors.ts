@@ -266,8 +266,9 @@ export const deriveMealTimingSignals = (params: {
       if (Number.isFinite(parsed)) timestampsMs.push(parsed);
     }
     for (const item of items) {
-      if (item.loggedAt) {
-        const parsed = Date.parse(item.loggedAt);
+      const effectiveTs = item.consumedAt ?? item.loggedAt;
+      if (effectiveTs) {
+        const parsed = Date.parse(effectiveTs);
         if (Number.isFinite(parsed)) timestampsMs.push(parsed);
       }
     }

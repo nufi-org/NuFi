@@ -4,26 +4,39 @@ import { FoodToInsert, insertMeal } from "@/src/utils/services";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import { _queryClient } from "../QueryProvider";
 
+export type InsertMealVariables = {
+  foods: FoodToInsert[];
+  mealTime: string;
+  date: Date;
+  consumedAt?: Date | string;
+  timezone?: string;
+  utcOffsetMinutes?: number;
+};
+
 const useInsertMeal = ({
   foods,
   mealTime,
   date,
-}: {
-  foods: FoodToInsert[];
-  mealTime: string;
-  date: Date;
-}) => {
+  consumedAt,
+  timezone,
+  utcOffsetMinutes,
+}: InsertMealVariables) => {
   const { mutate, isPending, isSuccess, isError, error } = useMutation<
     Awaited<ReturnType<typeof insertMeal>>,
     Error,
-    {
-      foods: FoodToInsert[];
-      mealTime: string;
-      date: Date;
-    }
+    InsertMealVariables
   >({
     mutationFn: insertMeal,
-    onSettled: () => {
+    onSettled: (data) => {
+      const targetDay = data?.payload?.day;
+      if (targetDay) {
+        _queryClient.invalidateQueries({
+          queryKey: ["meals", "date", targetDay, targetDay],
+        });
+        _queryClient.invalidateQueries({
+          queryKey: ["summary", targetDay, targetDay],
+        });
+      }
       _queryClient.invalidateQueries({ queryKey: ["meals"] });
       _queryClient.invalidateQueries({ queryKey: ["summary"] });
       _queryClient.invalidateQueries({ queryKey: ["aiRecommendation"] });
@@ -34,13 +47,17 @@ const useInsertMeal = ({
   });
 
   return {
-    insertMeal: (
-      override?: {
-        foods: FoodToInsert[];
-        mealTime: string;
-        date: Date;
-      },
-    ) => mutate(override ?? { foods, mealTime, date }),
+    insertMeal: (override?: InsertMealVariables) =>
+      mutate(
+        override ?? {
+          foods,
+          mealTime,
+          date,
+          consumedAt,
+          timezone,
+          utcOffsetMinutes,
+        },
+      ),
     isPending,
     isSuccess,
     isError,

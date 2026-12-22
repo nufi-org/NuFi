@@ -9,12 +9,16 @@ import {
   getGridControlEdge,
   getGridColumnOffset,
   getGridRowDeltaFromDrag,
+  getMaxGridColForPixelWidth,
   getStabilizedGridDeltaFromDrag,
   getWidgetGridSpan,
   isGridPositionValid,
   gridItemsOverlap,
+  pixelRectsOverlap,
+  resolveGridDropWithPixelPush,
   resolveGridDropWithPush,
   resolveMeasuredGridPositions,
+  resolveMeasuredPixelPositions,
   resolveNearestGridSlot,
   sanitizeLayout,
   snapToGridPosition,
@@ -383,5 +387,96 @@ describe("layout grid", () => {
     expect(highPrecision[0]).toEqual(
       expect.objectContaining({ row: 10, col: 28, colSpan: 8, rowSpan: 1 }),
     );
+  });
+
+  it("performs hit-testing, maxCol clamping, neighbor pushing, and placement on real pixel bounds", () => {
+    const grid = GRID_RESOLUTIONS.standard;
+    const cellWidth = 50; // 900px grid
+    const rowHeight = 24;
+
+    // A 38px-wide icon fits up to col 17 (17*50 + 38 = 888 <= 900)
+    expect(getMaxGridColForPixelWidth(38, cellWidth, grid)).toBe(17);
+    // A 67.5px circular mic fits up to col 16 (16*50 + 67.5 = 867.5 <= 900)
+    expect(getMaxGridColForPixelWidth(67.5, cellWidth, grid)).toBe(16);
+    // A full-width 900px widget locks to col 0
+    expect(getMaxGridColForPixelWidth(900, cellWidth, grid)).toBe(0);
+
+    // Border-touching pixel rects do not collide
+    expect(
+      pixelRectsOverlap(
+        { x: 0, y: 0, width: 67.5, height: 67.5 },
+        { x: 67.5, y: 0, width: 50, height: 50 },
+      ),
+    ).toBe(false);
+
+    // Two 40px-wide items at col 0 (x=0) and col 1 (x=50) never collide even if legacy colSpan was 4
+    const resolvedPositions = resolveMeasuredPixelPositions(
+      [
+        {
+          instanceId: "a",
+          widgetId: "a",
+          capabilityPrefix: "a",
+          source: "addon",
+          size: "compact",
+          visible: true,
+          order: 0,
+          row: 0,
+          col: 0,
+          colSpan: 4,
+          rowSpan: 2,
+        },
+        {
+          instanceId: "b",
+          widgetId: "b",
+          capabilityPrefix: "b",
+          source: "addon",
+          size: "compact",
+          visible: true,
+          order: 1,
+          row: 0,
+          col: 1,
+          colSpan: 4,
+          rowSpan: 2,
+        },
+      ],
+      {
+        a: { width: 40, height: 40 },
+        b: { width: 40, height: 40 },
+      },
+      cellWidth,
+      rowHeight,
+      grid,
+    );
+    expect(resolvedPositions).toEqual({
+      a: { row: 0, col: 0 },
+      b: { row: 0, col: 1 },
+    });
+
+    // Dropping a 64x64 widget onto a 40x40 neighbor clears exact pixel bottom (64px -> row 3 = 72px)
+    const drop = resolveGridDropWithPixelPush(
+      0,
+      0,
+      { width: 64, height: 64 },
+      cellWidth,
+      rowHeight,
+      [
+        {
+          instanceId: "n",
+          row: 0,
+          col: 1,
+          colSpan: 1,
+          rowSpan: 2,
+          x: 50,
+          y: 0,
+          width: 40,
+          height: 40,
+        },
+      ],
+      "mic",
+      grid,
+    );
+    expect(drop.hasCollision).toBe(true);
+    expect(drop.rect).toEqual({ x: 0, y: 0, width: 64, height: 64 });
+    expect(drop.pushedItems).toEqual([{ instanceId: "n", row: 3, col: 1 }]);
   });
 });

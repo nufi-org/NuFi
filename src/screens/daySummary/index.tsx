@@ -5,7 +5,9 @@ import useMealMutations from "@/src/query/hooks/useMealMutations";
 import useMeals from "@/src/query/hooks/useMeals";
 import { Food, MealTime } from "@/src/screens/home/types";
 import { calculateTotalCalories } from "@/src/screens/home/utils";
+import { useEntryTimestamp } from "@/src/context/EntryTimestampContext";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
+import { formatTimeForDisplay, parseValidDate } from "@/src/utils/consumedAt";
 import { resolveLocalizedMealFood } from "@/src/utils/localizeMealFood";
 import {
   computeMealCalorieTargetsForSlots,
@@ -69,6 +71,7 @@ const MealItem = ({
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
   const isRTL = i18n.dir() === "rtl";
+  const { timeFormat } = useEntryTimestamp();
   const { responsiveSize } = useProportionalScale();
   const localized = resolveLocalizedMealFood(meal, {
     language: i18n.language,
@@ -88,6 +91,13 @@ const MealItem = ({
   const scaledFat = Math.round((meal.total_fat || 0) * localized.multiplier);
 
   const editablePayload: EditableMealItem = { ...meal, mealTime };
+  const consumedDateObj = parseValidDate(meal.consumedAt ?? meal.loggedAt);
+  const consumedTimeBadge = consumedDateObj
+    ? formatTimeForDisplay(consumedDateObj, timeFormat, {
+        am: t("consumedAt.am"),
+        pm: t("consumedAt.pm"),
+      })
+    : null;
 
   return (
     <View className="mt-2.5 flex-row items-center gap-2 rounded-xl border border-gray-200/80 bg-white p-2.5 dark:border-gray-700/80 dark:bg-gray-900/60">
@@ -164,13 +174,36 @@ const MealItem = ({
             </View>
           </View>
 
-          <Text
-            numberOfLines={1}
-            style={{ textAlign: isRTL ? "right" : "left" }}
-            className="text-[11px] font-medium text-gray-500 dark:text-gray-400"
-          >
-            {localized.category}
-          </Text>
+          <View className="flex-row items-center gap-2">
+            <Text
+              numberOfLines={1}
+              style={{ textAlign: isRTL ? "right" : "left" }}
+              className="shrink text-[11px] font-medium text-gray-500 dark:text-gray-400"
+            >
+              {localized.category}
+            </Text>
+            {consumedTimeBadge ? (
+              <View
+                testID={`day-summary-item-time-${meal.id}`}
+                accessibilityLabel={t("consumedAt.timeBadgeA11y", {
+                  time: consumedTimeBadge,
+                })}
+                className="flex-row items-center gap-0.5"
+              >
+                <Ionicons
+                  name="time-outline"
+                  size={11}
+                  color={isDark ? "#9CA3AF" : "#6B7280"}
+                />
+                <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="text-[11px] font-medium text-gray-500 dark:text-gray-400"
+                >
+                  {consumedTimeBadge}
+                </Text>
+              </View>
+            ) : null}
+          </View>
 
           <Text
             numberOfLines={1}
@@ -420,6 +453,7 @@ const DaySummary = ({ startDate, endDate }: DaySummaryProps) => {
   const {
     updateQuantity,
     moveMealType,
+    updateConsumedAt,
     replaceFood,
     deleteMealItem,
     isPending,
@@ -457,12 +491,14 @@ const DaySummary = ({ startDate, endDate }: DaySummaryProps) => {
   const handleSaveEdit = async ({
     multiplier,
     mealTime,
+    consumedAt,
   }: {
     multiplier: number;
     mealTime: MealTime;
+    consumedAt: Date;
   }) => {
     if (!selectedItem) return;
-    const ref = buildItemRef(selectedItem);
+    let ref = buildItemRef(selectedItem);
     const currentMultiplier =
       typeof selectedItem.multiplier === "number" &&
       selectedItem.multiplier > 0
@@ -471,6 +507,24 @@ const DaySummary = ({ startDate, endDate }: DaySummaryProps) => {
 
     if (Math.abs(multiplier - currentMultiplier) > 0.001) {
       await updateQuantity({ ref, multiplier });
+    }
+    const prevTsRaw = selectedItem.consumedAt ?? selectedItem.loggedAt;
+    const prevMs = prevTsRaw ? Date.parse(prevTsRaw) : NaN;
+    if (!Number.isFinite(prevMs) || Math.abs(consumedAt.getTime() - prevMs) > 30_000) {
+      const updated = await updateConsumedAt({
+        ref,
+        consumedAt,
+      });
+      if (updated?.targetMealId && updated.targetMealId !== ref.storedMealId) {
+        ref = {
+          ...ref,
+          storedMealId: updated.targetMealId,
+          storedFoodIndex: 0,
+        };
+      }
+      if (updated?.nextDay) {
+        ref = { ...ref, day: updated.nextDay };
+      }
     }
     if (mealTime !== selectedItem.mealTime) {
       await moveMealType({ ref, targetMealTime: mealTime });

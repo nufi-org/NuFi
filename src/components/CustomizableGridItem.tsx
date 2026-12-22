@@ -26,11 +26,17 @@ import { Ellipse, Path, Polygon, Svg } from "react-native-svg";
 import type { LayoutItem } from "@/src/store/customizationStore";
 import { useScreenScrollBy } from "@/src/components/ScreenView";
 import {
+  buildGeometryOutlineStyle,
+  createDragBoundsSnapshot,
+  deriveWidgetGeometry,
   extractShapeFromReactNode,
   finalizeRenderedShape,
   hasMeaningfulBoundsChange,
+  isSvgGeometricShape as isSvgShapeKind,
   measureWebElementBounds,
+  resolveItemLeadingOffsetX,
   scalePolygonPoints,
+  type DragBoundsSnapshot,
   type MeasuredElementInfo,
   type RenderedBounds,
   type RenderedShape,
@@ -38,6 +44,7 @@ import {
 import {
   getGridColumnOffset,
   getLayoutItemGridSpan,
+  getMaxGridColForPixelWidth,
   getStabilizedGridDeltaFromDrag,
   type GridDimensions,
   type GridSpan,
@@ -59,6 +66,9 @@ interface CustomizableGridItemProps {
   rowHeight: number;
   canMove: boolean;
   effectiveSpan?: GridSpan;
+  engineBounds?: RenderedBounds | null;
+  contentBoxWidth?: number;
+  measurementEpoch?: number;
   style: StyleProp<ViewStyle>;
   children: ReactNode;
   resolveTarget?: (
@@ -66,7 +76,12 @@ interface CustomizableGridItemProps {
     row: number,
     col: number,
   ) => { row: number; col: number };
-  onDragPreview?: (item: LayoutItem, row: number, col: number) => void;
+  onDragPreview?: (
+    item: LayoutItem,
+    row: number,
+    col: number,
+    snapshot?: DragBoundsSnapshot,
+  ) => void;
   onDragEnd?: (item: LayoutItem) => void;
   onMove?: (item: LayoutItem, row: number, col: number) => boolean;
   onItemBoundsChange?: (
@@ -74,6 +89,68 @@ interface CustomizableGridItemProps {
     info: MeasuredElementInfo | null,
   ) => void;
 }
+
+export const ShapeOutlineSvg = ({
+  width,
+  height,
+  shape,
+  strokeColor,
+  fillColor,
+}: {
+  width: number;
+  height: number;
+  shape: RenderedShape;
+  strokeColor: string;
+  fillColor: string;
+}) => (
+  <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+    {shape.kind === "ellipse" ? (
+      <Ellipse
+        cx={width / 2}
+        cy={height / 2}
+        rx={Math.max(1, width / 2 - 1)}
+        ry={Math.max(1, height / 2 - 1)}
+        stroke={strokeColor}
+        strokeWidth={2}
+        fill={fillColor}
+      />
+    ) : null}
+    {shape.kind === "polygon" && shape.points ? (
+      <Polygon
+        points={scalePolygonPoints(
+          shape.points,
+          width,
+          height,
+          shape.viewBox,
+          1,
+        )}
+        stroke={strokeColor}
+        strokeWidth={2}
+        strokeLinejoin="round"
+        fill={fillColor}
+      />
+    ) : null}
+    {shape.kind === "path" && shape.svgPath ? (
+      <Svg
+        width={width}
+        height={height}
+        viewBox={
+          shape.viewBox
+            ? `${shape.viewBox.x} ${shape.viewBox.y} ${shape.viewBox.width} ${shape.viewBox.height}`
+            : `0 0 ${width} ${height}`
+        }
+      >
+        <Path
+          d={shape.svgPath}
+          stroke={strokeColor}
+          strokeWidth={2}
+          strokeLinejoin="round"
+          fill={fillColor}
+        />
+      </Svg>
+    ) : null}
+  </Svg>
+);
 
 const animateToOrigin = (value: Animated.ValueXY) =>
   Animated.spring(value, {
@@ -163,6 +240,9 @@ const CustomizableGridItem = ({
   rowHeight,
   canMove,
   effectiveSpan,
+  engineBounds = null,
+  contentBoxWidth,
+  measurementEpoch = 0,
   style,
   children,
   resolveTarget,
@@ -193,7 +273,13 @@ const CustomizableGridItem = ({
     col: item.col ?? 0,
   });
 
+  const contentBoundsRef = useRef<RenderedBounds | null>(null);
+  const measuredShapeRef = useRef<RenderedShape | null>(null);
+  const activeDragSnapshotRef = useRef<DragBoundsSnapshot | null>(null);
+
   const [isDragging, setIsDragging] = useState(false);
+  const [activeDragSnapshot, setActiveDragSnapshot] =
+    useState<DragBoundsSnapshot | null>(null);
   const [contentBounds, setContentBounds] = useState<RenderedBounds | null>(
     null,
   );
@@ -201,14 +287,26 @@ const CustomizableGridItem = ({
     null,
   );
 
+  // Invalidate cached item bounds whenever edit mode, direction, scale, grid resolution, or epoch changes
+  const itemCacheKey = `${editMode ? 1 : 0}|${isRTL ? 1 : 0}|${Math.round(cellWidth * 10)}|${Math.round(rowHeight * 10)}|${grid.columns}x${grid.rows}|${measurementEpoch}`;
+  const [prevItemCacheKey, setPrevItemCacheKey] = useState(itemCacheKey);
+  if (prevItemCacheKey !== itemCacheKey) {
+    setPrevItemCacheKey(itemCacheKey);
+    if (!isDragging) {
+      setContentBounds(null);
+      setMeasuredShape(null);
+      setActiveDragSnapshot(null);
+    }
+  }
+
   const activeSpan = useMemo(
     () => effectiveSpan ?? getLayoutItemGridSpan(item, undefined, grid),
     [effectiveSpan, grid, item],
   );
 
   const nodeShapeAnalysis = useMemo(
-    () => extractShapeFromReactNode(children),
-    [children],
+    () => extractShapeFromReactNode(children, isRTL),
+    [children, isRTL],
   );
 
   const latestPropsRef = useRef({
@@ -221,6 +319,8 @@ const CustomizableGridItem = ({
     selected,
     canMove,
     activeSpan,
+    engineBounds,
+    contentBoxWidth,
     nodeShapeAnalysis,
     resolveTarget,
     onDragPreview,
@@ -242,6 +342,8 @@ const CustomizableGridItem = ({
       selected,
       canMove,
       activeSpan,
+      engineBounds,
+      contentBoxWidth,
       nodeShapeAnalysis,
       resolveTarget,
       onDragPreview,
@@ -276,6 +378,8 @@ const CustomizableGridItem = ({
       latestPropsRef.current;
 
     if (!info || info.bounds.width <= 0 || info.bounds.height <= 0) {
+      contentBoundsRef.current = null;
+      measuredShapeRef.current = null;
       setContentBounds(null);
       setMeasuredShape(null);
       if (lastReportedInfoRef.current !== null) {
@@ -292,6 +396,8 @@ const CustomizableGridItem = ({
       isIntrinsicWidth: info.isIntrinsicWidth,
     };
 
+    contentBoundsRef.current = nextInfo.bounds;
+    measuredShapeRef.current = finalized;
     setContentBounds((current) =>
       hasMeaningfulBoundsChange(current, nextInfo.bounds, 0.5)
         ? nextInfo.bounds
@@ -322,9 +428,41 @@ const CustomizableGridItem = ({
   }, [applyMeasurement]);
 
   useEffect(() => {
-    if (!editMode || Platform.OS !== "web") return;
+    if (!isDraggingRef.current) {
+      activeDragSnapshotRef.current = null;
+      contentBoundsRef.current = null;
+      measuredShapeRef.current = null;
+      directChildBoundsRef.current = null;
+      containerLayoutWidthRef.current = 0;
+      lastReportedInfoRef.current = null;
+      previousPosition.current = {
+        row: latestPropsRef.current.item.row ?? 0,
+        col: latestPropsRef.current.item.col ?? 0,
+      };
+    }
+  }, [itemCacheKey]);
+
+  useEffect(() => {
+    if (!editMode) {
+      isDraggingRef.current = false;
+      activeDragSnapshotRef.current = null;
+      return;
+    }
+    if (Platform.OS !== "web") return;
+    const rafId =
+      typeof requestAnimationFrame === "function"
+        ? requestAnimationFrame(() => {
+            syncWebMeasurement();
+          })
+        : null;
     const target = contentRef.current as unknown as HTMLElement | null;
-    if (!target || typeof ResizeObserver === "undefined") return;
+    if (!target || typeof ResizeObserver === "undefined") {
+      return () => {
+        if (rafId !== null && typeof cancelAnimationFrame === "function") {
+          cancelAnimationFrame(rafId);
+        }
+      };
+    }
 
     const observer = new ResizeObserver(() => {
       syncWebMeasurement();
@@ -333,8 +471,13 @@ const CustomizableGridItem = ({
     if (target.firstElementChild) {
       observer.observe(target.firstElementChild);
     }
-    return () => observer.disconnect();
-  }, [children, editMode, syncWebMeasurement]);
+    return () => {
+      if (rafId !== null && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(rafId);
+      }
+      observer.disconnect();
+    };
+  }, [children, editMode, itemCacheKey, syncWebMeasurement]);
 
   const computeTargetCoordinates = useCallback(
     (
@@ -348,9 +491,19 @@ const CustomizableGridItem = ({
         rowHeight: currentRowHeight,
         isRTL: currentRTL,
         activeSpan: currentSpan,
+        engineBounds: currentEngineBounds,
       } = latestPropsRef.current;
 
-      const maxCol = Math.max(0, currentGrid.columns - currentSpan.colSpan);
+      const effectiveWidth =
+        activeDragSnapshotRef.current?.geometry.bounds.width ??
+        currentEngineBounds?.width ??
+        contentBoundsRef.current?.width ??
+        currentSpan.colSpan * currentCellWidth;
+      const maxCol = getMaxGridColForPixelWidth(
+        effectiveWidth,
+        currentCellWidth,
+        currentGrid,
+      );
       const hysteresis = useHysteresis ? DRAG_HYSTERESIS : 0;
 
       const rowDelta = getStabilizedGridDeltaFromDrag(
@@ -413,7 +566,16 @@ const CustomizableGridItem = ({
 
       const currentRow = currentItem.row ?? 0;
       const currentCol = currentItem.col ?? 0;
-      const maxCol = Math.max(0, currentGrid.columns - currentSpan.colSpan);
+      const effectiveWidth =
+        activeDragSnapshotRef.current?.geometry.bounds.width ??
+        latestPropsRef.current.engineBounds?.width ??
+        contentBoundsRef.current?.width ??
+        currentSpan.colSpan * currentCellWidth;
+      const maxCol = getMaxGridColForPixelWidth(
+        effectiveWidth,
+        currentCellWidth,
+        currentGrid,
+      );
       const minX = currentRTL
         ? -(maxCol - currentCol) * currentCellWidth
         : -currentCol * currentCellWidth;
@@ -427,7 +589,12 @@ const CustomizableGridItem = ({
 
       dragDelta.current = { x: smoothX, y: smoothY };
       dragOffset.setValue({ x: smoothX, y: smoothY });
-      notifyPreview?.(currentItem, row, col);
+      notifyPreview?.(
+        currentItem,
+        row,
+        col,
+        activeDragSnapshotRef.current ?? undefined,
+      );
     },
     [computeTargetCoordinates, dragOffset],
   );
@@ -508,6 +675,8 @@ const CustomizableGridItem = ({
     hasMovedDuringDrag.current = false;
     lastSnappedDelta.current = { row: 0, col: 0 };
     isDraggingRef.current = false;
+    activeDragSnapshotRef.current = null;
+    setActiveDragSnapshot(null);
     setIsDragging(false);
     dragDelta.current = { x: 0, y: 0 };
     latestPropsRef.current.onDragEnd?.(latestPropsRef.current.item);
@@ -523,12 +692,54 @@ const CustomizableGridItem = ({
     lastSnappedDelta.current = { row: 0, col: 0 };
     dragDelta.current = { x: 0, y: 0 };
     dragOffset.setValue({ x: 0, y: 0 });
+
+    const {
+      item: currentItem,
+      cellWidth: currentCellWidth,
+      rowHeight: currentRowHeight,
+      isRTL: currentRTL,
+      activeSpan: currentSpan,
+      contentBoxWidth: currentContentBoxWidth,
+      nodeShapeAnalysis: currentShapeAnalysis,
+      onDragPreview: notifyPreview,
+    } = latestPropsRef.current;
+
+    const freshWebInfo =
+      Platform.OS === "web" ? measureWebElementBounds(contentRef.current) : null;
+    if (freshWebInfo) {
+      applyMeasurement(freshWebInfo);
+    }
+
+    const cellBoxWidth = Math.max(
+      1,
+      currentContentBoxWidth ?? currentSpan.colSpan * currentCellWidth,
+    );
+    const cellBoxHeight = Math.max(
+      currentRowHeight,
+      currentSpan.rowSpan * currentRowHeight,
+    );
+    const snapshot = createDragBoundsSnapshot({
+      bounds: freshWebInfo?.bounds ?? contentBoundsRef.current,
+      shape:
+        freshWebInfo?.shape ??
+        measuredShapeRef.current ??
+        currentShapeAnalysis.shape,
+      cellBoxWidth,
+      cellBoxHeight,
+      isRTL: currentRTL,
+    });
+
+    activeDragSnapshotRef.current = snapshot;
+    setActiveDragSnapshot(snapshot);
     isDraggingRef.current = true;
     setIsDragging(true);
-    const { item: currentItem, onDragPreview: notifyPreview } =
-      latestPropsRef.current;
-    notifyPreview?.(currentItem, currentItem.row ?? 0, currentItem.col ?? 0);
-  }, [dragOffset, stopAutoScroll]);
+    notifyPreview?.(
+      currentItem,
+      currentItem.row ?? 0,
+      currentItem.col ?? 0,
+      snapshot,
+    );
+  }, [applyMeasurement, dragOffset, stopAutoScroll]);
 
   const handleShouldMove = useCallback(
     (_event: GestureResponderEvent, gesture: PanResponderGestureState) => {
@@ -562,6 +773,8 @@ const CustomizableGridItem = ({
     (_event: GestureResponderEvent, gesture: PanResponderGestureState) => {
       stopAutoScroll();
       isDraggingRef.current = false;
+      activeDragSnapshotRef.current = null;
+      setActiveDragSnapshot(null);
       setIsDragging(false);
 
       const {
@@ -720,11 +933,17 @@ const CustomizableGridItem = ({
     return <View style={style}>{children}</View>;
   }
 
-  const activeShape =
-    measuredShape ??
-    (contentBounds
-      ? finalizeRenderedShape(nodeShapeAnalysis.shape, contentBounds)
-      : nodeShapeAnalysis.shape);
+  const activeGeometry =
+    isDragging && activeDragSnapshot
+      ? activeDragSnapshot.geometry
+      : contentBounds
+        ? deriveWidgetGeometry(
+            contentBounds,
+            measuredShape ?? nodeShapeAnalysis.shape,
+          )
+        : null;
+  const displayBounds = activeGeometry?.bounds ?? null;
+  const activeShape = activeGeometry?.shape ?? nodeShapeAnalysis.shape;
 
   const outlineColorClass = isDragging
     ? "border-emerald-400 bg-emerald-500/15"
@@ -746,33 +965,50 @@ const CustomizableGridItem = ({
       ? { transform: [{ rotate: `${activeShape.rotationDeg}deg` }] }
       : null;
 
-  const isSvgGeometricShape =
-    activeShape.kind === "ellipse" ||
-    activeShape.kind === "polygon" ||
-    activeShape.kind === "path";
+  const isSvgGeometricShape = isSvgShapeKind(activeShape);
 
-  const rectShapeStyle: ViewStyle | null = !isSvgGeometricShape
-    ? {
-        borderColor: strokeColor,
-        backgroundColor: fillColor,
-        ...(activeShape.borderRadius !== undefined
-          ? { borderRadius: activeShape.borderRadius }
-          : null),
-        ...(activeShape.borderTopLeftRadius !== undefined
-          ? { borderTopLeftRadius: activeShape.borderTopLeftRadius }
-          : null),
-        ...(activeShape.borderTopRightRadius !== undefined
-          ? { borderTopRightRadius: activeShape.borderTopRightRadius }
-          : null),
-        ...(activeShape.borderBottomRightRadius !== undefined
-          ? { borderBottomRightRadius: activeShape.borderBottomRightRadius }
-          : null),
-        ...(activeShape.borderBottomLeftRadius !== undefined
-          ? { borderBottomLeftRadius: activeShape.borderBottomLeftRadius }
-          : null),
-        ...(rotationStyle ?? null),
-      }
-    : null;
+  const rectShapeStyle: ViewStyle | null =
+    !isSvgGeometricShape && activeGeometry
+      ? buildGeometryOutlineStyle(activeGeometry, strokeColor, fillColor)
+      : null;
+
+  const resolvedContentBoxWidth = Math.max(
+    1,
+    contentBoxWidth ?? activeSpan.colSpan * cellWidth,
+  );
+  const slotMatchesEngineBounds = Boolean(
+    engineBounds && engineBounds.width > 0 && engineBounds.height > 0,
+  );
+  const outlineLeft = slotMatchesEngineBounds ? 0 : (displayBounds?.x ?? 0);
+  const outlineTop = slotMatchesEngineBounds ? 0 : (displayBounds?.y ?? 0);
+
+  const lockedDragContainerStyle: ViewStyle | null =
+    isDragging && activeDragSnapshot
+      ? {
+          width: Math.max(1, activeDragSnapshot.geometry.bounds.width),
+          height: Math.max(1, activeDragSnapshot.geometry.bounds.height),
+        }
+      : null;
+
+  const contentWrapperOffsetStyle: ViewStyle | null = (() => {
+    if (!engineBounds || !slotMatchesEngineBounds) return null;
+    const leadingOffset = resolveItemLeadingOffsetX(
+      engineBounds,
+      resolvedContentBoxWidth,
+      isRTL,
+    );
+    const needsHorizontalOffset =
+      leadingOffset > 0.5 ||
+      Math.abs(resolvedContentBoxWidth - engineBounds.width) > 0.5;
+    const needsVerticalOffset = engineBounds.y > 0.5;
+    if (!needsHorizontalOffset && !needsVerticalOffset) return null;
+    return {
+      position: "absolute",
+      top: -engineBounds.y,
+      width: resolvedContentBoxWidth,
+      ...(isRTL ? { right: -leadingOffset } : { left: -leadingOffset }),
+    };
+  })();
 
   const webTouchStyle =
     Platform.OS === "web"
@@ -787,6 +1023,7 @@ const CustomizableGridItem = ({
       {...dragResponder.panHandlers}
       style={[
         style,
+        lockedDragContainerStyle,
         { transform: dragOffset.getTranslateTransform() },
         styles.editableItem,
         isDragging ? styles.draggingItem : null,
@@ -798,7 +1035,7 @@ const CustomizableGridItem = ({
         testID={`grid-item-content-${item.instanceId}`}
         pointerEvents="none"
         onLayout={handleContainerLayout}
-        style={styles.widgetContent}
+        style={[styles.widgetContent, contentWrapperOffsetStyle]}
       >
         {renderedChildren}
       </View>
@@ -812,19 +1049,19 @@ const CustomizableGridItem = ({
         })}
         onPress={onSelect}
         style={
-          contentBounds
+          displayBounds && !slotMatchesEngineBounds
             ? {
                 position: "absolute",
-                left: contentBounds.x,
-                top: contentBounds.y,
-                width: contentBounds.width,
-                height: contentBounds.height,
+                left: displayBounds.x,
+                top: displayBounds.y,
+                width: displayBounds.width,
+                height: displayBounds.height,
               }
             : StyleSheet.absoluteFill
         }
       />
 
-      {contentBounds ? (
+      {displayBounds ? (
         isSvgGeometricShape ? (
           <View
             testID={`grid-item-selection-outline-${item.instanceId}`}
@@ -833,65 +1070,21 @@ const CustomizableGridItem = ({
             style={[
               styles.selectionOutlineSvg,
               {
-                left: contentBounds.x,
-                top: contentBounds.y,
-                width: contentBounds.width,
-                height: contentBounds.height,
+                left: outlineLeft,
+                top: outlineTop,
+                width: displayBounds.width,
+                height: displayBounds.height,
               },
               rotationStyle,
             ]}
           >
-            <Svg
-              width={contentBounds.width}
-              height={contentBounds.height}
-              viewBox={`0 0 ${contentBounds.width} ${contentBounds.height}`}
-            >
-              {activeShape.kind === "ellipse" ? (
-                <Ellipse
-                  cx={contentBounds.width / 2}
-                  cy={contentBounds.height / 2}
-                  rx={Math.max(1, contentBounds.width / 2 - 1)}
-                  ry={Math.max(1, contentBounds.height / 2 - 1)}
-                  stroke={strokeColor}
-                  strokeWidth={2}
-                  fill={fillColor}
-                />
-              ) : null}
-              {activeShape.kind === "polygon" && activeShape.points ? (
-                <Polygon
-                  points={scalePolygonPoints(
-                    activeShape.points,
-                    contentBounds.width,
-                    contentBounds.height,
-                    activeShape.viewBox,
-                    1,
-                  )}
-                  stroke={strokeColor}
-                  strokeWidth={2}
-                  strokeLinejoin="round"
-                  fill={fillColor}
-                />
-              ) : null}
-              {activeShape.kind === "path" && activeShape.svgPath ? (
-                <Svg
-                  width={contentBounds.width}
-                  height={contentBounds.height}
-                  viewBox={
-                    activeShape.viewBox
-                      ? `${activeShape.viewBox.x} ${activeShape.viewBox.y} ${activeShape.viewBox.width} ${activeShape.viewBox.height}`
-                      : `0 0 ${contentBounds.width} ${contentBounds.height}`
-                  }
-                >
-                  <Path
-                    d={activeShape.svgPath}
-                    stroke={strokeColor}
-                    strokeWidth={2}
-                    strokeLinejoin="round"
-                    fill={fillColor}
-                  />
-                </Svg>
-              ) : null}
-            </Svg>
+            <ShapeOutlineSvg
+              width={displayBounds.width}
+              height={displayBounds.height}
+              shape={activeShape}
+              strokeColor={strokeColor}
+              fillColor={fillColor}
+            />
           </View>
         ) : (
           <View
@@ -901,10 +1094,10 @@ const CustomizableGridItem = ({
             style={[
               styles.selectionOutline,
               {
-                left: contentBounds.x,
-                top: contentBounds.y,
-                width: contentBounds.width,
-                height: contentBounds.height,
+                left: outlineLeft,
+                top: outlineTop,
+                width: displayBounds.width,
+                height: displayBounds.height,
               },
               rectShapeStyle,
             ]}

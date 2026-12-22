@@ -2,6 +2,7 @@ import React from "react";
 import { Alert, Text } from "react-native";
 import TestRenderer, { act } from "react-test-renderer";
 import { VoiceMicButton } from "./index";
+import { EntryTimestampProvider } from "@/src/context/EntryTimestampContext";
 
 const speechListeners: Record<string, ((event?: unknown) => void) | undefined> =
   {};
@@ -173,7 +174,11 @@ describe("VoiceMicButton state machine", () => {
   it("renders only the circular microphone button without mode labels above it", () => {
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => {
-      renderer = TestRenderer.create(<VoiceMicButton inline />);
+      renderer = TestRenderer.create(
+        <EntryTimestampProvider>
+          <VoiceMicButton inline />
+        </EntryTimestampProvider>,
+      );
     });
 
     const container = renderer.root.findByProps({
@@ -202,7 +207,11 @@ describe("VoiceMicButton state machine", () => {
   it("mirrors floating container side between LTR and RTL", () => {
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => {
-      renderer = TestRenderer.create(<VoiceMicButton />);
+      renderer = TestRenderer.create(
+        <EntryTimestampProvider>
+          <VoiceMicButton />
+        </EntryTimestampProvider>,
+      );
     });
 
     const ltrContainer = renderer.root.findByProps({
@@ -219,7 +228,11 @@ describe("VoiceMicButton state machine", () => {
 
     mockDir = "rtl";
     act(() => {
-      renderer.update(<VoiceMicButton />);
+      renderer.update(
+        <EntryTimestampProvider>
+          <VoiceMicButton />
+        </EntryTimestampProvider>,
+      );
     });
 
     const rtlContainer = renderer.root.findByProps({
@@ -240,7 +253,11 @@ describe("VoiceMicButton state machine", () => {
 
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => {
-      renderer = TestRenderer.create(<VoiceMicButton inline />);
+      renderer = TestRenderer.create(
+        <EntryTimestampProvider>
+          <VoiceMicButton inline />
+        </EntryTimestampProvider>,
+      );
     });
 
     const micButton = renderer.root.findByProps({
@@ -301,6 +318,13 @@ describe("VoiceMicButton state machine", () => {
     });
 
     expect(mockInsertMeal).toHaveBeenCalledTimes(1);
+    expect(mockInsertMeal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        consumedAt: expect.any(String),
+        timezone: expect.any(String),
+        utcOffsetMinutes: expect.any(Number),
+      }),
+    );
     const toast = renderer.root.find(
       (node) =>
         typeof node.type === "string" &&
@@ -321,7 +345,11 @@ describe("VoiceMicButton state machine", () => {
   it("transitions to error_fallback when no catalog item matches and supports manual search", async () => {
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => {
-      renderer = TestRenderer.create(<VoiceMicButton inline />);
+      renderer = TestRenderer.create(
+        <EntryTimestampProvider>
+          <VoiceMicButton inline />
+        </EntryTimestampProvider>,
+      );
     });
 
     const micButton = renderer.root.findByProps({
