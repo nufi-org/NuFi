@@ -104,6 +104,29 @@ export const CONSISTENCY_THRESHOLDS = {
   thumbToPalmMaxRatio: 0.48,
 } as const;
 
+/** Batch 6 Scale-Guided BiasFactor calibration constants (Shadow Mode only) */
+export const SCALE_BIAS_CONFIG = {
+  minSamplesRequired: 3,
+  emaAlpha: 0.25,
+  maxStepDelta: 0.06,
+  minRawRatio: 0.55,
+  maxRawRatio: 1.75,
+  maxDeviationFromCurrentRatio: 0.35,
+  radicalScaleShiftThreshold: 0.25,
+} as const;
+
+/** Strictly numeric non-PII reason codes for excluded scale samples */
+export const NUMERIC_SCALE_BIAS_OUTLIER_CODES = {
+  NONE: 0,
+  NON_POSITIVE_WEIGHT: 1001,
+  CUPPED_HAND_EXCLUDED: 1002,
+  MANUAL_LOCKED_UNIT: 1003,
+  DEFINITION_MISMATCH: 1004,
+  RATIO_BELOW_MIN: 1005,
+  RATIO_ABOVE_MAX: 1006,
+  MAD_DEVIATION: 1007,
+} as const;
+
 /** Numeric, non-PII audit event codes stored in auditTrail */
 export const NUMERIC_AUDIT_CODES = {
   SESSION_CREATED: 100,
@@ -122,6 +145,13 @@ export const NUMERIC_AUDIT_CODES = {
   BIAS_CLAMPED: 401,
   BIAS_AUTO_DISABLED_FINGERPRINT: 402,
   BIAS_AUTO_DISABLED_DEFINITION: 403,
+  SCALE_SAMPLE_ACCEPTED: 410,
+  SCALE_SAMPLE_OUTLIER: 411,
+  BIAS_PAUSED_FINGERPRINT: 412,
+  BIAS_FROZEN_DRIFT: 413,
+  BIAS_UNFROZEN_REVIEWED: 414,
+  BIAS_RESET: 415,
+  BIAS_DISABLED: 416,
   UNDO_APPLIED: 500,
   CHECKSUM_RECOVERY: 600,
   PROFILE_IMPORTED: 700,

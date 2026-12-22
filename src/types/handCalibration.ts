@@ -1,6 +1,8 @@
 export const HAND_CALIBRATION_SCHEMA_VERSION = 1 as const;
 export const HAND_DEFINITION_VERSION = "1.0.0" as const;
 export const SERVING_MAPPING_VERSION = "1.0.0" as const;
+/** Independent version for Batch 4 catalog hand-eligibility mapping (Shadow Mode only). */
+export const CATALOG_HAND_MAPPING_VERSION = "4.0.0-shadow" as const;
 
 export type CalibrationMethod =
   | "device"
@@ -213,6 +215,53 @@ export interface HandMetrics {
   consistencyWarning?: ConsistencyWarning;
 }
 
+export type BiasLifecycleState =
+  | "inactive"
+  | "collecting"
+  | "active"
+  | "paused_fingerprint_mismatch"
+  | "frozen_drift"
+  | "disabled";
+
+export type ScaleSampleUnit = "palm" | "fist" | "thumb";
+
+export type ScaleSamplePrepState = "raw" | "cooked" | "level" | "heaped";
+
+export type ScaleBiasOutlierReason =
+  | "none"
+  | "non_positive_weight"
+  | "cupped_hand_excluded"
+  | "manual_locked_unit"
+  | "definition_mismatch"
+  | "ratio_below_min"
+  | "ratio_above_max"
+  | "mad_deviation";
+
+export type HandSelectionSide = "dominant" | "secondary";
+
+export interface HandScaleBiasBucket {
+  biasFactor: number;
+  sampleCount: number;
+  acceptedCount: number;
+  rejectedOutlierCount: number;
+  emaResidual: number;
+  lastUpdatedAt: string | null;
+  boundCalibrationFingerprint: string | null;
+  boundDefinitionVersion: string | null;
+  lifecycleState: BiasLifecycleState;
+  freezeReviewRequired: boolean;
+  lastOutlierCode: number;
+  lastUnit: ScaleSampleUnit | null;
+  lastPrepState: ScaleSamplePrepState | null;
+}
+
+export interface ScaleBiasState {
+  minSamplesRequired: number;
+  activeHandSide: HandSelectionSide;
+  dominant?: HandScaleBiasBucket;
+  secondary?: HandScaleBiasBucket;
+}
+
 export interface OptionalCorrections {
   biasFactor: number;
   enabled: boolean;
@@ -220,6 +269,8 @@ export interface OptionalCorrections {
   boundDefinitionVersion: string | null;
   disabledReason: BiasDisabledReason;
   updatedAt: string | null;
+  /** Optional Batch 6 per-hand scale calibration state (strictly non-PII numeric). */
+  scaleBias?: ScaleBiasState;
 }
 
 export interface BlockChecksums {
@@ -317,7 +368,57 @@ export interface ServingMappingInput {
   dimensionsMm: ServingMappingPhysicalDimensionsMm;
   derivedRangesMm: ServingMappingDerivedRangesMm;
   resolutionSources: Record<HandMetricKey, ResolutionPrioritySource>;
+  /** Optional Batch 4 Shadow Mode attachment — kept optional for Batch 1/3 compatibility. */
+  catalogMapping?: CatalogServingMappingSummary;
 }
+
+export type HandEligibilityStatus = "eligible" | "excluded";
+
+export type HandExclusionReason =
+  | "liquid_beverage"
+  | "packaged_fixed_value"
+  | "spice_or_micro_sweetener"
+  | "powder_or_supplement"
+  | "heterogeneous_composite"
+  | "missing_classification";
+
+export interface CatalogServingMappingSummary {
+  mappingVersion: string;
+  eligible: boolean;
+  defaultUnit: HandMetricKey | null;
+  exclusionReason: HandExclusionReason | null;
+  shadowModeOnly: true;
+  disclaimerTier: DisclaimerTier;
+}
+
+export interface CatalogHandEligibilityInput {
+  id: string;
+  fdcId?: number | null;
+  categoryId: number;
+  nameEn: string;
+  nameAr?: string;
+  source?: "foundation" | "sr_legacy" | "fndds" | "branded" | "local_catalog" | "custom_user";
+  brandOwner?: string | null;
+  ingredients?: string | null;
+}
+
+export interface CatalogHandEligibilityResult {
+  id: string;
+  fdcId: number | null;
+  categoryId: number;
+  status: HandEligibilityStatus;
+  defaultUnit: HandMetricKey | null;
+  exclusionReason: HandExclusionReason | null;
+  mappingVersion: string;
+  disclaimerTier: DisclaimerTier;
+  shadowMode: true;
+  matchedRule: string;
+}
+
+export type CatalogPromotionBlockReason =
+  | "caliper_gate_pending"
+  | "bucket_shift_gate_exceeded"
+  | "shadow_mode_locked";
 
 export interface UndoSnapshot {
   state: HandCalibrationState;

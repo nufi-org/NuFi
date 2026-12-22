@@ -22,6 +22,8 @@ import { useEffect, useState } from "react";
 import Button from "@/src/components/Button";
 import useInsertMeal from "@/src/query/hooks/useInsertMeal";
 import { Ionicons } from "@expo/vector-icons";
+import { HandPortionWidget } from "@/src/components/HandPortionWidget";
+import { useCustomizationStore } from "@/src/store/customizationStore";
 import { getUsdaCategoryInfo } from "@/src/utils/usdaDatabase";
 
 type Measurement = {
@@ -77,8 +79,22 @@ const MeasurementScreen = () => {
   const [amountsByFood, setAmountsByFood] = useState<
     Record<string, Record<string, number>>
   >({});
+  const [handOverrideByFood, setHandOverrideByFood] = useState<
+    Record<string, number | null>
+  >({});
   const foodKey = food ?? "";
   const amounts = amountsByFood[foodKey] ?? {};
+  const activeHandOverrideGrams = handOverrideByFood[foodKey] ?? null;
+
+  const measurementLayout = useCustomizationStore(
+    (state) => state.layouts.measurement,
+  );
+  const handWidgetLayoutItem = measurementLayout?.find(
+    (item) => item.widgetId === "nutrition.hand_portion_widget",
+  );
+  const isHandWidgetVisible = handWidgetLayoutItem
+    ? handWidgetLayoutItem.visible
+    : true;
 
   const measurements: Measurement[] = (foodDetails?.measurements ?? []).map(
     (measurement, index) => {
@@ -91,10 +107,17 @@ const MeasurementScreen = () => {
     },
   );
 
-  const calculateTotalWeight = () => {
+  const calculateStandardWeight = () => {
     return measurements.reduce((acc, measurement) => {
       return acc + measurement.amount * measurement.unit;
     }, 0);
+  };
+
+  const calculateTotalWeight = () => {
+    if (activeHandOverrideGrams !== null && activeHandOverrideGrams > 0) {
+      return activeHandOverrideGrams;
+    }
+    return calculateStandardWeight();
   };
 
   const { insertMeal } = useInsertMeal({
@@ -112,6 +135,10 @@ const MeasurementScreen = () => {
   });
 
   const handleAmountChange = (key: string, amount: number) => {
+    setHandOverrideByFood((prev) => ({
+      ...prev,
+      [foodKey]: null,
+    }));
     setAmountsByFood((previousByFood) => {
       const previous = previousByFood[foodKey] ?? {};
       return {
@@ -178,6 +205,46 @@ const MeasurementScreen = () => {
             ) : null}
           </View>
         )}
+
+        {isHandWidgetVisible && foodDetails ? (
+          <HandPortionWidget
+            food={{
+              id: foodKey,
+              fdcId: Number.isFinite(Number(foodKey.replace(/\D/g, "")))
+                ? Number(foodKey.replace(/\D/g, "")) || null
+                : null,
+              categoryId:
+                foodDetails.category_id ?? foodDetails.wweia_category_number ?? 0,
+              nameEn:
+                foodDetails.name_en ||
+                foodDetails.name ||
+                foodDetails.foodName ||
+                "",
+              nameAr: foodDetails.name_ar || "",
+              source:
+                foodDetails.food_source === "foundation" ||
+                foodDetails.food_source === "fndds" ||
+                foodDetails.food_source === "sr_legacy"
+                  ? foodDetails.food_source
+                  : undefined,
+            }}
+            measurements={measurements}
+            activeEstimateGrams={activeHandOverrideGrams}
+            size={handWidgetLayoutItem?.size ?? "full"}
+            onApplyEstimateGrams={(grams) =>
+              setHandOverrideByFood((prev) => ({
+                ...prev,
+                [foodKey]: grams,
+              }))
+            }
+            onSwitchToGrams={() =>
+              setHandOverrideByFood((prev) => ({
+                ...prev,
+                [foodKey]: null,
+              }))
+            }
+          />
+        ) : null}
 
         <View className="flex w-full flex-col gap-4">
           {measurements.map((measurement, index) => {

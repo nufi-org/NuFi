@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -22,6 +23,7 @@ import type {
 import {
   applyScreenCalibrationUpdate,
   applyUndoStep,
+  buildPlatformStorageCandidates,
   canExportAsMultiProfileReference,
   clearHandCalibrationStorage,
   computeAspectRatioCheck,
@@ -29,7 +31,6 @@ import {
   computeCardFitToleranceMm,
   computeHandSilhouetteMetrics,
   createDefaultHandCalibrationSession,
-  createLocalStorageDriver,
   createScaleWatcher,
   evaluateConsistencyWarning,
   evaluateSoftExpiry,
@@ -67,18 +68,17 @@ const GUIDED_STEPS: readonly GuidedStep[] = [
   "review",
 ];
 
-const resolvedStorage = resolveStorageFallback([
-  {
-    tier: "mmkv",
-    isAvailable: () => true,
-    driver: {
+const resolvedStorage = resolveStorageFallback(
+  buildPlatformStorageCandidates({
+    isWeb: Platform.OS === "web",
+    storageKey: "HAND_CALIBRATION_STATE",
+    mmkvDriver: {
       getItem: () => Storage.getItem("HAND_CALIBRATION_STATE"),
       setItem: (value: string) => Storage.setItem("HAND_CALIBRATION_STATE", value),
       removeItem: () => Storage.removeItem("HAND_CALIBRATION_STATE"),
     },
-  },
-  createLocalStorageDriver("HAND_CALIBRATION_STATE"),
-]);
+  }),
+);
 const storageDriver = resolvedStorage.driver;
 
 export const HandCalibrationScreen: React.FC = () => {

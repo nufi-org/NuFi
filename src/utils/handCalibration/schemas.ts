@@ -293,6 +293,58 @@ export const handMetricsSchema = z
     }
   });
 
+export const biasLifecycleStateSchema = z.enum([
+  "inactive",
+  "collecting",
+  "active",
+  "paused_fingerprint_mismatch",
+  "frozen_drift",
+  "disabled",
+]);
+
+export const scaleSampleUnitSchema = z.enum(["palm", "fist", "thumb"]);
+
+export const scaleSamplePrepStateSchema = z.enum([
+  "raw",
+  "cooked",
+  "level",
+  "heaped",
+]);
+
+export const handScaleBiasBucketSchema = z
+  .object({
+    biasFactor: z
+      .number()
+      .finite()
+      .min(BIAS_FACTOR_BOUNDS.min)
+      .max(BIAS_FACTOR_BOUNDS.max),
+    sampleCount: z.number().int().nonnegative(),
+    acceptedCount: z.number().int().nonnegative(),
+    rejectedOutlierCount: z.number().int().nonnegative(),
+    emaResidual: z.number().finite().min(-1).max(1),
+    lastUpdatedAt: isoTimestamp.nullable(),
+    boundCalibrationFingerprint: hexChecksum.nullable(),
+    boundDefinitionVersion: z
+      .string()
+      .regex(/^\d+\.\d+\.\d+$/)
+      .nullable(),
+    lifecycleState: biasLifecycleStateSchema,
+    freezeReviewRequired: z.boolean(),
+    lastOutlierCode: z.number().int().nonnegative(),
+    lastUnit: scaleSampleUnitSchema.nullable(),
+    lastPrepState: scaleSamplePrepStateSchema.nullable(),
+  })
+  .strict();
+
+export const scaleBiasStateSchema = z
+  .object({
+    minSamplesRequired: z.number().int().min(1).max(20),
+    activeHandSide: z.enum(["dominant", "secondary"]),
+    dominant: handScaleBiasBucketSchema.optional(),
+    secondary: handScaleBiasBucketSchema.optional(),
+  })
+  .strict();
+
 export const optionalCorrectionsSchema = z
   .object({
     biasFactor: z
@@ -308,6 +360,7 @@ export const optionalCorrectionsSchema = z
       .nullable(),
     disabledReason: biasDisabledReasonSchema,
     updatedAt: isoTimestamp.nullable(),
+    scaleBias: scaleBiasStateSchema.optional(),
   })
   .strict();
 
@@ -431,5 +484,30 @@ export const servingMappingInputSchema = z
         cuppedHand: resolutionPrioritySourceSchema,
       })
       .strict(),
+    catalogMapping: z
+      .object({
+        mappingVersion: z.string().regex(/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?$/),
+        eligible: z.boolean(),
+        defaultUnit: handMetricKeySchema.nullable(),
+        exclusionReason: z
+          .enum([
+            "liquid_beverage",
+            "packaged_fixed_value",
+            "spice_or_micro_sweetener",
+            "powder_or_supplement",
+            "heterogeneous_composite",
+            "missing_classification",
+          ])
+          .nullable(),
+        shadowModeOnly: z.literal(true),
+        disclaimerTier: z.enum([
+          "standard",
+          "reduced_confidence",
+          "recheck_required",
+          "derived_range_only",
+        ]),
+      })
+      .strict()
+      .optional(),
   })
   .strict();

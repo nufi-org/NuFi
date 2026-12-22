@@ -493,6 +493,22 @@ const builtInWidgets: CustomizableWidget[] = [
     },
   ),
   widget(
+    "nutrition.hand_portion_widget",
+    "customization.widgets.handPortion",
+    "measurement",
+    "dynamic_widget",
+    "measurement.handPortion",
+    {
+      defaultSize: "full",
+      supportedSizes: ["compact", "half", "full"],
+      capabilities: ["hand_calibration.read", "nutrition.portions.estimate"],
+      dataSources: ["user.hand_calibration", "nutrition.food_catalog"],
+      locked: false,
+      minHeight: 120,
+      targetScreens: ["measurement", "food_detail"],
+    },
+  ),
+  widget(
     "health.weight_history",
     "customization.widgets.weightHistory",
     "weight_history",

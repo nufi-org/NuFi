@@ -12,3 +12,6 @@ export * from "./measurementDraft";
 export * from "./diagnostics";
 export * from "./exportImport";
 export * from "./shadowMode";
+export * from "./catalogEligibility";
+export * from "./handPortionBridge";
+export * from "./biasCalibration";

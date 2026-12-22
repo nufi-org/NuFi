@@ -10,6 +10,7 @@ import type {
   StorageBackendTier,
 } from "@/src/types/handCalibration";
 import {
+  CATALOG_HAND_MAPPING_VERSION,
   buildShadowModeReport,
   buildThreeLineHumanSummary,
   evaluateSoftExpiry,
@@ -700,6 +701,22 @@ export const ProfileAndShadowPanel: React.FC<ProfileAndShadowPanelProps> = ({
             },
           )}
         </Text>
+        <View className="mt-1 gap-1 rounded-xl border border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-900/60">
+          <Text
+            className="text-xs font-semibold text-neutral-800 dark:text-neutral-200"
+            style={{ fontVariant: ["tabular-nums"] }}
+          >
+            {t("handCalibration.shadowMode.catalog.title", {
+              version: CATALOG_HAND_MAPPING_VERSION,
+            })}
+          </Text>
+          <Text className="text-[11px] text-neutral-600 dark:text-neutral-400">
+            {t("handCalibration.shadowMode.catalog.exclusionsPolicy")}
+          </Text>
+          <Text className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
+            {t("handCalibration.shadowMode.catalog.promotionBlocked")}
+          </Text>
+        </View>
       </View>
     </View>
   );

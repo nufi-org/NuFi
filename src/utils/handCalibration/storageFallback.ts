@@ -76,3 +76,26 @@ export const resolveStorageFallback = (
     attemptedTiers,
   };
 };
+
+/**
+ * Builds platform-accurate fallback candidates:
+ * - Native (iOS/Android): react-native-mmkv -> localStorage -> memory
+ * - Web Live Preview: localStorage -> memory (since src/storage/index.web.ts
+ *   does not load native MMKV).
+ */
+export const buildPlatformStorageCandidates = (options: {
+  isWeb: boolean;
+  storageKey: string;
+  mmkvDriver: HandCalibrationStorageDriver;
+}): StorageTierCandidate[] => {
+  const candidates: StorageTierCandidate[] = [];
+  if (!options.isWeb) {
+    candidates.push({
+      tier: "mmkv",
+      isAvailable: () => true,
+      driver: options.mmkvDriver,
+    });
+  }
+  candidates.push(createLocalStorageDriver(options.storageKey));
+  return candidates;
+};
