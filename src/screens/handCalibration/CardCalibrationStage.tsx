@@ -70,11 +70,11 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
 
   const [aspectLock, setAspectLock] = useState(true);
   const [showMoreOptions, setShowMoreOptions] = useState(false);
-  const [stageWidth, setStageWidth] = useState(320);
-  // Generous responsive stage so the card frame itself has clear room to scale up and down
+  const [stageWidth, setStageWidth] = useState(340);
+  // Generous responsive stage so the card frame itself matches real card scale on phones & desktop
   const stageHeight = splitMode
-    ? Math.min(340, Math.max(260, Math.round(windowHeight * 0.38)))
-    : Math.min(440, Math.max(320, Math.round(windowHeight * 0.46)));
+    ? Math.min(440, Math.max(300, Math.round(windowHeight * 0.44)))
+    : Math.min(540, Math.max(340, Math.round(windowHeight * 0.5)));
 
   const [touchState, setTouchState] = useState<CardTouchSessionState>(() =>
     createCardTouchSession(),
@@ -168,8 +168,8 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
     orientationDeg: screen.orientationDeg,
     cardScale: screen.cardScale,
     aspectLock,
-    stageInnerWidthPx: Math.max(180, stageWidth - 48),
-    stageInnerHeightPx: Math.max(140, stageHeight - 56),
+    stageInnerWidthPx: Math.max(180, stageWidth - 16),
+    stageInnerHeightPx: Math.max(160, stageHeight - 36),
   });
 
   const capturedCorners = Object.keys(touchState.classifiedPoints).length;
@@ -570,6 +570,24 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
       </View>
 
       {/* Contextual warnings only when relevant */}
+      {screen.orientationDeg === 0 &&
+      renderCard.exceedsStageWidth &&
+      screen.method !== "card_touch" ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onRotate90}
+          className="min-h-[40px] flex-row items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 dark:border-emerald-800/60 dark:bg-emerald-950/30"
+        >
+          <Ionicons
+            name="refresh-outline"
+            size={15}
+            color={isDark ? "#34d399" : "#059669"}
+          />
+          <Text className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+            {t("handCalibration.flow.rotateForPhoneFit")}
+          </Text>
+        </Pressable>
+      ) : null}
       {screen.method === "device" ? (
         <Text className="text-xs text-amber-700 dark:text-amber-400">
           {t("handCalibration.calibration.deviceFallbackNote")}

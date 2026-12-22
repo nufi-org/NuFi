@@ -48,16 +48,24 @@ import {
   updateSessionPalmMetric,
   updateSessionSecondaryHandMetrics,
   type DiagnosticCheckItem,
+  type ResizableHandShapeKind,
 } from "@/src/utils/handCalibration";
 import { CardCalibrationStage } from "./CardCalibrationStage";
 import { HandMeasurementStage } from "./HandMeasurementStage";
 import { DiagnosticsPanel } from "./DiagnosticsPanel";
 import { ProfileAndShadowPanel } from "./ProfileAndShadowPanel";
 
-type GuidedStep = "screen" | "hand" | "review";
+type GuidedStep = "screen" | "hand" | "palm" | "fist" | "thumb" | "review";
 type SettingsSubTab = "profile" | "diagnostics";
 
-const GUIDED_STEPS: readonly GuidedStep[] = ["screen", "hand", "review"];
+const GUIDED_STEPS: readonly GuidedStep[] = [
+  "screen",
+  "hand",
+  "palm",
+  "fist",
+  "thumb",
+  "review",
+];
 
 const resolvedStorage = resolveStorageFallback([
   {
@@ -232,35 +240,41 @@ export const HandCalibrationScreen: React.FC = () => {
           prev.screenCalibration.method === "device"
             ? "device_estimate"
             : "card_calibration";
-        // Updating palm first auto-derives cuppedHand (softDependency: palm, capped confidence)
-        const withPalm = updateSessionPalmMetric(
-          prev,
-          {
-            widthMm: derived.palm.widthMm,
-            lengthMm: derived.palm.lengthMm,
-            areaMm2: derived.palm.areaMm2,
-            source,
-          },
-          nowIso,
-        );
+        // Respect manualLockOnMetric: never overwrite manually locked metrics
+        const withPalm = prev.handMetrics.palm.manualLockOnMetric
+          ? prev
+          : updateSessionPalmMetric(
+              prev,
+              {
+                widthMm: derived.palm.widthMm,
+                lengthMm: derived.palm.lengthMm,
+                areaMm2: derived.palm.areaMm2,
+                source,
+              },
+              nowIso,
+            );
         const nextHandMetrics = {
           ...withPalm.handMetrics,
-          fist: {
-            ...withPalm.handMetrics.fist,
-            widthMm: derived.fist.widthMm,
-            lengthMm: derived.fist.lengthMm,
-            areaMm2: derived.fist.areaMm2,
-            source,
-            measuredAt: nowIso,
-          },
-          thumb: {
-            ...withPalm.handMetrics.thumb,
-            widthMm: derived.thumb.widthMm,
-            lengthMm: derived.thumb.lengthMm,
-            areaMm2: derived.thumb.areaMm2,
-            source,
-            measuredAt: nowIso,
-          },
+          fist: prev.handMetrics.fist.manualLockOnMetric
+            ? withPalm.handMetrics.fist
+            : {
+                ...withPalm.handMetrics.fist,
+                widthMm: derived.fist.widthMm,
+                lengthMm: derived.fist.lengthMm,
+                areaMm2: derived.fist.areaMm2,
+                source,
+                measuredAt: nowIso,
+              },
+          thumb: prev.handMetrics.thumb.manualLockOnMetric
+            ? withPalm.handMetrics.thumb
+            : {
+                ...withPalm.handMetrics.thumb,
+                widthMm: derived.thumb.widthMm,
+                lengthMm: derived.thumb.lengthMm,
+                areaMm2: derived.thumb.areaMm2,
+                source,
+                measuredAt: nowIso,
+              },
         };
         const warning = evaluateConsistencyWarning(nextHandMetrics);
         if (warning) {
@@ -280,6 +294,76 @@ export const HandCalibrationScreen: React.FC = () => {
       });
     },
     [commitContinuousChange],
+  );
+
+  const handleApplyShapeScale = useCallback(
+    (shapeKind: ResizableHandShapeKind, scale: number) => {
+      if (shapeKind === "hand") {
+        handleApplySilhouetteScale(scale);
+        return;
+      }
+      const derived = computeHandSilhouetteMetrics(scale);
+      commitContinuousChange((prev, nowIso) => {
+        const source: "device_estimate" | "card_calibration" =
+          prev.screenCalibration.method === "device"
+            ? "device_estimate"
+            : "card_calibration";
+
+        if (shapeKind === "palm") {
+          return updateSessionPalmMetric(
+            prev,
+            {
+              widthMm: derived.palm.widthMm,
+              lengthMm: derived.palm.lengthMm,
+              areaMm2: derived.palm.areaMm2,
+              source,
+            },
+            nowIso,
+          );
+        }
+
+        const nextHandMetrics = {
+          ...prev.handMetrics,
+          ...(shapeKind === "fist"
+            ? {
+                fist: {
+                  ...prev.handMetrics.fist,
+                  widthMm: derived.fist.widthMm,
+                  lengthMm: derived.fist.lengthMm,
+                  areaMm2: derived.fist.areaMm2,
+                  source,
+                  measuredAt: nowIso,
+                },
+              }
+            : {
+                thumb: {
+                  ...prev.handMetrics.thumb,
+                  widthMm: derived.thumb.widthMm,
+                  lengthMm: derived.thumb.lengthMm,
+                  areaMm2: derived.thumb.areaMm2,
+                  source,
+                  measuredAt: nowIso,
+                },
+              }),
+        };
+        const warning = evaluateConsistencyWarning(nextHandMetrics);
+        if (warning) {
+          nextHandMetrics.consistencyWarning = warning;
+        } else {
+          delete nextHandMetrics.consistencyWarning;
+        }
+        const next = {
+          ...prev,
+          handMetrics: nextHandMetrics,
+          updatedAt: nowIso,
+        };
+        return {
+          ...next,
+          blockChecksums: computeBlockChecksums(next),
+        };
+      });
+    },
+    [commitContinuousChange, handleApplySilhouetteScale],
   );
 
   const handleSave = useCallback(() => {
@@ -355,33 +439,37 @@ export const HandCalibrationScreen: React.FC = () => {
   const currentStepIndex = GUIDED_STEPS.indexOf(step);
 
   const handlePrimaryCta = () => {
-    if (step === "screen") {
-      setStep("hand");
-      const nowIso = new Date().toISOString();
+    if (step === "review") {
+      handleSave();
+      return;
+    }
+    const nextStep = GUIDED_STEPS[currentStepIndex + 1];
+    if (!nextStep) return;
+    setStep(nextStep);
+    const nowIso = new Date().toISOString();
+    if (nextStep === "hand" || nextStep === "palm" || nextStep === "fist" || nextStep === "thumb") {
       setSession((prev) =>
         prev.state === "idle" || prev.state === "calibrating"
           ? transitionSessionState(prev, "measuring", nowIso).session
           : prev,
       );
-    } else if (step === "hand") {
-      setStep("review");
-      const nowIso = new Date().toISOString();
+    } else if (nextStep === "review") {
       setSession((prev) =>
         prev.state === "measuring"
           ? transitionSessionState(prev, "review", nowIso).session
           : prev,
       );
-    } else {
-      handleSave();
     }
   };
 
   const primaryCtaLabel =
     step === "screen"
       ? t("handCalibration.flow.nextToHand")
-      : step === "hand"
+      : step === "thumb"
         ? t("handCalibration.flow.nextToReview")
-        : t("handCalibration.flow.saveCalibration");
+        : step === "review"
+          ? t("handCalibration.flow.saveCalibration")
+          : t("handCalibration.flow.nextStep");
 
   return (
     <SafeAreaView
@@ -458,12 +546,13 @@ export const HandCalibrationScreen: React.FC = () => {
         </Pressable>
       </View>
 
-      {/* Main content area */}
+      {/* Main content area — compact horizontal padding gives phone stages maximum canvas width */}
       <ScrollView
         contentContainerStyle={{
-          padding: 16,
+          paddingHorizontal: splitMode ? 8 : 12,
+          paddingTop: 12,
           paddingBottom: showSettings ? Math.max(28, insets.bottom + 20) : 20,
-          gap: 16,
+          gap: 14,
         }}
         keyboardShouldPersistTaps="handled"
       >
@@ -622,9 +711,9 @@ export const HandCalibrationScreen: React.FC = () => {
         ) : (
           /* GUIDED 3-STEP FLOW: Minimal choices, calm pacing, clear hierarchy */
           <>
-            {/* Linear 3-step indicator */}
-            <View className="gap-2">
-              <View className="flex-row items-center gap-2">
+            {/* Segmented 6-step linear progress indicator (prevents cramped labels on narrow phones) */}
+            <View className="gap-1.5">
+              <View className="flex-row items-center gap-1.5">
                 {GUIDED_STEPS.map((s, idx) => {
                   const active = idx === currentStepIndex;
                   const done = idx < currentStepIndex;
@@ -632,29 +721,36 @@ export const HandCalibrationScreen: React.FC = () => {
                     <Pressable
                       key={s}
                       accessibilityRole="button"
+                      accessibilityLabel={t(`handCalibration.flow.steps.${s}`)}
                       onPress={() => setStep(s)}
-                      className="min-h-[36px] flex-1 items-center justify-center gap-1.5"
+                      className="min-h-[28px] flex-1 justify-center"
                     >
                       <View
-                        className={`h-1.5 w-full rounded-full ${
-                          active || done
+                        className={`h-2 w-full rounded-full ${
+                          active
                             ? "bg-emerald-600"
-                            : "bg-neutral-200 dark:bg-neutral-800"
+                            : done
+                              ? "bg-emerald-400 dark:bg-emerald-700"
+                              : "bg-neutral-200 dark:bg-neutral-800"
                         }`}
                       />
-                      <Text
-                        numberOfLines={1}
-                        className={`text-[11px] font-semibold ${
-                          active
-                            ? "text-emerald-700 dark:text-emerald-400"
-                            : "text-neutral-500 dark:text-neutral-400"
-                        }`}
-                      >
-                        {t(`handCalibration.flow.steps.${s}`)}
-                      </Text>
                     </Pressable>
                   );
                 })}
+              </View>
+              <View className="flex-row items-center justify-between px-0.5">
+                <Text className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  {t(`handCalibration.flow.steps.${step}`)}
+                </Text>
+                <Text
+                  className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {t("handCalibration.flow.stepCounter", {
+                    current: currentStepIndex + 1,
+                    total: GUIDED_STEPS.length,
+                  })}
+                </Text>
               </View>
             </View>
 
@@ -790,14 +886,19 @@ export const HandCalibrationScreen: React.FC = () => {
               />
             ) : null}
 
-            {/* STEP 2: Hand Size (Resizable Hand Silhouette default + Precision disclosure) */}
-            {step === "hand" ? (
+            {/* STEPS 2–5: Full Hand, Palm, Fist, Thumb (each a direct resizable visual shape) */}
+            {step === "hand" ||
+            step === "palm" ||
+            step === "fist" ||
+            step === "thumb" ? (
               <HandMeasurementStage
                 session={session}
                 splitMode={splitMode}
+                shapeKind={step}
                 canUndo={undoStack.length > 0}
                 onUndo={handleUndo}
                 onApplySilhouetteScale={handleApplySilhouetteScale}
+                onApplyShapeScale={handleApplyShapeScale}
                 onGestureStart={handleGestureStart}
                 onGestureEnd={handleGestureEnd}
                 onQuickToggleHand={(nextHand) =>
@@ -817,7 +918,7 @@ export const HandCalibrationScreen: React.FC = () => {
                   })
                 }
                 onUpdatePalmMm={(widthMm, lengthMm) =>
-                  commitChange((prev, nowIso) =>
+                  commitContinuousChange((prev, nowIso) =>
                     updateSessionPalmMetric(
                       prev,
                       {
@@ -834,7 +935,7 @@ export const HandCalibrationScreen: React.FC = () => {
                   )
                 }
                 onUpdateFistMm={(widthMm, lengthMm) =>
-                  commitChange((prev, nowIso) => {
+                  commitContinuousChange((prev, nowIso) => {
                     const nextHandMetrics = {
                       ...prev.handMetrics,
                       fist: {
@@ -863,7 +964,7 @@ export const HandCalibrationScreen: React.FC = () => {
                   })
                 }
                 onUpdateThumbLengthMm={(lengthMm) =>
-                  commitChange((prev, nowIso) => {
+                  commitContinuousChange((prev, nowIso) => {
                     const nextHandMetrics = {
                       ...prev.handMetrics,
                       thumb: {

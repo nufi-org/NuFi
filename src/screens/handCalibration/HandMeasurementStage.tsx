@@ -13,6 +13,7 @@ import {
   computePalmBoundsFromPoints,
   computeThumbTipNudge,
   type MeasurementStepKey,
+  type ResizableHandShapeKind,
   type TransientAnchorPoint,
 } from "@/src/utils/handCalibration";
 import { ResizableHandSilhouette } from "./ResizableHandSilhouette";
@@ -20,7 +21,9 @@ import { ResizableHandSilhouette } from "./ResizableHandSilhouette";
 export interface HandMeasurementStageProps {
   session: HandCalibrationSession;
   splitMode: boolean;
+  shapeKind?: ResizableHandShapeKind;
   onApplySilhouetteScale: (scale: number) => void;
+  onApplyShapeScale?: (shapeKind: ResizableHandShapeKind, scale: number) => void;
   onGestureStart?: () => void;
   onGestureEnd?: () => void;
   onQuickToggleHand?: (nextHand: DominantHand) => void;
@@ -41,7 +44,9 @@ const STEPS: readonly MeasurementStepKey[] = [
 export const HandMeasurementStage: React.FC<HandMeasurementStageProps> = ({
   session,
   splitMode,
+  shapeKind = "hand",
   onApplySilhouetteScale,
+  onApplyShapeScale,
   onGestureStart,
   onGestureEnd,
   onQuickToggleHand,
@@ -56,13 +61,19 @@ export const HandMeasurementStage: React.FC<HandMeasurementStageProps> = ({
   const isDark = colorScheme === "dark";
   const isRtl = i18n.dir() === "rtl";
 
-  // Progressive disclosure: Resizable Hand Silhouette is default; precision modes stay one tap away
+  // Progressive disclosure: Resizable visual shape is primary; precision mm controls stay one tap away
   const [showPrecisionModes, setShowPrecisionModes] = useState(false);
-  const [step, setStep] = useState<MeasurementStepKey>("palm");
+  const [manualTab, setManualTab] = useState<MeasurementStepKey | null>(null);
   // Transient in-memory palm points ONLY (never persisted to storage)
   const [palmPoints, setPalmPoints] = useState<TransientAnchorPoint[]>([]);
   const [padWidth, setPadWidth] = useState(300);
   const padHeight = splitMode ? 170 : 210;
+
+  const activePrecisionStep: MeasurementStepKey =
+    manualTab ??
+    (shapeKind === "fist" || shapeKind === "thumb" || shapeKind === "palm"
+      ? shapeKind
+      : "palm");
 
   const { handMetrics, screenCalibration: screen } = session;
   const pxScale = Math.max(screen.pxPerMmX, 1);
@@ -112,6 +123,14 @@ export const HandMeasurementStage: React.FC<HandMeasurementStageProps> = ({
   const thumbStartX = (padWidth - thumbSpanPx) / 2;
   const thumbEndX = thumbStartX + thumbSpanPx;
 
+  const handleShapeScale = (nextScale: number) => {
+    if (onApplyShapeScale) {
+      onApplyShapeScale(shapeKind, nextScale);
+    } else {
+      onApplySilhouetteScale(nextScale);
+    }
+  };
+
   return (
     <View className="gap-4">
       {/* Consistency warning inline notice (only shown when triggered) */}
@@ -130,18 +149,20 @@ export const HandMeasurementStage: React.FC<HandMeasurementStageProps> = ({
         </View>
       ) : null}
 
-      {/* PRIMARY DEFAULT: Interactive Resizable Hand Silhouette */}
+      {/* PRIMARY DEFAULT: Interactive Resizable Shape (Hand / Palm / Fist / Thumb) */}
       <ResizableHandSilhouette
         session={session}
         splitMode={splitMode}
         isRtl={isRtl}
-        onApplySilhouetteScale={onApplySilhouetteScale}
+        shapeKind={shapeKind}
+        onApplySilhouetteScale={handleShapeScale}
+        onThumbNudgeMm={onUpdateThumbLengthMm}
         onGestureStart={onGestureStart}
         onGestureEnd={onGestureEnd}
         onQuickToggleHand={onQuickToggleHand}
       />
 
-      {/* Compact secondary bar: Undo + Progressive Disclosure for precision measurements */}
+      {/* Compact secondary bar: Undo + Progressive Disclosure for manual mm precision */}
       <View className="border-t border-neutral-200 pt-2 dark:border-neutral-800">
         <View className="flex-row items-center gap-2">
           <Pressable
@@ -151,7 +172,7 @@ export const HandMeasurementStage: React.FC<HandMeasurementStageProps> = ({
             className="min-h-[44px] flex-1 flex-row items-center justify-between rounded-xl px-1"
           >
             <Text className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-              {t("handCalibration.flow.precisionMeasureToggle")}
+              {t("handCalibration.flow.precisionFineTuneToggle")}
             </Text>
             <Ionicons
               name={showPrecisionModes ? "chevron-up" : "chevron-down"}
@@ -171,12 +192,12 @@ export const HandMeasurementStage: React.FC<HandMeasurementStageProps> = ({
             {/* Step selector (3 direct + 1 derived) */}
             <View className="flex-row gap-1 rounded-xl bg-neutral-100 p-1 dark:bg-neutral-900">
               {STEPS.map((key) => {
-                const active = step === key;
+                const active = activePrecisionStep === key;
                 return (
                   <Pressable
                     key={key}
                     accessibilityRole="button"
-                    onPress={() => setStep(key)}
+                    onPress={() => setManualTab(key)}
                     className={`min-h-[44px] flex-1 items-center justify-center rounded-lg px-1 ${
                       active ? "bg-white dark:bg-neutral-800" : ""
                     }`}
@@ -197,7 +218,7 @@ export const HandMeasurementStage: React.FC<HandMeasurementStageProps> = ({
             </View>
 
             {/* PRECISION STEP 1: Palm (min 3 points, ±1 mm) */}
-            {step === "palm" ? (
+            {activePrecisionStep === "palm" ? (
               <View className="gap-3">
                 <View className="flex-row items-center justify-between">
                   <Text className="flex-1 text-xs text-neutral-600 dark:text-neutral-400">
@@ -316,7 +337,7 @@ export const HandMeasurementStage: React.FC<HandMeasurementStageProps> = ({
             ) : null}
 
             {/* PRECISION STEP 2: Fist (projected proxy, ±1 mm) */}
-            {step === "fist" ? (
+            {activePrecisionStep === "fist" ? (
               <View className="gap-3">
                 <Text className="text-xs text-neutral-600 dark:text-neutral-400">
                   {t("handCalibration.measurement.fistHint")}
@@ -373,7 +394,7 @@ export const HandMeasurementStage: React.FC<HandMeasurementStageProps> = ({
             ) : null}
 
             {/* PRECISION STEP 3: Thumb (explicit tip separation, Arrow + Shift) */}
-            {step === "thumb" ? (
+            {activePrecisionStep === "thumb" ? (
               <View className="gap-3">
                 <Text className="text-xs text-neutral-600 dark:text-neutral-400">
                   {t("handCalibration.measurement.thumbHint")}
@@ -466,7 +487,7 @@ export const HandMeasurementStage: React.FC<HandMeasurementStageProps> = ({
             ) : null}
 
             {/* PRECISION STEP 4: Cupped Hand (auto-derived range, soft dependency on palm) */}
-            {step === "cuppedHand" ? (
+            {activePrecisionStep === "cuppedHand" ? (
               <View className="gap-3">
                 <Text className="text-xs text-neutral-600 dark:text-neutral-400">
                   {t("handCalibration.measurement.cuppedHint")}

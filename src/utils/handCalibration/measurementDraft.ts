@@ -78,16 +78,16 @@ export const computeCardTemplateRenderSize = (input: {
 };
 
 export const CARD_STAGE_SCALE_BOUNDS = {
-  minScale: 0.5,
-  maxScale: 1.65,
+  minScale: 0.45,
+  maxScale: 2.2,
 } as const;
 
 /**
- * Computes the on-screen card frame size (CSS px) so the card rectangle itself
- * visibly shrinks and grows linearly across the entire slider range without
- * getting prematurely pinned to the stage edge. Also returns matching
- * `rulerPxPerMmX/Y` so the surrounding cm/mm rulers always stay locked to the
- * rendered card's true ISO/IEC 7810 ID-1 dimensions.
+ * Computes the on-screen card frame size (CSS px) anchored to a realistic
+ * physical CSS baseline (~3.78 px/mm on desktop, ~4.0 px/mm on compact viewports)
+ * WITHOUT shrinking 1.0× down by `maxScale`. This keeps 1.0× true-to-life
+ * while allowing the card to grow large enough on high-DPI phones and desktops,
+ * with `rulerPxPerMmX/Y` always locked to the rendered ISO ID-1 dimensions.
  */
 export const computeCardStageFrameSize = (input: {
   orientationDeg: 0 | 90;
@@ -103,6 +103,7 @@ export const computeCardStageFrameSize = (input: {
   cornerRadiusPx: number;
   rulerPxPerMmX: number;
   rulerPxPerMmY: number;
+  exceedsStageWidth: boolean;
 } => {
   const baseWidthMm =
     input.orientationDeg === 0 ? ISO_ID1_CARD.widthMm : ISO_ID1_CARD.heightMm;
@@ -114,14 +115,17 @@ export const computeCardStageFrameSize = (input: {
     CARD_STAGE_SCALE_BOUNDS.minScale,
     CARD_STAGE_SCALE_BOUNDS.maxScale,
   );
-  const safeInnerW = Math.max(160, input.stageInnerWidthPx);
-  const safeInnerH = Math.max(140, input.stageInnerHeightPx);
+  const safeInnerW = Math.max(180, input.stageInnerWidthPx);
+  const safeInnerH = Math.max(160, input.stageInnerHeightPx);
 
-  // Reserve the full stage for maxScale (1.65×) so scaling from 0.50× -> 1.65×
-  // produces continuous, unmistakable visual resizing of the card frame itself.
-  const fitAtMaxX = safeInnerW / (baseWidthMm * CARD_STAGE_SCALE_BOUNDS.maxScale);
-  const fitAtMaxY = safeInnerH / (baseHeightMm * CARD_STAGE_SCALE_BOUNDS.maxScale);
-  const basePxPerMm = Math.min(fitAtMaxX, fitAtMaxY);
+  // Realistic CSS baseline (~96 DPI on wide screens; slightly higher baseline on mobile)
+  const cssBaselinePxPerMm = safeInnerW < 420 ? 4.0 : 3.78;
+  // On 0° portrait phones, keep 1.0× comfortably visible within stage width while still large
+  const maxFitAtOneX = safeInnerW / Math.max(baseWidthMm, 1);
+  const basePxPerMm =
+    input.orientationDeg === 0 && safeInnerW < 420
+      ? Math.min(cssBaselinePxPerMm, Math.max(3.15, maxFitAtOneX * 0.94))
+      : cssBaselinePxPerMm;
 
   const widthMm = round2(baseWidthMm * safeScale);
   const heightMm = input.aspectLock
@@ -147,6 +151,7 @@ export const computeCardStageFrameSize = (input: {
     // Keep rulers synced to the rendered ISO card size (85.60 × 53.98 mm)
     rulerPxPerMmX: round2(Math.max(1, widthPx / baseWidthMm)),
     rulerPxPerMmY: round2(Math.max(1, heightPx / baseHeightMm)),
+    exceedsStageWidth: widthPx > safeInnerW || heightPx > safeInnerH,
   };
 };
 
@@ -293,18 +298,19 @@ export const HAND_SILHOUETTE_DEFAULTS = {
   baseThumbWidthRatio: 0.28,
   baseThumbLengthRatio: 0.57,
   minScale: 0.65,
-  maxScale: 1.65,
+  maxScale: 1.75,
   stepScale: 0.02,
 } as const;
 
 export const HAND_SILHOUETTE_PRESETS = {
   s: 0.85,
   m: 1.0,
-  l: 1.25,
-  xl: 1.55,
+  l: 1.3,
+  xl: 1.65,
 } as const;
 
 export type HandSilhouettePresetKey = keyof typeof HAND_SILHOUETTE_PRESETS;
+export type ResizableHandShapeKind = "hand" | "palm" | "fist" | "thumb";
 
 export interface HandSilhouetteMetrics {
   scale: number;
@@ -343,9 +349,25 @@ export const deriveScaleFromPalmWidthMm = (palmWidthMm: number): number => {
   );
 };
 
+export const deriveScaleFromFistWidthMm = (fistWidthMm: number): number => {
+  if (!Number.isFinite(fistWidthMm) || fistWidthMm <= 0) return 1;
+  const baseFistW =
+    HAND_SILHOUETTE_DEFAULTS.basePalmWidthMm *
+    HAND_SILHOUETTE_DEFAULTS.baseFistWidthRatio;
+  return clampHandSilhouetteScale(fistWidthMm / baseFistW);
+};
+
+export const deriveScaleFromThumbLengthMm = (thumbLengthMm: number): number => {
+  if (!Number.isFinite(thumbLengthMm) || thumbLengthMm <= 0) return 1;
+  const baseThumbL =
+    HAND_SILHOUETTE_DEFAULTS.basePalmLengthMm *
+    HAND_SILHOUETTE_DEFAULTS.baseThumbLengthRatio;
+  return clampHandSilhouetteScale(thumbLengthMm / baseThumbL);
+};
+
 /**
  * Derives proportional physical hand dimensions (mm / mm²) from a silhouette
- * scale factor (0.70–1.35×). Keeps measurements strictly inside safe bounds.
+ * scale factor (0.65–1.75×). Keeps measurements strictly inside safe bounds.
  */
 export const computeHandSilhouetteMetrics = (
   rawScale: number,
@@ -392,4 +414,37 @@ export const computeHandSilhouetteMetrics = (
     },
   };
 };
+
+/**
+ * Computes generous visual pixel dimensions for hand, palm, fist, and thumb shapes.
+ * Anchors Medium (1.0×) around ~68–72% of the usable stage instead of dividing
+ * by maxScale (which previously shrank 1.0× to a tiny silhouette on phones).
+ */
+export const computeVisualSilhouetteBox = (input: {
+  viewBoxW: number;
+  viewBoxH: number;
+  scale: number;
+  stageWidthPx: number;
+  stageHeightPx: number;
+  topInsetPx?: number;
+}): {
+  renderW: number;
+  renderH: number;
+} => {
+  const safeScale = clampHandSilhouetteScale(input.scale);
+  const topReserve = input.topInsetPx ?? 34;
+  const availW = Math.max(200, input.stageWidthPx - 12);
+  const availH = Math.max(240, input.stageHeightPx - topReserve);
+
+  const aspect = input.viewBoxW / Math.max(1, input.viewBoxH);
+  // Fit Medium (1.0×) to fill ~74% of available stage height or ~72% of width
+  const mediumHByHeight = availH * 0.74;
+  const mediumHByWidth = (availW * 0.76) / aspect;
+  const mediumH = Math.max(180, Math.min(mediumHByHeight, mediumHByWidth));
+
+  const renderH = Math.max(130, Math.round(mediumH * safeScale));
+  const renderW = Math.round(renderH * aspect);
+  return { renderW, renderH };
+};
+
 

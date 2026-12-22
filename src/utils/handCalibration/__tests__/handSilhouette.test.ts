@@ -5,13 +5,16 @@ import {
   clampHandSilhouetteScale,
   computeCardStageFrameSize,
   computeHandSilhouetteMetrics,
+  computeVisualSilhouetteBox,
   deriveCuppedHandMetric,
+  deriveScaleFromFistWidthMm,
   deriveScaleFromPalmWidthMm,
+  deriveScaleFromThumbLengthMm,
 } from "../index";
 import en from "@/src/i18n/locales/en";
 import ar from "@/src/i18n/locales/ar";
 
-describe("Hand Silhouette scaling helpers", () => {
+describe("Hand Silhouette & Shape scaling helpers", () => {
   it("clamps scale strictly inside [minScale, maxScale] and handles non-finite inputs", () => {
     expect(HAND_SILHOUETTE_DEFAULTS.minScale).toBeLessThanOrEqual(0.65);
     expect(HAND_SILHOUETTE_DEFAULTS.maxScale).toBeGreaterThanOrEqual(1.65);
@@ -36,7 +39,27 @@ describe("Hand Silhouette scaling helpers", () => {
     expect(xl.thumb.lengthMm).toBeGreaterThan(large.thumb.lengthMm);
   });
 
-  it("resizes the rendered card frame monotonically and keeps rulers synced to ISO ID-1 dimensions", () => {
+  it("renders generous silhouette sizes on phone stages without shrinking Medium down by maxScale", () => {
+    const phoneMed = computeVisualSilhouetteBox({
+      viewBoxW: 200,
+      viewBoxH: 220,
+      scale: 1.0,
+      stageWidthPx: 340,
+      stageHeightPx: 420,
+    });
+    const phoneXl = computeVisualSilhouetteBox({
+      viewBoxW: 200,
+      viewBoxH: 220,
+      scale: HAND_SILHOUETTE_DEFAULTS.maxScale,
+      stageWidthPx: 340,
+      stageHeightPx: 420,
+    });
+    expect(phoneMed.renderH).toBeGreaterThanOrEqual(260);
+    expect(phoneXl.renderH).toBeGreaterThan(phoneMed.renderH);
+    expect(phoneXl.renderW).toBeGreaterThan(phoneMed.renderW);
+  });
+
+  it("resizes the rendered card frame monotonically, keeps rulers synced, and flags wide 0° phone overflow", () => {
     const scales = [
       CARD_STAGE_SCALE_BOUNDS.minScale,
       0.85,
@@ -49,8 +72,8 @@ describe("Hand Silhouette scaling helpers", () => {
         orientationDeg: 0,
         cardScale,
         aspectLock: true,
-        stageInnerWidthPx: 320,
-        stageInnerHeightPx: 360,
+        stageInnerWidthPx: 340,
+        stageInnerHeightPx: 380,
       }),
     );
 
@@ -66,13 +89,35 @@ describe("Hand Silhouette scaling helpers", () => {
         1,
       );
     }
+
+    // At 1.0× on a narrow phone, 0° fits comfortably; at maxScale it flags exceedsStageWidth
+    expect(frames[2].exceedsStageWidth).toBe(false);
+    expect(frames[4].exceedsStageWidth).toBe(true);
+
+    // Rotating 90° keeps 1.35× within narrow phone width
+    const rotated = computeCardStageFrameSize({
+      orientationDeg: 90,
+      cardScale: 1.35,
+      aspectLock: true,
+      stageInnerWidthPx: 340,
+      stageInnerHeightPx: 500,
+    });
+    expect(rotated.widthPx).toBeLessThanOrEqual(340);
+    expect(rotated.exceedsStageWidth).toBe(false);
   });
 
-  it("round-trips scale from palm width safely", () => {
-    const scale = deriveScaleFromPalmWidthMm(102);
-    expect(scale).toBe(1.2);
+  it("round-trips scale safely from palm, fist, and thumb dimensions", () => {
+    expect(deriveScaleFromPalmWidthMm(102)).toBe(1.2);
     expect(deriveScaleFromPalmWidthMm(0)).toBe(1);
     expect(deriveScaleFromPalmWidthMm(-20)).toBe(1);
+
+    const nominal = computeHandSilhouetteMetrics(1.0);
+    expect(deriveScaleFromFistWidthMm(nominal.fist.widthMm)).toBe(1);
+    expect(deriveScaleFromThumbLengthMm(nominal.thumb.lengthMm)).toBe(1);
+
+    const large = computeHandSilhouetteMetrics(1.3);
+    expect(deriveScaleFromFistWidthMm(large.fist.widthMm)).toBeCloseTo(1.3, 1);
+    expect(deriveScaleFromThumbLengthMm(large.thumb.lengthMm)).toBeCloseTo(1.3, 1);
   });
 
   it("keeps cuppedHand derived from silhouette palm with capped confidence", () => {
@@ -110,3 +155,4 @@ describe("Hand Silhouette scaling helpers", () => {
     );
   });
 });
+
