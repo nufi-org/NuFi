@@ -25,12 +25,14 @@ import {
   canExportAsMultiProfileReference,
   clearHandCalibrationStorage,
   computeAspectRatioCheck,
-  computeCardFitToleranceMm,
   computeBlockChecksums,
+  computeCardFitToleranceMm,
+  computeHandSilhouetteMetrics,
   createDefaultHandCalibrationSession,
   createLocalStorageDriver,
   createScaleWatcher,
   evaluateConsistencyWarning,
+  evaluateSoftExpiry,
   loadHandCalibrationSession,
   pushUndoSnapshot,
   resolveStorageFallback,
@@ -52,7 +54,10 @@ import { HandMeasurementStage } from "./HandMeasurementStage";
 import { DiagnosticsPanel } from "./DiagnosticsPanel";
 import { ProfileAndShadowPanel } from "./ProfileAndShadowPanel";
 
-type ActiveTab = "screen" | "measure" | "profile" | "diagnostics";
+type GuidedStep = "screen" | "hand" | "review";
+type SettingsSubTab = "profile" | "diagnostics";
+
+const GUIDED_STEPS: readonly GuidedStep[] = ["screen", "hand", "review"];
 
 const resolvedStorage = resolveStorageFallback([
   {
@@ -93,7 +98,9 @@ export const HandCalibrationScreen: React.FC = () => {
     initialLoaded.history,
   );
   const [undoStack, setUndoStack] = useState<UndoSnapshot[]>([]);
-  const [activeTab, setActiveTab] = useState<ActiveTab>("screen");
+  const [step, setStep] = useState<GuidedStep>("screen");
+  const [showSettings, setShowSettings] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsSubTab>("profile");
   const [feedbackKey, setFeedbackKey] = useState<string | null>(null);
   const [diagnostics, setDiagnostics] = useState<DiagnosticCheckItem[]>(() =>
     runCalibrationSelfDiagnostics(
@@ -107,7 +114,6 @@ export const HandCalibrationScreen: React.FC = () => {
     sessionRef.current = session;
   }, [session]);
 
-  // Derive live Safe Area insets cleanly without synchronous setState inside effects
   const sessionWithInsets = useMemo<HandCalibrationSession>(() => {
     const prevInsets = session.screenCalibration.safeAreaInsets;
     if (
@@ -186,6 +192,64 @@ export const HandCalibrationScreen: React.FC = () => {
     });
   }, []);
 
+  const handleApplySilhouetteScale = useCallback(
+    (scale: number) => {
+      const derived = computeHandSilhouetteMetrics(scale);
+      commitChange((prev, nowIso) => {
+        const source: "device_estimate" | "card_calibration" =
+          prev.screenCalibration.method === "device"
+            ? "device_estimate"
+            : "card_calibration";
+        // Updating palm first auto-derives cuppedHand (softDependency: palm, capped confidence)
+        const withPalm = updateSessionPalmMetric(
+          prev,
+          {
+            widthMm: derived.palm.widthMm,
+            lengthMm: derived.palm.lengthMm,
+            areaMm2: derived.palm.areaMm2,
+            source,
+          },
+          nowIso,
+        );
+        const nextHandMetrics = {
+          ...withPalm.handMetrics,
+          fist: {
+            ...withPalm.handMetrics.fist,
+            widthMm: derived.fist.widthMm,
+            lengthMm: derived.fist.lengthMm,
+            areaMm2: derived.fist.areaMm2,
+            source,
+            measuredAt: nowIso,
+          },
+          thumb: {
+            ...withPalm.handMetrics.thumb,
+            widthMm: derived.thumb.widthMm,
+            lengthMm: derived.thumb.lengthMm,
+            areaMm2: derived.thumb.areaMm2,
+            source,
+            measuredAt: nowIso,
+          },
+        };
+        const warning = evaluateConsistencyWarning(nextHandMetrics);
+        if (warning) {
+          nextHandMetrics.consistencyWarning = warning;
+        } else {
+          delete nextHandMetrics.consistencyWarning;
+        }
+        const next = {
+          ...withPalm,
+          handMetrics: nextHandMetrics,
+          updatedAt: nowIso,
+        };
+        return {
+          ...next,
+          blockChecksums: computeBlockChecksums(next),
+        };
+      });
+    },
+    [commitChange],
+  );
+
   const handleSave = useCallback(() => {
     const nowIso = new Date().toISOString();
     let candidate = applyScreenCalibrationUpdate(
@@ -211,7 +275,6 @@ export const HandCalibrationScreen: React.FC = () => {
 
     if (!canExportAsMultiProfileReference(candidate)) {
       setFeedbackKey("handCalibration.measurement.saveBlockedTemp");
-      // Still persist active temporary draft without promoting to multi-profile history
       saveHandCalibrationSession(storageDriver, candidate, history, { nowIso });
       return;
     }
@@ -245,404 +308,680 @@ export const HandCalibrationScreen: React.FC = () => {
     }
   }, [history, insets.top, insets.right, insets.bottom, insets.left]);
 
+  const softExpiry = useMemo(
+    () => evaluateSoftExpiry(session, session.updatedAt),
+    [session],
+  );
+  const needsRecheck =
+    session.state === "needs_recheck" ||
+    session.state === "partial_recovery" ||
+    softExpiry.softExpired;
+
   const backIcon = isRtl ? "chevron-forward" : "chevron-back";
+  const nextArrowIcon = isRtl ? "arrow-back" : "arrow-forward";
+
+  const currentStepIndex = GUIDED_STEPS.indexOf(step);
+
+  const handlePrimaryCta = () => {
+    if (step === "screen") {
+      setStep("hand");
+    } else if (step === "hand") {
+      setStep("review");
+    } else {
+      handleSave();
+    }
+  };
+
+  const primaryCtaLabel =
+    step === "screen"
+      ? t("handCalibration.flow.nextToHand")
+      : step === "hand"
+        ? t("handCalibration.flow.nextToReview")
+        : t("handCalibration.flow.saveCalibration");
 
   return (
     <SafeAreaView
       edges={["top", "bottom"]}
       className="flex-1 bg-white dark:bg-black"
     >
-      {/* Compact single-row header */}
-      <View className="flex-row items-center justify-between border-b border-neutral-200 px-4 py-2.5 dark:border-neutral-800">
+      {/* Calm minimal header: Back + Title + Single Advanced Settings Toggle */}
+      <View className="flex-row items-center justify-between border-b border-neutral-200 px-3 py-2 dark:border-neutral-800">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t("handCalibration.common.back")}
-          onPress={() => router.back()}
+          accessibilityLabel={
+            showSettings
+              ? t("handCalibration.flow.closeSettings")
+              : t("handCalibration.common.back")
+          }
+          onPress={() => {
+            if (showSettings) {
+              setShowSettings(false);
+            } else {
+              router.back();
+            }
+          }}
           className="min-h-[44px] min-w-[44px] items-center justify-center rounded-xl"
         >
           <Ionicons
-            name={backIcon}
+            name={showSettings ? "close" : backIcon}
             size={22}
             color={isDark ? "#f5f5f5" : "#171717"}
           />
         </Pressable>
+
         <View className="flex-1 items-center px-2">
           <Text
             numberOfLines={1}
             className="text-base font-semibold text-neutral-900 dark:text-neutral-100"
           >
-            {t("handCalibration.screenTitle")}
+            {showSettings
+              ? t("handCalibration.flow.settingsTitle")
+              : t("handCalibration.screenTitle")}
           </Text>
-          <Text
-            numberOfLines={1}
-            className="text-[11px] text-neutral-500 dark:text-neutral-400"
-          >
-            {t(`handCalibration.states.${session.state}`)}
-          </Text>
+          {!showSettings ? (
+            <Text
+              numberOfLines={1}
+              className="text-[11px] text-neutral-500 dark:text-neutral-400"
+            >
+              {t(`handCalibration.states.${session.state}`)}
+            </Text>
+          ) : null}
         </View>
+
         <Pressable
           accessibilityRole="button"
-          onPress={handleSave}
-          className="min-h-[44px] items-center justify-center rounded-xl bg-emerald-600 px-4"
-        >
-          <Text className="text-xs font-semibold text-white">
-            {t("handCalibration.measurement.saveDraft")}
-          </Text>
-        </Pressable>
-      </View>
-
-      <ScrollView
-        contentContainerStyle={{
-          padding: 16,
-          paddingBottom: Math.max(24, insets.bottom + 16),
-          gap: 16,
-        }}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text className="text-xs text-neutral-500 dark:text-neutral-400">
-          {t("handCalibration.headerHint")}
-        </Text>
-
-        {/* Primary 4-tab navigation */}
-        <View className="flex-row gap-1 rounded-xl bg-neutral-100 p-1 dark:bg-neutral-900">
-          {(["screen", "measure", "profile", "diagnostics"] as const).map((tab) => {
-            const active = activeTab === tab;
-            return (
-              <Pressable
-                key={tab}
-                accessibilityRole="button"
-                onPress={() => {
-                  setActiveTab(tab);
-                  if (tab === "diagnostics") {
-                    setDiagnostics(
-                      runCalibrationSelfDiagnostics(
-                        sessionRef.current,
-                        new Date().toISOString(),
-                      ),
-                    );
-                  }
-                }}
-                className={`min-h-[44px] flex-1 items-center justify-center rounded-lg px-2 ${
-                  active ? "bg-white dark:bg-neutral-800" : ""
-                }`}
-              >
-                <Text
-                  numberOfLines={1}
-                  className={`text-xs font-semibold ${
-                    active
-                      ? "text-emerald-700 dark:text-emerald-400"
-                      : "text-neutral-600 dark:text-neutral-400"
-                  }`}
-                >
-                  {t(`handCalibration.tabs.${tab}`)}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {feedbackKey ? (
-          <Text className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-            {t(feedbackKey)}
-          </Text>
-        ) : null}
-
-        {activeTab === "screen" ? (
-          <CardCalibrationStage
-            session={sessionWithInsets}
-            splitMode={splitMode}
-            canUndo={undoStack.length > 0}
-            onUndo={handleUndo}
-            onSelectMethod={(method) =>
-              commitChange((prev, nowIso) => {
-                const updated = applyScreenCalibrationUpdate(
-                  prev,
-                  {
-                    method,
-                    confidence:
-                      method === "device"
-                        ? 0.55
-                        : method === "non_standard_card"
-                          ? 0.68
-                          : 0.9,
-                    verifiedAt: nowIso,
-                  },
-                  nowIso,
-                );
-                return updated.state === "idle"
-                  ? transitionSessionState(updated, "calibrating", nowIso)
-                      .session
-                  : updated;
-              })
-            }
-            onTogglePivotLock={() =>
-              commitChange((prev, nowIso) =>
-                applyScreenCalibrationUpdate(
-                  prev,
-                  { pivotLock: !prev.screenCalibration.pivotLock },
-                  nowIso,
-                ),
-              )
-            }
-            onRotate90={() =>
-              commitChange((prev, nowIso) => {
-                const nextDeg =
-                  prev.screenCalibration.orientationDeg === 0 ? 90 : 0;
-                const rotated = rotateSessionOrientation(prev, nextDeg, nowIso);
-                const tolerance = computeCardFitToleranceMm({
-                  pxPerMmX: rotated.screenCalibration.pxPerMmX,
-                  pxPerMmY: rotated.screenCalibration.pxPerMmY,
-                  orientationDeg: rotated.screenCalibration.orientationDeg,
-                  pivotLock: rotated.screenCalibration.pivotLock,
-                  edgeBowFlag: rotated.screenCalibration.edgeBowFlag,
-                });
-                return applyScreenCalibrationUpdate(
-                  rotated,
-                  { cardFitToleranceMm: tolerance },
-                  nowIso,
-                );
-              })
-            }
-            onTuneCardMm={(deltaMm, aspectLock) =>
-              commitChange((prev, nowIso) =>
-                tuneCardWidthByMm(prev, deltaMm, aspectLock, nowIso),
-              )
-            }
-            onSwitchToTemplate={() =>
-              commitChange((prev, nowIso) =>
-                switchToTemplatePreservingDraft(prev, nowIso),
-              )
-            }
-            onApplyTouchCalibration={(pxPerMmX, pxPerMmY, edgeBowFlag) =>
-              commitChange((prev, nowIso) => {
-                const tolerance = computeCardFitToleranceMm({
-                  pxPerMmX,
-                  pxPerMmY,
-                  orientationDeg: prev.screenCalibration.orientationDeg,
-                  pivotLock: prev.screenCalibration.pivotLock,
-                  edgeBowFlag,
-                });
-                return applyScreenCalibrationUpdate(
-                  prev,
-                  {
-                    pxPerMmX,
-                    pxPerMmY,
-                    edgeBowFlag,
-                    cardFitToleranceMm: tolerance,
-                    confidence: edgeBowFlag ? 0.72 : 0.92,
-                    verifiedAt: nowIso,
-                    aspectRatioCheck: computeAspectRatioCheck(
-                      85.6 * pxPerMmX,
-                      53.98 * pxPerMmY,
-                    ),
-                  },
-                  nowIso,
-                );
-              })
-            }
-          />
-        ) : null}
-
-        {activeTab === "measure" ? (
-          <HandMeasurementStage
-            session={session}
-            splitMode={splitMode}
-            canUndo={undoStack.length > 0}
-            onUndo={handleUndo}
-            onUpdatePalmMm={(widthMm, lengthMm) =>
-              commitChange((prev, nowIso) =>
-                updateSessionPalmMetric(
-                  prev,
-                  {
-                    widthMm,
-                    lengthMm,
-                    areaMm2: Math.round(widthMm * lengthMm),
-                    source:
-                      prev.screenCalibration.method === "device"
-                        ? "device_estimate"
-                        : "card_calibration",
-                  },
-                  nowIso,
-                ),
-              )
-            }
-            onUpdateFistMm={(widthMm, lengthMm) =>
-              commitChange((prev, nowIso) => {
-                const nextHandMetrics = {
-                  ...prev.handMetrics,
-                  fist: {
-                    ...prev.handMetrics.fist,
-                    widthMm,
-                    lengthMm,
-                    areaMm2: Math.round(widthMm * lengthMm),
-                    measuredAt: nowIso,
-                  },
-                };
-                const warning = evaluateConsistencyWarning(nextHandMetrics);
-                if (warning) {
-                  nextHandMetrics.consistencyWarning = warning;
-                } else {
-                  delete nextHandMetrics.consistencyWarning;
-                }
-                const next = {
-                  ...prev,
-                  handMetrics: nextHandMetrics,
-                  updatedAt: nowIso,
-                };
-                return {
-                  ...next,
-                  blockChecksums: computeBlockChecksums(next),
-                };
-              })
-            }
-            onUpdateThumbLengthMm={(lengthMm) =>
-              commitChange((prev, nowIso) => {
-                const nextHandMetrics = {
-                  ...prev.handMetrics,
-                  thumb: {
-                    ...prev.handMetrics.thumb,
-                    lengthMm,
-                    areaMm2: Math.round(prev.handMetrics.thumb.widthMm * lengthMm),
-                    measuredAt: nowIso,
-                  },
-                };
-                const warning = evaluateConsistencyWarning(nextHandMetrics);
-                if (warning) {
-                  nextHandMetrics.consistencyWarning = warning;
-                } else {
-                  delete nextHandMetrics.consistencyWarning;
-                }
-                const next = {
-                  ...prev,
-                  handMetrics: nextHandMetrics,
-                  updatedAt: nowIso,
-                };
-                return {
-                  ...next,
-                  blockChecksums: computeBlockChecksums(next),
-                };
-              })
-            }
-          />
-        ) : null}
-
-        {activeTab === "profile" ? (
-          <ProfileAndShadowPanel
-            session={sessionWithInsets}
-            baselineSession={initialLoaded.session}
-            storageTier={resolvedStorage.activeTier}
-            onUpdateLabel={(nextLabel) =>
-              commitChange((prev, nowIso) => ({
-                ...prev,
-                profileLabel: nextLabel,
-                updatedAt: nowIso,
-              }))
-            }
-            onChangeDominantHand={(nextHand) =>
-              commitChange((prev, nowIso) => {
-                const next = {
-                  ...prev,
-                  handMetrics: {
-                    ...prev.handMetrics,
-                    dominantHand: nextHand,
-                  },
-                  updatedAt: nowIso,
-                };
-                return {
-                  ...next,
-                  blockChecksums: computeBlockChecksums(next),
-                };
-              })
-            }
-            onToggleSecondaryHand={(add) =>
-              commitChange((prev, nowIso) =>
-                updateSessionSecondaryHandMetrics(
-                  prev,
-                  add
-                    ? {
-                        palm: {
-                          ...prev.handMetrics.palm,
-                          widthMm: Math.max(
-                            30,
-                            Math.round((prev.handMetrics.palm.widthMm - 1.5) * 10) / 10,
-                          ),
-                          measuredAt: nowIso,
-                        },
-                      }
-                    : undefined,
-                  nowIso,
-                ),
-              )
-            }
-            onToggleManualLock={(metric) =>
-              commitChange((prev, nowIso) => {
-                const target = prev.handMetrics[metric];
-                const nextMetrics = {
-                  ...prev.handMetrics,
-                  [metric]: {
-                    ...target,
-                    manualLockOnMetric: !target.manualLockOnMetric,
-                  },
-                };
-                const next = {
-                  ...prev,
-                  handMetrics: nextMetrics,
-                  updatedAt: nowIso,
-                };
-                return {
-                  ...next,
-                  blockChecksums: computeBlockChecksums(next),
-                };
-              })
-            }
-            onAdjustBiasFactor={(nextBias, enabled) =>
-              commitChange((prev, nowIso) =>
-                setSessionBiasFactor(prev, nextBias, enabled, nowIso),
-              )
-            }
-            onResetProfile={() =>
-              commitChange((prev, nowIso) =>
-                createDefaultHandCalibrationSession({
-                  calibrationId: prev.calibrationId,
-                  profileLabel: prev.profileLabel,
-                  nowIso,
-                }),
-              )
-            }
-            onImportProfile={(imported) =>
-              commitChange(() => imported)
-            }
-            onDeleteProfile={() => {
-              clearHandCalibrationStorage(storageDriver);
-              const nowIso = new Date().toISOString();
-              const fresh = createDefaultHandCalibrationSession({
-                calibrationId: `cal_${Date.now().toString(36)}`,
-                profileLabel: "Default Profile",
-                nowIso,
-              });
-              setHistory([]);
-              setUndoStack([]);
-              setSession(fresh);
-            }}
-          />
-        ) : null}
-
-        {activeTab === "diagnostics" ? (
-          <DiagnosticsPanel
-            items={diagnostics}
-            onRun={() =>
+          accessibilityLabel={t("handCalibration.flow.openSettings")}
+          onPress={() => {
+            if (!showSettings) {
               setDiagnostics(
                 runCalibrationSelfDiagnostics(
                   sessionRef.current,
                   new Date().toISOString(),
                 ),
-              )
+              );
             }
+            setShowSettings((prev) => !prev);
+          }}
+          className={`min-h-[44px] min-w-[44px] items-center justify-center rounded-xl ${
+            showSettings ? "bg-neutral-100 dark:bg-neutral-900" : ""
+          }`}
+        >
+          <Ionicons
+            name="options-outline"
+            size={21}
+            color={isDark ? "#f5f5f5" : "#171717"}
           />
-        ) : null}
+        </Pressable>
+      </View>
+
+      {/* Main content area */}
+      <ScrollView
+        contentContainerStyle={{
+          padding: 16,
+          paddingBottom: showSettings ? Math.max(28, insets.bottom + 20) : 20,
+          gap: 16,
+        }}
+        keyboardShouldPersistTaps="handled"
+      >
+        {showSettings ? (
+          /* PROGRESSIVE DISCLOSURE VIEW: Profile, Export/Import, Shadow Mode & Diagnostics */
+          <View className="gap-4">
+            <View className="flex-row gap-1 rounded-xl bg-neutral-100 p-1 dark:bg-neutral-900">
+              {(["profile", "diagnostics"] as const).map((tab) => {
+                const active = settingsTab === tab;
+                return (
+                  <Pressable
+                    key={tab}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setSettingsTab(tab);
+                      if (tab === "diagnostics") {
+                        setDiagnostics(
+                          runCalibrationSelfDiagnostics(
+                            sessionRef.current,
+                            new Date().toISOString(),
+                          ),
+                        );
+                      }
+                    }}
+                    className={`min-h-[44px] flex-1 items-center justify-center rounded-lg px-2 ${
+                      active ? "bg-white dark:bg-neutral-800" : ""
+                    }`}
+                  >
+                    <Text
+                      className={`text-xs font-semibold ${
+                        active
+                          ? "text-emerald-700 dark:text-emerald-400"
+                          : "text-neutral-600 dark:text-neutral-400"
+                      }`}
+                    >
+                      {t(`handCalibration.tabs.${tab}`)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {settingsTab === "profile" ? (
+              <ProfileAndShadowPanel
+                session={sessionWithInsets}
+                baselineSession={initialLoaded.session}
+                storageTier={resolvedStorage.activeTier}
+                onUpdateLabel={(nextLabel) =>
+                  commitChange((prev, nowIso) => ({
+                    ...prev,
+                    profileLabel: nextLabel,
+                    updatedAt: nowIso,
+                  }))
+                }
+                onChangeDominantHand={(nextHand) =>
+                  commitChange((prev, nowIso) => {
+                    const next = {
+                      ...prev,
+                      handMetrics: {
+                        ...prev.handMetrics,
+                        dominantHand: nextHand,
+                      },
+                      updatedAt: nowIso,
+                    };
+                    return {
+                      ...next,
+                      blockChecksums: computeBlockChecksums(next),
+                    };
+                  })
+                }
+                onToggleSecondaryHand={(add) =>
+                  commitChange((prev, nowIso) =>
+                    updateSessionSecondaryHandMetrics(
+                      prev,
+                      add
+                        ? {
+                            palm: {
+                              ...prev.handMetrics.palm,
+                              widthMm: Math.max(
+                                30,
+                                Math.round(
+                                  (prev.handMetrics.palm.widthMm - 1.5) * 10,
+                                ) / 10,
+                              ),
+                              measuredAt: nowIso,
+                            },
+                          }
+                        : undefined,
+                      nowIso,
+                    ),
+                  )
+                }
+                onToggleManualLock={(metric) =>
+                  commitChange((prev, nowIso) => {
+                    const target = prev.handMetrics[metric];
+                    const nextMetrics = {
+                      ...prev.handMetrics,
+                      [metric]: {
+                        ...target,
+                        manualLockOnMetric: !target.manualLockOnMetric,
+                      },
+                    };
+                    const next = {
+                      ...prev,
+                      handMetrics: nextMetrics,
+                      updatedAt: nowIso,
+                    };
+                    return {
+                      ...next,
+                      blockChecksums: computeBlockChecksums(next),
+                    };
+                  })
+                }
+                onAdjustBiasFactor={(nextBias, enabled) =>
+                  commitChange((prev, nowIso) =>
+                    setSessionBiasFactor(prev, nextBias, enabled, nowIso),
+                  )
+                }
+                onResetProfile={() =>
+                  commitChange((prev, nowIso) =>
+                    createDefaultHandCalibrationSession({
+                      calibrationId: prev.calibrationId,
+                      profileLabel: prev.profileLabel,
+                      nowIso,
+                    }),
+                  )
+                }
+                onImportProfile={(imported) => commitChange(() => imported)}
+                onDeleteProfile={() => {
+                  clearHandCalibrationStorage(storageDriver);
+                  const nowIso = new Date().toISOString();
+                  const fresh = createDefaultHandCalibrationSession({
+                    calibrationId: `cal_${Date.now().toString(36)}`,
+                    profileLabel: "Default Profile",
+                    nowIso,
+                  });
+                  setHistory([]);
+                  setUndoStack([]);
+                  setSession(fresh);
+                }}
+              />
+            ) : (
+              <DiagnosticsPanel
+                items={diagnostics}
+                onRun={() =>
+                  setDiagnostics(
+                    runCalibrationSelfDiagnostics(
+                      sessionRef.current,
+                      new Date().toISOString(),
+                    ),
+                  )
+                }
+              />
+            )}
+          </View>
+        ) : (
+          /* GUIDED 3-STEP FLOW: Minimal choices, calm pacing, clear hierarchy */
+          <>
+            {/* Linear 3-step indicator */}
+            <View className="gap-2">
+              <View className="flex-row items-center gap-2">
+                {GUIDED_STEPS.map((s, idx) => {
+                  const active = idx === currentStepIndex;
+                  const done = idx < currentStepIndex;
+                  return (
+                    <Pressable
+                      key={s}
+                      accessibilityRole="button"
+                      onPress={() => setStep(s)}
+                      className="min-h-[36px] flex-1 items-center justify-center gap-1.5"
+                    >
+                      <View
+                        className={`h-1.5 w-full rounded-full ${
+                          active || done
+                            ? "bg-emerald-600"
+                            : "bg-neutral-200 dark:bg-neutral-800"
+                        }`}
+                      />
+                      <Text
+                        numberOfLines={1}
+                        className={`text-[11px] font-semibold ${
+                          active
+                            ? "text-emerald-700 dark:text-emerald-400"
+                            : "text-neutral-500 dark:text-neutral-400"
+                        }`}
+                      >
+                        {t(`handCalibration.flow.steps.${s}`)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            {feedbackKey ? (
+              <View className="flex-row items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 dark:border-emerald-800/50 dark:bg-emerald-950/30">
+                <Ionicons
+                  name="checkmark-circle-outline"
+                  size={18}
+                  color={isDark ? "#34d399" : "#059669"}
+                />
+                <Text className="flex-1 text-xs font-medium text-emerald-800 dark:text-emerald-300">
+                  {t(feedbackKey)}
+                </Text>
+              </View>
+            ) : null}
+
+            {/* STEP 1: Screen Scale Calibration */}
+            {step === "screen" ? (
+              <CardCalibrationStage
+                session={sessionWithInsets}
+                splitMode={splitMode}
+                canUndo={undoStack.length > 0}
+                onUndo={handleUndo}
+                onSelectMethod={(method) =>
+                  commitChange((prev, nowIso) => {
+                    const updated = applyScreenCalibrationUpdate(
+                      prev,
+                      {
+                        method,
+                        confidence:
+                          method === "device"
+                            ? 0.55
+                            : method === "non_standard_card"
+                              ? 0.68
+                              : 0.9,
+                        verifiedAt: nowIso,
+                      },
+                      nowIso,
+                    );
+                    return updated.state === "idle"
+                      ? transitionSessionState(updated, "calibrating", nowIso)
+                          .session
+                      : updated;
+                  })
+                }
+                onTogglePivotLock={() =>
+                  commitChange((prev, nowIso) =>
+                    applyScreenCalibrationUpdate(
+                      prev,
+                      { pivotLock: !prev.screenCalibration.pivotLock },
+                      nowIso,
+                    ),
+                  )
+                }
+                onRotate90={() =>
+                  commitChange((prev, nowIso) => {
+                    const nextDeg =
+                      prev.screenCalibration.orientationDeg === 0 ? 90 : 0;
+                    const rotated = rotateSessionOrientation(
+                      prev,
+                      nextDeg,
+                      nowIso,
+                    );
+                    const tolerance = computeCardFitToleranceMm({
+                      pxPerMmX: rotated.screenCalibration.pxPerMmX,
+                      pxPerMmY: rotated.screenCalibration.pxPerMmY,
+                      orientationDeg: rotated.screenCalibration.orientationDeg,
+                      pivotLock: rotated.screenCalibration.pivotLock,
+                      edgeBowFlag: rotated.screenCalibration.edgeBowFlag,
+                    });
+                    return applyScreenCalibrationUpdate(
+                      rotated,
+                      { cardFitToleranceMm: tolerance },
+                      nowIso,
+                    );
+                  })
+                }
+                onTuneCardMm={(deltaMm, aspectLock) =>
+                  commitChange((prev, nowIso) =>
+                    tuneCardWidthByMm(prev, deltaMm, aspectLock, nowIso),
+                  )
+                }
+                onSwitchToTemplate={() =>
+                  commitChange((prev, nowIso) =>
+                    switchToTemplatePreservingDraft(prev, nowIso),
+                  )
+                }
+                onApplyTouchCalibration={(pxPerMmX, pxPerMmY, edgeBowFlag) =>
+                  commitChange((prev, nowIso) => {
+                    const tolerance = computeCardFitToleranceMm({
+                      pxPerMmX,
+                      pxPerMmY,
+                      orientationDeg: prev.screenCalibration.orientationDeg,
+                      pivotLock: prev.screenCalibration.pivotLock,
+                      edgeBowFlag,
+                    });
+                    return applyScreenCalibrationUpdate(
+                      prev,
+                      {
+                        pxPerMmX,
+                        pxPerMmY,
+                        edgeBowFlag,
+                        cardFitToleranceMm: tolerance,
+                        confidence: edgeBowFlag ? 0.72 : 0.92,
+                        verifiedAt: nowIso,
+                        aspectRatioCheck: computeAspectRatioCheck(
+                          85.6 * pxPerMmX,
+                          53.98 * pxPerMmY,
+                        ),
+                      },
+                      nowIso,
+                    );
+                  })
+                }
+              />
+            ) : null}
+
+            {/* STEP 2: Hand Size (Resizable Hand Silhouette default + Precision disclosure) */}
+            {step === "hand" ? (
+              <HandMeasurementStage
+                session={session}
+                splitMode={splitMode}
+                canUndo={undoStack.length > 0}
+                onUndo={handleUndo}
+                onApplySilhouetteScale={handleApplySilhouetteScale}
+                onUpdatePalmMm={(widthMm, lengthMm) =>
+                  commitChange((prev, nowIso) =>
+                    updateSessionPalmMetric(
+                      prev,
+                      {
+                        widthMm,
+                        lengthMm,
+                        areaMm2: Math.round(widthMm * lengthMm),
+                        source:
+                          prev.screenCalibration.method === "device"
+                            ? "device_estimate"
+                            : "card_calibration",
+                      },
+                      nowIso,
+                    ),
+                  )
+                }
+                onUpdateFistMm={(widthMm, lengthMm) =>
+                  commitChange((prev, nowIso) => {
+                    const nextHandMetrics = {
+                      ...prev.handMetrics,
+                      fist: {
+                        ...prev.handMetrics.fist,
+                        widthMm,
+                        lengthMm,
+                        areaMm2: Math.round(widthMm * lengthMm),
+                        measuredAt: nowIso,
+                      },
+                    };
+                    const warning = evaluateConsistencyWarning(nextHandMetrics);
+                    if (warning) {
+                      nextHandMetrics.consistencyWarning = warning;
+                    } else {
+                      delete nextHandMetrics.consistencyWarning;
+                    }
+                    const next = {
+                      ...prev,
+                      handMetrics: nextHandMetrics,
+                      updatedAt: nowIso,
+                    };
+                    return {
+                      ...next,
+                      blockChecksums: computeBlockChecksums(next),
+                    };
+                  })
+                }
+                onUpdateThumbLengthMm={(lengthMm) =>
+                  commitChange((prev, nowIso) => {
+                    const nextHandMetrics = {
+                      ...prev.handMetrics,
+                      thumb: {
+                        ...prev.handMetrics.thumb,
+                        lengthMm,
+                        areaMm2: Math.round(
+                          prev.handMetrics.thumb.widthMm * lengthMm,
+                        ),
+                        measuredAt: nowIso,
+                      },
+                    };
+                    const warning = evaluateConsistencyWarning(nextHandMetrics);
+                    if (warning) {
+                      nextHandMetrics.consistencyWarning = warning;
+                    } else {
+                      delete nextHandMetrics.consistencyWarning;
+                    }
+                    const next = {
+                      ...prev,
+                      handMetrics: nextHandMetrics,
+                      updatedAt: nowIso,
+                    };
+                    return {
+                      ...next,
+                      blockChecksums: computeBlockChecksums(next),
+                    };
+                  })
+                }
+              />
+            ) : null}
+
+            {/* STEP 3: Calm Review & Save Summary */}
+            {step === "review" ? (
+              <View className="gap-4">
+                <View
+                  className={`gap-1.5 rounded-2xl border p-4 ${
+                    needsRecheck
+                      ? "border-amber-200 bg-amber-50 dark:border-amber-800/50 dark:bg-amber-950/30"
+                      : "border-emerald-200 bg-emerald-50 dark:border-emerald-800/50 dark:bg-emerald-950/30"
+                  }`}
+                >
+                  <View className="flex-row items-center gap-2">
+                    <Ionicons
+                      name={
+                        needsRecheck
+                          ? "alert-circle-outline"
+                          : "checkmark-circle-outline"
+                      }
+                      size={20}
+                      color={
+                        needsRecheck
+                          ? isDark
+                            ? "#fbbf24"
+                            : "#b45309"
+                          : isDark
+                            ? "#34d399"
+                            : "#059669"
+                      }
+                    />
+                    <Text
+                      className={`text-sm font-semibold ${
+                        needsRecheck
+                          ? "text-amber-800 dark:text-amber-300"
+                          : "text-emerald-800 dark:text-emerald-300"
+                      }`}
+                    >
+                      {t(
+                        needsRecheck
+                          ? "handCalibration.profile.needsRecalibrationStatus"
+                          : "handCalibration.flow.reviewReadyTitle",
+                      )}
+                    </Text>
+                  </View>
+                  <Text className="text-xs text-neutral-700 dark:text-neutral-300">
+                    {t("handCalibration.flow.reviewSummaryHint")}
+                  </Text>
+                </View>
+
+                <View className="divide-y divide-neutral-200 rounded-2xl border border-neutral-200 bg-white dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-900">
+                  <SummaryRow
+                    label={t("handCalibration.measurement.steps.palm")}
+                    value={t("handCalibration.calibration.cardSizeReadout", {
+                      w: session.handMetrics.palm.widthMm.toFixed(1),
+                      h: session.handMetrics.palm.lengthMm.toFixed(1),
+                    })}
+                  />
+                  <SummaryRow
+                    label={t("handCalibration.measurement.steps.fist")}
+                    value={t("handCalibration.calibration.cardSizeReadout", {
+                      w: session.handMetrics.fist.widthMm.toFixed(1),
+                      h: session.handMetrics.fist.lengthMm.toFixed(1),
+                    })}
+                  />
+                  <SummaryRow
+                    label={t("handCalibration.measurement.steps.thumb")}
+                    value={t("handCalibration.measurement.mmValue", {
+                      val: session.handMetrics.thumb.lengthMm.toFixed(1),
+                    })}
+                  />
+                  <SummaryRow
+                    label={t("handCalibration.measurement.steps.cuppedHand")}
+                    value={`${session.handMetrics.cuppedHand.lowerMm.toFixed(0)}–${session.handMetrics.cuppedHand.upperMm.toFixed(0)} ${t("handCalibration.common.unitsMm")}`}
+                    emphasize
+                  />
+                  <SummaryRow
+                    label={t("handCalibration.flow.screenMethodLabel")}
+                    value={t(
+                      `handCalibration.methods.${session.screenCalibration.method}`,
+                    )}
+                  />
+                </View>
+
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setSettingsTab("profile");
+                    setShowSettings(true);
+                  }}
+                  className="min-h-[44px] flex-row items-center justify-center gap-2 rounded-xl border border-neutral-300 px-4 dark:border-neutral-700"
+                >
+                  <Ionicons
+                    name="options-outline"
+                    size={16}
+                    color={isDark ? "#d4d4d4" : "#404040"}
+                  />
+                  <Text className="text-xs font-semibold text-neutral-800 dark:text-neutral-200">
+                    {t("handCalibration.flow.openAdvancedProfile")}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+          </>
+        )}
       </ScrollView>
+
+      {/* Single Dominant Primary CTA pinned cleanly at bottom (Fitts's Law) */}
+      {!showSettings ? (
+        <View
+          style={{ paddingBottom: Math.max(12, insets.bottom + 8) }}
+          className="border-t border-neutral-200 bg-white px-4 pt-3 dark:border-neutral-800 dark:bg-black"
+        >
+          <View className="flex-row gap-2">
+            {currentStepIndex > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("handCalibration.common.back")}
+                onPress={() => setStep(GUIDED_STEPS[currentStepIndex - 1])}
+                className="min-h-[50px] min-w-[50px] items-center justify-center rounded-xl border border-neutral-300 dark:border-neutral-700"
+              >
+                <Ionicons
+                  name={backIcon}
+                  size={20}
+                  color={isDark ? "#f5f5f5" : "#171717"}
+                />
+              </Pressable>
+            ) : null}
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={handlePrimaryCta}
+              className="min-h-[50px] flex-1 flex-row items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5"
+            >
+              <Text className="text-sm font-semibold text-white">
+                {primaryCtaLabel}
+              </Text>
+              {step !== "review" ? (
+                <Ionicons name={nextArrowIcon} size={18} color="#ffffff" />
+              ) : (
+                <Ionicons name="checkmark" size={18} color="#ffffff" />
+              )}
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 };
+
+const SummaryRow: React.FC<{
+  label: string;
+  value: string;
+  emphasize?: boolean;
+}> = ({ label, value, emphasize }) => (
+  <View className="flex-row items-center justify-between px-4 py-3">
+    <Text className="text-xs font-medium text-neutral-600 dark:text-neutral-400">
+      {label}
+    </Text>
+    <Text
+      className={`text-xs font-semibold ${
+        emphasize
+          ? "text-emerald-700 dark:text-emerald-400"
+          : "text-neutral-900 dark:text-neutral-100"
+      }`}
+      style={{ fontVariant: ["tabular-nums"] }}
+    >
+      {value}
+    </Text>
+  </View>
+);
 
 export default HandCalibrationScreen;

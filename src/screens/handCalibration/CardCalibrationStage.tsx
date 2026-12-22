@@ -6,6 +6,7 @@ import { useColorScheme } from "nativewind";
 import type { HandCalibrationSession } from "@/src/types/handCalibration";
 import {
   INTERACTION_DEFAULTS,
+  ISO_ID1_CARD,
   computeCardTemplateRenderSize,
   createCardTouchSession,
   estimatePxPerMmFromCardPoints,
@@ -17,6 +18,7 @@ import {
   type CardTouchSessionState,
 } from "@/src/utils/handCalibration";
 import { DualRulersOverlay } from "./DualRulersOverlay";
+import { SmoothRangeSlider } from "./SmoothRangeSlider";
 
 export interface CardCalibrationStageProps {
   session: HandCalibrationSession;
@@ -58,6 +60,7 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
   const isDark = colorScheme === "dark";
 
   const [aspectLock, setAspectLock] = useState(true);
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [stageWidth, setStageWidth] = useState(320);
   const stageHeight = splitMode ? STAGE_HEIGHT_SPLIT : STAGE_HEIGHT_NORMAL;
 
@@ -121,6 +124,10 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
   }, [touchState.activePointerId, touchState.pointerDownAtMs, touchState.dwellMs]);
 
   const screen = session.screenCalibration;
+  const baseWidthMm =
+    screen.orientationDeg === 0 ? ISO_ID1_CARD.widthMm : ISO_ID1_CARD.heightMm;
+  const currentCardWidthMm = Math.round(baseWidthMm * screen.cardScale * 10) / 10;
+
   const renderCard = computeCardTemplateRenderSize({
     pxPerMmX: screen.pxPerMmX,
     pxPerMmY: screen.pxPerMmY,
@@ -280,74 +287,14 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
 
   return (
     <View className={splitMode ? "gap-3" : "gap-4"}>
-      {/* Method segmented control */}
-      <View className="flex-row flex-wrap gap-1 rounded-xl bg-neutral-100 p-1 dark:bg-neutral-900">
-        {methodOptions.map((method) => {
-          const active = screen.method === method;
-          return (
-            <Pressable
-              key={method}
-              accessibilityRole="button"
-              onPress={() => onSelectMethod(method)}
-              className={`min-h-[44px] flex-1 items-center justify-center rounded-lg px-2 ${
-                active ? "bg-white dark:bg-neutral-800" : ""
-              }`}
-            >
-              <Text
-                numberOfLines={1}
-                className={`text-xs font-semibold ${
-                  active
-                    ? "text-emerald-700 dark:text-emerald-400"
-                    : "text-neutral-600 dark:text-neutral-400"
-                }`}
-              >
-                {t(`handCalibration.methods.${method}`)}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {/* Unboxed inline status metadata separated cleanly by · */}
-      <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
-        <Text
-          className="text-xs text-neutral-600 dark:text-neutral-400"
-          style={{ fontVariant: ["tabular-nums"] }}
-        >
-          {t("handCalibration.calibration.cardSizeReadout", {
-            w: renderCard.widthMm.toFixed(2),
-            h: renderCard.heightMm.toFixed(2),
-          })}
-        </Text>
-        <Text className="text-xs text-neutral-400">
-          {t("handCalibration.common.separator")}
-        </Text>
-        <Text
-          className="text-xs text-neutral-600 dark:text-neutral-400"
-          style={{ fontVariant: ["tabular-nums"] }}
-        >
-          {t("handCalibration.calibration.toleranceLabel", {
-            mm: screen.cardFitToleranceMm.toFixed(2),
-          })}
-        </Text>
-        <Text className="text-xs text-neutral-400">
-          {t("handCalibration.common.separator")}
-        </Text>
-        <Text
-          className="text-xs text-neutral-600 dark:text-neutral-400"
-          style={{ fontVariant: ["tabular-nums"] }}
-        >
-          {t("handCalibration.calibration.generationLabel", {
-            gen: screen.generationId,
-          })}
-        </Text>
-      </View>
-
-      {splitMode ? (
-        <Text className="text-xs text-neutral-500 dark:text-neutral-400">
-          {t("handCalibration.calibration.splitModeNote")}
-        </Text>
-      ) : null}
+      {/* Concise one-line prompt (reduces cognitive load) */}
+      <Text className="text-xs leading-5 text-neutral-600 dark:text-neutral-400">
+        {screen.method === "card_touch"
+          ? t("handCalibration.calibration.touchHint", {
+              ms: INTERACTION_DEFAULTS.dwellMs,
+            })
+          : t("handCalibration.flow.screenStepHint")}
+      </Text>
 
       {/* Scoped calibration stage surface with Dual cm/mm rulers */}
       <View
@@ -418,27 +365,7 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
           : null}
       </View>
 
-      {/* Isolated browserZoom vs cardScale readout */}
-      <View className="flex-row flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3 dark:border-neutral-800">
-        <Text
-          className="text-xs text-neutral-600 dark:text-neutral-400"
-          style={{ fontVariant: ["tabular-nums"] }}
-        >
-          {t("handCalibration.calibration.browserZoomLabel", {
-            zoom: screen.browserZoom.toFixed(2),
-          })}
-        </Text>
-        <Text
-          className="text-xs font-medium text-neutral-800 dark:text-neutral-200"
-          style={{ fontVariant: ["tabular-nums"] }}
-        >
-          {t("handCalibration.calibration.cardScaleLabel", {
-            scale: screen.cardScale.toFixed(2),
-          })}
-        </Text>
-      </View>
-
-      {/* Contextual notices */}
+      {/* Contextual warnings only when relevant */}
       {screen.method === "device" ? (
         <Text className="text-xs text-amber-700 dark:text-amber-400">
           {t("handCalibration.calibration.deviceFallbackNote")}
@@ -449,20 +376,15 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
           {t("handCalibration.calibration.nonStandardNote")}
         </Text>
       ) : null}
-      <Text className="text-xs text-neutral-500 dark:text-neutral-400">
-        {t("handCalibration.calibration.zoomSeparatedNote")}
-      </Text>
+      {splitMode ? (
+        <Text className="text-xs text-neutral-500 dark:text-neutral-400">
+          {t("handCalibration.calibration.splitModeNote")}
+        </Text>
+      ) : null}
 
-      {/* Mode-specific controls */}
+      {/* Primary control: Touch mode vs calm single Slider */}
       {screen.method === "card_touch" ? (
         <View className="gap-3">
-          <Text className="text-xs text-neutral-600 dark:text-neutral-400">
-            {t("handCalibration.calibration.touchHint", {
-              ms: INTERACTION_DEFAULTS.dwellMs,
-            })}
-          </Text>
-
-          {/* Dwell progress bar */}
           <View className="h-2 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
             <View
               style={{ width: `${Math.round(touchState.dwellProgress * 100)}%` }}
@@ -505,7 +427,7 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
             </View>
           ) : null}
 
-          <View className="flex-row flex-wrap gap-2">
+          <View className="flex-row gap-2">
             <Pressable
               accessibilityRole="button"
               onPress={onSwitchToTemplate}
@@ -551,85 +473,42 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
         </View>
       ) : (
         <View className="gap-3">
-          {/* Fine tuning ±0.5 mm */}
-          <View className="flex-row gap-2">
-            <Pressable
-              accessibilityRole="button"
-              onPress={() =>
-                onTuneCardMm(-INTERACTION_DEFAULTS.cardFineStepMm, aspectLock)
+          {/* Continuous slider replaces multi-button ±0.5 mm rows */}
+          <SmoothRangeSlider
+            value={currentCardWidthMm}
+            min={Math.round(baseWidthMm * 0.55)}
+            max={Math.round(baseWidthMm * 1.65)}
+            step={INTERACTION_DEFAULTS.cardFineStepMm}
+            isRtl={isRtl}
+            label={t("handCalibration.flow.cardSizeSliderLabel")}
+            formatValue={(val) =>
+              t("handCalibration.measurement.mmValue", {
+                val: val.toFixed(1),
+              })
+            }
+            accessibilityLabel={t("handCalibration.flow.cardSizeSliderA11y")}
+            minusAccessibilityLabel={t("handCalibration.calibration.fineMinus")}
+            plusAccessibilityLabel={t("handCalibration.calibration.finePlus")}
+            onChange={(nextWidthMm) => {
+              const deltaMm = nextWidthMm - currentCardWidthMm;
+              if (Math.abs(deltaMm) >= 0.05) {
+                onTuneCardMm(deltaMm, aspectLock);
               }
-              className="min-h-[44px] flex-1 items-center justify-center rounded-xl border border-neutral-300 bg-white dark:border-neutral-700 dark:bg-neutral-900"
-            >
-              <Text
-                className="text-sm font-semibold text-neutral-900 dark:text-neutral-100"
-                style={{ fontVariant: ["tabular-nums"] }}
-              >
-                {t("handCalibration.calibration.fineMinus")}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() =>
-                onTuneCardMm(INTERACTION_DEFAULTS.cardFineStepMm, aspectLock)
-              }
-              className="min-h-[44px] flex-1 items-center justify-center rounded-xl border border-neutral-300 bg-white dark:border-neutral-700 dark:bg-neutral-900"
-            >
-              <Text
-                className="text-sm font-semibold text-neutral-900 dark:text-neutral-100"
-                style={{ fontVariant: ["tabular-nums"] }}
-              >
-                {t("handCalibration.calibration.finePlus")}
-              </Text>
-            </Pressable>
-          </View>
+            }}
+          />
 
-          {/* Aspect Lock, Pivot Lock, Rotate 90°, Undo */}
-          <View className="flex-row flex-wrap gap-2">
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setAspectLock((prev) => !prev)}
-              className={`min-h-[44px] flex-1 items-center justify-center rounded-xl border px-3 ${
-                aspectLock
-                  ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
-                  : "border-neutral-300 dark:border-neutral-700"
-              }`}
-            >
-              <Text
-                className={`text-xs font-semibold ${
-                  aspectLock
-                    ? "text-emerald-700 dark:text-emerald-300"
-                    : "text-neutral-700 dark:text-neutral-300"
-                }`}
-              >
-                {t("handCalibration.calibration.aspectLock")}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              onPress={onTogglePivotLock}
-              className={`min-h-[44px] flex-1 items-center justify-center rounded-xl border px-3 ${
-                screen.pivotLock
-                  ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
-                  : "border-neutral-300 dark:border-neutral-700"
-              }`}
-            >
-              <Text
-                className={`text-xs font-semibold ${
-                  screen.pivotLock
-                    ? "text-emerald-700 dark:text-emerald-300"
-                    : "text-neutral-700 dark:text-neutral-300"
-                }`}
-              >
-                {t("handCalibration.calibration.pivotLock")}
-              </Text>
-            </Pressable>
-
+          {/* Compact 2-action secondary strip: Rotate & Undo */}
+          <View className="flex-row items-center gap-2">
             <Pressable
               accessibilityRole="button"
               onPress={onRotate90}
-              className="min-h-[44px] items-center justify-center rounded-xl border border-neutral-300 px-3 dark:border-neutral-700"
+              className="min-h-[44px] flex-1 flex-row items-center justify-center gap-1.5 rounded-xl border border-neutral-300 bg-white px-3 dark:border-neutral-700 dark:bg-neutral-900"
             >
+              <Ionicons
+                name="refresh-outline"
+                size={16}
+                color={isDark ? "#e5e5e5" : "#262626"}
+              />
               <Text className="text-xs font-semibold text-neutral-800 dark:text-neutral-200">
                 {t("handCalibration.calibration.rotate90")}
               </Text>
@@ -639,12 +518,17 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
               accessibilityRole="button"
               disabled={!canUndo}
               onPress={onUndo}
-              className={`min-h-[44px] items-center justify-center rounded-xl border px-3 ${
+              className={`min-h-[44px] flex-row items-center justify-center gap-1.5 rounded-xl border px-4 ${
                 canUndo
-                  ? "border-neutral-300 dark:border-neutral-700"
+                  ? "border-neutral-300 bg-white dark:border-neutral-700 dark:bg-neutral-900"
                   : "border-neutral-200 opacity-40 dark:border-neutral-800"
               }`}
             >
+              <Ionicons
+                name="arrow-undo-outline"
+                size={16}
+                color={isDark ? "#e5e5e5" : "#262626"}
+              />
               <Text className="text-xs font-semibold text-neutral-800 dark:text-neutral-200">
                 {t("handCalibration.measurement.undo")}
               </Text>
@@ -652,6 +536,151 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
           </View>
         </View>
       )}
+
+      {/* Progressive Disclosure: Advanced Calibration Options */}
+      <View className="border-t border-neutral-200 pt-2 dark:border-neutral-800">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showMoreOptions }}
+          onPress={() => setShowMoreOptions((prev) => !prev)}
+          className="min-h-[44px] flex-row items-center justify-between px-1"
+        >
+          <Text className="text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+            {t("handCalibration.flow.moreCalibrationOptions")}
+          </Text>
+          <Ionicons
+            name={showMoreOptions ? "chevron-up" : "chevron-down"}
+            size={18}
+            color={isDark ? "#a3a3a3" : "#525252"}
+          />
+        </Pressable>
+
+        {showMoreOptions ? (
+          <View className="gap-3 pt-2">
+            {/* Alternative calibration methods */}
+            <View className="flex-row flex-wrap gap-2">
+              {methodOptions.map((method) => {
+                const active = screen.method === method;
+                return (
+                  <Pressable
+                    key={method}
+                    accessibilityRole="button"
+                    onPress={() => onSelectMethod(method)}
+                    className={`min-h-[44px] min-w-[46%] flex-1 items-center justify-center rounded-xl border px-3 ${
+                      active
+                        ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
+                        : "border-neutral-300 dark:border-neutral-700"
+                    }`}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      className={`text-xs font-semibold ${
+                        active
+                          ? "text-emerald-700 dark:text-emerald-300"
+                          : "text-neutral-700 dark:text-neutral-300"
+                      }`}
+                    >
+                      {t(`handCalibration.methods.${method}`)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* Aspect Lock & Pivot Lock */}
+            <View className="flex-row gap-2">
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setAspectLock((prev) => !prev)}
+                className={`min-h-[44px] flex-1 items-center justify-center rounded-xl border px-3 ${
+                  aspectLock
+                    ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
+                    : "border-neutral-300 dark:border-neutral-700"
+                }`}
+              >
+                <Text
+                  className={`text-xs font-semibold ${
+                    aspectLock
+                      ? "text-emerald-700 dark:text-emerald-300"
+                      : "text-neutral-700 dark:text-neutral-300"
+                  }`}
+                >
+                  {t("handCalibration.calibration.aspectLock")}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={onTogglePivotLock}
+                className={`min-h-[44px] flex-1 items-center justify-center rounded-xl border px-3 ${
+                  screen.pivotLock
+                    ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
+                    : "border-neutral-300 dark:border-neutral-700"
+                }`}
+              >
+                <Text
+                  className={`text-xs font-semibold ${
+                    screen.pivotLock
+                      ? "text-emerald-700 dark:text-emerald-300"
+                      : "text-neutral-700 dark:text-neutral-300"
+                  }`}
+                >
+                  {t("handCalibration.calibration.pivotLock")}
+                </Text>
+              </Pressable>
+            </View>
+
+            {/* Isolated zoom & technical specs */}
+            <View className="gap-1 rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/70">
+              <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
+                <Text
+                  className="text-[11px] text-neutral-600 dark:text-neutral-400"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {t("handCalibration.calibration.browserZoomLabel", {
+                    zoom: screen.browserZoom.toFixed(2),
+                  })}
+                </Text>
+                <Text className="text-[11px] text-neutral-400">
+                  {t("handCalibration.common.separator")}
+                </Text>
+                <Text
+                  className="text-[11px] text-neutral-600 dark:text-neutral-400"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {t("handCalibration.calibration.cardScaleLabel", {
+                    scale: screen.cardScale.toFixed(2),
+                  })}
+                </Text>
+              </View>
+              <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
+                <Text
+                  className="text-[11px] text-neutral-500 dark:text-neutral-400"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {t("handCalibration.calibration.toleranceLabel", {
+                    mm: screen.cardFitToleranceMm.toFixed(2),
+                  })}
+                </Text>
+                <Text className="text-[11px] text-neutral-400">
+                  {t("handCalibration.common.separator")}
+                </Text>
+                <Text
+                  className="text-[11px] text-neutral-500 dark:text-neutral-400"
+                  style={{ fontVariant: ["tabular-nums"] }}
+                >
+                  {t("handCalibration.calibration.generationLabel", {
+                    gen: screen.generationId,
+                  })}
+                </Text>
+              </View>
+              <Text className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                {t("handCalibration.calibration.zoomSeparatedNote")}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 };

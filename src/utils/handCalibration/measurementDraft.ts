@@ -196,3 +196,107 @@ export const computeThumbTipNudge = (
 export const canExportAsMultiProfileReference = (
   session: Pick<HandCalibrationSession, "screenCalibration">,
 ): boolean => session.screenCalibration.method !== "non_standard_card";
+
+/**
+ * Resizable hand silhouette calibration bounds and nominal adult hand baseline (mm).
+ * Strictly anthropometric mm dimensions only — no food catalog, densities, or states.
+ */
+export const HAND_SILHOUETTE_DEFAULTS = {
+  basePalmWidthMm: 85,
+  basePalmLengthMm: 105,
+  baseFistWidthRatio: 1.04,
+  baseFistLengthRatio: 0.92,
+  baseThumbWidthRatio: 0.28,
+  baseThumbLengthRatio: 0.57,
+  minScale: 0.7,
+  maxScale: 1.35,
+  stepScale: 0.02,
+} as const;
+
+export interface HandSilhouetteMetrics {
+  scale: number;
+  palm: {
+    widthMm: number;
+    lengthMm: number;
+    areaMm2: number;
+  };
+  fist: {
+    widthMm: number;
+    lengthMm: number;
+    areaMm2: number;
+  };
+  thumb: {
+    widthMm: number;
+    lengthMm: number;
+    areaMm2: number;
+  };
+}
+
+export const clampHandSilhouetteScale = (scale: number): number => {
+  if (!Number.isFinite(scale)) return 1;
+  return round2(
+    clamp(
+      scale,
+      HAND_SILHOUETTE_DEFAULTS.minScale,
+      HAND_SILHOUETTE_DEFAULTS.maxScale,
+    ),
+  );
+};
+
+export const deriveScaleFromPalmWidthMm = (palmWidthMm: number): number => {
+  if (!Number.isFinite(palmWidthMm) || palmWidthMm <= 0) return 1;
+  return clampHandSilhouetteScale(
+    palmWidthMm / HAND_SILHOUETTE_DEFAULTS.basePalmWidthMm,
+  );
+};
+
+/**
+ * Derives proportional physical hand dimensions (mm / mm²) from a silhouette
+ * scale factor (0.70–1.35×). Keeps measurements strictly inside safe bounds.
+ */
+export const computeHandSilhouetteMetrics = (
+  rawScale: number,
+  options?: {
+    basePalmWidthMm?: number;
+    basePalmLengthMm?: number;
+  },
+): HandSilhouetteMetrics => {
+  const scale = clampHandSilhouetteScale(rawScale);
+  const baseW = options?.basePalmWidthMm ?? HAND_SILHOUETTE_DEFAULTS.basePalmWidthMm;
+  const baseL = options?.basePalmLengthMm ?? HAND_SILHOUETTE_DEFAULTS.basePalmLengthMm;
+
+  const palmWidthMm = round2(clamp(baseW * scale, 30, 180));
+  const palmLengthMm = round2(clamp(baseL * scale, 40, 220));
+  const fistWidthMm = round2(
+    clamp(palmWidthMm * HAND_SILHOUETTE_DEFAULTS.baseFistWidthRatio, 40, 180),
+  );
+  const fistLengthMm = round2(
+    clamp(palmLengthMm * HAND_SILHOUETTE_DEFAULTS.baseFistLengthRatio, 40, 180),
+  );
+  const thumbWidthMm = round2(
+    clamp(palmWidthMm * HAND_SILHOUETTE_DEFAULTS.baseThumbWidthRatio, 12, 50),
+  );
+  const thumbLengthMm = round2(
+    clamp(palmLengthMm * HAND_SILHOUETTE_DEFAULTS.baseThumbLengthRatio, 20, 110),
+  );
+
+  return {
+    scale,
+    palm: {
+      widthMm: palmWidthMm,
+      lengthMm: palmLengthMm,
+      areaMm2: Math.round(palmWidthMm * palmLengthMm),
+    },
+    fist: {
+      widthMm: fistWidthMm,
+      lengthMm: fistLengthMm,
+      areaMm2: Math.round(fistWidthMm * fistLengthMm),
+    },
+    thumb: {
+      widthMm: thumbWidthMm,
+      lengthMm: thumbLengthMm,
+      areaMm2: Math.round(thumbWidthMm * thumbLengthMm),
+    },
+  };
+};
+
