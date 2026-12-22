@@ -294,7 +294,7 @@ export const resolveVisibleMealSlots = ({
   takesSupplements,
   doesExercise = false,
   showWorkoutMeals = false,
-  showDrinkShortcut = true,
+  showDrinkShortcut: _deprecatedShowDrinkShortcut,
   loggedMealsByType,
   keepLoggedSupplements = false,
 }: {
@@ -303,6 +303,7 @@ export const resolveVisibleMealSlots = ({
   takesSupplements: boolean | null | undefined;
   doesExercise?: boolean | null;
   showWorkoutMeals?: boolean | null;
+  /** @deprecated Drink shortcut is always shown; retained only for legacy callers/snapshots. */
   showDrinkShortcut?: boolean | null;
   loggedMealsByType?: Partial<Record<string, readonly unknown[]>>;
   keepLoggedSupplements?: boolean;
@@ -324,8 +325,7 @@ export const resolveVisibleMealSlots = ({
   const mainSlots = [...configuredMainSlots, ...overflowLoggedMains];
 
   const showWorkoutButtons = Boolean(doesExercise) && Boolean(showWorkoutMeals);
-  const showDrinkButton =
-    showDrinkShortcut !== false || hasItems(MealTime.Drink);
+  const showDrinkButton = true;
 
   const visibleExtraSlots = LEGACY_LOGGED_EXTRA_SLOTS.filter((slot) =>
     hasItems(slot),

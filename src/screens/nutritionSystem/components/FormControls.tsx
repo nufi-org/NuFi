@@ -379,6 +379,7 @@ export const TextField = memo(function TextField({
   placeholder,
   multiline = false,
   debounceMs = 200,
+  commitOnBlurOrSubmit = false,
 }: {
   label: string;
   value: string;
@@ -386,6 +387,7 @@ export const TextField = memo(function TextField({
   placeholder?: string;
   multiline?: boolean;
   debounceMs?: number;
+  commitOnBlurOrSubmit?: boolean;
 }) {
     const { colorScheme } = useColorScheme();
     const [isFocused, setIsFocused] = useState(false);
@@ -396,27 +398,7 @@ export const TextField = memo(function TextField({
       commit: (next: string) => void;
     } | null>(null);
 
-    useEffect(
-      () => () => {
-        if (timerRef.current) {
-          clearTimeout(timerRef.current);
-          timerRef.current = null;
-        }
-        if (pendingRef.current) {
-          const pending = pendingRef.current;
-          pendingRef.current = null;
-          pending.commit(pending.value);
-        }
-      },
-      [],
-    );
-
-    const handleFocus = () => {
-      setDraftText(value);
-      setIsFocused(true);
-    };
-
-    const handleBlur = () => {
+    const flushPending = () => {
       if (timerRef.current) {
         clearTimeout(timerRef.current);
         timerRef.current = null;
@@ -426,11 +408,30 @@ export const TextField = memo(function TextField({
         pendingRef.current = null;
         pending.commit(pending.value);
       }
+    };
+
+    useEffect(() => () => flushPending(), []);
+
+    const handleFocus = () => {
+      setDraftText(value);
+      setIsFocused(true);
+    };
+
+    const handleBlur = () => {
+      flushPending();
       setIsFocused(false);
+    };
+
+    const handleSubmit = () => {
+      flushPending();
     };
 
     const handleChange = (next: string) => {
       setDraftText(next);
+      if (commitOnBlurOrSubmit) {
+        pendingRef.current = { value: next, commit: onChangeText };
+        return;
+      }
       if (debounceMs <= 0) {
         onChangeText(next);
         return;
@@ -454,10 +455,12 @@ export const TextField = memo(function TextField({
           value={isFocused ? draftText : value}
           onFocus={handleFocus}
           onBlur={handleBlur}
+          onSubmitEditing={handleSubmit}
           onChangeText={handleChange}
           placeholder={placeholder}
           placeholderTextColor={colorScheme === "dark" ? "#71717A" : "#9CA3AF"}
           multiline={multiline}
+          returnKeyType={multiline ? "default" : "done"}
           className="rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white"
         />
       </View>

@@ -14,6 +14,7 @@ import {
   calculatePlannedDayEnergy,
   DAYS_OF_WEEK,
   resolveEffectiveExertionTier,
+  resolveSafeCalorieBounds,
 } from "./energyExpenditure";
 
 const roundTo = (value: number, decimals = 1): number => {
@@ -50,10 +51,14 @@ export const computeProteinReferenceMass = (
     };
   }
 
+  const safeWeightKg =
+    Number.isFinite(profile.weightKg) && profile.weightKg > 0
+      ? profile.weightKg
+      : 70;
   const targetBf = profile.sex === "male" ? 0.18 : 0.25;
   const targetHealthyMass = bodyComp.lbmKg / (1 - targetBf);
   const adjusted =
-    targetHealthyMass + 0.25 * Math.max(0, profile.weightKg - targetHealthyMass);
+    targetHealthyMass + 0.25 * Math.max(0, safeWeightKg - targetHealthyMass);
 
   return {
     massKg: roundTo(Math.max(bodyComp.lbmKg, adjusted), 1),
@@ -207,45 +212,38 @@ export const computeMacrosAndFiber = (
     ? energy.weeklyAverageTdeeKcal
     : plannedWeeklyAvgTdee;
 
-  const minSafeCalories =
-    profile.physiologicalStatus === "pregnant"
-      ? 1600
-      : safeAge < 18
-        ? Math.max(1500, effectiveBaseTdee)
-        : profile.sex === "female"
-          ? 1200
-          : 1500;
   const rawGoalDelta = getGoalCalorieDelta(
     profile.goal,
     profile.goalPace,
     effectiveBaseTdee,
   );
-  const clampedManualAdj = Number.isFinite(calibration.manualCalorieAdjustmentKcal)
-    ? Math.max(-300, Math.min(300, Math.round(calibration.manualCalorieAdjustmentKcal)))
-    : 0;
+  const {
+    protectedDelta,
+    effectiveManualAdj,
+    safetyGuardOverrodeManualAdjustment,
+    minSafeCalories,
+    targetCalories: weeklyAverageTargetKcal,
+    safetyBoundsApplied,
+  } = resolveSafeCalorieBounds({
+    profile,
+    safeAge,
+    tdeeKcal: effectiveBaseTdee,
+    rawDelta: rawGoalDelta,
+    manualCalorieAdjustmentKcal: calibration.manualCalorieAdjustmentKcal,
+  });
 
-  const isNoDeficitStatus =
-    profile.physiologicalStatus === "pregnant" ||
-    profile.physiologicalStatus === "lactating" ||
-    safeAge < 18;
-  const protectedDelta = isNoDeficitStatus
-    ? Math.max(0, rawGoalDelta)
-    : rawGoalDelta;
-  const effectiveManualAdj = isNoDeficitStatus
-    ? Math.max(0, clampedManualAdj)
-    : clampedManualAdj;
-  const safetyGuardOverrodeManualAdjustment =
-    isNoDeficitStatus && clampedManualAdj < 0;
-
-  const rawTarget = effectiveBaseTdee + protectedDelta + effectiveManualAdj;
-  const maxSafeCalories = effectiveBaseTdee + 700;
-  const weeklyAverageTargetKcal = Math.round(
-    Math.min(maxSafeCalories, Math.max(minSafeCalories, rawTarget)),
-  );
-  const safetyBoundsApplied =
-    rawTarget < minSafeCalories ||
-    rawTarget > maxSafeCalories ||
-    safetyGuardOverrodeManualAdjustment;
+  const plannedBounds = resolveSafeCalorieBounds({
+    profile,
+    safeAge,
+    tdeeKcal: plannedWeeklyAvgTdee,
+    rawDelta: getGoalCalorieDelta(
+      profile.goal,
+      profile.goalPace,
+      plannedWeeklyAvgTdee,
+    ),
+    manualCalorieAdjustmentKcal: calibration.manualCalorieAdjustmentKcal,
+  });
+  const weeklyPlannedBaselineKcal = plannedBounds.targetCalories;
 
   const { massKg: proteinReferenceMassKg, basis: proteinBasis } =
     computeProteinReferenceMass(profile, bodyComp);
@@ -343,7 +341,8 @@ export const computeMacrosAndFiber = (
     let remainder =
       totalWeeklyCarbs - rebalancedDayCarbs.reduce((acc, v) => acc + v, 0);
     let cursor = 0;
-    while (remainder !== 0 && cursor < 28) {
+    const maxIterations = Math.max(28, Math.abs(remainder) * 7);
+    while (remainder !== 0 && cursor < maxIterations) {
       const idx = cursor % 7;
       if (remainder > 0) {
         rebalancedDayCarbs[idx] += 1;
@@ -467,9 +466,7 @@ export const computeMacrosAndFiber = (
     safetyBoundsApplied,
     safetyGuardOverrodeManualAdjustment,
     rebalanceMode,
-    weeklyPlannedBaselineKcal: Math.round(
-      plannedWeeklyAvgTdee + protectedDelta + effectiveManualAdj,
-    ),
+    weeklyPlannedBaselineKcal,
     minSafeCalories,
     proteinGramsPerDay,
     proteinReferenceMassKg,

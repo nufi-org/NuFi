@@ -108,7 +108,6 @@ const MealPreferencesSection = ({
       takesSupplements: s.state.profile.takesSupplements,
       doesExercise: s.state.profile.doesExercise,
       showWorkoutMeals: s.state.profile.showWorkoutMeals,
-      showDrinkShortcut: s.state.profile.showDrinkShortcut,
     })),
   );
   const updateProfile = useNutritionSystemStore((s) => s.updateProfile);
@@ -117,7 +116,6 @@ const MealPreferencesSection = ({
   const takesSupplements = Boolean(prefs.takesSupplements);
   const doesExercise = Boolean(prefs.doesExercise);
   const showWorkoutMeals = Boolean(prefs.showWorkoutMeals);
-  const showDrinkShortcut = prefs.showDrinkShortcut !== false;
 
   const stepperSize = responsiveSize(38, { min: 34, max: 44 });
   const orderBtnSize = responsiveSize(34, { min: 32, max: 40 });
@@ -155,10 +153,6 @@ const MealPreferencesSection = ({
 
   const handleToggleWorkoutMeals = () => {
     updateProfile({ showWorkoutMeals: !showWorkoutMeals });
-  };
-
-  const handleToggleDrinkShortcut = () => {
-    updateProfile({ showDrinkShortcut: !showDrinkShortcut });
   };
 
   const slotsSummaryText = useMemo(() => {
@@ -466,22 +460,6 @@ const MealPreferencesSection = ({
           onPress={handleToggleWorkoutMeals}
         />
       ) : null}
-
-      {/* Checkable question: Show quick Drinks shortcut */}
-      <PreferenceCheckboxRow
-        testID="meal-prefs-drinks-checkbox"
-        checked={showDrinkShortcut}
-        question={t("nutritionSystem.mealPrefs.drinksQuestion")}
-        hint={t("nutritionSystem.mealPrefs.drinksHint")}
-        statusText={
-          showDrinkShortcut
-            ? t("nutritionSystem.mealPrefs.drinksShownStatus")
-            : t("nutritionSystem.mealPrefs.drinksHiddenStatus")
-        }
-        checkboxSize={checkboxSize}
-        isDark={isDark}
-        onPress={handleToggleDrinkShortcut}
-      />
 
       <Text className="text-[11px] leading-4 text-gray-500 dark:text-gray-400">
         {t("nutritionSystem.mealPrefs.quickExtrasNote")}

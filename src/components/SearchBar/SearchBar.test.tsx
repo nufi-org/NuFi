@@ -3,6 +3,7 @@ import { Alert } from "react-native";
 import TestRenderer, { act } from "react-test-renderer";
 import SearchBar from "./index";
 import { VoiceMicButton } from "@/src/components/VoiceMicButton";
+import { EntryTimestampProvider } from "@/src/context/EntryTimestampContext";
 
 const speechListeners: Record<string, ((event?: unknown) => void)[]> = {};
 
@@ -154,7 +155,11 @@ describe("SearchBar voice input button", () => {
   it("hides the voice button when showVoiceButton is omitted", () => {
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => {
-      renderer = TestRenderer.create(<SearchBar onChangeText={jest.fn()} />);
+      renderer = TestRenderer.create(
+        <EntryTimestampProvider>
+          <SearchBar onChangeText={jest.fn()} />
+        </EntryTimestampProvider>,
+      );
     });
 
     const matches = renderer.root.findAllByProps({
@@ -169,10 +174,10 @@ describe("SearchBar voice input button", () => {
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => {
       renderer = TestRenderer.create(
-        <>
+        <EntryTimestampProvider>
           <VoiceMicButton inline />
           <SearchBar onChangeText={jest.fn()} showVoiceButton />
-        </>,
+        </EntryTimestampProvider>,
       );
     });
 

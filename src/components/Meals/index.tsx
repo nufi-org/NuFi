@@ -310,7 +310,6 @@ const Meals = ({
     takesSupplements: nutritionState.profile.takesSupplements,
     doesExercise: nutritionState.profile.doesExercise,
     showWorkoutMeals: nutritionState.profile.showWorkoutMeals,
-    showDrinkShortcut: nutritionState.profile.showDrinkShortcut,
     loggedMealsByType: meals,
   });
 

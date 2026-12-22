@@ -5,6 +5,7 @@ import type {
 } from "@/src/types/nutritionSystem";
 import type { FoodLogHistoryEntry } from "@/src/utils/foodSearchHistory";
 import { isSupplementFoodEntry } from "@/src/utils/nutritionSystem/supplementUtils";
+import { formatLocalIsoDate } from "@/src/utils/nutritionSystem/semanticParser";
 import {
   FRIED_OR_HEAVY_NAME_REGEX,
   getFoodIngredientsText,
@@ -1010,7 +1011,7 @@ export const analyzeFoodLogHistory = (
   const cleanTarget = targetDateIso.slice(0, 10);
   const cutoffDate = new Date(`${cleanTarget}T12:00:00`);
   cutoffDate.setDate(cutoffDate.getDate() - 14);
-  const minIso = cutoffDate.toISOString().slice(0, 10);
+  const minIso = formatLocalIsoDate(cutoffDate);
 
   const recent = history.filter((entry) => {
     const day = entry.day?.slice(0, 10) || entry.timestamp?.slice(0, 10) || "";

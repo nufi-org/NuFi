@@ -13,6 +13,7 @@ import {
 } from "@/src/utils/nutritionSystem/activeTargets";
 import { evaluateNutritionCapabilities } from "@/src/utils/nutritionSystem/capabilities";
 import { resolveConfiguredMainMealSlots } from "@/src/utils/nutritionSystem/mealSlots";
+import { parseNutritionText } from "@/src/utils/nutritionSystem/semanticParser";
 import {
   buildMealTimeline,
   deriveBudgetState,
@@ -491,7 +492,8 @@ const getRecommendationUrgencyTier = (
     isHeartFailure: boolean;
   },
 ): number => {
-  // Tier 0: Immediate medical / safety guardrails
+  // Tier 0: Immediate medical / safety guardrails & unresolved P1/P2 conflicts
+  if (rec.id === "conflict_needs_confirmation") return 0;
   if (rec.id === "grapefruit_drug_alert") return 0;
   if (rec.id === "alcohol_pregnant_alert") return 0;
   if (rec.id === "teen_growth_safety" && context.isTeenCut) return 0;
@@ -622,20 +624,82 @@ export const generateStructuredAIRecommendation = (
   const dayEntry = nutritionState.weeklySchedule?.[dayOfWeek];
   const executionLog = dayEntry?.executionLog;
 
-  const symptomText = (executionLog?.headachesOrSymptoms ?? "").toLowerCase();
-  const mealTimingText = (executionLog?.mealTimingNotes ?? "").toLowerCase();
-  const profileNotesText = (
-    nutritionState.profile.foodSources?.notes ?? ""
-  ).toLowerCase();
-  const lifestyleText = `${mealTimingText} ${profileNotesText} ${symptomText}`;
-  const ramadanFasting =
-    /(ramadan|suhoor|suhur|iftar|sahoor|رمضان|سحور|إفطار.?صائم|صيام.?رمضان|صائم|صيام.?إسلامي)/.test(
-      lifestyleText,
-    );
-  const nightShift =
-    /(night shift|shift work|graveyard shift|overnight shift|مناوبة.?ليلية|شفت.?ليلي|عمل.?ليلي|دوام.?ليلي|وردية.?ليلية)/.test(
-      lifestyleText,
-    );
+  const semanticEnabled = nutritionState.semanticParsingEnabled !== false;
+  const semanticGuardCtx = {
+    enabled: semanticEnabled,
+    activeAllergies: nutritionState.profile.allergies,
+    activeReligiousRules: nutritionState.profile.religiousDietaryRules,
+    dietaryPattern: nutritionState.profile.foodSources?.dietaryPattern,
+  };
+
+  const symptomRaw = executionLog?.headachesOrSymptoms ?? "";
+  const mealTimingRaw = executionLog?.mealTimingNotes ?? "";
+  const adjustmentNotesRaw = executionLog?.adjustmentNotes ?? "";
+  const profileNotesRaw = nutritionState.profile.foodSources?.notes ?? "";
+
+  const parsedSymptoms = parseNutritionText(symptomRaw, {
+    ...semanticGuardCtx,
+    field: "headachesOrSymptoms",
+  });
+  const parsedMealTiming = parseNutritionText(mealTimingRaw, {
+    ...semanticGuardCtx,
+    field: "mealTimingNotes",
+  });
+  const parsedAdjustmentNotes = parseNutritionText(adjustmentNotesRaw, {
+    ...semanticGuardCtx,
+    field: "adjustmentNotes",
+  });
+  const parsedProfileNotes = parseNutritionText(profileNotesRaw, {
+    ...semanticGuardCtx,
+    field: "foodSourcesNotes",
+  });
+
+  const combinedActiveCodes: Record<string, boolean> = {
+    ...parsedSymptoms.activeCodes,
+    ...parsedMealTiming.activeCodes,
+    ...parsedAdjustmentNotes.activeCodes,
+    ...parsedProfileNotes.activeCodes,
+  };
+  const combinedConflictsMap = new Map<
+    string,
+    { code: string; precedence: "P1" | "P2" | "P3" | "P4"; status: string; messageKey: string }
+  >();
+  for (const c of [
+    ...(nutritionState.auditLog ?? []),
+    ...parsedAdjustmentNotes.conflicts,
+    ...parsedMealTiming.conflicts,
+    ...parsedSymptoms.conflicts,
+    ...parsedProfileNotes.conflicts,
+  ]) {
+    if (c.status === "needs_confirmation" && !combinedConflictsMap.has(c.code)) {
+      combinedConflictsMap.set(c.code, c);
+    }
+  }
+  const unresolvedConflicts = [...combinedConflictsMap.values()];
+
+  const symptomText = symptomRaw.toLowerCase();
+  const mealTimingText = mealTimingRaw.toLowerCase();
+  const adjustmentNotesText = adjustmentNotesRaw.toLowerCase();
+  const profileNotesText = profileNotesRaw.toLowerCase();
+  const combinedScheduleNotesText = [
+    mealTimingRaw,
+    adjustmentNotesRaw,
+    profileNotesRaw,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const lifestyleText = `${mealTimingText} ${adjustmentNotesText} ${profileNotesText} ${symptomText}`;
+
+  const ramadanFasting = semanticEnabled
+    ? Boolean(combinedActiveCodes.ramadanFasting)
+    : /(ramadan|suhoor|suhur|iftar|sahoor|رمضان|سحور|إفطار.?صائم|صيام.?رمضان|صائم|صيام.?إسلامي)/.test(
+        lifestyleText,
+      ) && !/\b(no|not|never|without)\b|لا|ما|مش|مو/.test(lifestyleText);
+  const nightShift = semanticEnabled
+    ? Boolean(combinedActiveCodes.nightShift)
+    : /(night shift|shift work|graveyard shift|overnight shift|مناوبة.?ليلية|شفت.?ليلي|عمل.?ليلي|دوام.?ليلي|وردية.?ليلية)/.test(
+        lifestyleText,
+      ) && !/\b(no|not|never|without)\b|لا|ما|مش|مو/.test(lifestyleText);
 
   const effectiveBedtime =
     dayEntry?.executionLog?.usualBedtime ?? nutritionState.profile.usualBedtime;
@@ -647,7 +711,7 @@ export const generateStructuredAIRecommendation = (
     timeVerified,
     usualWakeTime: nutritionState.profile.usualWakeTime,
     usualBedtime: effectiveBedtime,
-    scheduleNotesText: `${mealTimingText} ${profileNotesText}`,
+    scheduleNotesText: combinedScheduleNotesText,
     nightShift,
   });
   const {
@@ -665,7 +729,7 @@ export const generateStructuredAIRecommendation = (
       timezone: resolvedTimezone,
       usualWakeTime: nutritionState.profile.usualWakeTime,
       usualBedtime: effectiveBedtime,
-      scheduleNotesText: `${mealTimingText} ${profileNotesText}`,
+      scheduleNotesText: combinedScheduleNotesText,
       nightShift,
     });
 
@@ -699,6 +763,7 @@ export const generateStructuredAIRecommendation = (
     timeBindingApplied,
     resolvedTimezone,
     circadianSchedule,
+    semanticEnabled,
   );
 
   const stateTags = executionLog?.stateTags ?? [];
@@ -723,16 +788,21 @@ export const generateStructuredAIRecommendation = (
     wakeFeeling === "fatigued";
 
   const highStress = stateTags.includes("high_stress");
-  const heavyLateDinnerNote =
-    /(late|heavy|midnight|night dinner|عشاء.?ثقيل|عشاء.?متأخر|أكل.?متأخر)/i.test(
-      mealTimingText,
-    );
-  const dehydrationSymptom = /(dehydrat|thirst|dry mouth|جفاف|عطش)/i.test(
-    symptomText,
-  );
-  const dizzinessSymptom = /(dizz|vertigo|lighthead|دوار|دوخة)/i.test(
-    symptomText,
-  );
+  const heavyLateDinnerNote = semanticEnabled
+    ? Boolean(combinedActiveCodes.heavyLateDinnerNote)
+    : /(late|heavy|midnight|night dinner|عشاء.?ثقيل|عشاء.?متأخر|أكل.?متأخر)/i.test(
+        `${mealTimingText} ${adjustmentNotesText}`,
+      );
+  const dehydrationSymptom = semanticEnabled
+    ? Boolean(combinedActiveCodes.dehydrationSymptom)
+    : /(dehydrat|thirst|dry mouth|جفاف|عطش)/i.test(
+        `${symptomText} ${adjustmentNotesText}`,
+      );
+  const dizzinessSymptom = semanticEnabled
+    ? Boolean(combinedActiveCodes.dizzinessSymptom)
+    : /(dizz|vertigo|lighthead|دوار|دوخة)/i.test(
+        `${symptomText} ${adjustmentNotesText}`,
+      );
 
   const lowEnergy =
     stateTags.includes("low_energy") ||
@@ -740,7 +810,14 @@ export const generateStructuredAIRecommendation = (
     (typeof energyLevel === "number" && energyLevel <= 2);
 
   const giDistress =
-    stateTags.includes("headache_gi") || Boolean(symptomText.trim());
+    stateTags.includes("headache_gi") ||
+    (semanticEnabled
+      ? Boolean(
+          combinedActiveCodes.giSymptomsCue ||
+            combinedActiveCodes.giRefluxOrIbs ||
+            combinedActiveCodes.headacheCue,
+        )
+      : Boolean(symptomText.trim()));
 
   const rawMenstrualPhase: MenstrualCyclePhase =
     nutritionState.profile.sex === "female"
@@ -1090,10 +1167,14 @@ export const generateStructuredAIRecommendation = (
       poorSleep);
 
   // Explicit conflict precedence:
-  // Clinical safety > Over-budget / Goal guardrails > Late-night caveat > First-meal / partial-day framing
+  // P1/P2 unresolved conflicts > Clinical safety > Over-budget / Goal guardrails > Late-night caveat > First-meal / partial-day framing
   const appliedConflictPrecedence: string[] = [];
   const appliedPrecedenceOrder: string[] = [];
   const suppressedCaveats: SuppressedCaveat[] = [];
+  if (unresolvedConflicts.length > 0) {
+    appliedPrecedenceOrder.push("p1_p2_needs_confirmation");
+    appliedConflictPrecedence.push("p1_p2_needs_confirmation > lower_tiers");
+  }
   if (hasClinicalAlert) appliedPrecedenceOrder.push("clinical_guardrails");
   if (isOverCalories) appliedPrecedenceOrder.push("over_budget_goal_guardrails");
   if (lateNightCaveatActive) appliedPrecedenceOrder.push("late_night_caveat");
@@ -2591,6 +2672,36 @@ export const generateStructuredAIRecommendation = (
         nutritionState.profile.physiologicalStatus === "pregnant"
           ? "ACOG / AASM"
           : "FDA / AASM",
+    });
+  }
+
+  if (unresolvedConflicts.length > 0) {
+    const highestPrecedence = unresolvedConflicts.some(
+      (c) => c.precedence === "P1",
+    )
+      ? "P1"
+      : unresolvedConflicts[0].precedence;
+    activeScenarios.push({
+      id: "conflict_needs_confirmation",
+      tone: "critical",
+      title: {
+        key: "aiRecommendation.scenarios.conflictNeedsConfirmation",
+        params: { count: unresolvedConflicts.length, tier: highestPrecedence },
+      },
+    });
+    recommendations.push({
+      id: "conflict_needs_confirmation",
+      priority: "high",
+      category: "clinical",
+      title: { key: "aiRecommendation.recs.conflictNeedsConfirmationTitle" },
+      body: {
+        key: "aiRecommendation.recs.conflictNeedsConfirmationBody",
+        params: { count: unresolvedConflicts.length, tier: highestPrecedence },
+      },
+      actionTip: {
+        key: "aiRecommendation.recs.conflictNeedsConfirmationAction",
+      },
+      evidenceSource: "P1 > P2 > P3 > P4",
     });
   }
 

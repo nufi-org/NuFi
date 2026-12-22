@@ -152,12 +152,27 @@ const ScheduleSection = memo(function ScheduleSection({
     ),
   );
 
+  const scheduleBaselineMode = useNutritionSystemStore(
+    (s) => s.state.scheduleBaselineMode ?? "isolated",
+  );
+  const auditLog = useNutritionSystemStore((s) => s.state.auditLog);
+  const pendingConflicts = useMemo(
+    () => (auditLog ?? []).filter((e) => e.status === "needs_confirmation"),
+    [auditLog],
+  );
+
   const updateDaySchedule = useNutritionSystemStore((s) => s.updateDaySchedule);
   const updateDayExecutionLog = useNutritionSystemStore(
     (s) => s.updateDayExecutionLog,
   );
   const toggleDayStateTag = useNutritionSystemStore((s) => s.toggleDayStateTag);
   const copyDaySchedule = useNutritionSystemStore((s) => s.copyDaySchedule);
+  const rebalanceWeekSchedule = useNutritionSystemStore(
+    (s) => s.rebalanceWeekSchedule,
+  );
+  const setScheduleBaselineMode = useNutritionSystemStore(
+    (s) => s.setScheduleBaselineMode,
+  );
 
   const exec = dayEntry.executionLog;
   const selectedIdx = DAYS_OF_WEEK.indexOf(selectedDay);
@@ -396,6 +411,49 @@ const ScheduleSection = memo(function ScheduleSection({
           })}
         />
 
+        <View className="flex-row items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950">
+          <View className="flex-1 gap-0.5">
+            <Text className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+              {scheduleBaselineMode === "rebalanced"
+                ? t("nutritionSystem.schedule.baselineRebalancedLabel")
+                : t("nutritionSystem.schedule.baselineIsolatedLabel")}
+            </Text>
+            <Text className="text-[11px] leading-4 text-gray-500 dark:text-gray-400">
+              {t("nutritionSystem.schedule.rebalanceHint")}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() =>
+              scheduleBaselineMode === "rebalanced"
+                ? setScheduleBaselineMode("isolated")
+                : rebalanceWeekSchedule()
+            }
+            className="rounded-lg border border-emerald-600 px-2.5 py-1.5 dark:border-lime-500"
+          >
+            <Text className="text-xs font-bold text-emerald-700 dark:text-lime-400">
+              {scheduleBaselineMode === "rebalanced"
+                ? t("nutritionSystem.schedule.resetIsolatedBtn")
+                : t("nutritionSystem.schedule.rebalanceWeekBtn")}
+            </Text>
+          </Pressable>
+        </View>
+
+        {pendingConflicts.length > 0 ? (
+          <NoticeBanner
+            tone="warning"
+            title={t("nutritionSystem.conflicts.needsConfirmationTitle")}
+            body={pendingConflicts
+              .slice(-3)
+              .map(
+                (c) =>
+                  `${t("nutritionSystem.conflicts.precedencePrefix", {
+                    tier: c.precedence,
+                  })} ${t(c.messageKey)}`,
+              )
+              .join("\n")}
+          />
+        ) : null}
+
         {/* Quick-copy controls */}
         <View className="gap-1.5">
           <Text className="text-xs font-semibold text-gray-600 dark:text-gray-400">
@@ -565,7 +623,8 @@ const ScheduleSection = memo(function ScheduleSection({
                   onChangeText={(sportType) =>
                     updateDaySchedule(selectedDay, { sportType })
                   }
-                  placeholder="Resistance, Football, Running..."
+                  placeholder={t("nutritionSystem.schedule.sportTypePlaceholder")}
+                  commitOnBlurOrSubmit
                 />
                 <TextField
                   label={t("nutritionSystem.schedule.targetMuscles")}
@@ -573,7 +632,10 @@ const ScheduleSection = memo(function ScheduleSection({
                   onChangeText={(targetMuscles) =>
                     updateDaySchedule(selectedDay, { targetMuscles })
                   }
-                  placeholder="Upper Push, Legs, Full Body..."
+                  placeholder={t(
+                    "nutritionSystem.schedule.targetMusclesPlaceholder",
+                  )}
+                  commitOnBlurOrSubmit
                 />
 
                 <OptionChips<EffortMethod>
@@ -686,6 +748,7 @@ const ScheduleSection = memo(function ScheduleSection({
                   onChangeText={(adjustmentNotes) =>
                     updateDayExecutionLog(selectedDay, { adjustmentNotes })
                   }
+                  commitOnBlurOrSubmit
                 />
 
                 <View className="flex-row gap-2.5">
@@ -769,6 +832,7 @@ const ScheduleSection = memo(function ScheduleSection({
                   onChangeText={(headachesOrSymptoms) =>
                     updateDayExecutionLog(selectedDay, { headachesOrSymptoms })
                   }
+                  commitOnBlurOrSubmit
                 />
                 <TextField
                   label={t("nutritionSystem.schedule.caffeineTiming")}
@@ -776,6 +840,7 @@ const ScheduleSection = memo(function ScheduleSection({
                   onChangeText={(caffeineTiming) =>
                     updateDayExecutionLog(selectedDay, { caffeineTiming })
                   }
+                  commitOnBlurOrSubmit
                 />
                 <TextField
                   label={t("nutritionSystem.schedule.mealTimingNotes")}
@@ -783,6 +848,7 @@ const ScheduleSection = memo(function ScheduleSection({
                   onChangeText={(mealTimingNotes) =>
                     updateDayExecutionLog(selectedDay, { mealTimingNotes })
                   }
+                  commitOnBlurOrSubmit
                 />
 
                 {sex === "female" ? (

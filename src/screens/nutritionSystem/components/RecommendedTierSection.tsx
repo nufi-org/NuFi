@@ -98,6 +98,11 @@ const RecommendedTierSection = memo(function RecommendedTierSection({
   );
   const summary = useNutritionSystemStore((s) => s.plan.recommended);
   const bodyComp = useNutritionSystemStore((s) => s.plan.bodyComposition);
+  const auditLog = useNutritionSystemStore((s) => s.state.auditLog);
+  const pendingConflicts = useMemo(
+    () => (auditLog ?? []).filter((e) => e.status === "needs_confirmation"),
+    [auditLog],
+  );
   const updateProfile = useNutritionSystemStore((s) => s.updateProfile);
 
   const sexOptions = useMemo<{ value: BiologicalSex; label: string }[]>(
@@ -356,8 +361,25 @@ const RecommendedTierSection = memo(function RecommendedTierSection({
             onChangeText={(healthConditions) =>
               updateProfile({ healthConditions })
             }
-            placeholder="PCOS, Thyroid, Diabetes..."
+            placeholder={t("nutritionSystem.body.healthConditionsPlaceholder")}
+            commitOnBlurOrSubmit
           />
+
+          {pendingConflicts.length > 0 ? (
+            <NoticeBanner
+              tone="warning"
+              title={t("nutritionSystem.conflicts.needsConfirmationTitle")}
+              body={pendingConflicts
+                .slice(-3)
+                .map(
+                  (c) =>
+                    `${t("nutritionSystem.conflicts.precedencePrefix", {
+                      tier: c.precedence,
+                    })} ${t(c.messageKey)}`,
+                )
+                .join("\n")}
+            />
+          ) : null}
 
           <View className="rounded-xl border border-gray-200 bg-white px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950">
             <SwitchRow

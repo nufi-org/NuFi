@@ -84,6 +84,7 @@ const TIER3_WORK_SWEAT_MINUTES: Record<WorkMovementLevel, number> = {
  */
 export const classifySportType = (
   rawSport: string | undefined,
+  semanticParsingEnabled = true,
 ): SportMicronutrientProfile | null => {
   const normalized = (rawSport ?? "").trim().toLowerCase();
   if (!normalized) return null;
@@ -98,7 +99,10 @@ export const classifySportType = (
     return normalized as SportMicronutrientProfile;
   }
 
-  const semanticHit = classifySportTypeSemantic(rawSport, true);
+  const semanticHit = classifySportTypeSemantic(
+    rawSport,
+    semanticParsingEnabled,
+  );
   if (semanticHit) {
     return semanticHit;
   }
@@ -369,7 +373,10 @@ const resolveMicronutrientDayContext = (
     driverKeys.push("walking_load");
   }
 
-  const sportFromText = classifySportType(entry.sportType);
+  const sportFromText = classifySportType(
+    entry.sportType,
+    state.semanticParsingEnabled !== false,
+  );
   const missingSport = Boolean(tierHasTraining && (!entry.sportType || !entry.sportType.trim()));
   const resolvedSportCategory: SportMicronutrientProfile =
     !tierHasTraining || adherenceStatus === "missed"
@@ -637,7 +644,10 @@ const resolveDailyTargetCalories = (
       return Math.round(active.targetCalories);
     }
   }
-  const std = computeStandardTierSummary(state.profile);
+  const std = computeStandardTierSummary(
+    state.profile,
+    state.calibration?.manualCalorieAdjustmentKcal ?? 0,
+  );
   return Number.isFinite(std.targetCalories) && std.targetCalories > 0
     ? Math.round(std.targetCalories)
     : 0;
@@ -820,7 +830,7 @@ export const analyzeMicronutrients = ({
   const todayHasMicroData = todayHasFoodMicroData || todayHasSupplementData;
   const todayWaterMl = Math.round(
     safeNonNegative(todayLog?.waterMl) ||
-      (selectedDate === formatLocalDateKey(new Date())
+      (selectedDate === effectiveTodayIso
         ? safeNonNegative(
             appSignals.todayWaterMl ?? state.profile.dailyWaterLoggedMl,
           )
@@ -1060,8 +1070,12 @@ export const analyzeMicronutrients = ({
   const hasCoLoggedPair = (idA: string, idB: string): boolean =>
     allActiveWindowLogs.some(
       (dayLog) =>
-        safeNonNegative(dayLog.micronutrientTotals?.[idA]) > 0 &&
-        safeNonNegative(dayLog.micronutrientTotals?.[idB]) > 0,
+        Boolean(
+          dayLog.coLoggedNutrientPairs?.[`${idA}_${idB}`] ||
+            dayLog.coLoggedNutrientPairs?.[`${idB}_${idA}`],
+        ) ||
+        (safeNonNegative(dayLog.micronutrientTotals?.[idA]) > 0 &&
+          safeNonNegative(dayLog.micronutrientTotals?.[idB]) > 0),
     );
   const hasIronWithCaffeine = allActiveWindowLogs.some(
     (dayLog) =>

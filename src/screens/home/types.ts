@@ -74,6 +74,7 @@ export interface Food {
   water: number;
   wweia_category_number: number;
   zinc: number;
+  folate?: number;
 }
 
 export enum MealTime {

@@ -422,13 +422,13 @@ const CANONICAL_SLOT_ORDER: Record<string, number> = {
   breakfast: 0,
   lunch: 1,
   dinner: 2,
-  meal4: 3,
-  meal5: 4,
-  meal6: 5,
+  meal_4: 3,
+  meal_5: 4,
+  meal_6: 5,
   snack: 6,
-  quickMeal: 7,
-  preWorkout: 8,
-  postWorkout: 9,
+  quick_meal: 7,
+  pre_workout: 8,
+  post_workout: 9,
   drink: 10,
   supplements: 11,
 };
@@ -1048,7 +1048,10 @@ export const resolveSportContext = (
     plannedTier === "high";
   const hasTrainingToday = tierHasTraining && adherenceStatus !== "missed";
 
-  const classified = classifySportType(dayEntry.sportType);
+  const classified = classifySportType(
+    dayEntry.sportType,
+    state.semanticParsingEnabled !== false,
+  );
   const discipline = !hasTrainingToday
     ? "none"
     : classified ?? (profile.doesExercise ? profile.exerciseType : "mixed");
@@ -1103,6 +1106,7 @@ export const detectLateCaffeineFromInputs = (
   timeBindingApplied = true,
   timezone?: string | null,
   circadianSchedule?: CircadianSchedule | null,
+  semanticParsingEnabled = true,
 ): boolean => {
   const tags = dayEntry?.executionLog?.stateTags ?? [];
   if (tags.includes("late_caffeine")) return true;
@@ -1116,8 +1120,18 @@ export const detectLateCaffeineFromInputs = (
   if (rawTiming) {
     const parsedCaff = parseNutritionText(rawTiming, {
       field: "caffeineTiming",
+      enabled: semanticParsingEnabled,
     });
     if (parsedCaff.activeCodes.lateCaffeineText) {
+      return true;
+    }
+    if (
+      parsedCaff.fallbackUsed &&
+      /\b(evening|night|late|after dinner)\b|مساء|ليل|متاخر|بليل|بالليل/.test(
+        rawTiming,
+      ) &&
+      !/\b(no|not|never|without)\b|لا|ما|مش|مو/.test(rawTiming)
+    ) {
       return true;
     }
     const negatedLate = Boolean(parsedCaff.negatedCodes.lateCaffeineText);

@@ -647,10 +647,8 @@ const loadInitialState = (): NutritionSystemState => {
         : undefined,
       takesSupplements: Boolean(parsed.profile.takesSupplements),
       showWorkoutMeals: Boolean(parsed.profile.showWorkoutMeals),
-      showDrinkShortcut:
-        typeof parsed.profile.showDrinkShortcut === "boolean"
-          ? parsed.profile.showDrinkShortcut
-          : fallback.profile.showDrinkShortcut,
+      // Deprecated toggle: drink shortcut is always enabled regardless of legacy stored value
+      showDrinkShortcut: true,
       allergies: Array.isArray(parsed.profile.allergies)
         ? parsed.profile.allergies.filter((v): v is string => typeof v === "string")
         : [],
@@ -752,7 +750,8 @@ const loadInitialState = (): NutritionSystemState => {
         ? parsed.progressionMeta.earlySwitchTier
         : null;
 
-    const isLegacySnapshot = !parsed.schemaVersion || !parsed.parserVersion;
+    const isLegacySnapshot =
+      !parsed.schemaVersion || !parsed.parserVersion || !parsed.rulesVersion;
 
     return {
       systemTier: resolvedTier,
@@ -947,7 +946,6 @@ const NON_CALC_PROFILE_KEYS = new Set<keyof CorePhysiologyProfile>([
   "takesSupplements",
   "mainMealOrder",
   "showWorkoutMeals",
-  "showDrinkShortcut",
   "usualWakeTime",
   "usualBedtime",
 ]);
@@ -1026,7 +1024,8 @@ const schedulePatchAffectsEnergy = (patch: Partial<DayScheduleEntry>): boolean =
   patch.effortMethod !== undefined ||
   patch.setsCount !== undefined ||
   patch.trainingDurationMinutes !== undefined ||
-  patch.workoutTiming !== undefined;
+  patch.workoutTiming !== undefined ||
+  patch.dayContextFlags !== undefined;
 
 interface NutritionSystemStore {
   state: NutritionSystemState;
@@ -1226,6 +1225,20 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
           });
           nextAuditConflicts.push(...parsedCond.conflicts);
         }
+        if (changedPatch.medications) {
+          const parsedMeds = parseNutritionText(changedPatch.medications, {
+            ...guardCtx,
+            field: "medications",
+          });
+          nextAuditConflicts.push(...parsedMeds.conflicts);
+        }
+        if (changedPatch.labResults) {
+          const parsedLabs = parseNutritionText(changedPatch.labResults, {
+            ...guardCtx,
+            field: "labResults",
+          });
+          nextAuditConflicts.push(...parsedLabs.conflicts);
+        }
       }
       const nextStateWithAudit: NutritionSystemState =
         nextAuditConflicts.length > 0
@@ -1332,8 +1345,26 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
         nextPlan = computeIntegratedNutritionPlan(nextStateWithAudit);
       }
 
+      const shouldBumpUsageSignals =
+        nextAuditConflicts.length > 0 ||
+        changedPatch.healthConditions !== undefined ||
+        changedPatch.medications !== undefined ||
+        changedPatch.labResults !== undefined ||
+        changedPatch.allergies !== undefined ||
+        changedPatch.religiousDietaryRules !== undefined ||
+        changedPatch.foodSources !== undefined ||
+        changedPatch.physiologicalStatus !== undefined ||
+        changedPatch.usualWakeTime !== undefined ||
+        changedPatch.usualBedtime !== undefined;
+
       schedulePersistAndSync(nextStateWithAudit, nextPlan);
-      set({ state: nextStateWithAudit, plan: nextPlan });
+      set((prev) => ({
+        state: nextStateWithAudit,
+        plan: nextPlan,
+        usageSignalsRevision: shouldBumpUsageSignals
+          ? prev.usageSignalsRevision + 1
+          : prev.usageSignalsRevision,
+      }));
     },
 
     updateDaySchedule: (day, patch) => {
@@ -1434,8 +1465,16 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
         };
       }
 
+      const scheduleSignalsChanged =
+        affectsEnergy || changedPatch.sportType !== undefined;
       schedulePersistAndSync(nextState, nextPlan);
-      set({ state: nextState, plan: nextPlan });
+      set((prev) => ({
+        state: nextState,
+        plan: nextPlan,
+        usageSignalsRevision: scheduleSignalsChanged
+          ? prev.usageSignalsRevision + 1
+          : prev.usageSignalsRevision,
+      }));
     },
 
     updateDayExecutionLog: (day, patch) => {
@@ -1560,8 +1599,27 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
         };
       }
 
+      const shouldBumpExecutionSignals =
+        affectsAdherence ||
+        affectsMicrosOnly ||
+        incomingConflicts.length > 0 ||
+        changedLog.adjustmentNotes !== undefined ||
+        changedLog.mealTimingNotes !== undefined ||
+        changedLog.headachesOrSymptoms !== undefined ||
+        changedLog.caffeineTiming !== undefined ||
+        changedLog.sleepHours !== undefined ||
+        changedLog.sleepQuality !== undefined ||
+        changedLog.wakeFeeling !== undefined ||
+        changedLog.energyLevel !== undefined;
+
       schedulePersistAndSync(nextState, nextPlan);
-      set({ state: nextState, plan: nextPlan });
+      set((prev) => ({
+        state: nextState,
+        plan: nextPlan,
+        usageSignalsRevision: shouldBumpExecutionSignals
+          ? prev.usageSignalsRevision + 1
+          : prev.usageSignalsRevision,
+      }));
     },
 
     toggleDayStateTag: (day, tag) => {
@@ -1588,7 +1646,7 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
         updatedAt: new Date().toISOString(),
       };
 
-      const nextPlan =
+      const nextPlan: IntegratedNutritionPlan =
         tag === "menstrual_shift"
           ? {
               ...prevPlan,
@@ -1600,7 +1658,11 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
           : prevPlan;
 
       schedulePersistAndSync(nextState, nextPlan);
-      set({ state: nextState, plan: nextPlan });
+      set((prev) => ({
+        state: nextState,
+        plan: nextPlan,
+        usageSignalsRevision: prev.usageSignalsRevision + 1,
+      }));
     },
 
     copyDaySchedule: (sourceDay, targetDays) => {

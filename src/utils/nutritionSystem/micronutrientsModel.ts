@@ -1613,6 +1613,7 @@ export const computeMicronutrients = (
   let menstrualPhaseActive = false;
   const weeklyActivityMinutes = DAYS_OF_WEEK.reduce((sum, day) => {
     const entry = weeklySchedule[day];
+    if (!entry) return sum;
     const tier = resolveEffectiveExertionTier(entry);
     const tierDefaults = EXERTION_TIER_DEFAULTS[tier];
     const adherence = entry.executionLog?.adherenceStatus ?? "as_planned";

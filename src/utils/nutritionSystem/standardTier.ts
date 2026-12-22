@@ -4,7 +4,10 @@ import type {
 } from "@/src/types/nutritionSystem";
 import { getActivityLevelByKey } from "@/src/utils/measurementUnits";
 import { evaluateMedicalRiskContext } from "./bodyComposition";
-import { calculateMifflinBmr } from "./energyExpenditure";
+import {
+  calculateMifflinBmr,
+  resolveSafeCalorieBounds,
+} from "./energyExpenditure";
 
 const getStandardGoalDelta = (
   goal: CorePhysiologyProfile["goal"],
@@ -52,37 +55,18 @@ export const computeStandardTierSummary = (
     profile.goalPace,
     tdeeKcal,
   );
-  const clampedManualAdj = Number.isFinite(manualCalorieAdjustmentKcal)
-    ? Math.max(-300, Math.min(300, Math.round(manualCalorieAdjustmentKcal)))
-    : 0;
-  const isNoDeficitStatus =
-    profile.physiologicalStatus === "pregnant" ||
-    profile.physiologicalStatus === "lactating" ||
-    safeAge < 18;
-  const protectedDelta = isNoDeficitStatus ? Math.max(0, rawDelta) : rawDelta;
-  const effectiveManualAdj = isNoDeficitStatus
-    ? Math.max(0, clampedManualAdj)
-    : clampedManualAdj;
-  const safetyGuardOverrodeManualAdjustment =
-    isNoDeficitStatus && clampedManualAdj < 0;
-
-  const minSafeCalories =
-    profile.physiologicalStatus === "pregnant"
-      ? 1600
-      : safeAge < 18
-        ? Math.max(1500, tdeeKcal)
-        : profile.sex === "female"
-          ? 1200
-          : 1500;
-  const maxSafeCalories = tdeeKcal + 700;
-  const rawTarget = tdeeKcal + protectedDelta + effectiveManualAdj;
-  const targetCalories = Math.round(
-    Math.min(maxSafeCalories, Math.max(minSafeCalories, rawTarget)),
-  );
-  const safetyBoundsApplied =
-    rawTarget < minSafeCalories ||
-    rawTarget > maxSafeCalories ||
-    safetyGuardOverrodeManualAdjustment;
+  const {
+    effectiveManualAdj,
+    safetyGuardOverrodeManualAdjustment,
+    targetCalories,
+    safetyBoundsApplied,
+  } = resolveSafeCalorieBounds({
+    profile,
+    safeAge,
+    tdeeKcal,
+    rawDelta,
+    manualCalorieAdjustmentKcal,
+  });
 
   const proteinGPerKg =
     profile.goal === "cut" ? 1.8 : profile.goal === "bulk" ? 1.7 : 1.6;

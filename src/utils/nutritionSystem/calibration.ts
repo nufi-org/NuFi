@@ -11,11 +11,20 @@ import type {
   StabilityCheckResult,
 } from "@/src/types/nutritionSystem";
 import { DAYS_OF_WEEK } from "./energyExpenditure";
+import { formatLocalIsoDate } from "./semanticParser";
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 const KCAL_PER_KG_TISSUE = 7700;
 
-const parseIsoDayMs = (isoDate: string): number => {
+const getLocalTodayMidnightMs = (): number => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+};
+
+const parseIsoDayMs = (
+  isoDate: string,
+  fallbackMs: number = getLocalTodayMidnightMs(),
+): number => {
   const clean = typeof isoDate === "string" ? isoDate.slice(0, 10) : "";
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean);
   if (match) {
@@ -26,7 +35,11 @@ const parseIsoDayMs = (isoDate: string): number => {
     if (Number.isFinite(localMs)) return localMs;
   }
   const parsed = Date.parse(clean);
-  return Number.isFinite(parsed) ? parsed : Date.now();
+  if (Number.isFinite(parsed)) {
+    const d = new Date(parsed);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+  return fallbackMs;
 };
 
 const roundTo = (value: number, decimals = 2): number => {
@@ -178,16 +191,17 @@ export const computeCalibration = (
   macros: MacrosAndFiberResult,
   checkIns: CalibrationCheckIn[],
   calibration: CalibrationSettings,
-  referenceNowIso = new Date().toISOString().slice(0, 10),
+  referenceNowIso = formatLocalIsoDate(),
 ): CalibrationResult => {
+  const refNowMs = parseIsoDayMs(referenceNowIso);
   const sorted = [...checkIns].sort(
-    (a, b) => parseIsoDayMs(a.date) - parseIsoDayMs(b.date),
+    (a, b) => parseIsoDayMs(a.date, refNowMs) - parseIsoDayMs(b.date, refNowMs),
   );
 
   const firstDayMs =
     sorted.length > 0
-      ? parseIsoDayMs(sorted[0].date)
-      : parseIsoDayMs(calibration.programStartDate || referenceNowIso);
+      ? parseIsoDayMs(sorted[0].date, refNowMs)
+      : parseIsoDayMs(calibration.programStartDate || referenceNowIso, refNowMs);
   const lastDayMs =
     sorted.length > 0 ? parseIsoDayMs(sorted[sorted.length - 1].date) : firstDayMs;
   const totalSpanDays =
@@ -301,21 +315,47 @@ export const computeCalibration = (
     adjustmentReasonKey = "nutritionSystem.calibration.reasons.stabilizeFirst";
   }
 
+  const safeAge =
+    Number.isFinite(profile.age) && profile.age > 0 ? profile.age : 28;
+  const isNoDeficitStatus =
+    profile.physiologicalStatus === "pregnant" ||
+    profile.physiologicalStatus === "lactating" ||
+    profile.physiologicalStatus === "postpartum" ||
+    safeAge < 18;
+  if (recommendedAdjustmentKcal < 0) {
+    if (isNoDeficitStatus) {
+      recommendedAdjustmentKcal = 0;
+      adjustmentReasonKey = "nutritionSystem.calibration.reasons.onTrack";
+    } else if (
+      macros.weeklyAverageTargetKcal + recommendedAdjustmentKcal <
+      macros.minSafeCalories
+    ) {
+      recommendedAdjustmentKcal = Math.min(
+        0,
+        macros.minSafeCalories - macros.weeklyAverageTargetKcal,
+      );
+      if (recommendedAdjustmentKcal === 0) {
+        adjustmentReasonKey = "nutritionSystem.calibration.reasons.onTrack";
+      }
+    }
+  }
+
   const lastReviewMs = parseIsoDayMs(
     calibration.lastComprehensiveReviewDate ||
       calibration.programStartDate ||
       referenceNowIso,
+    refNowMs,
   );
-  const nowMs = parseIsoDayMs(referenceNowIso);
+  const nowMs = refNowMs;
   const weeksSinceLastReview = Math.max(
     0,
     Math.floor((nowMs - lastReviewMs) / (MS_PER_DAY * 7)),
   );
   const comprehensiveReviewDue = weeksSinceLastReview >= 4;
   const dietBreakRecommended =
-    profile.goal === "cut" && calibration.weeksInDeficit >= 8;
-
-  void macros;
+    !isNoDeficitStatus &&
+    profile.goal === "cut" &&
+    calibration.weeksInDeficit >= 8;
 
   return {
     stability,

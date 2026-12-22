@@ -418,7 +418,6 @@ const DaySummary = ({ startDate, endDate }: DaySummaryProps) => {
     takesSupplements: nutritionState.profile.takesSupplements,
     doesExercise: nutritionState.profile.doesExercise,
     showWorkoutMeals: nutritionState.profile.showWorkoutMeals,
-    showDrinkShortcut: nutritionState.profile.showDrinkShortcut,
     loggedMealsByType: meals,
     keepLoggedSupplements: true,
   });

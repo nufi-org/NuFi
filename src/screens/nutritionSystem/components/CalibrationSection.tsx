@@ -3,7 +3,10 @@ import { Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
-import { summarizeWeeklyScheduleState } from "@/src/utils/nutritionSystem";
+import {
+  formatLocalIsoDate,
+  summarizeWeeklyScheduleState,
+} from "@/src/utils/nutritionSystem";
 import type {
   CalibrationCheckIn,
   DailyStateTag,
@@ -76,7 +79,7 @@ const CalibrationSection = memo(function CalibrationSection() {
     (s) => s.markComprehensiveReviewDone,
   );
 
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => formatLocalIsoDate());
   const [morningWeightKg, setMorningWeightKg] = useState<number | null>(
     profileWeightKg,
   );

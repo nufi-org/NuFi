@@ -88,6 +88,11 @@ const PhysiologySection = ({
   const recommendedHydrationMl = useNutritionSystemStore(
     (s) => s.plan.micronutrients.recommendedHydrationMl,
   );
+  const auditLog = useNutritionSystemStore((s) => s.state.auditLog);
+  const pendingConflicts = useMemo(
+    () => (auditLog ?? []).filter((e) => e.status === "needs_confirmation"),
+    [auditLog],
+  );
   const updateProfile = useNutritionSystemStore((s) => s.updateProfile);
 
   const toggleSource = useCallback(
@@ -384,21 +389,40 @@ const PhysiologySection = ({
           onChangeText={(healthConditions) =>
             updateProfile({ healthConditions })
           }
-          placeholder="PCOS, Thyroid, Diabetes..."
+          placeholder={t("nutritionSystem.body.healthConditionsPlaceholder")}
+          commitOnBlurOrSubmit
         />
         <TextField
           label={t("nutritionSystem.body.medications")}
           value={profile.medications}
           onChangeText={(medications) => updateProfile({ medications })}
-          placeholder="Levothyroxine, Metformin..."
+          placeholder={t("nutritionSystem.body.medicationsPlaceholder")}
+          commitOnBlurOrSubmit
         />
         <TextField
           label={t("nutritionSystem.body.labResults")}
           value={profile.labResults}
           onChangeText={(labResults) => updateProfile({ labResults })}
-          placeholder="Ferritin, Vit D, TSH, HbA1c..."
+          placeholder={t("nutritionSystem.body.labResultsPlaceholder")}
           multiline
+          commitOnBlurOrSubmit
         />
+
+        {pendingConflicts.length > 0 ? (
+          <NoticeBanner
+            tone="warning"
+            title={t("nutritionSystem.conflicts.needsConfirmationTitle")}
+            body={pendingConflicts
+              .slice(-3)
+              .map(
+                (c) =>
+                  `${t("nutritionSystem.conflicts.precedencePrefix", {
+                    tier: c.precedence,
+                  })} ${t(c.messageKey)}`,
+              )
+              .join("\n")}
+          />
+        ) : null}
 
         {bodyComp.medicalConsultationRequired ? (
           <NoticeBanner

@@ -110,7 +110,8 @@ export interface CorePhysiologyProfile {
   mainMealOrder?: string[];
   takesSupplements: boolean;
   showWorkoutMeals: boolean;
-  showDrinkShortcut: boolean;
+  /** @deprecated Drink shortcut is always shown; kept optional for legacy snapshot compatibility. */
+  showDrinkShortcut?: boolean;
   highMuscleMassAthlete: boolean;
   standardActivityLevel: StandardActivityLevel;
   healthStatusConfirmed: boolean;
@@ -260,6 +261,17 @@ export interface TierProgressionMeta {
     advanced?: boolean;
   };
 }
+
+export type SemanticParseStatus =
+  | "ok"
+  | "needs_confirmation"
+  | "fallback"
+  | "empty";
+
+export type SemanticParseProvenance =
+  | "local_semantic_lexicon"
+  | "disabled_fallback"
+  | "empty";
 
 export interface NutritionAuditReason {
   id: string;

@@ -102,6 +102,8 @@ const buildInput = (
     meals?: Record<MealTime, Food[]>;
     waterMl?: number;
     foodHistory?: FoodLogHistoryEntry[];
+    timezone?: string | null;
+    timeVerified?: boolean;
   },
 ) => {
   const date = overrides?.date ?? "2026-12-18";
@@ -119,6 +121,8 @@ const buildInput = (
   return {
     date,
     now,
+    timezone: overrides?.timezone,
+    timeVerified: overrides?.timeVerified,
     meals: overrides?.meals ?? emptyMeals(),
     waterMl,
     foodHistory: overrides?.foodHistory ?? [],
@@ -191,7 +195,7 @@ describe("Evidence-Based AI Recommendation Engine", () => {
       buildInput(
         (s) => {
           s.weeklySchedule.friday.executionLog.sleepHours = 8;
-          s.weeklySchedule.friday.executionLog.sleepQuality = "good";
+          s.weeklySchedule.friday.executionLog.sleepQuality = 4;
         },
         {
           date: "2026-12-18",
@@ -290,7 +294,7 @@ describe("Evidence-Based AI Recommendation Engine", () => {
     // Localized copy has zero missing keys or unresolved placeholders in AR and EN
     for (const lang of ["en", "ar"] as const) {
       const tFn = i18n.getFixedT(lang);
-      const translate = (k: string, p?: Record<string, string | number>) =>
+      const translate = (k: string, p?: Record<string, unknown>) =>
         p ? String(tFn(k, p)) : String(tFn(k));
       for (const rec of [
         fullWaterRec,
@@ -1337,7 +1341,7 @@ describe("Evidence-Based AI Recommendation Engine", () => {
       },
       {
         date: "2026-12-18",
-        now: new Date("2026-12-18T22:15:00"),
+        now: new Date("2026-12-18T22:15:00+02:00"),
         timezone: "Africa/Cairo",
         timeVerified: true,
       },

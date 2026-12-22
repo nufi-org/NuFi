@@ -108,11 +108,102 @@ export const resolveEffectiveExertionTier = (
   return dayEntry.hasTraining ? "moderate" : "rest";
 };
 
+export interface SafeCalorieBoundsResult {
+  clampedManualAdj: number;
+  isNoDeficitStatus: boolean;
+  protectedDelta: number;
+  effectiveManualAdj: number;
+  safetyGuardOverrodeManualAdjustment: boolean;
+  minSafeCalories: number;
+  maxSafeCalories: number;
+  rawTarget: number;
+  targetCalories: number;
+  safetyBoundsApplied: boolean;
+}
+
+/**
+ * Single source of truth for P1 safety precedence and manual calorie adjustment
+ * clamping across Tier 1, Tier 2, and Tier 3.
+ * - pregnant, lactating, postpartum, and minors (age < 18) never receive a deficit
+ *   or negative manualCalorieAdjustmentKcal.
+ * - Minors (age < 18) use their own TDEE floor and never leak adult 1200/1500 kcal floors.
+ */
+export const resolveSafeCalorieBounds = (params: {
+  profile: Pick<CorePhysiologyProfile, "sex" | "physiologicalStatus">;
+  safeAge: number;
+  tdeeKcal: number;
+  rawDelta: number;
+  manualCalorieAdjustmentKcal: number;
+}): SafeCalorieBoundsResult => {
+  const safeTdee =
+    Number.isFinite(params.tdeeKcal) && params.tdeeKcal > 0
+      ? Math.round(params.tdeeKcal)
+      : 1;
+  const clampedManualAdj = Number.isFinite(params.manualCalorieAdjustmentKcal)
+    ? Math.max(-300, Math.min(300, Math.round(params.manualCalorieAdjustmentKcal)))
+    : 0;
+
+  const status = params.profile.physiologicalStatus;
+  const isMinor = params.safeAge < 18;
+  const isNoDeficitStatus =
+    status === "pregnant" ||
+    status === "lactating" ||
+    status === "postpartum" ||
+    isMinor;
+
+  const protectedDelta = isNoDeficitStatus
+    ? Math.max(0, params.rawDelta)
+    : params.rawDelta;
+  const effectiveManualAdj = isNoDeficitStatus
+    ? Math.max(0, clampedManualAdj)
+    : clampedManualAdj;
+  const safetyGuardOverrodeManualAdjustment =
+    isNoDeficitStatus && clampedManualAdj < 0;
+
+  const minSafeCalories = isMinor
+    ? safeTdee
+    : status === "lactating"
+      ? Math.max(1800, safeTdee)
+      : status === "pregnant" || status === "postpartum"
+        ? Math.max(1600, safeTdee)
+        : params.profile.sex === "female"
+          ? 1200
+          : 1500;
+  const maxSafeCalories = safeTdee + 700;
+  const rawTarget = safeTdee + protectedDelta + effectiveManualAdj;
+  const targetCalories = Math.round(
+    Math.min(maxSafeCalories, Math.max(minSafeCalories, rawTarget)),
+  );
+  const safetyBoundsApplied =
+    rawTarget < minSafeCalories ||
+    rawTarget > maxSafeCalories ||
+    safetyGuardOverrodeManualAdjustment;
+
+  return {
+    clampedManualAdj,
+    isNoDeficitStatus,
+    protectedDelta,
+    effectiveManualAdj,
+    safetyGuardOverrodeManualAdjustment,
+    minSafeCalories,
+    maxSafeCalories,
+    rawTarget,
+    targetCalories,
+    safetyBoundsApplied,
+  };
+};
+
 export const calculateDayEnergy = (
   dayEntry: DayScheduleEntry,
   combinedBmrKcal: number,
   weightKg: number,
 ): Omit<DayEnergyBreakdown, "relativeWeight"> => {
+  const safeWeightKg =
+    Number.isFinite(weightKg) && weightKg > 0 ? weightKg : 70;
+  const safeBmrKcal =
+    Number.isFinite(combinedBmrKcal) && combinedBmrKcal > 0
+      ? combinedBmrKcal
+      : 1500;
   const plannedTier = resolveEffectiveExertionTier(dayEntry);
   const tierDefaults = EXERTION_TIER_DEFAULTS[plannedTier];
   const adherenceStatus = dayEntry.executionLog?.adherenceStatus ?? "as_planned";
@@ -129,8 +220,8 @@ export const calculateDayEnergy = (
       : tierDefaults.defaultSteps;
   const effectiveSteps =
     adherenceStatus === "missed" ? Math.round(steps * 0.75) : steps;
-  const stepsKcal = effectiveSteps * (0.04 * (weightKg / 70));
-  const workNeatKcal = Math.round(combinedBmrKcal * workFactor + stepsKcal);
+  const stepsKcal = effectiveSteps * (0.04 * (safeWeightKg / 70));
+  const workNeatKcal = Math.round(safeBmrKcal * workFactor + stepsKcal);
 
   const rawWalkingMin =
     typeof dayEntry.mandatoryWalkingMinutes === "number" &&
@@ -147,7 +238,7 @@ export const calculateDayEnergy = (
   const walkingKcal = Math.round(
     Math.max(
       0,
-      (walkMet - 1) * weightKg * ((rawWalkingMin * walkAdherenceFactor) / 60),
+      (walkMet - 1) * safeWeightKg * ((rawWalkingMin * walkAdherenceFactor) / 60),
     ),
   );
 
@@ -185,8 +276,8 @@ export const calculateDayEnergy = (
           ? 4.0
           : 3.0;
 
-    const durationBurn = (baseMet - 1) * weightKg * (durationMin / 60);
-    const setsRecoveryBurn = setsCount * setEpocPerSet * (weightKg / 70);
+    const durationBurn = (baseMet - 1) * safeWeightKg * (durationMin / 60);
+    const setsRecoveryBurn = setsCount * setEpocPerSet * (safeWeightKg / 70);
     const contextFlags = dayEntry.dayContextFlags ?? [];
     const contextTrainMultiplier = contextFlags.includes("heavy_training")
       ? 1.15
@@ -204,7 +295,7 @@ export const calculateDayEnergy = (
   }
 
   const totalDayTdeeKcal = Math.round(
-    combinedBmrKcal + workNeatKcal + walkingKcal + trainingKcal,
+    safeBmrKcal + workNeatKcal + walkingKcal + trainingKcal,
   );
 
   const demandTier: DayExertionTier =
@@ -212,7 +303,7 @@ export const calculateDayEnergy = (
 
   return {
     day: dayEntry.day,
-    bmrKcal: Math.round(combinedBmrKcal),
+    bmrKcal: Math.round(safeBmrKcal),
     workNeatKcal,
     walkingKcal,
     trainingKcal,

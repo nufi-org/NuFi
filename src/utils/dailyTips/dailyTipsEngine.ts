@@ -2,6 +2,7 @@ import type { Food } from "@/src/screens/home/types";
 import { formatLocalDayKey } from "@/src/utils/consumedAt";
 import { parseIsoDateToDayOfWeek } from "@/src/utils/nutritionSystem/activeTargets";
 import { resolveConfiguredMainMealSlots } from "@/src/utils/nutritionSystem/mealSlots";
+import { parseNutritionText } from "@/src/utils/nutritionSystem/semanticParser";
 import {
   detectLateCaffeineFromInputs,
   extractClinicalFlags,
@@ -507,37 +508,103 @@ export const generatePersonalizedDailyTips = (
     (typeof executionLog?.energyLevel === "number" &&
       executionLog.energyLevel <= 2);
   const poorWakeFeeling = executionLog?.wakeFeeling === "fatigued";
-  const symptomsText = (executionLog?.headachesOrSymptoms ?? "").toLowerCase();
+  const semanticEnabled = nutritionState.semanticParsingEnabled !== false;
+  const semanticGuardCtx = {
+    enabled: semanticEnabled,
+    activeAllergies: profile.allergies,
+    activeReligiousRules: profile.religiousDietaryRules,
+    dietaryPattern: profile.foodSources?.dietaryPattern,
+  };
+  const symptomsRaw = executionLog?.headachesOrSymptoms ?? "";
+  const mealTimingRaw = executionLog?.mealTimingNotes ?? "";
+  const adjustmentNotesRaw = executionLog?.adjustmentNotes ?? "";
+  const profileNotesRaw = profile.foodSources?.notes ?? "";
+
+  const parsedSymptoms = parseNutritionText(symptomsRaw, {
+    ...semanticGuardCtx,
+    field: "headachesOrSymptoms",
+  });
+  const parsedMealTiming = parseNutritionText(mealTimingRaw, {
+    ...semanticGuardCtx,
+    field: "mealTimingNotes",
+  });
+  const parsedAdjustmentNotes = parseNutritionText(adjustmentNotesRaw, {
+    ...semanticGuardCtx,
+    field: "adjustmentNotes",
+  });
+  const parsedProfileNotes = parseNutritionText(profileNotesRaw, {
+    ...semanticGuardCtx,
+    field: "foodSourcesNotes",
+  });
+
+  const combinedActiveCodes: Record<string, boolean> = {
+    ...parsedSymptoms.activeCodes,
+    ...parsedMealTiming.activeCodes,
+    ...parsedAdjustmentNotes.activeCodes,
+    ...parsedProfileNotes.activeCodes,
+  };
+  const conflictCodes = new Map<string, "P1" | "P2" | "P3" | "P4">();
+  for (const c of [
+    ...(nutritionState.auditLog ?? []),
+    ...parsedAdjustmentNotes.conflicts,
+    ...parsedMealTiming.conflicts,
+    ...parsedSymptoms.conflicts,
+    ...parsedProfileNotes.conflicts,
+  ]) {
+    if (c.status === "needs_confirmation" && !conflictCodes.has(c.code)) {
+      conflictCodes.set(c.code, c.precedence);
+    }
+  }
+
+  const symptomsText = symptomsRaw.toLowerCase();
   const hasHeadacheGiTag = stateTags.includes("headache_gi");
+  const fallbackNegated = /\b(no|not|never|without)\b|لا|ما|مش|مو/;
   const giSymptoms =
     hasHeadacheGiTag ||
-    /(stomach|nausea|bloat|reflux|diarrhea|constipat|gi\b|معدة|غثيان|انتفاخ|ارتجاع|اسهال|إسهال|امساك|إمساك|قولون)/.test(
-      symptomsText,
-    );
+    (semanticEnabled
+      ? Boolean(
+          combinedActiveCodes.giSymptomsCue ||
+            combinedActiveCodes.giRefluxOrIbs,
+        )
+      : /(stomach|nausea|bloat|reflux|diarrhea|constipat|gi\b|معدة|غثيان|انتفاخ|ارتجاع|اسهال|إسهال|امساك|إمساك|قولون)/.test(
+          `${symptomsText} ${adjustmentNotesRaw.toLowerCase()}`,
+        ) && !fallbackNegated.test(symptomsText));
   const headache =
     hasHeadacheGiTag ||
-    /(headache|migraine|dizzy|صداع|شقيقة|دوخة)/.test(symptomsText);
+    (semanticEnabled
+      ? Boolean(
+          combinedActiveCodes.headacheCue ||
+            combinedActiveCodes.dizzinessSymptom,
+        )
+      : /(headache|migraine|dizzy|صداع|شقيقة|دوخة)/.test(
+          `${symptomsText} ${adjustmentNotesRaw.toLowerCase()}`,
+        ) && !fallbackNegated.test(symptomsText));
   const menstrualPhase = executionLog?.menstrualCyclePhase === "menstrual";
   const lutealPhase = executionLog?.menstrualCyclePhase === "luteal";
   const lifestyleText = [
-    executionLog?.mealTimingNotes ?? "",
-    profile.foodSources?.notes ?? "",
-    executionLog?.headachesOrSymptoms ?? "",
+    mealTimingRaw,
+    adjustmentNotesRaw,
+    profileNotesRaw,
+    symptomsRaw,
   ]
     .join(" ")
     .toLowerCase();
   const isRamadan =
     unifiedState.isUnifiedContractValid && unifiedState.stateFlags
       ? unifiedState.stateFlags.ramadanFasting
-      : /(ramadan|suhoor|suhur|iftar|sahoor|رمضان|سحور|إفطار.?صائم|صيام.?رمضان|صائم|صيام.?إسلامي)/.test(
-          lifestyleText,
-        );
+      : semanticEnabled
+        ? Boolean(combinedActiveCodes.ramadanFasting)
+        : /(ramadan|suhoor|suhur|iftar|sahoor|رمضان|سحور|إفطار.?صائم|صيام.?رمضان|صائم|صيام.?إسلامي)/.test(
+            lifestyleText,
+          ) && !fallbackNegated.test(lifestyleText);
   const isNightShift =
     unifiedState.isUnifiedContractValid && unifiedState.stateFlags
       ? unifiedState.stateFlags.nightShift
-      : /(night shift|shift work|graveyard shift|overnight shift|مناوبة.?ليلية|شفت.?ليلي|عمل.?ليلي|دوام.?ليلي|وردية.?ليلية)/.test(
-          lifestyleText,
-        );
+      : semanticEnabled
+        ? Boolean(combinedActiveCodes.nightShift)
+        : /(night shift|shift work|graveyard shift|overnight shift|مناوبة.?ليلية|شفت.?ليلي|عمل.?ليلي|دوام.?ليلي|وردية.?ليلية)/.test(
+            lifestyleText,
+          ) && !fallbackNegated.test(lifestyleText);
   const isMenstrualOrLowIronRisk =
     menstrualPhase ||
     clinical.anemiaOrLowIron ||
@@ -554,6 +621,8 @@ export const generatePersonalizedDailyTips = (
           cleanDate,
           true,
           aiRecommendation?.dailyContext?.timezone,
+          undefined,
+          semanticEnabled,
         );
   const hasCaffeineEveningOrLogged =
     foods.hasTeaOrCoffee || lateCaffeine || hasPoorSleep;
@@ -577,10 +646,9 @@ export const generatePersonalizedDailyTips = (
       timezone: aiRecommendation?.dailyContext?.timezone ?? null,
       usualWakeTime: profile.usualWakeTime ?? null,
       usualBedtime: executionLog?.usualBedtime ?? profile.usualBedtime ?? null,
-      scheduleNotesText: [
-        executionLog?.mealTimingNotes ?? "",
-        profile.foodSources?.notes ?? "",
-      ].join(" "),
+      scheduleNotesText: [mealTimingRaw, adjustmentNotesRaw, profileNotesRaw].join(
+        " ",
+      ),
       nightShift: isNightShift,
     });
 
@@ -607,15 +675,17 @@ export const generatePersonalizedDailyTips = (
     coachCaloriesConsumed > foods.totalCalories
       ? coachCaloriesConsumed
       : foods.totalCalories;
+  const isMinorProfile = age < 18;
   const effectiveCalorieTarget = targetsExplicitlyUnconfigured
     ? 0
     : typeof coachCalorieTarget === "number" && coachCalorieTarget > 0
       ? coachCalorieTarget
       : profile.weightKg > 0
         ? Math.max(
-            1200,
+            isMinorProfile ? 0 : 1200,
             Math.round(
-              profile.weightKg * (isCutting ? 24 : isBulking ? 36 : 30),
+              profile.weightKg *
+                (isCutting && !isMinorProfile ? 24 : isBulking ? 36 : 30),
             ),
           )
         : 0;
@@ -634,6 +704,33 @@ export const generatePersonalizedDailyTips = (
   const pushTip = (tip: PersonalizedDailyTip) => {
     candidates.push(tip);
   };
+
+  if (conflictCodes.size > 0) {
+    const highestTier = [...conflictCodes.values()].includes("P1")
+      ? "P1"
+      : [...conflictCodes.values()][0];
+    pushTip({
+      id: "safety_conflict_needs_confirmation",
+      category: "behavior",
+      priorityScore: 100,
+      titleRef: { key: "dailyTips.conflictNeedsConfirmation.title" },
+      bodyRef: {
+        key: "dailyTips.conflictNeedsConfirmation.body",
+        params: { count: conflictCodes.size, tier: highestTier },
+      },
+      whyRef: {
+        key: "dailyTips.conflictNeedsConfirmation.why",
+        params: { tier: highestTier },
+      },
+      sourceLabel: "P1 > P2 > P3 > P4",
+      sourceYear: "2026",
+      studySummaryRef: {
+        key: "dailyTips.conflictNeedsConfirmation.studySummary",
+      },
+      actionTagRef: { key: "dailyTips.conflictNeedsConfirmation.actionTag" },
+      isTimeSensitive: true,
+    });
+  }
 
   // 1. Iron + Vitamin C vs Tea/Coffee Polyphenols (Hurrell & Egli 2010; Ahmad Fuzi et al. 2017; NIH ODS)
   if (

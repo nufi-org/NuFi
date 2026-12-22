@@ -1,8 +1,12 @@
 import type {
   CorePhysiologyProfile,
   NutritionAuditReason,
+  SemanticParseProvenance,
+  SemanticParseStatus,
   Tier2ExerciseType,
 } from "@/src/types/nutritionSystem";
+
+export type { SemanticParseProvenance, SemanticParseStatus };
 
 export const SEMANTIC_PARSER_VERSION = "2026-12.v1";
 export const NUTRITION_RULES_VERSION = "2026-12.v1";
@@ -53,6 +57,8 @@ export interface SemanticParseResult {
   parser_version: string;
   field: SemanticFieldName;
   source: "semantic_local" | "disabled_fallback" | "empty";
+  provenance: SemanticParseProvenance;
+  status: SemanticParseStatus;
   cacheHit: boolean;
   fallbackUsed: boolean;
   signals: SemanticSignal[];
@@ -208,14 +214,18 @@ const CLAUSE_SPLIT_RE =
   /[.;,،؛\n]+|\b(?:but|except|however|although|yet|while|whereas)\b|(?:^|\s)(?:لكن|ولكن|بس|إلا|الا|ماعدا|غير ان|رغم ان)(?=\s|$)/g;
 
 const DOUBLE_NEG_RE =
-  /\b(?:not\s+without|not\s+free\s+(?:of|from)|not\s+non|never\s+without|cant?\s+deny|cannot\s+deny|not\s+un|no\s+lack\s+of)\b|(?:^|\s)(?:مش\s+بدون|مو\s+بدون|ليس\s+بدون|لست\s+بدون|ما\s*انكر|لا\s+انكر|مش\s+خالي\s+من|غير\s+خالي\s+من|مو\s+خالي\s+من|لا\s+اخلو\s+من)(?=\s|$)/;
+  /\b(?:not\s+without|not\s+free\s+(?:of|from)|not\s+non|never\s+without|cant?\s+deny|cannot\s+deny|not\s+un|no\s+lack\s+of|not\s+cancel(?:ing|ling)?|don'?t\s+(?:cancel|remove|drop|override|ignore)|do\s+not\s+(?:cancel|remove|drop|override|ignore)|refus(?:e|es|ed|ing)\s+to\s+(?:cancel|remove|drop|override|ignore)|never\s+(?:cancel|remove|drop|override|ignore)|won'?t\s+(?:cancel|remove|drop|override|ignore)|will\s+not\s+(?:cancel|remove|drop|override|ignore))\b|(?:^|\s)(?:مش\s+بدون|مو\s+بدون|ليس\s+بدون|لست\s+بدون|ما\s*انكر|لا\s+انكر|مش\s+خالي\s+من|غير\s+خالي\s+من|مو\s+خالي\s+من|لا\s+اخلو\s+من|لا\s+الغي|لن\s+الغي|مش\s+هلغي|مو\s+هلغي|ما\s+الغي|ارفض\s+الغاء|رفض\s+الغاء|لا\s+تحذف|لا\s+تلغي|لا\s+توقف)(?=\s|$)/;
 
 const NEGATION_CUES_RE =
   /\b(?:no|not|never|without|none|free\s+of|free\s+from|deny|denies|negative\s+for|resolved|stopped|stop|no\s+longer|avoid|avoiding|dont|don't|doesnt|doesn't|didnt|didn't|wont|won't|isnt|isn't|arent|aren't)\b|(?:^|\s)(?:لا|ما|مش|مو|ليس|ليست|لست|بدون|من\s+غير|بلا|خالي\s+من|خاليه\s+من|سلبي|توقفت\s+عن|بطلت|ما\s*عندي|ماعندي|معنديش|مافي|ما\s*في|مفيش|لا\s+يوجد|ما\s+اعاني|لا\s+اعاني|ما\s+اشرب|لا\s+اشرب|ما\s+اسهر|لا\s+اسهر|ما\s+اتمرن|لا\s+اتمرن|تجنب|اتجنب)(?=\s|$)/;
 
-// Specifically for "dairy free" / "gluten free" / "بدون حليب" which mean exclusion ACTIVE
+// Specifically for "dairy free" / "gluten free" / "excluding dairy" / "بدون حليب" which mean exclusion ACTIVE
 const EXCLUSION_FREE_RE =
-  /\b(?:free|dairy\s*free|gluten\s*free|nut\s*free|soy\s*free|egg\s*free|shellfish\s*free|sesame\s*free|pork\s*free|alcohol\s*free|meat\s*free|without|avoid|avoiding|ban|banned|no\s+dairy|no\s+milk|no\s+gluten|no\s+wheat|no\s+nuts|no\s+peanuts|no\s+shellfish|no\s+fish|no\s+soy|no\s+eggs?|no\s+sesame|no\s+pork|no\s+alcohol)\b|(?:^|\s)(?:خالي\s+من|خاليه\s+من|بدون|من\s+غير|ممنوع|اتجنب|تجنب|بلا)(?=\s|$)/;
+  /\b(?:dairy\s*free|gluten\s*free|nut\s*free|soy\s*free|egg\s*free|shellfish\s*free|sesame\s*free|pork\s*free|alcohol\s*free|meat\s*free|wheat\s*free|milk\s*free|peanut\s*free|fish\s*free|free\s+of|free\s+from|without|avoid|avoiding|exclude|excluding|ban|banned|no\s+dairy|no\s+milk|no\s+gluten|no\s+wheat|no\s+nuts|no\s+peanuts|no\s+shellfish|no\s+fish|no\s+soy|no\s+eggs?|no\s+sesame|no\s+pork|no\s+alcohol)\b|(?:^|\s)(?:خالي\s+من|خاليه\s+من|بدون|من\s+غير|ممنوع|اتجنب|تجنب|استبعاد|استبعد|بلا)(?=\s|$)/;
+
+// Explicit cue required before a bare food word (e.g., "milk", "pork", "peanut") activates an exclusion rule
+const EXCLUSION_CUE_RE =
+  /\b(?:allerg(?:y|ic|ies)|intoleran(?:ce|t)|celiac|coeliac|free|without|avoid(?:ing)?|exclud(?:e|ing|ed)|ban(?:ned)?|cut\s+out|eliminate|sensitiv(?:e|ity)|cannot\s+eat|can'?t\s+eat|no\s+(?:dairy|milk|cheese|yogurt|gluten|wheat|bread|nuts?|almonds?|walnuts?|cashews?|peanuts?|shellfish|shrimp|fish|soy|eggs?|sesame|pork|bacon|ham|alcohol))\b|(?:^|\s)(?:حساسيه|تحسس|سيلياك|السيلياك|بدون|من\s+غير|خالي|خاليه|ممنوع|تجنب|اتجنب|استبعاد|استبعد|بلا|لا\s+اكل|ما\s+اكل|مش\s+باكل)(?=\s|$)/;
 
 const ALLERGY_NEGATED_RE =
   /\b(?:not\s+allergic|no\s+allergy|no\s+allergies|not\s+intolerant|no\s+intolerance|no\s+longer\s+allergic|outgrew)\b|(?:^|\s)(?:ما\s*عندي\s+حساسيه|ماعندي\s+حساسيه|معنديش\s+حساسيه|لا\s+اعاني\s+من\s+حساسيه|ليست\s+لدي\s+حساسيه|مش\s+عندي\s+حساسيه|مو\s+عندي\s+حساسيه)(?=\s|$)/;
@@ -229,24 +239,37 @@ const splitClauses = (normalized: string): string[] =>
 const resolveClausePolarity = (
   clause: string,
   matchIndex: number,
+  matchedSpan: string,
   isExclusionRule: boolean,
 ): Polarity => {
-  // Look at a generous window before the matched token inside the clause
-  const prefix = clause.slice(Math.max(0, matchIndex - 42), matchIndex + 24);
-  const fullContext = clause;
+  // Strictly look backward for negation/prefix cues so sibling tokens do not bleed
+  const prefix = clause.slice(Math.max(0, matchIndex - 42), matchIndex);
+  const prefixAndSpan = clause.slice(
+    Math.max(0, matchIndex - 42),
+    matchIndex + matchedSpan.length,
+  );
+  const suffix = clause.slice(
+    matchIndex + matchedSpan.length,
+    matchIndex + matchedSpan.length + 12,
+  );
+  const hasAdjacentFree = /^\s*free\b/.test(suffix);
 
-  // Double negation flips back to affirmed
-  if (DOUBLE_NEG_RE.test(prefix) || DOUBLE_NEG_RE.test(fullContext)) {
+  // Double negation flips back to affirmed (including refusal-to-cancel-allergy phrases)
+  if (DOUBLE_NEG_RE.test(prefix) || DOUBLE_NEG_RE.test(clause)) {
     return "double_negated_affirmed";
   }
 
   if (isExclusionRule) {
     // Explicit "not allergic to nuts" / "no intolerance" cancels the exclusion
-    if (ALLERGY_NEGATED_RE.test(prefix)) {
+    if (ALLERGY_NEGATED_RE.test(prefix) || ALLERGY_NEGATED_RE.test(prefixAndSpan)) {
       return "negated";
     }
-    // "dairy-free", "without pork", "no nuts", "avoid gluten" -> exclusion IS affirmed
-    if (EXCLUSION_FREE_RE.test(prefix) || /\bfree\b/.test(clause)) {
+    // "dairy-free", "without pork", "no nuts", "avoid gluten", "excluding dairy" -> exclusion IS affirmed
+    if (
+      hasAdjacentFree ||
+      EXCLUSION_FREE_RE.test(prefix) ||
+      EXCLUSION_FREE_RE.test(prefixAndSpan)
+    ) {
       return "affirmed";
     }
     // "not vegan" / "مش نباتي" -> negated
@@ -1300,11 +1323,24 @@ const setBoundedCache = (key: string, value: SemanticParseResult): void => {
 /* Term Matcher                                                                */
 /* -------------------------------------------------------------------------- */
 
+const BARE_FOOD_EXCLUSION_TERMS = new Set<string>([
+  "peanut",
+  "peanuts",
+  "فول سوداني",
+  "shellfish",
+]);
+
 const findTermInClause = (
   clause: string,
   clauseTokens: string[],
   rule: LexiconRule,
-): { matchedSpan: string; index: number; method: SemanticSignal["matchMethod"]; confidence: number } | null => {
+): {
+  matchedSpan: string;
+  index: number;
+  method: SemanticSignal["matchMethod"];
+  confidence: number;
+  requiresExclusionCue: boolean;
+} | null => {
   // 1. Exact/normalized multi-word or phrase search
   for (const rawTerm of rule.terms) {
     const term = normalizeNutritionText(rawTerm);
@@ -1316,16 +1352,19 @@ const findTermInClause = (
       : new RegExp(escaped);
     const match = re.exec(clause);
     if (match) {
+      const leadingSpace = match[0].startsWith(" ") ? 1 : 0;
       return {
         matchedSpan: term,
-        index: match.index,
+        index: match.index + leadingSpace,
         method: rawTerm === term ? "exact" : "normalized",
         confidence: isAscii ? 0.94 : 0.92,
+        requiresExclusionCue:
+          Boolean(rule.isExclusionRule) && BARE_FOOD_EXCLUSION_TERMS.has(term),
       };
     }
   }
 
-  // 2. Dialect terms
+  // 2. Dialect terms (for exclusion rules, bare food dialect terms require an explicit exclusion cue)
   if (rule.dialectTerms) {
     for (const rawTerm of rule.dialectTerms) {
       const term = normalizeNutritionText(rawTerm);
@@ -1337,11 +1376,13 @@ const findTermInClause = (
         : new RegExp(escaped);
       const match = re.exec(clause);
       if (match) {
+        const leadingSpace = match[0].startsWith(" ") ? 1 : 0;
         return {
           matchedSpan: term,
-          index: match.index,
+          index: match.index + leadingSpace,
           method: "dialect",
           confidence: 0.82,
+          requiresExclusionCue: Boolean(rule.isExclusionRule),
         };
       }
     }
@@ -1367,6 +1408,7 @@ const findTermInClause = (
             index: Math.max(0, clause.indexOf(tok)),
             method: "fuzzy",
             confidence: maxDist === 1 ? 0.78 : 0.68,
+            requiresExclusionCue: false,
           };
         }
       }
@@ -1397,6 +1439,8 @@ export const parseNutritionText = (
       parser_version: parserVersion,
       field,
       source: "disabled_fallback",
+      provenance: "disabled_fallback",
+      status: "fallback",
       cacheHit: false,
       fallbackUsed: true,
       signals: [],
@@ -1415,6 +1459,8 @@ export const parseNutritionText = (
       parser_version: parserVersion,
       field,
       source: "empty",
+      provenance: "empty",
+      status: "empty",
       cacheHit: false,
       fallbackUsed: false,
       signals: [],
@@ -1459,9 +1505,31 @@ export const parseNutritionText = (
       const hit = findTermInClause(clause, tokens, rule);
       if (!hit) continue;
 
+      // Avoid false-positive self-conflicts: bare food words (e.g. "add milk", "add pork bacon",
+      // "ate peanut butter") must NOT self-activate an allergy/halal exclusion unless an explicit
+      // exclusion/allergy/negation/double-negation cue exists in the same clause.
+      if (
+        hit.requiresExclusionCue &&
+        !EXCLUSION_CUE_RE.test(clause) &&
+        !ALLERGY_NEGATED_RE.test(clause) &&
+        !DOUBLE_NEG_RE.test(clause)
+      ) {
+        continue;
+      }
+
+      // Avoid treating "empty stomach" as a GI symptom cue
+      if (
+        rule.code === "giSymptomsCue" &&
+        hit.matchedSpan === "stomach" &&
+        /\bempty\s+stomach\b/.test(clause)
+      ) {
+        continue;
+      }
+
       const polarity = resolveClausePolarity(
         clause,
         hit.index,
+        hit.matchedSpan,
         Boolean(rule.isExclusionRule),
       );
       const isActive = polarity !== "negated";
@@ -1529,6 +1597,8 @@ export const parseNutritionText = (
     parser_version: parserVersion,
     field,
     source: "semantic_local",
+    provenance: "local_semantic_lexicon",
+    status: conflicts.length > 0 ? "needs_confirmation" : "ok",
     cacheHit: false,
     fallbackUsed: false,
     signals,
@@ -1660,6 +1730,26 @@ const SPORT_KEYWORDS: { type: Tier2ExerciseType; patterns: string[] }[] = [
   },
 ];
 
+const SPORT_PREFIX_STEMS = new Set(["cycl", "plyo", "stretch"]);
+
+const sportPatternMatches = (normalized: string, rawPattern: string): boolean => {
+  const pat = normalizeNutritionText(rawPattern);
+  if (!pat) return false;
+  const escaped = pat.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (SPORT_PREFIX_STEMS.has(pat)) {
+    return new RegExp(`(?:^|\\s)${escaped}`).test(normalized);
+  }
+  const isAscii = /^[a-z0-9 ]+$/.test(pat);
+  if (isAscii) {
+    return new RegExp(`(?:^|\\s)${escaped}(?=\\s|$)`).test(normalized);
+  }
+  // Short Arabic tokens (e.g. "يد") require strict token boundaries so words like "تزيد"/"حديد" never collide
+  if (pat.length <= 2 || pat.includes(" ")) {
+    return new RegExp(`(?:^|\\s)${escaped}(?=\\s|$)`).test(normalized);
+  }
+  return new RegExp(`(?:^|\\s)(?:ال)?${escaped}(?=\\s|$)`).test(normalized);
+};
+
 export const classifySportTypeSemantic = (
   rawSport: string | null | undefined,
   enabled = true,
@@ -1670,7 +1760,7 @@ export const classifySportTypeSemantic = (
 
   for (const entry of SPORT_KEYWORDS) {
     for (const pat of entry.patterns) {
-      if (normalized.includes(pat)) {
+      if (sportPatternMatches(normalized, pat)) {
         return entry.type;
       }
     }

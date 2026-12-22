@@ -130,14 +130,14 @@ export const evaluateMedicalRiskContext = (
   if (profile.physiologicalStatus !== "standard") {
     medicalConsultationReasons.push("physiological_status");
   }
-  if (profile.healthConditions.trim().length > 0) {
+  if ((profile.healthConditions ?? "").trim().length > 0) {
     medicalConsultationReasons.push("health_conditions");
   }
-  const hasMedications = profile.medications.trim().length > 0;
+  const hasMedications = (profile.medications ?? "").trim().length > 0;
   if (hasMedications) {
     medicalConsultationReasons.push("medications");
   }
-  if (profile.labResults.trim().length > 0) {
+  if ((profile.labResults ?? "").trim().length > 0) {
     medicalConsultationReasons.push("lab_results");
   }
   const bmi = safeWeightKg / (heightM * heightM);

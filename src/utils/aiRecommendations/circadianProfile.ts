@@ -13,6 +13,8 @@
  * Pure module: zero UI, network, or platform-specific dependencies (iOS / Android / Web safe).
  */
 
+import { normalizeNutritionText } from "@/src/utils/nutritionSystem/semanticParser";
+
 export type ChronotypeTier =
   | "very_early"
   | "early"
@@ -207,15 +209,18 @@ const parseScheduleFromText = (
   if (typeof text !== "string" || !text.trim()) {
     return { wakeHour: null, bedHour: null, tierHint: null };
   }
-  const lower = text.toLowerCase();
+  const lower = normalizeNutritionText(text);
+  if (!lower) {
+    return { wakeHour: null, bedHour: null, tierHint: null };
+  }
 
   let wakeHour: number | null = null;
   let bedHour: number | null = null;
   let tierHint: ChronotypeTier | null = null;
 
-  // Bedtime patterns (English & Arabic)
+  // Bedtime patterns (normalized English & Arabic, including Arabic-Indic digits converted to ASCII)
   const bedMatch = lower.match(
-    /(?:bedtime|sleep\s*(?:at|around|time)?|go\s+to\s+bed\s*(?:at|around)?|(?:أنام|انام|نومي|النوم|موعد\s*النوم)(?:\s*(?:الساعة|حوالي|عند|بـ))?)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|ص|م|صباحا|صباحًا|مساء|مساءً|ليلا|ليلًا)?/i,
+    /(?:bedtime|sleep\s*(?:at|around|time)?|go\s+to\s+bed\s*(?:at|around)?|(?:انام|نومي|النوم|موعد\s*النوم)(?:\s*(?:الساعه|حوالي|عند|ب))?)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|ص|م|صباحا|مساء|ليلا)?/i,
   );
   if (bedMatch) {
     let h = Number(bedMatch[1]);
@@ -228,7 +233,6 @@ const parseScheduleFromText = (
         h = 0;
       } else if (!meridiem && h >= 1 && h <= 4) {
         // Bare "bedtime 1" / "انام الساعة 2" unambiguously means 01:00–04:00 AM
-        // keep as-is
       } else if (!meridiem && h >= 7 && h <= 11) {
         // Bare "bedtime 11" / "انام الساعة 10" means PM
         h += 12;
@@ -237,9 +241,9 @@ const parseScheduleFromText = (
     }
   }
 
-  // Wake-time patterns (English & Arabic)
+  // Wake-time patterns (normalized English & Arabic)
   const wakeMatch = lower.match(
-    /(?:wake\s*(?:up)?\s*(?:at|around|time)?|(?:أصحى|اصحى|أستيقظ|استيقظ|صحياني|الاستيقاظ)(?:\s*(?:الساعة|حوالي|عند))?)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|ص|م|صباحا|صباحًا|مساء|مساءً)?/i,
+    /(?:wake\s*(?:up)?\s*(?:at|around|time)?|(?:اصحي|استيقظ|صحياني|الاستيقاظ)(?:\s*(?:الساعه|حوالي|عند))?)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|ص|م|صباحا|مساء)?/i,
   );
   if (wakeMatch) {
     let h = Number(wakeMatch[1]);
@@ -255,33 +259,33 @@ const parseScheduleFromText = (
     }
   }
 
-  // Qualitative chronotype hints with negation guard
+  // Qualitative chronotype hints with negation guards for both early and late patterns
+  const negatedEarlyRe =
+    /(?:don'?t|do not|never|not|no|ما|مش|مو|لا)\s+(?:really\s+|actually\s+|even\s+|quite\s+)?(?:an?\s+)?(?:very\s+)?(?:early sleeper|early bird|انام مبكرا|نوم مبكر|بنام بدري)/i;
   const negatedLateRe =
-    /(?:don'?t|do not|never|not|no|ما|مش|مو|لا)\s+(?:a\s+)?(?:very\s+)?(?:late sleeper|night owl|سهران|أسهر|اسهر|أنام متأخر|انام متاخر|نوم متأخر)/i;
+    /(?:don'?t|do not|never|not|no|ما|مش|مو|لا)\s+(?:really\s+|actually\s+|even\s+|quite\s+)?(?:an?\s+)?(?:very\s+)?(?:late sleeper|night owl|سهران|اسهر|انام متاخر|نوم متاخر)/i;
   if (
-    /(very early sleeper|very early bird|أنام مبكرا جدا|انام مبكرا جدا|أنام مبكرًا جدًا|نوم مبكر جدا|نوم مبكر جدًا)/.test(
+    !negatedEarlyRe.test(lower) &&
+    /(very early sleeper|very early bird|انام مبكرا جدا|نوم مبكر جدا)/.test(
       lower,
     )
   ) {
     tierHint = "very_early";
   } else if (
-    /(early sleeper|early bird|أنام مبكرا|انام مبكرا|أنام مبكرًا|نوم مبكر)/.test(
-      lower,
-    )
+    !negatedEarlyRe.test(lower) &&
+    /(early sleeper|early bird|انام مبكرا|نوم مبكر)/.test(lower)
   ) {
     tierHint = "early";
   } else if (
     !negatedLateRe.test(lower) &&
-    /(very late sleeper|insomni|أنام متأخرا جدا|انام متاخرا جدا|أنام متأخرًا جدًا|نوم متأخر جدا|نوم متأخر جدًا|سهران جدا|أسهر كثيرا)/.test(
+    /(very late sleeper|insomni|انام متاخرا جدا|نوم متاخر جدا|سهران جدا|اسهر كثيرا)/.test(
       lower,
     )
   ) {
     tierHint = "very_late";
   } else if (
     !negatedLateRe.test(lower) &&
-    /(late sleeper|night owl|أنام متأخرا|انام متاخرا|أنام متأخرًا|نوم متأخر|أسهر|اسهر)/.test(
-      lower,
-    )
+    /(late sleeper|night owl|انام متاخرا|نوم متاخر|اسهر)/.test(lower)
   ) {
     tierHint = "late";
   }
@@ -350,18 +354,31 @@ export const resolveCircadianSchedule = (params: {
       ? params.timezone.trim()
       : null;
 
+  const explicitWake = parseHHMMToDecimalHour(params.usualWakeTime);
+  const explicitBed = parseHHMMToDecimalHour(params.usualBedtime);
+
   if (params.nightShift) {
+    const resolvedWake =
+      explicitWake !== null
+        ? explicitWake
+        : explicitBed !== null
+          ? normalizeHour24(explicitBed - 16)
+          : TIER_NORMS.standard.wakeHour;
+    const resolvedBed =
+      explicitBed !== null
+        ? explicitBed
+        : explicitWake !== null
+          ? normalizeHour24(explicitWake + 16)
+          : TIER_NORMS.standard.bedHour;
     return buildScheduleFromWakeBed({
       tier: "standard",
       source: "night_shift",
       timezone: cleanTz,
-      wakeHour: TIER_NORMS.standard.wakeHour,
-      bedHour: TIER_NORMS.standard.bedHour,
+      wakeHour: resolvedWake,
+      bedHour: resolvedBed,
     });
   }
 
-  const explicitWake = parseHHMMToDecimalHour(params.usualWakeTime);
-  const explicitBed = parseHHMMToDecimalHour(params.usualBedtime);
   const parsedNotes = parseScheduleFromText(params.scheduleNotesText);
 
   const tzTier = lookupTimezoneTier(cleanTz);

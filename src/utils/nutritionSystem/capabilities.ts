@@ -8,6 +8,7 @@ import type {
 } from "@/src/types/nutritionSystem";
 import { DAYS_OF_WEEK } from "./energyExpenditure";
 import { resolveActiveDailyTargets } from "./activeTargets";
+import { formatLocalIsoDate } from "./semanticParser";
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 const ISO_DAY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -86,6 +87,8 @@ export interface DailyTrackedNutritionTotals {
   totalFoodsCount?: number;
   foodsWithMicroDataCount?: number;
   caffeineMg?: number;
+  /** Optional explicit same-meal co-logged nutrient pair flags (e.g. iron_calcium, iron_vitamin_c). */
+  coLoggedNutrientPairs?: Partial<Record<string, boolean>>;
 }
 
 export interface AppUsageSignals {
@@ -377,7 +380,7 @@ const evaluateDailyAdherence = (
 export const evaluateNutritionCapabilities = (
   state: NutritionSystemState,
   plan: IntegratedNutritionPlan,
-  referenceNowIso = new Date().toISOString().slice(0, 10),
+  referenceNowIso = formatLocalIsoDate(),
   appSignals: AppUsageSignals = {},
 ): CapabilityEvaluationResult => {
   const { profile, weeklySchedule, calibration, systemTier, progressionMeta } =
