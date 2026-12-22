@@ -368,6 +368,21 @@ const builtInWidgets: CustomizableWidget[] = [
     },
   ),
   widget(
+    "settings.hand_calibration",
+    "handCalibration.entryTitle",
+    "profile",
+    "interactive_screen",
+    "profile.handCalibration",
+    {
+      defaultSize: "full",
+      supportedSizes: ["compact", "half", "full"],
+      capabilities: ["hand_calibration.read", "hand_calibration.write"],
+      dataSources: ["user.hand_calibration"],
+      locked: false,
+      minHeight: 72,
+    },
+  ),
+  widget(
     "settings.customization",
     "profile.CUSTOMIZATION",
     "profile",

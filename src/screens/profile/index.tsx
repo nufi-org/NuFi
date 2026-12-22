@@ -200,6 +200,23 @@ const Profile = () => {
         </>
       );
     }
+    if (component === "profile.handCalibration") {
+      return (
+        <>
+          {settingsTitle}
+          <Container>
+            <Section
+              leftIcon="hand-left-outline"
+              text={t("handCalibration.entryTitle")}
+              rightIcon={chevronIcon}
+              onPress={() =>
+                router.push("/(auth)/(tabs)/(profile)/handCalibration" as any)
+              }
+            />
+          </Container>
+        </>
+      );
+    }
     if (component === "profile.customization") {
       return (
         <>
