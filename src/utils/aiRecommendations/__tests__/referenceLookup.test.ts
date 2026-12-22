@@ -171,6 +171,13 @@ describe("Lookup-First Food Reference & Time-Aware Advisor Guardrails", () => {
     expect(rec.foodQualitySummary.ultraProcessedCount).toBe(0);
     expect(rec.foodQualitySummary.contextDependentCount).toBe(1);
     expect(rec.foodQualitySummary.processedCaloriesPct).toBe(0);
+    expect(rec.foodQualitySummary.moderateCaloriesPct).toBe(100);
+    expect(
+      rec.foodQualitySummary.wholeCaloriesPct +
+        rec.foodQualitySummary.moderateCaloriesPct +
+        rec.foodQualitySummary.processedCaloriesPct +
+        rec.foodQualitySummary.unverifiedCaloriesPct,
+    ).toBe(100);
     expect(rec.recommendations.some((r) => r.id === "food_quality_ultra_processed")).toBe(false);
   });
 
@@ -290,6 +297,13 @@ describe("Lookup-First Food Reference & Time-Aware Advisor Guardrails", () => {
     expect(rec.foodQualitySummary.unverifiedCount).toBe(1);
     expect(rec.foodQualitySummary.ultraProcessedCount).toBe(0);
     expect(rec.foodQualitySummary.processedCaloriesPct).toBe(0);
+    expect(rec.foodQualitySummary.unverifiedCaloriesPct).toBe(100);
+    expect(
+      rec.foodQualitySummary.wholeCaloriesPct +
+        rec.foodQualitySummary.moderateCaloriesPct +
+        rec.foodQualitySummary.processedCaloriesPct +
+        rec.foodQualitySummary.unverifiedCaloriesPct,
+    ).toBe(100);
   });
 
   it("supports an injected external referenceLookup provider hook", () => {
@@ -1133,5 +1147,121 @@ describe("Lookup-First Food Reference & Time-Aware Advisor Guardrails", () => {
     expect(frontRec.dailyContext.mealTimeline.pacingStatus).toBe("front_loaded");
     expect(frontRec.recommendations.some((r) => r.id === "budget_front_loaded")).toBe(true);
     expect(loc(frontRec).sequenceFact).toContain("before evening");
+  });
+
+  it("accounts for 100% of logged meal calories across whole, moderate/mixed, processed, and pending-classification buckets", () => {
+    const mixedDayMeals = createEmptyMealsByTime<Food>();
+    mixedDayMeals[MealTime.Breakfast] = [
+      makeFood({
+        id: "whole-oats",
+        name: "Fresh Apple",
+        name_en: "Fresh Apple",
+        category_id: 9,
+        energy: 350,
+        protein: 1,
+        carbohydrate: 90,
+        total_fat: 1,
+        fiber_total: 12,
+        sodium: 5,
+      }),
+    ];
+    mixedDayMeals[MealTime.Lunch] = [
+      makeFood({
+        id: "moderate-cottage",
+        name: "Plain Cottage Cheese",
+        name_en: "Plain Cottage Cheese",
+        category_id: 26,
+        energy: 650,
+        protein: 65,
+        carbohydrate: 18,
+        total_fat: 25,
+        sodium: 300,
+      }),
+    ];
+    mixedDayMeals[MealTime.Dinner] = [
+      makeFood({
+        id: "mystery-dish",
+        name: "Unlisted Local Dish",
+        name_en: "Unlisted Local Dish",
+        category_id: undefined,
+        wweia_category_number: 0,
+        energy: 333,
+        protein: 12,
+        carbohydrate: 40,
+        total_fat: 12,
+        sodium: 200,
+      }),
+    ];
+
+    for (const lang of ["en", "ar"] as const) {
+      const rec = generateStructuredAIRecommendation(
+        buildInput(mixedDayMeals, {
+          now: new Date("2026-12-18T20:00:00Z"),
+          timezone: "UTC",
+          waterMl: 1800,
+        }),
+        lang,
+      );
+      const fq = rec.foodQualitySummary;
+      const totalPct =
+        fq.wholeCaloriesPct +
+        fq.moderateCaloriesPct +
+        fq.processedCaloriesPct +
+        fq.unverifiedCaloriesPct;
+      expect(totalPct).toBe(100);
+      expect(fq.wholeCaloriesPct).toBeGreaterThan(0);
+      expect(fq.moderateCaloriesPct).toBeGreaterThan(0);
+      expect(fq.unverifiedCaloriesPct).toBeGreaterThan(0);
+      expect(fq.processedCaloriesPct).toBe(0);
+      expect(rec.commentsRef.key).toBe(
+        "aiRecommendation.summary.loggedOverviewWithUnverified",
+      );
+
+      const tFn = i18n.getFixedT(lang);
+      const localized = localizeAIRecommendation(
+        rec,
+        (k, p) => (p ? String(tFn(k, p)) : String(tFn(k))),
+        lang,
+      );
+      expect(localized.comments).not.toMatch(/\{\{.*?\}\}|aiRecommendation\./);
+      expect(localized.comments).toContain(`${fq.wholeCaloriesPct}%`);
+      expect(localized.comments).toContain(`${fq.moderateCaloriesPct}%`);
+      expect(localized.comments).toContain(`${fq.unverifiedCaloriesPct}%`);
+    }
+
+    // Without unverified foods, uses loggedOverview (3 clean buckets summing to 100%)
+    const verifiedMeals = createEmptyMealsByTime<Food>();
+    verifiedMeals[MealTime.Breakfast] = mixedDayMeals[MealTime.Breakfast];
+    verifiedMeals[MealTime.Lunch] = mixedDayMeals[MealTime.Lunch];
+    const verifiedRec = generateStructuredAIRecommendation(
+      buildInput(verifiedMeals, {
+        now: new Date("2026-12-18T20:00:00Z"),
+        timezone: "UTC",
+        waterMl: 1800,
+      }),
+      "ar",
+    );
+    expect(verifiedRec.foodQualitySummary.unverifiedCaloriesPct).toBe(0);
+    expect(
+      verifiedRec.foodQualitySummary.wholeCaloriesPct +
+        verifiedRec.foodQualitySummary.moderateCaloriesPct +
+        verifiedRec.foodQualitySummary.processedCaloriesPct,
+    ).toBe(100);
+    expect(verifiedRec.commentsRef.key).toBe(
+      "aiRecommendation.summary.loggedOverview",
+    );
+    const tAr = i18n.getFixedT("ar");
+    const localizedAr = localizeAIRecommendation(
+      verifiedRec,
+      (k, p) => (p ? String(tAr(k, p)) : String(tAr(k))),
+      "ar",
+    );
+    expect(localizedAr.comments).not.toMatch(/\{\{.*?\}\}|aiRecommendation\./);
+    expect(localizedAr.comments).toContain(
+      `${verifiedRec.foodQualitySummary.wholeCaloriesPct}%`,
+    );
+    expect(localizedAr.comments).toContain(
+      `${verifiedRec.foodQualitySummary.moderateCaloriesPct}%`,
+    );
   });
 });

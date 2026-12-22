@@ -180,19 +180,19 @@ export function resolveBackPlan(
     fallbackRoute,
   } = input;
 
+  // Redirect back to the origin screen ONLY when that origin explicitly
+  // redirected the user here via `returnTo`. Session-wide visited history
+  // must never hijack back navigation when entering a screen normally.
   const explicitOrigin = sanitizeReturnTo(returnToParam, currentRoute);
-  const historyOrigin = getPreviousVisitedRoute(currentRoute);
-  const origin = explicitOrigin ?? historyOrigin;
 
-  const currentTab = getTabGroup(currentRoute);
-  const originTab = getTabGroup(origin);
-
-  if (origin) {
+  if (explicitOrigin) {
+    const currentTab = getTabGroup(currentRoute);
+    const originTab = getTabGroup(explicitOrigin);
     const isSameTab =
       Boolean(currentTab) && Boolean(originTab) && currentTab === originTab;
     const isOriginTabRoot =
       Boolean(originTab) &&
-      getPathnameOnly(origin) === `/(auth)/(tabs)/${originTab}`;
+      getPathnameOnly(explicitOrigin) === `/(auth)/(tabs)/${originTab}`;
 
     if (isSameTab && localStackCanGoBack) {
       return { type: "pop_local_stack" };
@@ -201,7 +201,7 @@ export function resolveBackPlan(
     if (!isSameTab || !isOriginTabRoot || !localStackCanGoBack) {
       return {
         type: "cross_tab_navigate",
-        target: origin,
+        target: explicitOrigin,
         popLocalStack: localStackCanGoBack && !isSameTab,
       };
     }
@@ -209,6 +209,10 @@ export function resolveBackPlan(
 
   if (localStackCanGoBack) {
     return { type: "pop_local_stack" };
+  }
+
+  if (fallbackRoute) {
+    return { type: "replace_fallback", target: fallbackRoute };
   }
 
   if (routerCanGoBack) {

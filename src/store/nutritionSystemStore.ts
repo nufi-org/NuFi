@@ -623,7 +623,7 @@ const loadInitialState = (): NutritionSystemState => {
         : undefined,
       takesSupplements: Boolean(parsed.profile.takesSupplements),
       showWorkoutMeals: Boolean(parsed.profile.showWorkoutMeals),
-      showDrinkShortcut: Boolean(parsed.profile.showDrinkShortcut),
+      showDrinkShortcut: true,
       healthStatusConfirmed: Boolean(parsed.profile.healthStatusConfirmed),
       doesExercise:
         typeof parsed.profile.doesExercise === "boolean"
@@ -889,6 +889,8 @@ const NON_CALC_PROFILE_KEYS = new Set<keyof CorePhysiologyProfile>([
   "mainMealOrder",
   "showWorkoutMeals",
   "showDrinkShortcut",
+  "usualWakeTime",
+  "usualBedtime",
 ]);
 
 const MEDICAL_ONLY_PROFILE_KEYS = new Set<keyof CorePhysiologyProfile>([
@@ -1265,12 +1267,16 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
       let nextPlan: IntegratedNutritionPlan = prevPlan;
       if (affectsEnergy) {
         const standard = activitySyncPatch
-          ? computeStandardTierSummary(nextState.profile)
+          ? computeStandardTierSummary(
+              nextState.profile,
+              nextState.calibration.manualCalorieAdjustmentKcal,
+            )
           : prevPlan.standard;
         const recommended = activitySyncPatch
           ? computeRecommendedTierSummary(
               nextState.profile,
               prevPlan.bodyComposition,
+              nextState.calibration.manualCalorieAdjustmentKcal,
             )
           : prevPlan.recommended;
         const energy = computeEnergyExpenditure(
@@ -1441,12 +1447,16 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
       };
 
       const standard = activitySyncPatch
-        ? computeStandardTierSummary(nextState.profile)
+        ? computeStandardTierSummary(
+            nextState.profile,
+            nextState.calibration.manualCalorieAdjustmentKcal,
+          )
         : prevPlan.standard;
       const recommended = activitySyncPatch
         ? computeRecommendedTierSummary(
             nextState.profile,
             prevPlan.bodyComposition,
+            nextState.calibration.manualCalorieAdjustmentKcal,
           )
         : prevPlan.recommended;
       const energy = computeEnergyExpenditure(
@@ -1560,16 +1570,29 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
         },
         updatedAt: new Date().toISOString(),
       };
-      const macros =
-        changedPatch.manualCalorieAdjustmentKcal !== undefined
-          ? computeMacrosAndFiber(
-              nextState.profile,
-              prevPlan.bodyComposition,
-              prevPlan.energy,
-              nextState.weeklySchedule,
-              nextState.calibration,
-            )
-          : prevPlan.macros;
+      const calChanged = changedPatch.manualCalorieAdjustmentKcal !== undefined;
+      const standard = calChanged
+        ? computeStandardTierSummary(
+            nextState.profile,
+            nextState.calibration.manualCalorieAdjustmentKcal,
+          )
+        : prevPlan.standard;
+      const recommended = calChanged
+        ? computeRecommendedTierSummary(
+            nextState.profile,
+            prevPlan.bodyComposition,
+            nextState.calibration.manualCalorieAdjustmentKcal,
+          )
+        : prevPlan.recommended;
+      const macros = calChanged
+        ? computeMacrosAndFiber(
+            nextState.profile,
+            prevPlan.bodyComposition,
+            prevPlan.energy,
+            nextState.weeklySchedule,
+            nextState.calibration,
+          )
+        : prevPlan.macros;
       const calibration = computeCalibration(
         nextState.profile,
         prevPlan.energy,
@@ -1579,6 +1602,8 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
       );
       const nextPlan: IntegratedNutritionPlan = {
         ...prevPlan,
+        standard,
+        recommended,
         macros,
         calibration,
       };
@@ -1603,6 +1628,12 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
         },
         updatedAt: new Date().toISOString(),
       };
+      const standard = computeStandardTierSummary(nextState.profile, nextAdj);
+      const recommended = computeRecommendedTierSummary(
+        nextState.profile,
+        prevPlan.bodyComposition,
+        nextAdj,
+      );
       const macros = computeMacrosAndFiber(
         nextState.profile,
         prevPlan.bodyComposition,
@@ -1619,6 +1650,8 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
       );
       const nextPlan: IntegratedNutritionPlan = {
         ...prevPlan,
+        standard,
+        recommended,
         macros,
         calibration,
       };

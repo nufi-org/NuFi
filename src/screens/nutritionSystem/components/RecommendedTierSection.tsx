@@ -16,9 +16,13 @@ import type {
   Tier2ExerciseType,
 } from "@/src/types/nutritionSystem";
 import { FocusHighlight } from "@/src/components/FocusHighlight";
-import { buildFocusNonce } from "@/src/utils/navigation/focusTarget";
+import {
+  buildFocusNonce,
+  type NutritionExpandKey,
+} from "@/src/utils/navigation/focusTarget";
 import BodyFatSection from "./BodyFatSection";
 import MealPreferencesSection from "./MealPreferencesSection";
+import ProfileBedtimeCard from "./ProfileBedtimeCard";
 import {
   CollapsibleCard,
   MetricRow,
@@ -63,7 +67,15 @@ const EATING_HABIT_KEYS: Tier2EatingHabit[] = [
   "vegan_plant",
 ];
 
-const RecommendedTierSection = memo(function RecommendedTierSection() {
+interface RecommendedTierSectionProps {
+  focusExpand?: NutritionExpandKey;
+  focusNonce?: string | null;
+}
+
+const RecommendedTierSection = memo(function RecommendedTierSection({
+  focusExpand,
+  focusNonce,
+}: RecommendedTierSectionProps) {
   const { t } = useTranslation();
   const profile = useNutritionSystemStore(
     useShallow((s) => ({
@@ -309,7 +321,19 @@ const RecommendedTierSection = memo(function RecommendedTierSection() {
         </SectionCard>
       </FocusHighlight>
 
-      <MealPreferencesSection />
+      <MealPreferencesSection
+        expandTrigger={
+          focusExpand === "meal_prefs" ? (focusNonce ?? "open") : null
+        }
+      />
+
+      <ProfileBedtimeCard
+        focusId="recommended-bedtime"
+        testIDPrefix="recommended-bedtime"
+        expandTrigger={
+          focusExpand === "sleep_bedtime" ? (focusNonce ?? "open") : null
+        }
+      />
 
       {/* 2. Health Status & Confirmation */}
       <FocusHighlight id="recommended-health">

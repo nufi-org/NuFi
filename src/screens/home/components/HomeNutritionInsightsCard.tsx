@@ -182,6 +182,70 @@ const HomeNutritionInsightsCard = memo(function HomeNutritionInsightsCard({
                       )}
                     </Text>
                   </View>
+                ) : recommendation.activeScenarios.some(
+                    (s) => s.id === "water_only_day",
+                  ) ? (
+                  <View
+                    testID="home-ai-non-meal-badge"
+                    className="rounded-md bg-sky-100 px-1.5 py-0.5 dark:bg-sky-950/70"
+                  >
+                    <Text className="text-[10px] font-bold text-sky-800 dark:text-sky-200">
+                      {safeTranslate(
+                        t,
+                        "aiRecommendation.homeCard.waterOnlyBadge",
+                        undefined,
+                        { language: i18n.language },
+                      )}
+                    </Text>
+                  </View>
+                ) : recommendation.activeScenarios.some(
+                    (s) => s.id === "supplements_only_day",
+                  ) ? (
+                  <View
+                    testID="home-ai-non-meal-badge"
+                    className="rounded-md bg-sky-100 px-1.5 py-0.5 dark:bg-sky-950/70"
+                  >
+                    <Text className="text-[10px] font-bold text-sky-800 dark:text-sky-200">
+                      {safeTranslate(
+                        t,
+                        "aiRecommendation.homeCard.supplementsOnlyBadge",
+                        undefined,
+                        { language: i18n.language },
+                      )}
+                    </Text>
+                  </View>
+                ) : recommendation.activeScenarios.some(
+                    (s) => s.id === "recovery_only_day",
+                  ) ? (
+                  <View
+                    testID="home-ai-non-meal-badge"
+                    className="rounded-md bg-sky-100 px-1.5 py-0.5 dark:bg-sky-950/70"
+                  >
+                    <Text className="text-[10px] font-bold text-sky-800 dark:text-sky-200">
+                      {safeTranslate(
+                        t,
+                        "aiRecommendation.homeCard.recoveryOnlyBadge",
+                        undefined,
+                        { language: i18n.language },
+                      )}
+                    </Text>
+                  </View>
+                ) : recommendation.activeScenarios.some(
+                    (s) => s.id === "non_meal_partial_day",
+                  ) ? (
+                  <View
+                    testID="home-ai-non-meal-badge"
+                    className="rounded-md bg-sky-100 px-1.5 py-0.5 dark:bg-sky-950/70"
+                  >
+                    <Text className="text-[10px] font-bold text-sky-800 dark:text-sky-200">
+                      {safeTranslate(
+                        t,
+                        "aiRecommendation.homeCard.nonMealPartialBadge",
+                        undefined,
+                        { language: i18n.language },
+                      )}
+                    </Text>
+                  </View>
                 ) : (
                   <View className="rounded-md bg-emerald-100 px-1.5 py-0.5 dark:bg-emerald-950/70">
                     <Text className="text-[10px] font-bold text-emerald-800 dark:text-emerald-200">

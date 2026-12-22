@@ -11,6 +11,7 @@ import type {
 } from "@/src/types/handCalibration";
 import {
   CATALOG_HAND_MAPPING_VERSION,
+  SHADOW_MODE_PROMOTION_CONFIG,
   buildShadowModeReport,
   buildThreeLineHumanSummary,
   evaluateSoftExpiry,
@@ -713,9 +714,30 @@ export const ProfileAndShadowPanel: React.FC<ProfileAndShadowPanelProps> = ({
           <Text className="text-[11px] text-neutral-600 dark:text-neutral-400">
             {t("handCalibration.shadowMode.catalog.exclusionsPolicy")}
           </Text>
-          <Text className="text-[11px] font-medium text-amber-800 dark:text-amber-300">
-            {t("handCalibration.shadowMode.catalog.promotionBlocked")}
-          </Text>
+          {(() => {
+            const isPromotionBlocked =
+              SHADOW_MODE_PROMOTION_CONFIG.autoPromotionBlocked ||
+              !SHADOW_MODE_PROMOTION_CONFIG.caliperGateVerified ||
+              !shadowReport.bucketShiftGate.passed ||
+              session.errorRing.length > 0 ||
+              session.screenCalibration.driftRatio >=
+                session.screenCalibration.maxDriftLockRatio;
+            return (
+              <Text
+                className={`text-[11px] font-medium ${
+                  isPromotionBlocked
+                    ? "text-amber-800 dark:text-amber-300"
+                    : "text-emerald-700 dark:text-emerald-400"
+                }`}
+              >
+                {t(
+                  isPromotionBlocked
+                    ? "handCalibration.shadowMode.catalog.promotionBlocked"
+                    : "handCalibration.shadowMode.catalog.promotionApprovedShadow",
+                )}
+              </Text>
+            );
+          })()}
         </View>
       </View>
     </View>

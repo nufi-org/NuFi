@@ -294,7 +294,7 @@ export const resolveVisibleMealSlots = ({
   takesSupplements,
   doesExercise = false,
   showWorkoutMeals = false,
-  showDrinkShortcut = false,
+  showDrinkShortcut = true,
   loggedMealsByType,
   keepLoggedSupplements = false,
 }: {
@@ -324,7 +324,8 @@ export const resolveVisibleMealSlots = ({
   const mainSlots = [...configuredMainSlots, ...overflowLoggedMains];
 
   const showWorkoutButtons = Boolean(doesExercise) && Boolean(showWorkoutMeals);
-  const showDrinkButton = Boolean(showDrinkShortcut);
+  const showDrinkButton =
+    showDrinkShortcut !== false || hasItems(MealTime.Drink);
 
   const visibleExtraSlots = LEGACY_LOGGED_EXTRA_SLOTS.filter((slot) =>
     hasItems(slot),

@@ -13,7 +13,11 @@ import {
 import { evaluateScaleBiasStatus } from "./biasCalibration";
 import { classifyCatalogHandEligibility, USDA_CATEGORY_IDS } from "./catalogEligibility";
 import { canonicalStringify, hashCanonical64 } from "./checksums";
-import { BIAS_FACTOR_BOUNDS, SCALE_BIAS_CONFIG } from "./constants";
+import {
+  BIAS_FACTOR_BOUNDS,
+  SCALE_BIAS_CONFIG,
+  SHADOW_MODE_PROMOTION_CONFIG,
+} from "./constants";
 import { evaluateSoftExpiry } from "./exportImport";
 import {
   buildServingMappingInput,
@@ -324,7 +328,12 @@ export const evaluateHandPortionEstimate = (
   const densityProfile = resolveExternalDensityProfile(input.food);
   const catalogCupGrams = extractCatalogCupGrams(input.measurements);
   const shadowMode = input.explicitlyPromoted !== true;
-  const autoPromotionBlocked = shadowMode;
+  const rollbackGuardTriggered =
+    driftStatus === "locked" || input.session.errorRing.length > 0;
+  const autoPromotionBlocked =
+    shadowMode &&
+    (SHADOW_MODE_PROMOTION_CONFIG.autoPromotionBlocked ||
+      rollbackGuardTriggered);
 
   const baseInputFp = hashCanonical64(
     canonicalStringify({

@@ -17,7 +17,7 @@ import {
 } from "@/src/utils/nutritionSystem/mealSlots";
 import { FocusHighlight } from "@/src/components/FocusHighlight";
 import { useProportionalScale } from "@/src/utils/scaling";
-import { SectionCard } from "./FormControls";
+import { CollapsibleCard } from "./FormControls";
 
 const MEAL_COUNT_OPTIONS = [1, 2, 3, 4, 5, 6] as const;
 
@@ -91,7 +91,11 @@ const PreferenceCheckboxRow = ({
   </Pressable>
 );
 
-const MealPreferencesSection = () => {
+const MealPreferencesSection = ({
+  expandTrigger,
+}: {
+  expandTrigger?: string | null;
+}) => {
   const { t } = useTranslation();
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
@@ -113,7 +117,7 @@ const MealPreferencesSection = () => {
   const takesSupplements = Boolean(prefs.takesSupplements);
   const doesExercise = Boolean(prefs.doesExercise);
   const showWorkoutMeals = Boolean(prefs.showWorkoutMeals);
-  const showDrinkShortcut = Boolean(prefs.showDrinkShortcut);
+  const showDrinkShortcut = prefs.showDrinkShortcut !== false;
 
   const stepperSize = responsiveSize(38, { min: 34, max: 44 });
   const orderBtnSize = responsiveSize(34, { min: 32, max: 40 });
@@ -181,9 +185,13 @@ const MealPreferencesSection = () => {
 
   return (
     <FocusHighlight id="meal-preferences">
-      <SectionCard
+      <CollapsibleCard
+        testID="meal-prefs-collapsible"
         title={t("nutritionSystem.mealPrefs.title")}
         subtitle={t("nutritionSystem.mealPrefs.subtitle")}
+        summary={previewText}
+        defaultExpanded={false}
+        expandTrigger={expandTrigger}
       >
       {/* Meals per day selector (supports realistic 1–6 meals) */}
       <View
@@ -459,16 +467,16 @@ const MealPreferencesSection = () => {
         />
       ) : null}
 
-      {/* Checkable question: Show Drink shortcut button on Home? */}
+      {/* Checkable question: Show quick Drinks shortcut */}
       <PreferenceCheckboxRow
-        testID="meal-prefs-drink-checkbox"
+        testID="meal-prefs-drinks-checkbox"
         checked={showDrinkShortcut}
-        question={t("nutritionSystem.mealPrefs.drinkShortcutQuestion")}
-        hint={t("nutritionSystem.mealPrefs.drinkShortcutHint")}
+        question={t("nutritionSystem.mealPrefs.drinksQuestion")}
+        hint={t("nutritionSystem.mealPrefs.drinksHint")}
         statusText={
           showDrinkShortcut
-            ? t("nutritionSystem.mealPrefs.drinkShortcutShownStatus")
-            : t("nutritionSystem.mealPrefs.drinkShortcutHiddenStatus")
+            ? t("nutritionSystem.mealPrefs.drinksShownStatus")
+            : t("nutritionSystem.mealPrefs.drinksHiddenStatus")
         }
         checkboxSize={checkboxSize}
         isDark={isDark}
@@ -478,7 +486,7 @@ const MealPreferencesSection = () => {
       <Text className="text-[11px] leading-4 text-gray-500 dark:text-gray-400">
         {t("nutritionSystem.mealPrefs.quickExtrasNote")}
       </Text>
-      </SectionCard>
+      </CollapsibleCard>
     </FocusHighlight>
   );
 };

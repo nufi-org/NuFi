@@ -125,9 +125,7 @@ const EditMealItemModalContent = ({
       pushUnique(item.mealTime);
     }
 
-    if (profile.showDrinkShortcut || item.mealTime === MealTime.Drink) {
-      pushUnique(MealTime.Drink);
-    }
+    pushUnique(MealTime.Drink);
 
     if (item.mealTime === MealTime.QuickMeal) {
       pushUnique(MealTime.QuickMeal);
@@ -145,7 +143,6 @@ const EditMealItemModalContent = ({
     item.mealTime,
     orderedMainSlots,
     profile.doesExercise,
-    profile.showDrinkShortcut,
     profile.showWorkoutMeals,
     profile.takesSupplements,
   ]);

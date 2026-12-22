@@ -11,7 +11,9 @@ import type {
   PhysiologicalStatus,
 } from "@/src/types/nutritionSystem";
 import { FocusHighlight } from "@/src/components/FocusHighlight";
+import type { NutritionExpandKey } from "@/src/utils/navigation/focusTarget";
 import MealPreferencesSection from "./MealPreferencesSection";
+import ProfileBedtimeCard from "./ProfileBedtimeCard";
 import {
   MetricRow,
   NoticeBanner,
@@ -21,7 +23,15 @@ import {
   SwitchRow,
 } from "./FormControls";
 
-const StandardTierSection = memo(function StandardTierSection() {
+interface StandardTierSectionProps {
+  focusExpand?: NutritionExpandKey;
+  focusNonce?: string | null;
+}
+
+const StandardTierSection = memo(function StandardTierSection({
+  focusExpand,
+  focusNonce,
+}: StandardTierSectionProps) {
   const { t } = useTranslation();
   const profile = useNutritionSystemStore(
     useShallow((s) => ({
@@ -202,7 +212,19 @@ const StandardTierSection = memo(function StandardTierSection() {
         </SectionCard>
       </FocusHighlight>
 
-      <MealPreferencesSection />
+      <MealPreferencesSection
+        expandTrigger={
+          focusExpand === "meal_prefs" ? (focusNonce ?? "open") : null
+        }
+      />
+
+      <ProfileBedtimeCard
+        focusId="standard-bedtime"
+        testIDPrefix="standard-bedtime"
+        expandTrigger={
+          focusExpand === "sleep_bedtime" ? (focusNonce ?? "open") : null
+        }
+      />
 
       <FocusHighlight id="standard-activity">
         <SectionCard

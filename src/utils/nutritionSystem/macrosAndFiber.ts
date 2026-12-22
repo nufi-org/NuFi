@@ -202,8 +202,19 @@ export const computeMacrosAndFiber = (
   const { massKg: proteinReferenceMassKg, basis: proteinBasis } =
     computeProteinReferenceMass(profile, bodyComp);
 
-  const targetGPerKg =
+  const isPlantOnlyProtein =
+    profile.foodSources?.dietaryPattern === "vegan" ||
+    (Array.isArray(profile.foodSources?.proteinSources) &&
+      profile.foodSources.proteinSources.length > 0 &&
+      profile.foodSources.proteinSources.every(
+        (s) => s === "legumes" || s === "tofu",
+      ));
+
+  let targetGPerKg =
     profile.goal === "cut" ? 2.0 : profile.goal === "bulk" ? 1.9 : 1.8;
+  if (isPlantOnlyProtein) {
+    targetGPerKg += 0.1;
+  }
   const maxProteinByCalories = Math.round(
     (weeklyAverageTargetKcal * 0.4) / 4,
   );

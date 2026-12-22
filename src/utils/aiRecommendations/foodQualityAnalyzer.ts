@@ -845,7 +845,9 @@ export const summarizeFoodQuality = (
 
   let totalCalories = 0;
   let wholeCalories = 0;
+  let moderateCalories = 0;
   let processedCalories = 0;
+  let unverifiedCalories = 0;
   let totalFiber = 0;
   let totalFreeSugars = 0;
   let totalSatFat = 0;
@@ -883,18 +885,23 @@ export const summarizeFoodQuality = (
       wholeCalories += kcal;
     } else if (item.qualityTier === "balanced_moderate") {
       moderateCount += 1;
+      moderateCalories += kcal;
     } else if (item.qualityTier === "context_dependent") {
       // Do NOT distort processed/UPF penalties when classification depends on unprovided source/ingredients
       contextDependentCount += 1;
+      moderateCalories += kcal;
     } else if (item.qualityTier === "unverified") {
       // Do NOT distort processed/UPF penalties when no verified lookup match exists
       unverifiedCount += 1;
+      unverifiedCalories += kcal;
     } else if (item.qualityTier === "processed_caution") {
       cautionCount += 1;
       processedCalories += kcal;
     } else if (item.qualityTier === "ultra_processed_limit") {
       ultraProcessedCount += 1;
       processedCalories += kcal;
+    } else {
+      unverifiedCalories += kcal;
     }
 
     if (item.groundingStatus === "low_confidence") {
@@ -917,6 +924,47 @@ export const summarizeFoodQuality = (
               : "verified";
 
   const denomKcal = Math.max(1, totalCalories);
+  let wholeCaloriesPct = 0;
+  let moderateCaloriesPct = 0;
+  let processedCaloriesPct = 0;
+  let unverifiedCaloriesPct = 0;
+  if (totalCalories > 0) {
+    // Largest-remainder allocation so the 4 buckets always sum to exactly 100%
+    const rawBuckets = [
+      { key: "whole" as const, raw: (wholeCalories / denomKcal) * 100 },
+      { key: "moderate" as const, raw: (moderateCalories / denomKcal) * 100 },
+      { key: "processed" as const, raw: (processedCalories / denomKcal) * 100 },
+      { key: "unverified" as const, raw: (unverifiedCalories / denomKcal) * 100 },
+    ].map((entry) => ({
+      ...entry,
+      floor: Math.floor(entry.raw),
+      remainder: entry.raw - Math.floor(entry.raw),
+    }));
+    const allocated: Record<(typeof rawBuckets)[number]["key"], number> = {
+      whole: rawBuckets[0].floor,
+      moderate: rawBuckets[1].floor,
+      processed: rawBuckets[2].floor,
+      unverified: rawBuckets[3].floor,
+    };
+    let remainderUnits =
+      100 -
+      (allocated.whole +
+        allocated.moderate +
+        allocated.processed +
+        allocated.unverified);
+    const byRemainder = [...rawBuckets].sort(
+      (a, b) => b.remainder - a.remainder,
+    );
+    for (let i = 0; i < byRemainder.length && remainderUnits > 0; i += 1) {
+      allocated[byRemainder[i].key] += 1;
+      remainderUnits -= 1;
+    }
+    wholeCaloriesPct = allocated.whole;
+    moderateCaloriesPct = allocated.moderate;
+    processedCaloriesPct = allocated.processed;
+    unverifiedCaloriesPct = allocated.unverified;
+  }
+
   return {
     totalFoodItems: nonSupplementCount,
     wholeCount,
@@ -928,10 +976,10 @@ export const summarizeFoodQuality = (
     unverifiedCount,
     supplementCount,
     groundingStatus: overallGroundingStatus,
-    wholeCaloriesPct:
-      totalCalories > 0 ? Math.round((wholeCalories / denomKcal) * 100) : 0,
-    processedCaloriesPct:
-      totalCalories > 0 ? Math.round((processedCalories / denomKcal) * 100) : 0,
+    wholeCaloriesPct,
+    moderateCaloriesPct,
+    processedCaloriesPct,
+    unverifiedCaloriesPct,
     fiberPer1000Kcal:
       totalCalories > 0
         ? Math.round((totalFiber / (totalCalories / 1000)) * 10) / 10

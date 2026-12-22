@@ -37,13 +37,17 @@ export const SectionCard = memo(function SectionCard({
 
 export const CollapsibleCard = memo(function CollapsibleCard({
   title,
+  subtitle,
   summary,
+  testID,
   defaultExpanded = false,
   expandTrigger,
   children,
 }: {
   title: string;
+  subtitle?: string;
   summary?: string;
+  testID?: string;
   defaultExpanded?: boolean;
   expandTrigger?: string | null;
   children: React.ReactNode;
@@ -63,6 +67,10 @@ export const CollapsibleCard = memo(function CollapsibleCard({
     return (
       <View className="rounded-2xl border border-gray-200 bg-gray-50 p-4 dark:border-zinc-800 dark:bg-zinc-900">
         <Pressable
+          testID={testID}
+          accessibilityRole="button"
+          accessibilityLabel={title}
+          accessibilityState={{ expanded }}
           onPress={() => setExpanded((prev) => !prev)}
           className="flex-row items-center justify-between gap-2"
         >
@@ -70,7 +78,11 @@ export const CollapsibleCard = memo(function CollapsibleCard({
             <Text className="text-base font-bold text-gray-900 dark:text-white">
               {title}
             </Text>
-            {summary && !expanded ? (
+            {subtitle && expanded ? (
+              <Text className="text-xs leading-4 text-gray-500 dark:text-gray-400">
+                {subtitle}
+              </Text>
+            ) : summary && !expanded ? (
               <Text
                 numberOfLines={1}
                 className="text-xs leading-4 text-gray-500 dark:text-gray-400"

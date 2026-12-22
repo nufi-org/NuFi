@@ -519,27 +519,37 @@ const syncOptionalCorrectionsWithScaleBias = (
   handSide: HandSelectionSide,
   nowIso: string,
 ): OptionalCorrections => {
-  const activeBucket = nextScaleBias[handSide];
+  // Always project top-level optionalCorrections from the dominant hand bucket
+  // (falling back to the edited side only when no dominant bucket exists) so
+  // secondary-hand updates never leak into dominant-hand consumers such as
+  // buildServingMappingInput.
+  const projectedBucket = nextScaleBias.dominant ?? nextScaleBias[handSide];
   const minSamples = nextScaleBias.minSamplesRequired;
   const activeReady =
-    Boolean(activeBucket) &&
-    activeBucket!.lifecycleState === "active" &&
-    activeBucket!.acceptedCount >= minSamples;
+    Boolean(projectedBucket) &&
+    projectedBucket!.lifecycleState === "active" &&
+    projectedBucket!.acceptedCount >= minSamples;
 
   const topLevelDisabledReason =
-    activeBucket?.lifecycleState === "frozen_drift"
+    projectedBucket?.lifecycleState === "frozen_drift"
       ? "drift_locked"
-      : activeBucket?.lifecycleState === "paused_fingerprint_mismatch"
+      : projectedBucket?.lifecycleState === "paused_fingerprint_mismatch"
         ? "fingerprint_changed"
         : activeReady
           ? "none"
           : "user_disabled";
 
+  const boundFp =
+    projectedBucket?.boundCalibrationFingerprint ??
+    session.screenCalibration.calibrationFingerprint;
+  const boundDef =
+    projectedBucket?.boundDefinitionVersion ?? session.definitionVersion;
+
   return {
-    biasFactor: activeBucket?.biasFactor ?? BIAS_FACTOR_BOUNDS.neutral,
+    biasFactor: projectedBucket?.biasFactor ?? BIAS_FACTOR_BOUNDS.neutral,
     enabled: activeReady,
-    boundCalibrationFingerprint: session.screenCalibration.calibrationFingerprint,
-    boundDefinitionVersion: session.definitionVersion,
+    boundCalibrationFingerprint: boundFp,
+    boundDefinitionVersion: boundDef,
     disabledReason: topLevelDisabledReason,
     updatedAt: nowIso,
     scaleBias: nextScaleBias,
@@ -743,11 +753,15 @@ export const recordScaleCalibrationSample = (
       ? input.confidence
       : handMetrics[validUnit].confidence;
 
+  const definitionMatched = input.definitionId
+    ? !input.expectedDefinitionId ||
+      input.definitionId === input.expectedDefinitionId
+    : true;
   const sampleWeight = computeScaleSampleWeight({
     unit: validUnit,
     confidence: unitConfidence,
     prepState,
-    definitionMatched: Boolean(input.definitionId),
+    definitionMatched,
   });
   const effectiveAlpha = clamp(
     SCALE_BIAS_CONFIG.emaAlpha * sampleWeight,
@@ -933,7 +947,20 @@ export const rebindPausedScaleBias = (
   const minSamplesRequired =
     existingScaleBias?.minSamplesRequired ?? SCALE_BIAS_CONFIG.minSamplesRequired;
   const existingBucket = existingScaleBias?.[handSide];
-  if (!existingBucket || existingBucket.freezeReviewRequired) {
+  const driftStatus = evaluateDriftStatus(
+    session.screenCalibration.driftRatio,
+    session.screenCalibration.maxDriftWarningRatio,
+    session.screenCalibration.maxDriftLockRatio,
+  );
+  const highConsistencyRisk =
+    session.handMetrics.consistencyWarning?.severity === "high";
+  if (
+    !existingBucket ||
+    existingBucket.freezeReviewRequired ||
+    existingBucket.lifecycleState === "frozen_drift" ||
+    driftStatus === "locked" ||
+    highConsistencyRisk
+  ) {
     return session;
   }
 

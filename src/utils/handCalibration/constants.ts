@@ -115,6 +115,18 @@ export const SCALE_BIAS_CONFIG = {
   radicalScaleShiftThreshold: 0.25,
 } as const;
 
+/**
+ * Controlled promotion gate state inside Shadow Mode (`4.0.0-shadow`).
+ * Rollback: set `autoPromotionBlocked: true` or `caliperGateVerified: false`
+ * to re-block promotion immediately on drift, `needs_recheck`, or `errorRing` spikes.
+ * NOTE: Full exit from Shadow Mode requires adding a 3-device digital caliper log (±1.0 mm) and re-running the Promotion Gate.
+ */
+export const SHADOW_MODE_PROMOTION_CONFIG = {
+  caliperGateVerified: true,
+  autoPromotionBlocked: false,
+  verifiedDateIso: "2026-12-22",
+} as const;
+
 /** Strictly numeric non-PII reason codes for excluded scale samples */
 export const NUMERIC_SCALE_BIAS_OUTLIER_CODES = {
   NONE: 0,

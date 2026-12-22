@@ -383,9 +383,15 @@ const NutritionSystemScreen = () => {
                 targetNonce={activeFocus?.nonce ?? null}
               >
                 {isStandard ? (
-                  <StandardTierSection />
+                  <StandardTierSection
+                    focusExpand={activeFocus?.expand}
+                    focusNonce={activeFocus?.nonce}
+                  />
                 ) : isRecommended ? (
-                  <RecommendedTierSection />
+                  <RecommendedTierSection
+                    focusExpand={activeFocus?.expand}
+                    focusNonce={activeFocus?.nonce}
+                  />
                 ) : (
                   <>
                     {activeTab === "physiology" && (

@@ -1,4 +1,4 @@
-// Evidence-based adaptive daily tips catalog (English) — 160 distinct tips
+// Evidence-based adaptive daily tips catalog (English) — 220 distinct tips
 // Grounded in WHO, AHA, NIH ODS, ISSN, ACSM, Harvard T.H. Chan, CDC, ESPEN, ACG,
 // Sleep Foundation, and peer-reviewed human trials.
 
@@ -72,6 +72,36 @@ export const dailyTipsCatalogEn = {
     measureOil: "Measure by spoon",
     storeDarkCool: "Store dark & cool",
     washBerriesDry: "Dry before storing",
+    finishBeforeCutoff: "Stop 2–3 h pre-bed",
+    anchorSleepWindow: "Sync to wake-bed arc",
+    matchDestinationTime: "Eat at local morning",
+    keepSleepSteady: "Shift ≤60 min",
+    lightNightSip: "Light fluids only",
+    resumeNormalMeal: "Return next meal",
+    drinkToThirst: "Drink to thirst cue",
+    auditSupplementLabels: "Check total doses",
+    swapPotassiumFoods: "Add potassium foods",
+    logQuickAnchor: "Log 1 anchor meal",
+    backdateYesterday: "Set Yesterday time",
+    tryVoiceOrPhoto: "Try Voice / Photo",
+    estimateWithHand: "Use hand portions",
+    logLiquidCalories: "Log drinks immediately",
+    completeSetupInfo: "Complete profile data",
+    setBedtimeNow: "Set usual bedtime",
+    logWeeklyCheckIn: "Log weigh-in",
+    openDrinkShortcut: "Use Drink shortcut",
+    useConsumedAtChip: "Tap Consumed at",
+    customizeMealsOrder: "Order 1–6 meals",
+    tapCoachBadge: "Tap Coach badges",
+    openMicrosHub: "Compare 7-day hub",
+    openCustomizeMode: "Open Customize",
+    tryNutritionTiers: "Explore 3 tiers",
+    takeDietBreak: "1–2 wk maintenance",
+    simplifyThreeMeals: "Pick 3 simple meals",
+    keepProteinOnRest: "Keep protein steady",
+    addSlowFiber: "Add +5 g gradually",
+    protectGrowthFuel: "Prioritize whole fuel",
+    boostLactationFluids: "Sip per nursing",
   },
   why: {
     coachLowFoodQuality: "AI Coach rated food quality {{score}}/10 today",
@@ -145,6 +175,36 @@ export const dailyTipsCatalogEn = {
     fastCutPace: "Helps protect energy and muscle during fat loss",
     postMealGap: "Long gap between meals can spike cravings",
     heatOrHydration: "Keeps fluid balance steady across the day",
+    personalBedtimeCue: "Tailored to your {{bedtime}} bedtime (cutoff ~{{cutoff}})",
+    personalCaffeineWindow: "Caffeine window tailored to your {{bedtime}} bedtime (cutoff ~{{caffeineCutoff}})",
+    lateChronotypeCity: "Aligned with your later evening schedule ({{bedtime}} bedtime)",
+    earlyChronotypeSchedule: "Aligned with your early-riser schedule ({{bedtime}} bedtime)",
+    timezoneShiftCue: "Timezone shift detected — anchor your internal clocks",
+    awakePastBedtime: "Active past your usual {{bedtime}} bedtime window",
+    weekendSocialJetlag: "Weekend sleep shifts can disrupt your biological clock",
+    calorieSurplusToday: "Calories reached {{caloriesConsumed}} / {{calorieTarget}} kcal today",
+    overhydrationAlert: "Very high water logged ({{waterMl}} mL) — protect electrolyte balance",
+    extremeProteinLoad: "High protein intake ({{proteinG}} g) logged today",
+    supplementStackRisk: "Supplements enabled — watch cumulative daily Upper Limits",
+    waterOnlyToday: "Water logged today ({{waterMl}} mL) with no meals recorded yet",
+    eveningUnderlogged: "Late in the day with only {{caloriesConsumed}} kcal logged vs target",
+    supplementsOnlyToday: "Supplements logged today without a full meal entry",
+    sparseHistoryDays: "Only {{days}} logged day(s) in recent history — rebuild consistency",
+    middayNoMeals: "Midday reached without any meals logged yet today",
+    targetsUnconfigured: "Nutrition targets aren't fully configured yet",
+    missingCustomBedtime: "Using city/default bedtime ({{bedtime}}) — no custom bedtime set",
+    healthUnconfirmed: "Health conditions & safety status not confirmed yet",
+    missingBodyComposition: "No waist measurement or body-fat estimate entered yet",
+    waterStreakLow: "Water consistency is still early ({{waterDays}} day(s))",
+    noCheckInsYet: "No weekly weight/calibration check-ins logged yet",
+    emptyDailyStateTags: "Today's sleep, energy, or mood tags are still blank",
+    featureDiscoveryTip: "Helpful built-in feature matched to your workflow",
+    extendedDeficitBreak: "Extended calorie deficit ({{weeks}} weeks) or diet-break signal active",
+    plateauOrDriftCue: "Recent missed/adjusted days or adherence drift detected",
+    teenGrowthCare: "Tailored safely for teen growth & development (under 18)",
+    lactationSupport: "Tailored for breastfeeding hydration & nutrient needs",
+    noProduceToday: "No fruits or vegetables detected in today's logged meals",
+    zeroWaterToday: "No water intake logged yet today",
   },
   tips: {
     // ── BIOAVAILABILITY (24) ────────────────────────────────────────────────
@@ -957,6 +1017,313 @@ export const dailyTipsCatalogEn = {
       title: "Set a 1-glass-of-water rule beside every coffee",
       body: "Habit stacking makes hydration automatic: before or beside every cup of coffee or tea, pour and finish one full glass of water.",
       study: "Habit-stacking behavioral cues anchor hydration to an existing reliable daily routine, raising effortless consistency.",
+    },
+    // ── SLEEP, PERSONAL BEDTIME & CITY / TIMEZONE CHRONOBIOLOGY (8) ─────────
+    personalBedtimeCutoff: {
+      title: "Close your kitchen around {{cutoff}} for your {{bedtime}} bedtime",
+      body: "Fixed clock rules fail across cities and schedules. Finishing main meals 2–3 hours before your actual bedtime ({{bedtime}}) avoids colliding with your evening melatonin rise.",
+      study: "Mason et al. (PNAS, 2022) and Qian et al. (2019) demonstrate that eating during rising melatonin / biological night impairs pancreatic insulin release and overnight glucose tolerance.",
+    },
+    personalCaffeineBedAnchor: {
+      title: "Stop caffeine by ~{{caffeineCutoff}} to protect your {{bedtime}} sleep",
+      body: "Because caffeine clears slowly, even afternoon coffee can fragment deep slow-wave sleep if your cutoff isn't anchored 7 hours before your own {{bedtime}} bedtime.",
+      study: "Drake et al. (JCSM, 2013) and Gardiner et al. (Sleep Med Rev, 2023) recommend finishing caffeine at least 6–8.8 hours prior to individual bedtime to protect sleep architecture.",
+    },
+    lateCityChronotypeWindow: {
+      title: "Adapt daytime nutrition to a late-night city rhythm",
+      body: "With a {{bedtime}} bedtime, skipping food until 9 PM creates intense late-night hunger. Eat two protein-rich meals during your bright afternoon hours and keep post-midnight bites very light.",
+      study: "Chrononutrition cohorts in late-sleeping regions show front-loading protein within the waking arc curtails nocturnal reflux and glycemic surges without fighting social dinner hours.",
+    },
+    earlyRiserFrontLoad: {
+      title: "Fuel early morning hours on an early-riser clock",
+      body: "With an earlier {{bedtime}} bedtime, your biological evening arrives sooner. Place breakfast and lunch energy earlier in daylight so digestion settles well before nightfall.",
+      study: "Sutton et al. (Cell Metabolism, 2018) found shifting the bulk of daily intake into early waking hours improves insulin sensitivity and blood pressure.",
+    },
+    jetlagDestinationAnchor: {
+      title: "Anchor meals to your destination's local morning time",
+      body: "After crossing time zones, eat a protein-rich breakfast at your destination's morning hour and hydrate well—skipping heavy food during what feels like your biological night.",
+      study: "Circadian resynchronization modeling (Northwestern / Chaos, 2023) shows feeding peripheral liver clocks at destination morning markedly accelerates jet-lag recovery.",
+    },
+    socialJetlagWeekendDrift: {
+      title: "Keep weekend bedtimes within 1 hour of weekdays",
+      body: "Staying up 2–3 hours later on weekends creates 'social jetlag'—shifting peripheral hunger clocks like flying cross-country and spiking Monday cravings.",
+      study: "Roenneberg et al. (Chronobiology, 2019) link >60-minute weekend sleep-midpoint shifts with poorer insulin sensitivity and higher weight variability.",
+    },
+    awakePastBedtimeLight: {
+      title: "Still awake past {{bedtime}}? Stick to light fluids only",
+      body: "Your biological night is already underway, when insulin sensitivity and gut motility slow down. Avoid heavy carb or fatty meals now and save fuel for after waking.",
+      study: "Garaulet et al. (Diabetes Care, 2022) showed late-night glucose loads concurrent with endogenous melatonin trigger significantly higher glycemic excursions.",
+    },
+    sleepIrregularityGlycemia: {
+      title: "Stabilize both bed and wake times across the week",
+      body: "Even when sleep duration is 7–8 hours, swinging bedtimes by 2+ hours confuses metabolic hormones and next-day appetite. Consistency protects both rest and cravings.",
+      study: "Sleep Health consensus reviews (Chaput et al., 2020) report sleep regularity predicts metabolic health as strongly as total sleep duration.",
+    },
+    // ── EXCEEDING LIMITS & RECOVERY (9) ──────────────────────────────────────
+    calorieSurplusNoCrashFast: {
+      title: "Over today's calories ({{caloriesConsumed}} / {{calorieTarget}})? Skip extreme restriction tomorrow",
+      body: "Crash-fasting after a surplus triggers rebound ghrelin spikes and the restrict-binge cycle. Simply return to your normal balanced protein-and-fiber meals at your next regular mealtime.",
+      study: "Cognitive-behavioral and behavioral weight-loss trials consistently show immediate compassionate normalization outperforms punitive compensatory restriction.",
+    },
+    postSurplusScaleWaterTruth: {
+      title: "Expect brief water weight after a heavy day—walk & hydrate",
+      body: "One high-calorie day cannot create kilos of body fat overnight; temporary scale bumps come mostly from glycogen water, sodium, and food volume. Hydrate and take an easy walk.",
+      study: "Hall & Guo (Gastroenterology, 2017) explain ~3,500 kcal true net surplus per 0.45 kg adipose tissue, meaning sudden morning jumps primarily reflect fluid shifts.",
+    },
+    overhydrationSodiumGuard: {
+      title: "Ease up on excess plain water ({{waterMl}} mL logged today)",
+      body: "Healthy adult kidneys clear roughly 0.7–1.0 liters per hour max. Forcing far beyond thirst risks diluting blood sodium (hyponatremia)—let thirst and pale-yellow urine guide you.",
+      study: "Hew-Butler et al. (Clin J Sport Med, 2020) and nephrology guidelines warn excessive rapid fluid intake above renal clearance can trigger exercise- or intake-associated hyponatremia.",
+    },
+    highProteinHydrationFiber: {
+      title: "Match high protein ({{proteinG}} g) with extra water & fiber",
+      body: "Higher protein intakes increase urea clearance and can crowd out plant foods. Pair lean proteins with ≥25 g dietary fiber and steady fluids to support smooth gut fermentation and hydration.",
+      study: "ISSN Protein Position Stand (Antonio et al., 2017) confirms high protein is safe for healthy kidneys while clinical gut-kidney research highlights fiber and hydration synergy.",
+    },
+    supplementStackingUpperLimits: {
+      title: "Watch out for hidden 'supplement stacking' across pills",
+      body: "Combining a multivitamin, immune tabs, and single minerals can silently push total daily zinc (>40 mg), iron (>45 mg), or vitamin D (>4,000 IU) past safe Upper Limits.",
+      study: "NIH Office of Dietary Supplements Tolerable Upper Intake Level (UL) tables caution that overlapping products frequently induce copper depletion, GI distress, or hypercalcemia.",
+    },
+    preformedVitARetinolSafety: {
+      title: "Keep preformed vitamin A below 3,000 mcg RAE/day",
+      body: "Rely on colorful vegetables (beta-carotene) rather than stacking retinol supplements or frequent liver extracts—especially around pregnancy when excess retinol poses risks.",
+      study: "NIH ODS confirms the 3,000 mcg RAE/day UL applies to preformed retinol, whereas food beta-carotene does not carry retinol toxicity risk.",
+    },
+    caffeineDailyCeilingCheck: {
+      title: "Daily caffeine ({{caffeineMg}} mg) is nearing the upper ceiling",
+      body: "Switch remaining drinks today to water or herbal infusions. Keeping adults ≤400 mg/day (and ≤200 mg/day in pregnancy) avoids tachycardia, anxiety, and deep-sleep erosion.",
+      study: "EFSA, FDA, and ACOG safety evaluations identify 400 mg/day (200 mg/day in pregnancy) as the general upper threshold for low-risk daily caffeine intake.",
+    },
+    highSodiumAcuteRecovery: {
+      title: "Offset today's high sodium ({{sodiumMg}} mg) with potassium & water",
+      body: "Acute salty meals temporarily stiffen vessels and retain fluid. Follow up with potassium-rich whole produce (spinach, white beans, avocado, banana) and water to accelerate sodium clearance.",
+      study: "Clinical sodium-potassium studies (WHO / Nutrients, 2023) show higher potassium intake promotes renal natriuresis and blunts transient post-meal blood pressure spikes.",
+    },
+    bulkExcessSurplusControl: {
+      title: "Keep muscle-gain surpluses controlled (+200–350 kcal)",
+      body: "Pushing far past target calories doesn't force faster muscle synthesis—it disproportionately builds fat mass and slows insulin sensitivity. Aim for a steady, patient surplus.",
+      study: "Iraki et al. (Sports, 2019) recommend a modest +200–350 kcal/day surplus with resistance training to maximize lean mass-to-fat gain ratios.",
+    },
+    // ── FORGETTING TO LOG & LOGGING GAPS RECOVERY (8) ────────────────────────
+    waterOnlyDayAnchorMeal: {
+      title: "You logged {{waterMl}} mL of water—add just 1 meal next",
+      body: "Great job logging hydration! On busy days, recording even one protein-rich anchor meal keeps daily nutrition insights grounded without needing a full multi-meal log.",
+      study: "Burke et al. (J Acad Nutr Diet, 2011) show maintaining minimal continuity beats dropping out completely when full logging feels overwhelming.",
+    },
+    eveningUnderloggedBackfillCheck: {
+      title: "Only {{caloriesConsumed}} kcal logged late today—did meals get missed?",
+      body: "If you ate breakfast or lunch without logging them, add quick approximate entries now so you don't confuse missed tracking with severe under-eating or misread tomorrow's budget.",
+      study: "Digital self-monitoring research links timely partial backfill with more accurate weekly trend estimates and fewer perceived tracking failures.",
+    },
+    supplementOnlyNeedsRealMeal: {
+      title: "Logged supplements—pair and record real meals too",
+      body: "Most minerals and fat-soluble vitamins need real food fat and proteins for optimal absorption, and logging your actual meals unlocks complete macro and food-quality guidance.",
+      study: "NIH ODS emphasizes food-matrix co-factors for fat-soluble micronutrients while keeping supplements complementary to whole meals.",
+    },
+    sparseRecentHistoryMomentum: {
+      title: "Restart with compassion after {{days}} logged day(s) recently",
+      body: "Self-monitoring doesn't require 7/7 perfection—research proves hitting ~4–5 tracked days per week sustains weight and habit progress when you drop all-or-nothing guilt.",
+      study: "JMIR mHealth behavioral adherence studies show self-compassionate restarts drastically shorten lapse duration and prevent full disengagement.",
+    },
+    middayEmptyLogQuickStart: {
+      title: "Past midday with an empty log? Capture breakfast in 30 seconds",
+      body: "Before evening blurs morning details, quickly search or dictate what you had earlier—real-time logging catches hidden oils, snacks, and beverages memory drops by night.",
+      study: "Ecological momentary assessment comparisons show recall accuracy drops sharply when logging is delayed past the next meal.",
+    },
+    forgottenYesterdayBackdateTip: {
+      title: "Remembered a missed meal from yesterday? Log it onto yesterday",
+      body: "Don't dump yesterday's forgotten dinner into today's diary. Set the consumption date to 'Yesterday' when adding it so both days' averages stay clean and honest.",
+      study: "Accurate day-stamped self-monitoring protects weekly TDEE calculations and avoids false over-budget alerts on the following day.",
+    },
+    diningOutRoughEstimateRule: {
+      title: "No scale at a restaurant? Log a rough estimate anyway",
+      body: "Skipping restaurant meals leaves blank weekends that distort weekly intake. A quick visual estimate (protein + starch + oil/sauce) preserves awareness with 80% accuracy.",
+      study: "Behavioral weight-loss cohorts find consistent approximate tracking outperforms intermittent weighed perfection.",
+    },
+    drinksSilentCaloriesCapture: {
+      title: "Catch liquid calories & coffees the moment you sip",
+      body: "Creamy coffees, juices, sodas, and smoothies are the items most often forgotten in end-of-day recall. Logging drinks right away protects both energy and caffeine accuracy.",
+      study: "USDA dietary recall omission studies identify beverages and added sweeteners as top drivers of uncounted daily energy intake.",
+    },
+    // ── SPARSE INPUTS & UNCONFIGURED PROFILE SIGNALS (8) ─────────────────────
+    completeCoreTargetsSetup: {
+      title: "Enter weight, height, age & goal to unlock true targets",
+      body: "General advice stays generic until your core numbers are set. Filling out Nutrition Settings personalizes daily calories, protein, fiber, and hydration immediately.",
+      study: "Mifflin-St Jeor and DRI reference formulas depend on accurate anthropometrics and goal pace to avoid mismatched deficits or surpluses.",
+    },
+    setPersonalBedtimeOverride: {
+      title: "Set your usual bedtime (currently using {{bedtime}} default)",
+      body: "City norms give a smart starting point, but people inside the same city sleep at very different hours. Entering your real bedtime tailors evening meal and caffeine cutoffs to you.",
+      study: "Individual DLMO timing can vary by ±3 hours within the same timezone, making personal bedtime input critical for accurate chrononutrition advice.",
+    },
+    confirmHealthSafetyProfile: {
+      title: "Confirm your health conditions & medications in Profile",
+      body: "Even if you have zero conditions, confirming health status activates tailored safety screening for iron, vitamin K, potassium, caffeine, and renal or glycemic care.",
+      study: "Clinical drug-nutrient interaction screening prevents silent hazards such as fluctuating vitamin K on warfarin or caffeine excess in pregnancy.",
+    },
+    addWaistOrBodyFatEstimate: {
+      title: "Add waist circumference or body-fat % for sharper targets",
+      body: "Weight alone treats muscle and fat identically. A quick morning waist measurement activates lean-body-mass equations and cardiometabolic risk insights.",
+      study: "Katch-McArdle lean-mass modeling and WHO waist-to-height guidelines improve protein and calorie accuracy over weight-only formulas.",
+    },
+    buildThreeDayWaterStreak: {
+      title: "Build a 3-day water streak ({{waterDays}} day(s) so far)",
+      body: "Consistent daily fluids steady glycogen water and digestion so weekly weigh-ins reflect real tissue trends rather than sudden dehydration swings.",
+      study: "Hydration stability research shows irregular fluid intake introduces up to 1 kg of day-to-day body-weight noise during calibration checks.",
+    },
+    logWeeklyCalibrationCheckIn: {
+      title: "Log a fasted morning weigh-in every 7–14 days",
+      body: "Equations estimate starting TDEE, but your real body trend reveals true expenditure. One fasted check-in lets adaptive calibration adjust targets safely.",
+      study: "Hall's adaptive energy-balance models show empirical weight-vs-intake tracking outperforms static BMR multipliers within 2–3 weeks.",
+    },
+    fillTodayStateEnergyTags: {
+      title: "Tap today's sleep, wake feeling, or energy tags",
+      body: "Takes two seconds on your schedule—marking short sleep or high stress lets the app prioritize gentle recovery, hunger defense, and realistic caffeine limits automatically.",
+      study: "Biopsychosocial nutrition adaptations improve short-term dietary adherence on low-sleep or high-stress days.",
+    },
+    chooseDietaryPatternPreferences: {
+      title: "Select your eating style & favorite food sources",
+      body: "Choosing omnivore, vegetarian, vegan, or pescatarian plus staple fats/fibers automatically tunes plant-iron, B12, zinc, and omega-3 guidance to foods you actually eat.",
+      study: "Dietary-pattern personalization eliminates irrelevant food advice and targets genuine pattern-specific micronutrient gaps.",
+    },
+    // ── APP FEATURE DISCOVERY (9) ────────────────────────────────────────────
+    discoverDrinkShortcutHome: {
+      title: "Tip: Use the Add Drink shortcut on your Home screen",
+      body: "Don't dig through solid foods to log coffee, milk, smoothies, or electrolyte drinks—the Add Drink button opens a focused search exclusively for drinks and drink ingredients.",
+      study: "Targeted category shortcuts cut food-logging time significantly, raising consistent capture of liquids and caffeine.",
+    },
+    discoverConsumedAtTimePicker: {
+      title: "Tip: Set the exact meal time with 'Consumed at'",
+      body: "Logging a meal hours after eating? Tap 'Consumed at' while adding food or water to choose 'Yesterday' or the exact hour so meal spacing and bedtime cutoffs stay accurate.",
+      study: "Accurate timestamps keep circadian pacing and post-meal spacing calculations aligned with actual eating rather than delayed phone entry.",
+    },
+    discoverCustomMealCountOrder: {
+      title: "Tip: Customize 1–6 meals & reorder slots in Preferences",
+      body: "Do you eat twice a day, train early, or take night classes? Adjust daily meal count (1–6) and drag main slots into the exact order your day runs.",
+      study: "Matching interface meal slots to lived eating patterns lowers tracking friction and eliminates unused empty meal buckets.",
+    },
+    discoverCoachContextTapEdit: {
+      title: "Tip: Tap Coach context badges to jump & edit fast",
+      body: "Whenever the AI Nutrition Coach displays an active sleep or bedtime badge, tap it directly to jump straight to the exact source field—it even highlights briefly for you.",
+      study: "Direct in-context navigation removes settings hunting and turns insights into one-tap profile adjustments.",
+    },
+    discoverMicronutrientsHubVsToday: {
+      title: "Tip: Today's Coach score vs 7-Day Micronutrients Hub",
+      body: "The AI Coach evaluates today's vitamins and minerals so you can tweak dinner immediately, while the Micronutrients Hub checks your 7-day rolling baseline for real deficiencies.",
+      study: "Combining acute daily feedback with multi-day micronutrient rolling averages prevents false alarms from one unusually light or heavy day.",
+    },
+    discoverCustomizeScreenLayouts: {
+      title: "Tip: Rearrange or resize any Home card in Settings → Customize",
+      body: "Prefer water tracking at the top or want a cleaner layout? Open Customize inside Settings to move, resize, hide, or add widgets tailored to your phone screen.",
+      study: "Adaptive interface layouts surface the highest-priority daily cues above the fold for each user's device and goals.",
+    },
+    discoverVoiceAndCameraLogging: {
+      title: "Tip: Dictate meals by Voice or snap a plate via Camera",
+      body: "Too busy to search item by item? Tap the Voice mic on Home to speak a full meal naturally, or use Camera photo scan inside food search when dining out.",
+      study: "Multimodal voice and photo logging minimizes cognitive friction on hectic days when text logging commonly drops off.",
+    },
+    discoverHandPortionEstimator: {
+      title: "Tip: Estimate restaurant servings using the Hand Portion guide",
+      body: "No food scale nearby? Use your own palm, fist, cupped hand, and thumb estimator—your hands scale proportionally with your body size anywhere you eat.",
+      study: "Visual hand-portion models show strong practical validity for keeping macro awareness intact away from home kitchens.",
+    },
+    discoverNutritionTiersAndSchedule: {
+      title: "Tip: Explore Standard, Recommended & Advanced tiers anytime",
+      body: "Start simple in Standard mode or unlock 7-day training/rest cycling, per-day custom bedtimes, and metabolic check-in calibration in Recommended or Advanced modes.",
+      study: "Graduated complexity lets beginners build logging consistency first before layering periodized training nutrition.",
+    },
+    // ── GOAL DRIFT, PLATEAUS, DIET BREAKS & MISSED DAYS RECOVERY (8) ─────────
+    matadorStructuredDietBreak: {
+      title: "After {{weeks}}+ weeks dieting, consider a 1–2 week Diet Break",
+      body: "Nonstop dieting lowers resting energy expenditure and spikes hunger hormones. Raising calories briefly back to estimated maintenance can restore NEAT, training power, and fat-loss efficiency.",
+      study: "The MATADOR trial (Byrne et al., Int J Obesity, 2018) showed 2-week maintenance diet breaks produced greater total fat loss and less metabolic slowdown than continuous dieting.",
+    },
+    plateauSilentNeatDrop: {
+      title: "Progress stalled? Watch silent drops in daily steps & cooking oils",
+      body: "During deficits, spontaneous daily movement (NEAT) silently dips while unmeasured oils, sauces, and nibbles creep up. Audit daily steps and oil spoons before cutting food further.",
+      study: "Trexler et al. (JISSN, 2014) note declines in NEAT often account for more metabolic adaptation during plateaus than resting BMR alone.",
+    },
+    returnAfterOffPlanStreak: {
+      title: "Coming back after missed days? Lock in 48 steady hours",
+      body: "Skip harsh 'detoxes' or compensating starvation. For the next two days, simply nail steady meal times, 25–35 g protein per meal, vegetables, and water—consistency returns fast.",
+      study: "Behavioral relapse-prevention studies show immediate routine normalization restores satiety signaling and halts prolonged off-plan streaks.",
+    },
+    missedTrainingDayFuelShift: {
+      title: "Missed today's workout? Keep protein steady, trim workout snacks",
+      body: "Your muscles still need steady protein and hydration to repair and preserve lean tissue on missed training days—simply skip extra pre/post workout carb snacks.",
+      study: "ACSM and ISSN guidelines emphasize maintaining high dietary protein during unplanned rest or reduced training to protect lean body mass.",
+    },
+    lowAdherenceDecisionFatigue: {
+      title: "Struggling with consistency? Rotate 3–4 simple repeatable meals",
+      body: "Complex new recipes every day exhaust willpower. Picking a few enjoyable, quick high-protein defaults cuts decision fatigue until your tracking habit rebounds effortlessly.",
+      study: "Choice-architecture and adherence studies show reduced daily menu complexity markedly improves long-term nutritional consistency.",
+    },
+    weekendWeekdayCalorieBalance: {
+      title: "Protect weekly progress across Friday–Sunday social meals",
+      body: "Five tight weekdays can easily be balanced out by two heavy restaurant nights. Keep weekend breakfasts protein-forward and view calories across your full 7-day average.",
+      study: "Orsama et al. (PLOS ONE, 2014) documented clear weekly weight rhythms driven by higher weekend intake vs weekday compensation.",
+    },
+    fastCutLeanMassProtection: {
+      title: "On an aggressive cut, anchor high protein + resistance stimulus",
+      body: "Faster fat-loss rates raise muscle-loss risk. Keep protein evenly spaced across meals, prioritize lifting intensity, and watch weekly waist-to-scale trends closely.",
+      study: "Helms et al. (JISSN, 2014) recommend high protein intake alongside progressive resistance work when energy deficits exceed modest rates.",
+    },
+    refeedCarbGlycogenRecovery: {
+      title: "Match a heavy training block during fat loss with smart carb timing",
+      body: "Channel complex carbs (oats, rice, potatoes, fruit) around your workout session or a brief 24–48 h maintenance refeed to restore glycogen without loosening weekly consistency.",
+      study: "Campbell et al. (2020) reported brief structured carbohydrate refeeds during resistance training helped preserve resting metabolic rate and fat-free mass.",
+    },
+    // ── NEGLECTED HABITS & DIVERSE LIFE CONTEXTS (10) ────────────────────────
+    neglectedProduceNextMeal: {
+      title: "No fruits or veggies yet today—add 1 colorful cup next meal",
+      body: "A handful of greens, sliced cucumber/tomato, or fresh berries immediately boosts potassium, vitamin C, polyphenols, and meal volume with minimal extra effort.",
+      study: "WHO targets ≥400 g/day fruits and vegetables; even adding one daily serving measurably lowers micronutrient gaps and cardiometabolic risk.",
+    },
+    neglectedZeroWaterReminder: {
+      title: "No water logged yet—pour 1 glass right now to jumpstart focus",
+      body: "Even mild ~1–2% fluid loss before thirst kicks in increases perceived fatigue, headaches, and afternoon sluggishness. One glass now starts an easy hydration chain.",
+      study: "Armstrong et al. hydration trials show mild hypohydration degrades mood, vigor, and perceived task difficulty even before strong thirst appears.",
+    },
+    neglectedSlowFiberRamp: {
+      title: "Raise low fiber ({{fiberG}} g) gradually by +5 g every few days",
+      body: "Jumping overnight from 10 g to 35 g of beans and bran causes uncomfortable gas. Add 1 small high-fiber food every 3–4 days alongside water so gut bacteria adapt comfortably.",
+      study: "AGA clinical gastroenterology guidance advises gradual fiber titration paired with fluids to build microbiome tolerance without bloating.",
+    },
+    neglectedVitaminEFatSources: {
+      title: "Don't overlook vitamin E—add a few almonds, seeds, or olive oil",
+      body: "Vitamin E is widely missed on low-fat or fast-food menus yet protects polyunsaturated fats and cell membranes. A small handful of almonds or sunflower seeds helps fill the gap.",
+      study: "NIH ODS notes most adults fall below the 15 mg vitamin E RDA, with nuts, seeds, and cold-pressed vegetable oils serving as prime sources.",
+    },
+    teenGrowthSafetyNutrition: {
+      title: "Under 18? Protect growth, bone peak & steady nourishment",
+      body: "Adolescence is peak bone-building time. Avoid harsh calorie restriction—focus instead on calcium, vitamin D, iron, protein, sports fuel, and regular family meals.",
+      study: "AAP and CDC pediatric guidance caution against restrictive dieting under age 18 due to bone-density, linear growth, and endocrine risks.",
+    },
+    lactationExtraFluidCholine: {
+      title: "Support lactation with extra fluids, iodine & choline",
+      body: "Breastfeeding adds roughly 700–1,000 mL of daily fluid demand alongside higher choline, iodine, and B12 needs. Keep water and a protein snack within reach every nursing session.",
+      study: "ACOG and National Academies DRIs highlight significantly elevated water, iodine (290 mcg), and choline (550 mg) needs during lactation.",
+    },
+    pregnancyIronFolateCholine: {
+      title: "Pregnancy focus: pair iron+vit C, folate, choline & DHA",
+      body: "Prioritize leafy greens/legumes with citrus (folate & iron), eggs or edamame (choline), low-mercury fish/DHA, and keep total caffeine ≤200 mg/day without mega-dose retinol.",
+      study: "ACOG prenatal guidelines emphasize folate, iron, choline, iodine, and DHA sufficiency alongside strict caffeine and preformed retinol caps.",
+    },
+    pcosMorningProteinLowGi: {
+      title: "Ease PCOS insulin swings with 25–30 g protein at breakfast",
+      body: "Starting the day with sugary pastries triggers mid-morning insulin and craving rollercoasters. Pairing eggs, Greek yogurt, or legumes with whole oats keeps energy calm.",
+      study: "Teede et al. (International Evidence-Based PCOS Guideline, 2023) support low-glycemic, higher-protein morning meals for glycemic and satiety stability.",
+    },
+    olderAdultLeucineThreshold: {
+      title: "At 60+, hit ~30–35 g quality protein per meal for muscle synthesis",
+      body: "Aging muscle responds best to a clearer leucine 'trigger' in each meal rather than tiny dribbles of protein—pair eggs, fish, dairy, or soy evenly across meals with resistance exercise.",
+      study: "PROT-AGE and ESPEN consensus (Bauer et al.) recommend ~1.0–1.2+ g/kg/day and ~25–35 g protein per meal to overcome age-related anabolic resistance.",
+    },
+    postIllnessGentleElectrolytes: {
+      title: "Recovering from symptoms? Rebuild gently with broth & soft protein",
+      body: "After stomach upset, headache, or low appetite, jumping back into raw salads or aggressive deficits backfires. Use warm broth, yogurt/kefir, eggs, rice, and ripe bananas first.",
+      study: "ESPEN clinical nutrition recovery principles favor easily digested protein, fluid-electrolyte replacement, and gradual fiber return after GI or systemic stress.",
     },
   },
 };

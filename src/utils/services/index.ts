@@ -976,6 +976,7 @@ export const fetchAiRecommendation = async (
       ...appSignals,
       todayWaterMl: water.daily_total,
     },
+    evaluationMode: "selected_day_only",
   });
 
   const foodHistory = getEffectiveFoodLogHistory(

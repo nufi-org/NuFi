@@ -11,6 +11,13 @@ import {
 } from "@/src/utils/nutritionSystem/energyExpenditure";
 import { formatLocalDateKey } from "@/src/utils/nutritionSystem/activeTargets";
 import { TIMING_AND_PACING_THRESHOLDS } from "./contracts";
+import {
+  evaluateRelativeDayPosition,
+  isHourPastPersonalCaffeineCutoff,
+  parseHHMMToDecimalHour,
+  resolveCircadianSchedule,
+  type CircadianSchedule,
+} from "./circadianProfile";
 import type {
   AdvisorTimeBasis,
   AdvisorTimeOfDay,
@@ -125,6 +132,8 @@ export interface VerifiedTimeResolution {
   localTime: string | null;
   timezone: string | null;
   localHour: number | null;
+  circadianSchedule: CircadianSchedule | null;
+  hoursUntilBedtime: number | null;
 }
 
 export const resolveVerifiedTimeContext = (params: {
@@ -132,8 +141,23 @@ export const resolveVerifiedTimeContext = (params: {
   now?: Date | null;
   timezone?: string | null;
   timeVerified?: boolean;
+  usualWakeTime?: string | null;
+  usualBedtime?: string | null;
+  scheduleNotesText?: string | null;
+  nightShift?: boolean;
+  circadianSchedule?: CircadianSchedule | null;
 }): VerifiedTimeResolution => {
-  const { targetDateIso, now, timezone, timeVerified } = params;
+  const {
+    targetDateIso,
+    now,
+    timezone,
+    timeVerified,
+    usualWakeTime,
+    usualBedtime,
+    scheduleNotesText,
+    nightShift,
+    circadianSchedule: providedSchedule,
+  } = params;
 
   if (timeVerified === false || !isValidDateInstance(now)) {
     return {
@@ -144,6 +168,8 @@ export const resolveVerifiedTimeContext = (params: {
       localTime: null,
       timezone: isValidIanaTimezone(timezone) ? timezone.trim() : null,
       localHour: null,
+      circadianSchedule: null,
+      hoursUntilBedtime: null,
     };
   }
 
@@ -158,6 +184,8 @@ export const resolveVerifiedTimeContext = (params: {
         localTime: null,
         timezone: null,
         localHour: null,
+        circadianSchedule: null,
+        hoursUntilBedtime: null,
       };
     }
   }
@@ -171,6 +199,16 @@ export const resolveVerifiedTimeContext = (params: {
   const timeBasis: AdvisorTimeBasis =
     timezone !== undefined ? "explicit_timezone" : "local_clock";
 
+  const resolvedSchedule =
+    providedSchedule ??
+    resolveCircadianSchedule({
+      timezone: resolvedTz,
+      usualWakeTime,
+      usualBedtime,
+      scheduleNotesText,
+      nightShift,
+    });
+
   const clock = getClockPartsInTimezone(now, resolvedTz);
   const cleanDate = targetDateIso.slice(0, 10);
   if (cleanDate !== clock.dateIso) {
@@ -182,38 +220,24 @@ export const resolveVerifiedTimeContext = (params: {
       localTime: clock.hhmm,
       timezone: resolvedTz,
       localHour: clock.hour,
+      circadianSchedule: resolvedSchedule,
+      hoursUntilBedtime: null,
     };
   }
 
-  const h = clock.hour;
-  const timeOfDayPhase: TimeOfDayPhase =
-    h >= 5 && h < 11
-      ? "morning"
-      : h >= 11 && h < 16
-        ? "midday"
-        : h >= 16 && h < 19
-          ? "afternoon"
-          : h >= 19 && h < 22
-            ? "evening"
-            : "night";
-
-  const timeOfDay: AdvisorTimeOfDay =
-    h >= 5 && h < 11
-      ? "morning"
-      : h >= 11 && h < 17
-        ? "afternoon"
-        : h >= 17 && h < 22
-          ? "evening"
-          : "late_night";
+  const decimalHour = clock.hour + clock.minute / 60;
+  const relPos = evaluateRelativeDayPosition(decimalHour, resolvedSchedule);
 
   return {
     timeBindingApplied: true,
     timeBasis,
-    timeOfDayPhase,
-    timeOfDay,
+    timeOfDayPhase: relPos.timeOfDayPhase,
+    timeOfDay: relPos.timeOfDay,
     localTime: clock.hhmm,
     timezone: resolvedTz,
-    localHour: h,
+    localHour: clock.hour,
+    circadianSchedule: resolvedSchedule,
+    hoursUntilBedtime: relPos.hoursUntilBedtime,
   };
 };
 
@@ -226,13 +250,14 @@ export const resolveTimeOfDayPhase = (
 export const resolveAdvisorTimeOfDay = (
   now: Date = new Date(),
   timezone?: string | null,
+  circadianSchedule?: CircadianSchedule | null,
 ): AdvisorTimeOfDay => {
   if (!isValidDateInstance(now)) return "unverified";
-  const { hour } = getClockPartsInTimezone(now, timezone);
-  if (hour >= 5 && hour < 11) return "morning";
-  if (hour >= 11 && hour < 17) return "afternoon";
-  if (hour >= 17 && hour < 22) return "evening";
-  return "late_night";
+  const clock = getClockPartsInTimezone(now, timezone);
+  const schedule =
+    circadianSchedule ?? resolveCircadianSchedule({ timezone: timezone ?? null });
+  return evaluateRelativeDayPosition(clock.hour + clock.minute / 60, schedule)
+    .timeOfDay;
 };
 
 export const formatLocalTimeHHMM = (
@@ -356,9 +381,41 @@ export const resolveEvaluationScope = (params: {
   return "partial_day";
 };
 
-const ACTIVE_DAY_START_HOUR = TIMING_AND_PACING_THRESHOLDS.activeDayStartHour;
-const ACTIVE_DAY_END_HOUR = TIMING_AND_PACING_THRESHOLDS.activeDayEndHour;
-const ACTIVE_DAY_SPAN_HOURS = ACTIVE_DAY_END_HOUR - ACTIVE_DAY_START_HOUR;
+export const computeRemainingDayFraction = (params: {
+  timeBindingApplied: boolean;
+  timeOfDayPhase: TimeOfDayPhase;
+  localTime: string | null;
+  timezone?: string | null;
+  circadianSchedule?: CircadianSchedule | null;
+}): number | null => {
+  const {
+    timeBindingApplied,
+    timeOfDayPhase,
+    localTime,
+    timezone,
+    circadianSchedule,
+  } = params;
+  if (timeOfDayPhase === "past_day") return 0;
+  if (!timeBindingApplied || !localTime) return null;
+  const decimalHour = parseHHMMToDecimalHour(localTime);
+  if (decimalHour === null) return null;
+  const schedule =
+    circadianSchedule ?? resolveCircadianSchedule({ timezone: timezone ?? null });
+  return evaluateRelativeDayPosition(decimalHour, schedule).remainingDayFraction;
+};
+
+export interface RawTimelineSlotInput {
+  mealTime: MealTime;
+  mealId?: string | null;
+  loggedAt?: string | null;
+  rawTimestamps?: (string | null | undefined)[];
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  timestampIso: string | null;
+  timestampMs: number | null;
+}
 
 const CANONICAL_SLOT_ORDER: Record<string, number> = {
   breakfast: 0,
@@ -375,40 +432,6 @@ const CANONICAL_SLOT_ORDER: Record<string, number> = {
   supplements: 11,
 };
 
-export const computeRemainingDayFraction = (params: {
-  timeBindingApplied: boolean;
-  timeOfDayPhase: TimeOfDayPhase;
-  localTime: string | null;
-}): number | null => {
-  const { timeBindingApplied, timeOfDayPhase, localTime } = params;
-  if (timeOfDayPhase === "past_day") return 0;
-  if (!timeBindingApplied || !localTime) return null;
-  const match = localTime.match(/^(\d{1,2}):(\d{2})$/);
-  if (!match) return null;
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
-  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return null;
-  const decimalHour = hour + minute / 60;
-  // Early morning (before 07:00) keeps full active day remaining
-  if (decimalHour <= ACTIVE_DAY_START_HOUR) return 1;
-  if (decimalHour >= ACTIVE_DAY_END_HOUR) return 0;
-  const elapsed = decimalHour - ACTIVE_DAY_START_HOUR;
-  return Math.round(((ACTIVE_DAY_SPAN_HOURS - elapsed) / ACTIVE_DAY_SPAN_HOURS) * 100) / 100;
-};
-
-export interface RawTimelineSlotInput {
-  mealTime: MealTime;
-  mealId?: string | null;
-  loggedAt?: string | null;
-  rawTimestamps?: (string | null | undefined)[];
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-  timestampIso: string | null;
-  timestampMs: number | null;
-}
-
 export const buildMealTimeline = (params: {
   slots: RawTimelineSlotInput[];
   timeBindingApplied: boolean;
@@ -420,6 +443,8 @@ export const buildMealTimeline = (params: {
   budgetState: BudgetState;
   remainingBudgetRatio: number | null;
   lateNightCaveatActive: boolean;
+  circadianSchedule?: CircadianSchedule | null;
+  nightShift?: boolean;
 }): MealTimelineSummary => {
   const {
     slots,
@@ -432,13 +457,27 @@ export const buildMealTimeline = (params: {
     budgetState,
     remainingBudgetRatio,
     lateNightCaveatActive,
+    circadianSchedule: providedSchedule,
+    nightShift = false,
   } = params;
+
+  const effectiveSchedule =
+    providedSchedule ?? resolveCircadianSchedule({ timezone, nightShift });
 
   const remainingDayFraction = computeRemainingDayFraction({
     timeBindingApplied,
     timeOfDayPhase,
     localTime,
+    timezone,
+    circadianSchedule: effectiveSchedule,
   });
+
+  const localDecimalHour = localTime ? parseHHMMToDecimalHour(localTime) : null;
+  const hoursUntilBed =
+    timeBindingApplied && localDecimalHour !== null && !nightShift
+      ? evaluateRelativeDayPosition(localDecimalHour, effectiveSchedule)
+          .hoursUntilBedtime
+      : null;
 
   if (slots.length === 0) {
     const remainingPct =
@@ -624,13 +663,15 @@ export const buildMealTimeline = (params: {
       remainingBudgetRatio !== null &&
       remainingBudgetRatio <= TIMING_AND_PACING_THRESHOLDS.lateLowBudgetRemainingRatio;
     if (
-      (isEveningOrLate &&
+      !nightShift &&
+      ((isEveningOrLate &&
         consumedBudgetPct >= TIMING_AND_PACING_THRESHOLDS.lateLowBudgetConsumedPct) ||
-      (lateNightCaveatActive && lowRatio) ||
-      (isEveningOrLate && lastMealHeavy && lowRatio)
+        (lateNightCaveatActive && lowRatio) ||
+        (isEveningOrLate && lastMealHeavy && lowRatio))
     ) {
       pacingStatus = "late_low_budget";
     } else if (
+      !nightShift &&
       remainingDayFraction >=
         TIMING_AND_PACING_THRESHOLDS.frontLoadedRemainingDayFraction &&
       consumedBudgetPct >= TIMING_AND_PACING_THRESHOLDS.frontLoadedConsumedBudgetPct
@@ -685,6 +726,7 @@ export const buildMealTimeline = (params: {
           };
   } else if (lastEntry.gapFromPreviousHours !== null) {
     if (
+      !nightShift &&
       targetsConfigured &&
       consumedBudgetPct !== null &&
       remainingDayFraction !== null &&
@@ -700,6 +742,9 @@ export const buildMealTimeline = (params: {
           timestamp: lastEntry.timestampLocal,
           gap: lastEntry.gapFromPreviousHours,
           consumedPct: consumedBudgetPct,
+          hoursUntilBed: hoursUntilBed ?? 0,
+          bedtime: effectiveSchedule.bedLocalTime,
+          eveningStart: effectiveSchedule.eveningStartLocalTime,
         },
       };
     } else if (targetsConfigured && consumedBudgetPct !== null) {
@@ -1058,33 +1103,43 @@ export const detectLateCaffeineFromInputs = (
   targetDateIso: string,
   timeBindingApplied = true,
   timezone?: string | null,
+  circadianSchedule?: CircadianSchedule | null,
 ): boolean => {
   const tags = dayEntry?.executionLog?.stateTags ?? [];
   if (tags.includes("late_caffeine")) return true;
+
+  const schedule =
+    circadianSchedule ?? resolveCircadianSchedule({ timezone: timezone ?? null });
 
   const rawTiming = (dayEntry?.executionLog?.caffeineTiming ?? "")
     .trim()
     .toLowerCase();
   if (rawTiming) {
     if (
-      /(evening|night|late|after 3|after 4|after 5|after 6|(?:[3-9]|1[0-1])\s*(?::\d{2})?\s*pm\b|مساء|ليل|متأخر|متاخر|العصر|المغرب|العشاء)/.test(
-        rawTiming,
-      )
+      /(evening|night|late|مساء|ليل|متأخر|متاخر|العشاء)/.test(rawTiming)
     ) {
       return true;
     }
-    const hourMatch = rawTiming.match(/\b(\d{1,2})(?::\d{2})?\b/);
-    if (
-      hourMatch &&
-      !/\bam\b/i.test(rawTiming) &&
-      !/\b(?:12|1|2)\s*(?::\d{2})?\s*pm\b/i.test(rawTiming)
-    ) {
-      const hr = Number(hourMatch[1]);
-      if (Number.isFinite(hr) && hr >= 15 && hr <= 23) return true;
+    const hourMatch = rawTiming.match(/\b(\d{1,2})(?::(\d{2}))?\b/);
+    if (hourMatch) {
+      let hr = Number(hourMatch[1]);
+      const min = hourMatch[2] ? Number(hourMatch[2]) : 0;
+      const isPm = /\bpm\b|م|مساء/i.test(rawTiming);
+      const isAm = /\bam\b|ص|صباح/i.test(rawTiming);
+      if (isPm && hr >= 1 && hr <= 11) hr += 12;
+      else if (isAm && hr === 12) hr = 0;
+      else if (!isAm && !isPm && hr >= 1 && hr <= 11 && rawTiming.includes("after")) {
+        hr += 12;
+      }
+      if (Number.isFinite(hr) && hr >= 0 && hr <= 23) {
+        if (isHourPastPersonalCaffeineCutoff(hr + min / 60, schedule)) {
+          return true;
+        }
+      }
     }
   }
 
-  // Also check if a caffeinated item was logged in dinner or after 15:00
+  // Also check if a caffeinated item was logged in dinner or after personal caffeine cutoff
   const dinnerCaffeinated = (meals.dinner ?? []).some(
     (item) => (Number(item.caffeine) || 0) * (item.multiplier || 1) >= 25,
   );
@@ -1093,7 +1148,10 @@ export const detectLateCaffeineFromInputs = (
   if (timeBindingApplied && isValidDateInstance(now)) {
     const clock = getClockPartsInTimezone(now, timezone);
     const isToday = targetDateIso.slice(0, 10) === clock.dateIso;
-    if (isToday && clock.hour >= TIMING_AND_PACING_THRESHOLDS.lateCaffeineHour) {
+    if (
+      isToday &&
+      isHourPastPersonalCaffeineCutoff(clock.hour + clock.minute / 60, schedule)
+    ) {
       const anyRecentCaffeine = Object.values(meals)
         .flat()
         .some((item) => (Number(item.caffeine) || 0) * (item.multiplier || 1) >= 40);

@@ -18,6 +18,8 @@ import type {
   WorkoutTiming,
 } from "@/src/types/nutritionSystem";
 import { FocusHighlight } from "@/src/components/FocusHighlight";
+import BedtimePickerField from "@/src/components/BedtimePickerField";
+import { resolveCircadianSchedule } from "@/src/utils/aiRecommendations/circadianProfile";
 import type { NutritionExpandKey } from "@/src/utils/navigation/focusTarget";
 import {
   MultiSelectChips,
@@ -110,9 +112,11 @@ const ScheduleSection = memo(function ScheduleSection({
     focusExpand === "workout_details",
   );
   const [showStateTagsDrawer, setShowStateTagsDrawer] = useState(
-    focusExpand === "state_tags",
+    focusExpand === "state_tags" || focusExpand === "detailed_state",
   );
-  const [showDetailedNotes, setShowDetailedNotes] = useState(false);
+  const [showDetailedNotes, setShowDetailedNotes] = useState(
+    focusExpand === "detailed_state",
+  );
   const lastFocusNonceRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -127,9 +131,16 @@ const ScheduleSection = memo(function ScheduleSection({
     if (focusExpand === "state_tags") {
       setShowStateTagsDrawer(true);
     }
+    if (focusExpand === "detailed_state") {
+      setShowStateTagsDrawer(true);
+      setShowDetailedNotes(true);
+    }
   }, [focusDay, focusExpand, focusNonce]);
 
   const sex = useNutritionSystemStore((s) => s.state.profile.sex);
+  const profileBedtime = useNutritionSystemStore(
+    (s) => s.state.profile.usualBedtime,
+  );
   const dayEntry = useNutritionSystemStore(
     (s) => s.state.weeklySchedule[selectedDay],
   );
@@ -320,6 +331,22 @@ const ScheduleSection = memo(function ScheduleSection({
   const tierHasTraining =
     dayEntry.exertionTier === "moderate" || dayEntry.exertionTier === "high";
 
+  const deviceTimezone = useMemo(() => {
+    try {
+      return typeof Intl !== "undefined"
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone || null
+        : null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const cityDefaultBedtime = useMemo(
+    () => resolveCircadianSchedule({ timezone: deviceTimezone }).bedLocalTime,
+    [deviceTimezone],
+  );
+  const fallbackBedtime = profileBedtime ?? cityDefaultBedtime;
+
   return (
     <View className="gap-4">
       <FocusHighlight id="schedule-day">
@@ -418,6 +445,45 @@ const ScheduleSection = memo(function ScheduleSection({
           </View>
         </View>
         </SectionCard>
+      </FocusHighlight>
+
+      {/* Per-Day Usual Bedtime Control for Circadian Calibration */}
+      <FocusHighlight id="schedule-bedtime">
+        <BedtimePickerField
+          testIDPrefix="schedule-bedtime"
+          title={t("nutritionSystem.bedtime.title")}
+          subtitle={t("nutritionSystem.bedtime.scheduleSubtitle", {
+            day: t(`nutritionSystem.schedule.fullDays.${selectedDay}`),
+          })}
+          value={exec.usualBedtime ?? null}
+          fallbackValue={fallbackBedtime}
+          hasCustomValue={Boolean(exec.usualBedtime)}
+          sourceBadgeText={
+            exec.usualBedtime
+              ? t("nutritionSystem.bedtime.customActive", {
+                  time: exec.usualBedtime,
+                })
+              : profileBedtime
+                ? t("nutritionSystem.bedtime.inheritedFromProfile", {
+                    time: profileBedtime,
+                  })
+                : t("nutritionSystem.bedtime.inheritedFromCity", {
+                    time: cityDefaultBedtime,
+                  })
+          }
+          resetLabel={
+            profileBedtime
+              ? t("nutritionSystem.bedtime.resetToProfile", {
+                  time: profileBedtime,
+                })
+              : t("nutritionSystem.bedtime.resetToCity", {
+                  time: cityDefaultBedtime,
+                })
+          }
+          onChangeBedtime={(next) =>
+            updateDayExecutionLog(selectedDay, { usualBedtime: next })
+          }
+        />
       </FocusHighlight>
 
       {/* Collapsible Optional Workout & Movement Details */}

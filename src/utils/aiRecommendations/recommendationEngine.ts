@@ -26,6 +26,11 @@ import {
   type RawTimelineSlotInput,
 } from "./contextExtractors";
 import {
+  isHourInPersonalDinnerBuffer,
+  isLocalTimePastFirstMealThreshold,
+  resolveCircadianSchedule,
+} from "./circadianProfile";
+import {
   analyzeFoodLogHistory,
   evaluateFoodImpactForUser,
   summarizeFoodQuality,
@@ -234,10 +239,12 @@ const computeScoreBreakdown = (params: {
   const calRatio = targets.caloriesConsumed / Math.max(1, targets.caloriesTarget);
   const proRatio = targets.proteinConsumed / Math.max(1, targets.proteinTarget);
 
+  const hasCaloricFood = foodCount > 0 && targets.caloriesConsumed > 0;
+
   // 1. Macro Alignment (0-10) — capacity/budget weighted; never uses timeOfDay alone as a punitive deficit rule
   let macroAlignment: number | null = null;
   if (
-    foodCount > 0 &&
+    hasCaloricFood &&
     budgetState !== "unconfigured" &&
     remainingBudgetRatio !== null
   ) {
@@ -291,9 +298,9 @@ const computeScoreBreakdown = (params: {
     macroAlignment = round1(clamp(calScore * 0.55 + proScore * 0.45, 1, 10));
   }
 
-  // 2. Food Quality (0-10, grounded in WHO & NIH NOVA guidelines) — only when food is logged
+  // 2. Food Quality (0-10, grounded in WHO & NIH NOVA guidelines) — only when caloric food is logged
   let foodQuality: number | null = null;
-  if (foodCount > 0) {
+  if (hasCaloricFood) {
     let qualityScore = 7.8;
     qualityScore += (foodSummary.wholeCaloriesPct / 100) * 1.8;
 
@@ -375,7 +382,7 @@ const computeScoreBreakdown = (params: {
     targets.caffeineMg > 0 ||
     highStress ||
     missedTraining ||
-    foodCount > 0;
+    hasCaloricFood;
   let recoveryAndTiming: number | null = null;
   if (hasRecoveryOrTimingData) {
     let recoveryScore = 8.4;
@@ -437,8 +444,11 @@ const computeScoreBreakdown = (params: {
     (pillar): pillar is { value: number; weight: number } =>
       pillar.value !== null,
   );
+  // Never emit an overall daily nutrition score when no caloric meal/food has been logged
+  // (e.g., water-only, supplements-only, sleep/recovery-only, or zero-calorie drinks).
+  // Individual logged pillars (hydration, micronutrients, recoveryAndTiming) remain visible.
   const overall =
-    activePillars.length === 0
+    !hasCaloricFood || activePillars.length === 0
       ? null
       : round1(
           clamp(
@@ -609,11 +619,36 @@ export const generateStructuredAIRecommendation = (
   const referenceDateKey =
     cleanDate || (validNow ? formatLocalDateKey(validNow) : undefined);
   const dayOfWeek = parseIsoDateToDayOfWeek(referenceDateKey);
+  const dayEntry = nutritionState.weeklySchedule?.[dayOfWeek];
+  const executionLog = dayEntry?.executionLog;
+
+  const symptomText = (executionLog?.headachesOrSymptoms ?? "").toLowerCase();
+  const mealTimingText = (executionLog?.mealTimingNotes ?? "").toLowerCase();
+  const profileNotesText = (
+    nutritionState.profile.foodSources?.notes ?? ""
+  ).toLowerCase();
+  const lifestyleText = `${mealTimingText} ${profileNotesText} ${symptomText}`;
+  const ramadanFasting =
+    /(ramadan|suhoor|suhur|iftar|sahoor|رمضان|سحور|إفطار.?صائم|صيام.?رمضان|صائم|صيام.?إسلامي)/.test(
+      lifestyleText,
+    );
+  const nightShift =
+    /(night shift|shift work|graveyard shift|overnight shift|مناوبة.?ليلية|شفت.?ليلي|عمل.?ليلي|دوام.?ليلي|وردية.?ليلية)/.test(
+      lifestyleText,
+    );
+
+  const effectiveBedtime =
+    dayEntry?.executionLog?.usualBedtime ?? nutritionState.profile.usualBedtime;
+
   const timeCtx = resolveVerifiedTimeContext({
     targetDateIso: cleanDate,
     now: validNow,
     timezone: inputTimezone,
     timeVerified,
+    usualWakeTime: nutritionState.profile.usualWakeTime,
+    usualBedtime: effectiveBedtime,
+    scheduleNotesText: `${mealTimingText} ${profileNotesText}`,
+    nightShift,
   });
   const {
     timeBindingApplied,
@@ -622,10 +657,17 @@ export const generateStructuredAIRecommendation = (
     timeOfDay: advisorTimeOfDay,
     localTime,
     timezone: resolvedTimezone,
+    hoursUntilBedtime,
   } = timeCtx;
-
-  const dayEntry = nutritionState.weeklySchedule?.[dayOfWeek];
-  const executionLog = dayEntry?.executionLog;
+  const circadianSchedule =
+    timeCtx.circadianSchedule ??
+    resolveCircadianSchedule({
+      timezone: resolvedTimezone,
+      usualWakeTime: nutritionState.profile.usualWakeTime,
+      usualBedtime: effectiveBedtime,
+      scheduleNotesText: `${mealTimingText} ${profileNotesText}`,
+      nightShift,
+    });
 
   const evaluation = evaluateNutritionCapabilities(
     nutritionState,
@@ -656,6 +698,7 @@ export const generateStructuredAIRecommendation = (
     cleanDate,
     timeBindingApplied,
     resolvedTimezone,
+    circadianSchedule,
   );
 
   const stateTags = executionLog?.stateTags ?? [];
@@ -680,20 +723,6 @@ export const generateStructuredAIRecommendation = (
     wakeFeeling === "fatigued";
 
   const highStress = stateTags.includes("high_stress");
-  const symptomText = (executionLog?.headachesOrSymptoms ?? "").toLowerCase();
-  const mealTimingText = (executionLog?.mealTimingNotes ?? "").toLowerCase();
-  const profileNotesText = (
-    nutritionState.profile.foodSources?.notes ?? ""
-  ).toLowerCase();
-  const lifestyleText = `${mealTimingText} ${profileNotesText} ${symptomText}`;
-  const ramadanFasting =
-    /(ramadan|suhoor|suhur|iftar|sahoor|رمضان|سحور|إفطار.?صائم|صيام.?رمضان|صائم|صيام.?إسلامي)/.test(
-      lifestyleText,
-    );
-  const nightShift =
-    /(night shift|shift work|graveyard shift|overnight shift|مناوبة.?ليلية|شفت.?ليلي|عمل.?ليلي|دوام.?ليلي|وردية.?ليلية)/.test(
-      lifestyleText,
-    );
   const heavyLateDinnerNote =
     /(late|heavy|midnight|night dinner|عشاء.?ثقيل|عشاء.?متأخر|أكل.?متأخر)/i.test(
       mealTimingText,
@@ -859,9 +888,16 @@ export const generateStructuredAIRecommendation = (
           }
         }
 
+        const loggedClock = hasValidLoggedAt
+          ? getClockPartsInTimezone(new Date(parsedLoggedAt), resolvedTimezone)
+          : null;
         const isLateLoggedAt =
-          hasValidLoggedAt &&
-          getClockPartsInTimezone(new Date(parsedLoggedAt), resolvedTimezone).hour >= 19;
+          !nightShift &&
+          loggedClock !== null &&
+          isHourInPersonalDinnerBuffer(
+            loggedClock.hour + loggedClock.minute / 60,
+            circadianSchedule,
+          );
         if (mt === MealTime.Dinner || isLateLoggedAt) {
           lateWindowCalories += analyzed.nutrients.calories;
           lateWindowFat += analyzed.nutrients.fat;
@@ -1116,6 +1152,8 @@ export const generateStructuredAIRecommendation = (
     budgetState,
     remainingBudgetRatio,
     lateNightCaveatActive,
+    circadianSchedule,
+    nightShift,
   });
 
   // Attach chronological mealSequenceIndex & timestampLocal to each non-supplement food impact
@@ -1403,6 +1441,8 @@ export const generateStructuredAIRecommendation = (
     sourceBasisCaveats,
     signalCounts: placeholderSignalCounts,
     stateFlags,
+    circadianSchedule: timeBindingApplied ? circadianSchedule : null,
+    hoursUntilBedtime: timeBindingApplied && !nightShift ? hoursUntilBedtime : null,
     unmappedInputs,
   };
 
@@ -1446,12 +1486,42 @@ export const generateStructuredAIRecommendation = (
     },
   });
 
+  const supplementsLoggedCount = foodImpacts.filter(
+    (item) => item.qualityTier === "supplement",
+  ).length;
+  const hasWaterLogged = waterMl > 0;
+  const hasSupplementsLogged = supplementsLoggedCount > 0;
+  const hasRecoveryCheckinLogged =
+    sleepHours !== null ||
+    sleepQuality !== null ||
+    poorSleep ||
+    highStress ||
+    lateCaffeine ||
+    foodQualitySummary.caffeineMg > 0;
+  const hasNoMealsYet =
+    foodQualitySummary.totalFoodItems === 0 || caloriesConsumed <= 0;
+  const nonMealKind:
+    | "water_only"
+    | "supplements_only"
+    | "recovery_only"
+    | "non_meal_partial"
+    | "empty" =
+    hasWaterLogged && !hasSupplementsLogged && !hasRecoveryCheckinLogged
+      ? "water_only"
+      : hasSupplementsLogged && !hasWaterLogged && !hasRecoveryCheckinLogged
+        ? "supplements_only"
+        : hasRecoveryCheckinLogged && !hasWaterLogged && !hasSupplementsLogged
+          ? "recovery_only"
+          : hasWaterLogged || hasSupplementsLogged || hasRecoveryCheckinLogged
+            ? "non_meal_partial"
+            : "empty";
+
   // Scenario 2: Time of Day & Meal Timing (only emit time-bound scenarios when timeBindingApplied)
   activeScenarios.push({
     id: `phase_${timeOfDayPhase}`,
     tone:
       timeBindingApplied &&
-      foodQualitySummary.totalFoodItems === 0 &&
+      hasNoMealsYet &&
       (timeOfDayPhase === "afternoon" ||
         timeOfDayPhase === "evening" ||
         timeOfDayPhase === "night")
@@ -1460,7 +1530,84 @@ export const generateStructuredAIRecommendation = (
     title: { key: `aiRecommendation.scenarios.phase.${timeOfDayPhase}` },
   });
 
-  if (foodQualitySummary.totalFoodItems === 0) {
+  if (hasNoMealsYet && nonMealKind !== "empty") {
+    if (nonMealKind === "water_only") {
+      activeScenarios.push({
+        id: "water_only_day",
+        tone: "info",
+        title: { key: "aiRecommendation.scenarios.waterOnly" },
+      });
+      recommendations.push({
+        id: "water_only_status",
+        priority: "info",
+        category: "hydration",
+        title: { key: "aiRecommendation.recs.waterOnlyTitle" },
+        body: targetsConfigured
+          ? {
+              key: "aiRecommendation.recs.waterOnlyBody",
+              params: {
+                waterMl: Math.round(waterMl),
+                waterTarget: waterTargetMl,
+              },
+            }
+          : {
+              key: "aiRecommendation.recs.waterOnlyQualitativeBody",
+              params: {
+                waterMl: Math.round(waterMl),
+              },
+            },
+        actionTip: { key: "aiRecommendation.recs.waterOnlyAction" },
+        evidenceSource: "ACSM / WHO",
+      });
+    } else if (nonMealKind === "supplements_only") {
+      activeScenarios.push({
+        id: "supplements_only_day",
+        tone: "info",
+        title: { key: "aiRecommendation.scenarios.supplementsOnly" },
+      });
+      recommendations.push({
+        id: "supplements_only_status",
+        priority: "info",
+        category: "micronutrients",
+        title: { key: "aiRecommendation.recs.supplementsOnlyTitle" },
+        body: { key: "aiRecommendation.recs.supplementsOnlyBody" },
+        actionTip: { key: "aiRecommendation.recs.supplementsOnlyAction" },
+        evidenceSource: "NIH ODS / WHO",
+      });
+    } else if (nonMealKind === "recovery_only") {
+      activeScenarios.push({
+        id: "recovery_only_day",
+        tone: "info",
+        title: { key: "aiRecommendation.scenarios.recoveryOnly" },
+      });
+      recommendations.push({
+        id: "recovery_only_status",
+        priority: "info",
+        category: "recovery",
+        title: { key: "aiRecommendation.recs.recoveryOnlyTitle" },
+        body: { key: "aiRecommendation.recs.recoveryOnlyBody" },
+        actionTip: { key: "aiRecommendation.recs.recoveryOnlyAction" },
+        evidenceSource: "CDC / AASM",
+      });
+    } else {
+      activeScenarios.push({
+        id: "non_meal_partial_day",
+        tone: "info",
+        title: { key: "aiRecommendation.scenarios.nonMealPartial" },
+      });
+      recommendations.push({
+        id: "non_meal_partial_status",
+        priority: "info",
+        category: "timing",
+        title: { key: "aiRecommendation.recs.nonMealPartialTitle" },
+        body: { key: "aiRecommendation.recs.nonMealPartialBody" },
+        actionTip: { key: "aiRecommendation.recs.nonMealPartialAction" },
+        evidenceSource: "WHO / AHA",
+      });
+    }
+  }
+
+  if (hasNoMealsYet) {
     if (!timeBindingApplied) {
       // Unverified or past-day unlogged date: provide a calm opening plan without guessing morning/night
       recommendations.push({
@@ -1564,7 +1711,10 @@ export const generateStructuredAIRecommendation = (
         timeOfDayPhase === "afternoon" ||
         timeOfDayPhase === "evening" ||
         (firstMealLocalTime !== null &&
-          firstMealLocalTime >= TIMING_AND_PACING_THRESHOLDS.lateFirstMealTimeHHMM))
+          isLocalTimePastFirstMealThreshold(
+            firstMealLocalTime,
+            circadianSchedule,
+          )))
     ) {
       recommendations.push({
         id: "late_first_meal_pacing",
@@ -1745,13 +1895,21 @@ export const generateStructuredAIRecommendation = (
         category: "timing",
         title: {
           key: "aiRecommendation.recs.frontLoadedTitle",
-          params: { pct: mealTimeline.consumedBudgetPct ?? 0 },
+          params: {
+            pct: mealTimeline.consumedBudgetPct ?? 0,
+            hoursUntilBed: hoursUntilBedtime ?? 0,
+            bedtime: circadianSchedule.bedLocalTime,
+            eveningStart: circadianSchedule.eveningStartLocalTime,
+          },
         },
         body: {
           key: "aiRecommendation.recs.frontLoadedBody",
           params: {
             pct: mealTimeline.consumedBudgetPct ?? 0,
             remainingCalories,
+            hoursUntilBed: hoursUntilBedtime ?? 0,
+            bedtime: circadianSchedule.bedLocalTime,
+            eveningStart: circadianSchedule.eveningStartLocalTime,
           },
         },
         actionTip: { key: "aiRecommendation.recs.frontLoadedAction" },
@@ -3320,22 +3478,62 @@ export const generateStructuredAIRecommendation = (
     : recommendations;
 
   const commentsRef: LocalizedTextRef =
-    foodQualitySummary.totalFoodItems === 0
-      ? targetsConfigured
-        ? {
-            key: `aiRecommendation.summary.noFood.${timeOfDayPhase}`,
-            params: {
-              caloriesTarget: targetsSnapshot.caloriesTarget,
-              waterMl: Math.round(waterMl),
-              waterTarget: waterTargetMl,
-            },
-          }
-        : {
-            key: "aiRecommendation.summary.noFoodQualitative",
-            params: {
-              waterMl: Math.round(waterMl),
-            },
-          }
+    hasNoMealsYet
+      ? nonMealKind === "water_only"
+        ? targetsConfigured
+          ? {
+              key: "aiRecommendation.summary.waterOnly",
+              params: {
+                waterMl: Math.round(waterMl),
+                waterTarget: waterTargetMl,
+                caloriesTarget: targetsSnapshot.caloriesTarget,
+              },
+            }
+          : {
+              key: "aiRecommendation.summary.waterOnlyQualitative",
+              params: {
+                waterMl: Math.round(waterMl),
+              },
+            }
+        : nonMealKind === "supplements_only"
+          ? {
+              key: "aiRecommendation.summary.supplementsOnly",
+              params: {
+                waterMl: Math.round(waterMl),
+                caloriesTarget: targetsSnapshot.caloriesTarget,
+              },
+            }
+          : nonMealKind === "recovery_only"
+            ? {
+                key: "aiRecommendation.summary.recoveryOnly",
+                params: {
+                  caloriesTarget: targetsSnapshot.caloriesTarget,
+                },
+              }
+            : nonMealKind === "non_meal_partial"
+              ? {
+                  key: "aiRecommendation.summary.nonMealPartial",
+                  params: {
+                    waterMl: Math.round(waterMl),
+                    waterTarget: waterTargetMl,
+                    caloriesTarget: targetsSnapshot.caloriesTarget,
+                  },
+                }
+              : targetsConfigured
+                ? {
+                    key: `aiRecommendation.summary.noFood.${timeOfDayPhase}`,
+                    params: {
+                      caloriesTarget: targetsSnapshot.caloriesTarget,
+                      waterMl: Math.round(waterMl),
+                      waterTarget: waterTargetMl,
+                    },
+                  }
+                : {
+                    key: "aiRecommendation.summary.noFoodQualitative",
+                    params: {
+                      waterMl: Math.round(waterMl),
+                    },
+                  }
       : isOverCalories
         ? {
             key: "aiRecommendation.summary.loggedOverCalories",
@@ -3396,23 +3594,33 @@ export const generateStructuredAIRecommendation = (
                 }
           : targetsConfigured
             ? {
-                key: "aiRecommendation.summary.loggedOverview",
+                key:
+                  foodQualitySummary.unverifiedCaloriesPct > 0
+                    ? "aiRecommendation.summary.loggedOverviewWithUnverified"
+                    : "aiRecommendation.summary.loggedOverview",
                 params: {
                   calories: targetsSnapshot.caloriesConsumed,
                   targetCalories: targetsSnapshot.caloriesTarget,
                   protein: targetsSnapshot.proteinConsumed,
                   proteinTarget: targetsSnapshot.proteinTarget,
                   wholePct: foodQualitySummary.wholeCaloriesPct,
+                  moderatePct: foodQualitySummary.moderateCaloriesPct,
                   processedPct: foodQualitySummary.processedCaloriesPct,
+                  unverifiedPct: foodQualitySummary.unverifiedCaloriesPct,
                 },
               }
             : {
-                key: "aiRecommendation.summary.loggedOverviewQualitative",
+                key:
+                  foodQualitySummary.unverifiedCaloriesPct > 0
+                    ? "aiRecommendation.summary.loggedOverviewQualitativeWithUnverified"
+                    : "aiRecommendation.summary.loggedOverviewQualitative",
                 params: {
                   calories: targetsSnapshot.caloriesConsumed,
                   protein: targetsSnapshot.proteinConsumed,
                   wholePct: foodQualitySummary.wholeCaloriesPct,
+                  moderatePct: foodQualitySummary.moderateCaloriesPct,
                   processedPct: foodQualitySummary.processedCaloriesPct,
+                  unverifiedPct: foodQualitySummary.unverifiedCaloriesPct,
                 },
               };
 

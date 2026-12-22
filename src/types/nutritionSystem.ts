@@ -119,6 +119,10 @@ export interface CorePhysiologyProfile {
   exerciseIntensity: Tier2ExerciseIntensity;
   dailyWorkLevel: Tier2DailyWorkLevel;
   currentEatingHabit: Tier2EatingHabit;
+  /** Optional HH:MM local wake time override (e.g. "06:30") for circadian pacing */
+  usualWakeTime?: string | null;
+  /** Optional HH:MM local bedtime override (e.g. "01:00") for circadian pacing */
+  usualBedtime?: string | null;
 }
 
 export type DayOfWeek =
@@ -188,6 +192,8 @@ export interface DailyExecutionStateLog {
   caffeineTiming?: string;
   mealTimingNotes?: string;
   menstrualCyclePhase?: MenstrualCyclePhase;
+  /** Optional HH:MM per-day usual bedtime override for circadian pacing */
+  usualBedtime?: string | null;
 }
 
 export interface DayScheduleEntry {
@@ -462,6 +468,7 @@ export interface MicronutrientsAnalysisResult {
   selectedDate: string;
   dayOfWeek: DayOfWeek;
   tier: NutritionSystemMode;
+  evaluationMode?: "cadence_default" | "selected_day_only";
   dayContext: {
     hasTrainingDay: boolean;
     adherenceStatus: AdherenceStatus;

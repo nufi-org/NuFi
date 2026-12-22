@@ -354,13 +354,20 @@ const PhysiologySection = ({
         </SectionCard>
       </FocusHighlight>
 
-      <MealPreferencesSection />
+      <MealPreferencesSection
+        expandTrigger={
+          focusExpand === "meal_prefs" ? (focusNonce ?? "open") : null
+        }
+      />
 
       <FocusHighlight id="physiology-status">
         <CollapsibleCard
           title={t("nutritionSystem.body.physiologyTitle")}
           summary={physiologySummary}
           defaultExpanded={bodyComp.medicalConsultationRequired}
+          expandTrigger={
+            focusExpand === "physiology_status" ? (focusNonce ?? "open") : null
+          }
         >
         <OptionChips<PhysiologicalStatus>
           label={t("nutritionSystem.body.status")}

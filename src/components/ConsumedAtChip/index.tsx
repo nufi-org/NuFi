@@ -23,7 +23,7 @@ import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { format, subDays } from "date-fns";
 import { useColorScheme } from "nativewind";
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState, type ComponentRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   KeyboardAvoidingView,
@@ -166,9 +166,9 @@ export const ConsumedAtChip: React.FC<ConsumedAtChipProps> = ({
   );
   const [errorText, setErrorText] = useState<string | null>(null);
 
-  const scrollViewRef = useRef<ScrollView>(null);
-  const timeInputRef = useRef<TextInput>(null);
-  const hourInputRef = useRef<TextInput>(null);
+  const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const timeInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const hourInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const draftPeriod: MeridiemPeriod = useMemo(
     () => to12HourParts(draftHour24).period,

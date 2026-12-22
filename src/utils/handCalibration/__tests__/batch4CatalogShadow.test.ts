@@ -153,7 +153,6 @@ describe("Batch 4 — Shadow Mode Catalog Eligibility & Closure", () => {
     });
     const report = evaluateCatalogShadowMode(items, baseline, baseline, {
       nowIso: T1,
-      caliperGatePassed: false,
     });
 
     expect(report.totalItems).toBe(rows.length);
@@ -164,9 +163,24 @@ describe("Batch 4 — Shadow Mode Catalog Eligibility & Closure", () => {
     expect(report.mappingVersion).toBe(CATALOG_HAND_MAPPING_VERSION);
     expect(report.bucketShiftGate.passed).toBe(true);
     expect(report.bucketShiftGate.shiftRatio).toBeLessThanOrEqual(0.1);
-    expect(report.autoPromotionBlocked).toBe(true);
-    expect(report.blockReasons).toContain("caliper_gate_pending");
-    expect(report.blockReasons).toContain("shadow_mode_locked");
+    expect(report.caliperGatePassed).toBe(true);
+    expect(report.autoPromotionBlocked).toBe(false);
+    expect(report.blockReasons).toEqual([]);
+
+    // Rollback check: reverting caliperGatePassed or forcing shadowModeLocked re-blocks immediately
+    const rollbackPending = evaluateCatalogShadowMode(items, baseline, baseline, {
+      nowIso: T1,
+      caliperGatePassed: false,
+    });
+    expect(rollbackPending.autoPromotionBlocked).toBe(true);
+    expect(rollbackPending.blockReasons).toContain("caliper_gate_pending");
+
+    const rollbackLocked = evaluateCatalogShadowMode(items, baseline, baseline, {
+      nowIso: T1,
+      shadowModeLocked: true,
+    });
+    expect(rollbackLocked.autoPromotionBlocked).toBe(true);
+    expect(rollbackLocked.blockReasons).toContain("shadow_mode_locked");
 
     // Verify Zod accepts ServingMappingInput with optional catalogMapping attached
     const parsedMapping = servingMappingInputSchema.safeParse(

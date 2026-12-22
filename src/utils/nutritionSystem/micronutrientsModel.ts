@@ -501,12 +501,20 @@ export const computeMicronutrientsForLoad = (
   const status = profile.physiologicalStatus;
   const isPregnant = isFemale && status === "pregnant";
   const isLactating = isFemale && status === "lactating";
+  const isPlantProteinOnly =
+    Array.isArray(profile.foodSources?.proteinSources) &&
+    profile.foodSources.proteinSources.length > 0 &&
+    profile.foodSources.proteinSources.every(
+      (s) => s === "legumes" || s === "tofu",
+    );
   const isVegan =
     Boolean(options.veganOverride) ||
     profile.foodSources?.dietaryPattern === "vegan" ||
     profile.currentEatingHabit === "vegan_plant";
   const isPlantFocused =
-    isVegan || profile.foodSources?.dietaryPattern === "vegetarian";
+    isVegan ||
+    profile.foodSources?.dietaryPattern === "vegetarian" ||
+    isPlantProteinOnly;
 
   // Clean differentiation between training days and rest days
   const isRestDay = Boolean(options.isRestDay) || options.hasTrainingDay === false;

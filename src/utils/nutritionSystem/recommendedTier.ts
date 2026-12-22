@@ -184,6 +184,17 @@ export const computeRecommendedTierSummary = (
   ) {
     targetGPerKg += 0.1;
   }
+  const isPlantOnlyProtein =
+    profile.currentEatingHabit === "vegan_plant" ||
+    profile.foodSources?.dietaryPattern === "vegan" ||
+    (Array.isArray(profile.foodSources?.proteinSources) &&
+      profile.foodSources.proteinSources.length > 0 &&
+      profile.foodSources.proteinSources.every(
+        (s) => s === "legumes" || s === "tofu",
+      ));
+  if (isPlantOnlyProtein) {
+    targetGPerKg += 0.1;
+  }
   const maxProteinByCalories = Math.round((targetCalories * 0.4) / 4);
   const minProtein = Math.round(proteinRefMassKg * 1.5);
   const rawProtein = Math.round(proteinRefMassKg * targetGPerKg);

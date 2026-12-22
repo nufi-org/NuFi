@@ -22,9 +22,11 @@ export type NutritionFocusSectionId =
   | "standard-core"
   | "standard-activity"
   | "standard-health"
+  | "standard-bedtime"
   | "standard-targets"
   | "recommended-core"
   | "recommended-health"
+  | "recommended-bedtime"
   | "recommended-activity"
   | "recommended-body-fat"
   | "recommended-diet"
@@ -37,6 +39,7 @@ export type NutritionFocusSectionId =
   | "physiology-food-sources"
   | "meal-preferences"
   | "schedule-day"
+  | "schedule-bedtime"
   | "schedule-workout-details"
   | "schedule-state-tags"
   | "macros-bmr"
@@ -51,7 +54,14 @@ export type NutritionFocusSectionId =
   | "calibration-checkin"
   | "capabilities";
 
-export type NutritionExpandKey = "workout_details" | "state_tags" | "food_sources";
+export type NutritionExpandKey =
+  | "workout_details"
+  | "state_tags"
+  | "detailed_state"
+  | "sleep_bedtime"
+  | "food_sources"
+  | "physiology_status"
+  | "meal_prefs";
 
 export type MicronutrientsFocusSectionId =
   | "drivers"
@@ -61,6 +71,8 @@ export type MicronutrientsFocusSectionId =
   | "items";
 
 export type MealHistoryFocusSectionId = "edit_meals";
+
+export type AddWaterFocusSectionId = "water_intake";
 
 export interface NutritionFocusRouteParams {
   focusIntent?: string | string[];
@@ -111,9 +123,11 @@ const VALID_NUTRITION_SECTIONS: ReadonlySet<string> =
     "standard-core",
     "standard-activity",
     "standard-health",
+    "standard-bedtime",
     "standard-targets",
     "recommended-core",
     "recommended-health",
+    "recommended-bedtime",
     "recommended-activity",
     "recommended-body-fat",
     "recommended-diet",
@@ -126,6 +140,7 @@ const VALID_NUTRITION_SECTIONS: ReadonlySet<string> =
     "physiology-food-sources",
     "meal-preferences",
     "schedule-day",
+    "schedule-bedtime",
     "schedule-workout-details",
     "schedule-state-tags",
     "macros-bmr",
@@ -144,7 +159,11 @@ const VALID_NUTRITION_SECTIONS: ReadonlySet<string> =
 const VALID_EXPANDS: ReadonlySet<string> = new Set<NutritionExpandKey>([
   "workout_details",
   "state_tags",
+  "detailed_state",
+  "sleep_bedtime",
   "food_sources",
+  "physiology_status",
+  "meal_prefs",
 ]);
 
 const VALID_MICRO_SECTIONS: ReadonlySet<string> =
@@ -158,6 +177,9 @@ const VALID_MICRO_SECTIONS: ReadonlySet<string> =
 
 const VALID_MEAL_HISTORY_SECTIONS: ReadonlySet<string> =
   new Set<MealHistoryFocusSectionId>(["edit_meals"]);
+
+const VALID_ADD_WATER_SECTIONS: ReadonlySet<string> =
+  new Set<AddWaterFocusSectionId>(["water_intake"]);
 
 let nonceCounter = 0;
 
@@ -351,6 +373,15 @@ export const resolveMealHistoryFocusSection = (
   const candidate = getFirstParam(raw);
   return candidate && VALID_MEAL_HISTORY_SECTIONS.has(candidate)
     ? (candidate as MealHistoryFocusSectionId)
+    : undefined;
+};
+
+export const resolveAddWaterFocusSection = (
+  raw: string | string[] | undefined,
+): AddWaterFocusSectionId | undefined => {
+  const candidate = getFirstParam(raw);
+  return candidate && VALID_ADD_WATER_SECTIONS.has(candidate)
+    ? (candidate as AddWaterFocusSectionId)
     : undefined;
 };
 

@@ -10,10 +10,12 @@ import type {
   ScoreBreakdown,
 } from "@/src/utils/aiRecommendations";
 import { safeTranslate } from "@/src/i18n/safeTranslate";
+import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
+import { resolveAdvisorContextNavigationTarget } from "@/src/utils/navigation/advisorContextTarget";
 import { useProportionalScale, type WidgetGridSize } from "@/src/utils/scaling";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { memo } from "react";
+import { memo, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
@@ -158,15 +160,44 @@ const getBarColorClass = (value: number) => {
   return "bg-rose-500 dark:bg-rose-400";
 };
 
-const ScenarioPill = ({ badge }: { badge: LocalizedScenarioBadge }) => {
+const ScenarioPill = ({
+  badge,
+  onPress,
+  isRtl = false,
+  tapHint,
+}: {
+  badge: LocalizedScenarioBadge;
+  onPress?: () => void;
+  isRtl?: boolean;
+  tapHint?: string;
+}) => {
   const tone = getScenarioToneClasses(badge.tone);
+  const chevron = isRtl ? "chevron-back" : "chevron-forward";
+
+  if (!onPress) {
+    return (
+      <View
+        className={`flex-row items-center gap-1.5 rounded-lg border px-2.5 py-1 ${tone.container}`}
+      >
+        <Ionicons name={tone.iconName} size={13} color={tone.icon} />
+        <Text className={`text-xs font-semibold ${tone.text}`}>{badge.title}</Text>
+      </View>
+    );
+  }
+
   return (
-    <View
-      className={`flex-row items-center gap-1.5 rounded-lg border px-2.5 py-1 ${tone.container}`}
+    <Pressable
+      testID={`ai-scenario-pill-${badge.id}`}
+      accessibilityRole="button"
+      accessibilityLabel={badge.title}
+      accessibilityHint={tapHint}
+      onPress={onPress}
+      className={`flex-row items-center gap-1.5 rounded-lg border px-2.5 py-1.5 active:opacity-75 ${tone.container}`}
     >
       <Ionicons name={tone.iconName} size={13} color={tone.icon} />
       <Text className={`text-xs font-semibold ${tone.text}`}>{badge.title}</Text>
-    </View>
+      <Ionicons name={chevron} size={12} color={tone.icon} />
+    </Pressable>
   );
 };
 
@@ -519,9 +550,33 @@ const AiRecommendationView = memo(function AiRecommendationView({
   size = "full",
 }: AiRecommendationViewProps) {
   const { t, i18n } = useTranslation();
+  const isRtl = i18n.dir() === "rtl";
+  const systemTier = useNutritionSystemStore((s) => s.state.systemTier);
   const { responsiveSize, gridDefaultSize } = useProportionalScale();
   const { recommendation, effectiveDate, isLoading, isFetching, isError, refetch } =
     useAIRecommendation({ date });
+
+  const handleOpenContextBadgeSource = useCallback(
+    (badgeId: string) => {
+      const target = resolveAdvisorContextNavigationTarget({
+        badgeId,
+        effectiveDate,
+        systemTier,
+        caffeineMg: recommendation?.targetsSnapshot.caffeineMg,
+        caffeineLimitMg: recommendation?.targetsSnapshot.caffeineLimitMg,
+      });
+      router.push({
+        pathname: target.pathname,
+        params: target.params,
+      } as any);
+    },
+    [
+      effectiveDate,
+      recommendation?.targetsSnapshot.caffeineLimitMg,
+      recommendation?.targetsSnapshot.caffeineMg,
+      systemTier,
+    ],
+  );
 
   const chevronName = i18n.dir() === "rtl" ? "chevron-back" : "chevron-forward";
 
@@ -582,6 +637,18 @@ const AiRecommendationView = memo(function AiRecommendationView({
     recommendation.dailyContext?.suppressDayVerdict ||
       evaluationScope === "partial_day",
   );
+  const nonMealScenarioKey = recommendation.activeScenarios.some(
+    (s) => s.id === "water_only_day",
+  )
+    ? "waterOnly"
+    : recommendation.activeScenarios.some((s) => s.id === "supplements_only_day")
+      ? "supplementsOnly"
+      : recommendation.activeScenarios.some((s) => s.id === "recovery_only_day")
+        ? "recoveryOnly"
+        : recommendation.activeScenarios.some((s) => s.id === "non_meal_partial_day")
+          ? "nonMealPartial"
+          : null;
+  const hasNonMealState = !hasScore && nonMealScenarioKey !== null;
 
   if (compact) {
     return (
@@ -604,9 +671,11 @@ const AiRecommendationView = memo(function AiRecommendationView({
               className={`items-center justify-center rounded-2xl ${
                 hasScore
                   ? "bg-emerald-600 dark:bg-emerald-500"
-                  : isDayPlan
-                    ? "bg-emerald-100 dark:bg-emerald-950/70"
-                    : "bg-sky-100 dark:bg-sky-950/70"
+                  : hasNonMealState
+                    ? "bg-sky-100 dark:bg-sky-950/70"
+                    : isDayPlan
+                      ? "bg-emerald-100 dark:bg-emerald-950/70"
+                      : "bg-sky-100 dark:bg-sky-950/70"
               }`}
             >
               <Text
@@ -614,20 +683,24 @@ const AiRecommendationView = memo(function AiRecommendationView({
                 className={`text-center font-black ${
                   hasScore
                     ? "text-sm text-white"
-                    : isDayPlan
-                      ? "px-1 text-[10px] text-emerald-800 dark:text-emerald-200"
-                      : "px-1 text-[10px] text-sky-800 dark:text-sky-200"
+                    : hasNonMealState
+                      ? "px-1 text-[10px] text-sky-800 dark:text-sky-200"
+                      : isDayPlan
+                        ? "px-1 text-[10px] text-emerald-800 dark:text-emerald-200"
+                        : "px-1 text-[10px] text-sky-800 dark:text-sky-200"
                 }`}
               >
                 {hasScore
                   ? t("aiRecommendation.homeCard.scoreLabel", {
                       score: scoreValue,
                     })
-                  : isDayPlan
-                    ? t("aiRecommendation.ui.dayPlanScoreShort")
-                    : isEarlyDayFocus
-                      ? t("aiRecommendation.ui.earlyDayScoreShort")
-                      : t("aiRecommendation.ui.noScoreShort")}
+                  : hasNonMealState
+                    ? t(`aiRecommendation.ui.${nonMealScenarioKey}Short`)
+                    : isDayPlan
+                      ? t("aiRecommendation.ui.dayPlanScoreShort")
+                      : isEarlyDayFocus
+                        ? t("aiRecommendation.ui.earlyDayScoreShort")
+                        : t("aiRecommendation.ui.noScoreShort")}
               </Text>
             </View>
             <View className="flex-1 gap-0.5">
@@ -756,13 +829,16 @@ const AiRecommendationView = memo(function AiRecommendationView({
                   : "text-gray-500 dark:text-gray-400"
               }`}
             >
-              {isDayPlan
-                ? t("aiRecommendation.ui.dayPlanScoreLabel")
-                : isEarlyDayFocus
-                  ? t("aiRecommendation.ui.earlyDayScoreLabel")
-                  : t("aiRecommendation.ui.healthScoreLabel")}
+              {hasNonMealState
+                ? t(`aiRecommendation.ui.${nonMealScenarioKey}Label`)
+                : isDayPlan
+                  ? t("aiRecommendation.ui.dayPlanScoreLabel")
+                  : isEarlyDayFocus
+                    ? t("aiRecommendation.ui.earlyDayScoreLabel")
+                    : t("aiRecommendation.ui.healthScoreLabel")}
             </Text>
             <Text
+              testID="ai-recommendation-hero-title"
               style={{
                 fontSize: heroTitleSize,
                 textAlign: i18n.dir() === "rtl" ? "right" : "left",
@@ -772,11 +848,13 @@ const AiRecommendationView = memo(function AiRecommendationView({
             >
               {hasScore
                 ? t("aiRecommendation.ui.scoreOutOfTen", { score: scoreValue })
-                : isDayPlan
-                  ? t("aiRecommendation.ui.dayPlanScoreTitle")
-                  : isEarlyDayFocus
-                    ? t("aiRecommendation.ui.earlyDayScoreTitle")
-                    : t("aiRecommendation.ui.noScoreTitle")}
+                : hasNonMealState
+                  ? t(`aiRecommendation.ui.${nonMealScenarioKey}Title`)
+                  : isDayPlan
+                    ? t("aiRecommendation.ui.dayPlanScoreTitle")
+                    : isEarlyDayFocus
+                      ? t("aiRecommendation.ui.earlyDayScoreTitle")
+                      : t("aiRecommendation.ui.noScoreTitle")}
             </Text>
             <Text
               style={{ textAlign: i18n.dir() === "rtl" ? "right" : "left" }}
@@ -786,47 +864,54 @@ const AiRecommendationView = memo(function AiRecommendationView({
                 ? t("aiRecommendation.ui.inputsTracked", {
                     count: recommendation.inputsActiveCount,
                   })
-                : isDayPlan
-                  ? t("aiRecommendation.ui.dayPlanScoreSubtitle", {
-                      time:
-                        recommendation.dailyContext.localTime ??
-                        t("aiRecommendation.ui.timeUnverifiedBadge"),
-                    })
-                  : isEarlyDayFocus
-                    ? t("aiRecommendation.ui.earlyDayScoreSubtitle", {
+                : hasNonMealState
+                  ? t(`aiRecommendation.ui.${nonMealScenarioKey}Subtitle`)
+                  : isDayPlan
+                    ? t("aiRecommendation.ui.dayPlanScoreSubtitle", {
                         time:
                           recommendation.dailyContext.localTime ??
                           t("aiRecommendation.ui.timeUnverifiedBadge"),
-                        count: recommendation.dailyContext.loggedMealsCount,
                       })
-                    : t("aiRecommendation.ui.noScoreSubtitle")}
+                    : isEarlyDayFocus
+                      ? t("aiRecommendation.ui.earlyDayScoreSubtitle", {
+                          time:
+                            recommendation.dailyContext.localTime ??
+                            t("aiRecommendation.ui.timeUnverifiedBadge"),
+                          count: recommendation.dailyContext.loggedMealsCount,
+                        })
+                      : t("aiRecommendation.ui.noScoreSubtitle")}
             </Text>
           </View>
 
           <View className="items-end gap-2">
             <View
+              testID="ai-recommendation-score-badge"
               style={{ width: heroScoreSize, height: heroScoreSize }}
               className={`items-center justify-center rounded-2xl ${
                 hasScore
                   ? "bg-emerald-600 dark:bg-emerald-500"
-                  : isDayPlan
-                    ? "bg-emerald-100 dark:bg-emerald-950/70"
-                    : isEarlyDayFocus
-                      ? "bg-sky-100 dark:bg-sky-950/70"
-                      : "bg-gray-200 dark:bg-zinc-700"
+                  : hasNonMealState
+                    ? "bg-sky-100 dark:bg-sky-950/70"
+                    : isDayPlan
+                      ? "bg-emerald-100 dark:bg-emerald-950/70"
+                      : isEarlyDayFocus
+                        ? "bg-sky-100 dark:bg-sky-950/70"
+                        : "bg-gray-200 dark:bg-zinc-700"
               }`}
             >
               <Text
                 style={hasScore ? { fontVariant: ["tabular-nums"] } : undefined}
-                className={`${hasScore ? "text-lg font-black text-white" : isDayPlan ? "px-1 text-center text-[10px] font-bold text-emerald-800 dark:text-emerald-200" : isEarlyDayFocus ? "px-1 text-center text-[10px] font-bold text-sky-800 dark:text-sky-200" : "text-lg font-black text-gray-600 dark:text-gray-300"}`}
+                className={`${hasScore ? "text-lg font-black text-white" : hasNonMealState ? "px-1 text-center text-[10px] font-bold text-sky-800 dark:text-sky-200" : isDayPlan ? "px-1 text-center text-[10px] font-bold text-emerald-800 dark:text-emerald-200" : isEarlyDayFocus ? "px-1 text-center text-[10px] font-bold text-sky-800 dark:text-sky-200" : "text-lg font-black text-gray-600 dark:text-gray-300"}`}
               >
                 {hasScore
                   ? scoreValue
-                  : isDayPlan
-                    ? t("aiRecommendation.ui.dayPlanScoreShort")
-                    : isEarlyDayFocus
-                      ? t("aiRecommendation.ui.earlyDayScoreShort")
-                      : t("aiRecommendation.ui.noScoreShort")}
+                  : hasNonMealState
+                    ? t(`aiRecommendation.ui.${nonMealScenarioKey}Short`)
+                    : isDayPlan
+                      ? t("aiRecommendation.ui.dayPlanScoreShort")
+                      : isEarlyDayFocus
+                        ? t("aiRecommendation.ui.earlyDayScoreShort")
+                        : t("aiRecommendation.ui.noScoreShort")}
               </Text>
             </View>
             <Pressable
@@ -849,23 +934,88 @@ const AiRecommendationView = memo(function AiRecommendationView({
         </View>
 
         <View className="gap-1.5 border-t border-gray-100 pt-3 dark:border-zinc-800">
-          <Text className="text-xs font-bold text-gray-700 dark:text-gray-300">
-            {t("aiRecommendation.ui.activeScenariosTitle")}
-          </Text>
+          <View className="gap-0.5">
+            <Text className="text-xs font-bold text-gray-700 dark:text-gray-300">
+              {t("aiRecommendation.ui.activeScenariosTitle")}
+            </Text>
+            <Text className="text-[11px] text-gray-500 dark:text-gray-400">
+              {t("aiRecommendation.ui.activeScenarioTapHint")}
+            </Text>
+          </View>
           <View className="flex-row flex-wrap gap-1.5">
             {!recommendation.diagnostics.timeBindingApplied ? (
-              <View
+              <Pressable
                 testID="ai-time-unverified-badge"
-                className="flex-row items-center gap-1 rounded-lg border border-slate-300 bg-slate-100 px-2.5 py-1 dark:border-zinc-700 dark:bg-zinc-800"
+                accessibilityRole="button"
+                accessibilityLabel={t("aiRecommendation.ui.timeUnverifiedBadge")}
+                accessibilityHint={t("aiRecommendation.ui.activeScenarioTapHint")}
+                onPress={() =>
+                  handleOpenContextBadgeSource("ai-time-unverified-badge")
+                }
+                className="flex-row items-center gap-1 rounded-lg border border-slate-300 bg-slate-100 px-2.5 py-1.5 active:opacity-75 dark:border-zinc-700 dark:bg-zinc-800"
               >
                 <Ionicons name="time-outline" size={13} color="#475569" />
                 <Text className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   {t("aiRecommendation.ui.timeUnverifiedBadge")}
                 </Text>
-              </View>
+                <Ionicons
+                  name={isRtl ? "chevron-back" : "chevron-forward"}
+                  size={12}
+                  color="#475569"
+                />
+              </Pressable>
+            ) : null}
+            {recommendation.dailyContext.timeBindingApplied &&
+            recommendation.dailyContext.circadianSchedule &&
+            recommendation.dailyContext.circadianSchedule.source !== "night_shift" ? (
+              <Pressable
+                testID="ai-circadian-schedule-badge"
+                accessibilityRole="button"
+                accessibilityLabel={t(
+                  "aiRecommendation.scenarios.circadianScheduleBadge",
+                  {
+                    bedtime:
+                      recommendation.dailyContext.circadianSchedule.bedLocalTime,
+                    eveningStart:
+                      recommendation.dailyContext.circadianSchedule
+                        .eveningStartLocalTime,
+                    tier: t(
+                      `aiRecommendation.scenarios.circadianTier.${recommendation.dailyContext.circadianSchedule.tier}`,
+                    ),
+                  },
+                )}
+                accessibilityHint={t("aiRecommendation.ui.activeScenarioTapHint")}
+                onPress={() =>
+                  handleOpenContextBadgeSource("ai-circadian-schedule-badge")
+                }
+                className="flex-row items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 active:opacity-75 dark:border-indigo-900 dark:bg-indigo-950/60"
+              >
+                <Ionicons name="moon-outline" size={13} color="#4338CA" />
+                <Text className="text-xs font-semibold text-indigo-800 dark:text-indigo-200">
+                  {t("aiRecommendation.scenarios.circadianScheduleBadge", {
+                    bedtime: recommendation.dailyContext.circadianSchedule.bedLocalTime,
+                    eveningStart:
+                      recommendation.dailyContext.circadianSchedule.eveningStartLocalTime,
+                    tier: t(
+                      `aiRecommendation.scenarios.circadianTier.${recommendation.dailyContext.circadianSchedule.tier}`,
+                    ),
+                  })}
+                </Text>
+                <Ionicons
+                  name={isRtl ? "chevron-back" : "chevron-forward"}
+                  size={12}
+                  color="#4338CA"
+                />
+              </Pressable>
             ) : null}
             {recommendation.activeScenarios.map((badge) => (
-              <ScenarioPill key={badge.id} badge={badge} />
+              <ScenarioPill
+                key={badge.id}
+                badge={badge}
+                isRtl={isRtl}
+                tapHint={t("aiRecommendation.ui.activeScenarioTapHint")}
+                onPress={() => handleOpenContextBadgeSource(badge.id)}
+              />
             ))}
           </View>
           {(recommendation.diagnostics.dataGapsSummary?.lookupFailureCount ?? 0) > 0 ? (
@@ -902,9 +1052,16 @@ const AiRecommendationView = memo(function AiRecommendationView({
 
       {/* 3. 5-Pillar Score Breakdown */}
       <View className="gap-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <Text className="text-sm font-extrabold text-gray-950 dark:text-white">
-          {t("aiRecommendation.ui.scoreBreakdownTitle")}
-        </Text>
+        <View className="gap-1">
+          <Text className="text-sm font-extrabold text-gray-950 dark:text-white">
+            {t("aiRecommendation.ui.scoreBreakdownTitle")}
+          </Text>
+          {hasNonMealState ? (
+            <Text className="text-[11px] leading-4 text-sky-800 dark:text-sky-300">
+              {t("aiRecommendation.ui.pillarsPartialHint")}
+            </Text>
+          ) : null}
+        </View>
         <View className="gap-2.5">
           {pillarRows.map((row) => {
             const pillarValue = scoreBreakdown[row.key];
@@ -924,6 +1081,11 @@ const AiRecommendationView = memo(function AiRecommendationView({
             );
           })}
         </View>
+        {scoreBreakdown.micronutrients !== null ? (
+          <Text className="text-[11px] leading-4 text-gray-500 dark:text-gray-400">
+            {t("aiRecommendation.ui.microPillarTodayNote")}
+          </Text>
+        ) : null}
       </View>
 
       {/* 4. Personal Targets vs Logged Intake */}
@@ -971,27 +1133,85 @@ const AiRecommendationView = memo(function AiRecommendationView({
           <>
             <View className="gap-2.5 rounded-2xl border border-gray-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-900">
               <Text className="text-xs font-semibold text-gray-700 dark:text-gray-300">
-                {t("aiRecommendation.ui.foodQualitySplit", {
-                  wholePct: foodQualitySummary.wholeCaloriesPct,
-                  processedPct: foodQualitySummary.processedCaloriesPct,
-                  count: foodQualitySummary.totalFoodItems,
-                })}
+                {t(
+                  foodQualitySummary.unverifiedCaloriesPct > 0
+                    ? "aiRecommendation.ui.foodQualitySplitWithUnverified"
+                    : "aiRecommendation.ui.foodQualitySplit",
+                  {
+                    wholePct: foodQualitySummary.wholeCaloriesPct,
+                    moderatePct: foodQualitySummary.moderateCaloriesPct,
+                    processedPct: foodQualitySummary.processedCaloriesPct,
+                    unverifiedPct: foodQualitySummary.unverifiedCaloriesPct,
+                    count: foodQualitySummary.totalFoodItems,
+                  },
+                )}
               </Text>
 
-              <View className="h-2.5 w-full flex-row overflow-hidden rounded-full bg-gray-200 dark:bg-zinc-800">
-                <View
-                  style={{ width: `${Math.min(100, foodQualitySummary.wholeCaloriesPct)}%` }}
-                  className="h-full bg-emerald-500"
-                />
-                <View
-                  style={{
-                    width: `${Math.min(
-                      100 - Math.min(100, foodQualitySummary.wholeCaloriesPct),
-                      foodQualitySummary.processedCaloriesPct,
-                    )}%`,
-                  }}
-                  className="h-full bg-rose-500"
-                />
+              <View
+                testID="ai-food-quality-bar"
+                className="h-2.5 w-full flex-row overflow-hidden rounded-full bg-gray-200 dark:bg-zinc-800"
+              >
+                {foodQualitySummary.wholeCaloriesPct > 0 ? (
+                  <View
+                    style={{ width: `${foodQualitySummary.wholeCaloriesPct}%` }}
+                    className="h-full bg-emerald-500"
+                  />
+                ) : null}
+                {foodQualitySummary.moderateCaloriesPct > 0 ? (
+                  <View
+                    style={{ width: `${foodQualitySummary.moderateCaloriesPct}%` }}
+                    className="h-full bg-amber-400"
+                  />
+                ) : null}
+                {foodQualitySummary.processedCaloriesPct > 0 ? (
+                  <View
+                    style={{ width: `${foodQualitySummary.processedCaloriesPct}%` }}
+                    className="h-full bg-rose-500"
+                  />
+                ) : null}
+                {foodQualitySummary.unverifiedCaloriesPct > 0 ? (
+                  <View
+                    style={{ width: `${foodQualitySummary.unverifiedCaloriesPct}%` }}
+                    className="h-full bg-slate-400"
+                  />
+                ) : null}
+              </View>
+
+              <View className="flex-row flex-wrap gap-x-3 gap-y-1">
+                <View className="flex-row items-center gap-1.5">
+                  <View className="h-2 w-2 rounded-full bg-emerald-500" />
+                  <Text className="text-[11px] font-medium text-gray-600 dark:text-gray-400">
+                    {t("aiRecommendation.ui.wholeSegmentLabel", {
+                      pct: foodQualitySummary.wholeCaloriesPct,
+                    })}
+                  </Text>
+                </View>
+                <View className="flex-row items-center gap-1.5">
+                  <View className="h-2 w-2 rounded-full bg-amber-400" />
+                  <Text className="text-[11px] font-medium text-gray-600 dark:text-gray-400">
+                    {t("aiRecommendation.ui.moderateSegmentLabel", {
+                      pct: foodQualitySummary.moderateCaloriesPct,
+                    })}
+                  </Text>
+                </View>
+                <View className="flex-row items-center gap-1.5">
+                  <View className="h-2 w-2 rounded-full bg-rose-500" />
+                  <Text className="text-[11px] font-medium text-gray-600 dark:text-gray-400">
+                    {t("aiRecommendation.ui.processedSegmentLabel", {
+                      pct: foodQualitySummary.processedCaloriesPct,
+                    })}
+                  </Text>
+                </View>
+                {foodQualitySummary.unverifiedCaloriesPct > 0 ? (
+                  <View className="flex-row items-center gap-1.5">
+                    <View className="h-2 w-2 rounded-full bg-slate-400" />
+                    <Text className="text-[11px] font-medium text-gray-600 dark:text-gray-400">
+                      {t("aiRecommendation.ui.unverifiedSegmentLabel", {
+                        pct: foodQualitySummary.unverifiedCaloriesPct,
+                      })}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
 
               <View className="flex-row flex-wrap gap-2">
@@ -1037,10 +1257,14 @@ const AiRecommendationView = memo(function AiRecommendationView({
             className="gap-2 rounded-2xl border border-dashed border-gray-300 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900"
           >
             <Text className="text-sm font-bold text-gray-900 dark:text-white">
-              {t("aiRecommendation.ui.noFoodsTitle")}
+              {hasNonMealState
+                ? t(`aiRecommendation.ui.${nonMealScenarioKey}NoFoodsTitle`)
+                : t("aiRecommendation.ui.noFoodsTitle")}
             </Text>
             <Text className="text-xs leading-5 text-gray-600 dark:text-gray-400">
-              {t("aiRecommendation.ui.noFoodsBody")}
+              {hasNonMealState
+                ? t(`aiRecommendation.ui.${nonMealScenarioKey}NoFoodsBody`)
+                : t("aiRecommendation.ui.noFoodsBody")}
             </Text>
             <Pressable
               testID="ai-recommendation-log-food-cta"

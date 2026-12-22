@@ -287,7 +287,7 @@ describe("Batch 5 — Hand Portion Widget, Hybrid Conversion & Dynamic Ratios", 
       nowIso: T0,
     });
 
-    // cuppedHand stays derived_range_only & Shadow Mode locked
+    // cuppedHand stays derived_range_only; healthy Shadow Mode allows promotion while errorRing/drift lock re-blocks immediately
     const almondsEst = evaluateHandPortionEstimate({
       food: ALMONDS,
       session,
@@ -300,7 +300,26 @@ describe("Batch 5 — Hand Portion Widget, Hybrid Conversion & Dynamic Ratios", 
     expect(almondsEst.rangeGrams!.min).toBeLessThan(almondsEst.rangeGrams!.median);
     expect(almondsEst.rangeGrams!.median).toBeLessThan(almondsEst.rangeGrams!.max);
     expect(almondsEst.shadowMode).toBe(true);
-    expect(almondsEst.autoPromotionBlocked).toBe(true);
+    expect(almondsEst.autoPromotionBlocked).toBe(false);
+
+    const driftRollback = evaluateHandPortionEstimate({
+      food: ALMONDS,
+      session: applyScreenCalibrationUpdate(session, { driftRatio: 0.12 }, T1),
+      quantity: 2,
+      nowIso: T1,
+    });
+    expect(driftRollback.autoPromotionBlocked).toBe(true);
+
+    const errorRingRollback = evaluateHandPortionEstimate({
+      food: ALMONDS,
+      session: {
+        ...session,
+        errorRing: [{ seq: 1, code: 905, tsMs: Date.parse(T1) }],
+      },
+      quantity: 2,
+      nowIso: T1,
+    });
+    expect(errorRingRollback.autoPromotionBlocked).toBe(true);
 
     // Explicit promotion toggle clears shadow lock only when opted in
     const optedIn = evaluateHandPortionEstimate({

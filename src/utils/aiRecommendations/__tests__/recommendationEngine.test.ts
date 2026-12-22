@@ -161,9 +161,151 @@ describe("Evidence-Based AI Recommendation Engine", () => {
     expect(waterOnlyRec.scoreBreakdown.micronutrients).toBeNull();
     expect(waterOnlyRec.scoreBreakdown.recoveryAndTiming).toBeNull();
     expect(typeof waterOnlyRec.scoreBreakdown.hydration).toBe("number");
-    expect(waterOnlyRec.scoreBreakdown.overall).toBe(
-      waterOnlyRec.scoreBreakdown.hydration,
+    expect(waterOnlyRec.scoreBreakdown.overall).toBeNull();
+    expect(waterOnlyRec["healthiness-point"]).toBeNull();
+    expect(
+      waterOnlyRec.activeScenarios.some((s) => s.id === "water_only_day"),
+    ).toBe(true);
+    expect(
+      waterOnlyRec.recommendations.some((r) => r.id === "water_only_status"),
+    ).toBe(true);
+  });
+
+  it("never emits an overall daily nutrition score for water-only, recovery-only, supplements-only, partial non-meal, or zero-calorie drink days", () => {
+    // 1. Water-only reaching full hydration target (would previously score 10/10!)
+    const fullWaterRec = generateStructuredAIRecommendation(
+      buildInput(undefined, {
+        date: "2026-12-18",
+        now: new Date("2026-12-18T14:00:00"),
+        waterMl: 3000,
+      }),
+      "en",
     );
+    expect(fullWaterRec.scoreBreakdown.hydration).toBe(10);
+    expect(fullWaterRec.scoreBreakdown.overall).toBeNull();
+    expect(fullWaterRec["healthiness-point"]).toBeNull();
+    expect(fullWaterRec.commentsRef.key).toBe("aiRecommendation.summary.waterOnly");
+
+    // 2. Sleep / recovery-only with no meals
+    const recoveryOnlyRec = generateStructuredAIRecommendation(
+      buildInput(
+        (s) => {
+          s.weeklySchedule.friday.executionLog.sleepHours = 8;
+          s.weeklySchedule.friday.executionLog.sleepQuality = "good";
+        },
+        {
+          date: "2026-12-18",
+          now: new Date("2026-12-18T14:00:00"),
+          waterMl: 0,
+        },
+      ),
+      "en",
+    );
+    expect(typeof recoveryOnlyRec.scoreBreakdown.recoveryAndTiming).toBe("number");
+    expect(recoveryOnlyRec.scoreBreakdown.overall).toBeNull();
+    expect(
+      recoveryOnlyRec.activeScenarios.some((s) => s.id === "recovery_only_day"),
+    ).toBe(true);
+
+    // 3. Supplements-only with no meals
+    const suppMeals = emptyMeals();
+    suppMeals[MealTime.Supplements] = [
+      makeFood({
+        id: "supp-vit-d",
+        name: "Vitamin D3 Supplement",
+        name_en: "Vitamin D3 Supplement",
+        energy: 0,
+        protein: 0,
+        carbohydrate: 0,
+        total_fat: 0,
+        vitamin_d: 25,
+      }),
+    ];
+    const suppOnlyRec = generateStructuredAIRecommendation(
+      buildInput(undefined, {
+        date: "2026-12-18",
+        now: new Date("2026-12-18T14:00:00"),
+        meals: suppMeals,
+        waterMl: 0,
+      }),
+      "en",
+    );
+    expect(suppOnlyRec.scoreBreakdown.overall).toBeNull();
+    expect(
+      suppOnlyRec.activeScenarios.some((s) => s.id === "supplements_only_day"),
+    ).toBe(true);
+
+    // 4. Water + sleep combined (non-meal partial)
+    const partialNonMealRec = generateStructuredAIRecommendation(
+      buildInput(
+        (s) => {
+          s.weeklySchedule.friday.executionLog.sleepHours = 7.5;
+        },
+        {
+          date: "2026-12-18",
+          now: new Date("2026-12-18T14:00:00"),
+          waterMl: 1200,
+        },
+      ),
+      "en",
+    );
+    expect(typeof partialNonMealRec.scoreBreakdown.hydration).toBe("number");
+    expect(typeof partialNonMealRec.scoreBreakdown.recoveryAndTiming).toBe("number");
+    expect(partialNonMealRec.scoreBreakdown.overall).toBeNull();
+    expect(
+      partialNonMealRec.activeScenarios.some((s) => s.id === "non_meal_partial_day"),
+    ).toBe(true);
+
+    // 5. Zero-calorie drink logged via Add Drink slot (e.g., plain water)
+    const zeroCalDrinkMeals = emptyMeals();
+    zeroCalDrinkMeals[MealTime.Drink] = [
+      makeFood({
+        id: "plain-water-drink",
+        name: "Water",
+        name_en: "Water",
+        category_id: 14,
+        energy: 0,
+        protein: 0,
+        carbohydrate: 0,
+        total_fat: 0,
+        water: 250,
+      }),
+    ];
+    const zeroCalRec = generateStructuredAIRecommendation(
+      buildInput(undefined, {
+        date: "2026-12-18",
+        now: new Date("2026-12-18T14:00:00"),
+        meals: zeroCalDrinkMeals,
+        waterMl: 500,
+      }),
+      "en",
+    );
+    expect(zeroCalRec.scoreBreakdown.macroAlignment).toBeNull();
+    expect(zeroCalRec.scoreBreakdown.foodQuality).toBeNull();
+    expect(zeroCalRec.scoreBreakdown.overall).toBeNull();
+    expect(
+      zeroCalRec.activeScenarios.some((s) => s.id === "water_only_day"),
+    ).toBe(true);
+
+    // Localized copy has zero missing keys or unresolved placeholders in AR and EN
+    for (const lang of ["en", "ar"] as const) {
+      const tFn = i18n.getFixedT(lang);
+      const translate = (k: string, p?: Record<string, string | number>) =>
+        p ? String(tFn(k, p)) : String(tFn(k));
+      for (const rec of [
+        fullWaterRec,
+        recoveryOnlyRec,
+        suppOnlyRec,
+        partialNonMealRec,
+      ]) {
+        const localized = localizeAIRecommendation(rec, translate, lang);
+        expect(localized.comments).not.toMatch(/\{\{.*?\}\}|aiRecommendation\./);
+        expect(localized.suggestions).not.toMatch(/\{\{.*?\}\}|aiRecommendation\./);
+        for (const badge of localized.activeScenarios) {
+          expect(badge.title).not.toMatch(/\{\{.*?\}\}|aiRecommendation\./);
+        }
+      }
+    }
   });
 
   it("handles morning vs afternoon unlogged timing appropriately", () => {
@@ -1186,7 +1328,121 @@ describe("Evidence-Based AI Recommendation Engine", () => {
       ),
     ).toBe(false);
   });
+
+  it("prioritizes day-specific usualBedtime over profile.usualBedtime in dailyContext.circadianSchedule", () => {
+    const input = buildInput(
+      (s) => {
+        s.profile.usualBedtime = "23:00";
+        s.weeklySchedule.friday.executionLog.usualBedtime = "02:30";
+      },
+      {
+        date: "2026-12-18",
+        now: new Date("2026-12-18T22:15:00"),
+        timezone: "Africa/Cairo",
+        timeVerified: true,
+      },
+    );
+
+    const rec = generateStructuredAIRecommendation(input, "en");
+    expect(rec.dailyContext.circadianSchedule?.bedLocalTime).toBe("02:30");
+    expect(rec.dailyContext.circadianSchedule?.source).toBe("user_schedule");
+    expect(rec.dailyContext.circadianSchedule?.tier).toBe("very_late");
+  });
+
+  it("evaluates micronutrients strictly from today in fetchAiRecommendation even when prior days had rich weekly micronutrient intake", async () => {
+    getMockStorage().clear();
+    const today = "2026-12-18";
+    const priorMeals = [
+      {
+        id: "p-1",
+        mealTime: MealTime.Lunch,
+        createdAt: "2026-12-16T13:00:00.000Z",
+        consumedAt: "2026-12-16T13:00:00.000Z",
+        day: "2026-12-16",
+        food: [
+          makeFood({
+            name: "Fortified Salmon Bowl",
+            energy: 650,
+            protein: 48,
+            carbohydrate: 50,
+            total_fat: 24,
+            vitamin_d: 30,
+            iron: 14,
+            calcium: 900,
+            vitamin_c: 120,
+            potassium: 2800,
+            magnesium: 360,
+            zinc: 12,
+            folate: 350,
+          }),
+        ],
+      },
+      {
+        id: "p-2",
+        mealTime: MealTime.Dinner,
+        createdAt: "2026-12-17T19:00:00.000Z",
+        consumedAt: "2026-12-17T19:00:00.000Z",
+        day: "2026-12-17",
+        food: [
+          makeFood({
+            name: "Fortified Salmon Bowl 2",
+            energy: 650,
+            protein: 48,
+            carbohydrate: 50,
+            total_fat: 24,
+            vitamin_d: 30,
+            iron: 14,
+            calcium: 900,
+            vitamin_c: 120,
+            potassium: 2800,
+            magnesium: 360,
+            zinc: 12,
+            folate: 350,
+          }),
+        ],
+      },
+      {
+        id: "t-1",
+        mealTime: MealTime.Lunch,
+        createdAt: "2026-12-18T13:00:00.000Z",
+        consumedAt: "2026-12-18T13:00:00.000Z",
+        day: today,
+        food: [
+          makeFood({
+            name: "White Rice & Oil",
+            energy: 420,
+            protein: 6,
+            carbohydrate: 82,
+            total_fat: 7,
+            sodium: 300,
+            potassium: 40,
+            calcium: 5,
+            iron: 0.2,
+            magnesium: 10,
+            zinc: 0.4,
+            vitamin_d: 0,
+            vitamin_c: 0,
+            folate: 5,
+          }),
+        ],
+      },
+    ];
+    Storage.setItem("MEALS", JSON.stringify(priorMeals));
+
+    const rec = await fetchAiRecommendation(today, {
+      now: new Date("2026-12-18T15:00:00"),
+      timezone: "Africa/Cairo",
+      timeVerified: true,
+      language: "en",
+    });
+
+    // Today has near-zero vitamin D and micronutrients despite 2026-12-16 & 2026-12-17
+    // having high vitamin D/calcium/iron -> advisor score must reflect today only (< 6).
+    expect(rec.scoreBreakdown.micronutrients).not.toBeNull();
+    expect(rec.scoreBreakdown.micronutrients as number).toBeLessThan(6);
+  });
 });
+
 
 
 

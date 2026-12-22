@@ -3,10 +3,11 @@ import type {
   ResolvedSportContext,
   TimeOfDayPhase,
 } from "@/src/utils/aiRecommendations/types";
+import type { ChronotypeTier } from "@/src/utils/aiRecommendations/circadianProfile";
 import type { PhysiologicalStatus } from "@/src/types/nutritionSystem";
 import type { DailyTipCategory, PersonalizedDailyTip } from "./types";
 
-export const DAILY_TIPS_CATALOG_COUNT = 160;
+export const DAILY_TIPS_CATALOG_COUNT = 220;
 
 export interface DailyTipFoodEval {
   totalItems: number;
@@ -100,6 +101,69 @@ export interface DailyTipEvalContext {
   isNightShift: boolean;
   lateCaffeine: boolean;
   hasEveningWorkout: boolean;
+  // Circadian & personal bedtime rhythm
+  circadian: {
+    chronotypeTier: ChronotypeTier;
+    hasCustomBedtime: boolean;
+    bedtimeLabel: string;
+    lastMealCutoffLabel: string;
+    caffeineCutoffLabel: string;
+    hoursUntilBed: number | null;
+    isNearBedtimeCutoff: boolean;
+    isPastCaffeineCutoff: boolean;
+    isSleepWindow: boolean;
+    timezoneShiftDetected: boolean;
+  };
+  // Over-limit & calorie balance
+  limits: {
+    calorieTarget: number;
+    caloriesConsumed: number;
+    isCalorieSurplusOverLimit: boolean;
+    proteinPerKg: number;
+    isExtremeProteinIntake: boolean;
+    isOverhydration: boolean;
+  };
+  // Forgetting to log & sparse logging
+  logging: {
+    noMealsLoggedToday: boolean;
+    noMealsByMiddayOrLater: boolean;
+    waterOnlyDay: boolean;
+    supplementsOnlyDay: boolean;
+    eveningUnderlogged: boolean;
+    recentLoggedDaysCount: number;
+    hasSparseRecentHistory: boolean;
+    isPastDayUnderlogged: boolean;
+  };
+  // Sparse profile inputs & tier/feature cues
+  sparseInputs: {
+    targetsUnconfigured: boolean;
+    isStandardTier: boolean;
+    healthNotConfirmed: boolean;
+    missingBedtime: boolean;
+    missingBodyComposition: boolean;
+    waterConsistencyDays: number;
+    lowWaterConsistency: boolean;
+    noCheckInsYet: boolean;
+    emptyDailyStateTags: boolean;
+    hasDietaryPatternConfigured: boolean;
+    hasCustomMealPrefs: boolean;
+  };
+  // Goal drift, plateaus, prolonged deficits & missed workouts
+  drift: {
+    weeksInDeficit: number;
+    longDeficitNeedsBreak: boolean;
+    missedWorkoutToday: boolean;
+    missedOrAdjustedDaysThisWeek: number;
+    lowAdherenceStreak: boolean;
+    plateauOrDriftRisk: boolean;
+  };
+  // Neglected areas & diverse life contexts
+  neglected: {
+    isTeen: boolean;
+    isLactating: boolean;
+    noProduceToday: boolean;
+    noWaterLoggedToday: boolean;
+  };
   foods: DailyTipFoodEval;
   ai: DailyTipCoachEval;
 }
@@ -208,6 +272,11 @@ export const buildCatalogDailyTips = (
   const proteinGapVal = Math.max(0, Math.round(foods.proteinGapG));
   const aiScoreVal = ai.overall !== null ? round1(ai.overall) : 5;
   const caffeineVal = Math.round(Math.max(0, foods.caffeineMg));
+  const waterMlVal = Math.round(Math.max(0, foods.waterMl));
+  const caloriesConsumedVal = Math.round(Math.max(0, ctx.limits.caloriesConsumed));
+  const calorieTargetVal = Math.round(Math.max(0, ctx.limits.calorieTarget));
+  const totalProteinVal = Math.round(Math.max(0, foods.totalProtein));
+  const { circadian, limits, logging, sparseInputs, drift, neglected } = ctx;
 
   const weakestCoach = (() => {
     const entries: { key: string; score: number }[] = [];
@@ -2243,6 +2312,785 @@ export const buildCatalogDailyTips = (
     "Habit-Stacking Behavioral Science",
     "2020",
     { include: foods.hasTeaOrCoffee && !clinical.heartFailure && !ctx.isRamadan },
+  );
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 7. SLEEP, PERSONAL BEDTIME & CITY / TIMEZONE CHRONOBIOLOGY (8)
+  // ═══════════════════════════════════════════════════════════════════════════
+  add(
+    "personalBedtimeCutoff",
+    "timing",
+    "finishBeforeCutoff",
+    w("personalBedtimeCue", {
+      bedtime: circadian.bedtimeLabel,
+      cutoff: circadian.lastMealCutoffLabel,
+    }),
+    circadian.isNearBedtimeCutoff
+      ? 89
+      : circadian.hasCustomBedtime
+        ? 73
+        : 54,
+    "Mason et al., PNAS · Qian et al.",
+    "2019 / 2022",
+    {
+      include: !ctx.isRamadan && !ctx.isNightShift,
+      params: {
+        bedtime: circadian.bedtimeLabel,
+        cutoff: circadian.lastMealCutoffLabel,
+      },
+    },
+  );
+
+  add(
+    "personalCaffeineBedAnchor",
+    "recovery",
+    "switchToHerbal",
+    w("personalCaffeineWindow", {
+      bedtime: circadian.bedtimeLabel,
+      caffeineCutoff: circadian.caffeineCutoffLabel,
+    }),
+    circadian.isPastCaffeineCutoff && (foods.hasTeaOrCoffee || ctx.hasPoorSleep)
+      ? 88
+      : circadian.hasCustomBedtime
+        ? 67
+        : 48,
+    "Drake et al., JCSM · Gardiner et al.",
+    "2013 / 2023",
+    {
+      include: !isPastDay && !ctx.isNightShift,
+      isTimeSensitive: true,
+      params: {
+        bedtime: circadian.bedtimeLabel,
+        caffeineCutoff: circadian.caffeineCutoffLabel,
+      },
+    },
+  );
+
+  add(
+    "lateCityChronotypeWindow",
+    "timing",
+    "anchorSleepWindow",
+    w("lateChronotypeCity", { bedtime: circadian.bedtimeLabel }),
+    circadian.chronotypeTier === "late" || circadian.chronotypeTier === "very_late"
+      ? 74
+      : 42,
+    "Global Chrononutrition & Sleep Cycle Cohorts",
+    "2022",
+    {
+      include:
+        !ctx.isRamadan &&
+        !ctx.isNightShift &&
+        (circadian.chronotypeTier === "late" ||
+          circadian.chronotypeTier === "very_late"),
+      params: { bedtime: circadian.bedtimeLabel },
+    },
+  );
+
+  add(
+    "earlyRiserFrontLoad",
+    "timing",
+    "frontLoadCalories",
+    w("earlyChronotypeSchedule", { bedtime: circadian.bedtimeLabel }),
+    circadian.chronotypeTier === "early" || circadian.chronotypeTier === "very_early"
+      ? 74
+      : 44,
+    "Sutton et al., Cell Metabolism",
+    "2018",
+    {
+      include:
+        !ctx.isRamadan &&
+        !ctx.isNightShift &&
+        (circadian.chronotypeTier === "early" ||
+          circadian.chronotypeTier === "very_early"),
+      params: { bedtime: circadian.bedtimeLabel },
+    },
+  );
+
+  add(
+    "jetlagDestinationAnchor",
+    "timing",
+    "matchDestinationTime",
+    circadian.timezoneShiftDetected ? w("timezoneShiftCue") : defaultWhyForContext(ctx),
+    circadian.timezoneShiftDetected ? 90 : 41,
+    "Northwestern Chronobiology (Chaos)",
+    "2023",
+  );
+
+  add(
+    "socialJetlagWeekendDrift",
+    "recovery",
+    "keepSleepSteady",
+    ctx.isWeekend
+      ? w("weekendSocialJetlag")
+      : defaultWhyForContext(ctx),
+    ctx.isWeekend ? 74 : ctx.hasPoorSleep ? 65 : 44,
+    "Roenneberg et al., Chronobiology",
+    "2019",
+  );
+
+  add(
+    "awakePastBedtimeLight",
+    "recovery",
+    "lightNightSip",
+    w("awakePastBedtime", { bedtime: circadian.bedtimeLabel }),
+    circadian.isSleepWindow ? 91 : 40,
+    "Garaulet et al., Diabetes Care",
+    "2022",
+    {
+      include: circadian.isSleepWindow && !ctx.isNightShift,
+      isTimeSensitive: true,
+      params: { bedtime: circadian.bedtimeLabel },
+    },
+  );
+
+  add(
+    "sleepIrregularityGlycemia",
+    "recovery",
+    "consistentWake",
+    ctx.hasPoorSleep || ctx.poorWakeFeeling
+      ? w("poorWakeFeeling")
+      : defaultWhyForContext(ctx),
+    ctx.hasPoorSleep ? 73 : 49,
+    "Chaput et al., Sleep Health Consensus",
+    "2020",
+  );
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 8. EXCEEDING LIMITS & RECOVERY (9)
+  // ═══════════════════════════════════════════════════════════════════════════
+  add(
+    "calorieSurplusNoCrashFast",
+    "behavior",
+    "resumeNormalMeal",
+    limits.isCalorieSurplusOverLimit
+      ? w("calorieSurplusToday", {
+          caloriesConsumed: caloriesConsumedVal,
+          calorieTarget: calorieTargetVal,
+        })
+      : defaultWhyForContext(ctx),
+    limits.isCalorieSurplusOverLimit ? 90 : 46,
+    "CBT & Behavioral Weight-Loss Trials",
+    "2021",
+    {
+      include: limits.calorieTarget > 0,
+      params: {
+        caloriesConsumed: caloriesConsumedVal,
+        calorieTarget: calorieTargetVal,
+      },
+    },
+  );
+
+  add(
+    "postSurplusScaleWaterTruth",
+    "recovery",
+    "walkTenMinutes",
+    limits.isCalorieSurplusOverLimit || isHighSodium
+      ? w("calorieSurplusToday", {
+          caloriesConsumed: caloriesConsumedVal,
+          calorieTarget: calorieTargetVal,
+        })
+      : defaultWhyForContext(ctx),
+    limits.isCalorieSurplusOverLimit ? 83 : 43,
+    "Hall & Guo, Gastroenterology",
+    "2017",
+  );
+
+  add(
+    "overhydrationSodiumGuard",
+    "recovery",
+    "drinkToThirst",
+    w("overhydrationAlert", { waterMl: waterMlVal }),
+    limits.isOverhydration ? 93 : 38,
+    "Hew-Butler et al., Clin J Sport Med · NIH",
+    "2020",
+    {
+      include: limits.isOverhydration,
+      params: { waterMl: waterMlVal },
+    },
+  );
+
+  add(
+    "highProteinHydrationFiber",
+    "food_science",
+    "aim25gFiber",
+    w("extremeProteinLoad", { proteinG: totalProteinVal }),
+    limits.isExtremeProteinIntake ? 85 : 46,
+    "Antonio et al., ISSN Protein Position Stand",
+    "2017",
+    {
+      include: !clinical.kidneyCaution && (limits.isExtremeProteinIntake || foods.totalProtein >= 150),
+      params: { proteinG: totalProteinVal },
+    },
+  );
+
+  add(
+    "supplementStackingUpperLimits",
+    "bioavailability",
+    "auditSupplementLabels",
+    w("supplementStackRisk"),
+    ctx.takesSupplements ? 74 : 38,
+    "NIH Office of Dietary Supplements (UL Tables)",
+    "2024",
+    { include: ctx.takesSupplements },
+  );
+
+  add(
+    "preformedVitARetinolSafety",
+    "bioavailability",
+    "auditSupplementLabels",
+    isPregnantOrPostpartum ? w("pregnantOrPostpartum") : w("supplementStackRisk"),
+    isPregnantOrPostpartum && ctx.takesSupplements ? 86 : ctx.takesSupplements ? 63 : 35,
+    "NIH ODS Vitamin A Fact Sheet",
+    "2023",
+    { include: ctx.takesSupplements || isPregnantOrPostpartum },
+  );
+
+  add(
+    "caffeineDailyCeilingCheck",
+    "recovery",
+    "switchToHerbal",
+    w("caffeineHighToday", { caffeineMg: caffeineVal }),
+    isHighCaffeine ? 87 : 42,
+    "EFSA · FDA · ACOG Caffeine Limits",
+    "2023",
+    {
+      include: isHighCaffeine || (isPregnantOrPostpartum && foods.caffeineMg >= 150),
+      params: { caffeineMg: caffeineVal },
+    },
+  );
+
+  add(
+    "highSodiumAcuteRecovery",
+    "food_science",
+    "swapPotassiumFoods",
+    w("sodiumHighToday", { sodiumMg: sodiumVal }),
+    isHighSodium && !clinical.kidneyCaution ? 86 : 45,
+    "WHO Sodium-Potassium Ratio · Nutrients",
+    "2023",
+    {
+      include: !clinical.kidneyCaution && (isHighSodium || clinical.hypertension),
+      params: { sodiumMg: sodiumVal },
+    },
+  );
+
+  add(
+    "bulkExcessSurplusControl",
+    "behavior",
+    "resumeNormalMeal",
+    limits.isCalorieSurplusOverLimit && ctx.isBulking
+      ? w("calorieSurplusToday", {
+          caloriesConsumed: caloriesConsumedVal,
+          calorieTarget: calorieTargetVal,
+        })
+      : w("bulkGoal"),
+    ctx.isBulking && limits.isCalorieSurplusOverLimit ? 84 : ctx.isBulking ? 64 : 36,
+    "Iraki et al., Sports (MDPI)",
+    "2019",
+    { include: ctx.isBulking },
+  );
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 9. FORGETTING TO LOG & LOGGING GAPS RECOVERY (8)
+  // ═══════════════════════════════════════════════════════════════════════════
+  add(
+    "waterOnlyDayAnchorMeal",
+    "behavior",
+    "logQuickAnchor",
+    w("waterOnlyToday", { waterMl: waterMlVal }),
+    logging.waterOnlyDay ? 88 : 38,
+    "Burke et al., J Acad Nutr Diet",
+    "2011",
+    {
+      include: logging.waterOnlyDay,
+      params: { waterMl: waterMlVal },
+    },
+  );
+
+  add(
+    "eveningUnderloggedBackfillCheck",
+    "behavior",
+    "logQuickAnchor",
+    w("eveningUnderlogged", { caloriesConsumed: caloriesConsumedVal }),
+    logging.eveningUnderlogged ? 86 : 40,
+    "Digital Self-Monitoring Adherence Studies",
+    "2020",
+    {
+      include: logging.eveningUnderlogged,
+      isTimeSensitive: true,
+      params: { caloriesConsumed: caloriesConsumedVal },
+    },
+  );
+
+  add(
+    "supplementOnlyNeedsRealMeal",
+    "bioavailability",
+    "logQuickAnchor",
+    w("supplementsOnlyToday"),
+    logging.supplementsOnlyDay ? 87 : 38,
+    "NIH ODS Fat-Soluble Absorption · Coach Logic",
+    "2023",
+    { include: logging.supplementsOnlyDay },
+  );
+
+  add(
+    "sparseRecentHistoryMomentum",
+    "behavior",
+    "celebrateWin",
+    w("sparseHistoryDays", { days: Math.max(1, logging.recentLoggedDaysCount) }),
+    logging.hasSparseRecentHistory ? 81 : 44,
+    "JMIR mHealth Adherence & Restart Research",
+    "2021",
+    {
+      include: logging.hasSparseRecentHistory || logging.isPastDayUnderlogged,
+      params: { days: Math.max(1, logging.recentLoggedDaysCount) },
+    },
+  );
+
+  add(
+    "middayEmptyLogQuickStart",
+    "behavior",
+    "logQuickAnchor",
+    w("middayNoMeals"),
+    logging.noMealsByMiddayOrLater ? 83 : 42,
+    "Ecological Momentary Assessment Recall Studies",
+    "2019",
+    {
+      include: logging.noMealsByMiddayOrLater && !ctx.isRamadan,
+      isTimeSensitive: true,
+    },
+  );
+
+  add(
+    "forgottenYesterdayBackdateTip",
+    "prep",
+    "backdateYesterday",
+    logging.isPastDayUnderlogged
+      ? w("sparseHistoryDays", { days: Math.max(1, logging.recentLoggedDaysCount) })
+      : defaultWhyForContext(ctx),
+    logging.isPastDayUnderlogged || logging.noMealsByMiddayOrLater ? 75 : 46,
+    "Behavioral Self-Monitoring Continuity",
+    "2020",
+  );
+
+  add(
+    "diningOutRoughEstimateRule",
+    "prep",
+    "estimateWithHand",
+    ctx.isWeekend ? w("consistentLogging") : defaultWhyForContext(ctx),
+    logging.hasSparseRecentHistory || ctx.isWeekend ? 64 : 45,
+    "Dietary Portion-Estimation Trials",
+    "2018",
+  );
+
+  add(
+    "drinksSilentCaloriesCapture",
+    "prep",
+    "logLiquidCalories",
+    foods.hasTeaOrCoffee || foods.hasJuiceOrSugaryDrink
+      ? w("teaOrCoffeeLogged")
+      : defaultWhyForContext(ctx),
+    foods.hasJuiceOrSugaryDrink ? 77 : logging.noMealsLoggedToday ? 58 : 47,
+    "USDA Dietary Recall Omission Research",
+    "2019",
+  );
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 10. SPARSE INPUTS & UNCONFIGURED PROFILE SIGNALS (8)
+  // ═══════════════════════════════════════════════════════════════════════════
+  add(
+    "completeCoreTargetsSetup",
+    "behavior",
+    "completeSetupInfo",
+    w("targetsUnconfigured"),
+    sparseInputs.targetsUnconfigured ? 89 : 34,
+    "Mifflin-St Jeor & Personalized TDEE Standards",
+    "2023",
+    { include: sparseInputs.targetsUnconfigured },
+  );
+
+  add(
+    "setPersonalBedtimeOverride",
+    "timing",
+    "setBedtimeNow",
+    w("missingCustomBedtime", { bedtime: circadian.bedtimeLabel }),
+    sparseInputs.missingBedtime ? 76 : 36,
+    "Chrononutrition & Individual DLMO Alignment",
+    "2022",
+    {
+      include: sparseInputs.missingBedtime,
+      params: { bedtime: circadian.bedtimeLabel },
+    },
+  );
+
+  add(
+    "confirmHealthSafetyProfile",
+    "recovery",
+    "completeSetupInfo",
+    w("healthUnconfirmed"),
+    sparseInputs.healthNotConfirmed ? 78 : 35,
+    "Clinical Drug-Nutrient Interaction Screening",
+    "2023",
+    { include: sparseInputs.healthNotConfirmed },
+  );
+
+  add(
+    "addWaistOrBodyFatEstimate",
+    "behavior",
+    "completeSetupInfo",
+    w("missingBodyComposition"),
+    sparseInputs.missingBodyComposition && !sparseInputs.isStandardTier ? 72 : 46,
+    "Katch-McArdle LBM · WHO Waist-to-Height",
+    "2022",
+    { include: sparseInputs.missingBodyComposition },
+  );
+
+  add(
+    "buildThreeDayWaterStreak",
+    "recovery",
+    "sipSteadily",
+    w("waterStreakLow", { waterDays: sparseInputs.waterConsistencyDays }),
+    sparseInputs.lowWaterConsistency ? 73 : 42,
+    "Hydration Stability & Body-Mass Variance",
+    "2021",
+    {
+      include: sparseInputs.lowWaterConsistency && !clinical.heartFailure,
+      params: { waterDays: sparseInputs.waterConsistencyDays },
+    },
+  );
+
+  add(
+    "logWeeklyCalibrationCheckIn",
+    "behavior",
+    "logWeeklyCheckIn",
+    w("noCheckInsYet"),
+    sparseInputs.noCheckInsYet && !sparseInputs.isStandardTier ? 71 : 44,
+    "Adaptive Energy-Balance Modeling (Hall)",
+    "2019",
+    { include: sparseInputs.noCheckInsYet },
+  );
+
+  add(
+    "fillTodayStateEnergyTags",
+    "recovery",
+    "completeSetupInfo",
+    w("emptyDailyStateTags"),
+    sparseInputs.emptyDailyStateTags ? 69 : 39,
+    "Biopsychosocial Nutrition Adaptation",
+    "2022",
+    { include: sparseInputs.emptyDailyStateTags },
+  );
+
+  add(
+    "chooseDietaryPatternPreferences",
+    "food_science",
+    "completeSetupInfo",
+    defaultWhyForContext(ctx),
+    !sparseInputs.hasDietaryPatternConfigured ? 66 : 41,
+    "Academy of Nutrition Dietary Personalization",
+    "2021",
+  );
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 11. APP FEATURE DISCOVERY (9)
+  // ═══════════════════════════════════════════════════════════════════════════
+  add(
+    "discoverDrinkShortcutHome",
+    "prep",
+    "openDrinkShortcut",
+    w("featureDiscoveryTip"),
+    logging.waterOnlyDay || foods.hasTeaOrCoffee || foods.hasJuiceOrSugaryDrink ? 63 : 49,
+    "Nutrition App Workflow Guide",
+    "2025",
+  );
+
+  add(
+    "discoverConsumedAtTimePicker",
+    "timing",
+    "useConsumedAtChip",
+    w("featureDiscoveryTip"),
+    logging.eveningUnderlogged || isPastDay || logging.hasSparseRecentHistory ? 67 : 50,
+    "Chrononutrition Time-Stamping Feature",
+    "2025",
+  );
+
+  add(
+    "discoverCustomMealCountOrder",
+    "prep",
+    "customizeMealsOrder",
+    w("featureDiscoveryTip"),
+    !sparseInputs.hasCustomMealPrefs ? 58 : 44,
+    "Personalized Meal-Slot Architecture",
+    "2025",
+  );
+
+  add(
+    "discoverCoachContextTapEdit",
+    "timing",
+    "tapCoachBadge",
+    w("featureDiscoveryTip"),
+    sparseInputs.missingBedtime || ctx.hasPoorSleep ? 65 : 48,
+    "Interactive AI Coach Navigation",
+    "2025",
+  );
+
+  add(
+    "discoverMicronutrientsHubVsToday",
+    "bioavailability",
+    "openMicrosHub",
+    isLow(ai.micronutrients) ? w("coachLowMicros", { score: round1(ai.micronutrients!) }) : w("featureDiscoveryTip"),
+    isLow(ai.micronutrients) ? 69 : 51,
+    "Daily vs 7-Day Micronutrient Analytics",
+    "2025",
+  );
+
+  add(
+    "discoverCustomizeScreenLayouts",
+    "prep",
+    "openCustomizeMode",
+    w("featureDiscoveryTip"),
+    50,
+    "Adaptive Mobile Screen Customization",
+    "2025",
+  );
+
+  add(
+    "discoverVoiceAndCameraLogging",
+    "prep",
+    "tryVoiceOrPhoto",
+    logging.noMealsByMiddayOrLater || logging.hasSparseRecentHistory
+      ? w("featureDiscoveryTip")
+      : defaultWhyForContext(ctx),
+    logging.noMealsByMiddayOrLater || logging.hasSparseRecentHistory ? 68 : 49,
+    "Low-Friction Food Capture Research",
+    "2024",
+  );
+
+  add(
+    "discoverHandPortionEstimator",
+    "behavior",
+    "estimateWithHand",
+    w("featureDiscoveryTip"),
+    52,
+    "Visual Hand-Portion Estimation Validation",
+    "2021",
+  );
+
+  add(
+    "discoverNutritionTiersAndSchedule",
+    "prep",
+    "tryNutritionTiers",
+    w("featureDiscoveryTip"),
+    sparseInputs.isStandardTier ? 61 : 47,
+    "Progressive 3-Tier Nutrition Engine",
+    "2025",
+  );
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 12. GOAL DRIFT, PLATEAUS, DIET BREAKS & MISSED DAYS RECOVERY (8)
+  // ═══════════════════════════════════════════════════════════════════════════
+  add(
+    "matadorStructuredDietBreak",
+    "recovery",
+    "takeDietBreak",
+    w("extendedDeficitBreak", { weeks: Math.max(6, drift.weeksInDeficit) }),
+    drift.longDeficitNeedsBreak ? 91 : ctx.isCutting ? 54 : 35,
+    "Byrne et al., Int J Obesity (MATADOR Trial)",
+    "2018",
+    {
+      include: ctx.isCutting,
+      params: { weeks: Math.max(6, drift.weeksInDeficit) },
+    },
+  );
+
+  add(
+    "plateauSilentNeatDrop",
+    "behavior",
+    "hourlyMoveBreak",
+    drift.plateauOrDriftRisk ? w("plateauOrDriftCue") : w("cutGoal"),
+    drift.plateauOrDriftRisk ? 82 : ctx.isCutting ? 61 : 43,
+    "Trexler et al., JISSN Metabolic Adaptation",
+    "2014",
+    { include: ctx.isCutting || drift.plateauOrDriftRisk },
+  );
+
+  add(
+    "returnAfterOffPlanStreak",
+    "behavior",
+    "resumeNormalMeal",
+    w("plateauOrDriftCue"),
+    drift.missedOrAdjustedDaysThisWeek >= 2 || drift.lowAdherenceStreak ? 86 : 45,
+    "Self-Compassion & Lapse Recovery Trials",
+    "2022",
+    { include: drift.missedOrAdjustedDaysThisWeek >= 1 || drift.lowAdherenceStreak },
+  );
+
+  add(
+    "missedTrainingDayFuelShift",
+    "recovery",
+    "keepProteinOnRest",
+    w("missedWorkout"),
+    drift.missedWorkoutToday ? 84 : 42,
+    "ACSM / ISSN Injury & Rest-Day Retention",
+    "2020",
+    { include: drift.missedWorkoutToday },
+  );
+
+  add(
+    "lowAdherenceDecisionFatigue",
+    "behavior",
+    "simplifyThreeMeals",
+    w("plateauOrDriftCue"),
+    drift.lowAdherenceStreak ? 85 : 46,
+    "Wansink · Behavioral Menu Simplification",
+    "2018",
+    { include: drift.lowAdherenceStreak || drift.plateauOrDriftRisk },
+  );
+
+  add(
+    "weekendWeekdayCalorieBalance",
+    "behavior",
+    "weekendAnchor",
+    ctx.isWeekend ? w("consistentLogging") : defaultWhyForContext(ctx),
+    ctx.isWeekend ? 74 : 48,
+    "Orsama et al., PLOS ONE Weekly Weight Rhythms",
+    "2014",
+  );
+
+  add(
+    "fastCutLeanMassProtection",
+    "food_science",
+    "spreadAcrossMeals",
+    w("fastCutPace"),
+    ctx.fastCutPace ? 86 : ctx.isCutting ? 58 : 36,
+    "Helms et al., JISSN Evidence-Based Prep",
+    "2014",
+    { include: ctx.isCutting },
+  );
+
+  add(
+    "refeedCarbGlycogenRecovery",
+    "timing",
+    "preWorkoutCarbs",
+    sport.hasTrainingToday && ctx.isCutting ? w("fastCutPace") : defaultWhyForContext(ctx),
+    ctx.isCutting && sport.hasTrainingToday && drift.weeksInDeficit >= 3 ? 78 : 42,
+    "Campbell et al., J Functional Morphology (Refeeds)",
+    "2020",
+    { include: ctx.isCutting && sport.hasTrainingToday },
+  );
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 13. NEGLECTED HABITS & DIVERSE LIFE CONTEXTS (10)
+  // ═══════════════════════════════════════════════════════════════════════════
+  add(
+    "neglectedProduceNextMeal",
+    "food_science",
+    "addOneVeggie",
+    w("noProduceToday"),
+    neglected.noProduceToday && foods.totalItems > 0 ? 84 : 47,
+    "WHO 400 g Produce Guideline",
+    "2023",
+    { include: foods.totalItems > 0 },
+  );
+
+  add(
+    "neglectedZeroWaterReminder",
+    "recovery",
+    "sipSteadily",
+    w("zeroWaterToday"),
+    neglected.noWaterLoggedToday && !isPastDay && !ctx.isRamadan ? 82 : 40,
+    "Armstrong et al., Hydration & Cognition",
+    "2018",
+    { include: neglected.noWaterLoggedToday && !clinical.heartFailure && !ctx.isRamadan },
+  );
+
+  add(
+    "neglectedSlowFiberRamp",
+    "food_science",
+    "addSlowFiber",
+    isHighFiberGap
+      ? w("fiberLowToday", { fiberG: fiberVal })
+      : defaultWhyForContext(ctx),
+    isHighFiberGap ? 76 : 45,
+    "AGA Clinical Fiber Titration Guidance",
+    "2022",
+    { params: { fiberG: fiberVal } },
+  );
+
+  add(
+    "neglectedVitaminEFatSources",
+    "bioavailability",
+    "useUnsaltedNuts",
+    isLow(ai.micronutrients)
+      ? w("coachLowMicros", { score: round1(ai.micronutrients!) })
+      : defaultWhyForContext(ctx),
+    !foods.hasNutsOrSeeds && !ctx.hasOliveOilPref ? 66 : 44,
+    "NIH ODS Vitamin E Fact Sheet",
+    "2023",
+  );
+
+  add(
+    "teenGrowthSafetyNutrition",
+    "recovery",
+    "protectGrowthFuel",
+    w("teenGrowthCare"),
+    neglected.isTeen ? (ctx.isCutting ? 93 : 82) : 30,
+    "AAP Policy · CDC Adolescent Nutrition",
+    "2022",
+    { include: neglected.isTeen },
+  );
+
+  add(
+    "lactationExtraFluidCholine",
+    "recovery",
+    "boostLactationFluids",
+    w("lactationSupport"),
+    neglected.isLactating ? 89 : 30,
+    "ACOG · National Academies Lactation DRI",
+    "2023",
+    { include: neglected.isLactating },
+  );
+
+  add(
+    "pregnancyIronFolateCholine",
+    "bioavailability",
+    "pairWithVitC",
+    w("pregnantOrPostpartum"),
+    ctx.physiologicalStatus === "pregnant" ? 90 : 30,
+    "ACOG Prenatal Nutrition Guidelines",
+    "2023",
+    { include: ctx.physiologicalStatus === "pregnant" },
+  );
+
+  add(
+    "pcosMorningProteinLowGi",
+    "food_science",
+    "anchorBreakfast",
+    w("pcosCare"),
+    clinical.pcos ? 86 : 36,
+    "Teede et al., Int Evidence-Based PCOS Guideline",
+    "2023",
+    { include: clinical.pcos },
+  );
+
+  add(
+    "olderAdultLeucineThreshold",
+    "food_science",
+    "spreadAcrossMeals",
+    w("olderAdult"),
+    ctx.isOlderAdult ? 83 : 40,
+    "Bauer et al., PROT-AGE · ESPEN",
+    "2018",
+    { include: ctx.isOlderAdult },
+  );
+
+  add(
+    "postIllnessGentleElectrolytes",
+    "recovery",
+    "gentleFoods",
+    ctx.giSymptoms || ctx.headache ? w("giSymptomDay") : defaultWhyForContext(ctx),
+    ctx.giSymptoms || ctx.headache ? 80 : 41,
+    "ESPEN Clinical Hydration & Gentle Refeeding",
+    "2021",
   );
 
   return tips;

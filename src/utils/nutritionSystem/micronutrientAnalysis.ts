@@ -617,6 +617,7 @@ export interface AnalyzeMicronutrientsParams {
   isoDate?: string;
   referenceTodayIso?: string;
   appSignals?: AppUsageSignals;
+  evaluationMode?: "cadence_default" | "selected_day_only";
 }
 
 const resolveDailyTargetCalories = (
@@ -709,6 +710,7 @@ export const analyzeMicronutrients = ({
   isoDate,
   referenceTodayIso,
   appSignals = {},
+  evaluationMode = "cadence_default",
 }: AnalyzeMicronutrientsParams): MicronutrientsAnalysisResult => {
   const effectiveTodayIso =
     referenceTodayIso && /^\d{4}-\d{2}-\d{2}$/.test(referenceTodayIso)
@@ -930,12 +932,14 @@ export const analyzeMicronutrients = ({
       }
     }
 
-    // Cadence rule: weekly_averaged uses rolling mean when >=2 relevant days exist.
+    // Cadence rule: weekly_averaged uses rolling mean when >=2 relevant days exist
+    // unless evaluationMode === "selected_day_only" (used by AI Nutrition Coach).
     // Unlogged-day rule: if the selected day has NO logged data for this nutrient
     // (todayIntake === null), never fall back to prior days' weekly average or emit
     // an evaluation/status/delta. Unlogged days stay excluded from weeklyAverageIntake.
     const hasSelectedDayNutrientData = todayIntake !== null;
     const useWeeklyPrimary =
+      evaluationMode !== "selected_day_only" &&
       hasSelectedDayNutrientData &&
       cadence === "weekly_averaged" &&
       nutrientLoggedDaysCount >= 2;
@@ -967,12 +971,14 @@ export const analyzeMicronutrients = ({
       target.id === "iodine" &&
       evaluatedIntake !== null &&
       evaluatedIntake === 0 &&
-      microLoggedDaysCount > 0 &&
       !todaySupplementedThis &&
-      !supplementOnlyWindowLogs.some((l) =>
-        didSupplementNutrientOnDay(l, "iodine"),
-      ) &&
-      microWindowLogs.some((l) => (l.foodsWithMicroDataCount ?? 0) > 0);
+      (evaluationMode === "selected_day_only"
+        ? (todayLog?.foodsWithMicroDataCount ?? 0) > 0
+        : microLoggedDaysCount > 0 &&
+          !supplementOnlyWindowLogs.some((l) =>
+            didSupplementNutrientOnDay(l, "iodine"),
+          ) &&
+          microWindowLogs.some((l) => (l.foodsWithMicroDataCount ?? 0) > 0));
 
     const { status, guidanceKey } = classifyStatus(
       target,
@@ -1039,7 +1045,12 @@ export const analyzeMicronutrients = ({
   const itemMap = new Map(items.map((item) => [item.id, item]));
   const interactions: MicronutrientInteractionAlert[] = [];
 
-  const allActiveWindowLogs = [...microWindowLogs, ...supplementOnlyWindowLogs];
+  const allActiveWindowLogs =
+    evaluationMode === "selected_day_only"
+      ? todayLog
+        ? [todayLog]
+        : []
+      : [...microWindowLogs, ...supplementOnlyWindowLogs];
   const hasCoLoggedPair = (idA: string, idB: string): boolean =>
     allActiveWindowLogs.some(
       (dayLog) =>
@@ -1276,6 +1287,7 @@ export const analyzeMicronutrients = ({
     selectedDate,
     dayOfWeek: dayContext.dayOfWeek,
     tier: state.systemTier,
+    evaluationMode,
     dayContext: {
       hasTrainingDay: dayContext.hasTrainingDay,
       adherenceStatus: dayContext.adherenceStatus,

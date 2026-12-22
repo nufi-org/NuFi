@@ -11,7 +11,12 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
-import { router } from "expo-router";
+import {
+  router,
+  useGlobalSearchParams,
+  useSegments,
+} from "expo-router";
+import { buildRouteHref } from "@/src/utils/navigation/routeOrigin";
 import Storage from "@/src/storage";
 import type {
   CatalogHandEligibilityInput,
@@ -99,6 +104,12 @@ export const HandPortionWidget: React.FC<HandPortionWidgetProps> = ({
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
   const isRtl = i18n.dir() === "rtl";
+  const segments = useSegments();
+  const globalSearchParams = useGlobalSearchParams();
+  const currentReturnTo = useMemo(
+    () => buildRouteHref(segments, globalSearchParams),
+    [segments, globalSearchParams],
+  );
   const { width: screenWidth } = useWindowDimensions();
   const isCompact = size === "compact" || screenWidth < 360;
 
@@ -120,6 +131,16 @@ export const HandPortionWidget: React.FC<HandPortionWidgetProps> = ({
     val?: string;
     code?: number;
   } | null>(null);
+  const [lastFeedbackContext, setLastFeedbackContext] = useState(
+    `${food.id}:${handSide}`,
+  );
+  const feedbackContext = `${food.id}:${handSide}`;
+  if (lastFeedbackContext !== feedbackContext) {
+    setLastFeedbackContext(feedbackContext);
+    if (scaleFeedback !== null) {
+      setScaleFeedback(null);
+    }
+  }
 
   const commitSessionUpdate = (nextSession: HandCalibrationSession) => {
     if (!sessionProp) {
@@ -263,7 +284,14 @@ export const HandPortionWidget: React.FC<HandPortionWidgetProps> = ({
           testID="hand-portion-recheck-banner"
           accessibilityRole="button"
           onPress={() =>
-            router.push("/(auth)/(tabs)/(profile)/handCalibration" as any)
+            router.push({
+              pathname: "/(auth)/(tabs)/(profile)/handCalibration",
+              params:
+                currentReturnTo &&
+                !currentReturnTo.includes("/handCalibration")
+                  ? { returnTo: currentReturnTo }
+                  : undefined,
+            } as any)
           }
           className="flex-row items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 dark:border-amber-800/60 dark:bg-amber-950/40"
         >
@@ -702,7 +730,10 @@ export const HandPortionWidget: React.FC<HandPortionWidgetProps> = ({
             {estimate.scaleSampleCount > 0 ||
             estimate.biasApplied ||
             estimate.biasLifecycleState === "collecting" ||
-            estimate.biasLifecycleState === "active" ? (
+            estimate.biasLifecycleState === "active" ||
+            estimate.biasLifecycleState === "disabled" ||
+            estimate.biasLifecycleState === "paused_fingerprint_mismatch" ||
+            estimate.biasLifecycleState === "frozen_drift" ? (
               <View className="flex-row gap-2">
                 <Pressable
                   testID="hand-portion-scale-reset"
@@ -724,26 +755,28 @@ export const HandPortionWidget: React.FC<HandPortionWidgetProps> = ({
                     {t("handPortionWidget.scaleBias.resetCta")}
                   </Text>
                 </Pressable>
-                <Pressable
-                  testID="hand-portion-scale-disable"
-                  accessibilityRole="button"
-                  onPress={() => {
-                    commitSessionUpdate(
-                      resetOrDisableScaleBias(
-                        activeSession,
-                        "disable",
-                        estimate.activeHand,
-                        new Date().toISOString(),
-                      ),
-                    );
-                    setScaleFeedback(null);
-                  }}
-                  className="min-h-[34px] flex-1 items-center justify-center rounded-lg border border-neutral-300 bg-white px-2 dark:border-neutral-700 dark:bg-neutral-900"
-                >
-                  <Text className="text-[11px] font-semibold text-neutral-700 dark:text-neutral-300">
-                    {t("handPortionWidget.scaleBias.disableCta")}
-                  </Text>
-                </Pressable>
+                {estimate.biasLifecycleState !== "disabled" ? (
+                  <Pressable
+                    testID="hand-portion-scale-disable"
+                    accessibilityRole="button"
+                    onPress={() => {
+                      commitSessionUpdate(
+                        resetOrDisableScaleBias(
+                          activeSession,
+                          "disable",
+                          estimate.activeHand,
+                          new Date().toISOString(),
+                        ),
+                      );
+                      setScaleFeedback(null);
+                    }}
+                    className="min-h-[34px] flex-1 items-center justify-center rounded-lg border border-neutral-300 bg-white px-2 dark:border-neutral-700 dark:bg-neutral-900"
+                  >
+                    <Text className="text-[11px] font-semibold text-neutral-700 dark:text-neutral-300">
+                      {t("handPortionWidget.scaleBias.disableCta")}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
             ) : null}
           </View>

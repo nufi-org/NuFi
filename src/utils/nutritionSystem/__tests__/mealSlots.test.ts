@@ -226,7 +226,7 @@ describe("mealSlots", () => {
       ]);
     });
 
-    it("gates workout buttons strictly on BOTH doesExercise and showWorkoutMeals, and toggles drink button", () => {
+    it("gates workout buttons strictly on BOTH doesExercise and showWorkoutMeals, and always shows drink button", () => {
       const nonExerciser = resolveVisibleMealSlots({
         mealsPerDay: 3,
         takesSupplements: false,
@@ -245,7 +245,13 @@ describe("mealSlots", () => {
         showDrinkShortcut: false,
       });
       expect(exerciser.showWorkoutButtons).toBe(true);
-      expect(exerciser.showDrinkButton).toBe(false);
+      expect(exerciser.showDrinkButton).toBe(true);
+
+      const defaultState = resolveVisibleMealSlots({
+        mealsPerDay: 3,
+        takesSupplements: false,
+      });
+      expect(defaultState.showDrinkButton).toBe(true);
     });
 
     it("preserves logged overflow mains and logged extras (snack, pre/post workout, drink, legacy quick meal)", () => {

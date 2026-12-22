@@ -56,12 +56,26 @@ const EnergyMacrosSection = memo(function EnergyMacrosSection() {
   const [sampleDay, setSampleDay] = useState<DayOfWeek>("saturday");
   const energy = useNutritionSystemStore((s) => s.plan.energy);
   const macros = useNutritionSystemStore((s) => s.plan.macros);
+  const proteinSources = useNutritionSystemStore(
+    (s) => s.state.profile.foodSources.proteinSources,
+  );
   const fatSources = useNutritionSystemStore(
     (s) => s.state.profile.foodSources.fatSources,
+  );
+  const fiberSources = useNutritionSystemStore(
+    (s) => s.state.profile.foodSources.fiberSources,
   );
 
   const selectedDayAllocation = macros.days[sampleDay];
   const fat = macros.fatBreakdown;
+
+  const selectedProteinLabels = useMemo(
+    () =>
+      proteinSources
+        .map((key) => t(`nutritionSystem.body.sourceOptions.${key}`))
+        .join(" · "),
+    [proteinSources, t],
+  );
 
   const selectedFatLabels = useMemo(
     () =>
@@ -69,6 +83,14 @@ const EnergyMacrosSection = memo(function EnergyMacrosSection() {
         .map((key) => t(`nutritionSystem.body.sourceOptions.${key}`))
         .join(" · "),
     [fatSources, t],
+  );
+
+  const selectedFiberLabels = useMemo(
+    () =>
+      fiberSources
+        .map((key) => t(`nutritionSystem.body.sourceOptions.${key}`))
+        .join(" · "),
+    [fiberSources, t],
   );
 
   const kcalUnit = t("nutritionSystem.summaryStrip.kcalUnit");
@@ -146,8 +168,17 @@ const EnergyMacrosSection = memo(function EnergyMacrosSection() {
             <MetricRow
               label={t("General.CARBS")}
               value={`${macros.weeklyAverageCarbsGrams} ${gramUnit}`}
-              isLast
+              isLast={selectedProteinLabels.length === 0}
             />
+            {selectedProteinLabels.length > 0 ? (
+              <Text className="mt-1 text-xs font-medium text-emerald-700 dark:text-lime-300">
+                {formatBullet(
+                  t("nutritionSystem.macros.selectedProteinSources", {
+                    sources: selectedProteinLabels,
+                  }),
+                )}
+              </Text>
+            ) : null}
           </View>
         </SectionCard>
       </FocusHighlight>
@@ -248,6 +279,15 @@ const EnergyMacrosSection = memo(function EnergyMacrosSection() {
             <Text className="text-xs leading-5 text-gray-700 dark:text-gray-300">
               {t("nutritionSystem.macros.fiberGuidance3")}
             </Text>
+            {selectedFiberLabels.length > 0 ? (
+              <Text className="mt-1 text-xs font-medium text-emerald-700 dark:text-lime-300">
+                {formatBullet(
+                  t("nutritionSystem.macros.selectedFiberSources", {
+                    sources: selectedFiberLabels,
+                  }),
+                )}
+              </Text>
+            ) : null}
           </View>
         </SectionCard>
       </FocusHighlight>

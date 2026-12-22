@@ -11,7 +11,19 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import {
+  router,
+  useGlobalSearchParams,
+  useLocalSearchParams,
+  useNavigation,
+  useSegments,
+  type Href,
+} from "expo-router";
+import {
+  buildRouteHref,
+  popVisitedRoute,
+  resolveBackPlan,
+} from "@/src/utils/navigation/routeOrigin";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
@@ -83,6 +95,15 @@ const storageDriver = resolvedStorage.driver;
 
 export const HandCalibrationScreen: React.FC = () => {
   const { t, i18n } = useTranslation();
+  const navigation = useNavigation();
+  const segments = useSegments();
+  const globalParams = useGlobalSearchParams();
+  const localParams = useLocalSearchParams<{ returnTo?: string | string[] }>();
+  const currentRoute = useMemo(
+    () => buildRouteHref(segments, globalParams),
+    [segments, globalParams],
+  );
+  const returnToParam = localParams.returnTo ?? globalParams.returnTo;
   const { colorScheme } = useColorScheme();
   const isRtl = i18n.dir() === "rtl";
   const isDark = colorScheme === "dark";
@@ -488,9 +509,52 @@ export const HandCalibrationScreen: React.FC = () => {
           onPress={() => {
             if (showSettings) {
               setShowSettings(false);
-            } else {
-              router.back();
+              return;
             }
+            const localCanGoBack = Boolean(
+              navigation &&
+                typeof navigation.canGoBack === "function" &&
+                navigation.canGoBack(),
+            );
+            const plan = resolveBackPlan({
+              currentRoute,
+              returnToParam,
+              localStackCanGoBack: localCanGoBack,
+              routerCanGoBack:
+                typeof router.canGoBack === "function"
+                  ? router.canGoBack()
+                  : false,
+              fallbackRoute: "/(auth)/(tabs)/(profile)",
+            });
+            popVisitedRoute(currentRoute);
+
+            if (plan.type === "pop_local_stack") {
+              if (localCanGoBack) {
+                navigation.goBack();
+                return;
+              }
+              router.back();
+              return;
+            }
+
+            if (plan.type === "cross_tab_navigate") {
+              if (
+                plan.popLocalStack &&
+                localCanGoBack &&
+                typeof navigation.dispatch === "function"
+              ) {
+                navigation.dispatch({ type: "POP_TO_TOP" });
+              }
+              router.navigate(plan.target as Href);
+              return;
+            }
+
+            if (plan.type === "router_back") {
+              router.back();
+              return;
+            }
+
+            router.replace(plan.target as Href);
           }}
           className="min-h-[44px] min-w-[44px] items-center justify-center rounded-xl"
         >

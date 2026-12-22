@@ -8,6 +8,12 @@ import {
   resolveSportContext,
   resolveTimeOfDayPhase,
 } from "@/src/utils/aiRecommendations/contextExtractors";
+import {
+  evaluateRelativeDayPosition,
+  formatDecimalHourHHMM,
+  parseHHMMToDecimalHour,
+  resolveCircadianSchedule,
+} from "@/src/utils/aiRecommendations/circadianProfile";
 import { selectUnifiedAdvisorState } from "@/src/utils/aiRecommendations/contracts";
 import type {
   AIRecommendation,
@@ -564,6 +570,62 @@ export const generatePersonalizedDailyTips = (
     /olive|زيتون/i.test(s),
   );
   const hasEveningWorkout = sport.workoutTiming === "evening";
+
+  const resolvedCircadianSchedule =
+    aiRecommendation?.dailyContext?.circadianSchedule ??
+    resolveCircadianSchedule({
+      timezone: aiRecommendation?.dailyContext?.timezone ?? null,
+      usualWakeTime: profile.usualWakeTime ?? null,
+      usualBedtime: executionLog?.usualBedtime ?? profile.usualBedtime ?? null,
+      scheduleNotesText: [
+        executionLog?.mealTimingNotes ?? "",
+        profile.foodSources?.notes ?? "",
+      ].join(" "),
+      nightShift: isNightShift,
+    });
+
+  const localTimeParsed = parseHHMMToDecimalHour(
+    aiRecommendation?.dailyContext?.localTime,
+  );
+  const nowDecimalHour =
+    localTimeParsed ?? now.getHours() + now.getMinutes() / 60;
+  const relPos = evaluateRelativeDayPosition(
+    nowDecimalHour,
+    resolvedCircadianSchedule,
+  );
+  const hoursUntilBed =
+    typeof aiRecommendation?.dailyContext?.hoursUntilBedtime === "number"
+      ? aiRecommendation.dailyContext.hoursUntilBedtime
+      : !isPastDay
+        ? relPos.hoursUntilBedtime
+        : null;
+
+  const coachCalorieTarget = aiRecommendation?.targetsSnapshot?.caloriesTarget;
+  const coachCaloriesConsumed = aiRecommendation?.targetsSnapshot?.caloriesConsumed;
+  const effectiveCaloriesConsumed =
+    typeof coachCaloriesConsumed === "number" &&
+    coachCaloriesConsumed > foods.totalCalories
+      ? coachCaloriesConsumed
+      : foods.totalCalories;
+  const effectiveCalorieTarget = targetsExplicitlyUnconfigured
+    ? 0
+    : typeof coachCalorieTarget === "number" && coachCalorieTarget > 0
+      ? coachCalorieTarget
+      : profile.weightKg > 0
+        ? Math.max(
+            1200,
+            Math.round(
+              profile.weightKg * (isCutting ? 24 : isBulking ? 36 : 30),
+            ),
+          )
+        : 0;
+  const effectiveProteinIntake =
+    typeof aiRecommendation?.targetsSnapshot?.proteinConsumed === "number" &&
+    aiRecommendation.targetsSnapshot.proteinConsumed > foods.totalProtein
+      ? aiRecommendation.targetsSnapshot.proteinConsumed
+      : foods.totalProtein;
+  const weightKgSafe = profile.weightKg > 0 ? profile.weightKg : 70;
+  const proteinPerKg = effectiveProteinIntake / weightKgSafe;
 
   const seed = hashDateSeed(cleanDate);
 
@@ -1141,9 +1203,51 @@ export const generatePersonalizedDailyTips = (
     });
   }
 
-  // ── 160-tip evidence-backed adaptive catalog ──────────────────────────────
+  // ── 220-tip evidence-backed adaptive catalog ──────────────────────────────
   const scoreBreakdown = aiRecommendation?.scoreBreakdown;
   const historyInsights = aiRecommendation?.historyInsights;
+  const checkIns = Array.isArray(nutritionState.checkIns)
+    ? nutritionState.checkIns
+    : [];
+  const weeklyValues = Object.values(nutritionState.weeklySchedule ?? {});
+  const missedOrAdjustedDaysThisWeek = weeklyValues.filter(
+    (d) =>
+      d?.executionLog?.adherenceStatus === "missed" ||
+      d?.executionLog?.adherenceStatus === "adjusted",
+  ).length;
+  const lastTwoCheckIns = checkIns.slice(-2);
+  const lowAdherenceStreak =
+    lastTwoCheckIns.length >= 2 &&
+    lastTwoCheckIns.every((c) => Number(c.adherencePct ?? 100) < 75);
+  const weeksInDeficit = Number(nutritionState.calibration?.weeksInDeficit ?? 0);
+  const dietBreakFlagged = Boolean(
+    aiRecommendation?.activeScenarios?.some((s) =>
+      /diet.?break/i.test(s.id ?? ""),
+    ),
+  );
+  const recentLoggedDaysCount =
+    typeof historyInsights?.recentDaysCount === "number"
+      ? historyInsights.recentDaysCount
+      : 0;
+  const hasCustomBedtime = Boolean(
+    (executionLog?.usualBedtime && executionLog.usualBedtime.trim()) ||
+      (profile.usualBedtime && profile.usualBedtime.trim()),
+  );
+  const hasBodyComposition =
+    (typeof profile.directBodyFatPct === "number" &&
+      profile.directBodyFatPct > 0) ||
+    Boolean(
+      profile.circumferences?.waist?.[0] &&
+        profile.circumferences.waist[0] > 0,
+    );
+  const waterConsistencyDays = Math.max(
+    0,
+    Math.round(Number(profile.waterConsistencyDays ?? 0)),
+  );
+  const isDefaultMainOrder =
+    !profile.mainMealOrder || profile.mainMealOrder.length === 0;
+  const hasCustomMealPrefs = mealsPerDay !== 3 || !isDefaultMainOrder;
+
   const evalCtx: DailyTipEvalContext = {
     cleanDate,
     phase,
@@ -1179,6 +1283,117 @@ export const generatePersonalizedDailyTips = (
     isNightShift,
     lateCaffeine,
     hasEveningWorkout,
+    circadian: {
+      chronotypeTier: resolvedCircadianSchedule.tier,
+      hasCustomBedtime,
+      bedtimeLabel: resolvedCircadianSchedule.bedLocalTime,
+      lastMealCutoffLabel: resolvedCircadianSchedule.lastMealCutoffLocalTime,
+      caffeineCutoffLabel: formatDecimalHourHHMM(
+        resolvedCircadianSchedule.lateCaffeineCutoffHour,
+      ),
+      hoursUntilBed,
+      isNearBedtimeCutoff:
+        !isPastDay &&
+        ((hoursUntilBed !== null && hoursUntilBed <= 3.5) ||
+          relPos.isDinnerBufferOrLater),
+      isPastCaffeineCutoff: !isPastDay && relPos.isPastCaffeineCutoff,
+      isSleepWindow: !isPastDay && relPos.isSleepWindow,
+      timezoneShiftDetected: Boolean(
+        aiRecommendation?.dailyContext?.timezoneShiftDetected ||
+          aiRecommendation?.diagnostics?.timezoneShiftDetected,
+      ),
+    },
+    limits: {
+      calorieTarget: effectiveCalorieTarget,
+      caloriesConsumed: effectiveCaloriesConsumed,
+      isCalorieSurplusOverLimit:
+        effectiveCalorieTarget > 0 &&
+        effectiveCaloriesConsumed >= effectiveCalorieTarget * 1.15,
+      proteinPerKg,
+      isExtremeProteinIntake:
+        effectiveProteinIntake > 0 && proteinPerKg >= 2.6,
+      isOverhydration:
+        foods.waterMl >= 4500 ||
+        (foods.waterTargetMl > 0 &&
+          foods.waterMl >= Math.max(3800, foods.waterTargetMl * 1.65)),
+    },
+    logging: {
+      noMealsLoggedToday: foods.totalItems === 0,
+      noMealsByMiddayOrLater:
+        !isPastDay &&
+        foods.totalItems === 0 &&
+        (phase === "midday" ||
+          phase === "afternoon" ||
+          phase === "evening" ||
+          phase === "night"),
+      waterOnlyDay: foods.totalItems === 0 && foods.waterMl > 0,
+      supplementsOnlyDay:
+        foods.totalItems > 0 && foods.totalCalories < 60 && takesSupplements,
+      eveningUnderlogged:
+        !isPastDay &&
+        (phase === "evening" || phase === "night") &&
+        foods.totalItems > 0 &&
+        effectiveCalorieTarget > 0 &&
+        effectiveCaloriesConsumed < effectiveCalorieTarget * 0.35,
+      recentLoggedDaysCount,
+      hasSparseRecentHistory:
+        typeof historyInsights?.recentDaysCount === "number" &&
+        recentLoggedDaysCount >= 1 &&
+        recentLoggedDaysCount <= 2,
+      isPastDayUnderlogged:
+        isPastDay &&
+        effectiveCalorieTarget > 0 &&
+        effectiveCaloriesConsumed > 0 &&
+        effectiveCaloriesConsumed < effectiveCalorieTarget * 0.45,
+    },
+    sparseInputs: {
+      targetsUnconfigured:
+        targetsExplicitlyUnconfigured ||
+        !(profile.weightKg > 0 && profile.heightCm > 0 && profile.age > 0),
+      isStandardTier: nutritionState.systemTier === "standard",
+      healthNotConfirmed: profile.healthStatusConfirmed === false,
+      missingBedtime: !hasCustomBedtime && !isNightShift,
+      missingBodyComposition: !hasBodyComposition,
+      waterConsistencyDays,
+      lowWaterConsistency: waterConsistencyDays <= 1,
+      noCheckInsYet: checkIns.length === 0,
+      emptyDailyStateTags:
+        stateTags.length === 0 &&
+        sleepHours === null &&
+        !executionLog?.wakeFeeling &&
+        !executionLog?.energyLevel,
+      hasDietaryPatternConfigured: Boolean(
+        dietaryPattern !== "omnivore" ||
+          (profile.foodSources?.proteinSources?.length ?? 0) > 0 ||
+          (profile.foodSources?.fatSources?.length ?? 0) > 0 ||
+          (profile.foodSources?.fiberSources?.length ?? 0) > 0,
+      ),
+      hasCustomMealPrefs,
+    },
+    drift: {
+      weeksInDeficit,
+      longDeficitNeedsBreak:
+        isCutting && (weeksInDeficit >= 6 || dietBreakFlagged),
+      missedWorkoutToday: executionLog?.adherenceStatus === "missed",
+      missedOrAdjustedDaysThisWeek,
+      lowAdherenceStreak,
+      plateauOrDriftRisk:
+        missedOrAdjustedDaysThisWeek >= 2 ||
+        lowAdherenceStreak ||
+        Boolean(aiRecommendation?.activeScenarios?.some((s) => /plateau|drift/i.test(s.id ?? ""))),
+    },
+    neglected: {
+      isTeen: age > 0 && age < 18,
+      isLactating: profile.physiologicalStatus === "lactating",
+      noProduceToday:
+        foods.totalItems > 0 &&
+        !foods.hasLeafyGreens &&
+        !foods.hasBerriesOrFruit &&
+        !foods.hasCruciferous &&
+        !foods.hasTomato &&
+        foods.fiberG < 10,
+      noWaterLoggedToday: foods.waterMl === 0,
+    },
     foods,
     ai: {
       overall:

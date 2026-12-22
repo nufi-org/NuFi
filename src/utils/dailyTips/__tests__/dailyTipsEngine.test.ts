@@ -3,6 +3,7 @@ import type { NutritionSystemState } from "@/src/types/nutritionSystem";
 import { createDefaultNutritionSystemState } from "@/src/utils/nutritionSystem";
 import { dailyTipsCatalogAr } from "@/src/i18n/locales/dailyTipsCatalog.ar";
 import { dailyTipsCatalogEn } from "@/src/i18n/locales/dailyTipsCatalog.en";
+import { DAILY_TIPS_CATALOG_COUNT } from "../tipCatalogRules";
 import { generatePersonalizedDailyTips } from "../dailyTipsEngine";
 
 const makeFood = (
@@ -10,15 +11,15 @@ const makeFood = (
 ): Food => ({
   id: overrides.id ?? overrides.name,
   multiplier: 1,
-  alcohol: 0,
-  caffeine: 0,
+  alcohol: overrides.alcohol ?? 0,
+  caffeine: overrides.caffeine ?? 0,
   calcium: 0,
   carbohydrate: overrides.carbohydrate ?? 20,
   category_description: "",
   cholesterol: 0,
   energy: overrides.energy ?? 150,
-  fatty_acids: 0,
-  fiber_total: 0,
+  fatty_acids: overrides.fatty_acids ?? 0,
+  fiber_total: overrides.fiber_total ?? 0,
   foodName: overrides.foodName ?? overrides.name,
   name: overrides.name,
   name_en: overrides.name_en ?? overrides.name,
@@ -35,8 +36,8 @@ const makeFood = (
   potassium: 0,
   protein: overrides.protein ?? 5,
   selenium: 0,
-  sodium: 0,
-  sugars_total: 0,
+  sodium: overrides.sodium ?? 0,
+  sugars_total: overrides.sugars_total ?? 0,
   total_fat: overrides.total_fat ?? 4,
   vitamin_a: 0,
   vitamin_b_12: 0,
@@ -336,13 +337,47 @@ describe("generatePersonalizedDailyTips", () => {
     expect(walkTip?.whyRef.key).toBe("dailyTips.why.dinnerLogged");
   });
 
-  it("includes 160 catalog tips with full bilingual coverage and produces 5 diverse daily tips", () => {
+  it("includes 220 catalog tips with full bilingual coverage and produces 5 diverse daily tips", () => {
     const enIds = Object.keys(dailyTipsCatalogEn.tips);
     const arIds = Object.keys(dailyTipsCatalogAr.tips);
-    expect(enIds.length).toBe(160);
-    expect(arIds.length).toBe(160);
+    expect(DAILY_TIPS_CATALOG_COUNT).toBe(220);
+    expect(enIds.length).toBe(DAILY_TIPS_CATALOG_COUNT);
+    expect(arIds.length).toBe(DAILY_TIPS_CATALOG_COUNT);
+    expect(Object.keys(dailyTipsCatalogEn.actions).sort()).toEqual(
+      Object.keys(dailyTipsCatalogAr.actions).sort(),
+    );
+    expect(Object.keys(dailyTipsCatalogEn.why).sort()).toEqual(
+      Object.keys(dailyTipsCatalogAr.why).sort(),
+    );
 
     const state = baseState();
+    const allTips = generatePersonalizedDailyTips({
+      date: "2026-12-19",
+      now: new Date("2026-12-19T12:30:00"),
+      nutritionState: state,
+      meals: {
+        lunch: [makeFood({ name: "Chicken & Rice", protein: 30, carbohydrate: 40 })],
+      },
+      maxTips: 250,
+    });
+    for (const tip of allTips) {
+      const tipId = tip.titleRef.key.split(".")[2];
+      const actionKey = tip.actionTagRef.key.split(".")[2];
+      const whyKey = tip.whyRef.key.split(".")[2];
+      expect(tipId).toBeTruthy();
+      expect(actionKey).toBeTruthy();
+      expect(whyKey).toBeTruthy();
+      if (tipId in dailyTipsCatalogEn.tips) {
+        expect(dailyTipsCatalogAr.tips).toHaveProperty(tipId);
+      }
+      if (actionKey in dailyTipsCatalogEn.actions) {
+        expect(dailyTipsCatalogAr.actions).toHaveProperty(actionKey);
+      }
+      if (whyKey in dailyTipsCatalogEn.why) {
+        expect(dailyTipsCatalogAr.why).toHaveProperty(whyKey);
+      }
+    }
+
     const tips = generatePersonalizedDailyTips({
       date: "2026-12-19",
       now: new Date("2026-12-19T12:30:00"),
@@ -481,5 +516,151 @@ describe("generatePersonalizedDailyTips", () => {
     expect(cIds).toContain("kidneyProteinCaution");
     expect(cIds).not.toContain("potassiumSodiumRatio");
     expect(cIds).not.toContain("potassiumLowNaSnacks");
+    expect(cIds).not.toContain("highSodiumAcuteRecovery");
+    expect(cIds).not.toContain("highProteinHydrationFiber");
+  });
+
+  it("adapts tips to custom usualBedtime, city chronotype, timezone shifts, and awake-past-bedtime states", () => {
+    const lateBedState = baseState();
+    lateBedState.profile.usualBedtime = "02:00";
+    const lateTips = generatePersonalizedDailyTips({
+      date: "2026-12-19",
+      now: new Date("2026-12-19T23:30:00"),
+      nutritionState: lateBedState,
+      meals: {
+        dinner: [makeFood({ name: "Grilled Chicken", energy: 350, protein: 40 })],
+      },
+      aiRecommendation: {
+        dailyContext: {
+          timezone: "Africa/Cairo",
+          localTime: "23:30",
+          timezoneShiftDetected: true,
+        },
+      },
+      maxTips: 40,
+    });
+    const lateIds = lateTips.map((t) => t.id);
+    expect(lateIds).toContain("personalBedtimeCutoff");
+    expect(lateIds).toContain("lateCityChronotypeWindow");
+    expect(lateIds).toContain("jetlagDestinationAnchor");
+
+    const cutoffTip = lateTips.find((t) => t.id === "personalBedtimeCutoff");
+    expect(cutoffTip?.bodyRef.params?.bedtime).toBe("02:00");
+
+    const pastBedState = baseState();
+    pastBedState.profile.usualBedtime = "22:30";
+    const awakePastBedTips = generatePersonalizedDailyTips({
+      date: "2026-12-19",
+      now: new Date("2026-12-19T23:45:00"),
+      nutritionState: pastBedState,
+      meals: {},
+      maxTips: 30,
+    });
+    expect(awakePastBedTips.map((t) => t.id)).toContain("awakePastBedtimeLight");
+  });
+
+  it("surfaces recovery guidance when exceeding calorie, protein, or overhydration limits", () => {
+    const state = baseState();
+    state.profile.weightKg = 70;
+    state.profile.takesSupplements = true;
+
+    const tips = generatePersonalizedDailyTips({
+      date: "2026-12-19",
+      now: new Date("2026-12-19T20:00:00"),
+      nutritionState: state,
+      waterMl: 5200,
+      meals: {
+        lunch: [
+          makeFood({
+            name: "Double Steak Feast",
+            energy: 2800,
+            protein: 205,
+            sodium: 2800,
+            carbohydrate: 220,
+          }),
+        ],
+      },
+      aiRecommendation: {
+        targetsSnapshot: {
+          caloriesTarget: 2100,
+          caloriesConsumed: 2800,
+          proteinConsumed: 205,
+          waterTargetMl: 2500,
+          waterConsumedMl: 5200,
+        },
+      },
+      maxTips: 35,
+    });
+
+    const ids = tips.map((t) => t.id);
+    expect(ids).toContain("overhydrationSodiumGuard");
+    expect(ids).toContain("calorieSurplusNoCrashFast");
+    expect(ids).toContain("highProteinHydrationFiber");
+    expect(ids).toContain("highSodiumAcuteRecovery");
+    expect(ids).toContain("supplementStackingUpperLimits");
+  });
+
+  it("detects forgetting-to-log states, sparse profile inputs, goal drift, and diverse life stages", () => {
+    const sparseState = baseState();
+    sparseState.systemTier = "standard";
+    sparseState.profile.healthStatusConfirmed = false;
+    sparseState.profile.usualBedtime = null;
+    sparseState.profile.waterConsistencyDays = 0;
+
+    const waterOnlyTips = generatePersonalizedDailyTips({
+      date: "2026-12-19",
+      now: new Date("2026-12-19T14:00:00"),
+      nutritionState: sparseState,
+      waterMl: 900,
+      meals: {},
+      aiRecommendation: {
+        historyInsights: { recentDaysCount: 1 },
+      },
+      maxTips: 40,
+    });
+    const waterIds = waterOnlyTips.map((t) => t.id);
+    expect(waterIds).toContain("waterOnlyDayAnchorMeal");
+    expect(waterIds).toContain("sparseRecentHistoryMomentum");
+    expect(waterIds).toContain("setPersonalBedtimeOverride");
+    expect(waterIds).toContain("confirmHealthSafetyProfile");
+    expect(waterIds).toContain("buildThreeDayWaterStreak");
+
+    const eveningSparseTips = generatePersonalizedDailyTips({
+      date: "2026-12-19",
+      now: new Date("2026-12-19T20:00:00"),
+      nutritionState: sparseState,
+      meals: {
+        breakfast: [makeFood({ name: "Coffee", energy: 40, protein: 2 })],
+      },
+      aiRecommendation: {
+        targetsSnapshot: {
+          caloriesTarget: 2200,
+          caloriesConsumed: 40,
+        },
+      },
+      maxTips: 40,
+    });
+    expect(eveningSparseTips.map((t) => t.id)).toContain(
+      "eveningUnderloggedBackfillCheck",
+    );
+
+    const driftState = baseState();
+    driftState.profile.goal = "cut";
+    driftState.profile.age = 16;
+    driftState.profile.physiologicalStatus = "lactating";
+    driftState.calibration.weeksInDeficit = 7;
+    driftState.weeklySchedule.saturday.executionLog.adherenceStatus = "missed";
+    const driftTips = generatePersonalizedDailyTips({
+      date: "2026-12-19",
+      now: new Date("2026-12-19T12:00:00"),
+      nutritionState: driftState,
+      meals: {},
+      maxTips: 50,
+    });
+    const driftIds = driftTips.map((t) => t.id);
+    expect(driftIds).toContain("matadorStructuredDietBreak");
+    expect(driftIds).toContain("missedTrainingDayFuelShift");
+    expect(driftIds).toContain("teenGrowthSafetyNutrition");
+    expect(driftIds).toContain("lactationExtraFluidCholine");
   });
 });

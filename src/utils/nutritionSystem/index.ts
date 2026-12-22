@@ -143,7 +143,7 @@ export const createDefaultNutritionSystemState = (
     mainMealOrder: seed.mainMealOrder,
     takesSupplements: seed.takesSupplements ?? false,
     showWorkoutMeals: seed.showWorkoutMeals ?? false,
-    showDrinkShortcut: seed.showDrinkShortcut ?? false,
+    showDrinkShortcut: true,
     highMuscleMassAthlete: seed.highMuscleMassAthlete ?? false,
     standardActivityLevel: seed.standardActivityLevel ?? "moderate",
     healthStatusConfirmed: seed.healthStatusConfirmed ?? false,

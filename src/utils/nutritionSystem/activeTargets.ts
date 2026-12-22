@@ -80,6 +80,11 @@ export const resolveActiveDailyTargets = (
   if (tier === "advanced") {
     const dayMacro = plan.macros.days[dayOfWeek];
     const dayEnergy = plan.energy.days[dayOfWeek];
+    const userHydration =
+      typeof state.profile.dailyWaterTargetMl === "number" &&
+      state.profile.dailyWaterTargetMl > 0
+        ? state.profile.dailyWaterTargetMl
+        : plan.micronutrients.recommendedHydrationMl;
     return {
       tier,
       targetCalories: dayMacro.targetKcal,
@@ -90,13 +95,18 @@ export const resolveActiveDailyTargets = (
       fatGrams: dayMacro.fatGrams,
       fiberGrams: dayMacro.fiberGrams,
       saturatedFatCapGrams: plan.macros.fatBreakdown.saturatedCapGrams,
-      hydrationTargetMl: plan.micronutrients.recommendedHydrationMl,
+      hydrationTargetMl: userHydration,
       dayOfWeek,
       isDayAdjusted: true,
     };
   }
 
   if (tier === "recommended") {
+    const userHydration =
+      typeof state.profile.dailyWaterTargetMl === "number" &&
+      state.profile.dailyWaterTargetMl > 0
+        ? state.profile.dailyWaterTargetMl
+        : plan.recommended.recommendedHydrationMl;
     return {
       tier,
       targetCalories: plan.recommended.targetCalories,
@@ -107,7 +117,7 @@ export const resolveActiveDailyTargets = (
       fatGrams: plan.recommended.fatGrams,
       fiberGrams: plan.recommended.fiberGrams,
       saturatedFatCapGrams: plan.recommended.saturatedCapGrams,
-      hydrationTargetMl: plan.recommended.recommendedHydrationMl,
+      hydrationTargetMl: userHydration,
       dayOfWeek,
       isDayAdjusted: false,
     };

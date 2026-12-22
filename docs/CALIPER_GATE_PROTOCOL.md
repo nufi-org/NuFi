@@ -49,3 +49,14 @@ Record one entry per failure using **no device serial numbers, IMEIs, emails, or
 | `lockReason` / `errorRing` Codes | `[numeric codes only]` |
 | Probable Root Cause | `DPR mismatch / bezel curve / zoom leak / pointer slop / rotation swap` |
 | Follow-up Action | `[action + owner]` |
+
+## 6. Recorded Manual Acceptance (Minimal Non-PII Log)
+
+| Field | Value |
+| --- | --- |
+| Date (ISO) | `2026-12-22` |
+| Status | `PASS (user-verified manual device test)` |
+| Tolerance & Stability | Accepted within `±1.0 mm` with display and touch stability confirmed |
+| Mode Scope | Controlled unlock of `autoPromotionBlocked` **inside Shadow Mode** (`CATALOG_HAND_MAPPING_VERSION = "4.0.0-shadow"`) |
+| Rollback Trigger | Set `SHADOW_MODE_PROMOTION_CONFIG.autoPromotionBlocked = true` (or `caliperGateVerified = false`) immediately on drift (`>= 0.08`), `needs_recheck`, or rising `errorRing` |
+

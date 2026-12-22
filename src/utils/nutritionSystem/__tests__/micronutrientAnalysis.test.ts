@@ -998,5 +998,93 @@ describe("Micronutrient Analysis & Personalized Calibration Engine", () => {
     expect(adequateAnalysis.isSelectedDayUnderlogged).toBe(false);
     expect(adequateAnalysis.underloggedWindowDates).toEqual(["2026-12-08"]);
   });
+
+  it("evaluates weekly-cadence nutrients and interactions strictly from today when evaluationMode='selected_day_only' while preserving 7-day rolling average in default mode", () => {
+    const state = createDefaultNutritionSystemState(
+      { sex: "male", age: 30, weightKg: 75, heightCm: 178 },
+      "2026-12-10",
+      "recommended",
+    );
+
+    const priorStrongDays = [
+      "2026-12-04",
+      "2026-12-05",
+      "2026-12-06",
+      "2026-12-07",
+      "2026-12-08",
+      "2026-12-09",
+    ].map((iso) =>
+      buildLog(iso, {
+        micronutrientTotals: {
+          sodium: 1700,
+          potassium: 3600,
+          magnesium: 420,
+          iron: 18,
+          zinc: 14,
+          vitamin_d: 25,
+          calcium: 1300,
+          vitamin_c: 120,
+          folate: 450,
+          iodine: 160,
+        },
+        coLoggedNutrientPairs: {
+          iron_calcium: true,
+        },
+      }),
+    );
+
+    // Today has very low vitamin D, iron, calcium, and NO co-logged iron+calcium pair.
+    const todayLowLog = buildLog("2026-12-10", {
+      micronutrientTotals: {
+        sodium: 1600,
+        potassium: 3200,
+        magnesium: 390,
+        iron: 1,
+        zinc: 3,
+        vitamin_d: 0.5,
+        calcium: 80,
+        vitamin_c: 40,
+        folate: 120,
+        iodine: 20,
+      },
+    });
+
+    const dailyLogs = [...priorStrongDays, todayLowLog];
+
+    // Default cadence_default (Micronutrients Hub) uses 7-day rolling mean for weekly-averaged items
+    const hubResult = analyzeMicronutrients({
+      state,
+      isoDate: "2026-12-10",
+      appSignals: { dailyLogs },
+    });
+    expect(hubResult.evaluationMode).toBe("cadence_default");
+    const hubVitD = hubResult.items.find((i) => i.id === "vitamin_d");
+    const hubIron = hubResult.items.find((i) => i.id === "iron");
+    const hubCalcium = hubResult.items.find((i) => i.id === "calcium");
+    expect(hubVitD?.evaluatedIntake).toBeGreaterThan(18);
+    expect(hubVitD?.evaluatedIntake).toBe(hubVitD?.weeklyAverageIntake);
+    expect(hubIron?.evaluatedIntake).toBeGreaterThan(13);
+    expect(hubCalcium?.evaluatedIntake).toBeGreaterThan(950);
+    expect(hubResult.interactions.some((ix) => ix.id === "iron_inhibitors_timing")).toBe(true);
+
+    // selected_day_only (AI Nutrition Coach) scores strictly from today (1 day)
+    const advisorResult = analyzeMicronutrients({
+      state,
+      isoDate: "2026-12-10",
+      appSignals: { dailyLogs },
+      evaluationMode: "selected_day_only",
+    });
+    expect(advisorResult.evaluationMode).toBe("selected_day_only");
+    const advVitD = advisorResult.items.find((i) => i.id === "vitamin_d");
+    const advIron = advisorResult.items.find((i) => i.id === "iron");
+    const advCalcium = advisorResult.items.find((i) => i.id === "calcium");
+    expect(advVitD?.evaluatedIntake).toBeCloseTo(0.5, 2);
+    expect(advVitD?.evaluatedIntake).toBe(advVitD?.todayIntake);
+    expect(advIron?.evaluatedIntake).toBeCloseTo(1, 2);
+    expect(advCalcium?.evaluatedIntake).toBeCloseTo(80, 2);
+    expect(advVitD?.status).toBe("critical_low");
+    expect(advisorResult.interactions.some((ix) => ix.id === "iron_inhibitors_timing")).toBe(false);
+  });
 });
+
 

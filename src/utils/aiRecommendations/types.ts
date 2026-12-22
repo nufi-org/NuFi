@@ -345,6 +345,8 @@ export interface DailyAdvisorContext {
   sourceBasisCaveats: SourceBasisCaveat[];
   signalCounts: CompactSignalCounts;
   stateFlags: AdvisorStateFlags;
+  circadianSchedule?: import("./circadianProfile").CircadianSchedule | null;
+  hoursUntilBedtime?: number | null;
   unmappedInputs: string[];
 }
 
@@ -489,7 +491,9 @@ export interface FoodQualitySummary {
   supplementCount: number;
   groundingStatus: GroundingStatus;
   wholeCaloriesPct: number;
+  moderateCaloriesPct: number;
   processedCaloriesPct: number;
+  unverifiedCaloriesPct: number;
   fiberPer1000Kcal: number;
   freeSugarPctOfEnergy: number;
   satFatPctOfEnergy: number;

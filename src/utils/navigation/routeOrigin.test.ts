@@ -104,11 +104,13 @@ describe("routeOrigin", () => {
     ).toEqual({ type: "pop_local_stack" });
   });
 
-  it("returns to Home even if Profile was visited earlier in the session", () => {
+  it("ignores unrelated session history when no returnTo redirect was passed (returns to default previous screen)", () => {
     recordVisitedRoute("/(auth)/(tabs)/(profile)");
     recordVisitedRoute("/(auth)/(tabs)/(home)");
+    recordVisitedRoute("/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18");
     recordVisitedRoute("/(auth)/(tabs)/(profile)/nutritionSystem");
 
+    // Local stack exists inside current tab -> pops to default previous screen in same tab
     expect(
       resolveBackPlan({
         currentRoute: "/(auth)/(tabs)/(profile)/nutritionSystem",
@@ -118,13 +120,25 @@ describe("routeOrigin", () => {
         fallbackRoute: "/(auth)/(tabs)/(profile)",
       }),
     ).toEqual({
-      type: "cross_tab_navigate",
-      target: "/(auth)/(tabs)/(home)",
-      popLocalStack: true,
+      type: "pop_local_stack",
+    });
+
+    // No local stack in current tab and no returnTo -> uses fallbackRoute even if global routerCanGoBack is true
+    expect(
+      resolveBackPlan({
+        currentRoute: "/(auth)/(tabs)/(profile)/handCalibration",
+        returnToParam: undefined,
+        localStackCanGoBack: false,
+        routerCanGoBack: true,
+        fallbackRoute: "/(auth)/(tabs)/(profile)",
+      }),
+    ).toEqual({
+      type: "replace_fallback",
+      target: "/(auth)/(tabs)/(profile)",
     });
   });
 
-  it("returns to Micronutrients with preserved query parameters", () => {
+  it("returns to explicit origin screen with preserved query parameters only when redirected via returnTo", () => {
     recordVisitedRoute("/(auth)/(tabs)/(home)");
     recordVisitedRoute("/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18");
     recordVisitedRoute("/(auth)/(tabs)/(profile)/nutritionSystem");
@@ -142,15 +156,32 @@ describe("routeOrigin", () => {
       target: "/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18",
       popLocalStack: false,
     });
-  });
 
-  it("falls back safely when opened directly with no history", () => {
+    // Cross-tab redirect when local stack also has entries pops local stack to clean up tab before navigating back
     expect(
       resolveBackPlan({
         currentRoute: "/(auth)/(tabs)/(profile)/nutritionSystem",
-        returnToParam: undefined,
+        returnToParam:
+          "/(auth)/(tabs)/(home)/aiRecommendation?startDate=2026-12-18&endDate=2026-12-18",
+        localStackCanGoBack: true,
+        routerCanGoBack: true,
+        fallbackRoute: "/(auth)/(tabs)/(profile)",
+      }),
+    ).toEqual({
+      type: "cross_tab_navigate",
+      target:
+        "/(auth)/(tabs)/(home)/aiRecommendation?startDate=2026-12-18&endDate=2026-12-18",
+      popLocalStack: true,
+    });
+  });
+
+  it("falls back safely when opened directly with no history or invalid returnTo", () => {
+    expect(
+      resolveBackPlan({
+        currentRoute: "/(auth)/(tabs)/(profile)/nutritionSystem",
+        returnToParam: "https://external.example.com",
         localStackCanGoBack: false,
-        routerCanGoBack: false,
+        routerCanGoBack: true,
         fallbackRoute: "/(auth)/(tabs)/(profile)",
       }),
     ).toEqual({

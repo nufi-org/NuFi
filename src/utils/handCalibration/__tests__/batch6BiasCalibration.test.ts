@@ -185,7 +185,7 @@ describe("Batch 6 — Scale-Guided BiasFactor Calibration inside Shadow Mode", (
     expect(activeEst.acceptedScaleSampleCount).toBe(3);
     expect(activeEst.estimatedGrams!).toBeGreaterThan(baseEst.estimatedGrams!);
     expect(activeEst.shadowMode).toBe(true);
-    expect(activeEst.autoPromotionBlocked).toBe(true);
+    expect(activeEst.autoPromotionBlocked).toBe(false);
 
     // Repeated high samples strictly clamp at [0.80, 1.20]
     for (let i = 0; i < 12; i += 1) {
@@ -460,6 +460,30 @@ describe("Batch 6 — Scale-Guided BiasFactor Calibration inside Shadow Mode", (
       T3,
     );
     expect(stillLockedUnfreeze.unfrozen).toBe(false);
+
+    // Rebinding must NEVER bypass frozen_drift or drift_locked
+    const rebindAttemptFrozen = rebindPausedScaleBias(
+      blockedWhileFrozen.session,
+      "dominant",
+      T3,
+    );
+    expect(
+      evaluateScaleBiasStatus(rebindAttemptFrozen, {
+        handSide: "dominant",
+        unit: "palm",
+      }).lifecycleState,
+    ).toBe("frozen_drift");
+    const rebindAttemptDriftLocked = rebindPausedScaleBias(
+      driftLockedSession,
+      "dominant",
+      T3,
+    );
+    expect(
+      evaluateScaleBiasStatus(rebindAttemptDriftLocked, {
+        handSide: "dominant",
+        unit: "palm",
+      }).lifecycleState,
+    ).toBe("frozen_drift");
   });
 
   it("strictly isolates dominantHand vs secondaryHandMetrics bias state (zero leakage)", () => {
@@ -539,10 +563,16 @@ describe("Batch 6 — Scale-Guided BiasFactor Calibration inside Shadow Mode", (
     expect(domReset.optionalCorrections.scaleBias?.secondary?.acceptedCount).toBe(3);
     expect(domReset.optionalCorrections.scaleBias?.secondary?.biasFactor).toBeLessThan(1.0);
 
-    // Disabling secondary leaves dominant intact
+    // Disabling secondary leaves dominant (and top-level projection) intact
+    const domFactorBeforeSecDisable =
+      domReset.optionalCorrections.scaleBias?.dominant?.biasFactor;
     const secDisabled = resetOrDisableScaleBias(domReset, "disable", "secondary", T3);
     expect(secDisabled.optionalCorrections.scaleBias?.secondary?.lifecycleState).toBe("disabled");
     expect(secDisabled.optionalCorrections.scaleBias?.secondary?.biasFactor).toBe(1);
+    expect(secDisabled.optionalCorrections.biasFactor).toBe(domFactorBeforeSecDisable);
+    expect(secDisabled.optionalCorrections.scaleBias?.dominant?.biasFactor).toBe(
+      domFactorBeforeSecDisable,
+    );
   });
 
   it("supports partial_recovery of a corrupted corrections block without losing valid screenCalibration or handMetrics", () => {
@@ -645,7 +675,6 @@ describe("Batch 6 — Scale-Guided BiasFactor Calibration inside Shadow Mode", (
       shadowWithScaleBias,
       {
         nowIso: T1,
-        caliperGatePassed: false,
       },
     );
 
@@ -654,9 +683,23 @@ describe("Batch 6 — Scale-Guided BiasFactor Calibration inside Shadow Mode", (
     expect(SERVING_MAPPING_VERSION).toBe("1.0.0");
     expect(CATALOG_HAND_MAPPING_VERSION).toBe("4.0.0-shadow");
     expect(report.shadowMode).toBe(true);
-    expect(report.autoPromotionBlocked).toBe(true);
+    expect(report.caliperGatePassed).toBe(true);
+    expect(report.autoPromotionBlocked).toBe(false);
     expect(report.bucketShiftGate.passed).toBe(true);
     expect(report.bucketShiftGate.shiftRatio).toBeLessThanOrEqual(0.1);
+
+    // Explicit rollback simulation re-blocks immediately
+    const rollbackReport = evaluateCatalogShadowMode(
+      items,
+      baseline,
+      shadowWithScaleBias,
+      {
+        nowIso: T1,
+        caliperGatePassed: false,
+      },
+    );
+    expect(rollbackReport.autoPromotionBlocked).toBe(true);
+    expect(rollbackReport.blockReasons).toContain("caliper_gate_pending");
   });
 
   it("maintains 100% EN and AR i18n key parity for handPortionWidget.scaleBias and contains zero PII", () => {

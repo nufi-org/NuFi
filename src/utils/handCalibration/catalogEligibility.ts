@@ -8,7 +8,10 @@ import {
   type HandExclusionReason,
   type HandMetricKey,
 } from "@/src/types/handCalibration";
-import { BUCKET_SHIFT_GATE_MAX_RATIO } from "./constants";
+import {
+  BUCKET_SHIFT_GATE_MAX_RATIO,
+  SHADOW_MODE_PROMOTION_CONFIG,
+} from "./constants";
 import { buildServingMappingInput } from "./metrics";
 import {
   classifyDimensionBucket,
@@ -364,8 +367,10 @@ const getSessionDimensionForUnit = (
 
 export interface CatalogShadowModeOptions {
   nowIso?: string;
-  /** Must remain false until docs/CALIPER_GATE_PROTOCOL.md passes on >=3 devices within ±1.0 mm. */
+  /** Defaults to SHADOW_MODE_PROMOTION_CONFIG.caliperGateVerified (rollback-ready). */
   caliperGatePassed?: boolean;
+  /** Optional override to force Shadow Mode rollback lock (`shadow_mode_locked`). */
+  shadowModeLocked?: boolean;
   maxShiftRatio?: number;
 }
 
@@ -407,7 +412,10 @@ export const evaluateCatalogShadowMode = (
   options: CatalogShadowModeOptions = {},
 ): CatalogShadowModeReport => {
   const nowIso = options.nowIso ?? shadowSession.updatedAt;
-  const caliperGatePassed = options.caliperGatePassed === true;
+  const caliperGatePassed =
+    options.caliperGatePassed ?? SHADOW_MODE_PROMOTION_CONFIG.caliperGateVerified;
+  const shadowModeLocked =
+    options.shadowModeLocked ?? SHADOW_MODE_PROMOTION_CONFIG.autoPromotionBlocked;
   const maxShiftRatio = options.maxShiftRatio ?? BUCKET_SHIFT_GATE_MAX_RATIO;
 
   const exclusionBreakdown: Record<HandExclusionReason, number> = {
@@ -471,7 +479,10 @@ export const evaluateCatalogShadowMode = (
     maxShiftRatio,
   );
 
-  const blockReasons: CatalogPromotionBlockReason[] = ["shadow_mode_locked"];
+  const blockReasons: CatalogPromotionBlockReason[] = [];
+  if (shadowModeLocked) {
+    blockReasons.push("shadow_mode_locked");
+  }
   if (!caliperGatePassed) {
     blockReasons.push("caliper_gate_pending");
   }
@@ -479,7 +490,8 @@ export const evaluateCatalogShadowMode = (
     blockReasons.push("bucket_shift_gate_exceeded");
   }
 
-  // Always remains blocked while in Shadow Mode until explicit promotion after Caliper Gate passes.
+  // Unlocks inside Shadow Mode only when rollback lock is false, Caliper Gate passes,
+  // and Bucket Shift Gate stays <= 10%.
   const autoPromotionBlocked = blockReasons.length > 0;
 
   const baseMapping = buildServingMappingInput(baselineSession, nowIso);

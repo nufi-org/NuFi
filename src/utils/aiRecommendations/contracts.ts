@@ -34,7 +34,7 @@ import type {
 
 export { TAXONOMY_VERSION };
 export const SCHEMA_VERSION = "2.0.0";
-export const RULESET_VERSION = "2026.12.r3";
+export const RULESET_VERSION = "2026.12.r4";
 
 export const TIMING_AND_PACING_THRESHOLDS = Object.freeze({
   rulesetVersion: RULESET_VERSION,

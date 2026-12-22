@@ -9,6 +9,7 @@ import { safeTranslate } from "@/src/i18n/safeTranslate";
 
 export * from "./types";
 export * from "./contracts";
+export * from "./circadianProfile";
 export * from "./contextExtractors";
 export * from "./referenceLookup";
 export * from "./foodQualityAnalyzer";
@@ -333,6 +334,8 @@ export const buildDeterministicAdvisorFallback = (params: {
         lateNightCaveatActive: false,
         isFastingPattern: false,
       },
+      circadianSchedule: null,
+      hoursUntilBedtime: null,
       unmappedInputs: [failureReason],
     },
     diagnostics: {
@@ -418,7 +421,9 @@ export const buildDeterministicAdvisorFallback = (params: {
       supplementCount: 0,
       groundingStatus: "unverified",
       wholeCaloriesPct: 0,
+      moderateCaloriesPct: 0,
       processedCaloriesPct: 0,
+      unverifiedCaloriesPct: 0,
       fiberPer1000Kcal: 0,
       freeSugarPctOfEnergy: 0,
       satFatPctOfEnergy: 0,
