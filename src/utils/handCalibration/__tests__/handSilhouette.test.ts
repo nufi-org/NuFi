@@ -39,24 +39,46 @@ describe("Hand Silhouette & Shape scaling helpers", () => {
     expect(xl.thumb.lengthMm).toBeGreaterThan(large.thumb.lengthMm);
   });
 
-  it("renders generous silhouette sizes on phone stages without shrinking Medium down by maxScale", () => {
+  it("renders life-sized silhouettes on phone stages without shrinking Medium down to narrow width", () => {
     const phoneMed = computeVisualSilhouetteBox({
-      viewBoxW: 200,
-      viewBoxH: 220,
+      viewBoxW: 240,
+      viewBoxH: 300,
       scale: 1.0,
       stageWidthPx: 340,
       stageHeightPx: 420,
+      shapeKind: "hand",
     });
     const phoneXl = computeVisualSilhouetteBox({
-      viewBoxW: 200,
-      viewBoxH: 220,
+      viewBoxW: 240,
+      viewBoxH: 300,
       scale: HAND_SILHOUETTE_DEFAULTS.maxScale,
       stageWidthPx: 340,
       stageHeightPx: 420,
+      shapeKind: "hand",
     });
-    expect(phoneMed.renderH).toBeGreaterThanOrEqual(260);
+    expect(phoneMed.renderH).toBeGreaterThanOrEqual(420);
     expect(phoneXl.renderH).toBeGreaterThan(phoneMed.renderH);
     expect(phoneXl.renderW).toBeGreaterThan(phoneMed.renderW);
+
+    for (const kind of ["hand", "palm", "fist", "thumb"] as const) {
+      const s = computeVisualSilhouetteBox({
+        viewBoxW: 200,
+        viewBoxH: 240,
+        scale: 0.85,
+        stageWidthPx: 340,
+        stageHeightPx: 420,
+        shapeKind: kind,
+      });
+      const xl = computeVisualSilhouetteBox({
+        viewBoxW: 200,
+        viewBoxH: 240,
+        scale: 1.65,
+        stageWidthPx: 340,
+        stageHeightPx: 420,
+        shapeKind: kind,
+      });
+      expect(xl.renderH).toBeGreaterThan(s.renderH);
+    }
   });
 
   it("resizes the rendered card frame monotonically, keeps rulers synced, and flags wide 0° phone overflow", () => {

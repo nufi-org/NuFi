@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Platform,
   Pressable,
+  ScrollView,
   Text,
   View,
   useWindowDimensions,
@@ -172,6 +173,17 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
     stageInnerHeightPx: Math.max(160, stageHeight - 36),
   });
 
+  const effectiveStageHeight = Math.max(
+    stageHeight,
+    Math.ceil(renderCard.heightPx + 84),
+  );
+  const effectiveStageWidth = Math.max(
+    stageWidth,
+    Math.ceil(renderCard.widthPx + 44),
+  );
+  const needsHorizontalScroll =
+    screen.method !== "card_touch" && effectiveStageWidth > stageWidth + 2;
+
   const capturedCorners = Object.keys(touchState.classifiedPoints).length;
   const estimatedFromTouch = estimatePxPerMmFromCardPoints(
     touchState.classifiedPoints,
@@ -191,8 +203,8 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
                 pointerId: typeof e.pointerId === "number" ? e.pointerId : 1,
                 xPx: x,
                 yPx: y,
-                surfaceWidthPx: stageWidth,
-                surfaceHeightPx: stageHeight,
+                surfaceWidthPx: effectiveStageWidth,
+                surfaceHeightPx: effectiveStageHeight,
                 nowMs: Date.now(),
                 coalescedCount: extractCoalescedSampleCount(e.nativeEvent ?? e),
               },
@@ -209,8 +221,8 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
               pointerId: typeof e.pointerId === "number" ? e.pointerId : 1,
               xPx: x,
               yPx: y,
-              surfaceWidthPx: stageWidth,
-              surfaceHeightPx: stageHeight,
+              surfaceWidthPx: effectiveStageWidth,
+              surfaceHeightPx: effectiveStageHeight,
               nowMs: Date.now(),
               coalescedCount: extractCoalescedSampleCount(e.nativeEvent ?? e),
             });
@@ -225,8 +237,8 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
               pointerId: typeof e.pointerId === "number" ? e.pointerId : 1,
               xPx: x,
               yPx: y,
-              surfaceWidthPx: stageWidth,
-              surfaceHeightPx: stageHeight,
+              surfaceWidthPx: effectiveStageWidth,
+              surfaceHeightPx: effectiveStageHeight,
               nowMs: Date.now(),
             });
             scheduleTouchRender(next);
@@ -264,8 +276,8 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
                 pointerId: Number(touch.identifier ?? 1),
                 xPx: touch.locationX ?? 0,
                 yPx: touch.locationY ?? 0,
-                surfaceWidthPx: stageWidth,
-                surfaceHeightPx: stageHeight,
+                surfaceWidthPx: effectiveStageWidth,
+                surfaceHeightPx: effectiveStageHeight,
                 nowMs: Date.now(),
               },
             );
@@ -279,8 +291,8 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
                 pointerId: Number(touch.identifier ?? 1),
                 xPx: touch.locationX ?? 0,
                 yPx: touch.locationY ?? 0,
-                surfaceWidthPx: stageWidth,
-                surfaceHeightPx: stageHeight,
+                surfaceWidthPx: effectiveStageWidth,
+                surfaceHeightPx: effectiveStageHeight,
                 nowMs: Date.now(),
               },
             );
@@ -294,8 +306,8 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
                 pointerId: Number(touch.identifier ?? 1),
                 xPx: touch.locationX ?? 0,
                 yPx: touch.locationY ?? 0,
-                surfaceWidthPx: stageWidth,
-                surfaceHeightPx: stageHeight,
+                surfaceWidthPx: effectiveStageWidth,
+                surfaceHeightPx: effectiveStageHeight,
                 nowMs: Date.now(),
               },
             );
@@ -316,6 +328,7 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
     Platform.OS === "web" && screen.method !== "card_touch"
       ? ({
           onWheel: (e: any) => {
+            if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
             e.preventDefault?.();
             onGestureStart?.();
             applyCardTargetWidthMm(
@@ -354,8 +367,10 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
   const nativeTemplateResizeHandlers =
     Platform.OS !== "web" && screen.method !== "card_touch"
       ? {
-          onStartShouldSetResponder: () => true,
-          onMoveShouldSetResponder: () => true,
+          onStartShouldSetResponder: (e: any) =>
+            !needsHorizontalScroll || (e.nativeEvent.touches?.length ?? 0) >= 2,
+          onMoveShouldSetResponder: (e: any) =>
+            !needsHorizontalScroll || (e.nativeEvent.touches?.length ?? 0) >= 2,
           onResponderGrant: (e: any) => {
             onGestureStart?.();
             const touches = e.nativeEvent.touches ?? [];
@@ -422,52 +437,75 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
           : t("handCalibration.flow.screenStepHint")}
       </Text>
 
-      {/* Scoped calibration stage surface with Dual cm/mm rulers */}
+      {/* Auto-expanding calibration stage surface with Dual cm/mm rulers */}
       <View
-        ref={surfaceRef}
         onLayout={(e) => setStageWidth(e.nativeEvent.layout.width)}
-        style={{
-          height: stageHeight,
-          ...(Platform.OS === "web"
-            ? ({
-                touchAction: "none",
-                userSelect: "none",
-                cursor: screen.method === "card_touch" ? "crosshair" : "ns-resize",
-              } as any)
-            : undefined),
-        }}
-        className="items-center justify-center overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900/70"
-        {...(screen.method === "card_touch"
-          ? (nativeTouchHandlers as any)
-          : (nativeTemplateResizeHandlers as any))}
-        {...(screen.method === "card_touch"
-          ? (webPointerHandlers as any)
-          : (webTemplateResizeHandlers as any))}
+        className="overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900/70"
       >
-        <DualRulersOverlay
-          widthPx={stageWidth}
-          heightPx={stageHeight}
-          pxPerMmX={renderCard.rulerPxPerMmX}
-          pxPerMmY={renderCard.rulerPxPerMmY}
-          safeAreaInsets={screen.safeAreaInsets}
-          isRtl={isRtl}
-        />
-
-        {/* Occlusion-free live readout pill anchored near top ruler */}
+        {/* Occlusion-free live readout pill pinned centered over the visible stage */}
         <View
           pointerEvents="none"
-          className="absolute top-6 flex-row items-center gap-1.5 rounded-full bg-white/92 px-3 py-1 shadow-sm dark:bg-neutral-900/92"
+          className="absolute left-0 right-0 top-6 z-10 items-center"
         >
-          <Text
-            className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400"
-            style={{ fontVariant: ["tabular-nums"] }}
-          >
-            {t("handCalibration.calibration.cardSizeReadout", {
-              w: renderCard.widthMm.toFixed(1),
-              h: renderCard.heightMm.toFixed(1),
-            })}
-          </Text>
+          <View className="flex-row items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 shadow-sm dark:bg-neutral-900/95">
+            <Text
+              className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400"
+              style={{ fontVariant: ["tabular-nums"] }}
+            >
+              {t("handCalibration.calibration.cardSizeReadout", {
+                w: renderCard.widthMm.toFixed(1),
+                h: renderCard.heightMm.toFixed(1),
+              })}
+            </Text>
+          </View>
         </View>
+
+        <ScrollView
+          horizontal
+          scrollEnabled={needsHorizontalScroll}
+          showsHorizontalScrollIndicator={needsHorizontalScroll}
+          bounces={false}
+          contentContainerStyle={{
+            minWidth: "100%",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <View
+            ref={surfaceRef}
+            style={{
+              width: effectiveStageWidth,
+              height: effectiveStageHeight,
+              ...(Platform.OS === "web"
+                ? ({
+                    touchAction:
+                      screen.method === "card_touch"
+                        ? "none"
+                        : needsHorizontalScroll
+                          ? "pan-x"
+                          : "none",
+                    userSelect: "none",
+                    cursor:
+                      screen.method === "card_touch" ? "crosshair" : "ns-resize",
+                  } as any)
+                : undefined),
+            }}
+            className="items-center justify-center"
+            {...(screen.method === "card_touch"
+              ? (nativeTouchHandlers as any)
+              : (nativeTemplateResizeHandlers as any))}
+            {...(screen.method === "card_touch"
+              ? (webPointerHandlers as any)
+              : (webTemplateResizeHandlers as any))}
+          >
+            <DualRulersOverlay
+              widthPx={effectiveStageWidth}
+              heightPx={effectiveStageHeight}
+              pxPerMmX={renderCard.rulerPxPerMmX}
+              pxPerMmY={renderCard.rulerPxPerMmY}
+              safeAreaInsets={screen.safeAreaInsets}
+              isRtl={isRtl}
+            />
 
         {/* ISO/IEC 7810 ID-1 card frame with corner alignment brackets */}
         <View
@@ -567,6 +605,8 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = ({
               ) : null,
             )
           : null}
+          </View>
+        </ScrollView>
       </View>
 
       {/* Contextual warnings only when relevant */}

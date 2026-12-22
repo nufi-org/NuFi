@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Platform,
   Pressable,
+  ScrollView,
   Text,
   View,
   useWindowDimensions,
@@ -45,7 +46,7 @@ interface ShapeGeometrySpec {
   viewBoxW: number;
   viewBoxH: number;
   outlinePath: string;
-  /** Optional secondary contour path (e.g. tucked thumb fold, fingernail) */
+  /** Subtle anatomical joint / palmar / nail contour lines */
   detailPath?: string;
   /** Horizontal width caliper guide */
   hGuide: { x1: number; y: number; x2: number };
@@ -56,52 +57,57 @@ interface ShapeGeometrySpec {
 }
 
 /**
- * Tight-bounded SVG silhouettes (right-hand orientation; mirrored cleanly for left hand).
- * Minimal transparent margin inside every viewBox so phone & tablet screens get max size.
+ * Anatomical vector silhouettes (right-hand orientation; mirrored cleanly for left hand).
+ * Proportions follow natural human hand anthropometry (palm ~54% of total hand length,
+ * tapered thenar/hypothenar curves, realistic finger web saddles, and asymmetric thumb).
  */
 const SHAPE_SPECS: Record<ResizableHandShapeKind, ShapeGeometrySpec> = {
   hand: {
-    viewBoxW: 200,
-    viewBoxH: 220,
+    viewBoxW: 240,
+    viewBoxH: 300,
     outlinePath:
-      "M58 214 L58 172 C42 162 28 143 13 122 C6 112 4 100 11 93 C18 86 29 90 37 101 L49 118 L46 56 C46 45 54 38 62 39 C70 40 75 48 75 58 L77 100 L82 22 C82 10 90 4 99 4 C108 4 115 10 115 22 L117 98 L124 30 C125 19 133 12 142 13 C150 14 156 22 155 33 L148 106 L160 64 C163 54 172 49 180 52 C188 55 191 64 187 74 L173 134 C168 158 159 175 147 188 L147 214 Z",
-    hGuide: { x1: 51, y: 136, x2: 171 },
-    vGuide: { x: 103, y1: 98, y2: 202 },
-    wristRect: { x: 58, y: 210, w: 89, h: 4 },
+      "M 78 292 C 74 268, 66 248, 54 228 C 38 206, 22 182, 16 158 C 12 146, 20 138, 30 142 C 39 146, 48 158, 56 172 C 62 182, 68 186, 71 182 L 71 74 C 71 58, 78 50, 84 50 C 90 50, 97 58, 97 74 L 98 132 L 102 32 C 102 16, 109 10, 116 10 C 123 10, 130 16, 130 32 L 133 130 L 139 44 C 139 28, 146 22, 152 22 C 159 22, 165 29, 165 45 L 165 138 L 176 82 C 176 66, 183 61, 189 61 C 196 61, 201 68, 201 84 L 194 154 C 194 192, 184 222, 170 244 C 160 260, 156 276, 154 292 Z",
+    detailPath:
+      "M 76 168 Q 132 156, 188 172 M 74 192 C 94 208, 100 234, 94 258 M 78 272 Q 116 280, 152 272",
+    hGuide: { x1: 71, y: 176, x2: 192 },
+    vGuide: { x: 120, y1: 132, y2: 272 },
+    wristRect: { x: 78, y: 288, w: 76, h: 4 },
   },
   palm: {
-    viewBoxW: 180,
-    viewBoxH: 195,
-    // Focused palm contour (finger bases + wrist crease) so palm fills almost full phone width
+    viewBoxW: 220,
+    viewBoxH: 240,
+    // Focused anatomical palm: metacarpal knuckle ridge + thumb-base saddle + thenar/hypothenar curves + wrist
     outlinePath:
-      "M44 186 L44 148 C30 138 18 118 12 96 C9 85 15 74 25 75 C33 76 39 84 44 92 L46 40 C47 25 58 18 70 20 L80 22 C86 15 98 15 106 20 L118 22 C128 19 140 24 144 36 L152 60 C162 63 168 74 166 88 L158 128 C153 150 144 166 134 176 L134 186 Z",
-    hGuide: { x1: 30, y: 104, x2: 158 },
-    vGuide: { x: 93, y1: 24, y2: 176 },
-    wristRect: { x: 44, y: 182, w: 90, h: 4 },
+      "M 64 230 C 60 206, 52 186, 36 164 C 24 148, 22 132, 32 124 C 42 116, 54 126, 62 140 C 64 106, 66 72, 74 52 C 80 42, 92 40, 100 44 C 106 34, 122 34, 128 44 C 136 38, 150 40, 156 50 C 166 48, 178 56, 182 72 C 188 108, 186 154, 172 190 C 162 210, 158 220, 156 230 Z",
+    detailPath:
+      "M 70 76 Q 124 66, 176 82 M 64 114 Q 120 116, 178 136 M 64 114 C 94 130, 104 164, 96 206 M 66 212 Q 110 220, 154 212",
+    hGuide: { x1: 58, y: 118, x2: 185 },
+    vGuide: { x: 114, y1: 38, y2: 214 },
+    wristRect: { x: 64, y: 226, w: 92, h: 4 },
   },
   fist: {
-    viewBoxW: 180,
-    viewBoxH: 185,
-    // Closed fist silhouette: 4 rounded knuckle crests across top + tucked thumb along side
+    viewBoxW: 220,
+    viewBoxH: 220,
+    // Closed fist with 4 distinct curled finger knuckle crests, wrapped thumb, and wrist cuff
     outlinePath:
-      "M46 176 L46 144 C30 136 18 118 16 96 C14 78 22 64 34 58 L36 38 C37 22 50 14 63 16 C70 10 83 9 91 15 C99 9 113 10 120 17 C131 15 144 22 146 36 L150 60 C160 66 165 80 162 98 C158 124 146 140 134 150 L134 176 Z",
+      "M 66 210 C 62 186, 52 172, 38 156 C 24 138, 22 110, 32 86 C 36 74, 44 66, 54 62 C 54 40, 66 26, 82 26 C 90 16, 110 16, 118 26 C 128 18, 146 20, 152 32 C 166 30, 180 42, 182 64 C 190 88, 190 122, 180 150 C 172 172, 160 184, 156 210 Z",
     detailPath:
-      "M34 62 C52 54 78 60 92 78 C99 88 94 104 82 108 C65 114 44 104 34 90 M54 58 L54 88 M86 58 L86 76 M118 58 L118 82",
-    hGuide: { x1: 18, y: 94, x2: 162 },
-    vGuide: { x: 90, y1: 18, y2: 164 },
-    wristRect: { x: 46, y: 172, w: 88, h: 4 },
+      "M 82 26 C 84 52, 84 74, 82 94 M 118 26 C 119 54, 119 76, 117 96 M 152 32 C 152 56, 150 76, 148 94 M 54 92 C 88 102, 142 100, 180 88 M 34 114 C 54 98, 92 102, 112 118 C 122 128, 116 146, 94 150 C 72 154, 48 144, 34 128",
+    hGuide: { x1: 28, y: 114, x2: 186 },
+    vGuide: { x: 110, y1: 20, y2: 190 },
+    wristRect: { x: 66, y: 206, w: 90, h: 4 },
   },
   thumb: {
-    viewBoxW: 130,
-    viewBoxH: 200,
-    // Sculpted thumb silhouette from base joint to rounded tip
+    viewBoxW: 180,
+    viewBoxH: 240,
+    // Asymmetric anatomical thumb with nail bed, IP joint waist, pad curve, and thenar base flare
     outlinePath:
-      "M34 188 L34 140 C30 112 31 82 35 54 C38 30 50 14 66 14 C82 14 95 29 97 54 C100 82 99 110 95 138 L95 188 Z",
+      "M 48 228 C 46 196, 48 164, 54 134 C 56 116, 54 98, 56 76 C 58 46, 72 20, 92 18 C 114 16, 128 36, 128 64 C 128 86, 118 106, 114 124 C 112 140, 120 162, 134 188 C 142 204, 146 216, 146 228 Z",
     detailPath:
-      "M49 34 C51 24 58 19 66 19 C74 19 81 24 83 34 L82 48 C74 52 58 52 50 48 Z M46 106 C58 102 74 102 86 106",
-    hGuide: { x1: 35, y: 108, x2: 96 },
-    vGuide: { x: 66, y1: 18, y2: 176 },
-    thumbAnchors: { x1: 66, y1: 18, x2: 66, y2: 176 },
+      "M 64 46 C 65 29, 75 23, 86 23 C 97 23, 104 30, 104 46 C 100 56, 68 56, 64 46 Z M 56 112 Q 86 104, 114 114 M 58 122 Q 86 116, 112 124 M 50 184 Q 90 176, 132 186",
+    hGuide: { x1: 55, y: 116, x2: 116 },
+    vGuide: { x: 91, y1: 19, y2: 182 },
+    thumbAnchors: { x1: 91, y1: 19, x2: 91, y2: 182 },
   },
 };
 
@@ -140,8 +146,7 @@ export const ResizableHandSilhouette: React.FC<ResizableHandSilhouetteProps> = (
   }, [currentScale]);
 
   const [stageWidth, setStageWidth] = useState(340);
-  // Generous responsive canvas (~54–60% viewport height) so real hands & hand parts match comfortably on phones
-  const stageHeight = splitMode
+  const baseStageHeight = splitMode
     ? Math.min(480, Math.max(360, Math.round(windowHeight * 0.52)))
     : Math.min(600, Math.max(430, Math.round(windowHeight * 0.6)));
 
@@ -161,23 +166,34 @@ export const ResizableHandSilhouette: React.FC<ResizableHandSilhouetteProps> = (
     [onApplySilhouetteScale],
   );
 
-  // Linear visual sizing anchored at generous ~74% stage height for Medium (1.0×)
+  // Life-sized visual dimensions; the stage box automatically expands to never clip the shape
   const pxScaleX = Math.max(screen.pxPerMmX, 1);
   const { renderW, renderH } = computeVisualSilhouetteBox({
     viewBoxW: spec.viewBoxW,
     viewBoxH: spec.viewBoxH,
     scale: currentScale,
     stageWidthPx: stageWidth,
-    stageHeightPx: stageHeight,
+    stageHeightPx: baseStageHeight,
+    shapeKind,
+    cardScale: screen.cardScale,
     topInsetPx: 36,
   });
 
-  // Two-finger pinch gesture + single-finger vertical relative drag on native touchscreens
+  const effectiveStageHeight = Math.max(
+    baseStageHeight,
+    Math.ceil(renderH + 72),
+  );
+  const effectiveStageWidth = Math.max(stageWidth, Math.ceil(renderW + 32));
+  const needsHorizontalScroll = effectiveStageWidth > stageWidth + 2;
+
+  // Two-finger pinch gesture (always active) + single-finger vertical drag when not scrolling horizontally
   const nativeGestureHandlers =
     Platform.OS !== "web"
       ? {
-          onStartShouldSetResponder: () => true,
-          onMoveShouldSetResponder: () => true,
+          onStartShouldSetResponder: (e: any) =>
+            !needsHorizontalScroll || (e.nativeEvent.touches?.length ?? 0) >= 2,
+          onMoveShouldSetResponder: (e: any) =>
+            !needsHorizontalScroll || (e.nativeEvent.touches?.length ?? 0) >= 2,
           onResponderGrant: (e: any) => {
             onGestureStart?.();
             const touches = e.nativeEvent.touches ?? [];
@@ -225,12 +241,13 @@ export const ResizableHandSilhouette: React.FC<ResizableHandSilhouetteProps> = (
         }
       : {};
 
-  // Web wheel + drag resize (+ Arrow/Shift keyboard nudge when in thumb mode)
+  // Web wheel + vertical drag resize (+ Arrow/Shift keyboard nudge when in thumb mode)
   const webGestureHandlers =
     Platform.OS === "web"
       ? ({
           ...(shapeKind === "thumb" ? { tabIndex: 0 } : {}),
           onWheel: (e: any) => {
+            if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
             e.preventDefault?.();
             onGestureStart?.();
             const step = e.deltaY < 0 ? 0.03 : -0.03;
@@ -374,170 +391,190 @@ export const ResizableHandSilhouette: React.FC<ResizableHandSilhouetteProps> = (
         </Pressable>
       </View>
 
-      {/* Interactive Resizable Silhouette Surface */}
+      {/* Auto-expanding outer shell with sticky top readout badge */}
       <View
         onLayout={(e) => setStageWidth(e.nativeEvent.layout.width)}
-        style={{
-          height: stageHeight,
-          ...(Platform.OS === "web"
-            ? ({
-                touchAction: "none",
-                userSelect: "none",
-                cursor: "ns-resize",
-                outlineStyle: "none",
-              } as any)
-            : undefined),
-        }}
-        className="items-center justify-end overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-50 pb-2 dark:border-neutral-800 dark:bg-neutral-900/70"
-        {...(nativeGestureHandlers as any)}
-        {...(webGestureHandlers as any)}
+        className="overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900/70"
       >
-        {/* Subtle crosshair guides */}
-        <Svg
-          pointerEvents="none"
-          width={stageWidth}
-          height={stageHeight}
-          style={{ position: "absolute", top: 0, left: 0 }}
-        >
-          <Line
-            x1={stageWidth / 2}
-            y1={36}
-            x2={stageWidth / 2}
-            y2={stageHeight - 10}
-            stroke={guideStroke}
-            strokeWidth={1}
-            strokeDasharray="4,6"
-          />
-          <Line
-            x1={10}
-            y1={stageHeight / 2}
-            x2={stageWidth - 10}
-            y2={stageHeight / 2}
-            stroke={guideStroke}
-            strokeWidth={1}
-            strokeDasharray="4,6"
-          />
-        </Svg>
-
-        {/* Occlusion-free live badge anchored ABOVE the shape */}
+        {/* Occlusion-free live badge pinned centered over the visible stage */}
         <View
           pointerEvents="none"
-          className="absolute top-2.5 z-10 flex-row items-center gap-2 rounded-full bg-white/95 px-3 py-1 shadow-sm dark:bg-neutral-900/95"
+          className="absolute left-0 right-0 top-2.5 z-10 items-center"
         >
-          <Text
-            className="text-xs font-semibold text-emerald-700 dark:text-emerald-400"
-            style={{ fontVariant: ["tabular-nums"] }}
-          >
-            {t("handCalibration.silhouette.scaleReadout", {
-              pct: Math.round(currentScale * 100),
-            })}
-          </Text>
-          <Text className="text-[11px] text-neutral-400">
-            {t("handCalibration.common.separator")}
-          </Text>
-          <Text
-            className="text-[11px] font-medium text-neutral-700 dark:text-neutral-300"
-            style={{ fontVariant: ["tabular-nums"] }}
-          >
-            {badgeSizeLabel}
-          </Text>
-        </View>
-
-        {/* Scaled Vector Silhouette */}
-        <View
-          pointerEvents="none"
-          style={{ width: renderW, height: renderH }}
-          className="items-center justify-center"
-        >
-          <Svg
-            width={renderW}
-            height={renderH}
-            viewBox={`0 0 ${spec.viewBoxW} ${spec.viewBoxH}`}
-          >
-            <G
-              transform={
-                isLeftHand
-                  ? `translate(${spec.viewBoxW}, 0) scale(-1, 1)`
-                  : undefined
-              }
+          <View className="flex-row items-center gap-2 rounded-full bg-white/95 px-3 py-1 shadow-sm dark:bg-neutral-900/95">
+            <Text
+              className="text-xs font-semibold text-emerald-700 dark:text-emerald-400"
+              style={{ fontVariant: ["tabular-nums"] }}
             >
-              <Path
-                d={spec.outlinePath}
-                fill={outlineFill}
-                stroke={outlineColor}
-                strokeWidth={3}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
-              {spec.detailPath ? (
-                <Path
-                  d={spec.detailPath}
-                  fill="none"
-                  stroke={outlineColor}
-                  strokeWidth={2}
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                  opacity={0.55}
-                />
-              ) : null}
-              {/* Horizontal width caliper */}
-              <Line
-                x1={spec.hGuide.x1}
-                y1={spec.hGuide.y}
-                x2={spec.hGuide.x2}
-                y2={spec.hGuide.y}
-                stroke={outlineColor}
-                strokeWidth={1.75}
-                strokeDasharray="5,4"
-                opacity={0.78}
-              />
-              {/* Vertical length caliper */}
-              <Line
-                x1={spec.vGuide.x}
-                y1={spec.vGuide.y1}
-                x2={spec.vGuide.x}
-                y2={spec.vGuide.y2}
-                stroke={outlineColor}
-                strokeWidth={1.75}
-                strokeDasharray="5,4"
-                opacity={0.68}
-              />
-              {/* Thumb tip/base explicit markers */}
-              {spec.thumbAnchors ? (
-                <>
-                  <Circle
-                    cx={spec.thumbAnchors.x1}
-                    cy={spec.thumbAnchors.y1}
-                    r={6}
-                    fill={outlineColor}
-                    stroke="#ffffff"
-                    strokeWidth={2}
-                  />
-                  <Circle
-                    cx={spec.thumbAnchors.x2}
-                    cy={spec.thumbAnchors.y2}
-                    r={6}
-                    fill={outlineColor}
-                    stroke="#ffffff"
-                    strokeWidth={2}
-                  />
-                </>
-              ) : null}
-              {/* Wrist base anchor */}
-              {spec.wristRect ? (
-                <Rect
-                  x={spec.wristRect.x}
-                  y={spec.wristRect.y}
-                  width={spec.wristRect.w}
-                  height={spec.wristRect.h}
-                  rx={2}
-                  fill={outlineColor}
-                  opacity={0.6}
-                />
-              ) : null}
-            </G>
-          </Svg>
+              {t("handCalibration.silhouette.scaleReadout", {
+                pct: Math.round(currentScale * 100),
+              })}
+            </Text>
+            <Text className="text-[11px] text-neutral-400">
+              {t("handCalibration.common.separator")}
+            </Text>
+            <Text
+              className="text-[11px] font-medium text-neutral-700 dark:text-neutral-300"
+              style={{ fontVariant: ["tabular-nums"] }}
+            >
+              {badgeSizeLabel}
+            </Text>
+          </View>
         </View>
+
+        <ScrollView
+          horizontal
+          scrollEnabled={needsHorizontalScroll}
+          showsHorizontalScrollIndicator={needsHorizontalScroll}
+          bounces={false}
+          contentContainerStyle={{
+            minWidth: "100%",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          {/* Expanding inner gesture surface — grows automatically so the shape is never clipped */}
+          <View
+            style={{
+              width: effectiveStageWidth,
+              height: effectiveStageHeight,
+              ...(Platform.OS === "web"
+                ? ({
+                    touchAction: needsHorizontalScroll ? "pan-x" : "none",
+                    userSelect: "none",
+                    cursor: "ns-resize",
+                    outlineStyle: "none",
+                  } as any)
+                : undefined),
+            }}
+            className="items-center justify-end pb-3"
+            {...(nativeGestureHandlers as any)}
+            {...(webGestureHandlers as any)}
+          >
+            {/* Subtle crosshair guides across the full expanded surface */}
+            <Svg
+              pointerEvents="none"
+              width={effectiveStageWidth}
+              height={effectiveStageHeight}
+              style={{ position: "absolute", top: 0, left: 0 }}
+            >
+              <Line
+                x1={effectiveStageWidth / 2}
+                y1={38}
+                x2={effectiveStageWidth / 2}
+                y2={effectiveStageHeight - 10}
+                stroke={guideStroke}
+                strokeWidth={1}
+                strokeDasharray="4,6"
+              />
+              <Line
+                x1={10}
+                y1={effectiveStageHeight / 2}
+                x2={effectiveStageWidth - 10}
+                y2={effectiveStageHeight / 2}
+                stroke={guideStroke}
+                strokeWidth={1}
+                strokeDasharray="4,6"
+              />
+            </Svg>
+
+            {/* Scaled Anatomical Vector Silhouette */}
+            <View
+              pointerEvents="none"
+              style={{ width: renderW, height: renderH }}
+              className="items-center justify-center"
+            >
+              <Svg
+                width={renderW}
+                height={renderH}
+                viewBox={`0 0 ${spec.viewBoxW} ${spec.viewBoxH}`}
+              >
+                <G
+                  transform={
+                    isLeftHand
+                      ? `translate(${spec.viewBoxW}, 0) scale(-1, 1)`
+                      : undefined
+                  }
+                >
+                  <Path
+                    d={spec.outlinePath}
+                    fill={outlineFill}
+                    stroke={outlineColor}
+                    strokeWidth={3}
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                  />
+                  {spec.detailPath ? (
+                    <Path
+                      d={spec.detailPath}
+                      fill="none"
+                      stroke={outlineColor}
+                      strokeWidth={2}
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                      opacity={0.48}
+                    />
+                  ) : null}
+                  {/* Horizontal width caliper */}
+                  <Line
+                    x1={spec.hGuide.x1}
+                    y1={spec.hGuide.y}
+                    x2={spec.hGuide.x2}
+                    y2={spec.hGuide.y}
+                    stroke={outlineColor}
+                    strokeWidth={1.75}
+                    strokeDasharray="5,4"
+                    opacity={0.78}
+                  />
+                  {/* Vertical length caliper */}
+                  <Line
+                    x1={spec.vGuide.x}
+                    y1={spec.vGuide.y1}
+                    x2={spec.vGuide.x}
+                    y2={spec.vGuide.y2}
+                    stroke={outlineColor}
+                    strokeWidth={1.75}
+                    strokeDasharray="5,4"
+                    opacity={0.68}
+                  />
+                  {/* Thumb tip/base explicit markers */}
+                  {spec.thumbAnchors ? (
+                    <>
+                      <Circle
+                        cx={spec.thumbAnchors.x1}
+                        cy={spec.thumbAnchors.y1}
+                        r={6}
+                        fill={outlineColor}
+                        stroke="#ffffff"
+                        strokeWidth={2}
+                      />
+                      <Circle
+                        cx={spec.thumbAnchors.x2}
+                        cy={spec.thumbAnchors.y2}
+                        r={6}
+                        fill={outlineColor}
+                        stroke="#ffffff"
+                        strokeWidth={2}
+                      />
+                    </>
+                  ) : null}
+                  {/* Wrist base anchor */}
+                  {spec.wristRect ? (
+                    <Rect
+                      x={spec.wristRect.x}
+                      y={spec.wristRect.y}
+                      width={spec.wristRect.w}
+                      height={spec.wristRect.h}
+                      rx={2}
+                      fill={outlineColor}
+                      opacity={0.6}
+                    />
+                  ) : null}
+                </G>
+              </Svg>
+            </View>
+          </View>
+        </ScrollView>
       </View>
 
       {/* One-tap S / M / L / XL quick anchors (Weber's Law: fast coarse jump, then fine slider) */}

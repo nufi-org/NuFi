@@ -416,9 +416,10 @@ export const computeHandSilhouetteMetrics = (
 };
 
 /**
- * Computes generous visual pixel dimensions for hand, palm, fist, and thumb shapes.
- * Anchors Medium (1.0×) around ~68–72% of the usable stage instead of dividing
- * by maxScale (which previously shrank 1.0× to a tiny silhouette on phones).
+ * Computes generous, life-sized visual pixel dimensions for hand, palm, fist,
+ * and thumb silhouettes. Uses physical-like baseline proportions (scaled gently
+ * with calibrated cardScale) instead of squeezing down to narrow phone widths,
+ * while the surrounding stage box expands automatically to avoid clipping.
  */
 export const computeVisualSilhouetteBox = (input: {
   viewBoxW: number;
@@ -426,23 +427,34 @@ export const computeVisualSilhouetteBox = (input: {
   scale: number;
   stageWidthPx: number;
   stageHeightPx: number;
+  shapeKind?: ResizableHandShapeKind;
+  cardScale?: number;
   topInsetPx?: number;
 }): {
   renderW: number;
   renderH: number;
 } => {
   const safeScale = clampHandSilhouetteScale(input.scale);
-  const topReserve = input.topInsetPx ?? 34;
-  const availW = Math.max(200, input.stageWidthPx - 12);
-  const availH = Math.max(240, input.stageHeightPx - topReserve);
+  const safeCardScale = clamp(
+    Number.isFinite(input.cardScale) ? (input.cardScale as number) : 1,
+    0.75,
+    1.55,
+  );
+  const topReserve = input.topInsetPx ?? 36;
+  const availH = Math.max(280, input.stageHeightPx - topReserve);
 
   const aspect = input.viewBoxW / Math.max(1, input.viewBoxH);
-  // Fit Medium (1.0×) to fill ~74% of available stage height or ~72% of width
-  const mediumHByHeight = availH * 0.74;
-  const mediumHByWidth = (availW * 0.76) / aspect;
-  const mediumH = Math.max(180, Math.min(mediumHByHeight, mediumHByWidth));
+  // Real-world visual height target (CSS px at 1.0× Medium) per shape kind
+  const kind: ResizableHandShapeKind = input.shapeKind ?? "hand";
+  const baseMediumByKind: Record<ResizableHandShapeKind, number> = {
+    hand: Math.max(460, availH * 0.92),
+    palm: Math.max(380, availH * 0.8),
+    fist: Math.max(350, availH * 0.76),
+    thumb: Math.max(310, availH * 0.68),
+  };
 
-  const renderH = Math.max(130, Math.round(mediumH * safeScale));
+  const mediumH = baseMediumByKind[kind] * safeCardScale;
+  const renderH = Math.max(200, Math.round(mediumH * safeScale));
   const renderW = Math.round(renderH * aspect);
   return { renderW, renderH };
 };
