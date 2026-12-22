@@ -13,6 +13,12 @@ import { computeEnergyExpenditure, DAYS_OF_WEEK } from "./energyExpenditure";
 import { computeMacrosAndFiber } from "./macrosAndFiber";
 import { computeMicronutrients } from "./micronutrientsModel";
 import { computeRecommendedTierSummary } from "./recommendedTier";
+import {
+  DRIS_VERSION,
+  formatLocalIsoDate,
+  NUTRITION_RULES_VERSION,
+  SEMANTIC_PARSER_VERSION,
+} from "./semanticParser";
 import { computeStandardTierSummary } from "./standardTier";
 
 export * from "./bodyComposition";
@@ -29,6 +35,7 @@ export * from "./activeTargets";
 export * from "./supplementUtils";
 export * from "./mealSlots";
 export * from "./drinkFoodFilter";
+export * from "./semanticParser";
 
 export const createDefaultDayScheduleEntry = (
   day: DayOfWeek,
@@ -99,7 +106,7 @@ export const createDefaultWeeklySchedule = (): Record<
 
 export const createDefaultNutritionSystemState = (
   seed: Partial<CorePhysiologyProfile> = {},
-  todayIso = new Date().toISOString().slice(0, 10),
+  todayIso = formatLocalIsoDate(),
   systemTier: NutritionSystemMode = "standard",
 ): NutritionSystemState => ({
   systemTier,
@@ -143,7 +150,11 @@ export const createDefaultNutritionSystemState = (
     mainMealOrder: seed.mainMealOrder,
     takesSupplements: seed.takesSupplements ?? false,
     showWorkoutMeals: seed.showWorkoutMeals ?? false,
-    showDrinkShortcut: true,
+    showDrinkShortcut: seed.showDrinkShortcut ?? true,
+    allergies: seed.allergies ?? [],
+    religiousDietaryRules: seed.religiousDietaryRules ?? [],
+    ingredientBans: seed.ingredientBans ?? [],
+    practicalConstraints: seed.practicalConstraints ?? [],
     highMuscleMassAthlete: seed.highMuscleMassAthlete ?? false,
     standardActivityLevel: seed.standardActivityLevel ?? "moderate",
     healthStatusConfirmed: seed.healthStatusConfirmed ?? false,
@@ -166,6 +177,14 @@ export const createDefaultNutritionSystemState = (
     earlySwitchTier: null,
     dismissedNudges: {},
   },
+  schemaVersion: NUTRITION_RULES_VERSION,
+  parserVersion: SEMANTIC_PARSER_VERSION,
+  rulesVersion: NUTRITION_RULES_VERSION,
+  drisVersion: DRIS_VERSION,
+  semanticParsingEnabled: true,
+  migratedFromLegacy: false,
+  scheduleBaselineMode: "isolated",
+  auditLog: [],
   updatedAt: new Date().toISOString(),
 });
 
@@ -173,11 +192,13 @@ export const computeIntegratedNutritionPlan = (
   state: NutritionSystemState,
   referenceNowIso?: string,
 ): IntegratedNutritionPlan => {
-  const standard = computeStandardTierSummary(state.profile);
+  const manualAdj = state.calibration.manualCalorieAdjustmentKcal ?? 0;
+  const standard = computeStandardTierSummary(state.profile, manualAdj);
   const bodyComposition = computeBodyComposition(state.profile);
   const recommended = computeRecommendedTierSummary(
     state.profile,
     bodyComposition,
+    manualAdj,
   );
   const energy = computeEnergyExpenditure(
     state.profile,
@@ -190,6 +211,7 @@ export const computeIntegratedNutritionPlan = (
     energy,
     state.weeklySchedule,
     state.calibration,
+    { rebalanceWeek: state.scheduleBaselineMode === "rebalanced" },
   );
   const micronutrients = computeMicronutrients(
     state.profile,

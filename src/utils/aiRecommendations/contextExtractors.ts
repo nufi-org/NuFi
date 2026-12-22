@@ -10,6 +10,7 @@ import {
   resolveEffectiveExertionTier,
 } from "@/src/utils/nutritionSystem/energyExpenditure";
 import { formatLocalDateKey } from "@/src/utils/nutritionSystem/activeTargets";
+import { parseNutritionText } from "@/src/utils/nutritionSystem/semanticParser";
 import { TIMING_AND_PACING_THRESHOLDS } from "./contracts";
 import {
   evaluateRelativeDayPosition,
@@ -811,135 +812,133 @@ export const extractClinicalFlags = (
   profile: Pick<
     CorePhysiologyProfile,
     "healthConditions" | "medications" | "labResults" | "physiologicalStatus"
-  >,
+  > & { allergies?: string[]; religiousDietaryRules?: string[] },
+  semanticParsingEnabled = true,
 ): ClinicalConditionFlags => {
-  const combined = [
+  const combinedRaw = [
     profile.healthConditions ?? "",
     profile.medications ?? "",
     profile.labResults ?? "",
   ]
-    .join(" ")
-    .toLowerCase();
+    .filter(Boolean)
+    .join(" . ");
 
-  const diabetesOrInsulinResistance =
-    /(diabet|prediabet|insulin resistance|hba1c|a1c|glucose|metformin|glucophage|insulin|سكري|السكري|مقاومة.?انسولين|مقاومة.?الأنسولين|تراكمي|جلوكوز|ميتفورمين|جلوكوفاج|أنسولين|انسولين)/.test(
-      combined,
-    );
+  const parsed = parseNutritionText(combinedRaw, {
+    field: "healthConditions",
+    enabled: semanticParsingEnabled,
+    activeAllergies: profile.allergies,
+    activeReligiousRules: profile.religiousDietaryRules,
+  });
+  const active = parsed.activeCodes;
 
-  const hypertension =
-    /(hypertens|high blood pressure|blood pressure|\bbp\b|amlodipine|lisinopril|losartan|valsartan|bisoprolol|concor|ضغط|ارتفاع.?الضغط|الضغط.?المرتفع|كونكور)/.test(
-      combined,
-    );
+  // Deterministic raw-keyword fallback ONLY when semantic flag is disabled
+  const combinedLower = combinedRaw.toLowerCase();
+  const fallbackMatch = (re: RegExp): boolean =>
+    !semanticParsingEnabled && re.test(combinedLower);
 
-  const dyslipidemia =
-    /(cholesterol|\bldl\b|triglycerid|hyperlipid|dyslipid|statin|atorvastatin|rosuvastatin|lipitor|crestor|كوليسترول|كولسترول|دهون.?ثلاثية|الدهون.?الثلاثية|ستاتين)/.test(
-      combined,
-    );
+  const hasFlag = (code: string, fallbackRe: RegExp): boolean =>
+    semanticParsingEnabled ? Boolean(active[code]) : fallbackMatch(fallbackRe);
 
-  const anemiaOrLowIron =
-    /(anemia|anaemia|iron defic|low iron|ferritin|hemoglobin|\bhb\b|ferrous|أنيميا|انيميا|فقر.?دم|فقر.?الدم|نقص.?حديد|نقص.?الحديد|فيريتين|هيموجلوبين)/.test(
-      combined,
-    );
-
-  const kidneyCaution =
-    /(kidney disease|renal|\bckd\b|creatinine|egfr|nephro|فشل.?كلوي|مرض.?الكلى|قصور.?كلوي|كلوي|كرياتينين)/.test(
-      combined,
-    ) ||
-    (/(kidney|كلى|الكلى)/.test(combined) &&
-      !/(kidney stone|stones|nephrolith|حصو|حصى)/.test(combined));
-
-  const kidneyStones =
-    /(kidney stone|renal stone|nephrolith|oxalate|حصوة|حصوات|حصى.?الكلى|أوكسالات|اوكسالات)/.test(
-      combined,
-    );
-
-  const gout =
-    /(gout|uric acid|hyperuric|نقرس|النقرس|حمض.?اليوريك|أملاح.?النقرس)/.test(
-      combined,
-    );
-
-  const thyroid =
-    /(thyroid|hypothyroid|hyperthyroid|hashimoto|\btsh\b|levothyroxine|euthyrox|synthroid|غدة.?درقية|الغدة.?الدرقية|خمول.?الغدة|ثايروكسين|يوثيروكس)/.test(
-      combined,
-    );
-
+  const diabetesOrInsulinResistance = hasFlag(
+    "diabetesOrInsulinResistance",
+    /(diabet|prediabet|insulin resistance|hba1c|a1c|glucose|metformin|glucophage|insulin|سكري|مقاومة.?انسولين|تراكمي|جلوكوز)/,
+  );
+  const hypertension = hasFlag(
+    "hypertension",
+    /(hypertens|high blood pressure|blood pressure|\bbp\b|amlodipine|lisinopril|losartan|ضغط)/,
+  );
+  const dyslipidemia = hasFlag(
+    "dyslipidemia",
+    /(cholesterol|\bldl\b|triglycerid|hyperlipid|dyslipid|statin|كوليسترول|دهون.?ثلاثية)/,
+  );
+  const anemiaOrLowIron = hasFlag(
+    "anemiaOrLowIron",
+    /(anemia|anaemia|iron defic|low iron|ferritin|hemoglobin|أنيميا|فقر.?دم|نقص.?حديد)/,
+  );
+  const kidneyCaution = hasFlag(
+    "kidneyCaution",
+    /(kidney disease|renal|\bckd\b|creatinine|egfr|nephro|فشل.?كلوي|مرض.?الكلى|قصور.?كلوي)/,
+  );
+  const kidneyStones = hasFlag(
+    "kidneyStones",
+    /(kidney stone|renal stone|nephrolith|oxalate|حصوة|حصوات|حصى.?الكلى)/,
+  );
+  const gout = hasFlag("gout", /(gout|uric acid|hyperuric|نقرس|حمض.?اليوريك)/);
+  const thyroid = hasFlag(
+    "thyroid",
+    /(thyroid|hypothyroid|hyperthyroid|hashimoto|\btsh\b|levothyroxine|غدة.?درقية|ثايروكسين)/,
+  );
   const celiac =
-    /(celiac|coeliac|gluten intolerance|gluten allergy|gluten-?free|سيلياك|السيلياك|حساسية.?الجلوتين|حساسية.?القمح|جلوتين|خالي.?من.?الجلوتين)/.test(
-      combined,
-    );
-
+    (profile.allergies ?? []).some((a) => /gluten|wheat|celiac/i.test(a)) ||
+    hasFlag(
+      "celiac",
+      /(celiac|coeliac|gluten intolerance|gluten allergy|gluten-?free|سيلياك|جلوتين)/,
+    ) ||
+    (semanticParsingEnabled && Boolean(active.allergy_gluten));
   const lactoseIntolerance =
-    /(lactose|milk intolerance|dairy intolerance|لاكتوز|حساسية.?اللاكتوز|حساسية.?الحليب|عدم.?تحمل.?الحليب)/.test(
-      combined,
-    );
-
-  const giRefluxOrIbs =
-    /(gerd|reflux|acid reflux|gastritis|ulcer|\bibs\b|bloating|constipation|diarrhea|ارتجاع|معدة|حموضة|قولون|انتفاخ|إمساك|امساك|إسهال|اسهال|غثيان)/.test(
-      combined,
-    );
-
-  const fattyLiver =
-    /(fatty liver|nafld|masld|nash|steatosis|elevated alt|elevated ast|دهون.?الكبد|كبد.?دهني|الكبد.?الدهني|تشحم.?الكبد)/.test(
-      combined,
-    );
-
-  const osteoporosis =
-    /(osteoporos|osteopen|low bone density|bone loss|هشاشة.?العظام|هشاشه|نقص.?كثافة.?العظام)/.test(
-      combined,
-    );
-
-  const migraine =
-    /(migraine|chronic headache|cluster headache|شقيقة|الشقيقة|صداع.?نصفي|الصداع.?النصفي)/.test(
-      combined,
-    );
-
-  const heartFailure =
-    /(heart failure|\bchf\b|edema|oedema|fluid retention|water retention|قصور.?القلب|فشل.?القلب|احتباس.?السوائل|تورم|وذمة)/.test(
-      combined,
-    );
-
-  const gallbladderCare =
-    /(gallstone|gallbladder|cholecyst|biliary|مرارة|المرارة|حصوات.?المرارة|استئصال.?المرارة)/.test(
-      combined,
-    );
-
-  const pcos =
-    /(pcos|polycystic|تكيس.?المبايض|تكيسات)/.test(combined);
-
-  const vitaminDLow =
-    /(vitamin d|vit d|25-oh|25 oh|فيتامين.?د)/.test(combined);
-
-  const glp1Medication =
-    /(ozempic|wegovy|mounjaro|zepbound|saxenda|rybelsus|semaglutide|tirzepatide|liraglutide|glp-?1|أوزمبيك|اوزمبيك|ويغوفي|مونجارو|ساكسيندا|سيماجلوتايد|تيرزيباتايد)/.test(
-      combined,
-    );
-
-  const warfarinOrAnticoagulant =
-    /(warfarin|coumadin|marevan|وارفارين|كومادين|ماريفان)/.test(combined);
-
-  const corticosteroids =
-    /(prednisone|prednisolone|cortisone|dexamethasone|hydrocortisone|steroid|كورتيزون|بريدنيزون|بريدنيزولون|ديكساميثازون|ستيرويد)/.test(
-      combined,
-    );
-
-  const ppiOrMetforminB12 =
-    /(omeprazole|pantoprazole|esomeprazole|lansoprazole|nexium|losec|controloc|\bppi\b|metformin|glucophage|أوميبرازول|اوميبرازول|بانتوبرازول|إيزوميبرازول|نكسيوم|كونترولوك|ميتفورمين|جلوكوفاج)/.test(
-      combined,
-    );
-
-  const grapefruitSensitiveMed =
-    /(atorvastatin|simvastatin|lovastatin|lipitor|zocor|nifedipine|felodipine|amlodipine|cyclosporine|tacrolimus|أتورفاستاتين|سيمفاستاتين|ليبيتور|نيفيديبين|أملوديبين|املوديبين)/.test(
-      combined,
-    );
-
-  const antibiotics =
-    /(antibiotic|amoxicillin|azithromycin|ciprofloxacin|levofloxacin|doxycycline|tetracycline|augmentin|clarithromycin|مضاد.?حيوي|مضادات.?حيوية|أوغمنتين|اوغمنتين|أموكسيسيلين|سيبروفلوكساسين|دوكسيسيكلين|أزيثروميسين)/.test(
-      combined,
-    );
+    (profile.allergies ?? []).some((a) => /dairy|milk|lactose/i.test(a)) ||
+    hasFlag(
+      "lactoseIntolerance",
+      /(lactose|milk intolerance|dairy intolerance|لاكتوز|حساسية.?الحليب)/,
+    ) ||
+    (semanticParsingEnabled && Boolean(active.allergy_dairy));
+  const giRefluxOrIbs = hasFlag(
+    "giRefluxOrIbs",
+    /(gerd|reflux|acid reflux|gastritis|ulcer|\bibs\b|bloating|constipation|diarrhea|ارتجاع|حموضة|قولون|انتفاخ)/,
+  );
+  const fattyLiver = hasFlag(
+    "fattyLiver",
+    /(fatty liver|nafld|masld|nash|steatosis|دهون.?الكبد|كبد.?دهني)/,
+  );
+  const osteoporosis = hasFlag(
+    "osteoporosis",
+    /(osteoporos|osteopen|low bone density|هشاشة.?العظام)/,
+  );
+  const migraine = hasFlag(
+    "migraine",
+    /(migraine|chronic headache|شقيقة|صداع.?نصفي)/,
+  );
+  const heartFailure = hasFlag(
+    "heartFailure",
+    /(heart failure|\bchf\b|edema|oedema|fluid retention|قصور.?القلب|احتباس.?السوائل)/,
+  );
+  const gallbladderCare = hasFlag(
+    "gallbladderCare",
+    /(gallstone|gallbladder|cholecyst|مرارة)/,
+  );
+  const pcos = hasFlag("pcos", /(pcos|polycystic|تكيس)/);
+  const vitaminDLow = hasFlag(
+    "vitaminDLow",
+    /(vitamin d|vit d|25-oh|فيتامين.?د)/,
+  );
+  const glp1Medication = hasFlag(
+    "glp1Medication",
+    /(ozempic|wegovy|mounjaro|zepbound|saxenda|semaglutide|tirzepatide|glp-?1|أوزمبيك|مونجارو)/,
+  );
+  const warfarinOrAnticoagulant = hasFlag(
+    "warfarinOrAnticoagulant",
+    /(warfarin|coumadin|marevan|وارفارين|كومادين)/,
+  );
+  const corticosteroids = hasFlag(
+    "corticosteroids",
+    /(prednisone|prednisolone|cortisone|dexamethasone|steroid|كورتيزون|ستيرويد)/,
+  );
+  const ppiOrMetforminB12 = hasFlag(
+    "ppiOrMetforminB12",
+    /(omeprazole|pantoprazole|esomeprazole|nexium|\bppi\b|metformin|glucophage|أوميبرازول|ميتفورمين)/,
+  );
+  const grapefruitSensitiveMed = hasFlag(
+    "grapefruitSensitiveMed",
+    /(atorvastatin|simvastatin|lipitor|nifedipine|amlodipine|أتورفاستاتين|أملوديبين)/,
+  );
+  const antibiotics = hasFlag(
+    "antibiotics",
+    /(antibiotic|amoxicillin|azithromycin|ciprofloxacin|doxycycline|مضاد.?حيوي)/,
+  );
 
   const hasAnyClinicalNote =
     profile.physiologicalStatus === "medical_condition" ||
-    combined.trim().length > 0;
+    combinedRaw.trim().length > 0;
 
   return {
     diabetesOrInsulinResistance,
@@ -1115,13 +1114,15 @@ export const detectLateCaffeineFromInputs = (
     .trim()
     .toLowerCase();
   if (rawTiming) {
-    if (
-      /(evening|night|late|مساء|ليل|متأخر|متاخر|العشاء)/.test(rawTiming)
-    ) {
+    const parsedCaff = parseNutritionText(rawTiming, {
+      field: "caffeineTiming",
+    });
+    if (parsedCaff.activeCodes.lateCaffeineText) {
       return true;
     }
+    const negatedLate = Boolean(parsedCaff.negatedCodes.lateCaffeineText);
     const hourMatch = rawTiming.match(/\b(\d{1,2})(?::(\d{2}))?\b/);
-    if (hourMatch) {
+    if (hourMatch && !negatedLate) {
       let hr = Number(hourMatch[1]);
       const min = hourMatch[2] ? Number(hourMatch[2]) : 0;
       const isPm = /\bpm\b|م|مساء/i.test(rawTiming);

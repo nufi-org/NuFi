@@ -156,7 +156,16 @@ export const evaluateMedicalRiskContext = (
     medicalConsultationReasons.push("aggressive_cut");
   }
 
+  const isHighRiskPhysiology =
+    safeAge < 18 ||
+    profile.physiologicalStatus === "pregnant" ||
+    profile.physiologicalStatus === "lactating" ||
+    profile.physiologicalStatus === "postpartum" ||
+    bmi < 16 ||
+    bmi >= 35;
+
   const hasRelevantRiskContext =
+    isHighRiskPhysiology ||
     hasSpecialMedicalCondition ||
     isAggressiveCut ||
     hasMedications ||

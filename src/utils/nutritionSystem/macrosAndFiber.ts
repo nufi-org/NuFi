@@ -10,7 +10,11 @@ import type {
   MacrosAndFiberResult,
   MealMacroSlice,
 } from "@/src/types/nutritionSystem";
-import { DAYS_OF_WEEK, resolveEffectiveExertionTier } from "./energyExpenditure";
+import {
+  calculatePlannedDayEnergy,
+  DAYS_OF_WEEK,
+  resolveEffectiveExertionTier,
+} from "./energyExpenditure";
 
 const roundTo = (value: number, decimals = 1): number => {
   const factor = 10 ** decimals;
@@ -173,31 +177,75 @@ export const computeMacrosAndFiber = (
   energy: EnergyExpenditureResult,
   weeklySchedule: Record<DayOfWeek, DayScheduleEntry>,
   calibration: CalibrationSettings,
+  options: { rebalanceWeek?: boolean } = {},
 ): MacrosAndFiberResult => {
-  const minSafeCalories = profile.sex === "female" ? 1200 : 1500;
+  const safeAge =
+    Number.isFinite(profile.age) && profile.age > 0 ? profile.age : 28;
+  const safeWeightKg =
+    Number.isFinite(profile.weightKg) && profile.weightKg > 0
+      ? profile.weightKg
+      : 70;
+  const rebalanceWeek = options.rebalanceWeek === true;
+  const rebalanceMode: "isolated" | "rebalanced" = rebalanceWeek
+    ? "rebalanced"
+    : "isolated";
+
+  const plannedDayBreakdowns = DAYS_OF_WEEK.map((day) =>
+    calculatePlannedDayEnergy(
+      weeklySchedule[day],
+      energy.combinedBmrKcal,
+      safeWeightKg,
+    ),
+  );
+  const plannedWeeklyAvgTdee = Math.max(
+    1,
+    Math.round(
+      plannedDayBreakdowns.reduce((sum, d) => sum + d.totalDayTdeeKcal, 0) / 7,
+    ),
+  );
+  const effectiveBaseTdee = rebalanceWeek
+    ? energy.weeklyAverageTdeeKcal
+    : plannedWeeklyAvgTdee;
+
+  const minSafeCalories =
+    profile.physiologicalStatus === "pregnant"
+      ? 1600
+      : safeAge < 18
+        ? Math.max(1500, effectiveBaseTdee)
+        : profile.sex === "female"
+          ? 1200
+          : 1500;
   const rawGoalDelta = getGoalCalorieDelta(
     profile.goal,
     profile.goalPace,
-    energy.weeklyAverageTdeeKcal,
+    effectiveBaseTdee,
   );
-  const manualAdj = Math.max(
-    -300,
-    Math.min(300, calibration.manualCalorieAdjustmentKcal || 0),
-  );
+  const clampedManualAdj = Number.isFinite(calibration.manualCalorieAdjustmentKcal)
+    ? Math.max(-300, Math.min(300, Math.round(calibration.manualCalorieAdjustmentKcal)))
+    : 0;
 
-  const protectedDelta =
+  const isNoDeficitStatus =
     profile.physiologicalStatus === "pregnant" ||
-    profile.physiologicalStatus === "lactating"
-      ? Math.max(0, rawGoalDelta)
-      : rawGoalDelta;
+    profile.physiologicalStatus === "lactating" ||
+    safeAge < 18;
+  const protectedDelta = isNoDeficitStatus
+    ? Math.max(0, rawGoalDelta)
+    : rawGoalDelta;
+  const effectiveManualAdj = isNoDeficitStatus
+    ? Math.max(0, clampedManualAdj)
+    : clampedManualAdj;
+  const safetyGuardOverrodeManualAdjustment =
+    isNoDeficitStatus && clampedManualAdj < 0;
 
-  const rawTarget = energy.weeklyAverageTdeeKcal + protectedDelta + manualAdj;
-  const maxSafeCalories = energy.weeklyAverageTdeeKcal + 700;
+  const rawTarget = effectiveBaseTdee + protectedDelta + effectiveManualAdj;
+  const maxSafeCalories = effectiveBaseTdee + 700;
   const weeklyAverageTargetKcal = Math.round(
     Math.min(maxSafeCalories, Math.max(minSafeCalories, rawTarget)),
   );
   const safetyBoundsApplied =
-    rawTarget < minSafeCalories || rawTarget > maxSafeCalories;
+    rawTarget < minSafeCalories ||
+    rawTarget > maxSafeCalories ||
+    safetyGuardOverrodeManualAdjustment;
 
   const { massKg: proteinReferenceMassKg, basis: proteinBasis } =
     computeProteinReferenceMass(profile, bodyComp);
@@ -244,11 +292,11 @@ export const computeMacrosAndFiber = (
   const { targetGrams: fiberTargetGrams, range: fiberRange } =
     computeFiberTarget(profile.sex, weeklyAverageTargetKcal);
 
-  const rawCarbWeights = DAYS_OF_WEEK.map((day) => {
-    const dayEnergy = energy.days[day];
-    const entry = weeklySchedule[day];
-    const effectiveTier = dayEnergy.demandTier ?? resolveEffectiveExertionTier(entry);
-    let demand = dayEnergy.relativeWeight;
+  const computeDemandWeight = (
+    relWeight: number,
+    effectiveTier: DayScheduleEntry["exertionTier"],
+  ): number => {
+    let demand = relWeight;
     if (effectiveTier === "high") {
       demand += 0.2;
     } else if (effectiveTier === "moderate") {
@@ -259,29 +307,116 @@ export const computeMacrosAndFiber = (
       demand -= 0.1;
     }
     return Math.max(0.65, demand);
+  };
+
+  // Planned baseline carb weights (stable regardless of single-day execution overrides)
+  const plannedWeights = DAYS_OF_WEEK.map((day, idx) => {
+    const planned = plannedDayBreakdowns[idx];
+    const relWeight = planned.totalDayTdeeKcal / plannedWeeklyAvgTdee;
+    return computeDemandWeight(relWeight, planned.demandTier);
   });
-
-  const weightSum = rawCarbWeights.reduce((acc, val) => acc + val, 0);
-  const normalizedMultipliers = rawCarbWeights.map(
-    (w) => (w / weightSum) * 7,
+  const plannedWeightSum = plannedWeights.reduce((acc, w) => acc + w, 0);
+  const plannedMultipliers = plannedWeights.map(
+    (w) => (w / plannedWeightSum) * 7,
   );
-
-  const totalWeeklyCarbs = weeklyAverageCarbsGrams * 7;
-  const rawDayCarbs = normalizedMultipliers.map((mult) =>
+  const plannedDayCarbs = plannedMultipliers.map((mult) =>
     Math.max(40, Math.round(weeklyAverageCarbsGrams * mult)),
   );
-  const carbDiff =
-    totalWeeklyCarbs - rawDayCarbs.reduce((acc, val) => acc + val, 0);
-  const maxCarbIdx = rawDayCarbs.indexOf(Math.max(...rawDayCarbs));
-  rawDayCarbs[maxCarbIdx] = Math.max(40, rawDayCarbs[maxCarbIdx] + carbDiff);
+
+  // Rebalanced weights (only used when user explicitly enables rebalanceWeek)
+  const actualWeights = DAYS_OF_WEEK.map((day) => {
+    const dayEnergy = energy.days[day];
+    const entry = weeklySchedule[day];
+    const effectiveTier =
+      dayEnergy.demandTier ?? resolveEffectiveExertionTier(entry);
+    return computeDemandWeight(dayEnergy.relativeWeight, effectiveTier);
+  });
+  const actualWeightSum = actualWeights.reduce((acc, w) => acc + w, 0);
+  const actualMultipliers = actualWeights.map((w) => (w / actualWeightSum) * 7);
+
+  const rebalancedDayCarbs = actualMultipliers.map((mult) =>
+    Math.max(40, Math.round(weeklyAverageCarbsGrams * mult)),
+  );
+  if (rebalanceWeek) {
+    // Distribute small rounding remainder evenly across training days (no single-day maxCarbIdx dump)
+    const totalWeeklyCarbs = weeklyAverageCarbsGrams * 7;
+    let remainder =
+      totalWeeklyCarbs - rebalancedDayCarbs.reduce((acc, v) => acc + v, 0);
+    let cursor = 0;
+    while (remainder !== 0 && cursor < 28) {
+      const idx = cursor % 7;
+      if (remainder > 0) {
+        rebalancedDayCarbs[idx] += 1;
+        remainder -= 1;
+      } else if (rebalancedDayCarbs[idx] > 40) {
+        rebalancedDayCarbs[idx] -= 1;
+        remainder += 1;
+      }
+      cursor += 1;
+    }
+  }
 
   const days = {} as Record<DayOfWeek, DayMacroAllocation>;
   DAYS_OF_WEEK.forEach((day, idx) => {
     const entry = weeklySchedule[day];
     const dayEnergy = energy.days[day];
+    const plannedEnergy = plannedDayBreakdowns[idx];
+    const adherenceStatus = entry.executionLog?.adherenceStatus ?? "as_planned";
+    const contextFlags = entry.dayContextFlags ?? [];
+    const hasOverride =
+      adherenceStatus !== "as_planned" || contextFlags.length > 0;
+
+    let dayCarbs = rebalanceWeek
+      ? rebalancedDayCarbs[idx]
+      : plannedDayCarbs[idx];
+    let carbBiasMultiplier = rebalanceWeek
+      ? actualMultipliers[idx]
+      : plannedMultipliers[idx];
+    let isIsolatedOverride = false;
+    let overrideDeltaKcal = 0;
+    let overrideReason: string | null = null;
+
+    if (!rebalanceWeek && hasOverride) {
+      // Isolate this single day's adjustment locally without touching the other 6 days
+      const plannedBaseKcal =
+        proteinGramsPerDay * 4 +
+        fatBreakdown.totalGrams * 9 +
+        plannedDayCarbs[idx] * 4;
+      const energyDelta =
+        dayEnergy.totalDayTdeeKcal - plannedEnergy.totalDayTdeeKcal;
+      const carbDelta = Math.round(energyDelta / 4);
+      const nextCarbs = Math.max(40, plannedDayCarbs[idx] + carbDelta);
+      const candidateKcal =
+        proteinGramsPerDay * 4 + fatBreakdown.totalGrams * 9 + nextCarbs * 4;
+      const flooredKcal = Math.max(minSafeCalories, candidateKcal);
+      dayCarbs =
+        flooredKcal > candidateKcal
+          ? Math.max(
+              nextCarbs,
+              Math.ceil(
+                (minSafeCalories -
+                  proteinGramsPerDay * 4 -
+                  fatBreakdown.totalGrams * 9) /
+                  4,
+              ),
+            )
+          : nextCarbs;
+      carbBiasMultiplier =
+        dayCarbs / Math.max(1, weeklyAverageCarbsGrams);
+      isIsolatedOverride = true;
+      overrideDeltaKcal =
+        proteinGramsPerDay * 4 +
+        fatBreakdown.totalGrams * 9 +
+        dayCarbs * 4 -
+        plannedBaseKcal;
+      overrideReason =
+        adherenceStatus !== "as_planned"
+          ? `adherence:${adherenceStatus}`
+          : `context:${contextFlags.join(",")}`;
+    }
+
     const dayHasTraining =
       dayEnergy.demandTier === "moderate" || dayEnergy.demandTier === "high";
-    const dayCarbs = rawDayCarbs[idx];
     const dayKcal =
       proteinGramsPerDay * 4 + fatBreakdown.totalGrams * 9 + dayCarbs * 4;
     const workoutCarbFocusGrams = dayHasTraining
@@ -295,8 +430,11 @@ export const computeMacrosAndFiber = (
       fatGrams: fatBreakdown.totalGrams,
       carbsGrams: dayCarbs,
       fiberGrams: fiberTargetGrams,
-      carbBiasMultiplier: roundTo(normalizedMultipliers[idx], 2),
+      carbBiasMultiplier: roundTo(carbBiasMultiplier, 2),
       workoutCarbFocusGrams,
+      isIsolatedOverride,
+      overrideDeltaKcal,
+      overrideReason,
       meals: distributeAcrossMeals(
         profile.mealsPerDay,
         proteinGramsPerDay,
@@ -325,8 +463,13 @@ export const computeMacrosAndFiber = (
 
   return {
     weeklyAverageTargetKcal,
-    goalDeltaKcal: protectedDelta + manualAdj,
+    goalDeltaKcal: protectedDelta + effectiveManualAdj,
     safetyBoundsApplied,
+    safetyGuardOverrodeManualAdjustment,
+    rebalanceMode,
+    weeklyPlannedBaselineKcal: Math.round(
+      plannedWeeklyAvgTdee + protectedDelta + effectiveManualAdj,
+    ),
     minSafeCalories,
     proteinGramsPerDay,
     proteinReferenceMassKg,

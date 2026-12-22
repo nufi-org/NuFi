@@ -16,7 +16,16 @@ const MS_PER_DAY = 1000 * 60 * 60 * 24;
 const KCAL_PER_KG_TISSUE = 7700;
 
 const parseIsoDayMs = (isoDate: string): number => {
-  const parsed = Date.parse(isoDate.slice(0, 10));
+  const clean = typeof isoDate === "string" ? isoDate.slice(0, 10) : "";
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean);
+  if (match) {
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const localMs = new Date(year, month - 1, day).getTime();
+    if (Number.isFinite(localMs)) return localMs;
+  }
+  const parsed = Date.parse(clean);
   return Number.isFinite(parsed) ? parsed : Date.now();
 };
 

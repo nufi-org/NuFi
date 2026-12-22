@@ -14,6 +14,7 @@ import type {
   DayScheduleEntry,
   IntegratedNutritionPlan,
   NutritionGoal,
+  NutritionAuditReason,
   NutritionSystemMode,
   NutritionSystemState,
 } from "@/src/types/nutritionSystem";
@@ -35,6 +36,7 @@ import {
   DAYS_OF_WEEK,
   deriveProfileActivityFromSchedule,
   deriveTier2FromStandardActivity,
+  DRIS_VERSION,
   evaluateNutritionCapabilities,
   filterChangedCalibrationPatch,
   filterChangedExecutionLogPatch,
@@ -42,7 +44,29 @@ import {
   filterChangedSchedulePatch,
   formatLocalDateKey,
   normalizePhysiologicalStatusForSex,
+  NUTRITION_RULES_VERSION,
+  parseNutritionText,
+  SEMANTIC_PARSER_VERSION,
 } from "@/src/utils/nutritionSystem";
+
+const MAX_AUDIT_LOG_ENTRIES = 30;
+
+const appendAuditEntries = (
+  existing: NutritionAuditReason[] | undefined,
+  incoming: NutritionAuditReason[],
+): NutritionAuditReason[] => {
+  if (incoming.length === 0) return existing ?? [];
+  const merged = [...(existing ?? [])];
+  const seen = new Set(merged.map((e) => `${e.code}::${e.rawText ?? ""}`));
+  for (const item of incoming) {
+    const key = `${item.code}::${item.rawText ?? ""}`;
+    if (!seen.has(key)) {
+      merged.push(item);
+      seen.add(key);
+    }
+  }
+  return merged.slice(-MAX_AUDIT_LOG_ENTRIES);
+};
 import {
   isPureMicronutrientSupplement,
   isSupplementFoodEntry,
@@ -623,7 +647,26 @@ const loadInitialState = (): NutritionSystemState => {
         : undefined,
       takesSupplements: Boolean(parsed.profile.takesSupplements),
       showWorkoutMeals: Boolean(parsed.profile.showWorkoutMeals),
-      showDrinkShortcut: true,
+      showDrinkShortcut:
+        typeof parsed.profile.showDrinkShortcut === "boolean"
+          ? parsed.profile.showDrinkShortcut
+          : fallback.profile.showDrinkShortcut,
+      allergies: Array.isArray(parsed.profile.allergies)
+        ? parsed.profile.allergies.filter((v): v is string => typeof v === "string")
+        : [],
+      religiousDietaryRules: Array.isArray(parsed.profile.religiousDietaryRules)
+        ? parsed.profile.religiousDietaryRules.filter(
+            (v): v is string => typeof v === "string",
+          )
+        : [],
+      ingredientBans: Array.isArray(parsed.profile.ingredientBans)
+        ? parsed.profile.ingredientBans.filter((v): v is string => typeof v === "string")
+        : [],
+      practicalConstraints: Array.isArray(parsed.profile.practicalConstraints)
+        ? parsed.profile.practicalConstraints.filter(
+            (v): v is string => typeof v === "string",
+          )
+        : [],
       healthStatusConfirmed: Boolean(parsed.profile.healthStatusConfirmed),
       doesExercise:
         typeof parsed.profile.doesExercise === "boolean"
@@ -709,6 +752,8 @@ const loadInitialState = (): NutritionSystemState => {
         ? parsed.progressionMeta.earlySwitchTier
         : null;
 
+    const isLegacySnapshot = !parsed.schemaVersion || !parsed.parserVersion;
+
     return {
       systemTier: resolvedTier,
       profile: mergedProfile,
@@ -728,6 +773,20 @@ const loadInitialState = (): NutritionSystemState => {
           advanced: Boolean(parsed.progressionMeta?.dismissedNudges?.advanced),
         },
       },
+      schemaVersion: NUTRITION_RULES_VERSION,
+      parserVersion: SEMANTIC_PARSER_VERSION,
+      rulesVersion: NUTRITION_RULES_VERSION,
+      drisVersion: DRIS_VERSION,
+      semanticParsingEnabled:
+        typeof parsed.semanticParsingEnabled === "boolean"
+          ? parsed.semanticParsingEnabled
+          : true,
+      migratedFromLegacy: Boolean(parsed.migratedFromLegacy || isLegacySnapshot),
+      scheduleBaselineMode:
+        parsed.scheduleBaselineMode === "rebalanced" ? "rebalanced" : "isolated",
+      auditLog: Array.isArray(parsed.auditLog)
+        ? parsed.auditLog.slice(-MAX_AUDIT_LOG_ENTRIES)
+        : [],
       updatedAt: parsed.updatedAt ?? fallback.updatedAt,
     };
   } catch {
@@ -990,6 +1049,9 @@ interface NutritionSystemStore {
   ) => void;
   toggleDayStateTag: (day: DayOfWeek, tag: DailyStateTag) => void;
   copyDaySchedule: (sourceDay: DayOfWeek, targetDays: DayOfWeek[]) => void;
+  rebalanceWeekSchedule: () => void;
+  setScheduleBaselineMode: (mode: "isolated" | "rebalanced") => void;
+  setSemanticParsingEnabled: (enabled: boolean) => void;
   addCheckIn: (entry: Omit<CalibrationCheckIn, "id">) => void;
   removeCheckIn: (id: string) => void;
   updateCalibration: (patch: Partial<CalibrationSettings>) => void;
@@ -1136,6 +1198,52 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
         updatedAt: new Date().toISOString(),
       };
 
+      const nextAuditConflicts: NutritionAuditReason[] = [];
+      if (
+        changedPatch.foodSources !== undefined ||
+        changedPatch.healthConditions !== undefined ||
+        changedPatch.medications !== undefined ||
+        changedPatch.labResults !== undefined
+      ) {
+        const semanticEnabled = nextState.semanticParsingEnabled !== false;
+        const guardCtx = {
+          enabled: semanticEnabled,
+          activeAllergies: nextState.profile.allergies,
+          activeReligiousRules: nextState.profile.religiousDietaryRules,
+          dietaryPattern: nextState.profile.foodSources.dietaryPattern,
+        };
+        if (changedPatch.foodSources?.notes) {
+          const parsedNotes = parseNutritionText(changedPatch.foodSources.notes, {
+            ...guardCtx,
+            field: "foodSourcesNotes",
+          });
+          nextAuditConflicts.push(...parsedNotes.conflicts);
+        }
+        if (changedPatch.healthConditions) {
+          const parsedCond = parseNutritionText(changedPatch.healthConditions, {
+            ...guardCtx,
+            field: "healthConditions",
+          });
+          nextAuditConflicts.push(...parsedCond.conflicts);
+        }
+      }
+      const nextStateWithAudit: NutritionSystemState =
+        nextAuditConflicts.length > 0
+          ? {
+              ...nextState,
+              auditLog: appendAuditEntries(
+                nextState.auditLog,
+                nextAuditConflicts,
+              ),
+            }
+          : nextState;
+
+      const manualAdj =
+        nextStateWithAudit.calibration.manualCalorieAdjustmentKcal ?? 0;
+      const macroOpts = {
+        rebalanceWeek: nextStateWithAudit.scheduleBaselineMode === "rebalanced",
+      };
+
       let nextPlan: IntegratedNutritionPlan;
       if (
         profileIsPureMetadataPatch(changedPatch) &&
@@ -1144,13 +1252,19 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
       ) {
         nextPlan = prevPlan;
       } else if (profileIsBodyCompOnlyPatch(changedPatch)) {
-        const bodyComposition = computeBodyComposition(nextState.profile);
+        const bodyComposition = computeBodyComposition(
+          nextStateWithAudit.profile,
+        );
         nextPlan = {
           ...prevPlan,
-          standard: computeStandardTierSummary(nextState.profile),
+          standard: computeStandardTierSummary(
+            nextStateWithAudit.profile,
+            manualAdj,
+          ),
           recommended: computeRecommendedTierSummary(
-            nextState.profile,
+            nextStateWithAudit.profile,
             bodyComposition,
+            manualAdj,
           ),
           bodyComposition,
         };
@@ -1159,45 +1273,51 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
         !syncResult.tier1OrTier2OrScheduleActivityChanged
       ) {
         const micronutrients = computeMicronutrients(
-          nextState.profile,
-          nextState.weeklySchedule,
+          nextStateWithAudit.profile,
+          nextStateWithAudit.weeklySchedule,
         );
         nextPlan = {
           ...prevPlan,
           recommended: computeRecommendedTierSummary(
-            nextState.profile,
+            nextStateWithAudit.profile,
             prevPlan.bodyComposition,
+            manualAdj,
           ),
           micronutrients,
         };
       } else if (profileIsActivitySyncOnlyPatch(changedPatch)) {
-        const standard = computeStandardTierSummary(nextState.profile);
+        const standard = computeStandardTierSummary(
+          nextStateWithAudit.profile,
+          manualAdj,
+        );
         const recommended = computeRecommendedTierSummary(
-          nextState.profile,
+          nextStateWithAudit.profile,
           prevPlan.bodyComposition,
+          manualAdj,
         );
         const energy = computeEnergyExpenditure(
-          nextState.profile,
+          nextStateWithAudit.profile,
           prevPlan.bodyComposition,
-          nextState.weeklySchedule,
+          nextStateWithAudit.weeklySchedule,
         );
         const macros = computeMacrosAndFiber(
-          nextState.profile,
+          nextStateWithAudit.profile,
           prevPlan.bodyComposition,
           energy,
-          nextState.weeklySchedule,
-          nextState.calibration,
+          nextStateWithAudit.weeklySchedule,
+          nextStateWithAudit.calibration,
+          macroOpts,
         );
         const micronutrients = computeMicronutrients(
-          nextState.profile,
-          nextState.weeklySchedule,
+          nextStateWithAudit.profile,
+          nextStateWithAudit.weeklySchedule,
         );
         const calibration = computeCalibration(
-          nextState.profile,
+          nextStateWithAudit.profile,
           energy,
           macros,
-          nextState.checkIns,
-          nextState.calibration,
+          nextStateWithAudit.checkIns,
+          nextStateWithAudit.calibration,
         );
         nextPlan = {
           standard,
@@ -1209,11 +1329,11 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
           calibration,
         };
       } else {
-        nextPlan = computeIntegratedNutritionPlan(nextState);
+        nextPlan = computeIntegratedNutritionPlan(nextStateWithAudit);
       }
 
-      schedulePersistAndSync(nextState, nextPlan);
-      set({ state: nextState, plan: nextPlan });
+      schedulePersistAndSync(nextStateWithAudit, nextPlan);
+      set({ state: nextStateWithAudit, plan: nextPlan });
     },
 
     updateDaySchedule: (day, patch) => {
@@ -1290,6 +1410,7 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
           energy,
           nextState.weeklySchedule,
           nextState.calibration,
+          { rebalanceWeek: nextState.scheduleBaselineMode === "rebalanced" },
         );
         const micronutrients = computeMicronutrients(
           nextState.profile,
@@ -1327,6 +1448,47 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
       );
       if (!changedLog) return;
 
+      const semanticEnabled = current.semanticParsingEnabled !== false;
+      const incomingConflicts: NutritionAuditReason[] = [];
+      const guardCtx = {
+        enabled: semanticEnabled,
+        activeAllergies: current.profile.allergies,
+        activeReligiousRules: current.profile.religiousDietaryRules,
+        dietaryPattern: current.profile.foodSources.dietaryPattern,
+      };
+      if (changedLog.adjustmentNotes) {
+        incomingConflicts.push(
+          ...parseNutritionText(changedLog.adjustmentNotes, {
+            ...guardCtx,
+            field: "adjustmentNotes",
+          }).conflicts,
+        );
+      }
+      if (changedLog.mealTimingNotes) {
+        incomingConflicts.push(
+          ...parseNutritionText(changedLog.mealTimingNotes, {
+            ...guardCtx,
+            field: "mealTimingNotes",
+          }).conflicts,
+        );
+      }
+      if (changedLog.headachesOrSymptoms) {
+        incomingConflicts.push(
+          ...parseNutritionText(changedLog.headachesOrSymptoms, {
+            ...guardCtx,
+            field: "headachesOrSymptoms",
+          }).conflicts,
+        );
+      }
+      if (changedLog.caffeineTiming) {
+        incomingConflicts.push(
+          ...parseNutritionText(changedLog.caffeineTiming, {
+            ...guardCtx,
+            field: "caffeineTiming",
+          }).conflicts,
+        );
+      }
+
       const nextState: NutritionSystemState = {
         ...current,
         weeklySchedule: {
@@ -1339,11 +1501,21 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
             },
           },
         },
+        auditLog:
+          incomingConflicts.length > 0
+            ? appendAuditEntries(current.auditLog, incomingConflicts)
+            : current.auditLog,
         updatedAt: new Date().toISOString(),
       };
 
       let nextPlan = prevPlan;
-      if (changedLog.adherenceStatus !== undefined) {
+      const affectsAdherence = changedLog.adherenceStatus !== undefined;
+      const affectsMicrosOnly =
+        !affectsAdherence &&
+        (changedLog.menstrualCyclePhase !== undefined ||
+          changedLog.stateTags !== undefined);
+
+      if (affectsAdherence) {
         const energy = computeEnergyExpenditure(
           nextState.profile,
           prevPlan.bodyComposition,
@@ -1355,6 +1527,7 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
           energy,
           nextState.weeklySchedule,
           nextState.calibration,
+          { rebalanceWeek: nextState.scheduleBaselineMode === "rebalanced" },
         );
         const micronutrients = computeMicronutrients(
           nextState.profile,
@@ -1375,6 +1548,15 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
           macros,
           micronutrients,
           calibration,
+        };
+      } else if (affectsMicrosOnly) {
+        const micronutrients = computeMicronutrients(
+          nextState.profile,
+          nextState.weeklySchedule,
+        );
+        nextPlan = {
+          ...prevPlan,
+          micronutrients,
         };
       }
 
@@ -1406,8 +1588,19 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
         updatedAt: new Date().toISOString(),
       };
 
-      schedulePersistAndSync(nextState, prevPlan);
-      set({ state: nextState });
+      const nextPlan =
+        tag === "menstrual_shift"
+          ? {
+              ...prevPlan,
+              micronutrients: computeMicronutrients(
+                nextState.profile,
+                nextState.weeklySchedule,
+              ),
+            }
+          : prevPlan;
+
+      schedulePersistAndSync(nextState, nextPlan);
+      set({ state: nextState, plan: nextPlan });
     },
 
     copyDaySchedule: (sourceDay, targetDays) => {
@@ -1470,6 +1663,7 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
         energy,
         nextState.weeklySchedule,
         nextState.calibration,
+        { rebalanceWeek: nextState.scheduleBaselineMode === "rebalanced" },
       );
       const micronutrients = computeMicronutrients(
         nextState.profile,
@@ -1591,6 +1785,7 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
             prevPlan.energy,
             nextState.weeklySchedule,
             nextState.calibration,
+            { rebalanceWeek: nextState.scheduleBaselineMode === "rebalanced" },
           )
         : prevPlan.macros;
       const calibration = computeCalibration(
@@ -1640,6 +1835,7 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
         prevPlan.energy,
         nextState.weeklySchedule,
         nextState.calibration,
+        { rebalanceWeek: nextState.scheduleBaselineMode === "rebalanced" },
       );
       const calibration = computeCalibration(
         nextState.profile,
@@ -1682,6 +1878,44 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
         ...prevPlan,
         calibration,
       };
+      schedulePersistAndSync(nextState, nextPlan, true);
+      set({ state: nextState, plan: nextPlan });
+    },
+
+    rebalanceWeekSchedule: () => {
+      const current = get().state;
+      const nextState: NutritionSystemState = {
+        ...current,
+        scheduleBaselineMode: "rebalanced",
+        updatedAt: new Date().toISOString(),
+      };
+      const nextPlan = computeIntegratedNutritionPlan(nextState);
+      schedulePersistAndSync(nextState, nextPlan, true);
+      set({ state: nextState, plan: nextPlan });
+    },
+
+    setScheduleBaselineMode: (mode) => {
+      const current = get().state;
+      if ((current.scheduleBaselineMode ?? "isolated") === mode) return;
+      const nextState: NutritionSystemState = {
+        ...current,
+        scheduleBaselineMode: mode,
+        updatedAt: new Date().toISOString(),
+      };
+      const nextPlan = computeIntegratedNutritionPlan(nextState);
+      schedulePersistAndSync(nextState, nextPlan, true);
+      set({ state: nextState, plan: nextPlan });
+    },
+
+    setSemanticParsingEnabled: (enabled) => {
+      const current = get().state;
+      if ((current.semanticParsingEnabled !== false) === enabled) return;
+      const nextState: NutritionSystemState = {
+        ...current,
+        semanticParsingEnabled: enabled,
+        updatedAt: new Date().toISOString(),
+      };
+      const nextPlan = computeIntegratedNutritionPlan(nextState);
       schedulePersistAndSync(nextState, nextPlan, true);
       set({ state: nextState, plan: nextPlan });
     },

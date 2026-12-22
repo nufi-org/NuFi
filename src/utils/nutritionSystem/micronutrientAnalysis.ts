@@ -32,6 +32,7 @@ import {
   resolveEffectiveExertionTier,
 } from "./energyExpenditure";
 import { computeStandardTierSummary } from "./standardTier";
+import { classifySportTypeSemantic } from "./semanticParser";
 import {
   computeMicronutrientsForLoad,
   MICRONUTRIENT_SCIENTIFIC_SPECS,
@@ -95,6 +96,11 @@ export const classifySportType = (
     normalized === "mobility"
   ) {
     return normalized as SportMicronutrientProfile;
+  }
+
+  const semanticHit = classifySportTypeSemantic(rawSport, true);
+  if (semanticHit) {
+    return semanticHit;
   }
 
   if (

@@ -187,8 +187,19 @@ export const calculateDayEnergy = (
 
     const durationBurn = (baseMet - 1) * weightKg * (durationMin / 60);
     const setsRecoveryBurn = setsCount * setEpocPerSet * (weightKg / 70);
+    const contextFlags = dayEntry.dayContextFlags ?? [];
+    const contextTrainMultiplier = contextFlags.includes("heavy_training")
+      ? 1.15
+      : contextFlags.includes("deload")
+        ? 0.85
+        : 1.0;
     trainingKcal = Math.round(
-      Math.max(0, (durationBurn + setsRecoveryBurn) * adherenceMultiplier),
+      Math.max(
+        0,
+        (durationBurn + setsRecoveryBurn) *
+          adherenceMultiplier *
+          contextTrainMultiplier,
+      ),
     );
   }
 
@@ -209,6 +220,27 @@ export const calculateDayEnergy = (
     adherenceMultiplier,
     demandTier,
   };
+};
+
+/**
+ * Computes the planned baseline energy for a day ignoring single-day execution
+ * overrides (missed/adjusted adherence and temporary dayContextFlags) so single-day
+ * overrides can stay isolated without distorting the other 6 days of the week.
+ */
+export const calculatePlannedDayEnergy = (
+  dayEntry: DayScheduleEntry,
+  combinedBmrKcal: number,
+  weightKg: number,
+): Omit<DayEnergyBreakdown, "relativeWeight"> => {
+  const baselineEntry: DayScheduleEntry = {
+    ...dayEntry,
+    dayContextFlags: [],
+    executionLog: {
+      ...dayEntry.executionLog,
+      adherenceStatus: "as_planned",
+    },
+  };
+  return calculateDayEnergy(baselineEntry, combinedBmrKcal, weightKg);
 };
 
 export const computeEnergyExpenditure = (

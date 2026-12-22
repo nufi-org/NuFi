@@ -23,6 +23,7 @@ const getStandardGoalDelta = (
 
 export const computeStandardTierSummary = (
   profile: CorePhysiologyProfile,
+  manualCalorieAdjustmentKcal = 0,
 ): StandardTierSummary => {
   const safeWeightKg =
     Number.isFinite(profile.weightKg) && profile.weightKg > 0
@@ -51,20 +52,37 @@ export const computeStandardTierSummary = (
     profile.goalPace,
     tdeeKcal,
   );
-  const protectedDelta =
+  const clampedManualAdj = Number.isFinite(manualCalorieAdjustmentKcal)
+    ? Math.max(-300, Math.min(300, Math.round(manualCalorieAdjustmentKcal)))
+    : 0;
+  const isNoDeficitStatus =
     profile.physiologicalStatus === "pregnant" ||
-    profile.physiologicalStatus === "lactating"
-      ? Math.max(0, rawDelta)
-      : rawDelta;
+    profile.physiologicalStatus === "lactating" ||
+    safeAge < 18;
+  const protectedDelta = isNoDeficitStatus ? Math.max(0, rawDelta) : rawDelta;
+  const effectiveManualAdj = isNoDeficitStatus
+    ? Math.max(0, clampedManualAdj)
+    : clampedManualAdj;
+  const safetyGuardOverrodeManualAdjustment =
+    isNoDeficitStatus && clampedManualAdj < 0;
 
-  const minSafeCalories = profile.sex === "female" ? 1200 : 1500;
+  const minSafeCalories =
+    profile.physiologicalStatus === "pregnant"
+      ? 1600
+      : safeAge < 18
+        ? Math.max(1500, tdeeKcal)
+        : profile.sex === "female"
+          ? 1200
+          : 1500;
   const maxSafeCalories = tdeeKcal + 700;
-  const rawTarget = tdeeKcal + protectedDelta;
+  const rawTarget = tdeeKcal + protectedDelta + effectiveManualAdj;
   const targetCalories = Math.round(
     Math.min(maxSafeCalories, Math.max(minSafeCalories, rawTarget)),
   );
   const safetyBoundsApplied =
-    rawTarget < minSafeCalories || rawTarget > maxSafeCalories;
+    rawTarget < minSafeCalories ||
+    rawTarget > maxSafeCalories ||
+    safetyGuardOverrodeManualAdjustment;
 
   const proteinGPerKg =
     profile.goal === "cut" ? 1.8 : profile.goal === "bulk" ? 1.7 : 1.6;
@@ -90,9 +108,11 @@ export const computeStandardTierSummary = (
     activityLevel: activity.key,
     activityFactor: activity.factor,
     tdeeKcal,
-    goalDeltaKcal: protectedDelta,
+    goalDeltaKcal: targetCalories - tdeeKcal,
     targetCalories,
     safetyBoundsApplied,
+    manualCalorieAdjustmentAppliedKcal: effectiveManualAdj,
+    safetyGuardOverrodeManualAdjustment,
     proteinGrams,
     fatGrams,
     carbsGrams,

@@ -255,7 +255,9 @@ const parseScheduleFromText = (
     }
   }
 
-  // Qualitative chronotype hints
+  // Qualitative chronotype hints with negation guard
+  const negatedLateRe =
+    /(?:don'?t|do not|never|not|no|ما|مش|مو|لا)\s+(?:a\s+)?(?:very\s+)?(?:late sleeper|night owl|سهران|أسهر|اسهر|أنام متأخر|انام متاخر|نوم متأخر)/i;
   if (
     /(very early sleeper|very early bird|أنام مبكرا جدا|انام مبكرا جدا|أنام مبكرًا جدًا|نوم مبكر جدا|نوم مبكر جدًا)/.test(
       lower,
@@ -269,12 +271,14 @@ const parseScheduleFromText = (
   ) {
     tierHint = "early";
   } else if (
+    !negatedLateRe.test(lower) &&
     /(very late sleeper|insomni|أنام متأخرا جدا|انام متاخرا جدا|أنام متأخرًا جدًا|نوم متأخر جدا|نوم متأخر جدًا|سهران جدا|أسهر كثيرا)/.test(
       lower,
     )
   ) {
     tierHint = "very_late";
   } else if (
+    !negatedLateRe.test(lower) &&
     /(late sleeper|night owl|أنام متأخرا|انام متاخرا|أنام متأخرًا|نوم متأخر|أسهر|اسهر)/.test(
       lower,
     )

@@ -123,6 +123,14 @@ export interface CorePhysiologyProfile {
   usualWakeTime?: string | null;
   /** Optional HH:MM local bedtime override (e.g. "01:00") for circadian pacing */
   usualBedtime?: string | null;
+  /** Optional structured P1 allergies (e.g. dairy, gluten, peanuts, tree_nuts, shellfish) */
+  allergies?: string[];
+  /** Optional structured P2 religious/ethical dietary rules (e.g. halal, kosher) */
+  religiousDietaryRules?: string[];
+  /** Optional explicit banned ingredients */
+  ingredientBans?: string[];
+  /** Optional practical constraints (budget, prep time, ready meals) */
+  practicalConstraints?: string[];
 }
 
 export type DayOfWeek =
@@ -212,6 +220,15 @@ export interface DayScheduleEntry {
   setsCount?: number | null;
   trainingDurationMinutes?: number | null;
   workoutTiming: WorkoutTiming;
+  /** Optional structured per-day context overrides for isolated day handling */
+  dayContextFlags?: Array<
+    | "fasting"
+    | "heavy_training"
+    | "travel"
+    | "deload"
+    | "sleep_debt"
+    | "high_stress"
+  >;
   executionLog: DailyExecutionStateLog;
 }
 
@@ -244,6 +261,18 @@ export interface TierProgressionMeta {
   };
 }
 
+export interface NutritionAuditReason {
+  id: string;
+  code: string;
+  status: "needs_confirmation" | "applied" | "blocked";
+  precedence: "P1" | "P2" | "P3" | "P4";
+  messageKey: string;
+  detail: string;
+  rawText?: string;
+  parserVersion: string;
+  timestamp: string;
+}
+
 export interface NutritionSystemState {
   systemTier: NutritionSystemMode;
   profile: CorePhysiologyProfile;
@@ -251,6 +280,16 @@ export interface NutritionSystemState {
   checkIns: CalibrationCheckIn[];
   calibration: CalibrationSettings;
   progressionMeta?: TierProgressionMeta;
+  /** Optional versioning & migration metadata (backward compatible) */
+  schemaVersion?: string;
+  parserVersion?: string;
+  rulesVersion?: string;
+  drisVersion?: string;
+  semanticParsingEnabled?: boolean;
+  migratedFromLegacy?: boolean;
+  /** Default is "isolated" so single-day overrides never silently distort the other 6 days */
+  scheduleBaselineMode?: "isolated" | "rebalanced";
+  auditLog?: NutritionAuditReason[];
   updatedAt: string;
 }
 
@@ -321,6 +360,9 @@ export interface DayMacroAllocation {
   fiberGrams: number;
   carbBiasMultiplier: number;
   workoutCarbFocusGrams: number;
+  isIsolatedOverride?: boolean;
+  overrideDeltaKcal?: number;
+  overrideReason?: string | null;
   meals: MealMacroSlice[];
 }
 
@@ -328,6 +370,9 @@ export interface MacrosAndFiberResult {
   weeklyAverageTargetKcal: number;
   goalDeltaKcal: number;
   safetyBoundsApplied: boolean;
+  safetyGuardOverrodeManualAdjustment?: boolean;
+  rebalanceMode?: "isolated" | "rebalanced";
+  weeklyPlannedBaselineKcal?: number;
   minSafeCalories: number;
   proteinGramsPerDay: number;
   proteinReferenceMassKg: number;
@@ -402,6 +447,12 @@ export interface MicronutrientsResult {
   recommendedHydrationMl: number;
   hydrationIncludesSweatBuffer: boolean;
   plantIronBioavailabilityActive: boolean;
+  plantZincBioavailabilityActive?: boolean;
+  plantIronMultiplier?: number;
+  plantZincMultiplier?: number;
+  ironUlCapped?: boolean;
+  zincUlCapped?: boolean;
+  drisVersion?: string;
   sunExposureLowNotice: boolean;
   clinicalLabReferenceNoticeKey: string;
 }
@@ -547,6 +598,8 @@ export interface StandardTierSummary {
   goalDeltaKcal: number;
   targetCalories: number;
   safetyBoundsApplied: boolean;
+  manualCalorieAdjustmentAppliedKcal?: number;
+  safetyGuardOverrodeManualAdjustment?: boolean;
   proteinGrams: number;
   fatGrams: number;
   carbsGrams: number;
@@ -565,6 +618,8 @@ export interface RecommendedTierSummary {
   goalDeltaKcal: number;
   targetCalories: number;
   safetyBoundsApplied: boolean;
+  manualCalorieAdjustmentAppliedKcal?: number;
+  safetyGuardOverrodeManualAdjustment?: boolean;
   proteinGrams: number;
   proteinBasis: "lbm" | "adjusted_target_mass";
   proteinGramsPerKgBasis: number;

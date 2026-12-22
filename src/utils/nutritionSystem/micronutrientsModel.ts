@@ -15,6 +15,7 @@ import {
   EXERTION_TIER_DEFAULTS,
   resolveEffectiveExertionTier,
 } from "./energyExpenditure";
+import { DRIS_VERSION } from "./semanticParser";
 
 const roundTo = (value: number, decimals = 1): number => {
   const factor = 10 ** decimals;
@@ -839,19 +840,21 @@ export const computeMicronutrientsForLoad = (
     enduranceIronFactor = 1.12;
   }
 
-  const plantIronFactor = isPlantFocused ? 1.5 : 1.0;
+  // IOM/NIH ODS guidance: vegetarian/plant-based diets use ~1.8x iron multiplier
+  // (lower non-heme bioavailability), strictly capped at the 45 mg total UL.
+  const plantIronMultiplier = isPlantFocused ? 1.8 : 1.0;
   const menstrualIronBonus =
     options.menstrualPhaseActive && isFemale && !isPregnant && age < 51
       ? 1.05
       : 1.0;
 
-  const ironTarget = Math.min(
-    40,
-    roundTo(
-      ironBase * plantIronFactor * enduranceIronFactor * menstrualIronBonus,
-      1,
-    ),
+  const rawIronTarget = roundTo(
+    ironBase * plantIronMultiplier * enduranceIronFactor * menstrualIronBonus,
+    1,
   );
+  const ironUl = 45;
+  const ironUlCapped = rawIronTarget > ironUl;
+  const ironTarget = Math.min(ironUl, rawIronTarget);
 
   // 5. Zinc (IOM 2001 RDA/EAR; 14-18 F=9, M=11; 19+ F=8, M=11; UL 40 adults / 34 ages 14-18)
   const zincBase = isPregnant
@@ -915,10 +918,15 @@ export const computeMicronutrientsForLoad = (
     }
   }
 
-  const zincTarget = Math.min(
-    zincUl - 5,
-    roundTo(zincBase * (isPlantFocused ? 1.25 : 1.0) * sportZincFactor, 1),
+  // IOM/NIH ODS guidance: high-phytate plant-based diets may need up to 1.5x zinc,
+  // strictly capped at total UL (40 mg adults / 34 mg ages 14-18).
+  const plantZincMultiplier = isPlantFocused ? 1.5 : 1.0;
+  const rawZincTarget = roundTo(
+    zincBase * plantZincMultiplier * sportZincFactor,
+    1,
   );
+  const zincUlCapped = rawZincTarget > zincUl;
+  const zincTarget = Math.min(zincUl, rawZincTarget);
 
   // 6. B-Vitamins (IOM 1998; coenzymes for energy metabolism scale modestly with high energy throughput)
   const b1Base =
@@ -1587,6 +1595,12 @@ export const computeMicronutrientsForLoad = (
     recommendedHydrationMl,
     hydrationIncludesSweatBuffer: sweatWaterBufferMl > 0,
     plantIronBioavailabilityActive: isPlantFocused,
+    plantZincBioavailabilityActive: isPlantFocused,
+    plantIronMultiplier,
+    plantZincMultiplier,
+    ironUlCapped,
+    zincUlCapped,
+    drisVersion: DRIS_VERSION,
     sunExposureLowNotice: profile.sunExposure === "minimal",
     clinicalLabReferenceNoticeKey: "nutritionSystem.micros.clinicalLabNotice",
   };
@@ -1596,28 +1610,40 @@ export const computeMicronutrients = (
   profile: CorePhysiologyProfile,
   weeklySchedule: Record<DayOfWeek, DayScheduleEntry>,
 ): MicronutrientsResult => {
+  let menstrualPhaseActive = false;
   const weeklyActivityMinutes = DAYS_OF_WEEK.reduce((sum, day) => {
     const entry = weeklySchedule[day];
     const tier = resolveEffectiveExertionTier(entry);
     const tierDefaults = EXERTION_TIER_DEFAULTS[tier];
     const adherence = entry.executionLog?.adherenceStatus ?? "as_planned";
 
+    if (
+      entry.executionLog?.menstrualCyclePhase === "menstrual" ||
+      entry.executionLog?.stateTags?.includes("menstrual_shift")
+    ) {
+      menstrualPhaseActive = true;
+    }
+
     const walkMin =
       typeof entry.mandatoryWalkingMinutes === "number" &&
       entry.mandatoryWalkingMinutes >= 0
         ? entry.mandatoryWalkingMinutes
         : tierDefaults.defaultWalkMin;
-    const trainMin =
+    const rawTrainMin =
       adherence === "missed" || (tier !== "moderate" && tier !== "high")
         ? 0
         : typeof entry.trainingDurationMinutes === "number" &&
             entry.trainingDurationMinutes > 0
           ? entry.trainingDurationMinutes
           : tierDefaults.defaultTrainMin;
+    const trainMin =
+      adherence === "adjusted" ? Math.round(rawTrainMin * 0.78) : rawTrainMin;
 
     return sum + walkMin + trainMin;
   }, 0);
   const avgDailyExertionMin = weeklyActivityMinutes / 7;
 
-  return computeMicronutrientsForLoad(profile, avgDailyExertionMin);
+  return computeMicronutrientsForLoad(profile, avgDailyExertionMin, {
+    menstrualPhaseActive,
+  });
 };

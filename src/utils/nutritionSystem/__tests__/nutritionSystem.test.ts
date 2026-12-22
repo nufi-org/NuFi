@@ -180,12 +180,19 @@ describe("Integrated Nutrition System Calculation Engine", () => {
       plan.macros.days.sunday.carbsGrams,
     );
 
+    // Explicit rebalanced mode matches weekly average carbs target exactly
+    const rebalancedPlan = computeIntegratedNutritionPlan({
+      ...state,
+      scheduleBaselineMode: "rebalanced",
+    });
     const avgCarbs =
       DAYS_OF_WEEK.reduce(
-        (sum, day) => sum + plan.macros.days[day].carbsGrams,
+        (sum, day) => sum + rebalancedPlan.macros.days[day].carbsGrams,
         0,
       ) / 7;
-    expect(Math.round(avgCarbs)).toBe(plan.macros.weeklyAverageCarbsGrams);
+    expect(Math.round(avgCarbs)).toBe(
+      rebalancedPlan.macros.weeklyAverageCarbsGrams,
+    );
 
     // Simplified fat breakdown keeps total fat, saturated cap <10% kcal, 0g trans fat
     expect(plan.macros.fatBreakdown.saturatedCapGrams * 9).toBeLessThan(
@@ -328,15 +335,15 @@ describe("Integrated Nutrition System Calculation Engine", () => {
   });
 
   it("gates medical consultation alerts to relevant calorie-deficit or medication/supplement contexts", () => {
-    // Bulk without medications should NOT trigger deficit/supplement medical warning
+    // Under-18 users ALWAYS trigger P1 medical consultation alert regardless of goal
     const bulkUnder18 = createDefaultNutritionSystemState({
       age: 16,
       goal: "bulk",
       medications: "",
     });
     const bulkComp = computeBodyComposition(bulkUnder18.profile);
-    expect(bulkComp.medicalConsultationRequired).toBe(false);
-    expect(bulkComp.medicalConsultationReasons).toEqual([]);
+    expect(bulkComp.medicalConsultationRequired).toBe(true);
+    expect(bulkComp.medicalConsultationReasons).toContain("under_18");
 
     // Bulk WITH medications triggers warning specifically with medications reason
     const bulkWithMeds = createDefaultNutritionSystemState({
