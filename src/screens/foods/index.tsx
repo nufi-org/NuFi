@@ -488,7 +488,9 @@ const FoodsScreen = () => {
             onSelectAllCategories={handleSelectAllCategories}
             onClearAllCategories={handleClearAllCategories}
             disabled={isCustomizeMode}
+            // Keep manual-search fallback on this screen and focus the search input
             showVoiceButton
+            focusSearchOnVoiceManual
           />
         </View>
       );

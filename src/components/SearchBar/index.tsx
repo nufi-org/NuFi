@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { Platform, Pressable, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
 import { useProportionalScale } from "@/src/utils/scaling";
+import type { MealTime } from "@/src/screens/home/types";
 import {
   FoodCategoryFilterOption,
   getStaticFoodCategories,
@@ -24,6 +25,12 @@ type SearchBarProps = {
   onClearAllCategories?: () => void;
   disabled?: boolean;
   showVoiceButton?: boolean;
+  targetMealTime?: MealTime;
+  targetMealLabel?: string;
+  preserveTimestampOnVoiceExit?: boolean;
+  focusSearchOnVoiceManual?: boolean;
+  onVoiceSaved?: () => void;
+  onVoiceManualSearch?: () => void;
 };
 
 const SearchBar = ({
@@ -36,15 +43,50 @@ const SearchBar = ({
   onClearAllCategories,
   disabled = false,
   showVoiceButton = false,
+  targetMealTime,
+  targetMealLabel,
+  preserveTimestampOnVoiceExit = false,
+  focusSearchOnVoiceManual = false,
+  onVoiceSaved,
+  onVoiceManualSearch,
 }: SearchBarProps) => {
   const { t, i18n } = useTranslation();
   const { colorScheme } = useColorScheme();
   const { responsiveSize } = useProportionalScale();
+  const searchInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isFocused, setIsFocused] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [internalText, setInternalText] = useState("");
+
+  useEffect(() => {
+    return () => {
+      if (focusTimerRef.current) {
+        clearTimeout(focusTimerRef.current);
+        focusTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleVoiceManualSearch =
+    onVoiceManualSearch || focusSearchOnVoiceManual
+      ? () => {
+          onVoiceManualSearch?.();
+          if (focusTimerRef.current) {
+            clearTimeout(focusTimerRef.current);
+          }
+          focusTimerRef.current = setTimeout(() => {
+            focusTimerRef.current = null;
+            searchInputRef.current?.focus();
+          }, 50);
+        }
+      : undefined;
   const voice = useVoiceFoodInput({
     enabled: showVoiceButton && !disabled,
+    targetMealTime,
+    preserveTimestampOnExit: preserveTimestampOnVoiceExit,
+    onSaved: onVoiceSaved,
+    onManualSearch: handleVoiceManualSearch,
   });
 
   const isDark = colorScheme === "dark";
@@ -112,6 +154,7 @@ const SearchBar = ({
 
         {/* Search input */}
         <TextInput
+          ref={searchInputRef}
           testID="foods-search-input"
           value={currentText}
           onChangeText={handleTextChange}
@@ -280,6 +323,7 @@ const SearchBar = ({
             errorMessage={voice.errorMessage}
             isSaving={voice.isSaving}
             editingTranscript={voice.editingTranscript}
+            targetMealLabel={targetMealLabel}
             onSetEditingTranscript={voice.setEditingTranscript}
             onStopListening={voice.stopListening}
             onSkipPreview={voice.skipPreview}

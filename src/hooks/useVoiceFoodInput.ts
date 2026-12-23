@@ -22,6 +22,7 @@ import { deleteMealById, insertMeal } from "@/src/utils/services";
 import { _queryClient } from "@/src/query/QueryProvider";
 import { useEntryTimestamp } from "@/src/context/EntryTimestampContext";
 import { MealTime } from "@/src/screens/home/types";
+import { resolveVoiceMealTime } from "@/src/screens/addMeal/selectionUtils";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import {
   localizeFoodDisplayName,
@@ -104,12 +105,21 @@ const getFiniteNumber = (value: unknown): number => {
 
 export interface UseVoiceFoodInputOptions {
   enabled?: boolean;
+  /** Optional explicit meal slot (e.g. lunch, dinner, snack) when used on a meal-specific screen */
+  targetMealTime?: MealTime;
+  /** Keep the screen's active EntryTimestampContext day/time intact after voice cancel/save */
+  preserveTimestampOnExit?: boolean;
+  /** Optional callback fired after a voice meal entry is saved successfully */
+  onSaved?: () => void;
   /** Optional custom handler for "Search / Manual select" fallback */
   onManualSearch?: () => void;
 }
 
 export const useVoiceFoodInput = ({
   enabled = true,
+  targetMealTime,
+  preserveTimestampOnExit = false,
+  onSaved,
   onManualSearch,
 }: UseVoiceFoodInputOptions = {}) => {
   const { t, i18n } = useTranslation();
@@ -371,18 +381,24 @@ export const useVoiceFoodInput = ({
       setFlowState("transcript_preview");
 
       const reqId = ++parseRequestIdRef.current;
-      const parsePromise = runParse(trimmed).then((result) => {
-        if (!isMountedRef.current || parseRequestIdRef.current !== reqId) {
+      const parsePromise = runParse(trimmed)
+        .then((result) => {
+          if (!isMountedRef.current || parseRequestIdRef.current !== reqId) {
+            return result;
+          }
+          pendingParsedRef.current = result;
           return result;
-        }
-        pendingParsedRef.current = result;
-        return result;
-      });
+        })
+        .catch(() => null);
 
       previewTimerRef.current = setTimeout(() => {
         previewTimerRef.current = null;
         void parsePromise.then((result) => {
           if (!isMountedRef.current || parseRequestIdRef.current !== reqId) {
+            return;
+          }
+          if (!result) {
+            enterErrorFallback("recording_error");
             return;
           }
           settleIntoReview(result, false);
@@ -404,12 +420,17 @@ export const useVoiceFoodInput = ({
 
       const currentText = spokenTextRef.current.trim();
       const reqId = ++parseRequestIdRef.current;
-      void runParse(currentText).then((result) => {
-        if (!isMountedRef.current || parseRequestIdRef.current !== reqId) return;
-        settleIntoReview(result, openEditor);
-      });
+      void runParse(currentText)
+        .then((result) => {
+          if (!isMountedRef.current || parseRequestIdRef.current !== reqId) return;
+          settleIntoReview(result, openEditor);
+        })
+        .catch(() => {
+          if (!isMountedRef.current || parseRequestIdRef.current !== reqId) return;
+          enterErrorFallback("recording_error");
+        });
     },
-    [clearPreviewTimer, flowState, runParse, settleIntoReview],
+    [clearPreviewTimer, enterErrorFallback, flowState, runParse, settleIntoReview],
   );
 
   const reparseTranscript = useCallback(
@@ -422,9 +443,14 @@ export const useVoiceFoodInput = ({
         return;
       }
       const reqId = ++parseRequestIdRef.current;
-      const result = await runParse(trimmed);
-      if (!isMountedRef.current || parseRequestIdRef.current !== reqId) return;
-      settleIntoReview(result, false);
+      try {
+        const result = await runParse(trimmed);
+        if (!isMountedRef.current || parseRequestIdRef.current !== reqId) return;
+        settleIntoReview(result, false);
+      } catch {
+        if (!isMountedRef.current || parseRequestIdRef.current !== reqId) return;
+        enterErrorFallback("recording_error");
+      }
     },
     [enterErrorFallback, runParse, settleIntoReview],
   );
@@ -442,6 +468,26 @@ export const useVoiceFoodInput = ({
     if (!enabled || !isListeningRef.current) return;
     isListeningRef.current = false;
     beginTranscriptPreview(spokenTextRef.current);
+  });
+
+  useSpeechRecognitionEvent("error", (event) => {
+    if (!enabled || !isListeningRef.current) return;
+    const code = event?.error;
+    if (code === "aborted") {
+      isListeningRef.current = false;
+      return;
+    }
+    if (code === "not-allowed" || code === "service-not-allowed") {
+      enterErrorFallback("permission_denied");
+    } else if (code === "audio-capture") {
+      enterErrorFallback("no_mic_found");
+    } else if (code === "network") {
+      enterErrorFallback("network");
+    } else if (code === "no-speech") {
+      enterErrorFallback("no_speech");
+    } else {
+      enterErrorFallback("recording_error");
+    }
   });
 
   const getWebAudioStream = async (): Promise<MediaStream> => {
@@ -589,15 +635,24 @@ export const useVoiceFoodInput = ({
         };
 
         recognition.onerror = (event) => {
-          if (event?.error === "not-allowed") {
+          if (!isMountedRef.current || !isListeningRef.current) return;
+          const code = event?.error;
+          if (code === "aborted") {
             cleanupWebCapture();
+            isListeningRef.current = false;
+            return;
+          }
+          cleanupWebCapture();
+          if (code === "not-allowed" || code === "service-not-allowed") {
             enterErrorFallback("permission_denied");
-          } else if (event?.error === "network") {
-            cleanupWebCapture();
+          } else if (code === "audio-capture") {
+            enterErrorFallback("no_mic_found");
+          } else if (code === "network") {
             enterErrorFallback("network");
-          } else if (event?.error === "no-speech") {
-            cleanupWebCapture();
+          } else if (code === "no-speech") {
             enterErrorFallback("no_speech");
+          } else {
+            enterErrorFallback("recording_error");
           }
         };
 
@@ -700,9 +755,8 @@ export const useVoiceFoodInput = ({
     setEditingTranscript(false);
     setErrorKind(null);
     setErrorMessage(null);
-    resetToNow();
     setFlowState("idle");
-  }, [cleanupWebCapture, clearPreviewTimer, clearSilenceTimer, resetToNow]);
+  }, [cleanupWebCapture, clearPreviewTimer, clearSilenceTimer]);
 
   const openManualSearch = useCallback(() => {
     cancelFlow();
@@ -762,13 +816,6 @@ export const useVoiceFoodInput = ({
     setItems((prev) => prev.filter((_, idx) => idx !== index));
   }, []);
 
-  const inferMealTime = (consumedDate: Date) => {
-    const hour = consumedDate.getHours();
-    if (hour < 11) return MealTime.Breakfast;
-    if (hour < 16) return MealTime.Lunch;
-    return MealTime.Dinner;
-  };
-
   const invalidateNutritionQueries = async () => {
     await Promise.all([
       _queryClient.invalidateQueries({ queryKey: ["meals"] }),
@@ -794,6 +841,10 @@ export const useVoiceFoodInput = ({
     setIsSaving(true);
     try {
       const payload = getSubmitPayload();
+      const resolvedMealTime = resolveVoiceMealTime(
+        targetMealTime,
+        payload.date,
+      ) as MealTime;
       const response = await insertMeal({
         foods: matchedItems.map((item) => {
           const food = item.matched_food;
@@ -809,7 +860,7 @@ export const useVoiceFoodInput = ({
             energy: food.calories,
           };
         }),
-        mealTime: inferMealTime(payload.date),
+        mealTime: resolvedMealTime,
         date: payload.date,
         consumedAt: payload.consumedAt,
         timezone: payload.timezone,
@@ -817,7 +868,12 @@ export const useVoiceFoodInput = ({
       });
 
       await invalidateNutritionQueries();
-      resetToNow();
+      if (!preserveTimestampOnExit) {
+        resetToNow();
+      }
+      onSaved?.();
+
+      if (!isMountedRef.current) return;
 
       const insertedId = response?.payload?.id ?? "";
       clearUndoTimer();
@@ -828,7 +884,9 @@ export const useVoiceFoodInput = ({
           status: "saved",
         });
         undoTimerRef.current = setTimeout(() => {
-          setUndoState(null);
+          if (isMountedRef.current) {
+            setUndoState(null);
+          }
         }, UNDO_TOAST_MS);
       }
 
@@ -837,12 +895,15 @@ export const useVoiceFoodInput = ({
       setItems([]);
       setEditingTranscript(false);
     } catch (error) {
+      if (!isMountedRef.current) return;
       enterErrorFallback(
         "save_error",
         error instanceof Error ? error.message : t("voice.saveError"),
       );
     } finally {
-      setIsSaving(false);
+      if (isMountedRef.current) {
+        setIsSaving(false);
+      }
     }
   };
 
@@ -853,16 +914,21 @@ export const useVoiceFoodInput = ({
     try {
       await deleteMealById(targetId);
       await invalidateNutritionQueries();
+      if (!isMountedRef.current) return;
       setUndoState({
         mealId: targetId,
         itemCount: undoState.itemCount,
         status: "undone",
       });
       undoTimerRef.current = setTimeout(() => {
-        setUndoState(null);
+        if (isMountedRef.current) {
+          setUndoState(null);
+        }
       }, 2500);
     } catch {
-      setUndoState(null);
+      if (isMountedRef.current) {
+        setUndoState(null);
+      }
     }
   }, [clearUndoTimer, undoState]);
 

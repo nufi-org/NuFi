@@ -38,6 +38,7 @@ interface VoicePreviewModalProps {
   errorMessage?: string;
   isSaving?: boolean;
   editingTranscript?: boolean;
+  targetMealLabel?: string;
   onSetEditingTranscript?: (editing: boolean) => void;
   onStopListening: () => void;
   onSkipPreview: (openEditor?: boolean) => void;
@@ -67,6 +68,7 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
   errorMessage,
   isSaving = false,
   editingTranscript = false,
+  targetMealLabel,
   onSetEditingTranscript,
   onStopListening,
   onSkipPreview,
@@ -173,6 +175,14 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
               <Text className="text-lg font-bold text-slate-900 dark:text-zinc-100">
                 {t("voice.listening")}
               </Text>
+              {targetMealLabel ? (
+                <Text
+                  testID="voice-listening-target-meal-label"
+                  className="mt-0.5 text-center text-xs font-semibold text-emerald-700 dark:text-emerald-400"
+                >
+                  {t("home.addMeal.ADDING_TO_MEAL", { meal: targetMealLabel })}
+                </Text>
+              ) : null}
               <Text className="mt-1 text-center text-xs text-slate-500 dark:text-zinc-400">
                 {t("voice.listeningHint")}
               </Text>
@@ -218,20 +228,34 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
               onPress={() => onSkipPreview(false)}
               className="py-1"
             >
-              <View className="flex-row items-center justify-between">
-                <View className="flex-row items-center gap-2">
-                  <View className="h-8 w-8 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-950/70">
+              <View className="flex-row items-center justify-between gap-2">
+                <View className="min-w-0 flex-1 flex-row items-center gap-2">
+                  <View className="h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-950/70">
                     <Ionicons
                       name="chatbubble-ellipses-outline"
                       size={18}
                       color={isDark ? "#60a5fa" : "#2563eb"}
                     />
                   </View>
-                  <Text className="text-base font-bold text-slate-900 dark:text-zinc-100">
-                    {t("voice.previewTitle")}
-                  </Text>
+                  <View className="min-w-0 flex-1">
+                    <Text
+                      className="text-base font-bold text-slate-900 dark:text-zinc-100"
+                      style={{ textAlign }}
+                    >
+                      {t("voice.previewTitle")}
+                    </Text>
+                    {targetMealLabel ? (
+                      <Text
+                        testID="voice-preview-target-meal-label"
+                        className="text-xs font-semibold text-emerald-700 dark:text-emerald-400"
+                        style={{ textAlign }}
+                      >
+                        {t("home.addMeal.ADDING_TO_MEAL", { meal: targetMealLabel })}
+                      </Text>
+                    ) : null}
+                  </View>
                 </View>
-                <Text className="text-xs font-medium text-blue-600 dark:text-blue-400">
+                <Text className="shrink-0 text-xs font-medium text-blue-600 dark:text-blue-400">
                   {t("voice.previewDuration", { ms: VOICE_PREVIEW_DURATION_MS })}
                 </Text>
               </View>
@@ -286,9 +310,20 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
           {flowState === "review_cards" ? (
             <View testID="voice-state-review-cards" className="max-h-full">
               <View className="flex-row items-center justify-between pb-2">
-                <Text className="text-lg font-bold text-slate-900 dark:text-zinc-100">
-                  {t("voice.analysisTitle")}
-                </Text>
+                <View className="min-w-0 flex-1 pe-2">
+                  <Text className="text-lg font-bold text-slate-900 dark:text-zinc-100" style={{ textAlign }}>
+                    {t("voice.analysisTitle")}
+                  </Text>
+                  {targetMealLabel ? (
+                    <Text
+                      testID="voice-target-meal-label"
+                      className="mt-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400"
+                      style={{ textAlign }}
+                    >
+                      {t("home.addMeal.ADDING_TO_MEAL", { meal: targetMealLabel })}
+                    </Text>
+                  ) : null}
+                </View>
                 <TouchableOpacity
                   testID="voice-toggle-edit-transcript-btn"
                   onPress={() => onSetEditingTranscript?.(!editingTranscript)}
@@ -608,7 +643,9 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
               <Text className="text-center text-base font-bold text-slate-900 dark:text-zinc-100">
                 {errorKind === "no_matches"
                   ? t("voice.unmatchedTitle")
-                  : t("voice.errorTitle")}
+                  : errorKind === "permission_denied"
+                    ? t("voice.permissionTitle")
+                    : t("voice.errorTitle")}
               </Text>
               <Text className="mt-1.5 text-center text-sm text-slate-600 dark:text-zinc-300">
                 {errorMessage || t("voice.noMatchesMessage")}

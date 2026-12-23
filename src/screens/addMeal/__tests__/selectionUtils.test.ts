@@ -4,8 +4,10 @@ import {
   computeSelectedMealTotals,
   formatQuantityValue,
   getMealTimeMeta,
+  inferMealTimeFromDate,
   normalizeFoodMealTime,
   removeMealFood,
+  resolveVoiceMealTime,
   setMealFoodQuantity,
   updateMealFoodQuantity,
 } from "../selectionUtils";
@@ -123,5 +125,29 @@ describe("addMeal selectionUtils", () => {
     expect(totals.totalProtein).toBe(25.7);
     expect(totals.totalCarbs).toBe(22.9);
     expect(totals.totalFat).toBe(21.5);
+  });
+
+  it("resolves voice target meal time explicitly and falls back to clock time", () => {
+    const morning = new Date(2026, 11, 23, 8, 30);
+    const afternoon = new Date(2026, 11, 23, 13, 0);
+    const evening = new Date(2026, 11, 23, 19, 15);
+
+    expect(inferMealTimeFromDate(morning)).toBe("breakfast");
+    expect(inferMealTimeFromDate(afternoon)).toBe("lunch");
+    expect(inferMealTimeFromDate(evening)).toBe("dinner");
+
+    expect(resolveVoiceMealTime("breakfast", evening)).toBe("breakfast");
+    expect(resolveVoiceMealTime("lunch", morning)).toBe("lunch");
+    expect(resolveVoiceMealTime("dinner", morning)).toBe("dinner");
+    expect(resolveVoiceMealTime("meal_4", morning)).toBe("meal_4");
+    expect(resolveVoiceMealTime("meal_5", afternoon)).toBe("meal_5");
+    expect(resolveVoiceMealTime("meal_6", morning)).toBe("meal_6");
+    expect(resolveVoiceMealTime("quick_meal", evening)).toBe("quick_meal");
+    expect(resolveVoiceMealTime("snack", evening)).toBe("snack");
+    expect(resolveVoiceMealTime("drink", afternoon)).toBe("drink");
+    expect(resolveVoiceMealTime("pre_workout", evening)).toBe("pre_workout");
+    expect(resolveVoiceMealTime("post_workout", morning)).toBe("post_workout");
+    expect(resolveVoiceMealTime("supplements", morning)).toBe("breakfast");
+    expect(resolveVoiceMealTime(undefined, evening)).toBe("dinner");
   });
 });

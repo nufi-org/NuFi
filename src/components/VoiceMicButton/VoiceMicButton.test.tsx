@@ -157,6 +157,17 @@ const flushAsync = async () => {
   await Promise.resolve();
 };
 
+const mountedRenderers: TestRenderer.ReactTestRenderer[] = [];
+
+const mount = (element: React.ReactElement) => {
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(element);
+  });
+  mountedRenderers.push(renderer);
+  return renderer;
+};
+
 describe("VoiceMicButton state machine", () => {
   beforeEach(() => {
     jest.useFakeTimers();
@@ -168,18 +179,22 @@ describe("VoiceMicButton state machine", () => {
   });
 
   afterEach(() => {
+    while (mountedRenderers.length > 0) {
+      const renderer = mountedRenderers.pop();
+      act(() => {
+        renderer?.unmount();
+      });
+    }
+    jest.clearAllTimers();
     jest.useRealTimers();
   });
 
   it("renders only the circular microphone button without mode labels above it", () => {
-    let renderer!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      renderer = TestRenderer.create(
-        <EntryTimestampProvider>
-          <VoiceMicButton inline />
-        </EntryTimestampProvider>,
-      );
-    });
+    const renderer = mount(
+      <EntryTimestampProvider>
+        <VoiceMicButton inline />
+      </EntryTimestampProvider>,
+    );
 
     const container = renderer.root.findByProps({
       testID: "voice-mic-container",
@@ -205,14 +220,11 @@ describe("VoiceMicButton state machine", () => {
   });
 
   it("mirrors floating container side between LTR and RTL", () => {
-    let renderer!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      renderer = TestRenderer.create(
-        <EntryTimestampProvider>
-          <VoiceMicButton />
-        </EntryTimestampProvider>,
-      );
-    });
+    const renderer = mount(
+      <EntryTimestampProvider>
+        <VoiceMicButton />
+      </EntryTimestampProvider>,
+    );
 
     const ltrContainer = renderer.root.findByProps({
       testID: "voice-mic-container",
@@ -251,14 +263,11 @@ describe("VoiceMicButton state machine", () => {
   it("transitions idle -> listening -> transcript_preview (1000ms) -> review_cards -> save -> undo", async () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(jest.fn());
 
-    let renderer!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      renderer = TestRenderer.create(
-        <EntryTimestampProvider>
-          <VoiceMicButton inline />
-        </EntryTimestampProvider>,
-      );
-    });
+    const renderer = mount(
+      <EntryTimestampProvider>
+        <VoiceMicButton inline />
+      </EntryTimestampProvider>,
+    );
 
     const micButton = renderer.root.findByProps({
       testID: "voice-mic-button",
@@ -343,14 +352,11 @@ describe("VoiceMicButton state machine", () => {
   });
 
   it("transitions to error_fallback when no catalog item matches and supports manual search", async () => {
-    let renderer!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      renderer = TestRenderer.create(
-        <EntryTimestampProvider>
-          <VoiceMicButton inline />
-        </EntryTimestampProvider>,
-      );
-    });
+    const renderer = mount(
+      <EntryTimestampProvider>
+        <VoiceMicButton inline />
+      </EntryTimestampProvider>,
+    );
 
     const micButton = renderer.root.findByProps({
       testID: "voice-mic-button",

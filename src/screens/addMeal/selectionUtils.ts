@@ -54,6 +54,25 @@ export const normalizeFoodMealTime = (value?: string): FoodMealTime => {
   return "breakfast";
 };
 
+/** Infer a default main meal slot from the local hour of consumption. */
+export const inferMealTimeFromDate = (consumedDate: Date): FoodMealTime => {
+  const hour = consumedDate.getHours();
+  if (hour < 11) return "breakfast";
+  if (hour < 16) return "lunch";
+  return "dinner";
+};
+
+/** Resolve the target meal slot for voice logging, ignoring "supplements". */
+export const resolveVoiceMealTime = (
+  targetMealTime: MealTime | undefined,
+  consumedDate: Date,
+): FoodMealTime => {
+  if (targetMealTime && targetMealTime !== "supplements") {
+    return normalizeFoodMealTime(targetMealTime);
+  }
+  return inferMealTimeFromDate(consumedDate);
+};
+
 export const getMealTimeMeta = (value?: string): MealTimeMeta => {
   const mealTime = normalizeFoodMealTime(value);
 

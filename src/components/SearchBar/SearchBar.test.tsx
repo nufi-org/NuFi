@@ -3,9 +3,14 @@ import { Alert } from "react-native";
 import TestRenderer, { act } from "react-test-renderer";
 import SearchBar from "./index";
 import { VoiceMicButton } from "@/src/components/VoiceMicButton";
-import { EntryTimestampProvider } from "@/src/context/EntryTimestampContext";
+import {
+  EntryTimestampProvider,
+  useEntryTimestamp,
+} from "@/src/context/EntryTimestampContext";
+import { MealTime } from "@/src/screens/home/types";
 
 const speechListeners: Record<string, ((event?: unknown) => void)[]> = {};
+let latestVoiceModalProps: Record<string, unknown> | null = null;
 
 const mockRequestPermissionsAsync = jest.fn(async () => ({ granted: true }));
 const mockSpeechStart = jest.fn();
@@ -96,29 +101,62 @@ jest.mock("@/src/store/nutritionSystemStore", () => ({
   },
 }));
 
+let latestVoiceUndoProps: {
+  undoState: { mealId: string; itemCount: number; status: string } | null;
+  onUndo: () => void;
+  onDismiss: () => void;
+} | null = null;
+const mountedRenderers: TestRenderer.ReactTestRenderer[] = [];
+
+const mount = (element: React.ReactElement) => {
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(element);
+  });
+  mountedRenderers.push(renderer);
+  return renderer;
+};
+
 jest.mock("@/src/components/VoicePreviewModal", () => ({
-  VoicePreviewModal: ({
-    visible,
-    flowState,
-    spokenText,
-  }: {
+  VoicePreviewModal: (props: {
     visible: boolean;
     flowState: string;
     spokenText: string;
+    errorKind?: string | null;
+    errorMessage?: string;
+    targetMealLabel?: string;
+    onCancel?: () => void;
+    onConfirmSave?: () => void;
+    onManualSearch?: () => void;
   }) => {
+    latestVoiceModalProps = props as unknown as Record<string, unknown>;
     const ReactActual = jest.requireActual("react");
     const { View } = jest.requireActual("react-native");
-    return visible
+    return props.visible
       ? ReactActual.createElement(View, {
           testID: "voice-preview-modal",
-          accessibilityLabel: `${flowState}:${spokenText}`,
+          accessibilityLabel: `${props.flowState}:${props.spokenText}`,
         })
       : null;
   },
 }));
 
 jest.mock("@/src/components/VoicePreviewModal/VoiceUndoToast", () => ({
-  VoiceUndoToast: () => null,
+  VoiceUndoToast: (props: {
+    undoState: { mealId: string; itemCount: number; status: string } | null;
+    onUndo: () => void;
+    onDismiss: () => void;
+  }) => {
+    latestVoiceUndoProps = props;
+    const ReactActual = jest.requireActual("react");
+    const { View } = jest.requireActual("react-native");
+    return props.undoState
+      ? ReactActual.createElement(View, {
+          testID: "voice-undo-toast",
+          accessibilityLabel: `${props.undoState.status}:${props.undoState.mealId}`,
+        })
+      : null;
+  },
 }));
 
 jest.mock("./FoodCategoryFilterModal", () => () => null);
@@ -139,28 +177,51 @@ const emitSpeechEvent = (event: string, payload?: unknown) => {
   (speechListeners[event] ?? []).forEach((cb) => cb(payload));
 };
 
+const flushAsync = async () => {
+  await Promise.resolve();
+  await Promise.resolve();
+};
+
+const TimestampProbe = ({
+  onReady,
+}: {
+  onReady: (api: ReturnType<typeof useEntryTimestamp>) => void;
+}) => {
+  const api = useEntryTimestamp();
+  React.useEffect(() => {
+    onReady(api);
+  });
+  return null;
+};
+
 describe("SearchBar voice input button", () => {
   beforeEach(() => {
     jest.useFakeTimers();
     jest.clearAllMocks();
+    latestVoiceModalProps = null;
+    latestVoiceUndoProps = null;
     Object.keys(speechListeners).forEach((key) => {
       delete speechListeners[key];
     });
   });
 
   afterEach(() => {
+    while (mountedRenderers.length > 0) {
+      const renderer = mountedRenderers.pop();
+      act(() => {
+        renderer?.unmount();
+      });
+    }
+    jest.clearAllTimers();
     jest.useRealTimers();
   });
 
   it("hides the voice button when showVoiceButton is omitted", () => {
-    let renderer!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      renderer = TestRenderer.create(
-        <EntryTimestampProvider>
-          <SearchBar onChangeText={jest.fn()} />
-        </EntryTimestampProvider>,
-      );
-    });
+    const renderer = mount(
+      <EntryTimestampProvider>
+        <SearchBar onChangeText={jest.fn()} />
+      </EntryTimestampProvider>,
+    );
 
     const matches = renderer.root.findAllByProps({
       testID: "foods-voice-input-btn",
@@ -171,15 +232,12 @@ describe("SearchBar voice input button", () => {
   it("shares voice state machine and opens only SearchBar modal when both Home and Foods voice buttons are mounted", async () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(jest.fn());
 
-    let renderer!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      renderer = TestRenderer.create(
-        <EntryTimestampProvider>
-          <VoiceMicButton inline />
-          <SearchBar onChangeText={jest.fn()} showVoiceButton />
-        </EntryTimestampProvider>,
-      );
-    });
+    const renderer = mount(
+      <EntryTimestampProvider>
+        <VoiceMicButton inline />
+        <SearchBar onChangeText={jest.fn()} showVoiceButton />
+      </EntryTimestampProvider>,
+    );
 
     const voiceButton = renderer.root.findByProps({
       testID: "foods-voice-input-btn",
@@ -200,8 +258,7 @@ describe("SearchBar voice input button", () => {
         results: [{ transcript: "apple" }],
       });
       emitSpeechEvent("end");
-      await Promise.resolve();
-      await Promise.resolve();
+      await flushAsync();
     });
 
     const modals = renderer.root.findAll(
@@ -214,8 +271,7 @@ describe("SearchBar voice input button", () => {
 
     await act(async () => {
       jest.advanceTimersByTime(1000);
-      await Promise.resolve();
-      await Promise.resolve();
+      await flushAsync();
     });
 
     const reviewModals = renderer.root.findAll(
@@ -229,5 +285,197 @@ describe("SearchBar voice input button", () => {
     );
 
     alertSpy.mockRestore();
+  });
+
+  it("saves voice items to explicit targetMealTime, surfaces VoiceUndoToast with undo, and keeps manual search fallback on screen", async () => {
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(jest.fn());
+    const { router } = jest.requireMock("expo-router") as {
+      router: { push: jest.Mock };
+    };
+    const onVoiceSaved = jest.fn();
+    const onVoiceManualSearch = jest.fn();
+
+    const renderer = mount(
+      <EntryTimestampProvider>
+        <SearchBar
+          onChangeText={jest.fn()}
+          showVoiceButton
+          targetMealTime={MealTime.Lunch}
+          targetMealLabel="Lunch"
+          preserveTimestampOnVoiceExit
+          onVoiceSaved={onVoiceSaved}
+          onVoiceManualSearch={onVoiceManualSearch}
+        />
+      </EntryTimestampProvider>,
+    );
+
+    const voiceButton = renderer.root.findByProps({
+      testID: "foods-voice-input-btn",
+    });
+
+    await act(async () => {
+      await voiceButton.props.onPress();
+    });
+
+    await act(async () => {
+      emitSpeechEvent("result", {
+        results: [{ transcript: "apple" }],
+      });
+      emitSpeechEvent("end");
+      await flushAsync();
+    });
+
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+      await flushAsync();
+    });
+
+    expect(latestVoiceModalProps?.targetMealLabel).toBe("Lunch");
+
+    await act(async () => {
+      const confirm = latestVoiceModalProps?.onConfirmSave as
+        | (() => Promise<void> | void)
+        | undefined;
+      await confirm?.();
+      await flushAsync();
+    });
+
+    expect(mockInsertMeal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mealTime: MealTime.Lunch,
+      }),
+    );
+    expect(onVoiceSaved).toHaveBeenCalledTimes(1);
+    expect(router.push).not.toHaveBeenCalled();
+
+    const toast = renderer.root.findByProps({ testID: "voice-undo-toast" });
+    expect(toast.props.accessibilityLabel).toBe("saved:meal-searchbar-1");
+
+    await act(async () => {
+      await latestVoiceUndoProps?.onUndo();
+      await flushAsync();
+    });
+
+    expect(mockDeleteMealById).toHaveBeenCalledWith("meal-searchbar-1");
+    expect(latestVoiceUndoProps?.undoState?.status).toBe("undone");
+
+    await act(async () => {
+      latestVoiceUndoProps?.onDismiss();
+    });
+    expect(latestVoiceUndoProps?.undoState).toBeNull();
+
+    await act(async () => {
+      const manual = latestVoiceModalProps?.onManualSearch as
+        | (() => void)
+        | undefined;
+      manual?.();
+      jest.advanceTimersByTime(50);
+    });
+
+    expect(onVoiceManualSearch).toHaveBeenCalledTimes(1);
+    expect(router.push).not.toHaveBeenCalled();
+    alertSpy.mockRestore();
+  });
+
+  it("routes native speech errors safely and preserves selected timestamp on error and cancel", async () => {
+    let timestampApi!: ReturnType<typeof useEntryTimestamp>;
+
+    const renderer = mount(
+      <EntryTimestampProvider>
+        <TimestampProbe onReady={(api) => (timestampApi = api)} />
+        <SearchBar
+          onChangeText={jest.fn()}
+          showVoiceButton
+          targetMealTime={MealTime.Dinner}
+        />
+      </EntryTimestampProvider>,
+    );
+
+    act(() => {
+      timestampApi.initializeForDay("2026-12-20");
+    });
+    expect(timestampApi.getSubmitPayload().day).toBe("2026-12-20");
+
+    const voiceButton = renderer.root.findByProps({
+      testID: "foods-voice-input-btn",
+    });
+
+    await act(async () => {
+      await voiceButton.props.onPress();
+    });
+
+    await act(async () => {
+      emitSpeechEvent("error", { error: "network" });
+      emitSpeechEvent("end");
+      await flushAsync();
+    });
+
+    expect(latestVoiceModalProps?.flowState).toBe("error_fallback");
+    expect(latestVoiceModalProps?.errorKind).toBe("network");
+    expect(latestVoiceModalProps?.errorMessage).toBe(
+      "voice.networkErrorMessage",
+    );
+    expect(timestampApi.getSubmitPayload().day).toBe("2026-12-20");
+
+    act(() => {
+      (latestVoiceModalProps?.onCancel as (() => void) | undefined)?.();
+    });
+
+    expect(latestVoiceModalProps?.flowState).toBe("idle");
+    expect(timestampApi.getSubmitPayload().day).toBe("2026-12-20");
+  });
+
+  it("routes save failures to save_error without navigating away or resetting timestamp", async () => {
+    mockInsertMeal.mockRejectedValueOnce(new Error("disk_full"));
+    let timestampApi!: ReturnType<typeof useEntryTimestamp>;
+
+    const renderer = mount(
+      <EntryTimestampProvider>
+        <TimestampProbe onReady={(api) => (timestampApi = api)} />
+        <SearchBar
+          onChangeText={jest.fn()}
+          showVoiceButton
+          targetMealTime={MealTime.Dinner}
+          preserveTimestampOnVoiceExit
+        />
+      </EntryTimestampProvider>,
+    );
+
+    act(() => {
+      timestampApi.initializeForDay("2026-12-18");
+    });
+
+    const voiceButton = renderer.root.findByProps({
+      testID: "foods-voice-input-btn",
+    });
+
+    await act(async () => {
+      await voiceButton.props.onPress();
+    });
+
+    await act(async () => {
+      emitSpeechEvent("result", { results: [{ transcript: "apple" }] });
+      emitSpeechEvent("end");
+      await flushAsync();
+    });
+
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+      await flushAsync();
+    });
+
+    await act(async () => {
+      await (
+        latestVoiceModalProps?.onConfirmSave as
+          | (() => Promise<void> | void)
+          | undefined
+      )?.();
+      await flushAsync();
+    });
+
+    expect(latestVoiceModalProps?.flowState).toBe("error_fallback");
+    expect(latestVoiceModalProps?.errorKind).toBe("save_error");
+    expect(latestVoiceModalProps?.errorMessage).toBe("disk_full");
+    expect(timestampApi.getSubmitPayload().day).toBe("2026-12-18");
   });
 });

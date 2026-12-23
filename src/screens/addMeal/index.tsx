@@ -46,7 +46,6 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { SelectedFoodsList } from "./components/SelectedFoodsList";
 import { SupplementEntrySection } from "./components/SupplementEntrySection";
 import { MealTime } from "./constants";
@@ -223,6 +222,11 @@ const AddMeals = () => {
     setExcludedCategoryIds([]);
   }, []);
 
+  const handleVoiceSaved = useCallback(() => {
+    setEvaluatedNow(new Date());
+    setHistoryRevision((prev) => prev + 1);
+  }, []);
+
   const debouncedSearchTerm = useDebounce(searchTerm, 250);
   const excludedKey = useMemo(
     () =>
@@ -269,6 +273,10 @@ const AddMeals = () => {
         : categories,
     [categories, isDrinkMode],
   );
+
+  const handleClearAllCategories = useCallback(() => {
+    setExcludedCategoryIds(visibleCategories.map((c) => c.id));
+  }, [visibleCategories]);
 
   const preSearchRows = useMemo<FoodsListRow[]>(() => {
     if (isSupplementCategory || !isPreSearchMode) {
@@ -764,84 +772,86 @@ const AddMeals = () => {
   });
 
   return (
-    <SafeAreaView
-      edges={["top"]}
-      className="flex-1 bg-white dark:bg-black"
-    >
-      <View className="flex-1 bg-white dark:bg-black">
-        {/* Compact meal target indicator + collapsible date chip */}
+    <View className="flex-1 bg-white dark:bg-black">
+      {/* Compact meal target indicator + collapsible date chip */}
+      <View
+        testID="add-meal-context-bar"
+        className="flex-row items-center justify-between gap-2 border-b border-slate-100 bg-white px-3 pb-1.5 pt-1 dark:border-zinc-900 dark:bg-black"
+        style={{ direction: isRTL ? "rtl" : "ltr" }}
+      >
         <View
-          testID="add-meal-context-bar"
-          className="flex-row items-center justify-between gap-2 px-3 pb-1 pt-2"
-          style={{ direction: isRTL ? "rtl" : "ltr" }}
+          className={`min-w-0 shrink flex-row items-center gap-1.5 rounded-full border px-2.5 py-1 ${mealMeta.badgeBgClass} ${mealMeta.badgeBorderClass}`}
         >
-          <View
-            className={`min-w-0 shrink flex-row items-center gap-1.5 rounded-full border px-2.5 py-1 ${mealMeta.badgeBgClass} ${mealMeta.badgeBorderClass}`}
-          >
-            <Ionicons
-              name={mealMeta.iconName}
-              size={14}
-              color={mealMeta.accentColor}
-            />
-            <Text
-              numberOfLines={1}
-              className={`shrink text-xs font-bold ${mealMeta.badgeTextClass}`}
-            >
-              {t("home.addMeal.ADDING_TO_MEAL", { meal: mealLabelEmoji })}
-            </Text>
-          </View>
-
-          <ConsumedAtChip testID="add-meal-consumed-at-chip" />
-        </View>
-
-        {/* Exact FoodsScreen SearchBar (search, clear, category filter, camera scan) */}
-        <SearchBar
-          value={searchTerm}
-          onChangeText={setSearchTerm}
-          categories={visibleCategories}
-          excludedCategoryIds={excludedCategoryIds}
-          onToggleCategory={handleToggleCategory}
-          onSelectAllCategories={handleSelectAllCategories}
-          onClearAllCategories={() =>
-            setExcludedCategoryIds(visibleCategories.map((c) => c.id))
-          }
-        />
-
-        {/* Exact FoodsScreen FlashList surface with FoodListItem cards */}
-        <View className="flex-1 bg-slate-50/70 dark:bg-black" style={{ overflow: "hidden" }}>
-          <FlashList
-            ref={flashListRef}
-            style={{ flex: 1 }}
-            contentContainerStyle={{
-              paddingTop: 4,
-              paddingBottom: selectedItems.length > 0 ? 96 : 28,
-            }}
-            data={listData}
-            keyExtractor={keyExtractor}
-            getItemType={getItemType}
-            renderItem={renderListRow}
-            onEndReachedThreshold={0.4}
-            onEndReached={handleEndReached}
-            ListEmptyComponent={emptyListComponent}
+          <Ionicons
+            name={mealMeta.iconName}
+            size={14}
+            color={mealMeta.accentColor}
           />
+          <Text
+            numberOfLines={1}
+            className={`shrink text-xs font-bold ${mealMeta.badgeTextClass}`}
+          >
+            {t("home.addMeal.ADDING_TO_MEAL", { meal: mealLabelEmoji })}
+          </Text>
         </View>
 
-        {/* Compact floating selection summary button + quick-save button */}
-        <SelectedFoodsList
-          selectedItems={selectedItems}
-          mealMeta={mealMeta}
-          mealLabelOverride={mealLabelEmoji}
-          shortLabelOverride={mealShortName}
-          dateLabel={formattedDateChip}
-          isSaving={isPending}
-          onIncrementQuantity={handleIncrementById}
-          onDecrementQuantity={handleDecrementById}
-          onRemoveFood={handleRemoveFood}
-          onClearAll={handleClearAll}
-          onSave={handleSave}
+        <ConsumedAtChip testID="add-meal-consumed-at-chip" />
+      </View>
+
+      {/* Exact FoodsScreen SearchBar (search, clear, category filter, voice input, camera scan) */}
+      <SearchBar
+        value={searchTerm}
+        onChangeText={setSearchTerm}
+        categories={visibleCategories}
+        excludedCategoryIds={excludedCategoryIds}
+        onToggleCategory={handleToggleCategory}
+        onSelectAllCategories={handleSelectAllCategories}
+        onClearAllCategories={handleClearAllCategories}
+        showVoiceButton
+        targetMealTime={mealMeta.mealTime as unknown as HomeMealTime}
+        targetMealLabel={mealLabelEmoji}
+        preserveTimestampOnVoiceExit
+        focusSearchOnVoiceManual
+        onVoiceSaved={handleVoiceSaved}
+      />
+
+      {/* Exact FoodsScreen FlashList surface with FoodListItem cards */}
+      <View
+        className="flex-1 bg-slate-50/70 dark:bg-black"
+        style={{ overflow: "hidden" }}
+      >
+        <FlashList
+          ref={flashListRef}
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            paddingTop: 4,
+            paddingBottom: selectedItems.length > 0 ? 96 : 28,
+          }}
+          data={listData}
+          keyExtractor={keyExtractor}
+          getItemType={getItemType}
+          renderItem={renderListRow}
+          onEndReachedThreshold={0.4}
+          onEndReached={handleEndReached}
+          ListEmptyComponent={emptyListComponent}
         />
       </View>
-    </SafeAreaView>
+
+      {/* Compact floating selection summary button + quick-save button */}
+      <SelectedFoodsList
+        selectedItems={selectedItems}
+        mealMeta={mealMeta}
+        mealLabelOverride={mealLabelEmoji}
+        shortLabelOverride={mealShortName}
+        dateLabel={formattedDateChip}
+        isSaving={isPending}
+        onIncrementQuantity={handleIncrementById}
+        onDecrementQuantity={handleDecrementById}
+        onRemoveFood={handleRemoveFood}
+        onClearAll={handleClearAll}
+        onSave={handleSave}
+      />
+    </View>
   );
 };
 
