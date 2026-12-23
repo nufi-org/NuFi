@@ -69,6 +69,9 @@ test("every static aiRecommendation.* key used in engine and UI exists in en and
 
   const filesToScan = [
     "src/utils/aiRecommendations/foodQualityAnalyzer.ts",
+    "src/utils/aiRecommendations/foodQuality/classification.ts",
+    "src/utils/aiRecommendations/foodQuality/historyAnalysis.ts",
+    "src/utils/aiRecommendations/foodQuality/impactEvaluator.ts",
     "src/utils/aiRecommendations/recommendationEngine.ts",
     "src/utils/aiRecommendations/stages/mealAnalysisStage.ts",
     "src/utils/aiRecommendations/stages/timingAndNonMealStage.ts",
