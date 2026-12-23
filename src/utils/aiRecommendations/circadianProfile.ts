@@ -203,6 +203,74 @@ export const parseHHMMToDecimalHour = (
  * so users who write e.g. "sleep at 2am", "bedtime 23:30", "انام الساعة 2",
  * "اصحى 6", "very early sleeper", or "night owl" immediately personalize their schedule.
  */
+const BEDTIME_NOTE_RE =
+  /(?:bedtime|sleep\s*(?:at|around|time)?|go\s+to\s+bed\s*(?:at|around)?|(?:انام|نومي|النوم|موعد\s*النوم)(?:\s*(?:الساعه|حوالي|عند|ب))?)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|ص|م|صباحا|مساء|ليلا)?/i;
+
+const WAKE_NOTE_RE =
+  /(?:wake\s*(?:up)?\s*(?:at|around|time)?|(?:اصحي|استيقظ|صحياني|الاستيقاظ)(?:\s*(?:الساعه|حوالي|عند))?)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|ص|م|صباحا|مساء)?/i;
+
+const NEGATED_EARLY_RE =
+  /(?:don'?t|do not|never|not|no|ما|مش|مو|لا)\s+(?:really\s+|actually\s+|even\s+|quite\s+)?(?:an?\s+)?(?:very\s+)?(?:early sleeper|early bird|انام مبكرا|نوم مبكر|بنام بدري)/i;
+
+const NEGATED_LATE_RE =
+  /(?:don'?t|do not|never|not|no|ما|مش|مو|لا)\s+(?:really\s+|actually\s+|even\s+|quite\s+)?(?:an?\s+)?(?:very\s+)?(?:late sleeper|night owl|سهران|اسهر|انام متاخر|نوم متاخر)/i;
+
+const CHRONOTYPE_HINT_RULES: readonly {
+  tier: ChronotypeTier;
+  negatedBy: RegExp;
+  pattern: RegExp;
+}[] = [
+  {
+    tier: "very_early",
+    negatedBy: NEGATED_EARLY_RE,
+    pattern: /(very early sleeper|very early bird|انام مبكرا جدا|نوم مبكر جدا)/,
+  },
+  {
+    tier: "early",
+    negatedBy: NEGATED_EARLY_RE,
+    pattern: /(early sleeper|early bird|انام مبكرا|نوم مبكر)/,
+  },
+  {
+    tier: "very_late",
+    negatedBy: NEGATED_LATE_RE,
+    pattern:
+      /(very late sleeper|insomni|انام متاخرا جدا|نوم متاخر جدا|سهران جدا|اسهر كثيرا)/,
+  },
+  {
+    tier: "late",
+    negatedBy: NEGATED_LATE_RE,
+    pattern: /(late sleeper|night owl|انام متاخرا|نوم متاخر|اسهر)/,
+  },
+];
+
+const resolveMatchedClockHour = (
+  match: RegExpMatchArray | null,
+  options: { amPattern: RegExp; inferBareNightToPm: boolean },
+): number | null => {
+  if (!match) return null;
+  let hour = Number(match[1]);
+  const minute = match[2] ? Number(match[2]) : 0;
+  if (!Number.isFinite(hour) || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+    return null;
+  }
+  const meridiem = (match[3] ?? "").toLowerCase();
+  if (/^(pm|م|مساء)/.test(meridiem) && hour >= 1 && hour <= 11) {
+    hour += 12;
+  } else if (options.amPattern.test(meridiem) && hour === 12) {
+    hour = 0;
+  } else if (options.inferBareNightToPm && !meridiem && hour >= 7 && hour <= 11) {
+    hour += 12;
+  }
+  return normalizeHour24(hour + minute / 60);
+};
+
+const matchChronotypeTierHint = (lower: string): ChronotypeTier | null => {
+  const matched = CHRONOTYPE_HINT_RULES.find(
+    (rule) => !rule.negatedBy.test(lower) && rule.pattern.test(lower),
+  );
+  return matched ? matched.tier : null;
+};
+
 const parseScheduleFromText = (
   text: string | null | undefined,
 ): { wakeHour: number | null; bedHour: number | null; tierHint: ChronotypeTier | null } => {
@@ -214,93 +282,30 @@ const parseScheduleFromText = (
     return { wakeHour: null, bedHour: null, tierHint: null };
   }
 
-  let wakeHour: number | null = null;
-  let bedHour: number | null = null;
-  let tierHint: ChronotypeTier | null = null;
-
-  // Bedtime patterns (normalized English & Arabic, including Arabic-Indic digits converted to ASCII)
-  const bedMatch = lower.match(
-    /(?:bedtime|sleep\s*(?:at|around|time)?|go\s+to\s+bed\s*(?:at|around)?|(?:انام|نومي|النوم|موعد\s*النوم)(?:\s*(?:الساعه|حوالي|عند|ب))?)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|ص|م|صباحا|مساء|ليلا)?/i,
-  );
-  if (bedMatch) {
-    let h = Number(bedMatch[1]);
-    const min = bedMatch[2] ? Number(bedMatch[2]) : 0;
-    const meridiem = (bedMatch[3] ?? "").toLowerCase();
-    if (Number.isFinite(h) && h >= 0 && h <= 23 && min >= 0 && min <= 59) {
-      if (/^(pm|م|مساء)/.test(meridiem) && h >= 1 && h <= 11) {
-        h += 12;
-      } else if (/^(am|ص|صباح|ليل)/.test(meridiem) && h === 12) {
-        h = 0;
-      } else if (!meridiem && h >= 1 && h <= 4) {
-        // Bare "bedtime 1" / "انام الساعة 2" unambiguously means 01:00–04:00 AM
-      } else if (!meridiem && h >= 7 && h <= 11) {
-        // Bare "bedtime 11" / "انام الساعة 10" means PM
-        h += 12;
-      }
-      bedHour = normalizeHour24(h + min / 60);
-    }
-  }
-
-  // Wake-time patterns (normalized English & Arabic)
-  const wakeMatch = lower.match(
-    /(?:wake\s*(?:up)?\s*(?:at|around|time)?|(?:اصحي|استيقظ|صحياني|الاستيقاظ)(?:\s*(?:الساعه|حوالي|عند))?)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|ص|م|صباحا|مساء)?/i,
-  );
-  if (wakeMatch) {
-    let h = Number(wakeMatch[1]);
-    const min = wakeMatch[2] ? Number(wakeMatch[2]) : 0;
-    const meridiem = (wakeMatch[3] ?? "").toLowerCase();
-    if (Number.isFinite(h) && h >= 0 && h <= 23 && min >= 0 && min <= 59) {
-      if (/^(pm|م|مساء)/.test(meridiem) && h >= 1 && h <= 11) {
-        h += 12;
-      } else if (/^(am|ص|صباح)/.test(meridiem) && h === 12) {
-        h = 0;
-      }
-      wakeHour = normalizeHour24(h + min / 60);
-    }
-  }
-
-  // Qualitative chronotype hints with negation guards for both early and late patterns
-  const negatedEarlyRe =
-    /(?:don'?t|do not|never|not|no|ما|مش|مو|لا)\s+(?:really\s+|actually\s+|even\s+|quite\s+)?(?:an?\s+)?(?:very\s+)?(?:early sleeper|early bird|انام مبكرا|نوم مبكر|بنام بدري)/i;
-  const negatedLateRe =
-    /(?:don'?t|do not|never|not|no|ما|مش|مو|لا)\s+(?:really\s+|actually\s+|even\s+|quite\s+)?(?:an?\s+)?(?:very\s+)?(?:late sleeper|night owl|سهران|اسهر|انام متاخر|نوم متاخر)/i;
-  if (
-    !negatedEarlyRe.test(lower) &&
-    /(very early sleeper|very early bird|انام مبكرا جدا|نوم مبكر جدا)/.test(
-      lower,
-    )
-  ) {
-    tierHint = "very_early";
-  } else if (
-    !negatedEarlyRe.test(lower) &&
-    /(early sleeper|early bird|انام مبكرا|نوم مبكر)/.test(lower)
-  ) {
-    tierHint = "early";
-  } else if (
-    !negatedLateRe.test(lower) &&
-    /(very late sleeper|insomni|انام متاخرا جدا|نوم متاخر جدا|سهران جدا|اسهر كثيرا)/.test(
-      lower,
-    )
-  ) {
-    tierHint = "very_late";
-  } else if (
-    !negatedLateRe.test(lower) &&
-    /(late sleeper|night owl|انام متاخرا|نوم متاخر|اسهر)/.test(lower)
-  ) {
-    tierHint = "late";
-  }
-
-  return { wakeHour, bedHour, tierHint };
+  return {
+    wakeHour: resolveMatchedClockHour(lower.match(WAKE_NOTE_RE), {
+      amPattern: /^(am|ص|صباح)/,
+      inferBareNightToPm: false,
+    }),
+    bedHour: resolveMatchedClockHour(lower.match(BEDTIME_NOTE_RE), {
+      amPattern: /^(am|ص|صباح|ليل)/,
+      inferBareNightToPm: true,
+    }),
+    tierHint: matchChronotypeTierHint(lower),
+  };
 };
 
-const lookupTimezoneTier = (timezone: string | null | undefined): ChronotypeTier | null => {
+const lookupTimezoneTier = (
+  timezone: string | null | undefined,
+): ChronotypeTier | null => {
   if (typeof timezone !== "string" || !timezone.trim()) return null;
   const tz = timezone.trim();
   const exact = TIMEZONE_TIER_MAP[tz];
   if (exact) return exact;
   if (tz.startsWith("America/Argentina/")) return "very_late";
-  if (tz.startsWith("Australia/")) return "early";
-  if (tz.startsWith("Pacific/Auckland")) return "early";
+  if (tz.startsWith("Australia/") || tz.startsWith("Pacific/Auckland")) {
+    return "early";
+  }
   return null;
 };
 
@@ -342,6 +347,18 @@ const buildScheduleFromWakeBed = (params: {
   };
 };
 
+const resolvePairedWakeBedHours = (
+  wake: number | null,
+  bed: number | null,
+  fallbackWake: number,
+  fallbackBed: number,
+): { wakeHour: number; bedHour: number } => {
+  if (wake !== null && bed !== null) return { wakeHour: wake, bedHour: bed };
+  if (wake !== null) return { wakeHour: wake, bedHour: normalizeHour24(wake + 16) };
+  if (bed !== null) return { wakeHour: normalizeHour24(bed - 16), bedHour: bed };
+  return { wakeHour: fallbackWake, bedHour: fallbackBed };
+};
+
 export const resolveCircadianSchedule = (params: {
   timezone?: string | null;
   usualWakeTime?: string | null;
@@ -358,29 +375,22 @@ export const resolveCircadianSchedule = (params: {
   const explicitBed = parseHHMMToDecimalHour(params.usualBedtime);
 
   if (params.nightShift) {
-    const resolvedWake =
-      explicitWake !== null
-        ? explicitWake
-        : explicitBed !== null
-          ? normalizeHour24(explicitBed - 16)
-          : TIER_NORMS.standard.wakeHour;
-    const resolvedBed =
-      explicitBed !== null
-        ? explicitBed
-        : explicitWake !== null
-          ? normalizeHour24(explicitWake + 16)
-          : TIER_NORMS.standard.bedHour;
+    const paired = resolvePairedWakeBedHours(
+      explicitWake,
+      explicitBed,
+      TIER_NORMS.standard.wakeHour,
+      TIER_NORMS.standard.bedHour,
+    );
     return buildScheduleFromWakeBed({
       tier: "standard",
       source: "night_shift",
       timezone: cleanTz,
-      wakeHour: resolvedWake,
-      bedHour: resolvedBed,
+      wakeHour: paired.wakeHour,
+      bedHour: paired.bedHour,
     });
   }
 
   const parsedNotes = parseScheduleFromText(params.scheduleNotesText);
-
   const tzTier = lookupTimezoneTier(cleanTz);
   const baseTier: ChronotypeTier = parsedNotes.tierHint ?? tzTier ?? "standard";
   const baseNorm = TIER_NORMS[baseTier];
@@ -389,20 +399,18 @@ export const resolveCircadianSchedule = (params: {
   const userBed = explicitBed ?? parsedNotes.bedHour;
 
   if (userWake !== null || userBed !== null) {
-    const resolvedWake =
-      userWake !== null
-        ? userWake
-        : normalizeHour24((userBed as number) - 16);
-    const resolvedBed =
-      userBed !== null
-        ? userBed
-        : normalizeHour24((userWake as number) + 16);
+    const paired = resolvePairedWakeBedHours(
+      userWake,
+      userBed,
+      baseNorm.wakeHour,
+      baseNorm.bedHour,
+    );
     return buildScheduleFromWakeBed({
-      tier: classifyBedtimeTier(resolvedBed),
+      tier: classifyBedtimeTier(paired.bedHour),
       source: "user_schedule",
       timezone: cleanTz,
-      wakeHour: resolvedWake,
-      bedHour: resolvedBed,
+      wakeHour: paired.wakeHour,
+      bedHour: paired.bedHour,
     });
   }
 
@@ -454,6 +462,31 @@ export interface RelativeDayPosition {
   timeOfDay: "morning" | "afternoon" | "evening" | "late_night";
 }
 
+// Relative phases anchored to waking span & hours-until-bed.
+// Standard (07:00–23:00, 16h): 07–11 morning | 11–16 midday | 16–19 afternoon | 19–22 evening | 22+ night
+// Very late Cairo/Riyadh/Madrid (08:30–01:00, 16.5h): 08:30–12:38 morning | 12:38–17:47 midday | 17:47–20:53 afternoon | 20:53–00:00 evening | 00:00+ night
+const resolveRelativePhases = (
+  dayProgress: number,
+  hoursUntilBedtime: number,
+): Pick<RelativeDayPosition, "timeOfDayPhase" | "timeOfDay"> => {
+  if (hoursUntilBedtime <= 1.0) {
+    return { timeOfDayPhase: "night", timeOfDay: "late_night" };
+  }
+  if (dayProgress < 0.25) {
+    return { timeOfDayPhase: "morning", timeOfDay: "morning" };
+  }
+  if (dayProgress < 0.5625) {
+    return { timeOfDayPhase: "midday", timeOfDay: "afternoon" };
+  }
+  if (dayProgress < 0.625) {
+    return { timeOfDayPhase: "afternoon", timeOfDay: "afternoon" };
+  }
+  if (dayProgress < 0.75) {
+    return { timeOfDayPhase: "afternoon", timeOfDay: "evening" };
+  }
+  return { timeOfDayPhase: "evening", timeOfDay: "evening" };
+};
+
 export const evaluateRelativeDayPosition = (
   decimalHour: number,
   schedule: CircadianSchedule,
@@ -462,7 +495,6 @@ export const evaluateRelativeDayPosition = (
   const hoursSinceWake = normalizeHour24(h - schedule.wakeHour);
   const hoursUntilWake = 24 - hoursSinceWake;
 
-  // Pre-wake dawn buffer (e.g. 04:30–07:00 for standard, 06:00–08:30 for Cairo)
   const isPreWake =
     hoursSinceWake >= schedule.wakingSpanHours &&
     hoursUntilWake <= schedule.preWakeBufferHours;
@@ -481,7 +513,6 @@ export const evaluateRelativeDayPosition = (
     };
   }
 
-  // Sleeping window (past bedtime until pre-wake dawn buffer)
   if (hoursSinceWake >= schedule.wakingSpanHours) {
     return {
       dayProgress: 1,
@@ -500,34 +531,10 @@ export const evaluateRelativeDayPosition = (
   const remainingDayFraction = Math.round((1 - dayProgress) * 100) / 100;
   const hoursUntilBedtime =
     Math.round(Math.max(0, schedule.wakingSpanHours - hoursSinceWake) * 10) / 10;
-
-  const isDinnerBufferOrLater = hoursUntilBedtime <= 4.0;
-  const isPastCaffeineCutoff = hoursUntilBedtime <= 7.0;
-
-  // Relative phases anchored to waking span & hours-until-bed.
-  // For standard (07:00–23:00, 16h):
-  //   07:00–11:00 morning | 11:00–16:00 midday | 16:00–19:00 afternoon | 19:00–22:00 evening | 22:00+ night
-  // For very_late Cairo/Riyadh/Madrid (08:30–01:00, 16.5h):
-  //   08:30–12:38 morning | 12:38–17:47 midday | 17:47–20:53 afternoon | 20:53–00:00 evening | 00:00+ night
-  const timeOfDayPhase: RelativeDayPosition["timeOfDayPhase"] =
-    hoursUntilBedtime <= 1.0
-      ? "night"
-      : dayProgress < 0.25
-        ? "morning"
-        : dayProgress < 0.5625
-          ? "midday"
-          : dayProgress < 0.75
-            ? "afternoon"
-            : "evening";
-
-  const timeOfDay: RelativeDayPosition["timeOfDay"] =
-    hoursUntilBedtime <= 1.0
-      ? "late_night"
-      : dayProgress < 0.25
-        ? "morning"
-        : dayProgress < 0.625
-          ? "afternoon"
-          : "evening";
+  const { timeOfDayPhase, timeOfDay } = resolveRelativePhases(
+    dayProgress,
+    hoursUntilBedtime,
+  );
 
   return {
     dayProgress: Math.round(dayProgress * 100) / 100,
@@ -535,8 +542,8 @@ export const evaluateRelativeDayPosition = (
     hoursUntilBedtime,
     isSleepWindow: false,
     isPreWake: false,
-    isDinnerBufferOrLater,
-    isPastCaffeineCutoff,
+    isDinnerBufferOrLater: hoursUntilBedtime <= 4.0,
+    isPastCaffeineCutoff: hoursUntilBedtime <= 7.0,
     timeOfDayPhase,
     timeOfDay,
   };

@@ -180,6 +180,83 @@ interface BuiltTimelineEntries {
   };
 }
 
+const computeGapHours = (
+  tsVerified: boolean,
+  slotTimestampMs: number | null,
+  prevMs: number | null,
+): number | null => {
+  if (!tsVerified || prevMs === null || slotTimestampMs === null) return null;
+  const rawGap = (slotTimestampMs - prevMs) / MS_PER_HOUR;
+  if (rawGap < 0 || rawGap > TIMING_AND_PACING_THRESHOLDS.maxValidSpacingHours) {
+    return null;
+  }
+  return Math.round(rawGap * 10) / 10;
+};
+
+interface MacroAccumulator {
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+const buildTimelineEntry = (params: {
+  slot: RawTimelineSlotInput;
+  sequenceIndex: number;
+  timeBindingApplied: boolean;
+  timezone: string | null;
+  prevMs: number | null;
+  cumulative: MacroAccumulator;
+}): {
+  entry: MealTimelineEntry;
+  timestampLocal: string | null;
+  gapFromPreviousHours: number | null;
+  nextPrevMs: number | null;
+} => {
+  const { slot, timeBindingApplied, timezone, prevMs, cumulative } = params;
+  const tsVerified = timeBindingApplied && hasFiniteTimestamp(slot);
+  const timestampLocal = tsVerified
+    ? getClockPartsInTimezone(new Date(slot.timestampMs as number), timezone).hhmm
+    : null;
+  const gapFromPreviousHours = computeGapHours(
+    tsVerified,
+    slot.timestampMs,
+    prevMs,
+  );
+  const nextPrevMs = tsVerified ? (slot.timestampMs as number) : null;
+
+  const calories = Math.round(slot.calories);
+  const protein = Math.round(slot.protein);
+  const carbs = Math.round(slot.carbs);
+  const fat = Math.round(slot.fat);
+  cumulative.calories += calories;
+  cumulative.protein += protein;
+  cumulative.carbs += carbs;
+  cumulative.fat += fat;
+
+  return {
+    entry: {
+      mealSequenceIndex: params.sequenceIndex,
+      mealTime: slot.mealTime,
+      mealId: slot.mealId ?? null,
+      loggedAt: slot.loggedAt ?? slot.timestampIso ?? null,
+      timestampIso: slot.timestampIso,
+      timestampLocal,
+      timestampVerified: tsVerified,
+      gapFromPreviousHours,
+      calories,
+      protein,
+      carbs,
+      fat,
+      cumulativeCaloriesSoFar: cumulative.calories,
+      cumulativeMacrosSoFar: { ...cumulative },
+    },
+    timestampLocal,
+    gapFromPreviousHours,
+    nextPrevMs,
+  };
+};
+
 const buildTimelineEntries = (
   sortedSlots: readonly RawTimelineSlotInput[],
   timeBindingApplied: boolean,
@@ -188,87 +265,60 @@ const buildTimelineEntries = (
   const entries: MealTimelineEntry[] = [];
   const mealTimestampsLocal: string[] = [];
   const mealSpacingHours: number[] = [];
-
-  let cumCalories = 0;
-  let cumProtein = 0;
-  let cumCarbs = 0;
-  let cumFat = 0;
+  const cumulative: MacroAccumulator = {
+    calories: 0,
+    protein: 0,
+    carbs: 0,
+    fat: 0,
+  };
   let prevMs: number | null = null;
 
   for (let idx = 0; idx < sortedSlots.length; idx += 1) {
-    const slot = sortedSlots[idx];
-    const tsVerified = timeBindingApplied && hasFiniteTimestamp(slot);
-    const timestampLocal = tsVerified
-      ? getClockPartsInTimezone(new Date(slot.timestampMs as number), timezone).hhmm
-      : null;
-    if (timestampLocal) mealTimestampsLocal.push(timestampLocal);
-
-    let gapFromPreviousHours: number | null = null;
-    if (tsVerified && prevMs !== null) {
-      const rawGap = ((slot.timestampMs as number) - prevMs) / MS_PER_HOUR;
-      if (rawGap >= 0 && rawGap <= TIMING_AND_PACING_THRESHOLDS.maxValidSpacingHours) {
-        gapFromPreviousHours = Math.round(rawGap * 10) / 10;
-        mealSpacingHours.push(gapFromPreviousHours);
-      }
-    }
-    prevMs = tsVerified ? (slot.timestampMs as number) : null;
-
-    cumCalories += Math.round(slot.calories);
-    cumProtein += Math.round(slot.protein);
-    cumCarbs += Math.round(slot.carbs);
-    cumFat += Math.round(slot.fat);
-
-    entries.push({
-      mealSequenceIndex: idx + 1,
-      mealTime: slot.mealTime,
-      mealId: slot.mealId ?? null,
-      loggedAt: slot.loggedAt ?? slot.timestampIso ?? null,
-      timestampIso: slot.timestampIso,
-      timestampLocal,
-      timestampVerified: tsVerified,
-      gapFromPreviousHours,
-      calories: Math.round(slot.calories),
-      protein: Math.round(slot.protein),
-      carbs: Math.round(slot.carbs),
-      fat: Math.round(slot.fat),
-      cumulativeCaloriesSoFar: cumCalories,
-      cumulativeMacrosSoFar: {
-        calories: cumCalories,
-        protein: cumProtein,
-        carbs: cumCarbs,
-        fat: cumFat,
-      },
+    const step = buildTimelineEntry({
+      slot: sortedSlots[idx],
+      sequenceIndex: idx + 1,
+      timeBindingApplied,
+      timezone,
+      prevMs,
+      cumulative,
     });
+    if (step.timestampLocal) mealTimestampsLocal.push(step.timestampLocal);
+    if (step.gapFromPreviousHours !== null) {
+      mealSpacingHours.push(step.gapFromPreviousHours);
+    }
+    prevMs = step.nextPrevMs;
+    entries.push(step.entry);
   }
 
   return {
     entries,
     mealTimestampsLocal,
     mealSpacingHours,
-    cumulativeMacros: {
-      calories: cumCalories,
-      protein: cumProtein,
-      carbs: cumCarbs,
-      fat: cumFat,
-    },
+    cumulativeMacros: cumulative,
   };
 };
 
-const classifySpacingPattern = (
-  entryCount: number,
-  hasVerifiedMealTimestamps: boolean,
-  minGapHours: number | null,
-  maxGapHours: number | null,
-  hasAnyGap: boolean,
-): MealSpacingPattern => {
-  if (entryCount === 1) {
-    return hasVerifiedMealTimestamps ? "single_meal" : "unverified";
+const classifySpacingPattern = (params: {
+  entryCount: number;
+  hasVerifiedMealTimestamps: boolean;
+  minGapHours: number | null;
+  maxGapHours: number | null;
+  hasAnyGap: boolean;
+}): MealSpacingPattern => {
+  if (params.entryCount === 1) {
+    return params.hasVerifiedMealTimestamps ? "single_meal" : "unverified";
   }
-  if (!hasVerifiedMealTimestamps && !hasAnyGap) return "unverified";
-  if (minGapHours !== null && minGapHours <= TIMING_AND_PACING_THRESHOLDS.clusteredGapHours) {
+  if (!params.hasVerifiedMealTimestamps && !params.hasAnyGap) return "unverified";
+  if (
+    params.minGapHours !== null &&
+    params.minGapHours <= TIMING_AND_PACING_THRESHOLDS.clusteredGapHours
+  ) {
     return "clustered";
   }
-  if (maxGapHours !== null && maxGapHours >= TIMING_AND_PACING_THRESHOLDS.longGapHours) {
+  if (
+    params.maxGapHours !== null &&
+    params.maxGapHours >= TIMING_AND_PACING_THRESHOLDS.longGapHours
+  ) {
     return "long_gap";
   }
   return "balanced";
@@ -285,7 +335,21 @@ const isFrontLoadedWindow = (
   remainingDayFraction >= TIMING_AND_PACING_THRESHOLDS.frontLoadedRemainingDayFraction &&
   consumedBudgetPct >= TIMING_AND_PACING_THRESHOLDS.frontLoadedConsumedBudgetPct;
 
-const classifyPacingStatus = (params: {
+const isLastMealHeavy = (
+  lastEntry: MealTimelineEntry,
+  caloriesTarget: number,
+): boolean => {
+  const kcalFloor = Math.max(
+    TIMING_AND_PACING_THRESHOLDS.lateMealHeavyKcalFloor,
+    (caloriesTarget || 2000) * TIMING_AND_PACING_THRESHOLDS.lateMealHeavyPctOfTarget,
+  );
+  return (
+    lastEntry.calories >= kcalFloor ||
+    lastEntry.fat >= TIMING_AND_PACING_THRESHOLDS.lateMealHeavyFatGrams
+  );
+};
+
+interface PacingStatusParams {
   budgetState: BudgetState;
   timeBindingApplied: boolean;
   timeOfDayPhase: TimeOfDayPhase;
@@ -298,39 +362,52 @@ const classifyPacingStatus = (params: {
   entryCount: number;
   lastEntry: MealTimelineEntry;
   caloriesTarget: number;
-}): MealPacingStatus => {
+}
+
+const isLateLowBudgetWindow = (params: PacingStatusParams): boolean => {
+  if (params.nightShift || params.consumedBudgetPct === null) return false;
+  const isEveningOrLate =
+    params.timeOfDayPhase === "evening" || params.timeOfDayPhase === "night";
+  if (
+    isEveningOrLate &&
+    params.consumedBudgetPct >= TIMING_AND_PACING_THRESHOLDS.lateLowBudgetConsumedPct
+  ) {
+    return true;
+  }
+  const lowRatio =
+    params.remainingBudgetRatio !== null &&
+    params.remainingBudgetRatio <= TIMING_AND_PACING_THRESHOLDS.lateLowBudgetRemainingRatio;
+  if (!lowRatio) return false;
+  if (params.lateNightCaveatActive) return true;
+  return isEveningOrLate && isLastMealHeavy(params.lastEntry, params.caloriesTarget);
+};
+
+const isEarlyLightWindow = (
+  entryCount: number,
+  remainingDayFraction: number,
+  consumedBudgetPct: number,
+): boolean => {
+  const isEarlyWindow =
+    entryCount === 1 ||
+    remainingDayFraction >= TIMING_AND_PACING_THRESHOLDS.earlyLightRemainingDayFraction;
+  return (
+    isEarlyWindow &&
+    consumedBudgetPct <= TIMING_AND_PACING_THRESHOLDS.earlyLightConsumedBudgetPct
+  );
+};
+
+const classifyPacingStatus = (params: PacingStatusParams): MealPacingStatus => {
   if (params.budgetState === "over_budget") return "over_budget";
   if (!params.timeBindingApplied || params.remainingDayFraction === null) {
     return "unverified";
   }
   if (!params.targetsConfigured || params.consumedBudgetPct === null) {
-    return params.entryCount === 1 &&
-      params.remainingDayFraction >= TIMING_AND_PACING_THRESHOLDS.earlyLightRemainingDayFraction
-      ? "early_light"
-      : "on_pace";
+    const isSingleEarly =
+      params.entryCount === 1 &&
+      params.remainingDayFraction >= TIMING_AND_PACING_THRESHOLDS.earlyLightRemainingDayFraction;
+    return isSingleEarly ? "early_light" : "on_pace";
   }
-
-  const isEveningOrLate =
-    params.timeOfDayPhase === "evening" || params.timeOfDayPhase === "night";
-  const lastMealHeavy =
-    params.lastEntry.calories >=
-      Math.max(
-        TIMING_AND_PACING_THRESHOLDS.lateMealHeavyKcalFloor,
-        (params.caloriesTarget || 2000) * TIMING_AND_PACING_THRESHOLDS.lateMealHeavyPctOfTarget,
-      ) || params.lastEntry.fat >= TIMING_AND_PACING_THRESHOLDS.lateMealHeavyFatGrams;
-  const lowRatio =
-    params.remainingBudgetRatio !== null &&
-    params.remainingBudgetRatio <= TIMING_AND_PACING_THRESHOLDS.lateLowBudgetRemainingRatio;
-
-  if (
-    !params.nightShift &&
-    ((isEveningOrLate &&
-      params.consumedBudgetPct >= TIMING_AND_PACING_THRESHOLDS.lateLowBudgetConsumedPct) ||
-      (params.lateNightCaveatActive && lowRatio) ||
-      (isEveningOrLate && lastMealHeavy && lowRatio))
-  ) {
-    return "late_low_budget";
-  }
+  if (isLateLowBudgetWindow(params)) return "late_low_budget";
   if (
     isFrontLoadedWindow(
       params.nightShift,
@@ -341,9 +418,11 @@ const classifyPacingStatus = (params: {
     return "front_loaded";
   }
   if (
-    (params.entryCount === 1 ||
-      params.remainingDayFraction >= TIMING_AND_PACING_THRESHOLDS.earlyLightRemainingDayFraction) &&
-    params.consumedBudgetPct <= TIMING_AND_PACING_THRESHOLDS.earlyLightConsumedBudgetPct
+    isEarlyLightWindow(
+      params.entryCount,
+      params.remainingDayFraction,
+      params.consumedBudgetPct,
+    )
   ) {
     return "early_light";
   }
@@ -438,13 +517,20 @@ const collectAllRawTimestamps = (
   return all;
 };
 
-const buildEmptyTimelineSummary = (
-  timeBindingApplied: boolean,
-  localTime: string | null,
-  remainingDayFraction: number | null,
-  targetsConfigured: boolean,
-  caloriesTarget: number,
-): MealTimelineSummary => {
+const buildEmptyTimelineSummary = (params: {
+  timeBindingApplied: boolean;
+  localTime: string | null;
+  remainingDayFraction: number | null;
+  targetsConfigured: boolean;
+  caloriesTarget: number;
+}): MealTimelineSummary => {
+  const {
+    timeBindingApplied,
+    localTime,
+    remainingDayFraction,
+    targetsConfigured,
+    caloriesTarget,
+  } = params;
   const remainingPct =
     remainingDayFraction !== null ? Math.round(remainingDayFraction * 100) : null;
   const sequenceFactRef: LocalizedTextRef =
@@ -471,6 +557,23 @@ const buildEmptyTimelineSummary = (
     dayFitAdjusted: false,
     dayFitDelta: 0,
     sequenceFactRef,
+  };
+};
+
+const computeSpacingBounds = (
+  mealSpacingHours: readonly number[],
+): {
+  lastMealSpacingHours: number | null;
+  maxGapHours: number | null;
+  minGapHours: number | null;
+} => {
+  if (mealSpacingHours.length === 0) {
+    return { lastMealSpacingHours: null, maxGapHours: null, minGapHours: null };
+  }
+  return {
+    lastMealSpacingHours: mealSpacingHours[mealSpacingHours.length - 1],
+    maxGapHours: Math.max(...mealSpacingHours),
+    minGapHours: Math.min(...mealSpacingHours),
   };
 };
 
@@ -522,13 +625,13 @@ export const buildMealTimeline = (
   });
 
   if (slots.length === 0) {
-    return buildEmptyTimelineSummary(
+    return buildEmptyTimelineSummary({
       timeBindingApplied,
       localTime,
       remainingDayFraction,
       targetsConfigured,
       caloriesTarget,
-    );
+    });
   }
 
   const { timezoneShiftDetected, detectedTimezoneOffsets } = detectTimezoneShifts(
@@ -540,21 +643,15 @@ export const buildMealTimeline = (
   const built = buildTimelineEntries(sorted, timeBindingApplied, timezone);
   const { entries, mealSpacingHours, cumulativeMacros } = built;
 
-  const lastMealSpacingHours =
-    mealSpacingHours.length > 0
-      ? mealSpacingHours[mealSpacingHours.length - 1]
-      : null;
-  const maxGapHours =
-    mealSpacingHours.length > 0 ? Math.max(...mealSpacingHours) : null;
-  const minGapHours =
-    mealSpacingHours.length > 0 ? Math.min(...mealSpacingHours) : null;
-  const spacingPattern = classifySpacingPattern(
-    entries.length,
+  const { lastMealSpacingHours, maxGapHours, minGapHours } =
+    computeSpacingBounds(mealSpacingHours);
+  const spacingPattern = classifySpacingPattern({
+    entryCount: entries.length,
     hasVerifiedMealTimestamps,
     minGapHours,
     maxGapHours,
-    mealSpacingHours.length > 0,
-  );
+    hasAnyGap: mealSpacingHours.length > 0,
+  });
   const consumedBudgetPct =
     targetsConfigured && caloriesTarget > 0
       ? Math.round((cumulativeMacros.calories / caloriesTarget) * 100)
