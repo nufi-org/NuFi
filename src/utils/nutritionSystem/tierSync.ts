@@ -124,6 +124,13 @@ const WORK_MOVEMENT_BY_TIER2_WORK: Record<
   heavy_physical: "heavy_physical",
 };
 
+const WORK_MOVEMENT_SCORES: Record<WorkMovementLevel, number> = {
+  sedentary: 0,
+  light_standing: 1,
+  moderate_active: 2,
+  heavy_physical: 3,
+};
+
 const DEFAULT_TRAINING_DAYS = new Set<DayOfWeek>([
   "saturday",
   "monday",
@@ -180,16 +187,97 @@ export const normalizePhysiologicalStatusForSex = (
   return status;
 };
 
-/**
- * Returns only the fields of `patch` whose value genuinely differs from `current`
- * (`nextValue !== currentValue`). Returns `null` when nothing actually changed.
- */
+type KeyDiffResolver<T extends object> = (
+  current: T,
+  nextVal: unknown,
+) => { changed: boolean; value?: unknown };
+
+const diffPatchByKeys = <T extends object>(
+  current: T,
+  patch: Partial<T>,
+  options: {
+    skipKeys?: ReadonlySet<keyof T>;
+    customResolvers?: Partial<Record<keyof T, KeyDiffResolver<T>>>;
+  } = {},
+): Partial<T> | null => {
+  const changed: Partial<T> = {};
+  let hasChanges = false;
+  const record = changed as Record<keyof T, unknown>;
+
+  for (const key of Object.keys(patch) as (keyof T)[]) {
+    if (options.skipKeys?.has(key)) continue;
+    const nextVal = patch[key];
+    if (nextVal === undefined) continue;
+
+    const custom = options.customResolvers?.[key];
+    if (custom) {
+      const outcome = custom(current, nextVal);
+      if (outcome.changed) {
+        record[key] = outcome.value;
+        hasChanges = true;
+      }
+      continue;
+    }
+
+    if (!Object.is(nextVal, current[key])) {
+      record[key] = nextVal;
+      hasChanges = true;
+    }
+  }
+
+  return hasChanges ? changed : null;
+};
+
+const PROFILE_SKIP_KEYS = new Set<keyof CorePhysiologyProfile>([
+  "sex",
+  "physiologicalStatus",
+]);
+
+const PROFILE_DIFF_RESOLVERS: Partial<
+  Record<keyof CorePhysiologyProfile, KeyDiffResolver<CorePhysiologyProfile>>
+> = {
+  circumferences: (current, nextVal) => {
+    const merged = {
+      ...current.circumferences,
+      ...(nextVal as Partial<CorePhysiologyProfile["circumferences"]>),
+    };
+    return {
+      changed: !isCircumferencesEqual(current.circumferences, merged),
+      value: merged,
+    };
+  },
+  foodSources: (current, nextVal) => {
+    const merged = {
+      ...current.foodSources,
+      ...(nextVal as Partial<CorePhysiologyProfile["foodSources"]>),
+    };
+    return {
+      changed: !isFoodSourcesEqual(current.foodSources, merged),
+      value: merged,
+    };
+  },
+  mainMealOrder: (current, nextVal) => {
+    const nextArr = Array.isArray(nextVal) ? (nextVal as string[]) : [];
+    const curArr = Array.isArray(current.mainMealOrder)
+      ? current.mainMealOrder
+      : [];
+    return {
+      changed: !arraysEqual(curArr, nextArr),
+      value: nextArr,
+    };
+  },
+};
+
 export const filterChangedProfilePatch = (
   current: CorePhysiologyProfile,
   patch: Partial<CorePhysiologyProfile>,
 ): Partial<CorePhysiologyProfile> | null => {
-  const changed: Partial<CorePhysiologyProfile> = {};
-  let hasChanges = false;
+  const baseDiff = diffPatchByKeys(current, patch, {
+    skipKeys: PROFILE_SKIP_KEYS,
+    customResolvers: PROFILE_DIFF_RESOLVERS,
+  });
+  const changed: Partial<CorePhysiologyProfile> = baseDiff ? { ...baseDiff } : {};
+  let hasChanges = baseDiff !== null;
 
   const nextSex = patch.sex ?? current.sex;
   if (patch.sex !== undefined && !Object.is(patch.sex, current.sex)) {
@@ -210,126 +298,44 @@ export const filterChangedProfilePatch = (
     }
   }
 
-  for (const rawKey of Object.keys(patch) as (keyof CorePhysiologyProfile)[]) {
-    if (rawKey === "sex" || rawKey === "physiologicalStatus") continue;
-    const nextVal = patch[rawKey];
-    if (nextVal === undefined) continue;
-
-    if (rawKey === "circumferences") {
-      const mergedCirc = {
-        ...current.circumferences,
-        ...(nextVal as Partial<CorePhysiologyProfile["circumferences"]>),
-      };
-      if (!isCircumferencesEqual(current.circumferences, mergedCirc)) {
-        changed.circumferences = mergedCirc;
-        hasChanges = true;
-      }
-      continue;
-    }
-
-    if (rawKey === "foodSources") {
-      const mergedFood = {
-        ...current.foodSources,
-        ...(nextVal as Partial<CorePhysiologyProfile["foodSources"]>),
-      };
-      if (!isFoodSourcesEqual(current.foodSources, mergedFood)) {
-        changed.foodSources = mergedFood;
-        hasChanges = true;
-      }
-      continue;
-    }
-
-    if (rawKey === "mainMealOrder") {
-      const nextArr = Array.isArray(nextVal) ? (nextVal as string[]) : [];
-      const curArr = Array.isArray(current.mainMealOrder)
-        ? current.mainMealOrder
-        : [];
-      const sameLength = nextArr.length === curArr.length;
-      const sameElems =
-        sameLength && nextArr.every((v, idx) => v === curArr[idx]);
-      if (!sameElems) {
-        changed.mainMealOrder = nextArr;
-        hasChanges = true;
-      }
-      continue;
-    }
-
-    if (!Object.is(nextVal, current[rawKey])) {
-      (changed as Record<string, unknown>)[rawKey] = nextVal;
-      hasChanges = true;
-    }
-  }
-
   return hasChanges ? changed : null;
 };
+
+const SCHEDULE_SKIP_KEYS = new Set<keyof DayScheduleEntry>([
+  "day",
+  "executionLog",
+]);
 
 export const filterChangedSchedulePatch = (
   currentDay: DayScheduleEntry,
   patch: Partial<DayScheduleEntry>,
-): Partial<DayScheduleEntry> | null => {
-  const changed: Partial<DayScheduleEntry> = {};
-  let hasChanges = false;
+): Partial<DayScheduleEntry> | null =>
+  diffPatchByKeys(currentDay, patch, { skipKeys: SCHEDULE_SKIP_KEYS });
 
-  for (const rawKey of Object.keys(patch) as (keyof DayScheduleEntry)[]) {
-    if (rawKey === "day" || rawKey === "executionLog") continue;
-    const nextVal = patch[rawKey];
-    if (nextVal === undefined) continue;
-    if (!Object.is(nextVal, currentDay[rawKey])) {
-      (changed as Record<string, unknown>)[rawKey] = nextVal;
-      hasChanges = true;
-    }
-  }
-
-  return hasChanges ? changed : null;
+const EXECUTION_LOG_RESOLVERS: Partial<
+  Record<keyof DailyExecutionStateLog, KeyDiffResolver<DailyExecutionStateLog>>
+> = {
+  stateTags: (currentLog, nextVal) => {
+    const nextTags = nextVal as DailyExecutionStateLog["stateTags"];
+    return {
+      changed: !arraysEqual(currentLog.stateTags ?? [], nextTags ?? []),
+      value: nextTags,
+    };
+  },
 };
 
 export const filterChangedExecutionLogPatch = (
   currentLog: DailyExecutionStateLog,
   patch: Partial<DailyExecutionStateLog>,
-): Partial<DailyExecutionStateLog> | null => {
-  const changed: Partial<DailyExecutionStateLog> = {};
-  let hasChanges = false;
-
-  for (const rawKey of Object.keys(
-    patch,
-  ) as (keyof DailyExecutionStateLog)[]) {
-    const nextVal = patch[rawKey];
-    if (nextVal === undefined) continue;
-    if (rawKey === "stateTags") {
-      const nextTags = nextVal as DailyExecutionStateLog["stateTags"];
-      if (!arraysEqual(currentLog.stateTags ?? [], nextTags ?? [])) {
-        changed.stateTags = nextTags;
-        hasChanges = true;
-      }
-      continue;
-    }
-    if (!Object.is(nextVal, currentLog[rawKey])) {
-      (changed as Record<string, unknown>)[rawKey] = nextVal;
-      hasChanges = true;
-    }
-  }
-
-  return hasChanges ? changed : null;
-};
+): Partial<DailyExecutionStateLog> | null =>
+  diffPatchByKeys(currentLog, patch, {
+    customResolvers: EXECUTION_LOG_RESOLVERS,
+  });
 
 export const filterChangedCalibrationPatch = (
   current: CalibrationSettings,
   patch: Partial<CalibrationSettings>,
-): Partial<CalibrationSettings> | null => {
-  const changed: Partial<CalibrationSettings> = {};
-  let hasChanges = false;
-
-  for (const rawKey of Object.keys(patch) as (keyof CalibrationSettings)[]) {
-    const nextVal = patch[rawKey];
-    if (nextVal === undefined) continue;
-    if (!Object.is(nextVal, current[rawKey])) {
-      (changed as Record<string, unknown>)[rawKey] = nextVal;
-      hasChanges = true;
-    }
-  }
-
-  return hasChanges ? changed : null;
-};
+): Partial<CalibrationSettings> | null => diffPatchByKeys(current, patch);
 
 export const deriveTier2FromStandardActivity = (
   activity: StandardActivityLevel,
@@ -359,38 +365,88 @@ export const deriveStandardActivityFromTier2 = (
   return "extra";
 };
 
+const updateDayScheduleEntry = (
+  prev: DayScheduleEntry,
+  nextTier: DayExertionTier,
+  nextWorkMovement: WorkMovementLevel,
+): DayScheduleEntry | null => {
+  const nextHasTraining = nextTier === "moderate" || nextTier === "high";
+  const nextWorkoutTiming = nextHasTraining
+    ? prev.workoutTiming === "none"
+      ? "afternoon"
+      : prev.workoutTiming
+    : "none";
+
+  const unchanged =
+    prev.exertionTier === nextTier &&
+    prev.workMovement === nextWorkMovement &&
+    prev.hasTraining === nextHasTraining &&
+    prev.workoutTiming === nextWorkoutTiming;
+  if (unchanged) return null;
+
+  return {
+    ...prev,
+    exertionTier: nextTier,
+    workMovement: nextWorkMovement,
+    hasTraining: nextHasTraining,
+    workoutTiming: nextWorkoutTiming,
+  };
+};
+
 const applyScheduleTierMap = (
   weeklySchedule: Record<DayOfWeek, DayScheduleEntry>,
   tierByDay: Record<DayOfWeek, DayExertionTier>,
   workMovement: WorkMovementLevel,
 ): Record<DayOfWeek, DayScheduleEntry> => {
-  const nextSchedule = { ...weeklySchedule };
+  let nextSchedule = weeklySchedule;
   for (const day of DAYS_OF_WEEK) {
-    const prev = weeklySchedule[day];
-    const nextTier = tierByDay[day];
-    const hasTraining = nextTier === "moderate" || nextTier === "high";
-    const nextTiming = hasTraining
-      ? prev.workoutTiming === "none"
-        ? "afternoon"
-        : prev.workoutTiming
-      : "none";
-
-    if (
-      prev.exertionTier !== nextTier ||
-      prev.workMovement !== workMovement ||
-      prev.hasTraining !== hasTraining ||
-      prev.workoutTiming !== nextTiming
-    ) {
-      nextSchedule[day] = {
-        ...prev,
-        exertionTier: nextTier,
-        workMovement,
-        hasTraining,
-        workoutTiming: nextTiming,
-      };
-    }
+    const updated = updateDayScheduleEntry(
+      weeklySchedule[day],
+      tierByDay[day],
+      workMovement,
+    );
+    if (!updated) continue;
+    if (nextSchedule === weeklySchedule) nextSchedule = { ...weeklySchedule };
+    nextSchedule[day] = updated;
   }
   return nextSchedule;
+};
+
+const resolveNextTierForTier2Change = (
+  day: DayOfWeek,
+  currentTier: DayExertionTier,
+  profile: Pick<
+    CorePhysiologyProfile,
+    "doesExercise" | "exerciseType" | "exerciseIntensity"
+  >,
+  anyTrainingCurrently: boolean,
+): DayExertionTier => {
+  if (!profile.doesExercise) {
+    return currentTier === "rest" ? currentTier : "rest";
+  }
+
+  const isDefaultDay = !anyTrainingCurrently && DEFAULT_TRAINING_DAYS.has(day);
+  if (profile.exerciseType === "mobility" || profile.exerciseIntensity === "light") {
+    return currentTier === "high" || currentTier === "moderate" || isDefaultDay
+      ? "light"
+      : currentTier;
+  }
+  if (profile.exerciseIntensity === "moderate") {
+    return currentTier === "high" || currentTier === "light" || isDefaultDay
+      ? "moderate"
+      : currentTier;
+  }
+
+  const isHighDay = HIGH_TRAINING_DAYS.has(day);
+  if (currentTier === "moderate") {
+    return profile.exerciseIntensity === "very_heavy" || isHighDay
+      ? "high"
+      : currentTier;
+  }
+  if (currentTier === "light" || isDefaultDay) {
+    return isHighDay ? "high" : "moderate";
+  }
+  return currentTier;
 };
 
 const adjustScheduleForTier2Changes = (
@@ -404,88 +460,67 @@ const adjustScheduleForTier2Changes = (
 ): Record<DayOfWeek, DayScheduleEntry> => {
   const targetWorkMovement =
     WORK_MOVEMENT_BY_TIER2_WORK[profile.dailyWorkLevel] ?? "sedentary";
-  const nextSchedule = { ...weeklySchedule };
-
   const anyTrainingCurrently = DAYS_OF_WEEK.some((day) => {
     const tier = weeklySchedule[day].exertionTier;
     return tier === "moderate" || tier === "high";
   });
 
+  let nextSchedule = weeklySchedule;
   for (const day of DAYS_OF_WEEK) {
     const prev = weeklySchedule[day];
-    let nextTier = prev.exertionTier;
-    const nextWorkMovement = updateWorkMovement
-      ? targetWorkMovement
-      : prev.workMovement;
+    const nextTier = updateExerciseCadence
+      ? resolveNextTierForTier2Change(
+          day,
+          prev.exertionTier,
+          profile,
+          anyTrainingCurrently,
+        )
+      : prev.exertionTier;
+    const nextWork = updateWorkMovement ? targetWorkMovement : prev.workMovement;
+    const updated = updateDayScheduleEntry(prev, nextTier, nextWork);
+    if (!updated) continue;
+    if (nextSchedule === weeklySchedule) nextSchedule = { ...weeklySchedule };
+    nextSchedule[day] = updated;
+  }
+  return nextSchedule;
+};
 
-    if (updateExerciseCadence) {
-      if (!profile.doesExercise) {
-        if (
-          prev.exertionTier === "moderate" ||
-          prev.exertionTier === "high" ||
-          prev.exertionTier === "light"
-        ) {
-          nextTier = "rest";
-        }
-      } else if (
-        profile.exerciseType === "mobility" ||
-        profile.exerciseIntensity === "light"
-      ) {
-        if (prev.exertionTier === "high" || prev.exertionTier === "moderate") {
-          nextTier = "light";
-        } else if (!anyTrainingCurrently && DEFAULT_TRAINING_DAYS.has(day)) {
-          nextTier = "light";
-        }
-      } else if (profile.exerciseIntensity === "moderate") {
-        if (prev.exertionTier === "high" || prev.exertionTier === "light") {
-          nextTier = "moderate";
-        } else if (!anyTrainingCurrently && DEFAULT_TRAINING_DAYS.has(day)) {
-          nextTier = "moderate";
-        }
-      } else if (
-        profile.exerciseIntensity === "heavy" ||
-        profile.exerciseIntensity === "very_heavy"
-      ) {
-        if (prev.exertionTier === "moderate") {
-          if (
-            profile.exerciseIntensity === "very_heavy" ||
-            HIGH_TRAINING_DAYS.has(day)
-          ) {
-            nextTier = "high";
-          }
-        } else if (
-          prev.exertionTier === "light" ||
-          (!anyTrainingCurrently && DEFAULT_TRAINING_DAYS.has(day))
-        ) {
-          nextTier = HIGH_TRAINING_DAYS.has(day) ? "high" : "moderate";
-        }
-      }
-    }
+const syncDietaryHabitAndPattern = (
+  nextProfile: CorePhysiologyProfile,
+  currentProfile: CorePhysiologyProfile,
+  changedPatch: Partial<CorePhysiologyProfile>,
+): boolean => {
+  const touchedEatingHabit = changedPatch.currentEatingHabit !== undefined;
+  const touchedDietaryPattern =
+    changedPatch.foodSources?.dietaryPattern !== undefined &&
+    changedPatch.foodSources.dietaryPattern !==
+      currentProfile.foodSources.dietaryPattern;
 
-    const nextHasTraining = nextTier === "moderate" || nextTier === "high";
-    const nextWorkoutTiming = nextHasTraining
-      ? prev.workoutTiming === "none"
-        ? "afternoon"
-        : prev.workoutTiming
-      : "none";
-
-    if (
-      nextTier !== prev.exertionTier ||
-      nextWorkMovement !== prev.workMovement ||
-      nextHasTraining !== prev.hasTraining ||
-      nextWorkoutTiming !== prev.workoutTiming
-    ) {
-      nextSchedule[day] = {
-        ...prev,
-        exertionTier: nextTier,
-        workMovement: nextWorkMovement,
-        hasTraining: nextHasTraining,
-        workoutTiming: nextWorkoutTiming,
-      };
-    }
+  if (touchedEatingHabit && !touchedDietaryPattern) {
+    const targetPattern =
+      nextProfile.currentEatingHabit === "vegan_plant" ? "vegan" : "omnivore";
+    const shouldUpdate =
+      targetPattern === "vegan"
+        ? nextProfile.foodSources.dietaryPattern !== "vegan"
+        : nextProfile.foodSources.dietaryPattern === "vegan";
+    if (!shouldUpdate) return false;
+    nextProfile.foodSources = {
+      ...nextProfile.foodSources,
+      dietaryPattern: targetPattern,
+    };
+    return true;
   }
 
-  return nextSchedule;
+  if (!touchedDietaryPattern) return false;
+  if (!touchedEatingHabit) {
+    if (nextProfile.foodSources.dietaryPattern === "vegan") {
+      nextProfile.currentEatingHabit = "vegan_plant";
+    } else if (nextProfile.currentEatingHabit === "vegan_plant") {
+      const fallbackHabit: Tier2EatingHabit = "healthy_balanced";
+      nextProfile.currentEatingHabit = fallbackHabit;
+    }
+  }
+  return true;
 };
 
 export interface ProfileSyncResult {
@@ -496,11 +531,6 @@ export interface ProfileSyncResult {
   dietPatternChanged: boolean;
 }
 
-/**
- * Event-driven cross-tier profile sync:
- * Maps changed Tier 1 / Tier 2 / Tier 3 fields across tiers in one atomic update
- * without fabricating unentered granular specifics (circumferences, sets, sleep, meds).
- */
 export const applyEventDrivenProfileSync = (
   currentProfile: CorePhysiologyProfile,
   currentSchedule: Record<DayOfWeek, DayScheduleEntry>,
@@ -518,9 +548,7 @@ export const applyEventDrivenProfileSync = (
   };
 
   let nextSchedule = currentSchedule;
-  let scheduleChanged = false;
   let tier1OrTier2OrScheduleActivityChanged = false;
-  let dietPatternChanged = false;
 
   const touchedStandardActivity =
     changedPatch.standardActivityLevel !== undefined;
@@ -530,28 +558,18 @@ export const applyEventDrivenProfileSync = (
     changedPatch.exerciseIntensity !== undefined ||
     changedPatch.dailyWorkLevel !== undefined;
 
-  // 1) Tier 1 standardActivityLevel -> Tier 2 & Tier 3
   if (touchedStandardActivity && !touchedTier2Activity) {
     const derivedTier2 = deriveTier2FromStandardActivity(
       nextProfile.standardActivityLevel,
     );
-    nextProfile.doesExercise = derivedTier2.doesExercise;
-    nextProfile.dailyWorkLevel = derivedTier2.dailyWorkLevel;
-    nextProfile.exerciseIntensity = derivedTier2.exerciseIntensity;
-
-    const targetWorkMovement =
-      WORK_MOVEMENT_BY_TIER2_WORK[derivedTier2.dailyWorkLevel];
+    Object.assign(nextProfile, derivedTier2);
     nextSchedule = applyScheduleTierMap(
       currentSchedule,
       STANDARD_WEEKLY_TIERS[nextProfile.standardActivityLevel],
-      targetWorkMovement,
+      WORK_MOVEMENT_BY_TIER2_WORK[derivedTier2.dailyWorkLevel],
     );
-    scheduleChanged = nextSchedule !== currentSchedule;
     tier1OrTier2OrScheduleActivityChanged = true;
-  }
-
-  // 2) Tier 2 exercise/work -> Tier 1 & Tier 3
-  if (touchedTier2Activity) {
+  } else if (touchedTier2Activity) {
     if (!touchedStandardActivity) {
       nextProfile.standardActivityLevel =
         deriveStandardActivityFromTier2(nextProfile);
@@ -564,69 +582,63 @@ export const applyEventDrivenProfileSync = (
         changedPatch.exerciseType !== undefined ||
         changedPatch.exerciseIntensity !== undefined,
     );
-    scheduleChanged = nextSchedule !== currentSchedule;
     tier1OrTier2OrScheduleActivityChanged = true;
   }
 
-  // 3) Tier 2 eating habit <-> Tier 3 dietaryPattern
-  const touchedEatingHabit = changedPatch.currentEatingHabit !== undefined;
-  const touchedDietaryPattern =
-    changedPatch.foodSources?.dietaryPattern !== undefined &&
-    changedPatch.foodSources.dietaryPattern !==
-      currentProfile.foodSources.dietaryPattern;
-
-  if (touchedEatingHabit && !touchedDietaryPattern) {
-    if (nextProfile.currentEatingHabit === "vegan_plant") {
-      if (nextProfile.foodSources.dietaryPattern !== "vegan") {
-        nextProfile.foodSources = {
-          ...nextProfile.foodSources,
-          dietaryPattern: "vegan",
-        };
-        dietPatternChanged = true;
-      }
-    } else if (nextProfile.foodSources.dietaryPattern === "vegan") {
-      nextProfile.foodSources = {
-        ...nextProfile.foodSources,
-        dietaryPattern: "omnivore",
-      };
-      dietPatternChanged = true;
-    }
-  } else if (touchedDietaryPattern) {
-    dietPatternChanged = true;
-    if (!touchedEatingHabit) {
-      if (nextProfile.foodSources.dietaryPattern === "vegan") {
-        nextProfile.currentEatingHabit = "vegan_plant";
-      } else if (nextProfile.currentEatingHabit === "vegan_plant") {
-        const fallbackHabit: Tier2EatingHabit = "healthy_balanced";
-        nextProfile.currentEatingHabit = fallbackHabit;
-      }
-    }
-  }
+  const dietPatternChanged = syncDietaryHabitAndPattern(
+    nextProfile,
+    currentProfile,
+    changedPatch,
+  );
 
   return {
     nextProfile,
     nextSchedule,
-    scheduleChanged,
+    scheduleChanged: nextSchedule !== currentSchedule,
     tier1OrTier2OrScheduleActivityChanged,
     dietPatternChanged,
   };
 };
 
-/**
- * Event-driven sync from Tier 3 `weeklySchedule` updates back to Tier 2 & Tier 1.
- * Summarizes weekly movement and training load without inventing granular specs.
- */
+const classifyDailyWorkLevel = (
+  avgWork: number,
+  trainingDays: number,
+  lightDays: number,
+): Tier2DailyWorkLevel => {
+  if (avgWork < 0.5) return "desk";
+  if (avgWork < 1.5) {
+    return trainingDays >= 3 && lightDays === 0 ? "light_movement" : "standing";
+  }
+  return avgWork < 2.5 ? "moderate_active" : "heavy_physical";
+};
+
+const classifyExerciseLoad = (
+  highDays: number,
+  trainingDays: number,
+  lightDays: number,
+): { doesExercise: boolean; intensity: Tier2ExerciseIntensity } => {
+  if (trainingDays === 0 && lightDays <= 1) {
+    return { doesExercise: false, intensity: "light" };
+  }
+  if (trainingDays === 0) {
+    return { doesExercise: true, intensity: "light" };
+  }
+  if (highDays >= 4 || (highDays >= 3 && trainingDays >= 6)) {
+    return { doesExercise: true, intensity: "very_heavy" };
+  }
+  if (highDays >= 2 || trainingDays >= 5) {
+    return { doesExercise: true, intensity: "heavy" };
+  }
+  return {
+    doesExercise: true,
+    intensity: trainingDays >= 3 ? "moderate" : "light",
+  };
+};
+
 export const deriveProfileActivityFromSchedule = (
   currentProfile: CorePhysiologyProfile,
   weeklySchedule: Record<DayOfWeek, DayScheduleEntry>,
 ): Partial<CorePhysiologyProfile> | null => {
-  const workScores: Record<WorkMovementLevel, number> = {
-    sedentary: 0,
-    light_standing: 1,
-    moderate_active: 2,
-    heavy_physical: 3,
-  };
-
   let workSum = 0;
   let highDays = 0;
   let moderateDays = 0;
@@ -634,71 +646,34 @@ export const deriveProfileActivityFromSchedule = (
 
   for (const day of DAYS_OF_WEEK) {
     const entry = weeklySchedule[day];
-    workSum += workScores[entry.workMovement] ?? 0;
+    workSum += WORK_MOVEMENT_SCORES[entry.workMovement] ?? 0;
     if (entry.exertionTier === "high") highDays += 1;
     else if (entry.exertionTier === "moderate") moderateDays += 1;
     else if (entry.exertionTier === "light") lightDays += 1;
   }
 
-  const avgWork = workSum / DAYS_OF_WEEK.length;
   const trainingDays = highDays + moderateDays;
-
-  let nextDailyWorkLevel: Tier2DailyWorkLevel;
-  if (avgWork < 0.5) nextDailyWorkLevel = "desk";
-  else if (avgWork < 1.5) {
-    nextDailyWorkLevel =
-      trainingDays >= 3 && lightDays === 0 ? "light_movement" : "standing";
-  } else if (avgWork < 2.5) nextDailyWorkLevel = "moderate_active";
-  else nextDailyWorkLevel = "heavy_physical";
-
-  let nextDoesExercise = currentProfile.doesExercise;
-  let nextIntensity: Tier2ExerciseIntensity = currentProfile.exerciseIntensity;
-
-  if (trainingDays === 0 && lightDays <= 1) {
-    nextDoesExercise = false;
-    nextIntensity = "light";
-  } else if (trainingDays === 0 && lightDays >= 2) {
-    nextDoesExercise = true;
-    nextIntensity = "light";
-  } else {
-    nextDoesExercise = true;
-    if (highDays >= 4 || (highDays >= 3 && trainingDays >= 6)) {
-      nextIntensity = "very_heavy";
-    } else if (highDays >= 2 || trainingDays >= 5) {
-      nextIntensity = "heavy";
-    } else if (trainingDays >= 3) {
-      nextIntensity = "moderate";
-    } else {
-      nextIntensity = "light";
-    }
-  }
-
-  const nextStandardActivity = deriveStandardActivityFromTier2({
-    doesExercise: nextDoesExercise,
-    dailyWorkLevel: nextDailyWorkLevel,
+  const dailyWorkLevel = classifyDailyWorkLevel(
+    workSum / DAYS_OF_WEEK.length,
+    trainingDays,
+    lightDays,
+  );
+  const { doesExercise, intensity } = classifyExerciseLoad(
+    highDays,
+    trainingDays,
+    lightDays,
+  );
+  const standardActivityLevel = deriveStandardActivityFromTier2({
+    doesExercise,
+    dailyWorkLevel,
     exerciseType: currentProfile.exerciseType,
-    exerciseIntensity: nextIntensity,
+    exerciseIntensity: intensity,
   });
 
-  const patch: Partial<CorePhysiologyProfile> = {};
-  let changed = false;
-
-  if (nextDoesExercise !== currentProfile.doesExercise) {
-    patch.doesExercise = nextDoesExercise;
-    changed = true;
-  }
-  if (nextDailyWorkLevel !== currentProfile.dailyWorkLevel) {
-    patch.dailyWorkLevel = nextDailyWorkLevel;
-    changed = true;
-  }
-  if (nextIntensity !== currentProfile.exerciseIntensity) {
-    patch.exerciseIntensity = nextIntensity;
-    changed = true;
-  }
-  if (nextStandardActivity !== currentProfile.standardActivityLevel) {
-    patch.standardActivityLevel = nextStandardActivity;
-    changed = true;
-  }
-
-  return changed ? patch : null;
+  return diffPatchByKeys(currentProfile, {
+    doesExercise,
+    dailyWorkLevel,
+    exerciseIntensity: intensity,
+    standardActivityLevel,
+  });
 };
