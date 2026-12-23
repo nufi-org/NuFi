@@ -1,11 +1,37 @@
 import { translateText } from "@/src/i18n";
-import { Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { Pressable, Text, View } from "react-native";
 import Svg, { Rect } from "react-native-svg";
 
 const getCameraStatusMessage = (hasPermission: boolean): string =>
   hasPermission
     ? translateText("Camera not available")
     : translateText("Camera permission is required");
+
+export const CameraBackButton = ({
+  isRTL,
+  backLabel,
+  onPress,
+}: {
+  isRTL: boolean;
+  backLabel: string;
+  onPress: () => void;
+}) => (
+  <Pressable
+    testID="camera-back-button"
+    accessibilityRole="button"
+    accessibilityLabel={backLabel}
+    onPress={onPress}
+    className="absolute top-12 left-4 z-30 flex-row items-center gap-1 rounded-full bg-black/60 px-3 py-2"
+  >
+    <Ionicons
+      name={isRTL ? "arrow-forward" : "arrow-back"}
+      size={20}
+      color="#ffffff"
+    />
+    <Text className="text-xs font-semibold text-white">{backLabel}</Text>
+  </Pressable>
+);
 
 export const CameraPermissionFallback = ({
   hasPermission,
@@ -32,4 +58,27 @@ export const CameraViewfinderOverlay = () => (
       />
     </Svg>
   </View>
+);
+
+export const CameraCaptureButton = ({
+  disabled,
+  isCapturing,
+  onPress,
+}: {
+  disabled: boolean;
+  isCapturing: boolean;
+  onPress: () => void;
+}) => (
+  <Pressable
+    onPress={onPress}
+    disabled={disabled}
+    className={`absolute bottom-20 z-20 mb-10 items-center justify-center rounded-2xl bg-lime-400 p-4 dark:bg-lime-500 ${
+      isCapturing ? "opacity-60" : ""
+    }`}
+  >
+    <Ionicons name="camera" size={24} color="black" />
+    <Text className="text-black dark:text-white">
+      {translateText("Take Picture")}
+    </Text>
+  </Pressable>
 );

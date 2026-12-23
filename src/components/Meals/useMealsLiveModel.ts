@@ -2,7 +2,7 @@ import useMe from "@/src/query/hooks/useMe";
 import useMeals from "@/src/query/hooks/useMeals";
 import useWater from "@/src/query/hooks/useWater";
 import { useAddMealRoutingStore } from "@/src/screens/addMeal/mealRoutingStore";
-import { Food } from "@/src/screens/home/types";
+import { Food, MealTime } from "@/src/screens/home/types";
 import {
   readAppUsageSignalsFromStorage,
   useNutritionSystemStore,
@@ -13,8 +13,15 @@ import {
   resolveActiveDailyTargets,
   resolveVisibleMealSlots,
 } from "@/src/utils/nutritionSystem";
-import { useMemo } from "react";
-import { buildLiveSlotOrder, resolveEffectiveDateKey } from "./mealSlotUtils";
+import { useColorScheme } from "nativewind";
+import { useCallback, useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  buildLiveSlotOrder,
+  buildQuickExtraConfigs,
+  resolveEffectiveDateKey,
+} from "./mealSlotUtils";
+import { useMealsActions } from "./useMealsActions";
 
 type UseMealsLiveModelParams = {
   startDate: string;
@@ -121,5 +128,69 @@ export const useMealsLiveModel = ({
     liveSnapshot,
     hasCustomSplit,
     normalizedMeals: (meals || {}) as { [key: string]: Food[] },
+  };
+};
+
+export const useMealsViewModel = ({
+  startDate,
+  endDate,
+}: UseMealsLiveModelParams) => {
+  const { t, i18n } = useTranslation();
+  const isRTL = i18n.dir() === "rtl";
+  const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === "dark";
+
+  const liveModel = useMealsLiveModel({ startDate, endDate });
+  const actions = useMealsActions({
+    effectiveDate: liveModel.effectiveDate,
+    startDate,
+    endDate,
+    liveSnapshot: liveModel.liveSnapshot,
+  });
+
+  const budgetBySlot = useMemo(
+    () => new Map(liveModel.liveSnapshot.slotBudgets.map((b) => [b.slotId, b])),
+    [liveModel.liveSnapshot.slotBudgets],
+  );
+
+  const visibleSectionBudgets = useMemo(
+    () =>
+      liveModel.liveSnapshot.slotBudgets.filter(
+        (b) =>
+          b.role === "main" ||
+          b.role === "custom" ||
+          b.itemCount > 0 ||
+          actions.openEditorSlotId === b.slotId,
+      ),
+    [actions.openEditorSlotId, liveModel.liveSnapshot.slotBudgets],
+  );
+
+  const quickExtraConfigs = useMemo(
+    () => buildQuickExtraConfigs(t, isDark, liveModel.visibleSlots),
+    [isDark, liveModel.visibleSlots, t],
+  );
+
+  const { setSelectedItem } = actions;
+  const handleEditItem = useCallback(
+    (item: Food, slot: MealTime) => {
+      setSelectedItem({ ...item, mealTime: slot });
+    },
+    [setSelectedItem],
+  );
+
+  const handleCloseEditor = useCallback(() => {
+    setSelectedItem(null);
+  }, [setSelectedItem]);
+
+  return {
+    isRTL,
+    isDark,
+    ...liveModel,
+    ...actions,
+    budgetBySlot,
+    visibleSectionBudgets,
+    quickExtraConfigs,
+    handleEditItem,
+    handleCloseEditor,
   };
 };

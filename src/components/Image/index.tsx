@@ -1,32 +1,51 @@
-import { Image as ExpoImage, ImageProps } from "expo-image";
+import { Image as ExpoImage, ImageProps, type ImageSource } from "expo-image";
 import { useColorScheme } from "nativewind";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
+const resolveObjectSourceKey = (source: object): string | null => {
+  if ("uri" in source) {
+    return typeof source.uri === "string" && source.uri.length > 0
+      ? source.uri
+      : null;
+  }
+  return "__object__";
+};
+
+const resolveArraySourceKey = (
+  sources: (string | ImageSource)[],
+): string | null => {
+  if (sources.length === 0) return null;
+  const first = sources[0];
+  if (typeof first === "string") return first || null;
+  if (typeof first === "object" && first !== null) {
+    return resolveObjectSourceKey(first) ?? "__array__";
+  }
+  return "__array__";
+};
+
 const resolveSourceKey = (
   source: ImageProps["source"],
 ): string | number | null => {
-  if (typeof source === "string") {
-    return source.length > 0 ? source : null;
-  }
-  if (typeof source === "number") {
-    return source;
-  }
-  if (Array.isArray(source)) {
-    if (source.length === 0) return null;
-    const first = source[0];
-    return typeof first === "object" && first !== null && "uri" in first
-      ? (first.uri ?? "__array__")
-      : "__array__";
-  }
+  if (typeof source === "string") return source || null;
+  if (typeof source === "number") return source;
+  if (Array.isArray(source)) return resolveArraySourceKey(source);
   if (typeof source === "object" && source !== null) {
-    if ("uri" in source) {
-      return source.uri ? source.uri : null;
-    }
-    return "__object__";
+    return resolveObjectSourceKey(source);
   }
   return null;
 };
+
+const ImageLoadingOverlay = ({ isDark }: { isDark: boolean }) => (
+  <View
+    style={[
+      StyleSheet.absoluteFill,
+      { justifyContent: "center", alignItems: "center", zIndex: 1 },
+    ]}
+  >
+    <ActivityIndicator size="small" color={isDark ? "white" : "black"} />
+  </View>
+);
 
 const Image = (props: ImageProps) => {
   const { colorScheme } = useColorScheme();
@@ -35,45 +54,30 @@ const Image = (props: ImageProps) => {
     string | number | null
   >(null);
 
-  const hasSource = sourceKey !== null;
-  const loaded = hasSource && loadedSourceKey === sourceKey;
-
   const markLoaded = useCallback(() => {
     setLoadedSourceKey(sourceKey);
   }, [sourceKey]);
 
+  if (sourceKey === null) {
+    return <View style={props.style} />;
+  }
+
+  const loaded = loadedSourceKey === sourceKey;
+
   return (
     <View style={props.style}>
-      {hasSource && !loaded ? (
-        <View
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              justifyContent: "center",
-              alignItems: "center",
-              zIndex: 1,
-            },
-          ]}
-        >
-          <ActivityIndicator
-            size="small"
-            color={colorScheme === "dark" ? "white" : "black"}
-          />
-        </View>
-      ) : null}
-      {hasSource ? (
-        <ExpoImage
-          contentFit="cover"
-          onLoad={markLoaded}
-          onLoadEnd={markLoaded}
-          {...props}
-          style={[
-            { width: "100%", height: "100%" },
-            props.style,
-            { opacity: loaded ? 1 : 0 },
-          ]}
-        />
-      ) : null}
+      {loaded ? null : <ImageLoadingOverlay isDark={colorScheme === "dark"} />}
+      <ExpoImage
+        contentFit="cover"
+        onLoad={markLoaded}
+        onLoadEnd={markLoaded}
+        {...props}
+        style={[
+          { width: "100%", height: "100%" },
+          props.style,
+          { opacity: loaded ? 1 : 0 },
+        ]}
+      />
     </View>
   );
 };

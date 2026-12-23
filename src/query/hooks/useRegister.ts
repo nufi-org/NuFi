@@ -14,16 +14,17 @@ type Registration = {
   lastName: string;
 };
 
+type PreparedRegistration = Registration & {
+  normalizedEmail: string;
+};
+
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
 
-const hasMissingRequiredFields = (
-  input: Registration,
-  normalizedEmail: string,
-): boolean =>
-  !normalizedEmail ||
-  !input.password ||
-  !input.firstName.trim() ||
-  !input.lastName.trim();
+const assertCondition = (condition: boolean, message: string): void => {
+  if (!condition) {
+    throw new Error(message);
+  }
+};
 
 const isValidPassword = (password: string): boolean =>
   password.length >= 8 && /[A-Z]/.test(password) && /[a-z]/.test(password);
@@ -31,36 +32,48 @@ const isValidPassword = (password: string): boolean =>
 const isWithinRange = (value: number, min: number, max: number): boolean =>
   Number.isFinite(value) && value >= min && value <= max;
 
-const validateRegistration = (
-  input: Registration,
-  normalizedEmail: string,
-): void => {
-  if (hasMissingRequiredFields(input, normalizedEmail)) {
-    throw new Error("Please fill all fields.");
-  }
-  if (!EMAIL_REGEX.test(normalizedEmail)) {
-    throw new Error("Please enter a valid email address.");
-  }
-  if (!isValidPassword(input.password)) {
-    throw new Error(
-      "Password must be at least 8 characters and include upper and lowercase letters.",
-    );
-  }
-  if (!isWithinRange(input.height, 50, 300)) {
-    throw new Error("Please enter a valid height.");
-  }
-  if (!isWithinRange(input.weight, 20, 500)) {
-    throw new Error("Please enter a valid weight.");
-  }
+const prepareRegistration = (input: Registration): PreparedRegistration => ({
+  ...input,
+  normalizedEmail: input.email.trim().toLocaleLowerCase(),
+});
+
+const validateCredentials = (prepared: PreparedRegistration): void => {
+  const hasRequiredFields = Boolean(
+    prepared.normalizedEmail &&
+      prepared.password &&
+      prepared.firstName.trim() &&
+      prepared.lastName.trim(),
+  );
+  assertCondition(hasRequiredFields, "Please fill all fields.");
+  assertCondition(
+    EMAIL_REGEX.test(prepared.normalizedEmail),
+    "Please enter a valid email address.",
+  );
+  assertCondition(
+    isValidPassword(prepared.password),
+    "Password must be at least 8 characters and include upper and lowercase letters.",
+  );
+};
+
+const validateMeasurements = (prepared: PreparedRegistration): void => {
+  assertCondition(
+    isWithinRange(prepared.height, 50, 300),
+    "Please enter a valid height.",
+  );
+  assertCondition(
+    isWithinRange(prepared.weight, 20, 500),
+    "Please enter a valid weight.",
+  );
 };
 
 const assertEmailUnique = (normalizedEmail: string): void => {
   const duplicate = readLocalUsers().some(
     (user) => user.email.toLocaleLowerCase() === normalizedEmail,
   );
-  if (duplicate) {
-    throw new Error("A local profile already exists for this email.");
-  }
+  assertCondition(
+    !duplicate,
+    "A local profile already exists for this email.",
+  );
 };
 
 const calculateAgeFromBirthDate = (birthDate: string): number => {
@@ -71,17 +84,14 @@ const calculateAgeFromBirthDate = (birthDate: string): number => {
   return Math.max(0, new Date().getFullYear() - parsedBirthDate.getFullYear());
 };
 
-const buildUserFromRegistration = (
-  input: Registration,
-  normalizedEmail: string,
-): User => ({
-  email: normalizedEmail,
-  height: input.height,
-  weight: input.weight,
-  gender: input.gender,
-  age: calculateAgeFromBirthDate(input.birthDate),
-  firstName: input.firstName.trim(),
-  lastName: input.lastName.trim(),
+const buildUserFromRegistration = (prepared: PreparedRegistration): User => ({
+  email: prepared.normalizedEmail,
+  height: prepared.height,
+  weight: prepared.weight,
+  gender: prepared.gender,
+  age: calculateAgeFromBirthDate(prepared.birthDate),
+  firstName: prepared.firstName.trim(),
+  lastName: prepared.lastName.trim(),
   nutritionalNeed: {
     calories: 0,
     carbs: 0,
@@ -92,12 +102,13 @@ const buildUserFromRegistration = (
 });
 
 export const registerLocally = async (registration: Registration) => {
-  const normalizedEmail = registration.email.trim().toLocaleLowerCase();
+  const prepared = prepareRegistration(registration);
 
-  validateRegistration(registration, normalizedEmail);
-  assertEmailUnique(normalizedEmail);
+  validateCredentials(prepared);
+  validateMeasurements(prepared);
+  assertEmailUnique(prepared.normalizedEmail);
 
-  const user = buildUserFromRegistration(registration, normalizedEmail);
+  const user = buildUserFromRegistration(prepared);
   saveLocalUser(user);
   return { data: { status: true, user } };
 };

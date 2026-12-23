@@ -3,15 +3,18 @@ import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 
 export const ProfileAvailabilityNotice = ({
+  visible = true,
   isLoading,
   hasProfile,
   onStartLocally,
 }: {
+  visible?: boolean;
   isLoading: boolean;
   hasProfile: boolean;
   onStartLocally: () => void;
 }) => {
   const { t } = useTranslation();
+  if (!visible) return null;
 
   return (
     <View>
@@ -33,8 +36,15 @@ export const ProfileAvailabilityNotice = ({
   );
 };
 
-export const ProfileGuestBanner = ({ isRTL }: { isRTL: boolean }) => {
+export const ProfileGuestBanner = ({
+  visible = true,
+  isRTL,
+}: {
+  visible?: boolean;
+  isRTL: boolean;
+}) => {
   const { t } = useTranslation();
+  if (!visible) return null;
 
   return (
     <View

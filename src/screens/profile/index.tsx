@@ -2,6 +2,7 @@ import CustomizableScreenLayout from "@/src/components/CustomizableScreenLayout"
 import InstalledAddonPlacements from "@/src/components/InstalledAddonPlacements";
 import ScreenView from "@/src/components/ScreenView";
 import useMe from "@/src/query/hooks/useMe";
+import type { CustomizableWidget } from "@/src/screens/customization/builtInRegistry";
 import type { LayoutItem } from "@/src/store/customizationStore";
 import { useCallback } from "react";
 import { View } from "react-native";
@@ -17,34 +18,46 @@ import { useProfileActions } from "./useProfileActions";
 
 export { ProfileContainer, ProfileItemRow, ProfileSection, useProfileActions };
 
+const resolveRowSettingsVisibility = (
+  item: LayoutItem,
+  orderedLayout: LayoutItem[],
+  descriptor: CustomizableWidget | undefined,
+  firstSettingIndex: number,
+): boolean => {
+  const index = orderedLayout.findIndex(
+    (entry) => entry.instanceId === item.instanceId,
+  );
+  if (index !== firstSettingIndex) {
+    return false;
+  }
+  return descriptor?.integration?.component !== "profile.personal";
+};
+
 const Profile = () => {
   const { me, isLoading, isError } = useMe();
+  const actions = useProfileActions();
   const {
-    isRTL,
-    isDark,
-    isGuest,
-    isLoggingOut,
-    chevronIcon,
-    widgets,
-    widgetsById,
     orderedLayout,
+    widgetsById,
     firstSettingIndex,
-    logout,
-    handleToggleDarkMode,
+    chevronIcon,
+    isDark,
+    isLoggingOut,
     handleNavigate,
-    handleStartLocally,
+    handleToggleDarkMode,
+    logout,
     handleHideAddon,
-  } = useProfileActions();
+  } = actions;
 
   const renderProfileItem = useCallback(
     (item: LayoutItem) => {
-      const index = orderedLayout.findIndex(
-        (entry) => entry.instanceId === item.instanceId,
-      );
       const descriptor = widgetsById.get(item.widgetId);
-      const component = descriptor?.integration?.component;
-      const showSettingsTitle =
-        index === firstSettingIndex && component !== "profile.personal";
+      const showSettingsTitle = resolveRowSettingsVisibility(
+        item,
+        orderedLayout,
+        descriptor,
+        firstSettingIndex,
+      );
 
       return (
         <ProfileItemRow
@@ -79,25 +92,27 @@ const Profile = () => {
     <SafeAreaView edges={["top"]} className="flex-1 bg-white dark:bg-black">
       <ScreenView scrollable>
         <View
-          style={{ direction: isRTL ? "rtl" : "ltr" }}
+          style={{ direction: actions.isRTL ? "rtl" : "ltr" }}
           className="flex gap-4 p-4"
         >
-          {isLoading || isError || !me ? (
-            <ProfileAvailabilityNotice
-              isLoading={isLoading}
-              hasProfile={Boolean(me)}
-              onStartLocally={handleStartLocally}
-            />
-          ) : null}
+          <ProfileAvailabilityNotice
+            visible={isLoading || isError || !me}
+            isLoading={isLoading}
+            hasProfile={Boolean(me)}
+            onStartLocally={actions.handleStartLocally}
+          />
 
           <InstalledAddonPlacements screenId="profile" />
 
-          {isGuest ? <ProfileGuestBanner isRTL={isRTL} /> : null}
+          <ProfileGuestBanner
+            visible={actions.isGuest}
+            isRTL={actions.isRTL}
+          />
 
           <CustomizableScreenLayout
             screenId="profile"
             items={orderedLayout}
-            widgets={widgets}
+            widgets={actions.widgets}
             renderItem={renderProfileItem}
           />
         </View>

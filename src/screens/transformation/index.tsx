@@ -8,6 +8,7 @@ import {
 } from "@/src/screens/customization/builtInRegistry";
 import {
   useCustomizationStore,
+  type CustomizationState,
   type LayoutItem,
 } from "@/src/store/customizationStore";
 import { Ionicons } from "@expo/vector-icons";
@@ -18,17 +19,25 @@ import { Pressable, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { TransformationTimeline } from "./components/TransformationTimeline";
 
+const selectTransformationLayout = (
+  state: CustomizationState,
+  isCustomizing: boolean,
+): LayoutItem[] => {
+  if (state.isEditing && isCustomizing) {
+    return (
+      state.draftLayouts?.transformation ?? state.layouts.transformation ?? []
+    );
+  }
+  return state.layouts.transformation ?? [];
+};
+
 const TransformationScreen = () => {
   const { customize } = useLocalSearchParams<{ customize?: string }>();
   const { colorScheme } = useColorScheme();
   const isCustomizing = customize === "1";
 
   const layout = useCustomizationStore((state) =>
-    state.isEditing && isCustomizing
-      ? (state.draftLayouts?.transformation ??
-        state.layouts.transformation ??
-        [])
-      : (state.layouts.transformation ?? []),
+    selectTransformationLayout(state, isCustomizing),
   );
   const removeItem = useCustomizationStore((state) => state.removeItem);
   const [widgets, setWidgets] = useState<CustomizableWidget[]>([]);
@@ -64,7 +73,10 @@ const TransformationScreen = () => {
         return <TransformationTimeline />;
       }
       const addonWidget = descriptor?.installedWidget;
-      return addonWidget ? (
+      if (!addonWidget) {
+        return null;
+      }
+      return (
         <DynamicAddonRenderer
           widget={addonWidget}
           screenId="transformation"
@@ -73,7 +85,7 @@ const TransformationScreen = () => {
             removeItem("transformation", item.instanceId);
           }}
         />
-      ) : null;
+      );
     },
     [removeItem, widgetsById],
   );
