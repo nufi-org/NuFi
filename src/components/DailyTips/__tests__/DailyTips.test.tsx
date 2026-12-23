@@ -24,6 +24,7 @@ const makeMockTip = (id: string, overrides?: Partial<PersonalizedDailyTip>): Per
   whyRef: { key: "dailyTips.why.generalSatiety" },
   studySummaryRef: { key: `dailyTips.tips.${id}.studySummary` },
   actionTagRef: { key: `dailyTips.actions.${id}` },
+  isTimeSensitive: false,
   ...overrides,
 });
 

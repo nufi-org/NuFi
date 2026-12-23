@@ -266,6 +266,7 @@ export const SelectedFoodsList = ({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t("home.addMeal.CLOSE_SUMMARY")}
+                hitSlop={6}
                 onPress={() => setIsSummaryOpen(false)}
                 className="ms-2 h-8 w-8 items-center justify-center rounded-full bg-slate-100 dark:bg-zinc-800"
               >
@@ -346,6 +347,7 @@ export const SelectedFoodsList = ({
                         testID={`selected-meal-remove-${food.id}`}
                         accessibilityRole="button"
                         accessibilityLabel={t("home.addMeal.REMOVE_ITEM")}
+                        hitSlop={6}
                         onPress={() => onRemoveFood(food.id)}
                         className="h-8 w-8 items-center justify-center rounded-lg bg-red-50 dark:bg-red-950/50"
                       >

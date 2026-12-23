@@ -319,11 +319,16 @@ const ar = {
   Overview: {
     TOTAL: "الإجمالي",
     REMAINING: "المتبقي",
-    EXCEEDED: "تم التجاوز",
+    EXCEEDED: "فوق الهدف",
     OFF_DAY_BADGE: "يوم مرن",
     BEVERAGE_SHARE: "المشروبات: {{kcal}} سعرة ({{pct}}%)",
     WEEKLY_AVG_BADGE: "متوسط 7أ {{avg}} سعرة",
     OVERAGE_BADGE: "+{{kcal}} سعرة فوق الهدف",
+    HIDE_NUMBERS: "إخفاء الأرقام",
+    SHOW_NUMBERS: "إظهار الأرقام",
+    QUIET_SUMMARY_ON_TRACK: "تقدّم متوازن اليوم",
+    QUIET_SUMMARY_OVER_GOAL: "أعلى قليلًا من الهدف اليوم",
+    NUMBERS_HIDDEN_VALUE: "•••",
   },
   General: {
     CARBS: "الكربوهيدرات",
@@ -1517,6 +1522,7 @@ const ar = {
     widgets: {
       dailyTargets: "الأهداف الغذائية اليومية",
       dateSelector: "محدد التاريخ",
+      nutritionInsights: "رؤى التغذية والمستشار",
       foodSearch: "البحث عن طعام",
       handPortion: "تقدير الحصة باليد",
     },
@@ -1571,6 +1577,7 @@ const ar = {
     previewDuration: "{{ms}} مللي",
     unmatchedItem: "{{title}}: {{name}}",
     macroGrams: "{{label}}: {{value}}{{unit}}",
+    macrosSummary: "ب {{protein}}غ · ك {{carbs}}غ · د {{fat}}غ",
     totalsSummary:
       "{{calories}} سعرة · ب {{protein}}غ · ك {{carbs}}غ · د {{fat}}غ",
     units: {
@@ -2715,6 +2722,9 @@ const ar = {
       fiberLabel: "الألياف",
       satFatCapLabel: "المشبعة",
       waterProgress: "{{consumed}} / {{target}} مل",
+      waterOpenA11y: "فتح متتبع شرب الماء",
+      waterQuickAddLabel: "+{{amount}} مل",
+      waterQuickAddA11y: "إضافة سريعة {{amount}} مل من الماء",
       adherenceSummary: "{{adherent}} أيام التزام قوي · {{usage}} يوم نشاط",
       unlockedInsightsTitle: "مؤشرات الدقة المفعّلة",
       openNutritionSystem: "فتح الخطة",

@@ -1,32 +1,32 @@
 import { DefaultTheme, Theme } from "expo-router";
 
 const MAIN_COLORS = {
-  PRIMARY: "#FF6B6B",
-  SECONDARY: "#FFD166",
-  TERTIARY: "#06D6A0",
-  QUATERNARY: "#118AB2",
-  QUINARY: "#073B4C",
+  PRIMARY: "#059669",
+  SECONDARY: "#F59E0B",
+  TERTIARY: "#10B981",
+  QUATERNARY: "#0284C7",
+  QUINARY: "#0F172A",
 };
 
 const TEXT_COLORS = {
-  PRIMARY: "#e24a4a",
-  SECONDARY: "#000000",
-  TERTIARY: "#333",
-  QUATERNARY: "#666",
+  PRIMARY: "#059669",
+  SECONDARY: "#0F172A",
+  TERTIARY: "#334155",
+  QUATERNARY: "#64748B",
 };
 
 const BACKGROUND_COLORS = {
-  PRIMARY: "#FFF",
-  SECONDARY: "#F2F2F2",
-  TERTIARY: "#E5E5E5",
-  QUATERNARY: "#D9D9D9",
+  PRIMARY: "#FFFFFF",
+  SECONDARY: "#F8FAFC",
+  TERTIARY: "#E2E8F0",
+  QUATERNARY: "#CBD5E1",
 };
 
 const STATUS_COLORS = {
-  SUCCESS: "#06D6A0",
-  ERROR: "#FF6B6B",
-  WARNING: "#FFD166",
-  INFO: "#118AB2",
+  SUCCESS: "#059669",
+  ERROR: "#D97706",
+  WARNING: "#F59E0B",
+  INFO: "#0284C7",
 };
 
 const COLORS = {
@@ -39,12 +39,12 @@ const COLORS = {
 export const LightTheme: Theme = {
   dark: false,
   colors: {
-    primary: "#84cc16",
+    primary: "#059669",
     background: "rgb(255, 255, 255)",
     card: "rgb(255, 255, 255)",
-    text: "rgb(28, 28, 30)",
-    border: "rgb(216, 216, 216)",
-    notification: "rgb(255, 59, 48)",
+    text: "rgb(15, 23, 42)",
+    border: "rgb(226, 232, 240)",
+    notification: "#D97706",
   },
   fonts: DefaultTheme.fonts,
 };
@@ -52,21 +52,21 @@ export const LightTheme: Theme = {
 export const DarkTheme: Theme = {
   dark: true,
   colors: {
-    primary: "#22c55e",
-    background: "rgb(1, 1, 1)",
-    card: "rgb(18, 18, 18)",
-    text: "rgb(229, 229, 231)",
-    border: "rgb(39, 39, 41)",
-    notification: "rgb(255, 69, 58)",
+    primary: "#10B981",
+    background: "rgb(9, 9, 11)",
+    card: "rgb(24, 24, 27)",
+    text: "rgb(244, 244, 245)",
+    border: "rgb(39, 39, 42)",
+    notification: "#FBBF24",
   },
   fonts: DefaultTheme.fonts,
 };
 
 export const IconColors = {
-  energy: "red",
-  protein: "tomato",
-  carbohydrate: "green",
-  fat: "orange",
+  energy: "#D97706",
+  protein: "#0284C7",
+  carbohydrate: "#059669",
+  fat: "#EA580C",
 } as const;
 
 export default COLORS;

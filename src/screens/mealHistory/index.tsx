@@ -16,9 +16,9 @@ import {
 } from "@/src/utils/navigation/focusTarget";
 import { Ionicons } from "@expo/vector-icons";
 import { format } from "date-fns";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useColorScheme } from "nativewind";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import {
@@ -52,16 +52,6 @@ const MealHistory = () => {
     focusSection?: string | string[];
     focusTs?: string | string[];
   }>();
-  const [selectedTab, setSelectedTab] =
-    useState<selectedTabType["mode"]>("weekly");
-  const [activeFocus, setActiveFocus] = useState<{
-    id: MealHistoryFocusSectionId;
-    nonce: string;
-  } | null>(null);
-  const [lastHandledFocus, setLastHandledFocus] = useState<string | null>(null);
-
-  const { currentDate, setCurrentDate, startDate, endDate, next, prev } =
-    useDateRange(selectedTab);
 
   const dateParam = isValidIsoDateParam(params.date);
   const focusSectionParam = resolveMealHistoryFocusSection(params.focusSection);
@@ -71,17 +61,39 @@ const MealHistory = () => {
       ? (focusTsParam ?? `${dateParam ?? ""}:${focusSectionParam ?? ""}`)
       : null;
 
-  if (focusSignature && focusSignature !== lastHandledFocus) {
-    setLastHandledFocus(focusSignature);
-    if (dateParam) {
-      const [y, m, d] = dateParam.split("-").map(Number);
-      setSelectedTab("daily");
-      setCurrentDate(new Date(y, m - 1, d));
-    }
-    if (focusSectionParam) {
-      setActiveFocus({ id: focusSectionParam, nonce: focusSignature });
-    }
-  }
+  const parsedDateParam = useMemo(() => {
+    if (!dateParam) return null;
+    const [y, m, d] = dateParam.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }, [dateParam]);
+
+  const [tabOverride, setTabOverride] = useState<{
+    key: string | null;
+    tab: selectedTabType["mode"];
+  }>({ key: null, tab: "weekly" });
+
+  const selectedTab: selectedTabType["mode"] =
+    dateParam && focusSignature && tabOverride.key !== focusSignature
+      ? "daily"
+      : tabOverride.tab;
+
+  const setSelectedTab = (tab: selectedTabType["mode"]) => {
+    setTabOverride({ key: focusSignature, tab });
+  };
+
+  const activeFocus: {
+    id: MealHistoryFocusSectionId;
+    nonce: string;
+  } | null =
+    focusSectionParam && focusSignature
+      ? { id: focusSectionParam, nonce: focusSignature }
+      : null;
+
+  const { currentDate, setCurrentDate, startDate, endDate, next, prev } =
+    useDateRange(selectedTab, {
+      key: focusSignature,
+      date: parsedDateParam,
+    });
 
   const selectedDateKey = format(
     selectedTab === "daily" ? startDate : currentDate,
@@ -120,7 +132,7 @@ const MealHistory = () => {
         endDate: targetDateKey,
         returnTo: "/(auth)/(tabs)/(home)/mealHistory",
       },
-    } as any);
+    } as Href);
   };
 
   const handleSelectDay = (date: Date) => {

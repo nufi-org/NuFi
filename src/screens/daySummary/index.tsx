@@ -3,10 +3,14 @@ import ScreenView from "@/src/components/ScreenView";
 import { getDateLocale } from "@/src/i18n/dateLocale";
 import useMealMutations from "@/src/query/hooks/useMealMutations";
 import useMeals from "@/src/query/hooks/useMeals";
+import useWater from "@/src/query/hooks/useWater";
 import { Food, MealTime } from "@/src/screens/home/types";
 import { calculateTotalCalories } from "@/src/screens/home/utils";
 import { useEntryTimestamp } from "@/src/context/EntryTimestampContext";
-import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
+import {
+  readAppUsageSignalsFromStorage,
+  useNutritionSystemStore,
+} from "@/src/store/nutritionSystemStore";
 import { formatTimeForDisplay, parseValidDate } from "@/src/utils/consumedAt";
 import { resolveLocalizedMealFood } from "@/src/utils/localizeMealFood";
 import {
@@ -33,7 +37,7 @@ import { format } from "date-fns";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useColorScheme } from "nativewind";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -318,7 +322,10 @@ const MealSection = ({
   });
 
   return (
-    <Animated.View className="p-0" entering={FadeIn.delay(220 * (index + 1))}>
+    <Animated.View
+      className="p-0"
+      entering={FadeIn.duration(180).delay(Math.min(index, 4) * 45)}
+    >
       <View className="flex flex-col rounded-xl border border-gray-200/70 bg-gray-50 p-4 dark:border-gray-800 dark:bg-gray-800">
         <View className="flex-row items-center justify-between gap-2">
           <View className="flex-1">
@@ -414,8 +421,18 @@ const DaySummary = ({ startDate, endDate }: DaySummaryProps) => {
     startDate: effectiveStartDate,
     endDate: effectiveEndDate,
   });
+  const { water } = useWater({ date: effectiveStartDate });
   const nutritionState = useNutritionSystemStore((s) => s.state);
   const nutritionPlan = useNutritionSystemStore((s) => s.plan);
+  const usageSignalsRevision = useNutritionSystemStore(
+    (s) => s.usageSignalsRevision,
+  );
+  const appSignals = useMemo(
+    () => readAppUsageSignalsFromStorage(),
+    // Re-read storage logs whenever state or meal/water signal revision changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [nutritionState.updatedAt, usageSignalsRevision],
+  );
   const activeTargets = resolveActiveDailyTargets(
     nutritionState,
     nutritionPlan,
@@ -455,6 +472,9 @@ const DaySummary = ({ startDate, endDate }: DaySummaryProps) => {
     liveSlots,
     mealsBySlot: meals,
     preferences: routingStore.prefs,
+    waterMl: water?.daily_total ?? appSignals.todayWaterMl,
+    waterTargetMl: activeTargets.hydrationTargetMl,
+    dailyLogs: appSignals.dailyLogs,
     isDraft: false,
   });
   const budgetBySlot = new Map(
@@ -646,6 +666,7 @@ const DaySummary = ({ startDate, endDate }: DaySummaryProps) => {
             <Pressable
               testID="day-summary-add-meal-btn"
               accessibilityRole="button"
+              accessibilityLabel={t("daySummary.addMealToDay")}
               onPress={() => handleOpenAddMeal(primaryAddMealSlot)}
               className="flex-row items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 active:opacity-85 dark:bg-emerald-500"
             >

@@ -23,7 +23,7 @@ import { Pressable, Text, View, type ScrollViewInstance } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
-import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams, type Href } from "expo-router";
 import { useColorScheme } from "nativewind";
 import IconButton from "@/src/components/IconButton";
 import InstalledAddonPlacements from "@/src/components/InstalledAddonPlacements";
@@ -197,13 +197,13 @@ const Home = () => {
     if (component === "home.dailyTargets") {
       const kcalUnit = t("nutritionSystem.summaryStrip.kcalUnit");
       const tierLabel = t(TIER_TITLE_KEYS[activeTargets.tier]);
-      const targetCalText = `${t("nutritionSystem.dashboard.dailyTargetLabel")}: ${activeTargets.targetCalories} ${kcalUnit}`;
       const energyMetaText = `${t("nutritionSystem.dashboard.tdeeShort")}: ${activeTargets.tdeeKcal} ${kcalUnit} · ${t("nutritionSystem.dashboard.bmrShort")}: ${activeTargets.bmrKcal} ${kcalUnit}`;
       const dayAdjustedText = `${t(`nutritionSystem.schedule.days.${activeTargets.dayOfWeek}`)} · ${t("nutritionSystem.dashboard.dayAdjustedTag")}`;
       return (
         <Pressable
           testID="home-daily-targets-card"
           accessibilityRole="button"
+          accessibilityLabel={t("customization.widgets.dailyTargets")}
           onPress={() =>
             router.push({
               pathname: "/(auth)/(tabs)/(profile)/nutritionSystem",
@@ -217,44 +217,35 @@ const Home = () => {
                   : {}),
                 focusTs: buildFocusNonce(),
               },
-            } as any)
+            } as Href)
           }
-          className="gap-1.5 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2.5 active:opacity-85 dark:border-emerald-900/40 dark:bg-emerald-950/40"
+          className="flex-row flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2.5 active:opacity-85 dark:border-emerald-900/40 dark:bg-emerald-950/40"
         >
-          <View className="flex-row items-center justify-between gap-2">
-            <View className="flex-1 flex-row items-center gap-2">
-              <Ionicons name="flame" size={17} color="#059669" />
+          <View className="min-w-0 flex-1 flex-row items-center gap-2">
+            <Ionicons name="flame-outline" size={16} color="#059669" />
+            <View className="min-w-0 flex-1">
               <Text
+                numberOfLines={1}
                 style={{ fontVariant: ["tabular-nums"] }}
-                className="text-sm font-extrabold text-emerald-950 dark:text-emerald-100"
+                className="text-xs font-bold text-emerald-950 dark:text-emerald-100"
               >
-                {targetCalText}
+                {energyMetaText}
               </Text>
-            </View>
-            <View className="flex-row items-center gap-1 rounded-lg border border-emerald-200 bg-white/80 px-2 py-0.5 dark:border-emerald-800/60 dark:bg-zinc-900/80">
-              <Text className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
-                {tierLabel}
+              <Text
+                numberOfLines={1}
+                className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300"
+              >
+                {activeTargets.isDayAdjusted
+                  ? dayAdjustedText
+                  : t("nutritionSystem.dashboard.manageTargets")}
               </Text>
-              <Ionicons name={chevronName} size={12} color="#059669" />
             </View>
           </View>
-
-          <View className="flex-row flex-wrap items-center justify-between gap-2">
-            <Text
-              style={{ fontVariant: ["tabular-nums"] }}
-              className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300"
-            >
-              {energyMetaText}
+          <View className="flex-row items-center gap-1 rounded-lg border border-emerald-200 bg-white/80 px-2 py-1 dark:border-emerald-800/60 dark:bg-zinc-900/80">
+            <Text className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+              {tierLabel}
             </Text>
-            {activeTargets.isDayAdjusted ? (
-              <Text className="text-[11px] font-semibold text-emerald-700 dark:text-lime-400">
-                {dayAdjustedText}
-              </Text>
-            ) : (
-              <Text className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                {t("nutritionSystem.dashboard.manageTargets")}
-              </Text>
-            )}
+            <Ionicons name={chevronName} size={12} color="#059669" />
           </View>
         </Pressable>
       );
@@ -264,13 +255,15 @@ const Home = () => {
     }
     if (component === "home.overview") {
       return (
-        <View>
-          <Overview
-            startDate={selectedDateRange.startDate}
-            endDate={selectedDateRange.endDate}
-          />
-          <HomeNutritionInsightsCard startDate={selectedDateRange.startDate} />
-        </View>
+        <Overview
+          startDate={selectedDateRange.startDate}
+          endDate={selectedDateRange.endDate}
+        />
+      );
+    }
+    if (component === "home.nutritionInsights") {
+      return (
+        <HomeNutritionInsightsCard startDate={selectedDateRange.startDate} />
       );
     }
     if (component === "home.meals") {
@@ -326,7 +319,7 @@ const Home = () => {
         <FocusHighlight id="home-voice-input" borderRadius={999}>
           <View
             testID="home-voice-mic-button"
-            className="self-start rounded-full"
+            className="self-end rounded-full"
           >
             <VoiceMicButton inline />
           </View>

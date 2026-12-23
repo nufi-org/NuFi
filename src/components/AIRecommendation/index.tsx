@@ -15,7 +15,7 @@ import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import { resolveAdvisorContextNavigationTarget } from "@/src/utils/navigation/advisorContextTarget";
 import { useProportionalScale, type WidgetGridSize } from "@/src/utils/scaling";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { memo, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
@@ -569,7 +569,7 @@ const AiRecommendationView = memo(function AiRecommendationView({
       router.push({
         pathname: target.pathname,
         params: target.params,
-      } as any);
+      } as Href);
     },
     [
       effectiveDate,
@@ -1224,7 +1224,10 @@ const AiRecommendationView = memo(function AiRecommendationView({
                   <Text className="text-[11px] text-gray-500 dark:text-gray-400">
                     {t("aiRecommendation.ui.fiberDensityLabel")}
                   </Text>
-                  <Text className="text-xs font-bold text-gray-900 dark:text-white">
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className="text-xs font-bold text-gray-900 dark:text-white"
+                  >
                     {t("aiRecommendation.ui.fiberDensityValue", {
                       value: foodQualitySummary.fiberPer1000Kcal,
                     })}
@@ -1234,7 +1237,10 @@ const AiRecommendationView = memo(function AiRecommendationView({
                   <Text className="text-[11px] text-gray-500 dark:text-gray-400">
                     {t("aiRecommendation.ui.freeSugarLabel")}
                   </Text>
-                  <Text className="text-xs font-bold text-gray-900 dark:text-white">
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className="text-xs font-bold text-gray-900 dark:text-white"
+                  >
                     {freeSugarText}
                   </Text>
                 </View>
@@ -1242,7 +1248,10 @@ const AiRecommendationView = memo(function AiRecommendationView({
                   <Text className="text-[11px] text-gray-500 dark:text-gray-400">
                     {t("aiRecommendation.ui.satFatLabel")}
                   </Text>
-                  <Text className="text-xs font-bold text-gray-900 dark:text-white">
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className="text-xs font-bold text-gray-900 dark:text-white"
+                  >
                     {satFatText}
                   </Text>
                 </View>

@@ -20,6 +20,8 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const ChartColor = {
   light: "#4ade80",
   dark: "#84cc16",
+  overLight: "#f59e0b",
+  overDark: "#fbbf24",
 };
 
 const ChartCircle = ({ calorie, total }: ChartCircleProps) => {
@@ -27,9 +29,12 @@ const ChartCircle = ({ calorie, total }: ChartCircleProps) => {
   const chartSize = responsiveSize(128, { min: 112, max: 160 });
   const { t } = useTranslation();
   const safeCalorie = Number.isFinite(calorie) ? calorie : 0;
-  const safeRatio = total > 0 ? safeCalorie / total : 0;
+  const safeTotal = Number.isFinite(total) ? total : 0;
+  const safeRatio = safeTotal > 0 ? safeCalorie / safeTotal : 0;
   const clampedValue = Math.min(Math.max(safeRatio, 0), 1);
   const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === "dark";
+  const isWithinTarget = safeTotal >= safeCalorie;
 
   const animatedProps = useAnimatedProps(() => {
     return {
@@ -52,7 +57,7 @@ const ChartCircle = ({ calorie, total }: ChartCircleProps) => {
     >
       <Text
         className="absolute text-center text-2xl font-bold text-black dark:text-white"
-        style={{ top: chartSize * 0.375 }}
+        style={{ top: chartSize * 0.375, fontVariant: ["tabular-nums"] }}
       >
         {Math.round(safeCalorie)}
       </Text>
@@ -70,7 +75,7 @@ const ChartCircle = ({ calorie, total }: ChartCircleProps) => {
           r="40"
           strokeWidth="10"
           fill="none"
-          stroke={colorScheme === "dark" ? "#4b5563" : "#d1d5db"}
+          stroke={isDark ? "#4b5563" : "#d1d5db"}
           strokeDasharray={[Math.PI * 2 * 30, Math.PI * 2 * 30]}
           transform="rotate(135 50 55)"
           strokeLinecap="round"
@@ -82,9 +87,13 @@ const ChartCircle = ({ calorie, total }: ChartCircleProps) => {
           strokeWidth="6"
           fill="none"
           stroke={
-            total > calorie
-              ? ChartColor[colorScheme === "dark" ? "dark" : "light"]
-              : "#f87171"
+            isWithinTarget
+              ? isDark
+                ? ChartColor.dark
+                : ChartColor.light
+              : isDark
+                ? ChartColor.overDark
+                : ChartColor.overLight
           }
           strokeDasharray={[Math.PI * 2 * 30 * 1, 1000]}
           transform="rotate(135 50 55)"

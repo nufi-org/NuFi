@@ -1,13 +1,19 @@
 import { translateText } from "@/src/i18n";
 import useSummary from "@/src/query/hooks/useSummary";
 import { format } from "date-fns";
+import { useEffect } from "react";
 import { View, Text } from "react-native";
 import Animated, {
   useAnimatedStyle,
-  withSequence,
+  useSharedValue,
   withTiming,
 } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
+
+const clampPct = (value: number | undefined): number =>
+  typeof value === "number" && Number.isFinite(value)
+    ? Math.min(Math.max(value, 0), 100)
+    : 0;
 
 const DailyChart = ({
   dateRange,
@@ -15,42 +21,60 @@ const DailyChart = ({
   dateRange: { start: Date; end: Date };
 }) => {
   const { t } = useTranslation();
+  const startDateKey = format(dateRange.start, "yyyy-MM-dd");
+  const endDateKey = format(dateRange.end, "yyyy-MM-dd");
   const { summary } = useSummary({
-    endDate: format(dateRange.end, "yyyy-MM-dd"),
-    startDate: format(dateRange.start, "yyyy-MM-dd"),
+    endDate: endDateKey,
+    startDate: startDateKey,
   });
 
-  const dateKey = format(dateRange.start, "yyyy-MM-dd");
-  const dayData = summary?.[dateKey];
+  const dayData = summary?.[startDateKey];
+  const hasDayData = Boolean(dayData);
+  const fatPctValue = clampPct(dayData?.percentageFat);
+  const carbPctValue = clampPct(dayData?.percentageCarbohydrate);
+  const proteinPctValue = clampPct(dayData?.percentageProtein);
+
+  const emptyOpacity = useSharedValue(hasDayData ? 1 : 0);
+  const fatPct = useSharedValue(fatPctValue);
+  const carbPct = useSharedValue(carbPctValue);
+  const proteinPct = useSharedValue(proteinPctValue);
+
+  useEffect(() => {
+    if (!hasDayData) {
+      emptyOpacity.value = 0;
+      emptyOpacity.value = withTiming(1, { duration: 250 });
+    } else {
+      emptyOpacity.value = 1;
+    }
+  }, [startDateKey, hasDayData, emptyOpacity]);
+
+  useEffect(() => {
+    fatPct.value = withTiming(fatPctValue, { duration: 400 });
+    carbPct.value = withTiming(carbPctValue, { duration: 400 });
+    proteinPct.value = withTiming(proteinPctValue, { duration: 400 });
+  }, [fatPctValue, carbPctValue, proteinPctValue, fatPct, carbPct, proteinPct]);
 
   const animatedStyle = useAnimatedStyle(() => {
     return {
-      opacity: withSequence(
-        withTiming(0, { duration: 0 }),
-        withTiming(1, { duration: 300 }),
-      ),
+      opacity: emptyOpacity.value,
     };
   });
 
   const fatBarStyle = useAnimatedStyle(() => {
     return {
-      width: withTiming(`${dayData?.percentageFat || 0}%`, { duration: 500 }),
+      width: `${fatPct.value}%`,
     };
   });
 
   const carbBarStyle = useAnimatedStyle(() => {
     return {
-      width: withTiming(`${dayData?.percentageCarbohydrate || 0}%`, {
-        duration: 500,
-      }),
+      width: `${carbPct.value}%`,
     };
   });
 
   const proteinBarStyle = useAnimatedStyle(() => {
     return {
-      width: withTiming(`${dayData?.percentageProtein || 0}%`, {
-        duration: 500,
-      }),
+      width: `${proteinPct.value}%`,
     };
   });
 

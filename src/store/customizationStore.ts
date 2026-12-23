@@ -1595,6 +1595,6 @@ export const useCustomizationStore = createCustomizationStore();
 export const canWidgetBeRemoved = (
   widget: Pick<CustomizableWidget, "locked" | "capabilities"> | undefined,
   item?: LayoutPermissionItem,
-): boolean => canWidgetBeRemoved(widget, item);
+): boolean => canRemoveWidget(widget, item);
 
 

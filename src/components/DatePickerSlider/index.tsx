@@ -24,6 +24,10 @@ const DatePickerSlider = ({
   onDateChange,
 }: DatePickerSliderProps) => {
   const { i18n } = useTranslation();
+  const isRTL =
+    typeof i18n.dir === "function"
+      ? i18n.dir() === "rtl"
+      : Boolean(i18n.language?.toLowerCase().startsWith("ar"));
   const flatListRef = useRef<FlatList<Date>>(null);
   const hasInitiallyCentered = useRef(false);
   const lastCenteredViewportWidth = useRef(0);
@@ -254,8 +258,14 @@ const DatePickerSlider = ({
           return (
             <Pressable
               key={date.toISOString()}
+              accessibilityRole="button"
+              accessibilityLabel={format(date, "PPPP", {
+                locale: getDateLocale(i18n.language),
+              })}
+              accessibilityState={{ selected: isSelected }}
               onPress={() => handleSelectDate(date)}
               style={{
+                direction: isRTL ? "rtl" : "ltr",
                 height: itemHeight,
                 width: itemWidth,
                 transform: [{ translateY: isSelected ? -4 : 0 }],
@@ -283,6 +293,7 @@ const DatePickerSlider = ({
                 })}
               </Text>
               <Text
+                style={{ fontVariant: ["tabular-nums"] }}
                 className={`mt-0.5 text-base font-extrabold ${
                   isSelected
                     ? "text-white"

@@ -87,16 +87,18 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
   const isRTL = i18n.dir() === "rtl";
 
   const draftSyncKey = `${spokenText}::${editingTranscript ? "1" : "0"}`;
-  const [prevDraftSyncKey, setPrevDraftSyncKey] = useState(draftSyncKey);
-  const [draftTranscript, setDraftTranscript] = useState(spokenText);
+  const [draftOverride, setDraftOverride] = useState<{
+    key: string;
+    value: string;
+  } | null>(null);
+  const draftTranscript =
+    draftOverride && draftOverride.key === draftSyncKey
+      ? draftOverride.value
+      : spokenText;
+  const setDraftTranscript = (value: string) =>
+    setDraftOverride({ key: draftSyncKey, value });
 
-  if (draftSyncKey !== prevDraftSyncKey) {
-    setPrevDraftSyncKey(draftSyncKey);
-    setDraftTranscript(spokenText);
-  }
-
-  const unitLabel = (unit: VoiceMealUnit): string =>
-    t(`voice.units.${unit}`, { defaultValue: unit });
+  const unitLabel = (unit: VoiceMealUnit): string => t(`voice.units.${unit}`);
 
   const formatChipLabel = (qty: number, unit: VoiceMealUnit): string => {
     if (unit === "gram") {
@@ -528,15 +530,11 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
                           {kcal} {t("voice.calories")}
                         </Text>
                         <Text className="text-[11px] font-medium text-slate-600 dark:text-zinc-300">
-                          {t("voice.totalsSummary", {
-                            calories: kcal,
+                          {t("voice.macrosSummary", {
                             protein,
                             carbs,
                             fat,
-                          })
-                            .split(" · ")
-                            .slice(1)
-                            .join(" · ")}
+                          })}
                         </Text>
                       </View>
 

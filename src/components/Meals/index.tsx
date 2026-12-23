@@ -42,7 +42,10 @@ import { useColorScheme } from "nativewind";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, TextInput, View } from "react-native";
-import Animated, { LightSpeedInLeft } from "react-native-reanimated";
+import Animated, {
+  LightSpeedInLeft,
+  LightSpeedInRight,
+} from "react-native-reanimated";
 import IconButton from "../IconButton";
 import { FocusHighlight } from "../FocusHighlight";
 import { MealSectionProps, MealsProps } from "./types";
@@ -192,8 +195,9 @@ const MealHeader = ({
                   : t("MealsLive.LOCK_SLOT_A11Y", { slot: title })
               }
               onPress={() => onToggleLock(mealTime)}
-              style={{ minWidth: 32, minHeight: 32 }}
-              className={`items-center justify-center rounded-lg px-1.5 ${
+              hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+              style={{ minWidth: 38, minHeight: 38 }}
+              className={`items-center justify-center rounded-lg px-2 ${
                 isLocked
                   ? "bg-emerald-100 dark:bg-emerald-950/70"
                   : "bg-gray-200/70 dark:bg-gray-600/60"
@@ -226,8 +230,9 @@ const MealHeader = ({
                 setTargetDraft(null);
                 onToggleEditor(mealTime);
               }}
-              style={{ minWidth: 32, minHeight: 32 }}
-              className={`items-center justify-center rounded-lg px-1.5 ${
+              hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+              style={{ minWidth: 38, minHeight: 38 }}
+              className={`items-center justify-center rounded-lg px-2 ${
                 isEditorOpen
                   ? "bg-sky-100 dark:bg-sky-950/70"
                   : "bg-gray-200/70 dark:bg-gray-600/60"
@@ -354,7 +359,7 @@ const MealItem = ({
   const trailingText = rightBadgeText ?? `${calories} ${t("General.CAL")}`;
 
   return (
-    <Animated.View entering={LightSpeedInLeft}>
+    <Animated.View entering={isRTL ? LightSpeedInRight : LightSpeedInLeft}>
       <Pressable
         testID={`meal-item-${itemId}`}
         accessibilityRole="button"
@@ -950,7 +955,9 @@ const Meals = ({
               accessibilityRole="button"
               accessibilityLabel={t("MealsLive.OFF_DAY_TOGGLE_A11Y")}
               onPress={() => toggleOffDayMode(liveSnapshot.date)}
-              className={`flex-row items-center gap-1 rounded-full border px-2.5 py-1 active:opacity-80 ${
+              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+              style={{ minHeight: 36 }}
+              className={`flex-row items-center justify-center gap-1 rounded-full border px-3 py-1.5 active:opacity-80 ${
                 liveSnapshot.offDayMode
                   ? "border-indigo-300 bg-indigo-100 dark:border-indigo-700 dark:bg-indigo-950/70"
                   : "border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900"
@@ -1027,11 +1034,11 @@ const Meals = ({
           liveSnapshot.realOverageKcal > 0 ? (
             <View
               testID="meals-overage-chip"
-              className="rounded-full bg-rose-100 px-2.5 py-1 dark:bg-rose-950/60"
+              className="rounded-full bg-amber-100 px-2.5 py-1 dark:bg-amber-950/60"
             >
               <Text
                 style={{ fontVariant: ["tabular-nums"] }}
-                className="text-[11px] font-bold text-rose-800 dark:text-rose-200"
+                className="text-[11px] font-bold text-amber-800 dark:text-amber-200"
               >
                 {t("MealsLive.OVERAGE_BADGE", {
                   kcal: liveSnapshot.realOverageKcal,
@@ -1074,7 +1081,9 @@ const Meals = ({
             testID="meals-reset-distribution-btn"
             accessibilityRole="button"
             onPress={resetCalorieDistribution}
-            className="rounded-full border border-slate-300 bg-white px-2.5 py-1 active:opacity-80 dark:border-zinc-600 dark:bg-zinc-900"
+            hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+            style={{ minHeight: 36 }}
+            className="items-center justify-center rounded-full border border-slate-300 bg-white px-3 py-1.5 active:opacity-80 dark:border-zinc-600 dark:bg-zinc-900"
           >
             <Text className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
               {t("MealsLive.RESET_DISTRIBUTION")}
@@ -1223,8 +1232,9 @@ const Meals = ({
                       : t("MealsLive.LOCK_SLOT_A11Y", { slot: cfg.label })
                   }
                   onPress={() => toggleLockSlot(cfg.slotId)}
-                  style={{ minWidth: 28, minHeight: 28 }}
-                  className="items-center justify-center rounded-lg bg-white/70 px-1 active:opacity-75 dark:bg-black/25"
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  style={{ minWidth: 36, minHeight: 36 }}
+                  className="items-center justify-center rounded-lg bg-white/70 px-1.5 active:opacity-75 dark:bg-black/25"
                 >
                   <Ionicons
                     name={isLocked ? "lock-closed" : "lock-open-outline"}

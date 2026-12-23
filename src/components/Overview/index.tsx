@@ -1,5 +1,7 @@
-import { useMemo } from "react";
-import { Text, View } from "react-native";
+import { useMemo, useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useColorScheme } from "nativewind";
 import ChartCircle from "../ChartCircle";
 import ChartLine from "../ChartLine";
 import useMeals from "@/src/query/hooks/useMeals";
@@ -31,6 +33,9 @@ type OverviewProps = {
 
 const Overview = ({ startDate, endDate }: OverviewProps) => {
   const { t } = useTranslation();
+  const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === "dark";
+  const [hideNumbers, setHideNumbers] = useState(false);
   const { meals } = useMeals({
     startDate,
     endDate,
@@ -154,47 +159,113 @@ const Overview = ({ startDate, endDate }: OverviewProps) => {
   const fiberSummary = `${t("nutritionSystem.dashboard.fiberLabel")}: ${Math.round(macroNutrients.fiber)} / ${activeTargets.fiberGrams} ${t("General.GR")}`;
   const satFatSummary = `${t("nutritionSystem.dashboard.satFatCapLabel")}: ${Math.round(macroNutrients.saturatedFat)} / ≤${activeTargets.saturatedFatCapGrams} ${t("General.GR")}`;
 
+  const hiddenToken = t("Overview.NUMBERS_HIDDEN_VALUE");
+  const isOverGoal = total < consumedCalories;
+  const separator = translateText(" / ");
+  const space = translateText(" ");
+  const gramsUnit = t("General.GR");
+  const carbsText = hideNumbers
+    ? hiddenToken
+    : `${macroNutrients.carbs.toFixed(0)}${separator}${maximumNutrients.carbs}${space}${gramsUnit}`;
+  const proteinText = hideNumbers
+    ? hiddenToken
+    : `${macroNutrients.protein.toFixed(0)}${separator}${maximumNutrients.protein}${space}${gramsUnit}`;
+  const fatText = hideNumbers
+    ? hiddenToken
+    : `${macroNutrients.fat.toFixed(0)}${separator}${maximumNutrients.fat}${space}${gramsUnit}`;
+
   return (
     <View
       testID="overview-card"
       className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
     >
-      <View className="flex-row items-center justify-between px-3 py-3">
-        <View className="flex-1 items-center justify-center">
-          <Text
-            style={{ fontVariant: ["tabular-nums"] }}
-            className="text-xl font-black text-gray-900 dark:text-gray-100"
-          >
-            {total}
+      <View className="flex-row items-center justify-end px-3 pt-2">
+        <Pressable
+          testID="overview-quiet-toggle"
+          accessibilityRole="button"
+          accessibilityLabel={
+            hideNumbers ? t("Overview.SHOW_NUMBERS") : t("Overview.HIDE_NUMBERS")
+          }
+          accessibilityState={{ selected: hideNumbers }}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          onPress={() => setHideNumbers((prev) => !prev)}
+          className="flex-row items-center gap-1 rounded-lg px-2 py-1 active:opacity-70"
+        >
+          <Ionicons
+            name={hideNumbers ? "eye-off-outline" : "eye-outline"}
+            size={15}
+            color={isDark ? "#9CA3AF" : "#64748B"}
+          />
+          <Text className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
+            {hideNumbers ? t("Overview.SHOW_NUMBERS") : t("Overview.HIDE_NUMBERS")}
           </Text>
-          <Text className="mt-0.5 text-xs font-medium text-gray-500 dark:text-gray-400">
-            {t("Overview.TOTAL")}
-          </Text>
-        </View>
-
-        <ChartCircle calorie={consumedCalories} total={total} />
-
-        <View className="flex-1 items-center justify-center">
-          <Text
-            style={{ fontVariant: ["tabular-nums"] }}
-            className={cn("text-xl font-black text-gray-900 dark:text-gray-100", {
-              "text-rose-500 dark:text-rose-400": total < consumedCalories,
-            })}
-          >
-            {Math.abs(Math.round(total - consumedCalories))}
-          </Text>
-          <Text
-            className={cn("mt-0.5 text-xs font-medium", {
-              "text-gray-500 dark:text-gray-400": total >= consumedCalories,
-              "text-rose-500 dark:text-rose-400": total < consumedCalories,
-            })}
-          >
-            {total >= consumedCalories
-              ? t("Overview.REMAINING")
-              : t("Overview.EXCEEDED")}
-          </Text>
-        </View>
+        </Pressable>
       </View>
+
+      {hideNumbers ? (
+        <View
+          testID="overview-quiet-summary"
+          className="items-center justify-center px-4 pb-4 pt-1"
+        >
+          <View
+            className={cn(
+              "h-2.5 w-full max-w-xs overflow-hidden rounded-full bg-gray-100 dark:bg-zinc-800",
+            )}
+          >
+            <View
+              style={{
+                width: `${Math.min(100, total > 0 ? Math.round((consumedCalories / total) * 100) : 0)}%`,
+              }}
+              className={cn(
+                "h-full rounded-full",
+                isOverGoal
+                  ? "bg-amber-500 dark:bg-amber-400"
+                  : "bg-emerald-500 dark:bg-emerald-400",
+              )}
+            />
+          </View>
+          <Text className="mt-2.5 text-sm font-semibold text-gray-700 dark:text-gray-200">
+            {isOverGoal
+              ? t("Overview.QUIET_SUMMARY_OVER_GOAL")
+              : t("Overview.QUIET_SUMMARY_ON_TRACK")}
+          </Text>
+        </View>
+      ) : (
+        <View className="flex-row items-center justify-between px-3 pb-3 pt-1">
+          <View className="flex-1 items-center justify-center">
+            <Text
+              style={{ fontVariant: ["tabular-nums"] }}
+              className="text-xl font-black text-gray-900 dark:text-gray-100"
+            >
+              {total}
+            </Text>
+            <Text className="mt-0.5 text-xs font-medium text-gray-500 dark:text-gray-400">
+              {t("Overview.TOTAL")}
+            </Text>
+          </View>
+
+          <ChartCircle calorie={consumedCalories} total={total} />
+
+          <View className="flex-1 items-center justify-center">
+            <Text
+              style={{ fontVariant: ["tabular-nums"] }}
+              className={cn("text-xl font-black text-gray-900 dark:text-gray-100", {
+                "text-amber-600 dark:text-amber-400": isOverGoal,
+              })}
+            >
+              {Math.abs(Math.round(total - consumedCalories))}
+            </Text>
+            <Text
+              className={cn("mt-0.5 text-xs font-medium", {
+                "text-gray-500 dark:text-gray-400": !isOverGoal,
+                "text-amber-600 dark:text-amber-400": isOverGoal,
+              })}
+            >
+              {!isOverGoal ? t("Overview.REMAINING") : t("Overview.EXCEEDED")}
+            </Text>
+          </View>
+        </View>
+      )}
 
       <View className="flex-row items-center justify-around border-t border-gray-100 bg-gray-50/70 px-2 py-2.5 dark:border-zinc-800 dark:bg-zinc-800/80">
         <View className="flex-1 items-center px-1">
@@ -211,11 +282,7 @@ const Overview = ({ startDate, endDate }: OverviewProps) => {
             style={{ fontVariant: ["tabular-nums"] }}
             className="mb-1 text-xs font-bold text-gray-800 dark:text-gray-200"
           >
-            {macroNutrients.carbs.toFixed(0)}
-            {translateText(" / ")}
-            {maximumNutrients.carbs}
-            {translateText(" ")}
-            {t("General.GR")}
+            {carbsText}
           </Text>
           <ChartLine value={macroNutrients.carbs / maximumNutrients.carbs} />
         </View>
@@ -234,11 +301,7 @@ const Overview = ({ startDate, endDate }: OverviewProps) => {
             style={{ fontVariant: ["tabular-nums"] }}
             className="mb-1 text-xs font-bold text-gray-800 dark:text-gray-200"
           >
-            {macroNutrients.protein.toFixed(0)}
-            {translateText(" / ")}
-            {maximumNutrients.protein}
-            {translateText(" ")}
-            {t("General.GR")}
+            {proteinText}
           </Text>
           <ChartLine
             value={macroNutrients.protein / maximumNutrients.protein}
@@ -259,17 +322,13 @@ const Overview = ({ startDate, endDate }: OverviewProps) => {
             style={{ fontVariant: ["tabular-nums"] }}
             className="mb-1 text-xs font-bold text-gray-800 dark:text-gray-200"
           >
-            {macroNutrients.fat.toFixed(0)}
-            {translateText(" / ")}
-            {maximumNutrients.fat}
-            {translateText(" ")}
-            {t("General.GR")}
+            {fatText}
           </Text>
           <ChartLine value={macroNutrients.fat / maximumNutrients.fat} />
         </View>
       </View>
 
-      {showPrecisionSecondaryRow ? (
+      {showPrecisionSecondaryRow && !hideNumbers ? (
         <View
           testID="overview-precision-secondary-row"
           className="flex-row items-center justify-between border-t border-gray-100 bg-white px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900"

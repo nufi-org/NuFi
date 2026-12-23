@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View, useColorScheme } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Svg, { Circle, Path } from "react-native-svg";
 import { useTranslation } from "react-i18next";
@@ -14,6 +14,7 @@ export interface StoreStatusBarProps {
   signal: SignalStatus;
   pendingRequestsCount: number;
   activeDownloadsCount: number;
+  autoHideWhenIdle?: boolean;
 }
 
 const INACTIVE_BAR_COLOR = "#3F3F46";
@@ -66,10 +67,24 @@ export default function StoreStatusBar({
   signal,
   pendingRequestsCount,
   activeDownloadsCount,
+  autoHideWhenIdle = true,
 }: StoreStatusBarProps) {
   const { t, i18n } = useTranslation();
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme !== "light";
   const { scale, responsiveSize } = useProportionalScale();
   const isRTL = i18n.dir() === "rtl";
+
+  const isIdleConnected =
+    connectionStatus === "connected" &&
+    pendingRequestsCount === 0 &&
+    activeDownloadsCount === 0 &&
+    signal.quality !== "weak" &&
+    signal.quality !== "offline";
+
+  if (autoHideWhenIdle && isIdleConnected) {
+    return null;
+  }
 
   const statusText =
     connectionStatus === "connected"
@@ -91,19 +106,24 @@ export default function StoreStatusBar({
 
   const statusDotColor =
     connectionStatus === "connected"
-      ? "#22C55E"
+      ? "#059669"
       : connectionStatus === "disconnected"
-        ? "#EF4444"
+        ? "#D97706"
         : connectionStatus === "error"
           ? "#F59E0B"
           : "#9CA3AF";
 
-  const statusTextColor =
-    connectionStatus === "disconnected"
-      ? "#FCA5A5"
+  const statusTextColor = isDark
+    ? connectionStatus === "disconnected"
+      ? "#FCD34D"
       : connectionStatus === "error"
-        ? "#FCD34D"
-        : "#F4F4F5";
+        ? "#FDE68A"
+        : "#F4F4F5"
+    : connectionStatus === "disconnected"
+      ? "#92400E"
+      : connectionStatus === "error"
+        ? "#B45309"
+        : "#0F172A";
 
   const horizontalPadding = scale(12, { min: 10, max: 18 });
   const verticalPadding = responsiveSize(9, { min: 7, max: 12 });
@@ -121,6 +141,8 @@ export default function StoreStatusBar({
         {
           flexDirection: "row",
           direction: isRTL ? "rtl" : "ltr",
+          backgroundColor: isDark ? "#18181B" : "#F8FAFC",
+          borderBottomColor: isDark ? "#27272A" : "#E2E8F0",
           paddingHorizontal: horizontalPadding,
           paddingVertical: verticalPadding,
         },

@@ -1,7 +1,6 @@
 import {
   memo,
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -15,9 +14,11 @@ import {
   type ScrollViewInstance,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
+import { format } from "date-fns";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useColorScheme } from "nativewind";
 import { useTranslation } from "react-i18next";
+import { getDateLocale } from "@/src/i18n/dateLocale";
 import {
   FocusHighlight,
   FocusHighlightProvider,
@@ -43,13 +44,8 @@ import {
 import { useProportionalScale } from "@/src/utils/scaling";
 import MicronutrientAnalysisCard from "./components/MicronutrientAnalysisCard";
 
-type HubFilterKey =
-  | "all"
-  | "needs_attention"
-  | "exertion"
-  | "vitamins"
-  | "minerals"
-  | "weekly_baseline";
+type FocusFilterKey = "all" | "needs_attention" | "exertion" | "weekly_baseline";
+type KindFilterKey = "all" | "vitamins" | "minerals";
 
 const STATUS_PRIORITY: Record<MicronutrientSeverityStatus, number> = {
   critical_low: 0,
@@ -88,12 +84,27 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
     [params.date],
   );
 
-  const [selectedDate, setSelectedDate] = useState<string>(initialDate);
-  const [activeFilter, setActiveFilter] = useState<HubFilterKey>("all");
-
-  useEffect(() => {
-    setSelectedDate(initialDate);
-  }, [initialDate]);
+  const [dateOverride, setDateOverride] = useState<{
+    key: string;
+    date: string;
+  } | null>(null);
+  const selectedDate =
+    dateOverride && dateOverride.key === initialDate
+      ? dateOverride.date
+      : initialDate;
+  const setSelectedDate = useCallback(
+    (updater: string | ((prev: string) => string)) => {
+      setDateOverride((prev) => {
+        const base =
+          prev && prev.key === initialDate ? prev.date : initialDate;
+        const next = typeof updater === "function" ? updater(base) : updater;
+        return { key: initialDate, date: next };
+      });
+    },
+    [initialDate],
+  );
+  const [focusFilter, setFocusFilter] = useState<FocusFilterKey>("all");
+  const [kindFilter, setKindFilter] = useState<KindFilterKey>("all");
 
   const nutritionState = useNutritionSystemStore((s) => s.state);
   const nutritionPlan = useNutritionSystemStore((s) => s.plan);
@@ -122,30 +133,27 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
   const todayIso = useMemo(() => formatLocalDateKey(new Date()), []);
   const isToday = selectedDate === todayIso;
 
+  const dateLocale = useMemo(
+    () => getDateLocale(i18n.language),
+    [i18n.language],
+  );
+
   const formattedDateLabel = useMemo(() => {
     const [y, m, d] = selectedDate.split("-").map(Number);
     const dateObj = new Date(y, (m || 1) - 1, d || 1);
-    return dateObj.toLocaleDateString(
-      i18n.language?.startsWith("ar") ? "ar" : "en-US",
-      {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-      },
-    );
-  }, [selectedDate, i18n.language]);
+    return format(dateObj, "EEE, MMM d", { locale: dateLocale });
+  }, [selectedDate, dateLocale]);
 
   const otherUnderloggedDateLabels = useMemo(() => {
     const list = (analysis.underloggedWindowDates ?? []).filter(
       (d) => d !== selectedDate,
     );
-    const locale = i18n.language?.startsWith("ar") ? "ar" : "en-US";
     return list.map((iso) => {
       const [y, m, d] = iso.split("-").map(Number);
       const dt = new Date(y, (m || 1) - 1, d || 1);
-      return dt.toLocaleDateString(locale, { month: "short", day: "numeric" });
+      return format(dt, "MMM d", { locale: dateLocale });
     });
-  }, [analysis.underloggedWindowDates, selectedDate, i18n.language]);
+  }, [analysis.underloggedWindowDates, selectedDate, dateLocale]);
 
   const criticalCount =
     analysis.countsByStatus.critical_low +
@@ -157,8 +165,8 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
   const noDataCount = analysis.countsByStatus.no_data;
 
   const filteredItems = useMemo(() => {
-    const filterFn = (item: MicronutrientAnalyzedItem) => {
-      if (activeFilter === "needs_attention") {
+    const matchesFocus = (item: MicronutrientAnalyzedItem) => {
+      if (focusFilter === "needs_attention") {
         return (
           item.status === "critical_low" ||
           item.status === "critical_high" ||
@@ -166,26 +174,30 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
           item.status === "attention_high"
         );
       }
-      if (activeFilter === "exertion") {
+      if (focusFilter === "exertion") {
         return item.category === "primary_exertion";
       }
-      if (activeFilter === "vitamins") {
-        return item.kind === "vitamin";
-      }
-      if (activeFilter === "minerals") {
-        return item.kind === "mineral";
-      }
-      if (activeFilter === "weekly_baseline") {
+      if (focusFilter === "weekly_baseline") {
         return item.cadence === "weekly_averaged";
       }
       return true;
     };
 
+    const matchesKind = (item: MicronutrientAnalyzedItem) => {
+      if (kindFilter === "vitamins") {
+        return item.kind === "vitamin";
+      }
+      if (kindFilter === "minerals") {
+        return item.kind === "mineral";
+      }
+      return true;
+    };
+
     return analysis.items
-      .filter(filterFn)
+      .filter((item) => matchesFocus(item) && matchesKind(item))
       .slice()
       .sort((a, b) => STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status]);
-  }, [analysis.items, activeFilter]);
+  }, [analysis.items, focusFilter, kindFilter]);
 
   const returnToPath = selectedDate
     ? `/(auth)/(tabs)/(home)/micronutrients?date=${encodeURIComponent(selectedDate)}`
@@ -200,7 +212,7 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
         focusDay: analysis.dayOfWeek,
         focusTs: buildFocusNonce(),
       },
-    } as any);
+    } as Href);
   }, [analysis.dayOfWeek, returnToPath]);
 
   const handleOpenActivityFallback = useCallback(() => {
@@ -212,7 +224,7 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
         focusDay: analysis.dayOfWeek,
         focusTs: buildFocusNonce(),
       },
-    } as any);
+    } as Href);
   }, [analysis.dayOfWeek, returnToPath]);
 
   const handleReviewUnderloggedDay = useCallback(() => {
@@ -224,7 +236,7 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
         focusTs: buildFocusNonce(),
         returnTo: returnToPath,
       },
-    } as any);
+    } as Href);
   }, [returnToPath, selectedDate]);
 
   const resolvedFocusSection = useMemo(
@@ -263,7 +275,7 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
     return raw;
   }, [analysis.dayContext.sportLabel, t]);
 
-  const filterChips: { key: HubFilterKey; label: string }[] = useMemo(
+  const focusChips: { key: FocusFilterKey; label: string }[] = useMemo(
     () => [
       { key: "all", label: t("nutritionSystem.micros.hub.filters.all") },
       {
@@ -277,6 +289,17 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
         label: t("nutritionSystem.micros.hub.filters.exertion"),
       },
       {
+        key: "weekly_baseline",
+        label: t("nutritionSystem.micros.hub.filters.weeklyBaseline"),
+      },
+    ],
+    [t, criticalCount, attentionCount],
+  );
+
+  const kindChips: { key: KindFilterKey; label: string }[] = useMemo(
+    () => [
+      { key: "all", label: t("nutritionSystem.micros.hub.filters.all") },
+      {
         key: "vitamins",
         label: t("nutritionSystem.micros.hub.filters.vitamins"),
       },
@@ -284,12 +307,8 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
         key: "minerals",
         label: t("nutritionSystem.micros.hub.filters.minerals"),
       },
-      {
-        key: "weekly_baseline",
-        label: t("nutritionSystem.micros.hub.filters.weeklyBaseline"),
-      },
     ],
-    [t, criticalCount, attentionCount],
+    [t],
   );
 
   return (
@@ -629,7 +648,7 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
             <View className="flex-row gap-2">
               <Pressable
                 accessibilityRole="button"
-                onPress={() => setActiveFilter("needs_attention")}
+                onPress={() => setFocusFilter("needs_attention")}
                 className="flex-1 items-center rounded-xl border border-rose-200 bg-rose-50/80 px-1.5 py-2 dark:border-rose-900/50 dark:bg-rose-950/35"
               >
                 <Text className="text-base font-black tabular-nums text-rose-700 dark:text-rose-300">
@@ -642,7 +661,7 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
 
               <Pressable
                 accessibilityRole="button"
-                onPress={() => setActiveFilter("needs_attention")}
+                onPress={() => setFocusFilter("needs_attention")}
                 className="flex-1 items-center rounded-xl border border-amber-200 bg-amber-50/80 px-1.5 py-2 dark:border-amber-900/50 dark:bg-amber-950/35"
               >
                 <Text className="text-base font-black tabular-nums text-amber-700 dark:text-amber-300">
@@ -655,7 +674,10 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
 
               <Pressable
                 accessibilityRole="button"
-                onPress={() => setActiveFilter("all")}
+                onPress={() => {
+                  setFocusFilter("all");
+                  setKindFilter("all");
+                }}
                 className="flex-1 items-center rounded-xl border border-emerald-200 bg-emerald-50/80 px-1.5 py-2 dark:border-emerald-900/50 dark:bg-emerald-950/35"
               >
                 <Text className="text-base font-black tabular-nums text-emerald-700 dark:text-emerald-300">
@@ -668,7 +690,10 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
 
               <Pressable
                 accessibilityRole="button"
-                onPress={() => setActiveFilter("all")}
+                onPress={() => {
+                  setFocusFilter("all");
+                  setKindFilter("all");
+                }}
                 className="flex-1 items-center rounded-xl border border-gray-200 bg-white px-1.5 py-2 dark:border-zinc-800 dark:bg-zinc-900"
               >
                 <Text className="text-base font-black tabular-nums text-gray-700 dark:text-gray-300">
@@ -723,40 +748,72 @@ const MicronutrientsScreen = memo(function MicronutrientsScreen() {
         ) : null}
 
         <FocusHighlight id="items" className="gap-3.5">
-          {/* Filter Chips */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerClassName="gap-2 py-0.5"
-          >
-            {filterChips.map((chip) => {
-              const active = activeFilter === chip.key;
-              return (
-                <Pressable
-                  key={chip.key}
-                  testID={`micro-filter-${chip.key}`}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  onPress={() => setActiveFilter(chip.key)}
-                  className={`rounded-xl border px-3 py-1.5 ${
-                    active
-                      ? "border-teal-600 bg-teal-600 dark:border-teal-500 dark:bg-teal-500"
-                      : "border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
-                  }`}
-                >
-                  <Text
-                    className={`text-xs font-bold ${
+          {/* Independent Filter Chips: Status/Focus & Nutrient Kind */}
+          <View className="gap-2">
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerClassName="gap-2 py-0.5"
+            >
+              {focusChips.map((chip) => {
+                const active = focusFilter === chip.key;
+                return (
+                  <Pressable
+                    key={chip.key}
+                    testID={`micro-filter-${chip.key}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setFocusFilter(chip.key)}
+                    className={`rounded-xl border px-3 py-1.5 ${
                       active
-                        ? "text-white"
-                        : "text-gray-700 dark:text-gray-300"
+                        ? "border-teal-600 bg-teal-600 dark:border-teal-500 dark:bg-teal-500"
+                        : "border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
                     }`}
                   >
-                    {chip.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+                    <Text
+                      className={`text-xs font-bold ${
+                        active
+                          ? "text-white"
+                          : "text-gray-700 dark:text-gray-300"
+                      }`}
+                    >
+                      {chip.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <View className="flex-row flex-wrap gap-2">
+              {kindChips.map((chip) => {
+                const active = kindFilter === chip.key;
+                return (
+                  <Pressable
+                    key={chip.key}
+                    testID={`micro-kind-filter-${chip.key}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setKindFilter(chip.key)}
+                    className={`rounded-xl border px-3 py-1.5 ${
+                      active
+                        ? "border-emerald-600 bg-emerald-600 dark:border-emerald-500 dark:bg-emerald-500"
+                        : "border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+                    }`}
+                  >
+                    <Text
+                      className={`text-xs font-bold ${
+                        active
+                          ? "text-white"
+                          : "text-gray-700 dark:text-gray-300"
+                      }`}
+                    >
+                      {chip.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
 
           {/* Micronutrient Cards List */}
           {filteredItems.length > 0 ? (

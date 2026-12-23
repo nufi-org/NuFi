@@ -319,11 +319,16 @@ const en = {
   Overview: {
     TOTAL: "Total",
     REMAINING: "Remaining",
-    EXCEEDED: "Exceeded",
+    EXCEEDED: "Above goal",
     OFF_DAY_BADGE: "Off-Day",
     BEVERAGE_SHARE: "Drinks: {{kcal}} cal ({{pct}}%)",
     WEEKLY_AVG_BADGE: "7d avg {{avg}} cal",
     OVERAGE_BADGE: "+{{kcal}} cal over goal",
+    HIDE_NUMBERS: "Hide numbers",
+    SHOW_NUMBERS: "Show numbers",
+    QUIET_SUMMARY_ON_TRACK: "Steady progress today",
+    QUIET_SUMMARY_OVER_GOAL: "Slightly above target today",
+    NUMBERS_HIDDEN_VALUE: "•••",
   },
   General: {
     CARBS: "Carbs",
@@ -1517,6 +1522,7 @@ const en = {
     widgets: {
       dailyTargets: "Daily nutrition targets",
       dateSelector: "Date selector",
+      nutritionInsights: "Nutrition insights & advisor",
       foodSearch: "Food search",
       handPortion: "Hand portion estimator",
     },
@@ -1572,6 +1578,7 @@ const en = {
     previewDuration: "{{ms}}ms",
     unmatchedItem: "{{title}}: {{name}}",
     macroGrams: "{{label}}: {{value}}{{unit}}",
+    macrosSummary: "P {{protein}}g · C {{carbs}}g · F {{fat}}g",
     totalsSummary:
       "{{calories}} kcal · P {{protein}}g · C {{carbs}}g · F {{fat}}g",
     units: {
@@ -2717,6 +2724,9 @@ const en = {
       fiberLabel: "Fiber",
       satFatCapLabel: "Sat. Fat",
       waterProgress: "{{consumed}} / {{target}} mL",
+      waterOpenA11y: "Open hydration tracker",
+      waterQuickAddLabel: "+{{amount}} mL",
+      waterQuickAddA11y: "Quick add {{amount}} mL of water",
       adherenceSummary: "{{adherent}} strong adherence days · {{usage}} days active",
       unlockedInsightsTitle: "Active Precision Insights",
       openNutritionSystem: "Open Plan",

@@ -1,4 +1,6 @@
+import useAddWater from "@/src/query/hooks/useAddWater";
 import useWater from "@/src/query/hooks/useWater";
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
@@ -46,6 +48,15 @@ type WaterOverviewProps = {
 };
 
 const TOTAL_GLASSES = 8;
+const QUICK_ADD_ML = 250;
+
+const parseLocalDateFromKey = (dateKey: string): Date => {
+  if (/^\d{4}-\d{2}-\d{2}/.test(dateKey)) {
+    const [y, m, d] = dateKey.slice(0, 10).split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }
+  return new Date();
+};
 
 const WaterOverview = ({ date, targetMl }: WaterOverviewProps) => {
   const { t } = useTranslation();
@@ -53,6 +64,7 @@ const WaterOverview = ({ date, targetMl }: WaterOverviewProps) => {
   const { water, isLoading } = useWater({
     date: resolvedDate,
   });
+  const { mutate: addWaterMutate, isPending: isAddingWater } = useAddWater();
 
   const nutritionState = useNutritionSystemStore((s) => s.state);
   const nutritionPlan = useNutritionSystemStore((s) => s.plan);
@@ -90,6 +102,8 @@ const WaterOverview = ({ date, targetMl }: WaterOverviewProps) => {
   return (
     <Pressable
       testID="water-overview-card"
+      accessibilityRole="button"
+      accessibilityLabel={t("nutritionSystem.dashboard.waterOpenA11y")}
       onPress={() => {
         router.push({
           pathname: "/(auth)/(tabs)/(home)/addWater",
@@ -98,7 +112,7 @@ const WaterOverview = ({ date, targetMl }: WaterOverviewProps) => {
       }}
       className="gap-2 overflow-hidden rounded-2xl border border-gray-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-900"
     >
-      <View className="flex-row items-center justify-between">
+      <View className="flex-row items-center justify-between gap-2">
         <Text
           style={{ fontVariant: ["tabular-nums"] }}
           className="text-xs font-bold text-sky-700 dark:text-sky-300"
@@ -108,12 +122,42 @@ const WaterOverview = ({ date, targetMl }: WaterOverviewProps) => {
             target: resolvedTargetMl,
           })}
         </Text>
-        <Text
-          style={{ fontVariant: ["tabular-nums"] }}
-          className="text-xs font-semibold text-gray-500 dark:text-gray-400"
-        >
-          {pctLabel}
-        </Text>
+        <View className="flex-row items-center gap-2">
+          <Text
+            style={{ fontVariant: ["tabular-nums"] }}
+            className="text-xs font-semibold text-gray-500 dark:text-gray-400"
+          >
+            {pctLabel}
+          </Text>
+          <Pressable
+            testID="water-overview-quick-add"
+            accessibilityRole="button"
+            accessibilityLabel={t("nutritionSystem.dashboard.waterQuickAddA11y", {
+              amount: QUICK_ADD_ML,
+            })}
+            disabled={isAddingWater}
+            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+            onPress={(event) => {
+              event.stopPropagation?.();
+              addWaterMutate({
+                amount: QUICK_ADD_ML,
+                date: parseLocalDateFromKey(resolvedDate),
+              });
+            }}
+            style={{ minHeight: 30 }}
+            className="flex-row items-center gap-0.5 rounded-lg bg-sky-100 px-2 py-1 active:opacity-75 disabled:opacity-50 dark:bg-sky-900/50"
+          >
+            <Ionicons name="add" size={13} color="#0284C7" />
+            <Text
+              style={{ fontVariant: ["tabular-nums"] }}
+              className="text-[11px] font-bold text-sky-800 dark:text-sky-200"
+            >
+              {t("nutritionSystem.dashboard.waterQuickAddLabel", {
+                amount: QUICK_ADD_ML,
+              })}
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
       <View className="flex-row justify-between">

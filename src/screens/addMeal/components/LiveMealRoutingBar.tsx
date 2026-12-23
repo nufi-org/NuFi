@@ -211,7 +211,9 @@ export const LiveMealRoutingBar: React.FC<LiveMealRoutingBarProps> = ({
               accessibilityState={{ selected: isActive }}
               accessibilityLabel={label}
               onPress={() => onSelectSlot(budget.slotId)}
-              className={`flex-row items-center gap-1 rounded-full border px-2.5 py-1 ${
+              hitSlop={{ top: 8, bottom: 8, left: 2, right: 2 }}
+              style={{ minHeight: 36 }}
+              className={`flex-row items-center justify-center gap-1 rounded-full border px-3 py-1.5 ${
                 isActive
                   ? "border-emerald-600 bg-emerald-600 dark:border-emerald-500 dark:bg-emerald-500"
                   : budget.isOverCap && !snapshot.offDayMode
@@ -269,7 +271,9 @@ export const LiveMealRoutingBar: React.FC<LiveMealRoutingBarProps> = ({
               accessibilityRole="button"
               accessibilityLabel={t("home.addMeal.routing.UNDO_DRAFT")}
               onPress={onUndoDraft}
-              className="flex-row items-center gap-1 rounded-full border border-slate-300 bg-white px-2 py-0.5 dark:border-zinc-600 dark:bg-zinc-900"
+              hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+              style={{ minHeight: 36 }}
+              className="flex-row items-center justify-center gap-1 rounded-full border border-slate-300 bg-white px-2.5 py-1 dark:border-zinc-600 dark:bg-zinc-900"
             >
               <Ionicons
                 name="arrow-undo-outline"
@@ -288,7 +292,9 @@ export const LiveMealRoutingBar: React.FC<LiveMealRoutingBarProps> = ({
           accessibilityRole="button"
           accessibilityState={{ expanded: panelOpen }}
           onPress={() => setPanelOpen((prev) => !prev)}
-          className="flex-row items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 dark:border-zinc-700 dark:bg-zinc-900"
+          hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+          style={{ minHeight: 36 }}
+          className="flex-row items-center justify-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 dark:border-zinc-700 dark:bg-zinc-900"
         >
           <Ionicons
             name="options-outline"
@@ -326,7 +332,9 @@ export const LiveMealRoutingBar: React.FC<LiveMealRoutingBarProps> = ({
             accessibilityRole="button"
             accessibilityLabel={t("home.addMeal.routing.DISMISS_NOTICE")}
             onPress={() => onDismissNotice(primaryNotice.id)}
-            className="rounded-md px-1.5 py-0.5"
+            hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+            style={{ minHeight: 36, minWidth: 44 }}
+            className="items-center justify-center rounded-md px-2 py-1"
           >
             <Text className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
               {t("home.addMeal.routing.DISMISS_NOTICE")}
@@ -539,11 +547,13 @@ export const LiveMealRoutingBar: React.FC<LiveMealRoutingBarProps> = ({
                             accessibilityRole="button"
                             accessibilityLabel={t("home.addMeal.routing.EDIT_TARGET")}
                             onPress={() => handleBeginEdit(budget)}
-                            className="h-7 w-7 items-center justify-center rounded-lg bg-slate-100 dark:bg-zinc-700"
+                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                            style={{ minWidth: 36, minHeight: 36 }}
+                            className="h-9 w-9 items-center justify-center rounded-lg bg-slate-100 dark:bg-zinc-700"
                           >
                             <Ionicons
                               name="create-outline"
-                              size={14}
+                              size={16}
                               color={isDark ? "#E2E8F0" : "#334155"}
                             />
                           </Pressable>
@@ -557,7 +567,9 @@ export const LiveMealRoutingBar: React.FC<LiveMealRoutingBarProps> = ({
                                 : t("home.addMeal.routing.SLOT_LOCK")
                             }
                             onPress={() => onToggleLockSlot(budget.slotId)}
-                            className={`h-7 w-7 items-center justify-center rounded-lg ${
+                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                            style={{ minWidth: 36, minHeight: 36 }}
+                            className={`h-9 w-9 items-center justify-center rounded-lg ${
                               budget.isLocked
                                 ? "bg-emerald-100 dark:bg-emerald-950/70"
                                 : "bg-slate-100 dark:bg-zinc-700"
@@ -569,7 +581,7 @@ export const LiveMealRoutingBar: React.FC<LiveMealRoutingBarProps> = ({
                                   ? "lock-closed"
                                   : "lock-open-outline"
                               }
-                              size={13}
+                              size={15}
                               color={
                                 budget.isLocked
                                   ? isDark

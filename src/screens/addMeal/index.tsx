@@ -79,6 +79,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useProportionalScale } from "@/src/utils/scaling";
 import { SelectedFoodsList } from "./components/SelectedFoodsList";
 import { SupplementEntrySection } from "./components/SupplementEntrySection";
 import { MealTime } from "./constants";
@@ -112,6 +113,8 @@ type FoodsListRow =
 const AddMeals = () => {
   const { t, i18n } = useTranslation();
   const isRTL = i18n.dir() === "rtl";
+  const { responsiveSize } = useProportionalScale();
+  const emptyAnimSize = responsiveSize(200, { min: 140, max: 240 });
 
   const { mealTime, startDate, focusSection, focusTs } = useLocalSearchParams<{
     mealTime: MealTime;
@@ -449,14 +452,12 @@ const AddMeals = () => {
   );
   const filterSignature = `${debouncedSearchTerm}::${excludedKey}::${mealMeta.mealTime}`;
 
-  const [prevFilterSignature, setPrevFilterSignature] =
-    useState(filterSignature);
-  const [displayCount, setDisplayCount] = useState(PAGE_SIZE);
-
-  if (filterSignature !== prevFilterSignature) {
-    setPrevFilterSignature(filterSignature);
-    setDisplayCount(PAGE_SIZE);
-  }
+  const [pagination, setPagination] = useState<{
+    signature: string;
+    count: number;
+  }>({ signature: filterSignature, count: PAGE_SIZE });
+  const displayCount =
+    pagination.signature === filterSignature ? pagination.count : PAGE_SIZE;
 
   const isPreSearchMode =
     !isSupplementCategory &&
@@ -659,14 +660,29 @@ const AddMeals = () => {
       return;
     }
     if (displayCount < results.length) {
-      setDisplayCount((prev) => Math.min(prev + PAGE_SIZE, results.length));
+      setPagination((prev) => {
+        const base =
+          prev.signature === filterSignature ? prev.count : PAGE_SIZE;
+        return {
+          signature: filterSignature,
+          count: Math.min(base + PAGE_SIZE, results.length),
+        };
+      });
     } else if (hasNextPage && !isFetchingNextPage) {
-      setDisplayCount((prev) => prev + PAGE_SIZE);
+      setPagination((prev) => {
+        const base =
+          prev.signature === filterSignature ? prev.count : PAGE_SIZE;
+        return {
+          signature: filterSignature,
+          count: base + PAGE_SIZE,
+        };
+      });
       void fetchNextPage();
     }
   }, [
     displayCount,
     fetchNextPage,
+    filterSignature,
     hasNextPage,
     isFetchingNextPage,
     isPreSearchMode,
@@ -966,8 +982,8 @@ const AddMeals = () => {
           source={EmptyLottieGreen}
           autoPlay
           loop
-          style={{ width: 220, height: 220 }}
-          webStyle={{ width: 220, height: 220 }}
+          style={{ width: emptyAnimSize, height: emptyAnimSize }}
+          webStyle={{ width: emptyAnimSize, height: emptyAnimSize }}
         />
         <Text className="text-center text-lg font-semibold text-gray-500 dark:text-gray-400">
           {!isPreSearchMode && isError
@@ -980,7 +996,7 @@ const AddMeals = () => {
         </Text>
       </View>
     ),
-    [allCategoriesHidden, isError, isLoading, isPreSearchMode, t],
+    [allCategoriesHidden, emptyAnimSize, isError, isLoading, isPreSearchMode, t],
   );
 
   const resolveSlotShortLabel = useCallback(
@@ -1047,7 +1063,7 @@ const AddMeals = () => {
         {/* Compact meal target indicator + collapsible date chip */}
         <View
           testID="add-meal-context-bar"
-          className="flex-row items-center justify-between gap-2 border-b border-slate-100 bg-white px-3 pb-1.5 pt-1 dark:border-zinc-900 dark:bg-black"
+          className="flex-row items-center justify-between gap-2 border-b border-slate-100 bg-white px-3 py-1 dark:border-zinc-900 dark:bg-black"
           style={{ direction: isRTL ? "rtl" : "ltr" }}
         >
           <View

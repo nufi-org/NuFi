@@ -94,6 +94,7 @@ export const AddWaterView: React.FC<AddWaterViewProps> = ({
 
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [isWebDragging, setIsWebDragging] = useState(false);
+  const [isDraggingHero, setIsDraggingHero] = useState(false);
 
   const heroBoxHeightRef = useRef<number>(210);
   const lastDragMlRef = useRef<number>(0);
@@ -299,6 +300,7 @@ export const AddWaterView: React.FC<AddWaterViewProps> = ({
       <WaterOverflowOverlay visible={isOverflowActive} isDark={isDark} />
 
       <ScrollView
+        scrollEnabled={!isDraggingHero}
         contentContainerStyle={{ paddingBottom: 16, flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -476,7 +478,11 @@ export const AddWaterView: React.FC<AddWaterViewProps> = ({
                   accessibilityState={{ expanded: customizeOpen }}
                   accessibilityLabel={t("home.addWater.customize.toggleA11y")}
                   onPress={handleOpenCustomize}
-                  className="flex-row items-center gap-1 rounded-full bg-slate-100 px-3 py-1.5 active:opacity-80 dark:bg-zinc-900"
+                  className={`flex-row items-center gap-1 rounded-full px-3 py-1.5 active:opacity-80 ${
+                    customizeOpen
+                      ? "bg-sky-600 dark:bg-sky-500"
+                      : "bg-slate-100 dark:bg-zinc-900"
+                  }`}
                 >
                   <Ionicons
                     name="options-outline"
@@ -544,6 +550,7 @@ export const AddWaterView: React.FC<AddWaterViewProps> = ({
                     x: nativeEvent.pageX ?? 0,
                     y: nativeEvent.pageY ?? 0,
                   };
+                  setIsDraggingHero(true);
                   if (isWeb) {
                     setIsWebDragging(true);
                     handleWebDragClientY(
@@ -570,8 +577,14 @@ export const AddWaterView: React.FC<AddWaterViewProps> = ({
                 }}
                 onResponderRelease={() => {
                   gestureStartRef.current = null;
+                  setIsDraggingHero(false);
                   if (isWeb) setIsWebDragging(false);
                   triggerBounce();
+                }}
+                onResponderTerminate={() => {
+                  gestureStartRef.current = null;
+                  setIsDraggingHero(false);
+                  if (isWeb) setIsWebDragging(false);
                 }}
                 style={
                   isWeb

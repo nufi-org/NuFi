@@ -49,12 +49,11 @@ const NutritionSystemScreen = () => {
     focusExpand?: string | string[];
     focusTs?: string | string[];
   }>();
-  const [activeTab, setActiveTab] = useState<SystemTab>("physiology");
+  const [tabOverride, setTabOverride] = useState<{
+    sig: string | null;
+    tab: SystemTab;
+  } | null>(null);
   const [contentReady, setContentReady] = useState(false);
-  const [activeFocus, setActiveFocus] = useState<ResolvedNutritionFocus | null>(
-    null,
-  );
-  const [lastHandledFocus, setLastHandledFocus] = useState<string | null>(null);
   const scrollViewRef = useRef<ScrollViewInstance | null>(null);
   const contentRef = useRef<ComponentRef<typeof View> | null>(null);
 
@@ -137,16 +136,15 @@ const NutritionSystemScreen = () => {
       `${resolvedFocus.tab ?? ""}:${resolvedFocus.section ?? ""}:${resolvedFocus.day ?? ""}:${resolvedFocus.expand ?? ""}`)
     : null;
 
-  if (contentReady && focusSignature && focusSignature !== lastHandledFocus) {
-    setLastHandledFocus(focusSignature);
-    if (resolvedFocus.tab) {
-      setActiveTab(resolvedFocus.tab);
-    }
-    setActiveFocus({
-      ...resolvedFocus,
-      nonce: focusSignature,
-    });
-  }
+  const activeTab: SystemTab =
+    tabOverride && tabOverride.sig === focusSignature
+      ? tabOverride.tab
+      : (resolvedFocus.tab ?? "physiology");
+
+  const activeFocus: ResolvedNutritionFocus | null =
+    contentReady && focusSignature
+      ? { ...resolvedFocus, nonce: focusSignature }
+      : null;
 
   const handleSelectTier = (tier: NutritionSystemMode) => {
     if (tier === systemTier) return;
@@ -157,7 +155,7 @@ const NutritionSystemScreen = () => {
   const handleSelectTab = (tab: SystemTab) => {
     if (tab === activeTab) return;
     Keyboard.dismiss();
-    setActiveTab(tab);
+    setTabOverride({ sig: focusSignature, tab });
   };
 
   const isStandard = systemTier === "standard";
@@ -321,7 +319,10 @@ const NutritionSystemScreen = () => {
                       ? t("nutritionSystem.summaryStrip.standardBmr")
                       : t("nutritionSystem.summaryStrip.combinedBmr")}
                   </Text>
-                  <Text className="text-sm font-extrabold text-gray-900 dark:text-white">
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className="text-sm font-extrabold text-gray-900 dark:text-white"
+                  >
                     {bmrValueText}
                   </Text>
                 </View>
@@ -334,7 +335,10 @@ const NutritionSystemScreen = () => {
                         ? t("nutritionSystem.summaryStrip.recommendedTdee")
                         : t("nutritionSystem.summaryStrip.weeklyTdee")}
                   </Text>
-                  <Text className="text-sm font-extrabold text-gray-900 dark:text-white">
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className="text-sm font-extrabold text-gray-900 dark:text-white"
+                  >
                     {tdeeValueText}
                   </Text>
                 </View>
@@ -343,7 +347,10 @@ const NutritionSystemScreen = () => {
                   <Text className="text-[11px] text-gray-500 dark:text-gray-400">
                     {t("nutritionSystem.summaryStrip.dailyTarget")}
                   </Text>
-                  <Text className="text-sm font-extrabold text-emerald-700 dark:text-lime-400">
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className="text-sm font-extrabold text-emerald-700 dark:text-lime-400"
+                  >
                     {targetValueText}
                   </Text>
                 </View>

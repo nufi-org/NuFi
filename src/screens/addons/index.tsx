@@ -10,6 +10,7 @@ import {
   Alert,
   AppState,
   Platform,
+  useColorScheme,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -278,6 +279,7 @@ interface AddonStoreCardProps {
     imageA11y: (name: string) => string;
     progress: (value: number) => string;
   };
+  isDark: boolean;
   onOpenDetails: (item: StoreAddon) => void;
   onDownload: (item: StoreAddon) => void;
   onDelete: (item: StoreAddon) => void;
@@ -299,6 +301,7 @@ const AddonStoreCard = ({
   showQuickAdd,
   placedOnScreen,
   labels,
+  isDark,
   onOpenDetails,
   onDownload,
   onDelete,
@@ -340,7 +343,14 @@ const AddonStoreCard = ({
   return (
     <View
       testID={`store-addon-card-${item.id}`}
-      style={[styles.card, { direction: isRTL ? "rtl" : "ltr" }]}
+      style={[
+        styles.card,
+        {
+          direction: isRTL ? "rtl" : "ltr",
+          backgroundColor: isDark ? "#18181B" : "#FFFFFF",
+          borderColor: isDark ? "#27272A" : "#E2E8F0",
+        },
+      ]}
     >
       <View
         style={[
@@ -360,6 +370,7 @@ const AddonStoreCard = ({
               {
                 width: thumbSize,
                 height: thumbSize,
+                backgroundColor: isDark ? "#141418" : "#F8FAFC",
                 borderColor: `${accentColor}44`,
               },
             ]}
@@ -415,6 +426,7 @@ const AddonStoreCard = ({
               styles.cardTitle,
               {
                 fontSize: nameFontSize,
+                color: isDark ? "#F4F4F5" : "#0F172A",
                 textAlign: isRTL ? "right" : "left",
               },
             ]}
@@ -434,10 +446,19 @@ const AddonStoreCard = ({
                 width: infoCircleSize,
                 height: infoCircleSize,
                 borderRadius: infoCircleSize / 2,
+                backgroundColor: isDark ? "#27272A" : "#F1F5F9",
+                borderColor: isDark ? "#3F3F46" : "#CBD5E1",
               },
             ]}
           >
-            <Text style={styles.detailsCircleText}>{labels.infoMark}</Text>
+            <Text
+              style={[
+                styles.detailsCircleText,
+                { color: isDark ? "#E4E4E7" : "#334155" },
+              ]}
+            >
+              {labels.infoMark}
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -675,6 +696,8 @@ const loadCatalogItems = async (
 
 export default function AddonsStoreScreen() {
   const { t, i18n } = useTranslation();
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme !== "light";
   const router = useRouter();
   const [addons, setAddons] = useState<StoreAddon[]>([]);
   const [installed, setInstalled] = useState<Record<string, InstalledAddon>>(
@@ -994,9 +1017,7 @@ export default function AddonsStoreScreen() {
       console.error(`Could not remove addon ${item.id}:`, error);
       Alert.alert(
         t("addonsStore.error_title"),
-        t("addonsStore.delete_failed", {
-          defaultValue: "Could not remove addon.",
-        }),
+        t("addonsStore.delete_failed"),
       );
     }
   };
@@ -1123,9 +1144,7 @@ export default function AddonsStoreScreen() {
                     console.error(`Could not add addon ${item.id}:`, error);
                     Alert.alert(
                       t("addonsStore.error_title"),
-                      t("addonsStore.quick_add_failed", {
-                        defaultValue: "Could not add this add-on to a screen.",
-                      }),
+                      t("addonsStore.quick_add_failed"),
                     );
                   });
                 } else {
@@ -1151,9 +1170,7 @@ export default function AddonsStoreScreen() {
                     console.error(`Could not add addon ${item.id}:`, error);
                     Alert.alert(
                       t("addonsStore.error_title"),
-                      t("addonsStore.quick_add_failed", {
-                        defaultValue: "Could not add this add-on to a screen.",
-                      }),
+                      t("addonsStore.quick_add_failed"),
                     );
                   });
                 }
@@ -1175,9 +1192,7 @@ export default function AddonsStoreScreen() {
       console.error(`Could not add addon ${item.id} to a screen:`, error);
       Alert.alert(
         t("addonsStore.error_title"),
-        t("addonsStore.quick_add_failed", {
-          defaultValue: "Could not add this add-on to a screen.",
-        }),
+        t("addonsStore.quick_add_failed"),
       );
     }
   };
@@ -1198,26 +1213,18 @@ export default function AddonsStoreScreen() {
 
   const labels = {
     requiresNetwork: t("addonsStore.requires_network"),
-    offlineUnavailable: t("addonsStore.details_unavailable", {
-      defaultValue: "Details unavailable.",
-    }),
+    offlineUnavailable: t("addonsStore.details_unavailable"),
     download: t("addonsStore.download_btn"),
-    update: t("addonsStore.update_btn", { defaultValue: "Update" }),
+    update: t("addonsStore.update_btn"),
     delete: t("addonsStore.delete_btn"),
-    installed: t("addonsStore.installed", { defaultValue: "Installed" }),
-    installedVersion: t("addonsStore.installed_version", {
-      defaultValue: "Version",
-    }),
-    quickAdd: t("addonsStore.quick_add", { defaultValue: "Add to screen" }),
-    addedToScreen: t("addonsStore.added_to_screen", {
-      defaultValue: "Added · open screen",
-    }),
-    retry: t("addonsStore.retry", { defaultValue: "Retry" }),
-    hide: t("addonsStore.hide", { defaultValue: "Hide" }),
+    installed: t("addonsStore.installed"),
+    installedVersion: t("addonsStore.installed_version"),
+    quickAdd: t("addonsStore.quick_add"),
+    addedToScreen: t("addonsStore.added_to_screen"),
+    retry: t("addonsStore.retry"),
+    hide: t("addonsStore.hide"),
     remove: t("addonsStore.delete_btn"),
-    renderError: t("addonsStore.render_error", {
-      defaultValue: "This add-on could not be displayed.",
-    }),
+    renderError: t("addonsStore.render_error"),
     infoMark: t("addonsStore.info_mark"),
     detailsButtonA11y: (name: string) =>
       t("addonsStore.details_button_a11y", { name }),
@@ -1245,18 +1252,28 @@ export default function AddonsStoreScreen() {
     downlinkMbps: signalTelemetry.downlinkMbps,
   });
 
+  const surfaceBg = isDark ? "#09090B" : "#F8FAFC";
+  const cardBg = isDark ? "#18181B" : "#FFFFFF";
+  const cardBorder = isDark ? "#27272A" : "#E2E8F0";
+  const mutedText = isDark ? "#D4D4D8" : "#475569";
+
   if (loading) {
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, { backgroundColor: surfaceBg }]}>
         <StoreStatusBar
           connectionStatus={connectionStatus}
           signal={signalStatus}
           pendingRequestsCount={pendingRequestsCount}
           activeDownloadsCount={activeDownloadsCount}
         />
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color="#4CAF50" />
-          <Text style={styles.loadingText}>
+        <View style={[styles.center, { backgroundColor: surfaceBg }]}>
+          <ActivityIndicator size="large" color="#059669" />
+          <Text
+            style={[
+              styles.loadingText,
+              { color: isDark ? "#F4F4F5" : "#0F172A" },
+            ]}
+          >
             {t("addonsStore.loading_store")}
           </Text>
         </View>
@@ -1265,7 +1282,7 @@ export default function AddonsStoreScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: surfaceBg }]}>
       <StoreStatusBar
         connectionStatus={connectionStatus}
         signal={signalStatus}
@@ -1286,8 +1303,14 @@ export default function AddonsStoreScreen() {
         }
         ListEmptyComponent={
           selectedCategoryDescriptor ? (
-            <View testID="store-category-empty" style={styles.emptyCard}>
-              <Text style={styles.emptyText}>
+            <View
+              testID="store-category-empty"
+              style={[
+                styles.emptyCard,
+                { backgroundColor: cardBg, borderColor: cardBorder },
+              ]}
+            >
+              <Text style={[styles.emptyText, { color: mutedText }]}>
                 {t(selectedCategoryDescriptor.emptyKey)}
               </Text>
               <TouchableOpacity
@@ -1303,8 +1326,14 @@ export default function AddonsStoreScreen() {
               </TouchableOpacity>
             </View>
           ) : addons.length === 0 ? (
-            <View testID="store-offline-empty" style={styles.emptyCard}>
-              <Text style={styles.emptyText}>
+            <View
+              testID="store-offline-empty"
+              style={[
+                styles.emptyCard,
+                { backgroundColor: cardBg, borderColor: cardBorder },
+              ]}
+            >
+              <Text style={[styles.emptyText, { color: mutedText }]}>
                 {t("addonsStore.offline_no_catalog")}
               </Text>
               <TouchableOpacity
@@ -1386,6 +1415,7 @@ export default function AddonsStoreScreen() {
                     .length > 0
                 }
                 labels={labels}
+                isDark={isDark}
                 onOpenDetails={setDetailsAddon}
                 onDownload={(addon) => void handleDownload(addon)}
                 onDelete={(addon) => void handleDelete(addon)}
@@ -1530,20 +1560,20 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   networkRequirement: { color: "#ff9800", fontSize: 11.5 },
-  installedText: { color: "#8bc34a", fontSize: 11.5, fontWeight: "600" },
+  installedText: { color: "#059669", fontSize: 11.5, fontWeight: "600" },
   installedVersionText: {
-    color: "#A1A1AA",
+    color: "#64748B",
     fontSize: 11.5,
   },
-  offlineNotice: { color: "#ffb74d", fontSize: 11.5 },
+  offlineNotice: { color: "#D97706", fontSize: 11.5 },
   downloadBtn: {
-    backgroundColor: "#4CAF50",
+    backgroundColor: "#059669",
   },
   deleteBtn: {
-    backgroundColor: "#f44336",
+    backgroundColor: "#D97706",
   },
   quickAddBtn: {
-    backgroundColor: "#1976d2",
+    backgroundColor: "#0284C7",
   },
   emptyCard: {
     backgroundColor: "#1e1e1e",
@@ -1561,7 +1591,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   emptyResetBtn: {
-    backgroundColor: "#2563EB",
+    backgroundColor: "#059669",
     paddingHorizontal: 16,
     paddingVertical: 9,
     borderRadius: 8,

@@ -599,6 +599,7 @@ const EditMealItemModalContent = ({
                         key={preset}
                         testID={`edit-meal-qty-preset-${preset}`}
                         accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
                         onPress={() => {
                           setQtyInput(String(preset));
                           setErrorMessage(null);
@@ -685,6 +686,7 @@ const EditMealItemModalContent = ({
                         key={mt}
                         testID={`edit-meal-type-${mt}`}
                         accessibilityRole="button"
+                        accessibilityState={{ selected, disabled: isPending }}
                         disabled={isPending}
                         onPress={() => setDraftMealTime(mt)}
                         style={{ minWidth: "47%", flexGrow: 1 }}
@@ -809,6 +811,7 @@ const EditMealItemModalContent = ({
               <Pressable
                 testID="edit-meal-save-btn"
                 accessibilityRole="button"
+                accessibilityState={{ disabled: !isValidQty || isPending }}
                 disabled={!isValidQty || isPending}
                 onPress={handleSavePress}
                 className={`items-center justify-center rounded-xl py-3 ${

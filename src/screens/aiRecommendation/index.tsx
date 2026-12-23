@@ -130,7 +130,7 @@ const AiRecommendationScreen = () => {
     }
     const timer = setTimeout(() => {
       setShowReport(true);
-    }, 950);
+    }, 280);
     return () => clearTimeout(timer);
   }, [focusSection]);
 

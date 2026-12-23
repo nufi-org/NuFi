@@ -15,8 +15,40 @@ import {
   eachDayOfInterval,
 } from "date-fns";
 
-function useDateRange(mode: "daily" | "weekly" | "monthly") {
-  const [currentDate, setCurrentDate] = useState(new Date());
+interface DateRangeOverride {
+  key: string | null;
+  date: Date | null;
+}
+
+function useDateRange(
+  mode: "daily" | "weekly" | "monthly",
+  override?: DateRangeOverride,
+) {
+  const overrideKey = override?.key ?? null;
+  const overrideDate = override?.date ?? null;
+  const [dateState, setDateState] = useState<{
+    key: string | null;
+    date: Date;
+  }>(() => ({
+    key: overrideDate ? overrideKey : null,
+    date: overrideDate ?? new Date(),
+  }));
+
+  const currentDate =
+    overrideKey !== null && overrideDate !== null && dateState.key !== overrideKey
+      ? overrideDate
+      : dateState.date;
+
+  const setCurrentDate = (updater: Date | ((prev: Date) => Date)) => {
+    setDateState((prev) => {
+      const base =
+        overrideKey !== null && overrideDate !== null && prev.key !== overrideKey
+          ? overrideDate
+          : prev.date;
+      const nextDate = typeof updater === "function" ? updater(base) : updater;
+      return { key: overrideKey, date: nextDate };
+    });
+  };
 
   const getDateRange = (date: Date) => {
     let startDate;

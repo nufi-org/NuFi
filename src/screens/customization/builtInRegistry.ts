@@ -201,6 +201,20 @@ const builtInWidgets: CustomizableWidget[] = [
     },
   ),
   widget(
+    "nutrition_insights.card",
+    "customization.widgets.nutritionInsights",
+    "home",
+    "dynamic_widget",
+    "home.nutritionInsights",
+    {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      capabilities: ["nutrition.recommendation.read", "nutrition.summary.read"],
+      dataSources: ["nutrition.meals", "nutrition.targets"],
+      minHeight: 140,
+    },
+  ),
+  widget(
     "meals_tracker.list",
     "home.MEALS",
     "home",

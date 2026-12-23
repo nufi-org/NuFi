@@ -1,9 +1,11 @@
 import { translateText } from "@/src/i18n";
 import useSummary from "@/src/query/hooks/useSummary";
 import { eachDayOfInterval, format } from "date-fns";
+import { useEffect } from "react";
 import { Pressable, Text, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
+  useSharedValue,
   withTiming,
 } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
@@ -37,16 +39,21 @@ const Bar = ({
   const clampedPercentage = Number.isFinite(percentage)
     ? Math.min(Math.max(percentage, 0), 100)
     : 0;
+  const heightPct = useSharedValue(clampedPercentage);
+
+  useEffect(() => {
+    heightPct.value = withTiming(clampedPercentage, { duration: 350 });
+  }, [clampedPercentage, heightPct]);
+
   const animatedHeight = useAnimatedStyle(() => {
     return {
-      height: withTiming(`${clampedPercentage}%`),
+      height: `${heightPct.value}%`,
     };
   });
 
   return (
     <Animated.View
-      // @ts-ignore
-      className={`h-1/2 min-h-3 w-full justify-center ${BAR_COLORS[name]} rounded-lg`}
+      className={`min-h-3 w-full justify-center ${BAR_COLORS[name]} rounded-lg`}
       style={animatedHeight}
     >
       <Animated.Text className="text-center text-xs text-black dark:text-black">
@@ -59,8 +66,8 @@ const Bar = ({
 
 const EmptyBar = ({ label }: { label: string }) => {
   return (
-    <View className="h-full min-h-3 w-full justify-center rounded-lg bg-gray-300 opacity-10 dark:bg-gray-400">
-      <Text className="rotate-90 text-center text-xs text-black dark:text-black">
+    <View className="h-full min-h-3 w-full justify-center rounded-lg border border-dashed border-gray-300 bg-gray-100 dark:border-zinc-700 dark:bg-zinc-800/80">
+      <Text className="rotate-90 text-center text-xs font-medium text-gray-500 dark:text-zinc-400">
         {label}
       </Text>
     </View>

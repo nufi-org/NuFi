@@ -6,10 +6,11 @@ import {
   isWeekend,
   startOfMonth,
 } from "date-fns";
+import { useEffect } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
-  withSequence,
+  useSharedValue,
   withTiming,
 } from "react-native-reanimated";
 import { getWeeksOfMonth } from "./utils";
@@ -17,6 +18,11 @@ import useSummary from "@/src/query/hooks/useSummary";
 import { getDateLocale } from "@/src/i18n/dateLocale";
 import { useSelectedLanguage } from "@/src/i18n";
 import { useProportionalScale } from "@/src/utils/scaling";
+
+const clampPct = (value: number | undefined): number =>
+  typeof value === "number" && Number.isFinite(value)
+    ? Math.min(Math.max(value, 0), 100)
+    : 0;
 
 type SquareProps = {
   isInCurrentMonth: boolean;
@@ -90,7 +96,7 @@ const Square = ({
 
         {/* Combined Macros Progress Bar */}
         <View
-          className="bg-blue border-1 h-2 overflow-hidden rounded-full border border-gray-400 dark:border-gray-600"
+          className="h-2 overflow-hidden rounded-full border border-gray-400 bg-gray-200 dark:border-gray-600 dark:bg-gray-700"
           style={{ width: progressWidth, height: responsiveSize(8, { min: 6, max: 10 }) }}
         >
           <View className="h-full flex-row">
@@ -98,21 +104,21 @@ const Square = ({
             <View
               className="h-full bg-green-600 dark:bg-green-400"
               style={{
-                width: macros ? `${macros.carbohydrate}%` : "0%",
+                width: macros ? `${clampPct(macros.carbohydrate)}%` : "0%",
               }}
             />
             {/* Protein */}
             <View
               className="h-full bg-blue-600 dark:bg-blue-400"
               style={{
-                width: macros ? `${macros.protein}%` : "0%",
+                width: macros ? `${clampPct(macros.protein)}%` : "0%",
               }}
             />
             {/* Fat */}
             <View
               className="h-full bg-yellow-600 dark:bg-yellow-400"
               style={{
-                width: macros ? `${macros.fat}%` : "0%",
+                width: macros ? `${clampPct(macros.fat)}%` : "0%",
               }}
             />
           </View>
@@ -154,12 +160,16 @@ const Heatmap = ({
     endDate: lastDay,
   });
 
+  const opacity = useSharedValue(0);
+
+  useEffect(() => {
+    opacity.value = 0;
+    opacity.value = withTiming(1, { duration: 150 });
+  }, [year, month, opacity]);
+
   const animatedStyle = useAnimatedStyle(() => {
     return {
-      opacity: withSequence(
-        withTiming(0, { duration: 0 }),
-        withTiming(1, { duration: 100 }),
-      ),
+      opacity: opacity.value,
     };
   });
 
