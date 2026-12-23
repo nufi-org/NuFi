@@ -1,6 +1,11 @@
 import Storage from "@/src/storage";
 import { _queryClient } from "@/src/query/QueryProvider";
-import { saveUpdatedUser, type User } from "./useMe";
+import {
+  readLocalUserList,
+  readUser,
+  saveUpdatedUser,
+  type User,
+} from "./useMe";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 
 jest.mock("@/src/storage", () => {
@@ -30,6 +35,7 @@ describe("saveUpdatedUser bidirectional sync with nutritionSystemStore", () => {
   const mockedStorage = Storage as unknown as {
     getItem: jest.Mock;
     setItem: jest.Mock;
+    removeItem: jest.Mock;
     __clear: () => void;
   };
   const mockedSetQueryData = _queryClient.setQueryData as jest.Mock;
@@ -53,15 +59,17 @@ describe("saveUpdatedUser bidirectional sync with nutritionSystemStore", () => {
     useNutritionSystemStore.getState().resetAll();
     useNutritionSystemStore.getState().flushPersistence();
     mockedStorage.setItem.mockClear();
+    mockedStorage.removeItem.mockClear();
     mockedSetQueryData.mockClear();
   });
 
   afterEach(() => {
+    jest.restoreAllMocks();
     useNutritionSystemStore.getState().flushPersistence();
     jest.useRealTimers();
   });
 
-  it("pushes changed weight/height/age/gender from external edits into useNutritionSystemStore and updates nutritionalNeed", () => {
+  it("pushes changed weight/height/age/gender from external edits into useNutritionSystemStore, updates nutritionalNeed, and syncs query cache", () => {
     const beforeState = useNutritionSystemStore.getState().state;
     const beforeCalories =
       useNutritionSystemStore.getState().plan.standard.targetCalories;
@@ -82,15 +90,64 @@ describe("saveUpdatedUser bidirectional sync with nutritionSystemStore", () => {
       oldWeight: 75,
       newWeight: 85,
     });
+    expect(mockedStorage.setItem).toHaveBeenCalledWith("USER_WEIGHT", "85");
+    expect(mockedStorage.setItem).toHaveBeenCalledWith("USER_AGE", "31");
+    expect(mockedSetQueryData).toHaveBeenCalledWith(["me"], updated);
   });
 
   it("keeps nutrition store references untouched when profile changes only modify non-physiology fields", () => {
     const stateBefore = useNutritionSystemStore.getState().state;
     const planBefore = useNutritionSystemStore.getState().plan;
 
-    saveUpdatedUser({ firstName: "Omar", weight: 75 });
+    const updated = saveUpdatedUser({ firstName: "Omar", weight: 75 });
 
     expect(useNutritionSystemStore.getState().state).toBe(stateBefore);
     expect(useNutritionSystemStore.getState().plan).toBe(planBefore);
+    expect(readUser()?.firstName).toBe("Omar");
+    expect(readLocalUserList()[0]?.firstName).toBe("Omar");
+    expect(mockedSetQueryData).toHaveBeenCalledWith(["me"], updated);
+  });
+
+  it("throws when no local user exists or when the target email already belongs to another profile", () => {
+    mockedStorage.__clear();
+    expect(() => saveUpdatedUser({ firstName: "Missing" })).toThrow(
+      "No local profile is available to update.",
+    );
+    expect(mockedSetQueryData).not.toHaveBeenCalled();
+
+    const current: User = {
+      email: "user@example.com",
+      firstName: "Tariq",
+      lastName: "Ali",
+      weight: 75,
+      height: 175,
+      age: 28,
+      gender: "male",
+      nutritionalNeed: { calories: 2600, protein: 140, carbs: 320, fat: 70 },
+      weightHistory: [],
+    };
+    const other: User = {
+      ...current,
+      email: "other@example.com",
+      firstName: "Nadia",
+    };
+    mockedStorage.setItem("USER", JSON.stringify(current));
+    mockedStorage.setItem("LOCAL_USERS", JSON.stringify([current, other]));
+    mockedSetQueryData.mockClear();
+
+    expect(() => saveUpdatedUser({ email: "OTHER@example.com" })).toThrow(
+      "A local profile already exists for this email.",
+    );
+    expect(mockedSetQueryData).not.toHaveBeenCalled();
+  });
+
+  it("propagates nutrition store sync errors and skips updating the query cache", () => {
+    const storeState = useNutritionSystemStore.getState();
+    jest.spyOn(storeState, "updateProfile").mockImplementation(() => {
+      throw new Error("Store sync failed");
+    });
+
+    expect(() => saveUpdatedUser({ weight: 80 })).toThrow("Store sync failed");
+    expect(mockedSetQueryData).not.toHaveBeenCalled();
   });
 });

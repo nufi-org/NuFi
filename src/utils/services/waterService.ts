@@ -4,7 +4,16 @@ import {
   resolveRecordConsumedAtIso,
   resolveRecordConsumedDay,
 } from "@/src/utils/consumedAt";
-import { dateKey, readWaterIntakes } from "./localStorageHelpers";
+import { dateKey, readWaterIntakes } from "./mealsService";
+
+export type WaterIntake = {
+  createdAt: string;
+  consumedAt?: string;
+  timezone?: string;
+  utcOffsetMinutes?: number;
+  day?: string;
+  ml: number;
+};
 
 export const fetchWater = async (date: string) => {
   const targetDay = dateKey(date);

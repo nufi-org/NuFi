@@ -35,14 +35,11 @@ let mockStoreState: {
 
 jest.mock("./mealsService", () => ({
   fetchMeals: (...args: unknown[]) => mockFetchMeals(...args),
+  readMeals: () => mockReadMeals(),
 }));
 
 jest.mock("./waterService", () => ({
   fetchWater: (...args: unknown[]) => mockFetchWater(...args),
-}));
-
-jest.mock("./localStorageHelpers", () => ({
-  readMeals: () => mockReadMeals(),
 }));
 
 jest.mock("@/src/utils/foodSearchHistory", () => ({
@@ -165,6 +162,10 @@ describe("aiRecommendationService", () => {
     };
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it("returns localized recommendation on a valid complete response", async () => {
     const result = await fetchAiRecommendation("2026-04-10", {
       now: fixedNow,
@@ -178,8 +179,12 @@ describe("aiRecommendationService", () => {
     expect(mockBuildFallback).not.toHaveBeenCalled();
   });
 
-  it("returns cached recommendation for identical inputs and invalidates when data changes", async () => {
+  it("returns cached recommendation for identical inputs and invalidates on input change or TTL expiration", async () => {
     const date = "2026-04-11";
+    const nowSpy = jest.spyOn(Date, "now");
+    const baseMs = Date.parse("2026-04-11T10:00:00.000Z");
+    nowSpy.mockReturnValue(baseMs);
+
     const first = await fetchAiRecommendation(date, {
       now: fixedNow,
       timezone: "UTC",
@@ -194,6 +199,16 @@ describe("aiRecommendationService", () => {
     expect(second).toBe(first);
     expect(mockGenerateStructured).toHaveBeenCalledTimes(1);
 
+    // Expire TTL (> 5 minutes)
+    nowSpy.mockReturnValue(baseMs + 5 * 60 * 1000 + 1);
+    await fetchAiRecommendation(date, {
+      now: fixedNow,
+      timezone: "UTC",
+      language: "en",
+    });
+    expect(mockGenerateStructured).toHaveBeenCalledTimes(2);
+
+    // Change input (water total)
     mockFetchWater.mockResolvedValue({
       date,
       daily_intakes: [{ ml: 250 }],
@@ -204,8 +219,7 @@ describe("aiRecommendationService", () => {
       timezone: "UTC",
       language: "en",
     });
-
-    expect(mockGenerateStructured).toHaveBeenCalledTimes(2);
+    expect(mockGenerateStructured).toHaveBeenCalledTimes(3);
   });
 
   it("returns deterministic fallback when request generation or fetch fails", async () => {
@@ -235,20 +249,19 @@ describe("aiRecommendationService", () => {
     );
   });
 
-  it("falls back safely when the recommendation payload is incomplete", async () => {
-    mockGenerateStructured.mockReturnValue({
+  it("falls back safely on an incomplete response and does not cache it", async () => {
+    mockGenerateStructured.mockReturnValueOnce({
       date: "2026-04-13",
       commentsRef: { key: "advisor.comments" },
-      // missing sequenceFactRef, suggestionsRef, arrays, diagnostics, historyInsights, sportContext
     });
 
-    const result = await fetchAiRecommendation("2026-04-13", {
+    const first = await fetchAiRecommendation("2026-04-13", {
       now: fixedNow,
       timezone: "UTC",
       language: "en",
     });
 
-    expect(result).toBe(fallbackResult);
+    expect(first).toBe(fallbackResult);
     expect(mockLocalizeRecommendation).not.toHaveBeenCalled();
     expect(mockBuildFallback).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -256,5 +269,15 @@ describe("aiRecommendationService", () => {
         failureReason: "transient_generation_error",
       }),
     );
+
+    // Subsequent identical call must retry instead of serving a cached fallback
+    mockGenerateStructured.mockReturnValueOnce(completeStructuredPayload);
+    const second = await fetchAiRecommendation("2026-04-13", {
+      now: fixedNow,
+      timezone: "UTC",
+      language: "en",
+    });
+    expect(second).toBe(localizedSuccessResult);
+    expect(mockGenerateStructured).toHaveBeenCalledTimes(2);
   });
 });

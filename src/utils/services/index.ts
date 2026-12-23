@@ -1,23 +1,16 @@
-export type {
-  DailyTip,
-  Food,
-  PageResponse,
-  FoodToInsert,
-  WaterIntake,
-} from "./localStorageHelpers";
-export {
-  readLocalUsers,
-  saveLocalUser,
-  fetchDailyTips,
-} from "./localStorageHelpers";
+export type { WaterIntake } from "./waterService";
 export { fetchWater, addWater } from "./waterService";
+export type { Food, PageResponse } from "./foodSearchService";
 export {
   fetchFoodSearch,
   fetchFoodDetails,
   validateSearchFoodItem,
   fetchSearchFoodByImage,
 } from "./foodSearchService";
+export type { FoodToInsert, LoggedMealItemRef } from "./mealsService";
 export {
+  readLocalUsers,
+  saveLocalUser,
   fetchMeals,
   insertMeal,
   updateLoggedMealItemQuantity,
@@ -27,6 +20,9 @@ export {
   replaceLoggedMealItem,
   updateLoggedMealConsumedAt,
   fetchSummary,
-  type LoggedMealItemRef,
 } from "./mealsService";
-export { fetchAiRecommendation } from "./aiRecommendationService";
+export type { DailyTip } from "./aiRecommendationService";
+export {
+  fetchDailyTips,
+  fetchAiRecommendation,
+} from "./aiRecommendationService";

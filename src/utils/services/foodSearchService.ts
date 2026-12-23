@@ -13,7 +13,30 @@ import {
   loadUsdaSearchIndex,
   localizeFoodDisplayName,
 } from "@/src/utils/usdaDatabase";
-import type { Food, PageResponse } from "./localStorageHelpers";
+
+export interface Food {
+  carbohydrate: number;
+  protein: number;
+  fat: number;
+  energy: number;
+  name: string;
+  id: string;
+  image: string;
+  name_en?: string;
+  name_ar?: string;
+  categoryId?: number;
+  category?: string;
+  category_ar?: string;
+  fromHistory?: boolean;
+  historyTier?: 1 | 2 | 3;
+  historyFrequency?: number;
+}
+
+export interface PageResponse {
+  data: Food[];
+  page: number;
+  hasNextPage: boolean;
+}
 
 export const fetchFoodSearch = async ({
   searchTerm,

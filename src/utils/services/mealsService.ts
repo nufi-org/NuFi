@@ -3,6 +3,7 @@ import {
   findFood,
   type LocalFoodDetails,
 } from "@/src/mocks/foodCatalog";
+import type { User } from "@/src/query/hooks/useMe";
 import { Food as MealFood, MealTime } from "@/src/screens/home/types";
 import Storage from "@/src/storage";
 import {
@@ -21,6 +22,7 @@ import {
 } from "@/src/utils/foodSearchHistory";
 import {
   buildSupplementMealFoodItem,
+  type BuildSupplementFoodInput,
   isPureMicronutrientSupplement,
   isSupplementFoodEntry,
   normalizeMealItemSource,
@@ -32,13 +34,6 @@ import {
   loadUsdaSearchIndex,
 } from "@/src/utils/usdaDatabase";
 import {
-  dateKey,
-  readMeals,
-  type FoodToInsert,
-  type MacroSummary,
-  type StoredMeal,
-} from "./localStorageHelpers";
-import {
   applyDeleteMealItem,
   applyMoveMealItemType,
   applyReplaceMealItem,
@@ -49,6 +44,107 @@ import {
 } from "./mealMutations";
 
 export type { LoggedMealItemRef };
+
+export type FoodToInsert = {
+  id: string;
+  multiplier?: number;
+  name?: string;
+  name_en?: string;
+  name_ar?: string;
+  protein?: number;
+  carbohydrate?: number;
+  fat?: number;
+  energy?: number;
+  source?: "food" | "supplement";
+  supplementInput?: BuildSupplementFoodInput;
+};
+
+export type StoredMeal = {
+  id: string;
+  mealTime: MealTime;
+  createdAt: string;
+  loggedAt?: string;
+  consumedAt?: string;
+  timezone?: string;
+  utcOffsetMinutes?: number;
+  day?: string;
+  mealOrder?: number;
+  food: MealFood[];
+};
+
+export type MacroSummary = {
+  date: string;
+  fat: number;
+  protein: number;
+  carbohydrate: number;
+};
+
+export type LocalStorageJSONKey = "MEALS" | "WATER_INTAKES" | "LOCAL_USERS";
+
+type StoredWaterRecord = {
+  createdAt: string;
+  consumedAt?: string;
+  timezone?: string;
+  utcOffsetMinutes?: number;
+  day?: string;
+  ml: number;
+};
+
+/* ---------- مساعدات التخزين المحلي المشتركة ---------- */
+
+export const readStoredJSON = <T>(
+  key: LocalStorageJSONKey,
+  fallback: T,
+): T => {
+  const value = Storage.getItem(key);
+  if (value === undefined) return fallback;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    Storage.removeItem(key);
+    return fallback;
+  }
+};
+
+export const writeStoredJSON = (
+  key: LocalStorageJSONKey,
+  value: unknown,
+): void => {
+  Storage.setItem(key, JSON.stringify(value));
+};
+
+export const readMeals = () => readStoredJSON<StoredMeal[]>("MEALS", []);
+
+export const readWaterIntakes = () =>
+  readStoredJSON<StoredWaterRecord[]>("WATER_INTAKES", []);
+
+export const readLocalUsers = (): User[] =>
+  readStoredJSON<User[]>("LOCAL_USERS", []);
+
+export const saveLocalUser = (user: User) => {
+  const users = readLocalUsers();
+  const existingUserIndex = users.findIndex(
+    (storedUser) =>
+      storedUser.email.toLocaleLowerCase() === user.email.toLocaleLowerCase(),
+  );
+  if (existingUserIndex === -1) {
+    users.push(user);
+  } else {
+    users[existingUserIndex] = user;
+  }
+  writeStoredJSON("LOCAL_USERS", users);
+};
+
+export const dateKey = (date: string | Date) => {
+  if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}/.test(date)) {
+    return date.slice(0, 10);
+  }
+  const parsedDate = typeof date === "string" ? new Date(date) : date;
+  const year = parsedDate.getFullYear();
+  const month = String(parsedDate.getMonth() + 1).padStart(2, "0");
+  const day = String(parsedDate.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
 
 export const fetchMeals = async ({
   startDate,

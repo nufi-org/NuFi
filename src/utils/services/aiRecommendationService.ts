@@ -12,9 +12,38 @@ import {
   analyzeMicronutrients,
   formatLocalDateKey,
 } from "@/src/utils/nutritionSystem";
-import { readMeals } from "./localStorageHelpers";
-import { fetchMeals } from "./mealsService";
+import { fetchMeals, readMeals } from "./mealsService";
 import { fetchWater } from "./waterService";
+
+export type DailyTip = {
+  id: number;
+  title: string;
+  content: string;
+  image: string;
+};
+
+export const fetchDailyTips = async (): Promise<DailyTip[]> => [
+  {
+    id: 1,
+    title: "Build a balanced plate",
+    content:
+      "Include a source of protein, whole grains, and vegetables in your meals.",
+    image: "",
+  },
+  {
+    id: 2,
+    title: "Stay hydrated",
+    content: "Keep water nearby and drink regularly throughout the day.",
+    image: "",
+  },
+  {
+    id: 3,
+    title: "Choose whole foods",
+    content:
+      "Fruits, vegetables, and minimally processed foods add useful nutrients.",
+    image: "",
+  },
+];
 
 export type FetchAiRecommendationOptions = {
   now?: Date | null;
@@ -51,8 +80,16 @@ type RecommendationContext = {
   foodHistory: ReturnType<typeof getEffectiveFoodLogHistory>;
 };
 
+type RecommendationCacheEntry = {
+  version: string;
+  expiresAt: number;
+  value: AIRecommendation;
+};
+
+const CACHE_VERSION = "v1";
+const CACHE_TTL_MS = 5 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 32;
-const recommendationCache = new Map<string, AIRecommendation>();
+const recommendationCache = new Map<string, RecommendationCacheEntry>();
 
 const resolveDeviceTimezone = (): string | null => {
   try {
@@ -168,6 +205,7 @@ function buildRecommendationCacheKey(context: RecommendationContext): string {
   const dailyLogCount = Object.keys(appSignals.dailyLogs ?? {}).length;
 
   return [
+    CACHE_VERSION,
     input.targetDate,
     nowKey,
     input.resolvedTimezone ?? "",
@@ -182,6 +220,37 @@ function buildRecommendationCacheKey(context: RecommendationContext): string {
     planKey,
     stateKey,
   ].join("::");
+}
+
+function readFromCache(
+  key: string,
+  nowMs: number,
+): AIRecommendation | undefined {
+  const entry = recommendationCache.get(key);
+  if (!entry) return undefined;
+  if (entry.version !== CACHE_VERSION || entry.expiresAt <= nowMs) {
+    recommendationCache.delete(key);
+    return undefined;
+  }
+  return entry.value;
+}
+
+function storeInCache(
+  key: string,
+  value: AIRecommendation,
+  nowMs: number,
+): void {
+  if (recommendationCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = recommendationCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      recommendationCache.delete(oldestKey);
+    }
+  }
+  recommendationCache.set(key, {
+    version: CACHE_VERSION,
+    expiresAt: nowMs + CACHE_TTL_MS,
+    value,
+  });
 }
 
 function requestRecommendationPayload(
@@ -284,6 +353,19 @@ function isCompleteStructuredPayload(
   );
 }
 
+function isCompleteLocalizedRecommendation(
+  value: unknown,
+): value is AIRecommendation {
+  if (!value || typeof value !== "object") return false;
+  const rec = value as Partial<AIRecommendation>;
+  return (
+    typeof rec.date === "string" &&
+    rec.date.length > 0 &&
+    typeof rec.comments === "string" &&
+    typeof rec.suggestions === "string"
+  );
+}
+
 function parseAndNormalizeRecommendation(
   payload: unknown,
   input: NormalizedRecommendationInput,
@@ -295,11 +377,17 @@ function parseAndNormalizeRecommendation(
   const { i18n, language } = input;
   const fixedT = i18n.getFixedT ? i18n.getFixedT(language) : i18n.t.bind(i18n);
 
-  return localizeAIRecommendation(
+  const normalized = localizeAIRecommendation(
     payload,
     (key, params) => String(params ? fixedT(key, params) : fixedT(key)),
     language,
   );
+
+  if (!isCompleteLocalizedRecommendation(normalized)) {
+    throw new Error("Localized AI recommendation is incomplete.");
+  }
+
+  return normalized;
 }
 
 function buildFallbackRecommendation(
@@ -321,16 +409,6 @@ function buildFallbackRecommendation(
   });
 }
 
-function storeInCache(key: string, value: AIRecommendation): void {
-  if (recommendationCache.size >= MAX_CACHE_ENTRIES) {
-    const oldestKey = recommendationCache.keys().next().value;
-    if (oldestKey !== undefined) {
-      recommendationCache.delete(oldestKey);
-    }
-  }
-  recommendationCache.set(key, value);
-}
-
 export const fetchAiRecommendation = async (
   date: string,
   options?: FetchAiRecommendationOptions,
@@ -344,16 +422,20 @@ export const fetchAiRecommendation = async (
     const cacheKey = cacheable
       ? buildRecommendationCacheKey(context)
       : undefined;
+    const nowMs = Date.now();
 
-    if (cacheKey && recommendationCache.has(cacheKey)) {
-      return recommendationCache.get(cacheKey)!;
+    if (cacheKey) {
+      const cached = readFromCache(cacheKey, nowMs);
+      if (cached) {
+        return cached;
+      }
     }
 
     const payload = requestRecommendationPayload(context);
     const recommendation = parseAndNormalizeRecommendation(payload, input);
 
     if (cacheKey) {
-      storeInCache(cacheKey, recommendation);
+      storeInCache(cacheKey, recommendation, nowMs);
     }
 
     return recommendation;
