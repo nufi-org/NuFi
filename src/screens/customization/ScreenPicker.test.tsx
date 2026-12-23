@@ -9,6 +9,7 @@ jest.mock("expo-router", () => ({
   router: {
     push: (...args: unknown[]) => mockRouterPush(...args),
   },
+  useLocalSearchParams: () => ({}),
 }));
 
 jest.mock("react-i18next", () => ({

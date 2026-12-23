@@ -210,6 +210,7 @@ describe("measurement constants helpers", () => {
 
 describe("useMeasurementScreen", () => {
   const submitTimestamp = {
+    day: "2026-12-23",
     date: new Date("2026-12-23T12:00:00.000Z"),
     consumedAt: "2026-12-23T12:00:00.000Z",
     timezone: "UTC",

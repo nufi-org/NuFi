@@ -7,9 +7,9 @@ const mockReadMeals = jest.fn(() => []);
 const mockGenerateStructured = jest.fn();
 const mockLocalizeRecommendation = jest.fn();
 const mockBuildFallback = jest.fn();
-const mockAnalyzeMicronutrients = jest.fn(() => ({}));
+const mockAnalyzeMicronutrients = jest.fn((..._args: unknown[]) => ({}));
 const mockReadAppUsageSignals = jest.fn(() => ({ dailyLogs: {} }));
-const mockGetEffectiveHistory = jest.fn(() => []);
+const mockGetEffectiveHistory = jest.fn((..._args: unknown[]) => []);
 
 let mockStoreState: {
   state: {
