@@ -1,0 +1,143 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`nutritionSystemStore characterization loads initial state from seed storage, normalizes legacy snapshots, circumferences, and audit log limits: legacy_migration 1`] = `
+{
+  "allergies": [
+    "peanuts",
+  ],
+  "auditLogLength": 30,
+  "circumferences": {
+    "chest": 101,
+    "hip": [
+      95,
+      null,
+    ],
+    "neck": [
+      39,
+      null,
+    ],
+    "thigh": 56,
+    "waist": [
+      84,
+      86,
+    ],
+  },
+  "firstAuditId": "a-5",
+  "ingredientBans": [
+    "pork",
+  ],
+  "mainMealOrder": [
+    "breakfast",
+    "dinner",
+  ],
+  "mealsPerDay": 6,
+  "migratedFromLegacy": true,
+  "mondayHasTraining": true,
+  "mondayTier": "moderate",
+  "physiologicalStatus": "standard",
+  "progressionMeta": {
+    "dismissedNudges": {
+      "advanced": false,
+      "recommended": true,
+    },
+    "earlySwitchTier": null,
+    "initialTier": "recommended",
+  },
+  "scheduleBaselineMode": "rebalanced",
+  "semanticParsingEnabled": false,
+  "showDrinkShortcut": true,
+  "systemTier": "recommended",
+}
+`;
+
+exports[`nutritionSystemStore characterization loads initial state from seed storage, normalizes legacy snapshots, circumferences, and audit log limits: seed_fallback 1`] = `
+{
+  "activity": "very",
+  "age": 27,
+  "bf": 21,
+  "goal": "cut",
+  "heightCm": 166,
+  "sex": "female",
+  "tier": "standard",
+  "weightKg": 62,
+}
+`;
+
+exports[`nutritionSystemStore characterization parses complex USDA additionalNutrients, priorities, caffeine, copper scaling, fortified IDs, and malformed water safely: usage_signals_complex 1`] = `
+{
+  "dailyLogs": [
+    {
+      "addedOrSupplementTotals": {},
+      "caffeineMg": 0,
+      "calories": 0,
+      "carbsGrams": 0,
+      "date": "2026-12-14",
+      "fatGrams": 0,
+      "foodMealsCount": 0,
+      "foodMicronutrientTotals": {},
+      "foodsWithMicroDataCount": 0,
+      "hasFoodMicronutrientData": false,
+      "hasMicronutrientData": false,
+      "hasSupplementData": false,
+      "mealsCount": 0,
+      "micronutrientTotals": {},
+      "proteinGrams": 0,
+      "supplementEntriesCount": 0,
+      "supplementMicronutrientTotals": {},
+      "supplementedNutrientIds": [],
+      "totalFoodsCount": 0,
+      "waterMl": 1000,
+    },
+    {
+      "addedOrSupplementTotals": {
+        "folate": 330,
+        "vitamin_a": 300,
+        "vitamin_b12": 2,
+        "vitamin_e": 3,
+      },
+      "caffeineMg": 120,
+      "calories": 720,
+      "carbsGrams": 80,
+      "date": "2026-12-15",
+      "fatGrams": 24,
+      "foodMealsCount": 1,
+      "foodMicronutrientTotals": {
+        "copper": 450,
+        "folate": 220,
+        "sodium": 500,
+        "vitamin_a": 220,
+        "vitamin_d": 18,
+      },
+      "foodsWithMicroDataCount": 2,
+      "hasFoodMicronutrientData": true,
+      "hasMicronutrientData": true,
+      "hasRetinolAssayData": true,
+      "hasSupplementData": true,
+      "mealsCount": 1,
+      "micronutrientTotals": {
+        "copper": 450,
+        "folate": 620,
+        "sodium": 500,
+        "vitamin_a": 520,
+        "vitamin_d": 18,
+      },
+      "preformedRetinolMcg": 460,
+      "proteinGrams": 42,
+      "supplementEntriesCount": 1,
+      "supplementMicronutrientTotals": {
+        "folate": 400,
+        "vitamin_a": 300,
+      },
+      "supplementedNutrientIds": [
+        "folate",
+        "vitamin_a",
+      ],
+      "totalFoodsCount": 2,
+      "waterMl": 1250,
+    },
+  ],
+  "loggedMealsCount": 1,
+  "todayWaterMl": 1250,
+  "waterEntriesCount": 4,
+}
+`;

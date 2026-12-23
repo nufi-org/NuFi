@@ -1,0 +1,627 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`itemBounds characterization extracts Tailwind directional radii, arbitrary radii, rotations, sizing, and SVG/Fragment nodes: react_nodes 1`] = `
+{
+  "fragment": {
+    "hasIntrinsicSizing": false,
+    "shape": {
+      "borderRadius": 10,
+      "kind": "rounded",
+    },
+  },
+  "nestedSvg": {
+    "hasIntrinsicSizing": true,
+    "shape": {
+      "kind": "polygon",
+      "points": [
+        {
+          "x": 0,
+          "y": 0,
+        },
+        {
+          "x": 64,
+          "y": 0,
+        },
+        {
+          "x": 32,
+          "y": 64,
+        },
+      ],
+      "viewBox": {
+        "height": 64,
+        "width": 64,
+        "x": 0,
+        "y": 0,
+      },
+    },
+  },
+  "rotatedSvg": {
+    "hasIntrinsicSizing": true,
+    "shape": {
+      "kind": "circle",
+      "rotationDeg": -15,
+    },
+  },
+  "svgEllipse": {
+    "hasIntrinsicSizing": true,
+    "shape": {
+      "kind": "ellipse",
+    },
+  },
+  "svgMultiChild": {
+    "hasIntrinsicSizing": false,
+    "shape": {
+      "kind": "rect",
+    },
+  },
+  "svgPath": {
+    "hasIntrinsicSizing": true,
+    "shape": {
+      "kind": "path",
+      "svgPath": "M0 0 L50 50",
+      "viewBox": {
+        "height": 50,
+        "width": 50,
+        "x": 0,
+        "y": 0,
+      },
+    },
+  },
+  "svgRectRounded": {
+    "hasIntrinsicSizing": true,
+    "shape": {
+      "borderRadius": 8,
+      "kind": "rounded",
+    },
+  },
+  "svgRectSharp": {
+    "hasIntrinsicSizing": true,
+    "shape": {
+      "kind": "rect",
+    },
+  },
+  "undefinedProps": {
+    "hasIntrinsicSizing": false,
+    "shape": {
+      "kind": "rect",
+    },
+  },
+}
+`;
+
+exports[`itemBounds characterization extracts Tailwind directional radii, arbitrary radii, rotations, sizing, and SVG/Fragment nodes: tailwind_props 1`] = `
+[
+  {
+    "className": "rounded-none",
+    "isRTL": false,
+    "result": {
+      "hasIntrinsicSizing": false,
+      "shape": {
+        "borderRadius": 0,
+        "kind": "rect",
+      },
+    },
+  },
+  {
+    "className": "rounded-sm",
+    "isRTL": false,
+    "result": {
+      "hasIntrinsicSizing": false,
+      "shape": {
+        "borderRadius": 2,
+        "kind": "rounded",
+      },
+    },
+  },
+  {
+    "className": "rounded",
+    "isRTL": false,
+    "result": {
+      "hasIntrinsicSizing": false,
+      "shape": {
+        "borderRadius": 4,
+        "kind": "rounded",
+      },
+    },
+  },
+  {
+    "className": "rounded-md",
+    "isRTL": false,
+    "result": {
+      "hasIntrinsicSizing": false,
+      "shape": {
+        "borderRadius": 6,
+        "kind": "rounded",
+      },
+    },
+  },
+  {
+    "className": "rounded-lg",
+    "isRTL": false,
+    "result": {
+      "hasIntrinsicSizing": false,
+      "shape": {
+        "borderRadius": 8,
+        "kind": "rounded",
+      },
+    },
+  },
+  {
+    "className": "rounded-xl",
+    "isRTL": false,
+    "result": {
+      "hasIntrinsicSizing": false,
+      "shape": {
+        "borderRadius": 12,
+        "kind": "rounded",
+      },
+    },
+  },
+  {
+    "className": "rounded-2xl",
+    "isRTL": false,
+    "result": {
+      "hasIntrinsicSizing": false,
+      "shape": {
+        "borderRadius": 16,
+        "kind": "rounded",
+      },
+    },
+  },
+  {
+    "className": "rounded-3xl",
+    "isRTL": false,
+    "result": {
+      "hasIntrinsicSizing": false,
+      "shape": {
+        "borderRadius": 24,
+        "kind": "rounded",
+      },
+    },
+  },
+  {
+    "className": "rounded-full",
+    "isRTL": false,
+    "result": {
+      "hasIntrinsicSizing": false,
+      "shape": {
+        "borderRadius": 9999,
+        "kind": "rounded",
+      },
+    },
+  },
+  {
+    "className": "rounded-[14px]",
+    "isRTL": false,
+    "result": {
+      "hasIntrinsicSizing": false,
+      "shape": {
+        "borderRadius": 14,
+        "kind": "rounded",
+      },
+    },
+  },
+  {
+    "className": "rounded-t-lg rounded-b-sm",
+    "isRTL": false,
+    "result": {
+      "hasIntrinsicSizing": false,
+      "shape": {
+        "borderBottomLeftRadius": 2,
+        "borderBottomRightRadius": 2,
+        "borderTopLeftRadius": 8,
+        "borderTopRightRadius": 8,
+        "kind": "rounded",
+      },
+    },
+  },
+  {
+    "className": "rounded-l-md rounded-r-xl",
+    "isRTL": false,
+    "result": {
+      "hasIntrinsicSizing": false,
+      "shape": {
+        "borderBottomLeftRadius": 6,
+        "borderBottomRightRadius": 12,
+        "borderTopLeftRadius": 6,
+        "borderTopRightRadius": 12,
+        "kind": "rounded",
+      },
+    },
+  },
+  {
+    "className": "rounded-s-lg rounded-e-sm",
+    "isRTL": false,
+    "result": {
+      "hasIntrinsicSizing": false,
+      "shape": {
+        "borderBottomLeftRadius": 8,
+        "borderBottomRightRadius": 2,
+        "borderTopLeftRadius": 8,
+        "borderTopRightRadius": 2,
+        "kind": "rounded",
+      },
+    },
+  },
+  {
+    "className": "rounded-s-lg rounded-e-sm",
+    "isRTL": true,
+    "result": {
+      "hasIntrinsicSizing": false,
+      "shape": {
+        "borderBottomLeftRadius": 2,
+        "borderBottomRightRadius": 8,
+        "borderTopLeftRadius": 2,
+        "borderTopRightRadius": 8,
+        "kind": "rounded",
+      },
+    },
+  },
+  {
+    "className": "rounded-tl-sm rounded-tr-md rounded-bl-lg rounded-br-xl",
+    "isRTL": false,
+    "result": {
+      "hasIntrinsicSizing": false,
+      "shape": {
+        "borderBottomLeftRadius": 8,
+        "borderBottomRightRadius": 12,
+        "borderTopLeftRadius": 2,
+        "borderTopRightRadius": 6,
+        "kind": "rounded",
+      },
+    },
+  },
+  {
+    "className": "rounded-ss-lg rounded-se-sm rounded-es-md rounded-ee-xl",
+    "isRTL": false,
+    "result": {
+      "hasIntrinsicSizing": false,
+      "shape": {
+        "borderBottomLeftRadius": 6,
+        "borderBottomRightRadius": 12,
+        "borderTopLeftRadius": 8,
+        "borderTopRightRadius": 2,
+        "kind": "rounded",
+      },
+    },
+  },
+  {
+    "className": "rounded-ss-lg rounded-se-sm rounded-es-md rounded-ee-xl",
+    "isRTL": true,
+    "result": {
+      "hasIntrinsicSizing": false,
+      "shape": {
+        "borderBottomLeftRadius": 12,
+        "borderBottomRightRadius": 6,
+        "borderTopLeftRadius": 2,
+        "borderTopRightRadius": 8,
+        "kind": "rounded",
+      },
+    },
+  },
+  {
+    "className": "w-24 self-center rotate-45",
+    "isRTL": false,
+    "result": {
+      "hasIntrinsicSizing": true,
+      "shape": {
+        "kind": "rect",
+        "rotationDeg": 45,
+      },
+    },
+  },
+  {
+    "className": "w-full -rotate-[30deg]",
+    "isRTL": false,
+    "result": {
+      "hasIntrinsicSizing": false,
+      "shape": {
+        "kind": "rect",
+        "rotationDeg": -30,
+      },
+    },
+  },
+]
+`;
+
+exports[`itemBounds characterization handles SVG parsing, polygon scaling, finalization, cloning, geometry, slots, and outlines: geometry_and_helpers 1`] = `
+{
+  "boundsDiff": true,
+  "boundsSame": false,
+  "cloned": {
+    "kind": "polygon",
+    "points": [
+      {
+        "x": 5,
+        "y": 10,
+      },
+      {
+        "x": 105,
+        "y": 10,
+      },
+      {
+        "x": 55,
+        "y": 60,
+      },
+    ],
+    "rotationDeg": 15,
+    "viewBox": {
+      "height": 50,
+      "width": 100,
+      "x": 5,
+      "y": 10,
+    },
+  },
+  "finalizedBadBounds": {
+    "kind": "circle",
+  },
+  "finalizedCircleRect": {
+    "borderRadius": 20,
+    "kind": "ellipse",
+  },
+  "finalizedSvgPass": {
+    "kind": "path",
+    "svgPath": "M0 0",
+  },
+  "finalizedZeroRect": {
+    "kind": "rect",
+  },
+  "geo": {
+    "bounds": {
+      "height": 60,
+      "width": 100,
+      "x": 10,
+      "y": 20,
+    },
+    "center": {
+      "x": 60,
+      "y": 50,
+    },
+    "hasShadow": true,
+    "overflow": "hidden",
+    "radii": {
+      "bottomLeft": 0,
+      "bottomRight": 8,
+      "topLeft": 12,
+      "topRight": 0,
+    },
+    "rotationDeg": 5,
+    "shape": {
+      "borderBottomRightRadius": 8,
+      "borderTopLeftRadius": 12,
+      "kind": "rounded",
+      "rotationDeg": 5,
+    },
+    "shapeKind": "rounded",
+  },
+  "geoOutline": {
+    "backgroundColor": "#fff",
+    "borderBottomLeftRadius": 0,
+    "borderBottomRightRadius": 8,
+    "borderColor": "#000",
+    "borderTopLeftRadius": 12,
+    "borderTopRightRadius": 0,
+    "transform": [
+      {
+        "rotate": "5deg",
+      },
+    ],
+  },
+  "gridSpan": {
+    "colSpan": 3,
+    "rowSpan": 3,
+  },
+  "invalidViewBox": undefined,
+  "isSvgCircle": false,
+  "isSvgPath": true,
+  "leadingLtr": 10,
+  "leadingRtl": 50,
+  "overlayRtl": {
+    "height": 40,
+    "right": 110,
+    "top": 44,
+    "width": 80,
+  },
+  "scaledEmpty": "",
+  "scaledNoVb": "1.00,1.00 101.00,1.00 51.00,51.00",
+  "scaledWithVb": "1.00,1.00 101.00,1.00 51.00,51.00",
+  "shapeOutline": {
+    "backgroundColor": "#fff",
+    "borderColor": "#000",
+    "transform": [
+      {
+        "rotate": "15deg",
+      },
+    ],
+  },
+  "slotLtr": {
+    "height": 20,
+    "left": 110,
+    "top": 28,
+    "width": 40,
+  },
+  "slotRtl": {
+    "height": 20,
+    "right": 150,
+    "top": 28,
+    "width": 40,
+  },
+  "validViewBox": {
+    "height": 50,
+    "width": 100,
+    "x": 5,
+    "y": 10,
+  },
+}
+`;
+
+exports[`itemBounds characterization measures web DOM elements across SVG primitives, clip-paths, matrix rotation, scroll/clip boundaries, and multi-child unions: web_element_bounds 1`] = `
+{
+  "clipCircle": {
+    "bounds": {
+      "height": 50,
+      "width": 80,
+      "x": 0,
+      "y": 0,
+    },
+    "isIntrinsicWidth": true,
+    "shape": {
+      "borderRadius": 25,
+      "kind": "ellipse",
+      "rotationDeg": undefined,
+    },
+  },
+  "clipEllipse": {
+    "bounds": {
+      "height": 50,
+      "width": 80,
+      "x": 0,
+      "y": 0,
+    },
+    "isIntrinsicWidth": true,
+    "shape": {
+      "kind": "ellipse",
+      "rotationDeg": undefined,
+    },
+  },
+  "clipPoly": {
+    "bounds": {
+      "height": 50,
+      "width": 100,
+      "x": 0,
+      "y": 0,
+    },
+    "isIntrinsicWidth": false,
+    "shape": {
+      "kind": "polygon",
+      "points": [
+        {
+          "x": 50,
+          "y": 0,
+        },
+        {
+          "x": 100,
+          "y": 50,
+        },
+        {
+          "x": 0,
+          "y": 50,
+        },
+      ],
+      "rotationDeg": undefined,
+      "viewBox": {
+        "height": 50,
+        "width": 100,
+        "x": 0,
+        "y": 0,
+      },
+    },
+  },
+  "emptyEl": null,
+  "multiChild": {
+    "bounds": {
+      "height": 40,
+      "width": 100,
+      "x": 10,
+      "y": 5,
+    },
+    "isIntrinsicWidth": true,
+    "shape": {
+      "kind": "rect",
+    },
+  },
+  "roundedBox": {
+    "bounds": {
+      "height": 80,
+      "width": 80,
+      "x": 10,
+      "y": 8,
+    },
+    "isIntrinsicWidth": true,
+    "shape": {
+      "borderRadius": 40,
+      "kind": "circle",
+      "rotationDeg": 45,
+    },
+  },
+  "scrollBoundary": {
+    "bounds": {
+      "height": 60,
+      "width": 180,
+      "x": 0,
+      "y": 0,
+    },
+    "isIntrinsicWidth": true,
+    "shape": {
+      "kind": "rect",
+    },
+  },
+  "svgCircle": {
+    "bounds": {
+      "height": 50,
+      "width": 50,
+      "x": 15,
+      "y": 15,
+    },
+    "isIntrinsicWidth": true,
+    "shape": {
+      "borderRadius": 25,
+      "kind": "circle",
+      "rotationDeg": undefined,
+    },
+  },
+  "svgPath": {
+    "bounds": {
+      "height": 80,
+      "width": 80,
+      "x": 0,
+      "y": 0,
+    },
+    "isIntrinsicWidth": true,
+    "shape": {
+      "kind": "path",
+      "rotationDeg": undefined,
+      "svgPath": "M0 0 L80 80",
+      "viewBox": {
+        "height": 80,
+        "width": 80,
+        "x": 0,
+        "y": 0,
+      },
+    },
+  },
+  "svgPolygon": {
+    "bounds": {
+      "height": 80,
+      "width": 80,
+      "x": 0,
+      "y": 0,
+    },
+    "isIntrinsicWidth": true,
+    "shape": {
+      "kind": "polygon",
+      "points": [
+        {
+          "x": 40,
+          "y": 0,
+        },
+        {
+          "x": 80,
+          "y": 80,
+        },
+        {
+          "x": 0,
+          "y": 80,
+        },
+      ],
+      "rotationDeg": undefined,
+      "viewBox": {
+        "height": 80,
+        "width": 80,
+        "x": 0,
+        "y": 0,
+      },
+    },
+  },
+}
+`;
