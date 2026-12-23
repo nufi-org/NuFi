@@ -11,7 +11,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 import ScreenView from "@/src/components/ScreenView";
-import { FocusHighlightProvider } from "@/src/components/FocusHighlight";
+import {
+  FocusHighlight,
+  FocusHighlightProvider,
+} from "@/src/components/FocusHighlight";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import type { NutritionSystemMode } from "@/src/types/nutritionSystem";
 import {
@@ -194,21 +197,28 @@ const NutritionSystemScreen = () => {
           bounces={false}
         >
           <View ref={contentRef} collapsable={false} className="gap-4 p-4 pb-12">
-            {/* Header & Live Summary Strip */}
-            <View className="gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/30">
-              <Text className="text-lg font-extrabold text-emerald-950 dark:text-emerald-100">
-                {t("nutritionSystem.title")}
-              </Text>
-              <Text className="text-xs text-emerald-800 dark:text-emerald-300">
-                {isStandard
-                  ? t("nutritionSystem.tiers.standardSubtitle")
-                  : isRecommended
-                    ? t("nutritionSystem.tiers.recommendedSubtitle")
-                    : t("nutritionSystem.subtitle")}
-              </Text>
+            <FocusHighlightProvider
+              scrollViewRef={scrollViewRef}
+              contentRef={contentRef}
+              targetId={activeFocus?.section ?? null}
+              targetNonce={activeFocus?.nonce ?? null}
+            >
+              {/* Header & Live Summary Strip */}
+              <View className="gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/30">
+                <Text className="text-lg font-extrabold text-emerald-950 dark:text-emerald-100">
+                  {t("nutritionSystem.title")}
+                </Text>
+                <Text className="text-xs text-emerald-800 dark:text-emerald-300">
+                  {isStandard
+                    ? t("nutritionSystem.tiers.standardSubtitle")
+                    : isRecommended
+                      ? t("nutritionSystem.tiers.recommendedSubtitle")
+                      : t("nutritionSystem.subtitle")}
+                </Text>
 
-              {/* 3-Tier Mode Switcher */}
-              <View className="mt-1 flex-row gap-2">
+                {/* 3-Tier Mode Switcher */}
+                <FocusHighlight id="tier-switcher" borderRadius={14}>
+                  <View className="mt-1 flex-row gap-2">
                 <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ selected: isStandard }}
@@ -301,7 +311,8 @@ const NutritionSystemScreen = () => {
                     {t("nutritionSystem.tiers.tier3Title")}
                   </Text>
                 </Pressable>
-              </View>
+                  </View>
+                </FocusHighlight>
 
               <View className="mt-1 flex-row flex-wrap gap-2">
                 <View className="min-w-[92px] flex-1 rounded-xl bg-white/90 p-2.5 dark:bg-zinc-900/90">
@@ -374,46 +385,42 @@ const NutritionSystemScreen = () => {
               </ScrollView>
             ) : null}
 
-            {/* Active Tier Content (mounted after push animation settles) */}
-            {contentReady ? (
-              <FocusHighlightProvider
-                scrollViewRef={scrollViewRef}
-                contentRef={contentRef}
-                targetId={activeFocus?.section ?? null}
-                targetNonce={activeFocus?.nonce ?? null}
-              >
-                {isStandard ? (
-                  <StandardTierSection
-                    focusExpand={activeFocus?.expand}
-                    focusNonce={activeFocus?.nonce}
-                  />
-                ) : isRecommended ? (
-                  <RecommendedTierSection
-                    focusExpand={activeFocus?.expand}
-                    focusNonce={activeFocus?.nonce}
-                  />
-                ) : (
-                  <>
-                    {activeTab === "physiology" && (
-                      <PhysiologySection
-                        focusExpand={activeFocus?.expand}
-                        focusNonce={activeFocus?.nonce}
-                      />
-                    )}
-                    {activeTab === "schedule" && (
-                      <ScheduleSection
-                        focusDay={activeFocus?.day}
-                        focusExpand={activeFocus?.expand}
-                        focusNonce={activeFocus?.nonce}
-                      />
-                    )}
-                    {activeTab === "macros" && <EnergyMacrosSection />}
-                    {activeTab === "calibration" && <CalibrationSection />}
-                  </>
-                )}
-                <CapabilitiesInsightsCard />
-              </FocusHighlightProvider>
-            ) : null}
+              {/* Active Tier Content (mounted after push animation settles) */}
+              {contentReady ? (
+                <>
+                  {isStandard ? (
+                    <StandardTierSection
+                      focusExpand={activeFocus?.expand}
+                      focusNonce={activeFocus?.nonce}
+                    />
+                  ) : isRecommended ? (
+                    <RecommendedTierSection
+                      focusExpand={activeFocus?.expand}
+                      focusNonce={activeFocus?.nonce}
+                    />
+                  ) : (
+                    <>
+                      {activeTab === "physiology" && (
+                        <PhysiologySection
+                          focusExpand={activeFocus?.expand}
+                          focusNonce={activeFocus?.nonce}
+                        />
+                      )}
+                      {activeTab === "schedule" && (
+                        <ScheduleSection
+                          focusDay={activeFocus?.day}
+                          focusExpand={activeFocus?.expand}
+                          focusNonce={activeFocus?.nonce}
+                        />
+                      )}
+                      {activeTab === "macros" && <EnergyMacrosSection />}
+                      {activeTab === "calibration" && <CalibrationSection />}
+                    </>
+                  )}
+                  <CapabilitiesInsightsCard />
+                </>
+              ) : null}
+            </FocusHighlightProvider>
           </View>
         </ScrollView>
       </ScreenView>

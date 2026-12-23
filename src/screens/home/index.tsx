@@ -8,10 +8,18 @@ import NumberSelector from "@/src/components/NumberSelector";
 import Overview from "@/src/components/Overview";
 import ScreenView from "@/src/components/ScreenView";
 import WaterOverview from "@/src/components/WaterOverview";
+import { FocusHighlight, FocusHighlightProvider } from "@/src/components/FocusHighlight";
 import { VoiceMicButton } from "@/src/components/VoiceMicButton";
 import { format } from "date-fns";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
+import { Pressable, Text, View, type ScrollViewInstance } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { Ionicons } from "@expo/vector-icons";
@@ -36,7 +44,11 @@ import {
   evaluateNutritionCapabilities,
   resolveActiveDailyTargets,
 } from "@/src/utils/nutritionSystem";
-import { buildFocusNonce } from "@/src/utils/navigation/focusTarget";
+import {
+  buildFocusNonce,
+  getFirstParam,
+  resolveHomeFocusSection,
+} from "@/src/utils/navigation/focusTarget";
 import HomeNutritionInsightsCard from "./components/HomeNutritionInsightsCard";
 
 const TIER_TITLE_KEYS = {
@@ -47,7 +59,16 @@ const TIER_TITLE_KEYS = {
 
 const Home = () => {
   const { t, i18n } = useTranslation();
-  const { customize } = useLocalSearchParams<{ customize?: string }>();
+  const { customize, focusSection, focusTs } = useLocalSearchParams<{
+    customize?: string;
+    focusSection?: string | string[];
+    focusTs?: string | string[];
+  }>();
+  const scrollViewRef = useRef<ScrollViewInstance | null>(null);
+  const contentRef = useRef<ComponentRef<typeof View> | null>(null);
+  const resolvedFocusSection = resolveHomeFocusSection(focusSection);
+  const resolvedFocusNonce =
+    getFirstParam(focusTs) ?? (resolvedFocusSection ?? null);
   const { colorScheme } = useColorScheme();
   const iconColor = colorScheme === "dark" ? "white" : "black";
   const chevronName = i18n.dir() === "rtl" ? "chevron-back" : "chevron-forward";
@@ -254,15 +275,17 @@ const Home = () => {
     }
     if (component === "home.meals") {
       return (
-        <View>
-          <Text className="pb-1 text-base font-bold text-gray-900 dark:text-white">
-            {t("home.MEALS")}
-          </Text>
-          <Meals
-            startDate={selectedDateRange.startDate}
-            endDate={selectedDateRange.endDate}
-          />
-        </View>
+        <FocusHighlight id="home-meals">
+          <View>
+            <Text className="pb-1 text-base font-bold text-gray-900 dark:text-white">
+              {t("home.MEALS")}
+            </Text>
+            <Meals
+              startDate={selectedDateRange.startDate}
+              endDate={selectedDateRange.endDate}
+            />
+          </View>
+        </FocusHighlight>
       );
     }
     if (component === "home.water") {
@@ -300,12 +323,14 @@ const Home = () => {
     }
     if (component === "home.voiceInput") {
       return (
-        <View
-          testID="home-voice-mic-button"
-          className="self-start rounded-full"
-        >
-          <VoiceMicButton inline />
-        </View>
+        <FocusHighlight id="home-voice-input" borderRadius={999}>
+          <View
+            testID="home-voice-mic-button"
+            className="self-start rounded-full"
+          >
+            <VoiceMicButton inline />
+          </View>
+        </FocusHighlight>
       );
     }
     if (component === "home.aiRecommendation") {
@@ -335,21 +360,30 @@ const Home = () => {
       edges={["top"]}
       className="flex-1 bg-gray-50 dark:bg-zinc-950"
     >
-      <ScreenView scrollable bounces>
+      <ScreenView scrollable bounces scrollRef={scrollViewRef}>
         <View
+          ref={contentRef}
+          collapsable={false}
           className={
             customize === "1"
               ? "p-3 pt-1 pb-4 gap-3"
               : "p-3 pt-1 pb-24 gap-3"
           }
         >
-          <InstalledAddonPlacements screenId="home" />
-          <CustomizableScreenLayout
-            screenId="home"
-            items={layout}
-            widgets={widgets}
-            renderItem={renderWidget}
-          />
+          <FocusHighlightProvider
+            scrollViewRef={scrollViewRef}
+            contentRef={contentRef}
+            targetId={resolvedFocusSection ?? null}
+            targetNonce={resolvedFocusNonce}
+          >
+            <InstalledAddonPlacements screenId="home" />
+            <CustomizableScreenLayout
+              screenId="home"
+              items={layout}
+              widgets={widgets}
+              renderItem={renderWidget}
+            />
+          </FocusHighlightProvider>
         </View>
       </ScreenView>
     </SafeAreaView>

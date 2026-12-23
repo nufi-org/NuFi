@@ -9,6 +9,7 @@ import type {
   ScenarioTone,
   ScoreBreakdown,
 } from "@/src/utils/aiRecommendations";
+import { FocusHighlight } from "@/src/components/FocusHighlight";
 import { safeTranslate } from "@/src/i18n/safeTranslate";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import { resolveAdvisorContextNavigationTarget } from "@/src/utils/navigation/advisorContextTarget";
@@ -933,100 +934,102 @@ const AiRecommendationView = memo(function AiRecommendationView({
           </View>
         </View>
 
-        <View className="gap-1.5 border-t border-gray-100 pt-3 dark:border-zinc-800">
-          <View className="gap-0.5">
-            <Text className="text-xs font-bold text-gray-700 dark:text-gray-300">
-              {t("aiRecommendation.ui.activeScenariosTitle")}
-            </Text>
-            <Text className="text-[11px] text-gray-500 dark:text-gray-400">
-              {t("aiRecommendation.ui.activeScenarioTapHint")}
-            </Text>
-          </View>
-          <View className="flex-row flex-wrap gap-1.5">
-            {!recommendation.diagnostics.timeBindingApplied ? (
-              <Pressable
-                testID="ai-time-unverified-badge"
-                accessibilityRole="button"
-                accessibilityLabel={t("aiRecommendation.ui.timeUnverifiedBadge")}
-                accessibilityHint={t("aiRecommendation.ui.activeScenarioTapHint")}
-                onPress={() =>
-                  handleOpenContextBadgeSource("ai-time-unverified-badge")
-                }
-                className="flex-row items-center gap-1 rounded-lg border border-slate-300 bg-slate-100 px-2.5 py-1.5 active:opacity-75 dark:border-zinc-700 dark:bg-zinc-800"
-              >
-                <Ionicons name="time-outline" size={13} color="#475569" />
-                <Text className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  {t("aiRecommendation.ui.timeUnverifiedBadge")}
-                </Text>
-                <Ionicons
-                  name={isRtl ? "chevron-back" : "chevron-forward"}
-                  size={12}
-                  color="#475569"
+        <FocusHighlight id="context_badges" borderRadius={12}>
+          <View className="gap-1.5 border-t border-gray-100 pt-3 dark:border-zinc-800">
+            <View className="gap-0.5">
+              <Text className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                {t("aiRecommendation.ui.activeScenariosTitle")}
+              </Text>
+              <Text className="text-[11px] text-gray-500 dark:text-gray-400">
+                {t("aiRecommendation.ui.activeScenarioTapHint")}
+              </Text>
+            </View>
+            <View className="flex-row flex-wrap gap-1.5">
+              {!recommendation.diagnostics.timeBindingApplied ? (
+                <Pressable
+                  testID="ai-time-unverified-badge"
+                  accessibilityRole="button"
+                  accessibilityLabel={t("aiRecommendation.ui.timeUnverifiedBadge")}
+                  accessibilityHint={t("aiRecommendation.ui.activeScenarioTapHint")}
+                  onPress={() =>
+                    handleOpenContextBadgeSource("ai-time-unverified-badge")
+                  }
+                  className="flex-row items-center gap-1 rounded-lg border border-slate-300 bg-slate-100 px-2.5 py-1.5 active:opacity-75 dark:border-zinc-700 dark:bg-zinc-800"
+                >
+                  <Ionicons name="time-outline" size={13} color="#475569" />
+                  <Text className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    {t("aiRecommendation.ui.timeUnverifiedBadge")}
+                  </Text>
+                  <Ionicons
+                    name={isRtl ? "chevron-back" : "chevron-forward"}
+                    size={12}
+                    color="#475569"
+                  />
+                </Pressable>
+              ) : null}
+              {recommendation.dailyContext.timeBindingApplied &&
+              recommendation.dailyContext.circadianSchedule &&
+              recommendation.dailyContext.circadianSchedule.source !== "night_shift" ? (
+                <Pressable
+                  testID="ai-circadian-schedule-badge"
+                  accessibilityRole="button"
+                  accessibilityLabel={t(
+                    "aiRecommendation.scenarios.circadianScheduleBadge",
+                    {
+                      bedtime:
+                        recommendation.dailyContext.circadianSchedule.bedLocalTime,
+                      eveningStart:
+                        recommendation.dailyContext.circadianSchedule
+                          .eveningStartLocalTime,
+                      tier: t(
+                        `aiRecommendation.scenarios.circadianTier.${recommendation.dailyContext.circadianSchedule.tier}`,
+                      ),
+                    },
+                  )}
+                  accessibilityHint={t("aiRecommendation.ui.activeScenarioTapHint")}
+                  onPress={() =>
+                    handleOpenContextBadgeSource("ai-circadian-schedule-badge")
+                  }
+                  className="flex-row items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 active:opacity-75 dark:border-indigo-900 dark:bg-indigo-950/60"
+                >
+                  <Ionicons name="moon-outline" size={13} color="#4338CA" />
+                  <Text className="text-xs font-semibold text-indigo-800 dark:text-indigo-200">
+                    {t("aiRecommendation.scenarios.circadianScheduleBadge", {
+                      bedtime: recommendation.dailyContext.circadianSchedule.bedLocalTime,
+                      eveningStart:
+                        recommendation.dailyContext.circadianSchedule.eveningStartLocalTime,
+                      tier: t(
+                        `aiRecommendation.scenarios.circadianTier.${recommendation.dailyContext.circadianSchedule.tier}`,
+                      ),
+                    })}
+                  </Text>
+                  <Ionicons
+                    name={isRtl ? "chevron-back" : "chevron-forward"}
+                    size={12}
+                    color="#4338CA"
+                  />
+                </Pressable>
+              ) : null}
+              {recommendation.activeScenarios.map((badge) => (
+                <ScenarioPill
+                  key={badge.id}
+                  badge={badge}
+                  isRtl={isRtl}
+                  tapHint={t("aiRecommendation.ui.activeScenarioTapHint")}
+                  onPress={() => handleOpenContextBadgeSource(badge.id)}
                 />
-              </Pressable>
-            ) : null}
-            {recommendation.dailyContext.timeBindingApplied &&
-            recommendation.dailyContext.circadianSchedule &&
-            recommendation.dailyContext.circadianSchedule.source !== "night_shift" ? (
-              <Pressable
-                testID="ai-circadian-schedule-badge"
-                accessibilityRole="button"
-                accessibilityLabel={t(
-                  "aiRecommendation.scenarios.circadianScheduleBadge",
-                  {
-                    bedtime:
-                      recommendation.dailyContext.circadianSchedule.bedLocalTime,
-                    eveningStart:
-                      recommendation.dailyContext.circadianSchedule
-                        .eveningStartLocalTime,
-                    tier: t(
-                      `aiRecommendation.scenarios.circadianTier.${recommendation.dailyContext.circadianSchedule.tier}`,
-                    ),
-                  },
-                )}
-                accessibilityHint={t("aiRecommendation.ui.activeScenarioTapHint")}
-                onPress={() =>
-                  handleOpenContextBadgeSource("ai-circadian-schedule-badge")
-                }
-                className="flex-row items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 active:opacity-75 dark:border-indigo-900 dark:bg-indigo-950/60"
+              ))}
+            </View>
+            {(recommendation.diagnostics.dataGapsSummary?.lookupFailureCount ?? 0) > 0 ? (
+              <Text
+                testID="ai-degraded-lookup-notice"
+                className="mt-1 text-[11px] font-medium text-amber-800 dark:text-amber-300"
               >
-                <Ionicons name="moon-outline" size={13} color="#4338CA" />
-                <Text className="text-xs font-semibold text-indigo-800 dark:text-indigo-200">
-                  {t("aiRecommendation.scenarios.circadianScheduleBadge", {
-                    bedtime: recommendation.dailyContext.circadianSchedule.bedLocalTime,
-                    eveningStart:
-                      recommendation.dailyContext.circadianSchedule.eveningStartLocalTime,
-                    tier: t(
-                      `aiRecommendation.scenarios.circadianTier.${recommendation.dailyContext.circadianSchedule.tier}`,
-                    ),
-                  })}
-                </Text>
-                <Ionicons
-                  name={isRtl ? "chevron-back" : "chevron-forward"}
-                  size={12}
-                  color="#4338CA"
-                />
-              </Pressable>
+                {t("aiRecommendation.ui.degradedLookupNotice")}
+              </Text>
             ) : null}
-            {recommendation.activeScenarios.map((badge) => (
-              <ScenarioPill
-                key={badge.id}
-                badge={badge}
-                isRtl={isRtl}
-                tapHint={t("aiRecommendation.ui.activeScenarioTapHint")}
-                onPress={() => handleOpenContextBadgeSource(badge.id)}
-              />
-            ))}
           </View>
-          {(recommendation.diagnostics.dataGapsSummary?.lookupFailureCount ?? 0) > 0 ? (
-            <Text
-              testID="ai-degraded-lookup-notice"
-              className="mt-1 text-[11px] font-medium text-amber-800 dark:text-amber-300"
-            >
-              {t("aiRecommendation.ui.degradedLookupNotice")}
-            </Text>
-          ) : null}
-        </View>
+        </FocusHighlight>
       </View>
 
       {/* 2. Daily Overview & Top Priority */}
@@ -1051,42 +1054,44 @@ const AiRecommendationView = memo(function AiRecommendationView({
       </View>
 
       {/* 3. 5-Pillar Score Breakdown */}
-      <View className="gap-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <View className="gap-1">
-          <Text className="text-sm font-extrabold text-gray-950 dark:text-white">
-            {t("aiRecommendation.ui.scoreBreakdownTitle")}
-          </Text>
-          {hasNonMealState ? (
-            <Text className="text-[11px] leading-4 text-sky-800 dark:text-sky-300">
-              {t("aiRecommendation.ui.pillarsPartialHint")}
+      <FocusHighlight id="score_breakdown">
+        <View className="gap-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+          <View className="gap-1">
+            <Text className="text-sm font-extrabold text-gray-950 dark:text-white">
+              {t("aiRecommendation.ui.scoreBreakdownTitle")}
+            </Text>
+            {hasNonMealState ? (
+              <Text className="text-[11px] leading-4 text-sky-800 dark:text-sky-300">
+                {t("aiRecommendation.ui.pillarsPartialHint")}
+              </Text>
+            ) : null}
+          </View>
+          <View className="gap-2.5">
+            {pillarRows.map((row) => {
+              const pillarValue = scoreBreakdown[row.key];
+              return (
+                <PillarRow
+                  key={row.key}
+                  label={row.label}
+                  value={pillarValue}
+                  outOfTenText={
+                    pillarValue === null
+                      ? t("aiRecommendation.ui.noPillarData")
+                      : t("aiRecommendation.ui.scoreOutOfTen", {
+                          score: pillarValue,
+                        })
+                  }
+                />
+              );
+            })}
+          </View>
+          {scoreBreakdown.micronutrients !== null ? (
+            <Text className="text-[11px] leading-4 text-gray-500 dark:text-gray-400">
+              {t("aiRecommendation.ui.microPillarTodayNote")}
             </Text>
           ) : null}
         </View>
-        <View className="gap-2.5">
-          {pillarRows.map((row) => {
-            const pillarValue = scoreBreakdown[row.key];
-            return (
-              <PillarRow
-                key={row.key}
-                label={row.label}
-                value={pillarValue}
-                outOfTenText={
-                  pillarValue === null
-                    ? t("aiRecommendation.ui.noPillarData")
-                    : t("aiRecommendation.ui.scoreOutOfTen", {
-                        score: pillarValue,
-                      })
-                }
-              />
-            );
-          })}
-        </View>
-        {scoreBreakdown.micronutrients !== null ? (
-          <Text className="text-[11px] leading-4 text-gray-500 dark:text-gray-400">
-            {t("aiRecommendation.ui.microPillarTodayNote")}
-          </Text>
-        ) : null}
-      </View>
+      </FocusHighlight>
 
       {/* 4. Personal Targets vs Logged Intake */}
       <View className="gap-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">

@@ -19,6 +19,7 @@ type ScreenViewProps = {
   scrollable?: boolean;
   padding?: boolean;
   bounces?: boolean;
+  scrollRef?: React.RefObject<ScrollViewInstance | null>;
 };
 
 const ScreenView = ({
@@ -26,10 +27,12 @@ const ScreenView = ({
   scrollable,
   padding,
   bounces = false,
+  scrollRef: externalScrollRef,
 }: ScreenViewProps) => {
   const { responsiveSize } = useProportionalScale();
   const paddingSize = responsiveSize(16, { min: 12, max: 20 });
-  const scrollRef = useRef<ScrollViewInstance>(null);
+  const internalScrollRef = useRef<ScrollViewInstance>(null);
+  const scrollRef = externalScrollRef ?? internalScrollRef;
   const scrollOffset = useRef(0);
   const contentHeight = useRef(0);
   const viewportHeight = useRef(0);
@@ -47,7 +50,7 @@ const ScreenView = ({
     scrollOffset.current = nextOffset;
     scrollRef.current?.scrollTo({ x: 0, y: nextOffset, animated: false });
     return actualDelta;
-  }, []);
+  }, [scrollRef]);
 
   if (!scrollable) {
     return (

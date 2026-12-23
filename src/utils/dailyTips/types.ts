@@ -58,6 +58,7 @@ export interface DailyTipsEngineInput {
   waterMl?: number;
   aiRecommendation?: DailyTipsCoachSnapshot | null;
   maxTips?: number;
+  retiredTipIds?: readonly string[] | ReadonlySet<string>;
 }
 
 export interface DailyTipRotationState {

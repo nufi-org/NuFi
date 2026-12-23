@@ -356,7 +356,12 @@ export const generatePersonalizedDailyTips = (
     waterMl = 0,
     aiRecommendation = null,
     maxTips = MAX_DEFAULT_TIPS,
+    retiredTipIds,
   } = input;
+  const retiredSet =
+    retiredTipIds instanceof Set
+      ? retiredTipIds
+      : new Set(retiredTipIds ?? []);
 
   const cleanDate = /^\d{4}-\d{2}-\d{2}/.test(date)
     ? date.slice(0, 10)
@@ -1551,11 +1556,11 @@ export const generatePersonalizedDailyTips = (
     return diff;
   });
 
-  // Deduplicate first
+  // Deduplicate first and filter out permanently retired one-time tips
   const seen = new Set<string>();
   const uniqueRanked: PersonalizedDailyTip[] = [];
   for (const tip of ranked) {
-    if (seen.has(tip.id)) continue;
+    if (seen.has(tip.id) || retiredSet.has(tip.id)) continue;
     seen.add(tip.id);
     uniqueRanked.push(tip);
   }

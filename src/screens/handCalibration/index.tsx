@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
 import {
   Platform,
   Pressable,
@@ -6,6 +13,7 @@ import {
   Text,
   View,
   useWindowDimensions,
+  type ScrollViewInstance,
 } from "react-native";
 import {
   SafeAreaView,
@@ -27,6 +35,14 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
+import {
+  FocusHighlight,
+  FocusHighlightProvider,
+} from "@/src/components/FocusHighlight";
+import {
+  getFirstParam,
+  resolveHandCalibrationFocusSection,
+} from "@/src/utils/navigation/focusTarget";
 import Storage from "@/src/storage";
 import type {
   HandCalibrationSession,
@@ -98,12 +114,22 @@ export const HandCalibrationScreen: React.FC = () => {
   const navigation = useNavigation();
   const segments = useSegments();
   const globalParams = useGlobalSearchParams();
-  const localParams = useLocalSearchParams<{ returnTo?: string | string[] }>();
+  const localParams = useLocalSearchParams<{
+    returnTo?: string | string[];
+    focusSection?: string | string[];
+    focusTs?: string | string[];
+  }>();
   const currentRoute = useMemo(
     () => buildRouteHref(segments, globalParams),
     [segments, globalParams],
   );
   const returnToParam = localParams.returnTo ?? globalParams.returnTo;
+  const resolvedFocusSection = resolveHandCalibrationFocusSection(
+    localParams.focusSection,
+  );
+  const resolvedFocusNonce = getFirstParam(localParams.focusTs) ?? null;
+  const scrollViewRef = useRef<ScrollViewInstance | null>(null);
+  const contentRef = useRef<ComponentRef<typeof View> | null>(null);
   const { colorScheme } = useColorScheme();
   const isRtl = i18n.dir() === "rtl";
   const isDark = colorScheme === "dark";
@@ -612,14 +638,21 @@ export const HandCalibrationScreen: React.FC = () => {
 
       {/* Main content area — compact horizontal padding gives phone stages maximum canvas width */}
       <ScrollView
+        ref={scrollViewRef}
         contentContainerStyle={{
           paddingHorizontal: splitMode ? 8 : 12,
           paddingTop: 12,
           paddingBottom: showSettings ? Math.max(28, insets.bottom + 20) : 20,
-          gap: 14,
         }}
         keyboardShouldPersistTaps="handled"
       >
+        <FocusHighlightProvider
+          scrollViewRef={scrollViewRef}
+          contentRef={contentRef}
+          targetId={resolvedFocusSection ?? null}
+          targetNonce={resolvedFocusNonce}
+        >
+        <View ref={contentRef} collapsable={false} style={{ gap: 14 }}>
         {showSettings ? (
           /* PROGRESSIVE DISCLOSURE VIEW: Profile, Export/Import, Shadow Mode & Diagnostics */
           <View className="gap-4">
@@ -831,6 +864,7 @@ export const HandCalibrationScreen: React.FC = () => {
               </View>
             ) : null}
 
+            <FocusHighlight id="hand-portion-stage" borderRadius={16}>
             {/* STEP 1: Screen Scale Calibration */}
             {step === "screen" ? (
               <CardCalibrationStage
@@ -1059,6 +1093,7 @@ export const HandCalibrationScreen: React.FC = () => {
                 }
               />
             ) : null}
+            </FocusHighlight>
 
             {/* STEP 3: Calm Review & Save Summary */}
             {step === "review" ? (
@@ -1162,6 +1197,8 @@ export const HandCalibrationScreen: React.FC = () => {
             ) : null}
           </>
         )}
+        </View>
+        </FocusHighlightProvider>
       </ScrollView>
 
       {/* Single Dominant Primary CTA pinned cleanly at bottom (Fitts's Law) */}

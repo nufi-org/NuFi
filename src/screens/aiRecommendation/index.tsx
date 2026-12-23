@@ -1,13 +1,24 @@
 import BlobAnim from "@/src/assets/animations/blob.json";
 import AiRecommendationView from "@/src/components/AIRecommendation";
+import { FocusHighlightProvider } from "@/src/components/FocusHighlight";
 import useMeals from "@/src/query/hooks/useMeals";
 import { formatLocalDateKey } from "@/src/utils/nutritionSystem";
+import {
+  getFirstParam,
+  resolveAiRecommendationFocusSection,
+} from "@/src/utils/navigation/focusTarget";
 import { useProportionalScale } from "@/src/utils/scaling";
 import { useLocalSearchParams } from "expo-router";
 import LottieView from "lottie-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  type ScrollViewInstance,
+} from "react-native";
 import Animated, {
   Easing,
   SlideInDown,
@@ -82,9 +93,18 @@ const RotatingImage = ({
 const AiRecommendationScreen = () => {
   const { t } = useTranslation();
   const { responsiveSize } = useProportionalScale();
-  const [showReport, setShowReport] = useState(false);
+  const params = useLocalSearchParams<{
+    startDate?: string;
+    endDate?: string;
+    focusSection?: string | string[];
+    focusTs?: string | string[];
+  }>();
+  const focusSection = resolveAiRecommendationFocusSection(params.focusSection);
+  const focusNonce = getFirstParam(params.focusTs) ?? (focusSection ?? null);
+  const [showReport, setShowReport] = useState(() => Boolean(focusSection));
+  const scrollViewRef = useRef<ScrollViewInstance | null>(null);
+  const contentRef = useRef<ComponentRef<typeof View> | null>(null);
 
-  const params = useLocalSearchParams<{ startDate?: string; endDate?: string }>();
   const todayIso = formatLocalDateKey(new Date());
   const effectiveDate =
     params.startDate && /^\d{4}-\d{2}-\d{2}/.test(params.startDate)
@@ -105,28 +125,41 @@ const AiRecommendationScreen = () => {
   );
 
   useEffect(() => {
+    if (focusSection) {
+      return;
+    }
     const timer = setTimeout(() => {
       setShowReport(true);
     }, 950);
     return () => clearTimeout(timer);
-  }, []);
+  }, [focusSection]);
 
   const introBoxSize = Math.round(
     responsiveSize(220, { min: 150, max: 240 }),
   );
 
-  if (showReport) {
+  if (focusSection || showReport) {
     return (
       <SafeAreaView
         edges={["bottom"]}
         className="flex-1 bg-gray-50 dark:bg-zinc-950"
       >
         <ScrollView
+          ref={scrollViewRef}
           testID="ai-recommendation-scroll"
           showsVerticalScrollIndicator={false}
           contentContainerClassName="w-full max-w-3xl self-center p-4 pb-24"
         >
-          <AiRecommendationView date={effectiveDate} />
+          <View ref={contentRef} collapsable={false}>
+            <FocusHighlightProvider
+              scrollViewRef={scrollViewRef}
+              contentRef={contentRef}
+              targetId={focusSection ?? null}
+              targetNonce={focusNonce}
+            >
+              <AiRecommendationView date={effectiveDate} />
+            </FocusHighlightProvider>
+          </View>
         </ScrollView>
       </SafeAreaView>
     );

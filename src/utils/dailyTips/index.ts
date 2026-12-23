@@ -8,6 +8,18 @@ export {
   resolveTipIndexOnManualMove,
   shouldAdvanceOnForeground,
 } from "./tipRotation";
+export {
+  isOneTimeDailyTip,
+  ONE_TIME_DAILY_TIP_IDS,
+  resolveDailyTipActionSpec,
+  resolveDailyTipNavigationTarget,
+  type DailyTipActionMode,
+  type DailyTipActionSpec,
+  type DailyTipLocationCtaKind,
+  type DailyTipNavigationTarget,
+  type DailyTipPrimaryCtaKind,
+  type ResolveDailyTipActionContext,
+} from "./tipActions";
 export type {
   DailyTipCategory,
   DailyTipRotationState,

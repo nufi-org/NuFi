@@ -320,8 +320,8 @@ describe("Main Meals screen (LiveMealSnapshot single source of truth)", () => {
     jest.useRealTimers();
   });
 
-  test("renders dynamic slot counts and custom ordering (<5 and >5 slots) with per-slot target, consumed, and delta", () => {
-    // 1. Fewer than 5 main slots (2 main meals + snack + drink = 4 slots)
+  test("renders dynamic slot counts and custom ordering (<5 and >5 slots) with full-width quick-extra rows and concise live details", () => {
+    // 1. Fewer than 5 main slots: empty quick-extras stay as compact full-width rows (no empty "No records" cards)
     mockProfile = {
       ...mockProfile,
       mealsPerDay: 2,
@@ -333,8 +333,6 @@ describe("Main Meals screen (LiveMealSnapshot single source of truth)", () => {
     expect(getOrderedHeaderSlotIds(tree.root)).toEqual([
       "breakfast",
       "dinner",
-      "snack",
-      "drink",
     ]);
     expect(collectText(findByTestId(tree.root, "meal-slot-progress-breakfast"))).toContain(
       '"consumed":320',
@@ -343,7 +341,25 @@ describe("Main Meals screen (LiveMealSnapshot single source of truth)", () => {
       "Meals.SLOT_DELTA_NEG",
     );
 
-    // 2. More than 5 slots with pre-breakfast custom order & workout meals enabled
+    // Quick-extra rows take full width (100%) and display concise live budget + delta
+    const snackRow = findByTestId(tree.root, "meal-quick-row-snack");
+    const drinkRow = findByTestId(tree.root, "meal-quick-row-drink");
+    expect(snackRow.props.style.width).toBe("100%");
+    expect(drinkRow.props.style.width).toBe("100%");
+    expect(collectText(findByTestId(tree.root, "meal-quick-meta-snack"))).toContain(
+      "Meals.SLOT_BUDGET_PROGRESS",
+    );
+    expect(collectText(findByTestId(tree.root, "meal-quick-meta-snack"))).toContain(
+      "Meals.SLOT_DELTA_NEG",
+    );
+
+    // Locking a quick-extra slot from its compact row updates snapshot immediately
+    act(() => {
+      findByTestId(tree.root, "meal-quick-lock-snack").props.onPress();
+    });
+    expect(findByTestId(tree.root, "meal-quick-locked-snack")).toBeTruthy();
+
+    // 2. More than 5 main slots + workout meals enabled + a logged drink renders logged drink in snapshot order
     mockProfile = {
       mealsPerDay: 6,
       mainMealOrder: [
@@ -358,6 +374,12 @@ describe("Main Meals screen (LiveMealSnapshot single source of truth)", () => {
       doesExercise: true,
       showWorkoutMeals: true,
     };
+    mockMealsBySlot = {
+      ...mockMealsBySlot,
+      [MealTime.Drink]: [
+        makeFood({ id: "latte-1", foodName: "Latte", energy: 140, category_id: 14 }),
+      ],
+    };
 
     act(() => {
       tree.update(<Meals startDate="2026-12-20" endDate="2026-12-20" />);
@@ -370,11 +392,13 @@ describe("Main Meals screen (LiveMealSnapshot single source of truth)", () => {
       "meal_5",
       "dinner",
       "meal_6",
-      "snack",
-      "pre_workout",
-      "post_workout",
       "drink",
     ]);
+    expect(findByTestId(tree.root, "meal-quick-row-pre_workout").props.style.width).toBe("100%");
+    expect(findByTestId(tree.root, "meal-quick-row-post_workout").props.style.width).toBe("100%");
+    expect(collectText(findByTestId(tree.root, "meal-quick-meta-drink"))).toContain(
+      '"consumed":140',
+    );
   });
 
   test("inline lock, target override rebalance, absorb delta, and split reset update snapshotVersion and Advisor sync immediately", () => {

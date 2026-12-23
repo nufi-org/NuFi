@@ -52,7 +52,8 @@ export type NutritionFocusSectionId =
   | "calibration-true-tdee"
   | "calibration-adjustment"
   | "calibration-checkin"
-  | "capabilities";
+  | "capabilities"
+  | "tier-switcher";
 
 export type NutritionExpandKey =
   | "workout_details"
@@ -73,6 +74,24 @@ export type MicronutrientsFocusSectionId =
 export type MealHistoryFocusSectionId = "edit_meals";
 
 export type AddWaterFocusSectionId = "water_intake";
+
+export type HomeFocusSectionId =
+  | "home-drink-shortcut"
+  | "home-meals"
+  | "home-voice-input"
+  | "home-water"
+  | "home-weight"
+  | "home-ai-recommendation";
+
+export type AddMealFocusSectionId = "consumed_at" | "voice_camera";
+
+export type AiRecommendationFocusSectionId =
+  | "context_badges"
+  | "score_breakdown";
+
+export type CustomizationFocusSectionId = "customize-home";
+
+export type HandCalibrationFocusSectionId = "hand-portion-stage";
 
 export interface NutritionFocusRouteParams {
   focusIntent?: string | string[];
@@ -154,6 +173,7 @@ const VALID_NUTRITION_SECTIONS: ReadonlySet<string> =
     "calibration-adjustment",
     "calibration-checkin",
     "capabilities",
+    "tier-switcher",
   ]);
 
 const VALID_EXPANDS: ReadonlySet<string> = new Set<NutritionExpandKey>([
@@ -180,6 +200,31 @@ const VALID_MEAL_HISTORY_SECTIONS: ReadonlySet<string> =
 
 const VALID_ADD_WATER_SECTIONS: ReadonlySet<string> =
   new Set<AddWaterFocusSectionId>(["water_intake"]);
+
+const VALID_HOME_SECTIONS: ReadonlySet<string> =
+  new Set<HomeFocusSectionId>([
+    "home-drink-shortcut",
+    "home-meals",
+    "home-voice-input",
+    "home-water",
+    "home-weight",
+    "home-ai-recommendation",
+  ]);
+
+const VALID_ADD_MEAL_SECTIONS: ReadonlySet<string> =
+  new Set<AddMealFocusSectionId>(["consumed_at", "voice_camera"]);
+
+const VALID_AI_RECOMMENDATION_SECTIONS: ReadonlySet<string> =
+  new Set<AiRecommendationFocusSectionId>([
+    "context_badges",
+    "score_breakdown",
+  ]);
+
+const VALID_CUSTOMIZATION_SECTIONS: ReadonlySet<string> =
+  new Set<CustomizationFocusSectionId>(["customize-home"]);
+
+const VALID_HAND_CALIBRATION_SECTIONS: ReadonlySet<string> =
+  new Set<HandCalibrationFocusSectionId>(["hand-portion-stage"]);
 
 let nonceCounter = 0;
 
@@ -382,6 +427,51 @@ export const resolveAddWaterFocusSection = (
   const candidate = getFirstParam(raw);
   return candidate && VALID_ADD_WATER_SECTIONS.has(candidate)
     ? (candidate as AddWaterFocusSectionId)
+    : undefined;
+};
+
+export const resolveHomeFocusSection = (
+  raw: string | string[] | undefined,
+): HomeFocusSectionId | undefined => {
+  const candidate = getFirstParam(raw);
+  return candidate && VALID_HOME_SECTIONS.has(candidate)
+    ? (candidate as HomeFocusSectionId)
+    : undefined;
+};
+
+export const resolveAddMealFocusSection = (
+  raw: string | string[] | undefined,
+): AddMealFocusSectionId | undefined => {
+  const candidate = getFirstParam(raw);
+  return candidate && VALID_ADD_MEAL_SECTIONS.has(candidate)
+    ? (candidate as AddMealFocusSectionId)
+    : undefined;
+};
+
+export const resolveAiRecommendationFocusSection = (
+  raw: string | string[] | undefined,
+): AiRecommendationFocusSectionId | undefined => {
+  const candidate = getFirstParam(raw);
+  return candidate && VALID_AI_RECOMMENDATION_SECTIONS.has(candidate)
+    ? (candidate as AiRecommendationFocusSectionId)
+    : undefined;
+};
+
+export const resolveCustomizationFocusSection = (
+  raw: string | string[] | undefined,
+): CustomizationFocusSectionId | undefined => {
+  const candidate = getFirstParam(raw);
+  return candidate && VALID_CUSTOMIZATION_SECTIONS.has(candidate)
+    ? (candidate as CustomizationFocusSectionId)
+    : undefined;
+};
+
+export const resolveHandCalibrationFocusSection = (
+  raw: string | string[] | undefined,
+): HandCalibrationFocusSectionId | undefined => {
+  const candidate = getFirstParam(raw);
+  return candidate && VALID_HAND_CALIBRATION_SECTIONS.has(candidate)
+    ? (candidate as HandCalibrationFocusSectionId)
     : undefined;
 };
 

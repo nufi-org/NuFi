@@ -663,4 +663,55 @@ describe("generatePersonalizedDailyTips", () => {
     expect(driftIds).toContain("teenGrowthSafetyNutrition");
     expect(driftIds).toContain("lactationExtraFluidCholine");
   });
+
+  it("permanently filters out retiredTipIds across days and preserves a full 5-tip deck", () => {
+    const state = baseState();
+    state.systemTier = "standard";
+    state.profile.healthStatusConfirmed = false;
+    state.profile.usualBedtime = null;
+
+    const baselineAll = generatePersonalizedDailyTips({
+      date: "2026-12-23",
+      now: new Date("2026-12-23T12:00:00"),
+      nutritionState: state,
+      meals: {},
+      maxTips: 40,
+    });
+    expect(baselineAll.map((t) => t.id)).toContain(
+      "setPersonalBedtimeOverride",
+    );
+    expect(baselineAll.map((t) => t.id)).toContain(
+      "confirmHealthSafetyProfile",
+    );
+
+    const retired = [
+      baselineAll[0].id,
+      "setPersonalBedtimeOverride",
+      "confirmHealthSafetyProfile",
+    ];
+    const nextDayAll = generatePersonalizedDailyTips({
+      date: "2026-12-24",
+      now: new Date("2026-12-24T12:00:00"),
+      nutritionState: state,
+      meals: {},
+      maxTips: 40,
+      retiredTipIds: retired,
+    });
+    for (const id of retired) {
+      expect(nextDayAll.map((t) => t.id)).not.toContain(id);
+    }
+
+    const nextDayDeck = generatePersonalizedDailyTips({
+      date: "2026-12-24",
+      now: new Date("2026-12-24T12:00:00"),
+      nutritionState: state,
+      meals: {},
+      maxTips: 5,
+      retiredTipIds: retired,
+    });
+    expect(nextDayDeck).toHaveLength(5);
+    for (const id of retired) {
+      expect(nextDayDeck.map((t) => t.id)).not.toContain(id);
+    }
+  });
 });

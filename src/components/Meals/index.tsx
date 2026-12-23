@@ -44,6 +44,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, Text, TextInput, View } from "react-native";
 import Animated, { LightSpeedInLeft } from "react-native-reanimated";
 import IconButton from "../IconButton";
+import { FocusHighlight } from "../FocusHighlight";
 import { MealSectionProps, MealsProps } from "./types";
 
 const MAX_RECORDS_TO_SHOW = 3;
@@ -845,6 +846,91 @@ const Meals = ({
     Object.keys(routingStore.prefs.slotTargetOverrides).length > 0 ||
     routingStore.prefs.lockedSlots.length > 0;
 
+  const budgetBySlot = useMemo(
+    () => new Map(liveSnapshot.slotBudgets.map((b) => [b.slotId, b])),
+    [liveSnapshot.slotBudgets],
+  );
+
+  const visibleSectionBudgets = useMemo(
+    () =>
+      liveSnapshot.slotBudgets.filter(
+        (b) =>
+          b.role === "main" ||
+          b.role === "custom" ||
+          b.itemCount > 0 ||
+          openEditorSlotId === b.slotId,
+      ),
+    [liveSnapshot.slotBudgets, openEditorSlotId],
+  );
+
+  const quickExtraConfigs = useMemo(() => {
+    const items: {
+      slotId: MealTime;
+      label: string;
+      icon: "cafe-outline" | "barbell-outline" | "fitness-outline" | "water-outline";
+      containerClass: string;
+      iconColor: string;
+      titleClass: string;
+      metaClass: string;
+    }[] = [
+      {
+        slotId: MealTime.Snack,
+        label: t("Meals.ADD_SNACK"),
+        icon: "cafe-outline",
+        containerClass:
+          "border-amber-200 bg-amber-50/90 dark:border-amber-800/60 dark:bg-amber-950/40",
+        iconColor: isDark ? "#FCD34D" : "#B45309",
+        titleClass: "text-amber-900 dark:text-amber-200",
+        metaClass: "text-amber-800/80 dark:text-amber-200/80",
+      },
+    ];
+
+    if (visibleSlots.showWorkoutButtons) {
+      items.push(
+        {
+          slotId: MealTime.PreWorkout,
+          label: t("Meals.ADD_PRE_WORKOUT"),
+          icon: "barbell-outline",
+          containerClass:
+            "border-emerald-200 bg-emerald-50/90 dark:border-emerald-800/60 dark:bg-emerald-950/40",
+          iconColor: isDark ? "#6EE7B7" : "#047857",
+          titleClass: "text-emerald-900 dark:text-emerald-200",
+          metaClass: "text-emerald-800/80 dark:text-emerald-200/80",
+        },
+        {
+          slotId: MealTime.PostWorkout,
+          label: t("Meals.ADD_POST_WORKOUT"),
+          icon: "fitness-outline",
+          containerClass:
+            "border-teal-200 bg-teal-50/90 dark:border-teal-800/60 dark:bg-teal-950/40",
+          iconColor: isDark ? "#5EEAD4" : "#0F766E",
+          titleClass: "text-teal-900 dark:text-teal-200",
+          metaClass: "text-teal-800/80 dark:text-teal-200/80",
+        },
+      );
+    }
+
+    if (visibleSlots.showDrinkButton) {
+      items.push({
+        slotId: MealTime.Drink,
+        label: t("Meals.ADD_DRINK"),
+        icon: "water-outline",
+        containerClass:
+          "border-sky-200 bg-sky-50/90 dark:border-sky-800/60 dark:bg-sky-950/40",
+        iconColor: isDark ? "#7DD3FC" : "#0369A1",
+        titleClass: "text-sky-900 dark:text-sky-200",
+        metaClass: "text-sky-800/80 dark:text-sky-200/80",
+      });
+    }
+
+    return items;
+  }, [
+    isDark,
+    t,
+    visibleSlots.showDrinkButton,
+    visibleSlots.showWorkoutButtons,
+  ]);
+
   return (
     <View
       testID="meals-live-card"
@@ -997,8 +1083,8 @@ const Meals = ({
         ) : null}
       </View>
 
-      {/* Dynamic slot sections rendered directly from LiveMealSnapshot */}
-      {liveSnapshot.slotBudgets.map((slotBudget) => {
+      {/* Main meal sections + logged extra sections rendered directly from LiveMealSnapshot */}
+      {visibleSectionBudgets.map((slotBudget) => {
         const mealType = slotBudget.slotId as MealTime;
         return (
           <MealSection
@@ -1044,100 +1130,132 @@ const Meals = ({
         />
       ) : null}
 
-      {/* Quick additions: Snack + optional Pre-Workout, Post-Workout, and Drink */}
+      {/* Full-width classic quick additions with concise LiveMealSnapshot details beside each */}
       <View
         testID="meals-quick-extras-bar"
-        className="mt-2 flex-row flex-wrap gap-2 border-t border-gray-200/80 pt-2 dark:border-gray-700/80"
+        className="mt-2 flex-col gap-2 border-t border-gray-200/80 pt-2 dark:border-gray-700/80"
       >
-        <Pressable
-          testID="meal-quick-add-snack"
-          accessibilityRole="button"
-          accessibilityLabel={t("Meals.ADD_SNACK")}
-          onPress={() => handleOpenQuickSlot(MealTime.Snack)}
-          style={{ minWidth: "46%", flexGrow: 1, minHeight: 44 }}
-          className="flex-row items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/90 px-2.5 py-2.5 active:opacity-80 dark:border-amber-800/60 dark:bg-amber-950/40"
-        >
-          <Ionicons
-            name="cafe-outline"
-            size={16}
-            color={isDark ? "#FCD34D" : "#B45309"}
-          />
-          <Text
-            numberOfLines={1}
-            className="text-xs font-bold text-amber-900 dark:text-amber-200"
-          >
-            {t("Meals.ADD_SNACK")}
-          </Text>
-        </Pressable>
+        {quickExtraConfigs.map((cfg) => {
+          const slotBudget = budgetBySlot.get(cfg.slotId);
+          const consumed = Math.round(slotBudget?.consumed ?? 0);
+          const target = Math.round(slotBudget?.target ?? 0);
+          const delta = Math.round(slotBudget?.delta ?? 0);
+          const isLocked = Boolean(slotBudget?.isLocked);
 
-        {visibleSlots.showWorkoutButtons ? (
-          <>
-            <Pressable
-              testID="meal-quick-add-pre_workout"
-              accessibilityRole="button"
-              accessibilityLabel={t("Meals.ADD_PRE_WORKOUT")}
-              onPress={() => handleOpenQuickSlot(MealTime.PreWorkout)}
-              style={{ minWidth: "46%", flexGrow: 1, minHeight: 44 }}
-              className="flex-row items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/90 px-2.5 py-2.5 active:opacity-80 dark:border-emerald-800/60 dark:bg-emerald-950/40"
+          const progressLabel =
+            target > 0
+              ? t("Meals.SLOT_BUDGET_PROGRESS", { consumed, target })
+              : t("Meals.EXTRA_LOGGED_CALORIES", { calories: consumed });
+          const deltaLabel =
+            delta > 0
+              ? t("Meals.SLOT_DELTA_POS", { delta })
+              : delta < 0
+                ? t("Meals.SLOT_DELTA_NEG", { delta })
+                : t("MealsLive.SLOT_DELTA_ZERO");
+
+          const quickRow = (
+            <View
+              key={cfg.slotId}
+              testID={`meal-quick-row-${cfg.slotId}`}
+              style={{ width: "100%", minHeight: 46 }}
+              className={`w-full flex-row items-center justify-between gap-2 rounded-xl border px-3 py-2 ${cfg.containerClass}`}
             >
-              <Ionicons
-                name="barbell-outline"
-                size={16}
-                color={isDark ? "#6EE7B7" : "#047857"}
-              />
-              <Text
-                numberOfLines={1}
-                className="text-xs font-bold text-emerald-900 dark:text-emerald-200"
+              <Pressable
+                testID={`meal-quick-add-${cfg.slotId}`}
+                accessibilityRole="button"
+                accessibilityLabel={cfg.label}
+                onPress={() => handleOpenQuickSlot(cfg.slotId)}
+                className="min-w-0 flex-1 flex-row items-center justify-between gap-2 active:opacity-80"
               >
-                {t("Meals.ADD_PRE_WORKOUT")}
-              </Text>
-            </Pressable>
+                <View className="flex-row items-center gap-2">
+                  <Ionicons name={cfg.icon} size={17} color={cfg.iconColor} />
+                  <Text
+                    numberOfLines={1}
+                    className={`text-xs font-bold ${cfg.titleClass}`}
+                  >
+                    {cfg.label}
+                  </Text>
+                </View>
 
-            <Pressable
-              testID="meal-quick-add-post_workout"
-              accessibilityRole="button"
-              accessibilityLabel={t("Meals.ADD_POST_WORKOUT")}
-              onPress={() => handleOpenQuickSlot(MealTime.PostWorkout)}
-              style={{ minWidth: "46%", flexGrow: 1, minHeight: 44 }}
-              className="flex-row items-center justify-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50/90 px-2.5 py-2.5 active:opacity-80 dark:border-teal-800/60 dark:bg-teal-950/40"
-            >
-              <Ionicons
-                name="fitness-outline"
-                size={16}
-                color={isDark ? "#5EEAD4" : "#0F766E"}
-              />
-              <Text
-                numberOfLines={1}
-                className="text-xs font-bold text-teal-900 dark:text-teal-200"
+                <View
+                  testID={`meal-quick-meta-${cfg.slotId}`}
+                  className="flex-row flex-wrap items-center justify-end gap-1"
+                >
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className={`text-[11px] font-semibold ${cfg.metaClass}`}
+                  >
+                    {progressLabel}
+                  </Text>
+                  <Text
+                    style={{ fontVariant: ["tabular-nums"] }}
+                    className={`text-[11px] font-bold ${
+                      delta > 0
+                        ? "text-amber-700 dark:text-amber-300"
+                        : delta < 0
+                          ? "text-emerald-700 dark:text-emerald-300"
+                          : cfg.metaClass
+                    }`}
+                  >
+                    {translateText("· ")}
+                    {deltaLabel}
+                  </Text>
+                  {isLocked ? (
+                    <View
+                      testID={`meal-quick-locked-${cfg.slotId}`}
+                      className="rounded-md bg-white/80 px-1.5 py-0.5 dark:bg-black/30"
+                    >
+                      <Text className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300">
+                        {t("Meals.SLOT_LOCKED_SHORT")}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              </Pressable>
+
+              {!liveSnapshot.isPastDay ? (
+                <Pressable
+                  testID={`meal-quick-lock-${cfg.slotId}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    isLocked
+                      ? t("MealsLive.UNLOCK_SLOT_A11Y", { slot: cfg.label })
+                      : t("MealsLive.LOCK_SLOT_A11Y", { slot: cfg.label })
+                  }
+                  onPress={() => toggleLockSlot(cfg.slotId)}
+                  style={{ minWidth: 28, minHeight: 28 }}
+                  className="items-center justify-center rounded-lg bg-white/70 px-1 active:opacity-75 dark:bg-black/25"
+                >
+                  <Ionicons
+                    name={isLocked ? "lock-closed" : "lock-open-outline"}
+                    size={13}
+                    color={
+                      isLocked
+                        ? isDark
+                          ? "#6EE7B7"
+                          : "#047857"
+                        : cfg.iconColor
+                    }
+                  />
+                </Pressable>
+              ) : null}
+            </View>
+          );
+
+          if (cfg.slotId === "drink") {
+            return (
+              <FocusHighlight
+                key={cfg.slotId}
+                id="home-drink-shortcut"
+                borderRadius={12}
               >
-                {t("Meals.ADD_POST_WORKOUT")}
-              </Text>
-            </Pressable>
-          </>
-        ) : null}
+                {quickRow}
+              </FocusHighlight>
+            );
+          }
 
-        {visibleSlots.showDrinkButton ? (
-          <Pressable
-            testID="meal-quick-add-drink"
-            accessibilityRole="button"
-            accessibilityLabel={t("Meals.ADD_DRINK")}
-            onPress={() => handleOpenQuickSlot(MealTime.Drink)}
-            style={{ minWidth: "46%", flexGrow: 1, minHeight: 44 }}
-            className="flex-row items-center justify-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50/90 px-2.5 py-2.5 active:opacity-80 dark:border-sky-800/60 dark:bg-sky-950/40"
-          >
-            <Ionicons
-              name="water-outline"
-              size={16}
-              color={isDark ? "#7DD3FC" : "#0369A1"}
-            />
-            <Text
-              numberOfLines={1}
-              className="text-xs font-bold text-sky-900 dark:text-sky-200"
-            >
-              {t("Meals.ADD_DRINK")}
-            </Text>
-          </Pressable>
-        ) : null}
+          return quickRow;
+        })}
       </View>
 
       <EditMealItemModal

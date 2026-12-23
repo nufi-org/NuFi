@@ -1,8 +1,16 @@
 import EmptyLottieGreen from "@/src/assets/animations/empty-green.json";
 import { ConsumedAtChip } from "@/src/components/ConsumedAtChip";
+import {
+  FocusHighlight,
+  FocusHighlightProvider,
+} from "@/src/components/FocusHighlight";
 import FoodListItem from "@/src/components/FoodListItem";
 import SearchBar from "@/src/components/SearchBar";
 import { useEntryTimestamp } from "@/src/context/EntryTimestampContext";
+import {
+  getFirstParam,
+  resolveAddMealFocusSection,
+} from "@/src/utils/navigation/focusTarget";
 import useDebounce from "@/src/hooks/useDebounce";
 import { getDateLocale } from "@/src/i18n/dateLocale";
 import {
@@ -105,11 +113,15 @@ const AddMeals = () => {
   const { t, i18n } = useTranslation();
   const isRTL = i18n.dir() === "rtl";
 
-  const { mealTime, startDate } = useLocalSearchParams<{
+  const { mealTime, startDate, focusSection, focusTs } = useLocalSearchParams<{
     mealTime: MealTime;
     startDate: string;
     endDate: string;
+    focusSection?: string | string[];
+    focusTs?: string | string[];
   }>();
+  const resolvedFocusSection = resolveAddMealFocusSection(focusSection);
+  const resolvedFocusNonce = getFirstParam(focusTs) ?? null;
 
   const isSupplementCategory = mealTime === "supplements";
   const mealMeta = useMemo(() => getMealTimeMeta(mealTime), [mealTime]);
@@ -1027,85 +1039,93 @@ const AddMeals = () => {
   });
 
   return (
-    <View className="flex-1 bg-white dark:bg-black">
-      {/* Compact meal target indicator + collapsible date chip */}
-      <View
-        testID="add-meal-context-bar"
-        className="flex-row items-center justify-between gap-2 border-b border-slate-100 bg-white px-3 pb-1.5 pt-1 dark:border-zinc-900 dark:bg-black"
-        style={{ direction: isRTL ? "rtl" : "ltr" }}
-      >
+    <FocusHighlightProvider
+      targetId={resolvedFocusSection ?? null}
+      targetNonce={resolvedFocusNonce}
+    >
+      <View className="flex-1 bg-white dark:bg-black">
+        {/* Compact meal target indicator + collapsible date chip */}
         <View
-          className={`min-w-0 shrink flex-row items-center gap-1.5 rounded-full border px-2.5 py-1 ${mealMeta.badgeBgClass} ${mealMeta.badgeBorderClass}`}
+          testID="add-meal-context-bar"
+          className="flex-row items-center justify-between gap-2 border-b border-slate-100 bg-white px-3 pb-1.5 pt-1 dark:border-zinc-900 dark:bg-black"
+          style={{ direction: isRTL ? "rtl" : "ltr" }}
         >
-          <Ionicons
-            name={mealMeta.iconName}
-            size={14}
-            color={mealMeta.accentColor}
-          />
-          <Text
-            numberOfLines={1}
-            className={`shrink text-xs font-bold ${mealMeta.badgeTextClass}`}
+          <View
+            className={`min-w-0 shrink flex-row items-center gap-1.5 rounded-full border px-2.5 py-1 ${mealMeta.badgeBgClass} ${mealMeta.badgeBorderClass}`}
           >
-            {t("home.addMeal.ADDING_TO_MEAL", { meal: mealLabelEmoji })}
-          </Text>
+            <Ionicons
+              name={mealMeta.iconName}
+              size={14}
+              color={mealMeta.accentColor}
+            />
+            <Text
+              numberOfLines={1}
+              className={`shrink text-xs font-bold ${mealMeta.badgeTextClass}`}
+            >
+              {t("home.addMeal.ADDING_TO_MEAL", { meal: mealLabelEmoji })}
+            </Text>
+          </View>
+
+          <FocusHighlight id="consumed_at" borderRadius={999}>
+            <ConsumedAtChip testID="add-meal-consumed-at-chip" />
+          </FocusHighlight>
         </View>
 
-        <ConsumedAtChip testID="add-meal-consumed-at-chip" />
-      </View>
-
-      {/* Live destination routing, coalesced notice banner, draft Undo & per-slot budgets */}
-      <LiveMealRoutingBar
-        snapshot={liveSnapshot}
-        activeSlotId={effectiveMealTime}
-        slotLabelResolver={resolveSlotShortLabel}
-        routingDecision={routingDecision}
-        canUndoDraft={undoOverrideStack.length > 0}
-        dismissedNoticeIds={routingStore.dismissedNoticeIds}
-        selectedItemKey={primarySelectedKey}
-        hasLearnedPrefForSelectedItem={hasLearnedPrefForSelected}
-        onSelectSlot={handleSelectDestinationSlot}
-        onUndoDraft={handleUndoDraft}
-        onDismissNotice={dismissNoticeForSession}
-        onToggleOffDay={() => toggleOffDayMode(targetDateKey)}
-        onToggleStrictNoOverflow={() =>
-          setStrictNoOverflow(!routingStore.prefs.strictNoOverflow)
-        }
-        onUpdateSlotTarget={setSlotTargetOverride}
-        onToggleLockSlot={toggleLockSlot}
-        onAbsorbDelta={(slotId, deltaKcal) => {
-          const currentTargets: Record<string, number> = {};
-          for (const b of liveSnapshot.slotBudgets) {
-            currentTargets[b.slotId] = b.target;
+        {/* Live destination routing, coalesced notice banner, draft Undo & per-slot budgets */}
+        <LiveMealRoutingBar
+          snapshot={liveSnapshot}
+          activeSlotId={effectiveMealTime}
+          slotLabelResolver={resolveSlotShortLabel}
+          routingDecision={routingDecision}
+          canUndoDraft={undoOverrideStack.length > 0}
+          dismissedNoticeIds={routingStore.dismissedNoticeIds}
+          selectedItemKey={primarySelectedKey}
+          hasLearnedPrefForSelectedItem={hasLearnedPrefForSelected}
+          onSelectSlot={handleSelectDestinationSlot}
+          onUndoDraft={handleUndoDraft}
+          onDismissNotice={dismissNoticeForSession}
+          onToggleOffDay={() => toggleOffDayMode(targetDateKey)}
+          onToggleStrictNoOverflow={() =>
+            setStrictNoOverflow(!routingStore.prefs.strictNoOverflow)
           }
-          absorbDeltaFromSlot({
-            sourceSlotId: slotId,
-            deltaKcal,
-            dailyGoalKcal: liveSnapshot.referenceGoalKcal,
-            slots: liveSnapshot.orderedSlots,
-            currentTargets,
-          });
-        }}
-        onResetDistribution={resetCalorieDistribution}
-        onResetItemPreference={resetItemLearnedPreference}
-        onResetAllPreferences={resetAllLearnedPreferences}
-      />
+          onUpdateSlotTarget={setSlotTargetOverride}
+          onToggleLockSlot={toggleLockSlot}
+          onAbsorbDelta={(slotId, deltaKcal) => {
+            const currentTargets: Record<string, number> = {};
+            for (const b of liveSnapshot.slotBudgets) {
+              currentTargets[b.slotId] = b.target;
+            }
+            absorbDeltaFromSlot({
+              sourceSlotId: slotId,
+              deltaKcal,
+              dailyGoalKcal: liveSnapshot.referenceGoalKcal,
+              slots: liveSnapshot.orderedSlots,
+              currentTargets,
+            });
+          }}
+          onResetDistribution={resetCalorieDistribution}
+          onResetItemPreference={resetItemLearnedPreference}
+          onResetAllPreferences={resetAllLearnedPreferences}
+        />
 
-      {/* Exact FoodsScreen SearchBar (search, clear, category filter, voice input, camera scan) */}
-      <SearchBar
-        value={searchTerm}
-        onChangeText={setSearchTerm}
-        categories={visibleCategories}
-        excludedCategoryIds={excludedCategoryIds}
-        onToggleCategory={handleToggleCategory}
-        onSelectAllCategories={handleSelectAllCategories}
-        onClearAllCategories={handleClearAllCategories}
-        showVoiceButton
-        targetMealTime={mealMeta.mealTime as unknown as HomeMealTime}
-        targetMealLabel={mealLabelEmoji}
-        preserveTimestampOnVoiceExit
-        focusSearchOnVoiceManual
-        onVoiceSaved={handleVoiceSaved}
-      />
+        {/* Exact FoodsScreen SearchBar (search, clear, category filter, voice input, camera scan) */}
+        <FocusHighlight id="voice_camera" borderRadius={16}>
+          <SearchBar
+            value={searchTerm}
+            onChangeText={setSearchTerm}
+            categories={visibleCategories}
+            excludedCategoryIds={excludedCategoryIds}
+            onToggleCategory={handleToggleCategory}
+            onSelectAllCategories={handleSelectAllCategories}
+            onClearAllCategories={handleClearAllCategories}
+            showVoiceButton
+            targetMealTime={mealMeta.mealTime as unknown as HomeMealTime}
+            targetMealLabel={mealLabelEmoji}
+            preserveTimestampOnVoiceExit
+            focusSearchOnVoiceManual
+            onVoiceSaved={handleVoiceSaved}
+          />
+        </FocusHighlight>
 
       {/* Exact FoodsScreen FlashList surface with FoodListItem cards */}
       <View
@@ -1144,6 +1164,7 @@ const AddMeals = () => {
         onSave={handleSave}
       />
     </View>
+    </FocusHighlightProvider>
   );
 };
 

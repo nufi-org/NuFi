@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import useAIRecommendation from "@/src/query/hooks/useAIRecommendation";
 import useMeals from "@/src/query/hooks/useMeals";
 import useWater from "@/src/query/hooks/useWater";
@@ -8,6 +8,10 @@ import {
   generatePersonalizedDailyTips,
   type PersonalizedDailyTip,
 } from "@/src/utils/dailyTips";
+import {
+  readRetiredDailyTipIds,
+  subscribeRetiredDailyTips,
+} from "@/src/utils/dailyTips/retiredTipsStorage";
 import { computeMealSnapshotHash } from "@/src/utils/aiRecommendations";
 
 export interface UseDailyTipsResult {
@@ -26,6 +30,15 @@ const useDailyTips = (date?: string): UseDailyTipsResult => {
   const usageSignalsRevision = useNutritionSystemStore(
     (s) => s.usageSignalsRevision,
   );
+  const [retiredTipIds, setRetiredTipIds] = useState<string[]>(() =>
+    readRetiredDailyTipIds(),
+  );
+
+  useEffect(() => {
+    return subscribeRetiredDailyTips(() => {
+      setRetiredTipIds(readRetiredDailyTipIds());
+    });
+  }, []);
 
   const { meals, isLoading: mealsLoading } = useMeals({
     startDate: effectiveDate,
@@ -63,6 +76,7 @@ const useDailyTips = (date?: string): UseDailyTipsResult => {
         waterMl,
         aiRecommendation: recommendation ?? null,
         maxTips: 5,
+        retiredTipIds,
       }),
     // usageSignalsRevision ensures immediate recompute when meals/water/preferences change
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -73,6 +87,7 @@ const useDailyTips = (date?: string): UseDailyTipsResult => {
       waterMl,
       recommendation,
       usageSignalsRevision,
+      retiredTipIds,
     ],
   );
 
