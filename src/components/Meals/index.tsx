@@ -1,24 +1,8 @@
-import useMe from "@/src/query/hooks/useMe";
-import useMeals from "@/src/query/hooks/useMeals";
-import useWater from "@/src/query/hooks/useWater";
-import {
-  toggleLockSlot,
-  useAddMealRoutingStore,
-} from "@/src/screens/addMeal/mealRoutingStore";
+import { toggleLockSlot } from "@/src/screens/addMeal/mealRoutingStore";
 import { EditMealItemModal } from "@/src/screens/daySummary/components/EditMealItemModal";
 import { Food, MealTime } from "@/src/screens/home/types";
-import {
-  readAppUsageSignalsFromStorage,
-  useNutritionSystemStore,
-} from "@/src/store/nutritionSystemStore";
-import {
-  buildLiveMealSnapshot,
-  formatLocalDateKey,
-  resolveActiveDailyTargets,
-  resolveVisibleMealSlots,
-} from "@/src/utils/nutritionSystem";
 import { useColorScheme } from "nativewind";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { MealHeader } from "./MealHeader";
@@ -27,16 +11,11 @@ import { MealSection } from "./MealSection";
 import { MealsLiveHeaderStrip } from "./MealsLiveHeaderStrip";
 import { MealsQuickExtrasBar } from "./MealsQuickExtrasBar";
 import { MoreRecords, NoRecords } from "./MealStates";
-import {
-  buildLiveSlotOrder,
-  buildQuickExtraConfigs,
-  resolveDisplaySlotTitle,
-  resolveEffectiveDateKey,
-} from "./mealSlotUtils";
+import { buildQuickExtraConfigs, resolveDisplaySlotTitle } from "./mealSlotUtils";
 import type { MealSectionProps, MealsProps } from "./types";
 import { useMealsActions } from "./useMealsActions";
+import { useMealsLiveModel } from "./useMealsLiveModel";
 
-// Main Meals component wired directly to LiveMealSnapshot
 const Meals = ({
   startDate,
   endDate,
@@ -49,90 +28,13 @@ const Meals = ({
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
 
-  const todayDateKey = formatLocalDateKey(new Date());
-  const effectiveDate = resolveEffectiveDateKey(startDate, new Date());
-
-  const { meals } = useMeals({ startDate, endDate });
-  const { water } = useWater({ date: effectiveDate });
-  const { me } = useMe();
-  const nutritionState = useNutritionSystemStore((s) => s.state);
-  const nutritionPlan = useNutritionSystemStore((s) => s.plan);
-  const usageSignalsRevision = useNutritionSystemStore(
-    (s) => s.usageSignalsRevision,
-  );
-  const routingStore = useAddMealRoutingStore();
-
-  const appSignals = useMemo(
-    () => readAppUsageSignalsFromStorage(),
-    // Re-read storage logs whenever state or meal/water signal revision changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [nutritionState.updatedAt, usageSignalsRevision],
-  );
-
-  const activeTargets = useMemo(
-    () =>
-      resolveActiveDailyTargets(nutritionState, nutritionPlan, effectiveDate),
-    [nutritionState, nutritionPlan, effectiveDate],
-  );
-
-  const totalCalories =
-    activeTargets.targetCalories > 0
-      ? activeTargets.targetCalories
-      : me?.nutritionalNeed?.calories || 0;
-
-  const visibleSlots = useMemo(
-    () =>
-      resolveVisibleMealSlots({
-        mealsPerDay: nutritionState.profile.mealsPerDay,
-        mainMealOrder: nutritionState.profile.mainMealOrder,
-        takesSupplements: nutritionState.profile.takesSupplements,
-        doesExercise: nutritionState.profile.doesExercise,
-        showWorkoutMeals: nutritionState.profile.showWorkoutMeals,
-        loggedMealsByType: meals,
-        keepLoggedSupplements: true,
-      }),
-    [
-      meals,
-      nutritionState.profile.doesExercise,
-      nutritionState.profile.mainMealOrder,
-      nutritionState.profile.mealsPerDay,
-      nutritionState.profile.showWorkoutMeals,
-      nutritionState.profile.takesSupplements,
-    ],
-  );
-
-  const liveSlots = useMemo(
-    () => buildLiveSlotOrder(visibleSlots, meals),
-    [meals, visibleSlots],
-  );
-
-  const liveSnapshot = useMemo(
-    () =>
-      buildLiveMealSnapshot({
-        date: effectiveDate,
-        todayDate: todayDateKey,
-        dailyGoalKcal: totalCalories,
-        liveSlots,
-        mealsBySlot: meals,
-        preferences: routingStore.prefs,
-        waterMl: water?.daily_total ?? appSignals.todayWaterMl,
-        waterTargetMl: activeTargets.hydrationTargetMl,
-        dailyLogs: appSignals.dailyLogs,
-        isDraft: false,
-      }),
-    [
-      activeTargets.hydrationTargetMl,
-      appSignals.dailyLogs,
-      appSignals.todayWaterMl,
-      effectiveDate,
-      liveSlots,
-      meals,
-      routingStore.prefs,
-      todayDateKey,
-      totalCalories,
-      water?.daily_total,
-    ],
-  );
+  const {
+    effectiveDate,
+    visibleSlots,
+    liveSnapshot,
+    hasCustomSplit,
+    normalizedMeals,
+  } = useMealsLiveModel({ startDate, endDate });
 
   const {
     openEditorSlotId,
@@ -152,10 +54,6 @@ const Meals = ({
     endDate,
     liveSnapshot,
   });
-
-  const hasCustomSplit =
-    Object.keys(routingStore.prefs.slotTargetOverrides).length > 0 ||
-    routingStore.prefs.lockedSlots.length > 0;
 
   const budgetBySlot = useMemo(
     () => new Map(liveSnapshot.slotBudgets.map((b) => [b.slotId, b])),
@@ -179,7 +77,16 @@ const Meals = ({
     [isDark, t, visibleSlots],
   );
 
-  const normalizedMeals = (meals || {}) as { [key: string]: Food[] };
+  const handleEditItem = useCallback(
+    (item: Food, slot: MealTime) => {
+      setSelectedItem({ ...item, mealTime: slot });
+    },
+    [setSelectedItem],
+  );
+
+  const handleCloseEditor = useCallback(() => {
+    setSelectedItem(null);
+  }, [setSelectedItem]);
 
   return (
     <View
@@ -194,33 +101,28 @@ const Meals = ({
         isDark={isDark}
       />
 
-      {visibleSectionBudgets.map((slotBudget) => {
-        const mealType = slotBudget.slotId as MealTime;
-        return (
-          <MealSection
-            key={slotBudget.slotId}
-            mealType={mealType}
-            slotLabelOverride={slotBudget.label}
-            orderedMainSlots={visibleSlots.mainSlots}
-            meals={normalizedMeals}
-            consumedFromSnapshot={slotBudget.consumed}
-            energyNeed={slotBudget.target}
-            deltaCalories={slotBudget.delta}
-            isLocked={slotBudget.isLocked}
-            isPastDay={liveSnapshot.isPastDay}
-            isEditorOpen={openEditorSlotId === slotBudget.slotId}
-            onToggleLock={toggleLockSlot}
-            onToggleEditor={handleToggleEditor}
-            onApplyTarget={handleApplySlotTarget}
-            onAbsorbDelta={handleAbsorbSlotDelta}
-            onEditItem={(item, slot) =>
-              setSelectedItem({ ...item, mealTime: slot })
-            }
-            startDate={startDate}
-            endDate={endDate}
-          />
-        );
-      })}
+      {visibleSectionBudgets.map((slotBudget) => (
+        <MealSection
+          key={slotBudget.slotId}
+          mealType={slotBudget.slotId as MealTime}
+          slotLabelOverride={slotBudget.label}
+          orderedMainSlots={visibleSlots.mainSlots}
+          meals={normalizedMeals}
+          consumedFromSnapshot={slotBudget.consumed}
+          energyNeed={slotBudget.target}
+          deltaCalories={slotBudget.delta}
+          isLocked={slotBudget.isLocked}
+          isPastDay={liveSnapshot.isPastDay}
+          isEditorOpen={openEditorSlotId === slotBudget.slotId}
+          onToggleLock={toggleLockSlot}
+          onToggleEditor={handleToggleEditor}
+          onApplyTarget={handleApplySlotTarget}
+          onAbsorbDelta={handleAbsorbSlotDelta}
+          onEditItem={handleEditItem}
+          startDate={startDate}
+          endDate={endDate}
+        />
+      ))}
 
       {visibleSlots.showSupplements ? (
         <MealSection
@@ -232,9 +134,7 @@ const Meals = ({
           deltaCalories={0}
           isLocked={false}
           isPastDay={liveSnapshot.isPastDay}
-          onEditItem={(item, slot) =>
-            setSelectedItem({ ...item, mealTime: slot })
-          }
+          onEditItem={handleEditItem}
           startDate={startDate}
           endDate={endDate}
         />
@@ -253,7 +153,7 @@ const Meals = ({
         item={selectedItem}
         dateLabel={effectiveDate}
         isPending={isPending}
-        onClose={() => setSelectedItem(null)}
+        onClose={handleCloseEditor}
         onSave={handleSaveEdit}
         onReplace={handleReplaceItem}
         onDelete={handleDeleteItem}

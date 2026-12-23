@@ -16,6 +16,25 @@ type ValidatedUserUpdate = {
   nextEmail: string;
 };
 
+const normalizeEmail = (email?: string): string =>
+  email?.trim().toLowerCase() ?? "";
+
+const isPositiveFinite = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value > 0;
+
+const isEmailTaken = (
+  users: User[],
+  currentEmail: string,
+  nextEmail: string,
+): boolean => {
+  if (!nextEmail) return false;
+  const currentNormalized = normalizeEmail(currentEmail);
+  return users.some((user) => {
+    const candidate = normalizeEmail(user.email);
+    return candidate === nextEmail && candidate !== currentNormalized;
+  });
+};
+
 const validateUserUpdate = (
   currentUser: User | undefined,
   changes: Partial<User>,
@@ -25,18 +44,8 @@ const validateUserUpdate = (
     throw new Error("No local profile is available to update.");
   }
 
-  const nextEmail =
-    changes.email?.trim().toLocaleLowerCase() ?? currentUser.email;
-  const emailTaken =
-    Boolean(nextEmail) &&
-    users.some(
-      (user) =>
-        user.email.toLocaleLowerCase() === nextEmail &&
-        user.email.toLocaleLowerCase() !==
-          currentUser.email.toLocaleLowerCase(),
-    );
-
-  if (emailTaken) {
+  const nextEmail = normalizeEmail(changes.email) || currentUser.email;
+  if (isEmailTaken(users, currentUser.email, normalizeEmail(nextEmail))) {
     throw new Error("A local profile already exists for this email.");
   }
 
@@ -48,29 +57,28 @@ const mergeUserProfile = (
   changes: Partial<User>,
   nextEmail: string,
 ): User => {
-  const nextUser: User = {
+  const existingHistory = currentUser.weightHistory ?? [];
+  const weightChanged =
+    typeof changes.weight === "number" && changes.weight !== currentUser.weight;
+
+  const weightHistory = weightChanged
+    ? [
+        ...existingHistory,
+        {
+          id: `weight-${Date.now()}`,
+          createdAt: new Date().toISOString(),
+          oldWeight: currentUser.weight,
+          newWeight: changes.weight as number,
+        },
+      ]
+    : existingHistory;
+
+  return {
     ...currentUser,
     ...changes,
     email: nextEmail,
-    weightHistory: currentUser.weightHistory ?? [],
+    weightHistory,
   };
-
-  if (
-    typeof changes.weight === "number" &&
-    changes.weight !== currentUser.weight
-  ) {
-    nextUser.weightHistory = [
-      ...nextUser.weightHistory,
-      {
-        id: `weight-${Date.now()}`,
-        createdAt: new Date().toISOString(),
-        oldWeight: currentUser.weight,
-        newWeight: changes.weight,
-      },
-    ];
-  }
-
-  return nextUser;
 };
 
 const buildPhysiologyPatch = (
@@ -78,25 +86,13 @@ const buildPhysiologyPatch = (
 ): Partial<CorePhysiologyProfile> => {
   const profilePatch: Partial<CorePhysiologyProfile> = {};
 
-  if (
-    typeof changes.weight === "number" &&
-    Number.isFinite(changes.weight) &&
-    changes.weight > 0
-  ) {
+  if (isPositiveFinite(changes.weight)) {
     profilePatch.weightKg = changes.weight;
   }
-  if (
-    typeof changes.height === "number" &&
-    Number.isFinite(changes.height) &&
-    changes.height > 0
-  ) {
+  if (isPositiveFinite(changes.height)) {
     profilePatch.heightCm = changes.height;
   }
-  if (
-    typeof changes.age === "number" &&
-    Number.isFinite(changes.age) &&
-    changes.age > 0
-  ) {
+  if (isPositiveFinite(changes.age)) {
     profilePatch.age = changes.age;
   }
   if (changes.gender === "male" || changes.gender === "female") {
@@ -106,50 +102,54 @@ const buildPhysiologyPatch = (
   return profilePatch;
 };
 
-const persistAndSyncUser = (
-  currentUser: User,
+const updateLocalUserDirectory = (
+  users: User[],
+  currentEmail: string,
+  nextUser: User,
+): void => {
+  const targetEmail = normalizeEmail(currentEmail);
+  const userIndex = users.findIndex(
+    (user) => normalizeEmail(user.email) === targetEmail,
+  );
+  if (userIndex < 0) return;
+
+  users[userIndex] = nextUser;
+  writeLocalUserList(users);
+};
+
+const syncNutritionProfileIfNeeded = (
   nextUser: User,
   changes: Partial<User>,
-  users: User[],
 ): User => {
-  const userIndex = users.findIndex(
-    (user) => user.email.toLowerCase() === currentUser.email.toLowerCase(),
-  );
-  if (userIndex >= 0) {
-    users[userIndex] = nextUser;
-    writeLocalUserList(users);
-  }
-
-  persistUserMeasurementFields(changes);
-  writeUser(nextUser);
-
-  let finalUser = nextUser;
   const profilePatch = buildPhysiologyPatch(changes);
-
-  if (Object.keys(profilePatch).length > 0) {
-    const store = useNutritionSystemStore.getState();
-    store.hydrate();
-    store.updateProfile(profilePatch);
-    const updatedStore = useNutritionSystemStore.getState();
-    const activeTargets = resolveActiveDailyTargets(
-      updatedStore.state,
-      updatedStore.plan,
-    );
-    if (!changes.nutritionalNeed) {
-      finalUser = {
-        ...nextUser,
-        nutritionalNeed: {
-          calories: activeTargets.targetCalories,
-          protein: activeTargets.proteinGrams,
-          fat: activeTargets.fatGrams,
-          carbs: activeTargets.carbsGrams,
-        },
-      };
-      writeUser(finalUser);
-    }
+  if (Object.keys(profilePatch).length === 0) {
+    return nextUser;
   }
 
-  _queryClient.setQueryData(["me"], finalUser);
+  const store = useNutritionSystemStore.getState();
+  store.hydrate();
+  store.updateProfile(profilePatch);
+
+  if (changes.nutritionalNeed) {
+    return nextUser;
+  }
+
+  const updatedStore = useNutritionSystemStore.getState();
+  const activeTargets = resolveActiveDailyTargets(
+    updatedStore.state,
+    updatedStore.plan,
+  );
+
+  const finalUser: User = {
+    ...nextUser,
+    nutritionalNeed: {
+      calories: activeTargets.targetCalories,
+      protein: activeTargets.proteinGrams,
+      fat: activeTargets.fatGrams,
+      carbs: activeTargets.carbsGrams,
+    },
+  };
+  writeUser(finalUser);
   return finalUser;
 };
 
@@ -161,5 +161,12 @@ export const saveUpdatedUser = (changes: Partial<User>): User => {
     users,
   );
   const nextUser = mergeUserProfile(currentUser, changes, nextEmail);
-  return persistAndSyncUser(currentUser, nextUser, changes, users);
+
+  updateLocalUserDirectory(users, currentUser.email, nextUser);
+  persistUserMeasurementFields(changes);
+  writeUser(nextUser);
+
+  const finalUser = syncNutritionProfileIfNeeded(nextUser, changes);
+  _queryClient.setQueryData(["me"], finalUser);
+  return finalUser;
 };

@@ -1,29 +1,50 @@
 import { Image as ExpoImage, ImageProps } from "expo-image";
 import { useColorScheme } from "nativewind";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
+const resolveSourceKey = (
+  source: ImageProps["source"],
+): string | number | null => {
+  if (typeof source === "string") {
+    return source.length > 0 ? source : null;
+  }
+  if (typeof source === "number") {
+    return source;
+  }
+  if (Array.isArray(source)) {
+    if (source.length === 0) return null;
+    const first = source[0];
+    return typeof first === "object" && first !== null && "uri" in first
+      ? (first.uri ?? "__array__")
+      : "__array__";
+  }
+  if (typeof source === "object" && source !== null) {
+    if ("uri" in source) {
+      return source.uri ? source.uri : null;
+    }
+    return "__object__";
+  }
+  return null;
+};
+
 const Image = (props: ImageProps) => {
-  const [loaded, setLoaded] = useState(false);
   const { colorScheme } = useColorScheme();
-  const sourceUri =
-    typeof props.source === "object" &&
-    props.source !== null &&
-    "uri" in props.source
-      ? props.source.uri
-      : undefined;
-  const hasSource =
-    typeof props.source === "string"
-      ? props.source.length > 0
-      : typeof props.source === "number"
-        ? true
-        : Array.isArray(props.source)
-          ? props.source.length > 0
-          : Boolean(props.source && (!("uri" in props.source) || sourceUri));
+  const sourceKey = resolveSourceKey(props.source);
+  const [loadedSourceKey, setLoadedSourceKey] = useState<
+    string | number | null
+  >(null);
+
+  const hasSource = sourceKey !== null;
+  const loaded = hasSource && loadedSourceKey === sourceKey;
+
+  const markLoaded = useCallback(() => {
+    setLoadedSourceKey(sourceKey);
+  }, [sourceKey]);
 
   return (
     <View style={props.style}>
-      {hasSource && !loaded && (
+      {hasSource && !loaded ? (
         <View
           style={[
             StyleSheet.absoluteFill,
@@ -39,16 +60,12 @@ const Image = (props: ImageProps) => {
             color={colorScheme === "dark" ? "white" : "black"}
           />
         </View>
-      )}
+      ) : null}
       {hasSource ? (
         <ExpoImage
           contentFit="cover"
-          onLoad={() => {
-            setLoaded(true);
-          }}
-          onLoadEnd={() => {
-            setLoaded(true);
-          }}
+          onLoad={markLoaded}
+          onLoadEnd={markLoaded}
           {...props}
           style={[
             { width: "100%", height: "100%" },
@@ -62,5 +79,3 @@ const Image = (props: ImageProps) => {
 };
 
 export default Image;
-
-

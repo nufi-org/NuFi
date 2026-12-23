@@ -1,6 +1,9 @@
-import { registerLocally } from "./useRegister";
 import { readLocalUsers, saveLocalUser } from "@/src/utils/services";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import React from "react";
+import TestRenderer, { act } from "react-test-renderer";
 import type { User } from "./useMe";
+import useRegister, { registerLocally } from "./useRegister";
 
 jest.mock("@/src/utils/services", () => ({
   readLocalUsers: jest.fn(),
@@ -101,5 +104,55 @@ describe("registerLocally", () => {
     await expect(
       registerLocally({ ...baseRegistration, email: "", password: "weak" }),
     ).rejects.toThrow("Please fill all fields.");
+  });
+});
+
+describe("useRegister double-submit protection", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    (readLocalUsers as jest.Mock).mockReturnValue([]);
+  });
+
+  it("ignores concurrent duplicate calls to register() until settled", async () => {
+    let latestApi: ReturnType<typeof useRegister> | null = null;
+    const Harness = () => {
+      latestApi = useRegister(baseRegistration);
+      return null;
+    };
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    let renderer!: TestRenderer.ReactTestRenderer;
+
+    await act(async () => {
+      renderer = TestRenderer.create(
+        React.createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          React.createElement(Harness),
+        ),
+      );
+    });
+
+    await act(async () => {
+      latestApi?.register();
+      latestApi?.register();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    expect(saveLocalUser).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      latestApi?.register();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    expect(saveLocalUser).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      renderer.unmount();
+    });
+    queryClient.clear();
   });
 });
