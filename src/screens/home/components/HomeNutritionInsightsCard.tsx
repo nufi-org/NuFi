@@ -8,11 +8,16 @@ import {
   useNutritionSystemStore,
 } from "@/src/store/nutritionSystemStore";
 import {
+  buildLiveMealSnapshot,
   evaluateNutritionCapabilities,
   formatLocalDateKey,
   isDayUnderlogged,
+  normalizeLiveSlots,
   resolveActiveDailyTargets,
+  resolveConfiguredMainMealSlots,
+  shouldSuppressCapNudge,
 } from "@/src/utils/nutritionSystem";
+import { useAddMealRoutingStore } from "@/src/screens/addMeal/mealRoutingStore";
 import { buildFocusNonce } from "@/src/utils/navigation/focusTarget";
 import useAIRecommendation from "@/src/query/hooks/useAIRecommendation";
 import { selectUnifiedAdvisorState } from "@/src/utils/aiRecommendations";
@@ -100,9 +105,35 @@ const HomeNutritionInsightsCard = memo(function HomeNutritionInsightsCard({
     };
   }, [appSignals.dailyLogs, effectiveDate, nutritionState, nutritionPlan, evaluation]);
 
+  const routingStore = useAddMealRoutingStore();
+  const suppressCapBanner = useMemo(() => {
+    const todayKey = formatLocalDateKey(new Date());
+    const mainSlots = resolveConfiguredMainMealSlots(
+      nutritionState.profile.mealsPerDay,
+      nutritionState.profile.mainMealOrder,
+    );
+    const snap = buildLiveMealSnapshot({
+      date: effectiveDate,
+      todayDate: todayKey,
+      dailyGoalKcal: nutritionPlan.standard.targetCalories,
+      liveSlots: normalizeLiveSlots([...mainSlots, "snack", "drink"]),
+      preferences: routingStore.prefs,
+    });
+    return shouldSuppressCapNudge({
+      snapshot: snap,
+      nudgeKind: "cap",
+    }).suppressed;
+  }, [
+    effectiveDate,
+    nutritionPlan.standard.targetCalories,
+    nutritionState.profile.mainMealOrder,
+    nutritionState.profile.mealsPerDay,
+    routingStore.prefs,
+  ]);
+
   return (
     <View className="mt-2.5 gap-2">
-      {underloggedInfo ? (
+      {underloggedInfo && !suppressCapBanner ? (
         <View
           testID="home-underlogged-day-banner"
           className="flex-row items-start gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-3 py-2.5 dark:border-amber-800/70 dark:bg-amber-950/40"

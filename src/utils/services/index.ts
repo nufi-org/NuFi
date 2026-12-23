@@ -998,6 +998,57 @@ export const fetchAiRecommendation = async (
     }
   }
   try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const nutritionSystemMod = require("@/src/utils/nutritionSystem") as typeof import("@/src/utils/nutritionSystem");
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const routingStoreMod = require("@/src/screens/addMeal/mealRoutingStore") as typeof import("@/src/screens/addMeal/mealRoutingStore");
+    const routingPrefs = routingStoreMod.loadAddMealRoutingPreferences();
+    const todayDateKey = formatLocalDateKey(
+      effectiveNow instanceof Date && !Number.isNaN(effectiveNow.getTime())
+        ? effectiveNow
+        : new Date(),
+    );
+    const activeTargets = nutritionSystemMod.resolveActiveDailyTargets(
+      storeState.state,
+      storeState.plan,
+      targetDate,
+    );
+    const mainSlots = nutritionSystemMod.resolveConfiguredMainMealSlots(
+      storeState.state.profile.mealsPerDay,
+      storeState.state.profile.mainMealOrder,
+    );
+    const liveSlots = nutritionSystemMod.normalizeLiveSlots([
+      ...mainSlots,
+      "snack",
+      ...(storeState.state.profile.showWorkoutMeals
+        ? ["pre_workout", "post_workout"]
+        : []),
+      ...(storeState.state.profile.showDrinkShortcut !== false ? ["drink"] : []),
+    ]);
+    const liveSnapshot = nutritionSystemMod.buildLiveMealSnapshot({
+      date: targetDate,
+      todayDate: todayDateKey,
+      dailyGoalKcal: activeTargets.targetCalories,
+      liveSlots,
+      mealsBySlot: meals,
+      preferences: routingPrefs,
+      waterMl: water.daily_total,
+      waterTargetMl: activeTargets.hydrationTargetMl,
+      dailyLogs: appSignals.dailyLogs,
+      isDraft: false,
+      generatedAt:
+        effectiveNow instanceof Date && !Number.isNaN(effectiveNow.getTime())
+          ? effectiveNow.toISOString()
+          : undefined,
+    });
+    const liveMealContext = nutritionSystemMod.buildAdvisorContextFromSnapshot(
+      liveSnapshot,
+      {
+        now: effectiveNow,
+        postSaveMovesCount: routingStoreMod.getPostSaveMovesCount(),
+      },
+    );
+
     const structured = generateStructuredAIRecommendation(
       {
         date: targetDate,
@@ -1014,6 +1065,7 @@ export const fetchAiRecommendation = async (
         micronutrientAnalysis,
         dailyLogs: appSignals.dailyLogs,
         referenceLookup: options?.referenceLookup,
+        liveMealContext,
       },
       language,
     );

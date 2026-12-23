@@ -15,9 +15,14 @@ import {
   useNutritionSystemStore,
 } from "@/src/store/nutritionSystemStore";
 import {
+  buildLiveMealSnapshot,
   evaluateNutritionCapabilities,
+  formatLocalDateKey,
+  normalizeLiveSlots,
   resolveActiveDailyTargets,
+  resolveConfiguredMainMealSlots,
 } from "@/src/utils/nutritionSystem";
+import { useAddMealRoutingStore } from "@/src/screens/addMeal/mealRoutingStore";
 
 type OverviewProps = {
   startDate: string;
@@ -68,6 +73,52 @@ const Overview = ({ startDate, endDate }: OverviewProps) => {
   );
 
   const totalCalories = calculateTotalCalories(meals as Record<string, Food[]>);
+
+  const routingStore = useAddMealRoutingStore();
+  const todayDateKey = useMemo(() => formatLocalDateKey(new Date()), []);
+  const liveSnapshot = useMemo(() => {
+    const mainSlots = resolveConfiguredMainMealSlots(
+      nutritionState.profile.mealsPerDay,
+      nutritionState.profile.mainMealOrder,
+    );
+    const liveSlots = normalizeLiveSlots([
+      ...mainSlots,
+      "snack",
+      ...(nutritionState.profile.showWorkoutMeals
+        ? ["pre_workout", "post_workout"]
+        : []),
+      ...(nutritionState.profile.showDrinkShortcut !== false ? ["drink"] : []),
+    ]);
+    return buildLiveMealSnapshot({
+      date: startDate,
+      todayDate: todayDateKey,
+      dailyGoalKcal:
+        activeTargets.targetCalories > 0
+          ? activeTargets.targetCalories
+          : me?.nutritionalNeed?.calories || 2400,
+      liveSlots,
+      mealsBySlot: meals,
+      preferences: routingStore.prefs,
+      waterMl: appSignals.todayWaterMl,
+      waterTargetMl: activeTargets.hydrationTargetMl,
+      dailyLogs: appSignals.dailyLogs,
+      isDraft: false,
+    });
+  }, [
+    activeTargets.hydrationTargetMl,
+    activeTargets.targetCalories,
+    appSignals.dailyLogs,
+    appSignals.todayWaterMl,
+    me?.nutritionalNeed?.calories,
+    meals,
+    nutritionState.profile.mainMealOrder,
+    nutritionState.profile.mealsPerDay,
+    nutritionState.profile.showDrinkShortcut,
+    nutritionState.profile.showWorkoutMeals,
+    routingStore.prefs,
+    startDate,
+    todayDateKey,
+  ]);
 
   const total =
     activeTargets.targetCalories > 0
@@ -240,6 +291,48 @@ const Overview = ({ startDate, endDate }: OverviewProps) => {
           >
             {satFatSummary}
           </Text>
+        </View>
+      ) : null}
+
+      {liveSnapshot.offDayMode ||
+      liveSnapshot.beverageCalories > 0 ||
+      liveSnapshot.isOverDailyGoal ? (
+        <View
+          testID="overview-live-meal-sync-row"
+          className="flex-row flex-wrap items-center gap-1.5 border-t border-gray-100 bg-gray-50/50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900"
+        >
+          {liveSnapshot.offDayMode ? (
+            <View className="rounded-full bg-indigo-100 px-2 py-0.5 dark:bg-indigo-950/60">
+              <Text className="text-[10px] font-bold text-indigo-800 dark:text-indigo-200">
+                {t("Overview.OFF_DAY_BADGE")}
+              </Text>
+            </View>
+          ) : null}
+          {liveSnapshot.beverageCalories > 0 ? (
+            <View className="rounded-full bg-sky-100 px-2 py-0.5 dark:bg-sky-950/60">
+              <Text
+                style={{ fontVariant: ["tabular-nums"] }}
+                className="text-[10px] font-semibold text-sky-800 dark:text-sky-200"
+              >
+                {t("Overview.BEVERAGE_SHARE", {
+                  kcal: liveSnapshot.beverageCalories,
+                  pct: liveSnapshot.beverageCalorieSharePct,
+                })}
+              </Text>
+            </View>
+          ) : null}
+          {liveSnapshot.isOverDailyGoal && !liveSnapshot.offDayMode ? (
+            <View className="rounded-full bg-amber-100 px-2 py-0.5 dark:bg-amber-950/60">
+              <Text
+                style={{ fontVariant: ["tabular-nums"] }}
+                className="text-[10px] font-semibold text-amber-800 dark:text-amber-200"
+              >
+                {t("Overview.OVERAGE_BADGE", {
+                  kcal: liveSnapshot.realOverageKcal,
+                })}
+              </Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
     </View>

@@ -36,6 +36,7 @@ export * from "./supplementUtils";
 export * from "./mealSlots";
 export * from "./drinkFoodFilter";
 export * from "./semanticParser";
+export * from "./liveMealSnapshot";
 
 export const createDefaultDayScheduleEntry = (
   day: DayOfWeek,

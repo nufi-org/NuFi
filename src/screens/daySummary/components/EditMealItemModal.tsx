@@ -6,6 +6,7 @@ import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import { parseValidDate } from "@/src/utils/consumedAt";
 import { resolveLocalizedMealFood } from "@/src/utils/localizeMealFood";
 import {
+  classifySemanticTag,
   resolveConfiguredMainMealSlots,
   resolveMealSlotLabel,
 } from "@/src/utils/nutritionSystem";
@@ -319,6 +320,53 @@ const EditMealItemModalContent = ({
               >
                 {localizedItem.title}
               </Text>
+              <View
+                testID="edit-meal-decoupled-meta"
+                className="mt-1 flex-row flex-wrap items-center gap-1.5"
+              >
+                <View className="rounded-md bg-slate-100 px-1.5 py-0.5 dark:bg-zinc-800">
+                  <Text className="text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+                    {t("daySummary.metaSlotLabel", {
+                      slot: resolveMealSlotLabel({
+                        mealTime: draftMealTime,
+                        orderedMainSlots,
+                        t,
+                        variant: "short",
+                      }),
+                    })}
+                  </Text>
+                </View>
+                <View className="rounded-md bg-slate-100 px-1.5 py-0.5 dark:bg-zinc-800">
+                  <Text className="text-[10px] font-semibold text-slate-700 dark:text-slate-300">
+                    {t("daySummary.metaTimeLabel", {
+                      time: draftConsumedAt.toLocaleTimeString(
+                        i18n.language?.startsWith("ar") ? "ar" : "en-US",
+                        { hour: "2-digit", minute: "2-digit" },
+                      ),
+                    })}
+                  </Text>
+                </View>
+                <View className="rounded-md bg-sky-50 px-1.5 py-0.5 dark:bg-sky-950/60">
+                  <Text className="text-[10px] font-semibold text-sky-800 dark:text-sky-200">
+                    {(() => {
+                      const tag = classifySemanticTag(item, {
+                        slotId: draftMealTime,
+                      });
+                      const tagText =
+                        tag === "beverage"
+                          ? t("daySummary.tagBeverage")
+                          : tag === "fruit_snack"
+                            ? t("daySummary.tagSnack")
+                            : tag === "compound_item"
+                              ? t("daySummary.tagCompound")
+                              : tag === "supplement"
+                                ? t("daySummary.tagSupplement")
+                                : t("daySummary.tagMain");
+                      return t("daySummary.metaTagLabel", { tag: tagText });
+                    })()}
+                  </Text>
+                </View>
+              </View>
             </View>
             <Pressable
               testID="edit-meal-modal-close"

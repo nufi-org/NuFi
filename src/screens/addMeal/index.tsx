@@ -20,11 +20,36 @@ import type { FoodToInsert } from "@/src/utils/services";
 import type { MealTime as HomeMealTime } from "@/src/screens/home/types";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import {
+  buildLiveMealSnapshot,
+  computeSlotListVersion,
+  formatLocalDateKey,
+  inferServingBucket,
   isCategoryRelevantForDrink,
   isFoodAllowedForDrinkSearch,
+  normalizeItemKey,
+  normalizeLiveSlots,
+  resolveActiveDailyTargets,
   resolveConfiguredMainMealSlots,
   resolveMealSlotLabel,
+  resolveTargetSlot,
 } from "@/src/utils/nutritionSystem";
+import useMeals from "@/src/query/hooks/useMeals";
+import useWater from "@/src/query/hooks/useWater";
+import { LiveMealRoutingBar } from "./components/LiveMealRoutingBar";
+import {
+  absorbDeltaFromSlot,
+  dismissNoticeForSession,
+  recordCommittedMealRouting,
+  resetAllLearnedPreferences,
+  resetCalorieDistribution,
+  resetItemLearnedPreference,
+  saveHistoricalTargetSnapshot,
+  setSlotTargetOverride,
+  setStrictNoOverflow,
+  toggleLockSlot,
+  toggleOffDayMode,
+  useAddMealRoutingStore,
+} from "./mealRoutingStore";
 import {
   FoodCategoryFilterOption,
   getAvailableFoodCategories,
@@ -89,13 +114,39 @@ const AddMeals = () => {
   const isSupplementCategory = mealTime === "supplements";
   const mealMeta = useMemo(() => getMealTimeMeta(mealTime), [mealTime]);
   const isDrinkMode = mealMeta.mealTime === "drink";
-  const mealsPerDay = useNutritionSystemStore((s) => s.state.profile.mealsPerDay);
-  const mainMealOrder = useNutritionSystemStore(
-    (s) => s.state.profile.mainMealOrder,
-  );
+  const nutritionState = useNutritionSystemStore((s) => s.state);
+  const nutritionPlan = useNutritionSystemStore((s) => s.plan);
+  const mealsPerDay = nutritionState.profile.mealsPerDay;
+  const mainMealOrder = nutritionState.profile.mainMealOrder;
+  const showWorkoutMeals = nutritionState.profile.showWorkoutMeals;
+  const showDrinkShortcut = nutritionState.profile.showDrinkShortcut !== false;
   const orderedMainSlots = useMemo(
     () => resolveConfiguredMainMealSlots(mealsPerDay, mainMealOrder),
     [mainMealOrder, mealsPerDay],
+  );
+  const liveSlots = useMemo(() => {
+    const raw: string[] = [...orderedMainSlots, "snack"];
+    if (showWorkoutMeals) {
+      raw.push("pre_workout", "post_workout");
+    }
+    if (showDrinkShortcut || isDrinkMode) {
+      raw.push("drink");
+    }
+    if (!raw.includes(mealMeta.mealTime) && !isSupplementCategory) {
+      raw.push(mealMeta.mealTime);
+    }
+    return normalizeLiveSlots(raw);
+  }, [
+    isDrinkMode,
+    isSupplementCategory,
+    mealMeta.mealTime,
+    orderedMainSlots,
+    showDrinkShortcut,
+    showWorkoutMeals,
+  ]);
+  const liveSlotListVersion = useMemo(
+    () => computeSlotListVersion(liveSlots),
+    [liveSlots],
   );
   const flashListRef = useRef(null);
 
@@ -117,8 +168,156 @@ const AddMeals = () => {
   const [excludedCategoryIds, setExcludedCategoryIds] = useState<number[]>([]);
   const [evaluatedNow, setEvaluatedNow] = useState<Date>(() => new Date());
   const [historyRevision, setHistoryRevision] = useState(0);
+  const [explicitSlotOverride, setExplicitSlotOverride] = useState<string | null>(
+    null,
+  );
+  const [overrideSlotListVersion, setOverrideSlotListVersion] = useState<string>(
+    liveSlotListVersion,
+  );
+  const [undoOverrideStack, setUndoOverrideStack] = useState<(string | null)[]>(
+    [],
+  );
+  const routingStore = useAddMealRoutingStore();
 
   const startDateParam = Array.isArray(startDate) ? startDate[0] : startDate;
+  const targetDateKey = useMemo(() => {
+    if (startDateParam && /^\d{4}-\d{2}-\d{2}/.test(startDateParam)) {
+      return startDateParam.slice(0, 10);
+    }
+    return formatLocalDateKey(entryConsumedAt);
+  }, [entryConsumedAt, startDateParam]);
+  const todayDateKey = useMemo(() => formatLocalDateKey(new Date()), []);
+  const activeTargets = useMemo(
+    () =>
+      resolveActiveDailyTargets(nutritionState, nutritionPlan, targetDateKey),
+    [nutritionPlan, nutritionState, targetDateKey],
+  );
+  const { meals: dayMeals } = useMeals({
+    startDate: targetDateKey,
+    endDate: targetDateKey,
+  });
+  const { water: dayWater } = useWater({ date: targetDateKey });
+
+  // Stale-snapshot guard: invalidate manual override only if slot list changed and slot vanished
+  const validExplicitOverride = useMemo(() => {
+    if (!explicitSlotOverride) return null;
+    if (
+      overrideSlotListVersion !== liveSlotListVersion &&
+      !liveSlots.some((s) => s.id === explicitSlotOverride)
+    ) {
+      return null;
+    }
+    return liveSlots.some((s) => s.id === explicitSlotOverride)
+      ? explicitSlotOverride
+      : null;
+  }, [
+    explicitSlotOverride,
+    liveSlotListVersion,
+    liveSlots,
+    overrideSlotListVersion,
+  ]);
+
+  const baseLiveSnapshot = useMemo(
+    () =>
+      buildLiveMealSnapshot({
+        date: targetDateKey,
+        todayDate: todayDateKey,
+        dailyGoalKcal: activeTargets.targetCalories,
+        liveSlots,
+        mealsBySlot: dayMeals,
+        preferences: routingStore.prefs,
+        waterMl: dayWater?.daily_total ?? 0,
+        waterTargetMl: activeTargets.hydrationTargetMl,
+        isDraft: true,
+      }),
+    [
+      activeTargets.hydrationTargetMl,
+      activeTargets.targetCalories,
+      dayMeals,
+      dayWater?.daily_total,
+      liveSlots,
+      routingStore.prefs,
+      targetDateKey,
+      todayDateKey,
+    ],
+  );
+
+  const primarySelectedFood = selectedItems[0]?.food ?? null;
+  const primarySelectedKey = useMemo(
+    () => (primarySelectedFood ? normalizeItemKey(primarySelectedFood) : null),
+    [primarySelectedFood],
+  );
+  const hasLearnedPrefForSelected = Boolean(
+    primarySelectedKey &&
+      routingStore.prefs.learnedPreferences[primarySelectedKey],
+  );
+
+  const routingDecision = useMemo(() => {
+    if (isSupplementCategory || !primarySelectedFood) return null;
+    return resolveTargetSlot({
+      food: {
+        ...primarySelectedFood,
+        multiplier: selectedItems[0]?.quantity ?? 1,
+      },
+      liveSlots: baseLiveSnapshot.orderedSlots,
+      slotBudgets: baseLiveSnapshot.slotBudgets,
+      learnedPreferences: routingStore.prefs.learnedPreferences,
+      explicitOverrideSlotId: validExplicitOverride,
+      lastMainMealSlotId: mealMeta.mealTime,
+      actualTimeIso: entryConsumedAt.toISOString(),
+      now: evaluatedNow,
+      offDayMode: baseLiveSnapshot.offDayMode,
+      strictNoOverflow: baseLiveSnapshot.strictNoOverflow,
+    });
+  }, [
+    baseLiveSnapshot.offDayMode,
+    baseLiveSnapshot.orderedSlots,
+    baseLiveSnapshot.slotBudgets,
+    baseLiveSnapshot.strictNoOverflow,
+    entryConsumedAt,
+    evaluatedNow,
+    isSupplementCategory,
+    mealMeta.mealTime,
+    primarySelectedFood,
+    routingStore.prefs.learnedPreferences,
+    selectedItems,
+    validExplicitOverride,
+  ]);
+
+  const effectiveMealTime = (validExplicitOverride ??
+    routingDecision?.destinationSlot ??
+    mealMeta.mealTime) as MealTime;
+
+  const liveSnapshot = useMemo(
+    () =>
+      routingDecision
+        ? buildLiveMealSnapshot({
+            date: targetDateKey,
+            todayDate: todayDateKey,
+            dailyGoalKcal: activeTargets.targetCalories,
+            liveSlots,
+            mealsBySlot: dayMeals,
+            preferences: routingStore.prefs,
+            waterMl: dayWater?.daily_total ?? 0,
+            waterTargetMl: activeTargets.hydrationTargetMl,
+            isDraft: true,
+            routingPreview: routingDecision,
+          })
+        : baseLiveSnapshot,
+    [
+      activeTargets.hydrationTargetMl,
+      activeTargets.targetCalories,
+      baseLiveSnapshot,
+      dayMeals,
+      dayWater?.daily_total,
+      liveSlots,
+      routingDecision,
+      routingStore.prefs,
+      targetDateKey,
+      todayDateKey,
+    ],
+  );
+
   useEffect(() => {
     initializeForDay(startDateParam);
     return () => {
@@ -468,7 +667,7 @@ const AddMeals = () => {
         id: entry.food.id,
         multiplier: entry.quantity,
       })),
-      mealTime: isSupplementCategory ? "supplements" : mealMeta.mealTime,
+      mealTime: isSupplementCategory ? "supplements" : effectiveMealTime,
       date: entryConsumedAt,
     });
 
@@ -565,6 +764,22 @@ const AddMeals = () => {
     [getSubmitPayload, mealMeta.mealTime],
   );
 
+  const handleSelectDestinationSlot = useCallback(
+    (slotId: string) => {
+      setUndoOverrideStack((prev) => [...prev, validExplicitOverride]);
+      setExplicitSlotOverride(slotId);
+      setOverrideSlotListVersion(liveSlotListVersion);
+    },
+    [liveSlotListVersion, validExplicitOverride],
+  );
+
+  const handleUndoDraft = useCallback(() => {
+    if (undoOverrideStack.length === 0) return;
+    const previousOverride = undoOverrideStack[undoOverrideStack.length - 1] ?? null;
+    setUndoOverrideStack((prev) => prev.slice(0, -1));
+    setExplicitSlotOverride(previousOverride);
+  }, [undoOverrideStack]);
+
   const handleSave = () => {
     if (selectedItems.length === 0) {
       Alert.alert(
@@ -577,12 +792,41 @@ const AddMeals = () => {
       return;
     }
     const payload = getSubmitPayload();
+    const resolvedSlot = effectiveMealTime;
+    const slotTargetsSnapshot: Record<string, number> = {};
+    for (const b of liveSnapshot.slotBudgets) {
+      slotTargetsSnapshot[b.slotId] = b.target;
+    }
+    saveHistoricalTargetSnapshot(
+      {
+        date: payload.day,
+        dailyGoalKcal: liveSnapshot.referenceGoalKcal,
+        slotTargets: slotTargetsSnapshot,
+        snapshotVersion: liveSnapshot.snapshotVersion,
+        capturedAt: new Date().toISOString(),
+        isLocked: payload.day < todayDateKey,
+      },
+      todayDateKey,
+    );
+    const tsMs = payload.date.getTime();
+    for (const entry of selectedItems) {
+      const key = normalizeItemKey(entry.food);
+      if (key) {
+        recordCommittedMealRouting({
+          itemKey: key,
+          slotId: resolvedSlot,
+          timestampMs: tsMs,
+          servingBucket: inferServingBucket(entry.quantity, entry.food.energy),
+          isPostSaveEdit: false,
+        });
+      }
+    }
     insertMeal({
       foods: selectedItems.map((entry) => ({
         id: entry.food.id,
         multiplier: entry.quantity,
       })),
-      mealTime: mealMeta.mealTime,
+      mealTime: resolvedSlot,
       date: payload.date,
       consumedAt: payload.consumedAt,
       timezone: payload.timezone,
@@ -727,6 +971,17 @@ const AddMeals = () => {
     [allCategoriesHidden, isError, isLoading, isPreSearchMode, t],
   );
 
+  const resolveSlotShortLabel = useCallback(
+    (slotId: string) =>
+      resolveMealSlotLabel({
+        mealTime: slotId as HomeMealTime,
+        orderedMainSlots,
+        t,
+        variant: "short",
+      }),
+    [orderedMainSlots, t],
+  );
+
   // Preserve the existing Supplements entry experience with shared consumedAt override chip
   if (isSupplementCategory) {
     const supplementHeaderText = `${t("home.addMeal.ADD_SUPPLEMENT_HEADER")} / ${t("Meals.SUPPLEMENTS")}`;
@@ -759,13 +1014,13 @@ const AddMeals = () => {
   }
 
   const mealLabelEmoji = resolveMealSlotLabel({
-    mealTime: mealMeta.mealTime as unknown as HomeMealTime,
+    mealTime: effectiveMealTime as unknown as HomeMealTime,
     orderedMainSlots,
     t,
     variant: "full",
   });
   const mealShortName = resolveMealSlotLabel({
-    mealTime: mealMeta.mealTime as unknown as HomeMealTime,
+    mealTime: effectiveMealTime as unknown as HomeMealTime,
     orderedMainSlots,
     t,
     variant: "short",
@@ -797,6 +1052,43 @@ const AddMeals = () => {
 
         <ConsumedAtChip testID="add-meal-consumed-at-chip" />
       </View>
+
+      {/* Live destination routing, coalesced notice banner, draft Undo & per-slot budgets */}
+      <LiveMealRoutingBar
+        snapshot={liveSnapshot}
+        activeSlotId={effectiveMealTime}
+        slotLabelResolver={resolveSlotShortLabel}
+        routingDecision={routingDecision}
+        canUndoDraft={undoOverrideStack.length > 0}
+        dismissedNoticeIds={routingStore.dismissedNoticeIds}
+        selectedItemKey={primarySelectedKey}
+        hasLearnedPrefForSelectedItem={hasLearnedPrefForSelected}
+        onSelectSlot={handleSelectDestinationSlot}
+        onUndoDraft={handleUndoDraft}
+        onDismissNotice={dismissNoticeForSession}
+        onToggleOffDay={() => toggleOffDayMode(targetDateKey)}
+        onToggleStrictNoOverflow={() =>
+          setStrictNoOverflow(!routingStore.prefs.strictNoOverflow)
+        }
+        onUpdateSlotTarget={setSlotTargetOverride}
+        onToggleLockSlot={toggleLockSlot}
+        onAbsorbDelta={(slotId, deltaKcal) => {
+          const currentTargets: Record<string, number> = {};
+          for (const b of liveSnapshot.slotBudgets) {
+            currentTargets[b.slotId] = b.target;
+          }
+          absorbDeltaFromSlot({
+            sourceSlotId: slotId,
+            deltaKcal,
+            dailyGoalKcal: liveSnapshot.referenceGoalKcal,
+            slots: liveSnapshot.orderedSlots,
+            currentTargets,
+          });
+        }}
+        onResetDistribution={resetCalorieDistribution}
+        onResetItemPreference={resetItemLearnedPreference}
+        onResetAllPreferences={resetAllLearnedPreferences}
+      />
 
       {/* Exact FoodsScreen SearchBar (search, clear, category filter, voice input, camera scan) */}
       <SearchBar

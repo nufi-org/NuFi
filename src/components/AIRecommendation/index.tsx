@@ -1289,6 +1289,83 @@ const AiRecommendationView = memo(function AiRecommendationView({
         )}
       </View>
 
+      {/* 6b. Live Meal Sync (optional, read-only) */}
+      {recommendation.liveMealContext ? (
+        <View
+          testID="ai-recommendation-live-sync-strip"
+          className="gap-1.5 rounded-2xl border border-emerald-200/70 bg-emerald-50/50 p-3 dark:border-emerald-900/50 dark:bg-emerald-950/30"
+        >
+          <View className="flex-row items-center justify-between gap-2">
+            <Text className="text-xs font-extrabold text-emerald-950 dark:text-emerald-100">
+              {t("aiRecommendation.liveSync.SYNC_TITLE")}
+            </Text>
+            <Text className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+              {[
+                recommendation.liveMealContext.isDraft
+                  ? t("aiRecommendation.liveSync.STATE_DRAFT")
+                  : t("aiRecommendation.liveSync.STATE_SAVED"),
+                t("aiRecommendation.liveSync.FRESHNESS_LABEL", {
+                  version: recommendation.liveMealContext.snapshotVersion.slice(0, 6),
+                }),
+              ].join(" · ")}
+            </Text>
+          </View>
+          <View className="flex-row flex-wrap items-center gap-1.5">
+            {recommendation.liveMealContext.offDayMode ? (
+              <View className="rounded-full bg-indigo-100 px-2 py-0.5 dark:bg-indigo-950/60">
+                <Text className="text-[10px] font-bold text-indigo-800 dark:text-indigo-200">
+                  {t("aiRecommendation.liveSync.OFF_DAY_TAG")}
+                </Text>
+              </View>
+            ) : null}
+            <View className="rounded-full bg-white px-2 py-0.5 dark:bg-zinc-800">
+              <Text className="text-[10px] font-semibold text-slate-700 dark:text-slate-200">
+                {t("aiRecommendation.liveSync.BEVERAGE_SHARE", {
+                  pct: recommendation.liveMealContext.beverageCalorieSharePct,
+                })}
+              </Text>
+            </View>
+            <View
+              className={`rounded-full px-2 py-0.5 ${
+                recommendation.liveMealContext.hydrationSummary.isOverflow
+                  ? "bg-amber-100 dark:bg-amber-950/60"
+                  : "bg-white dark:bg-zinc-800"
+              }`}
+            >
+              <Text className="text-[10px] font-semibold text-slate-700 dark:text-slate-200">
+                {recommendation.liveMealContext.hydrationSummary.isOverflow
+                  ? t("aiRecommendation.liveSync.HYDRATION_OVERFLOW", {
+                      ml: recommendation.liveMealContext.hydrationSummary.totalMl,
+                    })
+                  : t("aiRecommendation.liveSync.HYDRATION_LINE", {
+                      ml: recommendation.liveMealContext.hydrationSummary.totalMl,
+                    })}
+              </Text>
+            </View>
+            {recommendation.liveMealContext.weeklySmoothing.evaluatedDays > 0 ? (
+              <View className="rounded-full bg-white px-2 py-0.5 dark:bg-zinc-800">
+                <Text className="text-[10px] font-semibold text-slate-700 dark:text-slate-200">
+                  {t("aiRecommendation.liveSync.WEEKLY_SMOOTHING", {
+                    avg: recommendation.liveMealContext.weeklySmoothing
+                      .rollingAverageKcal,
+                  })}
+                </Text>
+              </View>
+            ) : null}
+            {recommendation.liveMealContext.isOverDailyGoal &&
+            !recommendation.liveMealContext.offDayMode ? (
+              <View className="rounded-full bg-amber-100 px-2 py-0.5 dark:bg-amber-950/60">
+                <Text className="text-[10px] font-semibold text-amber-800 dark:text-amber-200">
+                  {t("aiRecommendation.liveSync.OVERAGE_NOTE", {
+                    kcal: recommendation.liveMealContext.realOverageKcal,
+                  })}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+
       {/* 7. 14-Day History Insights */}
       <View className="gap-2 rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
         <View className="flex-row items-center gap-2">

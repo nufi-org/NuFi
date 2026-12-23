@@ -10,13 +10,22 @@ import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import { formatTimeForDisplay, parseValidDate } from "@/src/utils/consumedAt";
 import { resolveLocalizedMealFood } from "@/src/utils/localizeMealFood";
 import {
-  computeMealCalorieTargetsForSlots,
+  buildLiveMealSnapshot,
+  formatLocalDateKey,
+  inferServingBucket,
   isPureMicronutrientSupplement,
   isQuickExtraMealSlot,
+  normalizeItemKey,
+  normalizeLiveSlots,
   resolveActiveDailyTargets,
   resolveMealSlotLabel,
   resolveVisibleMealSlots,
 } from "@/src/utils/nutritionSystem";
+import {
+  incrementPostSaveMovesCount,
+  recordCommittedMealRouting,
+  useAddMealRoutingStore,
+} from "@/src/screens/addMeal/mealRoutingStore";
 import { useProportionalScale } from "@/src/utils/scaling";
 import { FoodToInsert, LoggedMealItemRef } from "@/src/utils/services";
 import { Ionicons } from "@expo/vector-icons";
@@ -327,7 +336,7 @@ const MealSection = ({
                 <Text className="text-xs font-semibold text-gray-700 dark:text-gray-200">
                   {t("Meals.SUPPLEMENTS_COUNT", { count: meals.length })}
                 </Text>
-              ) : isFlexibleExtra ? (
+              ) : isFlexibleExtra && targetKcal <= 0 ? (
                 <Text
                   style={{ fontVariant: ["tabular-nums"] }}
                   className="text-sm font-semibold text-gray-900 dark:text-white"
@@ -421,9 +430,35 @@ const DaySummary = ({ startDate, endDate }: DaySummaryProps) => {
     loggedMealsByType: meals,
     keepLoggedSupplements: true,
   });
-  const mealTargets = computeMealCalorieTargetsForSlots(
-    activeTargets.targetCalories,
-    visibleSlots.configuredMainSlots,
+  const routingStore = useAddMealRoutingStore();
+  const todayDateKey = formatLocalDateKey(new Date());
+  const liveSlots = normalizeLiveSlots([
+    ...visibleSlots.configuredMainSlots,
+    MealTime.Snack,
+    ...(visibleSlots.showWorkoutButtons ||
+    (meals?.[MealTime.PreWorkout]?.length ?? 0) > 0
+      ? [MealTime.PreWorkout]
+      : []),
+    ...(visibleSlots.showWorkoutButtons ||
+    (meals?.[MealTime.PostWorkout]?.length ?? 0) > 0
+      ? [MealTime.PostWorkout]
+      : []),
+    ...(visibleSlots.showDrinkButton ||
+    (meals?.[MealTime.Drink]?.length ?? 0) > 0
+      ? [MealTime.Drink]
+      : []),
+  ]);
+  const liveSnapshot = buildLiveMealSnapshot({
+    date: effectiveStartDate,
+    todayDate: todayDateKey,
+    dailyGoalKcal: activeTargets.targetCalories,
+    liveSlots,
+    mealsBySlot: meals,
+    preferences: routingStore.prefs,
+    isDraft: false,
+  });
+  const budgetBySlot = new Map(
+    liveSnapshot.slotBudgets.map((b) => [b.slotId, b]),
   );
   const calculated = calculateTotalCalories(meals as Record<string, Food[]>);
   const daySummarySections: MealTime[] = [
@@ -527,6 +562,17 @@ const DaySummary = ({ startDate, endDate }: DaySummaryProps) => {
     }
     if (mealTime !== selectedItem.mealTime) {
       await moveMealType({ ref, targetMealTime: mealTime });
+      const key = normalizeItemKey(selectedItem);
+      if (key) {
+        recordCommittedMealRouting({
+          itemKey: key,
+          slotId: mealTime,
+          timestampMs: consumedAt.getTime(),
+          servingBucket: inferServingBucket(multiplier, selectedItem.energy),
+          isPostSaveEdit: true,
+        });
+      }
+      incrementPostSaveMovesCount();
     }
     closeModal();
   };
@@ -566,6 +612,36 @@ const DaySummary = ({ startDate, endDate }: DaySummaryProps) => {
               <Text className="text-xs text-emerald-800/90 dark:text-emerald-200/80">
                 {t("daySummary.editModeSubtitle")}
               </Text>
+              {liveSnapshot.historicalSnapshotUsed ||
+              liveSnapshot.offDayMode ||
+              liveSnapshot.beverageCalories > 0 ? (
+                <View className="mt-1 flex-row flex-wrap items-center gap-1.5">
+                  {liveSnapshot.historicalSnapshotUsed ? (
+                    <View className="rounded-full bg-slate-200 px-2 py-0.5 dark:bg-zinc-700">
+                      <Text className="text-[10px] font-bold text-slate-700 dark:text-slate-200">
+                        {t("daySummary.historicalBadge")}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {liveSnapshot.offDayMode ? (
+                    <View className="rounded-full bg-indigo-100 px-2 py-0.5 dark:bg-indigo-950/60">
+                      <Text className="text-[10px] font-bold text-indigo-800 dark:text-indigo-200">
+                        {t("daySummary.offDayBadge")}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {liveSnapshot.beverageCalories > 0 ? (
+                    <View className="rounded-full bg-sky-100 px-2 py-0.5 dark:bg-sky-950/60">
+                      <Text className="text-[10px] font-semibold text-sky-800 dark:text-sky-200">
+                        {t("daySummary.beverageShareLine", {
+                          kcal: liveSnapshot.beverageCalories,
+                          pct: liveSnapshot.beverageCalorieSharePct,
+                        })}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
             </View>
             <Pressable
               testID="day-summary-add-meal-btn"
@@ -596,9 +672,9 @@ const DaySummary = ({ startDate, endDate }: DaySummaryProps) => {
                     return sum + (Number(item.energy) || 0) * mult;
                   }, 0);
             const slotTarget =
-              type === MealTime.Supplements || isQuickExtraMealSlot(type)
+              type === MealTime.Supplements
                 ? 0
-                : (mealTargets[type] ?? 0);
+                : (budgetBySlot.get(type)?.target ?? 0);
             return (
               <MealSection
                 key={type}

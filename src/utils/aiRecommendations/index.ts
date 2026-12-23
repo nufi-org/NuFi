@@ -176,6 +176,9 @@ export const localizeAIRecommendation = (
     historyInsights: historyWithoutRef,
     targetsSnapshot: structured.targetsSnapshot,
     inputsActiveCount: structured.inputsActiveCount,
+    ...(structured.liveMealContext !== undefined
+      ? { liveMealContext: structured.liveMealContext }
+      : {}),
   };
 };
 

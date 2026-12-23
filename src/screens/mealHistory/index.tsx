@@ -21,6 +21,16 @@ import { useColorScheme } from "nativewind";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
+import {
+  computeWeeklySmoothingSummary,
+  formatLocalDateKey,
+  resolveActiveDailyTargets,
+} from "@/src/utils/nutritionSystem";
+import {
+  readAppUsageSignalsFromStorage,
+  useNutritionSystemStore,
+} from "@/src/store/nutritionSystemStore";
+import { useAddMealRoutingStore } from "@/src/screens/addMeal/mealRoutingStore";
 import useDateRange from "./utils/DateNavigator";
 import formatDate from "./utils/formatDate";
 
@@ -82,6 +92,25 @@ const MealHistory = () => {
     "PPP",
     { locale: getDateLocale(i18n.language) },
   );
+  const nutritionState = useNutritionSystemStore((s) => s.state);
+  const nutritionPlan = useNutritionSystemStore((s) => s.plan);
+  const routingStore = useAddMealRoutingStore();
+  const todayDateKey = formatLocalDateKey(new Date());
+  const appSignals = readAppUsageSignalsFromStorage();
+  const activeTargets = resolveActiveDailyTargets(
+    nutritionState,
+    nutritionPlan,
+    selectedDateKey,
+  );
+  const weeklySmoothing = computeWeeklySmoothingSummary({
+    dailyLogs: appSignals.dailyLogs,
+    targetDate: selectedDateKey,
+    dailyGoalKcal: activeTargets.targetCalories,
+    enabled: routingStore.prefs.weeklySmoothingEnabled,
+  });
+  const hasHistoricalLock =
+    selectedDateKey < todayDateKey &&
+    Boolean(routingStore.prefs.targetSnapshotsByDate[selectedDateKey]);
 
   const handleOpenDayMeals = (targetDateKey = selectedDateKey) => {
     router.push({
@@ -166,6 +195,39 @@ const MealHistory = () => {
           <Text className="px-1 text-[11px] text-gray-500 dark:text-gray-400">
             {t("mealHistory.editMealsHint")}
           </Text>
+          {weeklySmoothing.evaluatedDays > 0 || hasHistoricalLock ? (
+            <View
+              testID="meal-history-smoothing-row"
+              className="mt-1 flex-row flex-wrap items-center gap-1.5 px-1"
+            >
+              {weeklySmoothing.evaluatedDays > 0 ? (
+                <View className="rounded-full bg-slate-100 px-2.5 py-0.5 dark:bg-zinc-800">
+                  <Text className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                    {[
+                      t("mealHistory.weeklyAvgChip", {
+                        avg: weeklySmoothing.rollingAverageKcal,
+                        goal: weeklySmoothing.rollingGoalKcal,
+                      }),
+                      weeklySmoothing.trendStatus === "multi_day_overage"
+                        ? t("mealHistory.trendMultiDayOverage", {
+                            days: weeklySmoothing.overageStreakDays,
+                          })
+                        : weeklySmoothing.trendStatus === "mild_overage"
+                          ? t("mealHistory.trendMildOverage")
+                          : t("mealHistory.trendBalanced"),
+                    ].join(" · ")}
+                  </Text>
+                </View>
+              ) : null}
+              {hasHistoricalLock ? (
+                <View className="rounded-full bg-emerald-100 px-2.5 py-0.5 dark:bg-emerald-950/60">
+                  <Text className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">
+                    {t("mealHistory.historicalTargetBadge")}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
         </View>
 
       {selectedTab === "monthly" && (

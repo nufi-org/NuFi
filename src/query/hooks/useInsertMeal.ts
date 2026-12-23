@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 
 import { FoodToInsert, insertMeal } from "@/src/utils/services";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
+import { clearLiveMealSnapshotCache } from "@/src/utils/nutritionSystem/liveMealSnapshot";
 import { _queryClient } from "../QueryProvider";
 
 export type InsertMealVariables = {
@@ -28,6 +29,7 @@ const useInsertMeal = ({
   >({
     mutationFn: insertMeal,
     onSettled: (data) => {
+      clearLiveMealSnapshotCache();
       const targetDay = data?.payload?.day;
       if (targetDay) {
         _queryClient.invalidateQueries({

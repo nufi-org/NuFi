@@ -3581,12 +3581,17 @@ export const generateStructuredAIRecommendation = (
 
   // When daily calories are already exceeded, keep all critical/limit-reset alerts
   // and trim secondary filler cards so coaching stays focused and calm.
+  // In Off-Day / Social Mode, pause calorie cap/surplus nudges without touching clinical guardrails.
+  const isOffDayMode = input.liveMealContext?.offDayMode === true;
+  const scopedRecommendations = isOffDayMode
+    ? recommendations.filter((rec) => rec.id !== "calorie_surplus_alert")
+    : recommendations;
   const finalRecommendations = isMeaningfullyOverCalories
-    ? recommendations.filter((rec, idx) => {
+    ? scopedRecommendations.filter((rec, idx) => {
         const tier = getRecommendationUrgencyTier(rec, urgencyCtx);
         return tier <= 3 || idx < 5;
       })
-    : recommendations;
+    : scopedRecommendations;
 
   const commentsRef: LocalizedTextRef =
     hasNoMealsYet
@@ -3768,6 +3773,9 @@ export const generateStructuredAIRecommendation = (
     unverified: dataGapsSummary.unverifiedItemsCount,
   };
   dailyContext.signalCounts = signalCounts;
+  if (input.liveMealContext !== undefined) {
+    dailyContext.liveMealContext = input.liveMealContext;
+  }
 
   const diagnostics: AdvisorDiagnostics = {
     evaluationScope,
@@ -3840,5 +3848,8 @@ export const generateStructuredAIRecommendation = (
       lateCaffeineFlag: lateCaffeine,
     },
     inputsActiveCount,
+    ...(input.liveMealContext !== undefined
+      ? { liveMealContext: input.liveMealContext }
+      : {}),
   };
 };

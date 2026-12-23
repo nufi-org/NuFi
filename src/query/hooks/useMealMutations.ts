@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { MealTime } from "@/src/screens/home/types";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
+import { clearLiveMealSnapshotCache } from "@/src/utils/nutritionSystem/liveMealSnapshot";
 import {
   deleteLoggedMealItem,
   FoodToInsert,
@@ -13,6 +14,7 @@ import {
 import { _queryClient } from "../QueryProvider";
 
 const invalidateMealQueries = (affectedDays?: string[]) => {
+  clearLiveMealSnapshotCache();
   if (affectedDays && affectedDays.length > 0) {
     affectedDays.forEach((day) => {
       _queryClient.invalidateQueries({ queryKey: ["meals", "date", day, day] });

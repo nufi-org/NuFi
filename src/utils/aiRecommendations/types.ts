@@ -11,7 +11,10 @@ import type {
 } from "@/src/types/nutritionSystem";
 import type { Food, MealTime } from "@/src/screens/home/types";
 import type { FoodLogHistoryEntry } from "@/src/utils/foodSearchHistory";
-import type { DailyTrackedNutritionTotals } from "@/src/utils/nutritionSystem";
+import type {
+  AdvisorLiveMealContext,
+  DailyTrackedNutritionTotals,
+} from "@/src/utils/nutritionSystem";
 
 export type TimeOfDayPhase =
   | "morning"
@@ -348,6 +351,7 @@ export interface DailyAdvisorContext {
   circadianSchedule?: import("./circadianProfile").CircadianSchedule | null;
   hoursUntilBedtime?: number | null;
   unmappedInputs: string[];
+  liveMealContext?: AdvisorLiveMealContext | null;
 }
 
 export type FoodImpactTone = "positive" | "neutral" | "caution";
@@ -595,6 +599,7 @@ export interface StructuredAIRecommendation {
     lateCaffeineFlag: boolean;
   };
   inputsActiveCount: number;
+  liveMealContext?: AdvisorLiveMealContext | null;
 }
 
 export interface LocalizedFoodImpact {
@@ -677,6 +682,7 @@ export interface AIRecommendation {
   historyInsights: Omit<FoodHistoryInsights, "summaryRef">;
   targetsSnapshot: TargetsSnapshot;
   inputsActiveCount: number;
+  liveMealContext?: AdvisorLiveMealContext | null;
 }
 
 export interface RecommendationEngineInput {
@@ -695,6 +701,7 @@ export interface RecommendationEngineInput {
   micronutrientAnalysis: MicronutrientsAnalysisResult;
   dailyLogs?: DailyTrackedNutritionTotals[];
   referenceLookup?: FoodReferenceLookupProvider;
+  liveMealContext?: AdvisorLiveMealContext | null;
 }
 
 export interface UnifiedAdvisorSelection {
