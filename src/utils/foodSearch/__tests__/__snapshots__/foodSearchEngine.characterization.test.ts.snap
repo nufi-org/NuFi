@@ -1,0 +1,1521 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`foodSearchEngine characterization tests buildFoodSearchIndex invariants indexes entries, deduplicates idToEntry, and builds vocab maps cleanly 1`] = `
+{
+  "alStrippedTofah": [
+    "تفاح",
+    "التفاح",
+  ],
+  "appleEntries": [
+    0,
+    2,
+    12,
+  ],
+  "entryCount": 16,
+  "firstDupName": "Duplicate test food",
+  "foldedFarma": [
+    "pharma",
+  ],
+  "hasExactApple": true,
+  "idToEntrySize": 15,
+  "nameLengthPenalties": [
+    {
+      "id": "ff-apple",
+      "penalty": 2.5,
+    },
+    {
+      "id": "sr-apple",
+      "penalty": 2.5,
+    },
+    {
+      "id": "fndds-apple-pie",
+      "penalty": 2.25,
+    },
+    {
+      "id": "fndds-grilled-chicken",
+      "penalty": 3.75,
+    },
+    {
+      "id": "sr-chicken-grilled",
+      "penalty": 3.75,
+    },
+    {
+      "id": "sr-chicken-raw",
+      "penalty": 4.5,
+    },
+    {
+      "id": "ff-chicken-roasted",
+      "penalty": 9.75,
+    },
+    {
+      "id": "eggplant-raw",
+      "penalty": 3,
+    },
+    {
+      "id": "tomato-raw",
+      "penalty": 5.25,
+    },
+    {
+      "id": "peanut-butter",
+      "penalty": 6.5,
+    },
+    {
+      "id": "spaghetti",
+      "penalty": 4,
+    },
+    {
+      "id": "falafel",
+      "penalty": 5.25,
+    },
+    {
+      "id": "green-apple-ar",
+      "penalty": 2.75,
+    },
+    {
+      "id": "dup-id-entry",
+      "penalty": 4.75,
+    },
+    {
+      "id": "dup-id-entry",
+      "penalty": 6.5,
+    },
+    {
+      "id": "phonetic-arabic",
+      "penalty": 3,
+    },
+  ],
+  "tokenCount": 84,
+  "tokenMetaCount": 84,
+}
+`;
+
+exports[`foodSearchEngine characterization tests damerauLevenshtein computes exact and bounded distances including transpositions and edge cases 1`] = `
+[
+  {
+    "a": "",
+    "b": "",
+    "dist": 0,
+    "maxD": "default",
+  },
+  {
+    "a": "",
+    "b": "abc",
+    "dist": 3,
+    "maxD": "default",
+  },
+  {
+    "a": "abc",
+    "b": "",
+    "dist": 3,
+    "maxD": "default",
+  },
+  {
+    "a": "",
+    "b": "abcd",
+    "dist": 3,
+    "maxD": 2,
+  },
+  {
+    "a": "same",
+    "b": "same",
+    "dist": 0,
+    "maxD": "default",
+  },
+  {
+    "a": "ab",
+    "b": "ba",
+    "dist": 1,
+    "maxD": "default",
+  },
+  {
+    "a": "ca",
+    "b": "abc",
+    "dist": 3,
+    "maxD": "default",
+  },
+  {
+    "a": "chiken",
+    "b": "chicken",
+    "dist": 1,
+    "maxD": 3,
+  },
+  {
+    "a": "appl",
+    "b": "apple",
+    "dist": 1,
+    "maxD": 1,
+  },
+  {
+    "a": "abcdef",
+    "b": "ab",
+    "dist": 3,
+    "maxD": 2,
+  },
+  {
+    "a": "xyz",
+    "b": "abc",
+    "dist": 2,
+    "maxD": 1,
+  },
+  {
+    "a": "xyz",
+    "b": "abc",
+    "dist": 3,
+    "maxD": 3,
+  },
+  {
+    "a": "تفاح",
+    "b": "تفاخ",
+    "dist": 1,
+    "maxD": 2,
+  },
+  {
+    "a": "بتنجان",
+    "b": "باذنجان",
+    "dist": 2,
+    "maxD": 3,
+  },
+  {
+    "a": "spagti",
+    "b": "spaghetti",
+    "dist": 3,
+    "maxD": 3,
+  },
+  {
+    "a": "spagti",
+    "b": "spaghetti",
+    "dist": 3,
+    "maxD": 4,
+  },
+]
+`;
+
+exports[`foodSearchEngine characterization tests matchHistoryFoodItem parity matches all normal, fuzzy, compound, Arabic, and non-match cases identically 1`] = `
+{
+  "al-stripped prefix": {
+    "relevanceScore": 542,
+    "sameOrder": true,
+    "tier": "normalized",
+  },
+  "arabic al-stripped": {
+    "relevanceScore": 560,
+    "sameOrder": true,
+    "tier": "normalized",
+  },
+  "arabic dist2": {
+    "relevanceScore": 645,
+    "sameOrder": true,
+    "tier": "normalized",
+  },
+  "arabic joined": {
+    "relevanceScore": 70,
+    "sameOrder": true,
+    "tier": "fuzzy",
+  },
+  "arabic joined typo": {
+    "relevanceScore": 55,
+    "sameOrder": true,
+    "tier": "fuzzy",
+  },
+  "arabic typo": {
+    "relevanceScore": 65,
+    "sameOrder": true,
+    "tier": "fuzzy",
+  },
+  "compound exact name field": {
+    "relevanceScore": 1060,
+    "sameOrder": true,
+    "tier": "exact",
+  },
+  "compound joined en": {
+    "relevanceScore": 70,
+    "sameOrder": true,
+    "tier": "fuzzy",
+  },
+  "compound joined typo": null,
+  "compound split": {
+    "relevanceScore": 175,
+    "sameOrder": false,
+    "tier": "fuzzy",
+  },
+  "dist4 long word": null,
+  "empty query": null,
+  "exact en": {
+    "relevanceScore": 820,
+    "sameOrder": true,
+    "tier": "exact",
+  },
+  "exact en full": {
+    "relevanceScore": 1060,
+    "sameOrder": true,
+    "tier": "exact",
+  },
+  "folded dist2": {
+    "relevanceScore": 36,
+    "sameOrder": true,
+    "tier": "fuzzy",
+  },
+  "folded dist3": {
+    "relevanceScore": 22,
+    "sameOrder": true,
+    "tier": "fuzzy",
+  },
+  "folded exact": {
+    "relevanceScore": 65,
+    "sameOrder": true,
+    "tier": "fuzzy",
+  },
+  "heavy typo multi-word": {
+    "relevanceScore": 97,
+    "sameOrder": false,
+    "tier": "fuzzy",
+  },
+  "incomplete multi-word": null,
+  "non-match": null,
+  "out of order alias+ar": {
+    "relevanceScore": 840,
+    "sameOrder": false,
+    "tier": "exact",
+  },
+  "plural en": {
+    "relevanceScore": 715,
+    "sameOrder": true,
+    "tier": "exact",
+  },
+  "prefix": {
+    "relevanceScore": 645,
+    "sameOrder": true,
+    "tier": "normalized",
+  },
+  "prefix en full": {
+    "relevanceScore": 980,
+    "sameOrder": true,
+    "tier": "exact",
+  },
+  "punct query": null,
+  "reverse prefix": {
+    "relevanceScore": 715,
+    "sameOrder": true,
+    "tier": "exact",
+  },
+  "reverse prefix dist<=3": {
+    "relevanceScore": 715,
+    "sameOrder": true,
+    "tier": "exact",
+  },
+  "same order alias": {
+    "relevanceScore": 840,
+    "sameOrder": false,
+    "tier": "exact",
+  },
+  "same order ar": {
+    "relevanceScore": 880,
+    "sameOrder": true,
+    "tier": "exact",
+  },
+  "short unrelated": null,
+  "spaghetti exact name": {
+    "relevanceScore": 1060,
+    "sameOrder": true,
+    "tier": "exact",
+  },
+  "spaghetti heavy typo": {
+    "relevanceScore": 32,
+    "sameOrder": true,
+    "tier": "fuzzy",
+  },
+  "substr en full": {
+    "relevanceScore": 935,
+    "sameOrder": true,
+    "tier": "exact",
+  },
+  "substring": {
+    "relevanceScore": 135,
+    "sameOrder": true,
+    "tier": "fuzzy",
+  },
+}
+`;
+
+exports[`foodSearchEngine characterization tests normalization helpers foldSimilarLetters collapses duplicates and folds Arabic & English phonetics 1`] = `
+{
+  "arabicFolding": "تسزدكه",
+  "empty": "",
+  "englishCAndZ": "sitrus sykle pisa sebra",
+  "englishPhCkQu": "farma kwik khiken",
+  "mixed": "سكور filips",
+  "repeatedAr": "جيز",
+  "repeatedEn": "khiken",
+}
+`;
+
+exports[`foodSearchEngine characterization tests normalization helpers normalizeArabicText handles empty, diacritics, letters, and Arabic-Indic digits 1`] = `
+{
+  "alef": "اااارز",
+  "digits": "0123456789",
+  "empty": "",
+  "mixed": "250 جم حمص 3 كوب",
+  "taMarbuta": "بندوره وطماطه",
+  "tashkeel": "تفاحه مشويه",
+  "tatweel": "دجاج",
+  "yaAndHamza": "موسي رييس مسوول",
+}
+`;
+
+exports[`foodSearchEngine characterization tests normalization helpers normalizeSearchText handles punctuation, casing, Arabic normalization, and whitespace 1`] = `
+{
+  "arabicPunct": "دجاج صدر مشوي «طازج»",
+  "digits": "100٪ زيت زيتون",
+  "empty": "",
+  "englishPunct": "chicken breast meat only roasted",
+  "quotesAndSlashes": "a b c d e f g h i j",
+}
+`;
+
+exports[`foodSearchEngine characterization tests normalization helpers stripArabicDefiniteArticle handles length, prefix, and script boundaries 1`] = `
+{
+  "arabicNoAl": "تفاح",
+  "definiteWord": "دجاج",
+  "empty": "",
+  "englishShort": "ale",
+  "englishStartsAl": "almond",
+  "fourCharsAr": "ار",
+  "indefiniteWord": "دجاج",
+  "shortAl": "ال",
+  "threeChars": "الب",
+}
+`;
+
+exports[`foodSearchEngine characterization tests queryFoodSearchIndex parity empty query browse, filters, pagination, and pageSize=0 1`] = `
+{
+  "categoryFilter": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1004,
+        "id": "fndds-grilled-chicken",
+        "score": 0,
+      },
+      {
+        "fdcId": 1005,
+        "id": "sr-chicken-grilled",
+        "score": 0,
+      },
+      {
+        "fdcId": 1006,
+        "id": "sr-chicken-raw",
+        "score": 0,
+      },
+      {
+        "fdcId": 1007,
+        "id": "ff-chicken-roasted",
+        "score": 0,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 4,
+  },
+  "customPredicate": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1004,
+        "id": "fndds-grilled-chicken",
+        "score": 0,
+      },
+      {
+        "fdcId": 1005,
+        "id": "sr-chicken-grilled",
+        "score": 0,
+      },
+      {
+        "fdcId": 1007,
+        "id": "ff-chicken-roasted",
+        "score": 0,
+      },
+      {
+        "fdcId": 1010,
+        "id": "peanut-butter",
+        "score": 0,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 4,
+  },
+  "defaultBrowse": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1001,
+        "id": "ff-apple",
+        "score": 10,
+      },
+      {
+        "fdcId": 1002,
+        "id": "sr-apple",
+        "score": 0,
+      },
+      {
+        "fdcId": 1003,
+        "id": "fndds-apple-pie",
+        "score": 0,
+      },
+      {
+        "fdcId": 1004,
+        "id": "fndds-grilled-chicken",
+        "score": 0,
+      },
+      {
+        "fdcId": 1005,
+        "id": "sr-chicken-grilled",
+        "score": 0,
+      },
+      {
+        "fdcId": 1006,
+        "id": "sr-chicken-raw",
+        "score": 0,
+      },
+      {
+        "fdcId": 1007,
+        "id": "ff-chicken-roasted",
+        "score": 0,
+      },
+      {
+        "fdcId": 1008,
+        "id": "eggplant-raw",
+        "score": 0,
+      },
+      {
+        "fdcId": 1009,
+        "id": "tomato-raw",
+        "score": 0,
+      },
+      {
+        "fdcId": 1010,
+        "id": "peanut-butter",
+        "score": 0,
+      },
+      {
+        "fdcId": 1011,
+        "id": "spaghetti",
+        "score": 0,
+      },
+      {
+        "fdcId": 1012,
+        "id": "falafel",
+        "score": 0,
+      },
+      {
+        "fdcId": 1013,
+        "id": "green-apple-ar",
+        "score": 0,
+      },
+      {
+        "fdcId": 1014,
+        "id": "dup-id-entry",
+        "score": 0,
+      },
+      {
+        "fdcId": 1015,
+        "id": "dup-id-entry",
+        "score": 0,
+      },
+      {
+        "fdcId": 1016,
+        "id": "phonetic-arabic",
+        "score": 0,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 16,
+  },
+  "excludedCategories": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1003,
+        "id": "fndds-apple-pie",
+        "score": 0,
+      },
+      {
+        "fdcId": 1008,
+        "id": "eggplant-raw",
+        "score": 0,
+      },
+      {
+        "fdcId": 1009,
+        "id": "tomato-raw",
+        "score": 0,
+      },
+      {
+        "fdcId": 1010,
+        "id": "peanut-butter",
+        "score": 0,
+      },
+      {
+        "fdcId": 1011,
+        "id": "spaghetti",
+        "score": 0,
+      },
+      {
+        "fdcId": 1012,
+        "id": "falafel",
+        "score": 0,
+      },
+      {
+        "fdcId": 1016,
+        "id": "phonetic-arabic",
+        "score": 0,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 7,
+  },
+  "excludedFoodIdsArray": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1013,
+        "id": "green-apple-ar",
+        "score": 0,
+      },
+      {
+        "fdcId": 1014,
+        "id": "dup-id-entry",
+        "score": 0,
+      },
+      {
+        "fdcId": 1015,
+        "id": "dup-id-entry",
+        "score": 0,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 3,
+  },
+  "excludedFoodIdsSet": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1001,
+        "id": "ff-apple",
+        "score": 10,
+      },
+      {
+        "fdcId": 1002,
+        "id": "sr-apple",
+        "score": 0,
+      },
+      {
+        "fdcId": 1014,
+        "id": "dup-id-entry",
+        "score": 0,
+      },
+      {
+        "fdcId": 1015,
+        "id": "dup-id-entry",
+        "score": 0,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 4,
+  },
+  "offset3Size4": {
+    "hasNextPage": true,
+    "items": [
+      {
+        "fdcId": 1004,
+        "id": "fndds-grilled-chicken",
+        "score": 0,
+      },
+      {
+        "fdcId": 1005,
+        "id": "sr-chicken-grilled",
+        "score": 0,
+      },
+      {
+        "fdcId": 1006,
+        "id": "sr-chicken-raw",
+        "score": 0,
+      },
+      {
+        "fdcId": 1007,
+        "id": "ff-chicken-roasted",
+        "score": 0,
+      },
+    ],
+    "page": 1,
+    "pageSize": 4,
+    "total": 16,
+  },
+  "page2Size5": {
+    "hasNextPage": true,
+    "items": [
+      {
+        "fdcId": 1006,
+        "id": "sr-chicken-raw",
+        "score": 0,
+      },
+      {
+        "fdcId": 1007,
+        "id": "ff-chicken-roasted",
+        "score": 0,
+      },
+      {
+        "fdcId": 1008,
+        "id": "eggplant-raw",
+        "score": 0,
+      },
+      {
+        "fdcId": 1009,
+        "id": "tomato-raw",
+        "score": 0,
+      },
+      {
+        "fdcId": 1010,
+        "id": "peanut-butter",
+        "score": 0,
+      },
+    ],
+    "page": 2,
+    "pageSize": 5,
+    "total": 16,
+  },
+  "pageSizeClampedHigh": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1001,
+        "id": "ff-apple",
+        "score": 10,
+      },
+      {
+        "fdcId": 1002,
+        "id": "sr-apple",
+        "score": 0,
+      },
+      {
+        "fdcId": 1003,
+        "id": "fndds-apple-pie",
+        "score": 0,
+      },
+      {
+        "fdcId": 1004,
+        "id": "fndds-grilled-chicken",
+        "score": 0,
+      },
+      {
+        "fdcId": 1005,
+        "id": "sr-chicken-grilled",
+        "score": 0,
+      },
+      {
+        "fdcId": 1006,
+        "id": "sr-chicken-raw",
+        "score": 0,
+      },
+      {
+        "fdcId": 1007,
+        "id": "ff-chicken-roasted",
+        "score": 0,
+      },
+      {
+        "fdcId": 1008,
+        "id": "eggplant-raw",
+        "score": 0,
+      },
+      {
+        "fdcId": 1009,
+        "id": "tomato-raw",
+        "score": 0,
+      },
+      {
+        "fdcId": 1010,
+        "id": "peanut-butter",
+        "score": 0,
+      },
+      {
+        "fdcId": 1011,
+        "id": "spaghetti",
+        "score": 0,
+      },
+      {
+        "fdcId": 1012,
+        "id": "falafel",
+        "score": 0,
+      },
+      {
+        "fdcId": 1013,
+        "id": "green-apple-ar",
+        "score": 0,
+      },
+      {
+        "fdcId": 1014,
+        "id": "dup-id-entry",
+        "score": 0,
+      },
+      {
+        "fdcId": 1015,
+        "id": "dup-id-entry",
+        "score": 0,
+      },
+      {
+        "fdcId": 1016,
+        "id": "phonetic-arabic",
+        "score": 0,
+      },
+    ],
+    "page": 1,
+    "pageSize": 100,
+    "total": 16,
+  },
+  "pageSizeZero": {
+    "hasNextPage": true,
+    "items": [],
+    "page": 1,
+    "pageSize": 0,
+    "total": 16,
+  },
+  "whitespaceBrowse": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1001,
+        "id": "ff-apple",
+        "score": 10,
+      },
+      {
+        "fdcId": 1002,
+        "id": "sr-apple",
+        "score": 0,
+      },
+      {
+        "fdcId": 1003,
+        "id": "fndds-apple-pie",
+        "score": 0,
+      },
+      {
+        "fdcId": 1004,
+        "id": "fndds-grilled-chicken",
+        "score": 0,
+      },
+      {
+        "fdcId": 1005,
+        "id": "sr-chicken-grilled",
+        "score": 0,
+      },
+      {
+        "fdcId": 1006,
+        "id": "sr-chicken-raw",
+        "score": 0,
+      },
+      {
+        "fdcId": 1007,
+        "id": "ff-chicken-roasted",
+        "score": 0,
+      },
+      {
+        "fdcId": 1008,
+        "id": "eggplant-raw",
+        "score": 0,
+      },
+      {
+        "fdcId": 1009,
+        "id": "tomato-raw",
+        "score": 0,
+      },
+      {
+        "fdcId": 1010,
+        "id": "peanut-butter",
+        "score": 0,
+      },
+      {
+        "fdcId": 1011,
+        "id": "spaghetti",
+        "score": 0,
+      },
+      {
+        "fdcId": 1012,
+        "id": "falafel",
+        "score": 0,
+      },
+      {
+        "fdcId": 1013,
+        "id": "green-apple-ar",
+        "score": 0,
+      },
+      {
+        "fdcId": 1014,
+        "id": "dup-id-entry",
+        "score": 0,
+      },
+      {
+        "fdcId": 1015,
+        "id": "dup-id-entry",
+        "score": 0,
+      },
+      {
+        "fdcId": 1016,
+        "id": "phonetic-arabic",
+        "score": 0,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 16,
+  },
+}
+`;
+
+exports[`foodSearchEngine characterization tests queryFoodSearchIndex parity habitSignals boost parity for both Map and Record inputs 1`] = `
+{
+  "singleWordBoost": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1005,
+        "id": "sr-chicken-grilled",
+        "score": 2686.25,
+      },
+      {
+        "fdcId": 1006,
+        "id": "sr-chicken-raw",
+        "score": 2557.5,
+      },
+      {
+        "fdcId": 1007,
+        "id": "ff-chicken-roasted",
+        "score": 2494.25,
+      },
+      {
+        "fdcId": 1004,
+        "id": "fndds-grilled-chicken",
+        "score": 2270.25,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 4,
+  },
+  "withRecord": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1004,
+        "id": "fndds-grilled-chicken",
+        "score": 3026.25,
+      },
+      {
+        "fdcId": 1005,
+        "id": "sr-chicken-grilled",
+        "score": 2000.25,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 2,
+  },
+}
+`;
+
+exports[`foodSearchEngine characterization tests queryFoodSearchIndex parity query filters combined with non-empty queries and pageSize=0 1`] = `
+{
+  "excludeCategory": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1003,
+        "id": "fndds-apple-pie",
+        "score": 2481.75,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+  },
+  "excludeIds": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1003,
+        "id": "fndds-apple-pie",
+        "score": 2481.75,
+      },
+      {
+        "fdcId": 1013,
+        "id": "green-apple-ar",
+        "score": 2277.25,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 2,
+  },
+  "offsetPage": {
+    "hasNextPage": true,
+    "items": [
+      {
+        "fdcId": 1005,
+        "id": "sr-chicken-grilled",
+        "score": 2494.25,
+      },
+      {
+        "fdcId": 1007,
+        "id": "ff-chicken-roasted",
+        "score": 2494.25,
+      },
+    ],
+    "page": 1,
+    "pageSize": 2,
+    "total": 4,
+  },
+  "onlyCategory": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1003,
+        "id": "fndds-apple-pie",
+        "score": 2481.75,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+  },
+  "pageSizeZero": {
+    "hasNextPage": true,
+    "items": [],
+    "page": 1,
+    "pageSize": 0,
+    "total": 4,
+  },
+  "predicate": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1007,
+        "id": "ff-chicken-roasted",
+        "score": 2494.25,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+  },
+}
+`;
+
+exports[`foodSearchEngine characterization tests queryFoodSearchIndex parity single-word, multi-word, Arabic, alias, phonetic, and fuzzy rankings with exact scores 1`] = `
+{
+  "app": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1001,
+        "id": "ff-apple",
+        "score": 1191.5,
+      },
+      {
+        "fdcId": 1002,
+        "id": "sr-apple",
+        "score": 1171.5,
+      },
+      {
+        "fdcId": 1003,
+        "id": "fndds-apple-pie",
+        "score": 1151.75,
+      },
+      {
+        "fdcId": 1013,
+        "id": "green-apple-ar",
+        "score": 947.25,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 4,
+  },
+  "apple": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1001,
+        "id": "ff-apple",
+        "score": 2521.5,
+      },
+      {
+        "fdcId": 1002,
+        "id": "sr-apple",
+        "score": 2496.5,
+      },
+      {
+        "fdcId": 1003,
+        "id": "fndds-apple-pie",
+        "score": 2481.75,
+      },
+      {
+        "fdcId": 1013,
+        "id": "green-apple-ar",
+        "score": 2277.25,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 4,
+  },
+  "apple pie": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1003,
+        "id": "fndds-apple-pie",
+        "score": 3027.75,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+  },
+  "apples": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1001,
+        "id": "ff-apple",
+        "score": 2521.5,
+      },
+      {
+        "fdcId": 1002,
+        "id": "sr-apple",
+        "score": 2501.5,
+      },
+      {
+        "fdcId": 1013,
+        "id": "green-apple-ar",
+        "score": 2112.25,
+      },
+      {
+        "fdcId": 1003,
+        "id": "fndds-apple-pie",
+        "score": 2106.75,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 4,
+  },
+  "apples, raw": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1001,
+        "id": "ff-apple",
+        "score": 3061.5,
+      },
+      {
+        "fdcId": 1002,
+        "id": "sr-apple",
+        "score": 3041.5,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 2,
+  },
+  "chicken chicken grilled": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1005,
+        "id": "sr-chicken-grilled",
+        "score": 2528.25,
+      },
+      {
+        "fdcId": 1004,
+        "id": "fndds-grilled-chicken",
+        "score": 2446.25,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 2,
+  },
+  "chicken grilled": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1005,
+        "id": "sr-chicken-grilled",
+        "score": 3028.25,
+      },
+      {
+        "fdcId": 1004,
+        "id": "fndds-grilled-chicken",
+        "score": 2666.25,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 2,
+  },
+  "chicken grilled roasted": {
+    "hasNextPage": false,
+    "items": [],
+    "page": 1,
+    "pageSize": 20,
+    "total": 0,
+  },
+  "chicken raw": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1006,
+        "id": "sr-chicken-raw",
+        "score": 2533.5,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+  },
+  "chiken": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1006,
+        "id": "sr-chicken-raw",
+        "score": 81.5,
+      },
+      {
+        "fdcId": 1005,
+        "id": "sr-chicken-grilled",
+        "score": 76.25,
+      },
+      {
+        "fdcId": 1007,
+        "id": "ff-chicken-roasted",
+        "score": 74.25,
+      },
+      {
+        "fdcId": 1004,
+        "id": "fndds-grilled-chicken",
+        "score": 68.25,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 4,
+  },
+  "eggplant": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1008,
+        "id": "eggplant-raw",
+        "score": 2511,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+  },
+  "farma": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1014,
+        "id": "dup-id-entry",
+        "score": 73.25,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+  },
+  "gplan": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1008,
+        "id": "eggplant-raw",
+        "score": 231,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+  },
+  "grild chiken": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1004,
+        "id": "fndds-grilled-chicken",
+        "score": 284.25,
+      },
+      {
+        "fdcId": 1005,
+        "id": "sr-chicken-grilled",
+        "score": 186.25,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 2,
+  },
+  "grilled chicken": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1004,
+        "id": "fndds-grilled-chicken",
+        "score": 3026.25,
+      },
+      {
+        "fdcId": 1005,
+        "id": "sr-chicken-grilled",
+        "score": 1808.25,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 2,
+  },
+  "kwik": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1014,
+        "id": "dup-id-entry",
+        "score": 73.25,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+  },
+  "peanut butter": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1010,
+        "id": "peanut-butter",
+        "score": 2817.5,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+  },
+  "peanutbutter": {
+    "hasNextPage": false,
+    "items": [],
+    "page": 1,
+    "pageSize": 20,
+    "total": 0,
+  },
+  "roasted chicken": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1007,
+        "id": "ff-chicken-roasted",
+        "score": 2666.25,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+  },
+  "rosted chkn": {
+    "hasNextPage": false,
+    "items": [],
+    "page": 1,
+    "pageSize": 20,
+    "total": 0,
+  },
+  "sebra": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1014,
+        "id": "dup-id-entry",
+        "score": 73.25,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+  },
+  "spagti": {
+    "hasNextPage": false,
+    "items": [],
+    "page": 1,
+    "pageSize": 20,
+    "total": 0,
+  },
+  "التفاح": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1013,
+        "id": "green-apple-ar",
+        "score": 2487.25,
+      },
+      {
+        "fdcId": 1001,
+        "id": "ff-apple",
+        "score": 2361.5,
+      },
+      {
+        "fdcId": 1003,
+        "id": "fndds-apple-pie",
+        "score": 2271.75,
+      },
+      {
+        "fdcId": 1002,
+        "id": "sr-apple",
+        "score": 815.5,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 4,
+  },
+  "الدجاج المشوى": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1004,
+        "id": "fndds-grilled-chicken",
+        "score": 1146.25,
+      },
+      {
+        "fdcId": 1007,
+        "id": "ff-chicken-roasted",
+        "score": 1146.25,
+      },
+      {
+        "fdcId": 1005,
+        "id": "sr-chicken-grilled",
+        "score": 998.25,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 3,
+  },
+  "بتنجن": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1008,
+        "id": "eggplant-raw",
+        "score": 61,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+  },
+  "برنجان": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1008,
+        "id": "eggplant-raw",
+        "score": 2351,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+  },
+  "بندورة": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1009,
+        "id": "tomato-raw",
+        "score": 2342.75,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+  },
+  "تفاح اخضر": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1013,
+        "id": "green-apple-ar",
+        "score": 1147.25,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+  },
+  "تفاحة": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1001,
+        "id": "ff-apple",
+        "score": 2361.5,
+      },
+      {
+        "fdcId": 1002,
+        "id": "sr-apple",
+        "score": 55.5,
+      },
+      {
+        "fdcId": 1013,
+        "id": "green-apple-ar",
+        "score": 47.25,
+      },
+      {
+        "fdcId": 1003,
+        "id": "fndds-apple-pie",
+        "score": 41.75,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 4,
+  },
+  "حمس": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1016,
+        "id": "phonetic-arabic",
+        "score": 89,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+  },
+  "طعميه": {
+    "hasNextPage": false,
+    "items": [
+      {
+        "fdcId": 1012,
+        "id": "falafel",
+        "score": 2328.75,
+      },
+    ],
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+  },
+}
+`;
