@@ -6,6 +6,7 @@ import type {
   MicronutrientTarget,
   MicronutrientUlScope,
   MicronutrientsResult,
+  StandardActivityLevel,
   Tier2DailyWorkLevel,
   Tier2ExerciseIntensity,
   WorkMovementLevel,
@@ -35,7 +36,11 @@ export interface MicronutrientLoadOptions {
   sportProfile?: SportMicronutrientProfile;
   sportLabel?: string | null;
   workoutIntensity?: Tier2ExerciseIntensity | null;
-  workIntensity?: Tier2DailyWorkLevel | WorkMovementLevel | null;
+  workIntensity?:
+    | StandardActivityLevel
+    | Tier2DailyWorkLevel
+    | WorkMovementLevel
+    | null;
   hasTrainingDay?: boolean;
   isRestDay?: boolean;
   menstrualPhaseActive?: boolean;
@@ -213,7 +218,10 @@ export const buildTargetShiftReason = (
     sportProfile: SportMicronutrientProfile;
     sportLabel: string | null;
     workoutIntensity: Tier2ExerciseIntensity;
-    workIntensity: Tier2DailyWorkLevel | WorkMovementLevel;
+    workIntensity:
+      | StandardActivityLevel
+      | Tier2DailyWorkLevel
+      | WorkMovementLevel;
     hasTrainingDay: boolean;
     isRestDay: boolean;
     isPlantFocused: boolean;
@@ -529,7 +537,10 @@ export const computeMicronutrientsForLoad = (
     ? options.workoutIntensity ?? profile.exerciseIntensity ?? "moderate"
     : "light";
 
-  const effectiveWork: Tier2DailyWorkLevel | WorkMovementLevel =
+  const effectiveWork:
+    | StandardActivityLevel
+    | Tier2DailyWorkLevel
+    | WorkMovementLevel =
     options.workIntensity ?? profile.dailyWorkLevel ?? "desk";
 
   const moderateSweatLoad = safeExertionMin >= 25 && safeExertionMin < 45;
