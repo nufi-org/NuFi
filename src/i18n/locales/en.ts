@@ -590,6 +590,13 @@ const en = {
       precedenceSummaryTitle: "Priority order applied",
       sourceBasisCaveatBadge: "Source basis caveat",
       mealSequenceBadge: "Meal {{index}}",
+      partialStateNotice: "Some advisor sections are unavailable right now — showing the verified parts.",
+      emptyStateTitle: "No recommendation available yet",
+      emptyStateBody: "Log a meal or update your daily profile inputs to generate personalized guidance.",
+      timeoutState: "The recommendation request timed out. Tap refresh to try again.",
+      networkErrorState: "Connection issue while loading recommendations. Check your network and retry.",
+      disabledStateTitle: "Advisor temporarily paused",
+      disabledStateBody: "Personalized recommendations are currently disabled by configuration.",
     },
     mealTimes: {
       breakfast: "Breakfast",
@@ -1598,6 +1605,14 @@ const en = {
     addSuccess: '"{{name}}" was added to your daily meal record.',
     saveError: "The meal could not be saved.",
     saving: "Saving...",
+    undoTranscript: "Undo",
+    redoTranscript: "Redo",
+    unsavedChangesTitle: "Discard unsaved text edits?",
+    unsavedChangesDiscard: "Discard",
+    unsavedChangesKeep: "Keep editing",
+    transcriptTooLong: "Text exceeds the {{max}}-character limit.",
+    transcriptEmpty: "Enter at least one food item before analyzing.",
+    duplicateSaveIgnored: "Save is already in progress.",
   },
   navigation: {
     login: "Login",
@@ -1772,6 +1787,11 @@ const en = {
     title: "Integrated Nutrition & 7-Day System",
     subtitle: "Macros, Fats, Fiber, Micronutrients & Calibration",
     saveSync: "Synced to Profile",
+    errorBoundary: {
+      title: "This section could not be displayed",
+      body: "An unexpected issue occurred while rendering this section. Your saved data is safe.",
+      retry: "Try again",
+    },
     tabs: {
       physiology: "Body & Sources",
       schedule: "7-Day Schedule",
@@ -2914,6 +2934,8 @@ const en = {
     allDoneBody:
       "You reviewed every evidence-backed tip tailored to your inputs today.",
     resetDone: "Review again",
+    undoDone: "Undo",
+    storageWarning: "Could not save tip progress locally on this device.",
     categories: {
       food_science: "Food Science",
       bioavailability: "Absorption",

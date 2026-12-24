@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-24",
+  "exportCommand": "npx expo export --platform web",
+  "displaySize": "27M",
+  "routeCount": 178,
+  "distBytes": 28269122,
+  "jsBytes": 9059743,
+  "maxSizeGrowthPct": 10,
+  "maxJsGrowthPct": 10,
+  "criticalRoutes": [
+    "/",
+    "/addMeal",
+    "/aiRecommendation",
+    "/nutritionSystem",
+    "/customization",
+    "/language"
+  ],
+  "requiredLocaleMarkers": {
+    "en": [
+      "dailyTips",
+      "aiRecommendation",
+      "voice"
+    ],
+    "ar": [
+      "dailyTips",
+      "aiRecommendation",
+      "voice"
+    ]
+  }
+}

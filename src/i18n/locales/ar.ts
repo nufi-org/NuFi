@@ -590,6 +590,13 @@ const ar = {
       precedenceSummaryTitle: "ترتيب الأولويات المطبّق",
       sourceBasisCaveatBadge: "تنبيه طبيعة المصدر",
       mealSequenceBadge: "الوجبة {{index}}",
+      partialStateNotice: "بعض أقسام المستشار غير متوفرة حاليًا — يتم عرض البيانات المتحقّق منها فقط.",
+      emptyStateTitle: "لا توجد توصية متاحة بعد",
+      emptyStateBody: "سجّل وجبة أو حدّث بياناتك اليومية لتوليد إرشادات مخصّصة.",
+      timeoutState: "انتهت مهلة طلب التوصية. اضغط تحديث للمحاولة مرة أخرى.",
+      networkErrorState: "مشكلة في الاتصال أثناء تحميل التوصيات. تحقّق من الشبكة وأعد المحاولة.",
+      disabledStateTitle: "المستشار متوقف مؤقتًا",
+      disabledStateBody: "التوصيات المخصّصة معطّلة حاليًا عبر الإعدادات.",
     },
     mealTimes: {
       breakfast: "الإفطار",
@@ -1597,6 +1604,14 @@ const ar = {
     addSuccess: 'تمت إضافة "{{name}}" إلى سجل وجباتك اليومي.',
     saveError: "تعذّر حفظ الوجبة.",
     saving: "جارٍ الحفظ...",
+    undoTranscript: "تراجع",
+    redoTranscript: "إعادة",
+    unsavedChangesTitle: "تجاهل تعديلات النص غير المحفوظة؟",
+    unsavedChangesDiscard: "تجاهل",
+    unsavedChangesKeep: "متابعة التعديل",
+    transcriptTooLong: "النص يتجاوز الحد الأقصى ({{max}} حرفًا).",
+    transcriptEmpty: "أدخل صنفًا غذائيًا واحدًا على الأقل قبل التحليل.",
+    duplicateSaveIgnored: "عملية الحفظ قيد التنفيذ بالفعل.",
   },
   navigation: {
     login: "تسجيل الدخول",
@@ -1771,6 +1786,11 @@ const ar = {
     title: "النظام المتكامل للتغذية وجدول 7 أيام",
     subtitle: "الماكروز والدهون والألياف والمغذيات الدقيقة والمعايرة",
     saveSync: "تمت المزامنة مع الملف الشخصي",
+    errorBoundary: {
+      title: "تعذّر عرض هذا القسم",
+      body: "حدث خطأ غير متوقع أثناء عرض هذا القسم. بياناتك المحفوظة آمنة.",
+      retry: "إعادة المحاولة",
+    },
     tabs: {
       physiology: "الجسم والمصادر",
       schedule: "جدول 7 أيام",
@@ -2912,6 +2932,8 @@ const ar = {
     allDoneBody:
       "راجعت كل النصائح العلمية المخصّصة لبياناتك ومدخلاتك في هذا اليوم.",
     resetDone: "مراجعة من جديد",
+    undoDone: "تراجع",
+    storageWarning: "تعذّر حفظ تقدّم النصائح محليًا على هذا الجهاز.",
     categories: {
       food_science: "علوم الغذاء",
       bioavailability: "الامتصاص",

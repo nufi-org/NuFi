@@ -1,0 +1,47 @@
+export type FeatureFlagName =
+  | "aiRecommendationsEnabled"
+  | "voicePreviewAdvancedEnabled"
+  | "dailyTipsMigrationsEnabled";
+
+export type FeatureFlagOverrides = Partial<Record<FeatureFlagName, boolean>>;
+
+const DEFAULT_FLAGS: Record<FeatureFlagName, boolean> = {
+  aiRecommendationsEnabled: true,
+  voicePreviewAdvancedEnabled: true,
+  dailyTipsMigrationsEnabled: true,
+};
+
+let runtimeOverrides: FeatureFlagOverrides = {};
+
+const readGlobalOverrides = (): FeatureFlagOverrides => {
+  const holder = globalThis as { __NUFI_FEATURE_FLAGS__?: FeatureFlagOverrides };
+  if (holder.__NUFI_FEATURE_FLAGS__ && typeof holder.__NUFI_FEATURE_FLAGS__ === "object") {
+    return holder.__NUFI_FEATURE_FLAGS__;
+  }
+  return {};
+};
+
+export const getFeatureFlag = (name: FeatureFlagName): boolean => {
+  if (typeof runtimeOverrides[name] === "boolean") {
+    return runtimeOverrides[name] as boolean;
+  }
+  const globals = readGlobalOverrides();
+  if (typeof globals[name] === "boolean") {
+    return globals[name] as boolean;
+  }
+  return DEFAULT_FLAGS[name];
+};
+
+export const getAllFeatureFlags = (): Record<FeatureFlagName, boolean> => ({
+  aiRecommendationsEnabled: getFeatureFlag("aiRecommendationsEnabled"),
+  voicePreviewAdvancedEnabled: getFeatureFlag("voicePreviewAdvancedEnabled"),
+  dailyTipsMigrationsEnabled: getFeatureFlag("dailyTipsMigrationsEnabled"),
+});
+
+export const setFeatureFlagOverrides = (overrides: FeatureFlagOverrides): void => {
+  runtimeOverrides = { ...runtimeOverrides, ...overrides };
+};
+
+export const resetFeatureFlagOverrides = (): void => {
+  runtimeOverrides = {};
+};
