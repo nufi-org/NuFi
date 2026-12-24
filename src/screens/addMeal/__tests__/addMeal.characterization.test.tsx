@@ -1,5 +1,5 @@
 import React, * as mockReact from "react";
-import { Alert } from "react-native";
+import { Alert, Text } from "react-native";
 import TestRenderer, { act } from "react-test-renderer";
 import AddMeals from "../index";
 
@@ -72,6 +72,7 @@ jest.mock("../components/SelectedFoodsList", () => ({
     onIncrementQuantity: (id: string) => void;
     onDecrementQuantity: (id: string) => void;
     onRemoveFood: (id: string) => void;
+    onClearAll: () => void;
   }) =>
     mockReact.createElement(
       "SelectedFoodsList",
@@ -79,6 +80,10 @@ jest.mock("../components/SelectedFoodsList", () => ({
       mockReact.createElement("Pressable", {
         testID: "selected-foods-save-btn",
         onPress: props.onSave,
+      }),
+      mockReact.createElement("Pressable", {
+        testID: "selected-foods-clear-btn",
+        onPress: props.onClearAll,
       }),
       (props.selectedItems || []).map((item) =>
         mockReact.createElement(
@@ -311,6 +316,17 @@ describe("AddMeals Characterization Tests", () => {
 
     const contextBar = tree.root.findByProps({ testID: "add-meal-context-bar" });
     expect(contextBar).toBeDefined();
+    const contextCopy = contextBar
+      .findAllByType(Text)
+      .map((node) => node.props.children)
+      .find(
+        (value): value is string =>
+          typeof value === "string" &&
+          value.includes("home.addMeal.ADDING_TO_MEAL:"),
+      );
+    expect(contextCopy).toEqual(
+      expect.stringContaining("home.addMeal.ADDING_TO_MEAL:"),
+    );
 
     const flashList = tree.root.findByProps({ testID: "mock-flash-list" });
     expect(flashList).toBeDefined();
@@ -332,6 +348,43 @@ describe("AddMeals Characterization Tests", () => {
       saveBtn.props.onPress();
     });
 
+    expect(alertSpy).toHaveBeenCalledWith(
+      "home.addMeal.SELECT_FOOD_TITLE",
+      "home.addMeal.SELECT_FOOD_MESSAGE",
+    );
+    expect(mockInsertMeal).not.toHaveBeenCalled();
+
+    alertSpy.mockRestore();
+  });
+
+  test("clears selected foods without submitting the meal", () => {
+    const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(<AddMeals />);
+    });
+
+    act(() => {
+      tree.root
+        .findByProps({ testID: `food-list-item-${sampleFoods[0].id}` })
+        .props.onPress();
+    });
+    expect(
+      tree.root.findByProps({ testID: `selected-item-${sampleFoods[0].id}` }),
+    ).toBeDefined();
+
+    act(() => {
+      tree.root.findByProps({ testID: "selected-foods-clear-btn" }).props
+        .onPress();
+    });
+    expect(
+      tree.root.findAllByProps({ testID: `selected-item-${sampleFoods[0].id}` }),
+    ).toHaveLength(0);
+
+    act(() => {
+      tree.root.findByProps({ testID: "selected-foods-save-btn" }).props
+        .onPress();
+    });
     expect(alertSpy).toHaveBeenCalledWith(
       "home.addMeal.SELECT_FOOD_TITLE",
       "home.addMeal.SELECT_FOOD_MESSAGE",

@@ -9,6 +9,80 @@ interface HomeNutritionInsightsCardProps {
   startDate?: string;
 }
 
+interface NutritionNavigationRowsProps {
+  chevronName: "chevron-back" | "chevron-forward";
+  adherenceText: string;
+  unlockedText: string;
+  onPressMicronutrients: () => void;
+  onPressNutritionSystem: () => void;
+}
+
+const NutritionNavigationRows = ({
+  chevronName,
+  adherenceText,
+  unlockedText,
+  onPressMicronutrients,
+  onPressNutritionSystem,
+}: NutritionNavigationRowsProps) => {
+  const { t } = useTranslation();
+
+  return (
+    <>
+      <Pressable
+        testID="home-micronutrients-entry"
+        accessibilityRole="button"
+        accessibilityLabel={t("nutritionSystem.micros.hub.homeEntryTitle")}
+        onPress={onPressMicronutrients}
+        className="flex-row items-center justify-between gap-2.5 rounded-2xl border border-teal-200 bg-teal-50/90 px-3.5 py-2.5 active:opacity-85 dark:border-teal-900/50 dark:bg-teal-950/35"
+      >
+        <View className="flex-1 flex-row items-center gap-2.5">
+          <View className="h-8 w-8 items-center justify-center rounded-xl bg-teal-600/15 dark:bg-teal-400/15">
+            <Ionicons name="flask-outline" size={18} color="#0F766E" />
+          </View>
+          <View className="flex-1 gap-0.5">
+            <Text className="text-xs font-extrabold text-teal-950 dark:text-teal-100">
+              {t("nutritionSystem.micros.hub.homeEntryTitle")}
+            </Text>
+            <Text
+              numberOfLines={1}
+              className="text-[11px] font-medium text-teal-800 dark:text-teal-300"
+            >
+              {t("nutritionSystem.micros.hub.homeEntrySubtitle")}
+            </Text>
+          </View>
+        </View>
+        <View className="flex-row items-center gap-1 rounded-lg border border-teal-200 bg-white/85 px-2 py-1 dark:border-teal-800/60 dark:bg-zinc-900/80">
+          <Text className="text-[11px] font-bold text-teal-800 dark:text-teal-300">
+            {t("nutritionSystem.micros.hub.homeEntryCta")}
+          </Text>
+          <Ionicons name={chevronName} size={13} color="#0F766E" />
+        </View>
+      </Pressable>
+
+      <Pressable
+        testID="home-insights-plan-row"
+        accessibilityRole="button"
+        accessibilityLabel={t("nutritionSystem.dashboard.openNutritionSystem")}
+        onPress={onPressNutritionSystem}
+        className="flex-row items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 active:opacity-85 dark:border-zinc-800 dark:bg-zinc-900"
+      >
+        <View className="flex-1 flex-row items-center gap-2">
+          <Ionicons name="analytics-outline" size={15} color="#059669" />
+          <Text
+            numberOfLines={1}
+            className="flex-1 text-[11px] font-semibold text-gray-700 dark:text-gray-300"
+          >
+            {adherenceText}
+          </Text>
+        </View>
+        <Text className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+          {unlockedText}
+        </Text>
+      </Pressable>
+    </>
+  );
+};
+
 const HomeNutritionInsightsCard = memo(function HomeNutritionInsightsCard({
   startDate,
 }: HomeNutritionInsightsCardProps) {
@@ -98,57 +172,13 @@ const HomeNutritionInsightsCard = memo(function HomeNutritionInsightsCard({
         </View>
       </Pressable>
 
-      <Pressable
-        testID="home-micronutrients-entry"
-        accessibilityRole="button"
-        accessibilityLabel={t("nutritionSystem.micros.hub.homeEntryTitle")}
-        onPress={model.onPressMicronutrients}
-        className="flex-row items-center justify-between gap-2.5 rounded-2xl border border-teal-200 bg-teal-50/90 px-3.5 py-2.5 active:opacity-85 dark:border-teal-900/50 dark:bg-teal-950/35"
-      >
-        <View className="flex-1 flex-row items-center gap-2.5">
-          <View className="h-8 w-8 items-center justify-center rounded-xl bg-teal-600/15 dark:bg-teal-400/15">
-            <Ionicons name="flask-outline" size={18} color="#0F766E" />
-          </View>
-          <View className="flex-1 gap-0.5">
-            <Text className="text-xs font-extrabold text-teal-950 dark:text-teal-100">
-              {t("nutritionSystem.micros.hub.homeEntryTitle")}
-            </Text>
-            <Text
-              numberOfLines={1}
-              className="text-[11px] font-medium text-teal-800 dark:text-teal-300"
-            >
-              {t("nutritionSystem.micros.hub.homeEntrySubtitle")}
-            </Text>
-          </View>
-        </View>
-        <View className="flex-row items-center gap-1 rounded-lg border border-teal-200 bg-white/85 px-2 py-1 dark:border-teal-800/60 dark:bg-zinc-900/80">
-          <Text className="text-[11px] font-bold text-teal-800 dark:text-teal-300">
-            {t("nutritionSystem.micros.hub.homeEntryCta")}
-          </Text>
-          <Ionicons name={model.chevronName} size={13} color="#0F766E" />
-        </View>
-      </Pressable>
-
-      <Pressable
-        testID="home-insights-plan-row"
-        accessibilityRole="button"
-        accessibilityLabel={t("nutritionSystem.dashboard.openNutritionSystem")}
-        onPress={model.onPressNutritionSystem}
-        className="flex-row items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 active:opacity-85 dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        <View className="flex-1 flex-row items-center gap-2">
-          <Ionicons name="analytics-outline" size={15} color="#059669" />
-          <Text
-            numberOfLines={1}
-            className="flex-1 text-[11px] font-semibold text-gray-700 dark:text-gray-300"
-          >
-            {model.adherenceText}
-          </Text>
-        </View>
-        <Text className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
-          {model.unlockedText}
-        </Text>
-      </Pressable>
+      <NutritionNavigationRows
+        chevronName={model.chevronName}
+        adherenceText={model.adherenceText}
+        unlockedText={model.unlockedText}
+        onPressMicronutrients={model.onPressMicronutrients}
+        onPressNutritionSystem={model.onPressNutritionSystem}
+      />
     </View>
   );
 });

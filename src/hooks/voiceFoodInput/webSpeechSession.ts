@@ -16,6 +16,24 @@ export type SpeechErrorKind =
   | "no_speech"
   | "recording_error";
 
+export type NativeSpeechEvent =
+  | { type: "result"; transcript?: string }
+  | { type: "end" }
+  | { type: "error"; error?: string };
+
+export type NativeSpeechTransition =
+  | { type: "ignore" }
+  | { type: "transcript"; transcript: string }
+  | { type: "preview"; transcript: string }
+  | { type: "aborted" }
+  | { type: "error"; kind: SpeechErrorKind };
+
+export interface NativeSpeechState {
+  enabled: boolean;
+  isListening: boolean;
+  spokenText: string;
+}
+
 export type WebSpeechRecognitionResultEvent = {
   results: ArrayLike<
     ArrayLike<{ transcript?: string } | undefined> | undefined
@@ -71,6 +89,25 @@ export const classifySpeechErrorCode = (
 ): "aborted" | SpeechErrorKind => {
   if (code === "aborted") return "aborted";
   return (code && SPEECH_ERROR_CODE_MAP[code]) || "recording_error";
+};
+
+export const transitionNativeSpeechEvent = (
+  state: NativeSpeechState,
+  event: NativeSpeechEvent,
+): NativeSpeechTransition => {
+  if (!state.enabled || !state.isListening) return { type: "ignore" };
+  if (event.type === "result") {
+    return event.transcript
+      ? { type: "transcript", transcript: event.transcript }
+      : { type: "ignore" };
+  }
+  if (event.type === "end") {
+    return { type: "preview", transcript: state.spokenText };
+  }
+  const error = classifySpeechErrorCode(event.error);
+  return error === "aborted"
+    ? { type: "aborted" }
+    : { type: "error", kind: error };
 };
 
 const readErrorProperty = (error: unknown, key: "name" | "message"): string => {

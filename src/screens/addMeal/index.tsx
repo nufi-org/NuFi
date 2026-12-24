@@ -25,37 +25,162 @@ import {
 } from "./AddMealSections";
 import type { FoodsListRow } from "./types";
 import { useAddMealController } from "./useAddMealController";
+import type { Food as FoodType } from "@/src/query/hooks/useFoodSearch";
+import type { MealTimeMeta } from "./selectionUtils";
 
-const AddMeals: React.FC = () => {
-  const c = useAddMealController();
+type AddMealController = ReturnType<typeof useAddMealController>;
+
+type AddMealRoutingSectionProps = Pick<
+  AddMealController,
+  | "liveSnapshot"
+  | "effectiveMealTime"
+  | "resolveSlotShortLabel"
+  | "routingDecision"
+  | "undoOverrideStack"
+  | "routingStore"
+  | "primarySelectedKey"
+  | "hasLearnedPrefForSelected"
+  | "handleSelectDestinationSlot"
+  | "handleUndoDraft"
+  | "handleToggleOffDay"
+  | "handleToggleStrictNoOverflow"
+  | "handleAbsorbDelta"
+>;
+
+const AddMealRoutingSection = ({
+  liveSnapshot,
+  effectiveMealTime,
+  resolveSlotShortLabel,
+  routingDecision,
+  undoOverrideStack,
+  routingStore,
+  primarySelectedKey,
+  hasLearnedPrefForSelected,
+  handleSelectDestinationSlot,
+  handleUndoDraft,
+  handleToggleOffDay,
+  handleToggleStrictNoOverflow,
+  handleAbsorbDelta,
+}: AddMealRoutingSectionProps) => (
+  <LiveMealRoutingBar
+    snapshot={liveSnapshot}
+    activeSlotId={effectiveMealTime}
+    slotLabelResolver={resolveSlotShortLabel}
+    routingDecision={routingDecision}
+    canUndoDraft={undoOverrideStack.length > 0}
+    dismissedNoticeIds={routingStore.dismissedNoticeIds}
+    selectedItemKey={primarySelectedKey}
+    hasLearnedPrefForSelectedItem={hasLearnedPrefForSelected}
+    onSelectSlot={handleSelectDestinationSlot}
+    onUndoDraft={handleUndoDraft}
+    onDismissNotice={dismissNoticeForSession}
+    onToggleOffDay={handleToggleOffDay}
+    onToggleStrictNoOverflow={handleToggleStrictNoOverflow}
+    onUpdateSlotTarget={setSlotTargetOverride}
+    onToggleLockSlot={toggleLockSlot}
+    onAbsorbDelta={handleAbsorbDelta}
+    onResetDistribution={resetCalorieDistribution}
+    onResetItemPreference={resetItemLearnedPreference}
+    onResetAllPreferences={resetAllLearnedPreferences}
+  />
+);
+
+interface AddMealFoodListProps {
+  rows: FoodsListRow[];
+  mealMeta: MealTimeMeta;
+  isRTL: boolean;
+  selectedQuantityMap: Map<string, number>;
+  selectedCount: number;
+  emptyAnimSize: number;
+  isPreSearchMode: boolean;
+  isError: boolean;
+  isLoading: boolean;
+  allCategoriesHidden: boolean;
+  onFoodPress: (food: FoodType) => void;
+  onLongPress: (food: FoodType) => void;
+  onIncrementFood: (food: FoodType) => void;
+  onDecrementFood: (food: FoodType) => void;
+  onEndReached: () => void;
+}
+
+const AddMealFoodList = ({
+  rows,
+  mealMeta,
+  isRTL,
+  selectedQuantityMap,
+  selectedCount,
+  emptyAnimSize,
+  isPreSearchMode,
+  isError,
+  isLoading,
+  allCategoriesHidden,
+  onFoodPress,
+  onLongPress,
+  onIncrementFood,
+  onDecrementFood,
+  onEndReached,
+}: AddMealFoodListProps) => {
   const flashListRef = useRef(null);
-
   const keyExtractor = useCallback((row: FoodsListRow) => row.id, []);
   const getItemType = useCallback((row: FoodsListRow) => row.type, []);
-
   const renderListRow = useCallback(
     ({ item }: { item: FoodsListRow }) => (
       <AddMealRowItem
         item={item}
-        mealMeta={c.mealMeta}
-        isRTL={c.isRTL}
-        selectedQuantityMap={c.selectedQuantityMap}
-        onFoodPress={c.handleFoodPress}
-        onLongPress={c.handleLongPress}
-        onIncrementFood={c.handleIncrementFood}
-        onDecrementFood={c.handleDecrementFood}
+        mealMeta={mealMeta}
+        isRTL={isRTL}
+        selectedQuantityMap={selectedQuantityMap}
+        onFoodPress={onFoodPress}
+        onLongPress={onLongPress}
+        onIncrementFood={onIncrementFood}
+        onDecrementFood={onDecrementFood}
       />
     ),
     [
-      c.handleDecrementFood,
-      c.handleFoodPress,
-      c.handleIncrementFood,
-      c.handleLongPress,
-      c.isRTL,
-      c.mealMeta,
-      c.selectedQuantityMap,
+      isRTL,
+      mealMeta,
+      onDecrementFood,
+      onFoodPress,
+      onIncrementFood,
+      onLongPress,
+      selectedQuantityMap,
     ],
   );
+
+  return (
+    <View
+      className="flex-1 bg-slate-50/70 dark:bg-black"
+      style={{ overflow: "hidden" }}
+    >
+      <FlashList
+        ref={flashListRef}
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          paddingTop: 4,
+          paddingBottom: selectedCount > 0 ? 96 : 28,
+        }}
+        data={rows}
+        keyExtractor={keyExtractor}
+        getItemType={getItemType}
+        renderItem={renderListRow}
+        onEndReachedThreshold={0.4}
+        onEndReached={onEndReached}
+        ListEmptyComponent={
+          <AddMealEmptyState
+            emptyAnimSize={emptyAnimSize}
+            isPreSearchMode={isPreSearchMode}
+            isError={isError}
+            isLoading={isLoading}
+            allCategoriesHidden={allCategoriesHidden}
+          />
+        }
+      />
+    </View>
+  );
+};
+
+const AddMeals: React.FC = () => {
+  const c = useAddMealController();
 
   if (c.isSupplementCategory) {
     return (
@@ -80,26 +205,20 @@ const AddMeals: React.FC = () => {
           isRTL={c.isRTL}
         />
 
-        <LiveMealRoutingBar
-          snapshot={c.liveSnapshot}
-          activeSlotId={c.effectiveMealTime}
-          slotLabelResolver={c.resolveSlotShortLabel}
+        <AddMealRoutingSection
+          liveSnapshot={c.liveSnapshot}
+          effectiveMealTime={c.effectiveMealTime}
+          resolveSlotShortLabel={c.resolveSlotShortLabel}
           routingDecision={c.routingDecision}
-          canUndoDraft={c.undoOverrideStack.length > 0}
-          dismissedNoticeIds={c.routingStore.dismissedNoticeIds}
-          selectedItemKey={c.primarySelectedKey}
-          hasLearnedPrefForSelectedItem={c.hasLearnedPrefForSelected}
-          onSelectSlot={c.handleSelectDestinationSlot}
-          onUndoDraft={c.handleUndoDraft}
-          onDismissNotice={dismissNoticeForSession}
-          onToggleOffDay={c.handleToggleOffDay}
-          onToggleStrictNoOverflow={c.handleToggleStrictNoOverflow}
-          onUpdateSlotTarget={setSlotTargetOverride}
-          onToggleLockSlot={toggleLockSlot}
-          onAbsorbDelta={c.handleAbsorbDelta}
-          onResetDistribution={resetCalorieDistribution}
-          onResetItemPreference={resetItemLearnedPreference}
-          onResetAllPreferences={resetAllLearnedPreferences}
+          undoOverrideStack={c.undoOverrideStack}
+          routingStore={c.routingStore}
+          primarySelectedKey={c.primarySelectedKey}
+          hasLearnedPrefForSelected={c.hasLearnedPrefForSelected}
+          handleSelectDestinationSlot={c.handleSelectDestinationSlot}
+          handleUndoDraft={c.handleUndoDraft}
+          handleToggleOffDay={c.handleToggleOffDay}
+          handleToggleStrictNoOverflow={c.handleToggleStrictNoOverflow}
+          handleAbsorbDelta={c.handleAbsorbDelta}
         />
 
         <FocusHighlight id="voice_camera" borderRadius={16}>
@@ -120,34 +239,23 @@ const AddMeals: React.FC = () => {
           />
         </FocusHighlight>
 
-        <View
-          className="flex-1 bg-slate-50/70 dark:bg-black"
-          style={{ overflow: "hidden" }}
-        >
-          <FlashList
-            ref={flashListRef}
-            style={{ flex: 1 }}
-            contentContainerStyle={{
-              paddingTop: 4,
-              paddingBottom: c.selectedItems.length > 0 ? 96 : 28,
-            }}
-            data={c.listData}
-            keyExtractor={keyExtractor}
-            getItemType={getItemType}
-            renderItem={renderListRow}
-            onEndReachedThreshold={0.4}
-            onEndReached={c.handleEndReached}
-            ListEmptyComponent={
-              <AddMealEmptyState
-                emptyAnimSize={c.emptyAnimSize}
-                isPreSearchMode={c.isPreSearchMode}
-                isError={c.isError}
-                isLoading={c.isLoading}
-                allCategoriesHidden={c.allCategoriesHidden}
-              />
-            }
-          />
-        </View>
+        <AddMealFoodList
+          rows={c.listData}
+          mealMeta={c.mealMeta}
+          isRTL={c.isRTL}
+          selectedQuantityMap={c.selectedQuantityMap}
+          selectedCount={c.selectedItems.length}
+          emptyAnimSize={c.emptyAnimSize}
+          isPreSearchMode={c.isPreSearchMode}
+          isError={c.isError}
+          isLoading={c.isLoading}
+          allCategoriesHidden={c.allCategoriesHidden}
+          onFoodPress={c.handleFoodPress}
+          onLongPress={c.handleLongPress}
+          onIncrementFood={c.handleIncrementFood}
+          onDecrementFood={c.handleDecrementFood}
+          onEndReached={c.handleEndReached}
+        />
 
         <SelectedFoodsList
           selectedItems={c.selectedItems}

@@ -16,6 +16,7 @@ const mockSpeechStop = jest.fn();
 const mockGetInstalledEmbeddedData = jest.fn<Promise<Record<string, unknown>>, [string]>(
   async () => ({}),
 );
+const mockSearchAllFoods = jest.fn(async (..._args: unknown[]) => ({ data: [] }));
 const mockInsertMeal = jest.fn(async (_meal: unknown) => ({
   status: true,
   payload: { id: "voice-meal-42" },
@@ -67,7 +68,7 @@ jest.mock("@/src/utils/services", () => ({
 
 jest.mock("@/src/utils/usdaDatabase", () => ({
   localizeFoodDisplayName: (food: { name?: string }) => food.name ?? "",
-  searchAllFoods: jest.fn(async () => ({ data: [] })),
+  searchAllFoods: (...args: unknown[]) => mockSearchAllFoods(...args),
 }));
 
 jest.mock("@/src/query/QueryProvider", () => ({
@@ -158,6 +159,7 @@ describe("useVoiceFoodInput characterization", () => {
       delete speechListeners[key];
     });
     mockGetInstalledEmbeddedData.mockResolvedValue({});
+    mockSearchAllFoods.mockResolvedValue({ data: [] });
   });
 
   afterEach(() => {
@@ -228,6 +230,46 @@ describe("useVoiceFoodInput characterization", () => {
       speechListeners.error?.({ error: "audio-capture" });
     });
     expect(hook.current.flowState).toBe("idle");
+    hook.unmount();
+  });
+
+  it("ignores repeated and out-of-order native speech events after the first error", async () => {
+    const hook = renderVoiceHook();
+
+    await act(async () => {
+      hook.current.startListening();
+      await flushAsync();
+    });
+    act(() => {
+      speechListeners.result?.({ results: [{ transcript: "apple" }] });
+      speechListeners.error?.({ error: "network" });
+      speechListeners.end?.();
+      speechListeners.error?.({ error: "no-speech" });
+      speechListeners.result?.({ results: [{ transcript: "ghost food" }] });
+    });
+
+    expect(hook.current.flowState).toBe("error_fallback");
+    expect(hook.current.errorKind).toBe("network");
+    expect(hook.current.spokenText).toBe("apple");
+    hook.unmount();
+  });
+
+  it("does not transition back to preview when cancel occurs during a result", async () => {
+    const hook = renderVoiceHook();
+
+    await act(async () => {
+      hook.current.startListening();
+      await flushAsync();
+    });
+    act(() => {
+      speechListeners.result?.({ results: [{ transcript: "apple" }] });
+      hook.current.cancelFlow();
+      speechListeners.end?.();
+      speechListeners.error?.({ error: "network" });
+    });
+
+    expect(hook.current.flowState).toBe("idle");
+    expect(hook.current.items).toEqual([]);
     hook.unmount();
   });
 
@@ -380,8 +422,23 @@ describe("useVoiceFoodInput characterization", () => {
     expect(hook.current.items[0].matched_food?.carbs).toBe(0);
     expect(hook.current.items[0].matched_food?.fat).toBe(0);
 
+    let releaseInsert!: () => void;
+    mockInsertMeal.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releaseInsert = () =>
+            resolve({ status: true, payload: { id: "voice-meal-42" } });
+        }),
+    );
     await act(async () => {
-      await hook.current.handleConfirmSave();
+      const pendingSaves = [
+        hook.current.handleConfirmSave(),
+        hook.current.handleConfirmSave(),
+      ];
+      await flushAsync();
+      expect(mockInsertMeal).toHaveBeenCalledTimes(1);
+      releaseInsert();
+      await Promise.all(pendingSaves);
       await flushAsync();
     });
 
@@ -437,6 +494,19 @@ describe("useVoiceFoodInput characterization", () => {
 
     expect(hook.current.flowState).toBe("error_fallback");
     expect(hook.current.errorKind).toBe("permission_denied");
+    hook.unmount();
+  });
+
+  it("rejects confirmation without matched items and does not submit", async () => {
+    const hook = renderVoiceHook();
+
+    await act(async () => {
+      await hook.current.handleConfirmSave();
+    });
+
+    expect(hook.current.flowState).toBe("error_fallback");
+    expect(hook.current.errorKind).toBe("no_matches");
+    expect(mockInsertMeal).not.toHaveBeenCalled();
     hook.unmount();
   });
 });
