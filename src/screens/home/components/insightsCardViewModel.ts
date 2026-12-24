@@ -1,7 +1,8 @@
+import type { TFunction } from "i18next";
 import { safeTranslate } from "@/src/i18n/safeTranslate";
 import type {
   AIRecommendation,
-  UnifiedAdvisorState,
+  UnifiedAdvisorSelection,
 } from "@/src/utils/aiRecommendations";
 import type { DailyTrackedNutritionTotals } from "@/src/utils/nutritionSystem";
 
@@ -80,8 +81,8 @@ export const ADVISOR_BADGE_STYLES: Record<
 
 export function resolveAdvisorStatusBadge(params: {
   recommendation: AIRecommendation | null | undefined;
-  unifiedAdvisorState: UnifiedAdvisorState;
-  t: (key: string, options?: Record<string, unknown>) => string;
+  unifiedAdvisorState: UnifiedAdvisorSelection;
+  t: TFunction;
   language?: string;
 }): AdvisorStatusBadgeModel | null {
   const { recommendation, unifiedAdvisorState, t, language } = params;

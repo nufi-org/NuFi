@@ -1,24 +1,50 @@
 import type {
   AIRecommendation,
-  UnifiedAdvisorState,
+  UnifiedAdvisorSelection,
 } from "@/src/utils/aiRecommendations";
+import type { TFunction } from "i18next";
 import {
   buildUnderloggedBannerModel,
   resolveAdvisorStatusBadge,
 } from "../insightsCardViewModel";
 
-const translate = (key: string, params?: Record<string, unknown>): string =>
-  params ? `${key}:${JSON.stringify(params)}` : key;
+const asTranslate = (
+  translate: (key: string, params?: Record<string, unknown>) => string,
+): TFunction => translate as unknown as TFunction;
+
+const translate = asTranslate((key, params) =>
+  params ? `${key}:${JSON.stringify(params)}` : key,
+);
 
 const makeUnified = (
-  overrides: Partial<UnifiedAdvisorState> = {},
-): UnifiedAdvisorState =>
+  overrides: Partial<UnifiedAdvisorSelection> = {},
+): UnifiedAdvisorSelection =>
   ({
+    isUnifiedContractValid: true,
     downgradedToUnverified: false,
+    downgradeReason: null,
+    consumerScope: "home_insights_card",
     timeBindingApplied: true,
     evaluationScope: "full_day",
+    groundingStatus: "verified",
+    timeBasis: "explicit_timezone",
+    budgetState: "within_budget",
+    targetsConfigured: true,
+    signalCounts: {
+      critical: 0,
+      caution: 0,
+      info: 0,
+      dataGaps: 0,
+      unverified: 0,
+    },
+    dataGapsSummary: null,
+    sourceBasisCaveats: [],
+    suppressedCaveats: [],
+    appliedPrecedenceOrder: [],
+    stateFlags: null,
+    rulesetVersion: null,
     ...overrides,
-  }) as UnifiedAdvisorState;
+  });
 
 const makeRec = (
   overrides: Partial<AIRecommendation> = {},
@@ -50,7 +76,7 @@ describe("insightsCardViewModel", () => {
     const unverified = resolveAdvisorStatusBadge({
       recommendation: makeRec(),
       unifiedAdvisorState: makeUnified({ downgradedToUnverified: true }),
-      t: () => "Pending review",
+      t: asTranslate(() => "Pending review"),
       language: "en",
     });
     expect(unverified?.testID).toBe("home-ai-unverified-badge");
@@ -59,7 +85,7 @@ describe("insightsCardViewModel", () => {
     const timeUnverified = resolveAdvisorStatusBadge({
       recommendation: makeRec(),
       unifiedAdvisorState: makeUnified({ timeBindingApplied: false }),
-      t: () => "Time unverified",
+      t: asTranslate(() => "Time unverified"),
       language: "en",
     });
     expect(timeUnverified?.testID).toBe("home-ai-time-unverified-badge");
@@ -78,7 +104,7 @@ describe("insightsCardViewModel", () => {
           activeScenarios: [{ id }] as AIRecommendation["activeScenarios"],
         }),
         unifiedAdvisorState: makeUnified(),
-        t: () => `label-${id}`,
+        t: asTranslate(() => `label-${id}`),
         language: "en",
       });
       expect(badge).toEqual({
@@ -102,7 +128,7 @@ describe("insightsCardViewModel", () => {
       resolveAdvisorStatusBadge({
         recommendation: makeRec(),
         unifiedAdvisorState: makeUnified({ evaluationScope: "partial_day" }),
-        t: () => "Partial day",
+        t: asTranslate(() => "Partial day"),
         language: "en",
       }),
     ).toEqual({ tone: "emerald_soft", label: "Partial day" });

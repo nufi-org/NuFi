@@ -22,6 +22,11 @@ import {
   type EditMealItemDraftController,
 } from "./useEditMealItemDraft";
 
+const formatCaloriesWithUnit = (
+  calories: number | string,
+  t: EditMealItemDraftController["t"],
+): string => `${calories} ${t("General.CAL")}`;
+
 export const EditMealModalHeader: React.FC<{
   draft: EditMealItemDraftController;
   isPending: boolean;
@@ -160,7 +165,7 @@ const ReplacementFoodRow: React.FC<{
           style={{ fontVariant: ["tabular-nums"] }}
           className="text-xs font-bold text-emerald-700 dark:text-emerald-400"
         >
-          {`${optionCalories} ${t("General.CAL")}`}
+          {formatCaloriesWithUnit(optionCalories, t)}
         </Text>
       </View>
     </Pressable>
@@ -387,7 +392,7 @@ export const EditMealEditorPanel: React.FC<{
               style={{ fontVariant: ["tabular-nums"] }}
               className="text-sm font-bold text-gray-900 dark:text-white"
             >
-              {`${localizedItem.scaledCalories} ${t("General.CAL")}`}
+              {formatCaloriesWithUnit(localizedItem.scaledCalories, t)}
             </Text>
             <Text
               style={{ fontVariant: ["tabular-nums"] }}

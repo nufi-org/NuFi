@@ -8,6 +8,23 @@ import {
   isValidAddonCapabilitiesIntegrationAndActions,
   isValidAddonScreenAndSizing,
 } from "../addonManager.validation";
+import type {
+  AddonActionType,
+  AddonDeliveryTarget,
+  AddonId,
+  AddonRenderKind,
+  AddonSchemaVersion,
+  AddonSize,
+} from "./addonSchemaContract";
+
+export type {
+  AddonActionType,
+  AddonDeliveryTarget,
+  AddonId,
+  AddonRenderKind,
+  AddonSchemaVersion,
+  AddonSize,
+} from "./addonSchemaContract";
 
 export const ADDON_CATALOG_URL =
   "https://omarpatef2001-pixel.github.io/nufi-addons-store/catalog.json";
@@ -32,18 +49,6 @@ export interface AddonTranslation {
   description?: string;
 }
 
-export type AddonRenderKind =
-  | "action_button"
-  | "static_widget"
-  | "dynamic_widget"
-  | "interactive_screen";
-
-export type AddonActionType =
-  | "open_store"
-  | "navigate"
-  | "refresh"
-  | "open_url";
-
 export interface AddonAction {
   type: AddonActionType;
   screen?: string;
@@ -53,18 +58,16 @@ export interface AddonAction {
 }
 
 export interface AddonSizing {
-  defaultSize?: "compact" | "half" | "full";
-  supportedSizes?: ("compact" | "half" | "full")[];
+  defaultSize?: AddonSize;
+  supportedSizes?: AddonSize[];
   resizable?: boolean;
-  columns?: Partial<Record<"compact" | "half" | "full", number>>;
+  columns?: Partial<Record<AddonSize, number>>;
   minHeight?: number;
 }
 
-export type AddonDeliveryTarget = "standalone_widget" | "embedded_data";
-
 export interface AddonDefinition {
-  schemaVersion: string | number;
-  id: string;
+  schemaVersion: AddonSchemaVersion;
+  id: AddonId;
   version: string;
   type: string;
   requiresNetwork: boolean;
@@ -82,7 +85,7 @@ export interface AddonDefinition {
 }
 
 export interface AddonCatalogEntry {
-  id: string;
+  id: AddonId;
   file: string;
   version?: string;
   deliveryTarget?: AddonDeliveryTarget;
@@ -128,7 +131,7 @@ export interface AddonScreenPlacement {
 }
 
 export interface InstalledStandaloneWidget {
-  id: string;
+  id: AddonId;
   version: string;
   type: string;
   category?: string;
@@ -158,7 +161,7 @@ export interface InstalledStandaloneWidget {
 export type InstalledEmbeddedData = Record<string, AddonDefinition>;
 
 export interface AddonDeliveryDescriptor {
-  id: string;
+  id: AddonId;
   type?: string;
   deliveryTarget?: AddonDeliveryTarget;
   defaultSize?: unknown;
