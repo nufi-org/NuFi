@@ -56,8 +56,11 @@ import {
 } from "./addMealDraftMachine";
 import { MealTime } from "./constants";
 import {
+  absorbDeltaFromSlot,
   recordCommittedMealRouting,
   saveHistoricalTargetSnapshot,
+  setStrictNoOverflow,
+  toggleOffDayMode,
   useAddMealRoutingStore,
 } from "./mealRoutingStore";
 import {
@@ -565,6 +568,39 @@ export const useAddMealController = () => {
       ? error.message || t("home.addMeal.ERROR_SAVE_SUPPLEMENT")
       : null);
 
+  const handleInvalidSupplementDate = useCallback(() => {
+    setSupplementSaveError(t("home.addMeal.INVALID_DATE"));
+  }, [t]);
+
+  const handleToggleOffDay = useCallback(() => {
+    toggleOffDayMode(targetDateKey);
+  }, [targetDateKey]);
+
+  const handleToggleStrictNoOverflow = useCallback(() => {
+    setStrictNoOverflow(!routingStore.prefs.strictNoOverflow);
+  }, [routingStore.prefs.strictNoOverflow]);
+
+  const handleAbsorbDelta = useCallback(
+    (slotId: string, deltaKcal: number) => {
+      const currentTargets: Record<string, number> = {};
+      for (const b of draft.liveSnapshot.slotBudgets) {
+        currentTargets[b.slotId] = b.target;
+      }
+      absorbDeltaFromSlot({
+        sourceSlotId: slotId,
+        deltaKcal,
+        dailyGoalKcal: draft.liveSnapshot.referenceGoalKcal,
+        slots: draft.liveSnapshot.orderedSlots,
+        currentTargets,
+      });
+    },
+    [
+      draft.liveSnapshot.orderedSlots,
+      draft.liveSnapshot.referenceGoalKcal,
+      draft.liveSnapshot.slotBudgets,
+    ],
+  );
+
   return {
     isRTL,
     emptyAnimSize,
@@ -615,6 +651,10 @@ export const useAddMealController = () => {
     isPending,
     effectiveSupplementSaveError,
     setSupplementSaveError,
+    handleInvalidSupplementDate,
+    handleToggleOffDay,
+    handleToggleStrictNoOverflow,
+    handleAbsorbDelta,
     handleFoodPress,
     handleIncrementById,
     handleDecrementById,

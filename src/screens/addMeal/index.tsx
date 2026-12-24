@@ -1,7 +1,6 @@
 import React, { useCallback, useRef } from "react";
 import { View } from "react-native";
 import { FlashList } from "@shopify/flash-list";
-import { useTranslation } from "react-i18next";
 import {
   FocusHighlight,
   FocusHighlightProvider,
@@ -11,15 +10,12 @@ import type { MealTime as HomeMealTime } from "@/src/screens/home/types";
 import { LiveMealRoutingBar } from "./components/LiveMealRoutingBar";
 import { SelectedFoodsList } from "./components/SelectedFoodsList";
 import {
-  absorbDeltaFromSlot,
   dismissNoticeForSession,
   resetAllLearnedPreferences,
   resetCalorieDistribution,
   resetItemLearnedPreference,
   setSlotTargetOverride,
-  setStrictNoOverflow,
   toggleLockSlot,
-  toggleOffDayMode,
 } from "./mealRoutingStore";
 import {
   AddMealContextBar,
@@ -31,7 +27,6 @@ import type { FoodsListRow } from "./types";
 import { useAddMealController } from "./useAddMealController";
 
 const AddMeals: React.FC = () => {
-  const { t } = useTranslation();
   const c = useAddMealController();
   const flashListRef = useRef(null);
 
@@ -67,9 +62,7 @@ const AddMeals: React.FC = () => {
       <AddMealSupplementsView
         isPending={c.isPending}
         effectiveSupplementSaveError={c.effectiveSupplementSaveError}
-        onInvalidDate={() =>
-          c.setSupplementSaveError(t("home.addMeal.INVALID_DATE"))
-        }
+        onInvalidDate={c.handleInvalidSupplementDate}
         onSaveSupplements={c.handleSaveSupplements}
       />
     );
@@ -99,25 +92,11 @@ const AddMeals: React.FC = () => {
           onSelectSlot={c.handleSelectDestinationSlot}
           onUndoDraft={c.handleUndoDraft}
           onDismissNotice={dismissNoticeForSession}
-          onToggleOffDay={() => toggleOffDayMode(c.targetDateKey)}
-          onToggleStrictNoOverflow={() =>
-            setStrictNoOverflow(!c.routingStore.prefs.strictNoOverflow)
-          }
+          onToggleOffDay={c.handleToggleOffDay}
+          onToggleStrictNoOverflow={c.handleToggleStrictNoOverflow}
           onUpdateSlotTarget={setSlotTargetOverride}
           onToggleLockSlot={toggleLockSlot}
-          onAbsorbDelta={(slotId, deltaKcal) => {
-            const currentTargets: Record<string, number> = {};
-            for (const b of c.liveSnapshot.slotBudgets) {
-              currentTargets[b.slotId] = b.target;
-            }
-            absorbDeltaFromSlot({
-              sourceSlotId: slotId,
-              deltaKcal,
-              dailyGoalKcal: c.liveSnapshot.referenceGoalKcal,
-              slots: c.liveSnapshot.orderedSlots,
-              currentTargets,
-            });
-          }}
+          onAbsorbDelta={c.handleAbsorbDelta}
           onResetDistribution={resetCalorieDistribution}
           onResetItemPreference={resetItemLearnedPreference}
           onResetAllPreferences={resetAllLearnedPreferences}

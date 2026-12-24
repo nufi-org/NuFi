@@ -1,3 +1,8 @@
+import {
+  clampMultiplier,
+  computeScaledMacroAmount,
+  PORTION_QUANTITY_BOUNDS,
+} from "@/src/utils/portionQuantity";
 import type { Food as FoodType } from "@/src/query/hooks/useFoodSearch";
 import type { MealTime } from "./constants";
 
@@ -33,9 +38,9 @@ export interface MealTimeMeta {
 }
 
 export const MAX_SELECTED_MEAL_FOODS = 3;
-export const QUANTITY_STEP = 0.5;
-export const MIN_QUANTITY = 0.5;
-export const MAX_QUANTITY = 20;
+export const QUANTITY_STEP = PORTION_QUANTITY_BOUNDS.defaultStep;
+export const MIN_QUANTITY = PORTION_QUANTITY_BOUNDS.minServing;
+export const MAX_QUANTITY = PORTION_QUANTITY_BOUNDS.maxServing;
 
 const roundQuantity = (value: number): number =>
   Math.round(value * 10) / 10;
@@ -280,10 +285,7 @@ export const setMealFoodQuantity = (
   if (quantity <= 0) {
     return items.filter((entry) => entry.food.id !== foodId);
   }
-  const clamped = Math.min(
-    MAX_QUANTITY,
-    Math.max(MIN_QUANTITY, roundQuantity(quantity)),
-  );
+  const clamped = clampMultiplier(quantity, MIN_QUANTITY, MAX_QUANTITY, 10);
   return items.map((entry) =>
     entry.food.id === foodId ? { ...entry, quantity: clamped } : entry,
   );
@@ -307,12 +309,14 @@ export const computeSelectedMealTotals = (items: SelectedMealFood[]) => {
   let totalGrams = 0;
 
   for (const { food, quantity } of items) {
-    const qty = Math.max(0, Number(quantity) || 0);
-    totalCalories += (Number(food.energy) || 0) * qty;
-    totalProtein += (Number(food.protein) || 0) * qty;
-    totalCarbs += (Number(food.carbohydrate) || 0) * qty;
-    totalFat += (Number(food.fat) || 0) * qty;
-    totalGrams += 100 * qty;
+    totalCalories += computeScaledMacroAmount(food.energy, quantity);
+    totalProtein += computeScaledMacroAmount(food.protein, quantity);
+    totalCarbs += computeScaledMacroAmount(food.carbohydrate, quantity);
+    totalFat += computeScaledMacroAmount(food.fat, quantity);
+    totalGrams += computeScaledMacroAmount(
+      PORTION_QUANTITY_BOUNDS.defaultGramsPerServing,
+      quantity,
+    );
   }
 
   return {
