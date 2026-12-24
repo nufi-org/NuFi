@@ -24,7 +24,7 @@ const AiRecommendationView = memo(function AiRecommendationView({
   size = "full",
 }: AiRecommendationViewProps) {
   const s = useAiRecommendationState({ date, compact, size });
-  const { t, i18n, isRtl, recommendation } = s;
+  const { t, isRtl, recommendation } = s;
 
   if (s.isLoading && !recommendation) {
     return (

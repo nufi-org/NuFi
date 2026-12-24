@@ -1,5 +1,6 @@
 import { MealTime } from "@/src/screens/home/types";
 import type { AIRecommendation } from "@/src/utils/aiRecommendations";
+import { fetchAiRecommendation } from "./aiRecommendationService";
 
 const mockFetchMeals = jest.fn();
 const mockFetchWater = jest.fn();
@@ -90,8 +91,6 @@ jest.mock("@/src/utils/aiRecommendations", () => ({
   buildDeterministicAdvisorFallback: (...args: unknown[]) =>
     mockBuildFallback(...args),
 }));
-
-import { fetchAiRecommendation } from "./aiRecommendationService";
 
 const emptyMeals = (): Record<MealTime, unknown[]> => ({
   [MealTime.Breakfast]: [],

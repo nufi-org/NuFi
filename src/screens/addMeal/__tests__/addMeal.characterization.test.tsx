@@ -1,4 +1,4 @@
-import React from "react";
+import React, * as mockReact from "react";
 import { Alert } from "react-native";
 import TestRenderer, { act } from "react-test-renderer";
 import AddMeals from "../index";
@@ -25,8 +25,7 @@ jest.mock("expo-router", () => ({
   },
   useLocalSearchParams: () => mockLocalSearchParams,
   useFocusEffect: (cb: () => (() => void) | void) => {
-    const ReactModule = require("react");
-    ReactModule.useEffect(() => {
+    mockReact.useEffect(() => {
       const cleanup = cb();
       return () => {
         if (typeof cleanup === "function") cleanup();
@@ -36,17 +35,17 @@ jest.mock("expo-router", () => ({
 }));
 
 jest.mock("../components/SupplementEntrySection", () => ({
-  SupplementEntrySection: (props: Record<string, unknown>) => {
-    const ReactNode = require("react");
-    return ReactNode.createElement("SupplementEntrySection", {
+  SupplementEntrySection: (props: Record<string, unknown>) =>
+    mockReact.createElement("SupplementEntrySection", {
       testID: "supplement-entry-section",
       ...props,
-    });
-  },
+    }),
 }));
 
 jest.mock("@react-native-async-storage/async-storage", () =>
-  require("@react-native-async-storage/async-storage/jest/async-storage-mock")
+  jest.requireActual(
+    "@react-native-async-storage/async-storage/jest/async-storage-mock",
+  ),
 );
 
 jest.mock("react-native-reanimated", () => ({
@@ -68,32 +67,30 @@ jest.mock("@/src/hooks/useDebounce", () => ({
 
 jest.mock("../components/SelectedFoodsList", () => ({
   SelectedFoodsList: (props: {
-    selectedItems: Array<{ food: { id: string; name: string }; quantity: number }>;
+    selectedItems: { food: { id: string; name: string }; quantity: number }[];
     onSave: () => void;
     onIncrementQuantity: (id: string) => void;
     onDecrementQuantity: (id: string) => void;
     onRemoveFood: (id: string) => void;
-  }) => {
-    const ReactNode = require("react");
-    return ReactNode.createElement(
+  }) =>
+    mockReact.createElement(
       "SelectedFoodsList",
       { testID: "selected-foods-list-root", ...props },
-      ReactNode.createElement("Pressable", {
+      mockReact.createElement("Pressable", {
         testID: "selected-foods-save-btn",
         onPress: props.onSave,
       }),
       (props.selectedItems || []).map((item) =>
-        ReactNode.createElement(
+        mockReact.createElement(
           "View",
           { key: item.food.id, testID: `selected-item-${item.food.id}` },
-          ReactNode.createElement("Pressable", {
+          mockReact.createElement("Pressable", {
             testID: `selected-item-inc-${item.food.id}`,
             onPress: () => props.onIncrementQuantity(item.food.id),
           }),
         ),
       ),
-    );
-  },
+    ),
 }));
 
 jest.mock("react-native-safe-area-context", () => ({
@@ -124,6 +121,11 @@ jest.mock("@expo/vector-icons", () => ({
   Ionicons: "Ionicons",
 }));
 
+jest.mock("@expo/vector-icons/Ionicons", () => ({
+  __esModule: true,
+  default: "Ionicons",
+}));
+
 jest.mock("lottie-react-native", () => "LottieView");
 
 jest.mock("@shopify/flash-list", () => ({
@@ -136,15 +138,14 @@ jest.mock("@shopify/flash-list", () => ({
     renderItem: ({ item }: { item: unknown }) => React.ReactNode;
     ListEmptyComponent?: React.ReactNode;
   }) => {
-    const ReactNode = require("react");
     if (!data || data.length === 0) {
       return ListEmptyComponent || null;
     }
-    return ReactNode.createElement(
+    return mockReact.createElement(
       "FlashListContainer",
       { testID: "mock-flash-list" },
       data.map((item, idx) =>
-        ReactNode.createElement(
+        mockReact.createElement(
           "FlashListItemContainer",
           { key: idx },
           renderItem({ item }),

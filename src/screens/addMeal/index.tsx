@@ -1,4 +1,4 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useRef } from "react";
 import { View } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 import { useTranslation } from "react-i18next";
@@ -33,6 +33,7 @@ import { useAddMealController } from "./useAddMealController";
 const AddMeals: React.FC = () => {
   const { t } = useTranslation();
   const c = useAddMealController();
+  const flashListRef = useRef(null);
 
   const keyExtractor = useCallback((row: FoodsListRow) => row.id, []);
   const getItemType = useCallback((row: FoodsListRow) => row.type, []);
@@ -145,7 +146,7 @@ const AddMeals: React.FC = () => {
           style={{ overflow: "hidden" }}
         >
           <FlashList
-            ref={c.flashListRef}
+            ref={flashListRef}
             style={{ flex: 1 }}
             contentContainerStyle={{
               paddingTop: 4,

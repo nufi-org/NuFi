@@ -8,6 +8,14 @@ export default defineConfig([
     ignores: ["dist/**", "scripts/**"],
   },
   {
+    files: ["__mocks__/**/*.js"],
+    languageOptions: {
+      globals: {
+        jest: "readonly",
+      },
+    },
+  },
+  {
     plugins: {
       formatjs,
     },

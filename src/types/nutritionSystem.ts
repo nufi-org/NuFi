@@ -222,14 +222,14 @@ export interface DayScheduleEntry {
   trainingDurationMinutes?: number | null;
   workoutTiming: WorkoutTiming;
   /** Optional structured per-day context overrides for isolated day handling */
-  dayContextFlags?: Array<
+  dayContextFlags?: (
     | "fasting"
     | "heavy_training"
     | "travel"
     | "deload"
     | "sleep_debt"
     | "high_stress"
-  >;
+  )[];
   executionLog: DailyExecutionStateLog;
 }
 

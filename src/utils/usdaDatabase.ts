@@ -93,7 +93,9 @@ export type UsdaAssetKey =
   | "usda_chunk_12.bin"
   | "usda_chunk_13.bin";
 
-function getAssetModule(key: UsdaAssetKey): any {
+// Lazy static require() is required so Metro bundles .bin assets while keeping Node/tsx tests from parsing binary files at import time.
+/* eslint-disable @typescript-eslint/no-require-imports */
+function getAssetModule(key: UsdaAssetKey): number {
   switch (key) {
     case "usda_search_index.bin":
       return require("@/src/assets/data/usda_search_index.bin");
@@ -127,6 +129,7 @@ function getAssetModule(key: UsdaAssetKey): any {
       return require("@/src/assets/data/usda_chunk_13.bin");
   }
 }
+/* eslint-enable @typescript-eslint/no-require-imports */
 
 export type UsdaAssetByteLoader = (key: UsdaAssetKey) => Promise<Uint8Array>;
 
@@ -163,6 +166,8 @@ async function readAssetBytes(key: UsdaAssetKey): Promise<Uint8Array> {
   }
 
   // Node.js test environment (Jest, tsx, CLI) direct read fallback
+  // Conditional require() prevents pulling Node/native-only modules into incompatible runtimes.
+  /* eslint-disable @typescript-eslint/no-require-imports */
   if (
     typeof process !== "undefined" &&
     (process.versions?.node || process.env.JEST_WORKER_ID !== undefined)
@@ -206,6 +211,7 @@ async function readAssetBytes(key: UsdaAssetKey): Promise<Uint8Array> {
       }
     }
   }
+  /* eslint-enable @typescript-eslint/no-require-imports */
 
   const targetUri = asset.localUri ?? asset.uri;
   if (!targetUri) {

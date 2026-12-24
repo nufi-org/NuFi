@@ -81,10 +81,10 @@ describe("Audit Wiring & Semantic Pipeline (T1-T8)", () => {
     const baselinePlan = computeIntegratedNutritionPlan(baselineState);
 
     // Check missed + fasting, heavy_training, and travel individually
-    const cases: Array<{
+    const cases: {
       name: string;
       patch: (entry: ReturnType<typeof createDefaultDayScheduleEntry>) => ReturnType<typeof createDefaultDayScheduleEntry>;
-    }> = [
+    }[] = [
       {
         name: "missed+fasting",
         patch: (e) => ({

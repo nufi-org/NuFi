@@ -382,6 +382,7 @@ describe("AiRecommendationView Characterization Tests", () => {
   });
 
   test("renders non-meal day state when score is null and non-meal scenario is active", () => {
+    const baseRecommendation = createSampleRecommendation();
     const nonMealSample = createSampleRecommendation({
       scoreBreakdown: {
         overall: null,
@@ -396,11 +397,10 @@ describe("AiRecommendationView Characterization Tests", () => {
           id: "water_only_day",
           title: "Hydration Focus Day",
           tone: "positive",
-          badgeLabel: "Water Only",
         },
       ],
       foodQualitySummary: {
-        ...sampleRecommendation.foodQualitySummary,
+        ...baseRecommendation.foodQualitySummary,
         totalFoodItems: 0,
         wholeCaloriesPct: 0,
         moderateCaloriesPct: 0,

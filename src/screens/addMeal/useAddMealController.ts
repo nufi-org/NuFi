@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, AppState } from "react-native";
 import { format } from "date-fns";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -51,17 +51,8 @@ import {
 } from "@/src/utils/usdaDatabase";
 import { MealTime } from "./constants";
 import {
-  absorbDeltaFromSlot,
-  dismissNoticeForSession,
   recordCommittedMealRouting,
-  resetAllLearnedPreferences,
-  resetCalorieDistribution,
-  resetItemLearnedPreference,
   saveHistoricalTargetSnapshot,
-  setSlotTargetOverride,
-  setStrictNoOverflow,
-  toggleLockSlot,
-  toggleOffDayMode,
   useAddMealRoutingStore,
 } from "./mealRoutingStore";
 import {
@@ -133,7 +124,6 @@ export const useAddMealController = () => {
     () => computeSlotListVersion(liveSlots),
     [liveSlots],
   );
-  const flashListRef = useRef(null);
 
   const {
     consumedAt: entryConsumedAt,
@@ -918,7 +908,6 @@ export const useAddMealController = () => {
     handleClearAllCategories,
     handleVoiceSaved,
     listData,
-    flashListRef,
     handleEndReached,
     allCategoriesHidden,
     isPreSearchMode,
