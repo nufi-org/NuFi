@@ -15,7 +15,7 @@ import {
   AiRecommendationsSection,
   AiTargetsSection,
 } from "./AiRecommendationSections";
-import { useAiRecommendationState } from "./useAiRecommendationState";
+import { useRecommendationCardModel } from "./recommendationViewModel";
 
 interface AiRecommendationViewProps {
   date?: string;
@@ -28,110 +28,83 @@ const AiRecommendationView = memo(function AiRecommendationView({
   compact = false,
   size = "full",
 }: AiRecommendationViewProps) {
-  const {
-    statusModel,
-    compactModel,
-    headerModel,
-    overviewModel,
-    pillarsModel,
-    targetsModel,
-    recommendationsModel,
-    foodQualityModel,
-    liveSyncModel,
-    historyModel,
-    actionsModel,
-  } = useAiRecommendationState({ date, compact, size });
+  const card = useRecommendationCardModel({ date, compact, size });
 
-  if (statusModel.degradationKind === "loading") {
-    return <AiLoadingCard status={statusModel} />;
-  }
-
-  if (statusModel.degradationKind === "disabled") {
-    return (
-      <InlineStateCard
-        testID="ai-recommendation-disabled"
-        iconName="pause-circle-outline"
-        iconColor="#64748B"
-        title={statusModel.disabledTitle}
-        body={statusModel.disabledBody}
-        tone="neutral"
-      />
-    );
-  }
-
-  if (
-    statusModel.degradationKind === "timeout" ||
-    statusModel.degradationKind === "network-error"
-  ) {
-    return <AiErrorCard status={statusModel} onRetry={actionsModel.onRefetch} />;
-  }
-
-  if (
-    statusModel.degradationKind === "empty" ||
-    !compactModel ||
-    !headerModel ||
-    !overviewModel ||
-    !pillarsModel ||
-    !recommendationsModel ||
-    !foodQualityModel ||
-    !historyModel
-  ) {
-    return (
-      <InlineStateCard
-        testID="ai-recommendation-empty"
-        iconName="sparkles-outline"
-        iconColor="#059669"
-        title={statusModel.emptyTitle}
-        body={statusModel.emptyBody}
-        action={{
-          label: statusModel.retryLabel,
-          onPress: actionsModel.onRefetch,
-          testID: "ai-recommendation-empty-refresh",
-        }}
-        tone="neutral"
-      />
-    );
-  }
-
-  if (compact) {
-    return (
-      <AiCompactWidget
-        model={compactModel}
-        onPress={actionsModel.onOpenCompact}
-      />
-    );
-  }
-
-  return (
-    <View testID="ai-recommendation-report" className="gap-4">
-      {statusModel.isPartial ? (
-        <View
-          testID="ai-recommendation-partial-notice"
-          accessibilityLiveRegion="polite"
-          className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 dark:border-amber-900/50 dark:bg-amber-950/30"
-        >
-          <Text className="text-xs font-medium text-amber-800 dark:text-amber-200">
-            {statusModel.partialNotice}
-          </Text>
+  switch (card.kind) {
+    case "loading":
+      return <AiLoadingCard status={card.status} />;
+    case "disabled":
+      return (
+        <InlineStateCard
+          testID={card.meta.testID}
+          iconName={card.meta.iconName}
+          iconColor={card.meta.iconColor}
+          title={card.title}
+          body={card.body}
+          tone={card.meta.tone}
+        />
+      );
+    case "error":
+      return <AiErrorCard status={card.status} onRetry={card.onRetry} />;
+    case "empty":
+      return (
+        <InlineStateCard
+          testID={card.meta.testID}
+          iconName={card.meta.iconName}
+          iconColor={card.meta.iconColor}
+          title={card.title}
+          body={card.body}
+          action={{
+            label: card.actionLabel,
+            onPress: card.onRetry,
+            testID: card.meta.actionTestID,
+          }}
+          tone={card.meta.tone}
+        />
+      );
+    case "compact":
+      return (
+        <AiCompactWidget
+          model={card.compactModel}
+          onPress={card.onOpenCompact}
+        />
+      );
+    case "report": {
+      const { sections, actions, status } = card;
+      return (
+        <View testID="ai-recommendation-report" className="gap-4">
+          {status.isPartial ? (
+            <View
+              testID="ai-recommendation-partial-notice"
+              accessibilityLiveRegion={card.partialNoticeAccessibilityLiveRegion}
+              className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 dark:border-amber-900/50 dark:bg-amber-950/30"
+            >
+              <Text className="text-xs font-medium text-amber-800 dark:text-amber-200">
+                {status.partialNotice}
+              </Text>
+            </View>
+          ) : null}
+          <AiHeaderSection
+            model={sections.headerModel}
+            onRefresh={actions.onRefetch}
+            onOpenBadge={actions.onOpenContextBadge}
+          />
+          <AiOverviewSection model={sections.overviewModel} />
+          <AiPillarsSection model={sections.pillarsModel} />
+          <AiTargetsSection model={sections.targetsModel} />
+          <AiRecommendationsSection model={sections.recommendationsModel} />
+          <AiFoodQualitySection
+            model={sections.foodQualityModel}
+            onLogMeal={actions.onOpenLogMeal}
+          />
+          {sections.liveSyncModel ? (
+            <AiLiveSyncSection model={sections.liveSyncModel} />
+          ) : null}
+          <AiHistorySection model={sections.historyModel} />
         </View>
-      ) : null}
-      <AiHeaderSection
-        model={headerModel}
-        onRefresh={actionsModel.onRefetch}
-        onOpenBadge={actionsModel.onOpenContextBadge}
-      />
-      <AiOverviewSection model={overviewModel} />
-      <AiPillarsSection model={pillarsModel} />
-      <AiTargetsSection model={targetsModel} />
-      <AiRecommendationsSection model={recommendationsModel} />
-      <AiFoodQualitySection
-        model={foodQualityModel}
-        onLogMeal={actionsModel.onOpenLogMeal}
-      />
-      {liveSyncModel ? <AiLiveSyncSection model={liveSyncModel} /> : null}
-      <AiHistorySection model={historyModel} />
-    </View>
-  );
+      );
+    }
+  }
 });
 
 export default AiRecommendationView;
