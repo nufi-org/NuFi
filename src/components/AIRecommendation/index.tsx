@@ -1,24 +1,16 @@
-import useAIRecommendation from "@/src/query/hooks/useAIRecommendation";
-import type {
-  FoodImpactTone,
-  FoodQualityTier,
-  LocalizedFoodImpact,
-  LocalizedRecommendationItem,
-  LocalizedScenarioBadge,
-  RecommendationPriority,
-  ScenarioTone,
-  ScoreBreakdown,
-} from "@/src/utils/aiRecommendations";
-import { FocusHighlight } from "@/src/components/FocusHighlight";
-import { safeTranslate } from "@/src/i18n/safeTranslate";
-import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
-import { resolveAdvisorContextNavigationTarget } from "@/src/utils/navigation/advisorContextTarget";
-import { useProportionalScale, type WidgetGridSize } from "@/src/utils/scaling";
-import { Ionicons } from "@expo/vector-icons";
-import { router, type Href } from "expo-router";
-import { memo, useCallback } from "react";
-import { useTranslation } from "react-i18next";
+import React, { memo } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
+import { FocusHighlight } from "@/src/components/FocusHighlight";
+import type { WidgetGridSize } from "@/src/utils/scaling";
+import {
+  FoodImpactCard,
+  PillarRow,
+  RecommendationCard,
+  ScenarioPill,
+} from "./RecommendationCards";
+import { useAiRecommendationState } from "./useAiRecommendationState";
 
 interface AiRecommendationViewProps {
   date?: string;
@@ -26,569 +18,15 @@ interface AiRecommendationViewProps {
   size?: WidgetGridSize;
 }
 
-const getScenarioToneClasses = (tone: ScenarioTone) => {
-  switch (tone) {
-    case "critical":
-      return {
-        container:
-          "border-rose-300 bg-rose-50 dark:border-rose-800/70 dark:bg-rose-950/50",
-        text: "text-rose-800 dark:text-rose-200",
-        icon: "#E11D48",
-        iconName: "alert-circle" as const,
-      };
-    case "warning":
-      return {
-        container:
-          "border-amber-300 bg-amber-50 dark:border-amber-800/70 dark:bg-amber-950/50",
-        text: "text-amber-900 dark:text-amber-200",
-        icon: "#D97706",
-        iconName: "warning-outline" as const,
-      };
-    case "positive":
-      return {
-        container:
-          "border-emerald-300 bg-emerald-50 dark:border-emerald-800/70 dark:bg-emerald-950/50",
-        text: "text-emerald-900 dark:text-emerald-200",
-        icon: "#059669",
-        iconName: "checkmark-circle-outline" as const,
-      };
-    default:
-      return {
-        container:
-          "border-sky-200 bg-sky-50 dark:border-sky-800/60 dark:bg-sky-950/40",
-        text: "text-sky-900 dark:text-sky-200",
-        icon: "#0284C7",
-        iconName: "information-circle-outline" as const,
-      };
-  }
-};
-
-const getPriorityClasses = (priority: RecommendationPriority) => {
-  switch (priority) {
-    case "high":
-      return {
-        card: "border-rose-200 bg-white dark:border-rose-900/50 dark:bg-zinc-900",
-        badge: "bg-rose-100 dark:bg-rose-950/70",
-        badgeText: "text-rose-800 dark:text-rose-300",
-        accent: "#E11D48",
-      };
-    case "medium":
-      return {
-        card: "border-amber-200 bg-white dark:border-amber-900/50 dark:bg-zinc-900",
-        badge: "bg-amber-100 dark:bg-amber-950/70",
-        badgeText: "text-amber-800 dark:text-amber-300",
-        accent: "#D97706",
-      };
-    default:
-      return {
-        card: "border-emerald-200 bg-white dark:border-emerald-900/50 dark:bg-zinc-900",
-        badge: "bg-emerald-100 dark:bg-emerald-950/70",
-        badgeText: "text-emerald-800 dark:text-emerald-300",
-        accent: "#059669",
-      };
-  }
-};
-
-const getFoodTierStyle = (tier: FoodQualityTier) => {
-  switch (tier) {
-    case "whole_nutrient_dense":
-      return {
-        badge: "bg-emerald-100 dark:bg-emerald-950/70",
-        text: "text-emerald-800 dark:text-emerald-300",
-      };
-    case "ultra_processed_limit":
-      return {
-        badge: "bg-rose-100 dark:bg-rose-950/70",
-        text: "text-rose-800 dark:text-rose-300",
-      };
-    case "processed_caution":
-      return {
-        badge: "bg-amber-100 dark:bg-amber-950/70",
-        text: "text-amber-800 dark:text-amber-300",
-      };
-    case "context_dependent":
-      return {
-        badge: "bg-sky-100 dark:bg-sky-950/70",
-        text: "text-sky-800 dark:text-sky-300",
-      };
-    case "unverified":
-      return {
-        badge: "bg-slate-200 dark:bg-zinc-800",
-        text: "text-slate-700 dark:text-slate-300",
-      };
-    case "supplement":
-      return {
-        badge: "bg-indigo-100 dark:bg-indigo-950/70",
-        text: "text-indigo-800 dark:text-indigo-300",
-      };
-    default:
-      return {
-        badge: "bg-gray-200 dark:bg-zinc-800",
-        text: "text-gray-800 dark:text-gray-200",
-      };
-  }
-};
-
-const getFoodImpactStyle = (tone: FoodImpactTone) => {
-  switch (tone) {
-    case "positive":
-      return {
-        badge: "bg-emerald-50 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800/60",
-        text: "text-emerald-800 dark:text-emerald-300",
-        icon: "sparkles" as const,
-        color: "#059669",
-      };
-    case "caution":
-      return {
-        badge: "bg-rose-50 border-rose-200 dark:bg-rose-950/40 dark:border-rose-800/60",
-        text: "text-rose-800 dark:text-rose-300",
-        icon: "alert-circle-outline" as const,
-        color: "#E11D48",
-      };
-    default:
-      return {
-        badge: "bg-gray-50 border-gray-200 dark:bg-zinc-800/80 dark:border-zinc-700",
-        text: "text-gray-700 dark:text-gray-300",
-        icon: "remove-circle-outline" as const,
-        color: "#6B7280",
-      };
-  }
-};
-
-const getBarColorClass = (value: number) => {
-  if (value >= 7.5) return "bg-emerald-500 dark:bg-emerald-400";
-  if (value >= 5) return "bg-amber-500 dark:bg-amber-400";
-  return "bg-rose-500 dark:bg-rose-400";
-};
-
-const ScenarioPill = ({
-  badge,
-  onPress,
-  isRtl = false,
-  tapHint,
-}: {
-  badge: LocalizedScenarioBadge;
-  onPress?: () => void;
-  isRtl?: boolean;
-  tapHint?: string;
-}) => {
-  const tone = getScenarioToneClasses(badge.tone);
-  const chevron = isRtl ? "chevron-back" : "chevron-forward";
-
-  if (!onPress) {
-    return (
-      <View
-        className={`flex-row items-center gap-1.5 rounded-lg border px-2.5 py-1 ${tone.container}`}
-      >
-        <Ionicons name={tone.iconName} size={13} color={tone.icon} />
-        <Text className={`text-xs font-semibold ${tone.text}`}>{badge.title}</Text>
-      </View>
-    );
-  }
-
-  return (
-    <Pressable
-      testID={`ai-scenario-pill-${badge.id}`}
-      accessibilityRole="button"
-      accessibilityLabel={badge.title}
-      accessibilityHint={tapHint}
-      onPress={onPress}
-      className={`flex-row items-center gap-1.5 rounded-lg border px-2.5 py-1.5 active:opacity-75 ${tone.container}`}
-    >
-      <Ionicons name={tone.iconName} size={13} color={tone.icon} />
-      <Text className={`text-xs font-semibold ${tone.text}`}>{badge.title}</Text>
-      <Ionicons name={chevron} size={12} color={tone.icon} />
-    </Pressable>
-  );
-};
-
-const PillarRow = ({
-  label,
-  value,
-  outOfTenText,
-}: {
-  label: string;
-  value: number | null;
-  outOfTenText: string;
-}) => {
-  const hasValue = typeof value === "number";
-  const pct = hasValue
-    ? Math.max(4, Math.min(100, Math.round((value / 10) * 100)))
-    : 0;
-  return (
-    <View className="gap-1.5">
-      <View className="flex-row items-center justify-between gap-2">
-        <Text className="flex-1 text-xs font-semibold text-gray-800 dark:text-gray-200">
-          {label}
-        </Text>
-        <Text
-          style={hasValue ? { fontVariant: ["tabular-nums"] } : undefined}
-          className={
-            hasValue
-              ? "text-xs font-extrabold text-gray-900 dark:text-white"
-              : "text-xs font-semibold text-gray-500 dark:text-gray-400"
-          }
-        >
-          {outOfTenText}
-        </Text>
-      </View>
-      <View className="h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-zinc-800">
-        {hasValue ? (
-          <View
-            style={{ width: `${pct}%` }}
-            className={`h-full rounded-full ${getBarColorClass(value)}`}
-          />
-        ) : null}
-      </View>
-    </View>
-  );
-};
-
-const RecommendationCard = ({ item }: { item: LocalizedRecommendationItem }) => {
-  const { t, i18n } = useTranslation();
-  const isRtl = i18n.dir() === "rtl";
-  const style = getPriorityClasses(item.priority);
-  const sourceText = `${t("aiRecommendation.ui.sourceLabel")}: ${item.evidenceSource}`;
-
-  return (
-    <View
-      testID={`ai-rec-card-${item.id}`}
-      className={`gap-2 rounded-2xl border p-3.5 ${style.card}`}
-    >
-      <View className="flex-row flex-wrap items-center justify-between gap-2">
-        <View className={`rounded-md px-2 py-0.5 ${style.badge}`}>
-          <Text className={`text-[11px] font-bold ${style.badgeText}`}>
-            {safeTranslate(
-              t,
-              `aiRecommendation.priorities.${item.priority}`,
-              undefined,
-              { language: i18n.language },
-            )}
-          </Text>
-        </View>
-        <Text className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
-          {sourceText}
-        </Text>
-      </View>
-
-      <Text className="text-sm font-extrabold text-gray-950 dark:text-white">
-        {item.title}
-      </Text>
-      <Text className="text-xs leading-5 text-gray-700 dark:text-gray-300">
-        {item.body}
-      </Text>
-
-      <View className="mt-0.5 flex-row items-start gap-2 rounded-xl bg-gray-50 p-2.5 dark:bg-zinc-800/80">
-        <Ionicons
-          name={isRtl ? "arrow-back-circle" : "arrow-forward-circle"}
-          size={16}
-          color={style.accent}
-          style={{ marginTop: 1 }}
-        />
-        <View className="flex-1 gap-0.5">
-          <Text className="text-[11px] font-bold text-gray-600 dark:text-gray-400">
-            {t("aiRecommendation.ui.actionLabel")}
-          </Text>
-          <Text className="text-xs font-semibold leading-4 text-gray-900 dark:text-gray-100">
-            {item.actionTip}
-          </Text>
-        </View>
-      </View>
-    </View>
-  );
-};
-
-const FoodImpactCard = ({ item }: { item: LocalizedFoodImpact }) => {
-  const { t, i18n } = useTranslation();
-  const tierStyle = getFoodTierStyle(item.qualityTier);
-  const impactStyle = getFoodImpactStyle(item.impactTone);
-  const lang = i18n.language;
-  const sequencePrefix =
-    typeof item.mealSequenceIndex === "number"
-      ? `${safeTranslate(t, "aiRecommendation.ui.mealSequenceBadge", { index: item.mealSequenceIndex }, { language: lang })}${item.timestampLocal ? ` (${item.timestampLocal})` : ""} · `
-      : "";
-  const mealTimeLabel = safeTranslate(
-    t,
-    `aiRecommendation.mealTimes.${item.mealTime || "unknown"}`,
-    undefined,
-    { language: lang },
-  );
-  const macroMetaText = `${sequencePrefix}${mealTimeLabel} · ${item.calories} ${t("aiRecommendation.ui.kcalUnit")} · ${item.protein}${t("aiRecommendation.ui.gramsUnit")} ${t("aiRecommendation.ui.proteinLabel")}`;
-
-  // Two-signal UI rendering & strict badge suppression (Phase 4):
-  // Never merge general FAO/WHO/NOVA citations into an item-level verified badge.
-  const effectiveOrigin = item.preparationOrigin ?? null;
-  const rawRecordGrounding =
-    item.recordGroundingStatus ??
-    (item.groundingStatus === "verified"
-      ? "verified_item"
-      : item.groundingStatus === "unverified"
-        ? "unverified_item"
-        : item.groundingStatus);
-  const mustSuppressVerified =
-    item.suppressVerifiedBadge === true ||
-    item.matchConfidence === "low" ||
-    item.lookupStatus === "unverified_lookup" ||
-    rawRecordGrounding === "needs_ingredient_check" ||
-    rawRecordGrounding === "unverified_item" ||
-    rawRecordGrounding === "low_confidence" ||
-    (item.ingredientCompleteness === "missing" &&
-      (effectiveOrigin === "commercial_standard" ||
-        effectiveOrigin === "unknown_origin"));
-  const displayedGrounding =
-    mustSuppressVerified &&
-    rawRecordGrounding === "verified_item"
-      ? item.ingredientCompleteness === "missing"
-        ? "needs_ingredient_check"
-        : "unverified_item"
-      : rawRecordGrounding;
-  const isVerifiedBadgeAllowed =
-    !mustSuppressVerified &&
-    displayedGrounding === "verified_item";
-  const groundingBadgeClasses = isVerifiedBadgeAllowed
-    ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800/60 dark:bg-emerald-950/40"
-    : displayedGrounding === "needs_ingredient_check" ||
-        displayedGrounding === "low_confidence"
-      ? "border-amber-200 bg-amber-50 dark:border-amber-800/60 dark:bg-amber-950/40"
-      : "border-slate-200 bg-slate-100 dark:border-zinc-700 dark:bg-zinc-800";
-  const groundingTextClasses = isVerifiedBadgeAllowed
-    ? "text-emerald-800 dark:text-emerald-200"
-    : displayedGrounding === "needs_ingredient_check" ||
-        displayedGrounding === "low_confidence"
-      ? "text-amber-900 dark:text-amber-200"
-      : "text-slate-700 dark:text-slate-300";
-
-  const originLabel = effectiveOrigin
-    ? safeTranslate(
-        t,
-        `aiRecommendation.ui.preparationOriginLabels.${effectiveOrigin}`,
-        undefined,
-        { language: lang },
-      )
-    : null;
-  const groundingLabel = displayedGrounding
-    ? safeTranslate(
-        t,
-        `aiRecommendation.ui.groundingStatusLabels.${displayedGrounding}`,
-        undefined,
-        { language: lang },
-      )
-    : null;
-  const originBadgeText = originLabel
-    ? `${safeTranslate(t, "aiRecommendation.ui.originLabel", undefined, { language: lang })}: ${originLabel}`
-    : null;
-  const groundingBadgeText = groundingLabel
-    ? `${safeTranslate(t, "aiRecommendation.ui.groundingLabel", undefined, { language: lang })}: ${groundingLabel}`
-    : null;
-  const referenceText =
-    item.referenceCitation ??
-    item.lookupSource ??
-    safeTranslate(t, "aiRecommendation.ui.unverifiedSourceLabel", undefined, {
-      language: lang,
-    });
-
-  return (
-    <View
-      testID={`ai-food-impact-${item.id}`}
-      className="gap-2 rounded-2xl border border-gray-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-900"
-    >
-      <View className="flex-row items-start justify-between gap-2">
-        <View className="flex-1 gap-0.5">
-          <Text className="text-sm font-bold text-gray-950 dark:text-white">
-            {item.name}
-          </Text>
-          <Text className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
-            {macroMetaText}
-          </Text>
-        </View>
-
-        <View className={`rounded-md px-2 py-0.5 ${tierStyle.badge}`}>
-          <Text className={`text-[11px] font-bold ${tierStyle.text}`}>
-            {safeTranslate(
-              t,
-              `aiRecommendation.tiers.${item.qualityTier}`,
-              undefined,
-              { language: lang },
-            )}
-          </Text>
-        </View>
-      </View>
-
-      {item.lookupSource ||
-      item.referenceCitation ||
-      item.novaGroup !== null ||
-      item.lookupStatus === "unverified_lookup" ||
-      originLabel ||
-      groundingLabel ? (
-        <View className="gap-1">
-          <View className="flex-row flex-wrap items-center gap-1.5">
-            {item.novaGroup !== null ? (
-              <View className="rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 dark:border-zinc-700 dark:bg-zinc-800">
-                <Text className="text-[10px] font-bold text-gray-700 dark:text-gray-300">
-                  {safeTranslate(
-                    t,
-                    "aiRecommendation.ui.novaGroupLabel",
-                    { group: item.novaGroup },
-                    { language: lang },
-                  )}
-                </Text>
-              </View>
-            ) : null}
-            {originBadgeText ? (
-              <View
-                testID={`ai-food-origin-${item.id}`}
-                className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 dark:border-indigo-800/60 dark:bg-indigo-950/40"
-              >
-                <Text className="text-[10px] font-bold text-indigo-800 dark:text-indigo-200">
-                  {originBadgeText}
-                </Text>
-              </View>
-            ) : null}
-            {groundingBadgeText ? (
-              <View
-                testID={`ai-food-grounding-${item.id}`}
-                className={`rounded-md border px-2 py-0.5 ${groundingBadgeClasses}`}
-              >
-                <Text className={`text-[10px] font-bold ${groundingTextClasses}`}>
-                  {groundingBadgeText}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-          <Text className="text-[10px] font-medium text-gray-500 dark:text-gray-400">
-            {referenceText}
-          </Text>
-        </View>
-      ) : null}
-
-      {item.positiveHighlights.length > 0 ? (
-        <View className="gap-1">
-          <Text className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
-            {t("aiRecommendation.ui.positiveHighlightsTitle")}
-          </Text>
-          <View className="flex-row flex-wrap gap-1.5">
-            {item.positiveHighlights.map((note, idx) => (
-              <View
-                key={`${item.id}-pos-${idx}`}
-                className="rounded-md bg-emerald-50 px-2 py-1 dark:bg-emerald-950/40"
-              >
-                <Text className="text-[11px] text-emerald-800 dark:text-emerald-200">
-                  {note}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      {item.cookingAndNutrientNotes.length > 0 ? (
-        <View className="gap-1">
-          <Text className="text-[10px] font-bold text-amber-700 dark:text-amber-400">
-            {t("aiRecommendation.ui.cookingNotesTitle")}
-          </Text>
-          <View className="flex-row flex-wrap gap-1.5">
-            {item.cookingAndNutrientNotes.map((note, idx) => (
-              <View
-                key={`${item.id}-cook-${idx}`}
-                className="rounded-md bg-amber-50 px-2 py-1 dark:bg-amber-950/40"
-              >
-                <Text className="text-[11px] text-amber-900 dark:text-amber-200">
-                  {note}
-                </Text>
-              </View>
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      {item.positiveHighlights.length === 0 &&
-      item.cookingAndNutrientNotes.length === 0 &&
-      item.qualityReasons.length > 0 ? (
-        <View className="flex-row flex-wrap gap-1.5">
-          {item.qualityReasons.map((reason, idx) => (
-            <View
-              key={`${item.id}-r-${idx}`}
-              className="rounded-md bg-gray-100 px-2 py-1 dark:bg-zinc-800"
-            >
-              <Text className="text-[11px] text-gray-700 dark:text-gray-300">
-                {reason}
-              </Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
-
-      <View
-        className={`flex-row items-start gap-2 rounded-xl border p-2.5 ${impactStyle.badge}`}
-      >
-        <Ionicons
-          name={impactStyle.icon}
-          size={15}
-          color={impactStyle.color}
-          style={{ marginTop: 1 }}
-        />
-        <View className="flex-1 gap-0.5">
-          <Text className={`text-[11px] font-bold ${impactStyle.text}`}>
-            {safeTranslate(
-              t,
-              `aiRecommendation.impactTones.${item.impactTone}`,
-              undefined,
-              { language: lang },
-            )}
-          </Text>
-          <Text className="text-xs leading-4 text-gray-800 dark:text-gray-200">
-            {item.personalImpact}
-          </Text>
-        </View>
-      </View>
-    </View>
-  );
-};
-
 const AiRecommendationView = memo(function AiRecommendationView({
   date,
   compact = false,
   size = "full",
 }: AiRecommendationViewProps) {
-  const { t, i18n } = useTranslation();
-  const isRtl = i18n.dir() === "rtl";
-  const systemTier = useNutritionSystemStore((s) => s.state.systemTier);
-  const { responsiveSize, gridDefaultSize } = useProportionalScale();
-  const { recommendation, effectiveDate, isLoading, isFetching, isError, refetch } =
-    useAIRecommendation({ date });
+  const s = useAiRecommendationState({ date, compact, size });
+  const { t, i18n, isRtl, recommendation } = s;
 
-  const handleOpenContextBadgeSource = useCallback(
-    (badgeId: string) => {
-      const target = resolveAdvisorContextNavigationTarget({
-        badgeId,
-        effectiveDate,
-        systemTier,
-        caffeineMg: recommendation?.targetsSnapshot.caffeineMg,
-        caffeineLimitMg: recommendation?.targetsSnapshot.caffeineLimitMg,
-      });
-      router.push({
-        pathname: target.pathname,
-        params: target.params,
-      } as Href);
-    },
-    [
-      effectiveDate,
-      recommendation?.targetsSnapshot.caffeineLimitMg,
-      recommendation?.targetsSnapshot.caffeineMg,
-      systemTier,
-    ],
-  );
-
-  const chevronName = i18n.dir() === "rtl" ? "chevron-back" : "chevron-forward";
-
-  const heroScoreSize = Math.round(
-    gridDefaultSize(compact ? 42 : 56, size, { min: 36, max: 64 }),
-  );
-  const heroTitleSize = Math.round(
-    responsiveSize(compact ? 15 : 18, { min: 14, max: 22 }),
-  );
-
-  if (isLoading && !recommendation) {
+  if (s.isLoading && !recommendation) {
     return (
       <View
         testID="ai-recommendation-loading"
@@ -602,7 +40,7 @@ const AiRecommendationView = memo(function AiRecommendationView({
     );
   }
 
-  if (isError || !recommendation) {
+  if (s.isError || !recommendation) {
     return (
       <View
         testID="ai-recommendation-error"
@@ -614,7 +52,7 @@ const AiRecommendationView = memo(function AiRecommendationView({
         </Text>
         <Pressable
           accessibilityRole="button"
-          onPress={() => void refetch()}
+          onPress={() => void s.refetch()}
           className="rounded-xl bg-rose-600 px-4 py-2 active:opacity-85"
         >
           <Text className="text-xs font-bold text-white">
@@ -625,32 +63,6 @@ const AiRecommendationView = memo(function AiRecommendationView({
     );
   }
 
-  const scoreValue = recommendation.scoreBreakdown.overall;
-  const hasScore = typeof scoreValue === "number";
-  const evaluationScope =
-    recommendation.evaluationScope ??
-    recommendation.dailyContext?.evaluationScope ??
-    (recommendation.dailyContext?.loggedMealsCount === 0
-      ? "day_plan"
-      : "partial_day");
-  const isDayPlan = evaluationScope === "day_plan";
-  const isEarlyDayFocus = Boolean(
-    recommendation.dailyContext?.suppressDayVerdict ||
-      evaluationScope === "partial_day",
-  );
-  const nonMealScenarioKey = recommendation.activeScenarios.some(
-    (s) => s.id === "water_only_day",
-  )
-    ? "waterOnly"
-    : recommendation.activeScenarios.some((s) => s.id === "supplements_only_day")
-      ? "supplementsOnly"
-      : recommendation.activeScenarios.some((s) => s.id === "recovery_only_day")
-        ? "recoveryOnly"
-        : recommendation.activeScenarios.some((s) => s.id === "non_meal_partial_day")
-          ? "nonMealPartial"
-          : null;
-  const hasNonMealState = !hasScore && nonMealScenarioKey !== null;
-
   if (compact) {
     return (
       <Pressable
@@ -660,7 +72,7 @@ const AiRecommendationView = memo(function AiRecommendationView({
         onPress={() =>
           router.push({
             pathname: "/(auth)/(tabs)/(home)/aiRecommendation",
-            params: { startDate: effectiveDate, endDate: effectiveDate },
+            params: { startDate: s.effectiveDate, endDate: s.effectiveDate },
           })
         }
         className="gap-2.5 rounded-2xl border border-emerald-200 bg-white p-3.5 active:opacity-90 dark:border-emerald-900/50 dark:bg-zinc-900"
@@ -668,45 +80,45 @@ const AiRecommendationView = memo(function AiRecommendationView({
         <View className="flex-row items-center justify-between gap-2">
           <View className="flex-1 flex-row items-center gap-2.5">
             <View
-              style={{ width: heroScoreSize, height: heroScoreSize }}
+              style={{ width: s.heroScoreSize, height: s.heroScoreSize }}
               className={`items-center justify-center rounded-2xl ${
-                hasScore
+                s.hasScore
                   ? "bg-emerald-600 dark:bg-emerald-500"
-                  : hasNonMealState
+                  : s.hasNonMealState
                     ? "bg-sky-100 dark:bg-sky-950/70"
-                    : isDayPlan
+                    : s.isDayPlan
                       ? "bg-emerald-100 dark:bg-emerald-950/70"
                       : "bg-sky-100 dark:bg-sky-950/70"
               }`}
             >
               <Text
-                style={hasScore ? { fontVariant: ["tabular-nums"] } : undefined}
+                style={s.hasScore ? { fontVariant: ["tabular-nums"] } : undefined}
                 className={`text-center font-black ${
-                  hasScore
+                  s.hasScore
                     ? "text-sm text-white"
-                    : hasNonMealState
+                    : s.hasNonMealState
                       ? "px-1 text-[10px] text-sky-800 dark:text-sky-200"
-                      : isDayPlan
+                      : s.isDayPlan
                         ? "px-1 text-[10px] text-emerald-800 dark:text-emerald-200"
                         : "px-1 text-[10px] text-sky-800 dark:text-sky-200"
                 }`}
               >
-                {hasScore
+                {s.hasScore
                   ? t("aiRecommendation.homeCard.scoreLabel", {
-                      score: scoreValue,
+                      score: s.scoreValue,
                     })
-                  : hasNonMealState
-                    ? t(`aiRecommendation.ui.${nonMealScenarioKey}Short`)
-                    : isDayPlan
+                  : s.hasNonMealState
+                    ? t(`aiRecommendation.ui.${s.nonMealScenarioKey}Short`)
+                    : s.isDayPlan
                       ? t("aiRecommendation.ui.dayPlanScoreShort")
-                      : isEarlyDayFocus
+                      : s.isEarlyDayFocus
                         ? t("aiRecommendation.ui.earlyDayScoreShort")
                         : t("aiRecommendation.ui.noScoreShort")}
               </Text>
             </View>
             <View className="flex-1 gap-0.5">
               <Text
-                style={{ fontSize: heroTitleSize }}
+                style={{ fontSize: s.heroTitleSize }}
                 className="font-extrabold text-gray-950 dark:text-white"
               >
                 {t("aiRecommendation.title")}
@@ -723,7 +135,7 @@ const AiRecommendationView = memo(function AiRecommendationView({
             <Text className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
               {t("aiRecommendation.homeCard.openCta")}
             </Text>
-            <Ionicons name={chevronName} size={13} color="#059669" />
+            <Ionicons name={s.chevronName} size={13} color="#059669" />
           </View>
         </View>
 
@@ -743,79 +155,16 @@ const AiRecommendationView = memo(function AiRecommendationView({
     );
   }
 
-  const { scoreBreakdown, targetsSnapshot, foodQualitySummary } = recommendation;
+  const { scoreBreakdown, foodQualitySummary } = recommendation;
   const freeSugarText = `${foodQualitySummary.freeSugarPctOfEnergy}%`;
   const satFatText = `${foodQualitySummary.satFatPctOfEnergy}%`;
-  const pillarRows: { key: keyof Omit<ScoreBreakdown, "overall">; label: string }[] =
-    [
-      { key: "macroAlignment", label: t("aiRecommendation.pillars.macroAlignment") },
-      { key: "foodQuality", label: t("aiRecommendation.pillars.foodQuality") },
-      { key: "hydration", label: t("aiRecommendation.pillars.hydration") },
-      { key: "micronutrients", label: t("aiRecommendation.pillars.micronutrients") },
-      {
-        key: "recoveryAndTiming",
-        label: t("aiRecommendation.pillars.recoveryAndTiming"),
-      },
-    ];
-
-  const targetsConfigured =
-    recommendation.dailyContext?.targetsConfigured !== false;
-  const targetTiles = [
-    {
-      id: "calories",
-      label: t("aiRecommendation.ui.caloriesLabel"),
-      value: targetsConfigured
-        ? `${targetsSnapshot.caloriesConsumed} / ${targetsSnapshot.caloriesTarget} ${t("aiRecommendation.ui.kcalUnit")}`
-        : `${targetsSnapshot.caloriesConsumed} ${t("aiRecommendation.ui.kcalUnit")}`,
-    },
-    {
-      id: "protein",
-      label: t("aiRecommendation.ui.proteinLabel"),
-      value: targetsConfigured
-        ? `${targetsSnapshot.proteinConsumed} / ${targetsSnapshot.proteinTarget} ${t("aiRecommendation.ui.gramsUnit")}`
-        : `${targetsSnapshot.proteinConsumed} ${t("aiRecommendation.ui.gramsUnit")}`,
-    },
-    {
-      id: "carbs",
-      label: t("aiRecommendation.ui.carbsLabel"),
-      value: targetsConfigured
-        ? `${targetsSnapshot.carbsConsumed} / ${targetsSnapshot.carbsTarget} ${t("aiRecommendation.ui.gramsUnit")}`
-        : `${targetsSnapshot.carbsConsumed} ${t("aiRecommendation.ui.gramsUnit")}`,
-    },
-    {
-      id: "fat",
-      label: t("aiRecommendation.ui.fatLabel"),
-      value: targetsConfigured
-        ? `${targetsSnapshot.fatConsumed} / ${targetsSnapshot.fatTarget} ${t("aiRecommendation.ui.gramsUnit")}`
-        : `${targetsSnapshot.fatConsumed} ${t("aiRecommendation.ui.gramsUnit")}`,
-    },
-    {
-      id: "fiber",
-      label: t("aiRecommendation.ui.fiberLabel"),
-      value: targetsConfigured
-        ? `${targetsSnapshot.fiberConsumed} / ${targetsSnapshot.fiberTarget} ${t("aiRecommendation.ui.gramsUnit")}`
-        : `${targetsSnapshot.fiberConsumed} ${t("aiRecommendation.ui.gramsUnit")}`,
-    },
-    {
-      id: "water",
-      label: t("aiRecommendation.ui.waterLabel"),
-      value: targetsConfigured
-        ? `${targetsSnapshot.waterConsumedMl} / ${targetsSnapshot.waterTargetMl} ${t("aiRecommendation.ui.mlUnit")}`
-        : `${targetsSnapshot.waterConsumedMl} ${t("aiRecommendation.ui.mlUnit")}`,
-    },
-    {
-      id: "caffeine",
-      label: t("aiRecommendation.ui.caffeineLabel"),
-      value: `${targetsSnapshot.caffeineMg} / ${targetsSnapshot.caffeineLimitMg} ${t("aiRecommendation.ui.mgUnit")}`,
-    },
-  ];
 
   return (
     <View testID="ai-recommendation-report" className="gap-4">
       {/* 1. Health Score & Active Context Header */}
       <View
         className={`gap-3 rounded-2xl border bg-white p-4 dark:bg-zinc-900 ${
-          hasScore
+          s.hasScore
             ? "border-emerald-200 dark:border-emerald-900/50"
             : "border-gray-200 dark:border-zinc-800"
         }`}
@@ -823,57 +172,57 @@ const AiRecommendationView = memo(function AiRecommendationView({
         <View className="flex-row items-center justify-between gap-3">
           <View className="flex-1 gap-1">
             <Text
-              style={{ textAlign: i18n.dir() === "rtl" ? "right" : "left" }}
+              style={{ textAlign: isRtl ? "right" : "left" }}
               className={`text-xs font-bold uppercase ${
-                hasScore
+                s.hasScore
                   ? "text-emerald-700 dark:text-emerald-400"
                   : "text-gray-500 dark:text-gray-400"
               }`}
             >
-              {hasNonMealState
-                ? t(`aiRecommendation.ui.${nonMealScenarioKey}Label`)
-                : isDayPlan
+              {s.hasNonMealState
+                ? t(`aiRecommendation.ui.${s.nonMealScenarioKey}Label`)
+                : s.isDayPlan
                   ? t("aiRecommendation.ui.dayPlanScoreLabel")
-                  : isEarlyDayFocus
+                  : s.isEarlyDayFocus
                     ? t("aiRecommendation.ui.earlyDayScoreLabel")
                     : t("aiRecommendation.ui.healthScoreLabel")}
             </Text>
             <Text
               testID="ai-recommendation-hero-title"
               style={{
-                fontSize: heroTitleSize,
-                textAlign: i18n.dir() === "rtl" ? "right" : "left",
-                ...(hasScore ? { fontVariant: ["tabular-nums"] as const } : {}),
+                fontSize: s.heroTitleSize,
+                textAlign: isRtl ? "right" : "left",
+                ...(s.hasScore ? { fontVariant: ["tabular-nums"] as const } : {}),
               }}
               className="self-start font-extrabold text-gray-950 dark:text-white"
             >
-              {hasScore
-                ? t("aiRecommendation.ui.scoreOutOfTen", { score: scoreValue })
-                : hasNonMealState
-                  ? t(`aiRecommendation.ui.${nonMealScenarioKey}Title`)
-                  : isDayPlan
+              {s.hasScore
+                ? t("aiRecommendation.ui.scoreOutOfTen", { score: s.scoreValue })
+                : s.hasNonMealState
+                  ? t(`aiRecommendation.ui.${s.nonMealScenarioKey}Title`)
+                  : s.isDayPlan
                     ? t("aiRecommendation.ui.dayPlanScoreTitle")
-                    : isEarlyDayFocus
+                    : s.isEarlyDayFocus
                       ? t("aiRecommendation.ui.earlyDayScoreTitle")
                       : t("aiRecommendation.ui.noScoreTitle")}
             </Text>
             <Text
-              style={{ textAlign: i18n.dir() === "rtl" ? "right" : "left" }}
+              style={{ textAlign: isRtl ? "right" : "left" }}
               className="text-xs font-medium text-gray-600 dark:text-gray-400"
             >
-              {hasScore
+              {s.hasScore
                 ? t("aiRecommendation.ui.inputsTracked", {
                     count: recommendation.inputsActiveCount,
                   })
-                : hasNonMealState
-                  ? t(`aiRecommendation.ui.${nonMealScenarioKey}Subtitle`)
-                  : isDayPlan
+                : s.hasNonMealState
+                  ? t(`aiRecommendation.ui.${s.nonMealScenarioKey}Subtitle`)
+                  : s.isDayPlan
                     ? t("aiRecommendation.ui.dayPlanScoreSubtitle", {
                         time:
                           recommendation.dailyContext.localTime ??
                           t("aiRecommendation.ui.timeUnverifiedBadge"),
                       })
-                    : isEarlyDayFocus
+                    : s.isEarlyDayFocus
                       ? t("aiRecommendation.ui.earlyDayScoreSubtitle", {
                           time:
                             recommendation.dailyContext.localTime ??
@@ -887,30 +236,30 @@ const AiRecommendationView = memo(function AiRecommendationView({
           <View className="items-end gap-2">
             <View
               testID="ai-recommendation-score-badge"
-              style={{ width: heroScoreSize, height: heroScoreSize }}
+              style={{ width: s.heroScoreSize, height: s.heroScoreSize }}
               className={`items-center justify-center rounded-2xl ${
-                hasScore
+                s.hasScore
                   ? "bg-emerald-600 dark:bg-emerald-500"
-                  : hasNonMealState
+                  : s.hasNonMealState
                     ? "bg-sky-100 dark:bg-sky-950/70"
-                    : isDayPlan
+                    : s.isDayPlan
                       ? "bg-emerald-100 dark:bg-emerald-950/70"
-                      : isEarlyDayFocus
+                      : s.isEarlyDayFocus
                         ? "bg-sky-100 dark:bg-sky-950/70"
                         : "bg-gray-200 dark:bg-zinc-700"
               }`}
             >
               <Text
-                style={hasScore ? { fontVariant: ["tabular-nums"] } : undefined}
-                className={`${hasScore ? "text-lg font-black text-white" : hasNonMealState ? "px-1 text-center text-[10px] font-bold text-sky-800 dark:text-sky-200" : isDayPlan ? "px-1 text-center text-[10px] font-bold text-emerald-800 dark:text-emerald-200" : isEarlyDayFocus ? "px-1 text-center text-[10px] font-bold text-sky-800 dark:text-sky-200" : "text-lg font-black text-gray-600 dark:text-gray-300"}`}
+                style={s.hasScore ? { fontVariant: ["tabular-nums"] } : undefined}
+                className={`${s.hasScore ? "text-lg font-black text-white" : s.hasNonMealState ? "px-1 text-center text-[10px] font-bold text-sky-800 dark:text-sky-200" : s.isDayPlan ? "px-1 text-center text-[10px] font-bold text-emerald-800 dark:text-emerald-200" : s.isEarlyDayFocus ? "px-1 text-center text-[10px] font-bold text-sky-800 dark:text-sky-200" : "text-lg font-black text-gray-600 dark:text-gray-300"}`}
               >
-                {hasScore
-                  ? scoreValue
-                  : hasNonMealState
-                    ? t(`aiRecommendation.ui.${nonMealScenarioKey}Short`)
-                    : isDayPlan
+                {s.hasScore
+                  ? s.scoreValue
+                  : s.hasNonMealState
+                    ? t(`aiRecommendation.ui.${s.nonMealScenarioKey}Short`)
+                    : s.isDayPlan
                       ? t("aiRecommendation.ui.dayPlanScoreShort")
-                      : isEarlyDayFocus
+                      : s.isEarlyDayFocus
                         ? t("aiRecommendation.ui.earlyDayScoreShort")
                         : t("aiRecommendation.ui.noScoreShort")}
               </Text>
@@ -919,13 +268,13 @@ const AiRecommendationView = memo(function AiRecommendationView({
               testID="ai-recommendation-refresh"
               accessibilityRole="button"
               accessibilityLabel={t("aiRecommendation.ui.refreshButton")}
-              onPress={() => void refetch()}
+              onPress={() => void s.refetch()}
               className="flex-row items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 active:opacity-80 dark:border-zinc-700 dark:bg-zinc-800"
             >
               <Ionicons
                 name="refresh-outline"
                 size={13}
-                color={isFetching ? "#059669" : "#6B7280"}
+                color={s.isFetching ? "#059669" : "#6B7280"}
               />
               <Text className="text-[11px] font-bold text-gray-700 dark:text-gray-300">
                 {t("aiRecommendation.ui.refreshButton")}
@@ -952,7 +301,7 @@ const AiRecommendationView = memo(function AiRecommendationView({
                   accessibilityLabel={t("aiRecommendation.ui.timeUnverifiedBadge")}
                   accessibilityHint={t("aiRecommendation.ui.activeScenarioTapHint")}
                   onPress={() =>
-                    handleOpenContextBadgeSource("ai-time-unverified-badge")
+                    s.handleOpenContextBadgeSource("ai-time-unverified-badge")
                   }
                   className="flex-row items-center gap-1 rounded-lg border border-slate-300 bg-slate-100 px-2.5 py-1.5 active:opacity-75 dark:border-zinc-700 dark:bg-zinc-800"
                 >
@@ -969,7 +318,8 @@ const AiRecommendationView = memo(function AiRecommendationView({
               ) : null}
               {recommendation.dailyContext.timeBindingApplied &&
               recommendation.dailyContext.circadianSchedule &&
-              recommendation.dailyContext.circadianSchedule.source !== "night_shift" ? (
+              recommendation.dailyContext.circadianSchedule.source !==
+                "night_shift" ? (
                 <Pressable
                   testID="ai-circadian-schedule-badge"
                   accessibilityRole="button"
@@ -977,7 +327,8 @@ const AiRecommendationView = memo(function AiRecommendationView({
                     "aiRecommendation.scenarios.circadianScheduleBadge",
                     {
                       bedtime:
-                        recommendation.dailyContext.circadianSchedule.bedLocalTime,
+                        recommendation.dailyContext.circadianSchedule
+                          .bedLocalTime,
                       eveningStart:
                         recommendation.dailyContext.circadianSchedule
                           .eveningStartLocalTime,
@@ -986,18 +337,23 @@ const AiRecommendationView = memo(function AiRecommendationView({
                       ),
                     },
                   )}
-                  accessibilityHint={t("aiRecommendation.ui.activeScenarioTapHint")}
+                  accessibilityHint={t(
+                    "aiRecommendation.ui.activeScenarioTapHint",
+                  )}
                   onPress={() =>
-                    handleOpenContextBadgeSource("ai-circadian-schedule-badge")
+                    s.handleOpenContextBadgeSource("ai-circadian-schedule-badge")
                   }
                   className="flex-row items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 active:opacity-75 dark:border-indigo-900 dark:bg-indigo-950/60"
                 >
                   <Ionicons name="moon-outline" size={13} color="#4338CA" />
                   <Text className="text-xs font-semibold text-indigo-800 dark:text-indigo-200">
                     {t("aiRecommendation.scenarios.circadianScheduleBadge", {
-                      bedtime: recommendation.dailyContext.circadianSchedule.bedLocalTime,
+                      bedtime:
+                        recommendation.dailyContext.circadianSchedule
+                          .bedLocalTime,
                       eveningStart:
-                        recommendation.dailyContext.circadianSchedule.eveningStartLocalTime,
+                        recommendation.dailyContext.circadianSchedule
+                          .eveningStartLocalTime,
                       tier: t(
                         `aiRecommendation.scenarios.circadianTier.${recommendation.dailyContext.circadianSchedule.tier}`,
                       ),
@@ -1016,11 +372,12 @@ const AiRecommendationView = memo(function AiRecommendationView({
                   badge={badge}
                   isRtl={isRtl}
                   tapHint={t("aiRecommendation.ui.activeScenarioTapHint")}
-                  onPress={() => handleOpenContextBadgeSource(badge.id)}
+                  onPress={() => s.handleOpenContextBadgeSource(badge.id)}
                 />
               ))}
             </View>
-            {(recommendation.diagnostics.dataGapsSummary?.lookupFailureCount ?? 0) > 0 ? (
+            {(recommendation.diagnostics.dataGapsSummary?.lookupFailureCount ??
+              0) > 0 ? (
               <Text
                 testID="ai-degraded-lookup-notice"
                 className="mt-1 text-[11px] font-medium text-amber-800 dark:text-amber-300"
@@ -1060,14 +417,14 @@ const AiRecommendationView = memo(function AiRecommendationView({
             <Text className="text-sm font-extrabold text-gray-950 dark:text-white">
               {t("aiRecommendation.ui.scoreBreakdownTitle")}
             </Text>
-            {hasNonMealState ? (
+            {s.hasNonMealState ? (
               <Text className="text-[11px] leading-4 text-sky-800 dark:text-sky-300">
                 {t("aiRecommendation.ui.pillarsPartialHint")}
               </Text>
             ) : null}
           </View>
           <View className="gap-2.5">
-            {pillarRows.map((row) => {
+            {s.pillarRows.map((row) => {
               const pillarValue = scoreBreakdown[row.key];
               return (
                 <PillarRow
@@ -1099,7 +456,7 @@ const AiRecommendationView = memo(function AiRecommendationView({
           {t("aiRecommendation.ui.targetsOverviewTitle")}
         </Text>
         <View className="flex-row flex-wrap gap-2">
-          {targetTiles.map((tile) => (
+          {s.targetTiles.map((tile) => (
             <View
               key={tile.id}
               className="min-w-[46%] flex-1 rounded-xl border border-gray-200 bg-gray-50 p-2.5 dark:border-zinc-800 dark:bg-zinc-800/70"
@@ -1164,19 +521,25 @@ const AiRecommendationView = memo(function AiRecommendationView({
                 ) : null}
                 {foodQualitySummary.moderateCaloriesPct > 0 ? (
                   <View
-                    style={{ width: `${foodQualitySummary.moderateCaloriesPct}%` }}
+                    style={{
+                      width: `${foodQualitySummary.moderateCaloriesPct}%`,
+                    }}
                     className="h-full bg-amber-400"
                   />
                 ) : null}
                 {foodQualitySummary.processedCaloriesPct > 0 ? (
                   <View
-                    style={{ width: `${foodQualitySummary.processedCaloriesPct}%` }}
+                    style={{
+                      width: `${foodQualitySummary.processedCaloriesPct}%`,
+                    }}
                     className="h-full bg-rose-500"
                   />
                 ) : null}
                 {foodQualitySummary.unverifiedCaloriesPct > 0 ? (
                   <View
-                    style={{ width: `${foodQualitySummary.unverifiedCaloriesPct}%` }}
+                    style={{
+                      width: `${foodQualitySummary.unverifiedCaloriesPct}%`,
+                    }}
                     className="h-full bg-slate-400"
                   />
                 ) : null}
@@ -1271,13 +634,13 @@ const AiRecommendationView = memo(function AiRecommendationView({
             className="gap-2 rounded-2xl border border-dashed border-gray-300 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900"
           >
             <Text className="text-sm font-bold text-gray-900 dark:text-white">
-              {hasNonMealState
-                ? t(`aiRecommendation.ui.${nonMealScenarioKey}NoFoodsTitle`)
+              {s.hasNonMealState
+                ? t(`aiRecommendation.ui.${s.nonMealScenarioKey}NoFoodsTitle`)
                 : t("aiRecommendation.ui.noFoodsTitle")}
             </Text>
             <Text className="text-xs leading-5 text-gray-600 dark:text-gray-400">
-              {hasNonMealState
-                ? t(`aiRecommendation.ui.${nonMealScenarioKey}NoFoodsBody`)
+              {s.hasNonMealState
+                ? t(`aiRecommendation.ui.${s.nonMealScenarioKey}NoFoodsBody`)
                 : t("aiRecommendation.ui.noFoodsBody")}
             </Text>
             <Pressable
@@ -1288,8 +651,8 @@ const AiRecommendationView = memo(function AiRecommendationView({
                   pathname: "/(auth)/(tabs)/(home)/addMeal",
                   params: {
                     mealTime: "breakfast",
-                    startDate: effectiveDate,
-                    endDate: effectiveDate,
+                    startDate: s.effectiveDate,
+                    endDate: s.effectiveDate,
                   },
                 })
               }
@@ -1319,7 +682,10 @@ const AiRecommendationView = memo(function AiRecommendationView({
                   ? t("aiRecommendation.liveSync.STATE_DRAFT")
                   : t("aiRecommendation.liveSync.STATE_SAVED"),
                 t("aiRecommendation.liveSync.FRESHNESS_LABEL", {
-                  version: recommendation.liveMealContext.snapshotVersion.slice(0, 6),
+                  version: recommendation.liveMealContext.snapshotVersion.slice(
+                    0,
+                    6,
+                  ),
                 }),
               ].join(" · ")}
             </Text>
