@@ -47,10 +47,12 @@ export const resolveEffectiveDateKey = (
     : todayDateKey;
 };
 
+type DaySummaryHref = `/daySummary${"" | `?${string}`}`;
+
 export const buildDaySummaryHref = (
   startDate?: string,
   endDate?: string,
-): string => {
+): DaySummaryHref => {
   const params = new URLSearchParams();
   if (startDate) {
     params.set("startDate", startDate);
