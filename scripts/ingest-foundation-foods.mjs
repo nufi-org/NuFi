@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import zlib from "node:zlib";
 import {
   USDA_CATEGORIES,
   USDA_MEASURE_UNITS,
@@ -13,11 +12,17 @@ import {
 } from "./usda-arabic-lexicon.mjs";
 import {
   areDuplicatePortions,
+  collectRecordResults,
+  compressJson,
   convertAmountToTargetUnit,
+  createCatalogMetadata,
+  createDiagnostic,
   IngestDataError,
+  isFiniteNumeric,
   loadNutrientRanks,
   normalizeCanonicalName,
   normalizeUnit,
+  readCompressedJson,
   roundNum,
   writeQuarantineReport,
 } from "./shared/ingestPipelineCore.mjs";
@@ -26,16 +31,16 @@ function collectFoundationNutrients(food, nutrientRanks) {
   const rawById = new Map();
   for (const foodNutrient of food.foodNutrients || []) {
     const nutrient = foodNutrient?.nutrient;
-    if (!nutrient || !Number.isFinite(nutrient.id)) {
+    if (!nutrient || !isFiniteNumeric(nutrient.id)) {
       throw new Error("Foundation nutrient row requires a numeric nutrient id.");
     }
     const amount = Number(foodNutrient.amount);
-    if (!Number.isFinite(amount)) {
+    if (!isFiniteNumeric(foodNutrient.amount)) {
       throw new Error(`Foundation nutrient ${nutrient.id} has a non-numeric amount.`);
     }
     if (amount <= 0) continue;
 
-    if (Number.isFinite(nutrient.rank) && !nutrientRanks.has(nutrient.id)) {
+    if (isFiniteNumeric(nutrient.rank) && !nutrientRanks.has(nutrient.id)) {
       nutrientRanks.set(nutrient.id, nutrient.rank);
     }
     const targetUnit =
@@ -85,7 +90,7 @@ function buildFoundationPortions(food) {
     throw new Error("Foundation foodPortions must be an array.");
   }
   const hasInvalidPortion = rawPortions.some(
-    (portion) => !portion || !Number.isFinite(Number(portion.gramWeight)),
+    (portion) => !portion || !isFiniteNumeric(portion.gramWeight),
   );
   if (hasInvalidPortion) {
     throw new Error("Foundation portion row requires a numeric gramWeight.");
@@ -121,12 +126,12 @@ function buildFoundationPortions(food) {
 }
 
 export function parseFoundationFood(food, categoryLookup, nutrientRanks) {
-  const nameEn = String(food.description || "").trim();
+  const nameEn = String(food.description ?? "").trim();
   const fdcId = Number(food.fdcId);
-  if (!Number.isFinite(fdcId) || !nameEn) {
+  if (!isFiniteNumeric(food.fdcId) || !nameEn) {
     throw new Error("Foundation food requires a numeric fdcId and non-empty description.");
   }
-  const categoryDescription = String(food.foodCategory?.description || "").trim();
+  const categoryDescription = String(food.foodCategory?.description ?? "").trim();
   const categoryId = categoryLookup.get(categoryDescription.toLowerCase()) || 0;
   const ndbNumber = food.ndbNumber ? String(food.ndbNumber) : "";
   const rawById = collectFoundationNutrients(food, nutrientRanks);
@@ -169,10 +174,9 @@ function readJsonFile(filePath) {
     return JSON.parse(contents);
   } catch (error) {
     throw new IngestDataError(`Unable to parse ${filePath}.`, [
-      {
-        file: filePath,
-        reason: error instanceof Error ? error.message : String(error),
-      },
+      createDiagnostic("JSON_PARSE_FAILED", null,
+        error instanceof Error ? error.message : String(error),
+        { file: filePath }),
     ]);
   }
 }
@@ -184,10 +188,8 @@ function loadFoundationInputs(rootDir) {
   const foundationFoods = foundationData?.FoundationFoods || [];
   if (!Array.isArray(foundationFoods) || foundationFoods.length === 0) {
     throw new IngestDataError("Foundation_Foods.json has no FoundationFoods array.", [
-      {
-        file: foundationPath,
-        reason: "Expected a non-empty FoundationFoods array.",
-      },
+      createDiagnostic("FOUNDATION_INPUT_MISSING", null,
+        "Expected a non-empty FoundationFoods array.", { file: foundationPath }),
     ]);
   }
 
@@ -195,9 +197,7 @@ function loadFoundationInputs(rootDir) {
   const metadataPath = path.join(outDir, "usda_metadata.json");
   const metadata = readJsonFile(metadataPath);
   const searchIndexPath = path.join(outDir, "usda_search_index.bin");
-  const searchRows = JSON.parse(
-    zlib.inflateSync(fs.readFileSync(searchIndexPath)).toString("utf8"),
-  );
+  const searchRows = readCompressedJson(searchIndexPath);
   return { foundationFoods, outDir, metadataPath, metadata, searchIndexPath, searchRows };
 }
 
@@ -207,9 +207,7 @@ function loadSrChunks({ outDir, metadata, searchRows }) {
   const chunkData = [];
   for (let index = 0; index < srChunkCount; index++) {
     const chunkPath = path.join(outDir, `usda_chunk_${index}.bin`);
-    chunkData.push(
-      JSON.parse(zlib.inflateSync(fs.readFileSync(chunkPath)).toString("utf8")),
-    );
+    chunkData.push(readCompressedJson(chunkPath));
   }
 
   const findSrChunkIdx = (fdcId) =>
@@ -343,11 +341,17 @@ function normalizeAndMergeFoods(foundationFoods, categoryLookup, nutrientRanks, 
     exactMatchesReplaced: 0,
     newItemsAdded: 0,
   };
-  const diagnostics = [];
-
-  foundationFoods.forEach((food, index) => {
-    try {
-      const parsed = parseFoundationFood(food, categoryLookup, nutrientRanks);
+  const parsedFoods = collectRecordResults(
+    foundationFoods,
+    (food) => parseFoundationFood(food, categoryLookup, nutrientRanks),
+    {
+      reasonCode: "FOUNDATION_FOOD_INVALID",
+      getDetails: (food) => ({ fdcId: food?.fdcId ?? null }),
+    },
+  );
+  const mergedFoods = collectRecordResults(
+    parsedFoods.records,
+    (parsed) => {
       const matchIndex = state.srIndexByNorm.get(normalizeCanonicalName(parsed.nameEn));
       if (matchIndex === undefined) {
         buildNewFoundationFood(parsed, state);
@@ -356,24 +360,21 @@ function normalizeAndMergeFoods(foundationFoods, categoryLookup, nutrientRanks, 
         mergeMatchedFoundationFood(parsed, matchIndex, state);
         state.exactMatchesReplaced++;
       }
-    } catch (error) {
-      diagnostics.push({
-        record: index,
-        fdcId: food?.fdcId ?? null,
-        reason: error instanceof Error ? error.message : String(error),
-      });
-    }
-  });
+      return parsed;
+    },
+    {
+      reasonCode: "FOUNDATION_FOOD_MERGE_FAILED",
+      getDetails: (parsed) => ({ fdcId: parsed.ffFdcId }),
+    },
+  );
+  const diagnostics = [...parsedFoods.diagnostics, ...mergedFoods.diagnostics];
   if (diagnostics.length > 0) {
-    throw new IngestDataError(
-      `Foundation ingestion quarantined ${diagnostics.length} invalid food record(s).`,
-      diagnostics,
-    );
+    return { state: null, diagnostics };
   }
 
   state.newSearchRows.sort((a, b) => a[0] - b[0]);
   const combinedSearchRows = [...state.baseSrRows, ...state.newSearchRows];
-  return { ...state, combinedSearchRows };
+  return { state: { ...state, combinedSearchRows }, diagnostics };
 }
 
 function buildFoundationOutputs(inputs, state) {
@@ -384,25 +385,21 @@ function buildFoundationOutputs(inputs, state) {
       state.newSearchRows[state.newSearchRows.length - 1][0],
     ]);
   }
-  const updatedMetadata = {
+  const updatedMetadata = createCatalogMetadata({
     version: "sr_legacy_2018_04+foundation_2025",
     totalFoods: state.combinedSearchRows.length,
-    foundationFoodsCount: state.exactMatchesReplaced + state.newItemsAdded,
-    srLegacyOnlyCount:
-      state.combinedSearchRows.length -
-      (state.exactMatchesReplaced + state.newItemsAdded),
-    totalNutrientsCatalog: Object.keys(USDA_NUTRIENTS).length,
-    chunkCount: finalChunkRanges.length,
     chunkRanges: finalChunkRanges,
-    categories: USDA_CATEGORIES,
-    nutrients: USDA_NUTRIENTS,
-    measureUnits: USDA_MEASURE_UNITS,
-  };
+    catalog: { categories: USDA_CATEGORIES, nutrients: USDA_NUTRIENTS, measureUnits: USDA_MEASURE_UNITS },
+    extra: {
+      foundationFoodsCount: state.exactMatchesReplaced + state.newItemsAdded,
+      srLegacyOnlyCount: state.combinedSearchRows.length - (state.exactMatchesReplaced + state.newItemsAdded),
+    },
+  });
   const invalidRowIndex = state.combinedSearchRows.findIndex(
     (row) =>
       !Array.isArray(row) ||
       (row.length !== 9 && row.length !== 10) ||
-      !Number.isFinite(row[0]),
+      !isFiniteNumeric(row[0]),
   );
   if (
     updatedMetadata.totalFoods !== state.combinedSearchRows.length ||
@@ -414,22 +411,19 @@ function buildFoundationOutputs(inputs, state) {
         ? `Search row ${invalidRowIndex} has an invalid schema.`
         : "Metadata totals or chunk ranges do not match the output payload.";
     throw new IngestDataError("Foundation output validation failed.", [
-      { stage: "validate/emit", reason },
+      createDiagnostic("FOUNDATION_OUTPUT_INVALID", null, reason, { stage: "validate/emit" }),
     ]);
   }
-  const compressedIndex = zlib.deflateSync(
-    JSON.stringify(state.combinedSearchRows),
-    { level: 9 },
-  );
+  const compressedIndex = compressJson(state.combinedSearchRows);
   const compressedChunks = state.chunkData.map((chunk, index) =>
     state.chunkDirty[index]
-      ? zlib.deflateSync(JSON.stringify(chunk), { level: 9 })
+      ? compressJson(chunk)
       : null,
   );
   const newChunkIndex = state.srChunkCount;
   const compressedNewChunk =
     state.newSearchRows.length > 0
-      ? zlib.deflateSync(JSON.stringify(state.newChunkMap), { level: 9 })
+      ? compressJson(state.newChunkMap)
       : null;
   return {
     ...inputs,
@@ -471,13 +465,19 @@ export function main(options = {}) {
     path.join(rootDir, "public", "assets", "aistudio"),
   );
   const srState = loadSrChunks(inputs);
-  const merged = normalizeAndMergeFoods(
+  const { state, diagnostics } = normalizeAndMergeFoods(
     inputs.foundationFoods,
     buildCategoryLookup(),
     nutrientRanks,
     srState,
   );
-  const outputs = buildFoundationOutputs(inputs, merged);
+  if (diagnostics.length > 0) {
+    throw new IngestDataError(
+      `Foundation ingestion quarantined ${diagnostics.length} invalid food record(s).`,
+      diagnostics,
+    );
+  }
+  const outputs = buildFoundationOutputs(inputs, state);
   const updatedChunksCount = emitFoundationOutputs(outputs);
 
   console.log("=== USDA Foundation Foods Ingestion Summary ===");

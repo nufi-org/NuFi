@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 
 const ROOT = process.cwd();
-const STRICT_EXPIRY = process.argv.includes("--strict-expiry");
 
 const COMPONENT_TARGET_DIRS = [
   "src/components/DailyTips",
@@ -14,58 +13,43 @@ const COMPONENT_TARGET_DIRS = [
 ];
 
 const NUTRITION_SYSTEM_DIR = "src/screens/nutritionSystem";
-const NUTRITION_SYSTEM_REFACTORED_DIRS = [
-  "src/screens/nutritionSystem/shared",
-  "src/screens/nutritionSystem/components/formControls",
-  "src/screens/nutritionSystem/components/schedule",
-  "src/screens/nutritionSystem/components/recommendedTier",
-  "src/screens/nutritionSystem/components/physiology",
-  "src/screens/nutritionSystem/components/screenChrome",
-];
-
 const MAX_FACADE_LOC = 250;
 const MAX_MODULE_LOC = 300;
 const EXPIRY_WARNING_DAYS = 45;
 
-// Zero permanent legacy exemptions for refactored component modules.
-// Untouched nutritionSystem siblings carry strict ratcheting-down caps:
-// - Cannot grow by even 1 line above `baselineLoc`.
-// - Must reach `target` LOC by `expiresOn`.
-// - Warns (or fails with --strict-expiry) when within 45 days of expiry without reduction.
-const RATCHET_DOWN_SIBLING_CAPS = {
-  "src/screens/nutritionSystem/components/CalibrationSection.tsx": {
-    ticket: "NS-RATCHET-01",
-    baselineLoc: 478,
-    checkpointLoc: 390,
+const PATH_POLICIES = [
+  ...[
+    "src/screens/nutritionSystem/index.tsx",
+    "src/screens/nutritionSystem/components/FormControls.tsx",
+    "src/screens/nutritionSystem/components/ScheduleSection.tsx",
+    "src/screens/nutritionSystem/components/RecommendedTierSection.tsx",
+    "src/screens/nutritionSystem/components/PhysiologySection.tsx",
+  ].map((path) => ({ path, match: "exact", policy: "facade" })),
+  ...[
+    "src/screens/nutritionSystem/shared",
+    "src/screens/nutritionSystem/components/formControls",
+    "src/screens/nutritionSystem/components/schedule",
+    "src/screens/nutritionSystem/components/recommendedTier",
+    "src/screens/nutritionSystem/components/physiology",
+    "src/screens/nutritionSystem/components/screenChrome",
+  ].map((path) => ({ path, match: "prefix", policy: "module" })),
+  ...[
+    ["CalibrationSection.tsx", "NS-RATCHET-01", 478, 390],
+    ["MealPreferencesSection.tsx", "NS-RATCHET-02", 472, 385],
+    ["BodyFatSection.tsx", "NS-RATCHET-03", 393, 345],
+    ["StandardTierSection.tsx", "NS-RATCHET-04", 338, 315],
+  ].map(([file, ticket, baselineLoc, checkpointLoc]) => ({
+    path: `src/screens/nutritionSystem/components/${file}`,
+    match: "exact",
+    policy: "ratchet",
+    ticket,
+    baselineLoc,
+    checkpointLoc,
     checkpointDate: "2027-02-15",
     target: 300,
     expiresOn: "2027-03-31",
-  },
-  "src/screens/nutritionSystem/components/MealPreferencesSection.tsx": {
-    ticket: "NS-RATCHET-02",
-    baselineLoc: 472,
-    checkpointLoc: 385,
-    checkpointDate: "2027-02-15",
-    target: 300,
-    expiresOn: "2027-03-31",
-  },
-  "src/screens/nutritionSystem/components/BodyFatSection.tsx": {
-    ticket: "NS-RATCHET-03",
-    baselineLoc: 393,
-    checkpointLoc: 345,
-    checkpointDate: "2027-02-15",
-    target: 300,
-    expiresOn: "2027-03-31",
-  },
-  "src/screens/nutritionSystem/components/StandardTierSection.tsx": {
-    ticket: "NS-RATCHET-04",
-    baselineLoc: 338,
-    checkpointLoc: 315,
-    checkpointDate: "2027-02-15",
-    target: 300,
-    expiresOn: "2027-03-31",
-  },
-};
+  })),
+];
 
 const ALLOWED_EXTERNAL_SUBPATHS = new Set([
   "@/src/components/FoodListItem/macroVisuals",
@@ -109,95 +93,60 @@ const resolveRelativeImport = (fromFile, spec) => {
 const daysBetween = (fromIso, toIso) =>
   Math.ceil((Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / 86_400_000);
 
-const componentFiles = COMPONENT_TARGET_DIRS.flatMap(collectFiles);
-const nutritionFiles = collectFiles(NUTRITION_SYSTEM_DIR);
-const allCheckedFiles = [...new Set([...componentFiles, ...nutritionFiles])];
-const errors = [];
-const warnings = [];
-const graph = new Map();
-const today = new Date().toISOString().slice(0, 10);
-
 const isComponentFacade = (file) =>
   file.startsWith("src/components/") &&
   file.endsWith("/index.tsx") &&
   file.split("/").length === 4;
 
-const isNutritionFacade = (file) => file === "src/screens/nutritionSystem/index.tsx";
+const policyFor = (file) =>
+  PATH_POLICIES.find(({ path: target, match }) =>
+    match === "exact" ? file === target : file.startsWith(`${target}/`),
+  );
 
-const isRefactoredNutritionFile = (file) =>
-  isNutritionFacade(file) ||
-  NUTRITION_SYSTEM_REFACTORED_DIRS.some((d) => file.startsWith(`${d}/`)) ||
-  [
-    "src/screens/nutritionSystem/components/FormControls.tsx",
-    "src/screens/nutritionSystem/components/ScheduleSection.tsx",
-    "src/screens/nutritionSystem/components/RecommendedTierSection.tsx",
-    "src/screens/nutritionSystem/components/PhysiologySection.tsx",
-  ].includes(file);
-
-for (const file of allCheckedFiles) {
-  const content = fs.readFileSync(path.join(ROOT, file), "utf8");
-  const loc = content.replace(/\r?\n$/, "").split(/\r?\n/).length;
-
-  const isInComponentScope = COMPONENT_TARGET_DIRS.some((d) => file.startsWith(`${d}/`));
-  const ratchetCap = RATCHET_DOWN_SIBLING_CAPS[file];
-
-  if (isInComponentScope || isRefactoredNutritionFile(file)) {
-    const ceiling =
-      isComponentFacade(file) || isNutritionFacade(file) ? MAX_FACADE_LOC : MAX_MODULE_LOC;
-    if (loc > ceiling) {
-      errors.push(`LOC ceiling exceeded: ${file} has ${loc} lines (max ${ceiling})`);
-    }
-  } else if (ratchetCap) {
-    if (loc > ratchetCap.baselineLoc) {
-      errors.push(
-        `[${ratchetCap.ticket}] Ratchet-down violation: ${file} grew to ${loc} LOC (locked baseline ${ratchetCap.baselineLoc}, target ${ratchetCap.target})`,
-      );
-    }
-    if (today > ratchetCap.expiresOn && loc > ratchetCap.target) {
-      errors.push(
-        `[${ratchetCap.ticket}] Expired cap: ${file} has ${loc} LOC (target ${ratchetCap.target}, expired ${ratchetCap.expiresOn})`,
-      );
-    } else if (today >= ratchetCap.checkpointDate && loc > ratchetCap.checkpointLoc) {
-      const msg = `[${ratchetCap.ticket}] Checkpoint missed: ${file} is ${loc} LOC (checkpoint ${ratchetCap.checkpointLoc} on ${ratchetCap.checkpointDate}, target ${ratchetCap.target})`;
-      if (STRICT_EXPIRY) errors.push(msg);
-      else warnings.push(msg);
-    } else if (loc > ratchetCap.target && daysBetween(today, ratchetCap.expiresOn) <= EXPIRY_WARNING_DAYS) {
-      const msg = `[${ratchetCap.ticket}] Approaching expiry (${ratchetCap.expiresOn}): ${file} is ${loc} LOC (target ${ratchetCap.target})`;
-      if (STRICT_EXPIRY) errors.push(msg);
-      else warnings.push(msg);
-    }
-  }
-
-  const deps = [];
-  const importRegex = /from\s+["']([^"']+)["']/g;
-  let match;
-  while ((match = importRegex.exec(content)) !== null) {
-    const resolved = resolveRelativeImport(file, match[1]);
-    if (resolved && allCheckedFiles.includes(resolved)) deps.push(resolved);
-  }
-  graph.set(file, deps);
-}
-
-const visiting = new Set();
-const visited = new Set();
-const detectCycle = (node, stack = []) => {
-  if (visiting.has(node)) {
-    const idx = stack.indexOf(node);
-    errors.push(`Circular dependency: ${[...stack.slice(idx), node].join(" -> ")}`);
-    return;
-  }
-  if (visited.has(node)) return;
-  visiting.add(node);
-  stack.push(node);
-  for (const dep of graph.get(node) ?? []) {
-    detectCycle(dep, stack);
-  }
-  stack.pop();
-  visiting.delete(node);
-  visited.add(node);
-};
-
-for (const file of allCheckedFiles) detectCycle(file);
+const LOC_RULES = [
+  {
+    appliesTo: (file) =>
+      COMPONENT_TARGET_DIRS.some((dir) => file.startsWith(`${dir}/`)) ||
+      ["facade", "module"].includes(policyFor(file)?.policy),
+    collect(file, loc) {
+      const ceiling =
+        isComponentFacade(file) || policyFor(file)?.policy === "facade"
+          ? MAX_FACADE_LOC
+          : MAX_MODULE_LOC;
+      return loc > ceiling
+        ? { errors: [`LOC ceiling exceeded: ${file} has ${loc} lines (max ${ceiling})`] }
+        : {};
+    },
+  },
+  {
+    appliesTo: (file) => policyFor(file)?.policy === "ratchet",
+    collect(file, loc, { today, strictExpiry }) {
+      const cap = policyFor(file);
+      const errors = [];
+      const warnings = [];
+      if (loc > cap.baselineLoc) {
+        errors.push(
+          `[${cap.ticket}] Ratchet-down violation: ${file} grew to ${loc} LOC (locked baseline ${cap.baselineLoc}, target ${cap.target})`,
+        );
+      }
+      if (today > cap.expiresOn && loc > cap.target) {
+        errors.push(
+          `[${cap.ticket}] Expired cap: ${file} has ${loc} LOC (target ${cap.target}, expired ${cap.expiresOn})`,
+        );
+      } else if (today >= cap.checkpointDate && loc > cap.checkpointLoc) {
+        const message = `[${cap.ticket}] Checkpoint missed: ${file} is ${loc} LOC (checkpoint ${cap.checkpointLoc} on ${cap.checkpointDate}, target ${cap.target})`;
+        (strictExpiry ? errors : warnings).push(message);
+      } else if (
+        loc > cap.target &&
+        daysBetween(today, cap.expiresOn) <= EXPIRY_WARNING_DAYS
+      ) {
+        const message = `[${cap.ticket}] Approaching expiry (${cap.expiresOn}): ${file} is ${loc} LOC (target ${cap.target})`;
+        (strictExpiry ? errors : warnings).push(message);
+      }
+      return { errors, warnings };
+    },
+  },
+];
 
 const scanAllSrc = (dir) => {
   const full = path.join(ROOT, dir);
@@ -216,37 +165,93 @@ const restrictedComponentPrefix =
 const restrictedNutritionPrefix =
   /^@\/src\/screens\/nutritionSystem\/(shared|components\/(formControls|schedule|recommendedTier|physiology|screenChrome))\/.+/;
 
-for (const file of scanAllSrc("src")) {
-  const content = fs.readFileSync(path.join(ROOT, file), "utf8");
-  const importRegex = /from\s+["'](@\/src\/[^"']+)["']/g;
-  let m;
-  while ((m = importRegex.exec(content)) !== null) {
-    const spec = m[1];
-    const inComponentTarget = COMPONENT_TARGET_DIRS.some((d) => file.startsWith(`${d}/`));
+function collectRawInventory() {
+  const componentFiles = COMPONENT_TARGET_DIRS.flatMap(collectFiles);
+  const nutritionFiles = collectFiles(NUTRITION_SYSTEM_DIR);
+  const checkedFiles = [...new Set([...componentFiles, ...nutritionFiles])];
+  const records = checkedFiles.map((file) => {
+    const content = fs.readFileSync(path.join(ROOT, file), "utf8");
+    const deps = [...content.matchAll(/from\s+["']([^"']+)["']/g)]
+      .map(([, spec]) => resolveRelativeImport(file, spec))
+      .filter((dependency) => checkedFiles.includes(dependency));
+    return {
+      file,
+      loc: content.replace(/\r?\n$/, "").split(/\r?\n/).length,
+      deps,
+    };
+  });
+  const sourceImports = scanAllSrc("src").flatMap((file) => {
+    const content = fs.readFileSync(path.join(ROOT, file), "utf8");
+    return [...content.matchAll(/from\s+["'](@\/src\/[^"']+)["']/g)]
+      .map(([, spec]) => ({ file, spec }));
+  });
+  return { componentFiles, nutritionFiles, records, sourceImports };
+}
+
+function evaluateInventory(inventory, { strictExpiry, today }) {
+  const errors = [];
+  const warnings = [];
+  const graph = new Map(inventory.records.map(({ file, deps }) => [file, deps]));
+
+  for (const { file, loc } of inventory.records) {
+    for (const rule of LOC_RULES) {
+      if (!rule.appliesTo(file)) continue;
+      const findings = rule.collect(file, loc, { strictExpiry, today });
+      errors.push(...(findings.errors ?? []));
+      warnings.push(...(findings.warnings ?? []));
+    }
+  }
+
+  const visiting = new Set();
+  const visited = new Set();
+  const detectCycle = (node, stack = []) => {
+    if (visiting.has(node)) {
+      errors.push(`Circular dependency: ${[...stack.slice(stack.indexOf(node)), node].join(" -> ")}`);
+      return;
+    }
+    if (visited.has(node)) return;
+    visiting.add(node);
+    for (const dependency of graph.get(node) ?? []) detectCycle(dependency, [...stack, node]);
+    visiting.delete(node);
+    visited.add(node);
+  };
+  for (const { file } of inventory.records) detectCycle(file);
+
+  for (const { file, spec } of inventory.sourceImports) {
+    const inComponentTarget = COMPONENT_TARGET_DIRS.some((dir) => file.startsWith(`${dir}/`));
     if (
       !inComponentTarget &&
       restrictedComponentPrefix.test(spec) &&
       !ALLOWED_EXTERNAL_SUBPATHS.has(spec)
-    ) {
-      errors.push(`Restricted internal component import in ${file}: ${spec}`);
-    }
+    ) errors.push(`Restricted internal component import in ${file}: ${spec}`);
     if (!file.startsWith(`${NUTRITION_SYSTEM_DIR}/`) && restrictedNutritionPrefix.test(spec)) {
       errors.push(`Restricted internal nutritionSystem import in ${file}: ${spec}`);
     }
   }
+  return { errors, warnings };
 }
 
-if (warnings.length > 0) {
-  console.warn("Architecture ratchet WARNINGS:\n" + warnings.map((w) => ` - ${w}`).join("\n"));
+function emitReport({ errors, warnings }, inventory) {
+  if (warnings.length > 0) {
+    console.warn("Architecture ratchet WARNINGS:\n" + warnings.map((warning) => ` - ${warning}`).join("\n"));
+  }
+  if (errors.length > 0) {
+    console.error("Architecture ratchet FAILED:\n" + errors.map((error) => ` - ${error}`).join("\n"));
+    process.exitCode = 1;
+    return;
+  }
+  console.log(
+    `Architecture ratchet PASSED across ${inventory.records.length} files ` +
+    `(${inventory.componentFiles.length} component/shared + ${inventory.nutritionFiles.length} nutritionSystem; ` +
+      `0 legacy component exemptions, 4 ratcheting-down nutritionSystem siblings, 0 cycles, 0 boundary violations).`,
+  );
 }
 
-if (errors.length > 0) {
-  console.error("Architecture ratchet FAILED:\n" + errors.map((e) => ` - ${e}`).join("\n"));
-  process.exit(1);
-}
-
-console.log(
-  `Architecture ratchet PASSED across ${allCheckedFiles.length} files ` +
-    `(${componentFiles.length} component/shared + ${nutritionFiles.length} nutritionSystem; ` +
-    `0 legacy component exemptions, 4 ratcheting-down nutritionSystem siblings, 0 cycles, 0 boundary violations).`,
+const inventory = collectRawInventory();
+emitReport(
+  evaluateInventory(inventory, {
+    strictExpiry: process.argv.includes("--strict-expiry"),
+    today: new Date().toISOString().slice(0, 10),
+  }),
+  inventory,
 );

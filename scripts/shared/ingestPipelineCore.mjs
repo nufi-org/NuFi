@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 
 const UNIT_ALIASES = new Map([
   ["ug", "µg"],
@@ -33,6 +34,45 @@ export class IngestDataError extends Error {
     this.name = "IngestDataError";
     this.diagnostics = diagnostics;
   }
+}
+
+export const hasText = (value) => String(value ?? "").trim().length > 0;
+export const isFiniteNumeric = (value) => hasText(value) && Number.isFinite(Number(value));
+export const createDiagnostic = (code, record, reason, details = {}) => ({
+  code, record, ...details, reason,
+});
+export const readCompressedJson = (filePath) =>
+  JSON.parse(zlib.inflateSync(fs.readFileSync(filePath)).toString("utf8"));
+export const compressJson = (value) => zlib.deflateSync(JSON.stringify(value), { level: 9 });
+
+export function createCatalogMetadata({ version, totalFoods, chunkRanges, catalog, extra = {}, includeCatalog = true }) {
+  const metadata = {
+    version,
+    totalFoods,
+    ...extra,
+    totalNutrientsCatalog: Object.keys(catalog.nutrients).length,
+    chunkCount: chunkRanges.length,
+    chunkRanges,
+  };
+  if (includeCatalog) Object.assign(metadata, catalog);
+  return metadata;
+}
+
+export function collectRecordResults(items, transform, { reasonCode, getDetails } = {}) {
+  const records = [];
+  const diagnostics = [];
+  items.forEach((item, index) => {
+    try {
+      records.push(transform(item, index));
+    } catch (error) {
+      diagnostics.push(createDiagnostic(
+        reasonCode ?? "INGEST_RECORD_INVALID", index,
+        error instanceof Error ? error.message : String(error),
+        getDetails?.(item, index) ?? {},
+      ));
+    }
+  });
+  return { records, diagnostics };
 }
 
 export function parseCsv(text) {
@@ -142,26 +182,33 @@ export function parseCsv(text) {
   const headerRecord = records.shift();
   const headers = headerRecord.fields;
   const duplicateHeader = headers.find((header, index) => headers.indexOf(header) !== index);
-  if (headerRecord.error || headers.some((header) => !header.trim()) || duplicateHeader) {
-    errors.push({
-      line: headerRecord.line,
-      raw: headerRecord.raw,
-      reason: headerRecord.error || "CSV header contains an empty or duplicate column name.",
-    });
+  if (headerRecord.error || headers.some((header) => !hasText(header)) || duplicateHeader) {
+    errors.push(createDiagnostic(
+      "CSV_HEADER_INVALID",
+      headerRecord.line,
+      headerRecord.error || "CSV header contains an empty or duplicate column name.",
+      { line: headerRecord.line, raw: headerRecord.raw },
+    ));
   }
 
   const rows = [];
   for (const record of records) {
     if (record.error) {
-      errors.push({ line: record.line, raw: record.raw, reason: record.error });
+      errors.push(createDiagnostic(
+        "CSV_RECORD_MALFORMED",
+        record.line,
+        record.error,
+        { line: record.line, raw: record.raw },
+      ));
       continue;
     }
     if (record.fields.length !== headers.length) {
-      errors.push({
-        line: record.line,
-        raw: record.raw,
-        reason: `Expected ${headers.length} columns, received ${record.fields.length}.`,
-      });
+      errors.push(createDiagnostic(
+        "CSV_COLUMN_COUNT_MISMATCH",
+        record.line,
+        `Expected ${headers.length} columns, received ${record.fields.length}.`,
+        { line: record.line, raw: record.raw },
+      ));
       continue;
     }
     rows.push(Object.fromEntries(headers.map((header, index) => [header, record.fields[index]])));
@@ -193,15 +240,15 @@ export function loadNutrientRanks(csvDirOrRows) {
   }
   const ranks = new Map();
   for (const row of rows) {
-    const id = Number(row.id);
-    const rank = Number(row.rank);
-    if (Number.isFinite(id) && Number.isFinite(rank)) ranks.set(id, rank);
+    if (isFiniteNumeric(row.id) && isFiniteNumeric(row.rank)) {
+      ranks.set(Number(row.id), Number(row.rank));
+    }
   }
   return ranks;
 }
 
 export function roundNum(value, decimals = 2) {
-  if (!Number.isFinite(value) || value <= 0) return 0;
+  if (typeof value !== "number" || !isFiniteNumeric(value) || value <= 0) return 0;
   const factor = 10 ** decimals;
   const rounded = Math.round(value * factor) / factor;
   if (rounded > 0) return rounded;
@@ -215,7 +262,7 @@ export function normalizeUnit(unitName) {
 }
 
 export function convertAmountToTargetUnit(amount, fromUnit, toUnit) {
-  if (!Number.isFinite(amount) || amount <= 0) return 0;
+  if (typeof amount !== "number" || !isFiniteNumeric(amount) || amount <= 0) return 0;
   const source = normalizeUnit(fromUnit);
   const target = normalizeUnit(toUnit);
   if (!target || source === target) return amount;
@@ -274,5 +321,13 @@ export function areDuplicatePortions(candidate, existing) {
 export function writeQuarantineReport(filePath, diagnostics) {
   if (!diagnostics?.length) return;
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, `${JSON.stringify({ errors: diagnostics }, null, 2)}\n`);
+  const errors = diagnostics.map(({ code, record, reason, ...details }) =>
+    createDiagnostic(
+      code ?? "INGEST_VALIDATION_ERROR",
+      record ?? details.line ?? null,
+      reason ?? "Ingestion validation failed.",
+      details,
+    ),
+  );
+  fs.writeFileSync(filePath, `${JSON.stringify({ errors }, null, 2)}\n`);
 }

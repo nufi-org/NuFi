@@ -2,7 +2,6 @@ import fs from "node:fs";
 import { Buffer } from "node:buffer";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import zlib from "node:zlib";
 import {
   USDA_NUTRIENTS,
   translateFoodNameToArabic,
@@ -25,8 +24,15 @@ import {
 } from "./fnddsIngest/fnddsUnits.mjs";
 import {
   areDuplicatePortions,
+  collectRecordResults,
+  compressJson,
+  createDiagnostic,
+  createCatalogMetadata,
+  isFiniteNumeric,
   IngestDataError,
+  hasText,
   writeQuarantineReport,
+  readCompressedJson,
 } from "./shared/ingestPipelineCore.mjs";
 
 export {
@@ -67,18 +73,14 @@ function loadExistingUsdaAssets(outDir) {
   const metadataPath = path.join(outDir, "usda_metadata.json");
   const metadata = JSON.parse(fs.readFileSync(metadataPath, "utf8"));
   const searchIndexPath = path.join(outDir, "usda_search_index.bin");
-  const existingSearchRows = JSON.parse(
-    zlib.inflateSync(fs.readFileSync(searchIndexPath)).toString("utf8"),
-  );
+  const existingSearchRows = readCompressedJson(searchIndexPath);
 
   const existingChunkCount = metadata.chunkCount || 9;
   const chunkRanges = [...metadata.chunkRanges];
   const existingChunks = [];
   for (let i = 0; i < existingChunkCount; i++) {
     const chunkPath = path.join(outDir, `usda_chunk_${i}.bin`);
-    existingChunks.push(
-      JSON.parse(zlib.inflateSync(fs.readFileSync(chunkPath)).toString("utf8")),
-    );
+    existingChunks.push(readCompressedJson(chunkPath));
   }
 
   return {
@@ -254,7 +256,7 @@ function validateMetadataAndSearchRows(updatedMetadata, combinedSearchRows) {
       !Array.isArray(row) ||
       row.length < 9 ||
       row.length > 10 ||
-      !Number.isFinite(row[0])
+      !isFiniteNumeric(row[0])
     ) {
       throwValidationError(`invalid search row ${index}.`);
     }
@@ -263,7 +265,7 @@ function validateMetadataAndSearchRows(updatedMetadata, combinedSearchRows) {
 
 function throwValidationError(reason) {
   throw new IngestDataError(`Validation failed: ${reason}`, [
-    { stage: "validate/emit", reason },
+    createDiagnostic("FNDDS_OUTPUT_INVALID", null, reason, { stage: "validate/emit" }),
   ]);
 }
 
@@ -274,7 +276,7 @@ function validateChunkPayloads(chunkPayloads) {
       payload.minFdc > payload.maxFdc ||
       payload.count <= 0 ||
       ids.length !== payload.count ||
-      ids.some((id) => !Number.isFinite(id) || id < payload.minFdc || id > payload.maxFdc)
+      ids.some((id) => !isFiniteNumeric(id) || id < payload.minFdc || id > payload.maxFdc)
     ) {
       throwValidationError(`invalid chunk ${payload.chunkIdx} range.`);
     }
@@ -284,7 +286,7 @@ function validateChunkPayloads(chunkPayloads) {
 
 function validateUtf8Json(value, label) {
   const json = JSON.stringify(value);
-  if (!json || Buffer.from(json, "utf8").toString("utf8") !== json) {
+  if (!hasText(json) || Buffer.from(json, "utf8").toString("utf8") !== json) {
     throwValidationError(`${label} is not valid UTF-8 JSON.`);
   }
 }
@@ -302,7 +304,7 @@ function writeOutputsToDisk({
 }) {
   for (const payload of chunkPayloads) {
     const chunkPath = path.join(outDir, `usda_chunk_${payload.chunkIdx}.bin`);
-    const compressed = zlib.deflateSync(JSON.stringify(payload.chunkMap), { level: 9 });
+    const compressed = compressJson(payload.chunkMap);
     fs.writeFileSync(chunkPath, compressed);
     log(
       `Wrote usda_chunk_${payload.chunkIdx}.bin: ${payload.count} items (${payload.minFdc}..${payload.maxFdc}, ${(compressed.length / 1024).toFixed(1)} KB)`,
@@ -313,7 +315,7 @@ function writeOutputsToDisk({
   for (let i = 0; i < existingChunks.length; i++) {
     if (!chunkDirty[i]) continue;
     const chunkPath = path.join(outDir, `usda_chunk_${i}.bin`);
-    const compressed = zlib.deflateSync(JSON.stringify(existingChunks[i]), { level: 9 });
+    const compressed = compressJson(existingChunks[i]);
     fs.writeFileSync(chunkPath, compressed);
     updatedExistingChunks++;
   }
@@ -351,50 +353,44 @@ function classifyAndCollectFnddsFoods({ fnddsFoods, nutrientRanks, assets }) {
   let portionsEnriched = 0;
   const newFnddsSearchRows = [];
   const newFnddsRecords = [];
-  const diagnostics = [];
-
-  fnddsFoods.forEach((food, index) => {
-    try {
-      const parsed = parseFnddsFood(food, nutrientRanks);
-      const match = existingByNorm.get(normalizeCanonicalName(parsed.nameEn));
-      if (match !== undefined) {
-        skippedDuplicates++;
-        portionsEnriched += enrichDuplicatePortions({
-          parsed,
-          match,
-          assets,
-          chunk8Ids,
-          chunkDirty,
-        });
-        return;
-      }
-      const created = createNewFnddsItem(parsed);
-      newFnddsSearchRows.push(created.searchRow);
-      newFnddsRecords.push(created.record);
-    } catch (error) {
-      diagnostics.push({
-        record: index,
-        fdcId: food?.fdcId ?? null,
-        reason: error instanceof Error ? error.message : String(error),
+  const parsedFoods = collectRecordResults(
+    fnddsFoods,
+    (food) => parseFnddsFood(food, nutrientRanks),
+    {
+      reasonCode: "FNDDS_FOOD_INVALID",
+      getDetails: (food) => ({ fdcId: food?.fdcId ?? null }),
+    },
+  );
+  for (const parsed of parsedFoods.records) {
+    const match = existingByNorm.get(normalizeCanonicalName(parsed.nameEn));
+    if (match !== undefined) {
+      skippedDuplicates++;
+      portionsEnriched += enrichDuplicatePortions({
+        parsed,
+        match,
+        assets,
+        chunk8Ids,
+        chunkDirty,
       });
+      continue;
     }
-  });
-  if (diagnostics.length > 0) {
-    throw new IngestDataError(
-      `FNDDS ingestion quarantined ${diagnostics.length} invalid food record(s).`,
-      diagnostics,
-    );
+    const created = createNewFnddsItem(parsed);
+    newFnddsSearchRows.push(created.searchRow);
+    newFnddsRecords.push(created.record);
   }
 
   newFnddsSearchRows.sort((a, b) => a[0] - b[0]);
   newFnddsRecords.sort((a, b) => a.fdcId - b.fdcId);
 
   return {
-    skippedDuplicates,
-    portionsEnriched,
-    newFnddsSearchRows,
-    newFnddsRecords,
-    chunkDirty,
+    records: {
+      skippedDuplicates,
+      portionsEnriched,
+      newFnddsSearchRows,
+      newFnddsRecords,
+      chunkDirty,
+    },
+    diagnostics: parsedFoods.diagnostics,
   };
 }
 
@@ -429,18 +425,20 @@ function buildFnddsOutputPlan(stage, classified, log) {
     ...stage.assets.existingSearchRows,
     ...classified.newFnddsSearchRows,
   ];
-  const compressedIndex = zlib.deflateSync(JSON.stringify(combinedSearchRows), {
-    level: 9,
-  });
+  const compressedIndex = compressJson(combinedSearchRows);
   const totalChunks = stage.assets.existingChunkCount + newChunkCount;
   const updatedMetadata = {
     ...stage.assets.metadata,
-    version: UPDATED_DB_VERSION,
-    totalFoods: combinedSearchRows.length,
-    fnddsFoodsCount: classified.newFnddsRecords.length,
-    totalNutrientsCatalog: Object.keys(USDA_NUTRIENTS).length,
-    chunkCount: totalChunks,
-    chunkRanges: [...stage.assets.chunkRanges, ...newChunkRanges],
+    ...createCatalogMetadata({
+      version: UPDATED_DB_VERSION,
+      totalFoods: combinedSearchRows.length,
+      chunkRanges: [...stage.assets.chunkRanges, ...newChunkRanges],
+      catalog: {
+        nutrients: USDA_NUTRIENTS,
+      },
+      extra: { fnddsFoodsCount: classified.newFnddsRecords.length },
+      includeCatalog: false,
+    }),
   };
   return {
     ...classified,
@@ -473,11 +471,17 @@ export function main(options = {}) {
   const dryRun = Boolean(options.dryRun);
   const log = options.silent ? () => {} : (...args) => console.log(...args);
   const stage = loadFnddsStage(rootDir, log);
-  const classified = classifyAndCollectFnddsFoods({
+  const { records: classified, diagnostics } = classifyAndCollectFnddsFoods({
     fnddsFoods: stage.foods,
     nutrientRanks: stage.nutrientRanks,
     assets: stage.assets,
   });
+  if (diagnostics.length > 0) {
+    throw new IngestDataError(
+      `FNDDS ingestion quarantined ${diagnostics.length} invalid food record(s).`,
+      diagnostics,
+    );
+  }
   const plan = buildFnddsOutputPlan(stage, classified, log);
   const updatedExistingChunks = validateAndEmitFnddsPlan(
     stage,

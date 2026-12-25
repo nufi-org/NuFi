@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import zlib from "node:zlib";
 import {
   USDA_CATEGORIES,
   USDA_MEASURE_UNITS,
@@ -12,7 +11,12 @@ import {
   translatePortionLabel,
 } from "./usda-arabic-lexicon.mjs";
 import {
+  compressJson,
+  createDiagnostic,
+  createCatalogMetadata,
+  hasText,
   IngestDataError,
+  isFiniteNumeric,
   loadNutrientRanks,
   parseCsvFile,
   roundNum,
@@ -46,13 +50,12 @@ function loadSourceTables(csvDir) {
   }
   const invalidFoods = tables.foodRows
     .map((row, index) => ({ row, index }))
-    .filter(({ row }) => !Number.isFinite(Number(row.fdc_id)) || !String(row.description || "").trim())
-    .map(({ row, index }) => ({
-      file: "food_de8b0390.csv",
-      record: index + 2,
-      fdcId: row.fdc_id,
-      reason: "Food row requires a numeric fdc_id and non-empty description.",
-    }));
+    .filter(({ row }) => !isFiniteNumeric(row.fdc_id) || !hasText(row.description))
+    .map(({ row, index }) => createDiagnostic(
+      "USDA_FOOD_ROW_INVALID", index + 2,
+      "Food row requires a numeric fdc_id and non-empty description.",
+      { file: "food_de8b0390.csv", fdcId: row.fdc_id },
+    ));
   if (invalidFoods.length > 0) {
     throw new IngestDataError(
       `USDA food table quarantined ${invalidFoods.length} invalid row(s).`,
@@ -71,31 +74,30 @@ function buildSourceIndexes(tables) {
   const seenNutrientIds = new Set();
   const rowDiagnostics = [];
   tables.foodNutrientRows.forEach((row, index) => {
-    const fdcId = Number(row.fdc_id);
-    const nutrientId = Number(row.nutrient_id);
-    const amount = Number(row.amount);
-    if (!Number.isFinite(fdcId) || !Number.isFinite(nutrientId) || !Number.isFinite(amount)) {
-      rowDiagnostics.push({
-        file: "food_nutrient_6d07e6fc.csv",
-        record: index + 2,
-        reason: "Nutrient row requires numeric fdc_id, nutrient_id, and amount.",
-      });
+    const { fdc_id: fdcIdValue, nutrient_id: nutrientIdValue, amount: amountValue } = row;
+    if (![fdcIdValue, nutrientIdValue, amountValue].every(isFiniteNumeric)) {
+      rowDiagnostics.push(createDiagnostic(
+        "USDA_NUTRIENT_ROW_INVALID", index + 2,
+        "Nutrient row requires numeric fdc_id, nutrient_id, and amount.",
+        { file: "food_nutrient_6d07e6fc.csv" },
+      ));
       return;
     }
+    const fdcId = Number(fdcIdValue);
+    const nutrientId = Number(nutrientIdValue);
+    const amount = Number(amountValue);
     seenNutrientIds.add(nutrientId);
     const nutrients = nutrientsByFdc.get(fdcId) ?? [];
     nutrients.push([nutrientId, amount]);
     nutrientsByFdc.set(fdcId, nutrients);
   });
   tables.foodPortionRows.forEach((row, index) => {
-    const fdcId = Number(row.fdc_id);
-    const gramWeight = Number(row.gram_weight);
-    if (!Number.isFinite(fdcId) || !Number.isFinite(gramWeight)) {
-      rowDiagnostics.push({
-        file: "food_portion_6332e29d.csv",
-        record: index + 2,
-        reason: "Portion row requires numeric fdc_id and gram_weight.",
-      });
+    if (![row.fdc_id, row.gram_weight].every(isFiniteNumeric)) {
+      rowDiagnostics.push(createDiagnostic(
+        "USDA_PORTION_ROW_INVALID", index + 2,
+        "Portion row requires numeric fdc_id and gram_weight.",
+        { file: "food_portion_6332e29d.csv" },
+      ));
     }
   });
   if (rowDiagnostics.length > 0) {
@@ -108,10 +110,11 @@ function buildSourceIndexes(tables) {
   if (missingNutrientMeta.length > 0) {
     throw new IngestDataError(
       `Missing nutrient translations for IDs: ${missingNutrientMeta.join(", ")}`,
-      missingNutrientMeta.map((id) => ({
-        nutrientId: id,
-        reason: "Nutrient ID is absent from the USDA translation catalog.",
-      })),
+      missingNutrientMeta.map((id) => createDiagnostic(
+        "USDA_NUTRIENT_METADATA_MISSING", id,
+        "Nutrient ID is absent from the USDA translation catalog.",
+        { nutrientId: id },
+      )),
     );
   }
 
@@ -119,7 +122,7 @@ function buildSourceIndexes(tables) {
   for (const row of tables.foodPortionRows) {
     const fdcId = Number(row.fdc_id);
     const gramWeight = Number(row.gram_weight);
-    if (!Number.isFinite(fdcId) || !Number.isFinite(gramWeight) || gramWeight <= 0) {
+    if (!isFiniteNumeric(row.fdc_id) || !isFiniteNumeric(row.gram_weight) || gramWeight <= 0) {
       continue;
     }
     const portions = portionsByFdc.get(fdcId) ?? [];
@@ -227,12 +230,12 @@ function processFoodBatches({ foodRows, indexes, checkpoint, checkpointPath, res
       .map((row) => normalizeFoodRecord(row, indexes, counters));
     const invalidItems = processed
       .map((item, index) => ({ item, index: start + index }))
-      .filter(({ item }) => !Number.isFinite(item.fdcId) || !item.nameEn)
-      .map(({ item, index }) => ({
-        record: index + 2,
-        fdcId: item.fdcId,
-        reason: "Normalized food requires a numeric fdcId and non-empty name.",
-      }));
+      .filter(({ item }) => !isFiniteNumeric(item.fdcId) || !hasText(item.nameEn))
+      .map(({ item, index }) => createDiagnostic(
+        "USDA_NORMALIZED_FOOD_INVALID", index + 2,
+        "Normalized food requires a numeric fdcId and non-empty name.",
+        { fdcId: item.fdcId },
+      ));
     if (invalidItems.length > 0) {
       throw new IngestDataError(
         `USDA normalization quarantined ${invalidItems.length} invalid food row(s).`,
@@ -289,21 +292,17 @@ function buildDatabaseOutputs(checkpoint, totalBatches, outDir) {
         item.portions,
       ];
     }
-    const compressed = zlib.deflateSync(JSON.stringify(chunkMap), { level: 9 });
+    const compressed = compressJson(chunkMap);
     compressedChunks.push(compressed);
     totalChunkBytes += compressed.length;
   }
-  const compressedIndex = zlib.deflateSync(JSON.stringify(searchRows), { level: 9 });
-  const metadata = {
+  const compressedIndex = compressJson(searchRows);
+  const metadata = createCatalogMetadata({
     version: "sr_legacy_2018_04",
     totalFoods: checkpoint.items.length,
-    totalNutrientsCatalog: Object.keys(USDA_NUTRIENTS).length,
-    chunkCount: totalBatches,
     chunkRanges,
-    categories: USDA_CATEGORIES,
-    nutrients: USDA_NUTRIENTS,
-    measureUnits: USDA_MEASURE_UNITS,
-  };
+    catalog: { categories: USDA_CATEGORIES, nutrients: USDA_NUTRIENTS, measureUnits: USDA_MEASURE_UNITS },
+  });
   if (
     searchRows.length !== metadata.totalFoods ||
     searchRows.some((row) => !Array.isArray(row) || row.length !== 9) ||

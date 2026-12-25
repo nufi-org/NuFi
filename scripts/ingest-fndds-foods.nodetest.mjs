@@ -27,9 +27,14 @@ import {
   parseFoundationFood,
 } from "./ingest-foundation-foods.mjs";
 import {
+  collectRecordResults,
   IngestDataError,
   parseCsv,
 } from "./shared/ingestPipelineCore.mjs";
+import {
+  PHRASE_MAP,
+  WORD_MAP,
+} from "./lexiconData/usdaLexiconData.mjs";
 import {
   COLLOQUIAL_ALIAS_RULES,
   USDA_CATEGORIES,
@@ -48,6 +53,57 @@ const hashFile = (filePath) =>
   crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
 
 describe("shared ingestion contracts & characterization baselines", () => {
+  it("collects valid records and explicit diagnostics without losing source indices", () => {
+    const result = collectRecordResults(
+      [{ fdcId: 10 }, { fdcId: "invalid" }, { fdcId: 12 }],
+      (food) => {
+        if (!Number.isFinite(food.fdcId)) throw new Error("fdcId must be numeric");
+        return food.fdcId;
+      },
+      {
+        reasonCode: "TEST_RECORD_INVALID",
+        getDetails: (food) => ({ fdcId: food.fdcId }),
+      },
+    );
+
+    assert.deepEqual(result.records, [10, 12]);
+    assert.deepEqual(result.diagnostics, [{
+      code: "TEST_RECORD_INVALID",
+      record: 1,
+      fdcId: "invalid",
+      reason: "fdcId must be numeric",
+    }]);
+  });
+
+  it("keeps all exported lexicon tables structurally complete", () => {
+    for (const [id, category] of Object.entries(USDA_CATEGORIES)) {
+      assert.match(id, /^\d+$/);
+      assert.ok(category.en && category.ar && category.icon);
+    }
+    for (const [id, unit] of Object.entries(USDA_MEASURE_UNITS)) {
+      assert.match(id, /^\d+$/);
+      assert.ok(unit.en && unit.ar && unit.iconType);
+    }
+    for (const [id, nutrient] of Object.entries(USDA_NUTRIENTS)) {
+      assert.match(id, /^\d+$/);
+      assert.ok(nutrient.en && nutrient.ar && nutrient.unitEn && nutrient.unitAr && nutrient.group);
+    }
+    for (const [phrase, arabic] of PHRASE_MAP) {
+      assert.ok(phrase.trim());
+      assert.ok(arabic.trim());
+    }
+    for (const [word, arabic] of Object.entries(WORD_MAP)) {
+      assert.ok(word.trim());
+      if (word === "s") assert.equal(arabic, "");
+      else assert.ok(arabic.trim());
+    }
+    for (const rule of COLLOQUIAL_ALIAS_RULES) {
+      assert.ok(rule.match instanceof RegExp);
+      assert.ok(rule.aliases.length > 0);
+      assert.ok(rule.aliases.every((alias) => alias.trim()));
+    }
+  });
+
   it("preserves CSV quoted-field parsing and quarantines malformed records", () => {
     const parsed = parseCsv(
       'id,name,note\r\n1,"A, B","quote ""inside"""\r\n2,plain,"multi\nline"\r\n3,broken,"unterminated',
@@ -63,6 +119,7 @@ describe("shared ingestion contracts & characterization baselines", () => {
     assert.equal(parsed.errors.length, 1);
     assert.equal(parsed.errors[0].line, 5);
     assert.equal(parsed.errors[0].reason, "Unterminated quoted field.");
+    assert.equal(parseCsv("id,name\n1\n").errors[0].code, "CSV_COLUMN_COUNT_MISMATCH");
   });
 
   it("writes a quarantine report and exits non-zero before corrupt USDA CSV output", () => {
@@ -190,6 +247,7 @@ describe("shared ingestion contracts & characterization baselines", () => {
       assert.equal(fs.existsSync(reportPath), true);
       assert.equal(hashFile(metadataPath), beforeMetadata);
       assert.equal(hashFile(searchPath), beforeSearchIndex);
+      assert.match(fs.readFileSync(reportPath, "utf8"), /FOUNDATION_FOOD_INVALID/);
     } finally {
       fs.rmSync(rootDir, { recursive: true, force: true });
     }
@@ -320,18 +378,28 @@ describe("shared ingestion contracts & characterization baselines", () => {
 
 describe("ingest-fndds-foods unit & normalization helpers", () => {
   it("rounds numbers and small decimals cleanly", () => {
-    assert.equal(roundNum(12.3456, 2), 12.35);
-    assert.equal(roundNum(0.000412, 2), 0.00041);
-    assert.equal(roundNum(-5, 2), 0);
-    assert.equal(roundNum(NaN, 2), 0);
+    const cases = [
+      [12.3456, 2, 12.35],
+      [0.000412, 2, 0.00041],
+      [-5, 2, 0],
+      [NaN, 2, 0],
+    ];
+    for (const [value, decimals, expected] of cases) {
+      assert.equal(roundNum(value, decimals), expected);
+    }
   });
 
   it("singularizes nouns and normalizes canonical food names", () => {
-    assert.equal(singularize("berries"), "berry");
-    assert.equal(singularize("potatoes"), "potato");
-    assert.equal(singularize("boxes"), "box");
-    assert.equal(singularize("apples"), "apple");
-    assert.equal(singularize("glass"), "glass");
+    const cases = [
+      ["berries", "berry"],
+      ["potatoes", "potato"],
+      ["boxes", "box"],
+      ["apples", "apple"],
+      ["glass", "glass"],
+    ];
+    for (const [word, expected] of cases) {
+      assert.equal(singularize(word), expected);
+    }
     assert.equal(
       normalizeCanonicalName("Roasted Potatoes, with Herbs!"),
       "roasted potato with herb",
@@ -339,16 +407,23 @@ describe("ingest-fndds-foods unit & normalization helpers", () => {
   });
 
   it("normalizes units and converts across g/mg/µg and kJ/kcal", () => {
-    assert.equal(normalizeUnit("mcg"), "µg");
-    assert.equal(normalizeUnit("μg"), "µg");
-    assert.equal(normalizeUnit("kj"), "kJ");
-    assert.equal(convertAmountToTargetUnit(2, "mg", "µg"), 2000);
-    assert.equal(convertAmountToTargetUnit(500, "µg", "mg"), 0.5);
-    assert.equal(convertAmountToTargetUnit(1, "g", "mg"), 1000);
-    assert.equal(
-      Math.round(convertAmountToTargetUnit(418.4, "kJ", "kcal")),
-      100,
-    );
+    const unitAliases = [
+      ["mcg", "µg"],
+      ["μg", "µg"],
+      ["kj", "kJ"],
+    ];
+    for (const [source, expected] of unitAliases) {
+      assert.equal(normalizeUnit(source), expected);
+    }
+    const conversions = [
+      [2, "mg", "µg", 2000],
+      [500, "µg", "mg", 0.5],
+      [1, "g", "mg", 1000],
+      [418.4, "kJ", "kcal", 100, Math.round],
+    ];
+    for (const [amount, fromUnit, toUnit, expected, transform = (value) => value] of conversions) {
+      assert.equal(transform(convertAmountToTargetUnit(amount, fromUnit, toUnit)), expected);
+    }
   });
 
   it("normalizes portion labels for deduplication", () => {
@@ -382,21 +457,17 @@ describe("ingest-fndds-foods parsers & categories", () => {
   });
 
   it("resolves FNDDS categories from descriptions and foodCode prefixes", () => {
-    assert.equal(resolveFnddsCategoryId({ description: "Baby food cereal" }), 3);
-    assert.equal(resolveFnddsCategoryId({ description: "Soup, tomato" }), 6);
-    assert.equal(
-      resolveFnddsCategoryId({ description: "Tomato soup", foodCode: "28100" }),
-      22,
-    );
-    assert.equal(
-      resolveFnddsCategoryId({ description: "Oat cereal", foodCode: "54100" }),
-      8,
-    );
-    assert.equal(
-      resolveFnddsCategoryId({ description: "Cracker", foodCode: "54200" }),
-      23,
-    );
-    assert.equal(resolveFnddsCategoryId({ description: "Milk", foodCode: "111" }), 1);
+    const cases = [
+      [{ description: "Baby food cereal" }, 3],
+      [{ description: "Soup, tomato" }, 6],
+      [{ description: "Tomato soup", foodCode: "28100" }, 22],
+      [{ description: "Oat cereal", foodCode: "54100" }, 8],
+      [{ description: "Cracker", foodCode: "54200" }, 23],
+      [{ description: "Milk", foodCode: "111" }, 1],
+    ];
+    for (const [food, expected] of cases) {
+      assert.equal(resolveFnddsCategoryId(food), expected);
+    }
   });
 
   it("translates portions while preserving numeric amount & EN/AR labels", () => {
@@ -678,6 +749,10 @@ describe("ingest-fndds-foods end-to-end fixture parity", () => {
           "e9a7007f7d4acec942b7ef72fdd9616ad77c1419d5077cd750289b8e49f453ed",
         ],
       );
+      const checkpointPath = path.join(rootDir, "scripts", "data", "usda-batches-checkpoint.json");
+      const checkpointHash = hashFile(checkpointPath);
+      assert.deepEqual(buildUsdaDatabase({ rootDir, resume: true }), summary);
+      assert.equal(hashFile(checkpointPath), checkpointHash);
     } finally {
       fs.rmSync(rootDir, { recursive: true, force: true });
     }
