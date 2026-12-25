@@ -169,6 +169,16 @@ describe("ResizableHandSilhouette characterization", () => {
       splitMode: false,
     });
     expect(geom.scale).toBe(HAND_SILHOUETTE_DEFAULTS.maxScale);
+    expect(
+      computeSilhouetteStageGeometry({
+        shapeKind: "fist",
+        scale: -99,
+        cardScale: 1,
+        stageWidthPx: 320,
+        windowHeightPx: 760,
+        splitMode: false,
+      }).scale,
+    ).toBe(HAND_SILHOUETTE_DEFAULTS.minScale);
 
     const session = createDefaultHandCalibrationSession({
       calibrationId: "cal-sil-iso",

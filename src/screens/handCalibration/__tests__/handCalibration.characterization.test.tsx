@@ -3,7 +3,9 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import Storage from "@/src/storage";
 import { createDefaultHandCalibrationSession } from "@/src/utils/handCalibration";
 import { transitionCalibrationSession } from "../calibrationActions";
-import { HandCalibrationScreen } from "../index";
+import DefaultHandCalibrationScreen, {
+  HandCalibrationScreen,
+} from "../index";
 
 const mockRouterBack = jest.fn();
 const mockRouterNavigate = jest.fn();
@@ -131,6 +133,10 @@ jest.mock("../ProfileAndShadowPanel", () => {
 });
 
 describe("HandCalibrationScreen characterization", () => {
+  it("preserves the screen's named and default exports", () => {
+    expect(DefaultHandCalibrationScreen).toBe(HandCalibrationScreen);
+  });
+
   const mountedTrees: ReactTestRenderer[] = [];
 
   beforeEach(() => {

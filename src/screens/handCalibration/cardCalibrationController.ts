@@ -1,0 +1,283 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Platform, useWindowDimensions } from "react-native";
+import { useTranslation } from "react-i18next";
+import { useColorScheme } from "nativewind";
+import {
+  createCardTouchSession,
+  estimatePxPerMmFromCardPoints,
+  type CardTouchSessionState,
+} from "@/src/utils/handCalibration";
+import {
+  applyNormalizedResizeEvent,
+  createPointerResponderAdapter,
+  createResizeGestureAccumulator,
+  type CardStageControllerParams,
+  type NormalizedGestureEvent,
+  type PointerResponderAdapter,
+  type ResizeGestureAccumulator,
+} from "./cardCalibrationGestures";
+import {
+  buildCalibrationFrame,
+  clampCardTargetWidthMm,
+  type CalibrationFrame,
+} from "./calibrationFrame";
+import { applyCardTouchDispatch } from "./touchDispatch";
+
+const useCardTouchController = (params: {
+  surfaceWidthPx: number;
+  surfaceHeightPx: number;
+  orientationDeg: CalibrationFrame["card"]["orientationDeg"];
+}) => {
+  const [touchState, setTouchState] = useState<CardTouchSessionState>(() =>
+    createCardTouchSession(),
+  );
+  const rafRef = useRef<number | null>(null);
+  const pendingTouchRef = useRef<CardTouchSessionState | null>(null);
+  const touchStateRef = useRef(touchState);
+
+  const scheduleTouchRender = useCallback((next: CardTouchSessionState) => {
+    pendingTouchRef.current = next;
+    if (rafRef.current !== null) return;
+    const raf =
+      typeof requestAnimationFrame === "function"
+        ? requestAnimationFrame
+        : (callback: FrameRequestCallback) =>
+            setTimeout(() => callback(Date.now()), 16) as unknown as number;
+    rafRef.current = raf(() => {
+      rafRef.current = null;
+      if (pendingTouchRef.current) {
+        setTouchState(pendingTouchRef.current);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    touchStateRef.current = touchState;
+  }, [touchState]);
+
+  useEffect(
+    () => () => {
+      if (rafRef.current !== null && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(rafRef.current);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (touchState.activePointerId === null || touchState.pointerDownAtMs === null) {
+      return;
+    }
+    let active = true;
+    const tick = () => {
+      if (!active) return;
+      const now = Date.now();
+      const elapsed = Math.max(0, now - (touchState.pointerDownAtMs ?? now));
+      const progress = Math.min(1, elapsed / Math.max(touchState.dwellMs, 1));
+      setTouchState((previous) =>
+        previous.activePointerId === null
+          ? previous
+          : { ...previous, dwellProgress: Math.round(progress * 100) / 100 },
+      );
+      if (progress < 1 && typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(tick);
+      }
+    };
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(tick);
+    }
+    return () => {
+      active = false;
+    };
+  }, [touchState.activePointerId, touchState.pointerDownAtMs, touchState.dwellMs]);
+
+  const dispatchTouchEvent = useCallback(
+    (event: NormalizedGestureEvent) => {
+      const current = pendingTouchRef.current ?? touchStateRef.current;
+      const next = applyCardTouchDispatch(current, event, {
+        surfaceWidthPx: params.surfaceWidthPx,
+        surfaceHeightPx: params.surfaceHeightPx,
+      });
+      if (next === current && event.type !== "cancel") return;
+      scheduleTouchRender(next);
+    },
+    [params.surfaceHeightPx, params.surfaceWidthPx, scheduleTouchRender],
+  );
+
+  const resetTouch = useCallback(() => {
+    const fresh = createCardTouchSession();
+    pendingTouchRef.current = fresh;
+    touchStateRef.current = fresh;
+    setTouchState(fresh);
+  }, []);
+
+  return {
+    touchState,
+    dispatchTouchEvent,
+    resetTouch,
+    capturedCorners: Object.keys(touchState.classifiedPoints).length,
+    estimatedFromTouch: estimatePxPerMmFromCardPoints(
+      touchState.classifiedPoints,
+      params.orientationDeg,
+    ),
+  };
+};
+
+const useCardResizeController = (params: {
+  frame: CalibrationFrame;
+  method: CardStageControllerParams["session"]["screenCalibration"]["method"];
+  aspectLock: boolean;
+  onTuneCardMm: CardStageControllerParams["onTuneCardMm"];
+  onGestureStart?: CardStageControllerParams["onGestureStart"];
+  onGestureEnd?: CardStageControllerParams["onGestureEnd"];
+  dispatchTouchEvent: (event: NormalizedGestureEvent) => void;
+}) => {
+  const {
+    frame,
+    method,
+    aspectLock,
+    onTuneCardMm,
+    onGestureStart,
+    onGestureEnd,
+    dispatchTouchEvent,
+  } = params;
+  const latestWidthMmRef = useRef<number>(frame.card.currentWidthMm);
+  const resizeAccRef = useRef<ResizeGestureAccumulator>(
+    createResizeGestureAccumulator(frame.card.currentWidthMm),
+  );
+  const [adapter] = useState<PointerResponderAdapter>(() =>
+    createPointerResponderAdapter(),
+  );
+
+  useEffect(() => {
+    latestWidthMmRef.current = frame.card.currentWidthMm;
+  }, [frame.card.currentWidthMm]);
+
+  const applyCardTargetWidthMm = useCallback(
+    (targetMm: number, minDelta = 0.2) => {
+      const clampedMm = clampCardTargetWidthMm(targetMm, frame.card.baseWidthMm);
+      const deltaMm = clampedMm - latestWidthMmRef.current;
+      if (Math.abs(deltaMm) < minDelta) return;
+      latestWidthMmRef.current = clampedMm;
+      onTuneCardMm(deltaMm, aspectLock);
+    },
+    [aspectLock, frame.card.baseWidthMm, onTuneCardMm],
+  );
+
+  useEffect(() => {
+    const isTouchMode = method === "card_touch";
+    const needsHScroll = frame.stage.needsHorizontalScroll;
+    adapter.updateSink({
+      shouldSetResponder: (event) =>
+        isTouchMode
+          ? true
+          : !needsHScroll || (event.nativeEvent?.touches?.length ?? 0) >= 2,
+      shouldMoveResponder: (event) =>
+        isTouchMode
+          ? true
+          : !needsHScroll || (event.nativeEvent?.touches?.length ?? 0) >= 2,
+      onEvent: (event) => {
+        if (isTouchMode) {
+          dispatchTouchEvent(event);
+          return;
+        }
+        applyNormalizedResizeEvent({
+          event,
+          acc: resizeAccRef.current,
+          currentValue: latestWidthMmRef.current,
+          dragDivisor: 4,
+          dragMultiplicative: true,
+          wheelStep: 1.5,
+          onStart: onGestureStart,
+          onApplyValue: (value) => applyCardTargetWidthMm(value, 0.2),
+          onEnd: onGestureEnd,
+        });
+      },
+    });
+  }, [
+    adapter,
+    applyCardTargetWidthMm,
+    dispatchTouchEvent,
+    frame.stage.needsHorizontalScroll,
+    method,
+    onGestureEnd,
+    onGestureStart,
+  ]);
+
+  const handleSliderChange = useCallback(
+    (nextWidthMm: number) => applyCardTargetWidthMm(nextWidthMm, 0.05),
+    [applyCardTargetWidthMm],
+  );
+
+  return {
+    surfaceHandlers: adapter.getSurfaceProps(Platform.OS === "web"),
+    handleSliderChange,
+  };
+};
+
+export const useCardCalibrationController = (
+  params: CardStageControllerParams,
+) => {
+  const { i18n } = useTranslation();
+  const { colorScheme } = useColorScheme();
+  const { height: windowHeight } = useWindowDimensions();
+  const isRtl = i18n.dir() === "rtl";
+  const isDark = colorScheme === "dark";
+  const [aspectLock, setAspectLock] = useState(true);
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
+  const [stageWidth, setStageWidth] = useState(340);
+  const frame: CalibrationFrame = buildCalibrationFrame({
+    session: params.session,
+    splitMode: params.splitMode,
+    windowHeightPx: windowHeight,
+    stageWidthPx: stageWidth,
+    aspectLock,
+    isDark,
+  });
+  const touch = useCardTouchController({
+    surfaceWidthPx: frame.stage.effectiveStageWidthPx,
+    surfaceHeightPx: frame.stage.effectiveStageHeightPx,
+    orientationDeg: frame.card.orientationDeg,
+  });
+  const resize = useCardResizeController({
+    frame,
+    method: params.session.screenCalibration.method,
+    aspectLock,
+    onTuneCardMm: params.onTuneCardMm,
+    onGestureStart: params.onGestureStart,
+    onGestureEnd: params.onGestureEnd,
+    dispatchTouchEvent: touch.dispatchTouchEvent,
+  });
+
+  return {
+    isDark,
+    isRtl,
+    frame,
+    aspectLock,
+    setAspectLock,
+    showMoreOptions,
+    setShowMoreOptions,
+    setStageWidth,
+    touchState: touch.touchState,
+    capturedCorners: touch.capturedCorners,
+    estimatedFromTouch: touch.estimatedFromTouch,
+    surfaceHandlers: resize.surfaceHandlers,
+    resetTouch: touch.resetTouch,
+    handleSliderChange: resize.handleSliderChange,
+    screen: params.session.screenCalibration,
+    splitMode: params.splitMode,
+    canUndo: params.canUndo,
+    onSelectMethod: params.onSelectMethod,
+    onTogglePivotLock: params.onTogglePivotLock,
+    onRotate90: params.onRotate90,
+    onGestureStart: params.onGestureStart,
+    onGestureEnd: params.onGestureEnd,
+    onSwitchToTemplate: params.onSwitchToTemplate,
+    onApplyTouchCalibration: params.onApplyTouchCalibration,
+    onUndo: params.onUndo,
+  };
+};
+
+export type CardCalibrationController = ReturnType<
+  typeof useCardCalibrationController
+>;

@@ -6,7 +6,7 @@ import { INTERACTION_DEFAULTS } from "@/src/utils/handCalibration";
 import { DualRulersOverlay } from "./DualRulersOverlay";
 import { SmoothRangeSlider } from "./SmoothRangeSlider";
 import { CARD_METHOD_OPTIONS } from "./cardCalibrationGestures";
-import type { CardCalibrationController } from "./CardCalibrationStage";
+import type { CardCalibrationController } from "./cardCalibrationController";
 
 const CARD_CORNER_BRACKETS = [
   { key: "tl", pos: { top: -2, left: -2, borderTopWidth: 4, borderLeftWidth: 4 }, corner: "borderTopLeftRadius" },

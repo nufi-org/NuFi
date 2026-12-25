@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { HAND_SILHOUETTE_PRESETS } from "@/src/utils/handCalibration";
 import { SmoothRangeSlider } from "./SmoothRangeSlider";
 import { SILHOUETTE_PRESET_KEYS } from "./silhouetteGeometry";
-import type { SilhouetteController } from "./ResizableHandSilhouette";
+import type { SilhouetteController } from "./silhouetteController";
 
 export const SilhouetteTopBar: React.FC<{ ctrl: SilhouetteController }> = ({
   ctrl,
