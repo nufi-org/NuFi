@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { Buffer } from "node:buffer";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import zlib from "node:zlib";
@@ -22,6 +23,11 @@ import {
   roundNum,
   singularize,
 } from "./fnddsIngest/fnddsUnits.mjs";
+import {
+  areDuplicatePortions,
+  IngestDataError,
+  writeQuarantineReport,
+} from "./shared/ingestPipelineCore.mjs";
 
 export {
   convertAmountToTargetUnit,
@@ -112,15 +118,9 @@ function findExistingChunkIdx(fdcId, chunkRanges, chunk8Ids) {
 }
 
 function isDuplicatePortionEntry(fnddsPortion, existingPortions) {
-  const fnddsGw = fnddsPortion[5];
-  const fnddsLabelNorm = normalizePortionLabelForDedup(fnddsPortion[3]);
-  return existingPortions.some((ep) => {
-    const epLabelNorm = normalizePortionLabelForDedup(ep[3]);
-    if (fnddsLabelNorm && epLabelNorm && fnddsLabelNorm === epLabelNorm) {
-      return true;
-    }
-    return Math.abs(fnddsGw - ep[5]) <= 1;
-  });
+  return existingPortions.some((existing) =>
+    areDuplicatePortions(fnddsPortion, existing),
+  );
 }
 
 function enrichDuplicatePortions({
@@ -185,7 +185,7 @@ function createNewFnddsItem(parsed) {
   };
 }
 
-function partitionNewChunks(newFnddsRecords, existingChunkCount) {
+export function partitionNewChunks(newFnddsRecords, existingChunkCount) {
   if (newFnddsRecords.length === 0) {
     return { newChunkCount: 0, newChunkRanges: [], chunkPayloads: [] };
   }
@@ -230,19 +230,62 @@ function partitionNewChunks(newFnddsRecords, existingChunkCount) {
 }
 
 function validateIngestOutputs({ updatedMetadata, combinedSearchRows, chunkPayloads }) {
+  validateMetadataAndSearchRows(updatedMetadata, combinedSearchRows);
+  validateChunkPayloads(chunkPayloads);
+  validateUtf8Json(combinedSearchRows, "search index");
+  validateUtf8Json(updatedMetadata, "metadata");
+}
+
+function validateMetadataAndSearchRows(updatedMetadata, combinedSearchRows) {
   if (!Array.isArray(combinedSearchRows) || combinedSearchRows.length === 0) {
-    throw new Error("Validation failed: combined search rows cannot be empty.");
+    throwValidationError("combined search rows cannot be empty.");
   }
   if (updatedMetadata.totalFoods !== combinedSearchRows.length) {
-    throw new Error("Validation failed: metadata.totalFoods mismatch.");
+    throwValidationError("metadata.totalFoods mismatch.");
   }
-  if (updatedMetadata.chunkCount !== updatedMetadata.chunkRanges.length) {
-    throw new Error("Validation failed: chunkCount does not match chunkRanges length.");
+  if (
+    !Array.isArray(updatedMetadata.chunkRanges) ||
+    updatedMetadata.chunkCount !== updatedMetadata.chunkRanges.length
+  ) {
+    throwValidationError("chunkCount does not match chunkRanges length.");
   }
-  for (const payload of chunkPayloads) {
-    if (payload.minFdc > payload.maxFdc || payload.count <= 0) {
-      throw new Error(`Validation failed: invalid chunk ${payload.chunkIdx} range.`);
+  for (const [index, row] of combinedSearchRows.entries()) {
+    if (
+      !Array.isArray(row) ||
+      row.length < 9 ||
+      row.length > 10 ||
+      !Number.isFinite(row[0])
+    ) {
+      throwValidationError(`invalid search row ${index}.`);
     }
+  }
+}
+
+function throwValidationError(reason) {
+  throw new IngestDataError(`Validation failed: ${reason}`, [
+    { stage: "validate/emit", reason },
+  ]);
+}
+
+function validateChunkPayloads(chunkPayloads) {
+  for (const payload of chunkPayloads) {
+    const ids = Object.keys(payload.chunkMap).map(Number);
+    if (
+      payload.minFdc > payload.maxFdc ||
+      payload.count <= 0 ||
+      ids.length !== payload.count ||
+      ids.some((id) => !Number.isFinite(id) || id < payload.minFdc || id > payload.maxFdc)
+    ) {
+      throwValidationError(`invalid chunk ${payload.chunkIdx} range.`);
+    }
+    validateUtf8Json(payload.chunkMap, `chunk ${payload.chunkIdx}`);
+  }
+}
+
+function validateUtf8Json(value, label) {
+  const json = JSON.stringify(value);
+  if (!json || Buffer.from(json, "utf8").toString("utf8") !== json) {
+    throwValidationError(`${label} is not valid UTF-8 JSON.`);
   }
 }
 
@@ -308,24 +351,39 @@ function classifyAndCollectFnddsFoods({ fnddsFoods, nutrientRanks, assets }) {
   let portionsEnriched = 0;
   const newFnddsSearchRows = [];
   const newFnddsRecords = [];
+  const diagnostics = [];
 
-  for (const food of fnddsFoods) {
-    const parsed = parseFnddsFood(food, nutrientRanks);
-    const match = existingByNorm.get(normalizeCanonicalName(parsed.nameEn));
-    if (match !== undefined) {
-      skippedDuplicates++;
-      portionsEnriched += enrichDuplicatePortions({
-        parsed,
-        match,
-        assets,
-        chunk8Ids,
-        chunkDirty,
+  fnddsFoods.forEach((food, index) => {
+    try {
+      const parsed = parseFnddsFood(food, nutrientRanks);
+      const match = existingByNorm.get(normalizeCanonicalName(parsed.nameEn));
+      if (match !== undefined) {
+        skippedDuplicates++;
+        portionsEnriched += enrichDuplicatePortions({
+          parsed,
+          match,
+          assets,
+          chunk8Ids,
+          chunkDirty,
+        });
+        return;
+      }
+      const created = createNewFnddsItem(parsed);
+      newFnddsSearchRows.push(created.searchRow);
+      newFnddsRecords.push(created.record);
+    } catch (error) {
+      diagnostics.push({
+        record: index,
+        fdcId: food?.fdcId ?? null,
+        reason: error instanceof Error ? error.message : String(error),
       });
-      continue;
     }
-    const created = createNewFnddsItem(parsed);
-    newFnddsSearchRows.push(created.searchRow);
-    newFnddsRecords.push(created.record);
+  });
+  if (diagnostics.length > 0) {
+    throw new IngestDataError(
+      `FNDDS ingestion quarantined ${diagnostics.length} invalid food record(s).`,
+      diagnostics,
+    );
   }
 
   newFnddsSearchRows.sort((a, b) => a[0] - b[0]);
@@ -340,78 +398,104 @@ function classifyAndCollectFnddsFoods({ fnddsFoods, nutrientRanks, assets }) {
   };
 }
 
+function loadFnddsStage(rootDir, log) {
+  const { fnndsDir, csvDir, outDir } = resolveIngestDirs(rootDir);
+  log(`Reading FNDDS dataset from: ${fnndsDir}...`);
+  const { filesCount, foods } = loadFnddsFiles(fnndsDir);
+  log(`Loaded ${foods.length} FNDDS survey foods from ${filesCount} files.`);
+  return {
+    filesCount,
+    foods,
+    assets: loadExistingUsdaAssets(outDir),
+    nutrientRanks: loadNutrientRanks(csvDir),
+    outDir,
+  };
+}
+
+function buildFnddsOutputPlan(stage, classified, log) {
+  const { newChunkCount, newChunkRanges, chunkPayloads } = partitionNewChunks(
+    classified.newFnddsRecords,
+    stage.assets.existingChunkCount,
+  );
+  const approxPerChunk =
+    newChunkCount > 0
+      ? Math.round(classified.newFnddsRecords.length / newChunkCount)
+      : 0;
+  log(
+    `Partitioning ${classified.newFnddsRecords.length} new FNDDS items into ${newChunkCount} balanced chunks (~${approxPerChunk} items/chunk)...`,
+  );
+
+  const combinedSearchRows = [
+    ...stage.assets.existingSearchRows,
+    ...classified.newFnddsSearchRows,
+  ];
+  const compressedIndex = zlib.deflateSync(JSON.stringify(combinedSearchRows), {
+    level: 9,
+  });
+  const totalChunks = stage.assets.existingChunkCount + newChunkCount;
+  const updatedMetadata = {
+    ...stage.assets.metadata,
+    version: UPDATED_DB_VERSION,
+    totalFoods: combinedSearchRows.length,
+    fnddsFoodsCount: classified.newFnddsRecords.length,
+    totalNutrientsCatalog: Object.keys(USDA_NUTRIENTS).length,
+    chunkCount: totalChunks,
+    chunkRanges: [...stage.assets.chunkRanges, ...newChunkRanges],
+  };
+  return {
+    ...classified,
+    combinedSearchRows,
+    compressedIndex,
+    totalChunks,
+    chunkPayloads,
+    updatedMetadata,
+  };
+}
+
+function validateAndEmitFnddsPlan(stage, outputPlan, dryRun, log) {
+  validateIngestOutputs(outputPlan);
+  if (dryRun) return outputPlan.chunkDirty.filter(Boolean).length;
+  return writeOutputsToDisk({
+    outDir: stage.outDir,
+    chunkPayloads: outputPlan.chunkPayloads,
+    existingChunks: stage.assets.existingChunks,
+    chunkDirty: outputPlan.chunkDirty,
+    searchIndexPath: stage.assets.searchIndexPath,
+    compressedIndex: outputPlan.compressedIndex,
+    metadataPath: stage.assets.metadataPath,
+    updatedMetadata: outputPlan.updatedMetadata,
+    log,
+  });
+}
+
 export function main(options = {}) {
   const rootDir = options.rootDir ?? process.cwd();
   const dryRun = Boolean(options.dryRun);
   const log = options.silent ? () => {} : (...args) => console.log(...args);
-
-  const { fnndsDir, csvDir, outDir } = resolveIngestDirs(rootDir);
-  log(`Reading FNDDS dataset from: ${fnndsDir}...`);
-  const { filesCount, foods: fnddsFoods } = loadFnddsFiles(fnndsDir);
-  log(`Loaded ${fnddsFoods.length} FNDDS survey foods from ${filesCount} files.`);
-
-  const assets = loadExistingUsdaAssets(outDir);
-  const nutrientRanks = loadNutrientRanks(csvDir);
-  const {
-    skippedDuplicates,
-    portionsEnriched,
-    newFnddsSearchRows,
-    newFnddsRecords,
-    chunkDirty,
-  } = classifyAndCollectFnddsFoods({ fnddsFoods, nutrientRanks, assets });
-
-  const { newChunkCount, newChunkRanges, chunkPayloads } = partitionNewChunks(
-    newFnddsRecords,
-    assets.existingChunkCount,
-  );
-  const approxPerChunk =
-    newChunkCount > 0 ? Math.round(newFnddsRecords.length / newChunkCount) : 0;
-  log(
-    `Partitioning ${newFnddsRecords.length} new FNDDS items into ${newChunkCount} balanced chunks (~${approxPerChunk} items/chunk)...`,
-  );
-
-  const combinedSearchRows = [...assets.existingSearchRows, ...newFnddsSearchRows];
-  const compressedIndex = zlib.deflateSync(JSON.stringify(combinedSearchRows), {
-    level: 9,
+  const stage = loadFnddsStage(rootDir, log);
+  const classified = classifyAndCollectFnddsFoods({
+    fnddsFoods: stage.foods,
+    nutrientRanks: stage.nutrientRanks,
+    assets: stage.assets,
   });
-  const totalChunks = assets.existingChunkCount + newChunkCount;
-  const updatedMetadata = {
-    ...assets.metadata,
-    version: UPDATED_DB_VERSION,
-    totalFoods: combinedSearchRows.length,
-    fnddsFoodsCount: newFnddsRecords.length,
-    totalNutrientsCatalog: Object.keys(USDA_NUTRIENTS).length,
-    chunkCount: totalChunks,
-    chunkRanges: [...assets.chunkRanges, ...newChunkRanges],
-  };
-
-  validateIngestOutputs({ updatedMetadata, combinedSearchRows, chunkPayloads });
-
-  const updatedExistingChunks = dryRun
-    ? chunkDirty.filter(Boolean).length
-    : writeOutputsToDisk({
-        outDir,
-        chunkPayloads,
-        existingChunks: assets.existingChunks,
-        chunkDirty,
-        searchIndexPath: assets.searchIndexPath,
-        compressedIndex,
-        metadataPath: assets.metadataPath,
-        updatedMetadata,
-        log,
-      });
-
+  const plan = buildFnddsOutputPlan(stage, classified, log);
+  const updatedExistingChunks = validateAndEmitFnddsPlan(
+    stage,
+    plan,
+    dryRun,
+    log,
+  );
   const summary = {
     dryRun,
-    filesCount,
-    skippedDuplicates,
-    portionsEnriched,
-    newFnddsItemsAdded: newFnddsRecords.length,
-    totalFoods: combinedSearchRows.length,
-    totalChunks,
+    filesCount: stage.filesCount,
+    skippedDuplicates: classified.skippedDuplicates,
+    portionsEnriched: classified.portionsEnriched,
+    newFnddsItemsAdded: classified.newFnddsRecords.length,
+    totalFoods: plan.combinedSearchRows.length,
+    totalChunks: plan.totalChunks,
     updatedExistingChunks,
-    newChunkCount,
-    searchIndexBytes: compressedIndex.length,
+    newChunkCount: plan.updatedMetadata.chunkCount - stage.assets.existingChunkCount,
+    searchIndexBytes: plan.compressedIndex.length,
   };
   printSummary(summary, log);
   return summary;
@@ -430,6 +514,17 @@ if (isDirectCliExecution()) {
         "Integrates ./fnns or ./fnnds FNDDS survey JSON files into src/assets/data/.",
     );
   } else {
-    main({ dryRun: args.has("--dry-run") });
+    try {
+      main({ dryRun: args.has("--dry-run") });
+    } catch (error) {
+      if (error instanceof IngestDataError) {
+        const reportPath = path.join(process.cwd(), "scripts", "data", "fndds-ingest-quarantine.json");
+        writeQuarantineReport(reportPath, error.diagnostics);
+        console.error(`${error.message} Details: ${reportPath}`);
+      } else {
+        console.error(error instanceof Error ? error.message : error);
+      }
+      process.exitCode = 1;
+    }
   }
 }

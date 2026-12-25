@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import zlib from "node:zlib";
 import {
   USDA_CATEGORIES,
@@ -10,305 +11,264 @@ import {
   resolvePortionIconType,
   translatePortionLabel,
 } from "./usda-arabic-lexicon.mjs";
-
-const ROOT = process.cwd();
-const CSV_DIR = path.join(ROOT, "public", "assets", "aistudio");
-const DATA_DIR = path.join(ROOT, "scripts", "data");
-const OUT_DIR = path.join(ROOT, "src", "assets", "data");
-const CHECKPOINT_PATH = path.join(DATA_DIR, "usda-batches-checkpoint.json");
+import {
+  IngestDataError,
+  loadNutrientRanks,
+  parseCsvFile,
+  roundNum,
+  writeQuarantineReport,
+} from "./shared/ingestPipelineCore.mjs";
 
 const BATCH_SIZE = 1000;
+const CSV_TABLES = [
+  ["foodRows", "food_de8b0390.csv"],
+  ["srRows", "sr_legacy_food_ff0fe85a.csv"],
+  ["categoryRows", "food_category_a8e05c18.csv"],
+  ["measureUnitRows", "measure_unit_c1396ffe.csv"],
+  ["nutrientDefRows", "nutrient_466ab9d0.csv"],
+  ["foodPortionRows", "food_portion_6332e29d.csv"],
+  ["foodNutrientRows", "food_nutrient_6d07e6fc.csv"],
+];
 
-/**
- * RFC-4180 compliant streaming-safe CSV parser for quoted USDA CSVs.
- */
-function parseCsv(filePath) {
-  const raw = fs.readFileSync(filePath, "utf8");
-  const rows = [];
-  let row = [];
-  let field = "";
-  let inQuotes = false;
-
-  for (let i = 0; i < raw.length; i++) {
-    const ch = raw[i];
-    if (inQuotes) {
-      if (ch === '"') {
-        if (raw[i + 1] === '"') {
-          field += '"';
-          i++;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        field += ch;
-      }
-    } else {
-      if (ch === '"') {
-        inQuotes = true;
-      } else if (ch === ",") {
-        row.push(field);
-        field = "";
-      } else if (ch === "\n" || ch === "\r") {
-        if (ch === "\r" && raw[i + 1] === "\n") {
-          i++;
-        }
-        row.push(field);
-        field = "";
-        if (row.length > 1 || row[0] !== "") {
-          rows.push(row);
-        }
-        row = [];
-      } else {
-        field += ch;
-      }
-    }
+function loadSourceTables(csvDir) {
+  const tables = {};
+  const diagnostics = [];
+  for (const [key, fileName] of CSV_TABLES) {
+    const parsed = parseCsvFile(path.join(csvDir, fileName));
+    tables[key] = parsed.rows;
+    diagnostics.push(...parsed.errors);
   }
-  if (field.length > 0 || row.length > 0) {
-    row.push(field);
-    if (row.length > 1 || row[0] !== "") {
-      rows.push(row);
-    }
+  if (diagnostics.length > 0) {
+    throw new IngestDataError(
+      `USDA CSV loading quarantined ${diagnostics.length} malformed row(s).`,
+      diagnostics,
+    );
   }
-
-  if (rows.length === 0) return [];
-  const headers = rows[0];
-  const out = new Array(rows.length - 1);
-  for (let r = 1; r < rows.length; r++) {
-    const values = rows[r];
-    const obj = {};
-    for (let c = 0; c < headers.length; c++) {
-      obj[headers[c]] = values[c] ?? "";
-    }
-    out[r - 1] = obj;
+  const invalidFoods = tables.foodRows
+    .map((row, index) => ({ row, index }))
+    .filter(({ row }) => !Number.isFinite(Number(row.fdc_id)) || !String(row.description || "").trim())
+    .map(({ row, index }) => ({
+      file: "food_de8b0390.csv",
+      record: index + 2,
+      fdcId: row.fdc_id,
+      reason: "Food row requires a numeric fdc_id and non-empty description.",
+    }));
+  if (invalidFoods.length > 0) {
+    throw new IngestDataError(
+      `USDA food table quarantined ${invalidFoods.length} invalid row(s).`,
+      invalidFoods,
+    );
   }
-  return out;
+  return tables;
 }
 
-function roundNum(val, decimals = 2) {
-  const factor = 10 ** decimals;
-  return Math.round(val * factor) / factor;
-}
-
-function main() {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.mkdirSync(OUT_DIR, { recursive: true });
-
-  console.log("Phase 2: Loading USDA SR Legacy CSV tables...");
-
-  const foodRows = parseCsv(path.join(CSV_DIR, "food_de8b0390.csv"));
-  const srRows = parseCsv(path.join(CSV_DIR, "sr_legacy_food_ff0fe85a.csv"));
-  const categoryRows = parseCsv(path.join(CSV_DIR, "food_category_a8e05c18.csv"));
-  const measureUnitRows = parseCsv(path.join(CSV_DIR, "measure_unit_c1396ffe.csv"));
-  const nutrientDefRows = parseCsv(path.join(CSV_DIR, "nutrient_466ab9d0.csv"));
-  const foodPortionRows = parseCsv(path.join(CSV_DIR, "food_portion_6332e29d.csv"));
-  const foodNutrientRows = parseCsv(path.join(CSV_DIR, "food_nutrient_6d07e6fc.csv"));
-
-  console.log(
-    `Loaded CSVs: foods=${foodRows.length}, sr=${srRows.length}, categories=${categoryRows.length}, ` +
-      `units=${measureUnitRows.length}, nutrientDefs=${nutrientDefRows.length}, ` +
-      `portions=${foodPortionRows.length}, foodNutrients=${foodNutrientRows.length}`,
+function buildSourceIndexes(tables) {
+  const ndbByFdc = new Map(
+    tables.srRows.map((row) => [Number(row.fdc_id), row.NDB_number]),
   );
-
-  // Build lookup maps
-  const ndbByFdc = new Map();
-  for (const r of srRows) {
-    ndbByFdc.set(Number(r.fdc_id), r.NDB_number);
-  }
-
-  const nutrientRankById = new Map();
-  for (const r of nutrientDefRows) {
-    nutrientRankById.set(Number(r.id), Number(r.rank) || 99999);
-  }
-
+  const nutrientRankById = loadNutrientRanks(tables.nutrientDefRows);
   const nutrientsByFdc = new Map();
   const seenNutrientIds = new Set();
-  for (const r of foodNutrientRows) {
-    const fdcId = Number(r.fdc_id);
-    const nutrientId = Number(r.nutrient_id);
-    const amount = Number(r.amount);
+  const rowDiagnostics = [];
+  tables.foodNutrientRows.forEach((row, index) => {
+    const fdcId = Number(row.fdc_id);
+    const nutrientId = Number(row.nutrient_id);
+    const amount = Number(row.amount);
     if (!Number.isFinite(fdcId) || !Number.isFinite(nutrientId) || !Number.isFinite(amount)) {
-      continue;
+      rowDiagnostics.push({
+        file: "food_nutrient_6d07e6fc.csv",
+        record: index + 2,
+        reason: "Nutrient row requires numeric fdc_id, nutrient_id, and amount.",
+      });
+      return;
     }
     seenNutrientIds.add(nutrientId);
-    let list = nutrientsByFdc.get(fdcId);
-    if (!list) {
-      list = [];
-      nutrientsByFdc.set(fdcId, list);
+    const nutrients = nutrientsByFdc.get(fdcId) ?? [];
+    nutrients.push([nutrientId, amount]);
+    nutrientsByFdc.set(fdcId, nutrients);
+  });
+  tables.foodPortionRows.forEach((row, index) => {
+    const fdcId = Number(row.fdc_id);
+    const gramWeight = Number(row.gram_weight);
+    if (!Number.isFinite(fdcId) || !Number.isFinite(gramWeight)) {
+      rowDiagnostics.push({
+        file: "food_portion_6332e29d.csv",
+        record: index + 2,
+        reason: "Portion row requires numeric fdc_id and gram_weight.",
+      });
     }
-    list.push([nutrientId, amount]);
+  });
+  if (rowDiagnostics.length > 0) {
+    throw new IngestDataError(
+      `USDA nutrient/portion tables quarantined ${rowDiagnostics.length} invalid row(s).`,
+      rowDiagnostics,
+    );
   }
-
-  // Ensure every seen nutrient has metadata in USDA_NUTRIENTS
   const missingNutrientMeta = [...seenNutrientIds].filter((id) => !USDA_NUTRIENTS[id]);
   if (missingNutrientMeta.length > 0) {
-    throw new Error(`Missing nutrient translations for IDs: ${missingNutrientMeta.join(", ")}`);
-  }
-
-  const portionsByFdc = new Map();
-  for (const r of foodPortionRows) {
-    const fdcId = Number(r.fdc_id);
-    const gramWeight = Number(r.gram_weight);
-    if (!Number.isFinite(fdcId) || !Number.isFinite(gramWeight) || gramWeight <= 0) {
-      continue;
-    }
-    const seqNum = Number(r.seq_num) || 999;
-    const amount = Number(r.amount) || 1;
-    const measureUnitId = Number(r.measure_unit_id) || 9999;
-    const portionDescription = (r.portion_description || "").trim();
-    const modifier = (r.modifier || "").trim();
-    let list = portionsByFdc.get(fdcId);
-    if (!list) {
-      list = [];
-      portionsByFdc.set(fdcId, list);
-    }
-    list.push({ seqNum, amount, measureUnitId, portionDescription, modifier, gramWeight });
-  }
-
-  // Sort foods deterministically by fdc_id ascending so chunk ranges work cleanly
-  const sortedFoods = [...foodRows].sort(
-    (a, b) => Number(a.fdc_id) - Number(b.fdc_id),
-  );
-  const totalFoods = sortedFoods.length;
-  const totalBatches = Math.ceil(totalFoods / BATCH_SIZE);
-
-  // Resume from checkpoint if already partially processed, otherwise start fresh
-  const resumeFlag = process.argv.includes("--resume");
-  let checkpoint = {
-    totalFoods,
-    batchSize: BATCH_SIZE,
-    completedBatches: 0,
-    items: [],
-  };
-
-  if (resumeFlag && fs.existsSync(CHECKPOINT_PATH)) {
-    const existing = JSON.parse(fs.readFileSync(CHECKPOINT_PATH, "utf8"));
-    if (existing.totalFoods === totalFoods && Array.isArray(existing.items)) {
-      checkpoint = existing;
-      console.log(
-        `Resuming from checkpoint: ${checkpoint.completedBatches}/${totalBatches} batches (${checkpoint.items.length} foods).`,
-      );
-    }
-  }
-
-  const startBatch = resumeFlag ? checkpoint.completedBatches : 0;
-  if (!resumeFlag) {
-    checkpoint.items = [];
-    checkpoint.completedBatches = 0;
-  }
-
-  let emptyArCount = 0;
-  let residualLatinSamples = [];
-
-  for (let batchIdx = startBatch; batchIdx < totalBatches; batchIdx++) {
-    const start = batchIdx * BATCH_SIZE;
-    const end = Math.min(start + BATCH_SIZE, totalFoods);
-    const batchSlice = sortedFoods.slice(start, end);
-
-    const processedBatch = [];
-    for (const row of batchSlice) {
-      const fdcId = Number(row.fdc_id);
-      const categoryId = Number(row.food_category_id) || 0;
-      const nameEn = (row.description || "").trim();
-      const nameAr = translateFoodNameToArabic(nameEn);
-      if (!nameAr) emptyArCount++;
-      if (/[A-Za-z]{2,}/.test(nameAr) && residualLatinSamples.length < 15) {
-        residualLatinSamples.push({ fdcId, nameEn, nameAr });
-      }
-
-      const aliases = generateFoodAliases(nameEn, nameAr, categoryId);
-      const ndbNumber = ndbByFdc.get(fdcId) || "";
-
-      // Sort nutrients by USDA rank so UI shows coherent ordering
-      const rawNutrients = nutrientsByFdc.get(fdcId) || [];
-      rawNutrients.sort(
-        (a, b) => (nutrientRankById.get(a[0]) ?? 99999) - (nutrientRankById.get(b[0]) ?? 99999),
-      );
-
-      // Extract core macros for search index summary (Calories 1008, Protein 1003, Carbohydrate 1005, Fat 1004)
-      let energy = 0;
-      let protein = 0;
-      let carbohydrate = 0;
-      let fat = 0;
-      for (const [nid, amt] of rawNutrients) {
-        if (nid === 1008) energy = roundNum(amt, 1);
-        else if (nid === 1003) protein = roundNum(amt, 2);
-        else if (nid === 1005) carbohydrate = roundNum(amt, 2);
-        else if (nid === 1004) fat = roundNum(amt, 2);
-      }
-
-      // Portions sorted by seq_num
-      const rawPortions = (portionsByFdc.get(fdcId) || []).sort((a, b) => a.seqNum - b.seqNum);
-      const portions = rawPortions.map((p) => {
-        const iconType = resolvePortionIconType(p.measureUnitId, p.modifier, p.portionDescription);
-        const { enLabel, arLabel } = translatePortionLabel(
-          p.amount,
-          p.measureUnitId,
-          p.portionDescription,
-          p.modifier,
-          roundNum(p.gramWeight, 1),
-        );
-        return [
-          roundNum(p.amount, 3),
-          p.measureUnitId,
-          iconType,
-          enLabel,
-          arLabel,
-          roundNum(p.gramWeight, 2),
-        ];
-      });
-
-      processedBatch.push({
-        fdcId,
-        ndbNumber,
-        categoryId,
-        nameEn,
-        nameAr,
-        aliases,
-        energy,
-        protein,
-        carbohydrate,
-        fat,
-        nutrients: rawNutrients,
-        portions,
-      });
-    }
-
-    checkpoint.items.push(...processedBatch);
-    checkpoint.completedBatches = batchIdx + 1;
-    checkpoint.updatedAt = new Date().toISOString();
-    fs.writeFileSync(CHECKPOINT_PATH, JSON.stringify(checkpoint));
-    console.log(
-      `Batch ${batchIdx + 1}/${totalBatches} saved (${start + 1}..${end} -> total ${checkpoint.items.length}/${totalFoods})`,
+    throw new IngestDataError(
+      `Missing nutrient translations for IDs: ${missingNutrientMeta.join(", ")}`,
+      missingNutrientMeta.map((id) => ({
+        nutrientId: id,
+        reason: "Nutrient ID is absent from the USDA translation catalog.",
+      })),
     );
   }
 
-  if (checkpoint.items.length !== totalFoods) {
-    throw new Error(`Expected ${totalFoods} foods, got ${checkpoint.items.length}`);
+  const portionsByFdc = new Map();
+  for (const row of tables.foodPortionRows) {
+    const fdcId = Number(row.fdc_id);
+    const gramWeight = Number(row.gram_weight);
+    if (!Number.isFinite(fdcId) || !Number.isFinite(gramWeight) || gramWeight <= 0) {
+      continue;
+    }
+    const portions = portionsByFdc.get(fdcId) ?? [];
+    portions.push({
+      seqNum: Number(row.seq_num) || 999,
+      amount: Number(row.amount) || 1,
+      measureUnitId: Number(row.measure_unit_id) || 9999,
+      portionDescription: (row.portion_description || "").trim(),
+      modifier: (row.modifier || "").trim(),
+      gramWeight,
+    });
+    portionsByFdc.set(fdcId, portions);
   }
+  return { ndbByFdc, nutrientRankById, nutrientsByFdc, portionsByFdc };
+}
 
-  console.log(`All ${checkpoint.items.length} foods processed. emptyAr=${emptyArCount}, residualLatin=${residualLatinSamples.length}`);
-  if (residualLatinSamples.length > 0) {
-    console.log("Residual Latin samples:", residualLatinSamples.slice(0, 5));
+function loadCheckpoint(dataDir, totalFoods, resume) {
+  const checkpointPath = path.join(dataDir, "usda-batches-checkpoint.json");
+  let checkpoint = { totalFoods, batchSize: BATCH_SIZE, completedBatches: 0, items: [] };
+  if (resume && fs.existsSync(checkpointPath)) {
+    const existing = JSON.parse(fs.readFileSync(checkpointPath, "utf8"));
+    if (existing.totalFoods === totalFoods && Array.isArray(existing.items)) {
+      checkpoint = existing;
+    }
   }
+  if (!resume) {
+    checkpoint.items = [];
+    checkpoint.completedBatches = 0;
+  }
+  return { checkpoint, checkpointPath };
+}
 
-  // Emit search index + 8 compressed chunk files + metadata.json
+function normalizeFoodRecord(row, indexes, counters) {
+  const fdcId = Number(row.fdc_id);
+  const categoryId = Number(row.food_category_id) || 0;
+  const nameEn = (row.description || "").trim();
+  const nameAr = translateFoodNameToArabic(nameEn);
+  if (!nameAr) counters.emptyArabic++;
+  if (/[A-Za-z]{2,}/.test(nameAr) && counters.residualLatin.length < 15) {
+    counters.residualLatin.push({ fdcId, nameEn, nameAr });
+  }
+  const aliases = generateFoodAliases(nameEn, nameAr, categoryId);
+  const nutrients = indexes.nutrientsByFdc.get(fdcId) || [];
+  nutrients.sort(
+    (a, b) =>
+      (indexes.nutrientRankById.get(a[0]) ?? 99999) -
+      (indexes.nutrientRankById.get(b[0]) ?? 99999),
+  );
+  const macros = { energy: 0, protein: 0, carbohydrate: 0, fat: 0 };
+  for (const [nutrientId, amount] of nutrients) {
+    if (nutrientId === 1008) macros.energy = roundNum(amount, 1);
+    else if (nutrientId === 1003) macros.protein = roundNum(amount, 2);
+    else if (nutrientId === 1005) macros.carbohydrate = roundNum(amount, 2);
+    else if (nutrientId === 1004) macros.fat = roundNum(amount, 2);
+  }
+  const portions = (indexes.portionsByFdc.get(fdcId) || [])
+    .sort((a, b) => a.seqNum - b.seqNum)
+    .map((portion) => {
+      const labels = translatePortionLabel({
+        amount: portion.amount,
+        measureUnitId: portion.measureUnitId,
+        portionDescription: portion.portionDescription,
+        modifier: portion.modifier,
+        gramWeight: roundNum(portion.gramWeight, 1),
+      });
+      return [
+        roundNum(portion.amount, 3),
+        portion.measureUnitId,
+        resolvePortionIconType(
+          portion.measureUnitId,
+          portion.modifier,
+          portion.portionDescription,
+        ),
+        labels.enLabel,
+        labels.arLabel,
+        roundNum(portion.gramWeight, 2),
+      ];
+    });
+  return {
+    fdcId,
+    ndbNumber: indexes.ndbByFdc.get(fdcId) || "",
+    categoryId,
+    nameEn,
+    nameAr,
+    aliases,
+    ...macros,
+    nutrients,
+    portions,
+  };
+}
+
+function processFoodBatches({ foodRows, indexes, checkpoint, checkpointPath, resume }) {
+  const sortedFoods = [...foodRows].sort(
+    (a, b) => Number(a.fdc_id) - Number(b.fdc_id),
+  );
+  const totalBatches = Math.ceil(sortedFoods.length / BATCH_SIZE);
+  const startBatch = resume ? checkpoint.completedBatches : 0;
+  const counters = { emptyArabic: 0, residualLatin: [] };
+
+  for (let batchIndex = startBatch; batchIndex < totalBatches; batchIndex++) {
+    const start = batchIndex * BATCH_SIZE;
+    const end = Math.min(start + BATCH_SIZE, sortedFoods.length);
+    const processed = sortedFoods
+      .slice(start, end)
+      .map((row) => normalizeFoodRecord(row, indexes, counters));
+    const invalidItems = processed
+      .map((item, index) => ({ item, index: start + index }))
+      .filter(({ item }) => !Number.isFinite(item.fdcId) || !item.nameEn)
+      .map(({ item, index }) => ({
+        record: index + 2,
+        fdcId: item.fdcId,
+        reason: "Normalized food requires a numeric fdcId and non-empty name.",
+      }));
+    if (invalidItems.length > 0) {
+      throw new IngestDataError(
+        `USDA normalization quarantined ${invalidItems.length} invalid food row(s).`,
+        invalidItems,
+      );
+    }
+    checkpoint.items.push(...processed);
+    checkpoint.completedBatches = batchIndex + 1;
+    checkpoint.updatedAt = new Date().toISOString();
+    fs.writeFileSync(checkpointPath, JSON.stringify(checkpoint));
+    console.log(
+      `Batch ${batchIndex + 1}/${totalBatches} saved (${start + 1}..${end} -> total ${checkpoint.items.length}/${sortedFoods.length})`,
+    );
+  }
+  if (checkpoint.items.length !== sortedFoods.length) {
+    throw new Error(`Expected ${sortedFoods.length} foods, got ${checkpoint.items.length}`);
+  }
+  return { totalBatches, counters };
+}
+
+function buildDatabaseOutputs(checkpoint, totalBatches, outDir) {
   const searchRows = new Array(checkpoint.items.length);
   const chunkRanges = [];
+  const compressedChunks = [];
   let totalChunkBytes = 0;
-
-  for (let c = 0; c < totalBatches; c++) {
-    const start = c * BATCH_SIZE;
-    const end = Math.min(start + BATCH_SIZE, checkpoint.items.length);
-    const slice = checkpoint.items.slice(start, end);
+  for (let chunkIndex = 0; chunkIndex < totalBatches; chunkIndex++) {
+    const start = chunkIndex * BATCH_SIZE;
+    const slice = checkpoint.items.slice(start, Math.min(start + BATCH_SIZE, checkpoint.items.length));
     const minFdc = slice[0].fdcId;
     const maxFdc = slice[slice.length - 1].fdcId;
     chunkRanges.push([minFdc, maxFdc]);
-
     const chunkMap = {};
-    for (let i = 0; i < slice.length; i++) {
-      const item = slice[i];
-      const idx = start + i;
-      searchRows[idx] = [
+    for (let index = 0; index < slice.length; index++) {
+      const item = slice[index];
+      const rowIndex = start + index;
+      searchRows[rowIndex] = [
         item.fdcId,
         item.categoryId,
         item.nameEn,
@@ -329,17 +289,11 @@ function main() {
         item.portions,
       ];
     }
-
-    const chunkCompressed = zlib.deflateSync(JSON.stringify(chunkMap), { level: 9 });
-    const chunkPath = path.join(OUT_DIR, `usda_chunk_${c}.bin`);
-    fs.writeFileSync(chunkPath, chunkCompressed);
-    totalChunkBytes += chunkCompressed.length;
+    const compressed = zlib.deflateSync(JSON.stringify(chunkMap), { level: 9 });
+    compressedChunks.push(compressed);
+    totalChunkBytes += compressed.length;
   }
-
-  const searchIndexCompressed = zlib.deflateSync(JSON.stringify(searchRows), { level: 9 });
-  const searchIndexPath = path.join(OUT_DIR, "usda_search_index.bin");
-  fs.writeFileSync(searchIndexPath, searchIndexCompressed);
-
+  const compressedIndex = zlib.deflateSync(JSON.stringify(searchRows), { level: 9 });
   const metadata = {
     version: "sr_legacy_2018_04",
     totalFoods: checkpoint.items.length,
@@ -350,17 +304,110 @@ function main() {
     nutrients: USDA_NUTRIENTS,
     measureUnits: USDA_MEASURE_UNITS,
   };
-  fs.writeFileSync(
-    path.join(OUT_DIR, "usda_metadata.json"),
-    JSON.stringify(metadata),
-  );
+  if (
+    searchRows.length !== metadata.totalFoods ||
+    searchRows.some((row) => !Array.isArray(row) || row.length !== 9) ||
+    chunkRanges.length !== totalBatches
+  ) {
+    throw new Error("USDA database output validation failed.");
+  }
+  return { searchRows, chunkRanges, compressedChunks, compressedIndex, metadata, totalChunkBytes, outDir };
+}
 
+function emitDatabaseOutputs(outputs) {
+  fs.mkdirSync(outputs.outDir, { recursive: true });
+  for (let index = 0; index < outputs.compressedChunks.length; index++) {
+    fs.writeFileSync(
+      path.join(outputs.outDir, `usda_chunk_${index}.bin`),
+      outputs.compressedChunks[index],
+    );
+  }
+  fs.writeFileSync(
+    path.join(outputs.outDir, "usda_search_index.bin"),
+    outputs.compressedIndex,
+  );
+  const metadataPath = path.join(outputs.outDir, "usda_metadata.json");
+  fs.writeFileSync(metadataPath, JSON.stringify(outputs.metadata));
+  return fs.statSync(metadataPath).size;
+}
+
+function runBuildPipeline(rootDir, resume) {
+  const csvDir = path.join(rootDir, "public", "assets", "aistudio");
+  const dataDir = path.join(rootDir, "scripts", "data");
+  const outDir = path.join(rootDir, "src", "assets", "data");
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.mkdirSync(outDir, { recursive: true });
+
+  console.log("Phase 2: Loading USDA SR Legacy CSV tables...");
+  const tables = loadSourceTables(csvDir);
+  console.log(
+    `Loaded CSVs: foods=${tables.foodRows.length}, sr=${tables.srRows.length}, categories=${tables.categoryRows.length}, ` +
+      `units=${tables.measureUnitRows.length}, nutrientDefs=${tables.nutrientDefRows.length}, ` +
+      `portions=${tables.foodPortionRows.length}, foodNutrients=${tables.foodNutrientRows.length}`,
+  );
+  const indexes = buildSourceIndexes(tables);
+  const { checkpoint, checkpointPath } = loadCheckpoint(
+    dataDir,
+    tables.foodRows.length,
+    resume,
+  );
+  if (resume && checkpoint.completedBatches > 0) {
+    console.log(
+      `Resuming from checkpoint: ${checkpoint.completedBatches}/${Math.ceil(tables.foodRows.length / BATCH_SIZE)} batches (${checkpoint.items.length} foods).`,
+    );
+  }
+  const { totalBatches, counters } = processFoodBatches({
+    foodRows: tables.foodRows,
+    indexes,
+    checkpoint,
+    checkpointPath,
+    resume,
+  });
+  console.log(
+    `All ${checkpoint.items.length} foods processed. emptyAr=${counters.emptyArabic}, residualLatin=${counters.residualLatin.length}`,
+  );
+  if (counters.residualLatin.length > 0) {
+    console.log("Residual Latin samples:", counters.residualLatin.slice(0, 5));
+  }
+  const outputs = buildDatabaseOutputs(checkpoint, totalBatches, outDir);
+  const metadataSize = emitDatabaseOutputs(outputs);
   console.log(
     `Generated offline compressed database in src/assets/data/: ` +
-      `searchIndex=${(searchIndexCompressed.length / 1024).toFixed(1)} KB, ` +
-      `8 chunks=${(totalChunkBytes / 1024).toFixed(1)} KB, ` +
-      `metadata=${(fs.statSync(path.join(OUT_DIR, "usda_metadata.json")).size / 1024).toFixed(1)} KB`,
+      `searchIndex=${(outputs.compressedIndex.length / 1024).toFixed(1)} KB, ` +
+      `${outputs.compressedChunks.length} chunks=${(outputs.totalChunkBytes / 1024).toFixed(1)} KB, ` +
+      `metadata=${(metadataSize / 1024).toFixed(1)} KB`,
+  );
+  return { foods: checkpoint.items.length, chunks: totalBatches, searchIndexBytes: outputs.compressedIndex.length };
+}
+
+export function main(options = {}) {
+  return runBuildPipeline(
+    options.rootDir ?? process.cwd(),
+    options.resume ?? process.argv.includes("--resume"),
   );
 }
 
-main();
+function isDirectCliExecution() {
+  if (!process.argv[1]) return false;
+  return import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+}
+
+if (isDirectCliExecution()) {
+  const args = new Set(process.argv.slice(2));
+  if (args.has("--help") || args.has("-h")) {
+    console.log("Usage: node scripts/build-usda-database.mjs [--resume] [--help]");
+  } else {
+    try {
+      main({ resume: args.has("--resume") });
+    } catch (error) {
+      if (error instanceof IngestDataError) {
+        const reportPath = path.join(process.cwd(), "scripts", "data", "usda-build-quarantine.json");
+        writeQuarantineReport(reportPath, error.diagnostics);
+        console.error(`${error.message} Details: ${reportPath}`);
+      } else {
+        console.error(error instanceof Error ? error.message : error);
+      }
+      process.exitCode = 1;
+    }
+  }
+}
