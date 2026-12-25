@@ -5,10 +5,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { HAND_SILHOUETTE_PRESETS } from "@/src/utils/handCalibration";
 import { SmoothRangeSlider } from "./SmoothRangeSlider";
-import {
-  SILHOUETTE_PRESET_KEYS,
-  type SilhouetteController,
-} from "./silhouetteGeometry";
+import { SILHOUETTE_PRESET_KEYS } from "./silhouetteGeometry";
+import type { SilhouetteController } from "./ResizableHandSilhouette";
 
 export const SilhouetteTopBar: React.FC<{ ctrl: SilhouetteController }> = ({
   ctrl,

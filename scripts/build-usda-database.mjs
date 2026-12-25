@@ -71,6 +71,7 @@ function buildSourceIndexes(tables) {
   );
   const nutrientRankById = loadNutrientRanks(tables.nutrientDefRows);
   const nutrientsByFdc = new Map();
+  const portionsByFdc = new Map();
   const seenNutrientIds = new Set();
   const rowDiagnostics = [];
   tables.foodNutrientRows.forEach((row, index) => {
@@ -98,7 +99,21 @@ function buildSourceIndexes(tables) {
         "Portion row requires numeric fdc_id and gram_weight.",
         { file: "food_portion_6332e29d.csv" },
       ));
+      return;
     }
+    const fdcId = Number(row.fdc_id);
+    const gramWeight = Number(row.gram_weight);
+    if (gramWeight <= 0) return;
+    const portions = portionsByFdc.get(fdcId) ?? [];
+    portions.push({
+      seqNum: Number(row.seq_num) || 999,
+      amount: Number(row.amount) || 1,
+      measureUnitId: Number(row.measure_unit_id) || 9999,
+      portionDescription: (row.portion_description || "").trim(),
+      modifier: (row.modifier || "").trim(),
+      gramWeight,
+    });
+    portionsByFdc.set(fdcId, portions);
   });
   if (rowDiagnostics.length > 0) {
     throw new IngestDataError(
@@ -118,24 +133,6 @@ function buildSourceIndexes(tables) {
     );
   }
 
-  const portionsByFdc = new Map();
-  for (const row of tables.foodPortionRows) {
-    const fdcId = Number(row.fdc_id);
-    const gramWeight = Number(row.gram_weight);
-    if (!isFiniteNumeric(row.fdc_id) || !isFiniteNumeric(row.gram_weight) || gramWeight <= 0) {
-      continue;
-    }
-    const portions = portionsByFdc.get(fdcId) ?? [];
-    portions.push({
-      seqNum: Number(row.seq_num) || 999,
-      amount: Number(row.amount) || 1,
-      measureUnitId: Number(row.measure_unit_id) || 9999,
-      portionDescription: (row.portion_description || "").trim(),
-      modifier: (row.modifier || "").trim(),
-      gramWeight,
-    });
-    portionsByFdc.set(fdcId, portions);
-  }
   return { ndbByFdc, nutrientRankById, nutrientsByFdc, portionsByFdc };
 }
 
@@ -144,7 +141,7 @@ function loadCheckpoint(dataDir, totalFoods, resume) {
   let checkpoint = { totalFoods, batchSize: BATCH_SIZE, completedBatches: 0, items: [] };
   if (resume && fs.existsSync(checkpointPath)) {
     const existing = JSON.parse(fs.readFileSync(checkpointPath, "utf8"));
-    if (existing.totalFoods === totalFoods && Array.isArray(existing.items)) {
+    if (canResumeCheckpoint(existing, totalFoods)) {
       checkpoint = existing;
     }
   }
@@ -155,17 +152,17 @@ function loadCheckpoint(dataDir, totalFoods, resume) {
   return { checkpoint, checkpointPath };
 }
 
-function normalizeFoodRecord(row, indexes, counters) {
+export function canResumeCheckpoint(checkpoint, totalFoods) {
+  return checkpoint?.totalFoods === totalFoods && Array.isArray(checkpoint.items);
+}
+
+function normalizeFoodRecord(row, indexes) {
   const fdcId = Number(row.fdc_id);
   const categoryId = Number(row.food_category_id) || 0;
   const nameEn = (row.description || "").trim();
   const nameAr = translateFoodNameToArabic(nameEn);
-  if (!nameAr) counters.emptyArabic++;
-  if (/[A-Za-z]{2,}/.test(nameAr) && counters.residualLatin.length < 15) {
-    counters.residualLatin.push({ fdcId, nameEn, nameAr });
-  }
   const aliases = generateFoodAliases(nameEn, nameAr, categoryId);
-  const nutrients = indexes.nutrientsByFdc.get(fdcId) || [];
+  const nutrients = [...(indexes.nutrientsByFdc.get(fdcId) || [])];
   nutrients.sort(
     (a, b) =>
       (indexes.nutrientRankById.get(a[0]) ?? 99999) -
@@ -214,6 +211,34 @@ function normalizeFoodRecord(row, indexes, counters) {
   };
 }
 
+export function planFoodBatch(rows, indexes, startIndex = 0) {
+  const records = rows.map((row) => normalizeFoodRecord(row, indexes));
+  const diagnostics = [];
+  const counters = { emptyArabic: 0, residualLatin: [] };
+  records.forEach((item, index) => {
+    if (!isFiniteNumeric(item.fdcId) || !hasText(item.nameEn)) {
+      diagnostics.push(createDiagnostic(
+        "USDA_NORMALIZED_FOOD_INVALID", startIndex + index + 2,
+        "Normalized food requires a numeric fdcId and non-empty name.",
+        { fdcId: item.fdcId },
+      ));
+    }
+    if (!item.nameAr) counters.emptyArabic++;
+    if (/[A-Za-z]{2,}/.test(item.nameAr) && counters.residualLatin.length < 15) {
+      counters.residualLatin.push({
+        fdcId: item.fdcId,
+        nameEn: item.nameEn,
+        nameAr: item.nameAr,
+      });
+    }
+  });
+  return {
+    records,
+    diagnostics,
+    counters,
+  };
+}
+
 function processFoodBatches({ foodRows, indexes, checkpoint, checkpointPath, resume }) {
   const sortedFoods = [...foodRows].sort(
     (a, b) => Number(a.fdc_id) - Number(b.fdc_id),
@@ -225,24 +250,18 @@ function processFoodBatches({ foodRows, indexes, checkpoint, checkpointPath, res
   for (let batchIndex = startBatch; batchIndex < totalBatches; batchIndex++) {
     const start = batchIndex * BATCH_SIZE;
     const end = Math.min(start + BATCH_SIZE, sortedFoods.length);
-    const processed = sortedFoods
-      .slice(start, end)
-      .map((row) => normalizeFoodRecord(row, indexes, counters));
-    const invalidItems = processed
-      .map((item, index) => ({ item, index: start + index }))
-      .filter(({ item }) => !isFiniteNumeric(item.fdcId) || !hasText(item.nameEn))
-      .map(({ item, index }) => createDiagnostic(
-        "USDA_NORMALIZED_FOOD_INVALID", index + 2,
-        "Normalized food requires a numeric fdcId and non-empty name.",
-        { fdcId: item.fdcId },
-      ));
-    if (invalidItems.length > 0) {
+    const planned = planFoodBatch(sortedFoods.slice(start, end), indexes, start);
+    if (planned.diagnostics.length > 0) {
       throw new IngestDataError(
-        `USDA normalization quarantined ${invalidItems.length} invalid food row(s).`,
-        invalidItems,
+        `USDA normalization quarantined ${planned.diagnostics.length} invalid food row(s).`,
+        planned.diagnostics,
       );
     }
-    checkpoint.items.push(...processed);
+    counters.emptyArabic += planned.counters.emptyArabic;
+    counters.residualLatin.push(
+      ...planned.counters.residualLatin.slice(0, 15 - counters.residualLatin.length),
+    );
+    checkpoint.items.push(...planned.records);
     checkpoint.completedBatches = batchIndex + 1;
     checkpoint.updatedAt = new Date().toISOString();
     fs.writeFileSync(checkpointPath, JSON.stringify(checkpoint));

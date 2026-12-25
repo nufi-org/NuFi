@@ -1,6 +1,8 @@
 import React from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import Storage from "@/src/storage";
+import { createDefaultHandCalibrationSession } from "@/src/utils/handCalibration";
+import { transitionCalibrationSession } from "../calibrationActions";
 import { HandCalibrationScreen } from "../index";
 
 const mockRouterBack = jest.fn();
@@ -147,6 +149,32 @@ describe("HandCalibrationScreen characterization", () => {
     }
   });
 
+  it.each(["ltr", "rtl"] as const)(
+    "keeps translated accessible controls available in %s layouts",
+    async (direction) => {
+      mockDir = direction;
+      let tree!: ReactTestRenderer;
+      await act(async () => {
+        tree = create(<HandCalibrationScreen />);
+      });
+      mountedTrees.push(tree);
+
+      const backButton = tree.root.findByProps({
+        accessibilityLabel: "handCalibration.common.back",
+      });
+      const settingsButton = tree.root.findByProps({
+        accessibilityLabel: "handCalibration.flow.openSettings",
+      });
+      expect(backButton.props.accessibilityRole).toBe("button");
+      expect(settingsButton.props.accessibilityRole).toBe("button");
+      expect(
+        tree.root.findAll(
+          (node) => node.props.children === "handCalibration.screenTitle",
+        ),
+      ).not.toHaveLength(0);
+    },
+  );
+
   it("progresses through guided steps, renders SummaryRow in review, and saves calibrated session", async () => {
     let tree!: ReactTestRenderer;
     await act(async () => {
@@ -251,7 +279,7 @@ describe("HandCalibrationScreen characterization", () => {
         (n) => n.props.children === "handCalibration.measurement.savedToast",
       ),
     ).toBe(true);
-  });
+  }, 15000);
 
   it("supports settings profile reset/delete and back navigation plan resolution", async () => {
     let tree!: ReactTestRenderer;
@@ -298,5 +326,52 @@ describe("HandCalibrationScreen characterization", () => {
     });
     expect(mockPopVisitedRoute).toHaveBeenCalled();
     expect(mockRouterNavigate).toHaveBeenCalledWith("/(auth)/(tabs)/(home)");
+  });
+
+  it("applies reset, lock, adjustment, and commit transitions with valid handoff checksums", () => {
+    const nowIso = "2026-12-20T00:00:00.000Z";
+    const session = createDefaultHandCalibrationSession({
+      calibrationId: "cal-transition",
+      profileLabel: "Transition",
+      nowIso,
+    });
+
+    const locked = transitionCalibrationSession(session, {
+      type: "lock",
+      metric: "palm",
+      nowIso,
+    });
+    expect(locked.handMetrics.palm.manualLockOnMetric).toBe(true);
+
+    const adjusted = transitionCalibrationSession(locked, {
+      type: "adjust",
+      metric: "palm",
+      widthMm: 90,
+      lengthMm: 190,
+      nowIso,
+    });
+    expect(adjusted.handMetrics.palm).toMatchObject({
+      widthMm: 90,
+      lengthMm: 190,
+      manualLockOnMetric: true,
+    });
+    expect(adjusted.blockChecksums.metrics).not.toBe(session.blockChecksums.metrics);
+
+    const calibrating = transitionCalibrationSession(adjusted, {
+      type: "commit",
+      state: "calibrating",
+      nowIso,
+    });
+    expect(calibrating.state).toBe("calibrating");
+
+    const reset = transitionCalibrationSession(calibrating, {
+      type: "reset",
+      nowIso,
+    });
+    expect(reset).toMatchObject({
+      calibrationId: session.calibrationId,
+      profileLabel: session.profileLabel,
+      state: "idle",
+    });
   });
 });

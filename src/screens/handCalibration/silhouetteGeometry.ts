@@ -1,35 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, useWindowDimensions } from "react-native";
 import type { TFunction } from "i18next";
-import { useTranslation } from "react-i18next";
-import { useColorScheme } from "nativewind";
-import type {
-  DominantHand,
-  HandCalibrationSession,
-  HandMetrics,
-} from "@/src/types/handCalibration";
+import type { HandMetrics } from "@/src/types/handCalibration";
 import {
   HAND_SILHOUETTE_DEFAULTS,
-  HAND_SILHOUETTE_PRESETS,
   clampHandSilhouetteScale,
-  computeHandSilhouetteMetrics,
-  computeThumbTipNudge,
   computeVisualSilhouetteBox,
   deriveScaleFromFistWidthMm,
   deriveScaleFromPalmWidthMm,
   deriveScaleFromThumbLengthMm,
   type HandSilhouettePresetKey,
-  type HandSilhouetteMetrics,
   type ResizableHandShapeKind,
 } from "@/src/utils/handCalibration";
-import { clampNumber } from "./calibrationFrame";
 import {
-  applyNormalizedResizeEvent,
-  createPointerResponderAdapter,
-  createResizeGestureAccumulator,
-  type PointerResponderAdapter,
-  type ResizeGestureAccumulator,
-} from "./cardCalibrationGestures";
+  CALIBRATION_GEOMETRY_LIMITS,
+  clampNumber,
+  px,
+  type Px,
+} from "./calibrationFrame";
 
 export interface ShapeGeometrySpec {
   readonly viewBoxW: number;
@@ -184,13 +170,14 @@ export const SHAPE_HANDLE_CONFIGS: Record<
 
 export interface SilhouetteStageGeometry {
   readonly scale: number;
-  readonly renderW: number;
-  readonly renderH: number;
-  readonly effectiveStageWidthPx: number;
-  readonly effectiveStageHeightPx: number;
+  readonly renderW: Px;
+  readonly renderH: Px;
+  readonly effectiveStageWidthPx: Px;
+  readonly effectiveStageHeightPx: Px;
   readonly needsHorizontalScroll: boolean;
 }
 
+/** Outputs use stage-local pixels; scale remains a model-relative multiplier. */
 export const computeSilhouetteStageGeometry = (params: {
   shapeKind: ResizableHandShapeKind;
   scale: number;
@@ -201,11 +188,36 @@ export const computeSilhouetteStageGeometry = (params: {
 }): SilhouetteStageGeometry => {
   const config = SHAPE_HANDLE_CONFIGS[params.shapeKind];
   const safeScale = clampHandSilhouetteScale(params.scale);
-  const safeStageWidth = clampNumber(params.stageWidthPx, 200, 1600, 340);
-  const safeWinHeight = clampNumber(params.windowHeightPx, 360, 2400, 760);
-  const baseStageHeight = params.splitMode
-    ? Math.min(480, Math.max(360, Math.round(safeWinHeight * 0.52)))
-    : Math.min(600, Math.max(430, Math.round(safeWinHeight * 0.6)));
+  const { windowHeightPx, stageWidthPx, silhouetteStageHeightPx } =
+    CALIBRATION_GEOMETRY_LIMITS;
+  const safeStageWidth = clampNumber(
+    params.stageWidthPx,
+    stageWidthPx.min,
+    stageWidthPx.max,
+    stageWidthPx.fallback,
+  );
+  const safeWinHeight = clampNumber(
+    params.windowHeightPx,
+    windowHeightPx.min,
+    windowHeightPx.max,
+    windowHeightPx.fallback,
+  );
+  const stageHeightBounds = params.splitMode
+    ? silhouetteStageHeightPx.split
+    : silhouetteStageHeightPx.full;
+  const {
+    topInsetPx,
+    outerWidthInsetPx,
+    outerHeightInsetPx,
+    scrollTolerancePx,
+  } = CALIBRATION_GEOMETRY_LIMITS.silhouetteStage;
+  const baseStageHeight = Math.min(
+    stageHeightBounds.max,
+    Math.max(
+      stageHeightBounds.min,
+      Math.round(safeWinHeight * stageHeightBounds.ratio),
+    ),
+  );
 
   const { renderW, renderH } = computeVisualSilhouetteBox({
     viewBoxW: config.spec.viewBoxW,
@@ -215,237 +227,25 @@ export const computeSilhouetteStageGeometry = (params: {
     stageHeightPx: baseStageHeight,
     shapeKind: params.shapeKind,
     cardScale: params.cardScale,
-    topInsetPx: 36,
+    topInsetPx,
   });
 
   const effectiveStageHeightPx = Math.max(
     baseStageHeight,
-    Math.ceil(renderH + 72),
+    Math.ceil(renderH + outerHeightInsetPx),
   );
-  const effectiveStageWidthPx = Math.max(safeStageWidth, Math.ceil(renderW + 32));
+  const effectiveStageWidthPx = Math.max(
+    safeStageWidth,
+    Math.ceil(renderW + outerWidthInsetPx),
+  );
 
   return {
     scale: safeScale,
-    renderW,
-    renderH,
-    effectiveStageWidthPx,
-    effectiveStageHeightPx,
-    needsHorizontalScroll: effectiveStageWidthPx > safeStageWidth + 2,
+    renderW: px(renderW),
+    renderH: px(renderH),
+    effectiveStageWidthPx: px(effectiveStageWidthPx),
+    effectiveStageHeightPx: px(effectiveStageHeightPx),
+    needsHorizontalScroll:
+      effectiveStageWidthPx > safeStageWidth + scrollTolerancePx,
   };
 };
-
-export interface ResizableHandSilhouetteProps {
-  session: HandCalibrationSession;
-  splitMode: boolean;
-  isRtl: boolean;
-  shapeKind?: ResizableHandShapeKind;
-  onApplySilhouetteScale: (scale: number) => void;
-  onThumbNudgeMm?: (nextLengthMm: number) => void;
-  onGestureStart?: () => void;
-  onGestureEnd?: () => void;
-  onQuickToggleHand?: (nextHand: DominantHand) => void;
-}
-
-export const useSilhouetteController = (props: ResizableHandSilhouetteProps) => {
-  const {
-    session,
-    splitMode,
-    isRtl,
-    shapeKind = "hand",
-    onApplySilhouetteScale,
-    onThumbNudgeMm,
-    onGestureStart,
-    onGestureEnd,
-    onQuickToggleHand,
-  } = props;
-  const { t } = useTranslation();
-  const { colorScheme } = useColorScheme();
-  const { height: windowHeight } = useWindowDimensions();
-  const isDark = colorScheme === "dark";
-
-  const config = SHAPE_HANDLE_CONFIGS[shapeKind];
-  const { handMetrics, screenCalibration: screen } = session;
-  const committedScale = config.deriveScale(handMetrics);
-
-  const [draftScale, setDraftScale] = useState<number | null>(null);
-  const [stageWidth, setStageWidth] = useState(340);
-
-  const latestCommittedRef = useRef(committedScale);
-  const latestDraftRef = useRef(draftScale ?? committedScale);
-  useEffect(() => {
-    latestCommittedRef.current = committedScale;
-    latestDraftRef.current = draftScale ?? committedScale;
-  }, [committedScale, draftScale]);
-
-  const effectiveScale = draftScale ?? committedScale;
-
-  const updateDraftOrCommit = useCallback(
-    (rawScale: number, forceCommit = false) => {
-      const next = clampHandSilhouetteScale(rawScale);
-      setDraftScale(next);
-      latestDraftRef.current = next;
-      const delta = Math.abs(next - latestCommittedRef.current);
-      if (forceCommit ? delta >= 0.001 : delta >= RESIZE_STABILITY_THRESHOLD) {
-        latestCommittedRef.current = next;
-        onApplySilhouetteScale(next);
-      }
-    },
-    [onApplySilhouetteScale],
-  );
-
-  const endGestureAndFlush = useCallback(() => {
-    const pending = latestDraftRef.current;
-    if (Math.abs(pending - latestCommittedRef.current) >= 0.001) {
-      latestCommittedRef.current = pending;
-      onApplySilhouetteScale(pending);
-    }
-    setDraftScale(null);
-    onGestureEnd?.();
-  }, [onApplySilhouetteScale, onGestureEnd]);
-
-  const cancelDraft = useCallback(() => {
-    setDraftScale(null);
-    onGestureEnd?.();
-  }, [onGestureEnd]);
-
-  const resizeAccRef = useRef<ResizeGestureAccumulator>(
-    createResizeGestureAccumulator(effectiveScale),
-  );
-  const [adapter] = useState<PointerResponderAdapter>(() =>
-    createPointerResponderAdapter(),
-  );
-
-  const stageGeometry = computeSilhouetteStageGeometry({
-    shapeKind,
-    scale: effectiveScale,
-    cardScale: screen.cardScale,
-    stageWidthPx: stageWidth,
-    windowHeightPx: windowHeight,
-    splitMode,
-  });
-
-  useEffect(() => {
-    const needsHScroll = stageGeometry.needsHorizontalScroll;
-    adapter.updateSink({
-      shouldSetResponder: (e) =>
-        !needsHScroll || (e.nativeEvent?.touches?.length ?? 0) >= 2,
-      shouldMoveResponder: (e) =>
-        !needsHScroll || (e.nativeEvent?.touches?.length ?? 0) >= 2,
-      onEvent: (event) => {
-        if (event.type === "cancel") {
-          resizeAccRef.current.dragStartY = null;
-          resizeAccRef.current.pinchStartDistPx = null;
-          cancelDraft();
-          return;
-        }
-        applyNormalizedResizeEvent({
-          event,
-          acc: resizeAccRef.current,
-          currentValue: latestDraftRef.current,
-          dragDivisor: event.channel === "pointer" ? 220 : 240,
-          dragMultiplicative: true,
-          wheelStep: 0.03,
-          onStart: onGestureStart,
-          onApplyValue: (val) => updateDraftOrCommit(val, event.type === "zoom"),
-          onEnd: endGestureAndFlush,
-        });
-      },
-    });
-  }, [
-    adapter,
-    cancelDraft,
-    endGestureAndFlush,
-    onGestureStart,
-    stageGeometry.needsHorizontalScroll,
-    updateDraftOrCommit,
-  ]);
-
-  const draftPreviewMetrics: HandSilhouetteMetrics =
-    computeHandSilhouetteMetrics(effectiveScale);
-  const committedMetrics: HandSilhouetteMetrics =
-    computeHandSilhouetteMetrics(committedScale);
-
-  const footerPalm = config.useLivePreviewReadout
-    ? draftPreviewMetrics.palm
-    : handMetrics.palm;
-  const footerFist = config.useLivePreviewReadout
-    ? draftPreviewMetrics.fist
-    : handMetrics.fist;
-  const footerThumb = config.useLivePreviewReadout
-    ? draftPreviewMetrics.thumb
-    : handMetrics.thumb;
-
-  const isWeb = Platform.OS === "web";
-  const keyboardProps =
-    isWeb && config.supportsThumbKeyboardNudge && onThumbNudgeMm
-      ? {
-          tabIndex: 0 as const,
-          onKeyDown: (e: {
-            key?: string;
-            shiftKey?: boolean;
-            preventDefault?: () => void;
-          }) => {
-            if (
-              e.key === "ArrowLeft" ||
-              e.key === "ArrowRight" ||
-              e.key === "ArrowUp" ||
-              e.key === "ArrowDown"
-            ) {
-              e.preventDefault?.();
-              onGestureStart?.();
-              onThumbNudgeMm(
-                computeThumbTipNudge(
-                  handMetrics.thumb.lengthMm,
-                  e.key,
-                  Boolean(e.shiftKey),
-                ),
-              );
-              onGestureEnd?.();
-            }
-          },
-        }
-      : isWeb && shapeKind === "thumb"
-        ? { tabIndex: 0 as const }
-        : {};
-
-  const isLeftHand = handMetrics.dominantHand === "left";
-
-  return {
-    isDark,
-    isRtl,
-    config,
-    shapeKind,
-    isLeftHand,
-    currentScale: effectiveScale,
-    committedScale,
-    draftPreviewMetrics,
-    committedMetrics,
-    stageGeometry,
-    setStageWidth,
-    outlineColor: isDark ? "#34d399" : "#059669",
-    outlineFill: isDark ? "rgba(52, 211, 153, 0.14)" : "rgba(16, 185, 129, 0.12)",
-    guideStroke: isDark ? "rgba(255,255,255,0.22)" : "rgba(0,0,0,0.16)",
-    badgeSizeLabel: config.formatBadgeLabel(handMetrics, t),
-    footerPalm,
-    footerFist,
-    footerThumb,
-    cuppedMedianMm: handMetrics.cuppedHand.medianMm,
-    pxScaleX: Math.max(screen.pxPerMmX, 1),
-    stageHandlers: {
-      ...adapter.getSurfaceProps(isWeb),
-      ...keyboardProps,
-    },
-    applyPreset: (key: HandSilhouettePresetKey) => {
-      onGestureStart?.();
-      updateDraftOrCommit(HAND_SILHOUETTE_PRESETS[key], true);
-      setDraftScale(null);
-      onGestureEnd?.();
-    },
-    handleSliderChange: (nextScale: number) => updateDraftOrCommit(nextScale, false),
-    handleSliderStart: onGestureStart,
-    handleSliderEnd: endGestureAndFlush,
-    toggleDominantHand: () => onQuickToggleHand?.(isLeftHand ? "right" : "left"),
-  };
-};
-
-export type SilhouetteController = ReturnType<typeof useSilhouetteController>;

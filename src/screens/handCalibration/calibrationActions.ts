@@ -7,6 +7,7 @@ import type {
   CalibrationMethod,
   DominantHand,
   HandCalibrationSession,
+  HandMetricKey,
   HandMetrics,
 } from "@/src/types/handCalibration";
 import {
@@ -52,6 +53,111 @@ export type SessionUpdater = (
 ) => HandCalibrationSession;
 
 export type CommitFn = (updater: SessionUpdater) => void;
+
+export type CalibrationCommitState =
+  | "calibrating"
+  | "measuring"
+  | "review"
+  | "saved"
+  | "needs_recheck";
+
+export type CalibrationTransition =
+  | { type: "reset"; nowIso: string }
+  | { type: "lock"; metric: HandMetricKey; nowIso: string }
+  | {
+      type: "adjust";
+      metric: "palm";
+      widthMm: number;
+      lengthMm: number;
+      nowIso: string;
+    }
+  | {
+      type: "adjust";
+      metric: "fist";
+      widthMm: number;
+      lengthMm: number;
+      nowIso: string;
+    }
+  | { type: "adjust"; metric: "thumb"; lengthMm: number; nowIso: string }
+  | { type: "commit"; state: CalibrationCommitState; nowIso: string };
+
+export const transitionCalibrationSession = (
+  session: HandCalibrationSession,
+  transition: CalibrationTransition,
+): HandCalibrationSession => {
+  switch (transition.type) {
+    case "reset":
+      return createDefaultHandCalibrationSession({
+        calibrationId: session.calibrationId,
+        profileLabel: session.profileLabel,
+        nowIso: transition.nowIso,
+      });
+    case "lock": {
+      const metric = session.handMetrics[transition.metric];
+      return finalizeMetricsChange(
+        session,
+        {
+          ...session.handMetrics,
+          [transition.metric]: {
+            ...metric,
+            manualLockOnMetric: !metric.manualLockOnMetric,
+          },
+        },
+        transition.nowIso,
+      );
+    }
+    case "adjust":
+      if (transition.metric === "palm") {
+        return updateSessionPalmMetric(
+          session,
+          {
+            widthMm: transition.widthMm,
+            lengthMm: transition.lengthMm,
+            areaMm2: Math.round(transition.widthMm * transition.lengthMm),
+            source:
+              session.screenCalibration.method === "device"
+                ? "device_estimate"
+                : "card_calibration",
+          },
+          transition.nowIso,
+        );
+      }
+      if (transition.metric === "fist") {
+        return finalizeMetricsChange(
+          session,
+          {
+            ...session.handMetrics,
+            fist: {
+              ...session.handMetrics.fist,
+              widthMm: transition.widthMm,
+              lengthMm: transition.lengthMm,
+              areaMm2: Math.round(transition.widthMm * transition.lengthMm),
+              measuredAt: transition.nowIso,
+            },
+          },
+          transition.nowIso,
+        );
+      }
+      return finalizeMetricsChange(
+        session,
+        {
+          ...session.handMetrics,
+          thumb: {
+            ...session.handMetrics.thumb,
+            lengthMm: transition.lengthMm,
+            areaMm2: Math.round(
+              session.handMetrics.thumb.widthMm * transition.lengthMm,
+            ),
+            measuredAt: transition.nowIso,
+          },
+        },
+        transition.nowIso,
+      );
+    case "commit":
+      return transitionSessionState(session, transition.state, transition.nowIso)
+        .session;
+  }
+};
 
 export const GUIDED_STEPS: readonly GuidedStep[] = [
   "screen",
@@ -265,7 +371,11 @@ export const buildScreenStageActions = (
         nowIso,
       );
       return updated.state === "idle"
-        ? transitionSessionState(updated, "calibrating", nowIso).session
+        ? transitionCalibrationSession(updated, {
+            type: "commit",
+            state: "calibrating",
+            nowIso,
+          })
         : updated;
     }),
   handleTogglePivotLock: () =>
@@ -307,7 +417,11 @@ export const buildScreenStageActions = (
         );
       }
       if (next.state === "idle") {
-        next = transitionSessionState(next, "calibrating", nowIso).session;
+        next = transitionCalibrationSession(next, {
+          type: "commit",
+          state: "calibrating",
+          nowIso,
+        });
       }
       return next;
     }),
@@ -361,52 +475,32 @@ export const buildHandMeasurementActions = (
     ),
   handleUpdatePalmMm: (widthMm: number, lengthMm: number) =>
     commitContinuousChange((prev, nowIso) =>
-      updateSessionPalmMetric(
-        prev,
-        {
-          widthMm,
-          lengthMm,
-          areaMm2: Math.round(widthMm * lengthMm),
-          source:
-            prev.screenCalibration.method === "device"
-              ? "device_estimate"
-              : "card_calibration",
-        },
+      transitionCalibrationSession(prev, {
+        type: "adjust",
+        metric: "palm",
+        widthMm,
+        lengthMm,
         nowIso,
-      ),
+      }),
     ),
   handleUpdateFistMm: (widthMm: number, lengthMm: number) =>
     commitContinuousChange((prev, nowIso) =>
-      finalizeMetricsChange(
-        prev,
-        {
-          ...prev.handMetrics,
-          fist: {
-            ...prev.handMetrics.fist,
-            widthMm,
-            lengthMm,
-            areaMm2: Math.round(widthMm * lengthMm),
-            measuredAt: nowIso,
-          },
-        },
+      transitionCalibrationSession(prev, {
+        type: "adjust",
+        metric: "fist",
+        widthMm,
+        lengthMm,
         nowIso,
-      ),
+      }),
     ),
   handleUpdateThumbLengthMm: (lengthMm: number) =>
     commitContinuousChange((prev, nowIso) =>
-      finalizeMetricsChange(
-        prev,
-        {
-          ...prev.handMetrics,
-          thumb: {
-            ...prev.handMetrics.thumb,
-            lengthMm,
-            areaMm2: Math.round(prev.handMetrics.thumb.widthMm * lengthMm),
-            measuredAt: nowIso,
-          },
-        },
+      transitionCalibrationSession(prev, {
+        type: "adjust",
+        metric: "thumb",
+        lengthMm,
         nowIso,
-      ),
+      }),
     ),
 });
 
@@ -436,32 +530,21 @@ export const buildProfileActions = (commitChange: CommitFn) => ({
         nowIso,
       ),
     ),
-  handleToggleManualLock: (metric: "palm" | "fist" | "thumb" | "cuppedHand") =>
-    commitChange((prev, nowIso) => {
-      const target = prev.handMetrics[metric];
-      return finalizeMetricsChange(
-        prev,
-        {
-          ...prev.handMetrics,
-          [metric]: {
-            ...target,
-            manualLockOnMetric: !target.manualLockOnMetric,
-          },
-        },
+  handleToggleManualLock: (metric: HandMetricKey) =>
+    commitChange((prev, nowIso) =>
+      transitionCalibrationSession(prev, {
+        type: "lock",
+        metric,
         nowIso,
-      );
-    }),
+      }),
+    ),
   handleAdjustBiasFactor: (nextBias: number, enabled: boolean) =>
     commitChange((prev, nowIso) =>
       setSessionBiasFactor(prev, nextBias, enabled, nowIso),
     ),
   handleResetProfile: () =>
     commitChange((prev, nowIso) =>
-      createDefaultHandCalibrationSession({
-        calibrationId: prev.calibrationId,
-        profileLabel: prev.profileLabel,
-        nowIso,
-      }),
+      transitionCalibrationSession(prev, { type: "reset", nowIso }),
     ),
   handleImportProfile: (imported: HandCalibrationSession) =>
     commitChange(() => imported),

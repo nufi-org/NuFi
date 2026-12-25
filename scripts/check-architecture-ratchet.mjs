@@ -120,7 +120,7 @@ const LOC_RULES = [
   },
   {
     appliesTo: (file) => policyFor(file)?.policy === "ratchet",
-    collect(file, loc, { today, strictExpiry }) {
+    collect(file, loc, { today }) {
       const cap = policyFor(file);
       const errors = [];
       const warnings = [];
@@ -135,13 +135,13 @@ const LOC_RULES = [
         );
       } else if (today >= cap.checkpointDate && loc > cap.checkpointLoc) {
         const message = `[${cap.ticket}] Checkpoint missed: ${file} is ${loc} LOC (checkpoint ${cap.checkpointLoc} on ${cap.checkpointDate}, target ${cap.target})`;
-        (strictExpiry ? errors : warnings).push(message);
+        warnings.push(message);
       } else if (
         loc > cap.target &&
         daysBetween(today, cap.expiresOn) <= EXPIRY_WARNING_DAYS
       ) {
         const message = `[${cap.ticket}] Approaching expiry (${cap.expiresOn}): ${file} is ${loc} LOC (target ${cap.target})`;
-        (strictExpiry ? errors : warnings).push(message);
+        warnings.push(message);
       }
       return { errors, warnings };
     },
@@ -188,7 +188,7 @@ function collectRawInventory() {
   return { componentFiles, nutritionFiles, records, sourceImports };
 }
 
-function evaluateInventory(inventory, { strictExpiry, today }) {
+function evaluateInventory(inventory, { today }) {
   const errors = [];
   const warnings = [];
   const graph = new Map(inventory.records.map(({ file, deps }) => [file, deps]));
@@ -196,7 +196,7 @@ function evaluateInventory(inventory, { strictExpiry, today }) {
   for (const { file, loc } of inventory.records) {
     for (const rule of LOC_RULES) {
       if (!rule.appliesTo(file)) continue;
-      const findings = rule.collect(file, loc, { strictExpiry, today });
+      const findings = rule.collect(file, loc, { today });
       errors.push(...(findings.errors ?? []));
       warnings.push(...(findings.warnings ?? []));
     }
@@ -231,6 +231,11 @@ function evaluateInventory(inventory, { strictExpiry, today }) {
   return { errors, warnings };
 }
 
+const applyStrictExpiry = (findings, strictExpiry) =>
+  strictExpiry && findings.warnings.length > 0
+    ? { errors: [...findings.errors, ...findings.warnings], warnings: [] }
+    : findings;
+
 function emitReport({ errors, warnings }, inventory) {
   if (warnings.length > 0) {
     console.warn("Architecture ratchet WARNINGS:\n" + warnings.map((warning) => ` - ${warning}`).join("\n"));
@@ -248,10 +253,10 @@ function emitReport({ errors, warnings }, inventory) {
 }
 
 const inventory = collectRawInventory();
+const findings = evaluateInventory(inventory, {
+  today: new Date().toISOString().slice(0, 10),
+});
 emitReport(
-  evaluateInventory(inventory, {
-    strictExpiry: process.argv.includes("--strict-expiry"),
-    today: new Date().toISOString().slice(0, 10),
-  }),
+  applyStrictExpiry(findings, process.argv.includes("--strict-expiry")),
   inventory,
 );

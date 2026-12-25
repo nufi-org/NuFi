@@ -8,7 +8,16 @@ import {
   buildCalibrationFrame,
   clampAngleDeg,
   clampStagePoint,
+  deg,
+  degreesToRadians,
   formatCalibrationDimension,
+  mm,
+  mmToPx,
+  normalized01,
+  px,
+  pxToMm,
+  rad,
+  radiansToDegrees,
 } from "../calibrationFrame";
 
 jest.mock("react-i18next", () => ({
@@ -276,5 +285,18 @@ describe("CardCalibrationStage characterization", () => {
     expect(clampAngleDeg(Number.NaN)).toBe(0);
     expect(clampStagePoint(-10, 500, 300, 400)).toEqual({ xPx: 0, yPx: 400 });
     expect(formatCalibrationDimension(85.6, "cm", 2)).toBe("8.56");
+  });
+
+  it("keeps coordinate and measurement units distinct with finite bounded conversions", () => {
+    expect(pxToMm(mmToPx(mm(25.4), 4), 4)).toBeCloseTo(25.4);
+    expect(radiansToDegrees(degreesToRadians(deg(90)))).toBeCloseTo(90);
+    expect(normalized01(0.5)).toBe(0.5);
+    expect(() => px(-1)).toThrow(RangeError);
+    expect(() => mm(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(() => normalized01(Number.NaN)).toThrow(RangeError);
+    expect(() => mmToPx(mm(10), 0)).toThrow(RangeError);
+    expect(() => pxToMm(px(10), Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(() => deg(Number.NaN)).toThrow(RangeError);
+    expect(() => rad(Number.NEGATIVE_INFINITY)).toThrow(RangeError);
   });
 });

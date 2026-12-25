@@ -2,11 +2,7 @@ import fs from "node:fs";
 import { Buffer } from "node:buffer";
 import path from "node:path";
 import zlib from "node:zlib";
-
-const ROOT = process.cwd();
-const DATA_DIR = path.join(ROOT, "src", "assets", "data");
-const SEARCH_INDEX_PATH = path.join(DATA_DIR, "usda_search_index.bin");
-const METADATA_PATH = path.join(DATA_DIR, "usda_metadata.json");
+import { pathToFileURL } from "node:url";
 
 // Curated compact set of essential pork items (14 items across Foundation, SR Legacy, and FNDDS)
 const KEPT_PORK_CATEGORY_IDS = new Set([
@@ -41,8 +37,10 @@ function writeCompressedJson(filePath, data) {
   fs.writeFileSync(filePath, deflated);
 }
 
-function shouldRemoveFoodRow(row) {
-  const [fdcId, categoryId, nameEn = ""] = row;
+export function shouldRemoveFoodRow(row) {
+  if (!Array.isArray(row)) return false;
+  const [fdcId, categoryId, rawName] = row;
+  const nameEn = typeof rawName === "string" ? rawName : "";
 
   if (categoryId === 10) {
     return !KEPT_PORK_CATEGORY_IDS.has(fdcId);
@@ -69,82 +67,89 @@ function shouldRemoveFoodRow(row) {
   );
 }
 
-function main() {
-  const metadata = JSON.parse(fs.readFileSync(METADATA_PATH, "utf8"));
-  const searchRows = readCompressedJson(SEARCH_INDEX_PATH);
+function pruneChunk(chunk, removedIds) {
+  const kept = {};
+  let minId = Infinity;
+  let maxId = -Infinity;
+  for (const [key, value] of Object.entries(chunk)) {
+    const numericId = Number(key);
+    if (removedIds.has(numericId)) continue;
+    kept[key] = value;
+    if (numericId < minId) minId = numericId;
+    if (numericId > maxId) maxId = numericId;
+  }
+  return {
+    chunk: kept,
+    range: Number.isFinite(minId) ? [minId, maxId] : [0, -1],
+  };
+}
 
+export function buildPorkPrunePlan({ metadata, searchRows, chunks }) {
   const removedIds = new Set();
   const keptRows = [];
+  const sourceCounts = { foundationCount: 0, srLegacyCount: 0, fnddsCount: 0 };
+  let cat10Remaining = 0;
 
   for (const row of searchRows) {
     if (shouldRemoveFoodRow(row)) {
       removedIds.add(row[0]);
-    } else {
-      keptRows.push(row);
+      continue;
     }
+    keptRows.push(row);
+    if (row?.[1] === 10) cat10Remaining++;
+    if (row?.[9] === "foundation") sourceCounts.foundationCount++;
+    else if (row?.[9] === "fndds") sourceCounts.fnddsCount++;
+    else sourceCounts.srLegacyCount++;
   }
 
-  let foundationCount = 0;
-  let srLegacyCount = 0;
-  let fnddsCount = 0;
-
-  for (const row of keptRows) {
-    const src = row[9];
-    if (src === "foundation") foundationCount++;
-    else if (src === "fndds") fnddsCount++;
-    else srLegacyCount++;
-  }
-
-  const chunkRanges = [];
-  for (let i = 0; i < metadata.chunkCount; i++) {
-    const chunkPath = path.join(DATA_DIR, `usda_chunk_${i}.bin`);
-    const chunkObj = readCompressedJson(chunkPath);
-    const updatedChunk = {};
-    let minId = Infinity;
-    let maxId = -Infinity;
-
-    for (const [key, val] of Object.entries(chunkObj)) {
-      const numericId = Number(key);
-      if (removedIds.has(numericId)) {
-        continue;
-      }
-      updatedChunk[key] = val;
-      if (numericId < minId) minId = numericId;
-      if (numericId > maxId) maxId = numericId;
-    }
-
-    writeCompressedJson(chunkPath, updatedChunk);
-    chunkRanges.push(
-      Number.isFinite(minId) ? [minId, maxId] : [0, -1],
-    );
-  }
-
-  writeCompressedJson(SEARCH_INDEX_PATH, keptRows);
-
-  metadata.totalFoods = keptRows.length;
-  metadata.foundationFoodsCount = foundationCount;
-  metadata.srLegacyOnlyCount = srLegacyCount;
-  metadata.fnddsFoodsCount = fnddsCount;
-  metadata.chunkRanges = chunkRanges;
-
-  fs.writeFileSync(METADATA_PATH, JSON.stringify(metadata));
-
-  const cat10Remaining = keptRows.filter((r) => r[1] === 10).length;
-  console.log(
-    JSON.stringify(
-      {
-        previousTotal: searchRows.length,
-        removedCount: removedIds.size,
-        remainingTotal: keptRows.length,
-        cat10Remaining,
-        foundationCount,
-        srLegacyCount,
-        fnddsCount,
-      },
-      null,
-      2,
-    ),
-  );
+  const prunedChunks = chunks.map((chunk) => pruneChunk(chunk, removedIds));
+  const updatedMetadata = {
+    ...metadata,
+    totalFoods: keptRows.length,
+    foundationFoodsCount: sourceCounts.foundationCount,
+    srLegacyOnlyCount: sourceCounts.srLegacyCount,
+    fnddsFoodsCount: sourceCounts.fnddsCount,
+    chunkRanges: prunedChunks.map(({ range }) => range),
+  };
+  return {
+    removedIds,
+    keptRows,
+    chunks: prunedChunks.map(({ chunk }) => chunk),
+    metadata: updatedMetadata,
+    summary: {
+      previousTotal: searchRows.length,
+      removedCount: removedIds.size,
+      remainingTotal: keptRows.length,
+      cat10Remaining,
+      ...sourceCounts,
+    },
+  };
 }
 
-main();
+export function main(options = {}) {
+  const rootDir = options.rootDir ?? process.cwd();
+  const dataDir = path.join(rootDir, "src", "assets", "data");
+  const metadataPath = path.join(dataDir, "usda_metadata.json");
+  const searchIndexPath = path.join(dataDir, "usda_search_index.bin");
+  const metadata = JSON.parse(fs.readFileSync(metadataPath, "utf8"));
+  const searchRows = readCompressedJson(searchIndexPath);
+  const chunks = Array.from({ length: metadata.chunkCount }, (_, index) =>
+    readCompressedJson(path.join(dataDir, `usda_chunk_${index}.bin`)),
+  );
+  const plan = buildPorkPrunePlan({ metadata, searchRows, chunks });
+
+  plan.chunks.forEach((chunk, index) => {
+    writeCompressedJson(path.join(dataDir, `usda_chunk_${index}.bin`), chunk);
+  });
+  writeCompressedJson(searchIndexPath, plan.keptRows);
+  fs.writeFileSync(metadataPath, JSON.stringify(plan.metadata));
+  (options.log ?? console.log)(JSON.stringify(plan.summary, null, 2));
+  return plan.summary;
+}
+
+function isDirectCliExecution() {
+  if (!process.argv[1]) return false;
+  return import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+}
+
+if (isDirectCliExecution()) main();

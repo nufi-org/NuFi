@@ -12,6 +12,98 @@ import {
 
 export type MeasurementUnit = "mm" | "cm";
 
+/** Stage geometry uses stage-local Px; physical measurements use Mm. */
+declare const pxBrand: unique symbol;
+declare const normalized01Brand: unique symbol;
+declare const mmBrand: unique symbol;
+declare const degBrand: unique symbol;
+declare const radBrand: unique symbol;
+
+export type Px = number & { readonly [pxBrand]: "Px" };
+export type Normalized01 = number & {
+  readonly [normalized01Brand]: "Normalized01";
+};
+export type Mm = number & { readonly [mmBrand]: "Mm" };
+export type Deg = number & { readonly [degBrand]: "Deg" };
+export type Rad = number & { readonly [radBrand]: "Rad" };
+
+/** Shared safety bounds and frame insets for card and silhouette geometry. */
+export const CALIBRATION_GEOMETRY_LIMITS = Object.freeze({
+  windowHeightPx: { min: 360, max: 2400, fallback: 760 },
+  stageWidthPx: { min: 200, max: 1600, fallback: 340 },
+  cardWidthMm: { min: 30, max: 120 },
+  cardStage: {
+    minContentWidthPx: 180,
+    minContentHeightPx: 160,
+    innerWidthInsetPx: 16,
+    innerHeightInsetPx: 36,
+    outerWidthInsetPx: 44,
+    outerHeightInsetPx: 84,
+    scrollTolerancePx: 2,
+  },
+  calibrationStageHeightPx: {
+    split: { min: 300, max: 440, ratio: 0.44 },
+    full: { min: 340, max: 540, ratio: 0.5 },
+  },
+  silhouetteStageHeightPx: {
+    split: { min: 360, max: 480, ratio: 0.52 },
+    full: { min: 430, max: 600, ratio: 0.6 },
+  },
+  silhouetteStage: {
+    topInsetPx: 36,
+    outerWidthInsetPx: 32,
+    outerHeightInsetPx: 72,
+    scrollTolerancePx: 2,
+  },
+  rounding: { dimensionScale: 10, ratioScale: 1000 },
+});
+
+const assertFiniteNonNegative = (value: number, unit: string): number => {
+  if (!Number.isFinite(value) || value < 0) {
+    throw new RangeError(`${unit} must be a finite non-negative number`);
+  }
+  return value;
+};
+
+export const px = (value: number): Px =>
+  assertFiniteNonNegative(value, "Px") as Px;
+export const mm = (value: number): Mm =>
+  assertFiniteNonNegative(value, "Mm") as Mm;
+export const normalized01 = (value: number): Normalized01 => {
+  if (!Number.isFinite(value) || value < 0 || value > 1) {
+    throw new RangeError("Normalized01 must be finite and between 0 and 1");
+  }
+  return value as Normalized01;
+};
+export const deg = (value: number): Deg => {
+  if (!Number.isFinite(value)) throw new RangeError("Deg must be finite");
+  return value as Deg;
+};
+export const rad = (value: number): Rad => {
+  if (!Number.isFinite(value)) throw new RangeError("Rad must be finite");
+  return value as Rad;
+};
+
+export const mmToPx = (valueMm: Mm, pxPerMm: number): Px => {
+  if (!Number.isFinite(pxPerMm) || pxPerMm <= 0) {
+    throw new RangeError("Pixels per millimeter must be finite and positive");
+  }
+  return px(valueMm * pxPerMm);
+};
+
+export const pxToMm = (valuePx: Px, pxPerMm: number): Mm => {
+  if (!Number.isFinite(pxPerMm) || pxPerMm <= 0) {
+    throw new RangeError("Pixels per millimeter must be finite and positive");
+  }
+  return mm(valuePx / pxPerMm);
+};
+
+export const degreesToRadians = (value: Deg): Rad =>
+  rad((value * Math.PI) / 180);
+
+export const radiansToDegrees = (value: Rad): Deg =>
+  deg((value * 180) / Math.PI);
+
 export interface CalibrationShadowRegion {
   readonly shadowOpacity: number;
   readonly shadowBlurRadius: number;
@@ -21,31 +113,31 @@ export interface CalibrationShadowRegion {
 }
 
 export interface CalibrationCardGeometry {
-  readonly baseWidthMm: number;
-  readonly baseHeightMm: number;
-  readonly currentWidthMm: number;
-  readonly minWidthMm: number;
-  readonly maxWidthMm: number;
+  readonly baseWidthMm: Mm;
+  readonly baseHeightMm: Mm;
+  readonly currentWidthMm: Mm;
+  readonly minWidthMm: Mm;
+  readonly maxWidthMm: Mm;
   readonly cardScale: number;
   readonly orientationDeg: CalibrationOrientationDeg;
   readonly aspectLock: boolean;
-  readonly widthPx: number;
-  readonly heightPx: number;
-  readonly widthMm: number;
-  readonly heightMm: number;
-  readonly cornerRadiusPx: number;
+  readonly widthPx: Px;
+  readonly heightPx: Px;
+  readonly widthMm: Mm;
+  readonly heightMm: Mm;
+  readonly cornerRadiusPx: Px;
   readonly rulerPxPerMmX: number;
   readonly rulerPxPerMmY: number;
   readonly exceedsStageWidth: boolean;
 }
 
 export interface CalibrationStageBounds {
-  readonly stageWidthPx: number;
-  readonly stageHeightPx: number;
-  readonly effectiveStageWidthPx: number;
-  readonly effectiveStageHeightPx: number;
+  readonly stageWidthPx: Px;
+  readonly stageHeightPx: Px;
+  readonly effectiveStageWidthPx: Px;
+  readonly effectiveStageHeightPx: Px;
   readonly needsHorizontalScroll: boolean;
-  readonly toleranceMm: number;
+  readonly toleranceMm: Mm;
 }
 
 export interface CalibrationFrame {
@@ -57,7 +149,7 @@ export interface CalibrationFrame {
     readonly pxPerMmX: number;
     readonly pxPerMmY: number;
     readonly pixelAspectRatio: number;
-    readonly palmWidthMm: number;
+    readonly palmWidthMm: Mm;
   };
   readonly shadowRegion: CalibrationShadowRegion;
   readonly stage: CalibrationStageBounds;
@@ -93,16 +185,22 @@ export const clampStagePoint = (
   yPx: number,
   widthPx: number,
   heightPx: number,
-): { readonly xPx: number; readonly yPx: number } => ({
-  xPx: clampNumber(xPx, 0, Math.max(0, widthPx), 0),
-  yPx: clampNumber(yPx, 0, Math.max(0, heightPx), 0),
+): { readonly xPx: Px; readonly yPx: Px } => ({
+  xPx: px(clampNumber(xPx, 0, Math.max(0, widthPx), 0)),
+  yPx: px(clampNumber(yPx, 0, Math.max(0, heightPx), 0)),
 });
 
 export const clampCardTargetWidthMm = (
   targetMm: number,
   baseWidthMm: number,
 ): number => {
-  const safeBase = clampNumber(baseWidthMm, 30, 120, ISO_ID1_CARD.widthMm);
+  const { cardWidthMm } = CALIBRATION_GEOMETRY_LIMITS;
+  const safeBase = clampNumber(
+    baseWidthMm,
+    cardWidthMm.min,
+    cardWidthMm.max,
+    ISO_ID1_CARD.widthMm,
+  );
   const minMm = safeBase * CARD_STAGE_SCALE_BOUNDS.minScale;
   const maxMm = safeBase * CARD_STAGE_SCALE_BOUNDS.maxScale;
   return clampNumber(targetMm, minMm, maxMm, safeBase);
@@ -169,11 +267,39 @@ export const buildCalibrationFrame = (params: {
   isDark?: boolean;
 }): CalibrationFrame => {
   const { session, splitMode, aspectLock } = params;
-  const safeWindowHeight = clampNumber(params.windowHeightPx, 360, 2400, 760);
-  const safeStageWidth = clampNumber(params.stageWidthPx, 200, 1600, 340);
-  const stageHeightPx = splitMode
-    ? Math.min(440, Math.max(300, Math.round(safeWindowHeight * 0.44)))
-    : Math.min(540, Math.max(340, Math.round(safeWindowHeight * 0.5)));
+  const { windowHeightPx, stageWidthPx, calibrationStageHeightPx } =
+    CALIBRATION_GEOMETRY_LIMITS;
+  const {
+    minContentWidthPx,
+    minContentHeightPx,
+    innerWidthInsetPx,
+    innerHeightInsetPx,
+    outerWidthInsetPx,
+    outerHeightInsetPx,
+    scrollTolerancePx,
+  } = CALIBRATION_GEOMETRY_LIMITS.cardStage;
+  const safeWindowHeight = clampNumber(
+    params.windowHeightPx,
+    windowHeightPx.min,
+    windowHeightPx.max,
+    windowHeightPx.fallback,
+  );
+  const safeStageWidth = clampNumber(
+    params.stageWidthPx,
+    stageWidthPx.min,
+    stageWidthPx.max,
+    stageWidthPx.fallback,
+  );
+  const stageHeightBounds = splitMode
+    ? calibrationStageHeightPx.split
+    : calibrationStageHeightPx.full;
+  const stageHeightPx = Math.min(
+    stageHeightBounds.max,
+    Math.max(
+      stageHeightBounds.min,
+      Math.round(safeWindowHeight * stageHeightBounds.ratio),
+    ),
+  );
 
   const screen = session.screenCalibration;
   const orientationDeg = clampAngleDeg(screen.orientationDeg);
@@ -187,23 +313,32 @@ export const buildCalibrationFrame = (params: {
     CARD_STAGE_SCALE_BOUNDS.maxScale,
     1,
   );
-  const currentWidthMm = Math.round(baseWidthMm * safeCardScale * 10) / 10;
+  const currentWidthMm =
+    Math.round(
+      baseWidthMm * safeCardScale * CALIBRATION_GEOMETRY_LIMITS.rounding.dimensionScale,
+    ) / CALIBRATION_GEOMETRY_LIMITS.rounding.dimensionScale;
 
   const renderCard = computeCardStageFrameSize({
     orientationDeg,
     cardScale: safeCardScale,
     aspectLock,
-    stageInnerWidthPx: Math.max(180, safeStageWidth - 16),
-    stageInnerHeightPx: Math.max(160, stageHeightPx - 36),
+    stageInnerWidthPx: Math.max(
+      minContentWidthPx,
+      safeStageWidth - innerWidthInsetPx,
+    ),
+    stageInnerHeightPx: Math.max(
+      minContentHeightPx,
+      stageHeightPx - innerHeightInsetPx,
+    ),
   });
 
   const effectiveStageHeightPx = Math.max(
     stageHeightPx,
-    Math.ceil(renderCard.heightPx + 84),
+    Math.ceil(renderCard.heightPx + outerHeightInsetPx),
   );
   const effectiveStageWidthPx = Math.max(
     safeStageWidth,
-    Math.ceil(renderCard.widthPx + 44),
+    Math.ceil(renderCard.widthPx + outerWidthInsetPx),
   );
 
   const pxPerMmX = clampNumber(screen.pxPerMmX, 0.5, 50, 3.8);
@@ -214,19 +349,23 @@ export const buildCalibrationFrame = (params: {
     method: screen.method,
     dominantHand: session.handMetrics.dominantHand,
     card: Object.freeze({
-      baseWidthMm,
-      baseHeightMm,
-      currentWidthMm,
-      minWidthMm: Math.round(baseWidthMm * CARD_STAGE_SCALE_BOUNDS.minScale),
-      maxWidthMm: Math.round(baseWidthMm * CARD_STAGE_SCALE_BOUNDS.maxScale),
+      baseWidthMm: mm(baseWidthMm),
+      baseHeightMm: mm(baseHeightMm),
+      currentWidthMm: mm(currentWidthMm),
+      minWidthMm: mm(
+        Math.round(baseWidthMm * CARD_STAGE_SCALE_BOUNDS.minScale),
+      ),
+      maxWidthMm: mm(
+        Math.round(baseWidthMm * CARD_STAGE_SCALE_BOUNDS.maxScale),
+      ),
       cardScale: safeCardScale,
       orientationDeg,
       aspectLock,
-      widthPx: renderCard.widthPx,
-      heightPx: renderCard.heightPx,
-      widthMm: renderCard.widthMm,
-      heightMm: renderCard.heightMm,
-      cornerRadiusPx: renderCard.cornerRadiusPx,
+      widthPx: px(renderCard.widthPx),
+      heightPx: px(renderCard.heightPx),
+      widthMm: mm(renderCard.widthMm),
+      heightMm: mm(renderCard.heightMm),
+      cornerRadiusPx: px(renderCard.cornerRadiusPx),
       rulerPxPerMmX: renderCard.rulerPxPerMmX,
       rulerPxPerMmY: renderCard.rulerPxPerMmY,
       exceedsStageWidth: renderCard.exceedsStageWidth,
@@ -235,7 +374,9 @@ export const buildCalibrationFrame = (params: {
       pxPerMmX,
       pxPerMmY,
       pixelAspectRatio: round3(pxPerMmX / Math.max(pxPerMmY, 0.001)),
-      palmWidthMm: clampNumber(session.handMetrics.palm.widthMm, 30, 180, 85),
+      palmWidthMm: mm(
+        clampNumber(session.handMetrics.palm.widthMm, 30, 180, 85),
+      ),
     }),
     shadowRegion: computeShadowStyleMetrics({
       isDark: params.isDark,
@@ -244,14 +385,14 @@ export const buildCalibrationFrame = (params: {
         session.state === "needs_recheck" || session.state === "partial_recovery",
     }),
     stage: Object.freeze({
-      stageWidthPx: safeStageWidth,
-      stageHeightPx,
-      effectiveStageWidthPx,
-      effectiveStageHeightPx,
+      stageWidthPx: px(safeStageWidth),
+      stageHeightPx: px(stageHeightPx),
+      effectiveStageWidthPx: px(effectiveStageWidthPx),
+      effectiveStageHeightPx: px(effectiveStageHeightPx),
       needsHorizontalScroll:
         screen.method !== "card_touch" &&
-        effectiveStageWidthPx > safeStageWidth + 2,
-      toleranceMm: clampNumber(screen.cardFitToleranceMm, 0.2, 8, 1.5),
+        effectiveStageWidthPx > safeStageWidth + scrollTolerancePx,
+      toleranceMm: mm(clampNumber(screen.cardFitToleranceMm, 0.2, 8, 1.5)),
     }),
   });
 };

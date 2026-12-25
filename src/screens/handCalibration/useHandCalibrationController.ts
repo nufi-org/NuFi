@@ -26,7 +26,6 @@ import {
   pushUndoSnapshot,
   runCalibrationSelfDiagnostics,
   shouldUseSplitMode,
-  transitionSessionState,
   updateSessionBrowserZoom,
   type DiagnosticCheckItem,
   type ResizableHandShapeKind,
@@ -46,6 +45,7 @@ import {
   MEASUREMENT_STEPS,
   performCalibrationSave,
   STEP_CTA_KEY_MAP,
+  transitionCalibrationSession,
   withUpdatedInsets,
   type CommitFn,
   type GuidedStep,
@@ -286,7 +286,11 @@ const useCalibrationNavigationAndSettings = (params: {
     if (MEASUREMENT_STEPS.has(nextStep)) {
       setSession((prev) =>
         prev.state === "idle" || prev.state === "calibrating"
-          ? transitionSessionState(prev, "measuring", nowIso).session
+          ? transitionCalibrationSession(prev, {
+              type: "commit",
+              state: "measuring",
+              nowIso,
+            })
           : prev,
       );
       return;
@@ -294,7 +298,11 @@ const useCalibrationNavigationAndSettings = (params: {
     if (nextStep === "review") {
       setSession((prev) =>
         prev.state === "measuring"
-          ? transitionSessionState(prev, "review", nowIso).session
+          ? transitionCalibrationSession(prev, {
+              type: "commit",
+              state: "review",
+              nowIso,
+            })
           : prev,
       );
     }
