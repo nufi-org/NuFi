@@ -4,7 +4,6 @@ import {
   isValidAddonId,
   isValidAddonScreen,
 } from "../addonManager.validation";
-import { resolveAddonDefaultScreen } from "./catalogAndDownload";
 import {
   ADDON_PLACEMENT_ARCHIVE_KEY,
   INSTALLED_STANDALONE_WIDGETS_KEY,
@@ -15,7 +14,13 @@ import {
   type AddStandaloneAddonPlacementResult,
   type AddonScreenPlacement,
   type InstalledStandaloneWidget,
+  resolveAddonDefaultScreen,
 } from "./contracts";
+import {
+  getAddonStorageItem,
+  setAddonStorageItemIfChanged,
+  withAddonStateLock,
+} from "./storageAndTranslations";
 import {
   auditInstalledAddons,
   auditInstalledAddonsInternal,
@@ -23,11 +28,6 @@ import {
   readFastInstalledAddons,
   scheduleAddonAudit,
 } from "./inspectionAndAudit";
-import {
-  getAddonStorageItem,
-  setAddonStorageItemIfChanged,
-  withAddonStateLock,
-} from "./storageAndTranslations";
 
 interface ArchivedAddonPlacement {
   s: string;
@@ -396,7 +396,8 @@ export const getStandaloneWidgetsForMutation = async (): Promise<
   Record<string, InstalledStandaloneWidget>
 > => {
   const installed =
-    (await readFastInstalledAddons()) ?? (await auditInstalledAddonsInternal());
+    (await readFastInstalledAddons()) ??
+    (await auditInstalledAddonsInternal());
   return createAddonIndexes(installed, await readStoredStandaloneWidgets())
     .standaloneWidgets;
 };

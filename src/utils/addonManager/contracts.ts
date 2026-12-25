@@ -5,6 +5,7 @@ import {
   hasValidAddonBaseFields,
   hasValidAddonTranslations,
   isRecord,
+  isAddonDeliveryTarget,
   isValidAddonCapabilitiesIntegrationAndActions,
   isValidAddonScreenAndSizing,
 } from "../addonManager.validation";
@@ -280,6 +281,86 @@ export const normalizeAddonScreenId = (screenId: string): string => {
   const canonical = SCREEN_ALIASES[normalized] ?? normalized;
   return /^[a-z0-9_-]+$/.test(canonical) ? canonical : "home";
 };
+
+const STANDALONE_TYPE_KEYWORDS = new Set([
+  "dynamic_card",
+  "builtin_component",
+  "widget",
+  "screen",
+  "button",
+  "action_button",
+  "static_widget",
+  "dynamic_widget",
+  "interactive_screen",
+]);
+
+const STANDALONE_PATTERN =
+  /\b(widget|card|screen|button|component|tool|action|timer|calculator|tracker|clock|quote|weather)\b/;
+const EMBEDDED_PATTERN =
+  /\b(pack|data|dataset|items|content|food|meal|recipe|tips|facts|nutrition)\b/;
+
+export const getAddonDomain = (addon: AddonDefinition): string => {
+  if (typeof addon.domain === "string" && addon.domain.trim()) {
+    return addon.domain.toLowerCase();
+  }
+  return addon.id.split(".", 1)[0].toLowerCase();
+};
+
+export const getAddonDeliveryKeywords = (
+  addon: AddonDeliveryDescriptor,
+): string =>
+  `${addon.type} ${addon.id}`
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ");
+
+export const hasStandaloneAddonMetadata = (
+  addon: AddonDeliveryDescriptor,
+): boolean => {
+  const type = (addon.type ?? "").toLowerCase();
+  if (STANDALONE_TYPE_KEYWORDS.has(type)) return true;
+  if (Boolean((addon.renderKind ?? "").toLowerCase())) return true;
+  return (
+    addon.defaultSize !== undefined ||
+    addon.supportedSizes !== undefined ||
+    addon.defaultScreen !== undefined ||
+    addon.targetScreens !== undefined ||
+    addon.sizing !== undefined
+  );
+};
+
+export const hasEmbeddedAddonMetadata = (
+  addon: AddonDeliveryDescriptor,
+): boolean => {
+  const type = (addon.type ?? "").toLowerCase();
+  if (type === "data_pack" || type === "text_pack" || type === "content_pack") {
+    return true;
+  }
+  if (typeof addon.domain === "string" && addon.domain.trim()) return true;
+  return isRecord(addon.integration);
+};
+
+export const resolveAddonDeliveryTarget = (
+  addon: AddonDeliveryDescriptor,
+): AddonDeliveryTarget => {
+  if (isAddonDeliveryTarget(addon.deliveryTarget)) return addon.deliveryTarget;
+  if (hasStandaloneAddonMetadata(addon)) return "standalone_widget";
+  if (hasEmbeddedAddonMetadata(addon)) return "embedded_data";
+
+  const keywords = getAddonDeliveryKeywords(addon);
+  if (STANDALONE_PATTERN.test(keywords)) return "standalone_widget";
+  if (EMBEDDED_PATTERN.test(keywords)) return "embedded_data";
+  return "embedded_data";
+};
+
+export const resolveAddonDefaultScreen = (
+  widget: Pick<InstalledStandaloneWidget, "defaultScreen" | "targetScreens">,
+): string =>
+  normalizeAddonScreenId(
+    widget.defaultScreen?.trim() ||
+      widget.targetScreens?.find((screen) => screen.trim()) ||
+      "home",
+  );
 
 export const isValidAddonBase = (
   value: unknown,

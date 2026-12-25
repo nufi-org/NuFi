@@ -51,7 +51,7 @@ const config = {
     },
   },
   plugins: [
-    "expo-router",
+    ["expo-router", { asyncRoutes: false }],
     ["expo-localization", { supportsRTL: true }],
     "expo-font",
     "expo-web-browser",

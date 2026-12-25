@@ -4,10 +4,6 @@ import { getFallbackAddonDefinition } from "../addonFallbacks";
 import { buildStandaloneWidgetIndexEntry } from "../addonManager.index";
 import { isRecord, isValidAddonId } from "../addonManager.validation";
 import {
-  getAddonDomain,
-  resolveAddonDeliveryTarget,
-} from "./catalogAndDownload";
-import {
   ADDONS_DIR,
   INSTALLED_ADDONS_KEY,
   INSTALLED_EMBEDDED_DATA_KEY,
@@ -20,6 +16,8 @@ import {
   type InstalledAddon,
   type InstalledEmbeddedData,
   type InstalledStandaloneWidget,
+  getAddonDomain,
+  resolveAddonDeliveryTarget,
 } from "./contracts";
 import {
   archiveAddonPlacements,

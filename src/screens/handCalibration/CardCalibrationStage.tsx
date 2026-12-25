@@ -56,6 +56,65 @@ export interface CardCalibrationStageProps {
   canUndo: boolean;
 }
 
+export const buildCardStageHint = (
+  method: HandCalibrationSession["screenCalibration"]["method"],
+  dwellMs: number,
+): { key: string; params?: Record<string, number> } =>
+  method === "card_touch"
+    ? {
+        key: "handCalibration.calibration.touchHint",
+        params: { ms: dwellMs },
+      }
+    : { key: "handCalibration.flow.screenStepHint" };
+
+type CardTouchDispatchResult = {
+  current: CardTouchSessionState;
+  dims: { surfaceWidthPx: number; surfaceHeightPx: number };
+};
+
+const applyCardTouchDispatch = (
+  current: CardTouchSessionState,
+  event: NormalizedGestureEvent,
+  dims: CardTouchDispatchResult["dims"],
+): CardTouchSessionState => {
+  switch (event.type) {
+    case "zoom":
+      return current;
+    case "start":
+      return handleCardPointerDown(current, {
+        pointerId: event.pointerId,
+        xPx: event.xPx,
+        yPx: event.yPx,
+        ...dims,
+        nowMs: event.nowMs,
+        coalescedCount: event.coalescedCount,
+      });
+    case "move":
+      if (current.activePointerId === null) return current;
+      return handleCardPointerMove(current, {
+        pointerId: event.pointerId,
+        xPx: event.xPx,
+        yPx: event.yPx,
+        ...dims,
+        nowMs: event.nowMs,
+        coalescedCount: event.coalescedCount,
+      });
+    case "end":
+      return handleCardPointerUp(current, {
+        pointerId: event.pointerId,
+        xPx: event.xPx,
+        yPx: event.yPx,
+        ...dims,
+        nowMs: event.nowMs,
+      });
+    case "cancel":
+      if (event.reason === "pointer_leave" && current.activePointerId === null) {
+        return current;
+      }
+      return handleCardPointerCancel(current, event.reason, event.nowMs);
+  }
+};
+
 export const useCardCalibrationController = (
   params: CardStageControllerParams,
 ) => {
@@ -162,46 +221,13 @@ export const useCardCalibrationController = (
 
   const dispatchTouchEvent = useCallback(
     (event: NormalizedGestureEvent) => {
-      if (event.type === "zoom") return;
       const current = pendingTouchRef.current ?? touchStateRef.current;
       const dims = {
         surfaceWidthPx: frame.stage.effectiveStageWidthPx,
         surfaceHeightPx: frame.stage.effectiveStageHeightPx,
       };
-      let next = current;
-      if (event.type === "start") {
-        next = handleCardPointerDown(current, {
-          pointerId: event.pointerId,
-          xPx: event.xPx,
-          yPx: event.yPx,
-          ...dims,
-          nowMs: event.nowMs,
-          coalescedCount: event.coalescedCount,
-        });
-      } else if (event.type === "move") {
-        if (current.activePointerId === null) return;
-        next = handleCardPointerMove(current, {
-          pointerId: event.pointerId,
-          xPx: event.xPx,
-          yPx: event.yPx,
-          ...dims,
-          nowMs: event.nowMs,
-          coalescedCount: event.coalescedCount,
-        });
-      } else if (event.type === "end") {
-        next = handleCardPointerUp(current, {
-          pointerId: event.pointerId,
-          xPx: event.xPx,
-          yPx: event.yPx,
-          ...dims,
-          nowMs: event.nowMs,
-        });
-      } else {
-        if (event.reason === "pointer_leave" && current.activePointerId === null) {
-          return;
-        }
-        next = handleCardPointerCancel(current, event.reason, event.nowMs);
-      }
+      const next = applyCardTouchDispatch(current, event, dims);
+      if (next === current && event.type !== "cancel") return;
       scheduleTouchRender(next);
     },
     [
@@ -312,15 +338,15 @@ export const CardCalibrationStage: React.FC<CardCalibrationStageProps> = (
 ) => {
   const { t } = useTranslation();
   const ctrl = useCardCalibrationController(props);
+  const hint = buildCardStageHint(
+    ctrl.screen.method,
+    INTERACTION_DEFAULTS.dwellMs,
+  );
 
   return (
     <View className={props.splitMode ? "gap-3" : "gap-4"}>
       <Text className="text-xs leading-5 text-neutral-600 dark:text-neutral-400">
-        {ctrl.screen.method === "card_touch"
-          ? t("handCalibration.calibration.touchHint", {
-              ms: INTERACTION_DEFAULTS.dwellMs,
-            })
-          : t("handCalibration.flow.screenStepHint")}
+        {hint.params ? t(hint.key, hint.params) : t(hint.key)}
       </Text>
 
       <CardStageSurface ctrl={ctrl} />

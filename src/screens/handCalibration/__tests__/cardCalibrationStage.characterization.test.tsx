@@ -2,7 +2,10 @@ import React from "react";
 import { Platform } from "react-native";
 import TestRenderer, { act, type ReactTestRenderer } from "react-test-renderer";
 import { createDefaultHandCalibrationSession } from "@/src/utils/handCalibration";
-import { CardCalibrationStage } from "../CardCalibrationStage";
+import {
+  buildCardStageHint,
+  CardCalibrationStage,
+} from "../CardCalibrationStage";
 import { createPointerResponderAdapter } from "../cardCalibrationGestures";
 import {
   buildCalibrationFrame,
@@ -285,6 +288,16 @@ describe("CardCalibrationStage characterization", () => {
     expect(clampAngleDeg(Number.NaN)).toBe(0);
     expect(clampStagePoint(-10, 500, 300, 400)).toEqual({ xPx: 0, yPx: 400 });
     expect(formatCalibrationDimension(85.6, "cm", 2)).toBe("8.56");
+  });
+
+  it("builds stable touch and template hint descriptors", () => {
+    expect(buildCardStageHint("card_touch", 620)).toEqual({
+      key: "handCalibration.calibration.touchHint",
+      params: { ms: 620 },
+    });
+    expect(buildCardStageHint("card_template", 620)).toEqual({
+      key: "handCalibration.flow.screenStepHint",
+    });
   });
 
   it("keeps coordinate and measurement units distinct with finite bounded conversions", () => {

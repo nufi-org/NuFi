@@ -100,67 +100,78 @@ const WaterOverview = ({ date, targetMl }: WaterOverviewProps) => {
   const pctLabel = `${pct}%`;
 
   return (
-    <Pressable
+    <View
       testID="water-overview-card"
-      accessibilityRole="button"
-      accessibilityLabel={t("nutritionSystem.dashboard.waterOpenA11y")}
-      onPress={() => {
-        router.push({
-          pathname: "/(auth)/(tabs)/(home)/addWater",
-          params: { date: resolvedDate },
-        });
-      }}
       className="gap-2 overflow-hidden rounded-2xl border border-gray-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-900"
     >
       <View className="flex-row items-center justify-between gap-2">
-        <Text
-          style={{ fontVariant: ["tabular-nums"] }}
-          className="text-xs font-bold text-sky-700 dark:text-sky-300"
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t("nutritionSystem.dashboard.waterOpenA11y")}
+          onPress={() => {
+            router.push({
+              pathname: "/(auth)/(tabs)/(home)/addWater",
+              params: { date: resolvedDate },
+            });
+          }}
+          className="flex-1 flex-row items-center justify-between gap-2"
         >
-          {t("nutritionSystem.dashboard.waterProgress", {
-            consumed: consumedMl,
-            target: resolvedTargetMl,
-          })}
-        </Text>
-        <View className="flex-row items-center gap-2">
+          <Text
+            style={{ fontVariant: ["tabular-nums"] }}
+            className="text-xs font-bold text-sky-700 dark:text-sky-300"
+          >
+            {t("nutritionSystem.dashboard.waterProgress", {
+              consumed: consumedMl,
+              target: resolvedTargetMl,
+            })}
+          </Text>
           <Text
             style={{ fontVariant: ["tabular-nums"] }}
             className="text-xs font-semibold text-gray-500 dark:text-gray-400"
           >
             {pctLabel}
           </Text>
-          <Pressable
-            testID="water-overview-quick-add"
-            accessibilityRole="button"
-            accessibilityLabel={t("nutritionSystem.dashboard.waterQuickAddA11y", {
+        </Pressable>
+        <Pressable
+          testID="water-overview-quick-add"
+          accessibilityRole="button"
+          accessibilityLabel={t("nutritionSystem.dashboard.waterQuickAddA11y", {
+            amount: QUICK_ADD_ML,
+          })}
+          disabled={isAddingWater}
+          hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+          onPress={() => {
+            addWaterMutate({
+              amount: QUICK_ADD_ML,
+              date: parseLocalDateFromKey(resolvedDate),
+            });
+          }}
+          style={{ minHeight: 30 }}
+          className="flex-row items-center gap-0.5 rounded-lg bg-sky-100 px-2 py-1 active:opacity-75 disabled:opacity-50 dark:bg-sky-900/50"
+        >
+          <Ionicons name="add" size={13} color="#0284C7" />
+          <Text
+            style={{ fontVariant: ["tabular-nums"] }}
+            className="text-[11px] font-bold text-sky-800 dark:text-sky-200"
+          >
+            {t("nutritionSystem.dashboard.waterQuickAddLabel", {
               amount: QUICK_ADD_ML,
             })}
-            disabled={isAddingWater}
-            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-            onPress={(event) => {
-              event.stopPropagation?.();
-              addWaterMutate({
-                amount: QUICK_ADD_ML,
-                date: parseLocalDateFromKey(resolvedDate),
-              });
-            }}
-            style={{ minHeight: 30 }}
-            className="flex-row items-center gap-0.5 rounded-lg bg-sky-100 px-2 py-1 active:opacity-75 disabled:opacity-50 dark:bg-sky-900/50"
-          >
-            <Ionicons name="add" size={13} color="#0284C7" />
-            <Text
-              style={{ fontVariant: ["tabular-nums"] }}
-              className="text-[11px] font-bold text-sky-800 dark:text-sky-200"
-            >
-              {t("nutritionSystem.dashboard.waterQuickAddLabel", {
-                amount: QUICK_ADD_ML,
-              })}
-            </Text>
-          </Pressable>
-        </View>
+          </Text>
+        </Pressable>
       </View>
 
-      <View className="flex-row justify-between">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("nutritionSystem.dashboard.waterOpenA11y")}
+        onPress={() => {
+          router.push({
+            pathname: "/(auth)/(tabs)/(home)/addWater",
+            params: { date: resolvedDate },
+          });
+        }}
+        className="flex-row justify-between"
+      >
         {glasses.map((_, index) =>
           index < filledGlasses ? (
             <FilledWater key={index} />
@@ -168,8 +179,8 @@ const WaterOverview = ({ date, targetMl }: WaterOverviewProps) => {
             <EmptyWater key={index} />
           ),
         )}
-      </View>
-    </Pressable>
+      </Pressable>
+    </View>
   );
 };
 
