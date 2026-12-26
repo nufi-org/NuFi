@@ -9,6 +9,7 @@ import {
   extractQuantityAndFood,
   getQuickOptionsForUnit,
   inferDefaultUnit,
+  matchFoodPortion,
 } from "./extractQuantityAndUnit";
 import { scoreFoodAgainstQuery } from "./matchAndScore";
 import { normalizeForMatch } from "./normalizeAndSegment";
@@ -18,6 +19,7 @@ interface ConfidenceParams {
   matchScore: number | null;
   isDefaultQuantity: boolean;
   isSizeModifier: boolean;
+  isRange: boolean;
   wasAmbiguous: boolean;
   wasSelfCorrected: boolean;
 }
@@ -35,6 +37,10 @@ const computeItemMeta = (params: ConfidenceParams): InternalMatchDebugMeta => {
     confidence = Math.min(confidence, 0.76);
     reasons.push("size_modifier");
   }
+  if (params.isRange) {
+    confidence = Math.min(confidence, 0.74);
+    reasons.push("numeric_range");
+  }
   if (params.wasAmbiguous) {
     confidence = Math.min(confidence, 0.65);
     reasons.push("ambiguous_inline_split");
@@ -51,13 +57,16 @@ const computeItemMeta = (params: ConfidenceParams): InternalMatchDebugMeta => {
   };
 };
 
+export interface BuildItemOptions {
+  wasSelfCorrected?: boolean;
+  wasAmbiguous?: boolean;
+  excludedModifiers?: readonly string[];
+}
+
 export const buildItemWithMeta = (
   cleanedSegment: string,
   catalogFoods: readonly FoodItem[],
-  options: {
-    wasSelfCorrected?: boolean;
-    wasAmbiguous?: boolean;
-  } = {},
+  options: BuildItemOptions = {},
 ): BuiltVoiceItemResult | null => {
   if (!cleanedSegment) return null;
 
@@ -71,58 +80,79 @@ export const buildItemWithMeta = (
   );
   const matchedFood = best?.food ?? null;
   const hasExplicitQuantity = extracted.quantity > 0;
-  const resolvedUnit: VoiceMealUnit =
+  const fallbackUnit: VoiceMealUnit =
     extracted.hasExplicitUnit || extracted.isSizeModifier
       ? extracted.unit
-      : inferDefaultUnit(matchedFood, rawFoodName);
+      : inferDefaultUnit(matchedFood, rawFoodName, extracted);
+  const portionMatch = matchFoodPortion(matchedFood, extracted, fallbackUnit);
+  const matchedPortion = portionMatch.portion;
+
+  const resolvedUnit: VoiceMealUnit =
+    portionMatch.resolvedUnit ?? fallbackUnit;
 
   const isDefaultQuantity = !hasExplicitQuantity;
   const resolvedQuantity = hasExplicitQuantity
     ? extracted.quantity
     : resolvedUnit === "gram"
       ? 100
-      : 1;
+      : resolvedUnit === "milliliter"
+        ? 250
+        : 1;
+
+  const isRange =
+    extracted.rangeMin !== undefined && extracted.rangeMax !== undefined;
 
   const meta = computeItemMeta({
     hasMatch: Boolean(matchedFood),
     matchScore: best?.score ?? null,
     isDefaultQuantity,
     isSizeModifier: extracted.isSizeModifier,
+    isRange,
     wasAmbiguous: Boolean(options.wasAmbiguous),
     wasSelfCorrected: Boolean(options.wasSelfCorrected),
   });
 
   const needsVerification =
     isDefaultQuantity ||
+    isRange ||
     Boolean(options.wasSelfCorrected) ||
     Boolean(options.wasAmbiguous) ||
     extracted.isSizeModifier ||
     meta.confidence < 0.8;
 
-  return {
-    meta,
-    item: {
-      raw_name: rawFoodName,
-      matched_meal_id: matchedFood?.id ?? null,
-      quantity: resolvedQuantity,
-      unit: resolvedUnit,
-      is_default_quantity: isDefaultQuantity,
-      confidence: meta.confidence,
-      quick_options: getQuickOptionsForUnit(resolvedUnit),
-      alternatives,
-      matched_food: matchedFood,
-      was_self_corrected: Boolean(options.wasSelfCorrected),
-      needs_verification: needsVerification,
-    },
+  const excludedModifiers =
+    options.excludedModifiers && options.excludedModifiers.length > 0
+      ? [...options.excludedModifiers]
+      : undefined;
+
+  const item: VoiceParsedItem = {
+    raw_name: rawFoodName,
+    matched_meal_id: matchedFood?.id ?? null,
+    quantity: resolvedQuantity,
+    unit: resolvedUnit,
+    is_default_quantity: isDefaultQuantity,
+    confidence: meta.confidence,
+    quick_options: getQuickOptionsForUnit(resolvedUnit),
+    alternatives,
+    matched_food: matchedFood,
+    ...(matchedPortion ? { matched_portion: matchedPortion } : {}),
+    ...(matchedPortion && extracted.rawUnitToken
+      ? { raw_unit_text: extracted.rawUnitToken }
+      : {}),
+    ...(excludedModifiers ? { excluded_modifiers: excludedModifiers } : {}),
+    ...(isRange && extracted.rangeMin !== undefined && extracted.rangeMax !== undefined
+      ? { quantity_range: { min: extracted.rangeMin, max: extracted.rangeMax } }
+      : {}),
+    was_self_corrected: Boolean(options.wasSelfCorrected),
+    needs_verification: needsVerification,
   };
+
+  return { meta, item };
 };
 
 export const buildItemFromSegment = (
   cleanedSegment: string,
   catalogFoods: readonly FoodItem[],
-  options: {
-    wasSelfCorrected?: boolean;
-    wasAmbiguous?: boolean;
-  } = {},
+  options: BuildItemOptions = {},
 ): VoiceParsedItem | null =>
   buildItemWithMeta(cleanedSegment, catalogFoods, options)?.item ?? null;

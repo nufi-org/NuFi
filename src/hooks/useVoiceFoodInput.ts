@@ -14,6 +14,7 @@ import { useVoiceReviewActions } from "./voiceFoodInput/useVoiceReviewActions";
 
 export type VoiceFlowState =
   | "idle"
+  | "requesting_permission"
   | "listening"
   | "transcript_preview"
   | "review_cards"
@@ -59,14 +60,16 @@ export const useVoiceFoodInput = ({
   const [items, setItems] = useState<VoiceParsedItem[]>([]);
   const [errorKind, setErrorKind] = useState<VoiceErrorKind | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [permissionCanAskAgain, setPermissionCanAskAgain] = useState(true);
   const [editingTranscript, setEditingTranscript] = useState(false);
 
   const isMountedRef = useRef(true);
 
   const enterErrorFallback = useCallback(
-    (kind: VoiceErrorKind, customMessage?: string) => {
+    (kind: VoiceErrorKind, customMessage?: string, canAskAgain = true) => {
       setErrorKind(kind);
       setErrorMessage(customMessage ?? null);
+      setPermissionCanAskAgain(kind === "permission_denied" ? canAskAgain : true);
       setFlowState("error_fallback");
     },
     [],
@@ -80,6 +83,7 @@ export const useVoiceFoodInput = ({
     stopListening,
     onMicPress,
     cancelFlow,
+    openTextInput,
   } = useVoiceTranscriptReview({
     enabled,
     language: i18n.language,
@@ -89,6 +93,7 @@ export const useVoiceFoodInput = ({
     setItems,
     setErrorKind,
     setErrorMessage,
+    setPermissionCanAskAgain,
     setEditingTranscript,
     setFlowState,
     isMounted,
@@ -98,15 +103,23 @@ export const useVoiceFoodInput = ({
   const {
     isSaving,
     undoState,
+    selectedMealTime,
+    setSelectedMealTime,
     updateItemQuantity,
+    switchItemPortion,
     selectAlternative,
+    addCompanionSuggestion,
     removeItem,
+    applyFollowUpCommand,
     handleConfirmSave,
     handleUndoSave,
     dismissUndo,
   } = useVoiceReviewActions({
     items,
     setItems,
+    parseResult,
+    spokenText,
+    flowState,
     language: i18n.language,
     targetMealTime,
     preserveTimestampOnExit,
@@ -153,19 +166,26 @@ export const useVoiceFoodInput = ({
     items,
     errorKind,
     errorMessage: resolvedErrorMessage,
+    permissionCanAskAgain,
     isSaving,
     editingTranscript,
     setEditingTranscript,
     undoState,
+    selectedMealTime,
+    setSelectedMealTime,
     onMicPress,
     startListening,
     stopListening,
     skipPreview,
     cancelFlow,
+    openTextInput,
     reparseTranscript,
     updateItemQuantity,
+    switchItemPortion,
     selectAlternative,
+    addCompanionSuggestion,
     removeItem,
+    applyFollowUpCommand,
     handleConfirmSave,
     handleUndoSave,
     dismissUndo,

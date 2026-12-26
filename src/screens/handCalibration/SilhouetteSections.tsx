@@ -42,19 +42,146 @@ export const SilhouetteTopBar: React.FC<{ ctrl: SilhouetteController }> = ({
   );
 };
 
+const SilhouetteStageGuides: React.FC<{
+  widthPx: number;
+  heightPx: number;
+  guideStroke: string;
+}> = ({ widthPx, heightPx, guideStroke }) => (
+  <Svg
+    pointerEvents="none"
+    width={widthPx}
+    height={heightPx}
+    style={{ position: "absolute", top: 0, left: 0 }}
+  >
+    <Line
+      x1={widthPx / 2}
+      y1={38}
+      x2={widthPx / 2}
+      y2={heightPx - 10}
+      stroke={guideStroke}
+      strokeWidth={1}
+      strokeDasharray="4,6"
+    />
+    <Line
+      x1={10}
+      y1={heightPx / 2}
+      x2={widthPx - 10}
+      y2={heightPx / 2}
+      stroke={guideStroke}
+      strokeWidth={1}
+      strokeDasharray="4,6"
+    />
+  </Svg>
+);
+
+const SilhouetteShapeSvg: React.FC<{ ctrl: SilhouetteController }> = ({
+  ctrl,
+}) => {
+  const { stageGeometry, config, outlineColor, outlineFill } = ctrl;
+  const { spec } = config;
+  return (
+    <View
+      pointerEvents="none"
+      style={{ width: stageGeometry.renderW, height: stageGeometry.renderH }}
+      className="items-center justify-center"
+    >
+      <Svg
+        width={stageGeometry.renderW}
+        height={stageGeometry.renderH}
+        viewBox={`0 0 ${spec.viewBoxW} ${spec.viewBoxH}`}
+      >
+        <G
+          transform={
+            ctrl.isLeftHand
+              ? `translate(${spec.viewBoxW}, 0) scale(-1, 1)`
+              : undefined
+          }
+        >
+          <Path
+            d={spec.outlinePath}
+            fill={outlineFill}
+            stroke={outlineColor}
+            strokeWidth={3}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          {spec.detailPath ? (
+            <Path
+              d={spec.detailPath}
+              fill="none"
+              stroke={outlineColor}
+              strokeWidth={2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              opacity={0.48}
+            />
+          ) : null}
+          <Line
+            x1={spec.hGuide.x1}
+            y1={spec.hGuide.y}
+            x2={spec.hGuide.x2}
+            y2={spec.hGuide.y}
+            stroke={outlineColor}
+            strokeWidth={1.75}
+            strokeDasharray="5,4"
+            opacity={0.78}
+          />
+          <Line
+            x1={spec.vGuide.x}
+            y1={spec.vGuide.y1}
+            x2={spec.vGuide.x}
+            y2={spec.vGuide.y2}
+            stroke={outlineColor}
+            strokeWidth={1.75}
+            strokeDasharray="5,4"
+            opacity={0.68}
+          />
+          {spec.thumbAnchors ? (
+            <>
+              <Circle
+                cx={spec.thumbAnchors.x1}
+                cy={spec.thumbAnchors.y1}
+                r={6}
+                fill={outlineColor}
+                stroke="#ffffff"
+                strokeWidth={2}
+              />
+              <Circle
+                cx={spec.thumbAnchors.x2}
+                cy={spec.thumbAnchors.y2}
+                r={6}
+                fill={outlineColor}
+                stroke="#ffffff"
+                strokeWidth={2}
+              />
+            </>
+          ) : null}
+          {spec.wristRect ? (
+            <Rect
+              x={spec.wristRect.x}
+              y={spec.wristRect.y}
+              width={spec.wristRect.w}
+              height={spec.wristRect.h}
+              rx={2}
+              fill={outlineColor}
+              opacity={0.6}
+            />
+          ) : null}
+        </G>
+      </Svg>
+    </View>
+  );
+};
+
 export const SilhouetteCanvas: React.FC<{ ctrl: SilhouetteController }> = ({
   ctrl,
 }) => {
   const { t } = useTranslation();
-  const { stageGeometry, config, outlineColor, outlineFill, guideStroke } = ctrl;
-  const { spec } = config;
   const {
     effectiveStageWidthPx: widthPx,
     effectiveStageHeightPx: heightPx,
-    renderW,
-    renderH,
     needsHorizontalScroll,
-  } = stageGeometry;
+  } = ctrl.stageGeometry;
 
   return (
     <View
@@ -113,127 +240,39 @@ export const SilhouetteCanvas: React.FC<{ ctrl: SilhouetteController }> = ({
           className="items-center justify-end pb-3"
           {...ctrl.stageHandlers}
         >
-          <Svg
-            pointerEvents="none"
-            width={widthPx}
-            height={heightPx}
-            style={{ position: "absolute", top: 0, left: 0 }}
-          >
-            <Line
-              x1={widthPx / 2}
-              y1={38}
-              x2={widthPx / 2}
-              y2={heightPx - 10}
-              stroke={guideStroke}
-              strokeWidth={1}
-              strokeDasharray="4,6"
-            />
-            <Line
-              x1={10}
-              y1={heightPx / 2}
-              x2={widthPx - 10}
-              y2={heightPx / 2}
-              stroke={guideStroke}
-              strokeWidth={1}
-              strokeDasharray="4,6"
-            />
-          </Svg>
-
-          <View
-            pointerEvents="none"
-            style={{ width: renderW, height: renderH }}
-            className="items-center justify-center"
-          >
-            <Svg
-              width={renderW}
-              height={renderH}
-              viewBox={`0 0 ${spec.viewBoxW} ${spec.viewBoxH}`}
-            >
-              <G
-                transform={
-                  ctrl.isLeftHand
-                    ? `translate(${spec.viewBoxW}, 0) scale(-1, 1)`
-                    : undefined
-                }
-              >
-                <Path
-                  d={spec.outlinePath}
-                  fill={outlineFill}
-                  stroke={outlineColor}
-                  strokeWidth={3}
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                />
-                {spec.detailPath ? (
-                  <Path
-                    d={spec.detailPath}
-                    fill="none"
-                    stroke={outlineColor}
-                    strokeWidth={2}
-                    strokeLinejoin="round"
-                    strokeLinecap="round"
-                    opacity={0.48}
-                  />
-                ) : null}
-                <Line
-                  x1={spec.hGuide.x1}
-                  y1={spec.hGuide.y}
-                  x2={spec.hGuide.x2}
-                  y2={spec.hGuide.y}
-                  stroke={outlineColor}
-                  strokeWidth={1.75}
-                  strokeDasharray="5,4"
-                  opacity={0.78}
-                />
-                <Line
-                  x1={spec.vGuide.x}
-                  y1={spec.vGuide.y1}
-                  x2={spec.vGuide.x}
-                  y2={spec.vGuide.y2}
-                  stroke={outlineColor}
-                  strokeWidth={1.75}
-                  strokeDasharray="5,4"
-                  opacity={0.68}
-                />
-                {spec.thumbAnchors ? (
-                  <>
-                    <Circle
-                      cx={spec.thumbAnchors.x1}
-                      cy={spec.thumbAnchors.y1}
-                      r={6}
-                      fill={outlineColor}
-                      stroke="#ffffff"
-                      strokeWidth={2}
-                    />
-                    <Circle
-                      cx={spec.thumbAnchors.x2}
-                      cy={spec.thumbAnchors.y2}
-                      r={6}
-                      fill={outlineColor}
-                      stroke="#ffffff"
-                      strokeWidth={2}
-                    />
-                  </>
-                ) : null}
-                {spec.wristRect ? (
-                  <Rect
-                    x={spec.wristRect.x}
-                    y={spec.wristRect.y}
-                    width={spec.wristRect.w}
-                    height={spec.wristRect.h}
-                    rx={2}
-                    fill={outlineColor}
-                    opacity={0.6}
-                  />
-                ) : null}
-              </G>
-            </Svg>
-          </View>
+          <SilhouetteStageGuides
+            widthPx={widthPx}
+            heightPx={heightPx}
+            guideStroke={ctrl.guideStroke}
+          />
+          <SilhouetteShapeSvg ctrl={ctrl} />
         </View>
       </ScrollView>
     </View>
   );
 };
+
+const SilhouetteMetricItem: React.FC<{
+  label: string;
+  value: string;
+  emphasize?: boolean;
+}> = ({ label, value, emphasize }) => (
+  <View className="items-center gap-0.5">
+    <Text className="text-[11px] text-neutral-500 dark:text-neutral-400">
+      {label}
+    </Text>
+    <Text
+      className={`text-xs font-semibold ${
+        emphasize
+          ? "text-emerald-700 dark:text-emerald-400"
+          : "text-neutral-900 dark:text-neutral-100"
+      }`}
+      style={{ fontVariant: ["tabular-nums"] }}
+    >
+      {value}
+    </Text>
+  </View>
+);
 
 export const SilhouettePresetsAndReadout: React.FC<{
   ctrl: SilhouetteController;
@@ -245,8 +284,7 @@ export const SilhouettePresetsAndReadout: React.FC<{
     <>
       <View className="flex-row gap-1.5">
         {SILHOUETTE_PRESET_KEYS.map((key) => {
-          const presetScale = HAND_SILHOUETTE_PRESETS[key];
-          const active = Math.abs(currentScale - presetScale) <= 0.06;
+          const active = Math.abs(currentScale - HAND_SILHOUETTE_PRESETS[key]) <= 0.06;
           return (
             <Pressable
               key={key}
@@ -294,59 +332,32 @@ export const SilhouettePresetsAndReadout: React.FC<{
       />
 
       <View className="flex-row justify-between rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900">
-        <View className="items-center gap-0.5">
-          <Text className="text-[11px] text-neutral-500 dark:text-neutral-400">
-            {t("handCalibration.measurement.steps.palm")}
-          </Text>
-          <Text
-            className="text-xs font-semibold text-neutral-900 dark:text-neutral-100"
-            style={{ fontVariant: ["tabular-nums"] }}
-          >
-            {t("handCalibration.calibration.cardSizeReadout", {
-              w: ctrl.footerPalm.widthMm.toFixed(0),
-              h: ctrl.footerPalm.lengthMm.toFixed(0),
-            })}
-          </Text>
-        </View>
-        <View className="items-center gap-0.5">
-          <Text className="text-[11px] text-neutral-500 dark:text-neutral-400">
-            {t("handCalibration.measurement.steps.fist")}
-          </Text>
-          <Text
-            className="text-xs font-semibold text-neutral-900 dark:text-neutral-100"
-            style={{ fontVariant: ["tabular-nums"] }}
-          >
-            {t("handCalibration.measurement.mmValue", {
-              val: ctrl.footerFist.widthMm.toFixed(0),
-            })}
-          </Text>
-        </View>
-        <View className="items-center gap-0.5">
-          <Text className="text-[11px] text-neutral-500 dark:text-neutral-400">
-            {t("handCalibration.measurement.steps.thumb")}
-          </Text>
-          <Text
-            className="text-xs font-semibold text-neutral-900 dark:text-neutral-100"
-            style={{ fontVariant: ["tabular-nums"] }}
-          >
-            {t("handCalibration.measurement.mmValue", {
-              val: ctrl.footerThumb.lengthMm.toFixed(0),
-            })}
-          </Text>
-        </View>
-        <View className="items-center gap-0.5">
-          <Text className="text-[11px] text-neutral-500 dark:text-neutral-400">
-            {t("handCalibration.measurement.steps.cuppedHand")}
-          </Text>
-          <Text
-            className="text-xs font-semibold text-emerald-700 dark:text-emerald-400"
-            style={{ fontVariant: ["tabular-nums"] }}
-          >
-            {t("handCalibration.measurement.mmValue", {
-              val: ctrl.cuppedMedianMm.toFixed(0),
-            })}
-          </Text>
-        </View>
+        <SilhouetteMetricItem
+          label={t("handCalibration.measurement.steps.palm")}
+          value={t("handCalibration.calibration.cardSizeReadout", {
+            w: ctrl.footerPalm.widthMm.toFixed(0),
+            h: ctrl.footerPalm.lengthMm.toFixed(0),
+          })}
+        />
+        <SilhouetteMetricItem
+          label={t("handCalibration.measurement.steps.fist")}
+          value={t("handCalibration.measurement.mmValue", {
+            val: ctrl.footerFist.widthMm.toFixed(0),
+          })}
+        />
+        <SilhouetteMetricItem
+          label={t("handCalibration.measurement.steps.thumb")}
+          value={t("handCalibration.measurement.mmValue", {
+            val: ctrl.footerThumb.lengthMm.toFixed(0),
+          })}
+        />
+        <SilhouetteMetricItem
+          label={t("handCalibration.measurement.steps.cuppedHand")}
+          value={t("handCalibration.measurement.mmValue", {
+            val: ctrl.cuppedMedianMm.toFixed(0),
+          })}
+          emphasize
+        />
       </View>
 
       <Text className="text-center text-[11px] text-neutral-500 dark:text-neutral-400">

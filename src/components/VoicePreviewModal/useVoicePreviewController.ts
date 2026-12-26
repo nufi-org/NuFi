@@ -61,6 +61,15 @@ export function useVoicePreviewController({
   }));
   const [validationError, setValidationError] = useState<"empty" | "too_long" | null>(null);
   const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  const [lastVisible, setLastVisible] = useState(visible);
+  const [openEpoch, setOpenEpoch] = useState(0);
+
+  if (lastVisible !== visible) {
+    setLastVisible(visible);
+    if (visible) {
+      setOpenEpoch((prev) => prev + 1);
+    }
+  }
 
   const [guard] = useState(() => new RequestLifecycleGuard("voice"));
   const [ledger] = useState(() => new IdempotencyLedger(1_500));
@@ -193,6 +202,7 @@ export function useVoicePreviewController({
 
   return {
     advancedEnabled,
+    openEpoch,
     draftTranscript,
     setDraftTranscript,
     canUndo: advancedEnabled && history.past.length > 0,

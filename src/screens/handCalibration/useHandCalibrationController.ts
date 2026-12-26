@@ -347,7 +347,7 @@ const useCalibrationNavigationAndSettings = (params: {
   };
 };
 
-export const useHandCalibrationController = (t: TFunction) => {
+const useCalibrationRouteState = () => {
   const navigation = useNavigation() as unknown as StackNavigationLike;
   const segments = useSegments();
   const globalParams = useGlobalSearchParams();
@@ -356,11 +356,42 @@ export const useHandCalibrationController = (t: TFunction) => {
     focusSection?: string | string[];
     focusTs?: string | string[];
   }>();
-
   const currentRoute = useMemo(
     () => buildRouteHref(segments, globalParams),
     [segments, globalParams],
   );
+  return {
+    navigation,
+    currentRoute,
+    returnToParam: localParams.returnTo ?? globalParams.returnTo,
+    resolvedFocusSection: resolveHandCalibrationFocusSection(
+      localParams.focusSection,
+    ),
+    resolvedFocusNonce: getFirstParam(localParams.focusTs) ?? null,
+  };
+};
+
+const useCalibrationActionGroups = (
+  commitChange: CommitFn,
+  commitContinuousChange: CommitFn,
+) => {
+  const screenActions = useMemo(
+    () => buildScreenStageActions(commitChange, commitContinuousChange),
+    [commitChange, commitContinuousChange],
+  );
+  const measurementActions = useMemo(
+    () => buildHandMeasurementActions(commitChange, commitContinuousChange),
+    [commitChange, commitContinuousChange],
+  );
+  const profileActions = useMemo(
+    () => buildProfileActions(commitChange),
+    [commitChange],
+  );
+  return { screenActions, measurementActions, profileActions };
+};
+
+export const useHandCalibrationController = (t: TFunction) => {
+  const routeState = useCalibrationRouteState();
   const insets = useSafeAreaInsets();
   const windowDims = useWindowDimensions();
   const initialStorageState = useMemo(
@@ -418,9 +449,9 @@ export const useHandCalibrationController = (t: TFunction) => {
     step,
     currentStepIndex,
     showSettings,
-    navigation,
-    currentRoute,
-    returnToParam: localParams.returnTo ?? globalParams.returnTo,
+    navigation: routeState.navigation,
+    currentRoute: routeState.currentRoute,
+    returnToParam: routeState.returnToParam,
     handleSave: persistence.handleSave,
     setSession,
     setStep,
@@ -429,26 +460,11 @@ export const useHandCalibrationController = (t: TFunction) => {
     setDiagnostics,
   });
 
-  const screenActions = useMemo(
-    () =>
-      buildScreenStageActions(
-        mutations.commitChange,
-        mutations.commitContinuousChange,
-      ),
-    [mutations.commitChange, mutations.commitContinuousChange],
-  );
-  const measurementActions = useMemo(
-    () =>
-      buildHandMeasurementActions(
-        mutations.commitChange,
-        mutations.commitContinuousChange,
-      ),
-    [mutations.commitChange, mutations.commitContinuousChange],
-  );
-  const profileActions = useMemo(
-    () => buildProfileActions(mutations.commitChange),
-    [mutations.commitChange],
-  );
+  const { screenActions, measurementActions, profileActions } =
+    useCalibrationActionGroups(
+      mutations.commitChange,
+      mutations.commitContinuousChange,
+    );
   const sessionWithInsets = useMemo(
     () => withUpdatedInsets(session, insets),
     [session, insets],
@@ -461,10 +477,8 @@ export const useHandCalibrationController = (t: TFunction) => {
   return {
     insets,
     splitMode: shouldUseSplitMode(windowDims.width, windowDims.height),
-    resolvedFocusSection: resolveHandCalibrationFocusSection(
-      localParams.focusSection,
-    ),
-    resolvedFocusNonce: getFirstParam(localParams.focusTs) ?? null,
+    resolvedFocusSection: routeState.resolvedFocusSection,
+    resolvedFocusNonce: routeState.resolvedFocusNonce,
     baselineSession: initialStorageState.loaded.session,
     storageTier: initialStorageState.activeTier,
     session,

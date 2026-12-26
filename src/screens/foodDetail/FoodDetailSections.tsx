@@ -39,34 +39,37 @@ export const InfoCard = ({
   iconColor?: string;
   delay: number;
   onPress?: () => void;
-}) => (
-  <Animated.View entering={FadeIn.delay(delay)} className="flex-1">
-    <Pressable
-      onPress={onPress}
-      className="items-center justify-center rounded-xl bg-gray-100 p-2.5 dark:bg-gray-800"
-    >
-      <RNImage
-        source={icon}
-        className="h-8 w-8"
-        style={{ width: 32, height: 32, tintColor: iconColor }}
-      />
-      <View className="mt-1 items-center justify-center">
-        <Text
-          numberOfLines={1}
-          className="text-xs font-semibold text-gray-500 dark:text-gray-400"
-        >
-          {title}
-        </Text>
-        <Text
-          numberOfLines={1}
-          className="text-base font-extrabold text-black dark:text-white"
-        >
-          {`${value} ${unit}`}
-        </Text>
-      </View>
-    </Pressable>
-  </Animated.View>
-);
+}) => {
+  const valueLabel = `${value} ${unit}`;
+  return (
+    <Animated.View entering={FadeIn.delay(delay)} className="flex-1">
+      <Pressable
+        onPress={onPress}
+        className="items-center justify-center rounded-xl bg-gray-100 p-2.5 dark:bg-gray-800"
+      >
+        <RNImage
+          source={icon}
+          className="h-8 w-8"
+          style={{ width: 32, height: 32, tintColor: iconColor }}
+        />
+        <View className="mt-1 items-center justify-center">
+          <Text
+            numberOfLines={1}
+            className="text-xs font-semibold text-gray-500 dark:text-gray-400"
+          >
+            {title}
+          </Text>
+          <Text
+            numberOfLines={1}
+            className="text-base font-extrabold text-black dark:text-white"
+          >
+            {valueLabel}
+          </Text>
+        </View>
+      </Pressable>
+    </Animated.View>
+  );
+};
 
 export const Row = ({ children }: { children: React.ReactNode }) => (
   <View className="flex flex-row justify-between gap-2">{children}</View>
@@ -368,6 +371,7 @@ export const FoodDetailMicronutrientsSection: React.FC<{
           {groups.map(({ group, items }) => {
             const groupAccent = getGroupAccentColor(group, isDark);
             const badgeBgClass = getGroupBadgeBgClass(group);
+            const groupHeaderLabel = `${groupTitleMap[group]} (${items.length})`;
 
             return (
               <View
@@ -376,7 +380,7 @@ export const FoodDetailMicronutrientsSection: React.FC<{
                 className="rounded-xl bg-gray-100 p-3.5 dark:bg-gray-800"
               >
                 <Text className="mb-2.5 text-sm font-bold text-gray-900 dark:text-gray-100">
-                  {`${groupTitleMap[group]} (${items.length})`}
+                  {groupHeaderLabel}
                 </Text>
                 <View className="flex flex-col gap-2">
                   {items.map((item) => {

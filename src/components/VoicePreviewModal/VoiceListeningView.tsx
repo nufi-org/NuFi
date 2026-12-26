@@ -9,12 +9,14 @@ export const VoiceListeningView = ({
   textAlign,
   onCancel,
   onStopListening,
+  onOpenTextInput,
 }: {
   spokenText: string;
   targetMealLabel?: string;
   textAlign: "left" | "right";
   onCancel: () => void;
   onStopListening: () => void;
+  onOpenTextInput?: () => void;
 }) => {
   const { t } = useTranslation();
 
@@ -50,27 +52,42 @@ export const VoiceListeningView = ({
         </View>
       ) : null}
 
-      <View className="mt-5 w-full flex-row gap-2.5">
-        <TouchableOpacity
-          testID="voice-cancel-btn"
-          accessibilityRole="button"
-          onPress={onCancel}
-          className="flex-1 items-center rounded-2xl bg-slate-100 py-3 dark:bg-zinc-800"
-        >
-          <Text className="font-semibold text-slate-700 dark:text-zinc-200">
-            {t("voice.cancel")}
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          testID="voice-stop-btn"
-          accessibilityRole="button"
-          onPress={onStopListening}
-          className="flex-1 items-center rounded-2xl bg-red-600 py-3"
-        >
-          <Text className="font-semibold text-white">
-            {t("voice.stopListening")}
-          </Text>
-        </TouchableOpacity>
+      <View className="mt-5 w-full gap-2">
+        <View className="flex-row gap-2.5">
+          <TouchableOpacity
+            testID="voice-cancel-btn"
+            accessibilityRole="button"
+            onPress={onCancel}
+            className="flex-1 items-center rounded-2xl bg-slate-100 py-3 dark:bg-zinc-800"
+          >
+            <Text className="font-semibold text-slate-700 dark:text-zinc-200">
+              {t("voice.cancel")}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            testID="voice-stop-btn"
+            accessibilityRole="button"
+            onPress={onStopListening}
+            className="flex-1 items-center rounded-2xl bg-red-600 py-3"
+          >
+            <Text className="font-semibold text-white">
+              {t("voice.stopListening")}
+            </Text>
+          </TouchableOpacity>
+        </View>
+        {onOpenTextInput ? (
+          <TouchableOpacity
+            testID="voice-type-quietly-btn"
+            accessibilityRole="button"
+            onPress={onOpenTextInput}
+            className="w-full flex-row items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white py-2.5 dark:border-zinc-700 dark:bg-zinc-800"
+          >
+            <Ionicons name="create-outline" size={16} color="#059669" />
+            <Text className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              {t("voice.typeQuietly")}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     </View>
   );

@@ -135,7 +135,7 @@ export const classifyMediaError = (
   if (errMessage === "MEDIA_DEVICES_NOT_SUPPORTED") {
     return "unsupported";
   }
-  return "permission_denied";
+  return "recording_error";
 };
 
 export const getWebAudioStream = async (): Promise<MediaStream> => {
@@ -401,7 +401,9 @@ export const createWebSpeechSession = (
     }
 
     setState("error");
-    callbacks.onError("permission_denied");
+    callbacks.onError(
+      streamResult.stream === null ? "no_mic_found" : "recording_error",
+    );
     return false;
   };
 
@@ -438,7 +440,7 @@ export const createWebSpeechSession = (
 
 export type NativeStartResult =
   | { ok: true }
-  | { ok: false; kind: SpeechErrorKind };
+  | { ok: false; kind: SpeechErrorKind; canAskAgain?: boolean };
 
 export const startNativeSpeechSession = async (
   language: string,
@@ -446,7 +448,14 @@ export const startNativeSpeechSession = async (
   try {
     const result = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
     if (!result.granted) {
-      return { ok: false, kind: "permission_denied" };
+      return {
+        ok: false,
+        kind: "permission_denied",
+        canAskAgain:
+          "canAskAgain" in result && typeof result.canAskAgain === "boolean"
+            ? result.canAskAgain
+            : true,
+      };
     }
     ExpoSpeechRecognitionModule.start({
       lang: language === "ar" ? "ar-SA" : language,

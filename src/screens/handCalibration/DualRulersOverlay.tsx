@@ -14,6 +14,101 @@ export interface DualRulersOverlayProps {
 }
 
 const RULER_THICKNESS = 22;
+const RULER_STROKE_COLOR = "#737373";
+
+const getTickLength = (isCm: boolean, isHalfCm: boolean): number => {
+  if (isCm) return 11;
+  if (isHalfCm) return 7;
+  return 4;
+};
+
+const buildXAxisTicks = (params: {
+  maxMm: number;
+  safeW: number;
+  safePxX: number;
+  isRtl: boolean;
+  labelColor: string;
+}): React.ReactNode[] => {
+  const { maxMm, safeW, safePxX, isRtl, labelColor } = params;
+  const ticks: React.ReactNode[] = [];
+  for (let mm = 0; mm <= maxMm; mm += 1) {
+    const isCm = mm % 10 === 0;
+    const isHalfCm = mm % 5 === 0 && !isCm;
+    if (!isCm && !isHalfCm && safePxX < 3) continue;
+    const offset = mm * safePxX;
+    const x = isRtl ? safeW - offset : offset;
+    ticks.push(
+      <Line
+        key={`x-${mm}`}
+        x1={x}
+        y1={0}
+        x2={x}
+        y2={getTickLength(isCm, isHalfCm)}
+        stroke={RULER_STROKE_COLOR}
+        strokeWidth={isCm ? 1.2 : 0.7}
+      />,
+    );
+    if (isCm && mm > 0 && offset < safeW - 14) {
+      ticks.push(
+        <SvgText
+          key={`xl-${mm}`}
+          x={x}
+          y={20}
+          fill={labelColor}
+          fontSize={8.5}
+          textAnchor="middle"
+        >
+          {mm / 10}
+        </SvgText>,
+      );
+    }
+  }
+  return ticks;
+};
+
+const buildYAxisTicks = (params: {
+  maxMm: number;
+  safeH: number;
+  safePxY: number;
+  isRtl: boolean;
+  labelColor: string;
+}): React.ReactNode[] => {
+  const { maxMm, safeH, safePxY, isRtl, labelColor } = params;
+  const ticks: React.ReactNode[] = [];
+  for (let mm = 0; mm <= maxMm; mm += 1) {
+    const isCm = mm % 10 === 0;
+    const isHalfCm = mm % 5 === 0 && !isCm;
+    if (!isCm && !isHalfCm && safePxY < 3) continue;
+    const y = mm * safePxY;
+    const tickLen = getTickLength(isCm, isHalfCm);
+    ticks.push(
+      <Line
+        key={`y-${mm}`}
+        x1={isRtl ? RULER_THICKNESS - tickLen : 0}
+        y1={y}
+        x2={isRtl ? RULER_THICKNESS : tickLen}
+        y2={y}
+        stroke={RULER_STROKE_COLOR}
+        strokeWidth={isCm ? 1.2 : 0.7}
+      />,
+    );
+    if (isCm && mm > 0 && y < safeH - 12) {
+      ticks.push(
+        <SvgText
+          key={`yl-${mm}`}
+          x={isRtl ? 6 : 16}
+          y={y + 3}
+          fill={labelColor}
+          fontSize={8}
+          textAnchor="middle"
+        >
+          {mm / 10}
+        </SvgText>,
+      );
+    }
+  }
+  return ticks;
+};
 
 /**
  * Dual cm/mm ruler overlay rendered in calibrated physical pixel units,
@@ -28,7 +123,6 @@ export const DualRulersOverlay: React.FC<DualRulersOverlayProps> = ({
   isRtl,
 }) => {
   const { colorScheme } = useColorScheme();
-  const strokeColor = colorScheme === "dark" ? "#737373" : "#737373";
   const labelColor = colorScheme === "dark" ? "#d4d4d4" : "#404040";
 
   const safeW = Math.max(120, Math.floor(widthPx));
@@ -37,77 +131,20 @@ export const DualRulersOverlay: React.FC<DualRulersOverlayProps> = ({
   const safePxY = Math.max(1, pxPerMmY);
 
   const usableInsetStart = isRtl ? safeAreaInsets.right : safeAreaInsets.left;
-  const maxMmX = Math.min(200, Math.floor(safeW / safePxX));
-  const maxMmY = Math.min(200, Math.floor(safeH / safePxY));
-
-  const xTicks: React.ReactNode[] = [];
-  for (let mm = 0; mm <= maxMmX; mm += 1) {
-    const isCm = mm % 10 === 0;
-    const isHalfCm = mm % 5 === 0 && !isCm;
-    if (!isCm && !isHalfCm && safePxX < 3) continue;
-    const offset = mm * safePxX;
-    const x = isRtl ? safeW - offset : offset;
-    const tickLen = isCm ? 11 : isHalfCm ? 7 : 4;
-    xTicks.push(
-      <Line
-        key={`x-${mm}`}
-        x1={x}
-        y1={0}
-        x2={x}
-        y2={tickLen}
-        stroke={strokeColor}
-        strokeWidth={isCm ? 1.2 : 0.7}
-      />,
-    );
-    if (isCm && mm > 0 && offset < safeW - 14) {
-      xTicks.push(
-        <SvgText
-          key={`xl-${mm}`}
-          x={x}
-          y={20}
-          fill={labelColor}
-          fontSize={8.5}
-          textAnchor="middle"
-        >
-          {mm / 10}
-        </SvgText>,
-      );
-    }
-  }
-
-  const yTicks: React.ReactNode[] = [];
-  for (let mm = 0; mm <= maxMmY; mm += 1) {
-    const isCm = mm % 10 === 0;
-    const isHalfCm = mm % 5 === 0 && !isCm;
-    if (!isCm && !isHalfCm && safePxY < 3) continue;
-    const y = mm * safePxY;
-    const tickLen = isCm ? 11 : isHalfCm ? 7 : 4;
-    yTicks.push(
-      <Line
-        key={`y-${mm}`}
-        x1={isRtl ? RULER_THICKNESS - tickLen : 0}
-        y1={y}
-        x2={isRtl ? RULER_THICKNESS : tickLen}
-        y2={y}
-        stroke={strokeColor}
-        strokeWidth={isCm ? 1.2 : 0.7}
-      />,
-    );
-    if (isCm && mm > 0 && y < safeH - 12) {
-      yTicks.push(
-        <SvgText
-          key={`yl-${mm}`}
-          x={isRtl ? 6 : 16}
-          y={y + 3}
-          fill={labelColor}
-          fontSize={8}
-          textAnchor="middle"
-        >
-          {mm / 10}
-        </SvgText>,
-      );
-    }
-  }
+  const xTicks = buildXAxisTicks({
+    maxMm: Math.min(200, Math.floor(safeW / safePxX)),
+    safeW,
+    safePxX,
+    isRtl,
+    labelColor,
+  });
+  const yTicks = buildYAxisTicks({
+    maxMm: Math.min(200, Math.floor(safeH / safePxY)),
+    safeH,
+    safePxY,
+    isRtl,
+    labelColor,
+  });
 
   return (
     <View

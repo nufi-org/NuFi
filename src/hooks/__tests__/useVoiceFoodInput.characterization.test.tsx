@@ -22,6 +22,20 @@ const mockInsertMeal = jest.fn(async (_meal: unknown) => ({
   payload: { id: "voice-meal-42" },
 }));
 const mockDeleteMealById = jest.fn(async (_id: string) => ({ status: true }));
+const mockFetchMeals = jest.fn(async (..._args: unknown[]) => ({
+  breakfast: [],
+  lunch: [],
+  dinner: [],
+  meal_4: [],
+  meal_5: [],
+  meal_6: [],
+  snack: [],
+  quick_meal: [],
+  pre_workout: [],
+  post_workout: [],
+  drink: [],
+  supplements: [],
+}));
 const mockInvalidateQueries = jest.fn(async (_opts: unknown) => undefined);
 const mockSyncUsageSignals = jest.fn();
 const mockRouterPush = jest.fn();
@@ -64,6 +78,7 @@ jest.mock("@/src/utils/addonManager", () => ({
 jest.mock("@/src/utils/services", () => ({
   insertMeal: (meal: unknown) => mockInsertMeal(meal),
   deleteMealById: (id: string) => mockDeleteMealById(id),
+  fetchMeals: (...args: unknown[]) => mockFetchMeals(...args),
 }));
 
 jest.mock("@/src/utils/usdaDatabase", () => ({
@@ -507,6 +522,275 @@ describe("useVoiceFoodInput characterization", () => {
     expect(hook.current.flowState).toBe("error_fallback");
     expect(hook.current.errorKind).toBe("no_matches");
     expect(mockInsertMeal).not.toHaveBeenCalled();
+    hook.unmount();
+  });
+
+  it("shows requesting_permission while awaiting native permission and ignores late denial after cancel", async () => {
+    let resolvePermission!: (value: { granted: boolean; canAskAgain?: boolean }) => void;
+    mockRequestPermissionsAsync.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolvePermission = resolve;
+        }),
+    );
+
+    const hook = renderVoiceHook();
+    act(() => {
+      hook.current.startListening();
+    });
+    expect(hook.current.flowState).toBe("requesting_permission");
+
+    // Duplicate tap during requesting_permission must not trigger a second prompt
+    act(() => {
+      hook.current.onMicPress();
+    });
+    expect(mockRequestPermissionsAsync).toHaveBeenCalledTimes(1);
+
+    // Cancel while prompt is still pending
+    act(() => {
+      hook.current.cancelFlow();
+    });
+    expect(hook.current.flowState).toBe("idle");
+
+    await act(async () => {
+      resolvePermission({ granted: false, canAskAgain: false });
+      await flushAsync();
+    });
+    expect(hook.current.flowState).toBe("idle");
+    hook.unmount();
+  });
+
+  it("surfaces permissionCanAskAgain=false when native permission is permanently denied", async () => {
+    mockRequestPermissionsAsync.mockImplementationOnce(async () => ({
+      granted: false,
+      canAskAgain: false,
+    }) as { granted: boolean });
+
+    const hook = renderVoiceHook();
+    await act(async () => {
+      hook.current.startListening();
+      await flushAsync();
+    });
+
+    expect(hook.current.flowState).toBe("error_fallback");
+    expect(hook.current.errorKind).toBe("permission_denied");
+    expect(hook.current.permissionCanAskAgain).toBe(false);
+    hook.unmount();
+  });
+
+  it("reports no_mic_found (not permission_denied) when web mediaDevices and SpeechRecognition are unavailable", async () => {
+    setPlatformOS("web");
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      writable: true,
+      value: {
+        isSecureContext: true,
+        location: { hostname: "localhost" },
+      },
+    });
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      writable: true,
+      value: {},
+    });
+
+    const hook = renderVoiceHook();
+    await act(async () => {
+      hook.current.startListening();
+      await flushAsync();
+    });
+
+    expect(hook.current.flowState).toBe("error_fallback");
+    expect(hook.current.errorKind).toBe("no_mic_found");
+    hook.unmount();
+  });
+
+  it("reports recording_error (not permission_denied) for unknown web media errors", async () => {
+    setPlatformOS("web");
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      writable: true,
+      value: {
+        isSecureContext: true,
+        location: { hostname: "localhost" },
+      },
+    });
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      writable: true,
+      value: {
+        mediaDevices: {
+          getUserMedia: jest.fn(async () => {
+            const err = new Error("hardware busy");
+            err.name = "NotReadableError";
+            throw err;
+          }),
+        },
+      },
+    });
+
+    const hook = renderVoiceHook();
+    await act(async () => {
+      hook.current.startListening();
+      await flushAsync();
+    });
+
+    expect(hook.current.flowState).toBe("error_fallback");
+    expect(hook.current.errorKind).toBe("recording_error");
+    hook.unmount();
+  });
+
+  it("supports quiet text input, unit switching, follow-up commands, and voice meal-slot routing", async () => {
+    const hook = renderVoiceHook();
+
+    // Opens directly in quiet text editor without requesting microphone permission
+    act(() => {
+      hook.current.openTextInput();
+    });
+    expect(hook.current.flowState).toBe("review_cards");
+    expect(hook.current.editingTranscript).toBe(true);
+    expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
+
+    // Reparse transcript with explicit meal slot ("for lunch")
+    await act(async () => {
+      await hook.current.reparseTranscript("for lunch 100g chicken breast");
+      await flushAsync();
+    });
+    expect(hook.current.selectedMealTime).toBe("lunch");
+    expect(hook.current.items[0]?.matched_meal_id).toBe("local-chicken");
+
+    // Switch portion/unit using real measurement
+    act(() => {
+      hook.current.switchItemPortion(0, {
+        id: "serving-100",
+        type: "serving",
+        unit: 100,
+        description: "100 g serving",
+      });
+    });
+    expect(hook.current.items[0]?.unit).toBe("serving");
+    expect(hook.current.items[0]?.quantity).toBe(1);
+
+    // Apply incremental follow-up edit ("add 1 banana")
+    await act(async () => {
+      const ok = await hook.current.applyFollowUpCommand("add 1 banana");
+      expect(ok).toBe(true);
+      await flushAsync();
+    });
+    expect(hook.current.items.map((i) => i.matched_meal_id)).toEqual([
+      "local-chicken",
+      "local-banana",
+    ]);
+
+    // Save routes to the voice-detected "lunch" slot
+    await act(async () => {
+      await hook.current.handleConfirmSave();
+      await flushAsync();
+    });
+    expect(mockInsertMeal).toHaveBeenCalledWith(
+      expect.objectContaining({ mealTime: "lunch" }),
+    );
+    hook.unmount();
+  });
+
+  it("hydrates repeat-meal requests from saved meal history via fetchMeals", async () => {
+    mockFetchMeals.mockResolvedValueOnce({
+      breakfast: [
+        {
+          id: "local-egg",
+          name: "Egg, boiled",
+          name_en: "Egg, boiled",
+          name_ar: "بيض مسلوق",
+          multiplier: 1.5,
+          energy: 155,
+          protein: 12.6,
+          carbohydrate: 1.1,
+          fat: 10.6,
+        } as never,
+      ],
+      lunch: [],
+      dinner: [],
+      meal_4: [],
+      meal_5: [],
+      meal_6: [],
+      snack: [],
+      quick_meal: [],
+      pre_workout: [],
+      post_workout: [],
+      drink: [],
+      supplements: [],
+    });
+
+    const hook = renderVoiceHook();
+    await act(async () => {
+      await hook.current.reparseTranscript("نفس فطور امس");
+      await flushAsync();
+    });
+
+    expect(mockFetchMeals).toHaveBeenCalledTimes(1);
+    expect(hook.current.flowState).toBe("review_cards");
+    expect(hook.current.selectedMealTime).toBe("breakfast");
+    expect(hook.current.items).toHaveLength(1);
+    expect(hook.current.items[0].matched_meal_id).toBe("local-egg");
+    expect(hook.current.items[0].quantity).toBe(150);
+    hook.unmount();
+  });
+
+  it("prefers granulated sugar over sugar-apple fruit for hidden coffee sugar cues", async () => {
+    mockSearchAllFoods.mockImplementation(async (params: { searchTerm?: string }) => {
+      if (params.searchTerm?.toLowerCase().includes("coffee")) {
+        return {
+          data: [
+            {
+              id: "usda-coffee",
+              name_en: "Coffee, brewed",
+              name_ar: "قهوة",
+              energy: 2,
+              protein: 0.1,
+              carbohydrate: 0,
+              fat: 0,
+            },
+          ],
+        } as never;
+      }
+      if (params.searchTerm === "granulated sugar") {
+        return {
+          data: [
+            {
+              id: "usda-168175",
+              name_en: "Sugar-apples, (sweetsop), raw",
+              name_ar: "قشطة",
+              energy: 94,
+              protein: 2.1,
+              carbohydrate: 23.6,
+              fat: 0.3,
+            },
+            {
+              id: "usda-169655",
+              name_en: "Sugars, granulated",
+              name_ar: "سكر أبيض",
+              energy: 385,
+              protein: 0,
+              carbohydrate: 99.8,
+              fat: 0,
+            },
+          ],
+        } as never;
+      }
+      return { data: [] } as never;
+    });
+
+    const hook = renderVoiceHook();
+    await act(async () => {
+      await hook.current.reparseTranscript("1 cup coffee");
+      await flushAsync();
+    });
+
+    const sugarSuggestion = hook.current.parseResult?.hidden_suggestions?.find(
+      (s) => s.id === "hot-drink-sugar",
+    );
+    expect(sugarSuggestion).toBeDefined();
+    expect(sugarSuggestion?.food.id).toBe("usda-169655");
     hook.unmount();
   });
 });

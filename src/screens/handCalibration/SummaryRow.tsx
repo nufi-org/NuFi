@@ -26,55 +26,53 @@ export const SummaryRow: React.FC<{
   </View>
 );
 
+const REVIEW_BANNER_STYLES = {
+  recheck: {
+    containerClass:
+      "border-amber-200 bg-amber-50 dark:border-amber-800/50 dark:bg-amber-950/30",
+    iconName: "alert-circle-outline",
+    darkColor: "#fbbf24",
+    lightColor: "#b45309",
+    titleClass: "text-amber-800 dark:text-amber-300",
+    titleKey: "handCalibration.profile.needsRecalibrationStatus",
+  },
+  ready: {
+    containerClass:
+      "border-emerald-200 bg-emerald-50 dark:border-emerald-800/50 dark:bg-emerald-950/30",
+    iconName: "checkmark-circle-outline",
+    darkColor: "#34d399",
+    lightColor: "#059669",
+    titleClass: "text-emerald-800 dark:text-emerald-300",
+    titleKey: "handCalibration.flow.reviewReadyTitle",
+  },
+} as const;
+
 const CalibrationReviewBanner: React.FC<{
   needsRecheck: boolean;
   isDark: boolean;
   t: TFunction;
-}> = ({ needsRecheck, isDark, t }) => (
-  <View
-    className={`gap-1.5 rounded-2xl border p-4 ${
-      needsRecheck
-        ? "border-amber-200 bg-amber-50 dark:border-amber-800/50 dark:bg-amber-950/30"
-        : "border-emerald-200 bg-emerald-50 dark:border-emerald-800/50 dark:bg-emerald-950/30"
-    }`}
-  >
-    <View className="flex-row items-center gap-2">
-      <Ionicons
-        name={
-          needsRecheck
-            ? "alert-circle-outline"
-            : "checkmark-circle-outline"
-        }
-        size={20}
-        color={
-          needsRecheck
-            ? isDark
-              ? "#fbbf24"
-              : "#b45309"
-            : isDark
-              ? "#34d399"
-              : "#059669"
-        }
-      />
-      <Text
-        className={`text-sm font-semibold ${
-          needsRecheck
-            ? "text-amber-800 dark:text-amber-300"
-            : "text-emerald-800 dark:text-emerald-300"
-        }`}
-      >
-        {t(
-          needsRecheck
-            ? "handCalibration.profile.needsRecalibrationStatus"
-            : "handCalibration.flow.reviewReadyTitle",
-        )}
+}> = ({ needsRecheck, isDark, t }) => {
+  const style = needsRecheck
+    ? REVIEW_BANNER_STYLES.recheck
+    : REVIEW_BANNER_STYLES.ready;
+  return (
+    <View className={`gap-1.5 rounded-2xl border p-4 ${style.containerClass}`}>
+      <View className="flex-row items-center gap-2">
+        <Ionicons
+          name={style.iconName}
+          size={20}
+          color={isDark ? style.darkColor : style.lightColor}
+        />
+        <Text className={`text-sm font-semibold ${style.titleClass}`}>
+          {t(style.titleKey)}
+        </Text>
+      </View>
+      <Text className="text-xs text-neutral-700 dark:text-neutral-300">
+        {t("handCalibration.flow.reviewSummaryHint")}
       </Text>
     </View>
-    <Text className="text-xs text-neutral-700 dark:text-neutral-300">
-      {t("handCalibration.flow.reviewSummaryHint")}
-    </Text>
-  </View>
-);
+  );
+};
 
 export const CalibrationReviewStep: React.FC<{
   session: HandCalibrationSession;

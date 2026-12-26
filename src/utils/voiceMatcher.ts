@@ -1,5 +1,14 @@
 import { normalizeArabicText } from "./foodSearchEngine";
 
+export interface FoodMeasurement {
+  id?: string;
+  type: string;
+  unit: number;
+  description: string;
+  description_en?: string;
+  description_ar?: string;
+}
+
 export interface FoodItem {
   id: string;
   name: string;
@@ -9,6 +18,7 @@ export interface FoodItem {
   protein: number;
   carbs: number;
   fat: number;
+  measurements?: readonly FoodMeasurement[];
 }
 
 const normalizeVoiceText = (text: string) =>

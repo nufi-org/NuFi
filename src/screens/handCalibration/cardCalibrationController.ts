@@ -23,37 +23,34 @@ import {
 } from "./calibrationFrame";
 import { applyCardTouchDispatch } from "./touchDispatch";
 
-const useCardTouchController = (params: {
-  surfaceWidthPx: number;
-  surfaceHeightPx: number;
-  orientationDeg: CalibrationFrame["card"]["orientationDeg"];
-}) => {
-  const [touchState, setTouchState] = useState<CardTouchSessionState>(() =>
-    createCardTouchSession(),
-  );
+const scheduleFrame = (callback: FrameRequestCallback): number => {
+  const raf =
+    typeof requestAnimationFrame === "function"
+      ? requestAnimationFrame
+      : (cb: FrameRequestCallback) =>
+          setTimeout(() => cb(Date.now()), 16) as unknown as number;
+  return raf(callback);
+};
+
+const useRafTouchScheduler = (
+  setTouchState: React.Dispatch<React.SetStateAction<CardTouchSessionState>>,
+) => {
   const rafRef = useRef<number | null>(null);
   const pendingTouchRef = useRef<CardTouchSessionState | null>(null);
-  const touchStateRef = useRef(touchState);
 
-  const scheduleTouchRender = useCallback((next: CardTouchSessionState) => {
-    pendingTouchRef.current = next;
-    if (rafRef.current !== null) return;
-    const raf =
-      typeof requestAnimationFrame === "function"
-        ? requestAnimationFrame
-        : (callback: FrameRequestCallback) =>
-            setTimeout(() => callback(Date.now()), 16) as unknown as number;
-    rafRef.current = raf(() => {
-      rafRef.current = null;
-      if (pendingTouchRef.current) {
-        setTouchState(pendingTouchRef.current);
-      }
-    });
-  }, []);
-
-  useEffect(() => {
-    touchStateRef.current = touchState;
-  }, [touchState]);
+  const scheduleTouchRender = useCallback(
+    (next: CardTouchSessionState) => {
+      pendingTouchRef.current = next;
+      if (rafRef.current !== null) return;
+      rafRef.current = scheduleFrame(() => {
+        rafRef.current = null;
+        if (pendingTouchRef.current) {
+          setTouchState(pendingTouchRef.current);
+        }
+      });
+    },
+    [setTouchState],
+  );
 
   useEffect(
     () => () => {
@@ -64,8 +61,19 @@ const useCardTouchController = (params: {
     [],
   );
 
+  return { pendingTouchRef, scheduleTouchRender };
+};
+
+const useDwellProgressLoop = (
+  touchState: CardTouchSessionState,
+  setTouchState: React.Dispatch<React.SetStateAction<CardTouchSessionState>>,
+) => {
   useEffect(() => {
-    if (touchState.activePointerId === null || touchState.pointerDownAtMs === null) {
+    if (
+      touchState.activePointerId === null ||
+      touchState.pointerDownAtMs === null ||
+      typeof requestAnimationFrame !== "function"
+    ) {
       return;
     }
     let active = true;
@@ -79,17 +87,46 @@ const useCardTouchController = (params: {
           ? previous
           : { ...previous, dwellProgress: Math.round(progress * 100) / 100 },
       );
-      if (progress < 1 && typeof requestAnimationFrame === "function") {
+      if (progress < 1) {
         requestAnimationFrame(tick);
       }
     };
-    if (typeof requestAnimationFrame === "function") {
-      requestAnimationFrame(tick);
-    }
+    requestAnimationFrame(tick);
     return () => {
       active = false;
     };
-  }, [touchState.activePointerId, touchState.pointerDownAtMs, touchState.dwellMs]);
+  }, [
+    setTouchState,
+    touchState.activePointerId,
+    touchState.dwellMs,
+    touchState.pointerDownAtMs,
+  ]);
+};
+
+const shouldClaimCardSurface = (
+  isTouchMode: boolean,
+  needsHScroll: boolean,
+  event: { nativeEvent?: { touches?: readonly unknown[] } },
+): boolean =>
+  isTouchMode || !needsHScroll || (event.nativeEvent?.touches?.length ?? 0) >= 2;
+
+const useCardTouchController = (params: {
+  surfaceWidthPx: number;
+  surfaceHeightPx: number;
+  orientationDeg: CalibrationFrame["card"]["orientationDeg"];
+}) => {
+  const [touchState, setTouchState] = useState<CardTouchSessionState>(() =>
+    createCardTouchSession(),
+  );
+  const touchStateRef = useRef(touchState);
+  const { pendingTouchRef, scheduleTouchRender } =
+    useRafTouchScheduler(setTouchState);
+
+  useEffect(() => {
+    touchStateRef.current = touchState;
+  }, [touchState]);
+
+  useDwellProgressLoop(touchState, setTouchState);
 
   const dispatchTouchEvent = useCallback(
     (event: NormalizedGestureEvent) => {
@@ -101,7 +138,12 @@ const useCardTouchController = (params: {
       if (next === current && event.type !== "cancel") return;
       scheduleTouchRender(next);
     },
-    [params.surfaceHeightPx, params.surfaceWidthPx, scheduleTouchRender],
+    [
+      params.surfaceHeightPx,
+      params.surfaceWidthPx,
+      pendingTouchRef,
+      scheduleTouchRender,
+    ],
   );
 
   const resetTouch = useCallback(() => {
@@ -109,7 +151,7 @@ const useCardTouchController = (params: {
     pendingTouchRef.current = fresh;
     touchStateRef.current = fresh;
     setTouchState(fresh);
-  }, []);
+  }, [pendingTouchRef]);
 
   return {
     touchState,
@@ -167,15 +209,12 @@ const useCardResizeController = (params: {
   useEffect(() => {
     const isTouchMode = method === "card_touch";
     const needsHScroll = frame.stage.needsHorizontalScroll;
+    const claimSurface = (event: {
+      nativeEvent?: { touches?: readonly unknown[] };
+    }) => shouldClaimCardSurface(isTouchMode, needsHScroll, event);
     adapter.updateSink({
-      shouldSetResponder: (event) =>
-        isTouchMode
-          ? true
-          : !needsHScroll || (event.nativeEvent?.touches?.length ?? 0) >= 2,
-      shouldMoveResponder: (event) =>
-        isTouchMode
-          ? true
-          : !needsHScroll || (event.nativeEvent?.touches?.length ?? 0) >= 2,
+      shouldSetResponder: claimSurface,
+      shouldMoveResponder: claimSurface,
       onEvent: (event) => {
         if (isTouchMode) {
           dispatchTouchEvent(event);
@@ -186,7 +225,6 @@ const useCardResizeController = (params: {
           acc: resizeAccRef.current,
           currentValue: latestWidthMmRef.current,
           dragDivisor: 4,
-          dragMultiplicative: true,
           wheelStep: 1.5,
           onStart: onGestureStart,
           onApplyValue: (value) => applyCardTargetWidthMm(value, 0.2),

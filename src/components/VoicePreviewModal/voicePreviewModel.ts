@@ -7,8 +7,9 @@ import {
   VoiceParseResult,
   computeVoiceItemMultiplier,
 } from "@/src/utils/voiceMealParser";
+import { hasVoiceItemReviewSignals } from "./voiceTriageModel";
 
-export const MAX_VOICE_TRANSCRIPT_LENGTH = 500;
+export const MAX_VOICE_TRANSCRIPT_LENGTH = 1000;
 
 export interface VoiceTotals {
   calories: number;
@@ -30,7 +31,10 @@ export const formatVoiceChipLabel = (
   qty: number,
   unit: VoiceMealUnit,
   unitText: string,
-): string => (unit === "gram" ? `${formatVoiceNumber(qty)}${unitText}` : formatVoiceNumber(qty));
+): string =>
+  unit === "gram" || unit === "milliliter"
+    ? `${formatVoiceNumber(qty)}${unitText}`
+    : formatVoiceNumber(qty);
 
 export const validateVoiceTranscript = (
   raw: string,
@@ -166,9 +170,4 @@ export const adaptVoiceParseResult = (
 };
 
 export const shouldShowVerifyBadge = (item: VoiceParsedItem): boolean =>
-  Boolean(
-    item.is_default_quantity ||
-      item.was_self_corrected ||
-      item.needs_verification ||
-      toFiniteNumber(item.confidence, 1) < 0.8,
-  );
+  hasVoiceItemReviewSignals(item);

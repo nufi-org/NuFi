@@ -244,6 +244,9 @@ const SearchBar = ({
             onPress={() => {
               if (!disabled) voice.onMicPress();
             }}
+            onLongPress={() => {
+              if (!disabled) voice.openTextInput();
+            }}
             disabled={disabled}
             testID="foods-voice-input-btn"
             accessibilityRole="button"
@@ -321,10 +324,14 @@ const SearchBar = ({
             items={voice.items}
             errorKind={voice.errorKind}
             errorMessage={voice.errorMessage}
+            permissionCanAskAgain={voice.permissionCanAskAgain}
             isSaving={voice.isSaving}
             editingTranscript={voice.editingTranscript}
             targetMealLabel={targetMealLabel}
+            selectedMealTime={voice.selectedMealTime}
+            onChangeMealTime={voice.setSelectedMealTime}
             onSetEditingTranscript={voice.setEditingTranscript}
+            onOpenTextInput={voice.openTextInput}
             onStopListening={voice.stopListening}
             onSkipPreview={voice.skipPreview}
             onCancel={voice.cancelFlow}
@@ -334,7 +341,10 @@ const SearchBar = ({
               void voice.reparseTranscript(text);
             }}
             onUpdateQuantity={voice.updateItemQuantity}
+            onSwitchPortion={voice.switchItemPortion}
             onSelectAlternative={voice.selectAlternative}
+            onAddCompanionSuggestion={voice.addCompanionSuggestion}
+            onApplyFollowUp={voice.applyFollowUpCommand}
             onRemoveItem={voice.removeItem}
             onConfirmSave={() => {
               void voice.handleConfirmSave();

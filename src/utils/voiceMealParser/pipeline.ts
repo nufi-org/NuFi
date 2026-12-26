@@ -8,6 +8,8 @@ import {
 import {
   extractQuantityAndFood,
   getQuickOptionsForUnit,
+  inferDefaultUnit,
+  matchFoodPortion,
   parseCompactUnit,
   parseNumericToken,
 } from "./stages/extractQuantityAndUnit";
@@ -18,13 +20,26 @@ import {
 } from "./stages/matchAndScore";
 import {
   convertDigits,
+  extractNegationModifiers,
+  isWholeNegationTranscript,
   normalizeForMatch,
   normalizeIdentityKey,
   splitByConjunctions,
   splitInlineMultiFoodWithNumber,
   stripFillers,
 } from "./stages/normalizeAndSegment";
-import { CORRECTION_MARKER_REGEX } from "./tables/normalizationRules";
+import {
+  CORRECTION_MARKER_REGEX,
+  MAX_PARSED_SEGMENTS,
+  MAX_TRANSCRIPT_CHARS,
+} from "./tables/normalizationRules";
+
+import {
+  applyVoiceFollowUpCommand,
+  detectMealTimeFromTranscript,
+  detectRepeatMealIntent,
+  findSharedDishBreakdown,
+} from "./stages/smartContextAndFollowUp";
 
 const isQtyOrCompact = (token: string): boolean =>
   parseNumericToken(token) !== null || parseCompactUnit(token) !== null;
@@ -37,18 +52,39 @@ const applyQuantityOnlyCorrection = (
 ): boolean => {
   if (items.length === 0) return false;
   const extracted = extractQuantityAndFood(part);
-  if (extracted.foodTokens.length > 0 || extracted.quantity <= 0) {
+  if (
+    extracted.foodTokens.length > 0 ||
+    (extracted.quantity <= 0 && !extracted.hasExplicitUnit)
+  ) {
     return false;
   }
 
   const lastItem = items[items.length - 1];
-  const updatedUnit = extracted.hasExplicitUnit ? extracted.unit : lastItem.unit;
+  const portionMatch = matchFoodPortion(lastItem.matched_food ?? null, extracted);
+  const inferredAfterCorrection =
+    lastItem.unit === "gram" &&
+    (extracted.usedNumberWord || extracted.hasFraction)
+      ? inferDefaultUnit(
+          lastItem.matched_food ?? null,
+          lastItem.raw_name,
+          extracted,
+        )
+      : lastItem.unit;
+  const updatedUnit =
+    portionMatch.resolvedUnit ??
+    (extracted.hasExplicitUnit ? extracted.unit : inferredAfterCorrection);
+  const updatedQty = extracted.quantity > 0 ? extracted.quantity : lastItem.quantity;
+
   items[items.length - 1] = {
     ...lastItem,
-    quantity: extracted.quantity,
+    quantity: updatedQty,
     unit: updatedUnit,
     is_default_quantity: false,
     quick_options: getQuickOptionsForUnit(updatedUnit),
+    ...(portionMatch.portion ? { matched_portion: portionMatch.portion } : {}),
+    ...(extracted.rangeMin !== undefined && extracted.rangeMax !== undefined
+      ? { quantity_range: { min: extracted.rangeMin, max: extracted.rangeMax } }
+      : {}),
     was_self_corrected: true,
     needs_verification: true,
     confidence: Number(Math.min(lastItem.confidence, 0.7).toFixed(2)),
@@ -88,6 +124,10 @@ const mergeOrAppendItem = (
         items[items.length - 1] = toCorrectedItem(candidate);
         return;
       }
+      // Replace the immediately preceding item on food-swap corrections
+      // (e.g. "apple no I mean banana" / "تفاحة لا قصدي موزة")
+      items[items.length - 1] = toCorrectedItem(candidate);
+      return;
     }
   }
 
@@ -100,7 +140,11 @@ const processClauseSegment = (
   isCorrectionClause: boolean,
   items: VoiceParsedItem[],
 ): void => {
-  const stripped = stripFillers(rawSegment);
+  const { cleaned: withoutNegation, excludedModifiers } =
+    extractNegationModifiers(rawSegment);
+  if (!withoutNegation) return;
+
+  const stripped = stripFillers(withoutNegation);
   if (!stripped) return;
 
   const { parts, wasAmbiguous } = splitInlineMultiFoodWithNumber(
@@ -109,15 +153,30 @@ const processClauseSegment = (
     isNumericToken,
   );
 
-  for (const part of parts) {
+  for (let pIdx = 0; pIdx < parts.length; pIdx++) {
+    const part = parts[pIdx];
     if (isCorrectionClause && applyQuantityOnlyCorrection(part, items)) {
       continue;
     }
     const candidate = buildItemFromSegment(part, catalogFoods, {
       wasSelfCorrected: isCorrectionClause,
       wasAmbiguous,
+      excludedModifiers: pIdx === parts.length - 1 ? excludedModifiers : undefined,
     });
     if (candidate) {
+      if (candidate.matched_meal_id === null) {
+        const decomposed = findSharedDishBreakdown(
+          candidate.raw_name,
+          candidate.is_default_quantity ? 1 : candidate.quantity,
+          catalogFoods,
+        );
+        if (decomposed) {
+          for (const partItem of decomposed) {
+            mergeOrAppendItem(partItem, items, isCorrectionClause);
+          }
+          continue;
+        }
+      }
       mergeOrAppendItem(candidate, items, isCorrectionClause);
     }
   }
@@ -134,11 +193,12 @@ const resolveParseStatus = (
 
 export const parseVoiceMealTranscript = (
   rawTranscript: string,
-  catalogFoods: FoodItem[],
+  catalogFoods: readonly FoodItem[],
+  _preferredLanguage?: string,
 ): VoiceParseResult => {
   const transcript = rawTranscript ?? "";
   const trimmed = transcript.trim();
-  if (!trimmed) {
+  if (!trimmed || isWholeNegationTranscript(trimmed)) {
     return {
       transcript,
       preview_duration_ms: VOICE_PREVIEW_DURATION_MS,
@@ -148,8 +208,16 @@ export const parseVoiceMealTranscript = (
     };
   }
 
+  const bounded =
+    trimmed.length > MAX_TRANSCRIPT_CHARS
+      ? trimmed.slice(0, MAX_TRANSCRIPT_CHARS)
+      : trimmed;
+
+  const detectedMealTime = detectMealTimeFromTranscript(bounded);
+  const repeatMealRequest = detectRepeatMealIntent(bounded);
+
   CORRECTION_MARKER_REGEX.lastIndex = 0;
-  const correctionClauses = convertDigits(trimmed)
+  const correctionClauses = convertDigits(bounded)
     .split(CORRECTION_MARKER_REGEX)
     .map((part) => part.trim())
     .filter(Boolean);
@@ -157,14 +225,18 @@ export const parseVoiceMealTranscript = (
   const hasCorrectionMarkers = correctionClauses.length > 1;
   const knownFirstTokens = buildKnownFoodFirstTokens(catalogFoods);
   const items: VoiceParsedItem[] = [];
+  let processedSegments = 0;
 
   for (let cIdx = 0; cIdx < correctionClauses.length; cIdx++) {
+    if (processedSegments >= MAX_PARSED_SEGMENTS) break;
     const isCorrectionClause = hasCorrectionMarkers && cIdx > 0;
     const rawSegments = splitByConjunctions(
       correctionClauses[cIdx],
       knownFirstTokens,
     );
     for (const rawSeg of rawSegments) {
+      if (processedSegments >= MAX_PARSED_SEGMENTS) break;
+      processedSegments += 1;
       processClauseSegment(rawSeg, catalogFoods, isCorrectionClause, items);
     }
   }
@@ -179,5 +251,17 @@ export const parseVoiceMealTranscript = (
     items,
     unmatched_segments: unmatchedSegments,
     status: resolveParseStatus(items),
+    ...(detectedMealTime ? { detected_meal_time: detectedMealTime } : {}),
+    ...(repeatMealRequest ? { repeat_meal_request: repeatMealRequest } : {}),
   };
 };
+
+export const parseVoiceFollowUpEdit = (
+  commandText: string,
+  currentItems: readonly VoiceParsedItem[],
+  catalogFoods: readonly FoodItem[],
+  preferredLanguage?: string,
+) =>
+  applyVoiceFollowUpCommand(commandText, currentItems, catalogFoods, (text, catalog) =>
+    parseVoiceMealTranscript(text, catalog, preferredLanguage).items,
+  );

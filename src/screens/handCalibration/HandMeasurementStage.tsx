@@ -2,9 +2,9 @@ import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { ResizableHandSilhouette } from "./ResizableHandSilhouette";
+import { HandPrecisionPanel } from "./HandPrecisionPanels";
 import {
   FineTunePair,
-  HandPrecisionPanel,
   MetricReadoutRow,
   StatColumn,
   UndoButton,

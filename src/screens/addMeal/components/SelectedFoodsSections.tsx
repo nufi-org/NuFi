@@ -378,6 +378,9 @@ export const SelectedFoodsTotalsFooter: React.FC<
     },
   ];
 
+  const totalSummaryLabel = `${t("home.addMeal.TOTAL_LABEL")} · ${totals.totalGrams} ${gUnit}`;
+  const totalCaloriesLabel = `${totals.totalCalories} ${calUnit}`;
+
   return (
     <View className="border-t border-slate-200/80 px-4 pt-3 dark:border-zinc-800">
       <View className="mb-3 flex-row items-center justify-between">
@@ -386,7 +389,7 @@ export const SelectedFoodsTotalsFooter: React.FC<
             className="text-xs font-medium text-slate-500 dark:text-slate-400"
             style={{ textAlign: isRTL ? "right" : "left" }}
           >
-            {`${t("home.addMeal.TOTAL_LABEL")} · ${totals.totalGrams} ${gUnit}`}
+            {totalSummaryLabel}
           </Text>
           <Text
             className="text-lg font-extrabold text-slate-900 dark:text-white"
@@ -395,7 +398,7 @@ export const SelectedFoodsTotalsFooter: React.FC<
               fontVariant: ["tabular-nums"],
             }}
           >
-            {`${totals.totalCalories} ${calUnit}`}
+            {totalCaloriesLabel}
           </Text>
         </View>
 

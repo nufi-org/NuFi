@@ -59,6 +59,7 @@ export const VoiceMicButton = ({ inline = false }: VoiceMicButtonProps) => {
           voice.isListening && styles.listeningButton,
         ]}
         onPress={voice.onMicPress}
+        onLongPress={voice.openTextInput}
         activeOpacity={0.8}
       >
         <Ionicons
@@ -76,9 +77,13 @@ export const VoiceMicButton = ({ inline = false }: VoiceMicButtonProps) => {
         items={voice.items}
         errorKind={voice.errorKind}
         errorMessage={voice.errorMessage}
+        permissionCanAskAgain={voice.permissionCanAskAgain}
         isSaving={voice.isSaving}
         editingTranscript={voice.editingTranscript}
+        selectedMealTime={voice.selectedMealTime}
+        onChangeMealTime={voice.setSelectedMealTime}
         onSetEditingTranscript={voice.setEditingTranscript}
+        onOpenTextInput={voice.openTextInput}
         onStopListening={voice.stopListening}
         onSkipPreview={voice.skipPreview}
         onCancel={voice.cancelFlow}
@@ -88,7 +93,10 @@ export const VoiceMicButton = ({ inline = false }: VoiceMicButtonProps) => {
           void voice.reparseTranscript(text);
         }}
         onUpdateQuantity={voice.updateItemQuantity}
+        onSwitchPortion={voice.switchItemPortion}
         onSelectAlternative={voice.selectAlternative}
+        onAddCompanionSuggestion={voice.addCompanionSuggestion}
+        onApplyFollowUp={voice.applyFollowUpCommand}
         onRemoveItem={voice.removeItem}
         onConfirmSave={() => {
           void voice.handleConfirmSave();

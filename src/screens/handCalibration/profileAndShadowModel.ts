@@ -90,39 +90,44 @@ export const sanitizeBiasAdjustment = (
   return clampNumber(Math.round((safeBase + safeDelta) * 100) / 100, 0.8, 1.2, 1.0);
 };
 
-export const useProfileAndShadowController = (
-  props: ProfileAndShadowPanelProps,
+const useProfileLabelDraft = (
+  profileLabel: string,
+  onUpdateLabel: (nextLabel: string) => void,
 ) => {
-  const { session, baselineSession, storageTier } = props;
-  const { t } = useTranslation();
-  const { colorScheme } = useColorScheme();
-  const isDark = colorScheme === "dark";
-
   const [labelDraftState, setLabelDraftState] = useState({
-    source: session.profileLabel,
-    value: session.profileLabel,
+    source: profileLabel,
+    value: profileLabel,
     error: false,
   });
   const labelDraft =
-    labelDraftState.source === session.profileLabel
-      ? labelDraftState.value
-      : session.profileLabel;
+    labelDraftState.source === profileLabel ? labelDraftState.value : profileLabel;
   const labelError =
-    labelDraftState.source === session.profileLabel
-      ? labelDraftState.error
-      : false;
+    labelDraftState.source === profileLabel ? labelDraftState.error : false;
 
-  const [pendingDominantHand, setPendingDominantHand] =
-    useState<DominantHand | null>(null);
-  const [outOfRangeArm, setOutOfRangeArm] = useState<"idle" | "armed" | "active">(
-    "idle",
-  );
-  const [resetArmed, setResetArmed] = useState(false);
-  const [deleteArmed, setDeleteArmed] = useState(false);
-  const [exportedJson, setExportedJson] = useState("");
-  const [importDraft, setImportDraft] = useState("");
-  const [importFeedback, setImportFeedback] = useState<string | null>(null);
+  const updateLabelDraft = (nextText: string) => {
+    setLabelDraftState({ source: profileLabel, value: nextText, error: false });
+  };
 
+  const handleApplyLabel = () => {
+    const parsed = profileLabelSchema.safeParse(labelDraft);
+    if (!parsed.success) {
+      setLabelDraftState({ source: profileLabel, value: labelDraft, error: true });
+      return;
+    }
+    setLabelDraftState({ source: profileLabel, value: parsed.data, error: false });
+    onUpdateLabel(parsed.data);
+  };
+
+  return { labelDraft, labelError, updateLabelDraft, handleApplyLabel };
+};
+
+const useProfileDerivedSummary = (params: {
+  session: HandCalibrationSession;
+  baselineSession: HandCalibrationSession;
+  isDark: boolean;
+  t: ReturnType<typeof useTranslation>["t"];
+}) => {
+  const { session, baselineSession, isDark, t } = params;
   const nowIso = session.updatedAt;
   const softExpiry = useMemo(
     () => evaluateSoftExpiry(session, nowIso),
@@ -153,20 +158,10 @@ export const useProfileAndShadowController = (
       }),
     [session, nowIso, t],
   );
-
   const needsRecalibration =
     session.state === "needs_recheck" ||
     session.state === "partial_recovery" ||
     softExpiry.softExpired;
-
-  const needsDoubleConfirmDelete = requiresDoubleConfirmForDeleteOrReplace(
-    session,
-    session.calibrationId,
-  );
-
-  const softExpiryMessageKey =
-    AGE_STATUS_KEY_MAP[softExpiry.ageStatus] ?? "softExpiryExpired";
-
   const statusShadowStyle = useMemo(
     () =>
       deriveProfileShadowStyle({
@@ -177,7 +172,6 @@ export const useProfileAndShadowController = (
       }),
     [isDark, needsRecalibration, session.screenCalibration.confidence],
   );
-
   const isPromotionBlocked =
     SHADOW_MODE_PROMOTION_CONFIG.autoPromotionBlocked ||
     !SHADOW_MODE_PROMOTION_CONFIG.caliperGateVerified ||
@@ -186,31 +180,29 @@ export const useProfileAndShadowController = (
     session.screenCalibration.driftRatio >=
       session.screenCalibration.maxDriftLockRatio;
 
-  const updateLabelDraft = (nextText: string) => {
-    setLabelDraftState({
-      source: session.profileLabel,
-      value: nextText,
-      error: false,
-    });
+  return {
+    needsRecalibration,
+    softExpiryMessageKey:
+      AGE_STATUS_KEY_MAP[softExpiry.ageStatus] ?? "softExpiryExpired",
+    checksumsOk:
+      checksums.screen && checksums.metrics && checksums.corrections,
+    shadowReport,
+    summaryLines,
+    statusShadowStyle,
+    isPromotionBlocked,
   };
+};
 
-  const handleApplyLabel = () => {
-    const parsed = profileLabelSchema.safeParse(labelDraft);
-    if (!parsed.success) {
-      setLabelDraftState({
-        source: session.profileLabel,
-        value: labelDraft,
-        error: true,
-      });
-      return;
-    }
-    setLabelDraftState({
-      source: session.profileLabel,
-      value: parsed.data,
-      error: false,
-    });
-    props.onUpdateLabel(parsed.data);
-  };
+const useProfileImportExport = (params: {
+  session: HandCalibrationSession;
+  labelDraft: string;
+  onImportProfile: (imported: HandCalibrationSession) => void;
+  t: ReturnType<typeof useTranslation>["t"];
+}) => {
+  const { session, labelDraft, onImportProfile, t } = params;
+  const [exportedJson, setExportedJson] = useState("");
+  const [importDraft, setImportDraft] = useState("");
+  const [importFeedback, setImportFeedback] = useState<string | null>(null);
 
   const handleImport = () => {
     const result = importProfileFromJson(importDraft, {
@@ -226,7 +218,7 @@ export const useProfileAndShadowController = (
       );
       return;
     }
-    props.onImportProfile(result.session);
+    onImportProfile(result.session);
     setImportFeedback(
       t("handCalibration.exportImport.importSuccess", {
         fromId: result.session.importedFromId ?? "",
@@ -235,13 +227,42 @@ export const useProfileAndShadowController = (
     setImportDraft("");
   };
 
+  return {
+    exportedJson,
+    exportSessionJson: () => setExportedJson(exportProfilePiiStrippedJson(session)),
+    importDraft,
+    setImportDraft,
+    importFeedback,
+    setImportFeedback,
+    handleImport,
+  };
+};
+
+const useProfileArmedActions = (params: {
+  session: HandCalibrationSession;
+  onResetProfile: () => void;
+  onDeleteProfile: () => void;
+  setImportFeedback: (msg: string) => void;
+  t: ReturnType<typeof useTranslation>["t"];
+}) => {
+  const { session, onResetProfile, onDeleteProfile, setImportFeedback, t } = params;
+  const [outOfRangeArm, setOutOfRangeArm] = useState<"idle" | "armed" | "active">(
+    "idle",
+  );
+  const [resetArmed, setResetArmed] = useState(false);
+  const [deleteArmed, setDeleteArmed] = useState(false);
+  const needsDoubleConfirmDelete = requiresDoubleConfirmForDeleteOrReplace(
+    session,
+    session.calibrationId,
+  );
+
   const handleDeletePress = () => {
     if (needsDoubleConfirmDelete && !deleteArmed) {
       setDeleteArmed(true);
       return;
     }
     setDeleteArmed(false);
-    props.onDeleteProfile();
+    onDeleteProfile();
     setImportFeedback(t("handCalibration.exportImport.deleteDone"));
   };
 
@@ -251,8 +272,55 @@ export const useProfileAndShadowController = (
       return;
     }
     setResetArmed(false);
-    props.onResetProfile();
+    onResetProfile();
   };
+
+  return {
+    outOfRangeArm,
+    cycleOutOfRangeArm: () =>
+      setOutOfRangeArm((prev) =>
+        prev === "idle" ? "armed" : prev === "armed" ? "active" : "idle",
+      ),
+    resetArmed,
+    handleResetPress,
+    deleteArmed,
+    handleDeletePress,
+  };
+};
+
+export const useProfileAndShadowController = (
+  props: ProfileAndShadowPanelProps,
+) => {
+  const { session, baselineSession, storageTier } = props;
+  const { t } = useTranslation();
+  const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === "dark";
+  const [pendingDominantHand, setPendingDominantHand] =
+    useState<DominantHand | null>(null);
+
+  const labelState = useProfileLabelDraft(
+    session.profileLabel,
+    props.onUpdateLabel,
+  );
+  const derived = useProfileDerivedSummary({
+    session,
+    baselineSession,
+    isDark,
+    t,
+  });
+  const transfer = useProfileImportExport({
+    session,
+    labelDraft: labelState.labelDraft,
+    onImportProfile: props.onImportProfile,
+    t,
+  });
+  const armed = useProfileArmedActions({
+    session,
+    onResetProfile: props.onResetProfile,
+    onDeleteProfile: props.onDeleteProfile,
+    setImportFeedback: transfer.setImportFeedback,
+    t,
+  });
 
   const stepBias = (delta: number) => {
     props.onAdjustBiasFactor(
@@ -265,35 +333,17 @@ export const useProfileAndShadowController = (
     isDark,
     session,
     storageTier,
-    statusShadowStyle,
-    labelDraft,
-    labelError,
-    updateLabelDraft,
-    handleApplyLabel,
     pendingDominantHand,
     setPendingDominantHand,
-    outOfRangeArm,
-    cycleOutOfRangeArm: () =>
-      setOutOfRangeArm((prev) =>
-        prev === "idle" ? "armed" : prev === "armed" ? "active" : "idle",
-      ),
-    resetArmed,
-    handleResetPress,
-    deleteArmed,
-    handleDeletePress,
-    exportedJson,
-    exportSessionJson: () => setExportedJson(exportProfilePiiStrippedJson(session)),
-    importDraft,
-    setImportDraft,
-    importFeedback,
-    handleImport,
-    needsRecalibration,
-    softExpiryMessageKey,
-    checksumsOk:
-      checksums.screen && checksums.metrics && checksums.corrections,
-    shadowReport,
-    summaryLines,
-    isPromotionBlocked,
+    ...labelState,
+    ...derived,
+    ...armed,
+    exportedJson: transfer.exportedJson,
+    exportSessionJson: transfer.exportSessionJson,
+    importDraft: transfer.importDraft,
+    setImportDraft: transfer.setImportDraft,
+    importFeedback: transfer.importFeedback,
+    handleImport: transfer.handleImport,
     catalogVersion: CATALOG_HAND_MAPPING_VERSION,
     stepBias,
     resetBiasNeutral: () => props.onAdjustBiasFactor(1.0, false),

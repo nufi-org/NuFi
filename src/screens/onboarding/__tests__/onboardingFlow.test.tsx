@@ -1,6 +1,7 @@
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import Storage from "@/src/storage";
+import { _queryClient } from "@/src/query/QueryProvider";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import {
   DAYS_OF_WEEK,
@@ -126,6 +127,7 @@ describe("Onboarding refactoring, goal & pace integration, and nutrition parity"
       });
     });
     mountedTrees = [];
+    _queryClient.clear();
   });
 
   describe("measurementValidation", () => {

@@ -88,18 +88,60 @@ export const levenshteinDistance = (
   return dp[b.length];
 };
 
+const stripArabicDefiniteArticle = (token: string): string =>
+  token.startsWith("ال") && token.length >= 4 ? token.slice(2) : token;
+
+const normalizeCountableStem = (token: string): string => {
+  const base = stripArabicDefiniteArticle(token);
+  // Arabic sound feminine plurals / duals / singular feminine endings
+  if (/[\u0600-\u06FF]/.test(base)) {
+    if (base.length >= 5 && (base.endsWith("ات") || base.endsWith("ين") || base.endsWith("ون"))) {
+      return base.slice(0, -2);
+    }
+    if (base.length >= 4 && (base.endsWith("ه") || base.endsWith("ة"))) {
+      return base.slice(0, -1);
+    }
+    return base;
+  }
+  // English plural suffixes
+  if (base.length >= 5 && base.endsWith("ies")) {
+    return `${base.slice(0, -3)}y`;
+  }
+  if (base.length >= 4 && base.endsWith("es") && !base.endsWith("ss")) {
+    return base.slice(0, -2);
+  }
+  if (base.length >= 4 && base.endsWith("s") && !base.endsWith("ss")) {
+    return base.slice(0, -1);
+  }
+  return base;
+};
+
 const scoreQueryTokenAgainstCandidates = (
   qt: string,
   cTokens: readonly string[],
 ): number => {
-  const hasPrefixOrExact = cTokens.some(
-    (ct) => ct === qt || ct.startsWith(qt) || qt.startsWith(ct),
-  );
+  const qtStem = normalizeCountableStem(qt);
+  const qtNoAl = stripArabicDefiniteArticle(qt);
+  const hasPrefixOrExact = cTokens.some((ct) => {
+    const ctStem = normalizeCountableStem(ct);
+    const ctNoAl = stripArabicDefiniteArticle(ct);
+    return (
+      ct === qt ||
+      ct.startsWith(qt) ||
+      qt.startsWith(ct) ||
+      (qtNoAl.length >= 2 &&
+        ctNoAl.length >= 2 &&
+        (ctNoAl === qtNoAl || ctNoAl.startsWith(qtNoAl) || qtNoAl.startsWith(ctNoAl))) ||
+      (qtStem.length >= 2 &&
+        ctStem.length >= 2 &&
+        (ctStem === qtStem || ctStem.startsWith(qtStem) || qtStem.startsWith(ctStem)))
+    );
+  });
   if (hasPrefixOrExact) return 1;
 
-  const maxDist = qt.length >= 5 ? 2 : 1;
+  const maxDist = qtStem.length >= 5 ? 2 : 1;
   const hasFuzzy = cTokens.some(
-    (ct) => levenshteinDistance(qt, ct, maxDist) <= maxDist,
+    (ct) => levenshteinDistance(qtStem, normalizeCountableStem(ct), maxDist) <= maxDist,
   );
   return hasFuzzy ? 0.75 : 0;
 };
@@ -110,11 +152,27 @@ export const computeTokenOverlapScore = (
 ): number => {
   if (!queryNorm || !candidateNorm) return 0;
   if (queryNorm === candidateNorm) return 0.98;
+  const qNoAl = queryNorm.split(/\s+/).map(stripArabicDefiniteArticle).join(" ");
+  const cNoAl = candidateNorm.split(/\s+/).map(stripArabicDefiniteArticle).join(" ");
+  if (qNoAl === cNoAl) return 0.96;
+
   if (candidateNorm.includes(queryNorm) && queryNorm.length >= 2) {
     return Math.min(0.92, 0.72 + (queryNorm.length / candidateNorm.length) * 0.2);
   }
   if (queryNorm.includes(candidateNorm) && candidateNorm.length >= 2) {
     return Math.min(0.92, 0.72 + (candidateNorm.length / queryNorm.length) * 0.2);
+  }
+
+  const qStemNorm = queryNorm.split(/\s+/).map(normalizeCountableStem).join(" ");
+  const cStemNorm = candidateNorm.split(/\s+/).map(normalizeCountableStem).join(" ");
+  if (qStemNorm && cStemNorm) {
+    if (qStemNorm === cStemNorm) return 0.94;
+    if (cStemNorm.includes(qStemNorm) && qStemNorm.length >= 2) {
+      return Math.min(0.9, 0.7 + (qStemNorm.length / cStemNorm.length) * 0.2);
+    }
+    if (qStemNorm.includes(cStemNorm) && cStemNorm.length >= 2) {
+      return Math.min(0.9, 0.7 + (cStemNorm.length / qStemNorm.length) * 0.2);
+    }
   }
 
   const qTokens = queryNorm.split(/\s+/).filter((t) => t.length >= 2);
@@ -142,6 +200,9 @@ const toAlternative = (
   carbs: food.carbs,
   fat: food.fat,
   score,
+  ...(food.measurements && food.measurements.length > 0
+    ? { measurements: food.measurements }
+    : {}),
 });
 
 const scoreSingleFood = (queryNorm: string, food: FoodItem): number => {

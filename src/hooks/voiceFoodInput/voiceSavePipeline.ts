@@ -1,21 +1,35 @@
-import { FOOD_CATALOG } from "@/src/mocks/foodCatalog";
+import { FOOD_CATALOG, findFood } from "@/src/mocks/foodCatalog";
 import { _queryClient } from "@/src/query/QueryProvider";
-import { resolveVoiceMealTime } from "@/src/screens/addMeal/selectionUtils";
-import type { MealTime } from "@/src/screens/home/types";
+import {
+  normalizeFoodMealTime,
+  resolveVoiceMealTime,
+  type FoodMealTime,
+} from "@/src/screens/addMeal/selectionUtils";
+import type { Food as MealFood, MealTime } from "@/src/screens/home/types";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import { getInstalledEmbeddedData } from "@/src/utils/addonManager";
-import { deleteMealById, insertMeal } from "@/src/utils/services";
+import { deleteMealById, fetchMeals, insertMeal } from "@/src/utils/services";
 import {
+  getUsdaFoodDetails,
+  hydrateLocalFoodDetails,
   localizeFoodDisplayName,
   searchAllFoods,
 } from "@/src/utils/usdaDatabase";
-import type { FoodItem } from "@/src/utils/voiceMatcher";
+import type { FoodItem, FoodMeasurement } from "@/src/utils/voiceMatcher";
 import {
   computeVoiceItemMultiplier,
+  detectPreparationCueSuggestions,
+  getQuickOptionsForUnit,
+  mapMeasurementTypeToVoiceUnit,
+  matchFoodPortion,
+  parseVoiceFollowUpEdit,
   parseVoiceMealTranscript,
+  type VoiceDetectedMealSlot,
+  type VoiceHiddenCalorieSuggestion,
   type VoiceParsedAlternative,
   type VoiceParsedItem,
   type VoiceParseResult,
+  type VoiceRepeatMealRequest,
 } from "@/src/utils/voiceMealParser";
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -32,6 +46,34 @@ const pickNonEmptyString = (candidates: unknown[]): string | undefined =>
       typeof candidate === "string" && candidate.trim().length > 0,
   );
 
+const parseMeasurements = (raw: unknown): FoodMeasurement[] | undefined => {
+  if (!Array.isArray(raw)) return undefined;
+  const list: FoodMeasurement[] = [];
+  for (const entry of raw) {
+    if (!isRecord(entry)) continue;
+    const unit = getFiniteNumber(entry.unit);
+    if (unit <= 0) continue;
+    const description = pickNonEmptyString([
+      entry.description,
+      entry.description_en,
+      entry.description_ar,
+      entry.type,
+    ]);
+    if (!description) continue;
+    list.push({
+      id: typeof entry.id === "string" ? entry.id : undefined,
+      type: typeof entry.type === "string" ? entry.type : "serving",
+      unit,
+      description,
+      description_en:
+        typeof entry.description_en === "string" ? entry.description_en : undefined,
+      description_ar:
+        typeof entry.description_ar === "string" ? entry.description_ar : undefined,
+    });
+  }
+  return list.length > 0 ? list : undefined;
+};
+
 export const buildBaseFoods = (language: string): FoodItem[] =>
   FOOD_CATALOG.map((food) => ({
     id: food.id,
@@ -42,6 +84,7 @@ export const buildBaseFoods = (language: string): FoodItem[] =>
     protein: food.protein,
     carbs: food.carbohydrate,
     fat: food.fat,
+    ...(food.measurements?.length ? { measurements: food.measurements } : {}),
   }));
 
 const parseAddonFoodEntry = (
@@ -66,6 +109,7 @@ const parseAddonFoodEntry = (
   const fallbackName = nameEn ?? nameAr;
   if (!fallbackName) return null;
 
+  const measurements = parseMeasurements(value.measurements);
   return {
     id: String(value.id ?? `${addonId}_${index}`),
     name: localizeFoodDisplayName(
@@ -78,6 +122,7 @@ const parseAddonFoodEntry = (
     protein: getFiniteNumber(value.protein),
     carbs: getFiniteNumber(value.carbs ?? value.carbohydrate),
     fat: getFiniteNumber(value.fat),
+    ...(measurements ? { measurements } : {}),
   };
 };
 
@@ -102,13 +147,13 @@ export const loadAddonFoods = async (language: string): Promise<FoodItem[]> => {
 
 export const enrichCatalogWithUsda = async (
   baseCatalog: FoodItem[],
-  initialResult: VoiceParseResult,
+  segments: readonly string[] | VoiceParseResult,
   language: string,
 ): Promise<FoodItem[]> => {
-  if (
-    initialResult.unmatched_segments.length === 0 ||
-    typeof searchAllFoods !== "function"
-  ) {
+  const rawSegments = Array.isArray(segments)
+    ? segments
+    : (segments as VoiceParseResult).unmatched_segments;
+  if (rawSegments.length === 0 || typeof searchAllFoods !== "function") {
     return baseCatalog;
   }
 
@@ -116,7 +161,7 @@ export const enrichCatalogWithUsda = async (
   const extras: FoodItem[] = [];
 
   await Promise.all(
-    initialResult.unmatched_segments.slice(0, 4).map(async (segment) => {
+    rawSegments.slice(0, 4).map(async (segment) => {
       try {
         const response = await searchAllFoods({
           searchTerm: segment,
@@ -146,6 +191,358 @@ export const enrichCatalogWithUsda = async (
   return extras.length > 0 ? [...baseCatalog, ...extras] : baseCatalog;
 };
 
+const hydrateSingleFoodMeasurements = async (
+  food: FoodItem,
+): Promise<readonly FoodMeasurement[] | undefined> => {
+  if (food.id.startsWith("usda-") && typeof getUsdaFoodDetails === "function") {
+    try {
+      const details = await getUsdaFoodDetails(food.id);
+      if (details?.measurements && details.measurements.length > 0) {
+        return details.measurements;
+      }
+    } catch {
+      return undefined;
+    }
+  }
+  if (
+    food.id.startsWith("local-") &&
+    typeof hydrateLocalFoodDetails === "function" &&
+    typeof findFood === "function"
+  ) {
+    const localDetails = findFood(food.id);
+    if (!localDetails) return undefined;
+    try {
+      const hydrated = await hydrateLocalFoodDetails(localDetails);
+      if (hydrated.measurements && hydrated.measurements.length > 0) {
+        return hydrated.measurements;
+      }
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+};
+
+const hydrateMatchedFoodMeasurements = async (
+  catalog: FoodItem[],
+  parsed: VoiceParseResult,
+): Promise<{ catalog: FoodItem[]; didHydrate: boolean }> => {
+  const targetIds = Array.from(
+    new Set(
+      parsed.items
+        .map((item) => item.matched_meal_id)
+        .filter(
+          (id): id is string =>
+            Boolean(id && (id.startsWith("usda-") || id.startsWith("local-"))),
+        ),
+    ),
+  ).slice(0, 8);
+
+  if (targetIds.length === 0) {
+    return { catalog, didHydrate: false };
+  }
+
+  const hydratedMap = new Map<string, readonly FoodMeasurement[]>();
+  await Promise.all(
+    targetIds.map(async (id) => {
+      const existing = catalog.find((food) => food.id === id);
+      if (!existing) return;
+      if (
+        existing.id.startsWith("usda-") &&
+        existing.measurements &&
+        existing.measurements.length > 0
+      ) {
+        return;
+      }
+      if (
+        existing.id.startsWith("local-") &&
+        existing.measurements &&
+        existing.measurements.length > 2
+      ) {
+        return;
+      }
+      const measurements = await hydrateSingleFoodMeasurements(existing);
+      if (measurements && measurements.length > 0) {
+        hydratedMap.set(id, measurements);
+      }
+    }),
+  );
+
+  if (hydratedMap.size === 0) {
+    return { catalog, didHydrate: false };
+  }
+
+  return {
+    didHydrate: true,
+    catalog: catalog.map((food) => {
+      const measurements = hydratedMap.get(food.id);
+      return measurements ? { ...food, measurements } : food;
+    }),
+  };
+};
+
+const formatDateYmd = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const REPEAT_SLOT_PRIORITY: readonly VoiceDetectedMealSlot[] = [
+  "breakfast",
+  "lunch",
+  "dinner",
+  "snack",
+  "quick_meal",
+  "pre_workout",
+  "post_workout",
+  "drink",
+];
+
+type MealFoodWithHistoryMeta = MealFood & {
+  loggedDay?: string;
+  loggedAt?: string;
+  consumedAt?: string;
+  measurements?: readonly FoodMeasurement[];
+};
+
+const mapHistoryMealFoodToParsedItem = async (
+  mf: MealFoodWithHistoryMeta,
+  language: string,
+  catalog: readonly FoodItem[],
+): Promise<VoiceParsedItem> => {
+  const catalogFood = catalog.find((entry) => entry.id === mf.id);
+  const localDetails = typeof findFood === "function" ? findFood(mf.id) : undefined;
+  const fallbackFood: FoodItem = catalogFood ?? {
+    id: mf.id,
+    name: localizeFoodDisplayName(mf, language),
+    name_en: mf.name_en ?? mf.name ?? mf.foodName,
+    name_ar: mf.name_ar ?? mf.name ?? mf.foodName,
+    calories: getFiniteNumber(mf.energy),
+    protein: getFiniteNumber(mf.protein),
+    carbs: getFiniteNumber(mf.carbohydrate),
+    fat: getFiniteNumber(mf.fat ?? mf.total_fat),
+    ...(Array.isArray(mf.measurements) && mf.measurements.length > 0
+      ? { measurements: mf.measurements }
+      : localDetails?.measurements?.length
+        ? { measurements: localDetails.measurements }
+        : {}),
+  };
+
+  let hydratedFood = fallbackFood;
+  if (!hydratedFood.measurements || hydratedFood.measurements.length <= 2) {
+    const measurements = await hydrateSingleFoodMeasurements(hydratedFood);
+    if (measurements && measurements.length > 0) {
+      hydratedFood = { ...hydratedFood, measurements };
+    }
+  }
+
+  const multiplier = getFiniteNumber(mf.multiplier) || 1;
+  const grams = Math.max(1, Math.round(multiplier * 100));
+
+  return {
+    raw_name: hydratedFood.name,
+    matched_meal_id: hydratedFood.id,
+    quantity: grams,
+    unit: "gram",
+    is_default_quantity: false,
+    confidence: 0.9,
+    quick_options: getQuickOptionsForUnit("gram"),
+    alternatives: [],
+    matched_food: hydratedFood,
+    was_self_corrected: false,
+    needs_verification: true,
+  };
+};
+
+export const resolveRepeatMealItems = async (
+  repeatRequest: VoiceRepeatMealRequest,
+  language: string,
+  catalog: readonly FoodItem[],
+  referenceDate: Date = new Date(),
+): Promise<{
+  items: VoiceParsedItem[];
+  detectedMealTime: VoiceDetectedMealSlot;
+} | null> => {
+  if (typeof fetchMeals !== "function") return null;
+
+  const start = new Date(referenceDate);
+  const end = new Date(referenceDate);
+  if (repeatRequest.scope === "yesterday") {
+    start.setDate(start.getDate() - 1);
+    end.setDate(end.getDate() - 1);
+  } else {
+    start.setDate(start.getDate() - 14);
+  }
+
+  let mealsByTime: Record<MealTime, MealFood[]>;
+  try {
+    mealsByTime = await fetchMeals({
+      startDate: formatDateYmd(start),
+      endDate: formatDateYmd(end),
+    });
+  } catch {
+    return null;
+  }
+
+  let chosenSlot: VoiceDetectedMealSlot | undefined = repeatRequest.mealTime;
+  if (!chosenSlot || (mealsByTime[chosenSlot as MealTime] ?? []).length === 0) {
+    let latestTime = -1;
+    for (const slot of REPEAT_SLOT_PRIORITY) {
+      const entries = (mealsByTime[slot as MealTime] ?? []) as MealFoodWithHistoryMeta[];
+      if (entries.length === 0) continue;
+      const maxTs = entries.reduce((acc, entry) => {
+        const ts = Date.parse(entry.consumedAt ?? entry.loggedAt ?? entry.loggedDay ?? "");
+        return Number.isFinite(ts) ? Math.max(acc, ts) : acc;
+      }, 0);
+      if (!chosenSlot || maxTs > latestTime) {
+        latestTime = maxTs;
+        chosenSlot = slot;
+      }
+    }
+  }
+
+  if (!chosenSlot) return null;
+  const rawEntries = (mealsByTime[chosenSlot as MealTime] ??
+    []) as MealFoodWithHistoryMeta[];
+  if (rawEntries.length === 0) return null;
+
+  // For multi-day windows ("usual"), take items from the most recent day logged in this slot
+  const latestDay = rawEntries.reduce<string>(
+    (acc, entry) => (entry.loggedDay && entry.loggedDay > acc ? entry.loggedDay : acc),
+    "",
+  );
+  const dayEntries = latestDay
+    ? rawEntries.filter((entry) => !entry.loggedDay || entry.loggedDay === latestDay)
+    : rawEntries;
+
+  const items = await Promise.all(
+    dayEntries
+      .slice(0, 10)
+      .map((entry) => mapHistoryMealFoodToParsedItem(entry, language, catalog)),
+  );
+
+  return items.length > 0 ? { items, detectedMealTime: chosenSlot } : null;
+};
+
+const COMPANION_SEARCH_QUERY_OVERRIDE: Readonly<Record<string, string>> = {
+  sugar: "granulated sugar",
+  "cooking oil": "olive oil",
+  "salad dressing": "olive oil",
+};
+
+const isFalsePositiveCompanionEntry = (
+  companionQuery: string,
+  entryName: string,
+): boolean => {
+  const queryNorm = companionQuery.toLowerCase().trim();
+  const nameNorm = entryName.toLowerCase();
+  if (queryNorm === "sugar") {
+    return /sugar-apple|sweetsop|custard|apple|pea|corn|cane|cookie|cake|cereal|pudding/i.test(
+      nameNorm,
+    );
+  }
+  if (queryNorm.includes("oil") || queryNorm === "cooking oil") {
+    return /tuna|sardine|anchov|salmon|mayonnaise|chips|potato/i.test(nameNorm);
+  }
+  return false;
+};
+
+export const resolveHiddenCalorieSuggestions = async (
+  items: readonly VoiceParsedItem[],
+  catalog: readonly FoodItem[],
+  rawTranscript: string,
+  language: string,
+): Promise<VoiceHiddenCalorieSuggestion[]> => {
+  const pendingRules = detectPreparationCueSuggestions(items, rawTranscript);
+  if (pendingRules.length === 0) return [];
+
+  const resolved: VoiceHiddenCalorieSuggestion[] = [];
+  for (const rule of pendingRules) {
+    let matchedFood: FoodItem | null =
+      parseVoiceMealTranscript(rule.companionQuery, catalog, language).items[0]
+        ?.matched_food ?? null;
+
+    if (!matchedFood && typeof searchAllFoods === "function") {
+      try {
+        const searchTerm =
+          COMPANION_SEARCH_QUERY_OVERRIDE[rule.companionQuery.toLowerCase()] ??
+          rule.companionQuery;
+        const searchRes = await searchAllFoods({
+          searchTerm,
+          pageSize: 6,
+          language,
+        });
+        const candidates = (searchRes.data ?? []).filter(
+          (entry) =>
+            !isFalsePositiveCompanionEntry(
+              rule.companionQuery,
+              `${entry.name_en ?? ""} ${entry.name_ar ?? ""}`,
+            ),
+        );
+        const top = candidates[0] ?? searchRes.data?.[0];
+        if (top) {
+          matchedFood = {
+            id: top.id,
+            name: localizeFoodDisplayName(top, language),
+            name_en: top.name_en,
+            name_ar: top.name_ar,
+            calories: getFiniteNumber(top.energy),
+            protein: getFiniteNumber(top.protein),
+            carbs: getFiniteNumber(top.carbohydrate),
+            fat: getFiniteNumber(top.fat),
+          };
+        }
+      } catch {
+        // Optional USDA lookup
+      }
+    }
+
+    if (!matchedFood) continue;
+
+    if (!matchedFood.measurements || matchedFood.measurements.length <= 2) {
+      const measurements = await hydrateSingleFoodMeasurements(matchedFood);
+      if (measurements && measurements.length > 0) {
+        matchedFood = { ...matchedFood, measurements };
+      }
+    }
+
+    const portionMatch = matchFoodPortion(matchedFood, {
+      quantity: rule.defaultQuantity,
+      unit: rule.defaultUnit,
+      hasExplicitUnit: true,
+      isSizeModifier: false,
+      foodTokens: [],
+      hadLeadingQuantity: false,
+      hadTrailingQuantity: false,
+    });
+
+    // Guard against unmeasured 100g-default calorie bombs when adding oils/sugar
+    const safeQuantity = portionMatch.portion
+      ? rule.defaultQuantity
+      : rule.defaultUnit === "tablespoon"
+        ? 14
+        : rule.defaultUnit === "teaspoon"
+          ? 4
+          : rule.defaultQuantity;
+    const safeUnit: VoiceHiddenCalorieSuggestion["unit"] = portionMatch.portion
+      ? portionMatch.resolvedUnit ?? rule.defaultUnit
+      : rule.defaultUnit === "tablespoon" || rule.defaultUnit === "teaspoon"
+        ? "gram"
+        : rule.defaultUnit;
+
+    resolved.push({
+      id: rule.id,
+      labelKey: rule.labelKey,
+      food: matchedFood,
+      quantity: safeQuantity,
+      unit: safeUnit,
+    });
+  }
+
+  return resolved;
+};
+
 export const parseTranscriptWithCatalog = async (
   rawText: string,
   language: string,
@@ -154,15 +551,195 @@ export const parseTranscriptWithCatalog = async (
     ...buildBaseFoods(language),
     ...(await loadAddonFoods(language)),
   ];
-  const initial = parseVoiceMealTranscript(rawText, localCatalog);
+  const initial = parseVoiceMealTranscript(rawText, localCatalog, language);
+
+  if (initial.repeat_meal_request) {
+    const repeated = await resolveRepeatMealItems(
+      initial.repeat_meal_request,
+      language,
+      localCatalog,
+    );
+    if (repeated) {
+      const hiddenSuggestions = await resolveHiddenCalorieSuggestions(
+        repeated.items,
+        localCatalog,
+        rawText,
+        language,
+      );
+      return {
+        ...initial,
+        items: repeated.items,
+        unmatched_segments: [],
+        status: "ready_for_review",
+        detected_meal_time:
+          initial.detected_meal_time ?? repeated.detectedMealTime,
+        ...(hiddenSuggestions.length > 0
+          ? { hidden_suggestions: hiddenSuggestions }
+          : {}),
+      };
+    }
+  }
+
   const enrichedCatalog = await enrichCatalogWithUsda(
     localCatalog,
     initial,
     language,
   );
-  return enrichedCatalog.length > localCatalog.length
-    ? parseVoiceMealTranscript(rawText, enrichedCatalog)
-    : initial;
+  const enrichedResult =
+    enrichedCatalog.length > localCatalog.length
+      ? parseVoiceMealTranscript(rawText, enrichedCatalog, language)
+      : initial;
+
+  const { catalog: hydratedCatalog, didHydrate } =
+    await hydrateMatchedFoodMeasurements(enrichedCatalog, enrichedResult);
+  const finalResult = didHydrate
+    ? parseVoiceMealTranscript(rawText, hydratedCatalog, language)
+    : enrichedResult;
+
+  const hiddenSuggestions = await resolveHiddenCalorieSuggestions(
+    finalResult.items,
+    hydratedCatalog,
+    rawText,
+    language,
+  );
+
+  return hiddenSuggestions.length > 0
+    ? { ...finalResult, hidden_suggestions: hiddenSuggestions }
+    : finalResult;
+};
+
+export const applyFollowUpWithCatalog = async (
+  commandText: string,
+  currentItems: readonly VoiceParsedItem[],
+  language: string,
+): Promise<{
+  items: VoiceParsedItem[];
+  action: "added" | "removed" | "none";
+  detectedMealTime?: VoiceDetectedMealSlot;
+  hiddenSuggestions: VoiceHiddenCalorieSuggestion[];
+}> => {
+  const localCatalog = [
+    ...buildBaseFoods(language),
+    ...(await loadAddonFoods(language)),
+  ];
+  const preliminary = parseVoiceFollowUpEdit(
+    commandText,
+    currentItems,
+    localCatalog,
+    language,
+  );
+
+  let nextResult = preliminary;
+  let activeCatalog = localCatalog;
+
+  const unmatchedNew = preliminary.items.filter((it) => it.matched_meal_id === null);
+  if (unmatchedNew.length > 0 || preliminary.action === "none") {
+    const queryWords = commandText
+      .trim()
+      .split(/\s+/)
+      .filter((token) => token.length >= 2)
+      .slice(-2)
+      .join(" ");
+    const hints = [
+      ...unmatchedNew.map((it) => it.raw_name),
+      ...(queryWords ? [queryWords] : []),
+    ];
+    activeCatalog = await enrichCatalogWithUsda(localCatalog, hints, language);
+    if (activeCatalog.length > localCatalog.length) {
+      nextResult = parseVoiceFollowUpEdit(
+        commandText,
+        currentItems,
+        activeCatalog,
+        language,
+      );
+    }
+  }
+
+  const hydratedItems = await Promise.all(
+    nextResult.items.map(async (item) => {
+      const food = item.matched_food;
+      if (!food) return item;
+      if (food.measurements && food.measurements.length > 2) return item;
+      const measurements = await hydrateSingleFoodMeasurements(food);
+      if (!measurements || measurements.length === 0) return item;
+      return {
+        ...item,
+        matched_food: { ...food, measurements },
+      };
+    }),
+  );
+
+  const hiddenSuggestions = await resolveHiddenCalorieSuggestions(
+    hydratedItems,
+    activeCatalog,
+    commandText,
+    language,
+  );
+
+  return {
+    items: hydratedItems,
+    action: nextResult.action,
+    detectedMealTime: nextResult.detectedMealTime,
+    hiddenSuggestions,
+  };
+};
+
+export const buildPortionSwitchedItem = (
+  item: VoiceParsedItem,
+  measurement: FoodMeasurement,
+): VoiceParsedItem => {
+  const prevMultiplier = computeVoiceItemMultiplier(item);
+  const prevGrams = prevMultiplier * 100;
+  const nextUnit = mapMeasurementTypeToVoiceUnit(measurement.type);
+  const nextQuantity =
+    nextUnit === "gram"
+      ? Math.max(1, Math.round(prevGrams))
+      : Math.max(
+          0.5,
+          Math.round((prevGrams / Math.max(1, measurement.unit)) * 2) / 2,
+        );
+
+  return {
+    ...item,
+    quantity: nextQuantity,
+    unit: nextUnit,
+    matched_portion: measurement,
+    raw_unit_text: measurement.description,
+    quick_options: getQuickOptionsForUnit(nextUnit),
+    is_default_quantity: false,
+    needs_verification: false,
+  };
+};
+
+export const buildSuggestionParsedItem = (
+  suggestion: VoiceHiddenCalorieSuggestion,
+): VoiceParsedItem => {
+  const portionMatch = matchFoodPortion(suggestion.food, {
+    quantity: suggestion.quantity,
+    unit: suggestion.unit,
+    hasExplicitUnit: true,
+    isSizeModifier: false,
+    foodTokens: [],
+    hadLeadingQuantity: false,
+    hadTrailingQuantity: false,
+  });
+
+  return {
+    raw_name: suggestion.food.name,
+    matched_meal_id: suggestion.food.id,
+    quantity: suggestion.quantity,
+    unit: portionMatch.resolvedUnit ?? suggestion.unit,
+    is_default_quantity: false,
+    confidence: 0.9,
+    quick_options: getQuickOptionsForUnit(
+      portionMatch.resolvedUnit ?? suggestion.unit,
+    ),
+    alternatives: [],
+    matched_food: suggestion.food,
+    ...(portionMatch.portion ? { matched_portion: portionMatch.portion } : {}),
+    was_self_corrected: false,
+    needs_verification: false,
+  };
 };
 
 export const resolveAlternativeFoodItem = (
@@ -177,6 +754,9 @@ export const resolveAlternativeFoodItem = (
   protein: alternative.protein,
   carbs: alternative.carbs,
   fat: alternative.fat,
+  ...(alternative.measurements?.length
+    ? { measurements: alternative.measurements }
+    : {}),
 });
 
 export const invalidateNutritionQueries = async (): Promise<void> => {
@@ -204,6 +784,7 @@ export type ConfirmVoiceSaveResult =
 export const confirmAndSaveVoiceMeal = async (params: {
   items: VoiceParsedItem[];
   targetMealTime?: MealTime;
+  selectedMealTime?: FoodMealTime;
   payload: VoiceSubmitPayload;
   fallbackErrorMessage: string;
 }): Promise<ConfirmVoiceSaveResult> => {
@@ -216,8 +797,11 @@ export const confirmAndSaveVoiceMeal = async (params: {
   }
 
   try {
+    const chosenSlot = params.selectedMealTime
+      ? (normalizeFoodMealTime(params.selectedMealTime) as MealTime)
+      : params.targetMealTime;
     const resolvedMealTime = resolveVoiceMealTime(
-      params.targetMealTime,
+      chosenSlot,
       params.payload.date,
     ) as MealTime;
     const response = await insertMeal({

@@ -223,6 +223,12 @@ export const formatCalibrationDimension = (
   return converted.toFixed(Math.max(0, Math.min(3, Math.trunc(decimals))));
 };
 
+const SHADOW_PRESET_METRICS = {
+  alert: { darkOpacity: 0.28, lightOpacity: 0.14, blurRadius: 8, offsetY: 3, elevation: 3 },
+  elevated: { darkOpacity: 0.24, lightOpacity: 0.11, blurRadius: 6, offsetY: 2, elevation: 2 },
+  subtle: { darkOpacity: 0.18, lightOpacity: 0.08, blurRadius: 4, offsetY: 1, elevation: 1 },
+} as const;
+
 export const computeShadowStyleMetrics = (options: {
   needsRecalibration?: boolean;
   isDark?: boolean;
@@ -230,30 +236,113 @@ export const computeShadowStyleMetrics = (options: {
   elevationPreset?: "subtle" | "elevated" | "alert";
 }): CalibrationShadowRegion => {
   const isDark = Boolean(options.isDark);
-  const needsRecalibration = Boolean(options.needsRecalibration);
   const safeConfidence = clampNumber(options.confidence ?? 0.9, 0, 1, 0.9);
-  const preset = options.elevationPreset ?? (needsRecalibration ? "alert" : "subtle");
-
-  const baseOpacity =
-    preset === "alert"
-      ? isDark
-        ? 0.28
-        : 0.14
-      : preset === "elevated"
-        ? isDark
-          ? 0.24
-          : 0.11
-        : isDark
-          ? 0.18
-          : 0.08;
+  const preset =
+    options.elevationPreset ?? (options.needsRecalibration ? "alert" : "subtle");
+  const spec = SHADOW_PRESET_METRICS[preset];
+  const baseOpacity = isDark ? spec.darkOpacity : spec.lightOpacity;
   const confidenceScale = 0.75 + safeConfidence * 0.25;
 
   return Object.freeze({
     shadowOpacity: round3(clampNumber(baseOpacity * confidenceScale, 0.04, 0.4, 0.08)),
-    shadowBlurRadius: preset === "alert" ? 8 : preset === "elevated" ? 6 : 4,
+    shadowBlurRadius: spec.blurRadius,
     shadowOffsetX: 0,
-    shadowOffsetY: preset === "alert" ? 3 : preset === "elevated" ? 2 : 1,
-    elevation: preset === "alert" ? 3 : preset === "elevated" ? 2 : 1,
+    shadowOffsetY: spec.offsetY,
+    elevation: spec.elevation,
+  });
+};
+
+const resolveStageDimensions = (
+  windowHeightPxInput: number,
+  stageWidthPxInput: number,
+  splitMode: boolean,
+) => {
+  const { windowHeightPx, stageWidthPx, calibrationStageHeightPx } =
+    CALIBRATION_GEOMETRY_LIMITS;
+  const safeWindowHeight = clampNumber(
+    windowHeightPxInput,
+    windowHeightPx.min,
+    windowHeightPx.max,
+    windowHeightPx.fallback,
+  );
+  const safeStageWidth = clampNumber(
+    stageWidthPxInput,
+    stageWidthPx.min,
+    stageWidthPx.max,
+    stageWidthPx.fallback,
+  );
+  const heightBounds = splitMode
+    ? calibrationStageHeightPx.split
+    : calibrationStageHeightPx.full;
+  const stageHeightPx = Math.min(
+    heightBounds.max,
+    Math.max(heightBounds.min, Math.round(safeWindowHeight * heightBounds.ratio)),
+  );
+  return { safeStageWidth, stageHeightPx };
+};
+
+const buildCardGeometry = (params: {
+  orientationDeg: CalibrationOrientationDeg;
+  cardScale: number;
+  aspectLock: boolean;
+  safeStageWidth: number;
+  stageHeightPx: number;
+}): CalibrationCardGeometry => {
+  const { orientationDeg, aspectLock, safeStageWidth, stageHeightPx } = params;
+  const {
+    minContentWidthPx,
+    minContentHeightPx,
+    innerWidthInsetPx,
+    innerHeightInsetPx,
+  } = CALIBRATION_GEOMETRY_LIMITS.cardStage;
+  const baseWidthMm =
+    orientationDeg === 0 ? ISO_ID1_CARD.widthMm : ISO_ID1_CARD.heightMm;
+  const baseHeightMm =
+    orientationDeg === 0 ? ISO_ID1_CARD.heightMm : ISO_ID1_CARD.widthMm;
+  const safeCardScale = clampNumber(
+    params.cardScale,
+    CARD_STAGE_SCALE_BOUNDS.minScale,
+    CARD_STAGE_SCALE_BOUNDS.maxScale,
+    1,
+  );
+  const scaleFactor = CALIBRATION_GEOMETRY_LIMITS.rounding.dimensionScale;
+  const currentWidthMm = Math.round(baseWidthMm * safeCardScale * scaleFactor) / scaleFactor;
+  const renderCard = computeCardStageFrameSize({
+    orientationDeg,
+    cardScale: safeCardScale,
+    aspectLock,
+    stageInnerWidthPx: Math.max(minContentWidthPx, safeStageWidth - innerWidthInsetPx),
+    stageInnerHeightPx: Math.max(minContentHeightPx, stageHeightPx - innerHeightInsetPx),
+  });
+
+  return Object.freeze({
+    baseWidthMm: mm(baseWidthMm),
+    baseHeightMm: mm(baseHeightMm),
+    currentWidthMm: mm(currentWidthMm),
+    minWidthMm: mm(Math.round(baseWidthMm * CARD_STAGE_SCALE_BOUNDS.minScale)),
+    maxWidthMm: mm(Math.round(baseWidthMm * CARD_STAGE_SCALE_BOUNDS.maxScale)),
+    cardScale: safeCardScale,
+    orientationDeg,
+    aspectLock,
+    widthPx: px(renderCard.widthPx),
+    heightPx: px(renderCard.heightPx),
+    widthMm: mm(renderCard.widthMm),
+    heightMm: mm(renderCard.heightMm),
+    cornerRadiusPx: px(renderCard.cornerRadiusPx),
+    rulerPxPerMmX: renderCard.rulerPxPerMmX,
+    rulerPxPerMmY: renderCard.rulerPxPerMmY,
+    exceedsStageWidth: renderCard.exceedsStageWidth,
+  });
+};
+
+const buildHandRatioGeometry = (session: HandCalibrationSession) => {
+  const pxPerMmX = clampNumber(session.screenCalibration.pxPerMmX, 0.5, 50, 3.8);
+  const pxPerMmY = clampNumber(session.screenCalibration.pxPerMmY, 0.5, 50, 3.8);
+  return Object.freeze({
+    pxPerMmX,
+    pxPerMmY,
+    pixelAspectRatio: round3(pxPerMmX / Math.max(pxPerMmY, 0.001)),
+    palmWidthMm: mm(clampNumber(session.handMetrics.palm.widthMm, 30, 180, 85)),
   });
 };
 
@@ -267,117 +356,36 @@ export const buildCalibrationFrame = (params: {
   isDark?: boolean;
 }): CalibrationFrame => {
   const { session, splitMode, aspectLock } = params;
-  const { windowHeightPx, stageWidthPx, calibrationStageHeightPx } =
-    CALIBRATION_GEOMETRY_LIMITS;
-  const {
-    minContentWidthPx,
-    minContentHeightPx,
-    innerWidthInsetPx,
-    innerHeightInsetPx,
-    outerWidthInsetPx,
-    outerHeightInsetPx,
-    scrollTolerancePx,
-  } = CALIBRATION_GEOMETRY_LIMITS.cardStage;
-  const safeWindowHeight = clampNumber(
+  const { outerWidthInsetPx, outerHeightInsetPx, scrollTolerancePx } =
+    CALIBRATION_GEOMETRY_LIMITS.cardStage;
+  const { safeStageWidth, stageHeightPx } = resolveStageDimensions(
     params.windowHeightPx,
-    windowHeightPx.min,
-    windowHeightPx.max,
-    windowHeightPx.fallback,
-  );
-  const safeStageWidth = clampNumber(
     params.stageWidthPx,
-    stageWidthPx.min,
-    stageWidthPx.max,
-    stageWidthPx.fallback,
+    splitMode,
   );
-  const stageHeightBounds = splitMode
-    ? calibrationStageHeightPx.split
-    : calibrationStageHeightPx.full;
-  const stageHeightPx = Math.min(
-    stageHeightBounds.max,
-    Math.max(
-      stageHeightBounds.min,
-      Math.round(safeWindowHeight * stageHeightBounds.ratio),
-    ),
-  );
-
   const screen = session.screenCalibration;
-  const orientationDeg = clampAngleDeg(screen.orientationDeg);
-  const baseWidthMm =
-    orientationDeg === 0 ? ISO_ID1_CARD.widthMm : ISO_ID1_CARD.heightMm;
-  const baseHeightMm =
-    orientationDeg === 0 ? ISO_ID1_CARD.heightMm : ISO_ID1_CARD.widthMm;
-  const safeCardScale = clampNumber(
-    screen.cardScale,
-    CARD_STAGE_SCALE_BOUNDS.minScale,
-    CARD_STAGE_SCALE_BOUNDS.maxScale,
-    1,
-  );
-  const currentWidthMm =
-    Math.round(
-      baseWidthMm * safeCardScale * CALIBRATION_GEOMETRY_LIMITS.rounding.dimensionScale,
-    ) / CALIBRATION_GEOMETRY_LIMITS.rounding.dimensionScale;
-
-  const renderCard = computeCardStageFrameSize({
-    orientationDeg,
-    cardScale: safeCardScale,
+  const card = buildCardGeometry({
+    orientationDeg: clampAngleDeg(screen.orientationDeg),
+    cardScale: screen.cardScale,
     aspectLock,
-    stageInnerWidthPx: Math.max(
-      minContentWidthPx,
-      safeStageWidth - innerWidthInsetPx,
-    ),
-    stageInnerHeightPx: Math.max(
-      minContentHeightPx,
-      stageHeightPx - innerHeightInsetPx,
-    ),
+    safeStageWidth,
+    stageHeightPx,
   });
-
   const effectiveStageHeightPx = Math.max(
     stageHeightPx,
-    Math.ceil(renderCard.heightPx + outerHeightInsetPx),
+    Math.ceil(card.heightPx + outerHeightInsetPx),
   );
   const effectiveStageWidthPx = Math.max(
     safeStageWidth,
-    Math.ceil(renderCard.widthPx + outerWidthInsetPx),
+    Math.ceil(card.widthPx + outerWidthInsetPx),
   );
-
-  const pxPerMmX = clampNumber(screen.pxPerMmX, 0.5, 50, 3.8);
-  const pxPerMmY = clampNumber(screen.pxPerMmY, 0.5, 50, 3.8);
 
   return Object.freeze({
     unit: params.unit ?? "mm",
     method: screen.method,
     dominantHand: session.handMetrics.dominantHand,
-    card: Object.freeze({
-      baseWidthMm: mm(baseWidthMm),
-      baseHeightMm: mm(baseHeightMm),
-      currentWidthMm: mm(currentWidthMm),
-      minWidthMm: mm(
-        Math.round(baseWidthMm * CARD_STAGE_SCALE_BOUNDS.minScale),
-      ),
-      maxWidthMm: mm(
-        Math.round(baseWidthMm * CARD_STAGE_SCALE_BOUNDS.maxScale),
-      ),
-      cardScale: safeCardScale,
-      orientationDeg,
-      aspectLock,
-      widthPx: px(renderCard.widthPx),
-      heightPx: px(renderCard.heightPx),
-      widthMm: mm(renderCard.widthMm),
-      heightMm: mm(renderCard.heightMm),
-      cornerRadiusPx: px(renderCard.cornerRadiusPx),
-      rulerPxPerMmX: renderCard.rulerPxPerMmX,
-      rulerPxPerMmY: renderCard.rulerPxPerMmY,
-      exceedsStageWidth: renderCard.exceedsStageWidth,
-    }),
-    handRatio: Object.freeze({
-      pxPerMmX,
-      pxPerMmY,
-      pixelAspectRatio: round3(pxPerMmX / Math.max(pxPerMmY, 0.001)),
-      palmWidthMm: mm(
-        clampNumber(session.handMetrics.palm.widthMm, 30, 180, 85),
-      ),
-    }),
+    card,
+    handRatio: buildHandRatioGeometry(session),
     shadowRegion: computeShadowStyleMetrics({
       isDark: params.isDark,
       confidence: screen.confidence,

@@ -32,10 +32,15 @@ interface UseVoiceTranscriptReviewOptions {
   setItems: Dispatch<SetStateAction<VoiceParsedItem[]>>;
   setErrorKind: Dispatch<SetStateAction<VoiceErrorKind | null>>;
   setErrorMessage: Dispatch<SetStateAction<string | null>>;
+  setPermissionCanAskAgain?: Dispatch<SetStateAction<boolean>>;
   setEditingTranscript: Dispatch<SetStateAction<boolean>>;
   setFlowState: Dispatch<SetStateAction<VoiceFlowState>>;
   isMounted: () => boolean;
-  enterErrorFallback: (kind: VoiceErrorKind, message?: string) => void;
+  enterErrorFallback: (
+    kind: VoiceErrorKind,
+    message?: string,
+    canAskAgain?: boolean,
+  ) => void;
 }
 
 type TranscriptParsingOptions = Omit<
@@ -237,8 +242,11 @@ interface UseVoiceCaptureSessionOptions
     | "setSpokenText"
     | "setErrorKind"
     | "setErrorMessage"
+    | "setPermissionCanAskAgain"
     | "setEditingTranscript"
     | "setFlowState"
+    | "setItems"
+    | "setParseResult"
     | "isMounted"
     | "enterErrorFallback"
   > {
@@ -262,8 +270,11 @@ const useVoiceCaptureSession = ({
   setSpokenText,
   setErrorKind,
   setErrorMessage,
+  setPermissionCanAskAgain,
   setEditingTranscript,
   setFlowState,
+  setItems,
+  setParseResult,
   isMounted,
   enterErrorFallback,
   spokenTextRef,
@@ -273,9 +284,10 @@ const useVoiceCaptureSession = ({
   invalidatePendingParse,
 }: UseVoiceCaptureSessionOptions) => {
   const isListeningRef = useRef(false);
+  const permissionRequestIdRef = useRef(0);
   const webSessionRef = useRef<WebSpeechSession | null>(null);
   const enterErrorRef = useRef<
-    (kind: VoiceErrorKind, message?: string) => void
+    (kind: VoiceErrorKind, message?: string, canAskAgain?: boolean) => void
   >(() => undefined);
 
   useEffect(() => {
@@ -322,7 +334,11 @@ const useVoiceCaptureSession = ({
         isMounted,
         onStateChange: (nextState) => {
           isListeningRef.current = nextState === "listening";
-          if (nextState === "listening") setFlowState("listening");
+          if (nextState === "requesting_mic") {
+            setFlowState("requesting_permission");
+          } else if (nextState === "listening") {
+            setFlowState("listening");
+          }
         },
         onTranscript: (text) => {
           spokenTextRef.current = text;
@@ -359,14 +375,17 @@ const useVoiceCaptureSession = ({
     clearPreviewTimer();
     setErrorKind(null);
     setErrorMessage(null);
+    setPermissionCanAskAgain?.(true);
     if (Platform.OS === "web") {
       void getWebSession().start(language);
       return;
     }
+    const requestId = ++permissionRequestIdRef.current;
+    setFlowState("requesting_permission");
     void startNativeSpeechSession(language).then((result) => {
-      if (!isMounted()) return;
+      if (!isMounted() || permissionRequestIdRef.current !== requestId) return;
       if (!result.ok) {
-        enterErrorFallback(result.kind);
+        enterErrorFallback(result.kind, undefined, result.canAskAgain);
         return;
       }
       spokenTextRef.current = "";
@@ -383,6 +402,7 @@ const useVoiceCaptureSession = ({
     language,
     setErrorKind,
     setErrorMessage,
+    setPermissionCanAskAgain,
     setFlowState,
     setSpokenText,
     spokenTextRef,
@@ -401,7 +421,7 @@ const useVoiceCaptureSession = ({
   }, [beginTranscriptPreview, spokenTextRef]);
 
   const onMicPress = useCallback(() => {
-    if (!enabled) return;
+    if (!enabled || flowState === "requesting_permission") return;
     if (flowState === "listening") {
       stopListening();
     } else {
@@ -410,6 +430,7 @@ const useVoiceCaptureSession = ({
   }, [enabled, flowState, startListening, stopListening]);
 
   const cancelFlow = useCallback(() => {
+    permissionRequestIdRef.current += 1;
     invalidatePendingParse();
     if (Platform.OS === "web") {
       webSessionRef.current?.cancel();
@@ -420,13 +441,51 @@ const useVoiceCaptureSession = ({
     setEditingTranscript(false);
     setErrorKind(null);
     setErrorMessage(null);
+    setPermissionCanAskAgain?.(true);
     setFlowState("idle");
   }, [
     invalidatePendingParse,
     setEditingTranscript,
     setErrorKind,
     setErrorMessage,
+    setPermissionCanAskAgain,
     setFlowState,
+  ]);
+
+  const openTextInput = useCallback(() => {
+    if (!enabled) return;
+    permissionRequestIdRef.current += 1;
+    invalidatePendingParse();
+    if (Platform.OS === "web") {
+      webSessionRef.current?.cancel();
+    } else if (isListeningRef.current) {
+      stopNativeSpeechSession();
+    }
+    isListeningRef.current = false;
+    setErrorKind(null);
+    setErrorMessage(null);
+    setPermissionCanAskAgain?.(true);
+    if (flowState === "idle") {
+      spokenTextRef.current = "";
+      setSpokenText("");
+      setParseResult(null);
+      setItems([]);
+    }
+    setEditingTranscript(true);
+    setFlowState("review_cards");
+  }, [
+    enabled,
+    flowState,
+    invalidatePendingParse,
+    setEditingTranscript,
+    setErrorKind,
+    setErrorMessage,
+    setFlowState,
+    setItems,
+    setParseResult,
+    setPermissionCanAskAgain,
+    setSpokenText,
+    spokenTextRef,
   ]);
 
   useEffect(
@@ -439,7 +498,13 @@ const useVoiceCaptureSession = ({
     [],
   );
 
-  return { startListening, stopListening, onMicPress, cancelFlow };
+  return {
+    startListening,
+    stopListening,
+    onMicPress,
+    cancelFlow,
+    openTextInput,
+  };
 };
 
 export const useVoiceTranscriptReview = (
@@ -453,6 +518,8 @@ export const useVoiceTranscriptReview = (
     clearPreviewTimer: transcript.clearPreviewTimer,
     beginTranscriptPreview: transcript.beginTranscriptPreview,
     invalidatePendingParse: transcript.invalidatePendingParse,
+    setItems: options.setItems,
+    setParseResult: options.setParseResult,
   });
 
   return { ...transcript, ...capture };

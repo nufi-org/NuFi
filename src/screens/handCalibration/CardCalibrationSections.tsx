@@ -15,6 +15,88 @@ const CARD_CORNER_BRACKETS = [
   { key: "br", pos: { bottom: -2, right: -2, borderBottomWidth: 4, borderRightWidth: 4 }, corner: "borderBottomRightRadius" },
 ] as const;
 
+const CardOutlinePreview: React.FC<{
+  ctrl: CardCalibrationController;
+  bracketRadius: number;
+}> = ({ ctrl, bracketRadius }) => {
+  const { t } = useTranslation();
+  const { card } = ctrl.frame;
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        width: card.widthPx,
+        height: card.heightPx,
+        borderRadius: card.cornerRadiusPx,
+        marginTop: 12,
+      }}
+      className="items-center justify-center border-2 border-emerald-600 bg-emerald-500/10 px-3"
+    >
+      {CARD_CORNER_BRACKETS.map((b) => (
+        <View
+          key={b.key}
+          style={{
+            position: "absolute",
+            width: 14,
+            height: 14,
+            ...b.pos,
+            [b.corner]: bracketRadius,
+          }}
+          className="border-emerald-700 dark:border-emerald-400"
+        />
+      ))}
+      <Text
+        className="text-center text-xs font-semibold text-emerald-800 dark:text-emerald-300"
+        style={{ fontVariant: ["tabular-nums"] }}
+      >
+        {t("handCalibration.calibration.cardSizeReadout", {
+          w: card.widthMm.toFixed(1),
+          h: card.heightMm.toFixed(1),
+        })}
+      </Text>
+      <Text className="mt-1 text-center text-[11px] text-emerald-700/80 dark:text-emerald-300/80">
+        {t("handCalibration.calibration.cornerRangeLabel")}
+      </Text>
+    </View>
+  );
+};
+
+const CardTouchMarkers: React.FC<{
+  points: CardCalibrationController["touchState"]["classifiedPoints"];
+}> = ({ points }) => (
+  <>
+    {Object.values(points).map((pt) =>
+      pt ? (
+        <View
+          key={pt.classification}
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: pt.xPx - 7,
+            top: pt.yPx - 7,
+            width: 14,
+            height: 14,
+            borderRadius: 7,
+          }}
+          className="border-2 border-white bg-emerald-600"
+        />
+      ) : null,
+    )}
+  </>
+);
+
+const buildWebSurfaceStyle = (
+  isTouchMode: boolean,
+  needsHorizontalScroll: boolean,
+): Record<string, unknown> | undefined => {
+  if (Platform.OS !== "web") return undefined;
+  return {
+    touchAction: isTouchMode ? "none" : needsHorizontalScroll ? "pan-x" : "none",
+    userSelect: "none",
+    cursor: isTouchMode ? "crosshair" : "ns-resize",
+  };
+};
+
 export const CardStageSurface: React.FC<{ ctrl: CardCalibrationController }> = ({
   ctrl,
 }) => {
@@ -61,17 +143,7 @@ export const CardStageSurface: React.FC<{ ctrl: CardCalibrationController }> = (
           style={{
             width: stage.effectiveStageWidthPx,
             height: stage.effectiveStageHeightPx,
-            ...(Platform.OS === "web"
-              ? ({
-                  touchAction: isTouchMode
-                    ? "none"
-                    : stage.needsHorizontalScroll
-                      ? "pan-x"
-                      : "none",
-                  userSelect: "none",
-                  cursor: isTouchMode ? "crosshair" : "ns-resize",
-                } as Record<string, unknown>)
-              : undefined),
+            ...buildWebSurfaceStyle(isTouchMode, stage.needsHorizontalScroll),
           }}
           className="items-center justify-center"
           {...ctrl.surfaceHandlers}
@@ -84,63 +156,10 @@ export const CardStageSurface: React.FC<{ ctrl: CardCalibrationController }> = (
             safeAreaInsets={screen.safeAreaInsets}
             isRtl={isRtl}
           />
-
-          <View
-            pointerEvents="none"
-            style={{
-              width: card.widthPx,
-              height: card.heightPx,
-              borderRadius: card.cornerRadiusPx,
-              marginTop: 12,
-            }}
-            className="items-center justify-center border-2 border-emerald-600 bg-emerald-500/10 px-3"
-          >
-            {CARD_CORNER_BRACKETS.map((b) => (
-              <View
-                key={b.key}
-                style={{
-                  position: "absolute",
-                  width: 14,
-                  height: 14,
-                  ...b.pos,
-                  [b.corner]: bracketRadius,
-                }}
-                className="border-emerald-700 dark:border-emerald-400"
-              />
-            ))}
-            <Text
-              className="text-center text-xs font-semibold text-emerald-800 dark:text-emerald-300"
-              style={{ fontVariant: ["tabular-nums"] }}
-            >
-              {t("handCalibration.calibration.cardSizeReadout", {
-                w: card.widthMm.toFixed(1),
-                h: card.heightMm.toFixed(1),
-              })}
-            </Text>
-            <Text className="mt-1 text-center text-[11px] text-emerald-700/80 dark:text-emerald-300/80">
-              {t("handCalibration.calibration.cornerRangeLabel")}
-            </Text>
-          </View>
-
-          {isTouchMode
-            ? Object.values(touchState.classifiedPoints).map((pt) =>
-                pt ? (
-                  <View
-                    key={pt.classification}
-                    pointerEvents="none"
-                    style={{
-                      position: "absolute",
-                      left: pt.xPx - 7,
-                      top: pt.yPx - 7,
-                      width: 14,
-                      height: 14,
-                      borderRadius: 7,
-                    }}
-                    className="border-2 border-white bg-emerald-600"
-                  />
-                ) : null,
-              )
-            : null}
+          <CardOutlinePreview ctrl={ctrl} bracketRadius={bracketRadius} />
+          {isTouchMode ? (
+            <CardTouchMarkers points={touchState.classifiedPoints} />
+          ) : null}
         </View>
       </ScrollView>
     </View>
@@ -356,6 +375,89 @@ export const CardTemplateSizeControls: React.FC<{
   );
 };
 
+const SelectableOptionButton: React.FC<{
+  active: boolean;
+  label: string;
+  onPress: () => void;
+  gridItem?: boolean;
+}> = ({ active, label, onPress, gridItem }) => (
+  <Pressable
+    accessibilityRole="button"
+    onPress={onPress}
+    className={`min-h-[44px] ${gridItem ? "min-w-[46%] " : ""}flex-1 items-center justify-center rounded-xl border px-3 ${
+      active
+        ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
+        : "border-neutral-300 dark:border-neutral-700"
+    }`}
+  >
+    <Text
+      numberOfLines={gridItem ? 1 : undefined}
+      className={`text-xs font-semibold ${
+        active
+          ? "text-emerald-700 dark:text-emerald-300"
+          : "text-neutral-700 dark:text-neutral-300"
+      }`}
+    >
+      {label}
+    </Text>
+  </Pressable>
+);
+
+const CardTelemetryCard: React.FC<{
+  screen: CardCalibrationController["screen"];
+}> = ({ screen }) => {
+  const { t } = useTranslation();
+  return (
+    <View className="gap-1 rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/70">
+      <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
+        <Text
+          className="text-[11px] text-neutral-600 dark:text-neutral-400"
+          style={{ fontVariant: ["tabular-nums"] }}
+        >
+          {t("handCalibration.calibration.browserZoomLabel", {
+            zoom: screen.browserZoom.toFixed(2),
+          })}
+        </Text>
+        <Text className="text-[11px] text-neutral-400">
+          {t("handCalibration.common.separator")}
+        </Text>
+        <Text
+          className="text-[11px] text-neutral-600 dark:text-neutral-400"
+          style={{ fontVariant: ["tabular-nums"] }}
+        >
+          {t("handCalibration.calibration.cardScaleLabel", {
+            scale: screen.cardScale.toFixed(2),
+          })}
+        </Text>
+      </View>
+      <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
+        <Text
+          className="text-[11px] text-neutral-500 dark:text-neutral-400"
+          style={{ fontVariant: ["tabular-nums"] }}
+        >
+          {t("handCalibration.calibration.toleranceLabel", {
+            mm: screen.cardFitToleranceMm.toFixed(2),
+          })}
+        </Text>
+        <Text className="text-[11px] text-neutral-400">
+          {t("handCalibration.common.separator")}
+        </Text>
+        <Text
+          className="text-[11px] text-neutral-500 dark:text-neutral-400"
+          style={{ fontVariant: ["tabular-nums"] }}
+        >
+          {t("handCalibration.calibration.generationLabel", {
+            gen: screen.generationId,
+          })}
+        </Text>
+      </View>
+      <Text className="text-[11px] text-neutral-500 dark:text-neutral-400">
+        {t("handCalibration.calibration.zoomSeparatedNote")}
+      </Text>
+    </View>
+  );
+};
+
 export const CardAdvancedOptionsPanel: React.FC<{
   ctrl: CardCalibrationController;
 }> = ({ ctrl }) => {
@@ -392,123 +494,29 @@ export const CardAdvancedOptionsPanel: React.FC<{
       {showMoreOptions ? (
         <View className="gap-3 pt-2">
           <View className="flex-row flex-wrap gap-2">
-            {CARD_METHOD_OPTIONS.map((method) => {
-              const active = screen.method === method;
-              return (
-                <Pressable
-                  key={method}
-                  accessibilityRole="button"
-                  onPress={() => onSelectMethod(method)}
-                  className={`min-h-[44px] min-w-[46%] flex-1 items-center justify-center rounded-xl border px-3 ${
-                    active
-                      ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
-                      : "border-neutral-300 dark:border-neutral-700"
-                  }`}
-                >
-                  <Text
-                    numberOfLines={1}
-                    className={`text-xs font-semibold ${
-                      active
-                        ? "text-emerald-700 dark:text-emerald-300"
-                        : "text-neutral-700 dark:text-neutral-300"
-                    }`}
-                  >
-                    {t(`handCalibration.methods.${method}`)}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            {CARD_METHOD_OPTIONS.map((method) => (
+              <SelectableOptionButton
+                key={method}
+                gridItem
+                active={screen.method === method}
+                label={t(`handCalibration.methods.${method}`)}
+                onPress={() => onSelectMethod(method)}
+              />
+            ))}
           </View>
-
           <View className="flex-row gap-2">
-            <Pressable
-              accessibilityRole="button"
+            <SelectableOptionButton
+              active={aspectLock}
+              label={t("handCalibration.calibration.aspectLock")}
               onPress={() => setAspectLock((prev) => !prev)}
-              className={`min-h-[44px] flex-1 items-center justify-center rounded-xl border px-3 ${
-                aspectLock
-                  ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
-                  : "border-neutral-300 dark:border-neutral-700"
-              }`}
-            >
-              <Text
-                className={`text-xs font-semibold ${
-                  aspectLock
-                    ? "text-emerald-700 dark:text-emerald-300"
-                    : "text-neutral-700 dark:text-neutral-300"
-                }`}
-              >
-                {t("handCalibration.calibration.aspectLock")}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
+            />
+            <SelectableOptionButton
+              active={screen.pivotLock}
+              label={t("handCalibration.calibration.pivotLock")}
               onPress={onTogglePivotLock}
-              className={`min-h-[44px] flex-1 items-center justify-center rounded-xl border px-3 ${
-                screen.pivotLock
-                  ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
-                  : "border-neutral-300 dark:border-neutral-700"
-              }`}
-            >
-              <Text
-                className={`text-xs font-semibold ${
-                  screen.pivotLock
-                    ? "text-emerald-700 dark:text-emerald-300"
-                    : "text-neutral-700 dark:text-neutral-300"
-                }`}
-              >
-                {t("handCalibration.calibration.pivotLock")}
-              </Text>
-            </Pressable>
+            />
           </View>
-
-          <View className="gap-1 rounded-xl bg-neutral-50 p-3 dark:bg-neutral-900/70">
-            <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
-              <Text
-                className="text-[11px] text-neutral-600 dark:text-neutral-400"
-                style={{ fontVariant: ["tabular-nums"] }}
-              >
-                {t("handCalibration.calibration.browserZoomLabel", {
-                  zoom: screen.browserZoom.toFixed(2),
-                })}
-              </Text>
-              <Text className="text-[11px] text-neutral-400">
-                {t("handCalibration.common.separator")}
-              </Text>
-              <Text
-                className="text-[11px] text-neutral-600 dark:text-neutral-400"
-                style={{ fontVariant: ["tabular-nums"] }}
-              >
-                {t("handCalibration.calibration.cardScaleLabel", {
-                  scale: screen.cardScale.toFixed(2),
-                })}
-              </Text>
-            </View>
-            <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
-              <Text
-                className="text-[11px] text-neutral-500 dark:text-neutral-400"
-                style={{ fontVariant: ["tabular-nums"] }}
-              >
-                {t("handCalibration.calibration.toleranceLabel", {
-                  mm: screen.cardFitToleranceMm.toFixed(2),
-                })}
-              </Text>
-              <Text className="text-[11px] text-neutral-400">
-                {t("handCalibration.common.separator")}
-              </Text>
-              <Text
-                className="text-[11px] text-neutral-500 dark:text-neutral-400"
-                style={{ fontVariant: ["tabular-nums"] }}
-              >
-                {t("handCalibration.calibration.generationLabel", {
-                  gen: screen.generationId,
-                })}
-              </Text>
-            </View>
-            <Text className="text-[11px] text-neutral-500 dark:text-neutral-400">
-              {t("handCalibration.calibration.zoomSeparatedNote")}
-            </Text>
-          </View>
+          <CardTelemetryCard screen={screen} />
         </View>
       ) : null}
     </View>

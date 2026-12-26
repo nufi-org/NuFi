@@ -148,7 +148,6 @@ const useSilhouetteGestureController = (params: {
           acc: resizeAccRef.current,
           currentValue: latestDraftRef.current,
           dragDivisor: event.channel === "pointer" ? 220 : 240,
-          dragMultiplicative: true,
           wheelStep: 0.03,
           onStart: onGestureStart,
           onApplyValue: (value) =>
@@ -170,6 +169,69 @@ const useSilhouetteGestureController = (params: {
   return adapter;
 };
 
+type ThumbArrowKey = "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown";
+
+const THUMB_ARROW_KEYS = new Set<string>([
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+]);
+
+const isThumbArrowKey = (key?: string): key is ThumbArrowKey =>
+  key !== undefined && THUMB_ARROW_KEYS.has(key);
+
+const createThumbArrowHandler = (params: {
+  thumbLengthMm: number;
+  onThumbNudgeMm: (nextLengthMm: number) => void;
+  onGestureStart?: () => void;
+  onGestureEnd?: () => void;
+}) => {
+  return (event: {
+    key?: string;
+    shiftKey?: boolean;
+    preventDefault?: () => void;
+  }) => {
+    if (!isThumbArrowKey(event.key)) return;
+    event.preventDefault?.();
+    params.onGestureStart?.();
+    params.onThumbNudgeMm(
+      computeThumbTipNudge(
+        params.thumbLengthMm,
+        event.key,
+        Boolean(event.shiftKey),
+      ),
+    );
+    params.onGestureEnd?.();
+  };
+};
+
+const buildSilhouetteThemePalette = (isDark: boolean) => ({
+  outlineColor: isDark ? "#34d399" : "#059669",
+  outlineFill: isDark ? "rgba(52, 211, 153, 0.14)" : "rgba(16, 185, 129, 0.12)",
+  guideStroke: isDark ? "rgba(255,255,255,0.22)" : "rgba(0,0,0,0.16)",
+});
+
+const buildSilhouetteCallbacks = (params: {
+  isLeftHand: boolean;
+  scaleDraft: ScaleDraftController;
+  onGestureStart?: () => void;
+  onGestureEnd?: () => void;
+  onQuickToggleHand?: (nextHand: DominantHand) => void;
+}) => ({
+  applyPreset: (key: HandSilhouettePresetKey) => {
+    params.onGestureStart?.();
+    params.scaleDraft.updateDraftOrCommit(HAND_SILHOUETTE_PRESETS[key], true);
+    params.scaleDraft.setDraftScale(null);
+    params.onGestureEnd?.();
+  },
+  handleSliderChange: params.scaleDraft.updateDraftOrCommit,
+  handleSliderStart: params.onGestureStart,
+  handleSliderEnd: params.scaleDraft.endGestureAndFlush,
+  toggleDominantHand: () =>
+    params.onQuickToggleHand?.(params.isLeftHand ? "right" : "left"),
+});
+
 const buildThumbKeyboardProps = (params: {
   isWeb: boolean;
   shapeKind: ResizableHandShapeKind;
@@ -184,31 +246,12 @@ const buildThumbKeyboardProps = (params: {
   if (config.supportsThumbKeyboardNudge && onThumbNudgeMm) {
     return {
       tabIndex: 0 as const,
-      onKeyDown: (event: {
-        key?: string;
-        shiftKey?: boolean;
-        preventDefault?: () => void;
-      }) => {
-        const key = event.key;
-        if (
-          key !== "ArrowLeft" &&
-          key !== "ArrowRight" &&
-          key !== "ArrowUp" &&
-          key !== "ArrowDown"
-        ) {
-          return;
-        }
-        event.preventDefault?.();
-        params.onGestureStart?.();
-        onThumbNudgeMm(
-          computeThumbTipNudge(
-            handMetrics.thumb.lengthMm,
-            key,
-            Boolean(event.shiftKey),
-          ),
-        );
-        params.onGestureEnd?.();
-      },
+      onKeyDown: createThumbArrowHandler({
+        thumbLengthMm: handMetrics.thumb.lengthMm,
+        onThumbNudgeMm,
+        onGestureStart: params.onGestureStart,
+        onGestureEnd: params.onGestureEnd,
+      }),
     };
   }
   return shapeKind === "thumb" ? { tabIndex: 0 as const } : {};
@@ -291,9 +334,7 @@ export const useSilhouetteController = (
     committedMetrics,
     stageGeometry,
     setStageWidth,
-    outlineColor: isDark ? "#34d399" : "#059669",
-    outlineFill: isDark ? "rgba(52, 211, 153, 0.14)" : "rgba(16, 185, 129, 0.12)",
-    guideStroke: isDark ? "rgba(255,255,255,0.22)" : "rgba(0,0,0,0.16)",
+    ...buildSilhouetteThemePalette(isDark),
     badgeSizeLabel: config.formatBadgeLabel(handMetrics, t),
     footerPalm: footerMetrics.palm,
     footerFist: footerMetrics.fist,
@@ -304,17 +345,13 @@ export const useSilhouetteController = (
       ...adapter.getSurfaceProps(isWeb),
       ...keyboardProps,
     },
-    applyPreset: (key: HandSilhouettePresetKey) => {
-      onGestureStart?.();
-      scaleDraft.updateDraftOrCommit(HAND_SILHOUETTE_PRESETS[key], true);
-      scaleDraft.setDraftScale(null);
-      onGestureEnd?.();
-    },
-    handleSliderChange: scaleDraft.updateDraftOrCommit,
-    handleSliderStart: onGestureStart,
-    handleSliderEnd: scaleDraft.endGestureAndFlush,
-    toggleDominantHand: () =>
-      onQuickToggleHand?.(isLeftHand ? "right" : "left"),
+    ...buildSilhouetteCallbacks({
+      isLeftHand,
+      scaleDraft,
+      onGestureStart,
+      onGestureEnd,
+      onQuickToggleHand,
+    }),
   };
 };
 

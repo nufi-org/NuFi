@@ -2,7 +2,10 @@ import React from "react";
 import { Modal, Platform, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
+import type { FoodMealTime } from "@/src/screens/addMeal/selectionUtils";
+import type { FoodMeasurement } from "@/src/utils/voiceMatcher";
 import type {
+  VoiceHiddenCalorieSuggestion,
   VoiceParsedAlternative,
   VoiceParsedItem,
   VoiceParseResult,
@@ -14,6 +17,7 @@ import type {
 import { useVoicePreviewController } from "./useVoicePreviewController";
 import { VoiceErrorFallbackView } from "./VoiceErrorFallbackView";
 import { VoiceListeningView } from "./VoiceListeningView";
+import { VoicePermissionRequestView } from "./VoicePermissionRequestView";
 import { VoiceReviewView } from "./VoiceReviewView";
 import { VoiceTranscriptPreviewView } from "./VoiceTranscriptPreviewView";
 
@@ -25,10 +29,14 @@ export interface VoicePreviewModalProps {
   items: VoiceParsedItem[];
   errorKind?: VoiceErrorKind | null;
   errorMessage?: string;
+  permissionCanAskAgain?: boolean;
   isSaving?: boolean;
   editingTranscript?: boolean;
   targetMealLabel?: string;
+  selectedMealTime?: FoodMealTime;
+  onChangeMealTime?: (mealTime: FoodMealTime) => void;
   onSetEditingTranscript?: (editing: boolean) => void;
+  onOpenTextInput?: () => void;
   onStopListening: () => void;
   onSkipPreview: (openEditor?: boolean) => void;
   onCancel: () => void;
@@ -36,10 +44,13 @@ export interface VoicePreviewModalProps {
   onManualSearch: () => void;
   onReparseTranscript: (text: string) => void;
   onUpdateQuantity: (index: number, quantity: number) => void;
+  onSwitchPortion?: (index: number, measurement: FoodMeasurement) => void;
   onSelectAlternative: (
     index: number,
     alternative: VoiceParsedAlternative,
   ) => void;
+  onAddCompanionSuggestion?: (suggestion: VoiceHiddenCalorieSuggestion) => void;
+  onApplyFollowUp?: (commandText: string) => Promise<boolean> | boolean;
   onRemoveItem: (index: number) => void;
   onConfirmSave: () => void;
 }
@@ -52,10 +63,14 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
   items,
   errorKind,
   errorMessage,
+  permissionCanAskAgain = true,
   isSaving = false,
   editingTranscript = false,
   targetMealLabel,
+  selectedMealTime,
+  onChangeMealTime,
   onSetEditingTranscript,
+  onOpenTextInput,
   onStopListening,
   onSkipPreview,
   onCancel,
@@ -63,7 +78,10 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
   onManualSearch,
   onReparseTranscript,
   onUpdateQuantity,
+  onSwitchPortion,
   onSelectAlternative,
+  onAddCompanionSuggestion,
+  onApplyFollowUp,
   onRemoveItem,
   onConfirmSave,
 }) => {
@@ -107,6 +125,13 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
             }),
           }}
         >
+          {flowState === "requesting_permission" ? (
+            <VoicePermissionRequestView
+              onCancel={controller.handleCancelRequest}
+              onOpenTextInput={onOpenTextInput}
+            />
+          ) : null}
+
           {flowState === "listening" ? (
             <VoiceListeningView
               spokenText={spokenText}
@@ -114,6 +139,7 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
               textAlign={textAlign}
               onCancel={controller.handleCancelRequest}
               onStopListening={onStopListening}
+              onOpenTextInput={onOpenTextInput}
             />
           ) : null}
 
@@ -130,8 +156,10 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
 
           {flowState === "review_cards" ? (
             <VoiceReviewView
+              reviewSessionKey={`${controller.openEpoch}::${spokenText}`}
               spokenText={spokenText}
               targetMealLabel={targetMealLabel}
+              selectedMealTime={selectedMealTime}
               editingTranscript={editingTranscript}
               isSaving={isSaving}
               items={items}
@@ -142,15 +170,21 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
               canRedo={controller.canRedo}
               validationError={controller.validationError}
               confirmDiscardOpen={controller.confirmDiscardOpen}
+              hiddenSuggestions={parseResult?.hidden_suggestions}
+              isRepeatMeal={Boolean(parseResult?.repeat_meal_request)}
               textAlign={textAlign}
               onSetEditingTranscript={onSetEditingTranscript}
+              onChangeMealTime={onChangeMealTime}
               onChangeDraft={controller.setDraftTranscript}
               onUndoDraft={controller.undoDraft}
               onRedoDraft={controller.redoDraft}
               onReparse={controller.handleReparse}
               onRemoveItem={onRemoveItem}
               onUpdateQuantity={onUpdateQuantity}
+              onSwitchPortion={onSwitchPortion}
               onSelectAlternative={onSelectAlternative}
+              onAddCompanionSuggestion={onAddCompanionSuggestion}
+              onApplyFollowUp={onApplyFollowUp}
               onCancel={controller.handleCancelRequest}
               onConfirmDiscard={controller.confirmDiscardAndClose}
               onDismissDiscard={controller.dismissDiscardPrompt}
@@ -162,6 +196,7 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
             <VoiceErrorFallbackView
               errorKind={errorKind}
               errorMessage={errorMessage}
+              permissionCanAskAgain={permissionCanAskAgain}
               spokenText={spokenText}
               unmatchedSegments={controller.unmatchedSegments}
               allAlternatives={controller.allAlternatives}
@@ -171,6 +206,7 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
               onRetry={onRetry}
               onManualSearch={onManualSearch}
               onCancel={controller.handleCancelRequest}
+              onOpenTextInput={onOpenTextInput}
             />
           ) : null}
         </View>

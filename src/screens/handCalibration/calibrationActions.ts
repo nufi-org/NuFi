@@ -81,6 +81,55 @@ export type CalibrationTransition =
   | { type: "adjust"; metric: "thumb"; lengthMm: number; nowIso: string }
   | { type: "commit"; state: CalibrationCommitState; nowIso: string };
 
+const applyMetricAdjustment = (
+  session: HandCalibrationSession,
+  transition: Extract<CalibrationTransition, { type: "adjust" }>,
+): HandCalibrationSession => {
+  if (transition.metric === "palm") {
+    return updateSessionPalmMetric(
+      session,
+      {
+        widthMm: transition.widthMm,
+        lengthMm: transition.lengthMm,
+        areaMm2: Math.round(transition.widthMm * transition.lengthMm),
+        source: resolveMeasurementSource(session),
+      },
+      transition.nowIso,
+    );
+  }
+  if (transition.metric === "fist") {
+    return finalizeMetricsChange(
+      session,
+      {
+        ...session.handMetrics,
+        fist: {
+          ...session.handMetrics.fist,
+          widthMm: transition.widthMm,
+          lengthMm: transition.lengthMm,
+          areaMm2: Math.round(transition.widthMm * transition.lengthMm),
+          measuredAt: transition.nowIso,
+        },
+      },
+      transition.nowIso,
+    );
+  }
+  return finalizeMetricsChange(
+    session,
+    {
+      ...session.handMetrics,
+      thumb: {
+        ...session.handMetrics.thumb,
+        lengthMm: transition.lengthMm,
+        areaMm2: Math.round(
+          session.handMetrics.thumb.widthMm * transition.lengthMm,
+        ),
+        measuredAt: transition.nowIso,
+      },
+    },
+    transition.nowIso,
+  );
+};
+
 export const transitionCalibrationSession = (
   session: HandCalibrationSession,
   transition: CalibrationTransition,
@@ -107,52 +156,7 @@ export const transitionCalibrationSession = (
       );
     }
     case "adjust":
-      if (transition.metric === "palm") {
-        return updateSessionPalmMetric(
-          session,
-          {
-            widthMm: transition.widthMm,
-            lengthMm: transition.lengthMm,
-            areaMm2: Math.round(transition.widthMm * transition.lengthMm),
-            source:
-              session.screenCalibration.method === "device"
-                ? "device_estimate"
-                : "card_calibration",
-          },
-          transition.nowIso,
-        );
-      }
-      if (transition.metric === "fist") {
-        return finalizeMetricsChange(
-          session,
-          {
-            ...session.handMetrics,
-            fist: {
-              ...session.handMetrics.fist,
-              widthMm: transition.widthMm,
-              lengthMm: transition.lengthMm,
-              areaMm2: Math.round(transition.widthMm * transition.lengthMm),
-              measuredAt: transition.nowIso,
-            },
-          },
-          transition.nowIso,
-        );
-      }
-      return finalizeMetricsChange(
-        session,
-        {
-          ...session.handMetrics,
-          thumb: {
-            ...session.handMetrics.thumb,
-            lengthMm: transition.lengthMm,
-            areaMm2: Math.round(
-              session.handMetrics.thumb.widthMm * transition.lengthMm,
-            ),
-            measuredAt: transition.nowIso,
-          },
-        },
-        transition.nowIso,
-      );
+      return applyMetricAdjustment(session, transition);
     case "commit":
       return transitionSessionState(session, transition.state, transition.nowIso)
         .session;
@@ -212,16 +216,36 @@ export const finalizeMetricsChange = (
   return { ...next, blockChecksums: computeBlockChecksums(next) };
 };
 
+const resolveMeasurementSource = (
+  session: HandCalibrationSession,
+): "device_estimate" | "card_calibration" =>
+  session.screenCalibration.method === "device"
+    ? "device_estimate"
+    : "card_calibration";
+
+const buildDerivedMetricPatch = <
+  T extends { widthMm: number; lengthMm: number; areaMm2: number },
+>(
+  current: T,
+  derived: { widthMm: number; lengthMm: number; areaMm2: number },
+  source: "device_estimate" | "card_calibration",
+  nowIso: string,
+): T => ({
+  ...current,
+  widthMm: derived.widthMm,
+  lengthMm: derived.lengthMm,
+  areaMm2: derived.areaMm2,
+  source,
+  measuredAt: nowIso,
+});
+
 export const applySilhouetteScaleToSession = (
   prev: HandCalibrationSession,
   scale: number,
   nowIso: string,
 ): HandCalibrationSession => {
   const derived = computeHandSilhouetteMetrics(scale);
-  const source: "device_estimate" | "card_calibration" =
-    prev.screenCalibration.method === "device"
-      ? "device_estimate"
-      : "card_calibration";
+  const source = resolveMeasurementSource(prev);
   const withPalm = prev.handMetrics.palm.manualLockOnMetric
     ? prev
     : updateSessionPalmMetric(
@@ -238,24 +262,10 @@ export const applySilhouetteScaleToSession = (
     ...withPalm.handMetrics,
     fist: prev.handMetrics.fist.manualLockOnMetric
       ? withPalm.handMetrics.fist
-      : {
-          ...withPalm.handMetrics.fist,
-          widthMm: derived.fist.widthMm,
-          lengthMm: derived.fist.lengthMm,
-          areaMm2: derived.fist.areaMm2,
-          source,
-          measuredAt: nowIso,
-        },
+      : buildDerivedMetricPatch(withPalm.handMetrics.fist, derived.fist, source, nowIso),
     thumb: prev.handMetrics.thumb.manualLockOnMetric
       ? withPalm.handMetrics.thumb
-      : {
-          ...withPalm.handMetrics.thumb,
-          widthMm: derived.thumb.widthMm,
-          lengthMm: derived.thumb.lengthMm,
-          areaMm2: derived.thumb.areaMm2,
-          source,
-          measuredAt: nowIso,
-        },
+      : buildDerivedMetricPatch(withPalm.handMetrics.thumb, derived.thumb, source, nowIso),
   };
   return finalizeMetricsChange(withPalm, nextHandMetrics, nowIso);
 };
@@ -267,10 +277,7 @@ export const applyShapeScaleToSession = (
   nowIso: string,
 ): HandCalibrationSession => {
   const derived = computeHandSilhouetteMetrics(scale);
-  const source: "device_estimate" | "card_calibration" =
-    prev.screenCalibration.method === "device"
-      ? "device_estimate"
-      : "card_calibration";
+  const source = resolveMeasurementSource(prev);
 
   if (shapeKind === "palm") {
     return updateSessionPalmMetric(
@@ -286,26 +293,8 @@ export const applyShapeScaleToSession = (
   }
   const patch =
     shapeKind === "fist"
-      ? {
-          fist: {
-            ...prev.handMetrics.fist,
-            widthMm: derived.fist.widthMm,
-            lengthMm: derived.fist.lengthMm,
-            areaMm2: derived.fist.areaMm2,
-            source,
-            measuredAt: nowIso,
-          },
-        }
-      : {
-          thumb: {
-            ...prev.handMetrics.thumb,
-            widthMm: derived.thumb.widthMm,
-            lengthMm: derived.thumb.lengthMm,
-            areaMm2: derived.thumb.areaMm2,
-            source,
-            measuredAt: nowIso,
-          },
-        };
+      ? { fist: buildDerivedMetricPatch(prev.handMetrics.fist, derived.fist, source, nowIso) }
+      : { thumb: buildDerivedMetricPatch(prev.handMetrics.thumb, derived.thumb, source, nowIso) };
   return finalizeMetricsChange(prev, { ...prev.handMetrics, ...patch }, nowIso);
 };
 
@@ -355,6 +344,81 @@ export const executeBackNavigationPlan = (params: {
   router.replace(plan.target as Href);
 };
 
+const rotateWithTolerance = (
+  prev: HandCalibrationSession,
+  nowIso: string,
+): HandCalibrationSession => {
+  const rotated = rotateSessionOrientation(
+    prev,
+    prev.screenCalibration.orientationDeg === 0 ? 90 : 0,
+    nowIso,
+  );
+  const tolerance = computeCardFitToleranceMm({
+    pxPerMmX: rotated.screenCalibration.pxPerMmX,
+    pxPerMmY: rotated.screenCalibration.pxPerMmY,
+    orientationDeg: rotated.screenCalibration.orientationDeg,
+    pivotLock: rotated.screenCalibration.pivotLock,
+    edgeBowFlag: rotated.screenCalibration.edgeBowFlag,
+  });
+  return applyScreenCalibrationUpdate(
+    rotated,
+    { cardFitToleranceMm: tolerance },
+    nowIso,
+  );
+};
+
+const tuneCardWithTransition = (
+  prev: HandCalibrationSession,
+  deltaMm: number,
+  aspectLock: boolean,
+  nowIso: string,
+): HandCalibrationSession => {
+  let next = tuneCardWidthByMm(prev, deltaMm, aspectLock, nowIso);
+  if (next.screenCalibration.method === "device") {
+    next = applyScreenCalibrationUpdate(
+      next,
+      { method: "card_template", confidence: 0.9, verifiedAt: nowIso },
+      nowIso,
+    );
+  }
+  return next.state === "idle"
+    ? transitionCalibrationSession(next, {
+        type: "commit",
+        state: "calibrating",
+        nowIso,
+      })
+    : next;
+};
+
+const applyTouchCalibrationWithTolerance = (
+  prev: HandCalibrationSession,
+  pxPerMmX: number,
+  pxPerMmY: number,
+  edgeBowFlag: boolean,
+  nowIso: string,
+): HandCalibrationSession => {
+  const tolerance = computeCardFitToleranceMm({
+    pxPerMmX,
+    pxPerMmY,
+    orientationDeg: prev.screenCalibration.orientationDeg,
+    pivotLock: prev.screenCalibration.pivotLock,
+    edgeBowFlag,
+  });
+  return applyScreenCalibrationUpdate(
+    prev,
+    {
+      pxPerMmX,
+      pxPerMmY,
+      edgeBowFlag,
+      cardFitToleranceMm: tolerance,
+      confidence: edgeBowFlag ? 0.72 : 0.92,
+      verifiedAt: nowIso,
+      aspectRatioCheck: computeAspectRatioCheck(85.6 * pxPerMmX, 53.98 * pxPerMmY),
+    },
+    nowIso,
+  );
+};
+
 export const buildScreenStageActions = (
   commitChange: CommitFn,
   commitContinuousChange: CommitFn,
@@ -387,44 +451,11 @@ export const buildScreenStageActions = (
       ),
     ),
   handleRotate90: () =>
-    commitChange((prev, nowIso) => {
-      const rotated = rotateSessionOrientation(
-        prev,
-        prev.screenCalibration.orientationDeg === 0 ? 90 : 0,
-        nowIso,
-      );
-      const tolerance = computeCardFitToleranceMm({
-        pxPerMmX: rotated.screenCalibration.pxPerMmX,
-        pxPerMmY: rotated.screenCalibration.pxPerMmY,
-        orientationDeg: rotated.screenCalibration.orientationDeg,
-        pivotLock: rotated.screenCalibration.pivotLock,
-        edgeBowFlag: rotated.screenCalibration.edgeBowFlag,
-      });
-      return applyScreenCalibrationUpdate(
-        rotated,
-        { cardFitToleranceMm: tolerance },
-        nowIso,
-      );
-    }),
+    commitChange((prev, nowIso) => rotateWithTolerance(prev, nowIso)),
   handleTuneCardMm: (deltaMm: number, aspectLock: boolean) =>
-    commitContinuousChange((prev, nowIso) => {
-      let next = tuneCardWidthByMm(prev, deltaMm, aspectLock, nowIso);
-      if (next.screenCalibration.method === "device") {
-        next = applyScreenCalibrationUpdate(
-          next,
-          { method: "card_template", confidence: 0.9, verifiedAt: nowIso },
-          nowIso,
-        );
-      }
-      if (next.state === "idle") {
-        next = transitionCalibrationSession(next, {
-          type: "commit",
-          state: "calibrating",
-          nowIso,
-        });
-      }
-      return next;
-    }),
+    commitContinuousChange((prev, nowIso) =>
+      tuneCardWithTransition(prev, deltaMm, aspectLock, nowIso),
+    ),
   handleSwitchToTemplate: () =>
     commitChange((prev, nowIso) =>
       switchToTemplatePreservingDraft(prev, nowIso),
@@ -434,31 +465,9 @@ export const buildScreenStageActions = (
     pxPerMmY: number,
     edgeBowFlag: boolean,
   ) =>
-    commitChange((prev, nowIso) => {
-      const tolerance = computeCardFitToleranceMm({
-        pxPerMmX,
-        pxPerMmY,
-        orientationDeg: prev.screenCalibration.orientationDeg,
-        pivotLock: prev.screenCalibration.pivotLock,
-        edgeBowFlag,
-      });
-      return applyScreenCalibrationUpdate(
-        prev,
-        {
-          pxPerMmX,
-          pxPerMmY,
-          edgeBowFlag,
-          cardFitToleranceMm: tolerance,
-          confidence: edgeBowFlag ? 0.72 : 0.92,
-          verifiedAt: nowIso,
-          aspectRatioCheck: computeAspectRatioCheck(
-            85.6 * pxPerMmX,
-            53.98 * pxPerMmY,
-          ),
-        },
-        nowIso,
-      );
-    }),
+    commitChange((prev, nowIso) =>
+      applyTouchCalibrationWithTolerance(prev, pxPerMmX, pxPerMmY, edgeBowFlag, nowIso),
+    ),
 });
 
 export const buildHandMeasurementActions = (
@@ -550,6 +559,20 @@ export const buildProfileActions = (commitChange: CommitFn) => ({
     commitChange(() => imported),
 });
 
+const advanceSessionForSave = (
+  session: HandCalibrationSession,
+  nowIso: string,
+): HandCalibrationSession => {
+  let candidate = session;
+  if (candidate.state === "idle" || candidate.state === "calibrating") {
+    candidate = transitionSessionState(candidate, "measuring", nowIso).session;
+  }
+  if (candidate.state === "measuring" || candidate.state === "needs_recheck") {
+    candidate = transitionSessionState(candidate, "review", nowIso).session;
+  }
+  return candidate;
+};
+
 export const performCalibrationSave = (params: {
   session: HandCalibrationSession;
   history: HandCalibrationSession[];
@@ -561,35 +584,22 @@ export const performCalibrationSave = (params: {
   nextHistory?: HandCalibrationSession[];
   diagnostics?: DiagnosticCheckItem[];
 } => {
-  let candidate = applyScreenCalibrationUpdate(
+  const withInsets = applyScreenCalibrationUpdate(
     params.session,
     { safeAreaInsets: params.insets },
     params.nowIso,
   );
   if (
-    candidate.screenCalibration.driftRatio >=
-    candidate.screenCalibration.maxDriftLockRatio
+    withInsets.screenCalibration.driftRatio >=
+    withInsets.screenCalibration.maxDriftLockRatio
   ) {
     return { feedbackKey: "handCalibration.measurement.saveBlockedDrift" };
   }
-  if (!canExportAsMultiProfileReference(candidate)) {
-    saveStoredCalibrationState(candidate, params.history, params.nowIso);
+  if (!canExportAsMultiProfileReference(withInsets)) {
+    saveStoredCalibrationState(withInsets, params.history, params.nowIso);
     return { feedbackKey: "handCalibration.measurement.saveBlockedTemp" };
   }
-  if (candidate.state === "idle" || candidate.state === "calibrating") {
-    candidate = transitionSessionState(
-      candidate,
-      "measuring",
-      params.nowIso,
-    ).session;
-  }
-  if (candidate.state === "measuring" || candidate.state === "needs_recheck") {
-    candidate = transitionSessionState(
-      candidate,
-      "review",
-      params.nowIso,
-    ).session;
-  }
+  const candidate = advanceSessionForSave(withInsets, params.nowIso);
   const savedTransition = transitionSessionState(
     candidate,
     "saved",

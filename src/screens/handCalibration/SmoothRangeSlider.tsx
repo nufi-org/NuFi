@@ -1,5 +1,13 @@
 import React, { useCallback, useRef, useState } from "react";
-import { Platform, Pressable, Text, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  Text,
+  View,
+  type DimensionValue,
+  type ViewProps,
+  type ViewStyle,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useColorScheme } from "nativewind";
 
@@ -27,6 +35,56 @@ const snapToStep = (val: number, min: number, max: number, step: number): number
   const safeStep = Math.max(step, 0.0001);
   const snapped = Math.round((val - min) / safeStep) * safeStep + min;
   return Math.round(clamp(snapped, min, max) * 10_000) / 10_000;
+};
+
+interface SliderPointerEvent {
+  pointerId: number;
+  clientX: number;
+  currentTarget?: {
+    getBoundingClientRect?: () => { left: number };
+    setPointerCapture?: (id: number) => void;
+    releasePointerCapture?: (id: number) => void;
+  };
+}
+
+interface SliderKeyEvent {
+  key?: string;
+  preventDefault?: () => void;
+}
+
+interface SliderNativeEvent {
+  nativeEvent: { pageX?: number };
+}
+
+const resolveSliderKeyDirection = (
+  key: string | undefined,
+  isRtl: boolean,
+): -1 | 1 | null => {
+  if (key === "ArrowLeft" || key === "ArrowDown") {
+    return isRtl && key === "ArrowLeft" ? 1 : -1;
+  }
+  if (key === "ArrowRight" || key === "ArrowUp") {
+    return isRtl && key === "ArrowRight" ? -1 : 1;
+  }
+  return null;
+};
+
+const computeNativeDragValue = (params: {
+  pageX: number;
+  startPageX: number;
+  startValue: number;
+  trackWidth: number;
+  safeSpan: number;
+  isRtl: boolean;
+  min: number;
+  max: number;
+  step: number;
+}): number => {
+  const deltaX = params.pageX - params.startPageX;
+  const signedDelta = params.isRtl ? -deltaX : deltaX;
+  const nextVal =
+    params.startValue + (signedDelta / params.trackWidth) * params.safeSpan;
+  return snapToStep(nextVal, params.min, params.max, params.step);
 };
 
 /**
@@ -65,13 +123,19 @@ export const SmoothRangeSlider: React.FC<SmoothRangeSliderProps> = ({
   const safeSpan = Math.max(max - min, 0.0001);
   const ratio = clamp((value - min) / safeSpan, 0, 1);
 
+  const finishDrag = useCallback(() => {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    setIsDragging(false);
+    onDragEnd?.();
+  }, [onDragEnd]);
+
   const updateFromX = useCallback(
     (xPx: number) => {
       if (trackWidth <= 0) return;
       const rawRatio = clamp(xPx / trackWidth, 0, 1);
       const effectiveRatio = isRtl ? 1 - rawRatio : rawRatio;
-      const next = snapToStep(min + effectiveRatio * safeSpan, min, max, step);
-      onChange(next);
+      onChange(snapToStep(min + effectiveRatio * safeSpan, min, max, step));
     },
     [trackWidth, isRtl, min, max, safeSpan, step, onChange],
   );
@@ -85,93 +149,115 @@ export const SmoothRangeSlider: React.FC<SmoothRangeSliderProps> = ({
     [value, step, min, max, onChange, onDragStart, onDragEnd],
   );
 
-  const webPointerHandlers =
-    Platform.OS === "web"
-      ? ({
-          onPointerDown: (e: any) => {
-            const rect = e.currentTarget?.getBoundingClientRect?.();
-            if (!rect) return;
-            draggingRef.current = true;
-            setIsDragging(true);
-            onDragStart?.();
-            e.currentTarget?.setPointerCapture?.(e.pointerId);
-            updateFromX(e.clientX - rect.left);
-          },
-          onPointerMove: (e: any) => {
-            if (!draggingRef.current) return;
-            const rect = e.currentTarget?.getBoundingClientRect?.();
-            if (!rect) return;
-            updateFromX(e.clientX - rect.left);
-          },
-          onPointerUp: (e: any) => {
-            if (draggingRef.current) {
-              draggingRef.current = false;
-              setIsDragging(false);
-              onDragEnd?.();
-            }
-            e.currentTarget?.releasePointerCapture?.(e.pointerId);
-          },
-          onPointerCancel: () => {
-            if (draggingRef.current) {
-              draggingRef.current = false;
-              setIsDragging(false);
-              onDragEnd?.();
-            }
-          },
-          onKeyDown: (e: any) => {
-            if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
-              e.preventDefault?.();
-              handleStep(isRtl && e.key === "ArrowLeft" ? 1 : -1);
-            } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
-              e.preventDefault?.();
-              handleStep(isRtl && e.key === "ArrowRight" ? -1 : 1);
-            }
-          },
-          tabIndex: 0,
-        } as Record<string, unknown>)
-      : {};
+  const handleWebPointerDown = useCallback(
+    (e: SliderPointerEvent) => {
+      const rect = e.currentTarget?.getBoundingClientRect?.();
+      if (!rect) return;
+      draggingRef.current = true;
+      setIsDragging(true);
+      onDragStart?.();
+      e.currentTarget?.setPointerCapture?.(e.pointerId);
+      updateFromX(e.clientX - rect.left);
+    },
+    [onDragStart, updateFromX],
+  );
+
+  const handleWebPointerMove = useCallback(
+    (e: SliderPointerEvent) => {
+      if (!draggingRef.current) return;
+      const rect = e.currentTarget?.getBoundingClientRect?.();
+      if (!rect) return;
+      updateFromX(e.clientX - rect.left);
+    },
+    [updateFromX],
+  );
+
+  const handleWebPointerUp = useCallback(
+    (e: SliderPointerEvent) => {
+      finishDrag();
+      e.currentTarget?.releasePointerCapture?.(e.pointerId);
+    },
+    [finishDrag],
+  );
+
+  const handleWebKeyDown = useCallback(
+    (e: SliderKeyEvent) => {
+      const dir = resolveSliderKeyDirection(e.key, isRtl);
+      if (dir === null) return;
+      e.preventDefault?.();
+      handleStep(dir);
+    },
+    [isRtl, handleStep],
+  );
+
+  const handleNativeGrant = useCallback(
+    (e: SliderNativeEvent) => {
+      draggingRef.current = true;
+      setIsDragging(true);
+      dragStartPageXRef.current = e.nativeEvent.pageX ?? 0;
+      dragStartValRef.current = value;
+      onDragStart?.();
+    },
+    [value, onDragStart],
+  );
 
   // Native relative pageX delta avoids erratic jumps when crossing track subviews
-  const nativeHandlers =
+  const handleNativeMove = useCallback(
+    (e: SliderNativeEvent) => {
+      if (!draggingRef.current || trackWidth <= 0) return;
+      onChange(
+        computeNativeDragValue({
+          pageX: e.nativeEvent.pageX ?? 0,
+          startPageX: dragStartPageXRef.current,
+          startValue: dragStartValRef.current,
+          trackWidth,
+          safeSpan,
+          isRtl,
+          min,
+          max,
+          step,
+        }),
+      );
+    },
+    [trackWidth, safeSpan, isRtl, min, max, step, onChange],
+  );
+
+  const webPointerHandlers: Record<string, unknown> =
+    Platform.OS === "web"
+      ? {
+          onPointerDown: handleWebPointerDown,
+          onPointerMove: handleWebPointerMove,
+          onPointerUp: handleWebPointerUp,
+          onPointerCancel: finishDrag,
+          onKeyDown: handleWebKeyDown,
+          tabIndex: 0,
+        }
+      : {};
+
+  const nativeHandlers: Record<string, unknown> =
     Platform.OS !== "web"
       ? {
           onStartShouldSetResponder: () => true,
           onMoveShouldSetResponder: () => true,
-          onResponderGrant: (e: any) => {
-            draggingRef.current = true;
-            setIsDragging(true);
-            dragStartPageXRef.current = e.nativeEvent.pageX ?? 0;
-            dragStartValRef.current = value;
-            onDragStart?.();
-          },
-          onResponderMove: (e: any) => {
-            if (!draggingRef.current || trackWidth <= 0) return;
-            const deltaX = (e.nativeEvent.pageX ?? 0) - dragStartPageXRef.current;
-            const signedDelta = isRtl ? -deltaX : deltaX;
-            const nextVal =
-              dragStartValRef.current + (signedDelta / trackWidth) * safeSpan;
-            onChange(snapToStep(nextVal, min, max, step));
-          },
-          onResponderRelease: () => {
-            if (draggingRef.current) {
-              draggingRef.current = false;
-              setIsDragging(false);
-              onDragEnd?.();
-            }
-          },
-          onResponderTerminate: () => {
-            if (draggingRef.current) {
-              draggingRef.current = false;
-              setIsDragging(false);
-              onDragEnd?.();
-            }
-          },
+          onResponderGrant: handleNativeGrant,
+          onResponderMove: handleNativeMove,
+          onResponderRelease: finishDrag,
+          onResponderTerminate: finishDrag,
         }
       : {};
 
-  const thumbOffsetPct = `${Math.round(ratio * 1000) / 10}%`;
+  const thumbOffsetPct: DimensionValue = `${Math.round(ratio * 1000) / 10}%`;
   const thumbSize = isDragging ? 30 : 24;
   const displayValue = formatValue ? formatValue(value) : String(value);
+  const webTrackStyle: ViewStyle | undefined =
+    Platform.OS === "web"
+      ? ({
+          touchAction: "none",
+          userSelect: "none",
+          outlineStyle: "none",
+          cursor: "pointer",
+        } as unknown as ViewStyle)
+      : undefined;
 
   return (
     <View className="gap-1.5">
@@ -219,19 +305,10 @@ export const SmoothRangeSlider: React.FC<SmoothRangeSliderProps> = ({
           accessibilityLabel={accessibilityLabel}
           accessibilityValue={{ min, max, now: value }}
           onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
-          style={
-            Platform.OS === "web"
-              ? ({
-                  touchAction: "none",
-                  userSelect: "none",
-                  outlineStyle: "none",
-                  cursor: "pointer",
-                } as any)
-              : undefined
-          }
+          style={webTrackStyle}
           className="relative min-h-[48px] flex-1 justify-center"
-          {...(nativeHandlers as any)}
-          {...(webPointerHandlers as any)}
+          {...(nativeHandlers as Partial<ViewProps>)}
+          {...(webPointerHandlers as Partial<ViewProps>)}
         >
           {/* Floating occlusion-free value callout bubble while dragging */}
           {isDragging ? (
@@ -241,8 +318,8 @@ export const SmoothRangeSlider: React.FC<SmoothRangeSliderProps> = ({
                 position: "absolute",
                 top: -26,
                 ...(isRtl
-                  ? { right: thumbOffsetPct as any, marginRight: -28 }
-                  : { left: thumbOffsetPct as any, marginLeft: -28 }),
+                  ? { right: thumbOffsetPct, marginRight: -28 }
+                  : { left: thumbOffsetPct, marginLeft: -28 }),
                 minWidth: 56,
               }}
               className="items-center rounded-lg bg-emerald-700 px-2 py-0.5 shadow-sm"
@@ -263,7 +340,7 @@ export const SmoothRangeSlider: React.FC<SmoothRangeSliderProps> = ({
           >
             <View
               style={{
-                width: thumbOffsetPct as any,
+                width: thumbOffsetPct,
                 alignSelf: isRtl ? "flex-end" : "flex-start",
               }}
               className="h-full rounded-full bg-emerald-600"
@@ -280,8 +357,8 @@ export const SmoothRangeSlider: React.FC<SmoothRangeSliderProps> = ({
               borderRadius: thumbSize / 2,
               borderWidth: isDragging ? 3 : 2,
               ...(isRtl
-                ? { right: thumbOffsetPct as any, marginRight: -(thumbSize / 2) }
-                : { left: thumbOffsetPct as any, marginLeft: -(thumbSize / 2) }),
+                ? { right: thumbOffsetPct, marginRight: -(thumbSize / 2) }
+                : { left: thumbOffsetPct, marginLeft: -(thumbSize / 2) }),
             }}
             className="border-emerald-600 bg-white shadow-sm dark:bg-neutral-950"
           />
