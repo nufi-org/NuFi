@@ -8,6 +8,7 @@ export interface GridLineCues {
 
 export interface PreprocessingOptions {
   includeAdvanced: boolean;
+  includeSegmentedRowsAndCells?: boolean;
   toggles: PreprocessingToggles;
   confidence: number;
   minimumConfidence: number;
@@ -21,6 +22,10 @@ export interface PreprocessingVariant {
   id: string;
   image: RgbaImage;
   gridLineCues?: GridLineCues;
+  mapPointToInput?: (point: { x: number; y: number }) => {
+    x: number;
+    y: number;
+  };
 }
 
 const cloneImage = (image: RgbaImage): RgbaImage => ({
@@ -396,44 +401,108 @@ export const createPreprocessingVariants = (
   image: RgbaImage,
   options: PreprocessingOptions,
 ): PreprocessingVariant[] => {
-  const variants: PreprocessingVariant[] = [{ id: "raw", image: cloneImage(image) }];
+  const variants: PreprocessingVariant[] = [
+    { id: "raw", image: cloneImage(image), mapPointToInput: identityPoint },
+  ];
   const grayscale = toGrayscale(image);
   if (options.toggles.contrast) {
-    variants.push({ id: "grayscale_clahe", image: applyLocalContrast(grayscale) });
+    variants.push({
+      id: "grayscale_clahe",
+      image: applyLocalContrast(grayscale),
+      mapPointToInput: identityPoint,
+    });
   }
   if (options.toggles.inverted && hasDarkBackground(image)) {
-    variants.push({ id: "inverted", image: invertImage(image) });
+    variants.push({
+      id: "inverted",
+      image: invertImage(image),
+      mapPointToInput: identityPoint,
+    });
   }
   if (!options.includeAdvanced || options.confidence >= options.minimumConfidence) {
     return variants;
   }
   if (options.remainingBudgetMs <= 0) return variants;
   if (options.toggles.denoise) {
-    variants.push({ id: "denoised", image: removeLightNoise(grayscale) });
+    variants.push({
+      id: "denoised",
+      image: removeLightNoise(grayscale),
+      mapPointToInput: identityPoint,
+    });
   }
   if (options.toggles.upscale && Math.min(image.width, image.height) < 900) {
-    variants.push({ id: "upscaled", image: upscaleImage(grayscale) });
+    variants.push({
+      id: "upscaled",
+      image: upscaleImage(grayscale),
+      mapPointToInput: (point) => ({ x: point.x / 2, y: point.y / 2 }),
+    });
   }
   if (options.toggles.deskew && options.skewDegrees) {
     variants.push({
       id: "deskewed",
       image: deskewImage(grayscale, options.skewDegrees),
+      mapPointToInput: createDeskewMapper(image, options.skewDegrees),
     });
   }
   if (options.toggles.curvature && options.curvature) {
     variants.push({
       id: "curvature_corrected",
       image: correctMildCurvature(grayscale, options.curvature),
+      mapPointToInput: (point) => {
+        const normalizedX =
+          (point.x / Math.max(image.width - 1, 1)) * 2 - 1;
+        const verticalShift =
+          options.curvature! *
+          image.height *
+          (1 - normalizedX * normalizedX);
+        return { x: point.x, y: point.y - verticalShift };
+      },
     });
   }
   if (options.toggles.strokeWeight && options.strokeAdjustment) {
     variants.push({
       id: `stroke_${options.strokeAdjustment}`,
       image: adjustStrokeWeight(grayscale, options.strokeAdjustment),
+      mapPointToInput: identityPoint,
     });
+  }
+  if (options.includeSegmentedRowsAndCells) {
+    for (const band of segmentImageIntoRowsAndCells(image)) {
+      variants.push({
+        id: `segmented_${band.id}`,
+        image: band.image,
+        mapPointToInput: (point) => ({
+          x: point.x + band.bounds.x,
+          y: point.y + band.bounds.y,
+        }),
+      });
+    }
   }
   const gridLineCues = options.toggles.gridLines
     ? detectGridLines(image)
     : undefined;
   return variants.map((variant) => ({ ...variant, gridLineCues }));
+};
+
+const identityPoint = (point: { x: number; y: number }) => point;
+
+const createDeskewMapper = (
+  image: RgbaImage,
+  angleDegrees: number,
+): ((point: { x: number; y: number }) => { x: number; y: number }) => {
+  const angle = (angleDegrees * Math.PI) / 180;
+  const cosine = Math.cos(angle);
+  const sine = Math.sin(angle);
+  const centerX = image.width / 2;
+  const centerY = image.height / 2;
+  return (point) => ({
+    x:
+      (point.x - centerX) * cosine -
+      (point.y - centerY) * sine +
+      centerX,
+    y:
+      (point.x - centerX) * sine +
+      (point.y - centerY) * cosine +
+      centerY,
+  });
 };

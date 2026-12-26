@@ -8,6 +8,7 @@ import {
 import {
   confirmAndSaveVoiceMeal,
   enrichCatalogWithUsda,
+  loadAddonFoods,
   parseTranscriptWithCatalog,
 } from "../voiceFoodInput/voiceSavePipeline";
 import { EntryTimestampProvider } from "@/src/context/EntryTimestampContext";
@@ -448,10 +449,28 @@ describe("useVoiceFoodInput characterization", () => {
               carbs: "not-a-number",
               fat: undefined,
             },
+            {
+              id: { unexpected: "object" },
+              name: "Measurement sample",
+              measurements: [
+                { unit: 0, description: "invalid" },
+                { unit: 100, description: "100 g" },
+              ],
+            },
           ],
         },
       },
     });
+
+    const addonFoods = await loadAddonFoods("en");
+    expect(addonFoods[1]).toEqual(
+      expect.objectContaining({
+        id: "bad_addon_4",
+        measurements: [
+          expect.objectContaining({ unit: 100, description: "100 g" }),
+        ],
+      }),
+    );
 
     const onSaved = jest.fn();
     const hook = renderVoiceHook({ onSaved });

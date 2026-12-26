@@ -1,0 +1,279 @@
+const crops = new Map();
+
+self.onmessage = async ({ data }) => {
+  try {
+    if (data.type === "crop") {
+      await cropImage(data);
+      return;
+    }
+    if (data.type === "variants") {
+      await createVariants(data);
+      return;
+    }
+    if (data.type === "release") {
+      crops.delete(data.imageId);
+      self.postMessage({ requestId: data.requestId, ok: true });
+      return;
+    }
+    throw new Error("Unknown nutrition image worker request.");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const workerCode =
+      error instanceof RangeError || /out of memory|allocation failed/i.test(message)
+        ? "worker_oom"
+        : "ocr_unavailable";
+    self.postMessage({
+      requestId: data.requestId,
+      error: { code: workerCode, message },
+    });
+  }
+};
+
+const cropImage = async ({
+  requestId,
+  imageId,
+  bitmap,
+  originalWidth,
+  originalHeight,
+  region,
+}) => {
+  if (crops.size >= 3) crops.delete(crops.keys().next().value);
+  const scaleX = bitmap.width / originalWidth;
+  const scaleY = bitmap.height / originalHeight;
+  const left = clamp(Math.floor(region.x * scaleX), 0, bitmap.width);
+  const top = clamp(Math.floor(region.y * scaleY), 0, bitmap.height);
+  const right = clamp(Math.ceil((region.x + region.width) * scaleX), 0, bitmap.width);
+  const bottom = clamp(Math.ceil((region.y + region.height) * scaleY), 0, bitmap.height);
+  if (right <= left || bottom <= top) {
+    bitmap.close();
+    throw new Error("The nutrition label ROI does not intersect the image.");
+  }
+  const canvas = new OffscreenCanvas(right - left, bottom - top);
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) {
+    bitmap.close();
+    throw new Error("OffscreenCanvas 2D context is unavailable.");
+  }
+  context.drawImage(bitmap, left, top, right - left, bottom - top, 0, 0, canvas.width, canvas.height);
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const glare = detectGlare(pixels);
+  const sourceBounds = {
+    x: left / scaleX,
+    y: top / scaleY,
+    width: (right - left) / scaleX,
+    height: (bottom - top) / scaleY,
+  };
+  const qualityMetrics = {
+    blurScore: calculateBlurScore(pixels),
+    glareRatio: glare.ratio,
+    roiCoverage:
+      (sourceBounds.width * sourceBounds.height) /
+      Math.max(originalWidth * originalHeight, 1),
+  };
+  const blob = await canvas.convertToBlob({ type: "image/png" });
+  crops.set(imageId, { pixels, qualityMetrics, glare, sourceBounds });
+  self.postMessage({
+    requestId,
+    ok: true,
+    imageId,
+    width: canvas.width,
+    height: canvas.height,
+    blob,
+    sourceBounds,
+    qualityMetrics,
+    partialCrop:
+      region.x < 0 ||
+      region.y < 0 ||
+      region.x + region.width > originalWidth ||
+      region.y + region.height > originalHeight,
+    glareMask: { width: glare.columns, height: glare.rows, values: glare.mask },
+    occludedBounds: glare.mask.flatMap((isGlare, index) => {
+      if (!isGlare) return [];
+      const x = index % glare.columns;
+      const y = Math.floor(index / glare.columns);
+      return [{
+        x: sourceBounds.x + (x / glare.columns) * sourceBounds.width,
+        y: sourceBounds.y + (y / glare.rows) * sourceBounds.height,
+        width: sourceBounds.width / glare.columns,
+        height: sourceBounds.height / glare.rows,
+      }];
+    }),
+  });
+};
+
+const createVariants = async ({ requestId, imageId, variantLimit }) => {
+  const cached = crops.get(imageId);
+  if (!cached) throw new Error("The worker crop has expired.");
+  const variants = [{ id: "raw", pixels: cached.pixels, pointScale: 1 }];
+  variants.push({
+    id: "grayscale_clahe",
+    pixels: localContrast(cached.pixels),
+    pointScale: 1,
+  });
+  if (hasDarkBackground(cached.pixels)) {
+    variants.push({ id: "inverted", pixels: invert(cached.pixels), pointScale: 1 });
+  }
+  if (Math.min(cached.pixels.width, cached.pixels.height) < 900) {
+    variants.push({ id: "upscaled", pixels: upscale(cached.pixels), pointScale: 0.5 });
+  }
+  const selected = variants.slice(0, Math.max(1, variantLimit));
+  const outputs = await Promise.all(
+    selected.map(async ({ id, pixels, pointScale }) => ({
+      id,
+      width: pixels.width,
+      height: pixels.height,
+      pointScale,
+      blob: await pixelsToBlob(pixels),
+    })),
+  );
+  crops.delete(imageId);
+  self.postMessage({ requestId, ok: true, variants: outputs });
+};
+
+const localContrast = ({ width, height, data }) => {
+  const output = new Uint8ClampedArray(data);
+  const tileSize = 32;
+  for (let top = 0; top < height; top += tileSize) {
+    for (let left = 0; left < width; left += tileSize) {
+      const right = Math.min(left + tileSize, width);
+      const bottom = Math.min(top + tileSize, height);
+      const histogram = new Uint32Array(256);
+      let count = 0;
+      for (let y = top; y < bottom; y += 1) {
+        for (let x = left; x < right; x += 1) {
+          histogram[grayAt(data, (y * width + x) * 4)] += 1;
+          count += 1;
+        }
+      }
+      const clipLimit = Math.max(1, Math.floor((count / 256) * 2));
+      let excess = 0;
+      for (let index = 0; index < histogram.length; index += 1) {
+        if (histogram[index] > clipLimit) {
+          excess += histogram[index] - clipLimit;
+          histogram[index] = clipLimit;
+        }
+      }
+      for (let index = 0; index < histogram.length; index += 1) {
+        histogram[index] += Math.floor(excess / 256);
+      }
+      const map = new Uint8Array(256);
+      let cumulative = 0;
+      for (let index = 0; index < map.length; index += 1) {
+        cumulative += histogram[index];
+        map[index] = Math.round((cumulative * 255) / Math.max(count, 1));
+      }
+      for (let y = top; y < bottom; y += 1) {
+        for (let x = left; x < right; x += 1) {
+          const offset = (y * width + x) * 4;
+          const value = map[grayAt(data, offset)];
+          output[offset] = value;
+          output[offset + 1] = value;
+          output[offset + 2] = value;
+        }
+      }
+    }
+  }
+  return new ImageData(output, width, height);
+};
+
+const invert = ({ width, height, data }) => {
+  const output = new Uint8ClampedArray(data.length);
+  for (let offset = 0; offset < data.length; offset += 4) {
+    const value = 255 - grayAt(data, offset);
+    output[offset] = value;
+    output[offset + 1] = value;
+    output[offset + 2] = value;
+    output[offset + 3] = data[offset + 3];
+  }
+  return new ImageData(output, width, height);
+};
+
+const upscale = ({ width, height, data }) => {
+  const nextWidth = width * 2;
+  const nextHeight = height * 2;
+  const output = new Uint8ClampedArray(nextWidth * nextHeight * 4);
+  for (let y = 0; y < nextHeight; y += 1) {
+    for (let x = 0; x < nextWidth; x += 1) {
+      const source = (Math.floor(y / 2) * width + Math.floor(x / 2)) * 4;
+      output.set(data.subarray(source, source + 4), (y * nextWidth + x) * 4);
+    }
+  }
+  return new ImageData(output, nextWidth, nextHeight);
+};
+
+const hasDarkBackground = ({ width, height, data }) => {
+  let dark = 0;
+  let samples = 0;
+  for (let x = 0; x < width; x += Math.max(1, Math.floor(width / 64))) {
+    for (const y of [0, height - 1]) {
+      if (grayAt(data, (y * width + x) * 4) < 100) dark += 1;
+      samples += 1;
+    }
+  }
+  for (let y = 0; y < height; y += Math.max(1, Math.floor(height / 64))) {
+    for (const x of [0, width - 1]) {
+      if (grayAt(data, (y * width + x) * 4) < 100) dark += 1;
+      samples += 1;
+    }
+  }
+  return samples > 0 && dark / samples >= 0.6;
+};
+
+const detectGlare = ({ width, height, data }) => {
+  const columns = 16;
+  const rows = 16;
+  const mask = [];
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const x = Math.min(width - 1, Math.floor(((column + 0.5) / columns) * width));
+      const y = Math.min(height - 1, Math.floor(((row + 0.5) / rows) * height));
+      const offset = (y * width + x) * 4;
+      const red = data[offset];
+      const green = data[offset + 1];
+      const blue = data[offset + 2];
+      const brightness = Math.max(red, green, blue);
+      const saturation = brightness - Math.min(red, green, blue);
+      mask.push(brightness >= 238 && saturation <= 28);
+    }
+  }
+  const count = mask.filter(Boolean).length;
+  return { mask, columns, rows, ratio: count / Math.max(mask.length, 1) };
+};
+
+const calculateBlurScore = ({ width, height, data }) => {
+  const values = [];
+  const stride = Math.max(1, Math.floor(Math.min(width, height) / 500));
+  for (let y = stride; y < height - stride; y += stride * 2) {
+    for (let x = stride; x < width - stride; x += stride * 2) {
+      const center = grayAt(data, (y * width + x) * 4);
+      const laplacian =
+        grayAt(data, (y * width + x - stride) * 4) +
+        grayAt(data, (y * width + x + stride) * 4) +
+        grayAt(data, ((y - stride) * width + x) * 4) +
+        grayAt(data, ((y + stride) * width + x) * 4) -
+        4 * center;
+      values.push(laplacian);
+    }
+  }
+  if (values.length === 0) return 0;
+  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+  return values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length;
+};
+
+const pixelsToBlob = async (pixels) => {
+  const canvas = new OffscreenCanvas(pixels.width, pixels.height);
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("OffscreenCanvas 2D context is unavailable.");
+  context.putImageData(pixels, 0, 0);
+  return canvas.convertToBlob({ type: "image/png" });
+};
+
+const grayAt = (data, offset) =>
+  Math.round(
+    (data[offset] * 299 + data[offset + 1] * 587 + data[offset + 2] * 114) /
+      1000,
+  );
+
+const clamp = (value, minimum, maximum) =>
+  Math.min(maximum, Math.max(minimum, value));

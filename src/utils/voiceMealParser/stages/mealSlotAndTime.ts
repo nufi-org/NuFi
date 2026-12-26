@@ -139,12 +139,12 @@ const MEAL_NOUN_PATTERN =
   "(?:meal|slot|وجبه|وجبة|الوجبه|الوجبة)";
 
 const NUMBERED_MEAL_REF_REGEX = new RegExp(
-  `(?:^|\\s)${MEAL_NOUN_PATTERN}\\s*(?:#|no\\.?|number|رقم)?\\s*(\\d+)(?=\\s|$)`,
+  String.raw`(?:^|\s)${MEAL_NOUN_PATTERN}\s*(?:#|no\.?|number|رقم)?\s*(\d+)(?=\s|$)`,
   "gi",
 );
 
 const ORDINAL_MEAL_REF_REGEX = new RegExp(
-  `(?:^|\\s)(?:(?:${Object.keys(ORDINAL_TO_POSITION).sort((a, b) => b.length - a.length).map(escapeRegexLiteral).join("|")})\\s+${MEAL_NOUN_PATTERN}|${MEAL_NOUN_PATTERN}\\s+(?:${Object.keys(ORDINAL_TO_POSITION).sort((a, b) => b.length - a.length).map(escapeRegexLiteral).join("|")}))(?=\\s|$)`,
+  String.raw`(?:^|\s)(?:(?:${Object.keys(ORDINAL_TO_POSITION).sort((a, b) => b.length - a.length).map(escapeRegexLiteral).join("|")})\s+${MEAL_NOUN_PATTERN}|${MEAL_NOUN_PATTERN}\s+(?:${Object.keys(ORDINAL_TO_POSITION).sort((a, b) => b.length - a.length).map(escapeRegexLiteral).join("|")}))(?=\s|$)`,
   "gi",
 );
 
@@ -152,53 +152,147 @@ const normalizeForClock = (text: string): string =>
   convertDigits(text)
     .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, "")
     .replace(/[أإآ]/g, "ا")
-    .replace(/ة/g, "ه")
+    .replaceAll("ة", "ه")
     .toLocaleLowerCase()
     .replace(/\s+/g, " ")
     .trim();
 
-const CLOCK_TIME_REGEX =
-  /(?:^|\s)(?:(?:at|@|الساعه|ساعه)\s*)?(\d{1,2})(?::(\d{2}))\s*(am|pm|a\.m\.|p\.m\.|صباحا|صباح|مساءا|مساء|ظهرا|ظهر|عصرا|عصر|ليلا|ليل)?(?=\s|$)|(?:^|\s)(?:(?:at|@|الساعه|ساعه)\s*)(\d{1,2})\s*(am|pm|a\.m\.|p\.m\.|صباحا|صباح|مساءا|مساء|ظهرا|ظهر|عصرا|عصر|ليلا|ليل)(?=\s|$)|(?:^|\s)(?:الساعه|ساعه)\s*(\d{1,2})(?::(\d{2}))?(?:\s*(صباحا|صباح|مساءا|مساء|ظهرا|ظهر|عصرا|عصر|ليلا|ليل))?(?=\s|$)/i;
+const CLOCK_PREFIX = "(?:at|@|الساعه|ساعه)";
+const ENGLISH_MERIDIEM = String.raw`(?:am|pm|a\.m\.|p\.m\.)`;
+const ARABIC_MERIDIEM =
+  "(?:صباحا|صباح|مساءا|مساء|ظهرا|ظهر|عصرا|عصر|ليلا|ليل)";
+const ALL_MERIDIEM = `(?:${ENGLISH_MERIDIEM}|${ARABIC_MERIDIEM})`;
+const CLOCK_WITH_MINUTES = new RegExp(
+  String.raw`(?:^|\s)(?:${CLOCK_PREFIX}\s*)?(\d{1,2}):(\d{2})\s*(${ALL_MERIDIEM})?(?=\s|$)`,
+  "i",
+);
+const CLOCK_WITH_MERIDIEM = new RegExp(
+  String.raw`(?:^|\s)${CLOCK_PREFIX}\s*(\d{1,2})\s*(${ALL_MERIDIEM})(?=\s|$)`,
+  "i",
+);
+const ARABIC_CLOCK = new RegExp(
+  String.raw`(?:^|\s)(?:الساعه|ساعه)\s*(\d{1,2})(?::(\d{2}))?(?:\s*(${ARABIC_MERIDIEM}))?(?=\s|$)`,
+  "i",
+);
+const CLOCK_TOKEN_PATTERNS = [
+  new RegExp(
+    String.raw`(?:^|\s)(?:${CLOCK_PREFIX}\s*)?\d{1,2}:\d{2}\s*${ALL_MERIDIEM}(?=\s|$)`,
+    "gi",
+  ),
+  new RegExp(
+    String.raw`(?:^|\s)(?:${CLOCK_PREFIX}\s*)?\d{1,2}:\d{2}(?=\s|$)`,
+    "gi",
+  ),
+  new RegExp(
+    String.raw`(?:^|\s)(?:${CLOCK_PREFIX}\s*)?\d{1,2}\s*${ENGLISH_MERIDIEM}(?=\s|$)`,
+    "gi",
+  ),
+  new RegExp(
+    String.raw`(?:^|\s)(?:الساعه|ساعه)\s*\d{1,2}(?:\s*${ARABIC_MERIDIEM})?(?=\s|$)`,
+    "gi",
+  ),
+];
+const ARABIC_MERIDIEM_PERIODS: Readonly<
+  Record<string, VoiceTimeOfDayPeriod>
+> = {
+  صباحا: "morning",
+  صباح: "morning",
+  ظهرا: "noon",
+  ظهر: "noon",
+  عصرا: "afternoon",
+  عصر: "afternoon",
+  مساءا: "evening",
+  مساء: "evening",
+  ليلا: "night",
+  ليل: "night",
+};
+const PM_MERIDIEMS = new Set([
+  "pm",
+  "مساءا",
+  "مساء",
+  "ظهرا",
+  "ظهر",
+  "عصرا",
+  "عصر",
+  "ليلا",
+  "ليل",
+]);
+const AM_MERIDIEMS = new Set(["am", "صباحا", "صباح"]);
 
-const CLOCK_MERIDIEM_TO_PERIOD = (
-  rawMeridiem: string | undefined,
-  hour24: number,
-): VoiceTimeOfDayPeriod => {
-  const m = rawMeridiem ? normalizeForMatch(rawMeridiem) : "";
-  if (m === "صباحا" || m === "صباح") return "morning";
-  if (m === "ظهرا" || m === "ظهر") return "noon";
-  if (m === "عصرا" || m === "عصر") return "afternoon";
-  if (m === "مساءا" || m === "مساء") return "evening";
-  if (m === "ليلا" || m === "ليل") return "night";
+const CLOCK_PERIOD_RANGES: readonly {
+  startHour: number;
+  endHour: number;
+  period: VoiceTimeOfDayPeriod;
+}[] = [
+  { startHour: 5, endHour: 12, period: "morning" },
+  { startHour: 12, endHour: 14, period: "noon" },
+  { startHour: 14, endHour: 17, period: "afternoon" },
+  { startHour: 17, endHour: 21, period: "evening" },
+];
 
-  if (hour24 >= 5 && hour24 < 12) return "morning";
-  if (hour24 >= 12 && hour24 < 14) return "noon";
-  if (hour24 >= 14 && hour24 < 17) return "afternoon";
-  if (hour24 >= 17 && hour24 < 21) return "evening";
+const inferPeriodFromHour = (hour24: number): VoiceTimeOfDayPeriod => {
+  const matchingRange = CLOCK_PERIOD_RANGES.find(
+    ({ startHour, endHour }) => hour24 >= startHour && hour24 < endHour,
+  );
+  if (matchingRange) return matchingRange.period;
   return "night";
 };
 
-const to24Hour = (hour: number, meridiemRaw?: string): number => {
-  const m = meridiemRaw ? normalizeForMatch(meridiemRaw).replace(/\./g, "") : "";
-  const isPm =
-    m === "pm" ||
-    m === "مساءا" ||
-    m === "مساء" ||
-    m === "ظهرا" ||
-    m === "ظهر" ||
-    m === "عصرا" ||
-    m === "عصر" ||
-    m === "ليلا" ||
-    m === "ليل";
-  const isAm = m === "am" || m === "صباحا" || m === "صباح";
+const resolveClockPeriod = (
+  rawMeridiem: string | undefined,
+  hour24: number,
+): VoiceTimeOfDayPeriod =>
+  (rawMeridiem
+    ? ARABIC_MERIDIEM_PERIODS[normalizeForMatch(rawMeridiem)]
+    : undefined) ?? inferPeriodFromHour(hour24);
 
-  if (isPm && hour >= 1 && hour < 12) {
-    return hour + 12;
+const to24Hour = (hour: number, meridiemRaw?: string): number => {
+  const normalized = meridiemRaw
+    ? normalizeForMatch(meridiemRaw).replaceAll(".", "")
+    : "";
+  if (!PM_MERIDIEMS.has(normalized)) {
+    return AM_MERIDIEMS.has(normalized) && hour === 12 ? 0 : hour;
   }
-  if (isAm && hour === 12) {
-    return 0;
+  if (hour < 1 || hour >= 12) return hour;
+  return hour + 12;
+};
+
+interface ClockMatch {
+  match: RegExpExecArray;
+  hour: string;
+  minute: string;
+  meridiem?: string;
+}
+
+const findClockMatch = (text: string): ClockMatch | undefined => {
+  const minuteMatch = CLOCK_WITH_MINUTES.exec(text);
+  if (minuteMatch) {
+    return {
+      match: minuteMatch,
+      hour: minuteMatch[1],
+      minute: minuteMatch[2],
+      meridiem: minuteMatch[3],
+    };
   }
-  return hour;
+
+  const meridiemMatch = CLOCK_WITH_MERIDIEM.exec(text);
+  if (meridiemMatch) {
+    return {
+      match: meridiemMatch,
+      hour: meridiemMatch[1],
+      minute: "0",
+      meridiem: meridiemMatch[2],
+    };
+  }
+
+  const arabicMatch = ARABIC_CLOCK.exec(text);
+  if (!arabicMatch) return undefined;
+  return {
+    match: arabicMatch,
+    hour: arabicMatch[1],
+    minute: arabicMatch[2] ?? "0",
+    meridiem: arabicMatch[3],
+  };
 };
 
 export const normalizeConfiguredMealSlots = (
@@ -247,7 +341,9 @@ const findSlotBySemantic = (
 
 const hasPhraseBoundary = (normText: string, normPhrase: string): boolean => {
   if (!normPhrase) return false;
-  const re = new RegExp(`(?:^|\\s)${escapeRegexLiteral(normPhrase)}(?:\\s|$)`);
+  const re = new RegExp(
+    String.raw`(?:^|\s)${escapeRegexLiteral(normPhrase)}(?:\s|$)`,
+  );
   return re.test(normText);
 };
 
@@ -255,13 +351,8 @@ const findPhraseMatchIndex = (
   normText: string,
   normPhrase: string,
 ): { start: number; end: number } | null => {
-  if (!normPhrase) return null;
-  const re = new RegExp(`(?:^|\\s)(${escapeRegexLiteral(normPhrase)})(?=\\s|$)`);
-  const match = re.exec(normText);
-  if (!match || match.index === undefined) return null;
-  const leadingSpace = match[0].startsWith(" ") ? 1 : 0;
-  const start = match.index + leadingSpace;
-  return { start, end: start + match[1].length };
+  const match = findAllPhraseMatches(normText, normPhrase)[0];
+  return match ? { start: match.startIndex, end: match.endIndex } : null;
 };
 
 const extractOrdinalPosition = (phrase: string): number | null => {
@@ -273,6 +364,57 @@ const extractOrdinalPosition = (phrase: string): number | null => {
     }
   }
   return null;
+};
+
+const getSlotAtPosition = (
+  position: number,
+  slots: readonly NormalizedConfiguredMealSlot[],
+): string | undefined =>
+  Number.isInteger(position) && position >= 1 && position <= slots.length
+    ? slots[position - 1].id
+    : undefined;
+
+const resolveExplicitMealPosition = (
+  normRef: string,
+  slots: readonly NormalizedConfiguredMealSlot[],
+): { matched: boolean; slotId?: string } => {
+  NUMBERED_MEAL_REF_REGEX.lastIndex = 0;
+  const numberedMatch = NUMBERED_MEAL_REF_REGEX.exec(normRef);
+  if (numberedMatch?.[1]) {
+    return {
+      matched: true,
+      slotId: getSlotAtPosition(Number.parseInt(numberedMatch[1], 10), slots),
+    };
+  }
+
+  if (/^\d+$/.test(normRef)) {
+    return {
+      matched: true,
+      slotId: getSlotAtPosition(Number.parseInt(normRef, 10), slots),
+    };
+  }
+
+  const ordinalPosition = extractOrdinalPosition(normRef);
+  const slotId =
+    ordinalPosition === null
+      ? undefined
+      : getSlotAtPosition(ordinalPosition, slots);
+  return { matched: Boolean(slotId), slotId };
+};
+
+const resolveSemanticMealReference = (
+  normRef: string,
+  slots: readonly NormalizedConfiguredMealSlot[],
+  hasExplicitConfiguredList: boolean,
+): string | undefined => {
+  for (const rule of mergeVoiceLocalePacks().mealTimePhrases) {
+    if (!hasPhraseBoundary(normRef, normalizeForMatch(rule.phrase))) continue;
+    return (
+      findSlotBySemantic(rule.mealTime, slots) ??
+      (hasExplicitConfiguredList ? undefined : rule.mealTime)
+    );
+  }
+  return undefined;
 };
 
 /**
@@ -301,46 +443,19 @@ export const resolveMealSlotFromReference = (
   });
   if (byLabelOrAlias) return byLabelOrAlias.id;
 
-  // 3. Explicit numbered reference (e.g., "meal 1", "meal #7", "وجبة 1", "الوجبة رقم 3")
-  NUMBERED_MEAL_REF_REGEX.lastIndex = 0;
-  const numMatch = NUMBERED_MEAL_REF_REGEX.exec(normRef);
-  if (numMatch && numMatch[1]) {
-    const pos = Number.parseInt(numMatch[1], 10);
-    if (Number.isFinite(pos) && pos >= 1 && pos <= slots.length) {
-      return slots[pos - 1].id;
-    }
-    return undefined;
-  }
+  // Numeric and ordinal references resolve against the live configured order.
+  const positioned = resolveExplicitMealPosition(normRef, slots);
+  if (positioned.matched) return positioned.slotId;
 
-  // 4. Bare numeric reference ("1", "7") when explicitly passed as a reference string
-  if (/^\d+$/.test(normRef)) {
-    const pos = Number.parseInt(normRef, 10);
-    if (Number.isFinite(pos) && pos >= 1 && pos <= slots.length) {
-      return slots[pos - 1].id;
-    }
-    return undefined;
-  }
-
-  // 5. Ordinal reference ("first meal", "الوجبة الأولى", "second meal")
-  const ordPos = extractOrdinalPosition(normRef);
-  if (ordPos !== null && ordPos >= 1 && ordPos <= slots.length) {
-    return slots[ordPos - 1].id;
-  }
-
-  // 6. Semantic phrase match mapped against configured slots (read dynamically for runtime locale packs)
+  // Semantic phrases map through the configured slots when the list is explicit.
   const hasExplicitConfiguredList = Boolean(
     configuredSlots && configuredSlots.length > 0,
   );
-  const activeMealTimePhrases = mergeVoiceLocalePacks().mealTimePhrases;
-  for (const rule of activeMealTimePhrases) {
-    if (hasPhraseBoundary(normRef, normalizeForMatch(rule.phrase))) {
-      const resolved = findSlotBySemantic(rule.mealTime, slots);
-      if (resolved) return resolved;
-      return hasExplicitConfiguredList ? undefined : rule.mealTime;
-    }
-  }
-
-  return undefined;
+  return resolveSemanticMealReference(
+    normRef,
+    slots,
+    hasExplicitConfiguredList,
+  );
 };
 
 const spansOverlap = (
@@ -348,36 +463,69 @@ const spansOverlap = (
   b: { startIndex: number; endIndex: number },
 ): boolean => a.startIndex < b.endIndex && b.startIndex < a.endIndex;
 
+const findAllPhraseMatches = (
+  text: string,
+  phrase: string,
+): { startIndex: number; endIndex: number }[] => {
+  if (!phrase) return [];
+  const regex = new RegExp(
+    String.raw`(?:^|\s)(${escapeRegexLiteral(phrase)})(?=\s|$)`,
+    "g",
+  );
+  const matches: { startIndex: number; endIndex: number }[] = [];
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    const startIndex = match.index + Number(match[0].startsWith(" "));
+    matches.push({ startIndex, endIndex: startIndex + match[1].length });
+  }
+  return matches;
+};
+
 const findConfiguredLabelCandidates = (
   norm: string,
   slots: readonly NormalizedConfiguredMealSlot[],
 ): DetectedMealSlotSpan[] => {
-  const labelEntries: { phrase: string; slotId: string }[] = [];
-  for (const slot of slots) {
-    const values = [slot.label, ...slot.aliases].filter(
-      (value): value is string => Boolean(value && value.trim()),
-    );
-    for (const value of values) {
-      const phrase = normalizeForMatch(value);
-      if (phrase.length >= 2) labelEntries.push({ phrase, slotId: slot.id });
-    }
-  }
+  const labelEntries = slots.flatMap((slot) =>
+    [slot.label, ...slot.aliases]
+      .filter((value): value is string => Boolean(value?.trim()))
+      .map((value) => ({
+        phrase: normalizeForMatch(value),
+        slotId: slot.id,
+      }))
+      .filter((entry) => entry.phrase.length >= 2),
+  );
   labelEntries.sort((a, b) => b.phrase.length - a.phrase.length);
 
+  return labelEntries.flatMap(({ phrase, slotId }) =>
+    findAllPhraseMatches(norm, phrase).map((match) => ({
+      slotId,
+      ...match,
+      matchedPhrase: norm.slice(match.startIndex, match.endIndex),
+    })),
+  );
+};
+
+const findAllPositionedMealCandidates = (
+  norm: string,
+  slots: readonly NormalizedConfiguredMealSlot[],
+  regex: RegExp,
+  resolvePosition: (match: RegExpExecArray) => number | null,
+): DetectedMealSlotSpan[] => {
   const candidates: DetectedMealSlotSpan[] = [];
-  for (const entry of labelEntries) {
-    const re = new RegExp(`(?:^|\\s)(${escapeRegexLiteral(entry.phrase)})(?=\\s|$)`, "g");
-    let match: RegExpExecArray | null;
-    while ((match = re.exec(norm)) !== null) {
-      const leading = match[0].startsWith(" ") ? 1 : 0;
-      const startIndex = match.index + leading;
-      candidates.push({
-        slotId: entry.slotId,
-        startIndex,
-        endIndex: startIndex + match[1].length,
-        matchedPhrase: match[1],
-      });
-    }
+  regex.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(norm)) !== null) {
+    const position = resolvePosition(match);
+    const slotId = position === null ? undefined : getSlotAtPosition(position, slots);
+    if (!slotId) continue;
+    const matchedPhrase = match[0].trim();
+    const startIndex = match.index + Number(match[0].startsWith(" "));
+    candidates.push({
+      slotId,
+      startIndex,
+      endIndex: startIndex + matchedPhrase.length,
+      matchedPhrase,
+    });
   }
   return candidates;
 };
@@ -385,50 +533,24 @@ const findConfiguredLabelCandidates = (
 const findNumberedMealCandidates = (
   norm: string,
   slots: readonly NormalizedConfiguredMealSlot[],
-): DetectedMealSlotSpan[] => {
-  const candidates: DetectedMealSlotSpan[] = [];
-  NUMBERED_MEAL_REF_REGEX.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = NUMBERED_MEAL_REF_REGEX.exec(norm)) !== null) {
-    const position = Number.parseInt(match[1], 10);
-    if (Number.isFinite(position) && position >= 1 && position <= slots.length) {
-      const leading = match[0].startsWith(" ") ? 1 : 0;
-      const startIndex = match.index + leading;
-      const matchedPhrase = match[0].trim();
-      candidates.push({
-        slotId: slots[position - 1].id,
-        startIndex,
-        endIndex: startIndex + matchedPhrase.length,
-        matchedPhrase,
-      });
-    }
-  }
-  return candidates;
-};
+): DetectedMealSlotSpan[] =>
+  findAllPositionedMealCandidates(
+    norm,
+    slots,
+    NUMBERED_MEAL_REF_REGEX,
+    (match) => Number.parseInt(match[1], 10),
+  );
 
 const findOrdinalMealCandidates = (
   norm: string,
   slots: readonly NormalizedConfiguredMealSlot[],
-): DetectedMealSlotSpan[] => {
-  const candidates: DetectedMealSlotSpan[] = [];
-  ORDINAL_MEAL_REF_REGEX.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = ORDINAL_MEAL_REF_REGEX.exec(norm)) !== null) {
-    const matchedPhrase = match[0].trim();
-    const position = extractOrdinalPosition(matchedPhrase);
-    if (position !== null && position >= 1 && position <= slots.length) {
-      const leading = match[0].startsWith(" ") ? 1 : 0;
-      const startIndex = match.index + leading;
-      candidates.push({
-        slotId: slots[position - 1].id,
-        startIndex,
-        endIndex: startIndex + matchedPhrase.length,
-        matchedPhrase,
-      });
-    }
-  }
-  return candidates;
-};
+): DetectedMealSlotSpan[] =>
+  findAllPositionedMealCandidates(
+    norm,
+    slots,
+    ORDINAL_MEAL_REF_REGEX,
+    (match) => extractOrdinalPosition(match[0].trim()),
+  );
 
 const findSemanticMealCandidates = (
   norm: string,
@@ -507,59 +629,111 @@ export const extractTimeOfDayFromTranscript = (
   const norm = normalizeForMatch(convertDigits(rawTranscript));
   if (!norm) return undefined;
 
-  // 1. Check explicit clock time (normalize Arabic tanween while keeping ':' intact)
-  const clockRawText = normalizeForClock(rawTranscript);
-  const clockMatch = CLOCK_TIME_REGEX.exec(clockRawText);
-  let clock: VoiceTimeClock | undefined;
-  let periodFromClock: VoiceTimeOfDayPeriod | undefined;
-  let clockRawLabel: string | undefined;
+  const clockDetails = extractClockTime(rawTranscript);
+  return resolveTimeOfDayPhrase(norm, clockDetails) ?? clockDetails;
+};
 
-  if (clockMatch) {
-    const hStr = clockMatch[1] ?? clockMatch[4] ?? clockMatch[6];
-    const mStr = clockMatch[2] ?? clockMatch[7] ?? "0";
-    const meridiem = clockMatch[3] ?? clockMatch[5] ?? clockMatch[8];
-    const rawHour = Number.parseInt(hStr, 10);
-    const minute = Number.parseInt(mStr, 10);
-    if (
-      Number.isFinite(rawHour) &&
-      rawHour >= 0 &&
-      rawHour <= 23 &&
-      Number.isFinite(minute) &&
-      minute >= 0 &&
-      minute <= 59
-    ) {
-      const hour24 = to24Hour(rawHour, meridiem);
-      if (hour24 >= 0 && hour24 <= 23) {
-        clock = { hour: hour24, minute };
-        periodFromClock = CLOCK_MERIDIEM_TO_PERIOD(meridiem, hour24);
-        clockRawLabel = clockMatch[0].trim();
-      }
-    }
-  }
-
-  // 2. Check explicit time-of-day phrase dynamically so runtime locale packs apply
-  const activeTimePhrases = mergeVoiceLocalePacks().timeOfDayPhrases;
-
-  for (const rule of activeTimePhrases) {
+const resolveTimeOfDayPhrase = (
+  norm: string,
+  clockDetails: ExtractedClockTime | undefined,
+): ExtractedTimeOfDay | undefined => {
+  for (const rule of mergeVoiceLocalePacks().timeOfDayPhrases) {
     const normPhrase = normalizeForMatch(rule.phrase);
     if (hasPhraseBoundary(norm, normPhrase)) {
       return {
         period: rule.period,
-        ...(clock ? { clock } : {}),
-        rawLabel: clockRawLabel ?? rule.phrase,
+        ...(clockDetails ? { clock: clockDetails.clock } : {}),
+        rawLabel: clockDetails?.rawLabel ?? rule.phrase,
       };
     }
   }
-
-  if (clock) {
-    return {
-      period: periodFromClock,
-      clock,
-      rawLabel: clockRawLabel,
-    };
-  }
-
   return undefined;
+};
+
+interface ExtractedClockTime {
+  clock: VoiceTimeClock;
+  period: VoiceTimeOfDayPeriod;
+  rawLabel: string;
+}
+
+const isValidClockParts = (hour: number, minute: number): boolean =>
+  Number.isInteger(hour) &&
+  hour >= 0 &&
+  hour <= 23 &&
+  Number.isInteger(minute) &&
+  minute >= 0 &&
+  minute <= 59;
+
+const extractClockTime = (rawTranscript: string): ExtractedClockTime | undefined => {
+  const clockMatch = findClockMatch(normalizeForClock(rawTranscript));
+  if (!clockMatch) return undefined;
+
+  const rawHour = Number.parseInt(clockMatch.hour, 10);
+  const minute = Number.parseInt(clockMatch.minute, 10);
+  if (!isValidClockParts(rawHour, minute)) return undefined;
+
+  const hour = to24Hour(rawHour, clockMatch.meridiem);
+  if (hour < 0 || hour > 23) return undefined;
+
+  return {
+    clock: { hour, minute },
+    period: resolveClockPeriod(clockMatch.meridiem, hour),
+    rawLabel: clockMatch.match[0].trim(),
+  };
+};
+
+const stripClockTokens = (input: string): string =>
+  CLOCK_TOKEN_PATTERNS.reduce(
+    (text, pattern) => text.replace(pattern, " "),
+    input,
+  );
+
+const collectCatalogFoodNames = (
+  catalogFoods: readonly FoodItem[] | undefined,
+): Set<string> => {
+  const foodNames = new Set<string>();
+  for (const food of catalogFoods ?? []) {
+    for (const name of [food.name, food.name_en, food.name_ar]) {
+      if (!name) continue;
+      const normalized = normalizeForMatch(name);
+      if (normalized) foodNames.add(normalized);
+    }
+  }
+  return foodNames;
+};
+
+const stripConfiguredSlotLabel = (
+  input: string,
+  label: string,
+  foodNames: ReadonlySet<string>,
+): string => {
+  const matches = new RegExp(
+    String.raw`(?:^|\s)${escapeRegexLiteral(label)}(?=\s|$)`,
+    "g",
+  );
+  if (!matches.test(input)) return input;
+  matches.lastIndex = 0;
+  const remaining = input.replace(matches, " ").replace(/\s+/g, " ").trim();
+  const hasRemainingWords = /\p{L}{2,}/u.test(remaining);
+  return foodNames.has(label) && !hasRemainingWords ? input : remaining;
+};
+
+const stripConfiguredSlotLabels = (
+  input: string,
+  configuredSlots: readonly (string | VoiceConfiguredMealSlot)[],
+  catalogFoods: readonly FoodItem[] | undefined,
+): string => {
+  const foodNames = collectCatalogFoodNames(catalogFoods);
+  const normalizedLabels = normalizeConfiguredMealSlots(configuredSlots)
+    .flatMap((slot) => [slot.label, ...slot.aliases])
+    .filter((candidate): candidate is string => Boolean(candidate))
+    .map(normalizeForMatch)
+    .filter((label) => label.length >= 2);
+  return normalizedLabels.reduce(
+    (remaining, label) =>
+      stripConfiguredSlotLabel(remaining, label, foodNames),
+    input,
+  );
 };
 
 /**
@@ -571,59 +745,17 @@ export const stripMealReferenceAndClockTokens = (
   configuredSlots?: readonly (string | VoiceConfiguredMealSlot)[],
   catalogFoods?: readonly FoodItem[],
 ): string => {
-  let clockOut = normalizeForClock(segment);
-
-  // Strip explicit clock expressions while ':' is still preserved
-  clockOut = clockOut.replace(
-    /(?:^|\s)(?:(?:at|@|الساعه|ساعه)\s*)?\d{1,2}:\d{2}\s*(?:am|pm|a\.m\.|p\.m\.|صباحا|صباح|مساءا|مساء|ظهرا|ظهر|عصرا|عصر|ليلا|ليل)?(?=\s|$)/gi,
-    " ",
-  );
-  clockOut = clockOut.replace(
-    /(?:^|\s)(?:(?:at|@|الساعه|ساعه)\s*)?\d{1,2}\s*(?:am|pm|a\.m\.|p\.m\.)(?=\s|$)/gi,
-    " ",
-  );
-  clockOut = clockOut.replace(
-    /(?:^|\s)(?:الساعه|ساعه)\s*\d{1,2}(?:\s*(?:صباحا|صباح|مساءا|مساء|ظهرا|ظهر|عصرا|عصر|ليلا|ليل))?(?=\s|$)/gi,
-    " ",
-  );
-
-  let norm = normalizeForMatch(clockOut);
-
-  // Strip explicit numbered/ordinal meal references
+  const withoutClocks = normalizeForMatch(stripClockTokens(normalizeForClock(segment)));
   NUMBERED_MEAL_REF_REGEX.lastIndex = 0;
-  norm = norm.replace(NUMBERED_MEAL_REF_REGEX, " ");
+  const withoutNumberedReferences = withoutClocks.replace(
+    NUMBERED_MEAL_REF_REGEX,
+    " ",
+  );
   ORDINAL_MEAL_REF_REGEX.lastIndex = 0;
-  norm = norm.replace(ORDINAL_MEAL_REF_REGEX, " ");
+  let norm = withoutNumberedReferences.replace(ORDINAL_MEAL_REF_REGEX, " ");
 
-  // Strip explicit custom slot labels, preserving a label if it matches a catalog food and removing it leaves no food text
-  if (configuredSlots && configuredSlots.length > 0) {
-    const foodNameSet = new Set<string>();
-    if (catalogFoods) {
-      for (const food of catalogFoods) {
-        for (const name of [food.name, food.name_en, food.name_ar]) {
-          if (!name) continue;
-          const nn = normalizeForMatch(name);
-          if (nn) foodNameSet.add(nn);
-        }
-      }
-    }
-    const slots = normalizeConfiguredMealSlots(configuredSlots);
-    for (const slot of slots) {
-      for (const candidate of [slot.label, ...slot.aliases]) {
-        if (!candidate) continue;
-        const normLabel = normalizeForMatch(candidate);
-        if (!normLabel || normLabel.length < 2) continue;
-        const re = new RegExp(`(?:^|\\s)${escapeRegexLiteral(normLabel)}(?=\\s|$)`, "g");
-        if (!re.test(norm)) continue;
-        re.lastIndex = 0;
-        const strippedCandidate = norm.replace(re, " ").replace(/\s+/g, " ").trim();
-        const remainingHasLetters = /[\p{L}]{2,}/u.test(strippedCandidate);
-        if (foodNameSet.has(normLabel) && !remainingHasLetters) {
-          continue;
-        }
-        norm = strippedCandidate;
-      }
-    }
+  if (configuredSlots?.length) {
+    norm = stripConfiguredSlotLabels(norm, configuredSlots, catalogFoods);
   }
 
   return norm.replace(/\s+/g, " ").trim();

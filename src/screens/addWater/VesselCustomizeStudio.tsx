@@ -81,6 +81,571 @@ interface ActiveDragState {
 const HANDLE_HIT_SIZE = 38;
 const STATIC_PREVIEW_FILL = 0.48;
 
+const getThemeColor = (isDark: boolean, light: string, dark: string): string =>
+  isDark ? dark : light;
+
+const getCapacityPersistenceColor = (
+  persistCapacity: boolean,
+  isDark: boolean,
+): string => {
+  if (persistCapacity) return "#0284c7";
+  return getThemeColor(isDark, "#64748b", "#94a3b8");
+};
+
+const getDimensionTranslationKey = (
+  dimension: VesselHandlePoint["dimension"],
+): string => {
+  const keys: Record<VesselHandlePoint["dimension"], string> = {
+    topWidthPct: "home.addWater.customize.topWidth",
+    waistWidthPct: "home.addWater.customize.waistWidth",
+    baseWidthPct: "home.addWater.customize.baseWidth",
+    heightPct: "home.addWater.customize.height",
+  };
+  return keys[dimension];
+};
+
+const getHandleA11yTranslationKey = (handleId: VesselDragHandleId): string => {
+  if (handleId === "top_center")
+    return "home.addWater.customize.handleTopCenterA11y";
+  if (handleId === "top_left" || handleId === "top_right")
+    return "home.addWater.customize.handleTopEdgeA11y";
+  if (handleId === "waist_left" || handleId === "waist_right")
+    return "home.addWater.customize.handleWaistEdgeA11y";
+  return "home.addWater.customize.handleBaseEdgeA11y";
+};
+
+const VesselShapeStepper: React.FC<{
+  label: string;
+  shapeKey: "topWidthPct" | "waistWidthPct" | "baseWidthPct" | "heightPct";
+  value: number;
+  isDark: boolean;
+  translate: ReturnType<typeof useTranslation>["t"];
+  onChange: (patch: Partial<VesselShapeConfig>) => void;
+  step?: number;
+}> = ({ label, shapeKey, value, isDark, translate, onChange, step = 6 }) => {
+  const bounds = SHAPE_BOUNDS[shapeKey];
+  return (
+    <View
+      key={shapeKey}
+      className="flex-row items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 dark:bg-zinc-950"
+    >
+      <Text className="flex-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
+        {label}
+      </Text>
+      <View className="flex-row items-center gap-2">
+        <Pressable
+          testID={`add-water-shape-${shapeKey}-dec`}
+          accessibilityRole="button"
+          accessibilityLabel={`${label} -`}
+          onPress={() => onChange({ [shapeKey]: Math.max(bounds.min, value - step) })}
+          className="h-8 w-8 items-center justify-center rounded-full bg-slate-100 active:opacity-75 dark:bg-zinc-800"
+        >
+          <Ionicons
+            name="remove"
+            size={15}
+            color={isDark ? "#e2e8f0" : "#334155"}
+          />
+        </Pressable>
+        <Text
+          testID={`add-water-shape-${shapeKey}-val`}
+          style={{ fontVariant: ["tabular-nums"], minWidth: 38 }}
+          className="text-center text-xs font-bold text-sky-700 dark:text-sky-300"
+        >
+          {translate("home.addWater.customize.percent", { value })}
+        </Text>
+        <Pressable
+          testID={`add-water-shape-${shapeKey}-inc`}
+          accessibilityRole="button"
+          accessibilityLabel={`${label} +`}
+          onPress={() => onChange({ [shapeKey]: Math.min(bounds.max, value + step) })}
+          className="h-8 w-8 items-center justify-center rounded-full bg-slate-100 active:opacity-75 dark:bg-zinc-800"
+        >
+          <Ionicons
+            name="add"
+            size={15}
+            color={isDark ? "#e2e8f0" : "#334155"}
+          />
+        </Pressable>
+      </View>
+    </View>
+  );
+};
+
+const VesselStudioFooter: React.FC<{
+  isEditingExistingCustom: boolean;
+  onSaveAsNew: () => void;
+  onSaveChanges: () => void;
+  translate: ReturnType<typeof useTranslation>["t"];
+}> = ({ isEditingExistingCustom, onSaveAsNew, onSaveChanges, translate }) => (
+  <View className="flex-row items-center gap-2 border-t border-slate-200/80 bg-white px-4 pb-4 pt-3 dark:border-zinc-800 dark:bg-zinc-950">
+    {isEditingExistingCustom ? (
+      <>
+        <Pressable
+          testID="add-water-studio-save-new-btn"
+          accessibilityRole="button"
+          onPress={onSaveAsNew}
+          className="h-12 items-center justify-center rounded-full bg-sky-100 px-4 active:opacity-85 dark:bg-sky-950"
+        >
+          <Text className="text-xs font-bold text-sky-800 dark:text-sky-200">
+            {translate("home.addWater.customize.saveCopyBtn")}
+          </Text>
+        </Pressable>
+        <Pressable
+          testID="add-water-customize-done-btn"
+          accessibilityRole="button"
+          onPress={onSaveChanges}
+          className="h-12 flex-1 items-center justify-center rounded-full bg-sky-600 active:bg-sky-500"
+        >
+          <Text className="text-sm font-extrabold text-white">
+            {translate("home.addWater.customize.saveChangesBtn")}
+          </Text>
+        </Pressable>
+      </>
+    ) : (
+      <Pressable
+        testID="add-water-studio-save-new-btn"
+        accessibilityRole="button"
+        onPress={onSaveAsNew}
+        className="h-12 flex-1 items-center justify-center rounded-full bg-sky-600 active:bg-sky-500"
+      >
+        <Text className="text-sm font-extrabold text-white">
+          {translate("home.addWater.customize.saveAsNewBtn")}
+        </Text>
+      </Pressable>
+    )}
+  </View>
+);
+
+const VesselTemplatePicker: React.FC<{
+  isOpen: boolean;
+  selectedTemplateId: WaterVesselSilhouette;
+  isDark: boolean;
+  isRTL: boolean;
+  onSelect: (preset: WaterVesselPreset) => void;
+  translate: ReturnType<typeof useTranslation>["t"];
+}> = ({
+  isOpen,
+  selectedTemplateId,
+  isDark,
+  isRTL,
+  onSelect,
+  translate,
+}) => {
+  if (!isOpen) return null;
+  return (
+    <View
+      testID="add-water-template-picker"
+      className="z-20 border-b border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900"
+    >
+      <Text className="mb-2 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
+        {translate("home.addWater.customize.switchTemplateTitle")}
+      </Text>
+      <View className="flex-row flex-wrap justify-center gap-1.5">
+        {DEFAULT_WATER_VESSELS.map((preset) => {
+          const active = preset.id === selectedTemplateId;
+          return (
+            <Pressable
+              key={preset.id}
+              testID={`add-water-template-${preset.id}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              onPress={() => onSelect(preset)}
+              className={`items-center justify-center rounded-2xl border px-2 py-1.5 ${
+                active
+                  ? "border-sky-500 bg-sky-50 dark:border-sky-400 dark:bg-sky-950"
+                  : "border-transparent bg-white dark:bg-zinc-950"
+              }`}
+              style={{ width: 76 }}
+            >
+              <WaterVesselGlyph
+                idSuffix={`tpl-${preset.id}`}
+                silhouette={preset.silhouette}
+                shape={getDefaultVesselShape(preset.silhouette)}
+                fillRatio={STATIC_PREVIEW_FILL}
+                size={30}
+                isDark={isDark}
+                isRTL={isRTL}
+              />
+              <Text
+                numberOfLines={1}
+                className={`mt-0.5 text-[10px] font-bold ${
+                  active
+                    ? "text-sky-800 dark:text-sky-200"
+                    : "text-slate-700 dark:text-slate-200"
+                }`}
+              >
+                {translate(preset.labelKey)}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+};
+
+const VesselStudioHeader: React.FC<{
+  isRTL: boolean;
+  isDark: boolean;
+  isEditingExistingCustom: boolean;
+  templateMenuOpen: boolean;
+  baseLabel: string;
+  onClose: () => void;
+  onToggleTemplateMenu: () => void;
+  translate: ReturnType<typeof useTranslation>["t"];
+}> = ({
+  isRTL,
+  isDark,
+  isEditingExistingCustom,
+  templateMenuOpen,
+  baseLabel,
+  onClose,
+  onToggleTemplateMenu,
+  translate,
+}) => (
+  <View className="z-30 flex-row items-center justify-between gap-2 border-b border-slate-100 px-4 pb-3 pt-3 dark:border-zinc-800">
+    <Pressable
+      testID="add-water-customize-close-btn"
+      accessibilityRole="button"
+      accessibilityLabel={translate("home.addWater.customize.closeA11y")}
+      onPress={onClose}
+      className="h-9 w-9 items-center justify-center rounded-full bg-slate-100 active:opacity-80 dark:bg-zinc-900"
+    >
+      <Ionicons
+        name={isRTL ? "arrow-forward" : "arrow-back"}
+        size={18}
+        color={isDark ? "#e2e8f0" : "#0f172a"}
+      />
+    </Pressable>
+    <View className="flex-1 items-center px-2">
+      <Text
+        numberOfLines={1}
+        className="text-center text-sm font-extrabold text-slate-900 dark:text-white"
+      >
+        {isEditingExistingCustom
+          ? translate("home.addWater.customize.editCustomTitle")
+          : translate("home.addWater.customize.newCupTitle", {
+              template: baseLabel,
+            })}
+      </Text>
+      <Text className="text-center text-[11px] font-medium text-slate-500 dark:text-slate-400">
+        {translate("home.addWater.customize.studioSubtitle")}
+      </Text>
+    </View>
+    <Pressable
+      testID="add-water-template-switcher-btn"
+      accessibilityRole="button"
+      accessibilityState={{ expanded: templateMenuOpen }}
+      accessibilityLabel={translate(
+        "home.addWater.customize.switchTemplateA11y",
+      )}
+      onPress={onToggleTemplateMenu}
+      className={`flex-row items-center gap-1 rounded-full px-3 py-2 active:opacity-80 ${
+        templateMenuOpen
+          ? "bg-sky-600"
+          : "bg-sky-50 dark:bg-sky-950/70"
+      }`}
+    >
+      <Ionicons
+        name="apps-outline"
+        size={14}
+        color={
+          templateMenuOpen
+            ? "#ffffff"
+            : getThemeColor(isDark, "#0369a1", "#7dd3fc")
+        }
+      />
+      <Text
+        className={`text-[11px] font-bold ${
+          templateMenuOpen
+            ? "text-white"
+            : "text-sky-800 dark:text-sky-200"
+        }`}
+      >
+        {translate("home.addWater.customize.switchTemplateBtn")}
+      </Text>
+    </Pressable>
+  </View>
+);
+
+const VesselManualControls: React.FC<{
+  draftName: string;
+  setDraftName: (value: string) => void;
+  draftShape: VesselShapeConfig;
+  applyShapePatch: (patch: Partial<VesselShapeConfig>) => void;
+  capacityDraft: string;
+  setCapacityDraft: (value: string) => void;
+  hasCustomCapacity: boolean;
+  handleApplyCapacity: () => void;
+  handleResetCapacity: () => void;
+  persistCapacity: boolean;
+  setPersistCapacity: React.Dispatch<React.SetStateAction<boolean>>;
+  isEditingExistingCustom: boolean;
+  handleDeleteCustom: () => void;
+  isDark: boolean;
+  translate: ReturnType<typeof useTranslation>["t"];
+}> = ({
+  draftName,
+  setDraftName,
+  draftShape,
+  applyShapePatch,
+  capacityDraft,
+  setCapacityDraft,
+  hasCustomCapacity,
+  handleApplyCapacity,
+  handleResetCapacity,
+  persistCapacity,
+  setPersistCapacity,
+  isEditingExistingCustom,
+  handleDeleteCustom,
+  isDark,
+  translate,
+}) => (
+  <View
+    testID="add-water-customize-panel"
+    className="mt-4 gap-3 rounded-3xl bg-slate-100/90 p-4 dark:bg-zinc-900"
+  >
+    <Text className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+      {translate("home.addWater.customize.manualSectionTitle")}
+    </Text>
+    <View className="gap-1.5 border-t border-slate-200/80 pt-3 dark:border-zinc-800">
+      <Text className="text-xs font-bold text-slate-800 dark:text-slate-100">
+        {translate("home.addWater.customize.customNameLabel")}
+      </Text>
+      <TextInput
+        testID="add-water-custom-name-input"
+        accessibilityLabel={translate("home.addWater.customize.customNameLabel")}
+        value={draftName}
+        onChangeText={setDraftName}
+        maxLength={28}
+        placeholder={translate("home.addWater.customize.customNamePlaceholder")}
+        placeholderTextColor={isDark ? "#64748b" : "#94a3b8"}
+        style={{ minWidth: 0 }}
+        className="h-10 rounded-xl bg-white px-3 text-sm font-semibold text-slate-900 dark:bg-zinc-950 dark:text-white"
+      />
+    </View>
+    <View className="gap-2 border-t border-slate-200/80 pt-3 dark:border-zinc-800">
+      <View className="flex-row items-center justify-between gap-2">
+        <Text className="text-xs font-bold text-slate-800 dark:text-slate-100">
+          {translate("home.addWater.customize.capacityTitle")}
+        </Text>
+        {hasCustomCapacity ? (
+          <Pressable
+            testID="add-water-capacity-reset-btn"
+            accessibilityRole="button"
+            onPress={handleResetCapacity}
+            className="rounded-full bg-amber-100 px-2.5 py-0.5 dark:bg-amber-950"
+          >
+            <Text className="text-[10px] font-bold text-amber-800 dark:text-amber-200">
+              {translate("home.addWater.customize.resetCapacity")}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <View className="flex-row items-center gap-2">
+        <TextInput
+          testID="add-water-capacity-input"
+          accessibilityLabel={translate("home.addWater.labels.capacityHint", {
+            min: CUSTOM_CAPACITY_MIN_ML,
+            max: CUSTOM_CAPACITY_MAX_ML,
+          })}
+          keyboardType="number-pad"
+          value={capacityDraft}
+          onChangeText={setCapacityDraft}
+          style={{ minWidth: 0 }}
+          className="h-10 flex-1 rounded-xl bg-white px-3 text-sm font-bold text-slate-900 dark:bg-zinc-950 dark:text-white"
+        />
+        <Pressable
+          testID="add-water-capacity-apply-btn"
+          accessibilityRole="button"
+          onPress={handleApplyCapacity}
+          className="h-10 items-center justify-center rounded-xl bg-sky-600 px-4 active:opacity-85"
+        >
+          <Text className="text-xs font-bold text-white">
+            {translate("home.addWater.labels.apply")}
+          </Text>
+        </Pressable>
+      </View>
+      <Pressable
+        testID="add-water-capacity-persist-toggle"
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: persistCapacity }}
+        onPress={() => setPersistCapacity((previous) => !previous)}
+        className="flex-row items-center gap-1.5"
+      >
+        <Ionicons
+          name={persistCapacity ? "checkbox" : "square-outline"}
+          size={16}
+          color={getCapacityPersistenceColor(persistCapacity, isDark)}
+        />
+        <Text className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+          {translate(
+            persistCapacity
+              ? "home.addWater.customize.saveLocally"
+              : "home.addWater.customize.sessionOnly",
+          )}
+        </Text>
+      </Pressable>
+    </View>
+    <View className="gap-1.5 border-t border-slate-200/80 pt-3 dark:border-zinc-800">
+      <Text className="text-xs font-bold text-slate-800 dark:text-slate-100">
+        {translate("home.addWater.customize.shapeTitle")}
+      </Text>
+      <VesselShapeStepper
+        label={translate("home.addWater.customize.topWidth")}
+        shapeKey="topWidthPct"
+        value={draftShape.topWidthPct}
+        isDark={isDark}
+        translate={translate}
+        onChange={applyShapePatch}
+      />
+      <VesselShapeStepper
+        label={translate("home.addWater.customize.waistWidth")}
+        shapeKey="waistWidthPct"
+        value={draftShape.waistWidthPct}
+        isDark={isDark}
+        translate={translate}
+        onChange={applyShapePatch}
+      />
+      <VesselShapeStepper
+        label={translate("home.addWater.customize.baseWidth")}
+        shapeKey="baseWidthPct"
+        value={draftShape.baseWidthPct}
+        isDark={isDark}
+        translate={translate}
+        onChange={applyShapePatch}
+      />
+      <VesselShapeStepper
+        label={translate("home.addWater.customize.height")}
+        shapeKey="heightPct"
+        value={draftShape.heightPct}
+        isDark={isDark}
+        translate={translate}
+        onChange={applyShapePatch}
+      />
+    </View>
+    <View className="flex-row items-center justify-between gap-2 pt-1">
+      <Text className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+        {translate("home.addWater.customize.handleLabel")}
+      </Text>
+      <View className="flex-row gap-1.5">
+        {(["none", "start", "end"] as VesselHandleSide[]).map((side) => {
+          const active = draftShape.handleSide === side;
+          return (
+            <Pressable
+              key={side}
+              testID={`add-water-handle-${side}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              onPress={() => applyShapePatch({ handleSide: side })}
+              className={`rounded-full px-3 py-1 ${
+                active ? "bg-sky-600" : "bg-white dark:bg-zinc-950"
+              }`}
+            >
+              <Text
+                className={`text-[10px] font-bold ${
+                  active ? "text-white" : "text-slate-700 dark:text-slate-200"
+                }`}
+              >
+                {translate(`home.addWater.customize.handle_${side}`)}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+    <VesselAccentControls
+      draftShape={draftShape}
+      applyShapePatch={applyShapePatch}
+      translate={translate}
+    />
+    {isEditingExistingCustom ? (
+      <Pressable
+        testID="add-water-studio-delete-btn"
+        accessibilityRole="button"
+        onPress={handleDeleteCustom}
+        className="mt-1 flex-row items-center justify-center gap-1.5 rounded-xl bg-red-50 py-2.5 active:opacity-80 dark:bg-red-950/60"
+      >
+        <Ionicons
+          name="trash-outline"
+          size={15}
+          color={isDark ? "#fca5a5" : "#dc2626"}
+        />
+        <Text className="text-xs font-bold text-red-700 dark:text-red-300">
+          {translate("home.addWater.customize.deleteCustomBtn")}
+        </Text>
+      </Pressable>
+    ) : null}
+  </View>
+);
+
+const VesselAccentControls: React.FC<{
+  draftShape: VesselShapeConfig;
+  applyShapePatch: (patch: Partial<VesselShapeConfig>) => void;
+  translate: ReturnType<typeof useTranslation>["t"];
+}> = ({ draftShape, applyShapePatch, translate }) => (
+  <View className="flex-row flex-wrap gap-1.5 pt-1">
+    {(
+      [
+        ["hasLid", "lid"],
+        ["hasStraw", "straw"],
+        ["hasSpout", "spout"],
+      ] as const
+    ).map(([field, labelSuffix]) => {
+      const active = draftShape[field];
+      return (
+        <Pressable
+          key={field}
+          testID={`add-water-accent-${labelSuffix}`}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: active }}
+          onPress={() => applyShapePatch({ [field]: !active })}
+          className={`rounded-full px-3.5 py-1.5 ${
+            active ? "bg-sky-600" : "bg-white dark:bg-zinc-950"
+          }`}
+        >
+          <Text
+            className={`text-[11px] font-bold ${
+              active ? "text-white" : "text-slate-700 dark:text-slate-200"
+            }`}
+          >
+            {translate(`home.addWater.customize.${labelSuffix}`)}
+          </Text>
+        </Pressable>
+      );
+    })}
+  </View>
+);
+
+interface VesselStudioCanvasProps {
+  canvasSize: number;
+  draftBaseId: WaterVesselSilhouette;
+  draftShape: VesselShapeConfig;
+  isDark: boolean;
+  isRTL: boolean;
+  activeHandle: VesselDragHandleId | null;
+  activeDimension: VesselHandlePoint["dimension"] | null;
+  handles: VesselHandlePoint[];
+  beginHandleDrag: (
+    handle: VesselHandlePoint,
+    clientX: number,
+    clientY: number,
+  ) => void;
+  moveHandleDrag: (clientX: number, clientY: number) => void;
+  endHandleDrag: () => void;
+  isEditingExistingCustom: boolean;
+  draftCapacityMl: number;
+  unit: WaterDisplayUnit;
+  unitLabel: string;
+  isSourcePinned: boolean;
+  sourceVessel: WaterVesselPreset;
+  baseLabel: string;
+  onTogglePinPreferred: (vesselId: WaterVesselId) => void;
+  hasCustomShape: boolean;
+  onResetShape: () => void;
+  translate: ReturnType<typeof useTranslation>["t"];
+}
+
 const useVesselShapeEditor = ({
   canvasSize,
   draftBaseId,
@@ -219,6 +784,394 @@ const useVesselShapeEditor = ({
   };
 };
 
+type VesselStudioDragHandleProps = Pick<
+  VesselStudioCanvasProps,
+  "canvasSize" | "beginHandleDrag" | "moveHandleDrag" | "endHandleDrag" | "translate"
+> & {
+  handle: VesselHandlePoint;
+  isActive: boolean;
+};
+
+const VesselStudioDragHandles: React.FC<Pick<
+  VesselStudioCanvasProps,
+  "canvasSize" | "activeHandle" | "handles" | "beginHandleDrag" | "moveHandleDrag" | "endHandleDrag" | "translate"
+>> = ({ handles, activeHandle, ...dragProps }) => (
+  <>
+    {handles.map((handle) => (
+      <VesselStudioDragHandle
+        key={handle.id}
+        {...dragProps}
+        handle={handle}
+        isActive={activeHandle === handle.id}
+      />
+    ))}
+  </>
+);
+
+const getPointerPosition = (event: {
+  nativeEvent: unknown;
+}): { x: number; y: number } => {
+  const native = event.nativeEvent as {
+    pageX?: number;
+    pageY?: number;
+    clientX?: number;
+    clientY?: number;
+  };
+  return {
+    x: native.clientX ?? native.pageX ?? 0,
+    y: native.clientY ?? native.pageY ?? 0,
+  };
+};
+
+const getWebPointerProps = (
+  handle: VesselHandlePoint,
+  beginHandleDrag: VesselStudioCanvasProps["beginHandleDrag"],
+): object => {
+  if (Platform.OS !== "web") return {};
+  const beginFromPointer = (event: {
+    preventDefault?: () => void;
+    stopPropagation?: () => void;
+    clientX: number;
+    clientY: number;
+  }) => {
+    event.preventDefault?.();
+    event.stopPropagation?.();
+    beginHandleDrag(handle, event.clientX, event.clientY);
+  };
+  return {
+    onPointerDown: beginFromPointer,
+    onMouseDown: beginFromPointer,
+  };
+};
+
+const beginHandleDragFromResponder = (
+  event: { nativeEvent: unknown },
+  handle: VesselHandlePoint,
+  beginHandleDrag: VesselStudioCanvasProps["beginHandleDrag"],
+): void => {
+  const position = getPointerPosition(event);
+  beginHandleDrag(handle, position.x, position.y);
+};
+
+const moveHandleDragFromResponder = (
+  event: { nativeEvent: unknown },
+  moveHandleDrag: VesselStudioCanvasProps["moveHandleDrag"],
+): void => {
+  if (Platform.OS === "web") return;
+  const position = getPointerPosition(event);
+  moveHandleDrag(position.x, position.y);
+};
+
+const VesselStudioDragHandle: React.FC<VesselStudioDragHandleProps> = ({
+  canvasSize,
+  beginHandleDrag,
+  moveHandleDrag,
+  endHandleDrag,
+  translate: t,
+  handle,
+  isActive,
+}) => {
+  const left = (handle.x / 100) * canvasSize - HANDLE_HIT_SIZE / 2;
+  const top = (handle.y / 100) * canvasSize - HANDLE_HIT_SIZE / 2;
+  const isVertical = handle.axis === "vertical";
+  const webPointerProps = getWebPointerProps(handle, beginHandleDrag);
+
+  return (
+    <View
+      testID={`add-water-drag-handle-${handle.id}`}
+      accessibilityRole="adjustable"
+      accessibilityLabel={t(getHandleA11yTranslationKey(handle.id))}
+      onStartShouldSetResponder={() => true}
+      onMoveShouldSetResponder={() => true}
+      onResponderTerminationRequest={() => false}
+      onResponderGrant={(event) =>
+        beginHandleDragFromResponder(event, handle, beginHandleDrag)
+      }
+      onResponderMove={(event) =>
+        moveHandleDragFromResponder(event, moveHandleDrag)
+      }
+      onResponderRelease={endHandleDrag}
+      onResponderTerminate={endHandleDrag}
+      {...webPointerProps}
+      style={[
+        {
+          position: "absolute",
+          left,
+          top,
+          width: HANDLE_HIT_SIZE,
+          height: HANDLE_HIT_SIZE,
+          alignItems: "center",
+          justifyContent: "center",
+        },
+        Platform.OS === "web"
+          ? ({
+              cursor: isVertical ? "ns-resize" : "ew-resize",
+              touchAction: "none",
+              userSelect: "none",
+            } as never)
+          : undefined,
+      ]}
+    >
+      <View
+        className={`items-center justify-center rounded-full border-2 ${
+          isActive
+            ? "border-white bg-sky-600 shadow-md"
+            : "border-sky-600 bg-white dark:border-sky-400 dark:bg-zinc-900"
+        }`}
+        style={{
+          width: isVertical ? 28 : 18,
+          height: isVertical ? 14 : 18,
+        }}
+      >
+        <View
+          className={`rounded-full ${
+            isActive ? "bg-white" : "bg-sky-600 dark:bg-sky-400"
+          }`}
+          style={{
+            width: isVertical ? 12 : 6,
+            height: isVertical ? 3 : 6,
+          }}
+        />
+      </View>
+    </View>
+  );
+};
+
+type VesselCanvasVolumeActionsProps = Pick<
+  VesselStudioCanvasProps,
+  "draftCapacityMl" | "unit" | "unitLabel" | "isRTL" | "isEditingExistingCustom" | "isSourcePinned" | "sourceVessel" | "baseLabel" | "isDark" | "onTogglePinPreferred" | "hasCustomShape" | "onResetShape" | "translate"
+>;
+
+const VesselCanvasVolumeActions: React.FC<VesselCanvasVolumeActionsProps> = ({
+  draftCapacityMl,
+  unit,
+  unitLabel,
+  isRTL,
+  isEditingExistingCustom,
+  isSourcePinned,
+  sourceVessel,
+  baseLabel,
+  isDark,
+  onTogglePinPreferred,
+  hasCustomShape,
+  onResetShape,
+  translate: t,
+}) => (
+                  <View className="flex-row flex-wrap items-center justify-center gap-1.5">
+                    <Text
+                      style={{ fontVariant: ["tabular-nums"] }}
+                      className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:bg-zinc-900 dark:text-slate-200"
+                    >
+                      {formatVolumeLabel(
+                        draftCapacityMl,
+                        unit,
+                        unitLabel,
+                        isRTL,
+                      )}
+                    </Text>
+                    {isEditingExistingCustom ? (
+                      <Pressable
+                        testID="add-water-studio-pin-btn"
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: isSourcePinned }}
+                        accessibilityLabel={
+                          isSourcePinned
+                            ? t("home.addWater.customize.unpinA11y", {
+                                vessel: sourceVessel.customName ?? baseLabel,
+                              })
+                            : t("home.addWater.customize.pinA11y", {
+                                vessel: sourceVessel.customName ?? baseLabel,
+                              })
+                        }
+                        onPress={() => onTogglePinPreferred(sourceVessel.id)}
+                        className={`flex-row items-center gap-1 rounded-full px-3 py-1 active:opacity-80 ${
+                          isSourcePinned
+                            ? "bg-sky-600"
+                            : "bg-white dark:bg-zinc-900"
+                        }`}
+                      >
+                        <Ionicons
+                          name={isSourcePinned ? "pin" : "pin-outline"}
+                          size={12}
+                          color={
+                            isSourcePinned
+                              ? "#ffffff"
+                              : getThemeColor(isDark, "#0369a1", "#7dd3fc")
+                          }
+                        />
+                        <Text
+                          className={`text-[11px] font-bold ${
+                            isSourcePinned
+                              ? "text-white"
+                              : "text-sky-800 dark:text-sky-200"
+                          }`}
+                        >
+                          {isSourcePinned
+                            ? t("home.addWater.customize.pinned")
+                            : t("home.addWater.customize.setPreferred")}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                    {hasCustomShape ? (
+                      <Pressable
+                        testID="add-water-shape-reset-btn"
+                        accessibilityRole="button"
+                        onPress={onResetShape}
+                        className="rounded-full bg-amber-100 px-3 py-1 dark:bg-amber-950"
+                      >
+                        <Text className="text-[11px] font-bold text-amber-800 dark:text-amber-200">
+                          {t("home.addWater.customize.resetShape")}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+);
+
+const VesselCanvasReadout: React.FC<Pick<
+  VesselStudioCanvasProps,
+  "activeDimension" | "draftShape" | "isRTL" | "draftCapacityMl" | "unit" | "unitLabel" | "isEditingExistingCustom" | "isSourcePinned" | "sourceVessel" | "baseLabel" | "isDark" | "onTogglePinPreferred" | "hasCustomShape" | "onResetShape" | "translate"
+>> = ({
+  activeDimension,
+  draftShape,
+  isRTL,
+  draftCapacityMl,
+  unit,
+  unitLabel,
+  isEditingExistingCustom,
+  isSourcePinned,
+  sourceVessel,
+  baseLabel,
+  isDark,
+  onTogglePinPreferred,
+  hasCustomShape,
+  onResetShape,
+  translate: t,
+}) => (
+              <View className="mt-1.5 items-center gap-1.5">
+                {activeDimension ? (
+                  <View
+                    testID="add-water-studio-live-readout"
+                    className="rounded-full bg-sky-600 px-3.5 py-1"
+                  >
+                    <Text
+                      style={{ fontVariant: ["tabular-nums"] }}
+                      className="text-xs font-extrabold text-white"
+                    >
+                      {t("home.addWater.customize.dragReadout", {
+                        label: t(getDimensionTranslationKey(activeDimension)),
+                        value: draftShape[activeDimension],
+                      })}
+                    </Text>
+                  </View>
+                ) : (
+                  <VesselCanvasVolumeActions
+                    draftCapacityMl={draftCapacityMl}
+                    unit={unit}
+                    unitLabel={unitLabel}
+                    isRTL={isRTL}
+                    isEditingExistingCustom={isEditingExistingCustom}
+                    isSourcePinned={isSourcePinned}
+                    sourceVessel={sourceVessel}
+                    baseLabel={baseLabel}
+                    isDark={isDark}
+                    onTogglePinPreferred={onTogglePinPreferred}
+                    hasCustomShape={hasCustomShape}
+                    onResetShape={onResetShape}
+                    translate={t}
+                  />
+                )}
+                <Text className="w-full text-center text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  {t("home.addWater.customize.volumeLockedHint")}
+                </Text>
+                {!isEditingExistingCustom ? (
+                  <Text className="w-full text-center text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+                    {t("home.addWater.customize.keepsOriginalHint")}
+                  </Text>
+                ) : null}
+              </View>
+);
+
+const VesselStudioCanvas: React.FC<VesselStudioCanvasProps> = ({
+  canvasSize,
+  draftBaseId,
+  draftShape,
+  isDark,
+  isRTL,
+  activeHandle,
+  activeDimension,
+  handles,
+  beginHandleDrag,
+  moveHandleDrag,
+  endHandleDrag,
+  isEditingExistingCustom,
+  draftCapacityMl,
+  unit,
+  unitLabel,
+  isSourcePinned,
+  sourceVessel,
+  baseLabel,
+  onTogglePinPreferred,
+  hasCustomShape,
+  onResetShape,
+  translate: t,
+}) => (
+            <View className="items-center rounded-3xl bg-sky-50/60 px-3 py-3.5 dark:bg-sky-950/25">
+              <View
+                testID="add-water-customize-canvas"
+                style={{
+                  width: canvasSize,
+                  height: canvasSize,
+                  position: "relative",
+                }}
+              >
+                <View
+                  pointerEvents="none"
+                  className="items-center justify-center"
+                  style={{ width: canvasSize, height: canvasSize }}
+                >
+                  <WaterVesselGlyph
+                    idSuffix="studio-hero"
+                    silhouette={draftBaseId}
+                    shape={draftShape}
+                    fillRatio={STATIC_PREVIEW_FILL}
+                    size={canvasSize}
+                    isDark={isDark}
+                    isHero
+                    isRTL={isRTL}
+                  />
+                </View>
+
+                <VesselStudioDragHandles
+                  canvasSize={canvasSize}
+                  activeHandle={activeHandle}
+                  handles={handles}
+                  beginHandleDrag={beginHandleDrag}
+                  moveHandleDrag={moveHandleDrag}
+                  endHandleDrag={endHandleDrag}
+                  translate={t}
+                />
+              </View>
+
+              <VesselCanvasReadout
+                activeDimension={activeDimension}
+                draftShape={draftShape}
+                isRTL={isRTL}
+                draftCapacityMl={draftCapacityMl}
+                unit={unit}
+                unitLabel={unitLabel}
+                isEditingExistingCustom={isEditingExistingCustom}
+                isSourcePinned={isSourcePinned}
+                sourceVessel={sourceVessel}
+                baseLabel={baseLabel}
+                isDark={isDark}
+                onTogglePinPreferred={onTogglePinPreferred}
+                hasCustomShape={hasCustomShape}
+                onResetShape={onResetShape}
+                translate={t}
+              />
+            </View>
+);
+
 export const VesselCustomizeStudio: React.FC<VesselCustomizeStudioProps> = ({
   visible,
   onClose,
@@ -276,26 +1229,6 @@ export const VesselCustomizeStudio: React.FC<VesselCustomizeStudioProps> = ({
   const baseLabel = t(basePreset.labelKey);
   const hasCustomShape = isShapeCustomized(draftShape, draftBaseId);
   const hasCustomCapacity = draftCapacityMl !== basePreset.defaultCapacityMl;
-
-  const getDimensionLabel = (dimension: VesselHandlePoint["dimension"]) => {
-    if (dimension === "topWidthPct")
-      return t("home.addWater.customize.topWidth");
-    if (dimension === "waistWidthPct")
-      return t("home.addWater.customize.waistWidth");
-    if (dimension === "baseWidthPct")
-      return t("home.addWater.customize.baseWidth");
-    return t("home.addWater.customize.height");
-  };
-
-  const getHandleA11yLabel = (handleId: VesselDragHandleId) => {
-    if (handleId === "top_center")
-      return t("home.addWater.customize.handleTopCenterA11y");
-    if (handleId === "top_left" || handleId === "top_right")
-      return t("home.addWater.customize.handleTopEdgeA11y");
-    if (handleId === "waist_left" || handleId === "waist_right")
-      return t("home.addWater.customize.handleWaistEdgeA11y");
-    return t("home.addWater.customize.handleBaseEdgeA11y");
-  };
 
   const handleApplyCapacity = () => {
     const numeric = Number(capacityDraft.trim());
@@ -376,68 +1309,6 @@ export const VesselCustomizeStudio: React.FC<VesselCustomizeStudioProps> = ({
     onClose();
   };
 
-  const renderShapeStepper = (
-    label: string,
-    key: "topWidthPct" | "waistWidthPct" | "baseWidthPct" | "heightPct",
-    step = 6,
-  ) => {
-    const value = draftShape[key];
-    const bounds = SHAPE_BOUNDS[key];
-    return (
-      <View
-        key={key}
-        className="flex-row items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 dark:bg-zinc-950"
-      >
-        <Text className="flex-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
-          {label}
-        </Text>
-        <View className="flex-row items-center gap-2">
-          <Pressable
-            testID={`add-water-shape-${key}-dec`}
-            accessibilityRole="button"
-            accessibilityLabel={`${label} -`}
-            onPress={() =>
-              applyShapePatch({
-                [key]: Math.max(bounds.min, value - step),
-              })
-            }
-            className="h-8 w-8 items-center justify-center rounded-full bg-slate-100 active:opacity-75 dark:bg-zinc-800"
-          >
-            <Ionicons
-              name="remove"
-              size={15}
-              color={isDark ? "#e2e8f0" : "#334155"}
-            />
-          </Pressable>
-          <Text
-            testID={`add-water-shape-${key}-val`}
-            style={{ fontVariant: ["tabular-nums"], minWidth: 38 }}
-            className="text-center text-xs font-bold text-sky-700 dark:text-sky-300"
-          >
-            {t("home.addWater.customize.percent", { value })}
-          </Text>
-          <Pressable
-            testID={`add-water-shape-${key}-inc`}
-            accessibilityRole="button"
-            accessibilityLabel={`${label} +`}
-            onPress={() =>
-              applyShapePatch({
-                [key]: Math.min(bounds.max, value + step),
-              })
-            }
-            className="h-8 w-8 items-center justify-center rounded-full bg-slate-100 active:opacity-75 dark:bg-zinc-800"
-          >
-            <Ionicons
-              name="add"
-              size={15}
-              color={isDark ? "#e2e8f0" : "#334155"}
-            />
-          </Pressable>
-        </View>
-      </View>
-    );
-  };
-
   if (!visible) return null;
 
   return (
@@ -456,130 +1327,27 @@ export const VesselCustomizeStudio: React.FC<VesselCustomizeStudioProps> = ({
           testID="add-water-customize-studio"
           className="flex-1 bg-white dark:bg-zinc-950"
         >
-          {/* Clean studio header */}
-          <View className="z-30 flex-row items-center justify-between gap-2 border-b border-slate-100 px-4 pb-3 pt-3 dark:border-zinc-800">
-            <Pressable
-              testID="add-water-customize-close-btn"
-              accessibilityRole="button"
-              accessibilityLabel={t("home.addWater.customize.closeA11y")}
-              onPress={onClose}
-              className="h-9 w-9 items-center justify-center rounded-full bg-slate-100 active:opacity-80 dark:bg-zinc-900"
-            >
-              <Ionicons
-                name={isRTL ? "arrow-forward" : "arrow-back"}
-                size={18}
-                color={isDark ? "#e2e8f0" : "#0f172a"}
-              />
-            </Pressable>
+          <VesselStudioHeader
+            isRTL={isRTL}
+            isDark={isDark}
+            isEditingExistingCustom={isEditingExistingCustom}
+            templateMenuOpen={templateMenuOpen}
+            baseLabel={baseLabel}
+            onClose={onClose}
+            onToggleTemplateMenu={() =>
+              setTemplateMenuOpen((previous) => !previous)
+            }
+            translate={t}
+          />
 
-            <View className="flex-1 items-center px-2">
-              <Text
-                numberOfLines={1}
-                className="text-center text-sm font-extrabold text-slate-900 dark:text-white"
-              >
-                {isEditingExistingCustom
-                  ? t("home.addWater.customize.editCustomTitle")
-                  : t("home.addWater.customize.newCupTitle", {
-                      template: baseLabel,
-                    })}
-              </Text>
-              <Text
-                numberOfLines={1}
-                className="text-center text-[11px] font-medium text-slate-500 dark:text-slate-400"
-              >
-                {t("home.addWater.customize.studioSubtitle")}
-              </Text>
-            </View>
-
-            {/* Compact button revealing the other base templates */}
-            <Pressable
-              testID="add-water-template-switcher-btn"
-              accessibilityRole="button"
-              accessibilityState={{ expanded: templateMenuOpen }}
-              accessibilityLabel={t(
-                "home.addWater.customize.switchTemplateA11y",
-              )}
-              onPress={() => setTemplateMenuOpen((prev) => !prev)}
-              className={`flex-row items-center gap-1 rounded-full px-3 py-2 active:opacity-80 ${
-                templateMenuOpen
-                  ? "bg-sky-600"
-                  : "bg-sky-50 dark:bg-sky-950/70"
-              }`}
-            >
-              <Ionicons
-                name="apps-outline"
-                size={14}
-                color={
-                  templateMenuOpen
-                    ? "#ffffff"
-                    : isDark
-                      ? "#7dd3fc"
-                      : "#0369a1"
-                }
-              />
-              <Text
-                className={`text-[11px] font-bold ${
-                  templateMenuOpen
-                    ? "text-white"
-                    : "text-sky-800 dark:text-sky-200"
-                }`}
-              >
-                {t("home.addWater.customize.switchTemplateBtn")}
-              </Text>
-            </Pressable>
-          </View>
-
-          {/* Compact wrapped template picker (all 7 presets visible without horizontal scroll) */}
-          {templateMenuOpen ? (
-            <View
-              testID="add-water-template-picker"
-              className="z-20 border-b border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900"
-            >
-              <Text className="mb-2 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
-                {t("home.addWater.customize.switchTemplateTitle")}
-              </Text>
-              <View className="flex-row flex-wrap justify-center gap-1.5">
-                {DEFAULT_WATER_VESSELS.map((preset) => {
-                  const active = preset.id === draftBaseId;
-                  return (
-                    <Pressable
-                      key={preset.id}
-                      testID={`add-water-template-${preset.id}`}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      onPress={() => handleSwitchTemplate(preset)}
-                      className={`items-center justify-center rounded-2xl border px-2 py-1.5 ${
-                        active
-                          ? "border-sky-500 bg-sky-50 dark:border-sky-400 dark:bg-sky-950"
-                          : "border-transparent bg-white dark:bg-zinc-950"
-                      }`}
-                      style={{ width: 76 }}
-                    >
-                      <WaterVesselGlyph
-                        idSuffix={`tpl-${preset.id}`}
-                        silhouette={preset.silhouette}
-                        shape={getDefaultVesselShape(preset.silhouette)}
-                        fillRatio={STATIC_PREVIEW_FILL}
-                        size={30}
-                        isDark={isDark}
-                        isRTL={isRTL}
-                      />
-                      <Text
-                        numberOfLines={1}
-                        className={`mt-0.5 text-[10px] font-bold ${
-                          active
-                            ? "text-sky-800 dark:text-sky-200"
-                            : "text-slate-700 dark:text-slate-200"
-                        }`}
-                      >
-                        {t(preset.labelKey)}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-          ) : null}
+          <VesselTemplatePicker
+            isOpen={templateMenuOpen}
+            selectedTemplateId={draftBaseId}
+            isDark={isDark}
+            isRTL={isRTL}
+            onSelect={handleSwitchTemplate}
+            translate={t}
+          />
 
           <ScrollView
             scrollEnabled={!activeHandle}
@@ -589,514 +1357,56 @@ export const VesselCustomizeStudio: React.FC<VesselCustomizeStudioProps> = ({
             className="flex-1 px-4 pt-3"
           >
             {/* Interactive Direct-Manipulation Shaping Canvas */}
-            <View className="items-center rounded-3xl bg-sky-50/60 px-3 py-3.5 dark:bg-sky-950/25">
-              <View
-                testID="add-water-customize-canvas"
-                style={{
-                  width: canvasSize,
-                  height: canvasSize,
-                  position: "relative",
-                }}
-              >
-                <View
-                  pointerEvents="none"
-                  className="items-center justify-center"
-                  style={{ width: canvasSize, height: canvasSize }}
-                >
-                  <WaterVesselGlyph
-                    idSuffix="studio-hero"
-                    silhouette={draftBaseId}
-                    shape={draftShape}
-                    fillRatio={STATIC_PREVIEW_FILL}
-                    size={canvasSize}
-                    isDark={isDark}
-                    isHero
-                    isRTL={isRTL}
-                  />
-                </View>
+            <VesselStudioCanvas
+              canvasSize={canvasSize}
+              draftBaseId={draftBaseId}
+              draftShape={draftShape}
+              isDark={isDark}
+              isRTL={isRTL}
+              activeHandle={activeHandle}
+              activeDimension={activeDimension}
+              handles={handles}
+              beginHandleDrag={beginHandleDrag}
+              moveHandleDrag={moveHandleDrag}
+              endHandleDrag={endHandleDrag}
+              isEditingExistingCustom={isEditingExistingCustom}
+              draftCapacityMl={draftCapacityMl}
+              unit={unit}
+              unitLabel={unitLabel}
+              isSourcePinned={isSourcePinned}
+              sourceVessel={sourceVessel}
+              baseLabel={baseLabel}
+              onTogglePinPreferred={onTogglePinPreferred}
+              hasCustomShape={hasCustomShape}
+              onResetShape={handleResetShape}
+              translate={t}
+            />
 
-                {handles.map((handle) => {
-                  const leftPx =
-                    (handle.x / 100) * canvasSize - HANDLE_HIT_SIZE / 2;
-                  const topPx =
-                    (handle.y / 100) * canvasSize - HANDLE_HIT_SIZE / 2;
-                  const isActive = activeHandle === handle.id;
-                  const isVertical = handle.axis === "vertical";
-
-                  const webPointerProps =
-                    Platform.OS === "web"
-                      ? ({
-                          onPointerDown: (e: {
-                            preventDefault?: () => void;
-                            stopPropagation?: () => void;
-                            clientX: number;
-                            clientY: number;
-                          }) => {
-                            e.preventDefault?.();
-                            e.stopPropagation?.();
-                            beginHandleDrag(handle, e.clientX, e.clientY);
-                          },
-                          onMouseDown: (e: {
-                            preventDefault?: () => void;
-                            stopPropagation?: () => void;
-                            clientX: number;
-                            clientY: number;
-                          }) => {
-                            e.preventDefault?.();
-                            e.stopPropagation?.();
-                            beginHandleDrag(handle, e.clientX, e.clientY);
-                          },
-                        } as object)
-                      : {};
-
-                  return (
-                    <View
-                      key={handle.id}
-                      testID={`add-water-drag-handle-${handle.id}`}
-                      accessibilityRole="adjustable"
-                      accessibilityLabel={getHandleA11yLabel(handle.id)}
-                      onStartShouldSetResponder={() => true}
-                      onMoveShouldSetResponder={() => true}
-                      onResponderTerminationRequest={() => false}
-                      onResponderGrant={(event) => {
-                        const native = event.nativeEvent as unknown as {
-                          pageX?: number;
-                          pageY?: number;
-                          clientX?: number;
-                          clientY?: number;
-                        };
-                        beginHandleDrag(
-                          handle,
-                          native.clientX ?? native.pageX ?? 0,
-                          native.clientY ?? native.pageY ?? 0,
-                        );
-                      }}
-                      onResponderMove={(event) => {
-                        if (Platform.OS === "web") return;
-                        const native = event.nativeEvent as unknown as {
-                          pageX?: number;
-                          pageY?: number;
-                          clientX?: number;
-                          clientY?: number;
-                        };
-                        moveHandleDrag(
-                          native.clientX ?? native.pageX ?? 0,
-                          native.clientY ?? native.pageY ?? 0,
-                        );
-                      }}
-                      onResponderRelease={endHandleDrag}
-                      onResponderTerminate={endHandleDrag}
-                      {...webPointerProps}
-                      style={[
-                        {
-                          position: "absolute",
-                          left: leftPx,
-                          top: topPx,
-                          width: HANDLE_HIT_SIZE,
-                          height: HANDLE_HIT_SIZE,
-                          alignItems: "center",
-                          justifyContent: "center",
-                        },
-                        Platform.OS === "web"
-                          ? ({
-                              cursor: isVertical ? "ns-resize" : "ew-resize",
-                              touchAction: "none",
-                              userSelect: "none",
-                            } as never)
-                          : undefined,
-                      ]}
-                    >
-                      <View
-                        className={`items-center justify-center rounded-full border-2 ${
-                          isActive
-                            ? "border-white bg-sky-600 shadow-md"
-                            : "border-sky-600 bg-white dark:border-sky-400 dark:bg-zinc-900"
-                        }`}
-                        style={{
-                          width: isVertical ? 28 : 18,
-                          height: isVertical ? 14 : 18,
-                        }}
-                      >
-                        <View
-                          className={`rounded-full ${
-                            isActive
-                              ? "bg-white"
-                              : "bg-sky-600 dark:bg-sky-400"
-                          }`}
-                          style={{
-                            width: isVertical ? 12 : 6,
-                            height: isVertical ? 3 : 6,
-                          }}
-                        />
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-
-              {/* Live shaping readout & clear "original preset stays intact" reassurance */}
-              <View className="mt-1.5 items-center gap-1.5">
-                {activeDimension ? (
-                  <View
-                    testID="add-water-studio-live-readout"
-                    className="rounded-full bg-sky-600 px-3.5 py-1"
-                  >
-                    <Text
-                      style={{ fontVariant: ["tabular-nums"] }}
-                      className="text-xs font-extrabold text-white"
-                    >
-                      {t("home.addWater.customize.dragReadout", {
-                        label: getDimensionLabel(activeDimension),
-                        value: draftShape[activeDimension],
-                      })}
-                    </Text>
-                  </View>
-                ) : (
-                  <View className="flex-row flex-wrap items-center justify-center gap-1.5">
-                    <Text
-                      style={{ fontVariant: ["tabular-nums"] }}
-                      className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:bg-zinc-900 dark:text-slate-200"
-                    >
-                      {formatVolumeLabel(
-                        draftCapacityMl,
-                        unit,
-                        unitLabel,
-                        isRTL,
-                      )}
-                    </Text>
-                    {isEditingExistingCustom ? (
-                      <Pressable
-                        testID="add-water-studio-pin-btn"
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: isSourcePinned }}
-                        accessibilityLabel={
-                          isSourcePinned
-                            ? t("home.addWater.customize.unpinA11y", {
-                                vessel: sourceVessel.customName ?? baseLabel,
-                              })
-                            : t("home.addWater.customize.pinA11y", {
-                                vessel: sourceVessel.customName ?? baseLabel,
-                              })
-                        }
-                        onPress={() => onTogglePinPreferred(sourceVessel.id)}
-                        className={`flex-row items-center gap-1 rounded-full px-3 py-1 active:opacity-80 ${
-                          isSourcePinned
-                            ? "bg-sky-600"
-                            : "bg-white dark:bg-zinc-900"
-                        }`}
-                      >
-                        <Ionicons
-                          name={isSourcePinned ? "pin" : "pin-outline"}
-                          size={12}
-                          color={
-                            isSourcePinned
-                              ? "#ffffff"
-                              : isDark
-                                ? "#7dd3fc"
-                                : "#0369a1"
-                          }
-                        />
-                        <Text
-                          className={`text-[11px] font-bold ${
-                            isSourcePinned
-                              ? "text-white"
-                              : "text-sky-800 dark:text-sky-200"
-                          }`}
-                        >
-                          {isSourcePinned
-                            ? t("home.addWater.customize.pinned")
-                            : t("home.addWater.customize.setPreferred")}
-                        </Text>
-                      </Pressable>
-                    ) : null}
-                    {hasCustomShape ? (
-                      <Pressable
-                        testID="add-water-shape-reset-btn"
-                        accessibilityRole="button"
-                        onPress={handleResetShape}
-                        className="rounded-full bg-amber-100 px-3 py-1 dark:bg-amber-950"
-                      >
-                        <Text className="text-[11px] font-bold text-amber-800 dark:text-amber-200">
-                          {t("home.addWater.customize.resetShape")}
-                        </Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
-                )}
-                <Text className="w-full text-center text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  {t("home.addWater.customize.volumeLockedHint")}
-                </Text>
-                {!isEditingExistingCustom ? (
-                  <Text className="w-full text-center text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-                    {t("home.addWater.customize.keepsOriginalHint")}
-                  </Text>
-                ) : null}
-              </View>
-            </View>
-
-            {/* Manual fine-tuning controls — exclusively inside this studio screen */}
-            <View
-              testID="add-water-customize-panel"
-              className="mt-4 gap-3 rounded-3xl bg-slate-100/90 p-4 dark:bg-zinc-900"
-            >
-              <Text className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
-                {t("home.addWater.customize.manualSectionTitle")}
-              </Text>
-
-              {/* Optional custom cup name */}
-              <View className="gap-1.5 border-t border-slate-200/80 pt-3 dark:border-zinc-800">
-                <Text className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                  {t("home.addWater.customize.customNameLabel")}
-                </Text>
-                <TextInput
-                  testID="add-water-custom-name-input"
-                  accessibilityLabel={t(
-                    "home.addWater.customize.customNameLabel",
-                  )}
-                  value={draftName}
-                  onChangeText={setDraftName}
-                  maxLength={28}
-                  placeholder={t(
-                    "home.addWater.customize.customNamePlaceholder",
-                  )}
-                  placeholderTextColor={isDark ? "#64748b" : "#94a3b8"}
-                  style={{ minWidth: 0 }}
-                  className="h-10 rounded-xl bg-white px-3 text-sm font-semibold text-slate-900 dark:bg-zinc-950 dark:text-white"
-                />
-              </View>
-
-              {/* Capacity edit & reset */}
-              <View className="gap-2 border-t border-slate-200/80 pt-3 dark:border-zinc-800">
-                <View className="flex-row items-center justify-between gap-2">
-                  <Text className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                    {t("home.addWater.customize.capacityTitle")}
-                  </Text>
-                  {hasCustomCapacity ? (
-                    <Pressable
-                      testID="add-water-capacity-reset-btn"
-                      accessibilityRole="button"
-                      onPress={handleResetCapacity}
-                      className="rounded-full bg-amber-100 px-2.5 py-0.5 dark:bg-amber-950"
-                    >
-                      <Text className="text-[10px] font-bold text-amber-800 dark:text-amber-200">
-                        {t("home.addWater.customize.resetCapacity")}
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-
-                <View className="flex-row items-center gap-2">
-                  <TextInput
-                    testID="add-water-capacity-input"
-                    accessibilityLabel={t("home.addWater.labels.capacityHint", {
-                      min: CUSTOM_CAPACITY_MIN_ML,
-                      max: CUSTOM_CAPACITY_MAX_ML,
-                    })}
-                    keyboardType="number-pad"
-                    value={capacityDraft}
-                    onChangeText={setCapacityDraft}
-                    style={{ minWidth: 0 }}
-                    className="h-10 flex-1 rounded-xl bg-white px-3 text-sm font-bold text-slate-900 dark:bg-zinc-950 dark:text-white"
-                  />
-                  <Pressable
-                    testID="add-water-capacity-apply-btn"
-                    accessibilityRole="button"
-                    onPress={handleApplyCapacity}
-                    className="h-10 items-center justify-center rounded-xl bg-sky-600 px-4 active:opacity-85"
-                  >
-                    <Text className="text-xs font-bold text-white">
-                      {t("home.addWater.labels.apply")}
-                    </Text>
-                  </Pressable>
-                </View>
-
-                <Pressable
-                  testID="add-water-capacity-persist-toggle"
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: persistCapacity }}
-                  onPress={() => setPersistCapacity((prev) => !prev)}
-                  className="flex-row items-center gap-1.5"
-                >
-                  <Ionicons
-                    name={persistCapacity ? "checkbox" : "square-outline"}
-                    size={16}
-                    color={
-                      persistCapacity
-                        ? "#0284c7"
-                        : isDark
-                          ? "#94a3b8"
-                          : "#64748b"
-                    }
-                  />
-                  <Text className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                    {persistCapacity
-                      ? t("home.addWater.customize.saveLocally")
-                      : t("home.addWater.customize.sessionOnly")}
-                  </Text>
-                </Pressable>
-              </View>
-
-              {/* Manual contour steppers */}
-              <View className="gap-1.5 border-t border-slate-200/80 pt-3 dark:border-zinc-800">
-                <Text className="text-xs font-bold text-slate-800 dark:text-slate-100">
-                  {t("home.addWater.customize.shapeTitle")}
-                </Text>
-                {renderShapeStepper(
-                  t("home.addWater.customize.topWidth"),
-                  "topWidthPct",
-                )}
-                {renderShapeStepper(
-                  t("home.addWater.customize.waistWidth"),
-                  "waistWidthPct",
-                )}
-                {renderShapeStepper(
-                  t("home.addWater.customize.baseWidth"),
-                  "baseWidthPct",
-                )}
-                {renderShapeStepper(
-                  t("home.addWater.customize.height"),
-                  "heightPct",
-                )}
-              </View>
-
-              {/* Handle side selector */}
-              <View className="flex-row items-center justify-between gap-2 pt-1">
-                <Text className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  {t("home.addWater.customize.handleLabel")}
-                </Text>
-                <View className="flex-row gap-1.5">
-                  {(["none", "start", "end"] as VesselHandleSide[]).map(
-                    (side) => {
-                      const active = draftShape.handleSide === side;
-                      return (
-                        <Pressable
-                          key={side}
-                          testID={`add-water-handle-${side}`}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: active }}
-                          onPress={() => applyShapePatch({ handleSide: side })}
-                          className={`rounded-full px-3 py-1 ${
-                            active
-                              ? "bg-sky-600"
-                              : "bg-white dark:bg-zinc-950"
-                          }`}
-                        >
-                          <Text
-                            className={`text-[10px] font-bold ${
-                              active
-                                ? "text-white"
-                                : "text-slate-700 dark:text-slate-200"
-                            }`}
-                          >
-                            {t(`home.addWater.customize.handle_${side}`)}
-                          </Text>
-                        </Pressable>
-                      );
-                    },
-                  )}
-                </View>
-              </View>
-
-              {/* Accent toggles */}
-              <View className="flex-row flex-wrap gap-1.5 pt-1">
-                {(
-                  [
-                    ["hasLid", "lid"],
-                    ["hasStraw", "straw"],
-                    ["hasSpout", "spout"],
-                  ] as const
-                ).map(([field, labelSuffix]) => {
-                  const active = draftShape[field];
-                  return (
-                    <Pressable
-                      key={field}
-                      testID={`add-water-accent-${labelSuffix}`}
-                      accessibilityRole="switch"
-                      accessibilityState={{ checked: active }}
-                      onPress={() =>
-                        applyShapePatch({
-                          [field]: !active,
-                        })
-                      }
-                      className={`rounded-full px-3.5 py-1.5 ${
-                        active
-                          ? "bg-sky-600"
-                          : "bg-white dark:bg-zinc-950"
-                      }`}
-                    >
-                      <Text
-                        className={`text-[11px] font-bold ${
-                          active
-                            ? "text-white"
-                            : "text-slate-700 dark:text-slate-200"
-                        }`}
-                      >
-                        {t(`home.addWater.customize.${labelSuffix}`)}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {/* Delete action only for user-created custom cups */}
-              {isEditingExistingCustom ? (
-                <Pressable
-                  testID="add-water-studio-delete-btn"
-                  accessibilityRole="button"
-                  onPress={handleDeleteCustom}
-                  className="mt-1 flex-row items-center justify-center gap-1.5 rounded-xl bg-red-50 py-2.5 active:opacity-80 dark:bg-red-950/60"
-                >
-                  <Ionicons
-                    name="trash-outline"
-                    size={15}
-                    color={isDark ? "#fca5a5" : "#dc2626"}
-                  />
-                  <Text className="text-xs font-bold text-red-700 dark:text-red-300">
-                    {t("home.addWater.customize.deleteCustomBtn")}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
+            <VesselManualControls
+              draftName={draftName}
+              setDraftName={setDraftName}
+              draftShape={draftShape}
+              applyShapePatch={applyShapePatch}
+              capacityDraft={capacityDraft}
+              setCapacityDraft={setCapacityDraft}
+              hasCustomCapacity={hasCustomCapacity}
+              handleApplyCapacity={handleApplyCapacity}
+              handleResetCapacity={handleResetCapacity}
+              persistCapacity={persistCapacity}
+              setPersistCapacity={setPersistCapacity}
+              isEditingExistingCustom={isEditingExistingCustom}
+              handleDeleteCustom={handleDeleteCustom}
+              isDark={isDark}
+              translate={t}
+            />
           </ScrollView>
 
-          {/* Clean footer save actions */}
-          <View className="flex-row items-center gap-2 border-t border-slate-200/80 bg-white px-4 pb-4 pt-3 dark:border-zinc-800 dark:bg-zinc-950">
-            {isEditingExistingCustom ? (
-              <>
-                <Pressable
-                  testID="add-water-studio-save-new-btn"
-                  accessibilityRole="button"
-                  onPress={handleSaveAsNew}
-                  className="h-12 items-center justify-center rounded-full bg-sky-100 px-4 active:opacity-85 dark:bg-sky-950"
-                >
-                  <Text className="text-xs font-bold text-sky-800 dark:text-sky-200">
-                    {t("home.addWater.customize.saveCopyBtn")}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  testID="add-water-customize-done-btn"
-                  accessibilityRole="button"
-                  onPress={handleSaveChanges}
-                  className="h-12 flex-1 items-center justify-center rounded-full bg-sky-600 active:bg-sky-500"
-                >
-                  <Text className="text-sm font-extrabold text-white">
-                    {t("home.addWater.customize.saveChangesBtn")}
-                  </Text>
-                </Pressable>
-              </>
-            ) : (
-              <Pressable
-                testID="add-water-studio-save-new-btn"
-                accessibilityRole="button"
-                onPress={handleSaveAsNew}
-                className="h-12 flex-1 items-center justify-center rounded-full bg-sky-600 active:bg-sky-500"
-              >
-                <Text className="text-sm font-extrabold text-white">
-                  {t("home.addWater.customize.saveAsNewBtn")}
-                </Text>
-              </Pressable>
-            )}
-          </View>
+          <VesselStudioFooter
+            isEditingExistingCustom={isEditingExistingCustom}
+            onSaveAsNew={handleSaveAsNew}
+            onSaveChanges={handleSaveChanges}
+            translate={t}
+          />
         </View>
       </KeyboardAvoidingView>
     </Modal>

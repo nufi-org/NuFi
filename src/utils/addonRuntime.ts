@@ -16,9 +16,11 @@ export interface AddonDataSourceObject {
 
 export type AddonDataSources = string[] | AddonDataSourceObject;
 
+type AddonScalarValue = string | number | boolean;
+
 export interface AddonEndpointConfig {
   endpoint: string;
-  queryParams: Record<string, string | number | boolean>;
+  queryParams: Record<string, AddonScalarValue>;
   refreshIntervalMinutes: number;
   dataPath?: string;
   unitsPath?: string;
@@ -198,10 +200,27 @@ const sanitizeAddonKey = (addonId: string): string =>
 const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
-const isScalarValue = (value: unknown): value is string | number | boolean =>
+const isScalarValue = (value: unknown): value is AddonScalarValue =>
   typeof value === "string" ||
   (typeof value === "number" && Number.isFinite(value)) ||
   typeof value === "boolean";
+
+const firstStringValue = (...values: unknown[]): string | undefined => {
+  for (const value of values) {
+    if (typeof value === "string") return value;
+  }
+  return undefined;
+};
+
+const isPositiveFiniteNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value > 0;
+
+const VALID_RENDER_KINDS = new Set<AddonRenderKind>([
+  "action_button",
+  "static_widget",
+  "dynamic_widget",
+  "interactive_screen",
+]);
 
 const normalizeScreenAlias = (screen: string): string => {
   const trimmed = screen.trim().toLowerCase();
@@ -212,12 +231,7 @@ const normalizeScreenAlias = (screen: string): string => {
 export const resolveAddonRenderKind = (
   widget: Pick<InstalledStandaloneWidget, "renderKind" | "type">,
 ): AddonRenderKind => {
-  if (
-    widget.renderKind === "action_button" ||
-    widget.renderKind === "static_widget" ||
-    widget.renderKind === "dynamic_widget" ||
-    widget.renderKind === "interactive_screen"
-  ) {
+  if (widget.renderKind && VALID_RENDER_KINDS.has(widget.renderKind)) {
     return widget.renderKind;
   }
   const normalizedType =
@@ -252,11 +266,7 @@ export const sanitizeDataSourceObject = (
   if (typeof value.endpoint === "string") {
     result.endpoint = value.endpoint;
   }
-  if (
-    typeof value.refreshIntervalMinutes === "number" &&
-    Number.isFinite(value.refreshIntervalMinutes) &&
-    value.refreshIntervalMinutes > 0
-  ) {
+  if (isPositiveFiniteNumber(value.refreshIntervalMinutes)) {
     result.refreshIntervalMinutes = value.refreshIntervalMinutes;
   }
   if (isPlainRecord(value.queryParams)) {
@@ -275,7 +285,7 @@ export const sanitizeDataSourceObject = (
 };
 
 const clampRefreshInterval = (value: unknown): number => {
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+  if (!isPositiveFiniteNumber(value)) {
     return DEFAULT_REFRESH_INTERVAL_MINUTES;
   }
   return Math.min(
@@ -284,11 +294,9 @@ const clampRefreshInterval = (value: unknown): number => {
   );
 };
 
-const collectScalarParams = (
-  source: unknown,
-): Record<string, string | number | boolean> => {
+const collectScalarParams = (source: unknown): Record<string, AddonScalarValue> => {
   if (!isPlainRecord(source)) return {};
-  const result: Record<string, string | number | boolean> = {};
+  const result: Record<string, AddonScalarValue> = {};
   Object.entries(source).forEach(([key, value]) => {
     if (UNSAFE_KEYS.has(key)) return;
     if (isScalarValue(value)) {
@@ -319,6 +327,14 @@ export const resolveAddonEndpointConfig = (
     return undefined;
   }
 
+  return buildAddonEndpointConfig(rawEndpoint, config, dataSourceObj);
+};
+
+const buildAddonEndpointConfig = (
+  rawEndpoint: string,
+  config: Record<string, unknown>,
+  dataSourceObj: Record<string, unknown> | undefined,
+): AddonEndpointConfig => {
   const queryParams = {
     ...collectScalarParams(dataSourceObj?.queryParams),
     ...collectScalarParams(config.queryParams ?? config.query_params),
@@ -330,19 +346,14 @@ export const resolveAddonEndpointConfig = (
       config.refresh_interval_minutes,
   );
 
-  const dataPath =
-    typeof dataSourceObj?.dataPath === "string"
-      ? dataSourceObj.dataPath
-      : typeof config.dataPath === "string"
-        ? config.dataPath
-        : undefined;
-
-  const unitsPath =
-    typeof dataSourceObj?.unitsPath === "string"
-      ? dataSourceObj.unitsPath
-      : typeof config.unitsPath === "string"
-        ? config.unitsPath
-        : undefined;
+  const dataPath = firstStringValue(
+    dataSourceObj?.dataPath,
+    config.dataPath,
+  );
+  const unitsPath = firstStringValue(
+    dataSourceObj?.unitsPath,
+    config.unitsPath,
+  );
 
   return {
     endpoint: rawEndpoint.trim(),
@@ -389,8 +400,32 @@ const getByDotPath = (
   return current;
 };
 
-const toCamelCase = (input: string): string =>
-  input.replace(/[_-]+([a-zA-Z0-9])/g, (_, ch: string) => ch.toUpperCase());
+const toCamelCase = (input: string): string => {
+  let result = "";
+  let index = 0;
+  while (index < input.length) {
+    const current = input[index];
+    if (current !== "_" && current !== "-") {
+      result += current;
+      index += 1;
+      continue;
+    }
+
+    let nextIndex = index;
+    while (input[nextIndex] === "_" || input[nextIndex] === "-") {
+      nextIndex += 1;
+    }
+    const next = input[nextIndex];
+    if (next && /[a-zA-Z0-9]/.test(next)) {
+      result += next.toUpperCase();
+      index = nextIndex + 1;
+      continue;
+    }
+    result += input.slice(index, nextIndex);
+    index = nextIndex;
+  }
+  return result;
+};
 
 const humanizeKey = (key: string): string => {
   const cleaned = key
@@ -412,7 +447,8 @@ const getLabelCandidates = (key: string): string[] => {
     toCamelCase(stripped),
   ]);
   if (parts.length > 1) {
-    candidates.add(parts[parts.length - 1]);
+    const lastPart = parts.at(-1);
+    if (lastPart) candidates.add(lastPart);
   }
   return [...candidates].filter(Boolean);
 };
@@ -440,6 +476,55 @@ const formatMetricUnit = (unit: unknown): string | undefined => {
   return trimmed;
 };
 
+interface PayloadContainerInput {
+  data: Record<string, unknown>;
+  units: unknown;
+  timestampSource: Record<string, unknown>;
+  fallbackTimestamp?: string;
+}
+
+const firstStringField = (
+  record: Record<string, unknown>,
+  keys: readonly string[],
+): string | undefined => {
+  for (const key of keys) {
+    if (typeof record[key] === "string") return record[key];
+  }
+  return undefined;
+};
+
+const createPayloadContainer = ({
+  data,
+  units,
+  timestampSource,
+  fallbackTimestamp,
+}: PayloadContainerInput): {
+  data: Record<string, unknown>;
+  units: Record<string, unknown>;
+  timestamp?: string;
+} => ({
+  data,
+  units: isPlainRecord(units) ? units : {},
+  timestamp:
+    firstStringField(timestampSource, ["time", "timestamp", "updated_at"]) ??
+    fallbackTimestamp,
+});
+
+const pickExplicitPayloadContainer = (
+  payload: Record<string, unknown>,
+  dataPath: string | undefined,
+  unitsPath: string | undefined,
+) => {
+  if (!dataPath) return undefined;
+  const data = getByDotPath(payload, dataPath);
+  if (!isPlainRecord(data)) return undefined;
+  return createPayloadContainer({
+    data,
+    units: getByDotPath(payload, unitsPath),
+    timestampSource: data,
+  });
+};
+
 const pickPayloadContainer = (
   payload: Record<string, unknown>,
   explicitDataPath?: string,
@@ -449,66 +534,35 @@ const pickPayloadContainer = (
   units: Record<string, unknown>;
   timestamp?: string;
 } => {
-  if (explicitDataPath) {
-    const explicitData = getByDotPath(payload, explicitDataPath);
-    const explicitUnits = getByDotPath(payload, explicitUnitsPath);
-    if (isPlainRecord(explicitData)) {
-      const ts =
-        typeof explicitData.time === "string"
-          ? explicitData.time
-          : typeof explicitData.timestamp === "string"
-            ? explicitData.timestamp
-            : typeof explicitData.updated_at === "string"
-              ? explicitData.updated_at
-              : undefined;
-      return {
-        data: explicitData,
-        units: isPlainRecord(explicitUnits) ? explicitUnits : {},
-        timestamp: ts,
-      };
-    }
-  }
+  const explicit = pickExplicitPayloadContainer(
+    payload,
+    explicitDataPath,
+    explicitUnitsPath,
+  );
+  if (explicit) return explicit;
 
   for (const key of ["current", "data", "result", "metrics", "values"]) {
     const candidate = payload[key];
-    if (isPlainRecord(candidate)) {
-      const companionUnits =
-        getByDotPath(payload, explicitUnitsPath) ??
-        payload[`${key}_units`] ??
-        payload.units;
-      const ts =
-        typeof candidate.time === "string"
-          ? candidate.time
-          : typeof candidate.timestamp === "string"
-            ? candidate.timestamp
-            : typeof candidate.updated_at === "string"
-              ? candidate.updated_at
-              : typeof payload.time === "string"
-                ? payload.time
-                : undefined;
-      return {
-        data: candidate,
-        units: isPlainRecord(companionUnits) ? companionUnits : {},
-        timestamp: ts,
-      };
-    }
+    if (!isPlainRecord(candidate)) continue;
+    const companionUnits =
+      getByDotPath(payload, explicitUnitsPath) ??
+      payload[`${key}_units`] ??
+      payload.units;
+    return createPayloadContainer({
+      data: candidate,
+      units: companionUnits,
+      timestampSource: candidate,
+      fallbackTimestamp: firstStringField(payload, ["time"]),
+    });
   }
 
   const companionUnits =
     getByDotPath(payload, explicitUnitsPath) ?? payload.units;
-  const ts =
-    typeof payload.time === "string"
-      ? payload.time
-      : typeof payload.timestamp === "string"
-        ? payload.timestamp
-        : typeof payload.updated_at === "string"
-          ? payload.updated_at
-          : undefined;
-  return {
+  return createPayloadContainer({
     data: payload,
-    units: isPlainRecord(companionUnits) ? companionUnits : {},
-    timestamp: ts,
-  };
+    units: companionUnits,
+    timestampSource: payload,
+  });
 };
 
 interface DisplayFieldSpec {
@@ -517,23 +571,29 @@ interface DisplayFieldSpec {
   unit?: string;
 }
 
+const parseDisplayFieldSpec = (item: unknown): DisplayFieldSpec | undefined => {
+  if (typeof item === "string") {
+    const key = item.trim();
+    return key ? { key } : undefined;
+  }
+  if (!isPlainRecord(item)) return undefined;
+  const key = firstStringValue(item.key)?.trim();
+  if (!key) return undefined;
+  return {
+    key,
+    ...(typeof item.labelKey === "string" ? { labelKey: item.labelKey } : {}),
+    ...(typeof item.unit === "string" ? { unit: item.unit } : {}),
+  };
+};
+
 const parseDisplayFields = (
   config: Record<string, unknown>,
 ): DisplayFieldSpec[] | undefined => {
   const raw = config.displayFields ?? config.display_fields;
   if (!Array.isArray(raw)) return undefined;
-  const specs: DisplayFieldSpec[] = [];
-  for (const item of raw) {
-    if (typeof item === "string" && item.trim()) {
-      specs.push({ key: item.trim() });
-    } else if (isPlainRecord(item) && typeof item.key === "string" && item.key.trim()) {
-      specs.push({
-        key: item.key.trim(),
-        ...(typeof item.labelKey === "string" ? { labelKey: item.labelKey } : {}),
-        ...(typeof item.unit === "string" ? { unit: item.unit } : {}),
-      });
-    }
-  }
+  const specs = raw
+    .map(parseDisplayFieldSpec)
+    .filter((spec): spec is DisplayFieldSpec => Boolean(spec));
   return specs.length > 0 ? specs : undefined;
 };
 
@@ -560,7 +620,7 @@ export const extractAddonResponseMetrics = (
   options?: { dataPath?: string; unitsPath?: string; maxMetrics?: number },
 ): {
   metrics: AddonMetricItem[];
-  rawValues: Record<string, string | number | boolean>;
+  rawValues: Record<string, AddonScalarValue>;
   timestamp?: string;
 } => {
   if (!isPlainRecord(payload)) {
@@ -572,7 +632,7 @@ export const extractAddonResponseMetrics = (
     options?.dataPath,
     options?.unitsPath,
   );
-  const rawValues: Record<string, string | number | boolean> = {};
+  const rawValues: Record<string, AddonScalarValue> = {};
   Object.entries(data).forEach(([key, value]) => {
     if (!UNSAFE_KEYS.has(key) && isScalarValue(value)) {
       rawValues[key] = value;
@@ -645,46 +705,54 @@ const firstNonEmptyString = (
   return undefined;
 };
 
+const getCollectionItemId = (
+  raw: Record<string, unknown>,
+  index: number,
+): string => {
+  const rawId = raw.id;
+  return typeof rawId === "string" || typeof rawId === "number"
+    ? String(rawId)
+    : String(index);
+};
+
+const getCollectionTranslationKey = (
+  raw: Record<string, unknown>,
+  addonId: string,
+): string | undefined => {
+  const key = firstStringValue(raw.translationKey, raw.translation_key);
+  return key ? stripAddonTranslationPrefix(key, addonId) : undefined;
+};
+
+const extractCollectionExtraFields = (
+  raw: Record<string, unknown>,
+): Record<string, string> => {
+  const fields: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (UNSAFE_KEYS.has(key) || SKIPPED_COLLECTION_SCALAR_KEYS.has(key)) {
+      continue;
+    }
+    const formatted = formatMetricValue(value);
+    if (formatted !== undefined) fields[key] = formatted;
+  }
+  return fields;
+};
+
 const toAddonCollectionItem = (
   raw: Record<string, unknown>,
   index: number,
   addonId: string,
 ): AddonCollectionItem => {
-  const rawId = raw.id;
-  const id =
-    typeof rawId === "string" || typeof rawId === "number"
-      ? String(rawId)
-      : String(index);
-  const rawTranslationKey =
-    typeof raw.translationKey === "string"
-      ? raw.translationKey
-      : typeof raw.translation_key === "string"
-        ? raw.translation_key
-        : undefined;
-  const translationKey = rawTranslationKey
-    ? stripAddonTranslationPrefix(rawTranslationKey, addonId)
-    : undefined;
+  const id = getCollectionItemId(raw, index);
+  const translationKey = getCollectionTranslationKey(raw, addonId);
   const primaryText = firstNonEmptyString(raw, PRIMARY_TEXT_KEYS);
   const secondaryText = firstNonEmptyString(raw, SECONDARY_TEXT_KEYS);
-  const extraFields: Record<string, string> = {};
-
-  Object.entries(raw).forEach(([fieldKey, fieldValue]) => {
-    if (
-      UNSAFE_KEYS.has(fieldKey) ||
-      SKIPPED_COLLECTION_SCALAR_KEYS.has(fieldKey)
-    ) {
-      return;
-    }
-    const formatted = formatMetricValue(fieldValue);
-    if (formatted !== undefined) extraFields[fieldKey] = formatted;
-  });
 
   return {
     id,
     ...(translationKey ? { translationKey } : {}),
     ...(primaryText ? { primaryText } : {}),
     ...(secondaryText ? { secondaryText } : {}),
-    extraFields,
+    extraFields: extractCollectionExtraFields(raw),
     raw,
   };
 };
@@ -721,56 +789,106 @@ const extractDisplayFromObject = (value: unknown): AddonDisplayText | undefined 
   };
 };
 
-export const resolveCollectionItemDisplay = (
+const buildCollectionTranslationCandidates = (
   collectionKey: string,
   item: AddonCollectionItem,
-  translator: AddonTranslatorLike,
-): AddonDisplayText => {
-  const keyCandidates = [
+): string[] =>
+  [
     item.translationKey,
     `${collectionKey}.${item.id}`,
     `${collectionKey}.${item.id}.text`,
   ].filter((candidate): candidate is string => Boolean(candidate));
 
-  if (translator.getRaw) {
-    for (const candidate of keyCandidates) {
-      const extracted = extractDisplayFromObject(translator.getRaw(candidate));
-      if (extracted?.primary) {
-        return {
-          primary: extracted.primary,
-          secondary: extracted.secondary ?? item.secondaryText,
-        };
-      }
+const isUsableTranslation = (value: string | undefined): value is string =>
+  Boolean(value && value !== "[object Object]");
+
+const findTranslatedField = (
+  candidate: string,
+  fields: readonly string[],
+  translator: AddonTranslatorLike,
+): string | undefined =>
+  fields
+    .map((field) =>
+      translator.t(`${candidate}.${field}`, { defaultValue: "" }),
+    )
+    .find(isUsableTranslation);
+
+const resolveRawCollectionTranslation = (
+  candidates: readonly string[],
+  item: AddonCollectionItem,
+  translator: AddonTranslatorLike,
+): AddonDisplayText | undefined => {
+  if (!translator.getRaw) return undefined;
+  for (const candidate of candidates) {
+    const extracted = extractDisplayFromObject(translator.getRaw(candidate));
+    if (extracted?.primary) {
+      return {
+        primary: extracted.primary,
+        secondary: extracted.secondary ?? item.secondaryText,
+      };
     }
   }
+  return undefined;
+};
 
-  for (const candidate of keyCandidates) {
-    const direct = translator.t(candidate, { defaultValue: "" });
-    if (direct && direct !== "[object Object]") {
-      const secondary =
-        SECONDARY_TEXT_KEYS.map((secKey) =>
-          translator.t(`${candidate}.${secKey}`, { defaultValue: "" }),
-        ).find((val) => val && val !== "[object Object]") ??
-        item.secondaryText;
-      return {
-        primary: direct,
-        ...(secondary ? { secondary } : {}),
-      };
-    }
-    const nestedPrimary = PRIMARY_TEXT_KEYS.map((pKey) =>
-      translator.t(`${candidate}.${pKey}`, { defaultValue: "" }),
-    ).find((val) => val && val !== "[object Object]");
-    if (nestedPrimary) {
-      const nestedSecondary =
-        SECONDARY_TEXT_KEYS.map((secKey) =>
-          translator.t(`${candidate}.${secKey}`, { defaultValue: "" }),
-        ).find((val) => val && val !== "[object Object]") ??
-        item.secondaryText;
-      return {
-        primary: nestedPrimary,
-        ...(nestedSecondary ? { secondary: nestedSecondary } : {}),
-      };
-    }
+const resolveDirectCollectionTranslation = (
+  candidate: string,
+  item: AddonCollectionItem,
+  translator: AddonTranslatorLike,
+): AddonDisplayText | undefined => {
+  const primary = translator.t(candidate, { defaultValue: "" });
+  if (!isUsableTranslation(primary)) return undefined;
+  const secondary =
+    findTranslatedField(candidate, SECONDARY_TEXT_KEYS, translator) ??
+    item.secondaryText;
+  return {
+    primary,
+    ...(secondary ? { secondary } : {}),
+  };
+};
+
+const resolveNestedCollectionTranslation = (
+  candidate: string,
+  item: AddonCollectionItem,
+  translator: AddonTranslatorLike,
+): AddonDisplayText | undefined => {
+  const primary = findTranslatedField(candidate, PRIMARY_TEXT_KEYS, translator);
+  if (!primary) return undefined;
+  const secondary =
+    findTranslatedField(candidate, SECONDARY_TEXT_KEYS, translator) ??
+    item.secondaryText;
+  return {
+    primary,
+    ...(secondary ? { secondary } : {}),
+  };
+};
+
+export const resolveCollectionItemDisplay = (
+  collectionKey: string,
+  item: AddonCollectionItem,
+  translator: AddonTranslatorLike,
+): AddonDisplayText => {
+  const candidates = buildCollectionTranslationCandidates(collectionKey, item);
+  const rawDisplay = resolveRawCollectionTranslation(
+    candidates,
+    item,
+    translator,
+  );
+  if (rawDisplay) return rawDisplay;
+
+  for (const candidate of candidates) {
+    const directDisplay = resolveDirectCollectionTranslation(
+      candidate,
+      item,
+      translator,
+    );
+    if (directDisplay) return directDisplay;
+    const nestedDisplay = resolveNestedCollectionTranslation(
+      candidate,
+      item,
+      translator,
+    );
+    if (nestedDisplay) return nestedDisplay;
   }
 
   return {
@@ -806,42 +924,50 @@ export const resolveAddonCollectionCount = (
   return undefined;
 };
 
+interface AddonTemplateContext {
+  config: Record<string, unknown>;
+  widget: Record<string, unknown>;
+  extraValues: Record<string, AddonScalarValue>;
+  count: AddonScalarValue | undefined;
+}
+
 const resolveAddonTemplateValue = (
   token: string,
-  config: Record<string, unknown>,
-  widget: Record<string, unknown>,
-  extraValues: Record<string, string | number | boolean>,
-  count: string | number | boolean | undefined,
+  context: AddonTemplateContext,
 ): string | undefined => {
   if (UNSAFE_KEYS.has(token)) return undefined;
-  if (token === "count" && count !== undefined) return String(count);
+  if (token === "count" && context.count !== undefined) {
+    return String(context.count);
+  }
 
-  const fromExtra = extraValues[token];
+  const fromExtra = context.extraValues[token];
   if (fromExtra !== undefined) return String(fromExtra);
   const fromConfig = token.includes(".")
-    ? getByDotPath(config, token)
-    : config[token];
+    ? getByDotPath(context.config, token)
+    : context.config[token];
   if (isScalarValue(fromConfig)) return String(fromConfig);
-  const fromWidget = widget[token];
+  const fromWidget = context.widget[token];
   return isScalarValue(fromWidget) ? String(fromWidget) : undefined;
 };
 
 export const interpolateAddonTemplate = (
   template: string,
   widget: Pick<InstalledStandaloneWidget, "config"> & Record<string, unknown>,
-  extraValues: Record<string, string | number | boolean> = {},
+  extraValues: Record<string, AddonScalarValue> = {},
 ): string => {
-  if (!template || !template.includes("{{")) return template;
+  if (!template.includes("{{")) return template;
   const config = isPlainRecord(widget.config) ? widget.config : {};
-  const count =
-    extraValues.count !== undefined
-      ? extraValues.count
-      : resolveAddonCollectionCount(config);
+  const context: AddonTemplateContext = {
+    config,
+    widget,
+    extraValues,
+    count: extraValues.count ?? resolveAddonCollectionCount(config),
+  };
 
   return template
     .replace(/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g, (match, token: string) => {
       return (
-        resolveAddonTemplateValue(token, config, widget, extraValues, count) ??
+        resolveAddonTemplateValue(token, context) ??
         (UNSAFE_KEYS.has(token) ? match : "")
       );
     })

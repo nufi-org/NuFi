@@ -3,18 +3,24 @@ import Button from "@/src/components/Button";
 import ProgressBar from "@/src/components/ProgressBar";
 import usePhotoSearch from "@/src/query/hooks/usePhotoSearch";
 import { router, useLocalSearchParams } from "expo-router";
-import { Alert, Image, Text, useWindowDimensions, View } from "react-native";
+import { Alert, Image, Switch, Text, useWindowDimensions, View } from "react-native";
 import Animated, { BounceInUp } from "react-native-reanimated";
 import { useEffect, useState } from "react";
 import { clamp } from "lodash";
+import * as Crypto from "expo-crypto";
+import { getFeatureFlag } from "@/src/components/shared/featureFlags";
+import { useTranslation } from "react-i18next";
 
 const PhotoUploadScreen = () => {
+  const { t } = useTranslation();
   const { photo } = useLocalSearchParams();
 
   const { width } = useWindowDimensions();
 
   const [progress, setProgress] = useState(0);
   const [analysisRequested, setAnalysisRequested] = useState(false);
+  const [labMode, setLabMode] = useState(false);
+  const labAvailable = getFeatureFlag("nutritionLabelLabEnabled");
 
   const { result, isLoading, error } = usePhotoSearch(
     photo as string,
@@ -72,6 +78,30 @@ const PhotoUploadScreen = () => {
         </Text>
 
         <View className="w-full flex-row gap-2">
+          {labAvailable && !isLoading ? (
+            <View className="w-full gap-2">
+              <View className="flex-row items-center justify-between">
+                <Text className="text-black dark:text-white">
+                  {t("nutritionLabelLab.toggle")}
+                </Text>
+                <Switch value={labMode} onValueChange={setLabMode} />
+              </View>
+              {labMode ? (
+                <Button
+                  label={t("nutritionLabelLab.runScan")}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/nutritionLabelLab",
+                      params: {
+                        photo: photo as string,
+                        sessionId: Crypto.randomUUID(),
+                      },
+                    })
+                  }
+                />
+              ) : null}
+            </View>
+          ) : null}
           <Button
             label={isLoading ? translateText("Cancel") : translateText("Upload photo and analyze")}
             onPress={() => {

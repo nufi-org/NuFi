@@ -74,6 +74,7 @@ describe("SupplementEntrySection", () => {
         supplementInput: expect.objectContaining({
           nutrientId: "vitamin_d",
           amount: expect.any(Number),
+          catalogId: expect.any(String),
         }),
       }),
     ]);
@@ -146,7 +147,10 @@ describe("SupplementEntrySection", () => {
     expect(onSave).toHaveBeenCalledWith([
       expect.objectContaining({
         name: "Custom D",
-        supplementInput: expect.objectContaining({ amount: 15.5 }),
+        supplementInput: expect.objectContaining({
+          amount: 15.5,
+          catalogId: undefined,
+        }),
       }),
     ]);
   });

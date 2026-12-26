@@ -8,11 +8,7 @@ export type NutritionLabelFlag =
   | "consistency_mismatch";
 
 export type NutritionBasisId =
-  | "per_serving"
-  | "per_100g_100ml"
-  | "per_pack"
-  | "as_prepared"
-  | (string & {});
+  "per_serving" | "per_100g_100ml" | "per_pack" | "as_prepared" | (string & {});
 
 export interface ImageRect {
   x: number;
@@ -40,6 +36,45 @@ export interface OcrRead {
   imageWidth: number;
   imageHeight: number;
   engineVersion: string;
+}
+
+export interface OcrCapabilities {
+  supportsArabic: boolean;
+  supportsEnglish: boolean;
+  hasBoundingBoxes: boolean;
+  ocrEngineVersion: string;
+}
+
+export type OcrScript = "ara" | "eng";
+
+export interface ProcessedNutritionImage {
+  uri: string;
+  width: number;
+  height: number;
+  sourceWidth: number;
+  sourceHeight: number;
+  sourceBounds: ImageRect;
+  partialCrop: boolean;
+  glareOccluded: boolean;
+  glareMask: { width: number; height: number; values: boolean[] } | null;
+  qualityMetrics?: ImageQualityMetrics | null;
+  occludedBounds: ImageRect[];
+  mapRectToSource: (bounds: ImageRect) => ImageRect;
+}
+
+export interface ImageQualityMetrics {
+  blurScore: number;
+  glareRatio: number;
+  roiCoverage: number;
+}
+
+export type CaptureQualityIssue =
+  | "blur_score"
+  | "glare_ratio"
+  | "roi_coverage";
+
+export interface NutritionImageVariant extends ProcessedNutritionImage {
+  id: string;
 }
 
 export interface NutritionProvenance {
@@ -76,7 +111,12 @@ export interface NutritionLabelResult {
 
 export type LocalOcrEngine = {
   readonly version: string;
-  recognize: (imageUri: string, region?: ImageRect) => Promise<OcrRead>;
+  readonly capabilities?: OcrCapabilities;
+  recognize: (
+    imageUri: string,
+    region?: ImageRect,
+    scripts?: OcrScript[],
+  ) => Promise<OcrRead>;
 };
 
 export type NutritionImageProcessor = {
@@ -89,6 +129,29 @@ export type NutritionImageProcessor = {
       toggles: PreprocessingToggles;
     },
   ) => Promise<{ id: string; uri: string }[]>;
+};
+
+export type AdvancedNutritionImageProcessor = {
+  readonly type: "advanced";
+  crop: (
+    imageUri: string,
+    region: ImageRect,
+    options?: { glareDetection?: boolean },
+  ) => Promise<ProcessedNutritionImage>;
+  createVariants: (
+    image: ProcessedNutritionImage,
+    options: {
+      includeAdvanced: boolean;
+      includeSegmentedRowsAndCells: boolean;
+      toggles: PreprocessingToggles;
+      confidence?: number;
+      minimumConfidence?: number;
+      remainingBudgetMs?: number;
+      skewDegrees?: number;
+      curvature?: number;
+      strokeAdjustment?: "thin" | "thicken";
+    },
+  ) => Promise<NutritionImageVariant[]>;
 };
 
 export interface PreprocessingToggles {
@@ -108,6 +171,7 @@ export interface ScanOptions {
   region: ImageRect;
   budget: ComputeBudget;
   minimumConfidence: number;
+  scripts?: OcrScript[];
   variantLimit?: number;
   preprocessingToggles?: Partial<PreprocessingToggles>;
 }

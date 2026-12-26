@@ -4,14 +4,20 @@ import ProgressBar from "@/src/components/ProgressBar";
 import { fetchSearchFoodByImage } from "@/src/utils/services/photoSearch.web";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Image, Text, useWindowDimensions, View } from "react-native";
+import { Alert, Image, Switch, Text, useWindowDimensions, View } from "react-native";
 import { clamp } from "lodash";
+import * as Crypto from "expo-crypto";
+import { getFeatureFlag } from "@/src/components/shared/featureFlags";
+import { useTranslation } from "react-i18next";
 
 const PhotoUploadWebScreen = () => {
   const { photo } = useLocalSearchParams<{ photo: string }>();
+  const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const [progress, setProgress] = useState(0);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [labMode, setLabMode] = useState(false);
+  const labAvailable = getFeatureFlag("nutritionLabelLabEnabled");
 
   useEffect(() => {
     return () => {
@@ -77,6 +83,28 @@ const PhotoUploadWebScreen = () => {
           )}
         </Text>
         <View className="w-full gap-2">
+          {labAvailable ? (
+            <>
+              <View className="flex-row items-center justify-between">
+                <Text className="text-black dark:text-white">
+                  {t("nutritionLabelLab.toggle")}
+                </Text>
+                <Switch value={labMode} onValueChange={setLabMode} />
+              </View>
+              {labMode ? (
+                <Button
+                  label={t("nutritionLabelLab.runScan")}
+                  disabled={!photo || isAnalyzing}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/nutritionLabelLab",
+                      params: { photo, sessionId: Crypto.randomUUID() },
+                    })
+                  }
+                />
+              ) : null}
+            </>
+          ) : null}
           <Button
             label={
               isAnalyzing

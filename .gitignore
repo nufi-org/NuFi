@@ -9,6 +9,7 @@ npm-debug.*
 *.mobileprovision
 *.orig.*
 web-build/
+public/nutrition-ocr/
 .vscode/.react
 # macOS
 .DS_Store

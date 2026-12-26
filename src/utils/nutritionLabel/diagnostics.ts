@@ -8,7 +8,7 @@ export interface NutritionScanDiagnostics {
   cropUri: string;
   candidateUris: { variant: string; uri: string }[];
   glareMask: { width: number; height: number; values: boolean[] } | null;
-  rawOcr: OcrRead;
+  rawOcr: OcrRead | null;
   ocrEngineVersion: string;
   rulesetVersion: string;
   selectedVariant: string;

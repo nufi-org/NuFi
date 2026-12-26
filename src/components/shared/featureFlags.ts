@@ -1,7 +1,8 @@
 export type FeatureFlagName =
   | "aiRecommendationsEnabled"
   | "voicePreviewAdvancedEnabled"
-  | "dailyTipsMigrationsEnabled";
+  | "dailyTipsMigrationsEnabled"
+  | "nutritionLabelLabEnabled";
 
 export type FeatureFlagOverrides = Partial<Record<FeatureFlagName, boolean>>;
 
@@ -9,6 +10,7 @@ const DEFAULT_FLAGS: Record<FeatureFlagName, boolean> = {
   aiRecommendationsEnabled: true,
   voicePreviewAdvancedEnabled: true,
   dailyTipsMigrationsEnabled: true,
+  nutritionLabelLabEnabled: false,
 };
 
 let runtimeOverrides: FeatureFlagOverrides = {};
@@ -36,6 +38,7 @@ export const getAllFeatureFlags = (): Record<FeatureFlagName, boolean> => ({
   aiRecommendationsEnabled: getFeatureFlag("aiRecommendationsEnabled"),
   voicePreviewAdvancedEnabled: getFeatureFlag("voicePreviewAdvancedEnabled"),
   dailyTipsMigrationsEnabled: getFeatureFlag("dailyTipsMigrationsEnabled"),
+  nutritionLabelLabEnabled: getFeatureFlag("nutritionLabelLabEnabled"),
 });
 
 export const setFeatureFlagOverrides = (overrides: FeatureFlagOverrides): void => {

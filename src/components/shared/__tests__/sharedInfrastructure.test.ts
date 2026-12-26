@@ -72,10 +72,14 @@ describe("shared infrastructure utilities", () => {
   describe("featureFlags", () => {
     it("supports safe defaults, overrides, and reset", () => {
       expect(getFeatureFlag("aiRecommendationsEnabled")).toBe(true);
+      expect(getFeatureFlag("nutritionLabelLabEnabled")).toBe(false);
       setFeatureFlagOverrides({ aiRecommendationsEnabled: false });
       expect(getFeatureFlag("aiRecommendationsEnabled")).toBe(false);
+      setFeatureFlagOverrides({ nutritionLabelLabEnabled: true });
+      expect(getFeatureFlag("nutritionLabelLabEnabled")).toBe(true);
       resetFeatureFlagOverrides();
       expect(getFeatureFlag("aiRecommendationsEnabled")).toBe(true);
+      expect(getFeatureFlag("nutritionLabelLabEnabled")).toBe(false);
     });
   });
 
