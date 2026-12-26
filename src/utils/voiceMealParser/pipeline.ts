@@ -1,6 +1,7 @@
 import type { FoodItem } from "../voiceMatcher";
 import {
   VOICE_PREVIEW_DURATION_MS,
+  type VoiceConfiguredMealSlot,
   type VoiceParseResult,
   type VoiceParseStatus,
   type VoiceParsedItem,
@@ -36,10 +37,17 @@ import {
 
 import {
   applyVoiceFollowUpCommand,
-  detectMealTimeFromTranscript,
+  bindBidirectionalSubParts,
   detectRepeatMealIntent,
   findSharedDishBreakdown,
 } from "./stages/smartContextAndFollowUp";
+import {
+  extractAllMealSlotsWithPositions,
+  extractTimeOfDayFromTranscript,
+  mapSemanticFallbackMealTime,
+  stripMealReferenceAndClockTokens,
+} from "./stages/mealSlotAndTime";
+import { withVoiceFoodParts } from "./tables/foodPartsCatalog";
 
 const isQtyOrCompact = (token: string): boolean =>
   parseNumericToken(token) !== null || parseCompactUnit(token) !== null;
@@ -139,12 +147,22 @@ const processClauseSegment = (
   catalogFoods: readonly FoodItem[],
   isCorrectionClause: boolean,
   items: VoiceParsedItem[],
+  activeMealSlot?: string,
+  configuredSlots?: readonly (string | VoiceConfiguredMealSlot)[],
+  maxAlternatives?: number,
 ): void => {
   const { cleaned: withoutNegation, excludedModifiers } =
     extractNegationModifiers(rawSegment);
   if (!withoutNegation) return;
 
-  const stripped = stripFillers(withoutNegation);
+  const withoutRefsAndClock = stripMealReferenceAndClockTokens(
+    withoutNegation,
+    configuredSlots,
+    catalogFoods,
+  );
+  if (!withoutRefsAndClock) return;
+
+  const stripped = stripFillers(withoutRefsAndClock);
   if (!stripped) return;
 
   const { parts, wasAmbiguous } = splitInlineMultiFoodWithNumber(
@@ -162,22 +180,29 @@ const processClauseSegment = (
       wasSelfCorrected: isCorrectionClause,
       wasAmbiguous,
       excludedModifiers: pIdx === parts.length - 1 ? excludedModifiers : undefined,
+      maxAlternatives,
     });
     if (candidate) {
-      if (candidate.matched_meal_id === null) {
+      const taggedCandidate: VoiceParsedItem = activeMealSlot
+        ? { ...candidate, meal_slot: activeMealSlot }
+        : candidate;
+      if (taggedCandidate.matched_meal_id === null) {
         const decomposed = findSharedDishBreakdown(
-          candidate.raw_name,
-          candidate.is_default_quantity ? 1 : candidate.quantity,
+          taggedCandidate.raw_name,
+          taggedCandidate.is_default_quantity ? 1 : taggedCandidate.quantity,
           catalogFoods,
         );
         if (decomposed) {
           for (const partItem of decomposed) {
-            mergeOrAppendItem(partItem, items, isCorrectionClause);
+            const taggedPart = activeMealSlot
+              ? { ...partItem, meal_slot: activeMealSlot }
+              : partItem;
+            mergeOrAppendItem(taggedPart, items, isCorrectionClause);
           }
           continue;
         }
       }
-      mergeOrAppendItem(candidate, items, isCorrectionClause);
+      mergeOrAppendItem(taggedCandidate, items, isCorrectionClause);
     }
   }
 };
@@ -191,10 +216,16 @@ const resolveParseStatus = (
   return items.length === 0 ? "empty_transcript" : "no_matches";
 };
 
+export interface ParseVoiceMealOptions {
+  readonly configuredMealSlots?: readonly (string | VoiceConfiguredMealSlot)[];
+  readonly maxAlternatives?: number;
+}
+
 export const parseVoiceMealTranscript = (
   rawTranscript: string,
   catalogFoods: readonly FoodItem[],
   _preferredLanguage?: string,
+  options: ParseVoiceMealOptions = {},
 ): VoiceParseResult => {
   const transcript = rawTranscript ?? "";
   const trimmed = transcript.trim();
@@ -213,7 +244,20 @@ export const parseVoiceMealTranscript = (
       ? trimmed.slice(0, MAX_TRANSCRIPT_CHARS)
       : trimmed;
 
-  const detectedMealTime = detectMealTimeFromTranscript(bounded);
+  const effectiveCatalog = withVoiceFoodParts(catalogFoods);
+  const slotSpans = extractAllMealSlotsWithPositions(
+    bounded,
+    options.configuredMealSlots,
+  );
+  const detectedMealTimes = Array.from(
+    new Set(slotSpans.map((span) => span.slotId)),
+  );
+  const primarySlotId = detectedMealTimes[0];
+  const detectedMealTime = mapSemanticFallbackMealTime(
+    primarySlotId,
+    options.configuredMealSlots,
+  );
+  const detectedTime = extractTimeOfDayFromTranscript(bounded);
   const repeatMealRequest = detectRepeatMealIntent(bounded);
 
   CORRECTION_MARKER_REGEX.lastIndex = 0;
@@ -223,9 +267,10 @@ export const parseVoiceMealTranscript = (
     .filter(Boolean);
 
   const hasCorrectionMarkers = correctionClauses.length > 1;
-  const knownFirstTokens = buildKnownFoodFirstTokens(catalogFoods);
-  const items: VoiceParsedItem[] = [];
+  const knownFirstTokens = buildKnownFoodFirstTokens(effectiveCatalog);
+  const rawItems: VoiceParsedItem[] = [];
   let processedSegments = 0;
+  let currentMealSlot: string | undefined = primarySlotId;
 
   for (let cIdx = 0; cIdx < correctionClauses.length; cIdx++) {
     if (processedSegments >= MAX_PARSED_SEGMENTS) break;
@@ -237,9 +282,31 @@ export const parseVoiceMealTranscript = (
     for (const rawSeg of rawSegments) {
       if (processedSegments >= MAX_PARSED_SEGMENTS) break;
       processedSegments += 1;
-      processClauseSegment(rawSeg, catalogFoods, isCorrectionClause, items);
+      const segSlots = extractAllMealSlotsWithPositions(
+        rawSeg,
+        options.configuredMealSlots,
+      );
+      if (segSlots.length > 0) {
+        currentMealSlot = segSlots[segSlots.length - 1].slotId;
+      }
+      processClauseSegment(
+        rawSeg,
+        effectiveCatalog,
+        isCorrectionClause,
+        rawItems,
+        detectedMealTimes.length > 1 ? currentMealSlot : primarySlotId,
+        options.configuredMealSlots,
+        options.maxAlternatives,
+      );
     }
   }
+
+  const items = bindBidirectionalSubParts(
+    rawItems,
+    effectiveCatalog,
+    bounded,
+    options.maxAlternatives ?? 5,
+  );
 
   const unmatchedSegments = items
     .filter((item) => item.matched_meal_id === null)
@@ -252,6 +319,10 @@ export const parseVoiceMealTranscript = (
     unmatched_segments: unmatchedSegments,
     status: resolveParseStatus(items),
     ...(detectedMealTime ? { detected_meal_time: detectedMealTime } : {}),
+    ...(detectedMealTimes.length > 0 ? { detected_meal_times: detectedMealTimes } : {}),
+    ...(detectedTime?.period ? { detected_time_of_day: detectedTime.period } : {}),
+    ...(detectedTime?.clock ? { detected_time_clock: detectedTime.clock } : {}),
+    ...(detectedTime?.rawLabel ? { detected_time_label: detectedTime.rawLabel } : {}),
     ...(repeatMealRequest ? { repeat_meal_request: repeatMealRequest } : {}),
   };
 };
@@ -261,7 +332,12 @@ export const parseVoiceFollowUpEdit = (
   currentItems: readonly VoiceParsedItem[],
   catalogFoods: readonly FoodItem[],
   preferredLanguage?: string,
+  options: ParseVoiceMealOptions = {},
 ) =>
-  applyVoiceFollowUpCommand(commandText, currentItems, catalogFoods, (text, catalog) =>
-    parseVoiceMealTranscript(text, catalog, preferredLanguage).items,
+  applyVoiceFollowUpCommand(
+    commandText,
+    currentItems,
+    withVoiceFoodParts(catalogFoods),
+    (text, catalog) =>
+      parseVoiceMealTranscript(text, catalog, preferredLanguage, options).items,
   );

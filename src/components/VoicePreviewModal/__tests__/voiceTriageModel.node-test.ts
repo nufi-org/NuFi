@@ -8,9 +8,13 @@ import {
   flushPendingDemotions,
   focusVoiceTriageItem,
   getOrderedVoiceTriageRows,
+  getVoiceItemStableKeys,
+  getVoiceMealSlotsSummary,
   normalizeVoiceConfidence,
+  rankInlineCandidates,
   reconcileVoiceTriageSession,
   setVoiceTriagePickerActive,
+  swapVoiceItemCandidate,
   toggleVoiceTriageExpand,
   unconfirmVoiceTriageItem,
 } from "../voiceTriageModel";
@@ -54,6 +58,31 @@ describe("voiceTriageModel pure logic (node:test)", () => {
     assert.equal(normalizeVoiceConfidence(88), 0.88);
     assert.equal(normalizeVoiceConfidence(100), 1);
     assert.equal(normalizeVoiceConfidence(145), 1);
+  });
+
+  it("treats confidence strictly below 50% as low confidence (50% itself is not low)", () => {
+    const items = [
+      makeItem("below", "Almost Fifty", 0.499),
+      makeItem("exact", "Exactly Fifty", 0.5),
+      makeItem("exactPct", "Exactly Fifty Pct", 50),
+      makeItem("belowPct", "Below Fifty Pct", 49.9),
+      makeItem("missing", "Missing Score", Number.NaN),
+    ];
+
+    const session = createVoiceTriageSession(items, "boundary-50");
+    const rows = getOrderedVoiceTriageRows(session, items);
+    const byId = new Map(rows.map((r) => [r.item.matched_meal_id, r]));
+
+    assert.equal(byId.get("below")?.isLowConfidence, true);
+    assert.equal(byId.get("below")?.bucket, "needs_review");
+    assert.equal(byId.get("belowPct")?.isLowConfidence, true);
+    assert.equal(byId.get("belowPct")?.bucket, "needs_review");
+    assert.equal(byId.get("exact")?.isLowConfidence, false);
+    assert.equal(byId.get("exact")?.bucket, "resolved");
+    assert.equal(byId.get("exactPct")?.isLowConfidence, false);
+    assert.equal(byId.get("exactPct")?.bucket, "resolved");
+    assert.equal(byId.get("missing")?.isLowConfidence, false);
+    assert.equal(byId.get("missing")?.bucket, "resolved");
   });
 
   it("partitions needs-review vs resolved (<50% + flags) and sorts ascending with stable tie-breaking", () => {
@@ -180,5 +209,149 @@ describe("voiceTriageModel pure logic (node:test)", () => {
     state3 = confirmVoiceTriageItem(state3, initial3[0].key);
     state3 = flushPendingDemotions(state3, items, "save");
     assert.equal(getOrderedVoiceTriageRows(state3, items)[3].item.raw_name, "Mango");
+  });
+
+  it("keeps keys stable with item_id across swaps and remaps single-index swaps without item_id", () => {
+    const withId = [
+      makeItem("old-food", "Mystery", 0.24, { item_id: "uid-1", needs_verification: true }),
+      makeItem("rice", "Rice", 0.9, { item_id: "uid-2" }),
+    ];
+    const keysBefore = getVoiceItemStableKeys(withId);
+    assert.equal(keysBefore[0], "id::uid-1::0");
+
+    let state = createVoiceTriageSession(withId, "swap-id");
+    state = confirmVoiceTriageItem(state, keysBefore[0]);
+    const swappedWithId = [
+      makeItem("new-food", "Egg White", 0.9, { item_id: "uid-1", needs_verification: false }),
+      withId[1],
+    ];
+    assert.equal(getVoiceItemStableKeys(swappedWithId)[0], keysBefore[0]);
+    state = reconcileVoiceTriageSession(state, swappedWithId);
+    const rowsAfterId = getOrderedVoiceTriageRows(state, swappedWithId);
+    assert.equal(rowsAfterId[0].item.matched_meal_id, "new-food");
+    assert.equal(rowsAfterId[0].isConfirmed, true);
+
+    // Without item_id: single-index swap remaps key and preserves slot/expansion/confirmed state
+    const noId = [
+      makeItem("old-no-id", "Mystery", 0.24, { needs_verification: true }),
+      makeItem("rice", "Rice", 0.9),
+      makeItem("oats", "Oats", 0.85),
+    ];
+    let stateNoId = createVoiceTriageSession(noId, "swap-no-id");
+    const oldKey = getOrderedVoiceTriageRows(stateNoId, noId)[0].key;
+    stateNoId = confirmVoiceTriageItem(stateNoId, oldKey);
+    const swappedNoId = [
+      makeItem("new-no-id", "Egg Yolk", 0.88, { needs_verification: false }),
+      noId[1],
+      noId[2],
+    ];
+    stateNoId = reconcileVoiceTriageSession(stateNoId, swappedNoId);
+    const rowsNoId = getOrderedVoiceTriageRows(stateNoId, swappedNoId);
+    assert.equal(rowsNoId[0].item.matched_meal_id, "new-no-id");
+    assert.equal(rowsNoId[0].isConfirmed, true);
+    assert.equal(rowsNoId[0].isExpanded, true);
+  });
+
+  it("blocks cross-bucket jumps during active interaction even on async updates", () => {
+    const items = [
+      makeItem("low", "Pending Item", 0.3, { needs_verification: true }),
+      makeItem("high", "High Item", 0.95),
+    ];
+    let state = createVoiceTriageSession(items, "async-guard");
+    const lowKey = getOrderedVoiceTriageRows(state, items)[0].key;
+    state = setVoiceTriagePickerActive(state, lowKey);
+
+    // Async update arrives boosting confidence AND appending a new low-conf item
+    const updated = [
+      makeItem("low", "Pending Item", 0.99, { needs_verification: false }),
+      items[1],
+      makeItem("late", "Late Item", 0.2, { needs_verification: true }),
+    ];
+    state = reconcileVoiceTriageSession(state, updated);
+    const rows = getOrderedVoiceTriageRows(state, updated);
+    assert.deepEqual(
+      rows.map((r) => r.item.matched_meal_id),
+      ["low", "high", "late"],
+    );
+  });
+
+  it("ranks bounded inline candidates (max 5, deduped, excludes current, context boosted)", () => {
+    const item = makeItem("current-id", "white", 0.24, {
+      parent_context_id: "local-egg",
+      sub_part_key: "egg_white",
+      alternatives: [
+        { id: "current-id", name: "Current", calories: 100, protein: 5, carbs: 10, fat: 2, score: 0.99 },
+        { id: "rice-white", name: "White Rice", calories: 130, protein: 2.7, carbs: 28, fat: 0.3, score: 0.62 },
+        { id: "local-egg-white", name: "Egg White", calories: 52, protein: 10.9, carbs: 0.7, fat: 0.2, score: 0.56 },
+        { id: "rice-white", name: "White Rice Dup", calories: 130, protein: 2.7, carbs: 28, fat: 0.3, score: 0.6 },
+        { id: "alt-3", name: "Alt 3", calories: 100, protein: 5, carbs: 10, fat: 2, score: 0.5 },
+        { id: "alt-4", name: "Alt 4", calories: 100, protein: 5, carbs: 10, fat: 2, score: 0.45 },
+        { id: "alt-5", name: "Alt 5", calories: 100, protein: 5, carbs: 10, fat: 2, score: 0.4 },
+        { id: "alt-6", name: "Alt 6", calories: 100, protein: 5, carbs: 10, fat: 2, score: 0.35 },
+      ],
+    });
+    const ranked = rankInlineCandidates(item, 10);
+    assert.equal(ranked.length, 5);
+    assert.equal(ranked[0].id, "local-egg-white");
+    assert.ok(!ranked.some((a) => a.id === "current-id"));
+    assert.equal(new Set(ranked.map((a) => a.id)).size, 5);
+  });
+
+  it("summarizes unique meal slots in encounter order with explicit and fallback precedence", () => {
+    const multi = [
+      makeItem("a", "Rice", 0.9, { meal_slot: "lunch" }),
+      makeItem("b", "Salad", 0.9, { meal_slot: "lunch" }),
+      makeItem("c", "Soup", 0.9, { meal_slot: "dinner" }),
+    ];
+    assert.deepEqual(getVoiceMealSlotsSummary(multi, "breakfast", ["snack"]), ["lunch", "dinner"]);
+    assert.deepEqual(getVoiceMealSlotsSummary([makeItem("x", "Tea", 0.9)], "breakfast", ["dinner", "lunch"]), ["dinner", "lunch"]);
+    assert.deepEqual(getVoiceMealSlotsSummary([makeItem("x", "Tea", 0.9)], "breakfast"), ["breakfast"]);
+  });
+
+  it("swaps candidate food safely preserving valid qty and manual meal slot while falling back on incompatible units", () => {
+    const original = makeItem("mystery", "mystery", 0.24, {
+      quantity: 2,
+      unit: "cup",
+      meal_slot: "dinner",
+      is_meal_slot_manual: true,
+      is_default_quantity: false,
+      needs_verification: true,
+    });
+
+    const pieceOnlyFood = {
+      id: "local-egg-white",
+      name: "Egg white",
+      calories: 52,
+      protein: 10.9,
+      carbs: 0.73,
+      fat: 0.17,
+      measurements: [
+        { id: "ew-piece", type: "piece", unit: 33, description: "1 egg white (33g)" },
+        { id: "ew-g", type: "gram", unit: 1, description: "1 g" },
+      ],
+    };
+
+    const swapped = swapVoiceItemCandidate(original, pieceOnlyFood);
+    assert.equal(swapped.matched_meal_id, "local-egg-white");
+    assert.equal(swapped.quantity, 2);
+    assert.equal(swapped.unit, "piece");
+    assert.equal(swapped.meal_slot, "dinner");
+    assert.equal(swapped.is_meal_slot_manual, true);
+    assert.equal(swapped.needs_verification, false);
+    assert.ok(swapped.confidence >= 0.85);
+
+    const gramOnlyFood = {
+      id: "custom-oil",
+      name: "Oil",
+      calories: 884,
+      protein: 0,
+      carbs: 0,
+      fat: 100,
+      measurements: [{ id: "oil-g", type: "gram", unit: 1, description: "1 g" }],
+    };
+    const swappedGram = swapVoiceItemCandidate(original, gramOnlyFood);
+    assert.equal(swappedGram.unit, "gram");
+    assert.equal(swappedGram.quantity, 100);
+    assert.equal(swappedGram.meal_slot, "dinner");
   });
 });

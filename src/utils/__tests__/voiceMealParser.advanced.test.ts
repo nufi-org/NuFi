@@ -389,7 +389,12 @@ describe("voiceMealParser advanced real-world coverage (AR + EN + extensible loc
       singleWordFillers: [],
       quantityConnectors: ["de"],
       unitAliasesForPortionMatch: {},
-      sizeAliasesForPortionMatch: {},
+      sizeAliasesForPortionMatch: {
+        small: [],
+        medium: [],
+        large: [],
+        extra_large: [],
+      },
       mealTimePhrases: [],
       repeatMealPhrases: [],
       preparationCueRules: [],

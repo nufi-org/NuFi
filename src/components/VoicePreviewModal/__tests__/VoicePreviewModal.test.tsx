@@ -511,4 +511,267 @@ describe("VoicePreviewModal behavioral, replay, and guard tests", () => {
       tree.unmount();
     });
   });
+
+  it("auto-shows inline candidate picker on ~24% low-confidence item, swaps cleanly, supports manual search fallback, and places confirm above qty chips", () => {
+    const onSelectAlternative = jest.fn();
+    const onManualSearch = jest.fn();
+    const lowConfItem: VoiceParsedItem = {
+      raw_name: "biyad",
+      matched_meal_id: "local-egg",
+      matched_food: {
+        id: "local-egg",
+        name: "Egg",
+        calories: 143,
+        protein: 12.6,
+        carbs: 0.7,
+        fat: 9.5,
+      } as VoiceParsedItem["matched_food"],
+      quantity: 1,
+      unit: "piece",
+      quick_options: [1, 2, 3],
+      confidence: 0.24,
+      needs_verification: true,
+      alternatives: [
+        { id: "local-egg-white", name: "Egg White", score: 0.56 },
+        { id: "local-egg-yolk", name: "Egg Yolk", score: 0.44 },
+      ],
+    } as unknown as VoiceParsedItem;
+
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(
+        <VoicePreviewModal
+          visible
+          flowState="review_cards"
+          spokenText="biyad"
+          parseResult={{
+            transcript: "biyad",
+            preview_duration_ms: 800,
+            items: [lowConfItem],
+            unmatched_segments: [],
+            status: "ready_for_review",
+          }}
+          items={[lowConfItem]}
+          onStopListening={jest.fn()}
+          onSkipPreview={jest.fn()}
+          onCancel={jest.fn()}
+          onRetry={jest.fn()}
+          onManualSearch={onManualSearch}
+          onReparseTranscript={jest.fn()}
+          onUpdateQuantity={jest.fn()}
+          onSelectAlternative={onSelectAlternative}
+          onRemoveItem={jest.fn()}
+          onConfirmSave={jest.fn()}
+        />,
+      );
+    });
+
+    const findHost = (id: string) =>
+      tree.root.findAll((n) => typeof n.type === "string" && n.props?.testID === id);
+
+    // Inline candidate picker renders automatically on 24% matched item
+    expect(findHost("voice-candidate-picker-0")).toHaveLength(1);
+    expect(findHost("voice-alt-0-local-egg-white")).toHaveLength(1);
+
+    // Top-reachable confirm button appears BEFORE qty chips inside expanded body
+    const expandedBody = findHost("voice-expanded-body-0")[0];
+    const bodyOrder = expandedBody
+      .findAll(
+        (n) =>
+          typeof n.type === "string" &&
+          (n.props?.testID === "voice-confirm-item-0" ||
+            n.props?.testID === "voice-qty-chip-0-1"),
+      )
+      .map((n) => n.props.testID);
+    expect(bodyOrder[0]).toBe("voice-confirm-item-0");
+    expect(bodyOrder[1]).toBe("voice-qty-chip-0-1");
+
+    // Manual search fallback fires callback
+    const manualSearchBtn = tree.root.findByProps({ testID: "voice-manual-search-0" });
+    act(() => {
+      manualSearchBtn.props.onPress();
+    });
+    expect(onManualSearch).toHaveBeenCalledTimes(1);
+
+    // Selecting candidate fires onSelectAlternative cleanly
+    const eggWhiteAlt = tree.root.findByProps({ testID: "voice-alt-0-local-egg-white" });
+    act(() => {
+      eggWhiteAlt.props.onPress();
+    });
+    expect(onSelectAlternative).toHaveBeenCalledWith(
+      0,
+      expect.objectContaining({ id: "local-egg-white" }),
+    );
+
+    // After swap to high-confidence egg white, inline picker dismisses cleanly
+    const swappedItem: VoiceParsedItem = {
+      ...lowConfItem,
+      matched_meal_id: "local-egg-white",
+      matched_food: { ...lowConfItem.matched_food!, id: "local-egg-white", name: "Egg White" },
+      confidence: 0.9,
+      needs_verification: false,
+    };
+    act(() => {
+      tree.update(
+        <VoicePreviewModal
+          visible
+          flowState="review_cards"
+          spokenText="biyad"
+          parseResult={{
+            transcript: "biyad",
+            preview_duration_ms: 800,
+            items: [swappedItem],
+            unmatched_segments: [],
+            status: "ready_for_review",
+          }}
+          items={[swappedItem]}
+          onStopListening={jest.fn()}
+          onSkipPreview={jest.fn()}
+          onCancel={jest.fn()}
+          onRetry={jest.fn()}
+          onManualSearch={onManualSearch}
+          onReparseTranscript={jest.fn()}
+          onUpdateQuantity={jest.fn()}
+          onSelectAlternative={onSelectAlternative}
+          onRemoveItem={jest.fn()}
+          onConfirmSave={jest.fn()}
+        />,
+      );
+    });
+    expect(findHost("voice-candidate-picker-0")).toHaveLength(0);
+
+    act(() => {
+      tree.unmount();
+    });
+  });
+
+  it("renders combined multi-meal header, editable per-item meal chip without toggling chevron, and zero-item fallback", () => {
+    const onChangeItemMealSlot = jest.fn();
+    const onManualSearch = jest.fn();
+
+    const multiItems: VoiceParsedItem[] = [
+      {
+        ...matchedItem,
+        raw_name: "rice",
+        matched_meal_id: "local-rice",
+        meal_slot: "lunch",
+        confidence: 0.42,
+        needs_verification: true,
+      },
+      {
+        ...matchedItem,
+        raw_name: "soup",
+        matched_meal_id: "local-soup",
+        meal_slot: "dinner",
+        confidence: 0.9,
+        needs_verification: false,
+      },
+    ];
+
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(
+        <VoicePreviewModal
+          visible
+          flowState="review_cards"
+          spokenText="lunch rice and dinner soup"
+          selectedMealTime="lunch"
+          detectedTimeLabel="Evening"
+          parseResult={{
+            transcript: "lunch rice and dinner soup",
+            preview_duration_ms: 900,
+            items: multiItems,
+            unmatched_segments: [],
+            status: "ready_for_review",
+            detected_meal_times: ["lunch", "dinner"],
+          }}
+          items={multiItems}
+          onChangeItemMealSlot={onChangeItemMealSlot}
+          onStopListening={jest.fn()}
+          onSkipPreview={jest.fn()}
+          onCancel={jest.fn()}
+          onRetry={jest.fn()}
+          onManualSearch={onManualSearch}
+          onReparseTranscript={jest.fn()}
+          onUpdateQuantity={jest.fn()}
+          onSelectAlternative={jest.fn()}
+          onRemoveItem={jest.fn()}
+          onConfirmSave={jest.fn()}
+        />,
+      );
+    });
+
+    const findHost = (id: string) =>
+      tree.root.findAll((n) => typeof n.type === "string" && n.props?.testID === id);
+
+    // Unified header counter intact + combined multi-meal header shown
+    expect(findHost("voice-triage-summary")).toHaveLength(1);
+    const headerLabel = findHost("voice-target-meal-label")[0];
+    const headerText = Array.isArray(headerLabel.props.children)
+      ? headerLabel.props.children.join("")
+      : String(headerLabel.props.children);
+    expect(headerText).toContain("Evening");
+
+    // Editable meal chip opens picker and calls onChangeItemMealSlot without collapsing chevron
+    const expandBefore = tree.root.findByProps({ testID: "voice-item-toggle-0" }).props
+      .accessibilityState.expanded;
+    act(() => {
+      tree.root.findByProps({ testID: "voice-item-meal-chip-0" }).props.onPress();
+    });
+    expect(findHost("voice-item-meal-picker-0")).toHaveLength(1);
+    act(() => {
+      tree.root.findByProps({ testID: "voice-item-meal-option-0-breakfast" }).props.onPress();
+    });
+    expect(onChangeItemMealSlot).toHaveBeenCalledWith(0, "breakfast");
+    expect(
+      tree.root.findByProps({ testID: "voice-item-toggle-0" }).props.accessibilityState.expanded,
+    ).toBe(expandBefore);
+
+    act(() => {
+      tree.unmount();
+    });
+  });
+
+  it("renders graceful zero-item fallback with manual search entry", () => {
+    const onManualSearch = jest.fn();
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(
+        <VoicePreviewModal
+          visible
+          flowState="review_cards"
+          spokenText="blah blah"
+          parseResult={{
+            transcript: "blah blah",
+            preview_duration_ms: 400,
+            items: [],
+            unmatched_segments: [],
+            status: "ready_for_review",
+          }}
+          items={[]}
+          onStopListening={jest.fn()}
+          onSkipPreview={jest.fn()}
+          onCancel={jest.fn()}
+          onRetry={jest.fn()}
+          onManualSearch={onManualSearch}
+          onReparseTranscript={jest.fn()}
+          onUpdateQuantity={jest.fn()}
+          onSelectAlternative={jest.fn()}
+          onRemoveItem={jest.fn()}
+          onConfirmSave={jest.fn()}
+        />,
+      );
+    });
+    const findHost = (id: string) =>
+      tree.root.findAll((n) => typeof n.type === "string" && n.props?.testID === id);
+    expect(findHost("voice-empty-review-state")).toHaveLength(1);
+    act(() => {
+      tree.root.findByProps({ testID: "voice-empty-manual-search-btn" }).props.onPress();
+    });
+    expect(onManualSearch).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      tree.unmount();
+    });
+  });
 });

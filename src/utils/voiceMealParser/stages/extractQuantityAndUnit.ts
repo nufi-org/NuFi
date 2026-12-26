@@ -374,11 +374,46 @@ const scoreMeasurementMatch = (
   return score;
 };
 
-const NON_PIECE_MEASUREMENT_REGEX =
-  /\b(cup|cups|tbsp|tsp|tablespoon|tablespoons|teaspoon|teaspoons|ml|fl oz|chopped|sliced|mashed|crushed|cubed|diced|pureed|grated|shredded|minced)\b|كوب|ملعقة|مقطع|مهروس/i;
+const GENERIC_NON_PIECE_PREP_REGEX =
+  /\b(fl oz|chopped|sliced|mashed|crushed|cubed|diced|pureed|grated|shredded|minced)\b|مقطع|مهروس/i;
 
-const SINGLE_PIECE_DESC_REGEX =
-  /\b(medium|large|small|whole|egg|eggs|banana|apple|fruit|piece|each|link|patty|fillet|breast|thigh)\b|حبة|بيضة|كبيرة|متوسطة|صغيرة/i;
+const GENERIC_SINGLE_PIECE_UNIT_REGEX =
+  /\b(whole|piece|each|unit|serving|fruit|vegetable|link|patty|fillet|breast|thigh|pod|clove|berry|nut|bar|cookie|biscuit|muffin|roll|bun|tortilla|pita|wrap|scoop|capsule|tablet|item)\b/i;
+
+const hasAliasPhrase = (
+  normalizedDesc: string,
+  aliases: readonly string[] | undefined,
+): boolean => {
+  if (!aliases || aliases.length === 0 || !normalizedDesc) return false;
+  const padded = ` ${normalizedDesc} `;
+  return aliases.some((alias) => {
+    const norm = normalizeForMatch(alias);
+    return norm.length > 0 && padded.includes(` ${norm} `);
+  });
+};
+
+const isNonPieceDescription = (normalizedDesc: string): boolean => {
+  if (GENERIC_NON_PIECE_PREP_REGEX.test(normalizedDesc)) return true;
+  const nonPieceUnits: readonly VoiceMealUnit[] = [
+    "cup",
+    "tablespoon",
+    "teaspoon",
+    "milliliter",
+  ];
+  return nonPieceUnits.some((unit) =>
+    hasAliasPhrase(normalizedDesc, UNIT_ALIASES_FOR_PORTION_MATCH[unit]),
+  );
+};
+
+const isSinglePieceDescription = (normalizedDesc: string): boolean => {
+  if (GENERIC_SINGLE_PIECE_UNIT_REGEX.test(normalizedDesc)) return true;
+  if (hasAliasPhrase(normalizedDesc, UNIT_ALIASES_FOR_PORTION_MATCH.piece)) {
+    return true;
+  }
+  return (["small", "medium", "large", "extra_large"] as const).some((tier) =>
+    hasAliasPhrase(normalizedDesc, SIZE_ALIASES_FOR_PORTION_MATCH[tier]),
+  );
+};
 
 const selectDefaultPiecePortion = (
   measurements: readonly FoodMeasurement[],
@@ -396,8 +431,9 @@ const selectDefaultPiecePortion = (
       (m.type === "gram" && Math.abs(m.unit - 1) < 0.01);
     if (isGeneric100 || isGeneric1g) continue;
 
-    const desc = `${m.description_en ?? ""} ${m.description_ar ?? ""} ${m.description ?? ""}`;
-    if (NON_PIECE_MEASUREMENT_REGEX.test(desc)) continue;
+    const rawDesc = `${m.description_en ?? ""} ${m.description_ar ?? ""} ${m.description ?? ""}`;
+    const normDesc = normalizeForMatch(rawDesc);
+    if (isNonPieceDescription(normDesc)) continue;
     const mappedType = MEASUREMENT_TYPE_TO_VOICE_UNIT[m.type.toLowerCase()];
     if (
       mappedType === "cup" ||
@@ -411,10 +447,10 @@ const selectDefaultPiecePortion = (
 
     let score = 0;
     if (mappedType === "piece") score += 40;
-    if (SINGLE_PIECE_DESC_REGEX.test(desc)) score += 25;
-    if (/\bmedium\b|متوسطة/i.test(desc)) score += 15;
-    else if (/\blarge\b|كبيرة/i.test(desc)) score += 10;
-    if (/^\s*1\b/.test(desc)) score += 5;
+    if (isSinglePieceDescription(normDesc)) score += 25;
+    if (hasAliasPhrase(normDesc, SIZE_ALIASES_FOR_PORTION_MATCH.medium)) score += 15;
+    else if (hasAliasPhrase(normDesc, SIZE_ALIASES_FOR_PORTION_MATCH.large)) score += 10;
+    if (/^\s*1\b/.test(rawDesc)) score += 5;
 
     if (score >= 25 && (!best || score > best.score)) {
       best = { measurement: m, score };

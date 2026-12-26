@@ -34,7 +34,9 @@ export interface VoicePreviewModalProps {
   editingTranscript?: boolean;
   targetMealLabel?: string;
   selectedMealTime?: FoodMealTime;
+  detectedTimeLabel?: string;
   onChangeMealTime?: (mealTime: FoodMealTime) => void;
+  onChangeItemMealSlot?: (index: number, mealSlot: FoodMealTime) => void;
   onSetEditingTranscript?: (editing: boolean) => void;
   onOpenTextInput?: () => void;
   onStopListening: () => void;
@@ -68,7 +70,9 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
   editingTranscript = false,
   targetMealLabel,
   selectedMealTime,
+  detectedTimeLabel,
   onChangeMealTime,
+  onChangeItemMealSlot,
   onSetEditingTranscript,
   onOpenTextInput,
   onStopListening,
@@ -160,6 +164,12 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
               spokenText={spokenText}
               targetMealLabel={targetMealLabel}
               selectedMealTime={selectedMealTime}
+              detectedMealTimes={parseResult?.detected_meal_times}
+              detectedTimeLabel={
+                detectedTimeLabel ??
+                parseResult?.detected_time_label ??
+                parseResult?.detected_time_of_day
+              }
               editingTranscript={editingTranscript}
               isSaving={isSaving}
               items={items}
@@ -175,6 +185,8 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
               textAlign={textAlign}
               onSetEditingTranscript={onSetEditingTranscript}
               onChangeMealTime={onChangeMealTime}
+              onChangeItemMealSlot={onChangeItemMealSlot}
+              onManualSearch={onManualSearch}
               onChangeDraft={controller.setDraftTranscript}
               onUndoDraft={controller.undoDraft}
               onRedoDraft={controller.redoDraft}

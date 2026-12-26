@@ -216,25 +216,85 @@ const scoreSingleFood = (queryNorm: string, food: FoodItem): number => {
   return bestScore;
 };
 
+export interface ScoreQueryOptions {
+  readonly maxAlternatives?: number;
+  readonly parentContextId?: string;
+  readonly subPartKey?: string;
+  readonly preferredIds?: readonly string[];
+}
+
 export const scoreFoodAgainstQuery = (
   queryNorm: string,
   catalogFoods: readonly FoodItem[],
+  options: ScoreQueryOptions = {},
 ): ScoreQueryResult => {
   if (!queryNorm || catalogFoods.length === 0) {
     return { best: null, alternatives: [] };
   }
 
+  const maxAlternatives = Math.max(
+    1,
+    Math.min(5, Math.floor(options.maxAlternatives ?? 5)),
+  );
+  const preferredSet = new Set(options.preferredIds ?? []);
+  const parentFood = options.parentContextId
+    ? catalogFoods.find((food) => food.id === options.parentContextId)
+    : undefined;
+  const parentTokenHints = new Set<string>();
+  if (parentFood) {
+    for (const candidate of getFoodCandidateNames(parentFood)) {
+      const norm = normalizeForMatch(candidate);
+      if (norm.length >= 2) parentTokenHints.add(norm);
+    }
+  } else if (options.parentContextId) {
+    const cleaned = normalizeForMatch(
+      options.parentContextId
+        .replace(/^(?:local|usda|addon|custom|food|item)[-_]/i, "")
+        .replace(/[-_]/g, " "),
+    );
+    for (const tok of cleaned.split(/\s+/)) {
+      if (tok.length >= 2 && !/^\d+$/.test(tok)) {
+        parentTokenHints.add(tok);
+      }
+    }
+  }
+  const subPartHint = options.subPartKey
+    ? normalizeForMatch(options.subPartKey.replace(/_/g, " "))
+    : "";
+
   const scored: { food: FoodItem; score: number }[] = [];
   for (const food of catalogFoods) {
-    const bestScore = scoreSingleFood(queryNorm, food);
-    if (bestScore >= 0.28) {
+    let bestScore = scoreSingleFood(queryNorm, food);
+    const matchesPreferred = preferredSet.has(food.id);
+    if (matchesPreferred && bestScore > 0) {
+      bestScore = Math.min(0.99, bestScore + 0.12);
+    } else if (matchesPreferred) {
+      bestScore = 0.24;
+    } else if (parentTokenHints.size > 0 || subPartHint) {
+      const foodText = normalizeForMatch(
+        `${food.id} ${food.name} ${food.name_en ?? ""} ${food.name_ar ?? ""}`,
+      );
+      if (
+        bestScore > 0 &&
+        Array.from(parentTokenHints).some((hint) => foodText.includes(hint))
+      ) {
+        bestScore = Math.min(0.99, bestScore + 0.08);
+      }
+      if (subPartHint && foodText.includes(subPartHint) && bestScore > 0) {
+        bestScore = Math.min(0.99, bestScore + 0.1);
+      }
+    }
+
+    if (bestScore >= 0.2) {
       scored.push({ food, score: Number(bestScore.toFixed(2)) });
     }
   }
 
   scored.sort((a, b) => b.score - a.score);
   const topMatch = scored[0] && scored[0].score >= 0.55 ? scored[0] : null;
-  const altSource = topMatch ? scored.slice(1, 4) : scored.slice(0, 3);
+  const altSource = topMatch
+    ? scored.slice(1, 1 + maxAlternatives)
+    : scored.slice(0, maxAlternatives);
 
   return {
     best: topMatch,

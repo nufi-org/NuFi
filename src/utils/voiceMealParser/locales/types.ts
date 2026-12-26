@@ -1,4 +1,4 @@
-import type { VoiceMealUnit } from "../schemas/contracts";
+import type { VoiceMealUnit, VoiceTimeOfDayPeriod } from "../schemas/contracts";
 
 export interface UnitLexiconEntry {
   readonly unit: VoiceMealUnit;
@@ -75,6 +75,20 @@ export interface SharedDishBreakdownRule {
   }[];
 }
 
+export interface SubPartBindingRule {
+  readonly key: string;
+  readonly tokens: readonly string[];
+  readonly explicitPhrases: readonly string[];
+  readonly parentIds: readonly string[];
+  readonly targetId: string;
+  readonly defaultUnit: VoiceMealUnit;
+}
+
+export interface TimeOfDayPhraseRule {
+  readonly phrase: string;
+  readonly period: VoiceTimeOfDayPeriod;
+}
+
 export interface VoiceLocalePack {
   readonly code: string;
   readonly digitMap?: Readonly<Record<string, string>>;
@@ -106,4 +120,6 @@ export interface VoiceLocalePack {
   readonly preparationCueRules?: readonly PreparationCueRule[];
   readonly followUpCommands?: FollowUpCommandMarkers;
   readonly sharedDishRules?: readonly SharedDishBreakdownRule[];
+  readonly subPartRules?: readonly SubPartBindingRule[];
+  readonly timeOfDayPhrases?: readonly TimeOfDayPhraseRule[];
 }

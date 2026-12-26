@@ -81,7 +81,9 @@ export const VoiceMicButton = ({ inline = false }: VoiceMicButtonProps) => {
         isSaving={voice.isSaving}
         editingTranscript={voice.editingTranscript}
         selectedMealTime={voice.selectedMealTime}
+        detectedTimeLabel={voice.detectedTimeLabel}
         onChangeMealTime={voice.setSelectedMealTime}
+        onChangeItemMealSlot={voice.updateItemMealSlot}
         onSetEditingTranscript={voice.setEditingTranscript}
         onOpenTextInput={voice.openTextInput}
         onStopListening={voice.stopListening}

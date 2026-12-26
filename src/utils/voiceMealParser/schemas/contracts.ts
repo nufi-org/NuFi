@@ -32,7 +32,32 @@ export interface VoiceParsedAlternative {
   measurements?: readonly FoodMeasurement[];
 }
 
+export type VoiceTimeOfDayPeriod =
+  | "dawn"
+  | "morning"
+  | "noon"
+  | "midday"
+  | "afternoon"
+  | "evening"
+  | "night";
+
+export interface VoiceTimeClock {
+  hour: number;
+  minute: number;
+}
+
+export interface VoiceConfiguredMealSlot {
+  id: string;
+  order?: number;
+  semanticKey?: string;
+  semanticType?: string;
+  label?: string;
+  aliases?: readonly string[];
+}
+
 export interface VoiceParsedItem {
+  /** Optional stable identifier retained across candidate swaps and async updates */
+  item_id?: string;
   raw_name: string;
   matched_meal_id: string | null;
   quantity: number;
@@ -55,6 +80,20 @@ export interface VoiceParsedItem {
   was_self_corrected?: boolean;
   /** True when quantity/binding should be verified by the user */
   needs_verification?: boolean;
+  /** Canonical meal slot ID attached to this item (supports multi-meal utterances) */
+  meal_slot?: string;
+  /** True when the user manually changed this item's meal slot */
+  is_meal_slot_manual?: boolean;
+  /** Parent catalog item ID when this item was disambiguated as a sub-part */
+  parent_context_id?: string;
+  /** Normalized sub-part key (e.g. "egg_white", "egg_yolk") */
+  sub_part_key?: string;
+  /** True when resolved via bidirectional context binding from a sibling token */
+  resolved_from_context?: boolean;
+  /** True when size was omitted on a clear countable item and defaulted to medium */
+  size_defaulted?: boolean;
+  /** Resolved size modifier when explicitly spoken or defaulted */
+  resolved_size?: "small" | "medium" | "large" | "extra_large";
 }
 
 export type VoiceParseStatus =
@@ -90,6 +129,14 @@ export interface VoiceParseResult {
   unmatched_segments: string[];
   status: VoiceParseStatus;
   detected_meal_time?: VoiceRepeatMealRequest["mealTime"];
+  /** Ordered unique canonical meal slot IDs detected across the utterance */
+  detected_meal_times?: string[];
+  /** Independently extracted time-of-day period (never clobbers meal slot) */
+  detected_time_of_day?: VoiceTimeOfDayPeriod;
+  /** Independently extracted clock time when explicitly spoken */
+  detected_time_clock?: VoiceTimeClock;
+  /** Raw matched time-of-day phrase/cue */
+  detected_time_label?: string;
   repeat_meal_request?: VoiceRepeatMealRequest;
   hidden_suggestions?: VoiceHiddenCalorieSuggestion[];
 }

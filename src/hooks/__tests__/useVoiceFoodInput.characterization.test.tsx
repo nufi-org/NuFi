@@ -737,7 +737,8 @@ describe("useVoiceFoodInput characterization", () => {
   });
 
   it("prefers granulated sugar over sugar-apple fruit for hidden coffee sugar cues", async () => {
-    mockSearchAllFoods.mockImplementation(async (params: { searchTerm?: string }) => {
+    mockSearchAllFoods.mockImplementation(async (...args: unknown[]) => {
+      const params = (args[0] ?? {}) as { searchTerm?: string };
       if (params.searchTerm?.toLowerCase().includes("coffee")) {
         return {
           data: [

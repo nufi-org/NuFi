@@ -74,6 +74,8 @@ export interface MergedVoiceLexicon {
   readonly preparationCueRules: import("./types").PreparationCueRule[];
   readonly followUpCommands: import("./types").FollowUpCommandMarkers;
   readonly sharedDishRules: import("./types").SharedDishBreakdownRule[];
+  readonly subPartRules: import("./types").SubPartBindingRule[];
+  readonly timeOfDayPhrases: import("./types").TimeOfDayPhraseRule[];
 }
 
 const dedupeSortedLongestFirst = (items: readonly string[]): string[] =>
@@ -118,6 +120,8 @@ export const mergeVoiceLocalePacks = (
   const addPrefixes: string[] = [];
   const removePrefixes: string[] = [];
   const sharedDishRules: import("./types").SharedDishBreakdownRule[] = [];
+  const subPartRules: import("./types").SubPartBindingRule[] = [];
+  const timeOfDayPhrases: import("./types").TimeOfDayPhraseRule[] = [];
 
   for (const pack of packs) {
     if (pack.digitMap) {
@@ -184,6 +188,12 @@ export const mergeVoiceLocalePacks = (
     if (pack.sharedDishRules) {
       sharedDishRules.push(...pack.sharedDishRules);
     }
+    if (pack.subPartRules) {
+      subPartRules.push(...pack.subPartRules);
+    }
+    if (pack.timeOfDayPhrases) {
+      timeOfDayPhrases.push(...pack.timeOfDayPhrases);
+    }
   }
 
   // Sort multi-word lists longest-first so specific phrases win before shorter prefixes
@@ -191,6 +201,7 @@ export const mergeVoiceLocalePacks = (
   compoundFractions.sort((a, b) => b.words.length - a.words.length);
   mealTimePhrases.sort((a, b) => b.phrase.length - a.phrase.length);
   repeatMealPhrases.sort((a, b) => b.phrase.length - a.phrase.length);
+  timeOfDayPhrases.sort((a, b) => b.phrase.length - a.phrase.length);
 
   return {
     digitMap,
@@ -223,6 +234,8 @@ export const mergeVoiceLocalePacks = (
       removePrefixes: dedupeSortedLongestFirst(removePrefixes),
     },
     sharedDishRules,
+    subPartRules,
+    timeOfDayPhrases,
   };
 };
 

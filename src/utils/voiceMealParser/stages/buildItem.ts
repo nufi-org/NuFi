@@ -11,6 +11,7 @@ import {
   inferDefaultUnit,
   matchFoodPortion,
 } from "./extractQuantityAndUnit";
+import { escapeRegexLiteral, mergeVoiceLocalePacks } from "../locales/registry";
 import { scoreFoodAgainstQuery } from "./matchAndScore";
 import { normalizeForMatch } from "./normalizeAndSegment";
 
@@ -57,10 +58,44 @@ const computeItemMeta = (params: ConfidenceParams): InternalMatchDebugMeta => {
   };
 };
 
+export const hasValidNutritionData = (food: FoodItem | null): boolean => {
+  if (!food) return false;
+  return (
+    Number.isFinite(food.calories) &&
+    food.calories >= 0 &&
+    Number.isFinite(food.protein) &&
+    food.protein >= 0 &&
+    Number.isFinite(food.carbs) &&
+    food.carbs >= 0 &&
+    Number.isFinite(food.fat) &&
+    food.fat >= 0
+  );
+};
+
+const isMediumPortionDescription = (
+  portion: VoiceParsedItem["matched_portion"] | undefined,
+): boolean => {
+  if (!portion) return false;
+  const desc = normalizeForMatch(
+    `${portion.description ?? ""} ${portion.description_en ?? ""} ${portion.description_ar ?? ""}`,
+  );
+  if (!desc) return false;
+  const mediumAliases = mergeVoiceLocalePacks().sizeAliasesForPortionMatch.medium ?? [];
+  return mediumAliases.some((alias) => {
+    const normAlias = normalizeForMatch(alias);
+    if (!normAlias) return false;
+    const re = new RegExp(`(?:^|\\s)${escapeRegexLiteral(normAlias)}(?:\\s|$)`);
+    return re.test(desc);
+  });
+};
+
 export interface BuildItemOptions {
   wasSelfCorrected?: boolean;
   wasAmbiguous?: boolean;
   excludedModifiers?: readonly string[];
+  maxAlternatives?: number;
+  parentContextId?: string;
+  subPartKey?: string;
 }
 
 export const buildItemWithMeta = (
@@ -77,6 +112,11 @@ export const buildItemWithMeta = (
   const { best, alternatives } = scoreFoodAgainstQuery(
     normalizeForMatch(rawFoodName),
     catalogFoods,
+    {
+      maxAlternatives: options.maxAlternatives,
+      parentContextId: options.parentContextId,
+      subPartKey: options.subPartKey,
+    },
   );
   const matchedFood = best?.food ?? null;
   const hasExplicitQuantity = extracted.quantity > 0;
@@ -102,6 +142,13 @@ export const buildItemWithMeta = (
   const isRange =
     extracted.rangeMin !== undefined && extracted.rangeMax !== undefined;
 
+  const sizeDefaulted =
+    hasExplicitQuantity &&
+    !extracted.sizeTag &&
+    !extracted.isSizeModifier &&
+    resolvedUnit === "piece" &&
+    isMediumPortionDescription(matchedPortion);
+
   const meta = computeItemMeta({
     hasMatch: Boolean(matchedFood),
     matchScore: best?.score ?? null,
@@ -112,13 +159,26 @@ export const buildItemWithMeta = (
     wasSelfCorrected: Boolean(options.wasSelfCorrected),
   });
 
+  const nutritionValid = hasValidNutritionData(matchedFood);
+  const hasClearCountableMatch =
+    Boolean(matchedFood) &&
+    nutritionValid &&
+    hasExplicitQuantity &&
+    resolvedUnit !== "gram" &&
+    !isRange &&
+    !options.wasSelfCorrected &&
+    !options.wasAmbiguous &&
+    !extracted.isSizeModifier &&
+    meta.confidence >= 0.8;
+
   const needsVerification =
+    !nutritionValid ||
     isDefaultQuantity ||
     isRange ||
     Boolean(options.wasSelfCorrected) ||
     Boolean(options.wasAmbiguous) ||
     extracted.isSizeModifier ||
-    meta.confidence < 0.8;
+    (!hasClearCountableMatch && meta.confidence < 0.8);
 
   const excludedModifiers =
     options.excludedModifiers && options.excludedModifiers.length > 0
@@ -139,6 +199,7 @@ export const buildItemWithMeta = (
     ...(matchedPortion && extracted.rawUnitToken
       ? { raw_unit_text: extracted.rawUnitToken }
       : {}),
+    ...(sizeDefaulted ? { size_defaulted: true, resolved_size: "medium" as const } : {}),
     ...(excludedModifiers ? { excluded_modifiers: excludedModifiers } : {}),
     ...(isRange && extracted.rangeMin !== undefined && extracted.rangeMax !== undefined
       ? { quantity_range: { min: extracted.rangeMin, max: extracted.rangeMax } }

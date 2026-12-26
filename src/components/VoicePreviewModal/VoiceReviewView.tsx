@@ -15,6 +15,7 @@ import type {
 } from "@/src/utils/voiceMealParser";
 import type { VoiceTotals } from "./voicePreviewModel";
 import { useVoiceTriageState } from "./useVoiceTriageState";
+import { getVoiceMealSlotsSummary } from "./voiceTriageModel";
 import { VoiceReviewItemCard } from "./VoiceReviewItemCard";
 import { VoiceTranscriptEditor } from "./VoiceTranscriptEditor";
 import { VoiceUnsavedGuardBanner } from "./VoiceUnsavedGuardBanner";
@@ -34,6 +35,8 @@ export const VoiceReviewView = ({
   spokenText,
   targetMealLabel,
   selectedMealTime,
+  detectedMealTimes,
+  detectedTimeLabel,
   editingTranscript,
   isSaving,
   items,
@@ -49,6 +52,8 @@ export const VoiceReviewView = ({
   textAlign,
   onSetEditingTranscript,
   onChangeMealTime,
+  onChangeItemMealSlot,
+  onManualSearch,
   onChangeDraft,
   onUndoDraft,
   onRedoDraft,
@@ -68,6 +73,8 @@ export const VoiceReviewView = ({
   spokenText: string;
   targetMealLabel?: string;
   selectedMealTime?: FoodMealTime;
+  detectedMealTimes?: readonly string[];
+  detectedTimeLabel?: string;
   editingTranscript: boolean;
   isSaving: boolean;
   items: VoiceParsedItem[];
@@ -83,6 +90,8 @@ export const VoiceReviewView = ({
   textAlign: "left" | "right";
   onSetEditingTranscript?: (editing: boolean) => void;
   onChangeMealTime?: (mealTime: FoodMealTime) => void;
+  onChangeItemMealSlot?: (index: number, mealSlot: FoodMealTime) => void;
+  onManualSearch?: () => void;
   onChangeDraft: (text: string) => void;
   onUndoDraft: () => void;
   onRedoDraft: () => void;
@@ -107,12 +116,37 @@ export const VoiceReviewView = ({
     items,
   });
 
+  const activeMealSlots = getVoiceMealSlotsSummary(
+    items,
+    selectedMealTime,
+    detectedMealTimes,
+  );
+  const hasMultipleMeals = activeMealSlots.length > 1;
+  const resolveSlotDisplay = (slot: string): string =>
+    VOICE_SELECTABLE_MEAL_SLOTS.includes(slot as FoodMealTime)
+      ? t(getMealTimeMeta(slot as FoodMealTime).shortNameKey)
+      : slot;
+
   const selectedSlotMeta = selectedMealTime
     ? getMealTimeMeta(selectedMealTime)
     : null;
   const resolvedHeaderMealLabel =
     targetMealLabel ??
-    (selectedSlotMeta ? t(selectedSlotMeta.shortNameKey) : undefined);
+    (hasMultipleMeals
+      ? activeMealSlots.map(resolveSlotDisplay).join(t("voice.multiMealSeparator"))
+      : selectedSlotMeta
+        ? t(selectedSlotMeta.shortNameKey)
+        : undefined);
+
+  const headerMealAndTimeText = resolvedHeaderMealLabel
+    ? detectedTimeLabel
+      ? `${t("home.addMeal.ADDING_TO_MEAL", {
+          meal: resolvedHeaderMealLabel,
+        })}${t("voice.multiMealSeparator")}${detectedTimeLabel}`
+      : t("home.addMeal.ADDING_TO_MEAL", {
+          meal: resolvedHeaderMealLabel,
+        })
+    : undefined;
 
   const handleFollowUpSubmit = async () => {
     const trimmed = followUpText.trim();
@@ -136,15 +170,21 @@ export const VoiceReviewView = ({
           >
             {t("voice.analysisTitle")}
           </Text>
-          {resolvedHeaderMealLabel ? (
+          {headerMealAndTimeText ? (
             <Text
               testID="voice-target-meal-label"
               className="mt-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400"
               style={{ textAlign }}
             >
-              {t("home.addMeal.ADDING_TO_MEAL", {
-                meal: resolvedHeaderMealLabel,
-              })}
+              {headerMealAndTimeText}
+            </Text>
+          ) : detectedTimeLabel ? (
+            <Text
+              testID="voice-detected-time-label"
+              className="mt-0.5 text-xs font-semibold text-sky-700 dark:text-sky-400"
+              style={{ textAlign }}
+            >
+              {detectedTimeLabel}
             </Text>
           ) : null}
         </View>
@@ -294,37 +334,71 @@ export const VoiceReviewView = ({
         </View>
       ) : null}
 
-      <ScrollView
-        className="mb-2.5"
-        style={{ maxHeight: 300, flexShrink: 1 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {triage.rows.map((row) => (
-          <VoiceReviewItemCard
-            key={row.key}
-            item={row.item}
-            idx={row.originalIndex}
-            textAlign={textAlign}
-            isExpanded={row.isExpanded}
-            isConfirmed={row.isConfirmed}
-            isPendingDemotion={row.isPendingDemotion}
-            needsReview={row.needsReview}
-            isLowConfidence={row.isLowConfidence}
-            normalizedConfidence={row.normalizedConfidence}
-            onToggleExpand={() => triage.toggleExpand(row.key)}
-            onFocusItem={() => triage.focusItem(row.key)}
-            onConfirmItem={() => triage.confirmItem(row.key)}
-            onUnconfirmItem={() => triage.unconfirmItem(row.key)}
-            onPickerOrEditActiveChange={(active) =>
-              triage.setPickerOrEditActive(active ? row.key : null)
-            }
-            onRemoveItem={onRemoveItem}
-            onUpdateQuantity={onUpdateQuantity}
-            onSwitchPortion={onSwitchPortion}
-            onSelectAlternative={onSelectAlternative}
-          />
-        ))}
-      </ScrollView>
+      {items.length === 0 && !editingTranscript ? (
+        <View
+          testID="voice-empty-review-state"
+          className="mb-3 items-center rounded-2xl border border-slate-200 bg-slate-50 px-4 py-5 dark:border-zinc-700 dark:bg-zinc-800/60"
+        >
+          <Ionicons name="search-outline" size={24} color="#64748b" />
+          <Text className="mt-2 text-center text-sm font-bold text-slate-800 dark:text-zinc-100">
+            {t("voice.emptyReviewTitle")}
+          </Text>
+          <Text className="mt-1 text-center text-xs text-slate-500 dark:text-zinc-400">
+            {t("voice.emptyReviewMessage")}
+          </Text>
+          {onManualSearch ? (
+            <TouchableOpacity
+              testID="voice-empty-manual-search-btn"
+              accessibilityRole="button"
+              onPress={onManualSearch}
+              className="mt-3 rounded-xl bg-emerald-600 px-4 py-2"
+            >
+              <Text className="text-xs font-bold text-white">
+                {t("voice.manualSearchFallback")}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : (
+        <ScrollView
+          className="mb-2.5"
+          style={{ maxHeight: 300, flexShrink: 1 }}
+          showsVerticalScrollIndicator={false}
+        >
+          {triage.rows.map((row) => (
+            <VoiceReviewItemCard
+              key={row.key}
+              item={row.item}
+              idx={row.originalIndex}
+              textAlign={textAlign}
+              isExpanded={row.isExpanded}
+              isConfirmed={row.isConfirmed}
+              isPendingDemotion={row.isPendingDemotion}
+              needsReview={row.needsReview}
+              isLowConfidence={row.isLowConfidence}
+              normalizedConfidence={row.normalizedConfidence}
+              showMealChip={Boolean(
+                onChangeItemMealSlot && (hasMultipleMeals || row.item.meal_slot),
+              )}
+              availableMealSlots={VOICE_SELECTABLE_MEAL_SLOTS}
+              fallbackMealSlot={selectedMealTime}
+              onChangeItemMealSlot={onChangeItemMealSlot}
+              onManualSearch={onManualSearch}
+              onToggleExpand={() => triage.toggleExpand(row.key)}
+              onFocusItem={() => triage.focusItem(row.key)}
+              onConfirmItem={() => triage.confirmItem(row.key)}
+              onUnconfirmItem={() => triage.unconfirmItem(row.key)}
+              onPickerOrEditActiveChange={(active) =>
+                triage.setPickerOrEditActive(active ? row.key : null)
+              }
+              onRemoveItem={onRemoveItem}
+              onUpdateQuantity={onUpdateQuantity}
+              onSwitchPortion={onSwitchPortion}
+              onSelectAlternative={onSelectAlternative}
+            />
+          ))}
+        </ScrollView>
+      )}
 
       {hiddenSuggestions &&
       hiddenSuggestions.length > 0 &&

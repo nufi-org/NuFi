@@ -1,5 +1,5 @@
 import type { FoodItem } from "../../voiceMatcher";
-import { escapeRegexLiteral } from "../locales/registry";
+import { escapeRegexLiteral, mergeVoiceLocalePacks } from "../locales/registry";
 import type { VoiceDetectedMealSlot } from "../locales/types";
 import type {
   VoiceMealUnit,
@@ -13,9 +13,14 @@ import {
   REPEAT_MEAL_PHRASES,
   SHARED_DISH_RULES,
 } from "../tables/lexicons";
-import { buildItemFromSegment } from "./buildItem";
+import { withVoiceFoodParts } from "../tables/foodPartsCatalog";
+import { buildItemFromSegment, hasValidNutritionData } from "./buildItem";
 import { getQuickOptionsForUnit } from "./extractQuantityAndUnit";
-import { computeTokenOverlapScore, scoreFoodAgainstQuery } from "./matchAndScore";
+import {
+  computeTokenOverlapScore,
+  getFoodCandidateNames,
+  scoreFoodAgainstQuery,
+} from "./matchAndScore";
 import { normalizeForMatch } from "./normalizeAndSegment";
 
 const hasPhraseBoundary = (normalizedText: string, phrase: string): boolean => {
@@ -266,4 +271,149 @@ export const applyVoiceFollowUpCommand = (
   }
 
   return { items: [...currentItems], action: "none", detectedMealTime };
+};
+
+const findParentInContext = (
+  items: readonly VoiceParsedItem[],
+  itemIndex: number,
+  parentIds: readonly string[],
+): string | undefined => {
+  const parentSet = new Set(parentIds);
+  // Check preceding sibling items first, then following sibling items (bidirectional)
+  for (let offset = 1; offset < items.length; offset++) {
+    const prevIdx = itemIndex - offset;
+    if (prevIdx >= 0) {
+      const prevId = items[prevIdx].matched_meal_id;
+      if (prevId && parentSet.has(prevId)) return prevId;
+    }
+    const nextIdx = itemIndex + offset;
+    if (nextIdx < items.length) {
+      const nextId = items[nextIdx].matched_meal_id;
+      if (nextId && parentSet.has(nextId)) return nextId;
+    }
+  }
+  return undefined;
+};
+
+/**
+ * Resolves dependent sub-part expressions (e.g. "بيضة و 1 بياض و3 صفار" or
+ * "1 white and 3 yolks and 1 egg") bidirectionally across both preceding and
+ * following sibling tokens while keeping each sub-part as an independent reviewable item.
+ */
+export const bindBidirectionalSubParts = (
+  items: readonly VoiceParsedItem[],
+  catalogFoods: readonly FoodItem[],
+  rawTranscript = "",
+  maxAlternatives = 5,
+): VoiceParsedItem[] => {
+  const activeSubPartRules = mergeVoiceLocalePacks().subPartRules;
+  if (items.length === 0 || activeSubPartRules.length === 0) {
+    return [...items];
+  }
+
+  const extendedCatalog = withVoiceFoodParts(catalogFoods);
+  const catalogById = new Map(extendedCatalog.map((food) => [food.id, food]));
+  const transcriptNorm = normalizeForMatch(rawTranscript);
+  const transcriptTokens = transcriptNorm.split(/\s+/).filter((tok) => tok.length >= 2);
+
+  return items.map((item, idx) => {
+    const rawNorm = normalizeForMatch(item.raw_name);
+    if (!rawNorm) return item;
+    const rawTokens = rawNorm.split(/\s+/).filter(Boolean);
+
+    for (const rule of activeSubPartRules) {
+      const ruleTokenSet = new Set(rule.tokens.map((tok) => normalizeForMatch(tok)));
+      const explicitMatch = rule.explicitPhrases.some((phrase) =>
+        hasPhraseBoundary(rawNorm, phrase),
+      );
+      const tokenMatch =
+        rawTokens.length > 0 &&
+        rawTokens.every((tok) => ruleTokenSet.has(tok));
+      if (!explicitMatch && !tokenMatch) continue;
+
+      const parentId = findParentInContext(items, idx, rule.parentIds);
+      const transcriptHasParent =
+        !parentId &&
+        transcriptNorm.length > 0 &&
+        rule.parentIds.some((pid) => {
+          const parentFood = catalogById.get(pid);
+          if (!parentFood) return false;
+          const names = getFoodCandidateNames(parentFood);
+          return names.some((name) => {
+            const normName = normalizeForMatch(name);
+            if (!normName) return false;
+            if (hasPhraseBoundary(transcriptNorm, normName)) return true;
+            return transcriptTokens.some(
+              (tok) => computeTokenOverlapScore(tok, normName) >= 0.85,
+            );
+          });
+        });
+
+      const resolvedParentId =
+        parentId ?? (transcriptHasParent ? rule.parentIds[0] : undefined);
+
+      // Bare ambiguous tokens (like English "white") only bind when a parent exists in context.
+      // Explicit phrases (like "egg white" / "بياض بيض") bind even standalone.
+      if (!explicitMatch && !resolvedParentId) continue;
+
+      const targetFood = catalogById.get(rule.targetId);
+      if (!targetFood) continue;
+
+      const alreadyMatchedTarget = item.matched_meal_id === targetFood.id;
+      const preferredIds = [
+        targetFood.id,
+        ...rule.parentIds,
+        ...activeSubPartRules
+          .filter((r) => r.parentIds.some((pid) => rule.parentIds.includes(pid)))
+          .map((r) => r.targetId),
+      ];
+      const { alternatives } = scoreFoodAgainstQuery(rawNorm, extendedCatalog, {
+        maxAlternatives,
+        parentContextId: resolvedParentId ?? rule.parentIds[0],
+        subPartKey: rule.key,
+        preferredIds,
+      });
+
+      const defaultPortion =
+        item.matched_portion && alreadyMatchedTarget
+          ? item.matched_portion
+          : targetFood.measurements?.find((m) => m.type === rule.defaultUnit) ??
+            targetFood.measurements?.[0];
+      const resolvedUnit: VoiceMealUnit =
+        item.unit === "gram" && !item.raw_unit_text ? rule.defaultUnit : item.unit;
+      const nutritionValid = hasValidNutritionData(targetFood);
+      const baseConfidence = explicitMatch ? 0.94 : 0.88;
+      const confidence = Number(
+        Math.max(
+          item.confidence >= 0.8 && alreadyMatchedTarget ? item.confidence : baseConfidence,
+          item.is_default_quantity ? 0.72 : baseConfidence,
+        ).toFixed(2),
+      );
+      const finalConfidence = item.is_default_quantity
+        ? Math.min(confidence, 0.72)
+        : confidence;
+
+      return {
+        ...item,
+        matched_meal_id: targetFood.id,
+        matched_food: targetFood,
+        unit: resolvedUnit,
+        quick_options: getQuickOptionsForUnit(resolvedUnit),
+        ...(defaultPortion ? { matched_portion: defaultPortion } : {}),
+        alternatives: alternatives.filter((alt) => alt.id !== targetFood.id).slice(0, maxAlternatives),
+        confidence: finalConfidence,
+        needs_verification:
+          !nutritionValid ||
+          item.is_default_quantity ||
+          item.was_self_corrected ||
+          Boolean(item.quantity_range) ||
+          finalConfidence < 0.8,
+        ...(resolvedParentId ? { parent_context_id: resolvedParentId } : {}),
+        sub_part_key: rule.key,
+        resolved_from_context: Boolean(resolvedParentId || !alreadyMatchedTarget),
+      };
+    }
+
+    return item;
+  });
 };

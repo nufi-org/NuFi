@@ -40,3 +40,5 @@ export const REPEAT_MEAL_PHRASES = DEFAULT_LEXICON.repeatMealPhrases;
 export const PREPARATION_CUE_RULES = DEFAULT_LEXICON.preparationCueRules;
 export const FOLLOW_UP_COMMANDS = DEFAULT_LEXICON.followUpCommands;
 export const SHARED_DISH_RULES = DEFAULT_LEXICON.sharedDishRules;
+export const SUB_PART_RULES = DEFAULT_LEXICON.subPartRules;
+export const TIME_OF_DAY_PHRASES = DEFAULT_LEXICON.timeOfDayPhrases;

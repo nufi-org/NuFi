@@ -1,4 +1,11 @@
-import type { VoiceParsedItem } from "../../utils/voiceMealParser";
+import type { FoodItem } from "../../utils/voiceMatcher";
+import {
+  getQuickOptionsForUnit,
+  matchFoodPortion,
+  type VoiceMealUnit,
+  type VoiceParsedAlternative,
+  type VoiceParsedItem,
+} from "../../utils/voiceMealParser";
 
 export const VOICE_LOW_CONFIDENCE_THRESHOLD = 0.5;
 
@@ -74,9 +81,12 @@ export const getVoiceItemStableKeys = (
 ): string[] => {
   const counts: Record<string, number> = {};
   return items.map((item) => {
-    const base = `${item.matched_meal_id ?? "unmatched"}::${(item.raw_name ?? "")
-      .trim()
-      .toLocaleLowerCase()}`;
+    const explicitId = item.item_id?.trim();
+    const base = explicitId
+      ? `id::${explicitId}`
+      : `${item.matched_meal_id ?? "unmatched"}::${(item.raw_name ?? "")
+          .trim()
+          .toLocaleLowerCase()}`;
     const occurrence = counts[base] ?? 0;
     counts[base] = occurrence + 1;
     return `${base}::${occurrence}`;
@@ -252,27 +262,51 @@ export const reconcileVoiceTriageSession = (
     };
   });
 
+  // Detect a same-length single-index swap (e.g. picking an alternative changes matched_meal_id)
+  // so expansion/confirmed/visual slot state stays anchored to the swapped row instead of resetting.
+  const keyRemap = new Map<string, string>();
+  const oldKeys = state.displayOrder;
+  if (oldKeys.length === nextKeys.length && oldKeys.length > 0) {
+    const missingOld = oldKeys.filter((k) => !nextKeySet.has(k));
+    const addedNew = nextKeys.filter((k) => !oldKeys.includes(k));
+    if (missingOld.length === 1 && addedNew.length === 1) {
+      keyRemap.set(missingOld[0], addedNew[0]);
+    }
+  }
+  const remapKey = (key: string): string => keyRemap.get(key) ?? key;
+
   const confirmedKeys: Record<string, boolean> = {};
-  for (const key of nextKeys) {
-    if (state.confirmedKeys[key]) confirmedKeys[key] = true;
+  for (const [rawKey, val] of Object.entries(state.confirmedKeys)) {
+    const mapped = remapKey(rawKey);
+    if (val && nextKeySet.has(mapped)) confirmedKeys[mapped] = true;
   }
 
   const pendingDemotionKeys: Record<string, boolean> = {};
-  for (const key of nextKeys) {
-    if (state.pendingDemotionKeys[key]) pendingDemotionKeys[key] = true;
+  for (const [rawKey, val] of Object.entries(state.pendingDemotionKeys)) {
+    const mapped = remapKey(rawKey);
+    if (val && nextKeySet.has(mapped)) pendingDemotionKeys[mapped] = true;
   }
 
-  const demotedOrder = state.demotedOrder.filter((k) => nextKeySet.has(k));
+  const demotedOrder = state.demotedOrder
+    .map(remapKey)
+    .filter((k) => nextKeySet.has(k));
   const demotedSet = new Set(demotedOrder);
 
   const expandedKeys: Record<string, boolean> = {};
   for (const key of nextKeys) {
-    expandedKeys[key] = key in state.expandedKeys ? Boolean(state.expandedKeys[key]) : false;
+    expandedKeys[key] = false;
+  }
+  for (const [rawKey, val] of Object.entries(state.expandedKeys)) {
+    const mapped = remapKey(rawKey);
+    if (nextKeySet.has(mapped)) expandedKeys[mapped] = Boolean(val);
   }
 
+  const remappedDisplayOrder = state.displayOrder
+    .map(remapKey)
+    .filter((k) => nextKeySet.has(k));
+
   // Keep existing surviving items in their current locked visual order.
-  const surviving = state.displayOrder.filter((k) => nextKeySet.has(k));
-  const survivingSet = new Set(surviving);
+  const survivingSet = new Set(remappedDisplayOrder);
 
   const addedReview: KeyedEntry[] = [];
   const addedResolved: KeyedEntry[] = [];
@@ -290,35 +324,51 @@ export const reconcileVoiceTriageSession = (
   addedReview.sort(compareByConfidenceThenInputOrder);
   addedResolved.sort(compareByConfidenceThenInputOrder);
 
-  // Split surviving into top-side (needs review or pending demotion) and bottom-side (already resolved/demoted)
-  // while strictly preserving the exact relative visual order of surviving items!
-  const survivingTop: string[] = [];
-  const survivingBottom: string[] = [];
-  for (const key of surviving) {
-    const entry = entriesByKey[key];
-    const inBottom =
-      demotedSet.has(key) ||
-      (!pendingDemotionKeys[key] &&
-        !isVoiceItemNeedsReview(entry.item, Boolean(confirmedKeys[key])));
-    if (inBottom) {
-      survivingBottom.push(key);
-    } else {
-      survivingTop.push(key);
-    }
-  }
-
   const isInitialPopulation = state.displayOrder.length === 0 && nextKeys.length > 0;
+  const remappedActiveKey = state.activeInteractionKey
+    ? remapKey(state.activeInteractionKey)
+    : null;
+  const hasActiveInteraction = Boolean(
+    remappedActiveKey && nextKeySet.has(remappedActiveKey),
+  );
 
-  const displayOrder = [
-    ...survivingTop,
-    ...addedReview.map((e) => e.key),
-    ...survivingBottom,
-    ...addedResolved.map((e) => e.key),
-  ];
+  // While a picker, sheet, or edit is active, do NOT move surviving rows across buckets.
+  // Append newly arrived async items without jumping existing rows.
+  let displayOrder: string[];
+  if (hasActiveInteraction) {
+    displayOrder = [
+      ...remappedDisplayOrder,
+      ...addedReview.map((e) => e.key),
+      ...addedResolved.map((e) => e.key),
+    ];
+  } else {
+    const survivingTop: string[] = [];
+    const survivingBottom: string[] = [];
+    for (const key of remappedDisplayOrder) {
+      const entry = entriesByKey[key];
+      const inBottom =
+        demotedSet.has(key) ||
+        (!pendingDemotionKeys[key] &&
+          !isVoiceItemNeedsReview(entry.item, Boolean(confirmedKeys[key])));
+      if (inBottom) {
+        survivingBottom.push(key);
+      } else {
+        survivingTop.push(key);
+      }
+    }
+    displayOrder = [
+      ...survivingTop,
+      ...addedReview.map((e) => e.key),
+      ...survivingBottom,
+      ...addedResolved.map((e) => e.key),
+    ];
+  }
 
   const finalExpandedKeys = isInitialPopulation
     ? getDefaultExpandedKeys(displayOrder)
     : expandedKeys;
+
+  const remappedFocusedKey = state.focusedKey ? remapKey(state.focusedKey) : null;
 
   return {
     ...state,
@@ -328,16 +378,14 @@ export const reconcileVoiceTriageSession = (
     demotedOrder,
     expandedKeys: finalExpandedKeys,
     focusedKey:
-      state.focusedKey && nextKeySet.has(state.focusedKey)
-        ? state.focusedKey
+      remappedFocusedKey && nextKeySet.has(remappedFocusedKey)
+        ? remappedFocusedKey
         : isInitialPopulation
           ? (displayOrder[0] ?? null)
           : null,
-    activeInteractionKey:
-      state.activeInteractionKey && nextKeySet.has(state.activeInteractionKey)
-        ? state.activeInteractionKey
-        : null,
+    activeInteractionKey: hasActiveInteraction ? remappedActiveKey : null,
   };
+
 };
 
 /**
@@ -610,4 +658,180 @@ export const getOrderedVoiceTriageRows = (
       };
     })
     .filter((row): row is VoiceTriageRow => row !== null);
+};
+
+/**
+ * Returns a bounded inline list of top candidate matches (3–5) prioritized by
+ * parent/sub-part context compatibility and match score.
+ */
+export const rankInlineCandidates = (
+  item: VoiceParsedItem,
+  maxCandidates = 5,
+): VoiceParsedAlternative[] => {
+  const limit = Math.max(1, Math.min(5, Math.floor(maxCandidates)));
+  const candidates = item.alternatives ?? [];
+  if (candidates.length === 0) return [];
+
+  const parentHint = item.parent_context_id
+    ? item.parent_context_id.replace(/^local-/, "").replace(/-/g, " ").toLocaleLowerCase()
+    : "";
+  const subPartHint = item.sub_part_key
+    ? item.sub_part_key.replace(/_/g, " ").toLocaleLowerCase()
+    : "";
+
+  const seen = new Set<string>();
+  const deduped = candidates.filter((alt) => {
+    if (!alt.id || alt.id === item.matched_meal_id || seen.has(alt.id)) {
+      return false;
+    }
+    seen.add(alt.id);
+    return true;
+  });
+
+  const ranked = deduped.map((alt, index) => {
+    const text = `${alt.id} ${alt.name ?? ""} ${alt.name_en ?? ""} ${alt.name_ar ?? ""}`.toLocaleLowerCase();
+    let boost = 0;
+    if (parentHint && text.includes(parentHint)) boost += 0.08;
+    if (subPartHint && text.includes(subPartHint)) boost += 0.1;
+    return {
+      alt,
+      index,
+      effectiveScore: (Number.isFinite(alt.score) ? alt.score : 0) + boost,
+    };
+  });
+
+  ranked.sort((a, b) => {
+    const diff = b.effectiveScore - a.effectiveScore;
+    if (Math.abs(diff) > 1e-6) return diff;
+    return a.index - b.index;
+  });
+
+  return ranked.slice(0, limit).map((entry) => entry.alt);
+};
+
+/**
+ * Collects unique meal slots represented across items in encounter order.
+ */
+export const getVoiceMealSlotsSummary = (
+  items: readonly VoiceParsedItem[],
+  fallbackSlot?: string,
+  explicitDetectedSlots?: readonly string[],
+): string[] => {
+  const slots: string[] = [];
+  const pushUnique = (value?: string | null) => {
+    const trimmed = value?.trim();
+    if (!trimmed || slots.includes(trimmed)) return;
+    slots.push(trimmed);
+  };
+
+  for (const item of items) {
+    pushUnique(item.meal_slot);
+  }
+  if (slots.length === 0 && explicitDetectedSlots && explicitDetectedSlots.length > 0) {
+    for (const slot of explicitDetectedSlots) {
+      pushUnique(slot);
+    }
+  }
+  if (slots.length === 0 && fallbackSlot) {
+    pushUnique(fallbackSlot);
+  }
+  return slots;
+};
+
+/**
+ * Swaps an item's matched food while preserving valid quantity & meal-slot metadata
+ * and safely falling back to the new food's default unit/size when incompatible.
+ */
+export const swapVoiceItemCandidate = (
+  item: VoiceParsedItem,
+  resolvedFood: FoodItem,
+): VoiceParsedItem => {
+  const hasValidQty = Number.isFinite(item.quantity) && item.quantity > 0;
+  const previousUnit: VoiceMealUnit = item.unit;
+  const hasMeasurements = Boolean(
+    resolvedFood.measurements && resolvedFood.measurements.length > 0,
+  );
+
+  let nextUnit: VoiceMealUnit = previousUnit;
+  let nextPortion = undefined as VoiceParsedItem["matched_portion"];
+  let nextQuantity = hasValidQty ? item.quantity : 1;
+
+  if (hasMeasurements) {
+    const compatibleMatch = matchFoodPortion(
+      resolvedFood,
+      {
+        quantity: nextQuantity,
+        unit: previousUnit,
+        hasExplicitUnit: previousUnit !== "gram",
+        isSizeModifier: false,
+        foodTokens: [],
+        hadLeadingQuantity: false,
+        hadTrailingQuantity: false,
+      },
+      previousUnit,
+    );
+
+    if (compatibleMatch.portion) {
+      nextPortion = compatibleMatch.portion;
+      nextUnit = compatibleMatch.resolvedUnit ?? previousUnit;
+    } else {
+      const defaultPieceOrFirst =
+        resolvedFood.measurements?.find((m) => m.type === "piece") ??
+        resolvedFood.measurements?.[0];
+      if (defaultPieceOrFirst) {
+        nextPortion = defaultPieceOrFirst;
+        const mapped = defaultPieceOrFirst.type?.toLowerCase();
+        nextUnit =
+          mapped === "gram" || mapped === "g"
+            ? "gram"
+            : mapped === "piece" ||
+                mapped === "cup" ||
+                mapped === "slice" ||
+                mapped === "plate" ||
+                mapped === "bowl" ||
+                mapped === "tablespoon" ||
+                mapped === "teaspoon" ||
+                mapped === "milliliter" ||
+                mapped === "ounce" ||
+                mapped === "scoop" ||
+                mapped === "bottle" ||
+                mapped === "can" ||
+                mapped === "pack" ||
+                mapped === "serving"
+              ? mapped
+              : "serving";
+        if (nextUnit === "gram" && previousUnit !== "gram") {
+          nextQuantity = 100;
+        } else if (previousUnit === "gram" && nextUnit !== "gram") {
+          nextQuantity = 1;
+        }
+      }
+    }
+  } else if (previousUnit === "gram") {
+    nextQuantity = hasValidQty ? item.quantity : 100;
+  }
+
+  const nutritionValid =
+    Number.isFinite(resolvedFood.calories) &&
+    resolvedFood.calories >= 0 &&
+    Number.isFinite(resolvedFood.protein) &&
+    resolvedFood.protein >= 0 &&
+    Number.isFinite(resolvedFood.carbs) &&
+    resolvedFood.carbs >= 0 &&
+    Number.isFinite(resolvedFood.fat) &&
+    resolvedFood.fat >= 0;
+
+  return {
+    ...item,
+    matched_meal_id: resolvedFood.id,
+    matched_food: resolvedFood,
+    quantity: nextQuantity,
+    unit: nextUnit,
+    quick_options: getQuickOptionsForUnit(nextUnit),
+    matched_portion: nextPortion,
+    confidence: Math.max(normalizeVoiceConfidence(item.confidence), 0.85),
+    needs_verification: !nutritionValid || item.is_default_quantity,
+    ...(item.meal_slot ? { meal_slot: item.meal_slot } : {}),
+    ...(item.is_meal_slot_manual ? { is_meal_slot_manual: true } : {}),
+  };
 };

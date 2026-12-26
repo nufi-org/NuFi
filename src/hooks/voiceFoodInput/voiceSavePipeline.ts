@@ -24,6 +24,7 @@ import {
   matchFoodPortion,
   parseVoiceFollowUpEdit,
   parseVoiceMealTranscript,
+  withVoiceFoodParts,
   type VoiceDetectedMealSlot,
   type VoiceHiddenCalorieSuggestion,
   type VoiceParsedAlternative,
@@ -75,17 +76,19 @@ const parseMeasurements = (raw: unknown): FoodMeasurement[] | undefined => {
 };
 
 export const buildBaseFoods = (language: string): FoodItem[] =>
-  FOOD_CATALOG.map((food) => ({
-    id: food.id,
-    name: localizeFoodDisplayName(food, language),
-    name_en: food.name_en ?? food.name,
-    name_ar: food.name_ar ?? food.name,
-    calories: food.energy,
-    protein: food.protein,
-    carbs: food.carbohydrate,
-    fat: food.fat,
-    ...(food.measurements?.length ? { measurements: food.measurements } : {}),
-  }));
+  withVoiceFoodParts(
+    FOOD_CATALOG.map((food) => ({
+      id: food.id,
+      name: localizeFoodDisplayName(food, language),
+      name_en: food.name_en ?? food.name,
+      name_ar: food.name_ar ?? food.name,
+      calories: food.energy,
+      protein: food.protein,
+      carbs: food.carbohydrate,
+      fat: food.fat,
+      ...(food.measurements?.length ? { measurements: food.measurements } : {}),
+    })),
+  );
 
 const parseAddonFoodEntry = (
   addonId: string,
@@ -300,6 +303,7 @@ const REPEAT_SLOT_PRIORITY: readonly VoiceDetectedMealSlot[] = [
 ];
 
 type MealFoodWithHistoryMeta = MealFood & {
+  fat?: number;
   loggedDay?: string;
   loggedAt?: string;
   consumedAt?: string;
@@ -800,35 +804,55 @@ export const confirmAndSaveVoiceMeal = async (params: {
     const chosenSlot = params.selectedMealTime
       ? (normalizeFoodMealTime(params.selectedMealTime) as MealTime)
       : params.targetMealTime;
-    const resolvedMealTime = resolveVoiceMealTime(
+    const defaultMealTime = resolveVoiceMealTime(
       chosenSlot,
       params.payload.date,
     ) as MealTime;
-    const response = await insertMeal({
-      foods: matchedItems.map((item) => {
-        const food = item.matched_food;
-        return {
-          id: food.id,
-          multiplier: computeVoiceItemMultiplier(item),
-          name: food.name_en ?? food.name,
-          name_en: food.name_en ?? food.name,
-          name_ar: food.name_ar ?? food.name,
-          protein: food.protein,
-          carbohydrate: food.carbs,
-          fat: food.fat,
-          energy: food.calories,
-        };
-      }),
-      mealTime: resolvedMealTime,
-      date: params.payload.date,
-      consumedAt: params.payload.consumedAt,
-      timezone: params.payload.timezone,
-      utcOffsetMinutes: params.payload.utcOffsetMinutes,
-    });
+
+    const toInsertFood = (item: VoiceParsedItem & { matched_food: FoodItem }) => {
+      const food = item.matched_food;
+      return {
+        id: food.id,
+        multiplier: computeVoiceItemMultiplier(item),
+        name: food.name_en ?? food.name,
+        name_en: food.name_en ?? food.name,
+        name_ar: food.name_ar ?? food.name,
+        protein: food.protein,
+        carbohydrate: food.carbs,
+        fat: food.fat,
+        energy: food.calories,
+      };
+    };
+
+    const buckets = new Map<MealTime, (VoiceParsedItem & { matched_food: FoodItem })[]>();
+    for (const item of matchedItems) {
+      const itemSlot = item.meal_slot
+        ? (normalizeFoodMealTime(item.meal_slot) as MealTime)
+        : defaultMealTime;
+      const list = buckets.get(itemSlot) ?? [];
+      list.push(item);
+      buckets.set(itemSlot, list);
+    }
+
+    let firstInsertedId = "";
+    for (const [mealTime, bucketItems] of buckets.entries()) {
+      const response = await insertMeal({
+        foods: bucketItems.map(toInsertFood),
+        mealTime,
+        date: params.payload.date,
+        consumedAt: params.payload.consumedAt,
+        timezone: params.payload.timezone,
+        utcOffsetMinutes: params.payload.utcOffsetMinutes,
+      });
+      if (!firstInsertedId && response?.payload?.id) {
+        firstInsertedId = response.payload.id;
+      }
+    }
+
     await invalidateNutritionQueries();
     return {
       ok: true,
-      insertedId: response?.payload?.id ?? "",
+      insertedId: firstInsertedId,
       itemCount: matchedItems.length,
     };
   } catch (error) {
