@@ -1,0 +1,439 @@
+import type { RgbaImage } from "./capture";
+import type { PreprocessingToggles } from "./types";
+
+export interface GridLineCues {
+  horizontal: number[];
+  vertical: number[];
+}
+
+export interface PreprocessingOptions {
+  includeAdvanced: boolean;
+  toggles: PreprocessingToggles;
+  confidence: number;
+  minimumConfidence: number;
+  remainingBudgetMs: number;
+  skewDegrees?: number;
+  curvature?: number;
+  strokeAdjustment?: "thin" | "thicken";
+}
+
+export interface PreprocessingVariant {
+  id: string;
+  image: RgbaImage;
+  gridLineCues?: GridLineCues;
+}
+
+const cloneImage = (image: RgbaImage): RgbaImage => ({
+  width: image.width,
+  height: image.height,
+  data: new Uint8ClampedArray(image.data),
+});
+
+const luminance = (red: number, green: number, blue: number): number =>
+  Math.round(red * 0.299 + green * 0.587 + blue * 0.114);
+
+export const toGrayscale = (image: RgbaImage): RgbaImage => {
+  const output = cloneImage(image);
+  for (let offset = 0; offset < output.data.length; offset += 4) {
+    const gray = luminance(
+      output.data[offset] ?? 0,
+      output.data[offset + 1] ?? 0,
+      output.data[offset + 2] ?? 0,
+    );
+    output.data[offset] = gray;
+    output.data[offset + 1] = gray;
+    output.data[offset + 2] = gray;
+  }
+  return output;
+};
+
+export const applyLocalContrast = (
+  image: RgbaImage,
+  options: { tileSize?: number; clipLimit?: number } = {},
+): RgbaImage => {
+  const gray = toGrayscale(image);
+  const output = cloneImage(gray);
+  const tileSize = Math.max(8, options.tileSize ?? 32);
+  const clipLimit = Math.max(1, options.clipLimit ?? 2);
+  const maps: Uint8Array[][] = [];
+  for (let tileY = 0; tileY < image.height; tileY += tileSize) {
+    const row: Uint8Array[] = [];
+    for (let tileX = 0; tileX < image.width; tileX += tileSize) {
+      const histogram = new Uint32Array(256);
+      const endY = Math.min(tileY + tileSize, image.height);
+      const endX = Math.min(tileX + tileSize, image.width);
+      let pixels = 0;
+      for (let y = tileY; y < endY; y += 1) {
+        for (let x = tileX; x < endX; x += 1) {
+          histogram[gray.data[(y * image.width + x) * 4] ?? 0] += 1;
+          pixels += 1;
+        }
+      }
+      const limit = Math.max(1, Math.floor((pixels / 256) * clipLimit));
+      let excess = 0;
+      for (let index = 0; index < histogram.length; index += 1) {
+        const count = histogram[index] ?? 0;
+        if (count > limit) {
+          excess += count - limit;
+          histogram[index] = limit;
+        }
+      }
+      const redistribution = Math.floor(excess / 256);
+      for (let index = 0; index < histogram.length; index += 1) {
+        histogram[index] = (histogram[index] ?? 0) + redistribution;
+      }
+      const map = new Uint8Array(256);
+      let cumulative = 0;
+      for (let index = 0; index < histogram.length; index += 1) {
+        cumulative += histogram[index] ?? 0;
+        map[index] = pixels === 0 ? index : Math.round((cumulative * 255) / pixels);
+      }
+      row.push(map);
+    }
+    maps.push(row);
+  }
+  for (let y = 0; y < image.height; y += 1) {
+    for (let x = 0; x < image.width; x += 1) {
+      const map = maps[Math.floor(y / tileSize)]?.[Math.floor(x / tileSize)];
+      const offset = (y * image.width + x) * 4;
+      const adjusted = map?.[gray.data[offset] ?? 0] ?? gray.data[offset] ?? 0;
+      output.data[offset] = adjusted;
+      output.data[offset + 1] = adjusted;
+      output.data[offset + 2] = adjusted;
+    }
+  }
+  return output;
+};
+
+export const removeLightNoise = (image: RgbaImage): RgbaImage => {
+  const gray = toGrayscale(image);
+  const output = cloneImage(gray);
+  for (let y = 1; y < image.height - 1; y += 1) {
+    for (let x = 1; x < image.width - 1; x += 1) {
+      const values: number[] = [];
+      for (let deltaY = -1; deltaY <= 1; deltaY += 1) {
+        for (let deltaX = -1; deltaX <= 1; deltaX += 1) {
+          values.push(
+            gray.data[((y + deltaY) * image.width + x + deltaX) * 4] ?? 0,
+          );
+        }
+      }
+      values.sort((left, right) => left - right);
+      const offset = (y * image.width + x) * 4;
+      const median = values[4] ?? 0;
+      output.data[offset] = median;
+      output.data[offset + 1] = median;
+      output.data[offset + 2] = median;
+    }
+  }
+  return output;
+};
+
+export const upscaleImage = (image: RgbaImage, scale = 2): RgbaImage => {
+  if (!Number.isFinite(scale) || scale < 1 || scale > 4) {
+    throw new Error("Image upscale factor must be between 1 and 4.");
+  }
+  if (scale === 1) return cloneImage(image);
+  const width = Math.round(image.width * scale);
+  const height = Math.round(image.height * scale);
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const source = (Math.floor(y / scale) * image.width + Math.floor(x / scale)) * 4;
+      const target = (y * width + x) * 4;
+      data.set(image.data.subarray(source, source + 4), target);
+    }
+  }
+  return { width, height, data };
+};
+
+export const invertImage = (image: RgbaImage): RgbaImage => {
+  const output = toGrayscale(image);
+  for (let offset = 0; offset < output.data.length; offset += 4) {
+    const inverted = 255 - (output.data[offset] ?? 0);
+    output.data[offset] = inverted;
+    output.data[offset + 1] = inverted;
+    output.data[offset + 2] = inverted;
+  }
+  return output;
+};
+
+export const adjustStrokeWeight = (
+  image: RgbaImage,
+  adjustment: "thin" | "thicken",
+): RgbaImage => {
+  const gray = toGrayscale(image);
+  const output = cloneImage(gray);
+  for (let y = 1; y < image.height - 1; y += 1) {
+    for (let x = 1; x < image.width - 1; x += 1) {
+      let result = adjustment === "thin" ? 0 : 255;
+      for (let deltaY = -1; deltaY <= 1; deltaY += 1) {
+        for (let deltaX = -1; deltaX <= 1; deltaX += 1) {
+          const value =
+            gray.data[((y + deltaY) * image.width + x + deltaX) * 4] ?? 0;
+          result = adjustment === "thin" ? Math.max(result, value) : Math.min(result, value);
+        }
+      }
+      const offset = (y * image.width + x) * 4;
+      output.data[offset] = result;
+      output.data[offset + 1] = result;
+      output.data[offset + 2] = result;
+    }
+  }
+  return output;
+};
+
+export const deskewImage = (
+  image: RgbaImage,
+  angleDegrees: number,
+): RgbaImage => {
+  if (!Number.isFinite(angleDegrees) || Math.abs(angleDegrees) > 12) {
+    throw new Error("Deskew angle must be between -12 and 12 degrees.");
+  }
+  const angle = (angleDegrees * Math.PI) / 180;
+  const cosine = Math.cos(angle);
+  const sine = Math.sin(angle);
+  const centerX = image.width / 2;
+  const centerY = image.height / 2;
+  const output = new Uint8ClampedArray(image.width * image.height * 4);
+  output.fill(255);
+  for (let y = 0; y < image.height; y += 1) {
+    for (let x = 0; x < image.width; x += 1) {
+      const relativeX = x - centerX;
+      const relativeY = y - centerY;
+      const sourceX = Math.round(relativeX * cosine + relativeY * sine + centerX);
+      const sourceY = Math.round(-relativeX * sine + relativeY * cosine + centerY);
+      copyPixel(image, output, x, y, sourceX, sourceY);
+    }
+  }
+  return { width: image.width, height: image.height, data: output };
+};
+
+export const correctMildCurvature = (
+  image: RgbaImage,
+  curvature: number,
+): RgbaImage => {
+  if (!Number.isFinite(curvature) || Math.abs(curvature) > 0.12) {
+    throw new Error("Curvature correction must be between -0.12 and 0.12.");
+  }
+  const output = new Uint8ClampedArray(image.width * image.height * 4);
+  output.fill(255);
+  for (let y = 0; y < image.height; y += 1) {
+    for (let x = 0; x < image.width; x += 1) {
+      const normalizedX = (x / Math.max(image.width - 1, 1)) * 2 - 1;
+      const verticalShift =
+        curvature * image.height * (1 - normalizedX * normalizedX);
+      copyPixel(image, output, x, y, x, Math.round(y - verticalShift));
+    }
+  }
+  return { width: image.width, height: image.height, data: output };
+};
+
+const copyPixel = (
+  image: RgbaImage,
+  target: Uint8ClampedArray,
+  targetX: number,
+  targetY: number,
+  sourceX: number,
+  sourceY: number,
+): void => {
+  if (
+    sourceX < 0 ||
+    sourceX >= image.width ||
+    sourceY < 0 ||
+    sourceY >= image.height
+  ) {
+    return;
+  }
+  const source = (sourceY * image.width + sourceX) * 4;
+  const destination = (targetY * image.width + targetX) * 4;
+  target.set(image.data.subarray(source, source + 4), destination);
+};
+
+export const detectGridLines = (
+  image: RgbaImage,
+  darkThreshold = 96,
+  minimumCoverage = 0.78,
+): GridLineCues => {
+  const gray = toGrayscale(image);
+  const horizontal: number[] = [];
+  const vertical: number[] = [];
+  for (let y = 0; y < image.height; y += 1) {
+    let dark = 0;
+    for (let x = 0; x < image.width; x += 1) {
+      if ((gray.data[(y * image.width + x) * 4] ?? 255) <= darkThreshold) {
+        dark += 1;
+      }
+    }
+    if (dark / Math.max(image.width, 1) >= minimumCoverage) horizontal.push(y);
+  }
+  for (let x = 0; x < image.width; x += 1) {
+    let dark = 0;
+    for (let y = 0; y < image.height; y += 1) {
+      if ((gray.data[(y * image.width + x) * 4] ?? 255) <= darkThreshold) {
+        dark += 1;
+      }
+    }
+    if (dark / Math.max(image.height, 1) >= minimumCoverage) vertical.push(x);
+  }
+  return { horizontal, vertical };
+};
+
+export interface ImageBand {
+  id: string;
+  bounds: { x: number; y: number; width: number; height: number };
+  image: RgbaImage;
+}
+
+export const segmentImageIntoRowsAndCells = (
+  image: RgbaImage,
+  options: { darknessThreshold?: number; mergeGap?: number } = {},
+): ImageBand[] => {
+  const gray = toGrayscale(image);
+  const threshold = options.darknessThreshold ?? 215;
+  const mergeGap = options.mergeGap ?? 2;
+  const verticalLines = detectGridLines(image).vertical;
+  const separators = groupLineCoordinates(verticalLines);
+  const activeRows: number[] = [];
+  for (let y = 0; y < image.height; y += 1) {
+    let darkPixels = 0;
+    for (let x = 0; x < image.width; x += 1) {
+      if (separators.some((separator) => Math.abs(x - separator) <= 1)) continue;
+      if ((gray.data[(y * image.width + x) * 4] ?? 255) < threshold) {
+        darkPixels += 1;
+      }
+    }
+    const contentWidth = Math.max(image.width - separators.length * 3, 1);
+    const ratio = darkPixels / contentWidth;
+    if (ratio >= 0.01 && ratio <= 0.65) activeRows.push(y);
+  }
+  const bands: { start: number; end: number }[] = [];
+  for (const y of activeRows) {
+    const previous = bands.at(-1);
+    if (previous && y - previous.end <= mergeGap + 1) {
+      previous.end = y;
+    } else {
+      bands.push({ start: y, end: y });
+    }
+  }
+  const output: ImageBand[] = [];
+  for (const [rowIndex, band] of bands.entries()) {
+    if (band.end - band.start < 2) continue;
+    const y = Math.max(0, band.start - 1);
+    const height = Math.min(image.height - y, band.end - band.start + 3);
+    const columnCuts = separators.filter(
+      (x) => x > image.width * 0.15 && x < image.width * 0.85,
+    );
+    const edges = [0, ...columnCuts, image.width];
+    for (let column = 0; column < edges.length - 1; column += 1) {
+      const x = edges[column] ?? 0;
+      const right = edges[column + 1] ?? image.width;
+      const bounds = { x, y, width: right - x, height };
+      output.push({
+        id: `row_${rowIndex}_cell_${column}`,
+        bounds,
+        image: cropRgbaImage(image, bounds),
+      });
+    }
+  }
+  return output;
+};
+
+const groupLineCoordinates = (coordinates: number[]): number[] => {
+  const groups: number[][] = [];
+  for (const coordinate of coordinates) {
+    const last = groups.at(-1);
+    if (last && coordinate - (last.at(-1) ?? coordinate) <= 2) {
+      last.push(coordinate);
+    } else {
+      groups.push([coordinate]);
+    }
+  }
+  return groups.map((group) => group[Math.floor(group.length / 2)] ?? 0);
+};
+
+const cropRgbaImage = (
+  image: RgbaImage,
+  bounds: { x: number; y: number; width: number; height: number },
+): RgbaImage => {
+  const width = Math.max(1, Math.round(bounds.width));
+  const height = Math.max(1, Math.round(bounds.height));
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    const source = ((Math.round(bounds.y) + y) * image.width + Math.round(bounds.x)) * 4;
+    data.set(image.data.subarray(source, source + width * 4), y * width * 4);
+  }
+  return { width, height, data };
+};
+
+export const hasDarkBackground = (image: RgbaImage): boolean => {
+  const border = new Set<number>();
+  for (let x = 0; x < image.width; x += 1) {
+    border.add(x);
+    border.add((image.height - 1) * image.width + x);
+  }
+  for (let y = 0; y < image.height; y += 1) {
+    border.add(y * image.width);
+    border.add(y * image.width + image.width - 1);
+  }
+  let dark = 0;
+  for (const pixel of border) {
+    const offset = pixel * 4;
+    if (
+      luminance(
+        image.data[offset] ?? 0,
+        image.data[offset + 1] ?? 0,
+        image.data[offset + 2] ?? 0,
+      ) < 100
+    ) {
+      dark += 1;
+    }
+  }
+  return border.size > 0 && dark / border.size >= 0.6;
+};
+
+export const createPreprocessingVariants = (
+  image: RgbaImage,
+  options: PreprocessingOptions,
+): PreprocessingVariant[] => {
+  const variants: PreprocessingVariant[] = [{ id: "raw", image: cloneImage(image) }];
+  const grayscale = toGrayscale(image);
+  if (options.toggles.contrast) {
+    variants.push({ id: "grayscale_clahe", image: applyLocalContrast(grayscale) });
+  }
+  if (options.toggles.inverted && hasDarkBackground(image)) {
+    variants.push({ id: "inverted", image: invertImage(image) });
+  }
+  if (!options.includeAdvanced || options.confidence >= options.minimumConfidence) {
+    return variants;
+  }
+  if (options.remainingBudgetMs <= 0) return variants;
+  if (options.toggles.denoise) {
+    variants.push({ id: "denoised", image: removeLightNoise(grayscale) });
+  }
+  if (options.toggles.upscale && Math.min(image.width, image.height) < 900) {
+    variants.push({ id: "upscaled", image: upscaleImage(grayscale) });
+  }
+  if (options.toggles.deskew && options.skewDegrees) {
+    variants.push({
+      id: "deskewed",
+      image: deskewImage(grayscale, options.skewDegrees),
+    });
+  }
+  if (options.toggles.curvature && options.curvature) {
+    variants.push({
+      id: "curvature_corrected",
+      image: correctMildCurvature(grayscale, options.curvature),
+    });
+  }
+  if (options.toggles.strokeWeight && options.strokeAdjustment) {
+    variants.push({
+      id: `stroke_${options.strokeAdjustment}`,
+      image: adjustStrokeWeight(grayscale, options.strokeAdjustment),
+    });
+  }
+  const gridLineCues = options.toggles.gridLines
+    ? detectGridLines(image)
+    : undefined;
+  return variants.map((variant) => ({ ...variant, gridLineCues }));
+};
