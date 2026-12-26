@@ -92,12 +92,315 @@ const makeHistoryEntry = (
   fat: overrides.fat ?? 18,
 });
 
-describe("AI Recommendation Engine — Scoring & Non-Meal Days", () => {
-  beforeEach(() => {
-    getMockStorage().clear();
-    jest.clearAllMocks();
+const buildThyroidMedicationInput = () => {
+  const meals = createEmptyTestMeals();
+  meals[MealTime.Lunch] = [
+    makeFood({
+      id: "fries-ar",
+      name: "بطاطس مقلية",
+      name_en: "Side Dish",
+      name_ar: "بطاطس مقلية",
+      category_id: 11,
+      energy: 360,
+      protein: 4,
+      carbohydrate: 48,
+      total_fat: 18,
+      fatty_acids: 4,
+      sodium: 340,
+    }),
+    makeFood({
+      id: "liver-1",
+      name: "Beef Liver",
+      name_ar: "كبدة بقري",
+      category_id: 5,
+      energy: 220,
+      protein: 28,
+      carbohydrate: 5,
+      total_fat: 6,
+      sodium: 110,
+    }),
+  ];
+
+  return buildInput(
+    (state) => {
+      state.profile.healthConditions =
+        "gout, anemia, IBS acid reflux, PCOS, high LDL cholesterol, hypothyroid";
+      state.profile.medications = "levothyroxine, ozempic semaglutide, warfarin";
+    },
+    { meals, now: new Date("2026-12-18T14:30:00"), waterMl: 1800 },
+  );
+};
+
+const buildGrapefruitMedicationFixture = () => {
+  const meals = createEmptyTestMeals();
+  meals[MealTime.Lunch] = [
+    makeFood({
+      id: "gf-1",
+      name: "عصير جريب فروت",
+      name_en: "Grapefruit Juice",
+      name_ar: "عصير جريب فروت",
+      category_id: 14,
+      energy: 110,
+      protein: 1,
+      carbohydrate: 26,
+      total_fat: 0,
+      sugars_total: 22,
+      fiber_total: 0,
+      sodium: 5,
+    }),
+    makeFood({
+      id: "bread-1",
+      name: "خبز قمح",
+      name_en: "Wheat Bread",
+      name_ar: "خبز قمح",
+      category_id: 17,
+      energy: 180,
+      protein: 6,
+      carbohydrate: 34,
+      total_fat: 2,
+      fiber_total: 3,
+      sodium: 280,
+    }),
+    makeFood({
+      id: "pep-1",
+      name: "ببروني",
+      name_en: "Pepperoni Slices",
+      name_ar: "ببروني",
+      category_id: 5,
+      energy: 210,
+      protein: 10,
+      carbohydrate: 1,
+      total_fat: 18,
+      fatty_acids: 7,
+      sodium: 700,
+    }),
+    makeFood({
+      id: "spin-1",
+      name: "سبانخ",
+      name_en: "Fresh Spinach",
+      name_ar: "سبانخ",
+      category_id: 11,
+      energy: 25,
+      protein: 3,
+      carbohydrate: 4,
+      total_fat: 0,
+      fiber_total: 2,
+      sodium: 70,
+    }),
+    makeFood({
+      id: "soda-fl",
+      name: "Sweet Soda",
+      name_ar: "مشروب غازي",
+      category_id: 14,
+      energy: 150,
+      protein: 0,
+      carbohydrate: 39,
+      total_fat: 0,
+      sugars_total: 39,
+      fiber_total: 0,
+    }),
+  ];
+
+  return {
+    input: buildInput(
+      (state) => {
+        state.profile.healthConditions =
+          "fatty liver MASLD, حصوات الكلى kidney stones, celiac, lactose intolerance, osteoporosis, migraine, gallbladder stones";
+        state.profile.medications =
+          "atorvastatin, prednisone, omeprazole, metformin, amoxicillin antibiotic";
+        state.profile.goal = "cut";
+        state.profile.goalPace = "aggressive";
+      },
+      { meals, now: new Date("2026-12-18T15:00:00"), waterMl: 1200 },
+    ),
+    expectedFoodImpacts: [
+      ["gf-1", "aiRecommendation.foodImpacts.grapefruitDrugCaution"],
+      ["bread-1", "aiRecommendation.foodImpacts.celiacGlutenCaution"],
+      ["soda-fl", "aiRecommendation.foodImpacts.fattyLiverFructoseCaution"],
+      ["pep-1", "aiRecommendation.foodImpacts.migraineNitrateCaution"],
+      ["spin-1", "aiRecommendation.foodImpacts.kidneyStonesOxalateTip"],
+    ] as [string, string][],
+  };
+};
+
+const buildWineMeals = (): Record<MealTime, Food[]> => {
+  const meals = createEmptyTestMeals();
+  meals[MealTime.Dinner] = [
+    makeFood({
+      id: "wine-1",
+      name: "Red Wine",
+      category_id: 14,
+      energy: 125,
+      protein: 0,
+      carbohydrate: 4,
+      total_fat: 0,
+      alcohol: 14,
+    }),
+  ];
+  return meals;
+};
+
+const createFourteenDayHistoryFixture = (): FoodLogHistoryEntry[] => [
+  makeHistoryEntry("2026-12-16", 1, {
+    foodId: "p1",
+    name: "Pepperoni Pizza",
+    name_ar: "بيتزا بيبروني",
+    timestamp: "2026-12-16T14:00:00Z",
+  }),
+  makeHistoryEntry("2026-12-16", 2, {
+    foodId: "p2",
+    name: "Cola",
+    name_ar: "كولا",
+    categoryId: 14,
+    timestamp: "2026-12-16T14:05:00Z",
+    energy: 150,
+    protein: 0,
+    carbohydrate: 39,
+    fat: 0,
+  }),
+  makeHistoryEntry("2026-12-17", 1, {
+    foodId: "p1",
+    name: "Pepperoni Pizza",
+    name_ar: "بيتزا بيبروني",
+    mealTime: MealTime.Dinner,
+    timestamp: "2026-12-17T18:00:00Z",
+  }),
+  makeHistoryEntry("2026-12-18", 1, {
+    foodId: "p1",
+    name: "Pepperoni Pizza",
+    name_ar: "بيتزا بيبروني",
+  }),
+];
+
+const storeHistoryServiceMeals = () => {
+  Storage.setItem(
+    "MEALS",
+    JSON.stringify([
+      {
+        id: "m-test-1",
+        day: "2026-12-18",
+        createdAt: "2026-12-18T12:00:00Z",
+        mealTime: MealTime.Lunch,
+        food: [
+          makeFood({
+            id: "chicken-1",
+            name: "Grilled Chicken Breast",
+            name_ar: "صدر دجاج مشوي",
+            category_id: 5,
+            energy: 220,
+            protein: 40,
+            carbohydrate: 0,
+            total_fat: 5,
+            fatty_acids: 1.3,
+            sodium: 90,
+          }),
+        ],
+      },
+    ]),
+  );
+  Storage.setItem(
+    "WATER_INTAKES",
+    JSON.stringify([{ createdAt: "2026-12-18T11:00:00Z", day: "2026-12-18", ml: 1500 }]),
+  );
+};
+
+const buildPriorMicronutrientLogs = () => [
+  {
+    date: "2026-12-15",
+    mealsCount: 2,
+    foodMealsCount: 2,
+    calories: 2000,
+    proteinGrams: 120,
+    carbsGrams: 220,
+    fatGrams: 65,
+    waterMl: 2000,
+    hasMicronutrientData: true,
+    hasFoodMicronutrientData: true,
+    micronutrientTotals: { iron: 4, vitamin_d: 3, calcium: 500, vitamin_c: 90, sodium: 3600 },
+  },
+  {
+    date: "2026-12-16",
+    mealsCount: 2,
+    foodMealsCount: 2,
+    calories: 2000,
+    proteinGrams: 120,
+    carbsGrams: 220,
+    fatGrams: 65,
+    waterMl: 2000,
+    hasMicronutrientData: true,
+    hasFoodMicronutrientData: true,
+    micronutrientTotals: { iron: 5, vitamin_d: 4, calcium: 600, vitamin_c: 85, sodium: 3500 },
+  },
+];
+
+const buildTodayMicronutrientMeals = (today: string) => {
+  const richSalmon = makeFood({
+    name: "Fortified Salmon Bowl",
+    energy: 650,
+    protein: 48,
+    carbohydrate: 50,
+    total_fat: 24,
+    vitamin_d: 30,
+    iron: 14,
+    calcium: 900,
+    vitamin_c: 120,
+    potassium: 2800,
+    magnesium: 360,
+    zinc: 12,
+    folate: 350,
   });
 
+  return [
+    {
+      id: "p-1",
+      mealTime: MealTime.Lunch,
+      createdAt: "2026-12-16T13:00:00.000Z",
+      consumedAt: "2026-12-16T13:00:00.000Z",
+      day: "2026-12-16",
+      food: [richSalmon],
+    },
+    {
+      id: "p-2",
+      mealTime: MealTime.Dinner,
+      createdAt: "2026-12-17T19:00:00.000Z",
+      consumedAt: "2026-12-17T19:00:00.000Z",
+      day: "2026-12-17",
+      food: [{ ...richSalmon, name: "Fortified Salmon Bowl 2" }],
+    },
+    {
+      id: "t-1",
+      mealTime: MealTime.Lunch,
+      createdAt: "2026-12-18T13:00:00.000Z",
+      consumedAt: "2026-12-18T13:00:00.000Z",
+      day: today,
+      food: [
+        makeFood({
+          name: "White Rice & Oil",
+          energy: 420,
+          protein: 6,
+          carbohydrate: 82,
+          total_fat: 7,
+          sodium: 300,
+          potassium: 40,
+          calcium: 5,
+          iron: 0.2,
+          magnesium: 10,
+          zinc: 0.4,
+          vitamin_d: 0,
+          vitamin_c: 0,
+          folate: 5,
+        }),
+      ],
+    },
+  ];
+};
+
+beforeEach(() => {
+  getMockStorage().clear();
+  jest.clearAllMocks();
+});
+
+describe("AI Recommendation Engine — Scoring & Non-Meal Days", () => {
   it("returns null scores for unlogged days and scores only logged pillars", () => {
     const emptyRec = generateStructuredAIRecommendation(
       buildInput(undefined, { now: new Date("2026-12-18T14:00:00"), waterMl: 0 }),
@@ -578,43 +881,7 @@ describe("AI Recommendation Engine — Clinical, Drug & Life-Stage Alerts", () =
   });
 
   it("covers thyroid, GLP-1, warfarin, anemia, gout (non-CKD), GI/IBS Arabic names, PCOS, and dyslipidemia", () => {
-    const meals = createEmptyTestMeals();
-    meals[MealTime.Lunch] = [
-      makeFood({
-        id: "fries-ar",
-        name: "بطاطس مقلية",
-        name_en: "Side Dish",
-        name_ar: "بطاطس مقلية",
-        category_id: 11,
-        energy: 360,
-        protein: 4,
-        carbohydrate: 48,
-        total_fat: 18,
-        fatty_acids: 4,
-        sodium: 340,
-      }),
-      makeFood({
-        id: "liver-1",
-        name: "Beef Liver",
-        name_ar: "كبدة بقري",
-        category_id: 5,
-        energy: 220,
-        protein: 28,
-        carbohydrate: 5,
-        total_fat: 6,
-        sodium: 110,
-      }),
-    ];
-
-    const input = buildInput(
-      (s) => {
-        s.profile.healthConditions =
-          "gout, anemia, IBS acid reflux, PCOS, high LDL cholesterol, hypothyroid";
-        s.profile.medications = "levothyroxine, ozempic semaglutide, warfarin";
-      },
-      { meals, now: new Date("2026-12-18T14:30:00"), waterMl: 1800 },
-    );
-
+    const input = buildThyroidMedicationInput();
     assertCleanInBothLanguages(input, (rec) => {
       expect(rec.clinicalFlags.gout).toBe(true);
       expect(rec.clinicalFlags.kidneyCaution).toBe(false);
@@ -641,95 +908,7 @@ describe("AI Recommendation Engine — Clinical, Drug & Life-Stage Alerts", () =
   });
 
   it("handles grapefruit-drug, celiac, fatty liver, migraine, kidney stones (non-CKD), and medication alerts", () => {
-    const meals = createEmptyTestMeals();
-    meals[MealTime.Lunch] = [
-      makeFood({
-        id: "gf-1",
-        name: "عصير جريب فروت",
-        name_en: "Grapefruit Juice",
-        name_ar: "عصير جريب فروت",
-        category_id: 14,
-        energy: 110,
-        protein: 1,
-        carbohydrate: 26,
-        total_fat: 0,
-        sugars_total: 22,
-        fiber_total: 0,
-        sodium: 5,
-      }),
-      makeFood({
-        id: "bread-1",
-        name: "خبز قمح",
-        name_en: "Wheat Bread",
-        name_ar: "خبز قمح",
-        category_id: 17,
-        energy: 180,
-        protein: 6,
-        carbohydrate: 34,
-        total_fat: 2,
-        fiber_total: 3,
-        sodium: 280,
-      }),
-      makeFood({
-        id: "pep-1",
-        name: "ببروني",
-        name_en: "Pepperoni Slices",
-        name_ar: "ببروني",
-        category_id: 5,
-        energy: 210,
-        protein: 10,
-        carbohydrate: 1,
-        total_fat: 18,
-        fatty_acids: 7,
-        sodium: 700,
-      }),
-      makeFood({
-        id: "spin-1",
-        name: "سبانخ",
-        name_en: "Fresh Spinach",
-        name_ar: "سبانخ",
-        category_id: 11,
-        energy: 25,
-        protein: 3,
-        carbohydrate: 4,
-        total_fat: 0,
-        fiber_total: 2,
-        sodium: 70,
-      }),
-      makeFood({
-        id: "soda-fl",
-        name: "Sweet Soda",
-        name_ar: "مشروب غازي",
-        category_id: 14,
-        energy: 150,
-        protein: 0,
-        carbohydrate: 39,
-        total_fat: 0,
-        sugars_total: 39,
-        fiber_total: 0,
-      }),
-    ];
-
-    const input = buildInput(
-      (s) => {
-        s.profile.healthConditions =
-          "fatty liver MASLD, حصوات الكلى kidney stones, celiac, lactose intolerance, osteoporosis, migraine, gallbladder stones";
-        s.profile.medications =
-          "atorvastatin, prednisone, omeprazole, metformin, amoxicillin antibiotic";
-        s.profile.goal = "cut";
-        s.profile.goalPace = "aggressive";
-      },
-      { meals, now: new Date("2026-12-18T15:00:00"), waterMl: 1200 },
-    );
-
-    const expectedFoodImpacts: [string, string][] = [
-      ["gf-1", "aiRecommendation.foodImpacts.grapefruitDrugCaution"],
-      ["bread-1", "aiRecommendation.foodImpacts.celiacGlutenCaution"],
-      ["soda-fl", "aiRecommendation.foodImpacts.fattyLiverFructoseCaution"],
-      ["pep-1", "aiRecommendation.foodImpacts.migraineNitrateCaution"],
-      ["spin-1", "aiRecommendation.foodImpacts.kidneyStonesOxalateTip"],
-    ];
-
+    const { input, expectedFoodImpacts } = buildGrapefruitMedicationFixture();
     assertCleanInBothLanguages(input, (rec) => {
       expect(rec.clinicalFlags.kidneyStones).toBe(true);
       expect(rec.clinicalFlags.kidneyCaution).toBe(false);
@@ -761,59 +940,55 @@ describe("AI Recommendation Engine — Clinical, Drug & Life-Stage Alerts", () =
     });
   });
 
-  it("enforces life-stage safety and alcohol alerts", () => {
+  it("enforces teen life-stage safety", () => {
     const teenRec = generateStructuredAIRecommendation(
-      buildInput((s) => {
-        s.profile.age = 16;
-        s.profile.goal = "cut";
+      buildInput((state) => {
+        state.profile.age = 16;
+        state.profile.goal = "cut";
       }),
       "en",
     );
     expect(teenRec.targetsSnapshot.caffeineLimitMg).toBe(100);
     expect(teenRec.recommendations[0].id).toBe("teen_growth_safety");
+  });
 
+  it("applies older-adult and low-energy guidance", () => {
     const olderRec = generateStructuredAIRecommendation(
-      buildInput((s) => {
-        s.profile.age = 70;
-        s.weeklySchedule.friday.executionLog.energyLevel = 2;
+      buildInput((state) => {
+        state.profile.age = 70;
+        state.weeklySchedule.friday.executionLog.energyLevel = 2;
       }),
       "en",
     );
     expect(olderRec.recommendations.some((r) => r.id === "older_adult_aging_care")).toBe(true);
     expect(olderRec.recommendations.some((r) => r.id === "low_energy_care")).toBe(true);
+  });
 
+  it("supports postpartum users without aggressive weight-loss goals", () => {
     const postpartumRec = generateStructuredAIRecommendation(
-      buildInput((s) => {
-        s.profile.sex = "female";
-        s.profile.physiologicalStatus = "postpartum";
-        s.profile.goal = "cut";
+      buildInput((state) => {
+        state.profile.sex = "female";
+        state.profile.physiologicalStatus = "postpartum";
+        state.profile.goal = "cut";
       }),
       "en",
     );
     expect(postpartumRec.recommendations.some((r) => r.id === "postpartum_support")).toBe(true);
+  });
 
-    const wineMeals = createEmptyTestMeals();
-    wineMeals[MealTime.Dinner] = [
-      makeFood({
-        id: "wine-1",
-        name: "Red Wine",
-        category_id: 14,
-        energy: 125,
-        protein: 0,
-        carbohydrate: 4,
-        total_fat: 0,
-        alcohol: 14,
-      }),
-    ];
-
+  it("blocks alcohol during pregnancy and prioritizes the related alerts", () => {
     const pregAlcoholRec = generateStructuredAIRecommendation(
       buildInput(
-        (s) => {
-          s.profile.sex = "female";
-          s.profile.physiologicalStatus = "pregnant";
-          s.profile.healthConditions = "type 2 diabetes";
+        (state) => {
+          state.profile.sex = "female";
+          state.profile.physiologicalStatus = "pregnant";
+          state.profile.healthConditions = "type 2 diabetes";
         },
-        { meals: wineMeals, now: new Date("2026-12-18T20:00:00"), waterMl: 2000 },
+        {
+          meals: buildWineMeals(),
+          now: new Date("2026-12-18T20:00:00"),
+          waterMl: 2000,
+        },
       ),
       "ar",
     );
@@ -827,10 +1002,12 @@ describe("AI Recommendation Engine — Clinical, Drug & Life-Stage Alerts", () =
     expect(["alcohol_pregnant_alert", "severe_undereating"]).toContain(
       pregAlcoholRec.recommendations[0].id,
     );
+  });
 
+  it("provides alcohol recovery guidance when not pregnant", () => {
     const nonPregAlcoholRec = generateStructuredAIRecommendation(
       buildInput(undefined, {
-        meals: wineMeals,
+        meals: buildWineMeals(),
         now: new Date("2026-12-18T20:00:00"),
         waterMl: 2000,
       }),
@@ -839,7 +1016,7 @@ describe("AI Recommendation Engine — Clinical, Drug & Life-Stage Alerts", () =
     expect(nonPregAlcoholRec.recommendations.some((r) => r.id === "alcohol_recovery")).toBe(true);
   });
 
-  it("respects heart failure fluid cap, Ramadan fasting rhythm, and night-shift pacing", () => {
+  it("caps fluids for heart failure and suppresses generic hydration advice", () => {
     const hfRec = generateStructuredAIRecommendation(
       buildInput(
         (s) => {
@@ -852,7 +1029,9 @@ describe("AI Recommendation Engine — Clinical, Drug & Life-Stage Alerts", () =
     expect(hfRec.targetsSnapshot.waterTargetMl).toBeLessThanOrEqual(2000);
     expect(hfRec.recommendations[0].id).toBe("heart_failure_care");
     expect(hfRec.recommendations.some((r) => r.id === "hydration_action")).toBe(false);
+  });
 
+  it("uses Ramadan fasting guidance instead of missed-meal and hydration advice", () => {
     const ramadanRec = generateStructuredAIRecommendation(
       buildInput(
         (s) => {
@@ -865,7 +1044,9 @@ describe("AI Recommendation Engine — Clinical, Drug & Life-Stage Alerts", () =
     expect(ramadanRec.recommendations.some((r) => r.id === "ramadan_fasting_guide")).toBe(true);
     expect(ramadanRec.recommendations.some((r) => r.id === "midday_missed_meals")).toBe(false);
     expect(ramadanRec.recommendations.some((r) => r.id === "hydration_action")).toBe(false);
+  });
 
+  it("uses night-shift pacing without skipped-breakfast or late-night alerts", () => {
     const shiftMeals = createEmptyTestMeals();
     shiftMeals[MealTime.Dinner] = [
       makeFood({
@@ -895,46 +1076,9 @@ describe("AI Recommendation Engine — Clinical, Drug & Life-Stage Alerts", () =
 });
 
 describe("AI Recommendation Engine — History, Service Integration & Regression Guards", () => {
-  beforeEach(() => {
-    getMockStorage().clear();
-    jest.clearAllMocks();
-  });
-
-  it("analyzes 14-day food history in Arabic and integrates with fetchAiRecommendation", async () => {
-    const history: FoodLogHistoryEntry[] = [
-      makeHistoryEntry("2026-12-16", 1, {
-        foodId: "p1",
-        name: "Pepperoni Pizza",
-        name_ar: "بيتزا بيبروني",
-        timestamp: "2026-12-16T14:00:00Z",
-      }),
-      makeHistoryEntry("2026-12-16", 2, {
-        foodId: "p2",
-        name: "Cola",
-        name_ar: "كولا",
-        categoryId: 14,
-        timestamp: "2026-12-16T14:05:00Z",
-        energy: 150,
-        protein: 0,
-        carbohydrate: 39,
-        fat: 0,
-      }),
-      makeHistoryEntry("2026-12-17", 1, {
-        foodId: "p1",
-        name: "Pepperoni Pizza",
-        name_ar: "بيتزا بيبروني",
-        mealTime: MealTime.Dinner,
-        timestamp: "2026-12-17T18:00:00Z",
-      }),
-      makeHistoryEntry("2026-12-18", 1, {
-        foodId: "p1",
-        name: "Pepperoni Pizza",
-        name_ar: "بيتزا بيبروني",
-      }),
-    ];
-
+  it("summarizes recent food history in Arabic", () => {
     const structured = generateStructuredAIRecommendation(
-      buildInput(undefined, { foodHistory: history }),
+      buildInput(undefined, { foodHistory: createFourteenDayHistoryFixture() }),
       "ar",
     );
     expect(structured.historyInsights.recentDaysCount).toBe(3);
@@ -947,37 +1091,10 @@ describe("AI Recommendation Engine — History, Service Integration & Regression
     expect(localizedAr.comments).not.toContain("aiRecommendation.");
     expect(localizedAr.suggestions).not.toContain("aiRecommendation.");
     expect(localizedAr.historySummary).toContain("3");
+  });
 
-    Storage.setItem(
-      "MEALS",
-      JSON.stringify([
-        {
-          id: "m-test-1",
-          day: "2026-12-18",
-          createdAt: "2026-12-18T12:00:00Z",
-          mealTime: MealTime.Lunch,
-          food: [
-            makeFood({
-              id: "chicken-1",
-              name: "Grilled Chicken Breast",
-              name_ar: "صدر دجاج مشوي",
-              category_id: 5,
-              energy: 220,
-              protein: 40,
-              carbohydrate: 0,
-              total_fat: 5,
-              fatty_acids: 1.3,
-              sodium: 90,
-            }),
-          ],
-        },
-      ]),
-    );
-    Storage.setItem(
-      "WATER_INTAKES",
-      JSON.stringify([{ createdAt: "2026-12-18T11:00:00Z", day: "2026-12-18", ml: 1500 }]),
-    );
-
+  it("integrates stored meal and water history with fetchAiRecommendation", async () => {
+    storeHistoryServiceMeals();
     const serviceResult = await fetchAiRecommendation("2026-12-18", {
       language: "ar",
       now: new Date("2026-12-18T13:30:00"),
@@ -990,7 +1107,7 @@ describe("AI Recommendation Engine — History, Service Integration & Regression
     expect(serviceResult["healthiness-point"]).toBeNull();
   });
 
-  it("prevents regressions: 1 PM coffee, low-fiber junk, overhydration reset copy, and past-day hydration", () => {
+  it("handles 1 PM coffee, low-fiber junk, and overhydration reset copy", () => {
     const meals = createEmptyTestMeals();
     meals[MealTime.Lunch] = [
       makeFood({
@@ -1036,7 +1153,9 @@ describe("AI Recommendation Engine — History, Service Integration & Regression
     expect(
       rec.recommendations.find((r) => r.id === "calorie_surplus_alert")?.actionTip.key,
     ).toBe("aiRecommendation.recs.calorieSurplusNoExtraWaterAction");
+  });
 
+  it("does not recommend hydration actions for past days", () => {
     const pastRec = generateStructuredAIRecommendation(
       buildInput(undefined, {
         date: "2026-12-16",
@@ -1056,34 +1175,7 @@ describe("AI Recommendation Engine — History, Service Integration & Regression
       date,
       "recommended",
     );
-    const priorLogs = [
-      {
-        date: "2026-12-15",
-        mealsCount: 2,
-        foodMealsCount: 2,
-        calories: 2000,
-        proteinGrams: 120,
-        carbsGrams: 220,
-        fatGrams: 65,
-        waterMl: 2000,
-        hasMicronutrientData: true,
-        hasFoodMicronutrientData: true,
-        micronutrientTotals: { iron: 4, vitamin_d: 3, calcium: 500, vitamin_c: 90, sodium: 3600 },
-      },
-      {
-        date: "2026-12-16",
-        mealsCount: 2,
-        foodMealsCount: 2,
-        calories: 2000,
-        proteinGrams: 120,
-        carbsGrams: 220,
-        fatGrams: 65,
-        waterMl: 2000,
-        hasMicronutrientData: true,
-        hasFoodMicronutrientData: true,
-        micronutrientTotals: { iron: 5, vitamin_d: 4, calcium: 600, vitamin_c: 85, sodium: 3500 },
-      },
-    ];
+    const priorLogs = buildPriorMicronutrientLogs();
     const rec = generateStructuredAIRecommendation(
       {
         date,
@@ -1136,66 +1228,9 @@ describe("AI Recommendation Engine — History, Service Integration & Regression
 
   it("evaluates micronutrients strictly from today in fetchAiRecommendation", async () => {
     const today = "2026-12-18";
-    const richSalmon = makeFood({
-      name: "Fortified Salmon Bowl",
-      energy: 650,
-      protein: 48,
-      carbohydrate: 50,
-      total_fat: 24,
-      vitamin_d: 30,
-      iron: 14,
-      calcium: 900,
-      vitamin_c: 120,
-      potassium: 2800,
-      magnesium: 360,
-      zinc: 12,
-      folate: 350,
-    });
     Storage.setItem(
       "MEALS",
-      JSON.stringify([
-        {
-          id: "p-1",
-          mealTime: MealTime.Lunch,
-          createdAt: "2026-12-16T13:00:00.000Z",
-          consumedAt: "2026-12-16T13:00:00.000Z",
-          day: "2026-12-16",
-          food: [richSalmon],
-        },
-        {
-          id: "p-2",
-          mealTime: MealTime.Dinner,
-          createdAt: "2026-12-17T19:00:00.000Z",
-          consumedAt: "2026-12-17T19:00:00.000Z",
-          day: "2026-12-17",
-          food: [{ ...richSalmon, name: "Fortified Salmon Bowl 2" }],
-        },
-        {
-          id: "t-1",
-          mealTime: MealTime.Lunch,
-          createdAt: "2026-12-18T13:00:00.000Z",
-          consumedAt: "2026-12-18T13:00:00.000Z",
-          day: today,
-          food: [
-            makeFood({
-              name: "White Rice & Oil",
-              energy: 420,
-              protein: 6,
-              carbohydrate: 82,
-              total_fat: 7,
-              sodium: 300,
-              potassium: 40,
-              calcium: 5,
-              iron: 0.2,
-              magnesium: 10,
-              zinc: 0.4,
-              vitamin_d: 0,
-              vitamin_c: 0,
-              folate: 5,
-            }),
-          ],
-        },
-      ]),
+      JSON.stringify(buildTodayMicronutrientMeals(today)),
     );
 
     const rec = await fetchAiRecommendation(today, {
