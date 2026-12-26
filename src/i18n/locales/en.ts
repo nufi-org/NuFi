@@ -1852,6 +1852,10 @@ const en = {
     title: "Integrated Nutrition & 7-Day System",
     subtitle: "Macros, Fats, Fiber, Micronutrients & Calibration",
     saveSync: "Synced to Profile",
+    audit: {
+      unmappedMedicalContext:
+        "Medical note contains unrecognized or ambiguous wording — preserved verbatim and flagged for review before assuming safety.",
+    },
     errorBoundary: {
       title: "This section could not be displayed",
       body: "An unexpected issue occurred while rendering this section. Your saved data is safe.",
@@ -2131,7 +2135,9 @@ const en = {
       },
       waistToHeight: "Waist-to-Height Ratio",
       visualNotes: "Visual appearance notes",
+      visualNotesPlaceholder: "Midsection definition, symmetry...",
       performanceNotes: "Strength & training performance notes",
+      performanceNotesPlaceholder: "Compound lifts, recovery, endurance...",
       accuracyNotice:
         "Accuracy Limit: Tape equations and BF% estimates carry ±3–5% individual variance. Pair BF% with morning waist circumference, visual appearance, and gym performance.",
       foodSourcesTitle: "Food Sources, Sun & Daily Water",

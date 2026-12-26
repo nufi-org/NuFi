@@ -316,6 +316,7 @@ const recordNonSupplementFood = (
 
 const aggregateMealsAndImpacts = (
   input: NormalizedRecommendationInput,
+  configuredMainSlots: readonly MealTime[],
 ): MealAggregationResult => {
   const foodContext = {
     state: input.nutritionState,
@@ -344,7 +345,13 @@ const aggregateMealsAndImpacts = (
     loggedMealSlots: new Set<MealTime>(),
   };
 
-  for (const mt of MEAL_TIME_ORDER) {
+  const configuredSet = new Set<MealTime>(configuredMainSlots);
+  const iterationOrder: MealTime[] = [
+    ...configuredMainSlots,
+    ...MEAL_TIME_ORDER.filter((slot) => !configuredSet.has(slot)),
+  ];
+
+  for (const mt of iterationOrder) {
     for (const food of input.meals[mt] ?? []) {
       const analyzed = evaluateFoodImpactForUser(
         food,
@@ -435,7 +442,11 @@ const computeDayFitScoreAndTimeline = (params: {
 export const runMealAnalysisStage = (
   input: NormalizedRecommendationInput,
 ): StageContext => {
-  const agg = aggregateMealsAndImpacts(input);
+  const configuredMainSlots = resolveConfiguredMainMealSlots(
+    input.nutritionState.profile.mealsPerDay,
+    input.nutritionState.profile.mainMealOrder,
+  );
+  const agg = aggregateMealsAndImpacts(input, configuredMainSlots);
   const useWholeDayAsLate =
     agg.lateWindowCalories === 0 &&
     !agg.anyFoodHasExplicitLoggedAt &&
@@ -478,11 +489,6 @@ export const runMealAnalysisStage = (
     input.nutritionState.profile.heightCm > 0 &&
     Number.isFinite(input.activeTargets.targetCalories) &&
     input.activeTargets.targetCalories > 0;
-
-  const configuredMainSlots = resolveConfiguredMainMealSlots(
-    input.nutritionState.profile.mealsPerDay,
-    input.nutritionState.profile.mainMealOrder,
-  );
   const remainingConfiguredMainSlots = configuredMainSlots.filter(
     (slot) => (agg.mealCaloriesBySlot.get(slot) ?? 0) === 0,
   ).length;

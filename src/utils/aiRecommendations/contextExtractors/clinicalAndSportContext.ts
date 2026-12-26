@@ -248,6 +248,16 @@ const resolveStandardSportContext = (
   };
 };
 
+const RECOMMENDED_WORK_STEPS: Readonly<
+  Record<CorePhysiologyProfile["dailyWorkLevel"], number>
+> = {
+  desk: 4000,
+  standing: 6500,
+  light_movement: 8000,
+  moderate_active: 9500,
+  heavy_physical: 11000,
+};
+
 const resolveRecommendedSportContext = (
   profile: CorePhysiologyProfile,
   dailySweatMinutes: number,
@@ -256,9 +266,11 @@ const resolveRecommendedSportContext = (
   const intensity = profile.exerciseIntensity;
   const exertionTier: DayExertionTier = !active
     ? "rest"
-    : intensity === "heavy" || intensity === "very_heavy"
-      ? "high"
-      : "moderate";
+    : profile.exerciseType === "mobility"
+      ? "light"
+      : intensity === "heavy" || intensity === "very_heavy"
+        ? "high"
+        : "moderate";
   return {
     hasTrainingToday: active,
     discipline: active ? (profile.exerciseType ?? "mixed") : "none",
@@ -270,7 +282,7 @@ const resolveRecommendedSportContext = (
       ? (RECOMMENDED_DURATION_MINUTES[intensity] ?? 25)
       : 0,
     setsCount: 0,
-    steps: profile.dailyWorkLevel === "heavy_physical" ? 11000 : 6500,
+    steps: RECOMMENDED_WORK_STEPS[profile.dailyWorkLevel] ?? 6500,
     walkingMinutes: 25,
     adherenceStatus: "as_planned",
     dailySweatMinutes,

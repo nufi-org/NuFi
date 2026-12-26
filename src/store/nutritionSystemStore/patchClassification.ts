@@ -105,8 +105,20 @@ const PROFILE_SIGNAL_KEYS: readonly ProfileKey[] = [
   "labResults",
   "allergies",
   "religiousDietaryRules",
+  "ingredientBans",
+  "practicalConstraints",
   "foodSources",
   "physiologicalStatus",
+  "visualAssessmentNotes",
+  "performanceNotes",
+  "mealsPerDay",
+  "mainMealOrder",
+  "dailyWaterTargetMl",
+  "dailyWaterLoggedMl",
+  "waterConsistencyDays",
+  "takesSupplements",
+  "showWorkoutMeals",
+  "healthStatusConfirmed",
   "usualWakeTime",
   "usualBedtime",
 ];
@@ -136,12 +148,17 @@ export interface SemanticConflictFieldEntry {
     | "healthConditions"
     | "medications"
     | "labResults"
+    | "visualAssessmentNotes"
+    | "performanceNotes"
     | "adjustmentNotes"
     | "mealTimingNotes"
     | "headachesOrSymptoms"
     | "caffeineTiming";
   text: string | undefined;
 }
+
+const MEDICAL_AUDIT_FIELDS: ReadonlySet<SemanticConflictFieldEntry["field"]> =
+  new Set(["healthConditions", "medications", "labResults"]);
 
 export const collectSemanticConflicts = (
   state: NutritionSystemState,
@@ -162,12 +179,40 @@ export const collectSemanticConflicts = (
 
   const conflicts: NutritionAuditReason[] = [];
   for (const entry of activeEntries) {
-    conflicts.push(
-      ...parseNutritionText(entry.text, {
-        ...guardCtx,
-        field: entry.field,
-      }).conflicts,
-    );
+    const parsed = parseNutritionText(entry.text, {
+      ...guardCtx,
+      field: entry.field,
+    });
+    conflicts.push(...parsed.conflicts);
+
+    if (
+      MEDICAL_AUDIT_FIELDS.has(entry.field) &&
+      parsed.unmappedTextCues &&
+      parsed.unmappedTextCues.length > 0
+    ) {
+      const existingConflictCodes = new Set(parsed.conflicts.map((c) => c.code));
+      parsed.unmappedTextCues.forEach((cue, idx) => {
+        const code =
+          cue.kind === "partial_unmapped"
+            ? `partial_unmapped_${entry.field}`
+            : cue.kind === "ambiguous"
+              ? `ambiguous_${entry.field}`
+              : `unmapped_${entry.field}`;
+        if (existingConflictCodes.has(code)) return;
+        existingConflictCodes.add(code);
+        conflicts.push({
+          id: `unmapped-${entry.field}-${idx}-${Date.now()}`,
+          code,
+          status: "needs_confirmation",
+          precedence: "P1",
+          messageKey: "nutritionSystem.audit.unmappedMedicalContext",
+          detail: cue.verbatimText,
+          rawText: cue.verbatimText,
+          parserVersion: parsed.parserVersion,
+          timestamp: new Date().toISOString(),
+        });
+      });
+    }
   }
   return conflicts;
 };

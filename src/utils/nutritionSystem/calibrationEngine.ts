@@ -16,7 +16,11 @@ import {
   parseIsoDayMs,
 } from "./dayReference";
 import { DAYS_OF_WEEK } from "./energyExpenditure";
-import { formatLocalIsoDate } from "./semanticParser";
+import {
+  formatLocalIsoDate,
+  parseNutritionText,
+  type UnmappedTextCue,
+} from "./semanticParser";
 
 const KCAL_PER_KG_TISSUE = 7700;
 const FLUID_SHIFT_CUTOFF_DAYS = 6;
@@ -30,6 +34,20 @@ export interface WeeklyScheduleStateSummary {
   };
   tagCounts: Partial<Record<DailyStateTag, number>>;
   notesDaysCount: number;
+  unmappedNotesCount?: number;
+  medicalCueDaysCount?: number;
+}
+
+export interface ProfileAndScheduleReviewContext {
+  visualAssessmentNotesVerbatim: string;
+  performanceNotesVerbatim: string;
+  healthNotesPresent: boolean;
+  bodyAppearanceCues: string[];
+  performanceCues: string[];
+  medicalCues: string[];
+  unmappedTextCues: UnmappedTextCue[];
+  hasUnmappedContext: boolean;
+  scheduleSummary: WeeklyScheduleStateSummary;
 }
 
 export interface CalibrationWindowAnalysis {
@@ -101,10 +119,13 @@ const hasExecutionNotes = (log: DayScheduleEntry["executionLog"]): boolean =>
 
 export const summarizeWeeklyScheduleState = (
   weeklySchedule: Record<DayOfWeek, DayScheduleEntry>,
+  semanticEnabled = true,
 ): WeeklyScheduleStateSummary => {
   const adherenceCounts = { as_planned: 0, adjusted: 0, missed: 0 };
   const tagCounts: Partial<Record<DailyStateTag, number>> = {};
   let notesDaysCount = 0;
+  let unmappedNotesCount = 0;
+  let medicalCueDaysCount = 0;
 
   for (const day of DAYS_OF_WEEK) {
     const log = weeklySchedule[day]?.executionLog;
@@ -114,9 +135,133 @@ export const summarizeWeeklyScheduleState = (
       tagCounts[tag] = (tagCounts[tag] ?? 0) + 1;
     }
     if (hasExecutionNotes(log)) notesDaysCount += 1;
+
+    let dayHasMedicalCue = false;
+    const dayNotes: readonly [
+      "adjustmentNotes" | "headachesOrSymptoms" | "caffeineTiming" | "mealTimingNotes",
+      string | undefined,
+    ][] = [
+      ["adjustmentNotes", log.adjustmentNotes],
+      ["headachesOrSymptoms", log.headachesOrSymptoms],
+      ["caffeineTiming", log.caffeineTiming],
+      ["mealTimingNotes", log.mealTimingNotes],
+    ];
+    for (const [field, text] of dayNotes) {
+      if (!text || !text.trim()) continue;
+      const parsed = parseNutritionText(text, { field, enabled: semanticEnabled });
+      unmappedNotesCount += parsed.unmappedTextCues?.length ?? 0;
+      if (
+        parsed.signals.some(
+          (s) =>
+            (s.category === "clinical" ||
+              s.category === "medication" ||
+              s.category === "symptom_cue") &&
+            s.active &&
+            s.polarity !== "uncertain",
+        )
+      ) {
+        dayHasMedicalCue = true;
+      }
+    }
+    if (dayHasMedicalCue) medicalCueDaysCount += 1;
   }
 
-  return { adherenceCounts, tagCounts, notesDaysCount };
+  return {
+    adherenceCounts,
+    tagCounts,
+    notesDaysCount,
+    ...(unmappedNotesCount > 0 ? { unmappedNotesCount } : {}),
+    ...(medicalCueDaysCount > 0 ? { medicalCueDaysCount } : {}),
+  };
+};
+
+export const summarizeProfileAndScheduleContext = (
+  profile: CorePhysiologyProfile,
+  weeklySchedule: Record<DayOfWeek, DayScheduleEntry>,
+  semanticEnabled = true,
+): ProfileAndScheduleReviewContext => {
+  const guardCtx = {
+    enabled: semanticEnabled,
+    activeAllergies: profile.allergies,
+    activeReligiousRules: profile.religiousDietaryRules,
+    dietaryPattern: profile.foodSources?.dietaryPattern,
+  };
+  const visualParsed = parseNutritionText(profile.visualAssessmentNotes ?? "", {
+    ...guardCtx,
+    field: "visualAssessmentNotes",
+  });
+  const performanceParsed = parseNutritionText(profile.performanceNotes ?? "", {
+    ...guardCtx,
+    field: "performanceNotes",
+  });
+  const healthParsed = parseNutritionText(profile.healthConditions ?? "", {
+    ...guardCtx,
+    field: "healthConditions",
+  });
+  const medsParsed = parseNutritionText(profile.medications ?? "", {
+    ...guardCtx,
+    field: "medications",
+  });
+  const labsParsed = parseNutritionText(profile.labResults ?? "", {
+    ...guardCtx,
+    field: "labResults",
+  });
+
+  const bodyAppearanceCues = visualParsed.signals
+    .filter(
+      (s) =>
+        s.category === "body_appearance" &&
+        s.active &&
+        s.polarity !== "uncertain",
+    )
+    .map((s) => s.code);
+  const performanceCues = performanceParsed.signals
+    .filter(
+      (s) =>
+        s.category === "performance" && s.active && s.polarity !== "uncertain",
+    )
+    .map((s) => s.code);
+  const medicalCues = [
+    ...healthParsed.signals,
+    ...medsParsed.signals,
+    ...labsParsed.signals,
+  ]
+    .filter(
+      (s) =>
+        s.category !== "unclassified_context" &&
+        s.active &&
+        s.polarity !== "uncertain",
+    )
+    .map((s) => s.code);
+  const unmappedTextCues: UnmappedTextCue[] = [
+    ...(visualParsed.unmappedTextCues ?? []),
+    ...(performanceParsed.unmappedTextCues ?? []),
+    ...(healthParsed.unmappedTextCues ?? []),
+    ...(medsParsed.unmappedTextCues ?? []),
+    ...(labsParsed.unmappedTextCues ?? []),
+  ];
+
+  const scheduleSummary = summarizeWeeklyScheduleState(
+    weeklySchedule,
+    semanticEnabled,
+  );
+
+  return {
+    visualAssessmentNotesVerbatim: visualParsed.raw_text,
+    performanceNotesVerbatim: performanceParsed.raw_text,
+    healthNotesPresent: Boolean(
+      profile.healthConditions?.trim() ||
+        profile.medications?.trim() ||
+        profile.labResults?.trim(),
+    ),
+    bodyAppearanceCues: [...new Set(bodyAppearanceCues)],
+    performanceCues: [...new Set(performanceCues)],
+    medicalCues: [...new Set(medicalCues)],
+    unmappedTextCues,
+    hasUnmappedContext:
+      unmappedTextCues.length > 0 || (scheduleSummary.unmappedNotesCount ?? 0) > 0,
+    scheduleSummary,
+  };
 };
 
 const computeAverageSleepHours = (

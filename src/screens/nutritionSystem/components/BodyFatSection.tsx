@@ -374,7 +374,7 @@ const BodyFatSection = memo(function BodyFatSection() {
         onChangeText={(visualAssessmentNotes) =>
           updateProfile({ visualAssessmentNotes })
         }
-        placeholder="Midsection definition, symmetry..."
+        placeholder={t("nutritionSystem.body.visualNotesPlaceholder")}
       />
       <TextField
         label={t("nutritionSystem.body.performanceNotes")}
@@ -382,7 +382,7 @@ const BodyFatSection = memo(function BodyFatSection() {
         onChangeText={(performanceNotes) =>
           updateProfile({ performanceNotes })
         }
-        placeholder="Compound lifts, recovery, endurance..."
+        placeholder={t("nutritionSystem.body.performanceNotesPlaceholder")}
       />
 
       <NoticeBanner tone="info" body={t(bodyComp.accuracyLimitNoticeKey)} />

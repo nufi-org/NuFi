@@ -210,6 +210,19 @@ const resolveProfileUpdatedPlan = (
     !syncResult.scheduleChanged &&
     !syncResult.dietPatternChanged
   ) {
+    if (changedPatch.mainMealOrder !== undefined) {
+      return {
+        ...prevPlan,
+        macros: computeMacrosAndFiber(
+          nextState.profile,
+          prevPlan.bodyComposition,
+          prevPlan.energy,
+          nextState.weeklySchedule,
+          nextState.calibration,
+          { rebalanceWeek: nextState.scheduleBaselineMode === "rebalanced" },
+        ),
+      };
+    }
     return prevPlan;
   }
   if (profileIsBodyCompOnlyPatch(changedPatch)) {
@@ -313,7 +326,7 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
       const current = get().state;
       const prevPlan = get().plan;
       const nextWater =
-        signals.todayWaterMl > 0
+        Number.isFinite(signals.todayWaterMl) && signals.todayWaterMl > 0
           ? signals.todayWaterMl
           : current.profile.dailyWaterLoggedMl;
 
@@ -414,6 +427,11 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
         { field: "healthConditions", text: changedPatch.healthConditions },
         { field: "medications", text: changedPatch.medications },
         { field: "labResults", text: changedPatch.labResults },
+        {
+          field: "visualAssessmentNotes",
+          text: changedPatch.visualAssessmentNotes,
+        },
+        { field: "performanceNotes", text: changedPatch.performanceNotes },
       ]);
       const nextState: NutritionSystemState =
         nextAuditConflicts.length > 0
@@ -499,7 +517,15 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
             prevPlan,
             Boolean(activitySyncPatch),
           )
-        : prevPlan;
+        : changedPatch.sportType !== undefined
+          ? {
+              ...prevPlan,
+              micronutrients: computeMicronutrients(
+                nextState.profile,
+                nextState.weeklySchedule,
+              ),
+            }
+          : prevPlan;
       const shouldBump = affectsEnergy || changedPatch.sportType !== undefined;
 
       schedulePersistAndSync(nextState, nextPlan);

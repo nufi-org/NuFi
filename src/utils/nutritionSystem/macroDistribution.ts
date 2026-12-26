@@ -29,6 +29,7 @@ export interface MacroTargetInput {
 
 export interface MealDistributionInput {
   mealsPerDay: number;
+  orderedSlotIds?: readonly string[];
   proteinGrams: number;
   fatGrams: number;
   carbsGrams: number;
@@ -184,7 +185,17 @@ const resolveWorkoutMealIndex = (
 export const distributeAcrossMeals = (
   input: MealDistributionInput,
 ): MealMacroSlice[] => {
-  const count = Math.min(6, Math.max(1, Math.round(input.mealsPerDay || 3)));
+  const customSlots =
+    Array.isArray(input.orderedSlotIds) && input.orderedSlotIds.length > 0
+      ? input.orderedSlotIds.filter(
+          (slot): slot is string =>
+            typeof slot === "string" && slot.trim().length > 0,
+        )
+      : null;
+  const count =
+    customSlots && customSlots.length > 0
+      ? customSlots.length
+      : Math.max(1, Math.round(input.mealsPerDay || 3));
   const equalWeights = Array.from({ length: count }, () => 1);
   const carbWeights = [...equalWeights];
 
@@ -206,6 +217,7 @@ export const distributeAcrossMeals = (
     return {
       mealIndex: i + 1,
       labelKey: "nutritionSystem.macros.mealLabel",
+      ...(customSlots ? { slotId: customSlots[i] } : {}),
       proteinGrams: p,
       fatGrams: f,
       carbsGrams: c,
@@ -473,6 +485,10 @@ const computeMacrosAndFiberInternal = (
       overrideReason: allocation.overrideReason,
       meals: distributeAcrossMeals({
         mealsPerDay: profile.mealsPerDay,
+        ...(Array.isArray(profile.mainMealOrder) &&
+        profile.mainMealOrder.length > 0
+          ? { orderedSlotIds: profile.mainMealOrder }
+          : {}),
         proteinGrams: proteinGramsPerDay,
         fatGrams: fatBreakdown.totalGrams,
         carbsGrams: allocation.carbsGrams,

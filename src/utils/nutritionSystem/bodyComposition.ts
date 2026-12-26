@@ -4,6 +4,7 @@ import type {
   CircumferenceSiteReadings,
   CorePhysiologyProfile,
 } from "@/src/types/nutritionSystem";
+import { parseNutritionText } from "./semanticParser";
 
 const roundTo = (value: number, decimals = 1): number => {
   const factor = 10 ** decimals;
@@ -164,12 +165,49 @@ export const evaluateMedicalRiskContext = (
     bmi < 16 ||
     bmi >= 35;
 
+  let hasUnmappedOrAmbiguousMedicalText = false;
+  let hasRecognizedMedicalSignal = false;
+  const medicalEntries: readonly [
+    "healthConditions" | "medications" | "labResults",
+    string | undefined,
+  ][] = [
+    ["healthConditions", profile.healthConditions],
+    ["medications", profile.medications],
+    ["labResults", profile.labResults],
+  ];
+  for (const [field, rawText] of medicalEntries) {
+    if (!rawText || !rawText.trim()) continue;
+    const parsed = parseNutritionText(rawText, { field });
+    if (
+      parsed.fallbackUsed ||
+      parsed.hasAmbiguousCues ||
+      parsed.conflicts.some((c) => c.precedence === "P1") ||
+      parsed.signals.some((s) => s.code === "unmapped_medical_context")
+    ) {
+      hasUnmappedOrAmbiguousMedicalText = true;
+    }
+    if (
+      parsed.signals.some(
+        (s) =>
+          s.category !== "unclassified_context" &&
+          s.active &&
+          s.polarity !== "uncertain",
+      )
+    ) {
+      hasRecognizedMedicalSignal = true;
+    }
+  }
+  if (hasUnmappedOrAmbiguousMedicalText) {
+    medicalConsultationReasons.push("unmapped_medical_context");
+  }
+
   const hasRelevantRiskContext =
     isHighRiskPhysiology ||
     hasSpecialMedicalCondition ||
     isAggressiveCut ||
     hasMedications ||
-    (isCut && medicalConsultationReasons.length > 0);
+    hasUnmappedOrAmbiguousMedicalText ||
+    (isCut && (medicalConsultationReasons.length > 0 || hasRecognizedMedicalSignal));
 
   return {
     medicalConsultationRequired: hasRelevantRiskContext,

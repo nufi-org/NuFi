@@ -235,11 +235,20 @@ export const computeRecommendedTierSummary = (
     : 0;
   const avgDailyExertionMin = workExertionMin + exerciseExertionMin;
 
-  const isVeganHabit = profile.currentEatingHabit === "vegan_plant";
+  const isVeganHabit =
+    profile.currentEatingHabit === "vegan_plant" ||
+    profile.foodSources?.dietaryPattern === "vegan";
   const microsResult = computeMicronutrientsForLoad(
     profile,
     avgDailyExertionMin,
-    isVeganHabit,
+    {
+      veganOverride: isVeganHabit,
+      sportProfile: profile.doesExercise ? profile.exerciseType : "none",
+      workoutIntensity: profile.exerciseIntensity,
+      workIntensity: profile.dailyWorkLevel,
+      hasTrainingDay: profile.doesExercise,
+      isRestDay: !profile.doesExercise,
+    },
   );
   const allMicros = [
     ...microsResult.primaryExertion,

@@ -6,6 +6,7 @@ import type {
 } from "@/src/types/nutritionSystem";
 import type { AppUsageSignals } from "../capabilities";
 import { computeMicronutrientsForLoad } from "../micronutrientsModel";
+import { parseNutritionText } from "../semanticParser";
 import {
   resolveMicronutrientDayContext,
   type ResolvedMicronutrientDayContext,
@@ -109,10 +110,50 @@ export const analyzeMicronutrients = ({
   });
   const { completenessScore, missingInputKeys } =
     computeCompletenessAndMissingKeys(state, dayContext, summary);
+  const semanticEnabled = state.semanticParsingEnabled !== false;
+  let unmappedMedicalCuesCount = 0;
+  let hasActiveMedicalCue = false;
+  const medicalTextFields: readonly [
+    "healthConditions" | "medications" | "labResults",
+    string | undefined,
+  ][] = [
+    ["healthConditions", state.profile.healthConditions],
+    ["medications", state.profile.medications],
+    ["labResults", state.profile.labResults],
+  ];
+  for (const [field, rawText] of medicalTextFields) {
+    if (!rawText || !rawText.trim()) continue;
+    const parsed = parseNutritionText(rawText, {
+      field,
+      enabled: semanticEnabled,
+      activeAllergies: state.profile.allergies,
+      activeReligiousRules: state.profile.religiousDietaryRules,
+      dietaryPattern: state.profile.foodSources?.dietaryPattern,
+    });
+    const cueCount = parsed.unmappedTextCues?.length ?? 0;
+    if (cueCount > 0) {
+      unmappedMedicalCuesCount += cueCount;
+    } else if (parsed.fallbackUsed || parsed.hasAmbiguousCues) {
+      unmappedMedicalCuesCount += 1;
+    }
+    if (
+      parsed.signals.some(
+        (s) =>
+          s.category !== "unclassified_context" &&
+          s.active &&
+          s.polarity !== "uncertain",
+      ) ||
+      parsed.conflicts.some((c) => c.precedence === "P1")
+    ) {
+      hasActiveMedicalCue = true;
+    }
+  }
   const requiresMedicalReview =
     countsByStatus.critical_low > 0 ||
     countsByStatus.critical_high > 0 ||
-    state.profile.physiologicalStatus === "medical_condition";
+    state.profile.physiologicalStatus === "medical_condition" ||
+    hasActiveMedicalCue ||
+    unmappedMedicalCuesCount > 0;
 
   const targetCaloriesMap =
     dailyTargetCaloriesByDate ?? resolveTargetCaloriesMap(state, plan, windowDates);
@@ -175,5 +216,8 @@ export const analyzeMicronutrients = ({
     interactions,
     requiresMedicalReview,
     clinicalNoticeKey: personalizedMicros.clinicalLabReferenceNoticeKey,
+    ...(unmappedMedicalCuesCount > 0
+      ? { hasUnmappedUserContext: true, unmappedMedicalCuesCount }
+      : {}),
   };
 };

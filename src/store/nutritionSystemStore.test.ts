@@ -97,11 +97,16 @@ describe("useNutritionSystemStore optimization behavior", () => {
       .toggleDayStateTag("saturday", "good_sleep");
     expect(useNutritionSystemStore.getState().plan).toBe(afterHealth);
 
-    // Schedule text edit skips energy/macros recompute
+    // Schedule sportType edit skips energy/macros/bodyComp recompute while refreshing micronutrients
     useNutritionSystemStore
       .getState()
       .updateDaySchedule("saturday", { sportType: "Upper Body" });
-    expect(useNutritionSystemStore.getState().plan).toBe(afterHealth);
+    const afterSport = useNutritionSystemStore.getState().plan;
+    expect(afterSport.bodyComposition).toBe(afterHealth.bodyComposition);
+    expect(afterSport.energy).toBe(afterHealth.energy);
+    expect(afterSport.macros).toBe(afterHealth.macros);
+    expect(afterSport.calibration).toBe(afterHealth.calibration);
+    expect(afterSport.micronutrients).not.toBe(afterHealth.micronutrients);
 
     // Exertion tier change skips bodyComposition recompute while updating energy & macros
     useNutritionSystemStore

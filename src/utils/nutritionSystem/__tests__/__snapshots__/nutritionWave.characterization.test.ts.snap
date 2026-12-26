@@ -4964,7 +4964,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "shiftPercent": 33,
       "targetShiftParams": {
         "delta": "+500",
-        "intensity": "moderate",
+        "intensity": "heavy",
         "percent": "+33%",
         "sport": "resistance",
         "unit": "mg",
@@ -4991,7 +4991,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "shiftPercent": 12,
       "targetShiftParams": {
         "delta": "+300",
-        "intensity": "moderate",
+        "intensity": "heavy",
         "percent": "+12%",
         "sport": "resistance",
         "unit": "mg",
@@ -5018,7 +5018,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "shiftPercent": 10,
       "targetShiftParams": {
         "delta": "+31",
-        "intensity": "moderate",
+        "intensity": "heavy",
         "percent": "+10%",
         "sport": "resistance",
         "unit": "mg",
@@ -5046,7 +5046,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "shiftPercent": 5,
       "targetShiftParams": {
         "delta": "+0.9",
-        "intensity": "moderate",
+        "intensity": "heavy",
         "percent": "+5%",
         "sport": "resistance",
         "unit": "mg",
@@ -5058,7 +5058,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "unit": "mg",
     },
     {
-      "adjustedTarget": 8.5,
+      "adjustedTarget": 8.8,
       "baseDri": 8,
       "bioavailabilityNoteKey": undefined,
       "cadence": "weekly_averaged",
@@ -5070,12 +5070,12 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "isShiftedFromBaseline": true,
       "kind": "mineral",
       "nameKey": "nutritionSystem.micros.items.zinc",
-      "shiftDelta": 0.5,
-      "shiftPercent": 6,
+      "shiftDelta": 0.8,
+      "shiftPercent": 10,
       "targetShiftParams": {
-        "delta": "+0.5",
-        "intensity": "moderate",
-        "percent": "+6%",
+        "delta": "+0.8",
+        "intensity": "heavy",
+        "percent": "+10%",
         "sport": "resistance",
         "unit": "mg",
         "work": "desk",
@@ -5086,7 +5086,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "unit": "mg",
     },
     {
-      "adjustedTarget": 1.14,
+      "adjustedTarget": 1.19,
       "baseDri": 1.1,
       "cadence": "daily",
       "category": "primary_exertion",
@@ -5097,12 +5097,12 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "isShiftedFromBaseline": true,
       "kind": "vitamin",
       "nameKey": "nutritionSystem.micros.items.b1",
-      "shiftDelta": 0,
-      "shiftPercent": 4,
+      "shiftDelta": 0.1,
+      "shiftPercent": 8,
       "targetShiftParams": {
-        "delta": "0",
-        "intensity": "moderate",
-        "percent": "+4%",
+        "delta": "+0.1",
+        "intensity": "heavy",
+        "percent": "+8%",
         "sport": "resistance",
         "unit": "mg",
         "work": "desk",
@@ -5113,7 +5113,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "unit": "mg",
     },
     {
-      "adjustedTarget": 1.14,
+      "adjustedTarget": 1.19,
       "baseDri": 1.1,
       "cadence": "daily",
       "category": "primary_exertion",
@@ -5124,12 +5124,12 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "isShiftedFromBaseline": true,
       "kind": "vitamin",
       "nameKey": "nutritionSystem.micros.items.b2",
-      "shiftDelta": 0,
-      "shiftPercent": 4,
+      "shiftDelta": 0.1,
+      "shiftPercent": 8,
       "targetShiftParams": {
-        "delta": "0",
-        "intensity": "moderate",
-        "percent": "+4%",
+        "delta": "+0.1",
+        "intensity": "heavy",
+        "percent": "+8%",
         "sport": "resistance",
         "unit": "mg",
         "work": "desk",
@@ -5155,7 +5155,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "shiftPercent": 0,
       "targetShiftParams": {
         "delta": "0",
-        "intensity": "moderate",
+        "intensity": "heavy",
         "percent": "0%",
         "sport": "resistance",
         "unit": "mg",
@@ -5182,7 +5182,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "shiftPercent": 0,
       "targetShiftParams": {
         "delta": "0",
-        "intensity": "moderate",
+        "intensity": "heavy",
         "percent": "0%",
         "sport": "resistance",
         "unit": "mg",
@@ -5194,7 +5194,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "unit": "mg",
     },
     {
-      "adjustedTarget": 1.37,
+      "adjustedTarget": 1.4,
       "baseDri": 1.3,
       "cadence": "daily",
       "category": "primary_exertion",
@@ -5206,11 +5206,11 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "kind": "vitamin",
       "nameKey": "nutritionSystem.micros.items.b6",
       "shiftDelta": 0.1,
-      "shiftPercent": 5,
+      "shiftPercent": 8,
       "targetShiftParams": {
         "delta": "+0.1",
-        "intensity": "moderate",
-        "percent": "+5%",
+        "intensity": "heavy",
+        "percent": "+8%",
         "sport": "resistance",
         "unit": "mg",
         "work": "desk",
@@ -5236,7 +5236,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "shiftPercent": 0,
       "targetShiftParams": {
         "delta": "0",
-        "intensity": "moderate",
+        "intensity": "heavy",
         "percent": "0%",
         "sport": "resistance",
         "unit": "mcg",
@@ -5266,7 +5266,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "shiftPercent": 0,
       "targetShiftParams": {
         "delta": "0",
-        "intensity": "moderate",
+        "intensity": "heavy",
         "percent": "0%",
         "sport": "resistance",
         "unit": "mcg",
@@ -5293,7 +5293,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "shiftPercent": 0,
       "targetShiftParams": {
         "delta": "0",
-        "intensity": "moderate",
+        "intensity": "heavy",
         "percent": "0%",
         "sport": "resistance",
         "unit": "mcg",
@@ -5320,7 +5320,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "shiftPercent": 0,
       "targetShiftParams": {
         "delta": "0",
-        "intensity": "moderate",
+        "intensity": "heavy",
         "percent": "0%",
         "sport": "resistance",
         "unit": "mg",
@@ -5347,7 +5347,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "shiftPercent": 0,
       "targetShiftParams": {
         "delta": "0",
-        "intensity": "moderate",
+        "intensity": "heavy",
         "percent": "0%",
         "sport": "resistance",
         "unit": "mcg",
@@ -5375,7 +5375,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "shiftPercent": 0,
       "targetShiftParams": {
         "delta": "0",
-        "intensity": "moderate",
+        "intensity": "heavy",
         "percent": "0%",
         "sport": "resistance",
         "unit": "mg",
@@ -5402,7 +5402,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "shiftPercent": 0,
       "targetShiftParams": {
         "delta": "0",
-        "intensity": "moderate",
+        "intensity": "heavy",
         "percent": "0%",
         "sport": "resistance",
         "unit": "mcg",
@@ -5430,7 +5430,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "shiftPercent": 0,
       "targetShiftParams": {
         "delta": "0",
-        "intensity": "moderate",
+        "intensity": "heavy",
         "percent": "0%",
         "sport": "resistance",
         "unit": "mg",
@@ -5457,7 +5457,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "shiftPercent": 0,
       "targetShiftParams": {
         "delta": "0",
-        "intensity": "moderate",
+        "intensity": "heavy",
         "percent": "0%",
         "sport": "resistance",
         "unit": "mg",
@@ -5484,7 +5484,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "shiftPercent": 0,
       "targetShiftParams": {
         "delta": "0",
-        "intensity": "moderate",
+        "intensity": "heavy",
         "percent": "0%",
         "sport": "resistance",
         "unit": "mcg",
@@ -5511,7 +5511,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "shiftPercent": 0,
       "targetShiftParams": {
         "delta": "0",
-        "intensity": "moderate",
+        "intensity": "heavy",
         "percent": "0%",
         "sport": "resistance",
         "unit": "mcg",
@@ -5538,7 +5538,7 @@ exports[`nutritionSystem wave characterization micronutrientsModel matches compu
       "shiftPercent": 0,
       "targetShiftParams": {
         "delta": "0",
-        "intensity": "moderate",
+        "intensity": "heavy",
         "percent": "0%",
         "sport": "resistance",
         "unit": "mcg",
@@ -10043,6 +10043,7 @@ exports[`nutritionSystem wave characterization semanticParser matches normalizat
       "conflicts": [],
       "fallbackUsed": false,
       "field": "healthConditions",
+      "hasAmbiguousCues": true,
       "negatedCodes": {
         "allergy_dairy": true,
         "allergy_peanuts": true,
@@ -10099,7 +10100,17 @@ exports[`nutritionSystem wave characterization semanticParser matches normalizat
         },
       ],
       "source": "semantic_local",
-      "status": "ok",
+      "status": "needs_confirmation",
+      "unmappedTextCues": [
+        {
+          "field": "healthConditions",
+          "kind": "ambiguous",
+          "normalizedText": "no diabetes, not allergic to peanuts, but lactose intolerant",
+          "precedence": "P1",
+          "reason": "low_confidence_or_uncertain_semantic_match",
+          "verbatimText": "no diabetes, not allergic to peanuts, but lactose intolerant",
+        },
+      ],
     },
     {
       "activeCodes": {
@@ -10284,20 +10295,45 @@ exports[`nutritionSystem wave characterization semanticParser matches normalizat
       "status": "ok",
     },
     {
-      "activeCodes": {},
+      "activeCodes": {
+        "unmapped_medical_context": true,
+      },
       "cacheHit": false,
       "confidence": 0,
       "conflicts": [],
-      "fallbackUsed": false,
+      "fallbackUsed": true,
       "field": "healthConditions",
+      "hasAmbiguousCues": true,
       "negatedCodes": {},
       "normalized_text": "kidney issue without stones",
       "parser_version": "2026-12.v1",
       "provenance": "local_semantic_lexicon",
       "raw_text": "kidney issue without stones",
-      "signals": [],
+      "signals": [
+        {
+          "active": true,
+          "category": "unclassified_context",
+          "code": "unmapped_medical_context",
+          "confidence": 0,
+          "matchMethod": "fallback",
+          "matchedSpan": "kidney issue without stones",
+          "nonDiagnostic": true,
+          "polarity": "uncertain",
+          "precedence": "P1",
+        },
+      ],
       "source": "semantic_local",
-      "status": "ok",
+      "status": "needs_confirmation",
+      "unmappedTextCues": [
+        {
+          "field": "healthConditions",
+          "kind": "unmapped",
+          "normalizedText": "kidney issue without stones",
+          "precedence": "P1",
+          "reason": "unrecognized_medical_text_requires_review",
+          "verbatimText": "kidney issue without stones",
+        },
+      ],
     },
     {
       "activeCodes": {
@@ -10310,6 +10346,7 @@ exports[`nutritionSystem wave characterization semanticParser matches normalizat
       "conflicts": [],
       "fallbackUsed": false,
       "field": "headachesOrSymptoms",
+      "hasAmbiguousCues": true,
       "negatedCodes": {},
       "normalized_text": "diabetese and hypertention with dehydrted feeling",
       "parser_version": "2026-12.v1",
@@ -10352,6 +10389,16 @@ exports[`nutritionSystem wave characterization semanticParser matches normalizat
       ],
       "source": "semantic_local",
       "status": "ok",
+      "unmappedTextCues": [
+        {
+          "field": "headachesOrSymptoms",
+          "kind": "ambiguous",
+          "normalizedText": "diabetese and hypertention with dehydrted feeling",
+          "precedence": "P3",
+          "reason": "low_confidence_or_uncertain_semantic_match",
+          "verbatimText": "diabetese and hypertention with dehydrted feeling",
+        },
+      ],
     },
     {
       "activeCodes": {},

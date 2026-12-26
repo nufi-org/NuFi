@@ -15,7 +15,11 @@ import { isSupplementFoodEntry } from "@/src/utils/nutritionSystem/supplementUti
 
 export const ISO_DAY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
+export const MAX_SINGLE_WATER_ENTRY_ML = 5000;
+export const MAX_DAILY_WATER_SUM_ML = 12000;
+
 export interface RawWaterEntry {
+  id?: string;
   createdAt?: string;
   consumedAt?: string;
   timezone?: string;
@@ -101,18 +105,45 @@ export const parseWaterEntries = (
   onDayWater: (date: string, ml: number) => void,
 ): { waterEntriesCount: number; todayWaterMl: number } => {
   let todayWaterMl = 0;
+  let validCount = 0;
+  const seenKeys = new Set<string>();
+  const dailyTotals = new Map<string, number>();
+
   for (const item of entries) {
+    if (!item || typeof item !== "object") continue;
     const itemDay = resolveRecordConsumedDay(item).slice(0, 10);
     const ml =
       typeof item.ml === "number" && Number.isFinite(item.ml) ? item.ml : 0;
-    if (itemDay === todayIso) {
-      todayWaterMl += ml;
+    if (ml <= 0 || ml > MAX_SINGLE_WATER_ENTRY_ML) {
+      continue;
     }
-    if (ISO_DAY_REGEX.test(itemDay) && ml > 0) {
-      onDayWater(itemDay, ml);
+
+    const dedupeKey =
+      typeof item.id === "string" && item.id.trim().length > 0
+        ? `id:${item.id.trim()}`
+        : item.consumedAt
+          ? `ts:${itemDay}|${item.consumedAt}|${ml}`
+          : null;
+    if (dedupeKey) {
+      if (seenKeys.has(dedupeKey)) continue;
+      seenKeys.add(dedupeKey);
+    }
+
+    validCount += 1;
+    const prevDayTotal = dailyTotals.get(itemDay) ?? 0;
+    const nextDayTotal = Math.min(MAX_DAILY_WATER_SUM_ML, prevDayTotal + ml);
+    const acceptedDelta = Math.max(0, nextDayTotal - prevDayTotal);
+    if (acceptedDelta <= 0) continue;
+
+    dailyTotals.set(itemDay, nextDayTotal);
+    if (itemDay === todayIso) {
+      todayWaterMl += acceptedDelta;
+    }
+    if (ISO_DAY_REGEX.test(itemDay)) {
+      onDayWater(itemDay, acceptedDelta);
     }
   }
-  return { waterEntriesCount: entries.length, todayWaterMl };
+  return { waterEntriesCount: validCount, todayWaterMl };
 };
 
 const mealContainsNonSupplementFood = (

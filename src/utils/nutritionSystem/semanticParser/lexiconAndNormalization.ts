@@ -21,8 +21,45 @@ export type SemanticFieldName =
   | "headachesOrSymptoms"
   | "caffeineTiming"
   | "mealTimingNotes"
+  | "visualAssessmentNotes"
+  | "performanceNotes"
   | "sportType"
   | "general";
+
+export const MAX_VERBATIM_USER_TEXT_LENGTH = 2000;
+
+export const MEDICAL_SEMANTIC_FIELDS: ReadonlySet<SemanticFieldName> = new Set([
+  "healthConditions",
+  "medications",
+  "labResults",
+]);
+
+export interface UnmappedTextCue {
+  field: SemanticFieldName;
+  kind: "unmapped" | "ambiguous" | "partial_unmapped";
+  verbatimText: string;
+  normalizedText: string;
+  precedence: PrecedenceTier;
+  truncated?: boolean;
+  reason: string;
+}
+
+/**
+ * Safe dual-channel text guard: preserves verbatim user-authored text across
+ * all scripts, slang, typos, and abbreviations while removing ASCII control
+ * characters and bounding serialization length.
+ */
+export const sanitizeVerbatimUserText = (
+  raw: string | null | undefined,
+  maxLength: number = MAX_VERBATIM_USER_TEXT_LENGTH,
+): { text: string; truncated: boolean } => {
+  if (typeof raw !== "string") return { text: "", truncated: false };
+  const cleaned = raw.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
+  if (cleaned.length <= maxLength) {
+    return { text: cleaned, truncated: false };
+  }
+  return { text: cleaned.slice(0, maxLength), truncated: true };
+};
 
 export type PrecedenceTier = "P1" | "P2" | "P3" | "P4";
 
@@ -43,14 +80,17 @@ export interface SemanticSignal {
     | "symptom_cue"
     | "caffeine"
     | "swap_request"
-    | "sport";
+    | "sport"
+    | "body_appearance"
+    | "performance"
+    | "unclassified_context";
   code: string;
   precedence: PrecedenceTier;
   polarity: Polarity;
   active: boolean;
   confidence: number;
   matchedSpan: string;
-  matchMethod: "exact" | "normalized" | "fuzzy" | "dialect";
+  matchMethod: "exact" | "normalized" | "fuzzy" | "dialect" | "fallback";
   nonDiagnostic?: boolean;
 }
 
@@ -69,6 +109,10 @@ export interface SemanticParseResult {
   negatedCodes: Record<string, boolean>;
   conflicts: NutritionAuditReason[];
   confidence: number;
+  /** Populated only when input text contains unmapped, ambiguous, or partial unrecognized cues. */
+  unmappedTextCues?: UnmappedTextCue[];
+  /** True only when low-confidence fuzzy, uncertain polarity, or unmapped content is present. */
+  hasAmbiguousCues?: boolean;
 }
 
 export interface ParseNutritionTextOptions {
@@ -1133,6 +1177,138 @@ export const LEXICON_RULES: LexiconRule[] = [
     code: "request_add_pork",
     precedence: "P4",
     terms: ["add pork", "add bacon", "add ham", "ضيف لحم خنزير", "اضف خنزير"],
+  },
+  {
+    category: "body_appearance",
+    code: "bodyLeanerCue",
+    precedence: "P4",
+    nonDiagnostic: true,
+    terms: [
+      "leaner",
+      "more defined",
+      "definition",
+      "vascular",
+      "tighter waist",
+      "looser fit",
+      "انشف",
+      "تنشيف واضح",
+      "تحديد عضلي",
+      "الخصر اقل",
+      "اوصف",
+      "مشدود اكثر",
+    ],
+  },
+  {
+    category: "body_appearance",
+    code: "bodyGainOrFullnessCue",
+    precedence: "P4",
+    nonDiagnostic: true,
+    terms: [
+      "fuller",
+      "puffy",
+      "softer midsection",
+      "tighter clothes",
+      "waist wider",
+      "وزن زايد",
+      "الخصر زاد",
+      "امتلاء",
+      "انتفاخ الجسم",
+      "الدهون زادت",
+    ],
+  },
+  {
+    category: "body_appearance",
+    code: "symmetryPostureCue",
+    precedence: "P4",
+    nonDiagnostic: true,
+    terms: [
+      "symmetry",
+      "imbalance",
+      "posture",
+      "proportion",
+      "تناسق",
+      "عدم تناسق",
+      "قوام",
+      "وضعية الجسم",
+    ],
+  },
+  {
+    category: "performance",
+    code: "strengthProgressCue",
+    precedence: "P4",
+    nonDiagnostic: true,
+    terms: [
+      "pr",
+      "personal record",
+      "stronger",
+      "progressive overload",
+      "heavy lift",
+      "compound lifts",
+      "rep max",
+      "رقم قياسي",
+      "اقوي",
+      "زياده اوزان",
+      "تطور القوه",
+      "رفع اثقل",
+    ],
+  },
+  {
+    category: "performance",
+    code: "enduranceProgressCue",
+    precedence: "P4",
+    nonDiagnostic: true,
+    terms: [
+      "faster pace",
+      "better stamina",
+      "endurance",
+      "cardio improved",
+      "longer run",
+      "تحمل افضل",
+      "لياقه اعلي",
+      "نفس اطول",
+      "سرعه افضل",
+    ],
+  },
+  {
+    category: "performance",
+    code: "performanceDipCue",
+    precedence: "P3",
+    nonDiagnostic: true,
+    terms: [
+      "strength drop",
+      "weaker",
+      "plateau",
+      "stalled",
+      "flat session",
+      "sluggish",
+      "هبوط الاداء",
+      "ضعف في التمرين",
+      "ثبات الاوزان",
+      "اداء منخفض",
+      "ثقل بالتمرين",
+    ],
+  },
+  {
+    category: "performance",
+    code: "jointOrSorenessCue",
+    precedence: "P3",
+    nonDiagnostic: true,
+    terms: [
+      "soreness",
+      "doms",
+      "joint pain",
+      "knee pain",
+      "shoulder pain",
+      "lower back pain",
+      "injury",
+      "strain",
+      "الم مفاصل",
+      "اصابه",
+      "اجهاد عضلي",
+      "شد في الظهر",
+      "وجع ركبه",
+      "وجع كتف",
+    ],
   },
 ];
 

@@ -128,36 +128,39 @@ export const resolveActiveDailyTargets = (
       (c) => c.id === "precision_macros_and_fiber",
     ),
   );
-  const hydrationUnlocked = Boolean(
-    evaluation?.unlockedCapabilities.some(
-      (c) => c.id === "hydration_and_bioavailability",
-    ),
-  );
 
   const fallbackWater =
     state.profile.dailyWaterTargetMl > 0
       ? state.profile.dailyWaterTargetMl
       : plan.recommended.recommendedHydrationMl;
 
+  let proteinGrams = plan.standard.proteinGrams;
+  let carbsGrams = plan.standard.carbsGrams;
+  let fatGrams = plan.standard.fatGrams;
+
+  if (precisionMacrosUnlocked) {
+    const stdTarget = plan.standard.targetCalories;
+    const recTarget = Math.max(1, plan.recommended.targetCalories);
+    const scale = stdTarget / recTarget;
+    proteinGrams = Math.round(plan.recommended.proteinGrams * scale);
+    fatGrams = Math.round(plan.recommended.fatGrams * scale);
+    carbsGrams = Math.max(
+      0,
+      Math.round((stdTarget - proteinGrams * 4 - fatGrams * 9) / 4),
+    );
+  }
+
   return {
     tier,
     targetCalories: plan.standard.targetCalories,
     tdeeKcal: plan.standard.tdeeKcal,
     bmrKcal: plan.standard.bmrKcal,
-    proteinGrams: precisionMacrosUnlocked
-      ? plan.recommended.proteinGrams
-      : plan.standard.proteinGrams,
-    carbsGrams: precisionMacrosUnlocked
-      ? plan.recommended.carbsGrams
-      : plan.standard.carbsGrams,
-    fatGrams: precisionMacrosUnlocked
-      ? plan.recommended.fatGrams
-      : plan.standard.fatGrams,
+    proteinGrams,
+    carbsGrams,
+    fatGrams,
     fiberGrams: plan.recommended.fiberGrams,
     saturatedFatCapGrams: plan.recommended.saturatedCapGrams,
-    hydrationTargetMl: hydrationUnlocked
-      ? plan.recommended.recommendedHydrationMl
-      : fallbackWater,
+    hydrationTargetMl: fallbackWater,
     dayOfWeek,
     isDayAdjusted: false,
   };

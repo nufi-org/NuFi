@@ -356,6 +356,7 @@ export interface FatBreakdown {
 export interface MealMacroSlice {
   mealIndex: number;
   labelKey: string;
+  slotId?: string;
   proteinGrams: number;
   carbsGrams: number;
   fatGrams: number;
@@ -568,6 +569,8 @@ export interface MicronutrientsAnalysisResult {
   interactions: MicronutrientInteractionAlert[];
   requiresMedicalReview: boolean;
   clinicalNoticeKey: string;
+  hasUnmappedUserContext?: boolean;
+  unmappedMedicalCuesCount?: number;
 }
 
 export interface StabilityCheckResult {

@@ -195,6 +195,7 @@ const resolveUnmappedInputs = (
   inputTimezone: string | null | undefined,
   resolvedTimezone: string | null,
   inputNow: Date | null | undefined,
+  noteUnmappedKeys: readonly string[] = [],
 ): string[] => {
   const unmapped: string[] = [];
   if (inputTimezone !== undefined && inputTimezone !== null && !resolvedTimezone) {
@@ -202,6 +203,11 @@ const resolveUnmappedInputs = (
   }
   if (inputNow === null) {
     unmapped.push("now_missing");
+  }
+  for (const key of noteUnmappedKeys) {
+    if (!unmapped.includes(key)) {
+      unmapped.push(key);
+    }
   }
   return unmapped;
 };
@@ -214,12 +220,14 @@ interface ParsedNotesResult {
   legacyFallback: ReturnType<typeof resolveLegacyLifestyleFallback>;
   ramadanFasting: boolean;
   nightShift: boolean;
+  unmappedNoteKeys: string[];
 }
 
 const parseExecutionNotes = (
   nutritionState: NutritionSystemState,
   executionLog: DailyExecutionStateLog | undefined,
   semanticEnabled: boolean,
+  daySportType?: string,
 ): ParsedNotesResult => {
   const semanticGuardCtx = {
     enabled: semanticEnabled,
@@ -230,7 +238,13 @@ const parseExecutionNotes = (
   const symptomRaw = executionLog?.headachesOrSymptoms ?? "";
   const mealTimingRaw = executionLog?.mealTimingNotes ?? "";
   const adjustmentNotesRaw = executionLog?.adjustmentNotes ?? "";
+  const caffeineTimingRaw = executionLog?.caffeineTiming ?? "";
   const profileNotesRaw = nutritionState.profile.foodSources?.notes ?? "";
+  const healthRaw = nutritionState.profile.healthConditions ?? "";
+  const medsRaw = nutritionState.profile.medications ?? "";
+  const labsRaw = nutritionState.profile.labResults ?? "";
+  const visualRaw = nutritionState.profile.visualAssessmentNotes ?? "";
+  const performanceRaw = nutritionState.profile.performanceNotes ?? "";
 
   const parsedSymptoms = parseNutritionText(symptomRaw, {
     ...semanticGuardCtx,
@@ -244,23 +258,109 @@ const parseExecutionNotes = (
     ...semanticGuardCtx,
     field: "adjustmentNotes",
   });
+  const parsedCaffeineTiming = parseNutritionText(caffeineTimingRaw, {
+    ...semanticGuardCtx,
+    field: "caffeineTiming",
+  });
   const parsedProfileNotes = parseNutritionText(profileNotesRaw, {
     ...semanticGuardCtx,
     field: "foodSourcesNotes",
   });
+  const parsedHealth = parseNutritionText(healthRaw, {
+    ...semanticGuardCtx,
+    field: "healthConditions",
+  });
+  const parsedMeds = parseNutritionText(medsRaw, {
+    ...semanticGuardCtx,
+    field: "medications",
+  });
+  const parsedLabs = parseNutritionText(labsRaw, {
+    ...semanticGuardCtx,
+    field: "labResults",
+  });
+  const parsedVisual = parseNutritionText(visualRaw, {
+    ...semanticGuardCtx,
+    field: "visualAssessmentNotes",
+  });
+  const parsedPerformance = parseNutritionText(performanceRaw, {
+    ...semanticGuardCtx,
+    field: "performanceNotes",
+  });
+  const parsedSport = daySportType?.trim()
+    ? parseNutritionText(daySportType, {
+        ...semanticGuardCtx,
+        field: "sportType",
+      })
+    : null;
 
   const combinedActiveCodes: Record<string, boolean> = {
     ...parsedSymptoms.activeCodes,
     ...parsedMealTiming.activeCodes,
     ...parsedAdjustmentNotes.activeCodes,
+    ...parsedCaffeineTiming.activeCodes,
     ...parsedProfileNotes.activeCodes,
+    ...parsedHealth.activeCodes,
+    ...parsedMeds.activeCodes,
+    ...parsedLabs.activeCodes,
+    ...parsedVisual.activeCodes,
+    ...parsedPerformance.activeCodes,
+    ...(parsedSport ? parsedSport.activeCodes : {}),
   };
+
+  const unmappedNoteKeys: string[] = [];
+  const syntheticMedicalConflicts: UnresolvedAuditConflict[] = [];
+  const trackedParses: readonly {
+    field: string;
+    isMedical: boolean;
+    parsed: ReturnType<typeof parseNutritionText>;
+  }[] = [
+    { field: "headachesOrSymptoms", isMedical: false, parsed: parsedSymptoms },
+    { field: "mealTimingNotes", isMedical: false, parsed: parsedMealTiming },
+    { field: "adjustmentNotes", isMedical: false, parsed: parsedAdjustmentNotes },
+    { field: "caffeineTiming", isMedical: false, parsed: parsedCaffeineTiming },
+    { field: "foodSourcesNotes", isMedical: false, parsed: parsedProfileNotes },
+    { field: "healthConditions", isMedical: true, parsed: parsedHealth },
+    { field: "medications", isMedical: true, parsed: parsedMeds },
+    { field: "labResults", isMedical: true, parsed: parsedLabs },
+    { field: "visualAssessmentNotes", isMedical: false, parsed: parsedVisual },
+    { field: "performanceNotes", isMedical: false, parsed: parsedPerformance },
+    ...(parsedSport
+      ? [{ field: "sportType", isMedical: false, parsed: parsedSport }]
+      : []),
+  ];
+
+  for (const item of trackedParses) {
+    if (
+      (item.parsed.unmappedTextCues && item.parsed.unmappedTextCues.length > 0) ||
+      item.parsed.fallbackUsed ||
+      item.parsed.hasAmbiguousCues
+    ) {
+      unmappedNoteKeys.push(`unmapped_text:${item.field}`);
+      if (item.isMedical) {
+        if (!unmappedNoteKeys.includes("ambiguous_medical_text")) {
+          unmappedNoteKeys.push("ambiguous_medical_text");
+        }
+        syntheticMedicalConflicts.push({
+          code: `unmapped_${item.field}`,
+          precedence: "P1",
+          status: "needs_confirmation",
+          messageKey: "nutritionSystem.audit.unmappedMedicalContext",
+        });
+      }
+    }
+  }
+
   const unresolvedConflicts = collectUnresolvedConflicts([
     nutritionState.auditLog ?? [],
     parsedAdjustmentNotes.conflicts,
     parsedMealTiming.conflicts,
     parsedSymptoms.conflicts,
+    parsedCaffeineTiming.conflicts,
     parsedProfileNotes.conflicts,
+    parsedHealth.conflicts,
+    parsedMeds.conflicts,
+    parsedLabs.conflicts,
+    syntheticMedicalConflicts,
   ]);
   const symptomText = symptomRaw.toLowerCase();
   const mealTimingText = mealTimingRaw.toLowerCase();
@@ -293,6 +393,7 @@ const parseExecutionNotes = (
     nightShift: semanticEnabled
       ? Boolean(combinedActiveCodes.nightShift)
       : legacyFallback.nightShift,
+    unmappedNoteKeys,
   };
 };
 
@@ -326,6 +427,7 @@ export const normalizeInput = (
     nutritionState,
     executionLog,
     semanticEnabled,
+    dayEntry?.sportType,
   );
   const {
     unresolvedConflicts,
@@ -335,6 +437,7 @@ export const normalizeInput = (
     legacyFallback,
     ramadanFasting,
     nightShift,
+    unmappedNoteKeys,
   } = notes;
 
   const effectiveBedtime =
@@ -373,7 +476,10 @@ export const normalizeInput = (
     evaluation,
   );
 
-  const clinicalFlags = extractClinicalFlags(nutritionState.profile);
+  const clinicalFlags = extractClinicalFlags(
+    nutritionState.profile,
+    semanticEnabled,
+  );
   const sportContext = resolveSportContext(
     nutritionState,
     dayEntry,
@@ -499,6 +605,7 @@ export const normalizeInput = (
       inputTimezone,
       timeCtx.timezone,
       inputNow,
+      unmappedNoteKeys,
     ),
     exertionTier: sportContext.exertionTier,
   };
