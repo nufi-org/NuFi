@@ -81,6 +81,144 @@ interface ActiveDragState {
 const HANDLE_HIT_SIZE = 38;
 const STATIC_PREVIEW_FILL = 0.48;
 
+const useVesselShapeEditor = ({
+  canvasSize,
+  draftBaseId,
+  initialBaseId,
+  sourceShape,
+}: {
+  canvasSize: number;
+  draftBaseId: WaterVesselSilhouette;
+  initialBaseId: WaterVesselSilhouette;
+  sourceShape: VesselShapeConfig;
+}) => {
+  const [draftShape, setDraftShape] = useState<VesselShapeConfig>(() => ({
+    ...sourceShape,
+    baseTemplateId: initialBaseId,
+  }));
+  const [activeHandle, setActiveHandle] = useState<VesselDragHandleId | null>(
+    null,
+  );
+  const [activeDimension, setActiveDimension] = useState<
+    VesselHandlePoint["dimension"] | null
+  >(null);
+  const dragRef = useRef<ActiveDragState | null>(null);
+  const cleanupWebDragRef = useRef<(() => void) | null>(null);
+  const canvasSizeRef = useRef(canvasSize);
+  const baseIdRef = useRef(draftBaseId);
+
+  useEffect(() => {
+    canvasSizeRef.current = canvasSize;
+  }, [canvasSize]);
+
+  useEffect(() => {
+    baseIdRef.current = draftBaseId;
+  }, [draftBaseId]);
+
+  useEffect(() => {
+    return () => {
+      cleanupWebDragRef.current?.();
+      cleanupWebDragRef.current = null;
+    };
+  }, []);
+
+  const handles = useMemo(
+    () => getVesselHandlePositions(draftShape),
+    [draftShape],
+  );
+
+  const applyShapePatch = (patch: Partial<VesselShapeConfig>) => {
+    setDraftShape((prev) =>
+      clampVesselShape({ ...prev, ...patch }, baseIdRef.current),
+    );
+  };
+
+  const moveHandleDrag = (clientX: number, clientY: number) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const size = Math.max(1, canvasSizeRef.current);
+    const dxSvg = ((clientX - drag.startX) / size) * 100;
+    const dySvg = ((clientY - drag.startY) / size) * 100;
+    const patch = applyHandleDragToShape(
+      drag.startShape,
+      drag.handleId,
+      dxSvg,
+      dySvg,
+    );
+    setDraftShape(
+      clampVesselShape({ ...drag.startShape, ...patch }, baseIdRef.current),
+    );
+  };
+
+  const endHandleDrag = () => {
+    cleanupWebDragRef.current?.();
+    cleanupWebDragRef.current = null;
+    dragRef.current = null;
+    setActiveHandle(null);
+    setActiveDimension(null);
+  };
+
+  const beginHandleDrag = (
+    handle: VesselHandlePoint,
+    clientX: number,
+    clientY: number,
+  ) => {
+    cleanupWebDragRef.current?.();
+    cleanupWebDragRef.current = null;
+
+    dragRef.current = {
+      handleId: handle.id,
+      startX: clientX,
+      startY: clientY,
+      startShape: { ...draftShape },
+    };
+    setActiveHandle(handle.id);
+    setActiveDimension(handle.dimension);
+
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      const handleMove = (event: PointerEvent | MouseEvent) => {
+        if (!dragRef.current) return;
+        moveHandleDrag(event.clientX, event.clientY);
+      };
+
+      const cleanup = () => {
+        window.removeEventListener("pointermove", handleMove);
+        window.removeEventListener("pointerup", handleUp);
+        window.removeEventListener("pointercancel", handleUp);
+        window.removeEventListener("mousemove", handleMove);
+        window.removeEventListener("mouseup", handleUp);
+      };
+
+      const handleUp = () => {
+        cleanup();
+        cleanupWebDragRef.current = null;
+        dragRef.current = null;
+        setActiveHandle(null);
+        setActiveDimension(null);
+      };
+
+      window.addEventListener("pointermove", handleMove);
+      window.addEventListener("pointerup", handleUp);
+      window.addEventListener("pointercancel", handleUp);
+      window.addEventListener("mousemove", handleMove);
+      window.addEventListener("mouseup", handleUp);
+      cleanupWebDragRef.current = cleanup;
+    }
+  };
+
+  return {
+    draftShape,
+    setDraftShape,
+    activeHandle,
+    activeDimension,
+    handles,
+    applyShapePatch,
+    beginHandleDrag,
+    moveHandleDrag,
+    endHandleDrag,
+  };
+};
+
 export const VesselCustomizeStudio: React.FC<VesselCustomizeStudioProps> = ({
   visible,
   onClose,
@@ -115,56 +253,33 @@ export const VesselCustomizeStudio: React.FC<VesselCustomizeStudioProps> = ({
   const [capacityDraft, setCapacityDraft] = useState<string>(
     String(sourceVessel.capacityMl),
   );
-  const [draftShape, setDraftShape] = useState<VesselShapeConfig>(() => ({
-    ...sourceShape,
-    baseTemplateId: initialBaseId,
-  }));
   const [persistCapacity, setPersistCapacity] = useState(true);
-  const [activeHandle, setActiveHandle] = useState<VesselDragHandleId | null>(
-    null,
-  );
-  const [activeDimension, setActiveDimension] = useState<
-    VesselHandlePoint["dimension"] | null
-  >(null);
-
-  const dragRef = useRef<ActiveDragState | null>(null);
-  const cleanupWebDragRef = useRef<(() => void) | null>(null);
   const canvasSize = responsiveSize(244, { min: 214, max: 280 });
-  const canvasSizeRef = useRef(canvasSize);
-  const baseIdRef = useRef(draftBaseId);
-
-  useEffect(() => {
-    canvasSizeRef.current = canvasSize;
-  }, [canvasSize]);
-
-  useEffect(() => {
-    baseIdRef.current = draftBaseId;
-  }, [draftBaseId]);
-
-  useEffect(() => {
-    return () => {
-      cleanupWebDragRef.current?.();
-      cleanupWebDragRef.current = null;
-    };
-  }, []);
+  const {
+    draftShape,
+    setDraftShape,
+    activeHandle,
+    activeDimension,
+    handles,
+    applyShapePatch,
+    beginHandleDrag,
+    moveHandleDrag,
+    endHandleDrag,
+  } = useVesselShapeEditor({
+    canvasSize,
+    draftBaseId,
+    initialBaseId,
+    sourceShape,
+  });
 
   const basePreset = getVesselById(DEFAULT_WATER_VESSELS, draftBaseId);
   const baseLabel = t(basePreset.labelKey);
   const hasCustomShape = isShapeCustomized(draftShape, draftBaseId);
   const hasCustomCapacity = draftCapacityMl !== basePreset.defaultCapacityMl;
-  const handles = useMemo(
-    () => getVesselHandlePositions(draftShape),
-    [draftShape],
-  );
-
-  const applyShapePatch = (patch: Partial<VesselShapeConfig>) => {
-    setDraftShape((prev) =>
-      clampVesselShape({ ...prev, ...patch }, baseIdRef.current),
-    );
-  };
 
   const getDimensionLabel = (dimension: VesselHandlePoint["dimension"]) => {
-    if (dimension === "topWidthPct") return t("home.addWater.customize.topWidth");
+    if (dimension === "topWidthPct")
+      return t("home.addWater.customize.topWidth");
     if (dimension === "waistWidthPct")
       return t("home.addWater.customize.waistWidth");
     if (dimension === "baseWidthPct")
@@ -180,91 +295,6 @@ export const VesselCustomizeStudio: React.FC<VesselCustomizeStudioProps> = ({
     if (handleId === "waist_left" || handleId === "waist_right")
       return t("home.addWater.customize.handleWaistEdgeA11y");
     return t("home.addWater.customize.handleBaseEdgeA11y");
-  };
-
-  const beginHandleDrag = (
-    handle: VesselHandlePoint,
-    clientX: number,
-    clientY: number,
-  ) => {
-    cleanupWebDragRef.current?.();
-    cleanupWebDragRef.current = null;
-
-    dragRef.current = {
-      handleId: handle.id,
-      startX: clientX,
-      startY: clientY,
-      startShape: { ...draftShape },
-    };
-    setActiveHandle(handle.id);
-    setActiveDimension(handle.dimension);
-
-    if (Platform.OS === "web" && typeof window !== "undefined") {
-      const handleMove = (event: PointerEvent | MouseEvent) => {
-        const drag = dragRef.current;
-        if (!drag) return;
-        const size = Math.max(1, canvasSizeRef.current);
-        const dxSvg = ((event.clientX - drag.startX) / size) * 100;
-        const dySvg = ((event.clientY - drag.startY) / size) * 100;
-        const patch = applyHandleDragToShape(
-          drag.startShape,
-          drag.handleId,
-          dxSvg,
-          dySvg,
-        );
-        setDraftShape(
-          clampVesselShape({ ...drag.startShape, ...patch }, baseIdRef.current),
-        );
-      };
-
-      const cleanup = () => {
-        window.removeEventListener("pointermove", handleMove);
-        window.removeEventListener("pointerup", handleUp);
-        window.removeEventListener("pointercancel", handleUp);
-        window.removeEventListener("mousemove", handleMove);
-        window.removeEventListener("mouseup", handleUp);
-      };
-
-      const handleUp = () => {
-        cleanup();
-        cleanupWebDragRef.current = null;
-        dragRef.current = null;
-        setActiveHandle(null);
-        setActiveDimension(null);
-      };
-
-      window.addEventListener("pointermove", handleMove);
-      window.addEventListener("pointerup", handleUp);
-      window.addEventListener("pointercancel", handleUp);
-      window.addEventListener("mousemove", handleMove);
-      window.addEventListener("mouseup", handleUp);
-      cleanupWebDragRef.current = cleanup;
-    }
-  };
-
-  const moveHandleDrag = (clientX: number, clientY: number) => {
-    const drag = dragRef.current;
-    if (!drag) return;
-    const size = Math.max(1, canvasSizeRef.current);
-    const dxSvg = ((clientX - drag.startX) / size) * 100;
-    const dySvg = ((clientY - drag.startY) / size) * 100;
-    const patch = applyHandleDragToShape(
-      drag.startShape,
-      drag.handleId,
-      dxSvg,
-      dySvg,
-    );
-    setDraftShape(
-      clampVesselShape({ ...drag.startShape, ...patch }, baseIdRef.current),
-    );
-  };
-
-  const endHandleDrag = () => {
-    cleanupWebDragRef.current?.();
-    cleanupWebDragRef.current = null;
-    dragRef.current = null;
-    setActiveHandle(null);
-    setActiveDimension(null);
   };
 
   const handleApplyCapacity = () => {

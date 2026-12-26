@@ -413,4 +413,95 @@ describe("Phase 2 Advisor Contracts, Expand-Contract Parsers, Cache Versioning &
     expect(parsed.data.nutritionalCaveats?.[0].kind).toBe("liquid_sugar");
     expect(parsed.data.nutritionalCaveats?.[1].kind).toBe("cooking_method");
   });
+
+  it("normalizes persisted daily-context fields and falls back safely for partial payloads", () => {
+    const parsed = parsePersistedAdvisorPayload({
+      evaluationScope: "partial_day",
+      dailyContext: {
+        timeBindingApplied: true,
+        timeBasis: "local_clock",
+        detectedTimezoneOffsets: ["+03:00", 3],
+        appliedPrecedenceOrder: ["clinical_guardrails"],
+        suppressedCaveats: [],
+        sourceBasisCaveats: [],
+        signalCounts: {
+          critical: 1,
+          caution: 2,
+          info: 3,
+          dataGaps: 0,
+          unverified: 0,
+        },
+        unmappedInputs: ["unknown_food", 4],
+      },
+    });
+
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.data.dailyContext).toMatchObject({
+      evaluationScope: "partial_day",
+      verdictMode: "provisional",
+      timeBindingApplied: true,
+      timeBasis: "local_clock",
+      detectedTimezoneOffsets: ["+03:00"],
+      appliedPrecedenceOrder: ["clinical_guardrails"],
+      suppressedCaveats: [],
+      sourceBasisCaveats: [],
+      signalCounts: {
+        critical: 1,
+        caution: 2,
+        info: 3,
+        dataGaps: 0,
+        unverified: 0,
+      },
+      unmappedInputs: ["unknown_food"],
+    });
+
+    const partial = parsePersistedAdvisorPayload({
+      evaluationScope: "partial_day",
+      dailyContext: {
+        timeBindingApplied: "yes",
+        timeBasis: "invalid_basis",
+        detectedTimezoneOffsets: "not-an-array",
+        appliedPrecedenceOrder: "not-an-array",
+        suppressedCaveats: "not-an-array",
+        sourceBasisCaveats: {},
+        signalCounts: [],
+        unmappedInputs: [null, "needs_mapping"],
+      },
+      diagnostics: {
+        appliedPrecedenceOrder: ["from_diagnostics"],
+        suppressedCaveats: [],
+        sourceBasisCaveats: [],
+        signalCounts: {
+          critical: 0,
+          caution: 0,
+          info: 0,
+          dataGaps: 1,
+          unverified: 1,
+        },
+      },
+    });
+
+    expect(partial.ok).toBe(true);
+    if (!partial.ok) return;
+    expect(partial.data.dailyContext).toMatchObject({
+      evaluationScope: "partial_day",
+      verdictMode: "provisional",
+      timeBindingApplied: false,
+      timeBasis: "time_unverified",
+      detectedTimezoneOffsets: [],
+      appliedPrecedenceOrder: ["from_diagnostics"],
+      suppressedCaveats: [],
+      sourceBasisCaveats: [],
+      signalCounts: {
+        critical: 0,
+        caution: 0,
+        info: 0,
+        dataGaps: 1,
+        unverified: 1,
+      },
+      unmappedInputs: ["needs_mapping"],
+    });
+    expect(parsePersistedAdvisorPayload(null).ok).toBe(false);
+  });
 });

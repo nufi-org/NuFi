@@ -6,10 +6,12 @@ import {
   type UseVoiceFoodInputOptions,
 } from "../useVoiceFoodInput";
 import {
+  confirmAndSaveVoiceMeal,
   enrichCatalogWithUsda,
   parseTranscriptWithCatalog,
 } from "../voiceFoodInput/voiceSavePipeline";
 import { EntryTimestampProvider } from "@/src/context/EntryTimestampContext";
+import type { VoiceParsedItem } from "@/src/utils/voiceMealParser";
 
 const speechListeners: Record<string, ((event?: unknown) => void) | undefined> =
   {};
@@ -143,6 +145,30 @@ const flushAsync = async () => {
   await Promise.resolve();
   await Promise.resolve();
 };
+
+const makeMatchedSaveItem = (
+  id: string,
+  meal_slot: string,
+): VoiceParsedItem => ({
+  raw_name: id,
+  matched_meal_id: id,
+  quantity: 1,
+  unit: "piece",
+  is_default_quantity: false,
+  confidence: 0.9,
+  quick_options: [1],
+  alternatives: [],
+  matched_food: {
+    id,
+    name: id,
+    calories: 100,
+    protein: 5,
+    carbs: 15,
+    fat: 2,
+  },
+  needs_verification: false,
+  meal_slot,
+});
 
 class FakeWebSpeechRecognition {
   static latest: FakeWebSpeechRecognition | null = null;
@@ -835,6 +861,87 @@ describe("useVoiceFoodInput characterization", () => {
     );
 
     expect(mockFetchFoodSearch).toHaveBeenCalledTimes(4);
+  });
+
+  it("keeps successful enrichment results when another segment search fails", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    mockFetchFoodSearch.mockImplementation(async (...args: unknown[]) => {
+      const { searchTerm } = args[0] as { searchTerm: string };
+      if (searchTerm === "unlisted alpha") {
+        throw new Error("search unavailable");
+      }
+      return {
+        data: [
+          {
+            id: "custom-beta",
+            name: "Beta Food",
+            name_en: "Beta Food",
+            energy: 72,
+            protein: 3,
+            carbohydrate: 9,
+            fat: 2,
+          },
+          {
+            id: "",
+            name: "Invalid",
+            energy: 0,
+            protein: 0,
+            carbohydrate: 0,
+            fat: 0,
+          },
+        ],
+        page: 1,
+        hasNextPage: false,
+      };
+    });
+
+    try {
+      const result = await enrichCatalogWithUsda(
+        [],
+        ["unlisted alpha", "unlisted beta"],
+        "en",
+      );
+
+      expect(result.map((food) => food.id)).toEqual(["custom-beta"]);
+      expect(mockFetchFoodSearch).toHaveBeenCalledTimes(2);
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("returns save_error after a later meal-slot insert fails without invalidating", async () => {
+    mockInsertMeal
+      .mockImplementationOnce(async () => ({
+        status: true,
+        payload: { id: "breakfast-save" },
+      }))
+      .mockImplementationOnce(async () => {
+        throw new Error("Dinner insert failed");
+      });
+
+    const result = await confirmAndSaveVoiceMeal({
+      items: [
+        makeMatchedSaveItem("apple", "breakfast"),
+        makeMatchedSaveItem("rice", "dinner"),
+      ],
+      payload: {
+        date: new Date("2026-12-26T12:00:00Z"),
+        consumedAt: "2026-12-26T12:00:00.000Z",
+      },
+      fallbackErrorMessage: "fallback",
+    });
+
+    expect(mockInsertMeal).toHaveBeenCalledTimes(2);
+    expect(mockInsertMeal.mock.calls.map(([request]) => (request as { mealTime: string }).mealTime))
+      .toEqual(["breakfast", "dinner"]);
+    expect(result).toEqual({
+      ok: false,
+      kind: "save_error",
+      message: "Dinner insert failed",
+    });
+    expect(mockInvalidateQueries).not.toHaveBeenCalled();
+    expect(mockSyncUsageSignals).not.toHaveBeenCalled();
   });
 
   it("prefers granulated sugar over sugar-apple fruit for hidden coffee sugar cues", async () => {

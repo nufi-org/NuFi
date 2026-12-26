@@ -449,6 +449,40 @@ type LimitAndLoggingSignals = ReturnType<
 >;
 type SparseAndDriftSignals = ReturnType<typeof resolveSparseAndDriftSignals>;
 
+const resolveLateCaffeine = (params: {
+  unifiedState: ReturnType<typeof selectUnifiedAdvisorState>;
+  aiRecommendation: DailyTipsCoachSnapshot | null;
+  dayEntry: DayScheduleEntry | undefined;
+  meals: DailyTipsEngineInput["meals"];
+  now: Date;
+  cleanDate: string;
+  nutritionState: DailyTipsEngineInput["nutritionState"];
+}): boolean => {
+  const {
+    unifiedState,
+    aiRecommendation,
+    dayEntry,
+    meals,
+    now,
+    cleanDate,
+    nutritionState,
+  } = params;
+  if (unifiedState.isUnifiedContractValid && unifiedState.stateFlags) {
+    return unifiedState.stateFlags.lateCaffeineFlag;
+  }
+
+  return detectLateCaffeine({
+    dayEntry,
+    meals: meals as Record<string, Food[]>,
+    now,
+    targetDateIso: cleanDate,
+    timeBindingApplied: true,
+    timezone: aiRecommendation?.dailyContext?.timezone,
+    circadianSchedule: undefined,
+    semanticParsingEnabled: nutritionState.semanticParsingEnabled !== false,
+  });
+};
+
 const assembleCoreTipsContext = (params: {
   phase: TimeOfDayPhase;
   isPastDay: boolean;
@@ -639,19 +673,15 @@ export const extractDailyTipContexts = (
     unifiedState,
   );
 
-  const lateCaffeine =
-    unifiedState.isUnifiedContractValid && unifiedState.stateFlags
-      ? unifiedState.stateFlags.lateCaffeineFlag
-      : detectLateCaffeine({
-          dayEntry: base.dayEntry,
-          meals: meals as Record<string, Food[]>,
-          now,
-          targetDateIso: cleanDate,
-          timeBindingApplied: true,
-          timezone: aiRecommendation?.dailyContext?.timezone,
-          circadianSchedule: undefined,
-          semanticParsingEnabled: nutritionState.semanticParsingEnabled !== false,
-        });
+  const lateCaffeine = resolveLateCaffeine({
+    unifiedState,
+    aiRecommendation,
+    dayEntry: base.dayEntry,
+    meals,
+    now,
+    cleanDate,
+    nutritionState,
+  });
 
   const { hasCustomBedtime, circadian } = resolveCircadianSignals({
     aiRecommendation,

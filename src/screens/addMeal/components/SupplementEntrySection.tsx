@@ -33,19 +33,13 @@ interface QueuedSupplementItem {
   foodToInsert: FoodToInsert;
 }
 
-export const SupplementEntrySection: React.FC<SupplementEntrySectionProps> = ({
+const useSupplementEntryState = ({
   dateValid,
   isSaving,
-  saveErrorMessage,
   onInvalidDate,
   onSave,
-}) => {
+}: SupplementEntrySectionProps) => {
   const { t, i18n } = useTranslation();
-  const { colorScheme } = useColorScheme();
-  const isDark = colorScheme === "dark";
-  const { responsiveSize } = useProportionalScale();
-  const compactMinH = responsiveSize(40, { min: 36, max: 48 });
-
   const defaultCatalog =
     findGenericSupplementByNutrientId("vitamin_d") ??
     GENERIC_SUPPLEMENTS_CATALOG[0];
@@ -328,6 +322,109 @@ export const SupplementEntrySection: React.FC<SupplementEntrySectionProps> = ({
   const ulScopeLabel = t(
     `supplements.ui.ulScopes.${selectedCatalog.supplementUl.scope}`,
   );
+
+  return {
+    t,
+    entryMode,
+    setEntryMode,
+    searchQuery,
+    setSearchQuery,
+    kindFilter,
+    setKindFilter,
+    selectedCatalog,
+    selectedUnit,
+    setSelectedUnit,
+    isCompoundWeight,
+    setIsCompoundWeight,
+    explicitElementalText,
+    setExplicitElementalText,
+    folateTakenWithFood,
+    setFolateTakenWithFood,
+    vitaminEVariant,
+    setVitaminEVariant,
+    vitaminAVariant,
+    setVitaminAVariant,
+    customName,
+    setCustomName,
+    customFormText,
+    setCustomFormText,
+    validationError,
+    setValidationError,
+    queuedItems,
+    activeForm,
+    filteredCatalog,
+    parsedDose,
+    dosePreview,
+    unitOptions,
+    ulScopeLabel,
+    doseText,
+    setDoseText,
+    handleSelectCatalogItem,
+    handleSelectForm,
+    handleAddToQueue,
+    handleRemoveQueued,
+    handleSaveQueue,
+  };
+};
+
+export const SupplementEntrySection: React.FC<SupplementEntrySectionProps> = ({
+  dateValid,
+  isSaving,
+  saveErrorMessage,
+  onInvalidDate,
+  onSave,
+}) => {
+  const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === "dark";
+  const { responsiveSize } = useProportionalScale();
+  const compactMinH = responsiveSize(40, { min: 36, max: 48 });
+  const {
+    t,
+    entryMode,
+    setEntryMode,
+    searchQuery,
+    setSearchQuery,
+    kindFilter,
+    setKindFilter,
+    selectedCatalog,
+    selectedUnit,
+    setSelectedUnit,
+    isCompoundWeight,
+    setIsCompoundWeight,
+    explicitElementalText,
+    setExplicitElementalText,
+    folateTakenWithFood,
+    setFolateTakenWithFood,
+    vitaminEVariant,
+    setVitaminEVariant,
+    vitaminAVariant,
+    setVitaminAVariant,
+    customName,
+    setCustomName,
+    customFormText,
+    setCustomFormText,
+    validationError,
+    setValidationError,
+    queuedItems,
+    activeForm,
+    filteredCatalog,
+    parsedDose,
+    dosePreview,
+    unitOptions,
+    ulScopeLabel,
+    doseText,
+    setDoseText,
+    handleSelectCatalogItem,
+    handleSelectForm,
+    handleAddToQueue,
+    handleRemoveQueued,
+    handleSaveQueue,
+  } = useSupplementEntryState({
+    dateValid,
+    isSaving,
+    onInvalidDate,
+    onSave,
+  });
 
   return (
     <ScrollView

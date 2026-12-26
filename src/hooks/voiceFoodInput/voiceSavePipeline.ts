@@ -50,6 +50,7 @@ export const getFiniteNumber = (value: unknown): number => {
 const MAX_VOICE_ADDON_FOODS = 500;
 const MAX_ENRICHMENT_SEGMENTS = 4;
 const MAX_SEARCH_RESULTS_PER_SEGMENT = 3;
+type FoodSearchResult = Awaited<ReturnType<typeof fetchFoodSearch>>["data"][number];
 
 const pickNonEmptyString = (candidates: unknown[]): string | undefined =>
   candidates.find(
@@ -192,6 +193,46 @@ export const loadAddonFoods = async (language: string): Promise<FoodItem[]> => {
   return foods;
 };
 
+const normalizeEnrichmentSegments = (
+  segments: readonly string[],
+): string[] => {
+  const uniqueSegments: string[] = [];
+  const seenSegments = new Set<string>();
+  for (const segment of segments) {
+    if (typeof segment !== "string" || !segment.trim()) continue;
+    const key = normalizeSearchText(segment);
+    if (!key || seenSegments.has(key)) continue;
+    seenSegments.add(key);
+    uniqueSegments.push(segment.trim());
+    if (uniqueSegments.length >= MAX_ENRICHMENT_SEGMENTS) break;
+  }
+  return uniqueSegments;
+};
+
+const toEnrichmentCandidate = (entry: FoodSearchResult): FoodItem | null => {
+  if (
+    typeof entry.id !== "string" ||
+    !entry.id.trim() ||
+    typeof entry.name !== "string" ||
+    !entry.name.trim()
+  ) {
+    return null;
+  }
+  const aliases = parseAliases(entry.aliases);
+  return {
+    id: entry.id.trim(),
+    name: entry.name,
+    name_en: entry.name_en,
+    name_ar: entry.name_ar,
+    ...(aliases ? { aliases } : {}),
+    searchMetadata: entry.searchMetadata,
+    calories: getFiniteNumber(entry.energy),
+    protein: getFiniteNumber(entry.protein),
+    carbs: getFiniteNumber(entry.carbohydrate),
+    fat: getFiniteNumber(entry.fat),
+  };
+};
+
 export const enrichCatalogWithUsda = async (
   baseCatalog: FoodItem[],
   segments: readonly string[] | VoiceParseResult,
@@ -205,16 +246,7 @@ export const enrichCatalogWithUsda = async (
     return baseCatalog;
   }
 
-  const uniqueSegments: string[] = [];
-  const seenSegments = new Set<string>();
-  for (const segment of rawSegments) {
-    if (typeof segment !== "string" || !segment.trim()) continue;
-    const key = normalizeSearchText(segment);
-    if (!key || seenSegments.has(key)) continue;
-    seenSegments.add(key);
-    uniqueSegments.push(segment.trim());
-    if (uniqueSegments.length >= MAX_ENRICHMENT_SEGMENTS) break;
-  }
+  const uniqueSegments = normalizeEnrichmentSegments(rawSegments);
   if (uniqueSegments.length === 0) return baseCatalog;
 
   const additions = (
@@ -229,27 +261,8 @@ export const enrichCatalogWithUsda = async (
             ...(mealTime ? { mealTime } : {}),
           });
           return (response.data ?? []).flatMap((entry) => {
-            if (
-              typeof entry.id !== "string" ||
-              !entry.id.trim() ||
-              typeof entry.name !== "string" ||
-              !entry.name.trim()
-            ) {
-              return [];
-            }
-            const aliases = parseAliases(entry.aliases);
-            return [{
-              id: entry.id.trim(),
-              name: entry.name,
-              name_en: entry.name_en,
-              name_ar: entry.name_ar,
-              ...(aliases ? { aliases } : {}),
-              searchMetadata: entry.searchMetadata,
-              calories: getFiniteNumber(entry.energy),
-              protein: getFiniteNumber(entry.protein),
-              carbs: getFiniteNumber(entry.carbohydrate),
-              fat: getFiniteNumber(entry.fat),
-            }];
+            const candidate = toEnrichmentCandidate(entry);
+            return candidate ? [candidate] : [];
           });
         } catch (error) {
           console.warn(
@@ -917,6 +930,60 @@ export type ConfirmVoiceSaveResult =
   | { ok: true; insertedId: string; itemCount: number }
   | { ok: false; kind: "no_matches" | "save_error"; message?: string };
 
+type MatchedVoiceItem = VoiceParsedItem & { matched_food: FoodItem };
+
+interface VoiceMealSaveBucket {
+  mealTime: MealTime;
+  foods: {
+    id: string;
+    multiplier: number;
+    name: string;
+    name_en: string;
+    name_ar: string;
+    aliases?: string[];
+    protein: number;
+    carbohydrate: number;
+    fat: number;
+    energy: number;
+  }[];
+}
+
+const prepareVoiceMealSaveBuckets = (
+  items: readonly MatchedVoiceItem[],
+  targetMealTime: MealTime | undefined,
+  selectedMealTime: FoodMealTime | undefined,
+  date: Date,
+): VoiceMealSaveBucket[] => {
+  const chosenSlot = selectedMealTime
+    ? (normalizeFoodMealTime(selectedMealTime) as MealTime)
+    : targetMealTime;
+  const defaultMealTime = resolveVoiceMealTime(chosenSlot, date) as MealTime;
+  const buckets = new Map<MealTime, VoiceMealSaveBucket["foods"]>();
+
+  for (const item of items) {
+    const food = item.matched_food;
+    const mealTime = item.meal_slot
+      ? (normalizeFoodMealTime(item.meal_slot) as MealTime)
+      : defaultMealTime;
+    const foods = buckets.get(mealTime) ?? [];
+    foods.push({
+      id: food.id,
+      multiplier: computeVoiceItemMultiplier(item),
+      name: food.name_en ?? food.name,
+      name_en: food.name_en ?? food.name,
+      name_ar: food.name_ar ?? food.name,
+      ...(food.aliases ? { aliases: [...food.aliases] } : {}),
+      protein: food.protein,
+      carbohydrate: food.carbs,
+      fat: food.fat,
+      energy: food.calories,
+    });
+    buckets.set(mealTime, foods);
+  }
+
+  return Array.from(buckets, ([mealTime, foods]) => ({ mealTime, foods }));
+};
+
 export const confirmAndSaveVoiceMeal = async (params: {
   items: VoiceParsedItem[];
   targetMealTime?: MealTime;
@@ -925,7 +992,7 @@ export const confirmAndSaveVoiceMeal = async (params: {
   fallbackErrorMessage: string;
 }): Promise<ConfirmVoiceSaveResult> => {
   const matchedItems = params.items.filter(
-    (item): item is VoiceParsedItem & { matched_food: FoodItem } =>
+    (item): item is MatchedVoiceItem =>
       Boolean(item.matched_meal_id && item.matched_food),
   );
   if (matchedItems.length === 0) {
@@ -933,45 +1000,18 @@ export const confirmAndSaveVoiceMeal = async (params: {
   }
 
   try {
-    const chosenSlot = params.selectedMealTime
-      ? (normalizeFoodMealTime(params.selectedMealTime) as MealTime)
-      : params.targetMealTime;
-    const defaultMealTime = resolveVoiceMealTime(
-      chosenSlot,
+    const buckets = prepareVoiceMealSaveBuckets(
+      matchedItems,
+      params.targetMealTime,
+      params.selectedMealTime,
       params.payload.date,
-    ) as MealTime;
-
-    const toInsertFood = (item: VoiceParsedItem & { matched_food: FoodItem }) => {
-      const food = item.matched_food;
-      return {
-        id: food.id,
-        multiplier: computeVoiceItemMultiplier(item),
-        name: food.name_en ?? food.name,
-        name_en: food.name_en ?? food.name,
-        name_ar: food.name_ar ?? food.name,
-        ...(food.aliases ? { aliases: [...food.aliases] } : {}),
-        protein: food.protein,
-        carbohydrate: food.carbs,
-        fat: food.fat,
-        energy: food.calories,
-      };
-    };
-
-    const buckets = new Map<MealTime, (VoiceParsedItem & { matched_food: FoodItem })[]>();
-    for (const item of matchedItems) {
-      const itemSlot = item.meal_slot
-        ? (normalizeFoodMealTime(item.meal_slot) as MealTime)
-        : defaultMealTime;
-      const list = buckets.get(itemSlot) ?? [];
-      list.push(item);
-      buckets.set(itemSlot, list);
-    }
+    );
 
     let firstInsertedId = "";
-    for (const [mealTime, bucketItems] of buckets.entries()) {
+    for (const bucket of buckets) {
       const response = await insertMeal({
-        foods: bucketItems.map(toInsertFood),
-        mealTime,
+        foods: bucket.foods,
+        mealTime: bucket.mealTime,
         date: params.payload.date,
         consumedAt: params.payload.consumedAt,
         timezone: params.payload.timezone,

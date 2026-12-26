@@ -162,6 +162,23 @@ const compareByConfidenceThenInputOrder = (a: KeyedEntry, b: KeyedEntry): number
   return a.originalIndex - b.originalIndex;
 };
 
+const buildKeyedEntries = (
+  items: readonly VoiceParsedItem[],
+  keys: readonly string[],
+): Record<string, KeyedEntry> => {
+  const entriesByKey: Record<string, KeyedEntry> = {};
+  keys.forEach((key, originalIndex) => {
+    const item = items[originalIndex];
+    entriesByKey[key] = {
+      key,
+      originalIndex,
+      item,
+      confidence: normalizeVoiceConfidence(item.confidence),
+    };
+  });
+  return entriesByKey;
+};
+
 const computeInitialBucketOrder = (
   items: readonly VoiceParsedItem[],
   keys: readonly string[],
@@ -174,16 +191,7 @@ const computeInitialBucketOrder = (
   validDemotedKeys: string[];
   displayOrder: string[];
 } => {
-  const entriesByKey: Record<string, KeyedEntry> = {};
-  keys.forEach((key, originalIndex) => {
-    const item = items[originalIndex];
-    entriesByKey[key] = {
-      key,
-      originalIndex,
-      item,
-      confidence: normalizeVoiceConfidence(item.confidence),
-    };
-  });
+  const entriesByKey = buildKeyedEntries(items, keys);
 
   const demotedSet = new Set(demotedOrder.filter((k) => k in entriesByKey));
   const validDemotedKeys = demotedOrder.filter((k) => k in entriesByKey);
@@ -220,6 +228,76 @@ const computeInitialBucketOrder = (
   };
 };
 
+const createItemKeyRemapper = (
+  oldKeys: readonly string[],
+  nextKeys: readonly string[],
+): (key: string) => string => {
+  if (oldKeys.length !== nextKeys.length || oldKeys.length === 0) {
+    return (key) => key;
+  }
+
+  const nextKeySet = new Set(nextKeys);
+  const missingOld = oldKeys.filter((key) => !nextKeySet.has(key));
+  const oldKeySet = new Set(oldKeys);
+  const addedNew = nextKeys.filter((key) => !oldKeySet.has(key));
+  if (missingOld.length !== 1 || addedNew.length !== 1) {
+    return (key) => key;
+  }
+
+  const replacement = addedNew[0];
+  const replaced = missingOld[0];
+  return (key) => (key === replaced ? replacement : key);
+};
+
+const remapBooleanKeys = (
+  values: Record<string, boolean>,
+  remapKey: (key: string) => string,
+  validKeys: ReadonlySet<string>,
+): Record<string, boolean> => {
+  const result: Record<string, boolean> = {};
+  for (const [key, value] of Object.entries(values)) {
+    const mapped = remapKey(key);
+    if (value && validKeys.has(mapped)) result[mapped] = true;
+  }
+  return result;
+};
+
+const buildReconciledDisplayOrder = (
+  existingOrder: readonly string[],
+  addedReview: readonly KeyedEntry[],
+  addedResolved: readonly KeyedEntry[],
+  entriesByKey: Record<string, KeyedEntry>,
+  demotedKeys: ReadonlySet<string>,
+  pendingDemotionKeys: Record<string, boolean>,
+  confirmedKeys: Record<string, boolean>,
+  hasActiveInteraction: boolean,
+): string[] => {
+  if (hasActiveInteraction) {
+    return [
+      ...existingOrder,
+      ...addedReview.map((entry) => entry.key),
+      ...addedResolved.map((entry) => entry.key),
+    ];
+  }
+
+  const survivingTop: string[] = [];
+  const survivingBottom: string[] = [];
+  for (const key of existingOrder) {
+    const entry = entriesByKey[key];
+    const isInBottom =
+      demotedKeys.has(key) ||
+      (!pendingDemotionKeys[key] &&
+        !isVoiceItemNeedsReview(entry.item, Boolean(confirmedKeys[key])));
+    (isInBottom ? survivingBottom : survivingTop).push(key);
+  }
+  return [
+    ...survivingTop,
+    ...addedReview.map((entry) => entry.key),
+    ...survivingBottom,
+    ...addedResolved.map((entry) => entry.key),
+  ];
+};
+
 export const createVoiceTriageSession = (
   items: readonly VoiceParsedItem[],
   sessionKey = "default",
@@ -251,41 +329,22 @@ export const reconcileVoiceTriageSession = (
 ): VoiceTriageSessionState => {
   const nextKeys = getVoiceItemStableKeys(items);
   const nextKeySet = new Set(nextKeys);
-  const entriesByKey: Record<string, KeyedEntry> = {};
-  nextKeys.forEach((key, originalIndex) => {
-    const item = items[originalIndex];
-    entriesByKey[key] = {
-      key,
-      originalIndex,
-      item,
-      confidence: normalizeVoiceConfidence(item.confidence),
-    };
-  });
+  const entriesByKey = buildKeyedEntries(items, nextKeys);
 
   // Detect a same-length single-index swap (e.g. picking an alternative changes matched_meal_id)
   // so expansion/confirmed/visual slot state stays anchored to the swapped row instead of resetting.
-  const keyRemap = new Map<string, string>();
   const oldKeys = state.displayOrder;
-  if (oldKeys.length === nextKeys.length && oldKeys.length > 0) {
-    const missingOld = oldKeys.filter((k) => !nextKeySet.has(k));
-    const addedNew = nextKeys.filter((k) => !oldKeys.includes(k));
-    if (missingOld.length === 1 && addedNew.length === 1) {
-      keyRemap.set(missingOld[0], addedNew[0]);
-    }
-  }
-  const remapKey = (key: string): string => keyRemap.get(key) ?? key;
-
-  const confirmedKeys: Record<string, boolean> = {};
-  for (const [rawKey, val] of Object.entries(state.confirmedKeys)) {
-    const mapped = remapKey(rawKey);
-    if (val && nextKeySet.has(mapped)) confirmedKeys[mapped] = true;
-  }
-
-  const pendingDemotionKeys: Record<string, boolean> = {};
-  for (const [rawKey, val] of Object.entries(state.pendingDemotionKeys)) {
-    const mapped = remapKey(rawKey);
-    if (val && nextKeySet.has(mapped)) pendingDemotionKeys[mapped] = true;
-  }
+  const remapKey = createItemKeyRemapper(oldKeys, nextKeys);
+  const confirmedKeys = remapBooleanKeys(
+    state.confirmedKeys,
+    remapKey,
+    nextKeySet,
+  );
+  const pendingDemotionKeys = remapBooleanKeys(
+    state.pendingDemotionKeys,
+    remapKey,
+    nextKeySet,
+  );
 
   const demotedOrder = state.demotedOrder
     .map(remapKey)
@@ -331,38 +390,18 @@ export const reconcileVoiceTriageSession = (
   const hasActiveInteraction = Boolean(
     remappedActiveKey && nextKeySet.has(remappedActiveKey),
   );
-
-  // While a picker, sheet, or edit is active, do NOT move surviving rows across buckets.
-  // Append newly arrived async items without jumping existing rows.
-  let displayOrder: string[];
-  if (hasActiveInteraction) {
-    displayOrder = [
-      ...remappedDisplayOrder,
-      ...addedReview.map((e) => e.key),
-      ...addedResolved.map((e) => e.key),
-    ];
-  } else {
-    const survivingTop: string[] = [];
-    const survivingBottom: string[] = [];
-    for (const key of remappedDisplayOrder) {
-      const entry = entriesByKey[key];
-      const inBottom =
-        demotedSet.has(key) ||
-        (!pendingDemotionKeys[key] &&
-          !isVoiceItemNeedsReview(entry.item, Boolean(confirmedKeys[key])));
-      if (inBottom) {
-        survivingBottom.push(key);
-      } else {
-        survivingTop.push(key);
-      }
-    }
-    displayOrder = [
-      ...survivingTop,
-      ...addedReview.map((e) => e.key),
-      ...survivingBottom,
-      ...addedResolved.map((e) => e.key),
-    ];
-  }
+  // Keep active rows pinned and append arrivals; otherwise preserve survivor order
+  // while restoring the needs-review/resolved buckets.
+  const displayOrder = buildReconciledDisplayOrder(
+    remappedDisplayOrder,
+    addedReview,
+    addedResolved,
+    entriesByKey,
+    demotedSet,
+    pendingDemotionKeys,
+    confirmedKeys,
+    hasActiveInteraction,
+  );
 
   const finalExpandedKeys = isInitialPopulation
     ? getDefaultExpandedKeys(displayOrder)
@@ -411,15 +450,7 @@ export const flushPendingDemotions = (
 
   const keys = getVoiceItemStableKeys(items);
   const keySet = new Set(keys);
-  const entriesByKey: Record<string, KeyedEntry> = {};
-  keys.forEach((key, originalIndex) => {
-    entriesByKey[key] = {
-      key,
-      originalIndex,
-      item: items[originalIndex],
-      confidence: normalizeVoiceConfidence(items[originalIndex].confidence),
-    };
-  });
+  const entriesByKey = buildKeyedEntries(items, keys);
 
   const targetFilter = options?.targetKeys ? new Set(options.targetKeys) : null;
   const toFlush: KeyedEntry[] = [];

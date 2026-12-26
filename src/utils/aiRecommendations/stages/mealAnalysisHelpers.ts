@@ -338,26 +338,35 @@ export const buildTargetsAndMicroBuckets = (params: {
     caffeineMg: foodQualitySummary.caffeineMg,
     caffeineLimitMg,
   };
-  const evaluatedMicros = input.micronutrientAnalysis.items.filter(
-    (item) => item.status !== "no_data",
-  );
+  const microCriticalLow: MicronutrientAnalyzedItem[] = [];
+  const microAttentionLow: MicronutrientAnalyzedItem[] = [];
+  const microHigh: MicronutrientAnalyzedItem[] = [];
+  let evaluatedMicrosCount = 0;
+  let microOptimalCount = 0;
+  let microCriticalHighCount = 0;
+  for (const item of input.micronutrientAnalysis.items) {
+    if (item.status === "no_data") continue;
+
+    evaluatedMicrosCount += 1;
+    if (item.status === "optimal") microOptimalCount += 1;
+    if (item.status === "critical_low") microCriticalLow.push(item);
+    if (item.status === "attention_low") microAttentionLow.push(item);
+    if (item.status === "critical_high") microCriticalHighCount += 1;
+    if (item.status === "critical_high" || item.status === "attention_high") {
+      microHigh.push(item);
+    }
+  }
+
   return {
     waterTargetMl,
     caffeineLimitMg,
     targetsSnapshot,
-    evaluatedMicrosCount: evaluatedMicros.length,
-    microOptimalCount: evaluatedMicros.filter((i) => i.status === "optimal")
-      .length,
-    microCriticalLow: evaluatedMicros.filter((i) => i.status === "critical_low"),
-    microAttentionLow: evaluatedMicros.filter(
-      (i) => i.status === "attention_low",
-    ),
-    microCriticalHighCount: evaluatedMicros.filter(
-      (i) => i.status === "critical_high",
-    ).length,
-    microHigh: evaluatedMicros.filter(
-      (i) => i.status === "critical_high" || i.status === "attention_high",
-    ),
+    evaluatedMicrosCount,
+    microOptimalCount,
+    microCriticalLow,
+    microAttentionLow,
+    microCriticalHighCount,
+    microHigh,
   };
 };
 

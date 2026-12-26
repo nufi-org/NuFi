@@ -603,6 +603,40 @@ const buildNormalizedDiagnostics = (
   };
 };
 
+const buildNormalizedDailyContext = (
+  rawDailyCtx: Record<string, unknown>,
+  evaluationScope: EvaluationScope,
+  verdictMode: VerdictMode,
+  timeBindingApplied: boolean,
+  timeBasis: AdvisorTimeBasis,
+  diagnostics: AdvisorDiagnostics,
+): AIRecommendation["dailyContext"] => ({
+  ...(rawDailyCtx as unknown as AIRecommendation["dailyContext"]),
+  evaluationScope,
+  verdictMode,
+  timeBindingApplied,
+  timeBasis,
+  timezoneShiftDetected: rawDailyCtx.timezoneShiftDetected === true,
+  detectedTimezoneOffsets: toStringArray(rawDailyCtx.detectedTimezoneOffsets),
+  appliedPrecedenceOrder: toStringArray(
+    rawDailyCtx.appliedPrecedenceOrder,
+    diagnostics.appliedPrecedenceOrder,
+  ),
+  suppressedCaveats: Array.isArray(rawDailyCtx.suppressedCaveats)
+    ? (rawDailyCtx.suppressedCaveats as AdvisorDiagnostics["suppressedCaveats"])
+    : diagnostics.suppressedCaveats,
+  dataGapsSummary: isPlainObject(rawDailyCtx.dataGapsSummary)
+    ? (rawDailyCtx.dataGapsSummary as unknown as DataGapSummary)
+    : diagnostics.dataGapsSummary,
+  sourceBasisCaveats: Array.isArray(rawDailyCtx.sourceBasisCaveats)
+    ? (rawDailyCtx.sourceBasisCaveats as AdvisorDiagnostics["sourceBasisCaveats"])
+    : diagnostics.sourceBasisCaveats,
+  signalCounts: isPlainObject(rawDailyCtx.signalCounts)
+    ? (rawDailyCtx.signalCounts as unknown as CompactSignalCounts)
+    : diagnostics.signalCounts,
+  unmappedInputs: toStringArray(rawDailyCtx.unmappedInputs),
+});
+
 export const parsePersistedAdvisorPayload = (
   rawInput: unknown,
   options?: {
@@ -691,32 +725,14 @@ export const parsePersistedAdvisorPayload = (
       schemaVersion: expectedVersions.schemaVersion,
       taxonomyVersion: expectedVersions.taxonomyVersion,
       rulesetVersion: expectedVersions.rulesetVersion,
-      dailyContext: {
-        ...(rawDailyCtx as unknown as AIRecommendation["dailyContext"]),
+      dailyContext: buildNormalizedDailyContext(
+        rawDailyCtx,
         evaluationScope,
         verdictMode,
         timeBindingApplied,
         timeBasis,
-        timezoneShiftDetected: rawDailyCtx.timezoneShiftDetected === true,
-        detectedTimezoneOffsets: toStringArray(rawDailyCtx.detectedTimezoneOffsets),
-        appliedPrecedenceOrder: toStringArray(
-          rawDailyCtx.appliedPrecedenceOrder,
-          diagnostics.appliedPrecedenceOrder,
-        ),
-        suppressedCaveats: Array.isArray(rawDailyCtx.suppressedCaveats)
-          ? (rawDailyCtx.suppressedCaveats as AdvisorDiagnostics["suppressedCaveats"])
-          : diagnostics.suppressedCaveats,
-        dataGapsSummary: isPlainObject(rawDailyCtx.dataGapsSummary)
-          ? (rawDailyCtx.dataGapsSummary as unknown as DataGapSummary)
-          : diagnostics.dataGapsSummary,
-        sourceBasisCaveats: Array.isArray(rawDailyCtx.sourceBasisCaveats)
-          ? (rawDailyCtx.sourceBasisCaveats as AdvisorDiagnostics["sourceBasisCaveats"])
-          : diagnostics.sourceBasisCaveats,
-        signalCounts: isPlainObject(rawDailyCtx.signalCounts)
-          ? (rawDailyCtx.signalCounts as unknown as CompactSignalCounts)
-          : diagnostics.signalCounts,
-        unmappedInputs: toStringArray(rawDailyCtx.unmappedInputs),
-      },
+        diagnostics,
+      ),
       diagnostics,
       foodImpacts: normalizedImpacts,
     },

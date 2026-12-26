@@ -275,6 +275,28 @@ describe("voiceTriageModel pure logic (node:test)", () => {
     );
   });
 
+  it("removes stale item state and interaction keys when items are deleted", () => {
+    const items = [
+      makeItem("review", "Review", 0.3, { needs_verification: true }),
+      makeItem("resolved", "Resolved", 0.9),
+    ];
+    let state = createVoiceTriageSession(items, "remove-item");
+    const [reviewKey, resolvedKey] = getVoiceItemStableKeys(items);
+    state = confirmVoiceTriageItem(state, reviewKey);
+    state = setVoiceTriagePickerActive(state, reviewKey);
+
+    const remainingItems = [items[1]];
+    state = reconcileVoiceTriageSession(state, remainingItems);
+
+    assert.deepEqual(state.displayOrder, [resolvedKey]);
+    assert.deepEqual(state.confirmedKeys, {});
+    assert.deepEqual(state.pendingDemotionKeys, {});
+    assert.deepEqual(state.demotedOrder, []);
+    assert.deepEqual(state.expandedKeys, { [resolvedKey]: true });
+    assert.equal(state.activeInteractionKey, null);
+    assert.equal(state.focusedKey, null);
+  });
+
   it("ranks bounded inline candidates (max 5, deduped, excludes current, context boosted)", () => {
     const item = makeItem("current-id", "white", 0.24, {
       parent_context_id: "local-egg",

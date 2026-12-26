@@ -179,6 +179,31 @@ describe("generic schema-driven addon runtime", () => {
     });
   });
 
+  it("keeps valid metrics when individual response fields are malformed", () => {
+    const extracted = extractAddonResponseMetrics(
+      {
+        current: {
+          timestamp: "2026-12-18T08:00:00Z",
+          valid: 12,
+          empty: "  ",
+          nonFinite: Number.NaN,
+          nested: { value: 4 },
+        },
+      },
+      () => "",
+    );
+
+    expect(extracted).toEqual({
+      metrics: [{ key: "valid", label: "Valid", value: "12" }],
+      rawValues: {
+        timestamp: "2026-12-18T08:00:00Z",
+        valid: 12,
+        empty: "  ",
+      },
+      timestamp: "2026-12-18T08:00:00Z",
+    });
+  });
+
   it("computes deterministic daily collection indices", () => {
     const day1 = new Date(2026, 11, 18);
     const day2 = new Date(2026, 11, 19);

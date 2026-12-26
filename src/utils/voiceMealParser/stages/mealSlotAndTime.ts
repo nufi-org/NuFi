@@ -348,94 +348,95 @@ const spansOverlap = (
   b: { startIndex: number; endIndex: number },
 ): boolean => a.startIndex < b.endIndex && b.startIndex < a.endIndex;
 
-/**
- * Extracts all explicit meal-slot references from a transcript in utterance order,
- * supporting custom user-ordered slots (e.g. a user-added meal 1 before breakfast),
- * arbitrary slot counts (6+), custom labels/aliases, and semantic meal names.
- */
-export const extractAllMealSlotsWithPositions = (
-  rawTranscript: string,
-  configuredSlots?: readonly (string | VoiceConfiguredMealSlot)[],
+const findConfiguredLabelCandidates = (
+  norm: string,
+  slots: readonly NormalizedConfiguredMealSlot[],
 ): DetectedMealSlotSpan[] => {
-  const norm = normalizeForMatch(rawTranscript);
-  if (!norm) return [];
-
-  const slots = normalizeConfiguredMealSlots(configuredSlots);
-  const candidates: DetectedMealSlotSpan[] = [];
-
-  // 1. Custom slot labels & aliases (checked first so a slot named "Meal 1" or "Snack AM" wins)
   const labelEntries: { phrase: string; slotId: string }[] = [];
   for (const slot of slots) {
     const values = [slot.label, ...slot.aliases].filter(
-      (v): v is string => Boolean(v && v.trim()),
+      (value): value is string => Boolean(value && value.trim()),
     );
-    for (const val of values) {
-      const normVal = normalizeForMatch(val);
-      // Avoid hijacking generic semantic words if custom label literally equals one and another rule matches later;
-      // still maps to the exact custom slot that owns that label.
-      if (normVal.length >= 2) {
-        labelEntries.push({ phrase: normVal, slotId: slot.id });
-      }
+    for (const value of values) {
+      const phrase = normalizeForMatch(value);
+      if (phrase.length >= 2) labelEntries.push({ phrase, slotId: slot.id });
     }
   }
   labelEntries.sort((a, b) => b.phrase.length - a.phrase.length);
+
+  const candidates: DetectedMealSlotSpan[] = [];
   for (const entry of labelEntries) {
     const re = new RegExp(`(?:^|\\s)(${escapeRegexLiteral(entry.phrase)})(?=\\s|$)`, "g");
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(norm)) !== null) {
-      const leading = m[0].startsWith(" ") ? 1 : 0;
-      const startIndex = m.index + leading;
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(norm)) !== null) {
+      const leading = match[0].startsWith(" ") ? 1 : 0;
+      const startIndex = match.index + leading;
       candidates.push({
         slotId: entry.slotId,
         startIndex,
-        endIndex: startIndex + m[1].length,
-        matchedPhrase: m[1],
+        endIndex: startIndex + match[1].length,
+        matchedPhrase: match[1],
       });
     }
   }
+  return candidates;
+};
 
-  // 2. Numbered meal references ("meal 1", "meal #7", "وجبة 2", "الوجبة رقم 3")
+const findNumberedMealCandidates = (
+  norm: string,
+  slots: readonly NormalizedConfiguredMealSlot[],
+): DetectedMealSlotSpan[] => {
+  const candidates: DetectedMealSlotSpan[] = [];
   NUMBERED_MEAL_REF_REGEX.lastIndex = 0;
-  let numExec: RegExpExecArray | null;
-  while ((numExec = NUMBERED_MEAL_REF_REGEX.exec(norm)) !== null) {
-    const pos = Number.parseInt(numExec[1], 10);
-    if (Number.isFinite(pos) && pos >= 1 && pos <= slots.length) {
-      const leading = numExec[0].startsWith(" ") ? 1 : 0;
-      const startIndex = numExec.index + leading;
-      const matchedPhrase = numExec[0].trim();
+  let match: RegExpExecArray | null;
+  while ((match = NUMBERED_MEAL_REF_REGEX.exec(norm)) !== null) {
+    const position = Number.parseInt(match[1], 10);
+    if (Number.isFinite(position) && position >= 1 && position <= slots.length) {
+      const leading = match[0].startsWith(" ") ? 1 : 0;
+      const startIndex = match.index + leading;
+      const matchedPhrase = match[0].trim();
       candidates.push({
-        slotId: slots[pos - 1].id,
+        slotId: slots[position - 1].id,
         startIndex,
         endIndex: startIndex + matchedPhrase.length,
         matchedPhrase,
       });
     }
   }
+  return candidates;
+};
 
-  // 3. Ordinal meal references ("first meal", "الوجبة الأولى")
+const findOrdinalMealCandidates = (
+  norm: string,
+  slots: readonly NormalizedConfiguredMealSlot[],
+): DetectedMealSlotSpan[] => {
+  const candidates: DetectedMealSlotSpan[] = [];
   ORDINAL_MEAL_REF_REGEX.lastIndex = 0;
-  let ordExec: RegExpExecArray | null;
-  while ((ordExec = ORDINAL_MEAL_REF_REGEX.exec(norm)) !== null) {
-    const matchedPhrase = ordExec[0].trim();
-    const pos = extractOrdinalPosition(matchedPhrase);
-    if (pos !== null && pos >= 1 && pos <= slots.length) {
-      const leading = ordExec[0].startsWith(" ") ? 1 : 0;
-      const startIndex = ordExec.index + leading;
+  let match: RegExpExecArray | null;
+  while ((match = ORDINAL_MEAL_REF_REGEX.exec(norm)) !== null) {
+    const matchedPhrase = match[0].trim();
+    const position = extractOrdinalPosition(matchedPhrase);
+    if (position !== null && position >= 1 && position <= slots.length) {
+      const leading = match[0].startsWith(" ") ? 1 : 0;
+      const startIndex = match.index + leading;
       candidates.push({
-        slotId: slots[pos - 1].id,
+        slotId: slots[position - 1].id,
         startIndex,
         endIndex: startIndex + matchedPhrase.length,
         matchedPhrase,
       });
     }
   }
+  return candidates;
+};
 
-  // 4. Semantic meal-time phrases (sorted longest-first in registry)
-  const hasExplicitConfiguredList = Boolean(
-    configuredSlots && configuredSlots.length > 0,
-  );
-  const activeMealTimePhrases = mergeVoiceLocalePacks().mealTimePhrases;
-  for (const rule of activeMealTimePhrases) {
+const findSemanticMealCandidates = (
+  norm: string,
+  slots: readonly NormalizedConfiguredMealSlot[],
+  hasExplicitConfiguredList: boolean,
+): DetectedMealSlotSpan[] => {
+  const candidates: DetectedMealSlotSpan[] = [];
+  for (const rule of mergeVoiceLocalePacks().mealTimePhrases) {
     const normPhrase = normalizeForMatch(rule.phrase);
     const match = findPhraseMatchIndex(norm, normPhrase);
     if (!match) continue;
@@ -449,8 +450,12 @@ export const extractAllMealSlotsWithPositions = (
       matchedPhrase: normPhrase,
     });
   }
+  return candidates;
+};
 
-  // Deduplicate overlapping matches by preferring longer phrases, then earlier position
+const selectNonOverlappingMealCandidates = (
+  candidates: DetectedMealSlotSpan[],
+): DetectedMealSlotSpan[] => {
   candidates.sort((a, b) => {
     const lenDiff = (b.endIndex - b.startIndex) - (a.endIndex - a.startIndex);
     if (lenDiff !== 0) return lenDiff;
@@ -458,13 +463,38 @@ export const extractAllMealSlotsWithPositions = (
   });
 
   const accepted: DetectedMealSlotSpan[] = [];
-  for (const cand of candidates) {
-    if (accepted.some((existing) => spansOverlap(existing, cand))) continue;
-    accepted.push(cand);
+  for (const candidate of candidates) {
+    if (accepted.some((existing) => spansOverlap(existing, candidate))) continue;
+    accepted.push(candidate);
   }
-
   accepted.sort((a, b) => a.startIndex - b.startIndex);
   return accepted;
+};
+
+/**
+ * Extracts all explicit meal-slot references from a transcript in utterance order,
+ * supporting custom user-ordered slots (e.g. a user-added meal 1 before breakfast),
+ * arbitrary slot counts (6+), custom labels/aliases, and semantic meal names.
+ */
+export const extractAllMealSlotsWithPositions = (
+  rawTranscript: string,
+  configuredSlots?: readonly (string | VoiceConfiguredMealSlot)[],
+): DetectedMealSlotSpan[] => {
+  const norm = normalizeForMatch(rawTranscript);
+  if (!norm) return [];
+
+  const slots = normalizeConfiguredMealSlots(configuredSlots);
+  const hasExplicitConfiguredList = Boolean(
+    configuredSlots && configuredSlots.length > 0,
+  );
+  // Keep configured labels first so an exact label like "Meal 1" wins equal-span ties.
+  const candidates = [
+    ...findConfiguredLabelCandidates(norm, slots),
+    ...findNumberedMealCandidates(norm, slots),
+    ...findOrdinalMealCandidates(norm, slots),
+    ...findSemanticMealCandidates(norm, slots, hasExplicitConfiguredList),
+  ];
+  return selectNonOverlappingMealCandidates(candidates);
 };
 
 /**

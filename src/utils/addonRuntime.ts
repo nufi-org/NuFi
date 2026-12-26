@@ -645,6 +645,50 @@ const firstNonEmptyString = (
   return undefined;
 };
 
+const toAddonCollectionItem = (
+  raw: Record<string, unknown>,
+  index: number,
+  addonId: string,
+): AddonCollectionItem => {
+  const rawId = raw.id;
+  const id =
+    typeof rawId === "string" || typeof rawId === "number"
+      ? String(rawId)
+      : String(index);
+  const rawTranslationKey =
+    typeof raw.translationKey === "string"
+      ? raw.translationKey
+      : typeof raw.translation_key === "string"
+        ? raw.translation_key
+        : undefined;
+  const translationKey = rawTranslationKey
+    ? stripAddonTranslationPrefix(rawTranslationKey, addonId)
+    : undefined;
+  const primaryText = firstNonEmptyString(raw, PRIMARY_TEXT_KEYS);
+  const secondaryText = firstNonEmptyString(raw, SECONDARY_TEXT_KEYS);
+  const extraFields: Record<string, string> = {};
+
+  Object.entries(raw).forEach(([fieldKey, fieldValue]) => {
+    if (
+      UNSAFE_KEYS.has(fieldKey) ||
+      SKIPPED_COLLECTION_SCALAR_KEYS.has(fieldKey)
+    ) {
+      return;
+    }
+    const formatted = formatMetricValue(fieldValue);
+    if (formatted !== undefined) extraFields[fieldKey] = formatted;
+  });
+
+  return {
+    id,
+    ...(translationKey ? { translationKey } : {}),
+    ...(primaryText ? { primaryText } : {}),
+    ...(secondaryText ? { secondaryText } : {}),
+    extraFields,
+    raw,
+  };
+};
+
 export const extractAddonCollection = (
   config: Record<string, unknown>,
   addonId: string,
@@ -654,48 +698,9 @@ export const extractAddonCollection = (
     if (!Array.isArray(candidate) || candidate.length === 0) continue;
     if (!candidate.every(isPlainRecord)) continue;
 
-    const items: AddonCollectionItem[] = candidate.map((raw, index) => {
-      const rawId = raw.id;
-      const id =
-        typeof rawId === "string" || typeof rawId === "number"
-          ? String(rawId)
-          : String(index);
-      const rawTranslationKey =
-        typeof raw.translationKey === "string"
-          ? raw.translationKey
-          : typeof raw.translation_key === "string"
-            ? raw.translation_key
-            : undefined;
-      const translationKey = rawTranslationKey
-        ? stripAddonTranslationPrefix(rawTranslationKey, addonId)
-        : undefined;
-      const extraFields: Record<string, string> = {};
-      Object.entries(raw).forEach(([fieldKey, fieldValue]) => {
-        if (
-          UNSAFE_KEYS.has(fieldKey) ||
-          SKIPPED_COLLECTION_SCALAR_KEYS.has(fieldKey)
-        ) {
-          return;
-        }
-        const formatted = formatMetricValue(fieldValue);
-        if (formatted !== undefined) {
-          extraFields[fieldKey] = formatted;
-        }
-      });
-
-      return {
-        id,
-        ...(translationKey ? { translationKey } : {}),
-        ...(firstNonEmptyString(raw, PRIMARY_TEXT_KEYS)
-          ? { primaryText: firstNonEmptyString(raw, PRIMARY_TEXT_KEYS) }
-          : {}),
-        ...(firstNonEmptyString(raw, SECONDARY_TEXT_KEYS)
-          ? { secondaryText: firstNonEmptyString(raw, SECONDARY_TEXT_KEYS) }
-          : {}),
-        extraFields,
-        raw,
-      };
-    });
+    const items = candidate.map((raw, index) =>
+      toAddonCollectionItem(raw, index, addonId),
+    );
 
     return { collectionKey, items };
   }
@@ -801,6 +806,26 @@ export const resolveAddonCollectionCount = (
   return undefined;
 };
 
+const resolveAddonTemplateValue = (
+  token: string,
+  config: Record<string, unknown>,
+  widget: Record<string, unknown>,
+  extraValues: Record<string, string | number | boolean>,
+  count: string | number | boolean | undefined,
+): string | undefined => {
+  if (UNSAFE_KEYS.has(token)) return undefined;
+  if (token === "count" && count !== undefined) return String(count);
+
+  const fromExtra = extraValues[token];
+  if (fromExtra !== undefined) return String(fromExtra);
+  const fromConfig = token.includes(".")
+    ? getByDotPath(config, token)
+    : config[token];
+  if (isScalarValue(fromConfig)) return String(fromConfig);
+  const fromWidget = widget[token];
+  return isScalarValue(fromWidget) ? String(fromWidget) : undefined;
+};
+
 export const interpolateAddonTemplate = (
   template: string,
   widget: Pick<InstalledStandaloneWidget, "config"> & Record<string, unknown>,
@@ -815,18 +840,10 @@ export const interpolateAddonTemplate = (
 
   return template
     .replace(/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g, (match, token: string) => {
-      if (UNSAFE_KEYS.has(token)) return match;
-      if (token === "count" && count !== undefined) {
-        return String(count);
-      }
-      const fromExtra = extraValues[token];
-      if (fromExtra !== undefined) return String(fromExtra);
-      const fromConfig =
-        token.includes(".") ? getByDotPath(config, token) : config[token];
-      if (isScalarValue(fromConfig)) return String(fromConfig);
-      const fromWidget = widget[token];
-      if (isScalarValue(fromWidget)) return String(fromWidget);
-      return "";
+      return (
+        resolveAddonTemplateValue(token, config, widget, extraValues, count) ??
+        (UNSAFE_KEYS.has(token) ? match : "")
+      );
     })
     .replace(/\s{2,}/g, " ")
     .trim();

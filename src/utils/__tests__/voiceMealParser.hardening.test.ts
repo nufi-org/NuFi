@@ -276,6 +276,36 @@ describe("voiceMealParser hardening — locale-neutral contracts", () => {
     expect(multi.map((m) => m.slotId)).toEqual(["slot-early-custom", "dinner"]);
   });
 
+  it("keeps the longest configured slot match and ignores empty or out-of-range references", () => {
+    const configuredSlots: VoiceConfiguredMealSlot[] = [
+      { id: "custom-meal-1", label: "Meal 1" },
+      { id: "snack-am", label: "Snack AM" },
+    ];
+
+    expect(
+      extractAllMealSlotsWithPositions(
+        "Meal 1 eggs and meal 99, plus Snack AM yogurt",
+        configuredSlots,
+      ),
+    ).toEqual([
+      {
+        slotId: "custom-meal-1",
+        startIndex: 0,
+        endIndex: 6,
+        matchedPhrase: "meal 1",
+      },
+      {
+        slotId: "snack-am",
+        startIndex: 29,
+        endIndex: 37,
+        matchedPhrase: "snack am",
+      },
+    ]);
+    expect(extractAllMealSlotsWithPositions("   ", configuredSlots)).toEqual(
+      [],
+    );
+  });
+
   it("persists manual meal-slot and time overrides independently unless new utterance explicitly differs", () => {
     const sameSlot = resolveMealSlotOverrideUpdate({
       currentSlotId: "lunch",
