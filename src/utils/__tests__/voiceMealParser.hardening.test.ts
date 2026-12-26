@@ -107,6 +107,88 @@ const TEST_CATALOG: FoodItem[] = [
   },
 ];
 
+const QUANTITY_EDGE_CATALOG: FoodItem[] = [
+  {
+    id: "quantity-apple",
+    name: "Apple",
+    name_en: "Apple",
+    name_ar: "تفاحة",
+    calories: 52,
+    protein: 0.3,
+    carbs: 13.8,
+    fat: 0.2,
+    measurements: [
+      {
+        id: "quantity-apple-medium",
+        type: "piece",
+        unit: 150,
+        description: "1 medium apple",
+        description_en: "1 medium apple",
+        description_ar: "تفاحة متوسطة",
+      },
+      { id: "quantity-apple-gram", type: "gram", unit: 1, description: "1 g" },
+    ],
+  },
+  {
+    id: "quantity-soup",
+    name: "Soup",
+    name_en: "Soup",
+    name_ar: "شوربة",
+    calories: 130,
+    protein: 2.7,
+    carbs: 28,
+    fat: 0.3,
+    measurements: [
+      {
+        id: "quantity-soup-serving",
+        type: "serving",
+        unit: 160,
+        description: "bowl of soup",
+        description_en: "bowl of soup",
+        description_ar: "وعاء شوربة",
+      },
+      {
+        id: "quantity-soup-cup",
+        type: "cup",
+        unit: 195,
+        description: "1 cup soup",
+        description_en: "1 cup soup",
+        description_ar: "كوب شوربة",
+      },
+      { id: "quantity-soup-gram", type: "gram", unit: 1, description: "1 g" },
+    ],
+  },
+];
+
+describe("voiceMealParser quantity parsing edge matrix", () => {
+  it.each([
+    ["English default piece", "apples", "quantity-apple", "piece", "quantity-apple-medium"],
+    ["default serving", "soup", "quantity-soup", "serving", "quantity-soup-serving"],
+  ])("selects the default portion: %s", (_label, phrase, foodId, unit, portionId) => {
+    const result = parseVoiceMealTranscript(phrase, QUANTITY_EDGE_CATALOG, "en");
+    const item = result.items.find((candidate) => candidate.matched_meal_id === foodId);
+    expect(item?.unit).toBe(unit);
+    expect(item?.matched_portion?.id).toBe(portionId);
+  });
+
+  it("normalizes mixed Arabic-English quantity input without changing item bindings", () => {
+    const result = parseVoiceMealTranscript(
+      "٢ تفاحات and 1 cup soup",
+      QUANTITY_EDGE_CATALOG,
+      "en",
+    );
+    expect(result.items.find((item) => item.matched_meal_id === "quantity-apple")).toMatchObject({
+      quantity: 2,
+      unit: "piece",
+    });
+    expect(result.items.find((item) => item.matched_meal_id === "quantity-soup")).toMatchObject({
+      quantity: 1,
+      unit: "cup",
+      matched_portion: { id: "quantity-soup-cup" },
+    });
+  });
+});
+
 describe("voiceMealParser hardening — locale-neutral contracts", () => {
   it("keeps FOOD_CATALOG untouched while exposing derived food parts via withVoiceFoodParts", () => {
     expect(FOOD_CATALOG.length).toBe(6);
