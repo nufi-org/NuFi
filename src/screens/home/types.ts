@@ -49,6 +49,7 @@ export interface Food {
   name?: string;
   name_en?: string;
   name_ar?: string;
+  aliases?: string[];
   food_code: number | string;
   food_source?: "foundation" | "sr_legacy" | "fndds";
   highResImage: string;

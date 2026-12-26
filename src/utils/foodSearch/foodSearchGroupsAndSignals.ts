@@ -31,12 +31,14 @@ import {
 
 export type { FoodCandidate };
 export const FOOD_LOG_HISTORY_STORAGE_KEY = "FOOD_LOG_HISTORY" as const;
+const MAX_FOOD_LOG_HISTORY_ENTRIES = 400;
 
 export interface FoodLogHistoryEntry {
   foodId: string;
   name: string;
   name_en?: string;
   name_ar?: string;
+  aliases?: string[];
   energy: number;
   protein: number;
   carbohydrate: number;
@@ -101,12 +103,71 @@ export const subscribeFoodLogHistory = (listener: () => void): (() => void) => {
   };
 };
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+const cleanAliases = (value: unknown): string[] | undefined => {
+  if (!Array.isArray(value)) return undefined;
+  const aliases = Array.from(
+    new Set(
+      value
+        .filter((alias): alias is string => typeof alias === "string")
+        .map((alias) => alias.trim())
+        .filter(Boolean),
+    ),
+  );
+  return aliases.length > 0 ? aliases : undefined;
+};
+
+const normalizeStoredHistoryEntry = (
+  value: unknown,
+): FoodLogHistoryEntry | null => {
+  if (!isRecord(value)) return null;
+  const foodId = typeof value.foodId === "string" ? value.foodId.trim() : "";
+  const name = typeof value.name === "string" ? value.name.trim() : "";
+  const timestamp =
+    typeof value.timestamp === "string" ? value.timestamp.trim() : "";
+  if (!foodId || !name || !timestamp || !Number.isFinite(Date.parse(timestamp))) {
+    return null;
+  }
+  const numeric = (field: unknown): number =>
+    typeof field === "number" && Number.isFinite(field) ? field : 0;
+  const optionalString = (field: unknown): string | undefined =>
+    typeof field === "string" && field.trim() ? field.trim() : undefined;
+  const mealOrder = numeric(value.mealOrder);
+  const categoryId =
+    typeof value.categoryId === "number" && Number.isFinite(value.categoryId)
+      ? value.categoryId
+      : undefined;
+  return {
+    foodId,
+    name,
+    name_en: optionalString(value.name_en) ?? name,
+    name_ar: optionalString(value.name_ar) ?? name,
+    aliases: cleanAliases(value.aliases),
+    energy: numeric(value.energy),
+    protein: numeric(value.protein),
+    carbohydrate: numeric(value.carbohydrate),
+    fat: numeric(value.fat),
+    image: optionalString(value.image),
+    categoryId,
+    timestamp,
+    day: optionalString(value.day) ?? timestamp.slice(0, 10),
+    mealOrder: mealOrder > 0 ? mealOrder : 1,
+    mealTime: optionalString(value.mealTime),
+  };
+};
+
 function readStoredHistoryEntries(): FoodLogHistoryEntry[] | null {
   try {
     const raw = Storage.getItem(FOOD_LOG_HISTORY_STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as FoodLogHistoryEntry[];
-    return Array.isArray(parsed) ? parsed : null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    return parsed
+      .slice(-MAX_FOOD_LOG_HISTORY_ENTRIES)
+      .map(normalizeStoredHistoryEntry)
+      .filter((entry): entry is FoodLogHistoryEntry => entry !== null);
   } catch {
     return null;
   }
@@ -131,6 +192,7 @@ function mapRawMealFoodToHistoryEntry(
     name,
     name_en: typeof food.name_en === "string" ? food.name_en : name,
     name_ar: typeof food.name_ar === "string" ? food.name_ar : name,
+    aliases: cleanAliases(food.aliases),
     energy: Number(food.energy) || 0,
     protein: Number(food.protein) || 0,
     carbohydrate: Number(food.carbohydrate) || 0,
@@ -169,7 +231,7 @@ export const getEffectiveFoodLogHistory = (
 };
 
 export const writeFoodLogHistory = (entries: FoodLogHistoryEntry[]): void => {
-  const trimmed = entries.slice(-400);
+  const trimmed = entries.slice(-MAX_FOOD_LOG_HISTORY_ENTRIES);
   Storage.setItem(FOOD_LOG_HISTORY_STORAGE_KEY, JSON.stringify(trimmed));
   historySubscribers.forEach((listener) => listener());
 };
@@ -201,6 +263,18 @@ export function toFoodDatum({
       indexed?.name_en ?? localCatalog?.name_en ?? entry.name_en ?? entry.name,
     name_ar:
       indexed?.name_ar ?? localCatalog?.name_ar ?? entry.name_ar ?? entry.name,
+    aliases: Array.from(
+      new Set([
+        ...(indexed?.aliases ?? []),
+        ...(localCatalog?.aliases ?? []),
+        ...(entry.aliases ?? []),
+      ]),
+    ),
+    searchMetadata: {
+      fromHistory: true,
+      historyTier: tier,
+      historyFrequency: frequency,
+    },
     energy: indexed?.energy ?? localCatalog?.energy ?? entry.energy,
     protein: indexed?.protein ?? localCatalog?.protein ?? entry.protein,
     carbohydrate:

@@ -4,6 +4,7 @@ import { SEARCH_FOOD_BY_IMAGE_API } from "@/src/constants/Api";
 import { findFood, type LocalFoodDetails } from "@/src/mocks/foodCatalog";
 import { MealTime } from "@/src/screens/home/types";
 import { queryFoodSearchIndex } from "@/src/utils/foodSearchEngine";
+import type { FoodSearchMetadata } from "@/src/utils/foodSearchEngine";
 import { searchFoodHistory } from "@/src/utils/foodSearchHistory";
 import { isFoodAllowedForDrinkSearch } from "@/src/utils/nutritionSystem";
 import {
@@ -24,6 +25,8 @@ export interface Food {
   image: string;
   name_en?: string;
   name_ar?: string;
+  aliases?: string[];
+  searchMetadata?: FoodSearchMetadata;
   categoryId?: number;
   category?: string;
   category_ar?: string;
@@ -75,11 +78,20 @@ export const fetchFoodSearch = async ({
   const historyTotal = historyMatches.length;
   const historySlice: Food[] =
     start < historyTotal
-      ? historyMatches.slice(start, start + effectivePageSize).map((item) => ({
+      ? historyMatches
+          .slice(start, start + effectivePageSize)
+          .map((item, index) => ({
           id: item.food.id,
           name: item.food.name,
           name_en: item.food.name_en,
           name_ar: item.food.name_ar,
+          aliases: item.food.aliases,
+          searchMetadata: {
+            rank: start + index,
+            fromHistory: true,
+            historyTier: item.tier,
+            historyFrequency: item.frequency,
+          },
           carbohydrate: item.food.carbohydrate,
           protein: item.food.protein,
           fat: item.food.fat,
@@ -91,7 +103,7 @@ export const fetchFoodSearch = async ({
           fromHistory: true,
           historyTier: item.tier,
           historyFrequency: item.frequency,
-        }))
+          }))
       : [];
 
   const excludedFoodIds =
@@ -113,13 +125,19 @@ export const fetchFoodSearch = async ({
     filterPredicate: isDrinkMode ? isFoodAllowedForDrinkSearch : undefined,
   });
 
-  const catalogSlice: Food[] = catalogResult.data.map((item) => {
+  const catalogSlice: Food[] = catalogResult.data.map((item, index) => {
     const catInfo = getUsdaCategoryInfo(item.categoryId, language);
     return {
       id: item.id,
       name: localizeFoodDisplayName(item, language),
       name_en: item.name_en,
       name_ar: item.name_ar,
+      aliases: item.aliases,
+      searchMetadata: {
+        rank: historyTotal + catalogOffset + index,
+        score: item.score,
+        fromHistory: false,
+      },
       carbohydrate: item.carbohydrate,
       protein: item.protein,
       fat: item.fat,

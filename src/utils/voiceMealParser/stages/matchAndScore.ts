@@ -16,10 +16,18 @@ import { LEVENSHTEIN_MAX_TOKEN_LENGTH } from "../tables/normalizationRules";
 import { normalizeForMatch } from "./normalizeAndSegment";
 
 export const getFoodCandidateNames = (food: FoodItem): string[] => [
-  food.name,
-  ...(food.name_en ? [food.name_en] : []),
-  ...(food.name_ar ? [food.name_ar] : []),
-  ...(CATALOG_ALIASES[food.id] ?? []),
+  ...new Set(
+    [
+      food.name,
+      food.name_en,
+      food.name_ar,
+      ...(food.aliases ?? []),
+      ...(CATALOG_ALIASES[food.id] ?? []),
+    ]
+      .filter((name): name is string => typeof name === "string")
+      .map((name) => name.trim())
+      .filter(Boolean),
+  ),
 ];
 
 const addNormalizedKeys = (
@@ -272,7 +280,7 @@ export const scoreFoodAgainstQuery = (
       bestScore = 0.24;
     } else if (parentTokenHints.size > 0 || subPartHint) {
       const foodText = normalizeForMatch(
-        `${food.id} ${food.name} ${food.name_en ?? ""} ${food.name_ar ?? ""}`,
+        `${food.id} ${getFoodCandidateNames(food).join(" ")}`,
       );
       if (
         bestScore > 0 &&
@@ -290,7 +298,15 @@ export const scoreFoodAgainstQuery = (
     }
   }
 
-  scored.sort((a, b) => b.score - a.score);
+  scored.sort((a, b) => {
+    const scoreDifference = b.score - a.score;
+    if (scoreDifference !== 0) return scoreDifference;
+    const rankA = a.food.searchMetadata?.rank;
+    const rankB = b.food.searchMetadata?.rank;
+    if (rankA === undefined) return rankB === undefined ? 0 : 1;
+    if (rankB === undefined) return -1;
+    return rankA - rankB;
+  });
   const topMatch = scored[0] && scored[0].score >= 0.55 ? scored[0] : null;
   const altSource = topMatch
     ? scored.slice(1, 1 + maxAlternatives)

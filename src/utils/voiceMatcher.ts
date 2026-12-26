@@ -1,4 +1,5 @@
 import { normalizeArabicText } from "./foodSearchEngine";
+import type { FoodSearchMetadata } from "./foodSearchEngine";
 
 export interface FoodMeasurement {
   id?: string;
@@ -14,6 +15,8 @@ export interface FoodItem {
   name: string;
   name_en?: string;
   name_ar?: string;
+  aliases?: readonly string[];
+  searchMetadata?: FoodSearchMetadata;
   calories: number;
   protein: number;
   carbs: number;

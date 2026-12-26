@@ -2,6 +2,7 @@ import { Platform } from "react-native";
 import Storage from "@/src/storage";
 import {
   addWater,
+  fetchFoodSearch,
   fetchMeals,
   fetchSearchFoodByImage,
   insertMeal,
@@ -136,6 +137,7 @@ describe("التخزين المحلي للمستخدمين والوجبات وا
       daily_intakes: [{ ml: 300 }, { ml: 200 }],
     });
   });
+
 });
 
 describe("fetchSearchFoodByImage", () => {
@@ -343,6 +345,7 @@ describe("insertMeal", () => {
       carbohydrate: 20,
       fat: 5,
       energy: 150,
+      aliases: ["custom meal alias", "وجبة مخصصة"],
     };
     await insertMeal({
       mealTime: "dinner",
@@ -357,6 +360,12 @@ describe("insertMeal", () => {
     expect(stored[0].food[0].fat).toBe(5);
     expect(stored[0].food[0].energy).toBe(150);
     expect(stored[0].food[0].image).toBe("");
+    expect(stored[0].food[0].aliases).toEqual([
+      "custom meal alias",
+      "وجبة مخصصة",
+    ]);
+    const history = JSON.parse(Storage.getItem("FOOD_LOG_HISTORY") as string);
+    expect(history[0].aliases).toEqual(["custom meal alias", "وجبة مخصصة"]);
   });
 
   it("يرفض معرف طعام غير موجود", async () => {
@@ -740,6 +749,47 @@ describe("consumedAt single source of truth", () => {
     const summaries = await fetchSummary("2026-03-09", "2026-03-10");
     expect(summaries).toHaveLength(1);
     expect(summaries[0].date).toBe("2026-03-09");
+  });
+});
+
+describe("fetchFoodSearch history overlay", () => {
+  beforeEach(clearStorage);
+
+  it("returns saved custom foods through the regular shared-search service", async () => {
+    const now = new Date();
+    Storage.setItem(
+      "FOOD_LOG_HISTORY",
+      JSON.stringify([
+        {
+          foodId: "custom-rambutan",
+          name: "Rambutan",
+          name_en: "Rambutan",
+          name_ar: "رامبوتان",
+          aliases: ["rambutan fruit"],
+          energy: 68,
+          protein: 0.9,
+          carbohydrate: 16.5,
+          fat: 0.2,
+          timestamp: now.toISOString(),
+          day: now.toISOString().slice(0, 10),
+          mealOrder: 1,
+          mealTime: "snack",
+        },
+      ]),
+    );
+
+    const result = await fetchFoodSearch({
+      searchTerm: "rambutan",
+      page: 1,
+      pageSize: 5,
+      language: "en",
+    });
+
+    expect(result.data[0]).toMatchObject({
+      id: "custom-rambutan",
+      aliases: ["rambutan fruit"],
+      searchMetadata: { fromHistory: true },
+    });
   });
 });
 

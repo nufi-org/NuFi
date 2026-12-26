@@ -8,7 +8,13 @@ import {
 import type { Food as MealFood, MealTime } from "@/src/screens/home/types";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import { getInstalledEmbeddedData } from "@/src/utils/addonManager";
-import { deleteMealById, fetchMeals, insertMeal } from "@/src/utils/services";
+import {
+  deleteMealById,
+  fetchFoodSearch,
+  fetchMeals,
+  insertMeal,
+} from "@/src/utils/services";
+import { normalizeSearchText } from "@/src/utils/foodSearchEngine";
 import {
   getUsdaFoodDetails,
   hydrateLocalFoodDetails,
@@ -40,6 +46,10 @@ export const getFiniteNumber = (value: unknown): number => {
   const parsed = Number(value ?? 0);
   return Number.isFinite(parsed) ? parsed : 0;
 };
+
+const MAX_VOICE_ADDON_FOODS = 500;
+const MAX_ENRICHMENT_SEGMENTS = 4;
+const MAX_SEARCH_RESULTS_PER_SEGMENT = 3;
 
 const pickNonEmptyString = (candidates: unknown[]): string | undefined =>
   candidates.find(
@@ -75,19 +85,36 @@ const parseMeasurements = (raw: unknown): FoodMeasurement[] | undefined => {
   return list.length > 0 ? list : undefined;
 };
 
+const parseAliases = (value: unknown): string[] | undefined => {
+  if (!Array.isArray(value)) return undefined;
+  const aliases = Array.from(
+    new Set(
+      value
+        .filter((alias): alias is string => typeof alias === "string")
+        .map((alias) => alias.trim())
+        .filter(Boolean),
+    ),
+  );
+  return aliases.length > 0 ? aliases : undefined;
+};
+
 export const buildBaseFoods = (language: string): FoodItem[] =>
   withVoiceFoodParts(
-    FOOD_CATALOG.map((food) => ({
-      id: food.id,
-      name: localizeFoodDisplayName(food, language),
-      name_en: food.name_en ?? food.name,
-      name_ar: food.name_ar ?? food.name,
-      calories: food.energy,
-      protein: food.protein,
-      carbs: food.carbohydrate,
-      fat: food.fat,
-      ...(food.measurements?.length ? { measurements: food.measurements } : {}),
-    })),
+    FOOD_CATALOG.map((food) => {
+      const aliases = parseAliases(food.aliases);
+      return {
+        id: food.id,
+        name: localizeFoodDisplayName(food, language),
+        name_en: food.name_en ?? food.name,
+        name_ar: food.name_ar ?? food.name,
+        calories: food.energy,
+        protein: food.protein,
+        carbs: food.carbohydrate,
+        fat: food.fat,
+        ...(aliases ? { aliases } : {}),
+        ...(food.measurements?.length ? { measurements: food.measurements } : {}),
+      };
+    }),
   );
 
 const parseAddonFoodEntry = (
@@ -113,6 +140,7 @@ const parseAddonFoodEntry = (
   if (!fallbackName) return null;
 
   const measurements = parseMeasurements(value.measurements);
+  const aliases = parseAliases(value.aliases);
   return {
     id: String(value.id ?? `${addonId}_${index}`),
     name: localizeFoodDisplayName(
@@ -125,6 +153,7 @@ const parseAddonFoodEntry = (
     protein: getFiniteNumber(value.protein),
     carbs: getFiniteNumber(value.carbs ?? value.carbohydrate),
     fat: getFiniteNumber(value.fat),
+    ...(aliases ? { aliases } : {}),
     ...(measurements ? { measurements } : {}),
   };
 };
@@ -134,13 +163,28 @@ export const loadAddonFoods = async (language: string): Promise<FoodItem[]> => {
   const foods: FoodItem[] = [];
 
   for (const [id, addon] of Object.entries(addons)) {
+    if (foods.length >= MAX_VOICE_ADDON_FOODS) {
+      console.warn(
+        `Voice food candidates capped at ${MAX_VOICE_ADDON_FOODS} addon foods.`,
+      );
+      break;
+    }
     try {
       const addonItems = addon.config.foods;
       if (!Array.isArray(addonItems)) continue;
-      addonItems.forEach((value: unknown, index: number) => {
-        const parsed = parseAddonFoodEntry(id, value, index, language);
-        if (parsed) foods.push(parsed);
-      });
+      const availableSlots = MAX_VOICE_ADDON_FOODS - foods.length;
+      addonItems
+        .slice(0, availableSlots)
+        .forEach((value: unknown, index: number) => {
+          const parsed = parseAddonFoodEntry(id, value, index, language);
+          if (parsed) foods.push(parsed);
+        });
+      if (addonItems.length > availableSlots) {
+        console.warn(
+          `Voice food candidates capped at ${MAX_VOICE_ADDON_FOODS} addon foods.`,
+        );
+        break;
+      }
     } catch (error) {
       console.warn(`Could not read nutrition data from addon ${id}:`, error);
     }
@@ -152,46 +196,128 @@ export const enrichCatalogWithUsda = async (
   baseCatalog: FoodItem[],
   segments: readonly string[] | VoiceParseResult,
   language: string,
+  mealTime?: string,
 ): Promise<FoodItem[]> => {
   const rawSegments = Array.isArray(segments)
     ? segments
     : (segments as VoiceParseResult).unmatched_segments;
-  if (rawSegments.length === 0 || typeof searchAllFoods !== "function") {
+  if (rawSegments.length === 0) {
     return baseCatalog;
   }
 
-  const existingIds = new Set(baseCatalog.map((food) => food.id));
-  const extras: FoodItem[] = [];
+  const uniqueSegments: string[] = [];
+  const seenSegments = new Set<string>();
+  for (const segment of rawSegments) {
+    if (typeof segment !== "string" || !segment.trim()) continue;
+    const key = normalizeSearchText(segment);
+    if (!key || seenSegments.has(key)) continue;
+    seenSegments.add(key);
+    uniqueSegments.push(segment.trim());
+    if (uniqueSegments.length >= MAX_ENRICHMENT_SEGMENTS) break;
+  }
+  if (uniqueSegments.length === 0) return baseCatalog;
 
-  await Promise.all(
-    rawSegments.slice(0, 4).map(async (segment) => {
-      try {
-        const response = await searchAllFoods({
-          searchTerm: segment,
-          pageSize: 3,
-          language,
-        });
-        for (const entry of response.data ?? []) {
-          if (existingIds.has(entry.id)) continue;
-          existingIds.add(entry.id);
-          extras.push({
-            id: entry.id,
-            name: localizeFoodDisplayName(entry, language),
-            name_en: entry.name_en,
-            name_ar: entry.name_ar,
-            calories: getFiniteNumber(entry.energy),
-            protein: getFiniteNumber(entry.protein),
-            carbs: getFiniteNumber(entry.carbohydrate),
-            fat: getFiniteNumber(entry.fat),
+  const additions = (
+    await Promise.all(
+      uniqueSegments.map(async (segment) => {
+        try {
+          const response = await fetchFoodSearch({
+            searchTerm: segment,
+            page: 1,
+            pageSize: MAX_SEARCH_RESULTS_PER_SEGMENT,
+            language,
+            ...(mealTime ? { mealTime } : {}),
           });
+          return (response.data ?? []).flatMap((entry) => {
+            if (
+              typeof entry.id !== "string" ||
+              !entry.id.trim() ||
+              typeof entry.name !== "string" ||
+              !entry.name.trim()
+            ) {
+              return [];
+            }
+            const aliases = parseAliases(entry.aliases);
+            return [{
+              id: entry.id.trim(),
+              name: entry.name,
+              name_en: entry.name_en,
+              name_ar: entry.name_ar,
+              ...(aliases ? { aliases } : {}),
+              searchMetadata: entry.searchMetadata,
+              calories: getFiniteNumber(entry.energy),
+              protein: getFiniteNumber(entry.protein),
+              carbs: getFiniteNumber(entry.carbohydrate),
+              fat: getFiniteNumber(entry.fat),
+            }];
+          });
+        } catch (error) {
+          console.warn(
+            `Voice food search enrichment failed for "${segment}".`,
+            error,
+          );
+          return [];
         }
-      } catch {
-        // Optional enrichment when USDA index is ready
-      }
-    }),
+      }),
+    )
+  ).flat();
+
+  return mergeVoiceCatalogCandidates(baseCatalog, additions);
+};
+
+const mergeAliases = (
+  ...aliasLists: (readonly string[] | undefined)[]
+): string[] =>
+  Array.from(
+    new Set(
+      aliasLists
+        .flatMap((aliases) => aliases ?? [])
+        .map((alias) => alias.trim())
+        .filter(Boolean),
+    ),
   );
 
-  return extras.length > 0 ? [...baseCatalog, ...extras] : baseCatalog;
+const mergeVoiceCatalogCandidates = (
+  baseCatalog: FoodItem[],
+  additions: readonly FoodItem[],
+): FoodItem[] => {
+  if (additions.length === 0) return baseCatalog;
+  const candidates = new Map(baseCatalog.map((food) => [food.id, food]));
+  let changed = false;
+
+  for (const candidate of additions) {
+    const existing = candidates.get(candidate.id);
+    if (!existing) {
+      candidates.set(candidate.id, candidate);
+      changed = true;
+      continue;
+    }
+    const aliases = mergeAliases(existing.aliases, candidate.aliases);
+    const candidateRank = candidate.searchMetadata?.rank;
+    const existingRank = existing.searchMetadata?.rank;
+    const preferCandidateMetadata =
+      candidateRank !== undefined &&
+      (existingRank === undefined ||
+        candidateRank < existingRank ||
+        (candidateRank === existingRank &&
+          candidate.searchMetadata?.fromHistory === true &&
+          existing.searchMetadata?.fromHistory !== true));
+    if (
+      aliases.length !== (existing.aliases?.length ?? 0) ||
+      preferCandidateMetadata
+    ) {
+      candidates.set(candidate.id, {
+        ...existing,
+        ...(aliases.length > 0 ? { aliases } : {}),
+        ...(preferCandidateMetadata
+          ? { searchMetadata: candidate.searchMetadata }
+          : {}),
+      });
+      changed = true;
+    }
+  }
+
+  return changed ? Array.from(candidates.values()) : baseCatalog;
 };
 
 const hydrateSingleFoodMeasurements = async (
@@ -551,10 +677,10 @@ export const parseTranscriptWithCatalog = async (
   rawText: string,
   language: string,
 ): Promise<VoiceParseResult> => {
-  const localCatalog = [
-    ...buildBaseFoods(language),
-    ...(await loadAddonFoods(language)),
-  ];
+  const localCatalog = mergeVoiceCatalogCandidates(
+    buildBaseFoods(language),
+    await loadAddonFoods(language),
+  );
   const initial = parseVoiceMealTranscript(rawText, localCatalog, language);
 
   if (initial.repeat_meal_request) {
@@ -588,9 +714,10 @@ export const parseTranscriptWithCatalog = async (
     localCatalog,
     initial,
     language,
+    initial.detected_meal_time,
   );
   const enrichedResult =
-    enrichedCatalog.length > localCatalog.length
+    enrichedCatalog !== localCatalog
       ? parseVoiceMealTranscript(rawText, enrichedCatalog, language)
       : initial;
 
@@ -622,10 +749,10 @@ export const applyFollowUpWithCatalog = async (
   detectedMealTime?: VoiceDetectedMealSlot;
   hiddenSuggestions: VoiceHiddenCalorieSuggestion[];
 }> => {
-  const localCatalog = [
-    ...buildBaseFoods(language),
-    ...(await loadAddonFoods(language)),
-  ];
+  const localCatalog = mergeVoiceCatalogCandidates(
+    buildBaseFoods(language),
+    await loadAddonFoods(language),
+  );
   const preliminary = parseVoiceFollowUpEdit(
     commandText,
     currentItems,
@@ -648,8 +775,13 @@ export const applyFollowUpWithCatalog = async (
       ...unmatchedNew.map((it) => it.raw_name),
       ...(queryWords ? [queryWords] : []),
     ];
-    activeCatalog = await enrichCatalogWithUsda(localCatalog, hints, language);
-    if (activeCatalog.length > localCatalog.length) {
+    activeCatalog = await enrichCatalogWithUsda(
+      localCatalog,
+      hints,
+      language,
+      preliminary.detectedMealTime,
+    );
+    if (activeCatalog !== localCatalog) {
       nextResult = parseVoiceFollowUpEdit(
         commandText,
         currentItems,
@@ -817,6 +949,7 @@ export const confirmAndSaveVoiceMeal = async (params: {
         name: food.name_en ?? food.name,
         name_en: food.name_en ?? food.name,
         name_ar: food.name_ar ?? food.name,
+        ...(food.aliases ? { aliases: [...food.aliases] } : {}),
         protein: food.protein,
         carbohydrate: food.carbs,
         fat: food.fat,

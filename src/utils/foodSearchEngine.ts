@@ -1,5 +1,6 @@
 export type {
   FoodHabitSignal,
+  FoodSearchMetadata,
   FoodSearchIndex,
   SearchFoodResult,
   SearchPaginatedResponse,

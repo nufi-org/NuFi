@@ -51,6 +51,7 @@ export type FoodToInsert = {
   name?: string;
   name_en?: string;
   name_ar?: string;
+  aliases?: string[];
   protein?: number;
   carbohydrate?: number;
   fat?: number;
@@ -298,6 +299,7 @@ export const buildCustomMealFood = ({
     name: customName,
     name_en: customFood.name_en ?? customName,
     name_ar: customFood.name_ar ?? customName,
+    ...(customFood.aliases ? { aliases: customFood.aliases } : {}),
     foodName: customName,
     category_id: 0,
     wweia_category_number: 0,
@@ -457,6 +459,7 @@ export const insertMeal = async ({
           name: displayName,
           name_en: nameEn,
           name_ar: nameAr,
+          aliases: typedItem.aliases,
           energy: typedItem.energy,
           protein: typedItem.protein,
           carbohydrate: typedItem.carbohydrate,

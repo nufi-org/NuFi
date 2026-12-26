@@ -20,6 +20,14 @@ export interface SearchFoodResult extends SearchableFoodInput {
   score: number;
 }
 
+export interface FoodSearchMetadata {
+  rank?: number;
+  score?: number;
+  fromHistory?: boolean;
+  historyTier?: 1 | 2 | 3;
+  historyFrequency?: number;
+}
+
 export interface FoodHabitSignal {
   totalCount: number;
   withinTimeWindowCount: number;

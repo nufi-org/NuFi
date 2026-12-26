@@ -17,6 +17,7 @@ export interface TimingHistoryRecord {
   name: string;
   name_en?: string;
   name_ar?: string;
+  aliases?: readonly string[];
   timestamp: string;
   day: string;
   mealOrder: number;
@@ -231,11 +232,11 @@ function tokenMatchesTarget(
 }
 
 export const matchesHistoryQuery = (
-  entry: Pick<TimingHistoryRecord, "name" | "name_en" | "name_ar">,
+  entry: Pick<TimingHistoryRecord, "name" | "name_en" | "name_ar" | "aliases">,
   normQuery: string,
 ): boolean => {
   const searchable = normalizeSearchText(
-    `${entry.name} ${entry.name_en ?? ""} ${entry.name_ar ?? ""}`,
+    `${entry.name} ${entry.name_en ?? ""} ${entry.name_ar ?? ""} ${(entry.aliases ?? []).join(" ")}`,
   );
   if (!searchable) return false;
   if (searchable.includes(normQuery)) return true;

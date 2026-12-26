@@ -11,6 +11,7 @@ import {
   writeFoodLogHistory,
   type FoodLogHistoryEntry,
 } from "@/src/utils/foodSearchHistory";
+import { buildFoodSearchIndex } from "@/src/utils/foodSearchEngine";
 
 const mockStorage = new Map<string, string>();
 
@@ -222,5 +223,67 @@ describe("foodSearchHistory characterization", () => {
     unsub();
     writeFoodLogHistory(derived);
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("bounds and validates persisted history records", () => {
+    const records = Array.from({ length: 405 }, (_, index) =>
+      makeEntry({
+        foodId: `stored-food-${index}`,
+        name: `Stored food ${index}`,
+        timestamp: new Date(2026, 11, 20, 12, 0, index).toISOString(),
+        mealOrder: 1,
+      }),
+    );
+    mockStorage.set(
+      FOOD_LOG_HISTORY_STORAGE_KEY,
+      JSON.stringify([
+        null,
+        { foodId: "broken", name: "broken", timestamp: "not-a-date" },
+        ...records,
+      ]),
+    );
+
+    const entries = getEffectiveFoodLogHistory();
+
+    expect(entries).toHaveLength(400);
+    expect(entries[0].foodId).toBe("stored-food-5");
+    expect(entries[entries.length - 1]?.foodId).toBe("stored-food-404");
+  });
+
+  it("preserves both catalog and logged aliases in history search results", () => {
+    const catalogIndex = buildFoodSearchIndex([
+      {
+        id: "usda-dragonfruit",
+        categoryId: 5,
+        name_en: "Prickly pear fruit",
+        name_ar: "ثمرة الصبار",
+        aliases: ["pitaya", "فاكهة التنين"],
+        energy: 41,
+        protein: 0.7,
+        carbohydrate: 10,
+        fat: 0.1,
+      },
+    ]);
+    const historyEntry = makeEntry({
+      foodId: "usda-dragonfruit",
+      name: "Prickly pear fruit",
+      timestamp: new Date(2026, 11, 20, 12, 0, 0).toISOString(),
+      mealOrder: 1,
+      aliases: ["my saved dragonfruit name", "فاكهة التنين"],
+    });
+
+    const matches = searchFoodHistory({
+      searchTerm: "my saved dragonfruit name",
+      now: new Date(2026, 11, 20, 12, 30, 0),
+      language: "en",
+      history: [historyEntry],
+      catalogIndex,
+    });
+
+    expect(matches[0]?.food.aliases).toEqual([
+      "pitaya",
+      "فاكهة التنين",
+      "my saved dragonfruit name",
+    ]);
   });
 });

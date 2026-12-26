@@ -13,6 +13,14 @@ export interface Datum {
   id: string;
   name_en?: string;
   name_ar?: string;
+  aliases?: string[];
+  searchMetadata?: {
+    rank?: number;
+    score?: number;
+    fromHistory?: boolean;
+    historyTier?: 1 | 2 | 3;
+    historyFrequency?: number;
+  };
   categoryId?: number;
   category?: string;
   category_ar?: string;

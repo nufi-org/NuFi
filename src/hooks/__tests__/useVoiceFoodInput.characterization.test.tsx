@@ -5,6 +5,10 @@ import {
   useVoiceFoodInput,
   type UseVoiceFoodInputOptions,
 } from "../useVoiceFoodInput";
+import {
+  enrichCatalogWithUsda,
+  parseTranscriptWithCatalog,
+} from "../voiceFoodInput/voiceSavePipeline";
 import { EntryTimestampProvider } from "@/src/context/EntryTimestampContext";
 
 const speechListeners: Record<string, ((event?: unknown) => void) | undefined> =
@@ -17,6 +21,11 @@ const mockGetInstalledEmbeddedData = jest.fn<Promise<Record<string, unknown>>, [
   async () => ({}),
 );
 const mockSearchAllFoods = jest.fn(async (..._args: unknown[]) => ({ data: [] }));
+const mockFetchFoodSearch = jest.fn(async (..._args: unknown[]) => ({
+  data: [] as Record<string, unknown>[],
+  page: 1,
+  hasNextPage: false,
+}));
 const mockInsertMeal = jest.fn(async (_meal: unknown) => ({
   status: true,
   payload: { id: "voice-meal-42" },
@@ -79,6 +88,7 @@ jest.mock("@/src/utils/services", () => ({
   insertMeal: (meal: unknown) => mockInsertMeal(meal),
   deleteMealById: (id: string) => mockDeleteMealById(id),
   fetchMeals: (...args: unknown[]) => mockFetchMeals(...args),
+  fetchFoodSearch: (...args: unknown[]) => mockFetchFoodSearch(...args),
 }));
 
 jest.mock("@/src/utils/usdaDatabase", () => ({
@@ -175,6 +185,11 @@ describe("useVoiceFoodInput characterization", () => {
     });
     mockGetInstalledEmbeddedData.mockResolvedValue({});
     mockSearchAllFoods.mockResolvedValue({ data: [] });
+    mockFetchFoodSearch.mockResolvedValue({
+      data: [],
+      page: 1,
+      hasNextPage: false,
+    });
   });
 
   afterEach(() => {
@@ -733,7 +748,93 @@ describe("useVoiceFoodInput characterization", () => {
     expect(hook.current.items).toHaveLength(1);
     expect(hook.current.items[0].matched_meal_id).toBe("local-egg");
     expect(hook.current.items[0].quantity).toBe(150);
+    expect(mockFetchFoodSearch).not.toHaveBeenCalled();
     hook.unmount();
+  });
+
+  it("resolves a saved custom food from the shared search results", async () => {
+    mockFetchFoodSearch.mockResolvedValueOnce({
+      data: [
+        {
+          id: "custom-rambutan",
+          name: "Rambutan",
+          name_en: "Rambutan",
+          name_ar: "رامبوتان",
+          aliases: ["rambutan fruit"],
+          energy: 68,
+          protein: 0.9,
+          carbohydrate: 16.5,
+          fat: 0.2,
+          searchMetadata: { rank: 0, fromHistory: true },
+        },
+      ],
+      page: 1,
+      hasNextPage: false,
+    });
+
+    const result = await parseTranscriptWithCatalog("1 rambutan", "en");
+
+    expect(mockFetchFoodSearch).toHaveBeenCalledWith(
+      expect.objectContaining({ searchTerm: "rambutan" }),
+    );
+    expect(result.items[0]?.matched_meal_id).toBe("custom-rambutan");
+    expect(result.unmatched_segments).toEqual([]);
+  });
+
+  it.each([
+    ["English aliases", "1 pitaya", "en", "pitaya"],
+    ["Arabic aliases", "١ فاكهة التنين", "ar", "فاكهة التنين"],
+  ])(
+    "matches a second-pass candidate by preserved %s",
+    async (_label, transcript, language, alias) => {
+      mockFetchFoodSearch.mockResolvedValueOnce({
+        data: [
+          {
+            id: `usda-${language}-alias`,
+            name: "Prickly pear fruit",
+            name_en: "Prickly pear fruit",
+            name_ar: "ثمرة الصبار",
+            aliases: [alias],
+            energy: 41,
+            protein: 0.7,
+            carbohydrate: 10,
+            fat: 0.1,
+          },
+        ],
+        page: 1,
+        hasNextPage: false,
+      });
+
+      const result = await parseTranscriptWithCatalog(transcript, language);
+
+      expect(result.items[0]?.matched_meal_id).toBe(`usda-${language}-alias`);
+      expect(result.unmatched_segments).toEqual([]);
+    },
+  );
+
+  it("keeps unknown foods unmatched without fabricated nutrition", async () => {
+    const result = await parseTranscriptWithCatalog("3 zzqv_unlisted_tuber", "en");
+
+    expect(result.items[0]?.matched_meal_id).toBeNull();
+    expect(result.items[0]?.matched_food).toBeNull();
+    expect(result.unmatched_segments).toContain("zzqv unlisted tuber");
+  });
+
+  it("deduplicates and bounds transcript enrichment searches", async () => {
+    await enrichCatalogWithUsda(
+      [],
+      [
+        "unlisted alpha",
+        "unlisted alpha ",
+        "unlisted beta",
+        "unlisted gamma",
+        "unlisted delta",
+        "unlisted epsilon",
+      ],
+      "en",
+    );
+
+    expect(mockFetchFoodSearch).toHaveBeenCalledTimes(4);
   });
 
   it("prefers granulated sugar over sugar-apple fruit for hidden coffee sugar cues", async () => {
