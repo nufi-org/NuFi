@@ -208,7 +208,7 @@ export const collectSemanticConflicts = (
           messageKey: "nutritionSystem.audit.unmappedMedicalContext",
           detail: cue.verbatimText,
           rawText: cue.verbatimText,
-          parserVersion: parsed.parserVersion,
+          parserVersion: parsed.parser_version,
           timestamp: new Date().toISOString(),
         });
       });

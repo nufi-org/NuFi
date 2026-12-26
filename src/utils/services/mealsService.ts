@@ -82,6 +82,7 @@ export type MacroSummary = {
 export type LocalStorageJSONKey = "MEALS" | "WATER_INTAKES" | "LOCAL_USERS";
 
 type StoredWaterRecord = {
+  id?: string;
   createdAt: string;
   consumedAt?: string;
   timezone?: string;
