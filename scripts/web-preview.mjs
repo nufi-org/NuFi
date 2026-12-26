@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { createGzip } from "node:zlib";
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = "0.0.0.0";
@@ -59,6 +60,13 @@ const MIME_TYPES = {
   ".woff": "font/woff",
   ".woff2": "font/woff2",
 };
+const COMPRESSIBLE_EXTENSIONS = new Set([
+  ".css",
+  ".html",
+  ".js",
+  ".json",
+  ".mjs",
+]);
 
 const resolveDistFile = (pathname) => {
   let decoded;
@@ -124,12 +132,25 @@ const server = http.createServer((req, res) => {
 
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME_TYPES[ext] || "application/octet-stream";
+  const acceptsGzip = (req.headers["accept-encoding"] ?? "")
+    .split(",")
+    .some((encoding) => encoding.trim().split(";")[0] === "gzip");
+  const shouldCompress =
+    acceptsGzip && COMPRESSIBLE_EXTENSIONS.has(ext);
 
   res.writeHead(200, {
     "Content-Type": contentType,
+    ...(shouldCompress
+      ? { "Content-Encoding": "gzip", Vary: "Accept-Encoding" }
+      : {}),
     ...(ext === ".html" ? { "Cache-Control": "no-cache" } : {}),
   });
-  fs.createReadStream(filePath).pipe(res);
+  const fileStream = fs.createReadStream(filePath);
+  if (shouldCompress) {
+    fileStream.pipe(createGzip()).pipe(res);
+  } else {
+    fileStream.pipe(res);
+  }
 });
 
 server.listen(PORT, HOST, () => {
