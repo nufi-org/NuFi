@@ -37,5 +37,12 @@
     "typescriptreact"
   ],
   "js/ts.tsdk.path": "node_modules/typescript/lib",
-  "chat.permissions.default": "autopilot"
+  "chat.permissions.default": "autopilot",
+  "chat.mcp.serverSampling": {
+    "NuFi/.mcp.json: codescene": {
+      "allowedModels": [
+        "agent-host-copilotcli:auto"
+      ]
+    }
+  }
 }
