@@ -14,6 +14,7 @@ import type {
   NutritionImageVariant,
   NutritionLabelResult,
   OcrCapabilities,
+  OcrLine,
   ProcessedNutritionImage,
   PreprocessingToggles,
   OcrRead,
@@ -73,15 +74,7 @@ export const runNutritionLabelScan = async (params: {
 }): Promise<NutritionScanResult> => {
   const { imageUri, ocr, imageProcessor, scan, parse } = params;
   const stageLatenciesMs = { crop: 0, preprocessing: 0, ocr: 0, parse: 0 };
-  if (!imageUri.trim()) throw new Error("A local image URI is required.");
-  validateRegion(scan.region);
-  if (
-    !Number.isFinite(scan.minimumConfidence) ||
-    scan.minimumConfidence < 0 ||
-    scan.minimumConfidence > 1
-  ) {
-    throw new Error("The minimum OCR confidence must be between 0 and 1.");
-  }
+  validateScanInput(imageUri, scan);
   const cropStarted = Date.now();
   const croppedImage = isAdvancedImageProcessor(imageProcessor)
     ? await imageProcessor.crop(imageUri, scan.region, {
@@ -540,30 +533,61 @@ const validateOcrRead = (
   read: Awaited<ReturnType<LocalOcrEngine["recognize"]>>,
   engineVersion: string,
 ): void => {
-  if (
-    !engineVersion.trim() ||
-    read.engineVersion !== engineVersion ||
-    !read.engineVersion.trim() ||
-    !Number.isFinite(read.imageWidth) ||
-    !Number.isFinite(read.imageHeight) ||
-    read.imageWidth <= 0 ||
-    read.imageHeight <= 0 ||
-    read.lines.some(
-      (line) =>
-        !line.text.trim() ||
-        !Number.isFinite(line.confidence) ||
-        line.confidence < 0 ||
-        line.confidence > 1 ||
-        !Number.isFinite(line.bounds.x) ||
-        !Number.isFinite(line.bounds.y) ||
-        !Number.isFinite(line.bounds.width) ||
-        !Number.isFinite(line.bounds.height) ||
-        line.bounds.width <= 0 ||
-        line.bounds.height <= 0,
-    )
-  ) {
+  if (!hasValidOcrReadMetadata(read, engineVersion) || !read.lines.every(hasValidOcrLine)) {
     throw new Error("Local OCR returned an invalid or incomplete read.");
   }
+};
+
+const validateScanInput = (
+  imageUri: string,
+  scan: ScanOptions,
+): void => {
+  if (!imageUri.trim()) throw new Error("A local image URI is required.");
+  validateRegion(scan.region);
+  if (
+    !Number.isFinite(scan.minimumConfidence) ||
+    scan.minimumConfidence < 0 ||
+    scan.minimumConfidence > 1
+  ) {
+    throw new Error("The minimum OCR confidence must be between 0 and 1.");
+  }
+};
+
+const hasValidOcrReadMetadata = (
+  read: Awaited<ReturnType<LocalOcrEngine["recognize"]>>,
+  engineVersion: string,
+): boolean =>
+  Boolean(
+    engineVersion.trim() &&
+      read.engineVersion === engineVersion &&
+      read.engineVersion.trim() &&
+      Number.isFinite(read.imageWidth) &&
+      Number.isFinite(read.imageHeight) &&
+      read.imageWidth > 0 &&
+      read.imageHeight > 0,
+  );
+
+const hasValidOcrLine = (line: OcrLine): boolean =>
+  hasValidOcrLineTextAndConfidence(line) && hasValidOcrBounds(line);
+
+const hasValidOcrLineTextAndConfidence = (line: OcrLine): boolean =>
+  Boolean(
+    line.text.trim() &&
+      Number.isFinite(line.confidence) &&
+      line.confidence >= 0 &&
+      line.confidence <= 1,
+  );
+
+const hasValidOcrBounds = (line: OcrLine): boolean => {
+  const bounds = line.bounds;
+  return (
+    Number.isFinite(bounds.x) &&
+    Number.isFinite(bounds.y) &&
+    Number.isFinite(bounds.width) &&
+    Number.isFinite(bounds.height) &&
+    bounds.width > 0 &&
+    bounds.height > 0
+  );
 };
 
 const validateRegion = (region: ScanOptions["region"]): void => {

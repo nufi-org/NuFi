@@ -489,6 +489,15 @@ export const insertMeal = async ({
   };
 };
 
+const persistMealMutation = (
+  mutate: (meals: StoredMeal[]) => StoredMeal[],
+): { status: true } => {
+  const meals = readMeals();
+  const nextMeals = mutate(meals);
+  Storage.setItem("MEALS", JSON.stringify(nextMeals));
+  return { status: true };
+};
+
 export const updateLoggedMealItemQuantity = async ({
   ref,
   multiplier,
@@ -496,10 +505,9 @@ export const updateLoggedMealItemQuantity = async ({
   ref: LoggedMealItemRef;
   multiplier: number;
 }) => {
-  const meals = readMeals();
-  const nextMeals = applyUpdateMealItemQuantity(meals, ref, multiplier);
-  Storage.setItem("MEALS", JSON.stringify(nextMeals));
-  return { status: true };
+  return persistMealMutation((meals) =>
+    applyUpdateMealItemQuantity(meals, ref, multiplier),
+  );
 };
 
 export const moveLoggedMealItemType = async ({
@@ -509,10 +517,9 @@ export const moveLoggedMealItemType = async ({
   ref: LoggedMealItemRef;
   targetMealTime: MealTime;
 }) => {
-  const meals = readMeals();
-  const nextMeals = applyMoveMealItemType(meals, ref, targetMealTime);
-  Storage.setItem("MEALS", JSON.stringify(nextMeals));
-  return { status: true };
+  return persistMealMutation((meals) =>
+    applyMoveMealItemType(meals, ref, targetMealTime),
+  );
 };
 
 export const deleteLoggedMealItem = async ({
@@ -520,10 +527,7 @@ export const deleteLoggedMealItem = async ({
 }: {
   ref: LoggedMealItemRef;
 }) => {
-  const meals = readMeals();
-  const nextMeals = applyDeleteMealItem(meals, ref);
-  Storage.setItem("MEALS", JSON.stringify(nextMeals));
-  return { status: true };
+  return persistMealMutation((meals) => applyDeleteMealItem(meals, ref));
 };
 
 export const deleteMealById = async (mealId: string) => {

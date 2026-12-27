@@ -99,30 +99,47 @@ export const levenshteinDistance = (
 const stripArabicDefiniteArticle = (token: string): string =>
   token.startsWith("ال") && token.length >= 4 ? token.slice(2) : token;
 
+const ARABIC_DUAL_SUFFIXES = ["ات", "ين", "ون"] as const;
+const ARABIC_FEMININE_SUFFIXES = ["ه", "ة"] as const;
+
 const normalizeCountableStem = (token: string): string => {
   const base = stripArabicDefiniteArticle(token);
-  // Arabic sound feminine plurals / duals / singular feminine endings
-  if (/[\u0600-\u06FF]/.test(base)) {
-    if (base.length >= 5 && (base.endsWith("ات") || base.endsWith("ين") || base.endsWith("ون"))) {
-      return base.slice(0, -2);
-    }
-    if (base.length >= 4 && (base.endsWith("ه") || base.endsWith("ة"))) {
-      return base.slice(0, -1);
-    }
-    return base;
+  const arabicStem = normalizeArabicStem(base);
+  if (arabicStem !== null) return arabicStem;
+  return normalizeEnglishStem(base);
+};
+
+const normalizeArabicStem = (base: string): string | null => {
+  if (!/[\u0600-\u06FF]/.test(base)) return null;
+  for (const suffix of ARABIC_DUAL_SUFFIXES) {
+    if (base.length >= 5 && base.endsWith(suffix)) return base.slice(0, -suffix.length);
   }
-  // English plural suffixes
-  if (base.length >= 5 && base.endsWith("ies")) {
-    return `${base.slice(0, -3)}y`;
-  }
-  if (base.length >= 4 && base.endsWith("es") && !base.endsWith("ss")) {
-    return base.slice(0, -2);
-  }
-  if (base.length >= 4 && base.endsWith("s") && !base.endsWith("ss")) {
-    return base.slice(0, -1);
+  for (const suffix of ARABIC_FEMININE_SUFFIXES) {
+    if (base.length >= 4 && base.endsWith(suffix)) return base.slice(0, -suffix.length);
   }
   return base;
 };
+
+const normalizeEnglishStem = (base: string): string => {
+  if (base.length >= 5 && base.endsWith("ies")) {
+    return `${base.slice(0, -3)}y`;
+  }
+  const esStem = normalizeEsSuffix(base);
+  if (esStem !== null) return esStem;
+  const plainStem = normalizePlainSuffix(base);
+  if (plainStem !== null) return plainStem;
+  return base;
+};
+
+const normalizeEsSuffix = (base: string): string | null =>
+  base.length >= 4 && base.endsWith("es") && !base.endsWith("ss")
+    ? base.slice(0, -2)
+    : null;
+
+const normalizePlainSuffix = (base: string): string | null =>
+  base.length >= 4 && base.endsWith("s") && !base.endsWith("ss")
+    ? base.slice(0, -1)
+    : null;
 
 const scoreQueryTokenAgainstCandidates = (
   qt: string,
@@ -130,29 +147,60 @@ const scoreQueryTokenAgainstCandidates = (
 ): number => {
   const qtStem = normalizeCountableStem(qt);
   const qtNoAl = stripArabicDefiniteArticle(qt);
-  const hasPrefixOrExact = cTokens.some((ct) => {
-    const ctStem = normalizeCountableStem(ct);
-    const ctNoAl = stripArabicDefiniteArticle(ct);
-    return (
-      ct === qt ||
-      ct.startsWith(qt) ||
-      qt.startsWith(ct) ||
-      (qtNoAl.length >= 2 &&
-        ctNoAl.length >= 2 &&
-        (ctNoAl === qtNoAl || ctNoAl.startsWith(qtNoAl) || qtNoAl.startsWith(ctNoAl))) ||
-      (qtStem.length >= 2 &&
-        ctStem.length >= 2 &&
-        (ctStem === qtStem || ctStem.startsWith(qtStem) || qtStem.startsWith(ctStem)))
-    );
-  });
-  if (hasPrefixOrExact) return 1;
-
+  if (hasPrefixOrExactCandidate(qt, qtStem, qtNoAl, cTokens)) return 1;
   const maxDist = qtStem.length >= 5 ? 2 : 1;
-  const hasFuzzy = cTokens.some(
+  return hasFuzzyCandidate(qtStem, cTokens, maxDist) ? 0.75 : 0;
+};
+
+const hasPrefixOrExactCandidate = (
+  qt: string,
+  qtStem: string,
+  qtNoAl: string,
+  cTokens: readonly string[],
+): boolean =>
+  cTokens.some((candidate) =>
+    hasDirectCandidateMatch(qt, candidate) ||
+    hasNoArticleCandidateMatch(qtNoAl, candidate) ||
+    hasStemCandidateMatch(qtStem, candidate),
+  );
+
+const hasDirectCandidateMatch = (query: string, candidate: string): boolean =>
+  candidate === query || candidate.startsWith(query) || query.startsWith(candidate);
+
+const hasNoArticleCandidateMatch = (
+  queryNoAl: string,
+  candidate: string,
+): boolean => {
+  const candidateNoAl = stripArabicDefiniteArticle(candidate);
+  if (queryNoAl.length < 2 || candidateNoAl.length < 2) return false;
+  return (
+    candidateNoAl === queryNoAl ||
+    candidateNoAl.startsWith(queryNoAl) ||
+    queryNoAl.startsWith(candidateNoAl)
+  );
+};
+
+const hasStemCandidateMatch = (
+  queryStem: string,
+  candidate: string,
+): boolean => {
+  const candidateStem = normalizeCountableStem(candidate);
+  if (queryStem.length < 2 || candidateStem.length < 2) return false;
+  return (
+    candidateStem === queryStem ||
+    candidateStem.startsWith(queryStem) ||
+    queryStem.startsWith(candidateStem)
+  );
+};
+
+const hasFuzzyCandidate = (
+  qtStem: string,
+  cTokens: readonly string[],
+  maxDist: number,
+): boolean =>
+  cTokens.some(
     (ct) => levenshteinDistance(qtStem, normalizeCountableStem(ct), maxDist) <= maxDist,
   );
-  return hasFuzzy ? 0.75 : 0;
-};
 
 export const computeTokenOverlapScore = (
   queryNorm: string,
@@ -239,74 +287,19 @@ export const scoreFoodAgainstQuery = (
   if (!queryNorm || catalogFoods.length === 0) {
     return { best: null, alternatives: [] };
   }
-
-  const maxAlternatives = Math.max(
-    1,
-    Math.min(5, Math.floor(options.maxAlternatives ?? 5)),
-  );
+  const maxAlternatives = getMaxAlternatives(options.maxAlternatives);
   const preferredSet = new Set(options.preferredIds ?? []);
-  const parentFood = options.parentContextId
-    ? catalogFoods.find((food) => food.id === options.parentContextId)
-    : undefined;
-  const parentTokenHints = new Set<string>();
-  if (parentFood) {
-    for (const candidate of getFoodCandidateNames(parentFood)) {
-      const norm = normalizeForMatch(candidate);
-      if (norm.length >= 2) parentTokenHints.add(norm);
-    }
-  } else if (options.parentContextId) {
-    const cleaned = normalizeForMatch(
-      options.parentContextId
-        .replace(/^(?:local|usda|addon|custom|food|item)[-_]/i, "")
-        .replace(/[-_]/g, " "),
-    );
-    for (const tok of cleaned.split(/\s+/)) {
-      if (tok.length >= 2 && !/^\d+$/.test(tok)) {
-        parentTokenHints.add(tok);
-      }
-    }
-  }
-  const subPartHint = options.subPartKey
-    ? normalizeForMatch(options.subPartKey.replace(/_/g, " "))
-    : "";
+  const parentTokenHints = buildParentTokenHints(catalogFoods, options.parentContextId);
+  const subPartHint = buildSubPartHint(options.subPartKey);
 
-  const scored: { food: FoodItem; score: number }[] = [];
-  for (const food of catalogFoods) {
-    let bestScore = scoreSingleFood(queryNorm, food);
-    const matchesPreferred = preferredSet.has(food.id);
-    if (matchesPreferred && bestScore > 0) {
-      bestScore = Math.min(0.99, bestScore + 0.12);
-    } else if (matchesPreferred) {
-      bestScore = 0.24;
-    } else if (parentTokenHints.size > 0 || subPartHint) {
-      const foodText = normalizeForMatch(
-        `${food.id} ${getFoodCandidateNames(food).join(" ")}`,
-      );
-      if (
-        bestScore > 0 &&
-        Array.from(parentTokenHints).some((hint) => foodText.includes(hint))
-      ) {
-        bestScore = Math.min(0.99, bestScore + 0.08);
-      }
-      if (subPartHint && foodText.includes(subPartHint) && bestScore > 0) {
-        bestScore = Math.min(0.99, bestScore + 0.1);
-      }
-    }
-
-    if (bestScore >= 0.2) {
-      scored.push({ food, score: Number(bestScore.toFixed(2)) });
-    }
-  }
-
-  scored.sort((a, b) => {
-    const scoreDifference = b.score - a.score;
-    if (scoreDifference !== 0) return scoreDifference;
-    const rankA = a.food.searchMetadata?.rank;
-    const rankB = b.food.searchMetadata?.rank;
-    if (rankA === undefined) return rankB === undefined ? 0 : 1;
-    if (rankB === undefined) return -1;
-    return rankA - rankB;
-  });
+  const scored = scoreCatalogFoods(
+    queryNorm,
+    catalogFoods,
+    preferredSet,
+    parentTokenHints,
+    subPartHint,
+  );
+  scored.sort(compareScoredFoods);
   const topMatch = scored[0] && scored[0].score >= 0.55 ? scored[0] : null;
   const altSource = topMatch
     ? scored.slice(1, 1 + maxAlternatives)
@@ -316,4 +309,98 @@ export const scoreFoodAgainstQuery = (
     best: topMatch,
     alternatives: altSource.map(({ food, score }) => toAlternative(food, score)),
   };
+};
+
+const getMaxAlternatives = (requested?: number): number =>
+  Math.max(1, Math.min(5, Math.floor(requested ?? 5)));
+
+const buildSubPartHint = (subPartKey?: string): string =>
+  subPartKey ? normalizeForMatch(subPartKey.replace(/_/g, " ")) : "";
+
+const buildParentTokenHints = (
+  catalogFoods: readonly FoodItem[],
+  parentContextId?: string,
+): Set<string> => {
+  const hints = new Set<string>();
+  if (!parentContextId) return hints;
+  const parentFood = catalogFoods.find((food) => food.id === parentContextId);
+  if (parentFood) {
+    for (const candidate of getFoodCandidateNames(parentFood)) {
+      const normalized = normalizeForMatch(candidate);
+      if (normalized.length >= 2) hints.add(normalized);
+    }
+    return hints;
+  }
+  const cleaned = normalizeForMatch(
+    parentContextId
+      .replace(/^(?:local|usda|addon|custom|food|item)[-_]/i, "")
+      .replace(/[-_]/g, " "),
+  );
+  for (const token of cleaned.split(/\s+/)) {
+    if (token.length >= 2 && !/^\d+$/.test(token)) hints.add(token);
+  }
+  return hints;
+};
+
+const boostFoodScore = (
+  baseScore: number,
+  food: FoodItem,
+  preferredSet: ReadonlySet<string>,
+  parentTokenHints: ReadonlySet<string>,
+  subPartHint: string,
+): number => {
+  if (preferredSet.has(food.id)) {
+    return baseScore > 0 ? Math.min(0.99, baseScore + 0.12) : 0.24;
+  }
+  if (parentTokenHints.size === 0 && !subPartHint) return baseScore;
+  if (baseScore <= 0) return baseScore;
+  const foodText = normalizeForMatch(
+    `${food.id} ${getFoodCandidateNames(food).join(" ")}`,
+  );
+  let boosted = baseScore;
+  if ([...parentTokenHints].some((hint) => foodText.includes(hint))) {
+    boosted = Math.min(0.99, boosted + 0.08);
+  }
+  if (subPartHint && foodText.includes(subPartHint)) {
+    boosted = Math.min(0.99, boosted + 0.1);
+  }
+  return boosted;
+};
+
+interface ScoredFood {
+  food: FoodItem;
+  score: number;
+}
+
+const scoreCatalogFoods = (
+  queryNorm: string,
+  catalogFoods: readonly FoodItem[],
+  preferredSet: ReadonlySet<string>,
+  parentTokenHints: ReadonlySet<string>,
+  subPartHint: string,
+): ScoredFood[] => {
+  const scored: ScoredFood[] = [];
+  for (const food of catalogFoods) {
+    const boosted = boostFoodScore(
+      scoreSingleFood(queryNorm, food),
+      food,
+      preferredSet,
+      parentTokenHints,
+      subPartHint,
+    );
+    if (boosted >= 0.2) {
+      scored.push({ food, score: Number(boosted.toFixed(2)) });
+    }
+  }
+  return scored;
+};
+
+const compareScoredFoods = (left: ScoredFood, right: ScoredFood): number => {
+  const scoreDifference = right.score - left.score;
+  if (scoreDifference !== 0) return scoreDifference;
+  const rankLeft = left.food.searchMetadata?.rank;
+  const rankRight = right.food.searchMetadata?.rank;
+  if (rankLeft === undefined) return rankRight === undefined ? 0 : 1;
+  if (rankRight === undefined) return -1;
+  return rankLeft - rankRight;
 };
