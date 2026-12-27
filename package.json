@@ -72,7 +72,7 @@
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "5.11.1",
     "react-native-screens": "~4.31.0",
-    "react-native-svg": "15.16.0",
+    "react-native-svg": "^15.16.2",
     "react-native-vision-camera": "^5.2.4",
     "react-native-web": "~0.21.4",
     "react-native-worklets": "0.13.3",
@@ -88,6 +88,7 @@
     "@react-native-community/cli": "^21.0.0",
     "@react-native/jest-preset": "0.88.1",
     "@types/jest": "^30.0.0",
+    "@types/jsdom": "^30.0.0",
     "@types/lodash": "^4.17.27",
     "@types/react": "~19.3.0",
     "@types/react-test-renderer": "^19.3.1",
@@ -97,14 +98,22 @@
     "eslint-config-expo": "~58.0.4",
     "eslint-import-resolver-typescript": "^4.4.5",
     "eslint-plugin-formatjs": "^8.1.4",
-    "jest": "^30.5.2",
+    "glob": "^15.0.16",
+    "jest": "^30.4.2",
     "jest-expo": "~58.0.16",
+    "jsdom": "^31.3.0",
+    "parse5": "^8.1.1",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "react-test-renderer": "19.3.0",
     "sharp": "^0.35.6",
     "tailwindcss": "^3.4.17",
     "typescript": "~6.0.3"
+  },
+  "overrides": {
+    "css-select": "7.0.0",
+    "css-what": "8.1.0",
+    "domutils": "4.1.2"
   },
   "private": true
 }
