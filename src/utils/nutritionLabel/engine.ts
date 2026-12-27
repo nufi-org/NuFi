@@ -2,6 +2,7 @@ import { inspectRoiCrop } from "./capture";
 import { createCropMapping, mapRectThrough } from "./coordinates";
 import { NUTRITION_RULESET_V1 } from "./rulesets/v1";
 import { parseNutritionLabel } from "./parser";
+import { assertNoZeroCoercion } from "./releaseGates";
 import type { ParseNutritionOptions } from "./parser";
 import type {
   AdvancedNutritionImageProcessor,
@@ -227,6 +228,7 @@ export const runNutritionLabelScan = async (params: {
     glareOccluded: parse.glareOccluded || best.value.glareOccluded,
     occludedBounds: best.value.occludedBounds,
   });
+  assertNoZeroCoercion(result.fields);
   stageLatenciesMs.parse = Date.now() - parseStarted;
   return {
     ...result,
@@ -333,6 +335,7 @@ export const runDirectNutritionRead = async (params: {
     ...params.parse,
     selectedVariant: params.parse.selectedVariant ?? "raw",
   });
+  assertNoZeroCoercion(result.fields);
   return {
     ...result,
     averageConfidence: averageConfidence(
@@ -496,6 +499,7 @@ const buildAbstainedResult = (params: {
     glareOccluded: params.glareOccluded,
     selectedVariant: "ocr_unsupported",
   });
+  assertNoZeroCoercion(parsed.fields);
   return {
     ...parsed,
     averageConfidence: 0,

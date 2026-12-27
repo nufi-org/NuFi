@@ -1,5 +1,9 @@
 import {
   FrameReadStabilizer,
+  NutritionZeroCoercionError,
+  stabilizeNutritionRead,
+  assertNoZeroCoercion,
+  classifyNutritionErrorAttribution,
   applyNutritionFieldReview,
   buildNutritionReplayBundle,
   FixtureOcrProvider,
@@ -15,9 +19,12 @@ import {
   detectGridLines,
   evaluateNutritionFields,
   getFieldsNeedingReview,
+  getNutritionFieldOutcomes,
   getRuleset,
   invertImage,
   inspectRoiCrop,
+  normalizeRoiSelection,
+  resolveNormalizedRoi,
   matchNutrient,
   mapRectThrough,
   normalizeNumericToken,
@@ -30,9 +37,14 @@ import {
   segmentImageIntoRowsAndCells,
   serializeNutritionDiagnostics,
   sortCellsForLocale,
+  diffNutritionRuns,
+  validateNutritionAcceptance,
+  verifyRegionalConsistency,
   toGrayscale,
   upscaleImage,
   validateEvaluationFixture,
+  reconcileNutritionFrames,
+  selectNutritionConflictOption,
   type LocalOcrEngine,
   type AdvancedNutritionImageProcessor,
   type NutritionImageProcessor,
@@ -152,12 +164,55 @@ const imageWithWhiteBackground = (width: number, height: number): RgbaImage => {
   return { width, height, data };
 };
 
+const pngChunk = (type: string, content: Uint8Array): Uint8Array => {
+  const chunk = new Uint8Array(content.length + 12);
+  const view = new DataView(chunk.buffer);
+  view.setUint32(0, content.length);
+  chunk.set(new TextEncoder().encode(type), 4);
+  chunk.set(content, 8);
+  return chunk;
+};
+
+const pngWithMetadata = (): Uint8Array => {
+  const signature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const header = pngChunk("IHDR", new Uint8Array(13));
+  const exif = pngChunk("eXIf", new TextEncoder().encode("GPS coordinates"));
+  const text = pngChunk("tEXt", new TextEncoder().encode("Location\0GPS"));
+  const data = pngChunk("IDAT", new Uint8Array([1, 2, 3]));
+  const end = pngChunk("IEND", new Uint8Array());
+  const chunks = [signature, header, exif, text, data, end];
+  const result = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return result;
+};
+
 describe("nutrition label rules and normalization", () => {
   it("loads only an explicitly supported ruleset version", () => {
     expect(getRuleset("1.0.0").version).toBe("1.0.0");
     expect(() => getRuleset("99.0.0")).toThrow(
       "Unsupported nutrition ruleset version",
     );
+  });
+
+  it("keeps rulesets/v1 frozen while a baseline scan runs", async () => {
+    const before = JSON.stringify(getRuleset("1.0.0"));
+    await runNutritionLabelScan({
+      imageUri: "local.jpg",
+      ocr: createOcr(async () => nutritionRead(standardLines())),
+      imageProcessor: createImageProcessor([{ id: "raw", uri: "crop" }]),
+      scan: {
+        region: { x: 0, y: 0, width: 400, height: 500 },
+        budget: "capture",
+        minimumConfidence: 0.6,
+      },
+      parse: { locale: "en" },
+    });
+    expect(Object.isFrozen(getRuleset("1.0.0"))).toBe(true);
+    expect(JSON.stringify(getRuleset("1.0.0"))).toBe(before);
   });
 
   it("keeps colliding nutrient names distinct and favors the specific alias", () => {
@@ -204,6 +259,49 @@ describe("nutrition label rules and normalization", () => {
 });
 
 describe("capture geometry and stabilization", () => {
+  it("maps normalized ROI presets to exact source-image coordinates", () => {
+    expect(
+      resolveNormalizedRoi(
+        { x: 0.14, y: 0.12, width: 0.72, height: 0.76 },
+        1000,
+        2000,
+      ),
+    ).toEqual({ x: 140, y: 240, width: 720, height: 1520 });
+    expect(
+      resolveNormalizedRoi(
+        { x: 0.4, y: 0.4, width: 0.7, height: 0.7 },
+        1000,
+        1000,
+      ),
+    ).toEqual({ x: 140, y: 120, width: 720, height: 760 });
+    expect(normalizeRoiSelection({ x: -1, y: 0, width: 1, height: 1 })).toEqual({
+      x: 0.14,
+      y: 0.12,
+      width: 0.72,
+      height: 0.76,
+    });
+  });
+  it("stabilizes a frozen OCR read after two matching reads and caps retries", async () => {
+    const first = nutritionRead([textLine("Protein 5 g", 10)]);
+    const matching = jest.fn(async () => nutritionRead([textLine("Protein 5 g", 10)]));
+    await expect(stabilizeNutritionRead(first, matching, 3)).resolves.toEqual({
+      stable: true,
+      reads: 2,
+    });
+    expect(matching).toHaveBeenCalledTimes(1);
+
+    let offset = 10;
+    const drifted = jest.fn(async () => {
+      offset += 40;
+      return nutritionRead([textLine("Protein 5 g", offset)]);
+    });
+    await expect(stabilizeNutritionRead(first, drifted, 3)).resolves.toEqual({
+      stable: false,
+      reads: 3,
+    });
+    expect(drifted).toHaveBeenCalledTimes(2);
+  });
+
   it("marks lines that touch or cross the ROI boundary as partial crops", () => {
     expect(
       inspectRoiCrop(
@@ -225,6 +323,74 @@ describe("capture geometry and stabilization", () => {
       inspectRoiCrop({ x: 10, y: 10, width: 95, height: 80 }, [], 100, 100)
         .partialCrop,
     ).toBe(true);
+  });
+
+  describe("session frame reconciliation", () => {
+    it("keeps conflicting reads abstained and requires a specific frame choice", async () => {
+      const scan = await runDirectNutritionRead({
+        imageUri: "local",
+        ocr: createOcr(async () => nutritionRead([])),
+        parse: { locale: "en" },
+      });
+      const firstField = field({
+        nutrientId: "protein",
+        observedAmount: 4,
+        unit: "g",
+        provenance: [
+          { ...field().provenance[0]!, basisId: "per_serving" },
+        ],
+      });
+      const secondField = field({
+        ...firstField,
+        observedAmount: 8,
+        flags: ["glare_occluded"],
+      });
+      const records: NutritionLabSessionRecord[] = [
+        { sessionId: "s", frameId: "a", createdAt: 1, originalDimensions: { width: 10, height: 10 }, region: { x: 0, y: 0, width: 10, height: 10 }, stable: true, stabilizationReads: 2, result: { ...scan, fields: [firstField] }, cropRef: null },
+        { sessionId: "s", frameId: "b", createdAt: 2, originalDimensions: { width: 10, height: 10 }, region: { x: 0, y: 0, width: 10, height: 10 }, stable: true, stabilizationReads: 2, result: { ...scan, fields: [secondField] }, cropRef: null },
+      ];
+      const reconciliation = reconcileNutritionFrames(records);
+      expect(reconciliation.conflicts).toHaveLength(1);
+      expect(reconciliation.fields[0]).toMatchObject({
+        amount: null,
+        observedAmount: null,
+        status: "missing",
+        flags: expect.arrayContaining(["ambiguous"]),
+      });
+      const selected = selectNutritionConflictOption(
+        reconciliation.conflicts[0]!,
+        "b",
+        reconciliation.fields,
+      );
+      expect(selected[0]).toMatchObject({
+        amount: null,
+        observedAmount: 8,
+        status: "unconfirmed",
+      });
+      const agreeing = reconcileNutritionFrames([
+        records[0]!,
+        {
+          ...records[0]!,
+          frameId: "c",
+          result: { ...scan, fields: [{ ...firstField }] },
+        },
+      ]);
+      expect(agreeing.conflicts).toHaveLength(0);
+      expect(agreeing.fields[0]?.provenance).toHaveLength(2);
+
+      const unitMismatch = reconcileNutritionFrames([
+        records[0]!,
+        {
+          ...records[0]!,
+          frameId: "d",
+          result: {
+            ...scan,
+            fields: [{ ...firstField, unit: "mg" }],
+          },
+        },
+      ]);
+      expect(unitMismatch.conflicts).toHaveLength(1);
+    });
   });
 
   it("detects low-saturation glare and ignores dark pixels", () => {
@@ -711,6 +877,149 @@ describe("offline scan routing and candidate fallback", () => {
 });
 
 describe("audit, evaluation, and local diagnostics", () => {
+  it("rejects zero values on abstained fields but allows confirmed zero", () => {
+    for (const flag of [
+      "missing",
+      "glare_occluded",
+      "partial_crop",
+      "layout_uncertain",
+      "column_order_suspect",
+      "ambiguous",
+    ] as const) {
+      let error: unknown;
+      try {
+        assertNoZeroCoercion([
+          field({
+            amount: 0,
+            percentDailyValue: 0,
+            flags: [flag],
+            status: "missing",
+          }),
+        ]);
+      } catch (caught) {
+        error = caught;
+      }
+      expect(error).toBeInstanceOf(NutritionZeroCoercionError);
+      expect(error).toMatchObject({ code: "NUTRITION_ZERO_COERCION" });
+    }
+    expect(() =>
+      assertNoZeroCoercion([
+        field({ amount: 0, flags: [], status: "confirmed" }),
+      ]),
+    ).not.toThrow();
+  });
+
+  it("enforces configurable p95, memory, and timeout budgets", () => {
+    expect(
+      validateNutritionAcceptance(
+        {
+          workerP95Ms: 120,
+          uiP95Ms: 80,
+          peakMemoryMb: 256,
+          timeoutMs: 1000,
+        },
+        { workerP95Ms: 100, uiP95Ms: 100, peakMemoryMb: 512, timeoutMs: 2000 },
+      ),
+    ).toEqual(["workerP95Ms exceeded budget (120 > 100)."]);
+  });
+
+  it("diffs field outcomes, attribution, and winning preprocessing variant", () => {
+    expect(
+      diffNutritionRuns(
+        [
+          {
+            id: "sample",
+            winningVariant: "raw",
+            errorAttribution: "raw_ocr",
+            fieldOutcomes: [
+              { nutrientId: "protein", basisId: "per_serving", outcome: "fn" },
+            ],
+          },
+        ],
+        [
+          {
+            id: "sample",
+            winningVariant: "contrast",
+            errorAttribution: "parser_layout",
+            fieldOutcomes: [
+              { nutrientId: "protein", basisId: "per_serving", outcome: "tp" },
+            ],
+          },
+        ],
+      ),
+    ).toEqual({
+      flippedFields: [
+        {
+          id: "sample",
+          nutrientId: "protein",
+          basisId: "per_serving",
+          from: "fn",
+          to: "tp",
+        },
+      ],
+      attributionShifts: [
+        {
+          id: "sample",
+          from: "raw_ocr",
+          to: "parser_layout",
+          fromOcrEngineVersion: null,
+          toOcrEngineVersion: null,
+          fromRulesetVersion: null,
+          toRulesetVersion: null,
+        },
+      ],
+      winningVariantChanges: [
+        { id: "sample", from: "raw", to: "contrast" },
+      ],
+    });
+  });
+
+  it("labels raw OCR and parser outcomes separately and supports regional profiles", () => {
+    const outcomes = getNutritionFieldOutcomes(
+      [field({ nutrientId: "protein", observedAmount: 4, unit: "g" })],
+      [{ nutrientId: "protein", basisId: "per_serving", value: 5, unit: "g" }],
+    );
+    expect(outcomes[0]?.outcome).toBe("fp_fn");
+    expect(
+      classifyNutritionErrorAttribution({
+        characterErrorRate: 0.2,
+        wordErrorRate: 0.1,
+        hasExpectedText: true,
+        hasParserSignal: false,
+      }),
+    ).toBe("raw_ocr");
+    expect(
+      classifyNutritionErrorAttribution({
+        characterErrorRate: 0,
+        wordErrorRate: 0,
+        hasExpectedText: true,
+        hasParserSignal: true,
+      }),
+    ).toBe("parser_layout");
+    expect(
+      classifyNutritionErrorAttribution({
+        characterErrorRate: 0.2,
+        wordErrorRate: 0.1,
+        hasExpectedText: true,
+        hasParserSignal: true,
+      }),
+    ).toBe("ocr_and_parser_layout");
+    const originalRules = JSON.stringify(getRuleset("1.0.0"));
+    expect(Object.isFrozen(getRuleset("1.0.0"))).toBe(true);
+    const profile = verifyRegionalConsistency(
+      [field({ nutrientId: "sodium", unit: "g" })],
+      "eg_gso",
+    );
+    expect(profile).toMatchObject({
+      profile: "eg_gso",
+      rulesetVersion: "1.0.0+eg_gso",
+      findings: [
+        { nutrientId: "sodium", expectedUnit: "mg", observedUnit: "g" },
+      ],
+    });
+    expect(JSON.stringify(getRuleset("1.0.0"))).toBe(originalRules);
+  });
+
   it("keeps an empty field review abstained instead of confirming zero", () => {
     const reviewed = applyNutritionFieldReview(field(), null, "per_serving");
     expect(reviewed.amount).toBeNull();
@@ -743,7 +1052,7 @@ describe("audit, evaluation, and local diagnostics", () => {
       },
       cropRef: "crop",
     };
-    const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+    const png = pngWithMetadata();
     const read = jest.fn(async () => png);
     const first = await buildNutritionReplayBundle(record, read);
     const second = await buildNutritionReplayBundle(record, read);
@@ -758,6 +1067,10 @@ describe("audit, evaluation, and local diagnostics", () => {
       "variants/raw.png",
     ]);
     expect(new TextDecoder().decode(files["ground_truth.json"])).toBe("{}");
+    const cleanCrop = new TextDecoder().decode(files["crop.png"]);
+    expect(cleanCrop).not.toContain("GPS");
+    expect(cleanCrop).not.toContain("eXIf");
+    expect(cleanCrop).toContain("IDAT");
   });
 
   it("rejects replay artifacts that may retain source-photo metadata", async () => {
@@ -779,7 +1092,7 @@ describe("audit, evaluation, and local diagnostics", () => {
     };
     await expect(
       buildNutritionReplayBundle(record, async () => new Uint8Array([0, 1, 2])),
-    ).rejects.toThrow("EXIF-free PNG");
+    ).rejects.toThrow("PNG");
   });
 
   it("keeps derived sodium-to-salt conversion separate from extracted fields", () => {
@@ -864,6 +1177,19 @@ describe("audit, evaluation, and local diagnostics", () => {
     expect(report.p50LatencyMs).toBe(30);
     expect(report.p95LatencyMs).toBe(90);
     expect(report.stageLatency.baseline_ocr).toEqual({ p50Ms: 40, p95Ms: 90 });
+    expect(
+      evaluateNutritionFields({
+        fields: [field({ nutrientId: "protein", observedAmount: 5, unit: "g" })],
+        groundTruth: [
+          {
+            nutrientId: "protein",
+            basisId: "per_serving",
+            value: 5,
+            unit: "g",
+          },
+        ],
+      }).manualEditRate,
+    ).toBeNull();
   });
 
   it("requires provenance before serializing local diagnostic bundles", () => {

@@ -31,6 +31,11 @@ export const getFeatureFlag = (name: FeatureFlagName): boolean => {
   if (typeof globals[name] === "boolean") {
     return globals[name] as boolean;
   }
+  if (name === "nutritionLabelLabEnabled" &&
+      typeof process !== "undefined" &&
+      typeof process.env?.EXPO_PUBLIC_NUTRITION_LABEL_LAB_ENABLED === "string") {
+    return process.env.EXPO_PUBLIC_NUTRITION_LABEL_LAB_ENABLED.toLowerCase() === "true";
+  }
   return DEFAULT_FLAGS[name];
 };
 

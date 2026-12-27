@@ -57,10 +57,47 @@ const requirePng = async (
 ): Promise<Uint8Array> => {
   const data = await readArtifact(uri);
   if (!data) throw new Error(`Replay export artifact is unavailable: ${label}`);
+  return stripPngMetadata(data, label);
+};
+
+const stripPngMetadata = (data: Uint8Array, label: string): Uint8Array => {
   if (!PNG_SIGNATURE.every((byte, index) => data[index] === byte)) {
-    throw new Error(`Replay export only accepts EXIF-free PNG artifacts: ${label}`);
+    throw new Error(`Replay export only accepts PNG artifacts: ${label}`);
   }
-  return data;
+  const chunks: Uint8Array[] = [data.slice(0, PNG_SIGNATURE.length)];
+  let offset = PNG_SIGNATURE.length;
+  let foundEnd = false;
+  while (offset + 12 <= data.length) {
+    const length =
+      data[offset]! * 0x1000000 +
+      (data[offset + 1]! << 16) +
+      (data[offset + 2]! << 8) +
+      data[offset + 3]!;
+    const end = offset + length + 12;
+    if (end > data.length) break;
+    const type = String.fromCharCode(...data.slice(offset + 4, offset + 8));
+    if (type === "IEND") {
+      chunks.push(data.slice(offset, end));
+      foundEnd = true;
+      break;
+    }
+    const isCritical = (data[offset + 4]! & 0x20) === 0;
+    if (isCritical && ["IHDR", "PLTE", "IDAT"].includes(type)) {
+      chunks.push(data.slice(offset, end));
+    }
+    offset = end;
+  }
+  if (!foundEnd) {
+    throw new Error(`Replay export received a malformed PNG artifact: ${label}`);
+  }
+  const size = chunks.reduce((total, chunk) => total + chunk.length, 0);
+  const sanitized = new Uint8Array(size);
+  let cursor = 0;
+  for (const chunk of chunks) {
+    sanitized.set(chunk, cursor);
+    cursor += chunk.length;
+  }
+  return sanitized;
 };
 
 const encodeJson = (value: unknown): Uint8Array =>

@@ -13,7 +13,11 @@ import { useTranslation } from "react-i18next";
 
 const PhotoUploadScreen = () => {
   const { t } = useTranslation();
-  const { photo } = useLocalSearchParams();
+  const { photo, sessionId, normalizedRoi } = useLocalSearchParams<{
+    photo?: string;
+    sessionId?: string;
+    normalizedRoi?: string;
+  }>();
 
   const { width } = useWindowDimensions();
 
@@ -94,7 +98,8 @@ const PhotoUploadScreen = () => {
                       pathname: "/nutritionLabelLab",
                       params: {
                         photo: photo as string,
-                        sessionId: Crypto.randomUUID(),
+                        sessionId: sessionId ?? Crypto.randomUUID(),
+                        normalizedRoi,
                       },
                     })
                   }

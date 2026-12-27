@@ -16,17 +16,26 @@ import {
   applyNutritionFieldReview,
   getFieldBasisId,
   getFieldsNeedingReview,
+  reconcileNutritionFrames,
+  selectNutritionConflictOption,
 } from "@/src/utils/nutritionLabel";
 import {
   listNutritionLabRecords,
   updateNutritionLabRecord,
+  getNutritionLabArtifact,
 } from "@/src/utils/nutritionLabel/labSessionStore";
 import { buildNutritionReplayBundle } from "@/src/utils/nutritionLabel/replayBundle";
-import { getNutritionLabArtifact } from "@/src/utils/nutritionLabel/labSessionStore";
+import type {
+  NutritionFieldConflict,
+  NutritionLabSessionRecord,
+} from "@/src/utils/nutritionLabel/labSessions";
 import { saveNutritionReplayArchive } from "./saveReplayArchive";
-import type { NutritionLabSessionRecord } from "@/src/utils/nutritionLabel/labSessions";
-import type { NutritionBasisId, NutritionField } from "@/src/utils/nutritionLabel/types";
-import type { NutritionLabelFlag } from "@/src/utils/nutritionLabel/types";
+import type {
+  CaptureQualityIssue,
+  NutritionBasisId,
+  NutritionField,
+  NutritionLabelFlag,
+} from "@/src/utils/nutritionLabel/types";
 
 type LabTranslate = ReturnType<typeof useTranslation>["t"];
 
@@ -51,6 +60,14 @@ const NUTRIENT_TRANSLATION_KEYS: Record<string, string> = {
   sodium: "nutritionLabelLab.nutrients.sodium",
   salt: "nutritionLabelLab.nutrients.salt",
 };
+const QUALITY_TRANSLATION_KEYS: Record<
+  CaptureQualityIssue,
+  string
+> = {
+  blur_score: "nutritionLabelLab.quality.blur_score",
+  glare_ratio: "nutritionLabelLab.quality.glare_ratio",
+  roi_coverage: "nutritionLabelLab.quality.roi_coverage",
+};
 
 const BASIS_OPTIONS: NutritionBasisId[] = [
   "per_serving",
@@ -60,21 +77,29 @@ const BASIS_OPTIONS: NutritionBasisId[] = [
 ];
 
 export default function NutritionLabelLabScreen() {
-  const { photo, sessionId: routeSessionId } = useLocalSearchParams<{
+  const { photo, sessionId: routeSessionId, normalizedRoi } = useLocalSearchParams<{
     photo?: string;
     sessionId?: string;
+    normalizedRoi?: string;
   }>();
   const { t, i18n } = useTranslation();
   const [labMode, setLabMode] = useState(false);
   const [record, setRecord] = useState<NutritionLabSessionRecord | null>(null);
+  const [reconciledFields, setReconciledFields] = useState<NutritionField[] | null>(null);
+  const [conflicts, setConflicts] = useState<NutritionFieldConflict[]>([]);
   const [isRunning, setIsRunning] = useState(false);
   const [error, setError] = useState("");
   const [exportLocation, setExportLocation] = useState("");
   const generatedSessionId = useMemo(() => Crypto.randomUUID(), []);
   const sessionId = routeSessionId || generatedSessionId;
   const reviewFields = useMemo(
-    () => (record ? getFieldsNeedingReview(record.result.fields) : []),
-    [record],
+    () =>
+      record
+        ? getFieldsNeedingReview(
+            reconciledFields?.length ? reconciledFields : record.result.fields,
+          )
+        : [],
+    [record, reconciledFields],
   );
 
   useEffect(() => {
@@ -82,7 +107,12 @@ export default function NutritionLabelLabScreen() {
     let active = true;
     void listNutritionLabRecords(sessionId).then(
       (records) => {
-        if (active) setRecord(records.at(-1) ?? null);
+        if (active) {
+          setRecord(records.at(-1) ?? null);
+          const reconciliation = reconcileNutritionFrames(records);
+          setConflicts(reconciliation.conflicts);
+          setReconciledFields(reconciliation.fields);
+        }
       },
       (loadError: unknown) => {
         if (active) {
@@ -101,16 +131,32 @@ export default function NutritionLabelLabScreen() {
     setError("");
     setIsRunning(true);
     try {
-      setRecord(
-        await runNutritionLabelLab({
-          photoUri: photo,
-          sessionId,
-          locale: i18n.language,
-        }),
-      );
+      const savedRecord = await runNutritionLabelLab({
+        photoUri: photo,
+        sessionId,
+        locale: i18n.language,
+        normalizedRoi: parseNormalizedRoi(normalizedRoi),
+      });
+      setRecord(savedRecord);
+      const records = await listNutritionLabRecords(sessionId);
+      const reconciliation = reconcileNutritionFrames(records);
+      setConflicts(reconciliation.conflicts);
+      setReconciledFields(reconciliation.fields);
     } catch (scanError) {
       console.warn("Offline nutrition-label scan failed.", scanError);
-      setError(t("nutritionLabelLab.scanFailed"));
+      const code =
+        scanError instanceof Error &&
+        "code" in scanError &&
+        typeof scanError.code === "string"
+          ? scanError.code
+          : null;
+      setError(
+        code === "worker_oom"
+          ? t("nutritionLabelLab.workerOom")
+          : code === "ocr_unavailable"
+            ? t("nutritionLabelLab.ocrUnavailable")
+            : t("nutritionLabelLab.scanFailed"),
+      );
     } finally {
       setIsRunning(false);
     }
@@ -132,15 +178,18 @@ export default function NutritionLabelLabScreen() {
         candidate.nutrientId === field.nutrientId &&
         getFieldBasisId(candidate) === getFieldBasisId(field),
     );
-    if (index < 0) return;
     const updatedField = applyNutritionFieldReview(field, amount, basisId);
+    const updatedFields =
+      index < 0
+        ? [...record.result.fields, updatedField]
+        : record.result.fields.map((candidate, fieldIndex) =>
+            fieldIndex === index ? updatedField : candidate,
+          );
     const updatedRecord = {
       ...record,
       result: {
         ...record.result,
-        fields: record.result.fields.map((candidate, fieldIndex) =>
-          fieldIndex === index ? updatedField : candidate,
-        ),
+        fields: updatedFields,
       },
     };
     try {
@@ -150,6 +199,14 @@ export default function NutritionLabelLabScreen() {
         () => updatedRecord,
       );
       setRecord(updatedRecord);
+      setReconciledFields((current) =>
+        current?.map((candidate) =>
+          candidate.nutrientId === field.nutrientId &&
+          getFieldBasisId(candidate) === getFieldBasisId(field)
+            ? updatedField
+            : candidate,
+        ) ?? null,
+      );
     } catch (reviewError) {
       console.warn("Unable to save nutrition-label field review.", reviewError);
       setError(t("nutritionLabelLab.scanFailed"));
@@ -223,11 +280,88 @@ export default function NutritionLabelLabScreen() {
               ruleset: record.result.rulesetVersion,
             })}
           </Text>
+          <Text className="mb-3 text-xs text-gray-500">
+            {t("nutritionLabelLab.scanProvenance", {
+              session: record.sessionId,
+              width: record.originalDimensions.width,
+              height: record.originalDimensions.height,
+              x: record.region.x,
+              y: record.region.y,
+              roiWidth: record.region.width,
+              roiHeight: record.region.height,
+              stability: t(
+                record.stable
+                  ? "nutritionLabelLab.stable"
+                  : "nutritionLabelLab.unstable",
+              ),
+              reads: record.stabilizationReads,
+            })}
+          </Text>
           {record.result.unsupportedScripts.length > 0 ? (
             <Text className="mb-3 text-amber-700">
               {t("nutritionLabelLab.unsupportedLanguage")}
             </Text>
           ) : null}
+          {record.result.flags.some((flag) =>
+            ["partial_crop", "glare_occluded"].includes(flag),
+          ) ? (
+            <Text className="mb-3 text-amber-700 dark:text-amber-300">
+              {t("nutritionLabelLab.captureWarning", {
+                flags: record.result.flags
+                  .filter((flag) =>
+                    ["partial_crop", "glare_occluded"].includes(flag),
+                  )
+                  .map((flag) => t(FLAG_TRANSLATION_KEYS[flag]))
+                  .join(", "),
+              })}
+            </Text>
+          ) : null}
+          {record.result.qualityIssues.length > 0 ? (
+            <Text className="mb-3 text-amber-700 dark:text-amber-300">
+              {t("nutritionLabelLab.qualityWarning", {
+                issues: record.result.qualityIssues
+                  .map((issue) => t(QUALITY_TRANSLATION_KEYS[issue]))
+                  .join(", "),
+              })}
+            </Text>
+          ) : null}
+          {conflicts.map((conflict) => (
+            <View
+              key={`${conflict.nutrientId}:${conflict.basisId}`}
+              className="mb-3 rounded-xl border border-amber-400 p-3"
+            >
+              <Text className="mb-2 font-semibold text-amber-800 dark:text-amber-200">
+                {t("nutritionLabelLab.conflictTitle", {
+                  nutrient: t(
+                    NUTRIENT_TRANSLATION_KEYS[conflict.nutrientId] ??
+                      "nutritionLabelLab.nutrients.unknown",
+                  ),
+                })}
+              </Text>
+              {conflict.options.map((option) => (
+                <Button
+                  key={option.frameId}
+                  label={t("nutritionLabelLab.chooseFrame", {
+                    frame: option.frameId,
+                    amount: option.amount ?? "",
+                    unit: option.unit ?? "",
+                  })}
+                  onPress={() => {
+                    setReconciledFields((current) =>
+                      selectNutritionConflictOption(
+                        conflict,
+                        option.frameId,
+                        current ?? [],
+                      ),
+                    );
+                    setConflicts((current) =>
+                      current.filter((entry) => entry !== conflict),
+                    );
+                  }}
+                />
+              ))}
+            </View>
+          ))}
           {reviewFields.length === 0 ? (
             <Text className="my-3 text-gray-600 dark:text-gray-300">
               {t("nutritionLabelLab.noReviewFields")}
@@ -248,9 +382,22 @@ export default function NutritionLabelLabScreen() {
               onPress={() => void exportBundle()}
             />
           </View>
+          <View className="mb-4">
+            <Button
+              label={t("nutritionLabelLab.captureAnotherFrame")}
+              onPress={() =>
+                router.push({
+                  pathname: "/camera",
+                  params: { sessionId: record.sessionId },
+                })
+              }
+            />
+          </View>
           {exportLocation ? (
             <Text className="mb-4 text-sm text-gray-600 dark:text-gray-300">
-              {t("nutritionLabelLab.exportComplete")}: {exportLocation}
+              {t("nutritionLabelLab.exportLocation", {
+                location: exportLocation,
+              })}
             </Text>
           ) : null}
         </>
@@ -338,5 +485,14 @@ const getBasisLabel = (basis: NutritionBasisId, t: LabTranslate): string => {
       return t("nutritionLabelLab.bases.as_prepared");
     default:
       return t("nutritionLabelLab.bases.unknown");
+  }
+};
+
+const parseNormalizedRoi = (value?: string): unknown => {
+  if (!value) return undefined;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return undefined;
   }
 };

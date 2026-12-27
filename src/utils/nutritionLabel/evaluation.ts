@@ -33,6 +33,7 @@ export interface NutrientEvaluation {
   falsePositives: number;
   falseNegatives: number;
   missing: number;
+  abstentions: number;
   glareOccluded: number;
   coverage: number;
   exactMatchRate: number;
@@ -57,6 +58,8 @@ const KNOWN_FAILURE_MODES = new Set([
   "column_swap",
   "rtl_ltr_mix",
   "edge_clip",
+  "alias_collision",
+  "sub_line_leakage",
 ]);
 
 const fieldBasis = (field: NutritionField): string =>
@@ -111,6 +114,7 @@ export const evaluateNutritionFields = (params: {
     let falsePositives = 0;
     let falseNegatives = 0;
     let missing = 0;
+    let abstentions = 0;
     let glareOccluded = 0;
     for (const target of expected) {
       const prediction = fields.find(
@@ -126,11 +130,13 @@ export const evaluateNutritionFields = (params: {
           falsePositives += 1;
         } else {
           missing += 1;
+          abstentions += 1;
         }
         continue;
       }
       if (!prediction || prediction.observedAmount === null) {
         missing += 1;
+        abstentions += 1;
         falseNegatives += 1;
         continue;
       }
@@ -152,6 +158,7 @@ export const evaluateNutritionFields = (params: {
       falsePositives,
       falseNegatives,
       missing,
+      abstentions,
       glareOccluded,
       coverage:
         scorable === 0
@@ -161,7 +168,6 @@ export const evaluateNutritionFields = (params: {
     };
   });
   const expectedValues = groundTruth.filter(({ value }) => value !== null);
-  const totalEdits = (params.manuallyEditedFieldCount ?? 0);
   const latency = params.latencySamplesMs ?? [];
   return {
     perNutrient,
@@ -172,7 +178,10 @@ export const evaluateNutritionFields = (params: {
       ? errorRate(params.rawText ?? "", params.expectedText, true)
       : null,
     manualEditRate:
-      expectedValues.length === 0 ? null : totalEdits / expectedValues.length,
+      expectedValues.length === 0 ||
+      params.manuallyEditedFieldCount === undefined
+        ? null
+        : params.manuallyEditedFieldCount / expectedValues.length,
     p50LatencyMs: percentile(latency, 0.5),
     p95LatencyMs: percentile(latency, 0.95),
     stageLatency: Object.fromEntries(

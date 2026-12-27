@@ -108,16 +108,28 @@ describe("nutrition-label evaluation CLI", () => {
 
     expect(report.imagesEvaluated).toBe(2);
     expect(report.failedScans).toBe(1);
+    expect(report.acceptance.passed).toBe(true);
+    expect(report.fieldOutcomeCounts).toEqual({
+      truePositives: 1,
+      falsePositives: 1,
+      falseNegatives: 1,
+      combinedFalsePositiveFalseNegative: 1,
+      abstentions: 0,
+      glareOccluded: 0,
+    });
     expect(report.images[0].evaluation.perNutrient[0]).toMatchObject({
       truePositives: 1,
       exactMatchRate: 1,
       missing: 0,
       glareOccluded: 0,
     });
+    expect(report.images[0].errorAttribution).toBe("none");
     expect(report.images[1].evaluation.perNutrient[0]).toMatchObject({
       falsePositives: 1,
       falseNegatives: 1,
     });
+    expect(report.images[1].errorAttribution).toBe("parser_layout");
+    expect(report.totalsByNutrient[0]).toHaveProperty("abstentions");
     const failureDirectory = join(
       outputDirectory,
       "failed",
@@ -134,5 +146,41 @@ describe("nutrition-label evaluation CLI", () => {
     });
     expect(existsSync(join(failureDirectory, "crop.png"))).toBe(true);
     expect(existsSync(join(failureDirectory, "label.png"))).toBe(true);
+  });
+
+  it("rejects incomplete batch-01 calibration sets before evaluation", () => {
+    const inputDirectory = join(temporaryDirectory, "batch-incomplete");
+    require("node:fs").mkdirSync(inputDirectory, { recursive: true });
+    for (let index = 0; index < 15; index += 1) {
+      writeFileSync(
+        join(inputDirectory, `batch-${index}.nutrition.json`),
+        JSON.stringify({
+          id: `batch-${index}`,
+          image: "missing.png",
+          region: { x: 0, y: 0, width: 100, height: 100 },
+          rulesetVersion: "1.0.0",
+          failureModes: ["bold_blur"],
+          groundTruth: [],
+        }),
+      );
+    }
+
+    expect(() =>
+      execFileSync(
+        process.execPath,
+        [
+          join(__dirname, "..", "nutrition-label-evaluate.cjs"),
+          "--provider",
+          "fixtures",
+          "--input",
+          inputDirectory,
+          "--output",
+          join(temporaryDirectory, "batch-incomplete-output"),
+          "--batch",
+          "batch-01",
+        ],
+        { encoding: "utf8" },
+      ),
+    ).toThrow(/missing required failure-mode tags/);
   });
 });

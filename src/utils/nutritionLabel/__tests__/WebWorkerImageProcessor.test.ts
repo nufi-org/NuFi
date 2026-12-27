@@ -3,9 +3,9 @@ import {
   setFeatureFlagOverrides,
 } from "../../../components/shared/featureFlags";
 import {
-  NutritionWorkerError,
   WebWorkerImageProcessor,
 } from "../WebWorkerImageProcessor.web";
+import { createTesseractWebOcrProvider } from "../ocr/TesseractWebOcrProvider.web";
 
 const workerInstances: MockWorker[] = [];
 
@@ -74,9 +74,11 @@ const originalCreateImageBitmap = globalThis.createImageBitmap;
 const originalFetch = globalThis.fetch;
 const originalCreateObjectURL = URL.createObjectURL;
 const originalRevokeObjectURL = URL.revokeObjectURL;
+let bitmapClose: jest.Mock;
 
 beforeEach(() => {
   workerInstances.length = 0;
+  bitmapClose = jest.fn();
   setFeatureFlagOverrides({ nutritionLabelLabEnabled: true });
   Object.defineProperty(globalThis, "Worker", {
     configurable: true,
@@ -91,7 +93,7 @@ beforeEach(() => {
     value: jest.fn(async () => ({
       width: 100,
       height: 100,
-      close: jest.fn(),
+      close: bitmapClose,
     })),
   });
   globalThis.fetch = jest.fn(async () => ({
@@ -150,6 +152,7 @@ describe("Web worker image processing lifecycle", () => {
     });
     expect(variants.map(({ id }) => id)).toEqual(["raw"]);
     expect(workerInstances).toHaveLength(1);
+    expect(bitmapClose).toHaveBeenCalledTimes(1);
 
     await processor.dispose();
 
@@ -182,7 +185,47 @@ describe("Web worker image processing lifecycle", () => {
           inverted: true,
         },
       }),
-    ).rejects.toMatchObject<NutritionWorkerError>({ code: "worker_oom" });
+    ).rejects.toMatchObject({ code: "worker_oom" });
+    await processor.dispose();
+  });
+
+  it("closes oversized image bitmaps in the failure path", async () => {
+    Object.defineProperty(globalThis, "createImageBitmap", {
+      configurable: true,
+      value: jest.fn(async () => ({
+        width: 7000,
+        height: 7000,
+        close: bitmapClose,
+      })),
+    });
+    const processor = new WebWorkerImageProcessor();
+    await expect(
+      processor.crop("blob:photo", {
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 100,
+      }),
+    ).rejects.toMatchObject({ code: "worker_oom" });
+    expect(bitmapClose).toHaveBeenCalledTimes(1);
+    expect(workerInstances).toHaveLength(0);
+    await processor.dispose();
+  });
+
+  it("returns an explicit unavailable state when a local image cannot be read", async () => {
+    globalThis.fetch = jest.fn(async () => {
+      throw new Error("offline image source");
+    }) as unknown as typeof fetch;
+    const processor = new WebWorkerImageProcessor();
+    await expect(
+      processor.crop("blob:photo", {
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 100,
+      }),
+    ).rejects.toMatchObject({ code: "ocr_unavailable" });
+    expect(workerInstances).toHaveLength(0);
     await processor.dispose();
   });
 
@@ -199,5 +242,12 @@ describe("Web worker image processing lifecycle", () => {
     ).rejects.toMatchObject({ code: "ocr_unavailable" });
     expect(workerInstances).toHaveLength(0);
     await processor.dispose();
+    await expect(
+      createTesseractWebOcrProvider({
+        workerUri: "/worker.js",
+        coreUri: "/core.js",
+        languageDataUri: "/languages",
+      }),
+    ).rejects.toMatchObject({ code: "ocr_unavailable" });
   });
 });

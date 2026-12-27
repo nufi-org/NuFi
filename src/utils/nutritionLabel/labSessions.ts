@@ -1,5 +1,4 @@
-import { confirmNutritionField } from "./parser";
-import { getFieldBasisId } from "./parser";
+import { confirmNutritionField, getFieldBasisId } from "./parser";
 import type { NutritionScanResult } from "./engine";
 import type {
   ImageRect,

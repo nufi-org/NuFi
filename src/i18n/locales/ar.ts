@@ -3683,7 +3683,36 @@ const ar = {
     toggle: "تفعيل وضع الظل / المختبر",
     scanning: "جارٍ الفحص محليًا...",
     runScan: "فحص الملصق دون اتصال",
+    captureAnotherFrame: "التقط إطارًا آخر في هذه الجلسة",
     scanMetadata: "التعرّف: {{engine}} · القواعد: {{ruleset}}",
+    scanProvenance:
+      "الجلسة {{session}} · المصدر {{width}}×{{height}} بكسل · منطقة الفحص ({{x}}، {{y}}، {{roiWidth}}، {{roiHeight}}) · الثبات {{stability}} ({{reads}} قراءات)",
+    stable: "مستقر",
+    unstable: "غير مستقر",
+    framePrompt: "حاذِ ملصق التغذية كاملًا وتجنب الوهج ثم التقط الصورة.",
+    webPreviewTitle: "معاينة الصورة على الويب",
+    webPreviewDescription:
+      "اختر صورة لمعاينة سير تحليل الطعام. تبقى المعاينة في المتصفح ولا ترفع الصورة.",
+    chooseImage: "اختر صورة",
+    continuePreview: "المتابعة إلى المعاينة",
+    chooseAnotherImage: "اختر صورة أخرى",
+    webPreviewNotice:
+      "معاينة مؤقتة للويب. يظل الالتقاط الأصلي على الهاتف هو المسار الكامل للمنصة.",
+    roiPreset: "اقتصاص ملصق التغذية",
+    roi: {
+      full: "الصورة كاملة",
+      label: "الملصق",
+      tight: "اقتصاص ضيق",
+    },
+    captureWarning: "يرجى مراجعة جودة الالتقاط: {{flags}}",
+    qualityWarning: "مؤشرات جودة الالتقاط: {{issues}}",
+    quality: {
+      blur_score: "الضبابية",
+      glare_ratio: "الوهج",
+      roi_coverage: "تأطير الملصق",
+    },
+    conflictTitle: "اختر قراءة {{nutrient}}",
+    chooseFrame: "الإطار {{frame}} · {{amount}} {{unit}}",
     unsupportedLanguage:
       "لا يدعم هذا الجهاز لغة التعرّف المحددة. ستبقى القيم مفقودة.",
     noReviewFields: "لا توجد حقول تتطلب المراجعة حاليًا.",
@@ -3695,7 +3724,10 @@ const ar = {
     confirmField: "حفظ مراجعة الحقل",
     exportBundle: "تصدير حزمة إعادة التشغيل",
     exportComplete: "تم حفظ حزمة إعادة التشغيل",
+    exportLocation: "تم حفظ حزمة إعادة التشغيل: {{location}}",
     scanFailed: "تعذّر فحص ملصق التغذية دون اتصال.",
+    ocrUnavailable: "التعرّف دون اتصال غير متاح في هذا المتصفح أو الجلسة.",
+    workerOom: "الصورة كبيرة على الذاكرة المتاحة للعامل المحلي.",
     exportFailed: "تعذّر تصدير حزمة إعادة التشغيل.",
     status: {
       confirmed: "مؤكد",

@@ -3685,7 +3685,36 @@ const en = {
     toggle: "Enable Shadow / Lab Mode",
     scanning: "Scanning locally...",
     runScan: "Run offline label scan",
+    captureAnotherFrame: "Capture another frame in this session",
     scanMetadata: "OCR: {{engine}} · Rules: {{ruleset}}",
+    scanProvenance:
+      "Session {{session}} · source {{width}}×{{height}} px · ROI ({{x}}, {{y}}, {{roiWidth}}, {{roiHeight}}) · stability {{stability}} ({{reads}} reads)",
+    stable: "stable",
+    unstable: "not stable",
+    framePrompt: "Align the full nutrition panel; avoid glare, then capture.",
+    webPreviewTitle: "Web photo preview",
+    webPreviewDescription:
+      "Choose an image to preview the food-analysis flow. The web preview keeps it local and does not upload the image.",
+    chooseImage: "Choose an image",
+    continuePreview: "Continue to preview",
+    chooseAnotherImage: "Choose another image",
+    webPreviewNotice:
+      "Temporary web preview. Native mobile capture remains the full platform flow.",
+    roiPreset: "Nutrition panel crop",
+    roi: {
+      full: "Full image",
+      label: "Label",
+      tight: "Tight",
+    },
+    captureWarning: "Review capture quality: {{flags}}",
+    qualityWarning: "Capture quality gate: {{issues}}",
+    quality: {
+      blur_score: "blur",
+      glare_ratio: "glare",
+      roi_coverage: "label framing",
+    },
+    conflictTitle: "Choose a read for {{nutrient}}",
+    chooseFrame: "Frame {{frame}} · {{amount}} {{unit}}",
     unsupportedLanguage:
       "This device does not support the selected OCR language. Values remain missing.",
     noReviewFields: "No fields currently require review.",
@@ -3697,7 +3726,10 @@ const en = {
     confirmField: "Save field review",
     exportBundle: "Export replay bundle",
     exportComplete: "Replay bundle saved",
+    exportLocation: "Replay bundle saved: {{location}}",
     scanFailed: "The offline nutrition-label scan failed.",
+    ocrUnavailable: "Offline OCR is unavailable in this browser or session.",
+    workerOom: "The image is too large for available offline worker memory.",
     exportFailed: "The replay bundle could not be exported.",
     status: {
       confirmed: "Confirmed",

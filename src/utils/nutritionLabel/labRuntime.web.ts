@@ -2,6 +2,11 @@ import { Image } from "react-native";
 import * as Crypto from "expo-crypto";
 import { getFeatureFlag } from "../../components/shared/featureFlags";
 import { runNutritionLabelScan } from "./engine";
+import {
+  normalizeRoiSelection,
+  resolveNormalizedRoi,
+  stabilizeNutritionRead,
+} from "./capture";
 import { WebWorkerImageProcessor } from "./WebWorkerImageProcessor.web";
 import { saveNutritionLabRecord } from "./labSessionStore";
 import type { NutritionLabSessionRecord } from "./labSessions";
@@ -11,6 +16,7 @@ export const runNutritionLabelLab = async (params: {
   photoUri: string;
   sessionId: string;
   locale: string;
+  normalizedRoi?: unknown;
 }): Promise<NutritionLabSessionRecord> => {
   assertLabEnabled();
   const dimensions = await getImageDimensions(params.photoUri);
@@ -22,19 +28,40 @@ export const runNutritionLabelLab = async (params: {
       coreUri: "/nutrition-ocr/tesseract-core-lstm.wasm.js",
       languageDataUri: "/nutrition-ocr",
     });
-    const result = await runNutritionLabelScan({
+    const scripts = ["eng", "ara"] as const;
+    const normalizedRoi = normalizeRoiSelection(params.normalizedRoi);
+    const region = resolveNormalizedRoi(normalizedRoi, dimensions.width, dimensions.height);
+    let result = await runNutritionLabelScan({
       imageUri: params.photoUri,
       imageProcessor: processor,
       ocr,
       scan: {
-        region: { x: 0, y: 0, width: dimensions.width, height: dimensions.height },
+        region,
         budget: "capture",
         minimumConfidence: 0.65,
-        scripts: ["eng", "ara"],
+        scripts: [...scripts],
         variantLimit: 4,
       },
       parse: { locale: params.locale },
     });
+    const candidate = result.diagnostics.candidateUris.find(
+      ({ variant }) => variant === result.selectedVariant,
+    );
+    const stabilityStartedAt = Date.now();
+    const stability = candidate
+      ? await stabilizeNutritionRead(result.diagnostics.rawOcr, () =>
+          ocr!.recognize(candidate.uri, undefined, [...scripts]),
+        )
+      : { stable: false, reads: 0 };
+    result = {
+      ...result,
+      stageLatenciesMs: {
+        ...result.stageLatenciesMs,
+        ocr:
+          result.stageLatenciesMs.ocr +
+          (stability.reads > 1 ? Date.now() - stabilityStartedAt : 0),
+      },
+    };
     const frameId = Crypto.randomUUID();
     const candidateBlobs = Object.fromEntries(
       await Promise.all(
@@ -51,9 +78,9 @@ export const runNutritionLabelLab = async (params: {
         frameId,
         createdAt: Date.now(),
         originalDimensions: dimensions,
-        region: { x: 0, y: 0, width: dimensions.width, height: dimensions.height },
-        stable: false,
-        stabilizationReads: 0,
+        region,
+        stable: stability.stable,
+        stabilizationReads: stability.reads,
         result,
         cropRef: null,
       },
@@ -66,10 +93,9 @@ export const runNutritionLabelLab = async (params: {
   }
 };
 
-const getImageDimensions = (uri: string): Promise<{ width: number; height: number }> =>
-  new Promise((resolve, reject) => {
-    Image.getSize(uri, (width, height) => resolve({ width, height }), reject);
-  });
+const getImageDimensions = (
+  uri: string,
+): Promise<{ width: number; height: number }> => Image.getSize(uri);
 
 const assertLabEnabled = (): void => {
   if (!getFeatureFlag("nutritionLabelLabEnabled")) {

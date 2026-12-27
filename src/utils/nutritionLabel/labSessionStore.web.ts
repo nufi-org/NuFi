@@ -52,6 +52,7 @@ export const listNutritionLabRecords = async (
   sessionId: string,
 ): Promise<NutritionLabSessionRecord[]> => {
   assertLabEnabled();
+  await cleanupNutritionLabRecords();
   return (await readAllRecords())
     .filter((record) => record.sessionId === sessionId)
     .sort((left, right) => left.createdAt - right.createdAt);

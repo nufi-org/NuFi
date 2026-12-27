@@ -2,8 +2,9 @@
 
 The deterministic engine in this folder parses OCR reads, preserves field
 provenance, and abstains on unsupported or uncertain values. It makes no cloud
-requests and does not use an LLM/VLM or barcode scanning. Image processing and
-OCR are injected; no camera flow is changed or enabled by this module.
+requests and does not use an LLM/VLM or barcode scanning. Capture and review
+entry points are isolated behind the single `nutritionLabelLabEnabled` kill
+switch, which defaults to off.
 
 ## Adapters and capability reporting
 
@@ -15,10 +16,10 @@ OCR are injected; no camera flow is changed or enabled by this module.
   operations. Candidate OCR boxes map back through their scale/deskew/cell
   transforms and crop bounds to the oriented source-image coordinate frame.
 - `TesseractWebOcrProvider` requires worker, core, and both compressed language
-  models to be available from the same application origin. It advertises
-  Arabic, English, and bounding-box support only after all local assets have
-  been checked. Its worker cache is disabled; it does not retrieve remote
-  OCR assets.
+  models to be available from the same application origin. It lazily verifies
+  and caches those assets in Cache Storage before starting OCR and advertises
+  Arabic, English, and bounding-box support only after verification. It does
+  not retrieve OCR assets from a third-party origin.
 - `TesseractNodeOcrProvider` loads bundled Arabic and English traineddata from
   npm packages into a local temporary directory and runs the OCR worker locally.
   It is intended for the evaluation CLI and local tooling.
@@ -104,6 +105,15 @@ Review confidence and field provenance; do not automatically confirm fields
 based on OCR alone. If browser Canvas, WebAssembly, or local assets are
 unavailable, surface the error/capability state; do not claim OCR success.
 
+The Web image processor runs in a dedicated worker and serializes image
+operations. Inputs are limited to 25 MiB and 48 megapixels, then resized to a
+maximum 3000-pixel edge. Crop, preprocessing, OCR, and parse time are recorded;
+`worker_oom` and `ocr_unavailable` are explicit failures. Every lab run disposes
+both image and OCR workers and revokes temporary object URLs. Browser support
+for `Worker`, `OffscreenCanvas`, transferable `ImageBitmap`, Cache Storage, and
+WebAssembly is required; older or memory-constrained browsers should remain
+on the normal flow.
+
 ## Real-photo and recorded-dump evaluation
 
 Keep product photos and OCR dumps out of source control unless distribution
@@ -118,6 +128,7 @@ a local input folder. The manifest format is:
   "locale": "en",
   "failureModes": ["specular_glare"],
   "expectedText": "Nutrition Facts ...",
+  "manuallyEditedFieldCount": 1,
   "groundTruth": [
     {
       "nutrientId": "protein",
@@ -146,14 +157,59 @@ npm run nutrition:ocr:evaluate -- --provider fixtures \
   --input /path/to/recorded-fixtures --output /tmp/label-eval
 ```
 
+Optional report profiles and acceptance budgets:
+
+```sh
+npm run nutrition:ocr:evaluate -- --provider fixtures \
+  --input /path/to/recorded-fixtures --output /tmp/run_a \
+  --batch batch-01 \
+  --profile eg_gso --max-worker-p95-ms 10000 --max-ui-p95-ms 15000 \
+  --max-memory-mb 1024 --max-timeout-ms 60000
+npm run nutrition:ocr:diff -- /tmp/run_a/report.json /tmp/run_b/report.json
+```
+
+Profiles (`eg_gso`, `us_fda`, `eu`) annotate the report with a composite
+`ruleset_version` and perform non-mutating canonical-unit consistency checks;
+they currently share the same generic unit checks and do not encode
+region-specific statutory thresholds. They do not claim full regulatory
+compliance or rewrite extracted values. The
+diff report identifies TP/FP/FN/abstention transitions, error-attribution
+changes keyed by OCR/ruleset versions, and changes to the winning preprocessing
+variant. OCR CER/WER is tracked separately from parser/layout indicators.
+The evaluator separates column-swap and alias-collision FP/FN counts when the
+fixture is tagged accordingly. Use recorded OCR fixtures to verify each gate
+before running hardware OCR.
+
 Each manifest must have a non-empty verified `groundTruth` and a recognized
 failure mode (`bold_blur`, `cylinder_curve`, `specular_glare`, `column_swap`,
-`rtl_ltr_mix`, or `edge_clip`). The JSON report records the winning variant,
+`rtl_ltr_mix`, `edge_clip`, `alias_collision`, or `sub_line_leakage`). The JSON report records the winning variant,
 engine/ruleset versions, stage latency, per-nutrient TP/FP/FN, exact-match
 rate, CER/WER when expected text is present, and missing/glare counts. Failed
 scans export diagnostics, raw OCR, glare masks, and available crop/candidate
 images to `output/failed/<id>/`. Temporary intermediate images are stored under
 `output/work/`.
+Supply `manuallyEditedFieldCount` only when verified review data exists;
+otherwise manual-edit rate is reported as `null`, not as a misleading zero.
+
+The harness immediately exits non-zero on a typed zero-coercion error, including
+the `missing`, glare, crop, layout, column-order, and ambiguity abstention
+flags. It records TP/FP/FN, combined FP+FN, abstention, and glare outcome
+counts, and
+enforces configurable p95 worker/UI-proxy latency, memory, and per-scan timeout
+budgets. Since fixture mode does not execute the UI, its `uiP95Ms` value is the
+end-to-end scan pipeline latency, not a measured rendered-frame latency. Keep
+`workerP95Ms` is also a Node-harness crop/preprocessing/OCR stage proxy; it is
+not browser Worker instrumentation. `peakMemoryMb` is the Node process high
+water mark, not isolated browser-worker memory. `timeoutMs` is measured per
+fixture and enforced by the harness. Keep before/after reports with the same
+fixture IDs and do not modify `rulesets/v1` during the initial trial. Open a
+new ruleset version only after recurring defects have been confirmed against
+ground truth.
+
+The `Offline nutrition-label gates` GitHub Actions workflow runs the focused
+engine, worker, CLI, lint, and type-check suites for relevant pull requests and
+pushes. Real-photo performance/accuracy acceptance still requires approved
+local batch data; the CI tests do not invent image-accuracy results.
 
 With no approved photos/manifests, the CLI reports `imagesEvaluated: 0` and does
 not manufacture OCR metrics. A fixture dump evaluates the recorded OCR output;
@@ -167,6 +223,50 @@ the native adapter is exercised on the target device.
 separator behavior live in `rulesets/v1.ts`; unknown ruleset versions throw.
 Ambiguous, unsupported, glare-obscured, low-confidence, or absent values remain
 unconfirmed/null rather than being inferred from expected nutrition math.
+
+## Rollout, privacy, and retention
+
+1. Keep `nutritionLabelLabEnabled: false` in production until the trial is
+   approved. Enabling the flag exposes the Shadow / Lab toggle and optional
+   label framing overlay; normal food lookup and save remain independent.
+2. Confirm same-origin Web assets and browser capability before enabling web
+   OCR. Native Latin OCR is English-only; unsupported Arabic requests abstain.
+3. Build the `run_a` fixture baseline with 15–25 manually verified,
+   rights-cleared packages, ideally covering `bold_blur`, `cylinder_curve`,
+   `specular_glare`, `column_swap`, `rtl_ltr_mix`, and `edge_clip`. Do not add
+   private photos to source control.
+4. Use stable fixture IDs for each `run_b`; inspect outcome flips, CER/WER,
+   parser/layout attribution, and winning-variant changes before rollout.
+5. Roll back immediately by disabling the same flag. It gates lab capture,
+   framing additions, Web image processing/OCR, local review, and replay export.
+
+Lab artifacts are local only. Native and Web records are retained for at most
+7 days and capped at 50 records; replay PNGs are stripped of ancillary metadata
+including EXIF/text chunks, and the exported `ground_truth.json` is blank.
+Web artifact blobs live in Cache Storage and OCR assets are cached in the
+browser; clearing site storage removes them. Native temporary image files live
+in the application cache and are cleaned with expired records. Exported ZIPs
+are user-owned files and are not automatically deleted. The replay archive
+contains crops, variants, glare mask, raw OCR, coordinates, and session/version
+metadata, so treat it as sensitive even after EXIF stripping.
+
+`rulesets/v1` remains deeply frozen. Trial fixes go into tests/evaluation
+diagnostics first. Version a `v2` ruleset only after the baseline is reviewed;
+regional profiles are labels for consistency checks, not regulatory approvals.
+Camera and Web upload expose three normalized ROI presets (full image, label,
+and tight label). The selected preset is converted to exact orientation-corrected
+source pixels before the processor runs, so crop bounds and replay provenance
+share the same source-coordinate frame. Partial-crop detection combines image
+edge geometry and OCR-line boundary evidence.
+Current capture is a manual still-image freeze. The Lab runtime repeats OCR on
+that frozen crop for two matching reads (up to three attempts), applies
+geometry-drift reset, and records the count. This checks repeat-read stability
+for a still; it is not independent video-frame sampling. Intra-session
+reconciliation only uses records marked stable and sends mismatches to explicit
+per-frame choices; it never averages conflicting values. The adapters do not
+claim continuous native/Web video-frame OCR.
+No real-device accuracy, browser performance, or regulatory compliance is
+claimed until measured on the target hardware and approved data.
 
 Run the deterministic unit tests with:
 

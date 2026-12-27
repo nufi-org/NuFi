@@ -1,15 +1,23 @@
-import { translateText } from "@/src/i18n";
 import Button from "@/src/components/Button";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { getFeatureFlag } from "@/src/components/shared/featureFlags";
 
 export default function CameraWeb() {
+  const { sessionId } = useLocalSearchParams<{ sessionId?: string }>();
   const { t, i18n } = useTranslation();
   const isRTL = i18n.dir() === "rtl";
+  const nutritionLabelMode = getFeatureFlag("nutritionLabelLabEnabled");
   const [photo, setPhoto] = useState<string>();
+  const [roiPreset, setRoiPreset] = useState<"full" | "label" | "tight">("label");
+  const normalizedRoi = roiPreset === "full"
+    ? { x: 0, y: 0, width: 1, height: 1 }
+    : roiPreset === "tight"
+      ? { x: 0.2, y: 0.18, width: 0.6, height: 0.64 }
+      : { x: 0.14, y: 0.12, width: 0.72, height: 0.76 };
 
   const choosePhoto = () => {
     const input = document.createElement("input");
@@ -58,49 +66,78 @@ export default function CameraWeb() {
         </Pressable>
       </View>
       <Text className="text-center text-xl font-bold text-white">
-        {translateText("Web photo preview ")}
+        {t("nutritionLabelLab.webPreviewTitle")}
       </Text>
       <Text className="text-center text-base text-gray-200">
-        {translateText(
-          "Choose an image to preview the food-analysis flow. The web preview uses a local sample result and does not upload your image. ",
-        )}
+        {t("nutritionLabelLab.webPreviewDescription")}
       </Text>
       {photo ? (
-        <Image
-          source={{ uri: photo }}
-          style={{ resizeMode: "cover" }}
-          className="h-64 w-64 rounded-2xl"
-        />
+        <View className="relative h-64 w-64">
+          <Image
+            source={{ uri: photo }}
+            style={{ resizeMode: "cover" }}
+            className="h-64 w-64 rounded-2xl"
+          />
+          {nutritionLabelMode ? (
+            <View
+              pointerEvents="none"
+              className="absolute inset-[12%] rounded-lg border-2 border-dashed border-lime-400"
+            />
+          ) : null}
+        </View>
       ) : (
         <Pressable
           accessibilityRole="button"
           onPress={choosePhoto}
           className="rounded-xl border border-gray-500 px-5 py-4"
         >
-          <Text className="text-white">{translateText("Choose an image")}</Text>
+          <Text className="text-white">{t("nutritionLabelLab.chooseImage")}</Text>
         </Pressable>
       )}
+      {nutritionLabelMode ? (
+        <View className="items-center gap-2">
+          <Text className="text-center text-sm text-lime-200">
+            {t("nutritionLabelLab.framePrompt")}
+          </Text>
+          <View className="flex-row gap-2">
+            {(["full", "label", "tight"] as const).map((preset) => (
+              <Pressable
+                key={preset}
+                accessibilityRole="button"
+                onPress={() => setRoiPreset(preset)}
+                className={`rounded-full px-3 py-2 ${roiPreset === preset ? "bg-lime-400" : "bg-gray-800"}`}
+              >
+                <Text className={roiPreset === preset ? "text-black" : "text-white"}>
+                  {t(`nutritionLabelLab.roi.${preset}`)}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : null}
       {photo && (
         <View className="w-full gap-3">
           <Button
-            label={translateText("Continue to preview")}
+            label={t("nutritionLabelLab.continuePreview")}
             onPress={() =>
               router.push({
                 pathname: "/photoUpload",
-                params: { photo },
+                params: {
+                  photo,
+                  ...(sessionId ? { sessionId } : {}),
+                  normalizedRoi: JSON.stringify(normalizedRoi),
+                },
               })
             }
           />
           <Button
-            label={translateText("Choose another image")}
+            label={t("nutritionLabelLab.chooseAnotherImage")}
             onPress={choosePhoto}
           />
         </View>
       )}
       <Text className="text-center text-xs text-gray-400">
-        {translateText(
-          "Temporary web-only substitute. Camera and AI analysis remain available through the native mobile flow. ",
-        )}
+        {t("nutritionLabelLab.webPreviewNotice")}
       </Text>
     </View>
   );

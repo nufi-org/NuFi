@@ -15,6 +15,7 @@
     "lint": "eslint .",
     "nutrition:ocr:assets": "node ./scripts/prepare-nutrition-ocr-assets.cjs",
     "nutrition:ocr:evaluate": "node ./scripts/nutrition-label-evaluate.cjs",
+    "nutrition:ocr:diff": "node ./scripts/nutrition-label-diff.cjs",
     "postinstall": "node ./scripts/patch-expo-router.js"
   },
   "dependencies": {

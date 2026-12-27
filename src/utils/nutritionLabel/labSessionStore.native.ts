@@ -10,6 +10,7 @@ const MAX_RECORDS = 50;
 export const saveNutritionLabRecord = async (
   record: NutritionLabSessionRecord,
   _cropBlob?: Blob,
+  _candidateBlobs: Record<string, Blob> = {},
 ): Promise<NutritionLabSessionRecord> => {
   assertLabEnabled();
   const records = await readRecords();

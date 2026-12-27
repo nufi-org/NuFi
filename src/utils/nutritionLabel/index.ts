@@ -11,6 +11,7 @@ export * from "./parser";
 export * from "./preprocessing";
 export * from "./review";
 export * from "./replayBundle";
+export * from "./releaseGates";
 export * from "./rulesets/v1";
 export * from "./segmentation";
 export * from "./types";

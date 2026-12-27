@@ -43,7 +43,11 @@ export const CameraPermissionFallback = ({
   </View>
 );
 
-export const CameraViewfinderOverlay = () => (
+export const CameraViewfinderOverlay = ({
+  nutritionLabelMode = false,
+}: {
+  nutritionLabelMode?: boolean;
+}) => (
   <View className="absolute z-10 h-full w-full items-center justify-center">
     <Svg height="100%" width="100%" viewBox="0 0 120 120">
       <Rect
@@ -56,7 +60,25 @@ export const CameraViewfinderOverlay = () => (
         stroke="#ffffff50"
         rx={10}
       />
+      {nutritionLabelMode ? (
+        <Rect
+          x="22"
+          y="18"
+          width="76"
+          height="72"
+          fill="transparent"
+          strokeWidth={2}
+          stroke="#a3e635"
+          strokeDasharray="4 3"
+          rx={4}
+        />
+      ) : null}
     </Svg>
+    {nutritionLabelMode ? (
+      <Text className="absolute top-[72%] rounded-full bg-black/70 px-3 py-2 text-center text-xs text-white">
+        {translateText("nutritionLabelLab.framePrompt")}
+      </Text>
+    ) : null}
   </View>
 );
 
@@ -81,4 +103,39 @@ export const CameraCaptureButton = ({
       {translateText("Take Picture")}
     </Text>
   </Pressable>
+);
+
+export const CameraRoiPresetControl = ({
+  preset,
+  onPresetChange,
+  label,
+}: {
+  preset: "full" | "label" | "tight";
+  onPresetChange: (preset: "full" | "label" | "tight") => void;
+  label: string;
+}) => (
+  <View
+    testID="camera-roi-preset-control"
+    className="absolute bottom-36 z-30 w-[80%] flex-row justify-center gap-2"
+  >
+    {(["full", "label", "tight"] as const).map((option) => (
+      <Pressable
+        key={option}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${option}`}
+        onPress={() => onPresetChange(option)}
+        className={`rounded-full px-3 py-2 ${
+          preset === option ? "bg-lime-400" : "bg-black/70"
+        }`}
+      >
+        <Text
+          className={`text-xs font-semibold ${
+            preset === option ? "text-black" : "text-white"
+          }`}
+        >
+          {option}
+        </Text>
+      </Pressable>
+    ))}
+  </View>
 );

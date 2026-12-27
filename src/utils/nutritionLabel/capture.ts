@@ -1,4 +1,65 @@
-import type { ImageRect, OcrLine } from "./types";
+import type { ImageRect, OcrLine, OcrRead } from "./types";
+
+export interface NormalizedRoiSelection {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export const DEFAULT_NORMALIZED_ROI: NormalizedRoiSelection = Object.freeze({
+  x: 0.14,
+  y: 0.12,
+  width: 0.72,
+  height: 0.76,
+});
+
+export const normalizeRoiSelection = (
+  value: unknown,
+  fallback: NormalizedRoiSelection = DEFAULT_NORMALIZED_ROI,
+): NormalizedRoiSelection => {
+  if (!value || typeof value !== "object") return { ...fallback };
+  const candidate = value as Partial<NormalizedRoiSelection>;
+  const numbers = [candidate.x, candidate.y, candidate.width, candidate.height];
+  if (
+    numbers.some(
+      (number) =>
+        typeof number !== "number" ||
+        !Number.isFinite(number) ||
+        number < 0 ||
+        number > 1,
+    )
+  ) {
+    return { ...fallback };
+  }
+  if ((candidate.width ?? 0) <= 0 || (candidate.height ?? 0) <= 0) {
+    return { ...fallback };
+  }
+  if ((candidate.x ?? 0) + (candidate.width ?? 0) > 1 ||
+      (candidate.y ?? 0) + (candidate.height ?? 0) > 1) {
+    return { ...fallback };
+  }
+  return {
+    x: candidate.x!,
+    y: candidate.y!,
+    width: candidate.width!,
+    height: candidate.height!,
+  };
+};
+
+export const resolveNormalizedRoi = (
+  selection: unknown,
+  imageWidth: number,
+  imageHeight: number,
+): ImageRect => {
+  const roi = normalizeRoiSelection(selection);
+  return {
+    x: Math.floor(roi.x * imageWidth),
+    y: Math.floor(roi.y * imageHeight),
+    width: Math.max(1, Math.ceil(roi.width * imageWidth)),
+    height: Math.max(1, Math.ceil(roi.height * imageHeight)),
+  };
+};
 
 export type CropEdge = "top" | "right" | "bottom" | "left";
 
@@ -110,6 +171,32 @@ export interface StabilizedFrameRead {
   reset: boolean;
 }
 
+export interface NutritionReadStability {
+  stable: boolean;
+  reads: number;
+}
+
+export const stabilizeNutritionRead = async (
+  initialRead: OcrRead | null,
+  readAgain: () => Promise<OcrRead>,
+  maximumReads: 2 | 3 = 3,
+): Promise<NutritionReadStability> => {
+  if (!initialRead) return { stable: false, reads: 0 };
+  const firstFrame = toFrameRead(initialRead);
+  if (!firstFrame) return { stable: false, reads: 1 };
+  const stabilizer = new FrameReadStabilizer(2);
+  let stable = stabilizer.push(firstFrame).stable;
+  let reads = 1;
+  while (!stable && reads < maximumReads) {
+    const nextRead = await readAgain();
+    reads += 1;
+    const frameRead = toFrameRead(nextRead);
+    if (!frameRead) return { stable: false, reads };
+    stable = stabilizer.push(frameRead).stable;
+  }
+  return { stable, reads };
+};
+
 export class FrameReadStabilizer {
   private history: FrameRead[] = [];
 
@@ -141,6 +228,26 @@ export class FrameReadStabilizer {
     this.history = [];
   }
 }
+
+const toFrameRead = (read: OcrRead): FrameRead | null => {
+  if (read.lines.length === 0 || !read.text.trim()) return null;
+  const left = Math.min(...read.lines.map(({ bounds }) => bounds.x));
+  const top = Math.min(...read.lines.map(({ bounds }) => bounds.y));
+  const right = Math.max(
+    ...read.lines.map(({ bounds }) => bounds.x + bounds.width),
+  );
+  const bottom = Math.max(
+    ...read.lines.map(({ bounds }) => bounds.y + bounds.height),
+  );
+  if (right <= left || bottom <= top) return null;
+  return {
+    text: read.text,
+    bounds: { x: left, y: top, width: right - left, height: bottom - top },
+    confidence:
+      read.lines.reduce((sum, line) => sum + line.confidence, 0) /
+      read.lines.length,
+  };
+};
 
 const normalizeComparableText = (value: string): string =>
   value.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();

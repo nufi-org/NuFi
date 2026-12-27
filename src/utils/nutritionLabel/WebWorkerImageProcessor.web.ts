@@ -157,14 +157,27 @@ export class WebWorkerImageProcessor implements AdvancedNutritionImageProcessor 
         "Nutrition-label lab mode is disabled.",
       );
     }
-    const response = await fetch(imageUri);
+    let response: Response;
+    try {
+      response = await fetch(imageUri);
+    } catch (error) {
+      throw new NutritionWorkerError("ocr_unavailable", errorMessage(error));
+    }
     if (!response.ok) {
       throw new NutritionWorkerError(
         "ocr_unavailable",
         `Unable to read local photo (${response.status}).`,
       );
     }
-    const blob = await response.blob();
+    let blob: Blob;
+    try {
+      blob = await response.blob();
+    } catch (error) {
+      throw new NutritionWorkerError(
+        isMemoryError(error) ? "worker_oom" : "ocr_unavailable",
+        errorMessage(error),
+      );
+    }
     if (blob.size > 25 * 1024 * 1024) {
       throw new NutritionWorkerError(
         "worker_oom",
@@ -180,36 +193,46 @@ export class WebWorkerImageProcessor implements AdvancedNutritionImageProcessor 
         errorMessage(error),
       );
     }
-    this.sourceWidth = bitmap.width;
-    this.sourceHeight = bitmap.height;
-    if (bitmap.width * bitmap.height > 48_000_000) {
-      bitmap.close();
-      throw new NutritionWorkerError(
-        "worker_oom",
-        "Photo exceeds the offline worker's 48 megapixel limit.",
+    try {
+      this.sourceWidth = bitmap.width;
+      this.sourceHeight = bitmap.height;
+      if (bitmap.width * bitmap.height > 48_000_000) {
+        throw new NutritionWorkerError(
+          "worker_oom",
+          "Photo exceeds the offline worker's 48 megapixel limit.",
+        );
+      }
+      const scale = Math.min(1, 3000 / Math.max(bitmap.width, bitmap.height));
+      if (scale < 1) {
+        const original = bitmap;
+        try {
+          bitmap = await createImageBitmap(original, {
+            resizeWidth: Math.max(1, Math.round(original.width * scale)),
+            resizeHeight: Math.max(1, Math.round(original.height * scale)),
+            resizeQuality: "high",
+          });
+        } catch (error) {
+          throw new NutritionWorkerError(
+            isMemoryError(error) ? "worker_oom" : "ocr_unavailable",
+            errorMessage(error),
+          );
+        }
+        original.close();
+      }
+      return await this.request(
+        {
+          type: "crop",
+          imageId: `crop-${Date.now()}-${this.requestId + 1}`,
+          bitmap,
+          originalWidth: this.sourceWidth,
+          originalHeight: this.sourceHeight,
+          region,
+        },
+        [bitmap],
       );
-    }
-    const scale = Math.min(1, 3000 / Math.max(bitmap.width, bitmap.height));
-    if (scale < 1) {
-      const resized = await createImageBitmap(bitmap, {
-        resizeWidth: Math.max(1, Math.round(bitmap.width * scale)),
-        resizeHeight: Math.max(1, Math.round(bitmap.height * scale)),
-        resizeQuality: "high",
-      });
+    } finally {
       bitmap.close();
-      bitmap = resized;
     }
-    return this.request(
-      {
-        type: "crop",
-        imageId: `crop-${Date.now()}-${this.requestId + 1}`,
-        bitmap,
-        originalWidth: this.sourceWidth,
-        originalHeight: this.sourceHeight,
-        region,
-      },
-      [bitmap],
-    );
   }
 
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {

@@ -1,4 +1,8 @@
 import Tesseract from "tesseract.js";
+import { getFeatureFlag } from "../../../components/shared/featureFlags";
+import {
+  NutritionWorkerError,
+} from "../WebWorkerImageProcessor.web";
 import type {
   LocalOcrEngine,
   OcrCapabilities,
@@ -83,10 +87,10 @@ export class TesseractWebOcrProvider implements LocalOcrEngine {
     ocrEngineVersion: ENGINE_VERSION,
   };
 
-  private readonly workers = new Map<
-    string,
-    ReturnType<typeof Tesseract.createWorker>
-  >();
+  private worker: ReturnType<typeof Tesseract.createWorker> | undefined;
+  private workerLanguages: string | undefined;
+  private recognitionQueue: Promise<unknown> = Promise.resolve();
+  private disposed = false;
 
   private constructor(
     private readonly workerOptions: {
@@ -99,30 +103,26 @@ export class TesseractWebOcrProvider implements LocalOcrEngine {
   static async create(
     assets: LocalTesseractWebAssets,
   ): Promise<TesseractWebOcrProvider> {
+    assertLabEnabled();
     const workerUri = asSameOriginPath(assets.workerUri);
     const coreUri = asSameOriginPath(assets.coreUri);
     const languageDataUri = asSameOriginPath(assets.languageDataUri);
-    await Promise.all([
-      assertLocalAsset(workerUri),
-      assertLocalAsset(coreUri),
-      assertLocalAsset(new URL(coreUri.href.replace(/\.wasm\.js$/, ".wasm"))),
-      assertLocalAsset(
-        new URL(
-          `${TESSDATA_VERSION}/eng.traineddata.gz`,
-          languageDataUri.href.endsWith("/")
-            ? languageDataUri
-            : `${languageDataUri}/`,
-        ),
-      ),
-      assertLocalAsset(
-        new URL(
-          `${TESSDATA_VERSION}/ara.traineddata.gz`,
-          languageDataUri.href.endsWith("/")
-            ? languageDataUri
-            : `${languageDataUri}/`,
-        ),
-      ),
-    ]);
+    const languageBase = languageDataUri.href.endsWith("/")
+      ? languageDataUri
+      : new URL(`${languageDataUri.href}/`);
+    try {
+      for (const asset of [
+        workerUri,
+        coreUri,
+        new URL(coreUri.href.replace(/\.wasm\.js$/, ".wasm")),
+        new URL(`${TESSDATA_VERSION}/eng.traineddata.gz`, languageBase),
+        new URL(`${TESSDATA_VERSION}/ara.traineddata.gz`, languageBase),
+      ]) {
+        await assertLocalAsset(asset);
+      }
+    } catch (error) {
+      throw asOcrError(error);
+    }
     return new TesseractWebOcrProvider({
       workerPath: workerUri.href,
       corePath: coreUri.href,
@@ -133,34 +133,58 @@ export class TesseractWebOcrProvider implements LocalOcrEngine {
     });
   }
 
-  async recognize(
+  recognize(
     imageUri: string,
     _region?: { x: number; y: number; width: number; height: number },
     scripts: OcrScript[] = ["eng", "ara"],
   ): Promise<OcrRead> {
-    const worker = await this.getWorker(scripts);
-    const { data } = await worker.recognize(imageUri, {}, { blocks: true });
-    const bitmap = await createImageBitmap(
-      await (await fetch(imageUri)).blob(),
+    const next = this.recognitionQueue.then(() =>
+      this.recognizeSequentially(imageUri, scripts),
     );
-    const imageWidth = bitmap.width;
-    const imageHeight = bitmap.height;
-    bitmap.close();
-    return {
-      text: data.text,
-      lines: getLines(data),
-      imageWidth,
-      imageHeight,
-      engineVersion: this.version,
-    };
+    this.recognitionQueue = next.catch(() => undefined);
+    return next;
+  }
+
+  private async recognizeSequentially(
+    imageUri: string,
+    scripts: OcrScript[],
+  ): Promise<OcrRead> {
+    try {
+      assertLabEnabled();
+      if (this.disposed) {
+        throw new NutritionWorkerError(
+          "ocr_unavailable",
+          "The local OCR worker has been disposed.",
+        );
+      }
+      const worker = await this.getWorker(scripts);
+      const { data } = await worker.recognize(imageUri, {}, { blocks: true });
+      const bitmap = await createImageBitmap(
+        await (await fetch(imageUri)).blob(),
+      );
+      try {
+        return {
+          text: data.text,
+          lines: getLines(data),
+          imageWidth: bitmap.width,
+          imageHeight: bitmap.height,
+          engineVersion: this.version,
+        };
+      } finally {
+        bitmap.close();
+      }
+    } catch (error) {
+      throw asOcrError(error);
+    }
   }
 
   async dispose(): Promise<void> {
-    const workers = [...this.workers.values()];
-    this.workers.clear();
-    await Promise.all(
-      workers.map(async (worker) => (await worker).terminate()),
-    );
+    this.disposed = true;
+    await this.recognitionQueue;
+    const worker = this.worker;
+    this.worker = undefined;
+    this.workerLanguages = undefined;
+    if (worker) await (await worker).terminate();
   }
 
   private getWorker(
@@ -170,20 +194,42 @@ export class TesseractWebOcrProvider implements LocalOcrEngine {
     if (!languages) {
       throw new Error("At least one local OCR script must be requested.");
     }
-    let worker = this.workers.get(languages);
-    if (!worker) {
-      worker = Tesseract.createWorker(languages, Tesseract.OEM.LSTM_ONLY, {
+    if (this.worker && this.workerLanguages !== languages) {
+      throw new Error(
+        "An OCR provider session can use only one sequential language worker.",
+      );
+    }
+    if (!this.worker) {
+      this.workerLanguages = languages;
+      this.worker = Tesseract.createWorker(languages, Tesseract.OEM.LSTM_ONLY, {
         ...this.workerOptions,
         gzip: true,
         cacheMethod: "write",
         workerBlobURL: false,
       });
-      this.workers.set(languages, worker);
     }
-    return worker;
+    return this.worker;
   }
 }
 
 export const createTesseractWebOcrProvider = (
   assets: LocalTesseractWebAssets,
 ): Promise<TesseractWebOcrProvider> => TesseractWebOcrProvider.create(assets);
+
+const asOcrError = (error: unknown): NutritionWorkerError => {
+  if (error instanceof NutritionWorkerError) return error;
+  const message = error instanceof Error ? error.message : String(error);
+  return new NutritionWorkerError(
+    /memory|allocation/i.test(message) ? "worker_oom" : "ocr_unavailable",
+    message,
+  );
+};
+
+const assertLabEnabled = (): void => {
+  if (!getFeatureFlag("nutritionLabelLabEnabled")) {
+    throw new NutritionWorkerError(
+      "ocr_unavailable",
+      "Nutrition-label lab mode is disabled.",
+    );
+  }
+};

@@ -11,7 +11,11 @@ import { getFeatureFlag } from "@/src/components/shared/featureFlags";
 import { useTranslation } from "react-i18next";
 
 const PhotoUploadWebScreen = () => {
-  const { photo } = useLocalSearchParams<{ photo: string }>();
+  const { photo, sessionId, normalizedRoi } = useLocalSearchParams<{
+    photo: string;
+    sessionId?: string;
+    normalizedRoi?: string;
+  }>();
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const [progress, setProgress] = useState(0);
@@ -98,7 +102,11 @@ const PhotoUploadWebScreen = () => {
                   onPress={() =>
                     router.push({
                       pathname: "/nutritionLabelLab",
-                      params: { photo, sessionId: Crypto.randomUUID() },
+                      params: {
+                        photo,
+                        sessionId: sessionId ?? Crypto.randomUUID(),
+                        normalizedRoi,
+                      },
                     })
                   }
                 />

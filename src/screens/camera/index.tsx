@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, StyleSheet, View } from "react-native";
@@ -9,12 +9,15 @@ import {
   usePhotoOutput,
 } from "react-native-vision-camera";
 import type { CameraRef } from "react-native-vision-camera";
+import { getFeatureFlag } from "@/src/components/shared/featureFlags";
 import {
   CameraBackButton,
   CameraCaptureButton,
   CameraPermissionFallback,
   CameraViewfinderOverlay,
+  CameraRoiPresetControl,
 } from "./CameraOverlays";
+import { DEFAULT_NORMALIZED_ROI, normalizeRoiSelection } from "@/src/utils/nutritionLabel/capture";
 
 const navigateCameraBack = () => {
   const canGoBack =
@@ -31,6 +34,8 @@ type PhotoCaptureRunner = ReturnType<typeof usePhotoOutput>;
 const executePhotoCapture = async (
   photoOutput: PhotoCaptureRunner,
   isMountedRef: React.RefObject<boolean>,
+  sessionId?: string,
+  normalizedRoi?: string,
 ) => {
   try {
     const photo = await photoOutput.capturePhotoToFile(
@@ -40,7 +45,11 @@ const executePhotoCapture = async (
     if (!isMountedRef.current) return;
     router.replace({
       pathname: "/photoUpload",
-      params: { photo: photo.filePath },
+      params: {
+        photo: photo.filePath,
+        ...(sessionId ? { sessionId } : {}),
+        ...(normalizedRoi ? { normalizedRoi } : {}),
+      },
     });
   } catch (error) {
     if (!isMountedRef.current) return;
@@ -52,12 +61,21 @@ const executePhotoCapture = async (
 };
 
 const CameraScreen = () => {
+  const { sessionId } = useLocalSearchParams<{ sessionId?: string }>();
   const { t, i18n } = useTranslation();
   const isRTL = i18n.dir() === "rtl";
+  const nutritionLabelMode = getFeatureFlag("nutritionLabelLabEnabled");
   const cameraRef = useRef<CameraRef>(null);
   const isMountedRef = useRef(true);
   const isCapturingRef = useRef(false);
   const [isCapturing, setIsCapturing] = useState(false);
+  const [roiPreset, setRoiPreset] = useState<"full" | "label" | "tight">("label");
+  const normalizedRoi = roiPreset === "full"
+    ? { x: 0, y: 0, width: 1, height: 1 }
+    : roiPreset === "tight"
+      ? { x: 0.2, y: 0.18, width: 0.6, height: 0.64 }
+      : normalizeRoiSelection(DEFAULT_NORMALIZED_ROI);
+  const normalizedRoiJson = JSON.stringify(normalizedRoi);
 
   const device = useCameraDevice("back");
   const { hasPermission, requestPermission } = useCameraPermission();
@@ -87,14 +105,14 @@ const CameraScreen = () => {
     isCapturingRef.current = true;
     setIsCapturing(true);
     try {
-      await executePhotoCapture(photoOutput, isMountedRef);
+      await executePhotoCapture(photoOutput, isMountedRef, sessionId, normalizedRoiJson);
     } finally {
       isCapturingRef.current = false;
       if (isMountedRef.current) {
         setIsCapturing(false);
       }
     }
-  }, [device, photoOutput]);
+  }, [device, photoOutput, sessionId, normalizedRoiJson]);
 
   const handleCapturePress = useCallback(() => {
     void handleTakePicture();
@@ -120,7 +138,14 @@ const CameraScreen = () => {
         <CameraPermissionFallback hasPermission={hasPermission} />
       )}
 
-      <CameraViewfinderOverlay />
+      <CameraViewfinderOverlay nutritionLabelMode={nutritionLabelMode} />
+      {nutritionLabelMode ? (
+        <CameraRoiPresetControl
+          preset={roiPreset}
+          onPresetChange={setRoiPreset}
+          label={t("nutritionLabelLab.roiPreset")}
+        />
+      ) : null}
 
       <CameraCaptureButton
         disabled={!isCameraReady || isCapturing}

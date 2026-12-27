@@ -1,0 +1,57 @@
+name: Offline nutrition-label gates
+
+on:
+  pull_request:
+    paths:
+      - "src/utils/nutritionLabel/**"
+      - "src/screens/camera/**"
+      - "src/screens/photoUpload/**"
+      - "src/screens/nutritionLabelLab/**"
+      - "src/i18n/locales/**"
+      - "scripts/nutrition-label-*.cjs"
+      - "scripts/__tests__/nutrition-label-evaluate.test.js"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/nutrition-label-gates.yml"
+  push:
+    paths:
+      - "src/utils/nutritionLabel/**"
+      - "src/screens/camera/**"
+      - "src/screens/photoUpload/**"
+      - "src/screens/nutritionLabelLab/**"
+      - "src/i18n/locales/**"
+      - "scripts/nutrition-label-*.cjs"
+      - "scripts/__tests__/nutrition-label-evaluate.test.js"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/nutrition-label-gates.yml"
+
+jobs:
+  offline-nutrition-label:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install dependencies
+        run: |
+          npm ci --ignore-scripts
+          node ./scripts/patch-expo-router.js
+      - name: Run offline engine, acceptance, and worker tests
+        run: >-
+          npx jest
+          src/utils/nutritionLabel/__tests__/nutritionLabel.test.ts
+          src/utils/nutritionLabel/__tests__/WebWorkerImageProcessor.test.ts
+          scripts/__tests__/nutrition-label-evaluate.test.js
+          --runInBand
+      - name: Type-check and lint
+        run: |
+          npx tsc --noEmit
+          npx eslint
