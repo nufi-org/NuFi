@@ -158,11 +158,11 @@ function aggregateMealsBySlot(
       }
 
       const kcal = rawEnergy * mult;
-      const p = finiteNonNegative(item.protein, NaN);
-      const c = finiteNonNegative(item.carbohydrate, NaN);
+      const p = finiteNonNegative(item.protein, Number.NaN);
+      const c = finiteNonNegative(item.carbohydrate, Number.NaN);
       const f = finiteNonNegative(
         item.total_fat ?? (item as { fat?: number }).fat,
-        NaN,
+        Number.NaN,
       );
       if (Number.isNaN(p) || Number.isNaN(c) || Number.isNaN(f)) {
         acc.missingMacros = true;

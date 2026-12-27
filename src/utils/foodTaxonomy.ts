@@ -157,7 +157,7 @@ const RAW_OR_MINIMAL_QUALIFIER_REGEX =
 const COMMERCIAL_NOISE_PATTERNS: readonly RegExp[] = [
   /\(includes foods for usda'?s food distribution program\)/gi,
   /\(usda commodity\)/gi,
-  /,\s*(?:with|without)\s+added\s+(?:ascorbic\s+acid|vitamins?(?:\s+[a-z0-9,\s&and]+)?|calcium(?:\s*,?\s*(?:and\s+)?potassium)?|vitamin\s+[a-z0-9]+)(?=,|$)/gi,
+  /,\s*(?:with|without)\s+added\s+(?:ascorbic\s+acid|vitamins?|calcium|potassium)/gi,
   /,\s*without\s+added\s+ascorbic\s+acid/gi,
   /,\s*all\s+types/gi,
   /,\s*salt\s+not\s+added\s+in\s+processing/gi,
@@ -650,7 +650,8 @@ export const formatConciseDisplayName = (input: {
     .replace(/\s+/g, " ")
     .replace(/,\s*,+/g, ",")
     .replace(/\(\s*\)/g, "")
-    .replace(/^[\s,]+|[\s,]+$/g, "");
+    .trim()
+    .replace(/^[,]+|[,]+$/g, "");
 
   if (!cleaned) return original;
 

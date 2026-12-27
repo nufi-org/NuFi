@@ -48,7 +48,7 @@ export function buildRouteHref(
   if (!searchParams) return pathname;
 
   const queryParts: string[] = [];
-  const keys = Object.keys(searchParams).sort();
+  const keys = Object.keys(searchParams).sort((left, right) => left.localeCompare(right));
   for (const key of keys) {
     if (
       key === "returnTo" ||

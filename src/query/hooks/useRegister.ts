@@ -18,7 +18,11 @@ type PreparedRegistration = Registration & {
   normalizedEmail: string;
 };
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
+const isValidEmail = (value: string): boolean => {
+  const at = value.indexOf("@");
+  const dot = value.lastIndexOf(".");
+  return at > 0 && dot > at + 1 && dot < value.length - 1 && !/\s/.test(value);
+};
 
 const assertCondition = (condition: boolean, message: string): void => {
   if (!condition) {
@@ -46,7 +50,7 @@ const validateCredentials = (prepared: PreparedRegistration): void => {
   );
   assertCondition(hasRequiredFields, "Please fill all fields.");
   assertCondition(
-    EMAIL_REGEX.test(prepared.normalizedEmail),
+    isValidEmail(prepared.normalizedEmail),
     "Please enter a valid email address.",
   );
   assertCondition(

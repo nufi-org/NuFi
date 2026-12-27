@@ -90,10 +90,10 @@ export const resolveEffectiveFoodTimestamp = (
   slotTsRaw: string | undefined,
 ): ResolvedFoodTimestamp => {
   const effectiveFoodTs = food.consumedAt ?? food.loggedAt;
-  const parsedLoggedAt = effectiveFoodTs ? Date.parse(effectiveFoodTs) : NaN;
+  const parsedLoggedAt = effectiveFoodTs ? Date.parse(effectiveFoodTs) : Number.NaN;
   const hasValidLoggedAt = Number.isFinite(parsedLoggedAt);
 
-  const parsedSlotTs = slotTsRaw ? Date.parse(slotTsRaw) : NaN;
+  const parsedSlotTs = slotTsRaw ? Date.parse(slotTsRaw) : Number.NaN;
   const hasValidSlotTs = Number.isFinite(parsedSlotTs);
 
   const itemTsMs = hasValidLoggedAt

@@ -345,8 +345,8 @@ export function loadFnddsFiles(dirPath) {
     .readdirSync(dirPath)
     .filter((f) => f.endsWith(".json"))
     .sort((a, b) => {
-      const numA = parseInt(a, 10);
-      const numB = parseInt(b, 10);
+      const numA = Number.parseInt(a, 10);
+      const numB = Number.parseInt(b, 10);
       return !Number.isNaN(numA) && !Number.isNaN(numB)
         ? numA - numB
         : a.localeCompare(b);

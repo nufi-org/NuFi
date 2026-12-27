@@ -294,8 +294,6 @@ export interface LiveFoodCandidate {
 
 export type WeeklyLogInput = DailyTrackedNutritionTotals;
 
-const NON_ALNUM_UNICODE_RE = /[^\p{L}\p{N}]+/gu;
-const EDGE_UNDERSCORE_RE = /^_+|_+$/g;
 const WHITESPACE_RE = /\s+/g;
 
 export const clamp = (value: number, min: number, max: number): number =>
@@ -345,11 +343,18 @@ export const computeSlotListVersion = (
   );
 
 function slugifyItemName(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(NON_ALNUM_UNICODE_RE, "_")
-    .replace(EDGE_UNDERSCORE_RE, "");
+  let slug = "";
+  let separatorPending = false;
+  for (const character of raw.trim().toLowerCase()) {
+    if (/[\p{L}\p{N}]/u.test(character)) {
+      if (separatorPending && slug) slug += "_";
+      slug += character;
+      separatorPending = false;
+    } else {
+      separatorPending = slug.length > 0;
+    }
+  }
+  return slug;
 }
 
 export const normalizeItemKey = (

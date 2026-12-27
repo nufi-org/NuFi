@@ -23,7 +23,10 @@ const ensureWebBuild = () => {
   buildProcess = spawn("npm", ["run", "build"], {
     cwd: ROOT_DIR,
     stdio: "inherit",
-    env: process.env,
+    env: {
+      ...process.env,
+      PATH: ["/usr/local/bin", "/usr/bin", "/bin"].join(":"),
+    },
   });
   buildProcess.on("exit", (code) => {
     if (code !== 0) {

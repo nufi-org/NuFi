@@ -1,9 +1,7 @@
 #!/usr/bin/env node
 
 const { readFileSync, writeFileSync } = require("node:fs");
-const Module = require("node:module");
-const { dirname, resolve } = require("node:path");
-const vm = require("node:vm");
+const { resolve } = require("node:path");
 const ts = require("typescript");
 
 require.extensions[".ts"] = (module, filename) => {
@@ -15,15 +13,7 @@ require.extensions[".ts"] = (module, filename) => {
     },
     fileName: filename,
   }).outputText;
-  const wrapper = vm.runInThisContext(Module.wrap(output), { filename });
-  wrapper.call(
-    module.exports,
-    module.exports,
-    Module.createRequire(filename),
-    module,
-    filename,
-    dirname(filename),
-  );
+  module._compile(output, filename);
 };
 
 const { diffNutritionRuns } = require("../src/utils/nutritionLabel/releaseGates.ts");

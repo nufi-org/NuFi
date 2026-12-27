@@ -432,7 +432,7 @@ export function useDaySummaryController({
     }
 
     const prevTsRaw = selectedItem.consumedAt ?? selectedItem.loggedAt;
-    const prevMs = prevTsRaw ? Date.parse(prevTsRaw) : NaN;
+    const prevMs = prevTsRaw ? Date.parse(prevTsRaw) : Number.NaN;
     if (
       !Number.isFinite(prevMs) ||
       Math.abs(validated.consumedAt.getTime() - prevMs) > 30_000

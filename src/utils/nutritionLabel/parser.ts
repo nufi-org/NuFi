@@ -57,13 +57,41 @@ const detectBasisColumns = (
   return unique;
 };
 
-const extractNumericTokens = (text: string): string[] =>
-  (text.match(/[0-9٠-٩OoSsIl]+(?:[.,٫٬][0-9٠-٩OoSsIl]+)?/g) ?? []).filter(
-    (token) => /\d/.test(token) || /[.,٫٬]/.test(token),
-  );
+const isNumericCharacter = (character: string): boolean =>
+  /[0-9٠-٩OoSsIl]/.test(character);
 
-const extractPercentToken = (text: string): string | null =>
-  text.match(/[0-9٠-٩OoSsIl]+(?:[.,٫٬][0-9٠-٩OoSsIl]+)?\s*[%٪]/)?.[0] ?? null;
+const extractNumericTokens = (text: string): string[] => {
+  const tokens: string[] = [];
+  let current = "";
+  for (const character of text) {
+    if (isNumericCharacter(character) || character === "." || character === "," || character === "٫" || character === "٬") {
+      current += character;
+    } else if (current) {
+      tokens.push(current);
+      current = "";
+    }
+  }
+  if (current) tokens.push(current);
+  return tokens.filter(
+    (token) =>
+      /[0-9٠-٩]/.test(token) ||
+      /[.,٫٬]/.test(token) ||
+      /^[OoSsIl]+[.,][OoSsIl]+$/.test(token),
+  );
+};
+
+const extractPercentToken = (text: string): string | null => {
+  const percentIndex = text.search(/[%٪]/);
+  if (percentIndex < 0) return null;
+  let start = percentIndex - 1;
+  while (start >= 0 && /\s/.test(text[start]!)) {
+    start -= 1;
+  }
+  while (start >= 0 && (isNumericCharacter(text[start]!) || text[start] === "." || text[start] === "," || text[start] === "٫" || text[start] === "٬")) {
+    start -= 1;
+  }
+  return text.slice(start + 1, percentIndex + 1).trim();
+};
 
 const getExplicitUnit = (
   text: string,
@@ -256,13 +284,12 @@ export const parseNutritionLabel = (
     if (!match.nutrient) return [];
     const nutrient = match.nutrient;
 
-    const numericTokens = extractNumericTokens(
-      line.text.replace(/[0-9٠-٩OoSsIl]+(?:[.,٫٬][0-9٠-٩OoSsIl]+)?\s*[%٪]/g, " "),
-    );
+    const percentToken = extractPercentToken(line.text);
+    const numericText = percentToken ? line.text.replace(percentToken, " ") : line.text;
+    const numericTokens = extractNumericTokens(numericText);
     const parsedAmounts = numericTokens.map((token) =>
       normalizeNumericToken(token, options.locale),
     );
-    const percentToken = extractPercentToken(line.text);
     const parsedPercent = percentToken
       ? normalizeNumericToken(percentToken, options.locale)
       : null;

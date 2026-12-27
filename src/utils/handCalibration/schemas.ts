@@ -14,7 +14,7 @@ const opaqueId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{3,63}$/);
 
 /** Guard profileLabel against accidental email / phone PII patterns */
 const EMAIL_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
-const PHONE_PATTERN = /\+?\d[\d\s().-]{7,}\d/;
+const PHONE_PATTERN = /\+?[0-9][0-9\s().-]{5,}[0-9]/;
 
 export const profileLabelSchema = z
   .string()

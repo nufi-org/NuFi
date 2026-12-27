@@ -141,7 +141,7 @@ export class TesseractNodeOcrProvider implements LocalOcrEngine {
   private getWorker(
     scripts: OcrScript[],
   ): ReturnType<typeof Tesseract.createWorker> {
-    const languages = [...new Set(scripts)].sort().join("+");
+    const languages = [...new Set(scripts)].sort((left, right) => left.localeCompare(right)).join("+");
     if (!languages) {
       throw new Error("At least one local OCR script must be requested.");
     }

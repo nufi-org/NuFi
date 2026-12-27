@@ -214,10 +214,13 @@ export const splitAttachedArabicWaw = (
 };
 
 const MIXED_ENGLISH_AND_FRACTION_REGEX =
-  /(\d+(?:\.\d+)?|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|a|an)\b)\s+(and)\s+(a\s+)?(half|quarter|third|three\s+quarters?|two\s+thirds?)\b/gi;
+  /(\d+(?:\.\d+)?)\s+and\s+(a\s+)?(half|quarter|third|three\s+quarters?|two\s+thirds?)\b/gi;
+
+const MIXED_ENGLISH_WORD_FRACTION_REGEX =
+  /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|a|an)\b\s+and\s+(a\s+)?(half|quarter|third|three\s+quarters?|two\s+thirds?)\b/gi;
 
 const MIXED_ARABIC_WAW_FRACTION_REGEX =
-  /(\d+(?:\.\d+)?|(?<![\p{L}\d])(?:واحد|واحدة|واحده|اتنين|اثنين|اثنان|تنين|ثنتين|اثنتين|تلاتة|تلاته|ثلاثة|ثلاثه|تلات|ثلاث|اربعة|اربعه|اربع|خمسة|خمسه|خمس|ستة|سته|ست|سبعة|سبعه|سبع|تمنية|تمنيه|ثمانية|ثمانيه|ثماني|تسعة|تسعه|تسع|عشرة|عشره|عشر))\s+و\s+(نص|نصف|ربع|تلت|ثلث|تلات\s+ارباع|ثلاث\s+ارباع)(?![\p{L}\d])/giu;
+  /(\d+(?:\.\d+)?|واحد|واحدة|واحده|اتنين|اثنين|اثنان|تنين|ثنتين|اثنتين|تلاتة|تلاته|ثلاثة|ثلاثه|تلات|ثلاث|اربعة|اربعه|اربع|خمسة|خمسه|خمس|ستة|سته|ست|سبعة|سبعه|سبع|تمنية|تمنيه|ثمانية|ثمانيه|ثماني|تسعة|تسعه|تسع|عشرة|عشره|عشر)\s+و\s+(نص|نصف|ربع|تلت|ثلث|تلات\s+ارباع|ثلاث\s+ارباع)/giu;
 
 const TRAILING_ARABIC_FOOD_WAW_FRACTION_REGEX =
   /(\p{L}{2,})\s+و\s+(نص|نصف|ربع|تلت|ثلث)(?=\s*(?:$|[،,.]|\sو(?:\s|$)))/giu;
@@ -233,6 +236,11 @@ const protectPhrases = (
 
   // Protect mixed English fractions ("one and a half") from splitting on "and"
   text = text.replace(MIXED_ENGLISH_AND_FRACTION_REGEX, (match) => {
+    const key = `__VP_FRAC_${replacements.length}__`;
+    replacements.push([key, match]);
+    return key;
+  });
+  text = text.replace(MIXED_ENGLISH_WORD_FRACTION_REGEX, (match) => {
     const key = `__VP_FRAC_${replacements.length}__`;
     replacements.push([key, match]);
     return key;

@@ -35,7 +35,7 @@ export const canonicalStringify = (value: unknown): string => {
   const record = value as Record<string, unknown>;
   const keys = Object.keys(record)
     .filter((k) => record[k] !== undefined)
-    .sort();
+    .sort((left, right) => left.localeCompare(right));
   return `{${keys
     .map((k) => `${JSON.stringify(k)}:${canonicalStringify(record[k])}`)
     .join(",")}}`;

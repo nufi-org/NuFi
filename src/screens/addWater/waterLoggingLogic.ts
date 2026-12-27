@@ -221,7 +221,7 @@ export const convertInputToCanonicalMl = (
   value: number,
   unit: WaterDisplayUnit,
 ): number => {
-  if (!Number.isFinite(value)) return NaN;
+  if (!Number.isFinite(value)) return Number.NaN;
   return unit === "oz" ? ozToMl(value) : Math.round(value);
 };
 

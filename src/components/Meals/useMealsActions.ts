@@ -181,7 +181,7 @@ export const useMealsActions = ({
         }
 
         const prevTsRaw = activeItem.consumedAt ?? activeItem.loggedAt;
-        const prevMs = prevTsRaw ? Date.parse(prevTsRaw) : NaN;
+        const prevMs = prevTsRaw ? Date.parse(prevTsRaw) : Number.NaN;
         if (
           !Number.isFinite(prevMs) ||
           Math.abs(consumedAt.getTime() - prevMs) > 30_000

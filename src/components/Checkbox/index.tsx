@@ -1,5 +1,4 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { useColorScheme } from "nativewind";
 import { Pressable, Text, View } from "react-native";
 
 type CheckboxProps = {
@@ -9,7 +8,6 @@ type CheckboxProps = {
 };
 
 const Checkbox = ({ label, checked, onChange }: CheckboxProps) => {
-  const { colorScheme } = useColorScheme();
   return (
     <Pressable
       onPress={onChange}
@@ -19,9 +17,7 @@ const Checkbox = ({ label, checked, onChange }: CheckboxProps) => {
         <MaterialIcons
           name={checked ? "check-box" : "check-box-outline-blank"}
           size={24}
-          color={
-            checked ? "#84cc16" : colorScheme === "dark" ? "#9ca3af" : "#9ca3af"
-          }
+          color={checked ? "#84cc16" : "#9ca3af"}
         />
       </View>
       <Text className="color-gray-500 dark:text-gray-400">{label}</Text>

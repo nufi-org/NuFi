@@ -430,8 +430,12 @@ const selectSurfaceProps = (
  * and parallel/duplicate event suppression. Never re-initializes active lock state
  * when sinks update across React renders.
  */
+const DEFAULT_POINTER_RESPONDER_SINK: PointerResponderSink = {
+  onEvent: () => undefined,
+};
+
 export const createPointerResponderAdapter = (
-  initialSink: PointerResponderSink = { onEvent: () => undefined },
+  initialSink: PointerResponderSink = DEFAULT_POINTER_RESPONDER_SINK,
 ): PointerResponderAdapter => {
   let sink = initialSink;
   const guard = createChannelLockGuard();

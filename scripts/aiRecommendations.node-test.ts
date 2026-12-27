@@ -27,15 +27,15 @@ const flattenLeaves = (
 
 const extractPlaceholders = (text: string): string[] => {
   const matches = [...text.matchAll(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g)];
-  return [...new Set(matches.map((m) => m[1]))].sort();
+  return [...new Set(matches.map((m) => m[1]))].sort((left, right) => left.localeCompare(right));
 };
 
 test("en and ar aiRecommendation translations have 100% key and placeholder parity", () => {
   const enLeaves = flattenLeaves(en.aiRecommendation, "aiRecommendation");
   const arLeaves = flattenLeaves(ar.aiRecommendation, "aiRecommendation");
 
-  const enKeys = Object.keys(enLeaves).sort();
-  const arKeys = Object.keys(arLeaves).sort();
+  const enKeys = Object.keys(enLeaves).sort((left, right) => left.localeCompare(right));
+  const arKeys = Object.keys(arLeaves).sort((left, right) => left.localeCompare(right));
 
   const missingInAr = enKeys.filter((k) => !(k in arLeaves));
   const missingInEn = arKeys.filter((k) => !(k in enLeaves));

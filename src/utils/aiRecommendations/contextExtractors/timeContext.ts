@@ -66,7 +66,7 @@ export const detectTimezoneShifts = (
     const off = extractIsoTimezoneOffset(ts);
     if (off) offsets.add(off);
   }
-  const detectedTimezoneOffsets = Array.from(offsets).sort();
+  const detectedTimezoneOffsets = Array.from(offsets).sort((left, right) => left.localeCompare(right));
   return {
     timezoneShiftDetected: detectedTimezoneOffsets.length > 1,
     detectedTimezoneOffsets,

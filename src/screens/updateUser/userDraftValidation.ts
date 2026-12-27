@@ -25,7 +25,11 @@ export type NormalizedUserUpdatePayload = {
   gender: string;
 };
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const isValidEmail = (value: string): boolean => {
+  const at = value.indexOf("@");
+  const dot = value.lastIndexOf(".");
+  return at > 0 && dot > at + 1 && dot < value.length - 1 && !/\s/.test(value);
+};
 
 const AGE_RANGE = { min: 1, max: 120 } as const;
 const WEIGHT_RANGE = { min: 20, max: 500 } as const;
@@ -81,7 +85,7 @@ const hasValidEmail = (draft: UserDraft, isGuest: boolean): boolean => {
   if (isGuest) {
     return true;
   }
-  return EMAIL_PATTERN.test(normalizeEmail(draft.email));
+  return isValidEmail(normalizeEmail(draft.email));
 };
 
 const isInRange = (value: number, min: number, max: number): boolean =>

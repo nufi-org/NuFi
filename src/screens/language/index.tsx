@@ -7,7 +7,7 @@ const LanguageScreen = () => {
   const currentLanguage = useSelectedLanguage();
 
   const handleLanguageChange = (code: string) => {
-    changeLanguage(code);
+    void changeLanguage(code);
   };
 
   return (

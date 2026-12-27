@@ -212,7 +212,7 @@ export const diffNutritionRuns = (
 ): NutritionRunDiff => {
   const before = new Map(runA.map((image) => [image.id, image]));
   const after = new Map(runB.map((image) => [image.id, image]));
-  const ids = [...new Set([...before.keys(), ...after.keys()])].sort();
+  const ids = [...new Set([...before.keys(), ...after.keys()])].sort((left, right) => left.localeCompare(right));
   const flippedFields: NutritionRunDiff["flippedFields"] = [];
   const attributionShifts: NutritionRunDiff["attributionShifts"] = [];
   const winningVariantChanges: NutritionRunDiff["winningVariantChanges"] = [];
@@ -232,7 +232,7 @@ export const diffNutritionRuns = (
         field,
       ]),
     );
-    for (const key of [...new Set([...leftFields.keys(), ...rightFields.keys()])].sort()) {
+    for (const key of [...new Set([...leftFields.keys(), ...rightFields.keys()])].sort((left, right) => left.localeCompare(right))) {
       const from = leftFields.get(key)?.outcome;
       const to = rightFields.get(key)?.outcome;
       if (from !== to && from && to) {

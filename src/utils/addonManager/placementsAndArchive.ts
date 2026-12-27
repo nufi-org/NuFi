@@ -602,8 +602,10 @@ export const removeStandaloneAddonFromScreen = async (
     const currentPlacements = placements[normalizedScreen] ?? [];
     if (currentPlacements.length === 0) return;
 
-    const latestPlacement = currentPlacements.reduce((latest, placement) =>
-      placement.addedAt >= latest.addedAt ? placement : latest,
+    const latestPlacement = currentPlacements.reduce(
+      (latest, placement) =>
+        placement.addedAt >= latest.addedAt ? placement : latest,
+      currentPlacements[0]!,
     );
     const removeInstanceId = instanceId ?? latestPlacement.instanceId;
     const remainingPlacements = currentPlacements.filter(

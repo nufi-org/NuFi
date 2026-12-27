@@ -479,7 +479,7 @@ export const saveHistoricalTargetSnapshot = (
       isLocked: iso < todayIso ? true : snapshot.isLocked,
     },
   };
-  const keys = Object.keys(nextMap).sort();
+  const keys = Object.keys(nextMap).sort((left, right) => left.localeCompare(right));
   if (keys.length > MAX_TARGET_SNAPSHOT_DAYS) {
     const toRemove = keys.slice(0, keys.length - MAX_TARGET_SNAPSHOT_DAYS);
     for (const k of toRemove) delete nextMap[k];

@@ -32,7 +32,7 @@ export interface PiiStrippedExportPayload {
 }
 
 const EMAIL_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
-const PHONE_PATTERN = /\+?\d[\d\s().-]{7,}\d/;
+const PHONE_PATTERN = /\+?[0-9][0-9\s().-]{5,}[0-9]/;
 
 const sanitizeExportLabel = (label: string): string => {
   const parsed = profileLabelSchema.safeParse(label);

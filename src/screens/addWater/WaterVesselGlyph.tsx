@@ -53,12 +53,8 @@ export const WaterVesselGlyph: React.FC<WaterVesselGlyphProps> = ({
   const clipId = `vessel-clip-${safeSuffix}-${isHero ? "hero" : "side"}-${isRTL ? "rtl" : "ltr"}`;
   const gradId = `vessel-grad-${safeSuffix}-${isHero ? "hero" : "side"}`;
   const strokeColor = isHero
-    ? isDark
-      ? "#7dd3fc"
-      : "#0284c7"
-    : isDark
-      ? "#64748b"
-      : "#64748b";
+    ? (isDark ? "#7dd3fc" : "#0284c7")
+    : "#64748b";
   const bodyBg = isDark ? "#0c1e35" : "#f0f9ff";
 
   // Gentle curved liquid meniscus crest for tactile "living water" feedback

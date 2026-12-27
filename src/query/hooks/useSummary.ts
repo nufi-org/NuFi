@@ -39,9 +39,9 @@ function convertData(dataArray: DataEntry[]): { [date: string]: MacroData } {
       fat: entry.fat,
       protein: entry.protein,
       carbohydrate: entry.carbohydrate,
-      percentageFat: parseFloat(percentageFat.toFixed(2)),
-      percentageProtein: parseFloat(percentageProtein.toFixed(2)),
-      percentageCarbohydrate: parseFloat(percentageCarbohydrate.toFixed(2)),
+      percentageFat: Number.parseFloat(percentageFat.toFixed(2)),
+      percentageProtein: Number.parseFloat(percentageProtein.toFixed(2)),
+      percentageCarbohydrate: Number.parseFloat(percentageCarbohydrate.toFixed(2)),
     };
   });
 

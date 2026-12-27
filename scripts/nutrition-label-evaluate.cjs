@@ -8,9 +8,7 @@ const {
   readdirSync,
   writeFileSync,
 } = require("node:fs");
-const Module = require("node:module");
-const { basename, dirname, extname, join, resolve } = require("node:path");
-const vm = require("node:vm");
+const { basename, extname, join, resolve } = require("node:path");
 const ts = require("typescript");
 
 require.extensions[".ts"] = (module, filename) => {
@@ -23,15 +21,7 @@ require.extensions[".ts"] = (module, filename) => {
     },
     fileName: filename,
   }).outputText;
-  const wrapper = vm.runInThisContext(Module.wrap(output), { filename });
-  wrapper.call(
-    module.exports,
-    module.exports,
-    Module.createRequire(filename),
-    module,
-    filename,
-    dirname(filename),
-  );
+  module._compile(output, filename);
 };
 
 const {
@@ -376,7 +366,7 @@ const main = async () => {
   const options = parseArgs(process.argv.slice(2));
   const fixtures = readManifests(options.input);
   mkdirSync(options.output, { recursive: true });
-  if (options.batch === "batch-01") {
+  if (String(options.batch).toLowerCase() === "batch-01") {
     validateBatch01(fixtures);
   }
   if (fixtures.length === 0) {

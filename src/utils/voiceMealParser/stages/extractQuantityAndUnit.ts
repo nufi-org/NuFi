@@ -97,8 +97,10 @@ export const extractQuantityAndFood = (rawSegment: string): ExtractedQuantity =>
   const tokens = normalizedSegment ? normalizedSegment.split(/\s+/) : [];
   const state = createMutableExtractionState();
 
-  for (let index = 0; index < tokens.length; index++) {
-    index = classifyAndApplyToken(state, tokens, index);
+  let index = 0;
+  while (index < tokens.length) {
+    const lastConsumedIndex = classifyAndApplyToken(state, tokens, index);
+    index = lastConsumedIndex + 1;
   }
 
   return {

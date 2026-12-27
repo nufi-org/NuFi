@@ -254,7 +254,7 @@ describe("shared ingestion contracts & characterization baselines", () => {
   });
 
   it("keeps English/Arabic lexicon outputs and lookup data stable", () => {
-    assert.deepEqual(Object.keys(lexiconApi).sort(), [
+    assert.deepEqual(Object.keys(lexiconApi).sort((left, right) => left.localeCompare(right)), [
       "COLLOQUIAL_ALIAS_RULES",
       "USDA_CATEGORIES",
       "USDA_MEASURE_UNITS",
@@ -382,7 +382,7 @@ describe("ingest-fndds-foods unit & normalization helpers", () => {
       [12.3456, 2, 12.35],
       [0.000412, 2, 0.00041],
       [-5, 2, 0],
-      [NaN, 2, 0],
+      [Number.NaN, 2, 0],
     ];
     for (const [value, decimals, expected] of cases) {
       assert.equal(roundNum(value, decimals), expected);

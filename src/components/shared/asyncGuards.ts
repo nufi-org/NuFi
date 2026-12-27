@@ -7,8 +7,11 @@ export interface RequestGuardToken {
   signal: AbortSignal;
 }
 
-const createSessionId = (prefix: string): string =>
-  `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+let sessionSequence = 0;
+const createSessionId = (prefix: string): string => {
+  sessionSequence += 1;
+  return `${prefix}-${Date.now().toString(36)}-${sessionSequence.toString(36)}`;
+};
 
 export class RequestLifecycleGuard {
   private readonly sessionId: string;

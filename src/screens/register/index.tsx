@@ -13,6 +13,12 @@ import RegisterSuccess from "./components/registerSuccess";
 import useRegister from "@/src/query/hooks/useRegister";
 import { translateText } from "@/src/i18n";
 
+const isValidEmail = (value: string): boolean => {
+  const at = value.indexOf("@");
+  const dot = value.lastIndexOf(".");
+  return at > 0 && dot > at + 1 && dot < value.length - 1 && !/\s/.test(value);
+};
+
 const Register = () => {
   const pagerRef = useRef<PagerView>(null);
 
@@ -55,7 +61,7 @@ const Register = () => {
     validEmail:
       email.length === 0
         ? "default"
-        : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+        : isValidEmail(email)
           ? "satisfied"
           : "error",
   };

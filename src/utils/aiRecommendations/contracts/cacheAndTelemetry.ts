@@ -134,7 +134,7 @@ export const getSecondaryShimDiagnostics = (): Record<
   for (const [k, v] of secondaryShimDiagnostics.entries()) {
     out[k] = {
       count: v.count,
-      reasons: Array.from(v.reasons).sort(),
+      reasons: Array.from(v.reasons).sort((left, right) => left.localeCompare(right)),
     };
   }
   return out;
@@ -187,7 +187,7 @@ const canonicalizeValue = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(canonicalizeValue);
   if (!isPlainObject(value)) return value;
   const sorted: Record<string, unknown> = {};
-  for (const key of Object.keys(value).sort()) {
+  for (const key of Object.keys(value).sort((left, right) => left.localeCompare(right))) {
     const prop = value[key];
     if (prop !== undefined) sorted[key] = canonicalizeValue(prop);
   }
@@ -230,14 +230,14 @@ export const computeMealSnapshotHash = (
 ): string => {
   const tokens: string[] = [];
   if (meals && typeof meals === "object") {
-    for (const slot of Object.keys(meals).sort()) {
+    for (const slot of Object.keys(meals).sort((left, right) => left.localeCompare(right))) {
       const items = meals[slot];
       if (!Array.isArray(items) || items.length === 0) continue;
       const slotTs = (mealTimestamps?.[slot] ?? "").trim();
       const itemTokens = items
         .filter((f): f is Food => Boolean(f))
         .map((f) => formatMealSnapshotItemToken(f, slotTs))
-        .sort();
+        .sort((left, right) => left.localeCompare(right));
       tokens.push(`${slot}[${slotTs}]=${itemTokens.join(",")}`);
     }
   }

@@ -72,9 +72,9 @@ export default function AIActivityAnalyzerModal({
       // 1. حساب نسبة الدهون بالبحرية الأمريكية مع مراعاة الفارق التام بين الذكور والإناث
       let bodyFat = null;
       if (waist && neck) {
-        const w = parseFloat(waist);
-        const n = parseFloat(neck);
-        const h = hip ? parseFloat(hip) : w + 10; // قيمة تقديرية بديلة إذا لم تتدخل الأنثى بإدخال الورك
+        const w = Number.parseFloat(waist);
+        const n = Number.parseFloat(neck);
+        const h = hip ? Number.parseFloat(hip) : w + 10; // قيمة تقديرية بديلة إذا لم تتدخل الأنثى بإدخال الورك
 
         if (gender === "male" && w > n) {
           // معادلة الرجال الدقيقة: 495 / (1.0324 - 0.19077(log10(waist - neck)) + 0.15456(log10(height))) - 450
@@ -94,7 +94,7 @@ export default function AIActivityAnalyzerModal({
             450;
         }
 
-        if (bodyFat && !isNaN(bodyFat)) {
+        if (bodyFat && !Number.isNaN(bodyFat)) {
           bodyFat = Math.max(3, Math.min(65, Math.round(bodyFat * 10) / 10));
           setCalculatedBodyFat(bodyFat);
         }

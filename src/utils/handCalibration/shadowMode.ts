@@ -19,13 +19,15 @@ export interface BucketShiftGateResult {
  * Classifies a physical dimension (mm) into an abstract size bucket (S/M/L/XL).
  * Strictly dimensional — NO food catalog, NO food densities, NO food states.
  */
+const DEFAULT_DIMENSION_THRESHOLDS = {
+  sMax: 74,
+  mMax: 84,
+  lMax: 94,
+};
+
 export const classifyDimensionBucket = (
   valueMm: number,
-  thresholds: { sMax: number; mMax: number; lMax: number } = {
-    sMax: 74,
-    mMax: 84,
-    lMax: 94,
-  },
+  thresholds: { sMax: number; mMax: number; lMax: number } = DEFAULT_DIMENSION_THRESHOLDS,
 ): AbstractSizeBucket => {
   if (valueMm <= thresholds.sMax) return "S";
   if (valueMm <= thresholds.mMax) return "M";

@@ -127,7 +127,7 @@ export const localizeForTest = (
 
 export const assertNoLocalizationLeaks = (values: readonly string[]): void => {
   for (const str of values) {
-    expect(str).not.toMatch(/\{\{.*?\}\}/);
+    expect(str).not.toMatch(/\{\{[^{}]*\}\}/);
     expect(str).not.toContain("aiRecommendation.");
   }
 };
