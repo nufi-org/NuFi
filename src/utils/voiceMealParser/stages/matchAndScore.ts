@@ -81,7 +81,10 @@ export const levenshteinDistance = (
   if (maxDistance !== undefined && lengthDelta > maxDistance) {
     return maxDistance + 1;
   }
+  return computeBoundedLevenshtein(a, b);
+};
 
+const computeBoundedLevenshtein = (a: string, b: string): number => {
   const dp: number[] = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
     let prev = dp[0];
@@ -208,37 +211,63 @@ export const computeTokenOverlapScore = (
 ): number => {
   if (!queryNorm || !candidateNorm) return 0;
   if (queryNorm === candidateNorm) return 0.98;
+  const articleMatch = resolveArticleMatch(queryNorm, candidateNorm);
+  if (articleMatch !== null) return articleMatch;
+  const substringMatch = resolveSubstringMatch(queryNorm, candidateNorm);
+  if (substringMatch !== null) return substringMatch;
+  const stemMatch = resolveStemMatch(queryNorm, candidateNorm);
+  if (stemMatch !== null) return stemMatch;
+  return resolveTokenMatch(queryNorm, candidateNorm);
+};
+
+const resolveArticleMatch = (
+  queryNorm: string,
+  candidateNorm: string,
+): number | null => {
   const qNoAl = queryNorm.split(/\s+/).map(stripArabicDefiniteArticle).join(" ");
   const cNoAl = candidateNorm.split(/\s+/).map(stripArabicDefiniteArticle).join(" ");
-  if (qNoAl === cNoAl) return 0.96;
+  return qNoAl === cNoAl ? 0.96 : null;
+};
 
+const resolveSubstringMatch = (
+  queryNorm: string,
+  candidateNorm: string,
+): number | null => {
   if (candidateNorm.includes(queryNorm) && queryNorm.length >= 2) {
     return Math.min(0.92, 0.72 + (queryNorm.length / candidateNorm.length) * 0.2);
   }
   if (queryNorm.includes(candidateNorm) && candidateNorm.length >= 2) {
     return Math.min(0.92, 0.72 + (candidateNorm.length / queryNorm.length) * 0.2);
   }
+  return null;
+};
 
+const resolveStemMatch = (
+  queryNorm: string,
+  candidateNorm: string,
+): number | null => {
   const qStemNorm = queryNorm.split(/\s+/).map(normalizeCountableStem).join(" ");
   const cStemNorm = candidateNorm.split(/\s+/).map(normalizeCountableStem).join(" ");
-  if (qStemNorm && cStemNorm) {
-    if (qStemNorm === cStemNorm) return 0.94;
-    if (cStemNorm.includes(qStemNorm) && qStemNorm.length >= 2) {
-      return Math.min(0.9, 0.7 + (qStemNorm.length / cStemNorm.length) * 0.2);
-    }
-    if (qStemNorm.includes(cStemNorm) && cStemNorm.length >= 2) {
-      return Math.min(0.9, 0.7 + (cStemNorm.length / qStemNorm.length) * 0.2);
-    }
+  if (!qStemNorm || !cStemNorm) return null;
+  if (qStemNorm === cStemNorm) return 0.94;
+  if (cStemNorm.includes(qStemNorm) && qStemNorm.length >= 2) {
+    return Math.min(0.9, 0.7 + (qStemNorm.length / cStemNorm.length) * 0.2);
   }
+  if (qStemNorm.includes(cStemNorm) && cStemNorm.length >= 2) {
+    return Math.min(0.9, 0.7 + (cStemNorm.length / qStemNorm.length) * 0.2);
+  }
+  return null;
+};
 
-  const qTokens = queryNorm.split(/\s+/).filter((t) => t.length >= 2);
-  const cTokens = candidateNorm.split(/\s+/).filter((t) => t.length >= 2);
+const resolveTokenMatch = (
+  queryNorm: string,
+  candidateNorm: string,
+): number => {
+  const qTokens = queryNorm.split(/\s+/).filter((token) => token.length >= 2);
+  const cTokens = candidateNorm.split(/\s+/).filter((token) => token.length >= 2);
   if (qTokens.length === 0 || cTokens.length === 0) return 0;
-
   let matches = 0;
-  for (const qt of qTokens) {
-    matches += scoreQueryTokenAgainstCandidates(qt, cTokens);
-  }
+  for (const queryToken of qTokens) matches += scoreQueryTokenAgainstCandidates(queryToken, cTokens);
   if (matches === 0) return 0;
   return Math.min(0.86, (matches / Math.max(qTokens.length, cTokens.length)) * 0.85);
 };
@@ -292,13 +321,11 @@ export const scoreFoodAgainstQuery = (
   const parentTokenHints = buildParentTokenHints(catalogFoods, options.parentContextId);
   const subPartHint = buildSubPartHint(options.subPartKey);
 
-  const scored = scoreCatalogFoods(
-    queryNorm,
-    catalogFoods,
+  const scored = scoreCatalogFoods(queryNorm, catalogFoods, {
     preferredSet,
     parentTokenHints,
     subPartHint,
-  );
+  });
   scored.sort(compareScoredFoods);
   const topMatch = scored[0] && scored[0].score >= 0.55 ? scored[0] : null;
   const altSource = topMatch
@@ -345,23 +372,21 @@ const buildParentTokenHints = (
 const boostFoodScore = (
   baseScore: number,
   food: FoodItem,
-  preferredSet: ReadonlySet<string>,
-  parentTokenHints: ReadonlySet<string>,
-  subPartHint: string,
+  context: MatchBoostContext,
 ): number => {
-  if (preferredSet.has(food.id)) {
+  if (context.preferredSet.has(food.id)) {
     return baseScore > 0 ? Math.min(0.99, baseScore + 0.12) : 0.24;
   }
-  if (parentTokenHints.size === 0 && !subPartHint) return baseScore;
+  if (context.parentTokenHints.size === 0 && !context.subPartHint) return baseScore;
   if (baseScore <= 0) return baseScore;
   const foodText = normalizeForMatch(
     `${food.id} ${getFoodCandidateNames(food).join(" ")}`,
   );
   let boosted = baseScore;
-  if ([...parentTokenHints].some((hint) => foodText.includes(hint))) {
+  if ([...context.parentTokenHints].some((hint) => foodText.includes(hint))) {
     boosted = Math.min(0.99, boosted + 0.08);
   }
-  if (subPartHint && foodText.includes(subPartHint)) {
+  if (context.subPartHint && foodText.includes(context.subPartHint)) {
     boosted = Math.min(0.99, boosted + 0.1);
   }
   return boosted;
@@ -372,21 +397,23 @@ interface ScoredFood {
   score: number;
 }
 
+interface MatchBoostContext {
+  preferredSet: ReadonlySet<string>;
+  parentTokenHints: ReadonlySet<string>;
+  subPartHint: string;
+}
+
 const scoreCatalogFoods = (
   queryNorm: string,
   catalogFoods: readonly FoodItem[],
-  preferredSet: ReadonlySet<string>,
-  parentTokenHints: ReadonlySet<string>,
-  subPartHint: string,
+  context: MatchBoostContext,
 ): ScoredFood[] => {
   const scored: ScoredFood[] = [];
   for (const food of catalogFoods) {
     const boosted = boostFoodScore(
       scoreSingleFood(queryNorm, food),
       food,
-      preferredSet,
-      parentTokenHints,
-      subPartHint,
+      context,
     );
     if (boosted >= 0.2) {
       scored.push({ food, score: Number(boosted.toFixed(2)) });

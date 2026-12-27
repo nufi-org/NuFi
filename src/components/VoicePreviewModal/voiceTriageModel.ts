@@ -323,6 +323,44 @@ export const createVoiceTriageSession = (
  * appended (companion/follow-up), or removed WITHOUT jumping rows unexpectedly
  * for remaining items.
  */
+const remapExpandedTriageKeys = (
+  expandedKeys: Record<string, boolean>,
+  remapKey: (key: string) => string,
+  nextKeySet: ReadonlySet<string>,
+  nextKeys: readonly string[],
+): Record<string, boolean> => {
+  const remapped: Record<string, boolean> = {};
+  for (const key of nextKeys) remapped[key] = false;
+  for (const [rawKey, value] of Object.entries(expandedKeys)) {
+    const mapped = remapKey(rawKey);
+    if (nextKeySet.has(mapped)) remapped[mapped] = Boolean(value);
+  }
+  return remapped;
+};
+
+const partitionAddedTriageEntries = (
+  nextKeys: readonly string[],
+  survivingSet: ReadonlySet<string>,
+  entriesByKey: Record<string, KeyedEntry>,
+  confirmedKeys: Record<string, boolean>,
+  expandedKeys: Record<string, boolean>,
+): { addedReview: KeyedEntry[]; addedResolved: KeyedEntry[] } => {
+  const addedReview: KeyedEntry[] = [];
+  const addedResolved: KeyedEntry[] = [];
+  for (const key of nextKeys) {
+    if (survivingSet.has(key)) continue;
+    const entry = entriesByKey[key];
+    const needsReview = isVoiceItemNeedsReview(
+      entry.item,
+      Boolean(confirmedKeys[key]),
+    );
+    if (needsReview) addedReview.push(entry);
+    else addedResolved.push(entry);
+    expandedKeys[key] = needsReview;
+  }
+  return { addedReview, addedResolved };
+};
+
 export const reconcileVoiceTriageSession = (
   state: VoiceTriageSessionState,
   items: readonly VoiceParsedItem[],
@@ -351,14 +389,12 @@ export const reconcileVoiceTriageSession = (
     .filter((k) => nextKeySet.has(k));
   const demotedSet = new Set(demotedOrder);
 
-  const expandedKeys: Record<string, boolean> = {};
-  for (const key of nextKeys) {
-    expandedKeys[key] = false;
-  }
-  for (const [rawKey, val] of Object.entries(state.expandedKeys)) {
-    const mapped = remapKey(rawKey);
-    if (nextKeySet.has(mapped)) expandedKeys[mapped] = Boolean(val);
-  }
+  const expandedKeys = remapExpandedTriageKeys(
+    state.expandedKeys,
+    remapKey,
+    nextKeySet,
+    nextKeys,
+  );
 
   const remappedDisplayOrder = state.displayOrder
     .map(remapKey)
@@ -367,18 +403,13 @@ export const reconcileVoiceTriageSession = (
   // Keep existing surviving items in their current locked visual order.
   const survivingSet = new Set(remappedDisplayOrder);
 
-  const addedReview: KeyedEntry[] = [];
-  const addedResolved: KeyedEntry[] = [];
-  for (const key of nextKeys) {
-    if (survivingSet.has(key)) continue;
-    const entry = entriesByKey[key];
-    if (isVoiceItemNeedsReview(entry.item, Boolean(confirmedKeys[key]))) {
-      addedReview.push(entry);
-    } else {
-      addedResolved.push(entry);
-    }
-    expandedKeys[key] = isVoiceItemNeedsReview(entry.item, Boolean(confirmedKeys[key]));
-  }
+  const { addedReview, addedResolved } = partitionAddedTriageEntries(
+    nextKeys,
+    survivingSet,
+    entriesByKey,
+    confirmedKeys,
+    expandedKeys,
+  );
 
   addedReview.sort(compareByConfidenceThenInputOrder);
   addedResolved.sort(compareByConfidenceThenInputOrder);
@@ -702,42 +733,61 @@ export const rankInlineCandidates = (
   const limit = Math.max(1, Math.min(5, Math.floor(maxCandidates)));
   const candidates = item.alternatives ?? [];
   if (candidates.length === 0) return [];
-
-  const parentHint = item.parent_context_id
-    ? item.parent_context_id.replace(/^local-/, "").replace(/-/g, " ").toLocaleLowerCase()
-    : "";
-  const subPartHint = item.sub_part_key
-    ? item.sub_part_key.replace(/_/g, " ").toLocaleLowerCase()
-    : "";
-
-  const seen = new Set<string>();
-  const deduped = candidates.filter((alt) => {
-    if (!alt.id || alt.id === item.matched_meal_id || seen.has(alt.id)) {
-      return false;
-    }
-    seen.add(alt.id);
-    return true;
-  });
-
-  const ranked = deduped.map((alt, index) => {
-    const text = `${alt.id} ${alt.name ?? ""} ${alt.name_en ?? ""} ${alt.name_ar ?? ""}`.toLocaleLowerCase();
-    let boost = 0;
-    if (parentHint && text.includes(parentHint)) boost += 0.08;
-    if (subPartHint && text.includes(subPartHint)) boost += 0.1;
-    return {
-      alt,
-      index,
-      effectiveScore: (Number.isFinite(alt.score) ? alt.score : 0) + boost,
-    };
-  });
-
-  ranked.sort((a, b) => {
-    const diff = b.effectiveScore - a.effectiveScore;
-    if (Math.abs(diff) > 1e-6) return diff;
-    return a.index - b.index;
-  });
+  const parentHint = buildInlineParentHint(item.parent_context_id);
+  const subPartHint = buildInlineSubPartHint(item.sub_part_key);
+  const ranked = rankCandidateEntries(
+    dedupeInlineCandidates(candidates, item.matched_meal_id),
+    parentHint,
+    subPartHint,
+  );
 
   return ranked.slice(0, limit).map((entry) => entry.alt);
+};
+
+const buildInlineParentHint = (parentContextId?: string): string =>
+  parentContextId
+    ? parentContextId.replace(/^local-/, "").replace(/-/g, " ").toLocaleLowerCase()
+    : "";
+
+const buildInlineSubPartHint = (subPartKey?: string): string =>
+  subPartKey ? subPartKey.replace(/_/g, " ").toLocaleLowerCase() : "";
+
+const dedupeInlineCandidates = (
+  candidates: readonly VoiceParsedAlternative[],
+  matchedMealId: string | null,
+): VoiceParsedAlternative[] => {
+  const seen = new Set<string>();
+  return candidates.filter((candidate) => {
+    if (!candidate.id || candidate.id === matchedMealId || seen.has(candidate.id)) {
+      return false;
+    }
+    seen.add(candidate.id);
+    return true;
+  });
+};
+
+const rankCandidateEntries = (
+  candidates: readonly VoiceParsedAlternative[],
+  parentHint: string,
+  subPartHint: string,
+): { alt: VoiceParsedAlternative; index: number; effectiveScore: number }[] => {
+  const ranked = candidates.map((candidate, index) => {
+    const text = `${candidate.id} ${candidate.name ?? ""} ${candidate.name_en ?? ""} ${candidate.name_ar ?? ""}`.toLocaleLowerCase();
+    const boost =
+      (parentHint && text.includes(parentHint) ? 0.08 : 0) +
+      (subPartHint && text.includes(subPartHint) ? 0.1 : 0);
+    return {
+      alt: candidate,
+      index,
+      effectiveScore: (Number.isFinite(candidate.score) ? candidate.score : 0) + boost,
+    };
+  });
+  ranked.sort((left, right) => {
+    const difference = right.effectiveScore - left.effectiveScore;
+    if (Math.abs(difference) > 1e-6) return difference;
+    return left.index - right.index;
+  });
+  return ranked;
 };
 
 /**

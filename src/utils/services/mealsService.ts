@@ -148,6 +148,7 @@ export const dateKey = (date: string | Date) => {
   return `${year}-${month}-${day}`;
 };
 
+
 export const fetchMeals = async ({
   startDate,
   endDate,
@@ -210,10 +211,7 @@ export const fetchMeals = async ({
         item as Partial<MealFood> & Record<string, unknown>,
         meal,
       );
-      if (source === "supplement") {
-        return { ...item, ...provenance, source };
-      }
-
+      if (source === "supplement") return { ...item, ...provenance, source };
       const localCatalog =
         typeof item.id === "string" ? findFood(item.id) : undefined;
       const usdaEntry =
@@ -231,7 +229,6 @@ export const fetchMeals = async ({
         typeof catId === "number" && catId > 0
           ? getUsdaCategoryInfo(catId, "en")
           : undefined;
-
       return {
         ...item,
         ...provenance,
@@ -242,8 +239,7 @@ export const fetchMeals = async ({
           usdaEntry?.name_en ??
           item.name ??
           item.foodName,
-        name_ar:
-          item.name_ar ?? localCatalog?.name_ar ?? usdaEntry?.name_ar,
+        name_ar: item.name_ar ?? localCatalog?.name_ar ?? usdaEntry?.name_ar,
         category_id: item.category_id ?? catId,
         category_description:
           item.category_description ||
@@ -388,6 +384,65 @@ export const insertMeal = async ({
   timezone?: string;
   utcOffsetMinutes?: number;
 }) => {
+  validateInsertMealRequest(mealTime, foods);
+  const mealFoods = await buildMealFoods(foods);
+  const auditCreatedAtIso = new Date().toISOString();
+  const id = `meal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const meals = readMeals();
+  const rawConsumedSource =
+    consumedAt !== undefined
+      ? consumedAt
+      : resolveLogTimestamp(date, loggedAt);
+  const normalizedConsumed = normalizeConsumedAtPayload(rawConsumedSource, {
+    timezone,
+    utcOffsetMinutes,
+  });
+  const mealDay = normalizedConsumed.day;
+  const mealOrder = computeMealOrderForDay(meals, mealDay);
+  const consumedAtIso = normalizedConsumed.consumedAt;
+  const existingHistory =
+    Storage.getItem(FOOD_LOG_HISTORY_STORAGE_KEY) === undefined &&
+    meals.length > 0
+      ? getEffectiveFoodLogHistory(meals)
+      : getEffectiveFoodLogHistory();
+  const finalizedMealFoods = finalizeInsertedMealFoods(mealFoods, mealTime);
+  meals.push({
+    id,
+    mealTime: mealTime as MealTime,
+    createdAt: auditCreatedAtIso,
+    loggedAt: consumedAtIso,
+    consumedAt: consumedAtIso,
+    timezone: normalizedConsumed.timezone,
+    utcOffsetMinutes: normalizedConsumed.utcOffsetMinutes,
+    day: mealDay,
+    mealOrder,
+    food: finalizedMealFoods,
+  });
+  Storage.setItem("MEALS", JSON.stringify(meals));
+  appendInsertedMealHistory(
+    mealTime,
+    finalizedMealFoods,
+    consumedAtIso,
+    mealDay,
+    mealOrder,
+    existingHistory,
+  );
+  return {
+    status: true,
+    payload: {
+      id,
+      consumedAt: consumedAtIso,
+      day: mealDay,
+      timezone: normalizedConsumed.timezone,
+      utcOffsetMinutes: normalizedConsumed.utcOffsetMinutes,
+    },
+  };
+};
+
+const validateInsertMealRequest = (
+  mealTime: string,
+  foods: FoodToInsert[],
+): void => {
   if (!Object.values(MealTime).includes(mealTime as MealTime)) {
     throw new Error(`Invalid meal time: ${mealTime}`);
   }
