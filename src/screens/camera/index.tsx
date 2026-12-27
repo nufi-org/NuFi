@@ -70,11 +70,7 @@ const CameraScreen = () => {
   const isCapturingRef = useRef(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const [roiPreset, setRoiPreset] = useState<"full" | "label" | "tight">("label");
-  const normalizedRoi = roiPreset === "full"
-    ? { x: 0, y: 0, width: 1, height: 1 }
-    : roiPreset === "tight"
-      ? { x: 0.2, y: 0.18, width: 0.6, height: 0.64 }
-      : normalizeRoiSelection(DEFAULT_NORMALIZED_ROI);
+  const normalizedRoi = getNormalizedRoi(roiPreset);
   const normalizedRoiJson = JSON.stringify(normalizedRoi);
 
   const device = useCameraDevice("back");
@@ -157,3 +153,11 @@ const CameraScreen = () => {
 };
 
 export default CameraScreen;
+
+const getNormalizedRoi = (
+  preset: "full" | "label" | "tight",
+): { x: number; y: number; width: number; height: number } => {
+  if (preset === "full") return { x: 0, y: 0, width: 1, height: 1 };
+  if (preset === "tight") return { x: 0.2, y: 0.18, width: 0.6, height: 0.64 };
+  return normalizeRoiSelection(DEFAULT_NORMALIZED_ROI);
+};

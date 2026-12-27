@@ -185,7 +185,7 @@ const normalizeNumericCharacters = (token: string): string =>
     .replace(/[٠-٩]/g, (digit) => ARABIC_DIGITS[digit] ?? digit)
     .replace(/[OSsoIl]/g, (character) => OCR_DIGIT_CONFUSIONS[character] ?? character)
     .replace(/[٫٬]/g, (separator) => (separator === "٫" ? "." : ","))
-    .replace(/[٪]/g, "%")
+    .replace(/٪/g, "%")
     .replace(/\s/g, "");
 
 export const normalizeNumericToken = (

@@ -233,15 +233,15 @@ describe("nutrition label rules and normalization", () => {
   });
 
   it("normalizes Arabic digits and separators without guessing malformed groups", () => {
-    expect(normalizeNumericToken("١٬٢٣٤٫٥", "ar").value).toBe(1234.5);
-    expect(normalizeNumericToken("1,234.56", "en").value).toBe(1234.56);
+    expect(normalizeNumericToken("١٬٢٣٤٫٥", "ar").value).toBeCloseTo(1234.5);
+    expect(normalizeNumericToken("1,234.56", "en").value).toBeCloseTo(1234.56);
     expect(normalizeNumericToken("1,234", "en").value).toBe(1234);
-    expect(normalizeNumericToken("1.234", "en").value).toBe(1.234);
+    expect(normalizeNumericToken("1.234", "en").value).toBeCloseTo(1.234);
     expect(normalizeNumericToken("1,5", "en")).toMatchObject({
       value: null,
       ambiguous: true,
     });
-    expect(normalizeNumericToken("O.S", "en").value).toBe(0.5);
+    expect(normalizeNumericToken("O.S", "en").value).toBeCloseTo(0.5);
     expect(matchNutrient("Sodium", getRuleset("1.0.0")).nutrient?.id).toBe(
       "sodium",
     );

@@ -13,11 +13,7 @@ export default function CameraWeb() {
   const nutritionLabelMode = getFeatureFlag("nutritionLabelLabEnabled");
   const [photo, setPhoto] = useState<string>();
   const [roiPreset, setRoiPreset] = useState<"full" | "label" | "tight">("label");
-  const normalizedRoi = roiPreset === "full"
-    ? { x: 0, y: 0, width: 1, height: 1 }
-    : roiPreset === "tight"
-      ? { x: 0.2, y: 0.18, width: 0.6, height: 0.64 }
-      : { x: 0.14, y: 0.12, width: 0.72, height: 0.76 };
+  const normalizedRoi = getNormalizedRoi(roiPreset);
 
   const choosePhoto = () => {
     const input = document.createElement("input");
@@ -142,3 +138,11 @@ export default function CameraWeb() {
     </View>
   );
 }
+
+const getNormalizedRoi = (
+  preset: "full" | "label" | "tight",
+): { x: number; y: number; width: number; height: number } => {
+  if (preset === "full") return { x: 0, y: 0, width: 1, height: 1 };
+  if (preset === "tight") return { x: 0.2, y: 0.18, width: 0.6, height: 0.64 };
+  return { x: 0.14, y: 0.12, width: 0.72, height: 0.76 };
+};
