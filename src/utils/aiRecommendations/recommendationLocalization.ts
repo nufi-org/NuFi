@@ -15,9 +15,6 @@ export type TranslateFn = (
   options?: Record<string, unknown>,
 ) => string;
 
-const MULTI_SPACE_RE = /[ \t]{2,}/g;
-const SPACE_BEFORE_PUNCT_RE = /\s+([,.;:،؛])/g;
-
 const NEUTRAL_EMPTY_FALLBACK = {
   en: "Pending review",
   ar: "قيد المراجعة",
@@ -35,10 +32,18 @@ export const scrubUnresolvedPlaceholders = (
     if (end < 0) break;
     cleaned = `${cleaned.slice(0, start)}${cleaned.slice(end + 2)}`;
   }
-  cleaned = cleaned
-    .replace(SPACE_BEFORE_PUNCT_RE, "$1")
-    .replace(MULTI_SPACE_RE, " ")
-    .trim();
+  let normalized = "";
+  let whitespacePending = false;
+  for (const character of cleaned) {
+    if (/\s/.test(character)) {
+      whitespacePending = normalized.length > 0;
+    } else {
+      if (whitespacePending && !",.;:،؛".includes(character)) normalized += " ";
+      normalized += character;
+      whitespacePending = false;
+    }
+  }
+  cleaned = normalized.trim();
   if (cleaned) return cleaned;
   return language?.startsWith("ar")
     ? NEUTRAL_EMPTY_FALLBACK.ar

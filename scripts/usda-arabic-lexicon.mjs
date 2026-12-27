@@ -104,7 +104,8 @@ export function translateClauseToArabic(clause) {
   text = text
     .replace(/\(\s*\)/g, "")
     .replace(/\s+/g, " ")
-    .replace(/\s+،/g, "،")
+    .split(" ،")
+    .join("،")
     .trim();
 
   return text;

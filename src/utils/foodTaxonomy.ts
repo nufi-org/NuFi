@@ -650,9 +650,9 @@ export const formatConciseDisplayName = (input: {
     .replace(/\s+/g, " ")
     .replace(/,\s*,+/g, ",")
     .replace(/\(\s*\)/g, "")
-    .trim()
-    .replace(/^,+/g, "")
-    .replace(/,+$/g, "");
+    .trim();
+  while (cleaned.startsWith(",")) cleaned = cleaned.slice(1).trimStart();
+  while (cleaned.endsWith(",")) cleaned = cleaned.slice(0, -1).trimEnd();
 
   if (!cleaned) return original;
 

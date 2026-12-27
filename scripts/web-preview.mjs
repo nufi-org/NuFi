@@ -20,12 +20,9 @@ const ensureWebBuild = () => {
     return;
   }
   lastBuildError = null;
-  buildProcess = spawn("npm", ["run", "build"], {
+  buildProcess = spawn(process.execPath, [path.resolve(ROOT_DIR, "node_modules/expo/bin/cli"), "export", "--platform", "web"], {
     cwd: ROOT_DIR,
     stdio: "inherit",
-    env: {
-      PATH: ["/usr/local/bin", "/usr/bin", "/bin"].join(":"),
-    },
   });
   buildProcess.on("exit", (code) => {
     if (code !== 0) {
