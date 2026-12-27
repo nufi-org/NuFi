@@ -31,13 +31,17 @@ export interface PiiStrippedExportPayload {
   updatedAt: string;
 }
 
-const EMAIL_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
-const PHONE_PATTERN = /\+?[0-9][0-9\s().-]{5,}[0-9]/;
+const containsPii = (value: string): boolean => {
+  const at = value.indexOf("@");
+  const dot = value.lastIndexOf(".");
+  const digits = value.split("").filter((character) => /[0-9]/.test(character)).length;
+  return (at > 0 && dot > at + 1 && dot < value.length - 1) || digits >= 8;
+};
 
 const sanitizeExportLabel = (label: string): string => {
   const parsed = profileLabelSchema.safeParse(label);
   if (!parsed.success) return "Exported Profile";
-  if (EMAIL_PATTERN.test(parsed.data) || PHONE_PATTERN.test(parsed.data)) {
+  if (containsPii(parsed.data)) {
     return "Exported Profile";
   }
   return parsed.data;

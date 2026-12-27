@@ -72,10 +72,22 @@ const COUNTER_ALLOWED_META_KEYS: Partial<
 const BLOCKED_META_KEY_PATTERN =
   /(transcript|raw|text|body|payload|prompt|query|session|user|email|phone|token|auth|secret|password|cookie|name)/i;
 
-const EMAIL_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
-const PHONE_PATTERN = /(?:\+?\d[\d\s\-()]{6,}\d)/;
 const BEARER_OR_JWT_PATTERN = /(?:bearer\s+\S+|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})/i;
 const SESSION_ID_VALUE_PATTERN = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-|sess_[A-Za-z0-9_-]{6,})/i;
+
+const hasEmailLikeText = (value: string): boolean => {
+  const at = value.indexOf("@");
+  const dot = value.lastIndexOf(".");
+  return at > 0 && dot > at + 1 && dot < value.length - 1;
+};
+
+const hasPhoneLikeText = (value: string): boolean => {
+  let digits = 0;
+  for (const character of value) {
+    if (/[0-9]/.test(character)) digits += 1;
+  }
+  return digits >= 8;
+};
 
 const isDevRuntime = (): boolean => {
   const devFlag = (globalThis as { __DEV__?: boolean }).__DEV__;
@@ -85,8 +97,8 @@ const isDevRuntime = (): boolean => {
 
 const redactMetaString = (value: string): string => {
   if (
-    EMAIL_PATTERN.test(value) ||
-    PHONE_PATTERN.test(value) ||
+    hasEmailLikeText(value) ||
+    hasPhoneLikeText(value) ||
     BEARER_OR_JWT_PATTERN.test(value) ||
     SESSION_ID_VALUE_PATTERN.test(value)
   ) {

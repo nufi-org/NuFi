@@ -13,15 +13,19 @@ const hexChecksum = z.string().regex(/^[a-f0-9]{16}$/);
 const opaqueId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{3,63}$/);
 
 /** Guard profileLabel against accidental email / phone PII patterns */
-const EMAIL_PATTERN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
-const PHONE_PATTERN = /\+?[0-9][0-9\s().-]{5,}[0-9]/;
+const containsPii = (value: string): boolean => {
+  const at = value.indexOf("@");
+  const dot = value.lastIndexOf(".");
+  const digits = value.split("").filter((character) => /[0-9]/.test(character)).length;
+  return (at > 0 && dot > at + 1 && dot < value.length - 1) || digits >= 8;
+};
 
 export const profileLabelSchema = z
   .string()
   .trim()
   .min(1)
   .max(48)
-  .refine((val) => !EMAIL_PATTERN.test(val) && !PHONE_PATTERN.test(val), {
+  .refine((val) => !containsPii(val), {
     message: "PROFILE_LABEL_PII_FORBIDDEN",
   });
 

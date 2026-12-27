@@ -24,7 +24,6 @@ const ensureWebBuild = () => {
     cwd: ROOT_DIR,
     stdio: "inherit",
     env: {
-      ...process.env,
       PATH: ["/usr/local/bin", "/usr/bin", "/bin"].join(":"),
     },
   });

@@ -73,9 +73,11 @@ export function translateClauseToArabic(clause) {
   text = text.replace(/\b0"\s*fat\b/gi, "مُزال الدهن بالكامل");
   text = text.replace(/\b1\/8"\s*fat\b/gi, "مُزال الدهن حتى ١/٨ بوصة");
   text = text.replace(/\b1\/4"\s*fat\b/gi, "مُزال الدهن حتى ١/٤ بوصة");
-  text = text.replace(/([0-9]+)%\s*lean/gi, "صافي بنسبة $1%");
-  text = text.replace(/([0-9]+)%\s*fat/gi, "دهون بنسبة $1%");
-  text = text.replace(/([0-9]+)%\s*milkfat/gi, "دهن حليب $1%");
+  for (let percent = 0; percent <= 100; percent += 1) {
+    text = text.split(`${percent}% lean`).join(`صافي بنسبة ${percent}%`);
+    text = text.split(`${percent}% fat`).join(`دهون بنسبة ${percent}%`);
+    text = text.split(`${percent}% milkfat`).join(`دهن حليب ${percent}%`);
+  }
 
   // Apply longest-first multi-word phrases
   const sortedPhrases = [...PHRASE_MAP.entries()].sort((a, b) => b[0].length - a[0].length);
@@ -84,7 +86,7 @@ export function translateClauseToArabic(clause) {
   }
 
   // Translate remaining English words using WORD_MAP (splitting hyphenated compounds when needed)
-  text = text.replace(/[A-Za-z][A-Za-z0-9'’-]*/g, (word) => {
+  text = text.replace(/[A-Za-z]+/g, (word) => {
     const clean = word.toLowerCase().replace(/['’]s$/i, "");
     if (WORD_MAP[clean] !== undefined) return WORD_MAP[clean];
     if (word.includes("-")) {

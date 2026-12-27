@@ -20,8 +20,6 @@ import {
   EASTERN_ARABIC_DIGIT_REGEX,
   EASTERN_ARABIC_DIGITS,
   NON_LETTER_OR_DIGIT_REGEX,
-  STANDALONE_WAW_PREFIX_REGEX,
-  STANDALONE_WAW_SPACE_REGEX,
   TATWEEL_REGEX,
   UNICODE_FRACTION_REGEX,
   UNICODE_FRACTIONS,
@@ -213,59 +211,12 @@ export const splitAttachedArabicWaw = (
   return out.join(" ");
 };
 
-const MIXED_ENGLISH_AND_FRACTION_REGEX =
-  /(\d+(?:\.\d+)?)\s+and\s+(a\s+)?(half|quarter|third|three\s+quarters?|two\s+thirds?)\b/gi;
-
-const MIXED_ENGLISH_WORD_FRACTION_REGEX =
-  /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|a|an)\b\s+and\s+(a\s+)?(half|quarter|third|three\s+quarters?|two\s+thirds?)\b/gi;
-
-const MIXED_ARABIC_WAW_FRACTION_REGEX =
-  /(\d+(?:\.\d+)?|واحد|واحدة|واحده|اتنين|اثنين|اثنان|تنين|ثنتين|اثنتين|تلاتة|تلاته|ثلاثة|ثلاثه|تلات|ثلاث|اربعة|اربعه|اربع|خمسة|خمسه|خمس|ستة|سته|ست|سبعة|سبعه|سبع|تمنية|تمنيه|ثمانية|ثمانيه|ثماني|تسعة|تسعه|تسع|عشرة|عشره|عشر)\s+و\s+(نص|نصف|ربع|تلت|ثلث|تلات\s+ارباع|ثلاث\s+ارباع)/giu;
-
-const TRAILING_ARABIC_FOOD_WAW_FRACTION_REGEX =
-  /(\p{L}{2,})\s+و\s+(نص|نصف|ربع|تلت|ثلث)(?=\s*(?:$|[،,.]|\sو(?:\s|$)))/giu;
-
-const RANGE_PRESERVE_REGEX =
-  /(\d+(?:\.\d+)?)\s+(?:to|or|until|through|إلى|الى|أو|او|لحد)\s+(\d+(?:\.\d+)?)/gi;
-
 const protectPhrases = (
   input: string,
 ): { text: string; restore: (s: string) => string } => {
   const replacements: [string, string][] = [];
   let text = input;
 
-  // Protect mixed English fractions ("one and a half") from splitting on "and"
-  text = text.replace(MIXED_ENGLISH_AND_FRACTION_REGEX, (match) => {
-    const key = `__VP_FRAC_${replacements.length}__`;
-    replacements.push([key, match]);
-    return key;
-  });
-  text = text.replace(MIXED_ENGLISH_WORD_FRACTION_REGEX, (match) => {
-    const key = `__VP_FRAC_${replacements.length}__`;
-    replacements.push([key, match]);
-    return key;
-  });
-
-  // Protect spaced Arabic mixed fractions ("خمسة و نص تفاحات") from splitting on "و"
-  text = text.replace(MIXED_ARABIC_WAW_FRACTION_REGEX, (match) => {
-    const key = `__VP_ARFRAC_${replacements.length}__`;
-    replacements.push([key, match]);
-    return key;
-  });
-
-  // Protect trailing Arabic food + و + fraction ("تفاحة و نص") when at end of clause
-  text = text.replace(TRAILING_ARABIC_FOOD_WAW_FRACTION_REGEX, (match) => {
-    const key = `__VP_ARFTR_${replacements.length}__`;
-    replacements.push([key, match]);
-    return key;
-  });
-
-  // Protect explicit numeric ranges ("150 to 200")
-  text = text.replace(RANGE_PRESERVE_REGEX, (match) => {
-    const key = `__VP_RNG_${replacements.length}__`;
-    replacements.push([key, match]);
-    return key;
-  });
 
   // Protect compound dishes ("mac and cheese", "ورق عنب", etc.)
   for (const phrase of COMPOUND_FOOD_PROTECTED_PHRASES) {
@@ -301,8 +252,9 @@ export const splitByConjunctions = (
   const normalized = protectedText
     .replace(CONJUNCTION_PUNCTUATION_REGEX, " | ")
     .replace(CONJUNCTION_WORDS_REGEX, " | ")
-    .replace(STANDALONE_WAW_PREFIX_REGEX, "$1 | ")
-    .replace(STANDALONE_WAW_SPACE_REGEX, " | ");
+    .split(/\s+/)
+    .map((token) => (token === "و" ? "|" : token))
+    .join(" ");
 
   return normalized
     .split("|")

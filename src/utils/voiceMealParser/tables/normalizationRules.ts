@@ -38,8 +38,6 @@ export const CONJUNCTION_WORDS_REGEX = new RegExp(
   "gi",
 );
 
-export const STANDALONE_WAW_PREFIX_REGEX = /(^|\s)و(?=\s|\d)/g;
-export const STANDALONE_WAW_SPACE_REGEX = /\s+و\s+/g;
 
 export const CORRECTION_MARKER_REGEX = new RegExp(
   `(?:^|\\s)(?:${DEFAULT_LEXICON.correctionMarkers.map(escapeRegexLiteral).join("|")})(?=\\s|$)`,
