@@ -51,7 +51,7 @@ export interface Food {
   name_ar?: string;
   aliases?: string[];
   food_code: number | string;
-  food_source?: "foundation" | "sr_legacy" | "fndds";
+  food_source?: "foundation" | "sr_legacy" | "fndds" | "addon";
   highResImage: string;
   imageName: string;
   iron: number;
@@ -76,6 +76,35 @@ export interface Food {
   wweia_category_number: number;
   zinc: number;
   folate?: number;
+  iodine?: number;
+  copper?: number;
+  vitamin_b_1?: number;
+  vitamin_b_2?: number;
+  vitamin_b_3?: number;
+  vitamin_b_5?: number;
+  vitamin_b_6?: number;
+  item_type?: "food" | "drink";
+  addon_id?: string;
+  addon_name?: string;
+  serving_description?: string;
+  serving_description_ar?: string;
+  additionalNutrients?: {
+    id: number;
+    amount: number;
+    name_en?: string;
+    name_ar?: string;
+    unit_en?: string;
+    unit_ar?: string;
+    group?: string;
+  }[];
+  measurements?: {
+    id?: string;
+    type: string;
+    unit: number;
+    description: string;
+    description_en?: string;
+    description_ar?: string;
+  }[];
 }
 
 export enum MealTime {

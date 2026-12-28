@@ -25,7 +25,7 @@ import {
   stepMultiplier,
 } from "@/src/utils/portionQuantity";
 
-export type FoodSourceKind = "foundation" | "fndds" | "sr_legacy";
+export type FoodSourceKind = "foundation" | "fndds" | "sr_legacy" | "addon";
 
 export interface FoodSourceBadgeModel {
   label: string;
@@ -96,6 +96,19 @@ const SOURCE_BADGE_CONFIG: Record<
     textWithImage: "text-[11px] font-medium text-gray-700 dark:text-gray-300",
     textNoImage: "text-xs font-medium text-gray-700 dark:text-gray-300",
   },
+  addon: {
+    labelKey: "foods.sources.addon",
+    icon: "extension-puzzle-outline",
+    lightColor: "#047857",
+    darkColor: "#6EE7B7",
+    containerWithImage:
+      "mb-2 flex-row items-center gap-1 rounded-full bg-emerald-100/90 px-2.5 py-0.5 dark:bg-emerald-900/70",
+    containerNoImage:
+      "flex-row items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 dark:bg-emerald-900/60",
+    textWithImage:
+      "text-[11px] font-semibold text-emerald-800 dark:text-emerald-200",
+    textNoImage: "text-xs font-semibold text-emerald-800 dark:text-emerald-200",
+  },
 };
 
 export function resolveFoodSourceBadge(
@@ -106,7 +119,8 @@ export function resolveFoodSourceBadge(
   if (
     foodSource !== "foundation" &&
     foodSource !== "fndds" &&
-    foodSource !== "sr_legacy"
+    foodSource !== "sr_legacy" &&
+    foodSource !== "addon"
   ) {
     return null;
   }

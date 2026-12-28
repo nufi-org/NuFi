@@ -397,7 +397,7 @@ export interface CatalogHandEligibilityInput {
   categoryId: number;
   nameEn: string;
   nameAr?: string;
-  source?: "foundation" | "sr_legacy" | "fndds" | "branded" | "local_catalog" | "custom_user";
+  source?: "foundation" | "sr_legacy" | "fndds" | "branded" | "local_catalog" | "custom_user" | "addon";
   brandOwner?: string | null;
   ingredients?: string | null;
 }

@@ -81,9 +81,11 @@ export const useFoodsScreenState = () => {
     let active = true;
     void getAvailableFoodCategories().then(
       (loaded) => {
-        if (active && loaded.length > 0) {
+        if (!active) return;
+        if (loaded.length > 0) {
           setCategories(loaded);
         }
+        setHistoryRevision((prev) => prev + 1);
       },
       () => undefined,
     );
@@ -180,6 +182,14 @@ export const useFoodsScreenState = () => {
       setHistoryRevision((prev) => prev + 1);
 
       let active = true;
+      void getAvailableFoodCategories().then(
+        (loaded) => {
+          if (!active) return;
+          if (loaded.length > 0) setCategories(loaded);
+          setHistoryRevision((prev) => prev + 1);
+        },
+        () => undefined,
+      );
       void getUnifiedWidgetRegistry("foods").then(
         (loaded) => {
           if (active) setWidgets(loaded);

@@ -409,6 +409,13 @@ function extractRawFdcId(
   food: Food,
   rawFood: Record<string, unknown>,
 ): number | null {
+  if (
+    food.food_source === "addon" ||
+    typeof rawFood.addon_id === "string" ||
+    String(food.id ?? "").startsWith("addon-")
+  ) {
+    return null;
+  }
   if (typeof rawFood.fdc_id === "number" && Number.isFinite(rawFood.fdc_id)) {
     return rawFood.fdc_id;
   }

@@ -65,6 +65,7 @@ interface UsdaCacheContainer {
   customByteLoader: UsdaAssetByteLoader | null;
   searchIndexPromise: Promise<FoodSearchIndex> | null;
   cachedSearchIndex: FoodSearchIndex | null;
+  searchIndexSignature: string | null;
   cachedAvailableCategories: FoodCategoryFilterOption[] | null;
   chunkPromises: Map<number, Promise<Record<string, PackedChunkRecord>>>;
   chunkCaches: Map<number, Record<string, PackedChunkRecord>>;
@@ -75,6 +76,7 @@ function createUsdaCacheContainer(): UsdaCacheContainer {
     customByteLoader: null,
     searchIndexPromise: null,
     cachedSearchIndex: null,
+    searchIndexSignature: null,
     cachedAvailableCategories: null,
     chunkPromises: new Map(),
     chunkCaches: new Map(),
@@ -111,6 +113,7 @@ export function getAssetModule(key: UsdaAssetKey): number {
 export function clearUsdaDerivedCaches(): void {
   cacheState.searchIndexPromise = null;
   cacheState.cachedSearchIndex = null;
+  cacheState.searchIndexSignature = null;
   cacheState.cachedAvailableCategories = null;
   cacheState.chunkPromises.clear();
   cacheState.chunkCaches.clear();
@@ -145,20 +148,41 @@ export function setCachedAvailableCategories(
 
 export function loadOrReuseSearchIndex(
   factory: () => Promise<FoodSearchIndex>,
+  signature?: string,
 ): Promise<FoodSearchIndex> {
-  if (!cacheState.searchIndexPromise) {
-    cacheState.searchIndexPromise = factory()
-      .then((built) => {
+  const normalizedSignature = signature ?? null;
+  if (
+    cacheState.searchIndexPromise &&
+    cacheState.searchIndexSignature === normalizedSignature
+  ) {
+    return cacheState.searchIndexPromise;
+  }
+  if (
+    cacheState.cachedSearchIndex &&
+    cacheState.searchIndexSignature !== normalizedSignature
+  ) {
+    cacheState.cachedSearchIndex = null;
+    cacheState.cachedAvailableCategories = null;
+  }
+  cacheState.searchIndexSignature = normalizedSignature;
+  const promise = factory()
+    .then((built) => {
+      if (cacheState.searchIndexPromise === promise) {
         cacheState.cachedSearchIndex = built;
-        return built;
-      })
-      .catch((err) => {
+      }
+      return built;
+    })
+    .catch((err) => {
+      if (cacheState.searchIndexPromise === promise) {
         cacheState.searchIndexPromise = null;
         cacheState.cachedSearchIndex = null;
-        throw err;
-      });
-  }
-  return cacheState.searchIndexPromise;
+        cacheState.searchIndexSignature = null;
+        cacheState.cachedAvailableCategories = null;
+      }
+      throw err;
+    });
+  cacheState.searchIndexPromise = promise;
+  return promise;
 }
 
 function tryReadNodeAssetBytes(key: UsdaAssetKey): Uint8Array | null {

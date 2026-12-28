@@ -4,6 +4,10 @@ import {
   findGenericSupplementByNutrientId,
 } from "@/src/data/genericSupplements";
 import { findFood } from "@/src/mocks/foodCatalog";
+import {
+  getAddonFoodCategoryMeta,
+  getCachedAddonFoodDetails,
+} from "@/src/utils/addonManager/foodAddonAdapter";
 import type { SupplementEntryMeta } from "@/src/screens/home/types";
 import {
   getCachedUsdaSearchEntry,
@@ -174,6 +178,10 @@ export function resolveLocalizedMealFood(
     typeof meal.id === "string" && meal.id.startsWith("usda-")
       ? getCachedUsdaSearchEntry(meal.id)
       : undefined;
+  const cachedAddon =
+    typeof meal.id === "string" && meal.id
+      ? getCachedAddonFoodDetails(meal.id)
+      : null;
 
   const isCustomFood =
     (typeof meal.id === "string" && meal.id.startsWith("custom-")) ||
@@ -188,7 +196,8 @@ export function resolveLocalizedMealFood(
       (id) =>
         typeof id === "number" &&
         id > 0 &&
-        Boolean(categoriesMap[String(id)]),
+        (Boolean(categoriesMap[String(id)]) ||
+          Boolean(getAddonFoodCategoryMeta(id))),
     );
 
   const rawCatId = pickValidCatId(
@@ -196,6 +205,7 @@ export function resolveLocalizedMealFood(
     meal.wweia_category_number,
     cachedUsda?.categoryId,
     localCatalog?.category_id,
+    cachedAddon?.category_id,
   );
 
   const usdaCategory =
@@ -206,6 +216,7 @@ export function resolveLocalizedMealFood(
   const title = isAr
     ? meal.name_ar ||
       localCatalog?.name_ar ||
+      cachedAddon?.name_ar ||
       cachedUsda?.name_ar ||
       meal.name ||
       meal.foodName ||
@@ -213,6 +224,7 @@ export function resolveLocalizedMealFood(
       ""
     : meal.name_en ||
       localCatalog?.name_en ||
+      cachedAddon?.name_en ||
       cachedUsda?.name_en ||
       meal.foodName ||
       meal.name ||
@@ -224,11 +236,13 @@ export function resolveLocalizedMealFood(
     : isAr
       ? meal.category_ar ||
         localCatalog?.category_ar ||
+        cachedAddon?.category_ar ||
         usdaCategory?.name_ar ||
         meal.category_description ||
         t("foods.title")
       : meal.category_description ||
         localCatalog?.category_description ||
+        cachedAddon?.category_description ||
         usdaCategory?.name_en ||
         meal.category_ar ||
         t("foods.title");
@@ -247,6 +261,7 @@ export function resolveLocalizedMealFood(
     : isAr
       ? meal.main_food_description_ar ||
         localCatalog?.main_food_description_ar ||
+        cachedAddon?.main_food_description_ar ||
         derivedArMainDesc ||
         (meal.main_food_description &&
         meal.main_food_description !== CUSTOM_FOOD_DESC_EN
@@ -258,6 +273,7 @@ export function resolveLocalizedMealFood(
           ? meal.main_food_description
           : "") ||
         localCatalog?.main_food_description ||
+        cachedAddon?.main_food_description ||
         meal.main_food_description_ar ||
         category;
 

@@ -4,8 +4,13 @@ import type { DailyTrackedNutritionTotals } from "@/src/utils/nutritionSystem";
 export interface RawAdditionalNutrient {
   id?: number;
   name_en?: string;
+  name_ar?: string;
+  name?: string;
   value?: number;
   amount?: number;
+  unit_en?: string;
+  unit_ar?: string;
+  group?: string;
 }
 
 export type NutrientMergeMode =
@@ -277,6 +282,57 @@ const finalizeVitaminD = (acc: AdditionalNutrientAccumulator): void => {
   }
 };
 
+const ADDITIONAL_NUTRIENT_NAME_RULES: readonly {
+  pattern: RegExp;
+  usdaId: number;
+  unitFactor?: Record<string, number>;
+}[] = [
+  { pattern: /\b(caffeine)\b|كافيين/i, usdaId: 1057 },
+  { pattern: /\b(sodium)\b|صوديوم/i, usdaId: 1093 },
+  { pattern: /\b(potassium)\b|بوتاسيوم/i, usdaId: 1092 },
+  { pattern: /\b(magnesium)\b|مغنيسيوم/i, usdaId: 1090 },
+  { pattern: /\b(iron)\b|حديد/i, usdaId: 1089 },
+  { pattern: /\b(zinc)\b|زنك/i, usdaId: 1095 },
+  { pattern: /\b(vitamin\s*b\s*-?\s*1|thiamin|thiamine)\b|فيتامين\s*ب\s*-?\s*1|ثيامين/i, usdaId: 1165 },
+  { pattern: /\b(vitamin\s*b\s*-?\s*2|riboflavin)\b|فيتامين\s*ب\s*-?\s*2|ريبوفلافين/i, usdaId: 1166 },
+  { pattern: /\b(vitamin\s*b\s*-?\s*3|niacin|nicotinic acid)\b|فيتامين\s*ب\s*-?\s*3|نياسين/i, usdaId: 1167 },
+  { pattern: /\b(vitamin\s*b\s*-?\s*5|pantothenic)\b|فيتامين\s*ب\s*-?\s*5|بانتوثينيك/i, usdaId: 1170 },
+  { pattern: /\b(vitamin\s*b\s*-?\s*6|pyridoxine)\b|فيتامين\s*ب\s*-?\s*6|بيريدوكسين/i, usdaId: 1175 },
+  { pattern: /\b(vitamin\s*b\s*-?\s*12|cobalamin|cyanocobalamin)\b|فيتامين\s*ب\s*-?\s*12|كوبالامين/i, usdaId: 1178 },
+  { pattern: /\b(folate|folic\s+acid|folacin)\b|فولات|حمض\s*الفوليك/i, usdaId: 1190 },
+  { pattern: /\b(vitamin\s*a|retinol|retinyl)\b|فيتامين\s*أ|فيتامين\s*ا|ريتينول/i, usdaId: 1106 },
+  { pattern: /\b(vitamin\s*d\s*-?\s*3|cholecalciferol)\b|فيتامين\s*د\s*-?\s*3/i, usdaId: 1112 },
+  { pattern: /\b(vitamin\s*d\s*-?\s*2|ergocalciferol)\b|فيتامين\s*د\s*-?\s*2/i, usdaId: 1111 },
+  { pattern: /\b(vitamin\s*d|calciferol|d3|d2)\b|فيتامين\s*د/i, usdaId: 1114 },
+  { pattern: /\b(vitamin\s*e|tocopherol)\b|فيتامين\s*هـ|فيتامين\s*ه|توكوفيرول/i, usdaId: 1109 },
+  { pattern: /\b(vitamin\s*k|phylloquinone|menaquinone)\b|فيتامين\s*ك|فيلوكينون/i, usdaId: 1185 },
+  { pattern: /\b(vitamin\s*c|ascorbic\s+acid|ascorbate)\b|فيتامين\s*سي|فيتامين\s*ج|حمض\s*الأسكوربيك/i, usdaId: 1162 },
+  { pattern: /\b(calcium)\b|كالسيوم/i, usdaId: 1087 },
+  { pattern: /\b(phosphorus|phosphate)\b|فوسفور/i, usdaId: 1091 },
+  { pattern: /\b(iodine|iodide)\b|يود/i, usdaId: 1100 },
+  { pattern: /\b(selenium|selenite|selenate)\b|سيلينيوم/i, usdaId: 1103 },
+  { pattern: /\b(copper)\b|نحاس/i, usdaId: 1098, unitFactor: { mcg: 1, ug: 1, "µg": 1 } },
+];
+
+const resolveAdditionalNameSpec = (
+  extra: RawAdditionalNutrient,
+): { usdaId: number; factor?: number } | undefined => {
+  const name = [extra.name_en, extra.name_ar, extra.name]
+    .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    .join(" ");
+  if (!name) return undefined;
+  for (const rule of ADDITIONAL_NUTRIENT_NAME_RULES) {
+    if (!rule.pattern.test(name)) continue;
+    let factor: number | undefined;
+    if (rule.unitFactor) {
+      const unit = (extra.unit_en ?? extra.unit_ar ?? "").trim().toLowerCase();
+      factor = unit in rule.unitFactor ? rule.unitFactor[unit] : 1000;
+    }
+    return { usdaId: rule.usdaId, factor };
+  }
+  return undefined;
+};
+
 export const applyAdditionalNutrients = (
   context: AdditionalNutrientContext,
 ): { foodCaffeine: number; retinolFromUsda1105: number } => {
@@ -288,7 +344,10 @@ export const applyAdditionalNutrients = (
     if (rawAmount <= 0) continue;
 
     const scaled = rawAmount * context.multiplier;
-    const nid = extra.id;
+    const rawNid = extra.id;
+    const rawNidHasSpec = rawNid !== undefined && Boolean(NutrientSpecTable[rawNid]);
+    const nameFallback = rawNidHasSpec ? undefined : resolveAdditionalNameSpec(extra);
+    const nid = rawNidHasSpec ? rawNid : (nameFallback?.usdaId ?? rawNid);
     if (nid === 1057 && acc.foodCaffeine === 0) acc.foodCaffeine = scaled;
     if (nid === 1105) acc.retinolFromUsda1105 += scaled;
     if (
@@ -305,7 +364,8 @@ export const applyAdditionalNutrients = (
 
     const spec = nid !== undefined ? NutrientSpecTable[nid] : undefined;
     if (spec) {
-      applySpecAdditionalNutrient(acc, spec, scaled * (spec.factor ?? 1));
+      const factor = nameFallback?.factor ?? spec.factor ?? 1;
+      applySpecAdditionalNutrient(acc, spec, scaled * factor);
     } else if (
       acc.perFoodMicros.folate === undefined &&
       extra.name_en?.toLowerCase().includes("folate")

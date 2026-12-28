@@ -4,6 +4,10 @@ import {
 } from "@/src/mocks/foodCatalog";
 import type { User } from "@/src/query/hooks/useMe";
 import { Food as MealFood, MealTime } from "@/src/screens/home/types";
+import {
+  getAddonFoodDetails,
+  loadAddonFoodCatalog,
+} from "@/src/utils/addonManager/foodAddonAdapter";
 import Storage from "@/src/storage";
 import {
   collectAffectedDays,
@@ -190,6 +194,29 @@ export const fetchMeals = async ({
   const usdaSearchIndex = needsUsdaIndex
     ? await loadUsdaSearchIndex().catch(() => null)
     : null;
+  const needsAddonCatalog = matchingMeals.some(
+    (meal) =>
+      Array.isArray(meal.food) &&
+      meal.food.some((item) => {
+        const raw = item as MealFood & Record<string, unknown>;
+        if (
+          raw.food_source === "addon" ||
+          typeof raw.addon_id === "string" ||
+          typeof raw.addonId === "string"
+        ) {
+          return true;
+        }
+        if (typeof item?.id !== "string") return false;
+        return !(
+          item.id.startsWith("local-") ||
+          item.id.startsWith("usda-") ||
+          item.id.startsWith("custom-")
+        );
+      }),
+  );
+  const addonCatalog = needsAddonCatalog
+    ? await loadAddonFoodCatalog().catch(() => null)
+    : null;
 
   matchingMeals.forEach((meal) => {
     const targetBucket = mealsByTime[meal.mealTime];
@@ -217,39 +244,75 @@ export const fetchMeals = async ({
         typeof item.id === "string"
           ? usdaSearchIndex?.idToEntry.get(item.id)?.raw
           : undefined;
+      const addonDetails =
+        typeof item.id === "string"
+          ? addonCatalog?.byId.get(item.id)?.details ?? null
+          : null;
       const catId =
         item.category_id ??
         (item.wweia_category_number > 0
           ? item.wweia_category_number
           : undefined) ??
         usdaEntry?.categoryId ??
-        localCatalog?.category_id;
+        localCatalog?.category_id ??
+        (addonDetails?.category_id && addonDetails.category_id > 0
+          ? addonDetails.category_id
+          : undefined);
       const catInfo =
         typeof catId === "number" && catId > 0
           ? getUsdaCategoryInfo(catId, "en")
           : undefined;
+      const mergedBase = addonDetails
+        ? {
+            ...addonDetails,
+            ...item,
+            additionalNutrients:
+              Array.isArray(item.additionalNutrients) &&
+              item.additionalNutrients.length > 0
+                ? item.additionalNutrients
+                : addonDetails.additionalNutrients,
+            measurements:
+              Array.isArray(item.measurements) && item.measurements.length > 0
+                ? item.measurements
+                : addonDetails.measurements,
+            aliases:
+              Array.isArray(item.aliases) && item.aliases.length > 0
+                ? item.aliases
+                : addonDetails.aliases,
+          }
+        : item;
       return {
-        ...item,
+        ...mergedBase,
         ...provenance,
         source,
         name_en:
           item.name_en ??
           localCatalog?.name_en ??
+          addonDetails?.name_en ??
           usdaEntry?.name_en ??
           item.name ??
           item.foodName,
-        name_ar: item.name_ar ?? localCatalog?.name_ar ?? usdaEntry?.name_ar,
+        name_ar:
+          item.name_ar ??
+          localCatalog?.name_ar ??
+          addonDetails?.name_ar ??
+          usdaEntry?.name_ar,
         category_id: item.category_id ?? catId,
         category_description:
           item.category_description ||
           catInfo?.name_en ||
           localCatalog?.category_description ||
+          addonDetails?.category_description ||
           "",
         category_ar:
-          item.category_ar ?? catInfo?.name_ar ?? localCatalog?.category_ar,
+          item.category_ar ??
+          catInfo?.name_ar ??
+          localCatalog?.category_ar ??
+          addonDetails?.category_ar,
         main_food_description_ar:
           item.main_food_description_ar ??
-          localCatalog?.main_food_description_ar,
+          localCatalog?.main_food_description_ar ??
+          addonDetails?.main_food_description_ar,
       };
     });
     targetBucket.push(...normalizedFoods);
@@ -335,6 +398,15 @@ export const resolveMealFood = async ({
   if (usdaFood) {
     return {
       ...usdaFood,
+      multiplier,
+      source: item?.source ?? ("food" as const),
+    };
+  }
+
+  const addonFood = await getAddonFoodDetails(id).catch(() => null);
+  if (addonFood) {
+    return {
+      ...addonFood,
       multiplier,
       source: item?.source ?? ("food" as const),
     };

@@ -20,6 +20,7 @@ import {
   type InstalledAddon,
   type InstalledStandaloneWidget,
 } from "../../utils/addonManager";
+import { invalidateAddonFoodCaches } from "../../utils/addonFoodLifecycle";
 import { resolveStoreItemSizeBytes } from "../../utils/storeItemMetadata";
 import {
   enqueuePendingOfflineRequest,
@@ -331,6 +332,7 @@ const processPendingDownloadRequests = async (params: {
           (p) => params.setProgress((prev) => ({ ...prev, [addonId]: p })),
           true,
         );
+        invalidateAddonFoodCaches();
         params.clearItemProgress(addonId);
         await removePendingOfflineRequest(req.id);
       } catch (err) {
@@ -554,6 +556,7 @@ const executeAddonDownload = async (params: {
       (p) => params.setProgress((prev) => ({ ...prev, [item.id]: p })),
       item.requiresNetwork === true,
     );
+    invalidateAddonFoodCaches();
     params.clearItemProgress(item.id);
     await removePendingOfflineRequest(`addon:${item.id}`);
     await params.loadInstalledStatus();
@@ -586,6 +589,7 @@ const executeAddonDelete = async (params: {
     const entry = params.installed[params.item.id];
     if (!entry) return;
     await removeAddon(params.item.id, entry.localUri);
+    invalidateAddonFoodCaches();
     useCustomizationStore.getState().removeAddonFromLayouts(params.item.id);
     await params.loadInstalledStatus();
     Alert.alert(

@@ -91,6 +91,10 @@ const CACHE_TTL_MS = 5 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 32;
 const recommendationCache = new Map<string, RecommendationCacheEntry>();
 
+export const clearAIRecommendationCache = (): void => {
+  recommendationCache.clear();
+};
+
 const resolveDeviceTimezone = (): string | null => {
   try {
     return typeof Intl !== "undefined"

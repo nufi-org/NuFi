@@ -7,7 +7,14 @@ import {
 } from "@/src/screens/addMeal/selectionUtils";
 import type { Food as MealFood, MealTime } from "@/src/screens/home/types";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
-import { getInstalledEmbeddedData } from "@/src/utils/addonManager";
+import {
+  getInstalledAddons,
+  getInstalledEmbeddedData,
+} from "@/src/utils/addonManager";
+import {
+  extractAddonFoodCatalogFromDefinitions,
+  getCachedAddonFoodDetails,
+} from "@/src/utils/addonManager/foodAddonAdapter";
 import {
   deleteMealById,
   fetchFoodSearch,
@@ -52,60 +59,6 @@ const MAX_ENRICHMENT_SEGMENTS = 4;
 const MAX_SEARCH_RESULTS_PER_SEGMENT = 3;
 type FoodSearchResult = Awaited<ReturnType<typeof fetchFoodSearch>>["data"][number];
 
-const pickNonEmptyString = (candidates: unknown[]): string | undefined =>
-  candidates.find(
-    (candidate): candidate is string =>
-      typeof candidate === "string" && candidate.trim().length > 0,
-  );
-
-const parseMeasurement = (entry: unknown): FoodMeasurement | undefined => {
-  if (!isRecord(entry)) return undefined;
-  const unit = getFiniteNumber(entry.unit);
-  if (unit <= 0) return undefined;
-
-  const description = parseMeasurementDescription(entry);
-  if (!description) return undefined;
-
-  return {
-    id: getOptionalString(entry.id),
-    type: getOptionalString(entry.type) ?? "serving",
-    unit,
-    description,
-    description_en: getOptionalString(entry.description_en),
-    description_ar: getOptionalString(entry.description_ar),
-  };
-};
-
-const parseMeasurementDescription = (
-  entry: Record<string, unknown>,
-): string | undefined =>
-  pickNonEmptyString([
-    entry.description,
-    entry.description_en,
-    entry.description_ar,
-    entry.type,
-  ]);
-
-const getOptionalString = (value: unknown): string | undefined =>
-  typeof value === "string" ? value : undefined;
-
-const parseMeasurements = (raw: unknown): FoodMeasurement[] | undefined => {
-  if (!Array.isArray(raw)) return undefined;
-  const measurements = raw
-    .map(parseMeasurement)
-    .filter((entry): entry is FoodMeasurement => Boolean(entry));
-  return measurements.length > 0 ? measurements : undefined;
-};
-
-const resolveAddonFoodId = (
-  value: Record<string, unknown>,
-  addonId: string,
-  index: number,
-): string =>
-  typeof value.id === "string" || typeof value.id === "number"
-    ? String(value.id)
-    : `${addonId}_${index}`;
-
 const parseAliases = (value: unknown): string[] | undefined => {
   if (!Array.isArray(value)) return undefined;
   const aliases = Array.from(
@@ -138,79 +91,82 @@ export const buildBaseFoods = (language: string): FoodItem[] =>
     }),
   );
 
-const parseAddonFoodEntry = (
-  addonId: string,
-  value: unknown,
-  index: number,
-  language: string,
-): FoodItem | null => {
-  if (!isRecord(value)) return null;
-  const nameEn = pickNonEmptyString([
-    value.name_en,
-    value.name,
-    value.foodName,
-    value.title,
-  ]);
-  const nameAr = pickNonEmptyString([
-    value.name_ar,
-    value.name,
-    value.foodName,
-    value.title,
-  ]);
-  const fallbackName = nameEn ?? nameAr;
-  if (!fallbackName) return null;
-
-  const measurements = parseMeasurements(value.measurements);
-  const aliases = parseAliases(value.aliases);
-  return {
-    id: resolveAddonFoodId(value, addonId, index),
-    name: localizeFoodDisplayName(
-      { name: fallbackName, name_en: nameEn, name_ar: nameAr },
-      language,
-    ),
-    name_en: nameEn ?? fallbackName,
-    name_ar: nameAr ?? fallbackName,
-    calories: getFiniteNumber(value.calories ?? value.energy),
-    protein: getFiniteNumber(value.protein),
-    carbs: getFiniteNumber(value.carbs ?? value.carbohydrate),
-    fat: getFiniteNumber(value.fat),
-    ...(aliases ? { aliases } : {}),
-    ...(measurements ? { measurements } : {}),
-  };
-};
-
 export const loadAddonFoods = async (language: string): Promise<FoodItem[]> => {
-  const addons = await getInstalledEmbeddedData("nutrition");
-  const foods: FoodItem[] = [];
-
-  for (const [id, addon] of Object.entries(addons)) {
-    if (foods.length >= MAX_VOICE_ADDON_FOODS) {
-      console.warn(
-        `Voice food candidates capped at ${MAX_VOICE_ADDON_FOODS} addon foods.`,
-      );
-      break;
+  const definitions: Record<string, unknown> = {};
+  try {
+    if (typeof getInstalledAddons === "function") {
+      const installed = await getInstalledAddons();
+      if (isRecord(installed)) {
+        for (const [id, status] of Object.entries(installed)) {
+          if (!isRecord(status)) continue;
+          const addon = isRecord(status.addon) ? status.addon : status;
+          if (
+            isRecord(addon) &&
+            (isRecord(addon.config) || addon.id || addon.type)
+          ) {
+            definitions[id] = addon;
+          }
+        }
+      }
     }
-    try {
-      const addonItems = addon.config.foods;
-      if (!Array.isArray(addonItems)) continue;
-      const availableSlots = MAX_VOICE_ADDON_FOODS - foods.length;
-      addonItems
-        .slice(0, availableSlots)
-        .forEach((value: unknown, index: number) => {
-          const parsed = parseAddonFoodEntry(id, value, index, language);
-          if (parsed) foods.push(parsed);
-        });
-      if (addonItems.length > availableSlots) {
+  } catch (error) {
+    console.warn("Could not read installed addons for voice foods:", error);
+  }
+
+  try {
+    const embedded = await getInstalledEmbeddedData("nutrition");
+    if (isRecord(embedded)) {
+      for (const [id, addon] of Object.entries(embedded)) {
+        if (isRecord(addon) && !(id in definitions)) {
+          definitions[id] = addon;
+        }
+      }
+    }
+  } catch (error) {
+    console.warn("Could not read nutrition data for voice foods:", error);
+  }
+
+  if (Object.keys(definitions).length === 0) return [];
+
+  try {
+    const catalog = await extractAddonFoodCatalogFromDefinitions(definitions);
+    const languageIsArabic = language.toLowerCase().startsWith("ar");
+    const foods: FoodItem[] = [];
+    for (const { record } of catalog.entries) {
+      if (foods.length >= MAX_VOICE_ADDON_FOODS) {
         console.warn(
           `Voice food candidates capped at ${MAX_VOICE_ADDON_FOODS} addon foods.`,
         );
         break;
       }
-    } catch (error) {
-      console.warn(`Could not read nutrition data from addon ${id}:`, error);
+      const name = languageIsArabic
+        ? record.name_ar || record.name_en
+        : record.name_en || record.name_ar;
+      foods.push({
+        id: record.id,
+        name: localizeFoodDisplayName(
+          { name, name_en: record.name_en, name_ar: record.name_ar },
+          language,
+        ),
+        name_en: record.name_en || name,
+        name_ar: record.name_ar || name,
+        calories: getFiniteNumber(record.energy),
+        protein: getFiniteNumber(record.protein),
+        carbs: getFiniteNumber(record.carbohydrate),
+        fat: getFiniteNumber(record.fat),
+        ...(record.aliases.length > 0
+          ? { aliases: [...record.aliases] }
+          : {}),
+        ...(record.measurements.length > 0
+          ? { measurements: record.measurements.map((item) => ({ ...item })) }
+          : {}),
+      });
     }
+    return foods;
+  } catch (error) {
+    console.warn("Could not extract addon foods for voice:", error);
+    return [];
   }
-  return foods;
 };
 
 const normalizeEnrichmentSegments = (
@@ -421,12 +377,23 @@ const hydrateLocalMeasurements = async (
   );
 };
 
+const hydrateAddonMeasurements = (
+  foodId: string,
+): Promise<readonly FoodMeasurement[] | undefined> => {
+  const details = getCachedAddonFoodDetails(foodId);
+  return Promise.resolve(
+    hasUsableMeasurements(details?.measurements)
+      ? details.measurements
+      : undefined,
+  );
+};
+
 const hydrateSingleFoodMeasurements = (
   food: FoodItem,
 ): Promise<readonly FoodMeasurement[] | undefined> => {
   if (food.id.startsWith("usda-")) return hydrateUsdaMeasurements(food.id);
   if (food.id.startsWith("local-")) return hydrateLocalMeasurements(food.id);
-  return Promise.resolve(undefined);
+  return hydrateAddonMeasurements(food.id);
 };
 
 const hasSufficientMeasurements = (food: FoodItem): boolean =>
@@ -440,7 +407,10 @@ const isUsdaFood = (foodId: string): boolean => foodId.startsWith("usda-");
 const isLocalFood = (foodId: string): boolean => foodId.startsWith("local-");
 
 const isHydratableFoodId = (id: string | null): id is string =>
-  Boolean(id && (isUsdaFood(id) || isLocalFood(id)));
+  Boolean(
+    id &&
+      (isUsdaFood(id) || isLocalFood(id) || getCachedAddonFoodDetails(id)),
+  );
 
 const getMeasurementHydrationTargets = (
   parsed: VoiceParseResult,

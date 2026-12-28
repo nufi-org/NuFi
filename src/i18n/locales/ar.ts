@@ -1198,6 +1198,7 @@ const ar = {
       fat: "دهون",
     },
     sources: {
+      addon: "إضافة",
       foundation: "بيانات Foundation",
       srLegacy: "بيانات SR Legacy",
       fndds: "بيانات FNDDS",

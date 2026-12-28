@@ -1,6 +1,11 @@
 import usdaMetadata from "@/src/assets/data/usda_metadata.json";
 import { FOOD_CATALOG, LocalFoodDetails } from "@/src/mocks/foodCatalog";
 import {
+  getAddonFoodCategories,
+  getAddonFoodCategoryMeta,
+  loadAddonFoodCatalog,
+} from "../addonManager/foodAddonAdapter";
+import {
   buildFoodSearchIndex,
   FoodHabitSignal,
   FoodSearchIndex,
@@ -119,6 +124,15 @@ export function getUsdaCategoryInfo(
   const entry = categoryId ? cats[String(categoryId)] : undefined;
   const isAr = isArabicLanguage(language);
   if (!entry) {
+    const addonMeta = getAddonFoodCategoryMeta(categoryId);
+    if (addonMeta) {
+      return {
+        name: isAr ? addonMeta.ar : addonMeta.en,
+        name_en: addonMeta.en,
+        name_ar: addonMeta.ar,
+        icon: addonMeta.icon || "nutrition-outline",
+      };
+    }
     return {
       name: isAr ? "أطعمة" : "Foods",
       name_en: "Foods",
@@ -190,13 +204,22 @@ function mapPackedSearchRowToInput(row: PackedSearchRow): SearchableFoodInput {
   };
 }
 
-export function loadUsdaSearchIndex(): Promise<FoodSearchIndex> {
+export async function loadUsdaSearchIndex(): Promise<FoodSearchIndex> {
+  const addonCatalog = await loadAddonFoodCatalog().catch(() => null);
+  const addonInputs = addonCatalog
+    ? addonCatalog.entries.map((entry) => entry.searchInput)
+    : [];
+  const signature = `usda-v1|addon:${addonCatalog?.signature ?? ""}`;
   return loadOrReuseSearchIndex(async () => {
     const localInputs = buildLocalCatalogSearchInputs();
     const rows = await loadValidatedSearchIndexRows();
     const usdaInputs = rows.map(mapPackedSearchRowToInput);
-    return buildFoodSearchIndex([...localInputs, ...usdaInputs]);
-  });
+    return buildFoodSearchIndex([
+      ...addonInputs,
+      ...localInputs,
+      ...usdaInputs,
+    ]);
+  }, signature);
 }
 
 export function getStaticFoodCategories(): FoodCategoryFilterOption[] {
@@ -233,13 +256,41 @@ export async function getAvailableFoodCategories(): Promise<
     }
   }
 
-  const options = Object.entries(getUsdaCategoriesMap())
-    .map(([id, meta]) => ({
-      id: Number(id),
+  const metaById = new Map<number, { en: string; ar: string; icon: string }>();
+  for (const [id, meta] of Object.entries(getUsdaCategoriesMap())) {
+    const numericId = Number(id);
+    if (!Number.isFinite(numericId)) continue;
+    metaById.set(numericId, {
       en: meta.en,
       ar: meta.ar,
       icon: meta.icon || "nutrition-outline",
-      count: counts.get(Number(id)) ?? 0,
+    });
+  }
+  for (const meta of getAddonFoodCategories()) {
+    metaById.set(meta.id, {
+      en: meta.en,
+      ar: meta.ar,
+      icon: meta.icon || "nutrition-outline",
+    });
+  }
+  for (const categoryId of counts.keys()) {
+    if (metaById.has(categoryId)) continue;
+    const addonMeta = getAddonFoodCategoryMeta(categoryId);
+    if (addonMeta) {
+      metaById.set(categoryId, {
+        en: addonMeta.en,
+        ar: addonMeta.ar,
+        icon: addonMeta.icon || "nutrition-outline",
+      });
+    }
+  }
+  const options = Array.from(metaById.entries())
+    .map(([id, meta]) => ({
+      id,
+      en: meta.en,
+      ar: meta.ar,
+      icon: meta.icon || "nutrition-outline",
+      count: counts.get(id) ?? 0,
     }))
     .filter((option) => option.count > 0)
     .sort((a, b) => a.id - b.id);

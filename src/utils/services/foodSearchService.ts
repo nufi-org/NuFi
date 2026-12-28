@@ -2,6 +2,7 @@ import { File, UploadType } from "expo-file-system";
 import { Platform } from "react-native";
 import { SEARCH_FOOD_BY_IMAGE_API } from "@/src/constants/Api";
 import { findFood, type LocalFoodDetails } from "@/src/mocks/foodCatalog";
+import { getAddonFoodDetails } from "@/src/utils/addonManager/foodAddonAdapter";
 import { MealTime } from "@/src/screens/home/types";
 import { queryFoodSearchIndex } from "@/src/utils/foodSearchEngine";
 import { getFavorites } from "@/src/utils/favorites";
@@ -184,6 +185,10 @@ export const fetchFoodDetails = async (
   const usdaFood = await getUsdaFoodDetails(foodId);
   if (usdaFood) {
     return usdaFood;
+  }
+  const addonFood = await getAddonFoodDetails(foodId).catch(() => null);
+  if (addonFood) {
+    return addonFood;
   }
   throw new Error(`Food "${foodId}" is not available in the local catalog.`);
 };

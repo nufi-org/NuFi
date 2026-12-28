@@ -1,4 +1,9 @@
 import { findFood, FOOD_CATALOG } from "@/src/mocks/foodCatalog";
+import {
+  getCachedAddonFoodDetails,
+  getCachedAddonFoodEntries,
+  getCachedAddonFoodSearchEntry,
+} from "../addonManager/foodAddonAdapter";
 import type { Datum } from "@/src/query/hooks/useFoodSearch";
 import Storage from "@/src/storage";
 import {
@@ -245,8 +250,10 @@ export function toFoodDatum({
 }: FoodDatumMappingContext): Datum {
   const indexed =
     catalogIndex?.idToEntry.get(entry.foodId)?.raw ??
-    getCachedUsdaSearchEntry(entry.foodId);
-  const localCatalog = findFood(entry.foodId);
+    getCachedUsdaSearchEntry(entry.foodId) ??
+    getCachedAddonFoodSearchEntry(entry.foodId);
+  const addonDetails = getCachedAddonFoodDetails(entry.foodId);
+  const localCatalog = findFood(entry.foodId) ?? addonDetails ?? undefined;
   const catId =
     entry.categoryId ?? indexed?.categoryId ?? localCatalog?.category_id;
   const catInfo = getUsdaCategoryInfo(catId, language);
@@ -454,7 +461,7 @@ function buildFallbackCuratedFoods(
   language?: string,
 ): Datum[] {
   const isAr = language?.startsWith("ar");
-  return CURATED_POPULAR_FOODS.filter(
+  const curated = CURATED_POPULAR_FOODS.filter(
     (item) =>
       (item.category_id === undefined || !excludedSet.has(item.category_id)) &&
       (!isDrinkMode || isFoodAllowedForDrinkSearch(item)),
@@ -477,6 +484,41 @@ function buildFallbackCuratedFoods(
       category_ar: item.category_ar || catInfo.name_ar,
     };
   });
+  const addonItems = getCachedAddonFoodEntries()
+    .filter(
+      (entry) =>
+        !excludedSet.has(entry.record.categoryId) &&
+        (!isDrinkMode ||
+          isFoodAllowedForDrinkSearch({
+            ...entry.searchInput,
+            id: entry.record.id,
+            name: entry.record.name_en,
+            name_en: entry.record.name_en,
+            name_ar: entry.record.name_ar,
+          })),
+    )
+    .slice(0, 12)
+    .map((entry) => {
+      const details = entry.details;
+      const catInfo = getUsdaCategoryInfo(details.category_id, language);
+      return {
+        id: entry.record.id,
+        name: localizeFoodDisplayName(details, language),
+        name_en: entry.record.name_en,
+        name_ar: entry.record.name_ar,
+        energy: entry.record.energy,
+        protein: entry.record.protein,
+        carbohydrate: entry.record.carbohydrate,
+        fat: entry.record.fat,
+        image: entry.record.image ?? "",
+        categoryId: details.category_id,
+        category: isAr
+          ? details.category_ar || details.category_description || catInfo.name
+          : details.category_description || catInfo.name,
+        category_ar: details.category_ar || catInfo.name_ar,
+      };
+    });
+  return [...curated, ...addonItems];
 }
 
 function groupPreSearchHistoryEntries(

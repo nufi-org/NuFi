@@ -75,14 +75,16 @@ export const useAddMealFoodSelection = ({
     let active = true;
     void getAvailableFoodCategories().then(
       (loaded) => {
-        if (active && loaded.length > 0) setCategories(loaded);
+        if (!active) return;
+        if (loaded.length > 0) setCategories(loaded);
+        bumpHistoryClock();
       },
       () => undefined,
     );
     return () => {
       active = false;
     };
-  }, [isSupplementCategory]);
+  }, [bumpHistoryClock, isSupplementCategory]);
 
   useEffect(() => {
     if (!isDrinkMode) return;
@@ -104,7 +106,7 @@ export const useAddMealFoodSelection = ({
     return () => {
       active = false;
     };
-  }, [isDrinkMode, language]);
+  }, [historyRevision, isDrinkMode, language]);
 
   useEffect(() => {
     if (isSupplementCategory) return;
@@ -120,7 +122,20 @@ export const useAddMealFoodSelection = ({
 
   useFocusEffect(
     useCallback(() => {
-      if (!isSupplementCategory) bumpHistoryClock();
+      if (isSupplementCategory) return;
+      bumpHistoryClock();
+      let active = true;
+      void getAvailableFoodCategories().then(
+        (loaded) => {
+          if (!active) return;
+          if (loaded.length > 0) setCategories(loaded);
+          bumpHistoryClock();
+        },
+        () => undefined,
+      );
+      return () => {
+        active = false;
+      };
     }, [bumpHistoryClock, isSupplementCategory]),
   );
 

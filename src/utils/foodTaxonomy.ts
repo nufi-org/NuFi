@@ -213,6 +213,9 @@ export const normalizeUsdaDataType = (
   }
   if (normalized === "branded" || normalized === "branded food products") return "branded";
   if (normalized === "local_catalog" || normalized === "local") return "local_catalog";
+  if (normalized === "addon" || normalized === "addon_food" || normalized === "extensions") {
+    return "local_catalog";
+  }
   if (normalized === "custom_user" || normalized === "custom") return "custom_user";
   return "unknown";
 };

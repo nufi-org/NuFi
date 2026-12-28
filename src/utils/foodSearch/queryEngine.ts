@@ -84,6 +84,9 @@ export const SCORING_WEIGHTS = {
     srLegacyPartialOrRaw: 8,
     srLegacyOther: 2,
     fnddsSingleNonExact: -6,
+    addonExact: 10,
+    addonPartial: 4,
+    addonOther: 0,
   },
 } as const;
 
@@ -544,6 +547,11 @@ function computeSourceBoost(
       return w.srLegacyPartialOrRaw;
     }
     return w.srLegacyOther;
+  }
+
+  if (source === "addon") {
+    if (isExactOrPrefix) return w.addonExact;
+    return w.addonPartial;
   }
 
   return totalQueryTokens === 1 && !isExactMatch ? w.fnddsSingleNonExact : 0;

@@ -1,6 +1,7 @@
 import { findFood } from "@/src/mocks/foodCatalog";
 import Storage from "@/src/storage";
 import { getCachedUsdaSearchEntry } from "@/src/utils/usda/usdaAssetAndChunkLoader";
+import { getAddonFoodDetails } from "@/src/utils/addonManager/foodAddonAdapter";
 import { getUsdaFoodDetails } from "@/src/utils/usda/usdaSearchAndHydration";
 import type { FavoriteItemType } from "@/src/utils/favorites";
 import {
@@ -174,8 +175,31 @@ export const resolveRecipeCatalogFood = async (
       fat: cached.fat,
       categoryId: cached.categoryId,
       image: cached.image,
-      itemType: cached.categoryId === 14 ? "drink" : "food",
+      itemType: cached.itemType ?? (cached.categoryId === 14 ? "drink" : "food"),
     };
+  }
+  try {
+    const addon = await getAddonFoodDetails(foodId);
+    if (addon) {
+      return {
+        foodId: addon.id,
+        name: addon.name,
+        name_en: addon.name_en,
+        name_ar: addon.name_ar,
+        aliases: addon.aliases,
+        energy: addon.energy,
+        protein: addon.protein,
+        carbohydrate: addon.carbohydrate,
+        fat: addon.fat,
+        categoryId: addon.category_id,
+        category: addon.category_description,
+        category_ar: addon.category_ar,
+        image: addon.image,
+        itemType: addon.item_type ?? (addon.category_id === 14 ? "drink" : "food"),
+      };
+    }
+  } catch {
+    // Fall through to USDA lookup.
   }
   try {
     const usda = await getUsdaFoodDetails(foodId);

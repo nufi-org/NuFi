@@ -1198,6 +1198,7 @@ const en = {
       fat: "Fat",
     },
     sources: {
+      addon: "Add-on",
       foundation: "Foundation",
       srLegacy: "SR Legacy",
       fndds: "FNDDS",

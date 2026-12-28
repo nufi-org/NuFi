@@ -316,6 +316,19 @@ export const resolveNutrientMathGrounding = (
   ) {
     return { nutrientSourceType: "usda_fdc", nutrientMatchConfidence: "high" };
   }
+  if (food.food_source === "addon" || idStr.startsWith("addon-")) {
+    const hasRichMicros =
+      nutrients.sodiumMg > 0 ||
+      nutrients.potassiumMg > 0 ||
+      nutrients.fiber > 0 ||
+      nutrients.ironMg > 0 ||
+      nutrients.calciumMg > 0 ||
+      nutrients.vitaminCMg > 0;
+    return {
+      nutrientSourceType: "app_catalog",
+      nutrientMatchConfidence: hasRichMicros ? "high" : "medium",
+    };
+  }
   if (
     food.category_description === "Custom food" ||
     idStr.startsWith("custom-")

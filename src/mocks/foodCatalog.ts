@@ -20,7 +20,7 @@ export type LocalFoodDetails = {
   fiber_total: number;
   foodName: string;
   food_code: number;
-  food_source?: "foundation" | "sr_legacy" | "fndds";
+  food_source?: "foundation" | "sr_legacy" | "fndds" | "addon";
   highResImage: string;
   imageName: string;
   iron: number;
@@ -44,6 +44,20 @@ export type LocalFoodDetails = {
   water: number;
   wweia_category_number: number;
   zinc: number;
+  folate?: number;
+  iodine?: number;
+  copper?: number;
+  vitamin_b_1?: number;
+  vitamin_b_2?: number;
+  vitamin_b_3?: number;
+  vitamin_b_5?: number;
+  vitamin_b_6?: number;
+  item_type?: "food" | "drink";
+  addon_id?: string;
+  addon_name?: string;
+  serving_description?: string;
+  serving_description_ar?: string;
+  ingredients_text?: string;
   measurements: {
     id?: string;
     type: string;

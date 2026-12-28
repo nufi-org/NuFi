@@ -13,7 +13,7 @@ export interface SearchableFoodInput {
   fat: number;
   image?: string;
   priority?: number;
-  source?: "foundation" | "sr_legacy" | "fndds";
+  source?: "foundation" | "sr_legacy" | "fndds" | "addon";
   itemType?: "food" | "drink";
 }
 

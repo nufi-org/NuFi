@@ -43,7 +43,7 @@ export type HandWidgetFood = {
   categoryId: number;
   nameEn: string;
   nameAr: string;
-  source?: "foundation" | "fndds" | "sr_legacy";
+  source?: "foundation" | "fndds" | "sr_legacy" | "addon";
 };
 
 export const useMeasurementScreen = () => {
@@ -234,10 +234,17 @@ export const useMeasurementScreen = () => {
 
   const handWidgetFood = useMemo<HandWidgetFood | null>(() => {
     if (!foodDetails) return null;
-    const numericId = Number(foodKey.replace(/\D/g, ""));
+    const numericId = foodKey.startsWith("usda-")
+      ? Number(foodKey.slice(5))
+      : NaN;
     return {
       id: foodKey,
-      fdcId: Number.isFinite(numericId) ? numericId || null : null,
+      fdcId:
+        foodKey.startsWith("usda-") &&
+        Number.isSafeInteger(numericId) &&
+        numericId > 0
+          ? numericId
+          : null,
       categoryId:
         foodDetails.category_id ?? foodDetails.wweia_category_number ?? 0,
       nameEn:
@@ -246,7 +253,8 @@ export const useMeasurementScreen = () => {
       source:
         foodDetails.food_source === "foundation" ||
         foodDetails.food_source === "fndds" ||
-        foodDetails.food_source === "sr_legacy"
+        foodDetails.food_source === "sr_legacy" ||
+        foodDetails.food_source === "addon"
           ? foodDetails.food_source
           : undefined,
     };
