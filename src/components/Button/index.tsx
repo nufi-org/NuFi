@@ -13,6 +13,7 @@ const Button = ({ label, onPress, disabled, loading }: ButtonProps) => {
 
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       className="w-full items-center justify-center rounded-xl border border-lime-200 bg-green-500 py-4 active:bg-green-400 dark:border-gray-400 dark:bg-lime-500 active:dark:bg-lime-400"
       disabled={disabled}

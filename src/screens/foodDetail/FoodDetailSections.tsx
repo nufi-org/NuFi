@@ -48,6 +48,7 @@ export const InfoCard = ({
       style={{ minWidth: 0 }}
     >
       <Pressable
+        accessibilityRole={onPress ? "button" : undefined}
         onPress={onPress}
         className="w-full min-w-0 items-center justify-center rounded-xl bg-gray-100 p-2.5 dark:bg-gray-800"
         style={{ minWidth: 0 }}
