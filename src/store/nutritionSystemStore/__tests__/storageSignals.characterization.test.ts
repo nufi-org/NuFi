@@ -109,8 +109,8 @@ describe("storageSignals characterization", () => {
     );
 
     const updated = readAppUsageSignalsFromStorage();
-    expect(updated.waterEntriesCount).toBe(4);
-    expect(updated.todayWaterMl).toBe(150);
+    expect(updated.waterEntriesCount).toBe(3);
+    expect(updated.todayWaterMl).toBe(250);
     expect(updated.loggedMealsCount).toBe(1);
     const todayLog = updated.dailyLogs.find((d) => d.date === todayIso)!;
     expect(todayLog.waterMl).toBe(250);

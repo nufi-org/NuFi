@@ -308,6 +308,8 @@ const en = {
     UPDATE_PROFILE: "Update Profile",
     WEIGHT_HISTORY: "Weight History",
     CUSTOMIZATION: "Customize Screens",
+    DATA_AND_LAYOUT: "Data & Layout",
+    FAVORITES: "Favorites",
     NOTIFICATIONS: "Notifications",
     DARK_MODE: "Dark Mode",
     LANGUAGE: "Language",
@@ -3766,6 +3768,386 @@ const en = {
       consistency_mismatch: "Consistency mismatch",
     },
   },
+  favorites: {
+    title: "Favorites",
+    intro:
+      "Manage favorite foods and drinks, add items from the catalog, and build custom meals and drinks.",
+    profile: {
+      subtitle: "Manage favorite items and custom meals/drinks.",
+      badge: "{{count}} favorites",
+    },
+    tabs: {
+      food: "Foods",
+      drink: "Drinks",
+    },
+    filters: {
+      label: "Filter",
+      all: "All",
+      quick: "Quick",
+      staple: "Staple",
+    },
+    actions: {
+      addFromCatalog: "Add from catalog",
+      buildMeal: "Add custom meal",
+      buildDrink: "Build custom drink",
+      remove: "Remove {{name}} from favorites",
+      undo: "Undo",
+      edit: "Edit",
+      duplicate: "Duplicate",
+      restoreFavorite: "Add to favorites",
+      copyName: "{{name}} (copy)",
+      addTag: "Add {{tag}} tag",
+      removeTag: "Remove {{tag}} tag",
+    },
+    messages: {
+      added: "Added {{name}} to favorites.",
+      removed: "Removed {{name}}.",
+      undoSuccess: "The item was restored to favorites.",
+      duplicated: "Created a copy of {{name}}.",
+    },
+    errors: {
+      operationFailed: "Could not complete the operation. Try again.",
+    },
+    empty: {
+      food: "No favorite foods yet.",
+      drink: "No favorite drinks yet.",
+      filtered: "No items match this tag.",
+    },
+    badges: {
+      custom: "Custom",
+    },
+    customRecipes: {
+      title: "Custom recipes not favorited",
+    },
+    picker: {
+      titleDrink: "Pick a drink component",
+      titleFood: "Pick a meal item",
+      close: "Close",
+      searchPlaceholder: "Search the catalog",
+      loading: "Loading...",
+      loadError: "Could not load the catalog.",
+      empty: "No matching results.",
+      selectItem: "Select {{name}}",
+      itemMeta: "{{category}} · {{value}} kcal / 100g",
+    },
+    row: {
+      kcalPer100: "{{value}} kcal / 100g",
+      macrosPer100:
+        "Per 100g: {{energy}} kcal · protein {{protein}}g · carbs {{carbs}}g · fat {{fat}}g",
+      macrosServing:
+        "Per serving: {{energy}} kcal · protein {{protein}}g · carbs {{carbs}}g · fat {{fat}}g",
+    },
+    toggle: {
+      add: "Add {{name}} to favorites",
+      remove: "Remove {{name}} from favorites",
+      hint: "Does not open item details",
+      errorTitle: "Could not update favorites",
+      errorMessage: "Could not save the change. The previous state was restored.",
+    },
+    builder: {
+      titleMeal: "Add custom meal",
+      titleDrink: "Build custom drink",
+      introMeal:
+        "Build your meal from catalog ingredients. Calories and macros are calculated automatically per serving and per 100g.",
+      introDrink:
+        "Build your drink from catalog ingredients. Values are calculated per 100 ml and per serving while keeping the total volume.",
+      fields: {
+        detailsTitle: "Recipe details",
+        name: "Meal or drink name",
+        namePlaceholder: "e.g. Cheese sandwich",
+        servings: "Servings",
+        servingsHint: "Defaults to 1 serving; change it to split values.",
+        volumeMl: "Total volume (ml)",
+        volumePlaceholder: "Leave empty for automatic calculation",
+        volumeHint: "Optional for drinks; total volume is stored and shown per serving and per 100 ml.",
+      },
+      components: {
+        title: "Components",
+        add: "Add component",
+        empty: "Add at least one component from the catalog.",
+        swap: "Swap",
+        remove: "Remove",
+        addTitle: "Add component",
+        swapTitle: "Swap component",
+      },
+      badges: {
+        changed: "Changed component",
+        missing: "Missing component",
+        drift: "A component changed in the catalog",
+        missingSummary: "Missing component: re-pick or swap it before saving or logging.",
+      },
+      totals: {
+        title: "Nutrition values",
+        calculating: "Calculating...",
+        total: "Total",
+        perServing: "Per serving",
+        per100ml: "Per 100 ml",
+        totalVolume: "Total volume: {{volume}} ml",
+        perServingVolume: "Per serving: {{volume}} ml",
+        macroLine:
+          "{{energy}} kcal · protein {{protein}}g · carbs {{carbs}}g · fat {{fat}}g",
+      },
+      mealTime: {
+        label: "Log time",
+      },
+      actions: {
+        save: "Save to favorites",
+        update: "Update recipe",
+        logNow: "Quick log now",
+        logging: "Logging...",
+        sync: "Sync values with catalog",
+        delete: "Delete recipe",
+        cancel: "Cancel",
+      },
+      messages: {
+        saved: "Recipe saved and added to favorites.",
+        synced: "Recipe synced with the current catalog values.",
+        logged: "Recipe logged to the food log.",
+      },
+      errors: {
+        nameRequired: "Enter a recipe name.",
+        noComponents: "Add at least one component.",
+        invalidServings: "Servings must be a positive number.",
+        invalidVolume: "Total volume must be a positive number.",
+        invalidQuantity: "Each component quantity must be a positive number.",
+        calculating: "Wait for the calculation to finish before saving.",
+        missingMacros: "Cannot save or log: a component is missing or has incomplete values.",
+        invalidForm: "Complete the required fields first.",
+        writeFailed: "Could not save the recipe.",
+        syncFailed: "Could not sync the recipe.",
+        logFailed: "Could not log the recipe.",
+        name_required: "Enter a recipe name.",
+        no_components: "Add at least one component.",
+        invalid_servings: "Invalid servings.",
+        invalid_volume: "Invalid total volume.",
+        invalid_quantity: "Invalid component quantity.",
+        missing_component: "Pick a valid component.",
+        missing_component_macros: "Component values are incomplete.",
+        recipe_not_found: "Recipe not found.",
+        component_not_found: "Component not found.",
+        custom_recipes_read_failed: "Could not read saved recipes.",
+        custom_recipes_write_failed: "Could not save recipes.",
+        custom_recipes_storage_failed: "Could not save recipes.",
+      },
+      deleteConfirmTitle: "Delete custom recipe?",
+      deleteConfirmBody: "{{name}} will be removed from custom recipes and favorites.",
+    },
+  },
+  dataLayout: {
+    title: "Data & Layout Management",
+    introduction:
+      "Control layouts, preferences, logs, and local lab data in one place. Deletions move to a compressed 7-day recovery vault unless stated otherwise.",
+    sections: {
+      recovery: "Recovery",
+      layouts: "Layouts & Customization",
+      logs: "Selective Log Cleanup",
+      highRisk: "High-Risk & Account Boundary",
+    },
+    profile: {
+      subtitle: "Manage layouts and local logs. Layout order is separate from logs.",
+      badgeLocalCache: "Local cache",
+      badge: "{{layouts}} layouts · {{vault}} recoverable",
+    },
+    recovery: {
+      title: "Restore deleted items (7 days)",
+      button: "Restore deleted items (7 days)",
+      subtitle:
+        "Inspect and restore items moved to the compressed 7-day recovery vault.",
+      badgeEmpty: "No recoverable items",
+      badgeCount: "{{count}} recoverable · expires {{date}}",
+      contextTagsLabel: "Tags:",
+      purgeButton: "Permanently delete now",
+      purgeDialogTitle: "Permanently delete recovery vault?",
+      purgeDialogBody:
+        "This permanently removes {{count}} recoverable batches from the 7-day vault. They cannot be restored afterward.",
+      purgeAction: "Permanently delete",
+      emptyDialogBody:
+        "There are no items in the compressed 7-day recovery vault.",
+      listTitle: "Deleted items available for recovery",
+      batchMeta:
+        "{{entries}} entries · deleted {{deletedAt}} · expires {{expiresAt}}",
+      rangeLabel: "Range: {{range}}",
+      restoreButton: "Restore",
+      restoreAllButton: "Restore all",
+      close: "Close",
+    },
+    vaultScope: {
+      foodLog: "Food log",
+      history: "Past days / history",
+      weightLog: "Weight & measurements log",
+      allEntries: "All entries",
+    },
+    vaultContext: {
+      meals: "Meals",
+      waterIntakes: "Water log",
+      foodLogHistory: "Search history",
+      weightHistories: "Weight log",
+      favorites: "Favorites",
+      customRecipes: "Custom recipes",
+    },
+    layouts: {
+      summary: "{{screens}} custom screens · {{snapshots}} personal snapshots",
+      openScreens: "Manage screen layouts",
+      hideScreens: "Hide screen layouts",
+      screenOverridden: "Custom layout",
+      screenDefault: "Default layout",
+      screenSnapshot: "Personal snapshot: {{date}}",
+      restoreScreenButton: "Restore",
+      saveSnapshotButton: "Personal snapshot",
+      restoreSnapshotButton: "Restore saved snapshot",
+      restoreDefaultHint: "Restore this screen to the default layout",
+      globalResetButton: "Restore global layout",
+      globalResetSummary:
+        "Restores positions on all screens while keeping meals, weight, and account data.",
+      preferencesButton: "Reset preferences",
+      preferencesSummary:
+        "Units, display, and notification-sync preferences · overrides {{overridden}}/{{total}}",
+      screenResetDone: "The screen layout was restored to default.",
+      globalResetDone: "All screen layouts were restored to default.",
+      preferencesResetDone: "Preferences were restored to default.",
+      undoAvailable: "Undo available",
+      undoButton: "Undo",
+      undoLayoutButton: "Undo layout restore",
+      undoPreferencesButton: "Undo preferences reset",
+      personalSnapshotSeparate:
+        "Personal snapshots are separate from scoped undo and the 7-day vault.",
+    },
+    logs: {
+      localSummary:
+        "Local entries: {{meals}} meals · {{history}} history · {{weights}} weight",
+      foodTitle: "Food log",
+      foodDescription:
+        "Choose a day, range, or the full food log. Entries move to the compressed 7-day vault by default.",
+      foodButton: "Clean food log",
+      historyTitle: "Past days / history",
+      historyDescription:
+        "Delete historical entries up to a chosen date with an option to keep today.",
+      historyButton: "Clean past days",
+      weightTitle: "Weight & measurements log",
+      weightDescription:
+        "Clean weight entries by day, range, or full log. Entries move to the 7-day vault by default.",
+      weightButton: "Clean weight log",
+      labTitle: "Lab & Calibration Local Data",
+      labDescription:
+        "Clears local OCR/replay artifacts, temporary caches, and hand-calibration records without touching your account or meal data.",
+      labButton: "Clean lab & calibration data",
+    },
+    lab: {
+      vaultNote:
+        "Raw lab artifacts and temporary caches are not kept in the 7-day vault.",
+    },
+    highRisk: {
+      description:
+        "These actions have a wide impact. Review each confirmation carefully.",
+      deleteAllTitle: "Delete all my entries (keep account)",
+      deleteAllButton: "Delete all my entries",
+      factoryTitle: "Local factory reset",
+      factoryButton: "Local factory reset",
+      accountTitle: "Delete account",
+      deleteAccountButton: "Delete account",
+      deleteAccountUnavailable:
+        "Delete account is unavailable because this app has no cloud account deletion flow. Use local factory reset to clear data on this device.",
+    },
+    dialogs: {
+      cancel: "Cancel",
+      close: "Close",
+      common: {
+        modeDay: "Specific day",
+        modeLast7: "Last 7 days",
+        modeLast30: "Last 30 days",
+        modeCustom: "Custom range",
+        modeAll: "Full log",
+        dayLabel: "Day (YYYY-MM-DD)",
+        startLabel: "Start date (YYYY-MM-DD)",
+        endLabel: "End date (YYYY-MM-DD)",
+        datePlaceholder: "YYYY-MM-DD",
+        previewSummary: "Preview: {{entries}} entries across {{days}} days",
+        previewDays: "Days: {{days}}",
+        previewEmpty: "No matching entries in this scope.",
+        invalidDate: "Enter a valid date in YYYY-MM-DD format.",
+        vaultToggle:
+          "Move to compressed 7-day vault (recoverable before expiry)",
+        permanentWarning:
+          "Vault is off: deleted entries will be removed permanently.",
+      },
+      screenLayout: {
+        title: "Restore screen layout?",
+        body: "Only the positions of buttons and widgets on the {{screen}} screen will return to the default layout. Other screens and your data will not be affected.",
+        action: "Restore this screen",
+      },
+      globalLayout: {
+        title: "Restore global layout?",
+        body: "Button and widget positions will return to the default layout. Your meals and weight log will not be affected.",
+        action: "Restore layout",
+      },
+      preferences: {
+        title: "Restore preferences?",
+        body: "Restores units, display, and notification-sync preferences to default. Your logs and account stay untouched.",
+        action: "Restore preferences",
+      },
+      foodLog: {
+        title: "Clean food log",
+        body: "Choose a scope. Matching meals move to the compressed 7-day vault by default so you can restore them before expiry.",
+        action: "Delete food log",
+      },
+      history: {
+        title: "Clean past days / history",
+        body: "Delete historical entries up to the chosen date. Use “Keep today” to protect today's entries.",
+        cutoffLabel: "Delete entries up to (YYYY-MM-DD)",
+        keepToday: "Keep today",
+        action: "Delete past days",
+      },
+      weightLog: {
+        title: "Clean weight & measurements log",
+        body: "Choose a day, range, or the full weight history. Entries move to the compressed 7-day vault by default.",
+        action: "Delete weight log",
+      },
+      lab: {
+        title: "Clean lab & calibration local data",
+        body: "Clears local OCR/replay artifacts, temporary caches, and hand-calibration records without touching your account or meal data.",
+        vaultNote:
+          "Raw lab artifacts and temporary caches are not kept in the 7-day vault.",
+        action: "Clean local data",
+      },
+      allEntries: {
+        title: "Delete all my entries (keep account)",
+        body: "Moves meals, water logs, weight history, favorites, and local lab records to the compressed 7-day vault. Your sign-in session stays active.",
+        bodyStep2:
+          "Final confirmation: all matching entries will be moved to the 7-day vault and removed from active storage. Your account must remain signed in on this device.",
+        acknowledge:
+          "I understand that my entries will be moved to the 7-day vault",
+        resetLayoutsToggle:
+          "Also reset layouts and preferences to default (unchecked by default)",
+        continueAction: "Continue",
+        signInNotice: "Your sign-in stays active.",
+        action: "Delete all my entries",
+      },
+      factory: {
+        title: "Local factory reset",
+        body: "Clears all local data, layouts, preferences, caches, local profile/session, and the 7-day recovery vault on this device. Read-only USDA food bundles and shared static assets are preserved. You will need to set up or sign in again.",
+        warning:
+          "The 7-day vault is purged permanently and cannot be restored.",
+        typedLabel: "Type RESET or حذف to confirm",
+        typedPlaceholder: "RESET",
+        typedMismatch: "Enter RESET or حذف exactly.",
+        action: "Reset local factory data",
+      },
+    },
+    outcome: {
+      completed:
+        "Completed: deleted {{deleted}}, skipped {{skipped}}, failed {{failed}}.",
+      partialFailure:
+        "Partial failure: deleted {{deleted}}, skipped {{skipped}}, failed {{failed}}.",
+      restored:
+        "Restored {{restored}}, skipped {{skipped}}, failed {{failed}}.",
+      vaultWritten:
+        "Moved {{entries}} entries to the compressed 7-day vault until {{date}}.",
+      vaultFailed:
+        "The 7-day vault write failed; active entries were not deleted.",
+      errorsLabel: "Errors: {{errors}}",
+    },
+  },
+
 };
 
 export default en;

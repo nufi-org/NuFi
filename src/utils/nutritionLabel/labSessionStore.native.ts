@@ -70,6 +70,49 @@ export const cleanupNutritionLabRecords = async (): Promise<void> => {
   await readRecords();
 };
 
+export const clearAllNutritionLabRecords = async (): Promise<{
+  deleted: number;
+  failed: number;
+  error?: string;
+}> => {
+  let records: NutritionLabSessionRecord[] = [];
+  try {
+    records = await readRecords();
+  } catch (error) {
+    return {
+      deleted: 0,
+      failed: 1,
+      error: error instanceof Error ? error.message : "lab_records_read_failed",
+    };
+  }
+  const uris = new Set(
+    records.flatMap((record) => [
+      ...(record.cropRef ? [record.cropRef] : []),
+      ...record.result.diagnostics.candidateUris.map(({ uri }) => uri),
+    ]),
+  );
+  let failed = 0;
+  for (const uri of uris) {
+    try {
+      const file = new File(uri);
+      if (file.exists) file.delete();
+    } catch (error) {
+      failed += 1;
+      console.warn("Unable to remove a nutrition-label artifact.", error);
+    }
+  }
+  try {
+    await AsyncStorage.removeItem(RECORDS_KEY);
+  } catch (error) {
+    return {
+      deleted: records.length,
+      failed: failed + 1,
+      error: error instanceof Error ? error.message : "lab_records_clear_failed",
+    };
+  }
+  return { deleted: records.length, failed };
+};
+
 const readRecords = async (): Promise<NutritionLabSessionRecord[]> => {
   const raw = await AsyncStorage.getItem(RECORDS_KEY);
   let records: NutritionLabSessionRecord[] = [];

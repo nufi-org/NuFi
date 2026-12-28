@@ -4061,7 +4061,10 @@ exports[`dailyTipsEngine & tipCatalogRules characterization tests matches full-c
       "timeSensitive": false,
       "titleParams": null,
       "why": {
-        "key": "dailyTips.why.restDay",
+        "key": "dailyTips.why.stepsLowToday",
+        "params": {
+          "steps": 4000,
+        },
       },
     },
   ],
@@ -5945,7 +5948,10 @@ exports[`dailyTipsEngine & tipCatalogRules characterization tests matches full-c
       "timeSensitive": false,
       "titleParams": null,
       "why": {
-        "key": "dailyTips.why.restDay",
+        "key": "dailyTips.why.stepsLowToday",
+        "params": {
+          "steps": 4000,
+        },
       },
     },
   ],

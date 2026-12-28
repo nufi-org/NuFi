@@ -6,6 +6,7 @@ import {
   FocusHighlightProvider,
 } from "@/src/components/FocusHighlight";
 import SearchBar from "@/src/components/SearchBar";
+import CustomBuilderEntry from "@/src/components/CustomBuilderEntry";
 import type { MealTime as HomeMealTime } from "@/src/screens/home/types";
 import { LiveMealRoutingBar } from "./components/LiveMealRoutingBar";
 import { SelectedFoodsList } from "./components/SelectedFoodsList";
@@ -238,6 +239,8 @@ const AddMeals: React.FC = () => {
             onVoiceSaved={c.handleVoiceSaved}
           />
         </FocusHighlight>
+
+        <CustomBuilderEntry />
 
         <AddMealFoodList
           rows={c.listData}

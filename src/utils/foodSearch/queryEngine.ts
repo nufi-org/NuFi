@@ -1,10 +1,12 @@
 import { computeHabitBoost } from "./historyMatcher";
 import type {
+  FavoriteRankSignal,
   FoodSearchIndex,
   PreparedEntry,
   SearchFoodResult,
   SearchPaginatedResponse,
   SearchQueryOptions,
+  SearchableFoodInput,
 } from "./indexBuilder";
 import {
   TIER_RANK,
@@ -21,6 +23,24 @@ import {
   doesFieldContainAllTokens,
   doesTokensMatchInOrder,
 } from "./similarity";
+
+export const FAVORITE_RELEVANCE_FLOOR = 90;
+export const FAVORITE_BOOST = {
+  base: 55,
+  usage: 30,
+  recency: 25,
+} as const;
+
+export type SearchItemType = "food" | "drink";
+
+export const inferSearchItemType = (
+  item: Pick<SearchableFoodInput, "id" | "categoryId" | "itemType">,
+): SearchItemType => {
+  if (item.itemType === "drink" || item.itemType === "food") return item.itemType;
+  if (item.id.startsWith("custom-drink-")) return "drink";
+  if (item.id.startsWith("custom-meal-")) return "food";
+  return item.categoryId === 14 ? "drink" : "food";
+};
 
 export const SCORING_WEIGHTS = {
   candidate: {
@@ -75,6 +95,7 @@ interface PaginationState {
 
 interface FilterConfig {
   categoryId?: number;
+  itemType?: SearchItemType;
   excludedCategories: Set<number> | null;
   excludedFoodIds: ReadonlySet<string> | null;
   filterPredicate?: SearchQueryOptions["filterPredicate"];
@@ -131,12 +152,14 @@ function createFilterConfig(options: SearchQueryOptions): FilterConfig {
   const filterPredicate = options.filterPredicate;
   const hasAnyFilter =
     categoryId !== undefined ||
+    options.itemType !== undefined ||
     excludedCategories !== null ||
     excludedFoodIds !== null ||
     filterPredicate !== undefined;
 
   return {
     categoryId,
+    itemType: options.itemType,
     excludedCategories,
     excludedFoodIds,
     filterPredicate,
@@ -146,6 +169,12 @@ function createFilterConfig(options: SearchQueryOptions): FilterConfig {
 
 function matchesEntryFilters(entry: PreparedEntry, filter: FilterConfig): boolean {
   if (filter.excludedFoodIds?.has(entry.raw.id)) return false;
+  if (
+    filter.itemType !== undefined &&
+    inferSearchItemType(entry.raw) !== filter.itemType
+  ) {
+    return false;
+  }
   if (filter.categoryId !== undefined && entry.raw.categoryId !== filter.categoryId) {
     return false;
   }
@@ -180,13 +209,38 @@ function browseEmptyQuery(
   index: FoodSearchIndex,
   pagination: PaginationState,
   filter: FilterConfig,
+  favoriteContext: FavoriteRankingContext,
 ): SearchPaginatedResponse {
   const filtered = filter.hasAnyFilter
     ? index.entries.filter((entry) => matchesEntryFilters(entry, filter))
     : index.entries;
-  return paginateResults(filtered, pagination, (entry) => ({
-    ...entry.raw,
-    score: entry.raw.priority ?? 0,
+  const hasFavoriteBoost =
+    favoriteContext.keys !== null &&
+    filtered.some((entry) =>
+      favoriteContext.keys!.has(
+        `${inferSearchItemType(entry.raw)}:${entry.raw.id}`,
+      ),
+    );
+  if (!hasFavoriteBoost) {
+    return paginateResults(filtered, pagination, (entry) => ({
+      ...entry.raw,
+      score: entry.raw.priority ?? 0,
+    }));
+  }
+  const scored = filtered
+    .map((entry) => {
+      const base = entry.raw.priority ?? 0;
+      const boost = computeFavoriteBoost(
+        entry,
+        Number.POSITIVE_INFINITY,
+        favoriteContext,
+      );
+      return { entry, score: base + boost };
+    })
+    .sort((a, b) => b.score - a.score || a.entry.index - b.entry.index);
+  return paginateResults(scored, pagination, (item) => ({
+    ...item.entry.raw,
+    score: item.score,
   }));
 }
 
@@ -495,6 +549,106 @@ function computeSourceBoost(
   return totalQueryTokens === 1 && !isExactMatch ? w.fnddsSingleNonExact : 0;
 }
 
+const resolveFavoriteKeySet = (
+  input?: string[] | Set<string>,
+): Set<string> | null => {
+  if (!input) return null;
+  if (input instanceof Set) return input.size > 0 ? input : null;
+  return input.length > 0 ? new Set(input) : null;
+};
+
+const readFavoriteSignal = (
+  signals: SearchQueryOptions["favoriteSignals"],
+  key: string,
+): FavoriteRankSignal | undefined => {
+  if (!signals) return undefined;
+  if (signals instanceof Map) return signals.get(key);
+  return (signals as Record<string, FavoriteRankSignal>)[key];
+};
+
+interface FavoriteRankingContext {
+  keys: Set<string> | null;
+  signals: SearchQueryOptions["favoriteSignals"];
+  maxUsageByType: Record<SearchItemType, number>;
+  maxRecencyByType: Record<SearchItemType, number>;
+}
+
+function buildFavoriteRankingContext(
+  index: FoodSearchIndex,
+  options: SearchQueryOptions,
+): FavoriteRankingContext {
+  const keys = resolveFavoriteKeySet(options.favoriteKeys);
+  const maxUsageByType: Record<SearchItemType, number> = {
+    food: 0,
+    drink: 0,
+  };
+  const maxRecencyByType: Record<SearchItemType, number> = {
+    food: 0,
+    drink: 0,
+  };
+  if (keys) {
+    for (const entry of index.entries) {
+      const itemType = inferSearchItemType(entry.raw);
+      if (options.itemType && itemType !== options.itemType) continue;
+      const key = `${itemType}:${entry.raw.id}`;
+      if (!keys.has(key)) continue;
+      const signal = readFavoriteSignal(options.favoriteSignals, key);
+      if (!signal) continue;
+      const usage =
+        typeof signal.usageCount === "number" &&
+        Number.isFinite(signal.usageCount) &&
+        signal.usageCount > 0
+          ? signal.usageCount
+          : 0;
+      const recency =
+        typeof signal.lastUsedAtMs === "number" &&
+        Number.isFinite(signal.lastUsedAtMs) &&
+        signal.lastUsedAtMs > 0
+          ? signal.lastUsedAtMs
+          : 0;
+      if (usage > maxUsageByType[itemType]) maxUsageByType[itemType] = usage;
+      if (recency > maxRecencyByType[itemType]) maxRecencyByType[itemType] = recency;
+    }
+  }
+  return { keys, signals: options.favoriteSignals, maxUsageByType, maxRecencyByType };
+}
+
+function computeFavoriteBoost(
+  entry: PreparedEntry,
+  relevanceScore: number,
+  ctx: FavoriteRankingContext,
+): number {
+  if (!ctx.keys) return 0;
+  if (relevanceScore < FAVORITE_RELEVANCE_FLOOR) return 0;
+  const itemType = inferSearchItemType(entry.raw);
+  const key = `${itemType}:${entry.raw.id}`;
+  if (!ctx.keys.has(key)) return 0;
+  const signal = readFavoriteSignal(ctx.signals, key);
+  const maxUsage = ctx.maxUsageByType[itemType];
+  const maxRecency = ctx.maxRecencyByType[itemType];
+  const usage =
+    signal &&
+    typeof signal.usageCount === "number" &&
+    Number.isFinite(signal.usageCount) &&
+    signal.usageCount > 0
+      ? signal.usageCount
+      : 0;
+  const recency =
+    signal &&
+    typeof signal.lastUsedAtMs === "number" &&
+    Number.isFinite(signal.lastUsedAtMs) &&
+    signal.lastUsedAtMs > 0
+      ? signal.lastUsedAtMs
+      : 0;
+  const usageRatio = maxUsage > 0 ? usage / maxUsage : 0;
+  const recencyRatio = maxRecency > 0 ? recency / maxRecency : 0;
+  return (
+    FAVORITE_BOOST.base +
+    usageRatio * FAVORITE_BOOST.usage +
+    recencyRatio * FAVORITE_BOOST.recency
+  );
+}
+
 function scoreCandidateEntry(
   entry: PreparedEntry,
   baseScore: number,
@@ -534,8 +688,9 @@ export function queryFoodSearchIndex(
   const pagination = normalizePagination(options);
   const filter = createFilterConfig(options);
   const normQuery = normalizeSearchText(rawQuery);
+  const favoriteContext = buildFavoriteRankingContext(index, options);
   if (!normQuery) {
-    return browseEmptyQuery(index, pagination, filter);
+    return browseEmptyQuery(index, pagination, filter, favoriteContext);
   }
 
   const queryTokens = dedupeTokens(tokenizeNormalized(normQuery));
@@ -552,9 +707,15 @@ export function queryFoodSearchIndex(
     if (!matchesEntryFilters(entry, filter)) continue;
 
     const minTier = aggregation.minTokenTierByEntry.get(entryIdx) ?? TIER_RANK.fuzzy;
+    const relevanceScore = scoreCandidateEntry(entry, baseScore, minTier, ctx);
+    const favoriteBoost = computeFavoriteBoost(
+      entry,
+      relevanceScore,
+      favoriteContext,
+    );
     scored.push({
       entry,
-      score: scoreCandidateEntry(entry, baseScore, minTier, ctx),
+      score: relevanceScore + favoriteBoost,
     });
   }
 

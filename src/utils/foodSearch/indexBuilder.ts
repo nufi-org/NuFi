@@ -14,6 +14,7 @@ export interface SearchableFoodInput {
   image?: string;
   priority?: number;
   source?: "foundation" | "sr_legacy" | "fndds";
+  itemType?: "food" | "drink";
 }
 
 export interface SearchFoodResult extends SearchableFoodInput {
@@ -36,6 +37,11 @@ export interface FoodHabitSignal {
   lastLoggedAtMs?: number;
 }
 
+export interface FavoriteRankSignal {
+  usageCount?: number;
+  lastUsedAtMs?: number;
+}
+
 export interface SearchQueryOptions {
   language?: string;
   page?: number;
@@ -46,6 +52,11 @@ export interface SearchQueryOptions {
   excludedFoodIds?: string[] | Set<string>;
   filterPredicate?: (item: SearchableFoodInput) => boolean;
   habitSignals?: Map<string, FoodHabitSignal> | Record<string, FoodHabitSignal>;
+  itemType?: "food" | "drink";
+  favoriteKeys?: string[] | Set<string>;
+  favoriteSignals?:
+    | Map<string, FavoriteRankSignal>
+    | Record<string, FavoriteRankSignal>;
 }
 
 export interface SearchPaginatedResponse {

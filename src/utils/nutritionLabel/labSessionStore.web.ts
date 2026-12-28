@@ -4,6 +4,7 @@ import { getFeatureFlag } from "../../components/shared/featureFlags";
 const DATABASE_NAME = "nufi-nutrition-label-lab";
 const RECORD_STORE = "scan-records";
 const CROP_CACHE = "nufi-nutrition-label-crops-v1";
+const OCR_ASSET_CACHE = "nufi-nutrition-ocr-assets-v1";
 const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_RECORDS = 50;
 
@@ -94,6 +95,46 @@ export const getNutritionLabArtifact = async (
   const cache = await caches.open(CROP_CACHE);
   const response = await cache.match(uri);
   return response ? new Uint8Array(await response.arrayBuffer()) : null;
+};
+
+export const clearAllNutritionLabRecords = async (): Promise<{
+  deleted: number;
+  failed: number;
+  error?: string;
+}> => {
+  let deleted = 0;
+  let failed = 0;
+  let error: string | undefined;
+  try {
+    if (typeof indexedDB !== "undefined") {
+      const database = await openDatabase();
+      const records = await readAllRecords(database);
+      deleted = records.length;
+      await new Promise<void>((resolve, reject) => {
+        const tx = database.transaction(RECORD_STORE, "readwrite");
+        const store = tx.objectStore(RECORD_STORE);
+        for (const record of records) store.delete(record.frameId);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () =>
+          reject(tx.error ?? new Error("Local lab storage delete failed."));
+        tx.onabort = () =>
+          reject(tx.error ?? new Error("Local lab storage delete aborted."));
+      });
+    }
+  } catch (cause) {
+    failed += 1;
+    error = cause instanceof Error ? cause.message : "lab_records_clear_failed";
+  }
+  try {
+    if (typeof caches !== "undefined") {
+      await caches.delete(CROP_CACHE);
+      await caches.delete(OCR_ASSET_CACHE);
+    }
+  } catch (cause) {
+    failed += 1;
+    error = error ?? (cause instanceof Error ? cause.message : "lab_cache_clear_failed");
+  }
+  return { deleted, failed, ...(error ? { error } : {}) };
 };
 
 export const cleanupNutritionLabRecords = async (): Promise<void> => {

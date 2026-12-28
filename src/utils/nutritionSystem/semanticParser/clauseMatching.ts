@@ -185,12 +185,15 @@ export const extractSignalsFromClauses = (
     }
   }
 
+  const stoneMentionText = normalizedFull
+    .replace(/\b(?:no|without|never)\s+(?:any\s+)?(?:kidney\s+)?stones?\b/g, "")
+    .replace(/(?:بدون|من غير|بلا)\s+(?:حصو|حصي)/g, "");
   const plainKidneyMention =
     !activeCodes.kidneyCaution &&
     !activeCodes.kidneyStones &&
     !negatedCodes.kidneyCaution &&
     /(?:^|\s)(?:kidney|كلي|الكلي)(?=\s|$)/.test(normalizedFull) &&
-    !/(?:stone|stones|حصو|حصي)/.test(normalizedFull);
+    !/(?:stone|stones|حصو|حصي)/.test(stoneMentionText);
 
   if (plainKidneyMention) {
     activeCodes.kidneyCaution = true;

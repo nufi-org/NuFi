@@ -55,9 +55,9 @@ exports[`contextExtractors characterization tests extracts ISO offsets, detects 
     },
     "mixed": {
       "detectedTimezoneOffsets": [
+        "-05:00",
         "+00:00",
         "+02:00",
-        "-05:00",
       ],
       "timezoneShiftDetected": true,
     },
@@ -123,9 +123,9 @@ exports[`contextExtractors characterization tests matches buildMealTimeline acro
     "dayFitAdjusted": false,
     "dayFitDelta": 0,
     "detectedTimezoneOffsets": [
-      "+00:00",
       "-04:00",
       "-05:00",
+      "+00:00",
     ],
     "entries": [
       {
@@ -859,7 +859,7 @@ exports[`contextExtractors characterization tests matches extractClinicalFlags w
     "osteoporosis": true,
     "pcos": true,
     "ppiOrMetforminB12": true,
-    "thyroid": false,
+    "thyroid": true,
     "vitaminDLow": true,
     "warfarinOrAnticoagulant": true,
   },
@@ -877,7 +877,7 @@ exports[`contextExtractors characterization tests matches resolveSportContext ac
     "hasTrainingToday": true,
     "setsCount": 0,
     "sportLabel": "resistance",
-    "steps": 6500,
+    "steps": 4000,
     "targetMuscles": null,
     "walkingMinutes": 25,
     "workoutTiming": "afternoon",
@@ -933,7 +933,7 @@ exports[`contextExtractors characterization tests matches resolveSportContext ac
     "hasTrainingToday": false,
     "setsCount": 0,
     "sportLabel": null,
-    "steps": 6500,
+    "steps": 4000,
     "targetMuscles": null,
     "walkingMinutes": 25,
     "workoutTiming": "none",

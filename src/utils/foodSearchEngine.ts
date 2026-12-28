@@ -1,4 +1,5 @@
 export type {
+  FavoriteRankSignal,
   FoodHabitSignal,
   FoodSearchMetadata,
   FoodSearchIndex,
@@ -17,5 +18,10 @@ export {
 } from "./foodSearch/normalization";
 export { damerauLevenshtein } from "./foodSearch/similarity";
 export { buildFoodSearchIndex } from "./foodSearch/indexBuilder";
-export { queryFoodSearchIndex } from "./foodSearch/queryEngine";
+export {
+  FAVORITE_BOOST,
+  FAVORITE_RELEVANCE_FLOOR,
+  inferSearchItemType,
+  queryFoodSearchIndex,
+} from "./foodSearch/queryEngine";
 export { matchHistoryFoodItem } from "./foodSearch/historyMatcher";

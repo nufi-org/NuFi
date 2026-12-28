@@ -22,14 +22,15 @@ npm run nutrition:ocr:assets
 
 ## VisionCamera patch status
 
-- A durable legacy patch already exists at
-  `patches/react-native-vision-camera+4.0.3.patch` (adjusting
-  `minSdkVersion` `21 -> 23`, `VisionCamera_kotlinVersion` `1.7.20 -> 1.9.22`,
-  and `@OptIn(FrameworkAPI::class)` on `VisionCameraProxy.kt` for v4.0.3).
-- `package.json` currently targets `react-native-vision-camera` `^5.2.4`
-  (installed `5.2.5`), where `VisionCamera_minSdkVersion=23` and
+- The legacy `patches/react-native-vision-camera+4.0.3.patch` file was removed
+  as obsolete. It adjusted `minSdkVersion` `21 -> 23`,
+  `VisionCamera_kotlinVersion` `1.7.20 -> 1.9.22`, and added
+  `@OptIn(FrameworkAPI::class)` to `VisionCameraProxy.kt` for v4.0.3.
+- `package.json` targets `react-native-vision-camera` `^5.2.4` (installed
+  `5.2.5`), where `VisionCamera_minSdkVersion=23` and
   `VisionCamera_kotlinVersion=2.2.21` are already built into
   `android/gradle.properties` and `VisionCameraProxy.kt` no longer exists.
+  No v4.0.3 patch or raw `node_modules` edits are required.
 - No `patch-package` dependency is installed in `package.json`; `postinstall`
   only runs `node ./scripts/patch-expo-router.js`.
 

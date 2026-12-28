@@ -130,6 +130,7 @@ export const analyzeMicronutrients = ({
       activeReligiousRules: state.profile.religiousDietaryRules,
       dietaryPattern: state.profile.foodSources?.dietaryPattern,
     });
+    if (parsed.source === "disabled_fallback") continue;
     const cueCount = parsed.unmappedTextCues?.length ?? 0;
     if (cueCount > 0) {
       unmappedMedicalCuesCount += cueCount;

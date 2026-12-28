@@ -403,6 +403,8 @@ export const searchFoodHistory = ({
       continue;
     }
     if (isDrinkMode && !isFoodAllowedForDrinkSearch(entry)) continue;
+    if (isDrinkMode && entry.foodId.startsWith("custom-meal-")) continue;
+    if (!isDrinkMode && entry.foodId.startsWith("custom-drink-")) continue;
     if (!matchesHistoryQuery(entry, normQuery)) continue;
 
     const withinWindow = isWithinLocalTimeWindow(entry.timestamp, now, 3);
@@ -544,7 +546,9 @@ export const getPreSearchFoodGroups = ({
   const entries = allEntries.filter(
     (entry) =>
       (entry.categoryId === undefined || !excludedSet.has(entry.categoryId)) &&
-      (!isDrinkMode || isFoodAllowedForDrinkSearch(entry)),
+      (!isDrinkMode || isFoodAllowedForDrinkSearch(entry)) &&
+      (!isDrinkMode || !entry.foodId.startsWith("custom-meal-")) &&
+      (isDrinkMode || !entry.foodId.startsWith("custom-drink-")),
   );
   const explicitMealTime = normalizeExplicitMealTime(mealTime);
   const currentMealOrder = computeCurrentMealOrder(

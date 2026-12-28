@@ -32,12 +32,29 @@ export const STORAGE_KEYS = {
   COLOR_SCHEME: "COLOR_SCHEME",
   NUTRITION_SYSTEM_STATE: "NUTRITION_SYSTEM_STATE",
   DAILY_TIPS_DONE: "DAILY_TIPS_DONE",
+  DAILY_TIPS_DONE_QUARANTINE: "DAILY_TIPS_DONE_QUARANTINE",
   DAILY_TIPS_ROTATION: "DAILY_TIPS_ROTATION",
+  DAILY_TIPS_ROTATION_QUARANTINE: "DAILY_TIPS_ROTATION_QUARANTINE",
+  DAILY_TIPS_RETIRED: "DAILY_TIPS_RETIRED",
+  ENTRY_TIME_FORMAT: "ENTRY_TIME_FORMAT",
   HAND_CALIBRATION_STATE: "HAND_CALIBRATION_STATE",
   WATER_VESSEL_PREFERENCES: "WATER_VESSEL_PREFERENCES",
+  ADD_MEAL_ROUTING_PREFS: "ADD_MEAL_ROUTING_PREFS",
+  DATA_LAYOUT_VAULT: "DATA_LAYOUT_VAULT",
+  PERSONAL_LAYOUT_SNAPSHOTS: "PERSONAL_LAYOUT_SNAPSHOTS",
+  FAVORITES: "FAVORITES",
+  CUSTOM_RECIPES: "CUSTOM_RECIPES",
 };
 
-type StorageKey = keyof typeof STORAGE_KEYS;
+export type KnownStorageKey = keyof typeof STORAGE_KEYS;
+export type DynamicStorageKey = `undoSnapshot:${string}`;
+export type StorageKey = KnownStorageKey | DynamicStorageKey;
+
+const isKnownStorageKey = (key: StorageKey): key is KnownStorageKey =>
+  key in STORAGE_KEYS;
+
+const resolveRawStorageKey = (key: StorageKey): string =>
+  isKnownStorageKey(key) ? STORAGE_KEYS[key] : key;
 
 const vaultFieldSet = new Set<string>([
   "TOKEN",
@@ -59,7 +76,7 @@ const vaultFieldSet = new Set<string>([
   "NUTRITION_SYSTEM_STATE",
 ]);
 const isVaultField = (key: StorageKey): key is VaultField =>
-  vaultFieldSet.has(key);
+  isKnownStorageKey(key) && vaultFieldSet.has(key);
 
 const memoryStore: Record<string, string> = {};
 
@@ -106,7 +123,7 @@ const Storage = {
       setCachedVaultField(key, value);
       return;
     }
-    const k = STORAGE_KEYS[key];
+    const k = resolveRawStorageKey(key);
     memoryStore[k] = value;
     const storage = getLocalStorage();
     if (storage) storage.setItem(k, value);
@@ -114,7 +131,7 @@ const Storage = {
 
   getItem: (key: StorageKey): string | undefined => {
     if (isVaultField(key)) return getCachedVaultField(key);
-    const k = STORAGE_KEYS[key];
+    const k = resolveRawStorageKey(key);
     if (memoryStore[k] !== undefined) return memoryStore[k];
 
     const storage = getLocalStorage();
@@ -133,7 +150,7 @@ const Storage = {
       removeCachedVaultField(key);
       return;
     }
-    removeKeyFromStoreAndStorage(STORAGE_KEYS[key]);
+    removeKeyFromStoreAndStorage(resolveRawStorageKey(key));
   },
 
   clear: () => {

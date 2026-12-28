@@ -14,15 +14,16 @@ export type InsertMealVariables = {
   utcOffsetMinutes?: number;
 };
 
-const useInsertMeal = ({
-  foods,
-  mealTime,
-  date,
-  consumedAt,
-  timezone,
-  utcOffsetMinutes,
-}: InsertMealVariables) => {
-  const { mutate, isPending, isSuccess, isError, error } = useMutation<
+const useInsertMeal = (variables?: InsertMealVariables) => {
+  const {
+    foods,
+    mealTime,
+    date,
+    consumedAt,
+    timezone,
+    utcOffsetMinutes,
+  } = variables ?? ({} as InsertMealVariables);
+  const { mutate, mutateAsync, isPending, isSuccess, isError, error } = useMutation<
     Awaited<ReturnType<typeof insertMeal>>,
     Error,
     InsertMealVariables
@@ -48,18 +49,20 @@ const useInsertMeal = ({
     },
   });
 
+  const buildVariables = (override?: InsertMealVariables) =>
+    override ?? {
+      foods,
+      mealTime,
+      date,
+      consumedAt,
+      timezone,
+      utcOffsetMinutes,
+    };
+
   return {
-    insertMeal: (override?: InsertMealVariables) =>
-      mutate(
-        override ?? {
-          foods,
-          mealTime,
-          date,
-          consumedAt,
-          timezone,
-          utcOffsetMinutes,
-        },
-      ),
+    insertMeal: (override?: InsertMealVariables) => mutate(buildVariables(override)),
+    insertMealAsync: (override?: InsertMealVariables) =>
+      mutateAsync(buildVariables(override)),
     isPending,
     isSuccess,
     isError,

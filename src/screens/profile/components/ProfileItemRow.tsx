@@ -1,9 +1,12 @@
 import DarkModeToggle from "@/src/components/DarkModeToggle";
 import DynamicAddonRenderer from "@/src/components/DynamicAddonRenderer";
+import { getDataLayoutStatus } from "@/src/screens/dataManagement/status";
+import { readFavorites } from "@/src/utils/favorites";
 import type { CustomizableWidget } from "@/src/screens/customization/builtInRegistry";
 import type { LayoutItem } from "@/src/store/customizationStore";
 import type { Ionicons } from "@expo/vector-icons";
-import type { Href } from "expo-router";
+import { useFocusEffect, type Href } from "expo-router";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Text } from "react-native";
 import { ProfileContainer } from "./ProfileContainer";
@@ -12,6 +15,8 @@ import { ProfileSection } from "./ProfileSection";
 export type ProfileNavigationTarget =
   | "/personalDetails"
   | "/customization"
+  | "/favorites"
+  | "/dataAndLayout"
   | "/language"
   | "/(auth)/(tabs)/(profile)/handCalibration"
   | {
@@ -22,6 +27,7 @@ export type ProfileNavigationTarget =
 type NavigationRowSpec = {
   leftIcon: keyof typeof Ionicons.glyphMap;
   titleKey: string;
+  subtitleKey?: string;
   sectionHeadingKey?: string;
   target: ProfileNavigationTarget;
   testId: string;
@@ -55,6 +61,20 @@ const NAVIGATION_ROW_SPECS: Record<string, NavigationRowSpec> = {
     titleKey: "profile.CUSTOMIZATION",
     target: "/customization",
     testId: "profile-row-customization",
+  },
+  "profile.favorites": {
+    leftIcon: "heart-outline",
+    titleKey: "profile.FAVORITES",
+    subtitleKey: "favorites.profile.subtitle",
+    target: "/favorites",
+    testId: "profile-row-favorites",
+  },
+  "profile.dataLayout": {
+    leftIcon: "layers-outline",
+    titleKey: "profile.DATA_AND_LAYOUT",
+    subtitleKey: "dataLayout.profile.subtitle",
+    target: "/dataAndLayout",
+    testId: "profile-row-data-layout",
   },
   "profile.language": {
     leftIcon: "language-outline",
@@ -105,12 +125,72 @@ export const ProfileItemRow = ({
   const navigationSpec = component
     ? NAVIGATION_ROW_SPECS[component]
     : undefined;
+  const [, setStatusRevision] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      setStatusRevision((value) => value + 1);
+    }, []),
+  );
+
+  let favoritesBadge: string | undefined;
+  if (component === "profile.favorites") {
+    try {
+      const count = readFavorites().items.length;
+      if (count > 0) {
+        favoritesBadge = t("favorites.profile.badge", { count });
+      }
+    } catch {
+      favoritesBadge = undefined;
+    }
+  }
+
+  let dataLayoutBadge: string | undefined;
+  if (component === "profile.dataLayout") {
+    try {
+      const status = getDataLayoutStatus();
+      if (status.hasAnyRecoverableOrCustom) {
+        const parts: string[] = [];
+        if (status.customLayoutScreens > 0) {
+          parts.push(
+            t("dataLayout.profile.badge", {
+              layouts: status.customLayoutScreens,
+              vault: status.vaultEntries,
+            }),
+          );
+        } else if (status.vaultEntries > 0) {
+          parts.push(
+            t("dataLayout.profile.badge", {
+              layouts: 0,
+              vault: status.vaultEntries,
+            }),
+          );
+        }
+        if (status.hasLocalCache) {
+          parts.push(t("dataLayout.profile.badgeLocalCache"));
+        }
+        if (parts.length > 0) dataLayoutBadge = parts.join(" · ");
+      }
+    } catch {
+      dataLayoutBadge = undefined;
+    }
+  }
 
   if (navigationSpec) {
     const hasPersonalHeading = Boolean(navigationSpec.sectionHeadingKey);
     const headingText = navigationSpec.sectionHeadingKey
       ? t(navigationSpec.sectionHeadingKey)
       : t("profile.APP_SETTINGS");
+    const title = t(navigationSpec.titleKey);
+    const subtitle = navigationSpec.subtitleKey
+      ? t(navigationSpec.subtitleKey)
+      : undefined;
+    const badge =
+      component === "profile.dataLayout"
+        ? dataLayoutBadge
+        : component === "profile.favorites"
+          ? favoritesBadge
+          : undefined;
 
     return (
       <>
@@ -125,8 +205,12 @@ export const ProfileItemRow = ({
           <ProfileSection
             testID={navigationSpec.testId}
             leftIcon={navigationSpec.leftIcon}
-            text={t(navigationSpec.titleKey)}
+            text={title}
+            subtitle={subtitle}
+            badge={badge}
             rightIcon={chevronIcon}
+            accessibilityLabel={badge ? `${title}, ${badge}` : title}
+            accessibilityHint={subtitle}
             onPress={() => onNavigate(navigationSpec.target)}
           />
         </ProfileContainer>

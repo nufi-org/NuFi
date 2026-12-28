@@ -299,9 +299,6 @@ const parseExecutionNotes = (
     ...parsedAdjustmentNotes.activeCodes,
     ...parsedCaffeineTiming.activeCodes,
     ...parsedProfileNotes.activeCodes,
-    ...parsedHealth.activeCodes,
-    ...parsedMeds.activeCodes,
-    ...parsedLabs.activeCodes,
     ...parsedVisual.activeCodes,
     ...parsedPerformance.activeCodes,
     ...(parsedSport ? parsedSport.activeCodes : {}),
@@ -330,6 +327,7 @@ const parseExecutionNotes = (
   ];
 
   for (const item of trackedParses) {
+    if (item.parsed.source === "disabled_fallback") continue;
     if (
       (item.parsed.unmappedTextCues && item.parsed.unmappedTextCues.length > 0) ||
       item.parsed.fallbackUsed ||

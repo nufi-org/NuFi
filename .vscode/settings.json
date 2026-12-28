@@ -40,9 +40,11 @@
   "chat.permissions.default": "autopilot",
   "chat.mcp.serverSampling": {
     "NuFi/.mcp.json: codescene": {
-      "allowedModels": [
-        "agent-host-copilotcli:auto"
-      ]
+      "allowedModels": ["agent-host-copilotcli:auto"]
     }
+  },
+  "sonarlint.connectedMode.project": {
+    "connectionId": "nufi-org",
+    "projectKey": "nufi-org_NuFi"
   }
 }

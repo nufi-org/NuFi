@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
 import type { Datum } from "@/src/query/hooks/useFoodSearch";
 import { useProportionalScale } from "@/src/utils/scaling";
+import FavoriteToggle from "@/src/components/FavoriteToggle";
+import { favoriteInputFromFood, inferFoodItemType, type FavoriteItemType } from "@/src/utils/favorites";
 import { buildFoodItemViewModel } from "./foodItemViewModel";
 import {
   FoodThumbnail,
@@ -21,6 +23,7 @@ export interface FoodListItemProps {
   onIncrementQuantity?: (food: Datum) => void;
   onDecrementQuantity?: (food: Datum) => void;
   quantityDisplay?: string;
+  favoriteType?: FavoriteItemType;
 }
 
 const DOT_SEPARATOR = " · ";
@@ -35,6 +38,7 @@ const FoodListItem = React.memo(
     onIncrementQuantity,
     onDecrementQuantity,
     quantityDisplay,
+    favoriteType,
   }: FoodListItemProps) => {
     const { t, i18n } = useTranslation();
     const { colorScheme } = useColorScheme();
@@ -166,21 +170,30 @@ const FoodListItem = React.memo(
               </Text>
             </View>
 
-            <View className="shrink-0 items-end justify-center pt-0.5">
-              <Text
-                className="font-bold tracking-tight text-slate-900 dark:text-white"
-                style={{
-                  fontSize: calorieFontSize,
-                  lineHeight: calorieFontSize + 4,
-                  fontVariant: ["tabular-nums"],
-                  writingDirection: "ltr",
+            <View className="shrink-0 flex-row items-start justify-center" style={{ gap: 6 }}>
+              <View className="items-end justify-center pt-0.5">
+                <Text
+                  className="font-bold tracking-tight text-slate-900 dark:text-white"
+                  style={{
+                    fontSize: calorieFontSize,
+                    lineHeight: calorieFontSize + 4,
+                    fontVariant: ["tabular-nums"],
+                    writingDirection: "ltr",
+                  }}
+                >
+                  {vm.calorieValueText}
+                </Text>
+                <Text className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  {vm.calorieUnitText}
+                </Text>
+              </View>
+              <FavoriteToggle
+                food={{
+                  ...favoriteInputFromFood(food, vm.displayName),
+                  itemType: favoriteType ?? inferFoodItemType(food),
                 }}
-              >
-                {vm.calorieValueText}
-              </Text>
-              <Text className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                {vm.calorieUnitText}
-              </Text>
+                compact
+              />
             </View>
           </View>
 

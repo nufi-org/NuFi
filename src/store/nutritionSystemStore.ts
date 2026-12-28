@@ -42,6 +42,8 @@ import {
 } from "./nutritionSystemStore/patchClassification";
 import {
   appendAuditEntries,
+  cancelQueuedPersist,
+  clearPersistedWriteCache,
   flushQueuedPersist,
   schedulePersistAndSync,
 } from "./nutritionSystemStore/persistenceAndAudit";
@@ -50,7 +52,11 @@ import {
   readSeedFromAppStorage,
 } from "./nutritionSystemStore/storageSignals";
 
-export { readAppUsageSignalsFromStorage };
+export {
+  cancelQueuedPersist,
+  clearPersistedWriteCache,
+  readAppUsageSignalsFromStorage,
+};
 
 const TIER_RANK: Record<NutritionSystemMode, number> = {
   standard: 1,

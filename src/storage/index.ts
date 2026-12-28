@@ -41,9 +41,21 @@ export const STORAGE_KEYS = {
   HAND_CALIBRATION_STATE: "HAND_CALIBRATION_STATE",
   WATER_VESSEL_PREFERENCES: "WATER_VESSEL_PREFERENCES",
   ADD_MEAL_ROUTING_PREFS: "ADD_MEAL_ROUTING_PREFS",
+  DATA_LAYOUT_VAULT: "DATA_LAYOUT_VAULT",
+  PERSONAL_LAYOUT_SNAPSHOTS: "PERSONAL_LAYOUT_SNAPSHOTS",
+  FAVORITES: "FAVORITES",
+  CUSTOM_RECIPES: "CUSTOM_RECIPES",
 };
 
-export type StorageKey = keyof typeof STORAGE_KEYS;
+export type KnownStorageKey = keyof typeof STORAGE_KEYS;
+export type DynamicStorageKey = `undoSnapshot:${string}`;
+export type StorageKey = KnownStorageKey | DynamicStorageKey;
+
+const isKnownStorageKey = (key: StorageKey): key is KnownStorageKey =>
+  key in STORAGE_KEYS;
+
+const resolveRawStorageKey = (key: StorageKey): string =>
+  isKnownStorageKey(key) ? STORAGE_KEYS[key] : key;
 
 const mmkv = createMMKV();
 const vaultFieldSet = new Set<string>([
@@ -67,7 +79,7 @@ const vaultFieldSet = new Set<string>([
 ]);
 
 const isVaultField = (key: StorageKey): key is VaultField =>
-  vaultFieldSet.has(key);
+  isKnownStorageKey(key) && vaultFieldSet.has(key);
 
 export const legacyVaultStorage: LegacyVaultStorage = {
   getItem: (field) => mmkv.getString(STORAGE_KEYS[field]),
@@ -91,18 +103,18 @@ const Storage = {
       setCachedVaultField(key, value);
       return;
     }
-    mmkv.set(STORAGE_KEYS[key], value);
+    mmkv.set(resolveRawStorageKey(key), value);
   },
   getItem: (key: StorageKey) => {
     if (isVaultField(key)) return getCachedVaultField(key);
-    return mmkv.getString(STORAGE_KEYS[key]);
+    return mmkv.getString(resolveRawStorageKey(key));
   },
   removeItem: (key: StorageKey) => {
     if (isVaultField(key)) {
       removeCachedVaultField(key);
       return;
     }
-    mmkv.remove(STORAGE_KEYS[key]);
+    mmkv.remove(resolveRawStorageKey(key));
   },
   clear: () => {
     mmkv.clearAll();

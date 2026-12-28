@@ -132,6 +132,23 @@ export const parseNutritionText = (
     clauses,
     normalized,
   );
+  if (field === "sportType") {
+    const sportType = classifySportTypeSemantic(safeRaw);
+    if (sportType) {
+      const sportCode = `sportType_${sportType}`;
+      activeCodes[sportCode] = true;
+      signals.push({
+        category: "sport",
+        code: sportCode,
+        precedence: "P4",
+        polarity: "affirmed",
+        active: true,
+        confidence: 0.94,
+        matchedSpan: normalized,
+        matchMethod: "normalized",
+      });
+    }
+  }
   const conflicts = detectPrecedenceConflicts(activeCodes, safeRaw, {
     activeAllergies: options.activeAllergies,
     activeReligiousRules: options.activeReligiousRules,

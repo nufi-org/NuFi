@@ -8,6 +8,7 @@ import {
   migratePersistedCustomizationState,
   normalizePersistedLayouts,
 } from "./customization/layoutNormalization";
+import { isLayoutPersistenceLocked } from "./customization/layoutPersistenceLock";
 import { createCustomizationActions } from "./customization/storeActions";
 import type { CustomizationState } from "./customization/types";
 import {
@@ -59,8 +60,10 @@ export const createCustomizationStore = () =>
         version: 3,
         storage: createJSONStorage(() => ({
           getItem: () => Storage.getItem("CUSTOMIZATION_LAYOUTS") ?? null,
-          setItem: (_name, value) =>
-            Storage.setItem("CUSTOMIZATION_LAYOUTS", value),
+          setItem: (_name, value) => {
+            if (isLayoutPersistenceLocked()) return;
+            Storage.setItem("CUSTOMIZATION_LAYOUTS", value);
+          },
           removeItem: () => Storage.removeItem("CUSTOMIZATION_LAYOUTS"),
         })),
         migrate: migratePersistedCustomizationState,
@@ -88,3 +91,18 @@ export const createCustomizationStore = () =>
   );
 
 export const useCustomizationStore = createCustomizationStore();
+
+export const CUSTOMIZATION_PERSIST_VERSION = 3;
+
+export const writeCustomizationStateToStorage = (
+  layouts: CustomizationState["layouts"],
+  gridResolution: CustomizationState["gridResolution"],
+): void => {
+  Storage.setItem(
+    "CUSTOMIZATION_LAYOUTS",
+    JSON.stringify({
+      state: { layouts, gridResolution },
+      version: CUSTOMIZATION_PERSIST_VERSION,
+    }),
+  );
+};

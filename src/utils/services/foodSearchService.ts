@@ -4,6 +4,7 @@ import { SEARCH_FOOD_BY_IMAGE_API } from "@/src/constants/Api";
 import { findFood, type LocalFoodDetails } from "@/src/mocks/foodCatalog";
 import { MealTime } from "@/src/screens/home/types";
 import { queryFoodSearchIndex } from "@/src/utils/foodSearchEngine";
+import { getFavorites } from "@/src/utils/favorites";
 import type { FoodSearchMetadata } from "@/src/utils/foodSearchEngine";
 import { searchFoodHistory } from "@/src/utils/foodSearchHistory";
 import { isFoodAllowedForDrinkSearch } from "@/src/utils/nutritionSystem";
@@ -115,6 +116,18 @@ export const fetchFoodSearch = async ({
 
   const isDrinkMode = mealTime === MealTime.Drink;
 
+  const favorites = getFavorites();
+  const favoriteKeys = favorites.map((favorite) => favorite.key);
+  const favoriteSignals = new Map(
+    favorites.map((favorite) => [
+      favorite.key,
+      {
+        usageCount: favorite.usageCount,
+        lastUsedAtMs: favorite.lastUsedAt,
+      },
+    ]),
+  );
+
   const catalogResult = queryFoodSearchIndex(index, searchTerm, {
     page: 1,
     pageSize: catalogLimit,
@@ -123,6 +136,8 @@ export const fetchFoodSearch = async ({
     excludedCategoryIds,
     excludedFoodIds,
     filterPredicate: isDrinkMode ? isFoodAllowedForDrinkSearch : undefined,
+    favoriteKeys,
+    favoriteSignals,
   });
 
   const catalogSlice: Food[] = catalogResult.data.map((item, index) => {

@@ -793,6 +793,13 @@ exports[`recommendationEngine characterization (100% parity lock) preserves exac
       "tone": "info",
     },
     {
+      "id": "clinical_thyroid",
+      "title": {
+        "key": "aiRecommendation.scenarios.thyroidTiming",
+      },
+      "tone": "info",
+    },
+    {
       "id": "clinical_glp1",
       "title": {
         "key": "aiRecommendation.scenarios.glp1Care",
@@ -974,7 +981,7 @@ exports[`recommendationEngine characterization (100% parity lock) preserves exac
       "caution": 5,
       "critical": 3,
       "dataGaps": 0,
-      "info": 16,
+      "info": 17,
       "unverified": 0,
     },
     "sourceBasisCaveats": [
@@ -1219,6 +1226,21 @@ exports[`recommendationEngine characterization (100% parity lock) preserves exac
       "priority": "high",
       "title": {
         "key": "aiRecommendation.recs.antibioticsTitle",
+      },
+    },
+    {
+      "actionTip": {
+        "key": "aiRecommendation.recs.thyroidAction",
+      },
+      "body": {
+        "key": "aiRecommendation.recs.thyroidBody",
+      },
+      "category": "clinical",
+      "evidenceSource": "Mayo Clinic",
+      "id": "thyroid_medication_timing",
+      "priority": "medium",
+      "title": {
+        "key": "aiRecommendation.recs.thyroidTitle",
       },
     },
     {

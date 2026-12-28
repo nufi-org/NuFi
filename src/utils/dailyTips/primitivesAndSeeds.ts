@@ -20,7 +20,7 @@ export const getFoodText = (food: Food): string =>
 export const hashDateSeed = (dateIso: string): number => {
   let hash = 0;
   for (let i = 0; i < dateIso.length; i += 1) {
-    hash = Math.trunc(hash * 31 + dateIso.charCodeAt(i));
+    hash = (hash * 31 + dateIso.charCodeAt(i)) | 0;
   }
   return Math.abs(hash);
 };

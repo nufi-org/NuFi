@@ -1,5 +1,6 @@
 import { View, type LayoutChangeEvent } from "react-native";
 import SearchBar from "@/src/components/SearchBar";
+import CustomBuilderEntry from "@/src/components/CustomBuilderEntry";
 import type { FoodCategoryFilterOption } from "@/src/utils/usdaDatabase";
 
 type FoodsHeaderProps = {
@@ -39,5 +40,6 @@ export const FoodsHeader = ({
       showVoiceButton
       focusSearchOnVoiceManual
     />
+    <CustomBuilderEntry />
   </View>
 );

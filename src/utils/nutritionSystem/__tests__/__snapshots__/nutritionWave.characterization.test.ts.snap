@@ -10296,14 +10296,13 @@ exports[`nutritionSystem wave characterization semanticParser matches normalizat
     },
     {
       "activeCodes": {
-        "unmapped_medical_context": true,
+        "kidneyCaution": true,
       },
       "cacheHit": false,
-      "confidence": 0,
+      "confidence": 0.72,
       "conflicts": [],
-      "fallbackUsed": true,
+      "fallbackUsed": false,
       "field": "healthConditions",
-      "hasAmbiguousCues": true,
       "negatedCodes": {},
       "normalized_text": "kidney issue without stones",
       "parser_version": "2026-12.v1",
@@ -10312,28 +10311,17 @@ exports[`nutritionSystem wave characterization semanticParser matches normalizat
       "signals": [
         {
           "active": true,
-          "category": "unclassified_context",
-          "code": "unmapped_medical_context",
-          "confidence": 0,
-          "matchMethod": "fallback",
-          "matchedSpan": "kidney issue without stones",
-          "nonDiagnostic": true,
-          "polarity": "uncertain",
+          "category": "clinical",
+          "code": "kidneyCaution",
+          "confidence": 0.72,
+          "matchMethod": "normalized",
+          "matchedSpan": "kidney",
+          "polarity": "affirmed",
           "precedence": "P1",
         },
       ],
       "source": "semantic_local",
-      "status": "needs_confirmation",
-      "unmappedTextCues": [
-        {
-          "field": "healthConditions",
-          "kind": "unmapped",
-          "normalizedText": "kidney issue without stones",
-          "precedence": "P1",
-          "reason": "unrecognized_medical_text_requires_review",
-          "verbatimText": "kidney issue without stones",
-        },
-      ],
+      "status": "ok",
     },
     {
       "activeCodes": {

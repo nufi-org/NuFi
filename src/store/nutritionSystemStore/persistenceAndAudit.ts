@@ -177,6 +177,20 @@ export const flushQueuedPersist = (): void => {
   persistAndSyncSystemNow(state, plan);
 };
 
+export const cancelQueuedPersist = (): void => {
+  if (persistTimer) {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+  }
+  queuedPersistPayload = null;
+};
+
+export const clearPersistedWriteCache = (): void => {
+  for (const key of Object.keys(lastWrittenVaultValues)) {
+    delete lastWrittenVaultValues[key];
+  }
+};
+
 export const schedulePersistAndSync = (
   state: NutritionSystemState,
   plan: IntegratedNutritionPlan,

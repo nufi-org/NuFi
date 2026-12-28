@@ -19,6 +19,7 @@ import { EntryTimestampProvider } from "../context/EntryTimestampContext";
 import { LanguageProvider } from "../i18n/LanguageProvider";
 import { QueryProvider } from "../query/QueryProvider";
 import Storage from "../storage";
+import { pruneExpiredVaultBatches } from "../screens/dataManagement/vault";
 
 configureReanimatedLogger({
   level: ReanimatedLogLevel.warn,
@@ -59,6 +60,18 @@ const ROOT_STACK_SCREENS: StackScreenConfig[] = [
   },
   {
     name: "customization/editor",
+    options: { headerShown: true, headerTitle: "" },
+  },
+  {
+    name: "dataAndLayout",
+    options: { headerShown: true, headerTitle: "" },
+  },
+  {
+    name: "favorites",
+    options: { headerShown: true, headerTitle: "" },
+  },
+  {
+    name: "customBuilder",
     options: { headerShown: true, headerTitle: "" },
   },
 ];
@@ -123,6 +136,15 @@ const AppProviders = ({ children }: { children: ReactNode }) => (
 
 const InitialLayout = () => {
   const { isDark } = useRootThemeSync();
+  useEffect(() => {
+    try {
+      pruneExpiredVaultBatches();
+    } catch (error) {
+      if (__DEV__) {
+        console.warn("Failed to prune expired data recovery batches:", error);
+      }
+    }
+  }, []);
   const backgroundColor = isDark ? "#000000" : "#ffffff";
   const screenOptions = useMemo(
     () => buildRootStackScreenOptions(isDark),
