@@ -1,9 +1,8 @@
-import { translateText } from "@/src/i18n";
 import Button from "@/src/components/Button";
 import ProgressBar from "@/src/components/ProgressBar";
 import { fetchSearchFoodByImage } from "@/src/utils/services/photoSearch.web";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Alert, Image, Switch, Text, useWindowDimensions, View } from "react-native";
 import { clamp } from "lodash";
 import * as Crypto from "expo-crypto";
@@ -23,14 +22,6 @@ const PhotoUploadWebScreen = () => {
   const [labMode, setLabMode] = useState(true);
   const labAvailable = getFeatureFlag("nutritionLabelLabEnabled");
 
-  useEffect(() => {
-    return () => {
-      if (photo?.startsWith("blob:")) {
-        URL.revokeObjectURL(photo);
-      }
-    };
-  }, [photo]);
-
   const showSampleResult = async () => {
     if (!photo || isAnalyzing) return;
 
@@ -43,10 +34,10 @@ const PhotoUploadWebScreen = () => {
         pathname: "/(auth)/(tabs)/(foods)",
         params: { resultsFromCamera: JSON.stringify(result.data) },
       });
-    } catch (error) {
+    } catch {
       Alert.alert(
-        "Web preview unavailable",
-        error instanceof Error ? error.message : "Please choose another image.",
+        t("photoUpload.previewUnavailableTitle"),
+        t("photoUpload.previewUnavailableMessage"),
       );
       setIsAnalyzing(false);
     }
@@ -68,23 +59,19 @@ const PhotoUploadWebScreen = () => {
         />
       ) : (
         <Text className="flex-1 text-center text-base text-gray-700 dark:text-gray-200">
-          {translateText(
-            "No image was selected. Return to the camera page and choose an image. ",
-          )}
+          {t("photoUpload.noImage")}
         </Text>
       )}
 
       <View className="w-full items-center justify-center gap-4 rounded-2xl bg-gray-100 p-4 dark:bg-gray-800">
         <Text className="text-center text-lg font-bold text-black dark:text-white">
           {isAnalyzing
-            ? translateText("Preparing sample result...")
-            : translateText("Web-only preview")}
+            ? t("photoUpload.preparingSample")
+            : t("photoUpload.webOnlyPreview")}
         </Text>
         {isAnalyzing && <ProgressBar value={progress * 100} />}
         <Text className="text-center text-sm text-gray-500 dark:text-gray-400">
-          {translateText(
-            "This temporary web demo keeps the image in your browser and displays a sample food from the local catalog. It does not upload the image or perform AI analysis. ",
-          )}
+          {t("photoUpload.webDemoDescription")}
         </Text>
         <View className="w-full gap-2">
           {labAvailable ? (
@@ -116,14 +103,14 @@ const PhotoUploadWebScreen = () => {
           <Button
             label={
               isAnalyzing
-                ? translateText("Preparing...")
-                : translateText("Show local sample result")
+                ? t("photoUpload.preparing")
+                : t("photoUpload.showLocalSample")
             }
             disabled={!photo || isAnalyzing}
             onPress={showSampleResult}
           />
           <Button
-            label={translateText("Back")}
+            label={t("General.BACK")}
             disabled={isAnalyzing}
             onPress={() => {
               if (typeof router.canGoBack === "function" ? router.canGoBack() : true) {

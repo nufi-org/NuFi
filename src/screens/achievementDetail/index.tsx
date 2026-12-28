@@ -10,7 +10,7 @@ const AchievementDetail = () => {
       <Image
         source={require("@/src/assets/images/badges/badge-icon-1.png")}
         className="h-40 w-40"
-        style={{ resizeMode: "stretch" }}
+        style={{ width: 160, height: 160, resizeMode: "stretch" }}
       />
     </View>
   );

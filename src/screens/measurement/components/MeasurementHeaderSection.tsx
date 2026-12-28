@@ -44,8 +44,8 @@ export const MeasurementHeaderSection = ({
 
     {highResImage ? (
       <Image
-        className="h-[160px] w-full rounded-lg"
-        style={{ resizeMode: "cover" }}
+        className="w-full rounded-lg"
+        style={{ width: "100%", height: 160, resizeMode: "cover" }}
         source={{ uri: highResImage }}
       />
     ) : (

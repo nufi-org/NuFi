@@ -72,6 +72,7 @@ const Login = () => {
             <Image
               source={require("@/src/assets/images/icon.png")}
               className="h-16 w-16 rounded-xl bg-slate-200"
+              style={{ width: 64, height: 64, borderRadius: 12 }}
             />
             <Text className="text-2xl font-bold dark:text-white">
               {t("login.LOCAL_PROFILE_TITLE")}

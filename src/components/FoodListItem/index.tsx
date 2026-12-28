@@ -90,19 +90,7 @@ const FoodListItem = React.memo(
     const rowGap = responsiveSize(12, { min: 10, max: 14 });
 
     return (
-      <Pressable
-        testID={`food-list-item-${food.id}`}
-        accessibilityRole="button"
-        accessibilityState={isSelected ? { selected: true } : undefined}
-        accessibilityLabel={vm.accessibilityLabel}
-        onPress={handlePress}
-        onLongPress={handleLongPress}
-        className="w-full px-3 py-1.5"
-        style={({ pressed }) => ({
-          opacity: pressed ? 0.88 : 1,
-          transform: [{ scale: pressed ? 0.99 : 1 }],
-        })}
-      >
+      <View className="w-full px-3 py-1.5">
         <View
           className={`rounded-2xl border px-3.5 py-3 ${
             isSelected
@@ -120,81 +108,96 @@ const FoodListItem = React.memo(
             elevation: isSelected ? 2 : 1,
           }}
         >
-          <View className="flex-row items-start" style={{ gap: rowGap }}>
-            <FoodThumbnail
-              image={food.image}
-              thumbSize={thumbSize}
-              isHistoryEntry={vm.isHistoryEntry}
-              categoryIcon={vm.categoryIcon}
-              categoryIconSize={categoryIconSize}
-              isDark={isDark}
-            />
+          <View className="flex-row items-start" style={{ gap: 6 }}>
+            <Pressable
+              testID={`food-list-item-${food.id}`}
+              accessibilityRole="button"
+              accessibilityState={isSelected ? { selected: true } : undefined}
+              accessibilityLabel={vm.accessibilityLabel}
+              onPress={handlePress}
+              onLongPress={handleLongPress}
+              className="min-w-0 flex-1"
+              style={({ pressed }) => ({
+                opacity: pressed ? 0.88 : 1,
+                transform: [{ scale: pressed ? 0.99 : 1 }],
+              })}
+            >
+              <View className="flex-row items-start" style={{ gap: rowGap }}>
+                <FoodThumbnail
+                  image={food.image}
+                  thumbSize={thumbSize}
+                  isHistoryEntry={vm.isHistoryEntry}
+                  categoryIcon={vm.categoryIcon}
+                  categoryIconSize={categoryIconSize}
+                  isDark={isDark}
+                />
 
-            <View className="min-w-0 flex-1">
-              <Text
-                numberOfLines={2}
-                className="font-semibold text-slate-900 dark:text-slate-50"
-                style={{
-                  fontSize: titleFontSize,
-                  lineHeight: titleLineHeight,
-                  textAlign: isRTL ? "right" : "left",
-                }}
-              >
-                {vm.displayName}
-              </Text>
+                <View className="min-w-0 flex-1">
+                  <Text
+                    numberOfLines={2}
+                    className="font-semibold text-slate-900 dark:text-slate-50"
+                    style={{
+                      fontSize: titleFontSize,
+                      lineHeight: titleLineHeight,
+                      textAlign: isRTL ? "right" : "left",
+                    }}
+                  >
+                    {vm.displayName}
+                  </Text>
 
-              <Text
-                numberOfLines={1}
-                className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400"
-                style={{ textAlign: isRTL ? "right" : "left" }}
-              >
-                {vm.categoryName ? (
-                  <Text className="text-slate-500 dark:text-slate-400">
-                    {vm.categoryName}
+                  <Text
+                    numberOfLines={1}
+                    className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400"
+                    style={{ textAlign: isRTL ? "right" : "left" }}
+                  >
+                    {vm.categoryName ? (
+                      <Text className="text-slate-500 dark:text-slate-400">
+                        {vm.categoryName}
+                      </Text>
+                    ) : null}
+                    {vm.categoryName && (vm.loggedLabel || vm.per100gLabel) ? (
+                      <Text className="text-slate-400 dark:text-zinc-500">
+                        {DOT_SEPARATOR}
+                      </Text>
+                    ) : null}
+                    {vm.loggedLabel ? (
+                      <Text className="font-semibold text-emerald-600 dark:text-emerald-400">
+                        {vm.loggedLabel}
+                      </Text>
+                    ) : (
+                      <Text className="text-slate-400 dark:text-slate-500">
+                        {vm.per100gLabel}
+                      </Text>
+                    )}
                   </Text>
-                ) : null}
-                {vm.categoryName && (vm.loggedLabel || vm.per100gLabel) ? (
-                  <Text className="text-slate-400 dark:text-zinc-500">
-                    {DOT_SEPARATOR}
-                  </Text>
-                ) : null}
-                {vm.loggedLabel ? (
-                  <Text className="font-semibold text-emerald-600 dark:text-emerald-400">
-                    {vm.loggedLabel}
-                  </Text>
-                ) : (
-                  <Text className="text-slate-400 dark:text-slate-500">
-                    {vm.per100gLabel}
-                  </Text>
-                )}
-              </Text>
-            </View>
+                </View>
 
-            <View className="shrink-0 flex-row items-start justify-center" style={{ gap: 6 }}>
-              <View className="items-end justify-center pt-0.5">
-                <Text
-                  className="font-bold tracking-tight text-slate-900 dark:text-white"
-                  style={{
-                    fontSize: calorieFontSize,
-                    lineHeight: calorieFontSize + 4,
-                    fontVariant: ["tabular-nums"],
-                    writingDirection: "ltr",
-                  }}
-                >
-                  {vm.calorieValueText}
-                </Text>
-                <Text className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  {vm.calorieUnitText}
-                </Text>
+                <View className="shrink-0 items-end justify-center pt-0.5">
+                  <Text
+                    className="font-bold tracking-tight text-slate-900 dark:text-white"
+                    style={{
+                      fontSize: calorieFontSize,
+                      lineHeight: calorieFontSize + 4,
+                      fontVariant: ["tabular-nums"],
+                      writingDirection: "ltr",
+                    }}
+                  >
+                    {vm.calorieValueText}
+                  </Text>
+                  <Text className="mt-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {vm.calorieUnitText}
+                  </Text>
+                </View>
               </View>
-              <FavoriteToggle
-                food={{
-                  ...favoriteInputFromFood(food, vm.displayName),
-                  itemType: favoriteType ?? inferFoodItemType(food),
-                }}
-                compact
-              />
-            </View>
+            </Pressable>
+
+            <FavoriteToggle
+              food={{
+                ...favoriteInputFromFood(food, vm.displayName),
+                itemType: favoriteType ?? inferFoodItemType(food),
+              }}
+              compact
+            />
           </View>
 
           <MacroProportionBar shares={vm.shares} macroItems={vm.macroItems} />
@@ -211,7 +214,7 @@ const FoodListItem = React.memo(
             />
           ) : null}
         </View>
-      </Pressable>
+      </View>
     );
   },
 );

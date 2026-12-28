@@ -95,7 +95,21 @@ export const runNutritionLabelLab = async (params: {
 
 const getImageDimensions = (
   uri: string,
-): Promise<{ width: number; height: number }> => Image.getSize(uri);
+): Promise<{ width: number; height: number }> =>
+  new Promise((resolve, reject) => {
+    Image.getSize(
+      uri,
+      (width, height) => resolve({ width, height }),
+      (error) =>
+        reject(
+          new Error(
+            `Unable to read local image dimensions: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          ),
+        ),
+    );
+  });
 
 const assertLabEnabled = (): void => {
   if (!getFeatureFlag("nutritionLabelLabEnabled")) {

@@ -107,7 +107,7 @@ const FoodCategoryFilterModal = ({
                     color="#10B981"
                   />
                 </View>
-                <View className="flex-1">
+                <View className="min-w-0 flex-1">
                   <Text
                     className="text-base font-bold text-gray-900 dark:text-white"
                     style={{ textAlign: isRTL ? "right" : "left" }}
@@ -128,7 +128,7 @@ const FoodCategoryFilterModal = ({
                 testID="foods-category-filter-close-btn"
                 accessibilityRole="button"
                 accessibilityLabel={t("foods.search.done")}
-                className="items-center justify-center rounded-full bg-gray-100 p-2 dark:bg-gray-800"
+                className="shrink-0 items-center justify-center rounded-full bg-gray-100 p-2 dark:bg-gray-800"
               >
                 <Ionicons
                   name="close"
@@ -139,9 +139,9 @@ const FoodCategoryFilterModal = ({
             </View>
 
             {/* Count & Quick Actions */}
-            <View className="mt-3 flex-row items-center justify-between gap-2">
-              <View className="rounded-lg bg-emerald-50 px-2.5 py-1 dark:bg-emerald-950/70">
-                <Text className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+            <View className="mt-3 flex-row flex-wrap items-center justify-between gap-2">
+              <View className="min-w-0 rounded-lg bg-emerald-50 px-2.5 py-1 dark:bg-emerald-950/70">
+                <Text className="text-xs font-semibold text-emerald-700 dark:text-emerald-300" style={{ flexShrink: 1 }}>
                   {t("foods.search.activeCount", {
                     selected: selectedCount,
                     total: categories.length,
@@ -149,7 +149,7 @@ const FoodCategoryFilterModal = ({
                 </Text>
               </View>
 
-              <View className="flex-row items-center gap-2">
+              <View className="min-w-0 flex-row flex-wrap items-center gap-2">
                 <Pressable
                   onPress={onSelectAll}
                   testID="foods-category-select-all-btn"

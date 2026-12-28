@@ -33,10 +33,16 @@ export const ScenarioPill = ({
   if (!onPress) {
     return (
       <View
-        className={`flex-row items-center gap-1.5 rounded-lg border px-2.5 py-1 ${tone.container}`}
+        className={`max-w-full min-w-0 shrink flex-row items-center gap-1.5 rounded-lg border px-2.5 py-1 ${tone.container}`}
+        style={{ maxWidth: "100%", minWidth: 0 }}
       >
         <Ionicons name={tone.iconName} size={13} color={tone.icon} />
-        <Text className={`text-xs font-semibold ${tone.text}`}>{badge.title}</Text>
+        <Text
+          className={`min-w-0 shrink text-xs font-semibold ${tone.text}`}
+          style={{ minWidth: 0, flexShrink: 1 }}
+        >
+          {badge.title}
+        </Text>
       </View>
     );
   }
@@ -48,10 +54,16 @@ export const ScenarioPill = ({
       accessibilityLabel={badge.title}
       accessibilityHint={tapHint}
       onPress={onPress}
-      className={`flex-row items-center gap-1.5 rounded-lg border px-2.5 py-1.5 active:opacity-75 ${tone.container}`}
+      className={`max-w-full min-w-0 shrink flex-row items-center gap-1.5 rounded-lg border px-2.5 py-1.5 active:opacity-75 ${tone.container}`}
+      style={{ maxWidth: "100%", minWidth: 0 }}
     >
       <Ionicons name={tone.iconName} size={13} color={tone.icon} />
-      <Text className={`text-xs font-semibold ${tone.text}`}>{badge.title}</Text>
+      <Text
+        className={`min-w-0 shrink text-xs font-semibold ${tone.text}`}
+        style={{ minWidth: 0, flexShrink: 1 }}
+      >
+        {badge.title}
+      </Text>
       <Ionicons name={chevron} size={12} color={tone.icon} />
     </Pressable>
   );

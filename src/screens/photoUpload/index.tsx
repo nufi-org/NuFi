@@ -1,4 +1,3 @@
-import { translateText } from "@/src/i18n";
 import Button from "@/src/components/Button";
 import ProgressBar from "@/src/components/ProgressBar";
 import usePhotoSearch from "@/src/query/hooks/usePhotoSearch";
@@ -43,10 +42,10 @@ const PhotoUploadScreen = () => {
     }
 
     if (error) {
-      Alert.alert("Error", error.message);
+      Alert.alert(t("photoUpload.errorTitle"), error.message);
       router.replace("/camera");
     }
-  }, [result, error]);
+  }, [result, error, t]);
 
   return (
     <View className="flex-1 items-center justify-between gap-4 p-4 pb-16">
@@ -71,14 +70,12 @@ const PhotoUploadScreen = () => {
       <View className="mb-16 items-center justify-center gap-4 rounded-2xl bg-gray-100 p-4 dark:bg-gray-800">
         <Text className="text-center text-lg font-bold text-black dark:text-white">
           {isLoading
-            ? translateText("Analyzing your photo...")
-            : translateText("Analyze food in this photo")}
+            ? t("photoUpload.analyzing")
+            : t("photoUpload.analyzeTitle")}
         </Text>
         {isLoading && <ProgressBar value={(result ? 1 : progress) * 100} />}
         <Text className="text-center text-sm text-gray-500 dark:text-gray-400">
-          {translateText(
-            "To identify food, the photo will be uploaded to the AI service when you continue. Your profile and food diary remain stored locally. ",
-          )}
+          {t("photoUpload.analyzeDescription")}
         </Text>
 
         <View className="w-full flex-row gap-2">
@@ -108,7 +105,11 @@ const PhotoUploadScreen = () => {
             </View>
           ) : null}
           <Button
-            label={isLoading ? translateText("Cancel") : translateText("Upload photo and analyze")}
+            label={
+              isLoading
+                ? t("General.CANCEL")
+                : t("photoUpload.uploadAndAnalyze")
+            }
             onPress={() => {
               if (isLoading) {
                 router.replace("/camera");
@@ -119,7 +120,7 @@ const PhotoUploadScreen = () => {
           />
           {!isLoading && (
             <Button
-              label={translateText("Back")}
+              label={t("General.BACK")}
               onPress={() => {
                 if (typeof router.canGoBack === "function" ? router.canGoBack() : true) {
                   router.back();

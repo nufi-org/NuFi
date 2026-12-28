@@ -3768,6 +3768,45 @@ const en = {
       consistency_mismatch: "Consistency mismatch",
     },
   },
+  camera: {
+    notAvailable: "Camera is not available on this device.",
+    permissionRequired: "Camera permission is required to take photos.",
+    requestingPermission: "Requesting camera permission...",
+    permissionDenied:
+      "Camera permission was denied. Allow camera access in your browser settings, then try again, or choose an image.",
+    permissionUnavailable:
+      "Camera access is unavailable in this browser or context. You can choose an image instead.",
+    openFailed: "Unable to open the camera. Please try again.",
+    requestPermission: "Allow camera",
+    notReady: "The camera is not ready yet.",
+    takePicture: "Take picture",
+    capturing: "Capturing...",
+    captureFailedTitle: "Unable to take photo",
+    captureFailedFallback: "Please try again.",
+    captureFailedMessage: "Unable to capture the photo. Please try again.",
+    previewHint: "Captured photo preview",
+    retake: "Retake",
+    useCamera: "Use camera",
+  },
+  photoUpload: {
+    noImage:
+      "No image was selected. Return to the camera page and choose an image.",
+    previewUnavailableTitle: "Preview unavailable",
+    previewUnavailableMessage:
+      "Unable to analyze the selected image. Please choose another image.",
+    preparingSample: "Preparing sample result...",
+    webOnlyPreview: "Web-only preview",
+    webDemoDescription:
+      "This temporary web demo keeps the image in your browser and displays a sample food from the local catalog. It does not upload the image or perform AI analysis.",
+    preparing: "Preparing...",
+    showLocalSample: "Show local sample result",
+    analyzing: "Analyzing your photo...",
+    analyzeTitle: "Analyze food in this photo",
+    analyzeDescription:
+      "To identify food, the photo will be uploaded to the AI service when you continue. Your profile and food diary remain stored locally.",
+    uploadAndAnalyze: "Upload photo and analyze",
+    errorTitle: "Error",
+  },
   favorites: {
     title: "Favorites",
     intro:

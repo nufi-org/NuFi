@@ -405,6 +405,24 @@ describe("capture geometry and stabilization", () => {
     );
   });
 
+  it("treats a white label background with printed ink as paper, not glare", () => {
+    const width = 32;
+    const height = 32;
+    const label = new Uint8Array(width * height * 4).fill(255);
+    for (let y = 4; y < 12; y += 1) {
+      for (let x = 4; x < 28; x += 1) {
+        const offset = (y * width + x) * 4;
+        label[offset] = 0;
+        label[offset + 1] = 0;
+        label[offset + 2] = 0;
+      }
+    }
+    const glare = detectGlareMask({ width, height, data: label });
+    expect(glare.occluded).toBe(false);
+    expect(glare.ratio).toBe(0);
+    expect(glare.mask.some(Boolean)).toBe(false);
+  });
+
   it("resets frame stability after geometry drift and requires matching reads", () => {
     const stabilizer = new FrameReadStabilizer(2, 4, 0.08);
     const first = {

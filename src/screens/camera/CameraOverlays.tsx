@@ -1,12 +1,12 @@
-import { translateText } from "@/src/i18n";
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
+import {
+  ActivityIndicator,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
 import Svg, { Rect } from "react-native-svg";
-
-const getCameraStatusMessage = (hasPermission: boolean): string =>
-  hasPermission
-    ? translateText("Camera not available")
-    : translateText("Camera permission is required");
 
 export const CameraBackButton = ({
   isRTL,
@@ -35,52 +35,88 @@ export const CameraBackButton = ({
 
 export const CameraPermissionFallback = ({
   hasPermission,
+  message,
+  requesting = false,
+  onRequestPermission,
 }: {
   hasPermission: boolean;
-}) => (
-  <View className="flex-1 items-center justify-center bg-gray-900">
-    <Text className="text-white">{getCameraStatusMessage(hasPermission)}</Text>
-  </View>
-);
+  message?: string;
+  requesting?: boolean;
+  onRequestPermission?: () => void;
+}) => {
+  const { t } = useTranslation();
+  const statusMessage =
+    message ??
+    (hasPermission ? t("camera.notAvailable") : t("camera.permissionRequired"));
+  return (
+    <View className="flex-1 items-center justify-center gap-4 bg-gray-900 px-6">
+      {requesting ? (
+        <ActivityIndicator size="large" color="#a3e635" />
+      ) : (
+        <Ionicons name="camera-outline" size={44} color="#9CA3AF" />
+      )}
+      <Text className="text-center text-white">
+        {requesting ? t("camera.requestingPermission") : statusMessage}
+      </Text>
+      {!requesting && onRequestPermission && !hasPermission ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onRequestPermission}
+          className="rounded-xl bg-lime-400 px-4 py-2.5"
+        >
+          <Text className="text-sm font-semibold text-black">
+            {t("camera.requestPermission")}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+};
 
 export const CameraViewfinderOverlay = ({
   nutritionLabelMode = false,
 }: {
   nutritionLabelMode?: boolean;
-}) => (
-  <View className="absolute z-10 h-full w-full items-center justify-center">
-    <Svg height="100%" width="100%" viewBox="0 0 120 120">
-      <Rect
-        x="10"
-        y="0"
-        width="100"
-        height="100"
-        fill="transparent"
-        strokeWidth={1}
-        stroke="#ffffff50"
-        rx={10}
-      />
-      {nutritionLabelMode ? (
+}) => {
+  const { t } = useTranslation();
+  return (
+    <View
+      pointerEvents="none"
+      className="absolute z-10 h-full w-full items-center justify-center"
+    >
+      <Svg height="100%" width="100%" viewBox="0 0 120 120">
         <Rect
-          x="22"
-          y="18"
-          width="76"
-          height="72"
+          x="10"
+          y="0"
+          width="100"
+          height="100"
           fill="transparent"
-          strokeWidth={2}
-          stroke="#a3e635"
-          strokeDasharray="4 3"
-          rx={4}
+          strokeWidth={1}
+          stroke="#ffffff50"
+          rx={10}
         />
+        {nutritionLabelMode ? (
+          <Rect
+            x="22"
+            y="18"
+            width="76"
+            height="72"
+            fill="transparent"
+            strokeWidth={2}
+            stroke="#a3e635"
+            strokeDasharray="4 3"
+            rx={4}
+          />
+        ) : null}
+      </Svg>
+      {nutritionLabelMode ? (
+        <Text className="absolute top-[72%] max-w-[90%] rounded-full bg-black/70 px-3 py-2 text-center text-xs text-white">
+          {t("nutritionLabelLab.framePrompt")}
+        </Text>
       ) : null}
-    </Svg>
-    {nutritionLabelMode ? (
-      <Text className="absolute top-[72%] rounded-full bg-black/70 px-3 py-2 text-center text-xs text-white">
-        {translateText("nutritionLabelLab.framePrompt")}
-      </Text>
-    ) : null}
-  </View>
-);
+    </View>
+  );
+};
 
 export const CameraCaptureButton = ({
   disabled,
@@ -90,20 +126,27 @@ export const CameraCaptureButton = ({
   disabled: boolean;
   isCapturing: boolean;
   onPress: () => void;
-}) => (
-  <Pressable
-    onPress={onPress}
-    disabled={disabled}
-    className={`absolute bottom-20 z-20 mb-10 items-center justify-center rounded-2xl bg-lime-400 p-4 dark:bg-lime-500 ${
-      isCapturing ? "opacity-60" : ""
-    }`}
-  >
-    <Ionicons name="camera" size={24} color="black" />
-    <Text className="text-black dark:text-white">
-      {translateText("Take Picture")}
-    </Text>
-  </Pressable>
-);
+}) => {
+  const { t } = useTranslation();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        isCapturing ? t("camera.capturing") : t("camera.takePicture")
+      }
+      onPress={onPress}
+      disabled={disabled}
+      className={`absolute bottom-20 z-20 mb-10 items-center justify-center rounded-2xl bg-lime-400 p-4 dark:bg-lime-500 ${
+        isCapturing ? "opacity-60" : ""
+      }`}
+    >
+      <Ionicons name="camera" size={24} color="black" />
+      <Text className="text-black dark:text-white">
+        {isCapturing ? t("camera.capturing") : t("camera.takePicture")}
+      </Text>
+    </Pressable>
+  );
+};
 
 export const CameraRoiPresetControl = ({
   preset,
@@ -113,29 +156,35 @@ export const CameraRoiPresetControl = ({
   preset: "full" | "label" | "tight";
   onPresetChange: (preset: "full" | "label" | "tight") => void;
   label: string;
-}) => (
-  <View
-    testID="camera-roi-preset-control"
-    className="absolute bottom-36 z-30 w-[80%] flex-row justify-center gap-2"
-  >
-    {(["full", "label", "tight"] as const).map((option) => (
-      <Pressable
-        key={option}
-        accessibilityRole="button"
-        accessibilityLabel={`${label}: ${option}`}
-        onPress={() => onPresetChange(option)}
-        className={`rounded-full px-3 py-2 ${
-          preset === option ? "bg-lime-400" : "bg-black/70"
-        }`}
-      >
-        <Text
-          className={`text-xs font-semibold ${
-            preset === option ? "text-black" : "text-white"
-          }`}
-        >
-          {option}
-        </Text>
-      </Pressable>
-    ))}
-  </View>
-);
+}) => {
+  const { t } = useTranslation();
+  return (
+    <View
+      testID="camera-roi-preset-control"
+      className="absolute bottom-36 z-30 w-[80%] flex-row justify-center gap-2"
+    >
+      {(["full", "label", "tight"] as const).map((option) => {
+        const optionLabel = t(`nutritionLabelLab.roi.${option}`);
+        return (
+          <Pressable
+            key={option}
+            accessibilityRole="button"
+            accessibilityLabel={`${label}: ${optionLabel}`}
+            onPress={() => onPresetChange(option)}
+            className={`rounded-full px-3 py-2 ${
+              preset === option ? "bg-lime-400" : "bg-black/70"
+            }`}
+          >
+            <Text
+              className={`text-xs font-semibold ${
+                preset === option ? "text-black" : "text-white"
+              }`}
+            >
+              {optionLabel}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+};

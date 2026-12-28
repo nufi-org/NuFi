@@ -69,7 +69,10 @@ export class WebWorkerImageProcessor implements AdvancedNutritionImageProcessor 
         sourceHeight: this.sourceHeight,
         sourceBounds,
         partialCrop: response.partialCrop as boolean,
-        glareOccluded: qualityMetrics.glareRatio >= 0.02,
+        glareOccluded:
+          typeof response.glareOccluded === "boolean"
+            ? response.glareOccluded
+            : qualityMetrics.glareRatio >= 0.02,
         glareMask: response.glareMask as ProcessedNutritionImage["glareMask"],
         qualityMetrics,
         occludedBounds: response.occludedBounds as ImageRect[],

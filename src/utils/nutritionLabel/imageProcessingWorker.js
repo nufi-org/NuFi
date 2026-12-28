@@ -82,6 +82,7 @@ const cropImage = async ({
     blob,
     sourceBounds,
     qualityMetrics,
+    glareOccluded: glare.occluded,
     partialCrop:
       region.x < 0 ||
       region.y < 0 ||
@@ -220,6 +221,21 @@ const hasDarkBackground = ({ width, height, data }) => {
   return samples > 0 && dark / samples >= 0.6;
 };
 
+const estimateDarkInkRatio = ({ width, height, data }) => {
+  const stride = Math.max(1, Math.floor(Math.min(width, height) / 200));
+  let dark = 0;
+  let total = 0;
+  for (let y = 0; y < height; y += stride) {
+    for (let x = 0; x < width; x += stride) {
+      const offset = (y * width + x) * 4;
+      if ((data[offset + 3] ?? 255) < 16) continue;
+      if (grayAt(data, offset) < 110) dark += 1;
+      total += 1;
+    }
+  }
+  return total === 0 ? 0 : dark / total;
+};
+
 const detectGlare = ({ width, height, data }) => {
   const columns = 16;
   const rows = 16;
@@ -238,7 +254,17 @@ const detectGlare = ({ width, height, data }) => {
     }
   }
   const count = mask.filter(Boolean).length;
-  return { mask, columns, rows, ratio: count / Math.max(mask.length, 1) };
+  const ratio = count / Math.max(mask.length, 1);
+  if (ratio >= 0.45 && estimateDarkInkRatio({ width, height, data }) >= 0.005) {
+    return {
+      mask: mask.map(() => false),
+      columns,
+      rows,
+      ratio: 0,
+      occluded: false,
+    };
+  }
+  return { mask, columns, rows, ratio, occluded: ratio >= 0.02 };
 };
 
 const calculateBlurScore = ({ width, height, data }) => {

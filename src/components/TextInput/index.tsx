@@ -21,7 +21,7 @@ const TextInput = ({
 
   return (
     <View
-      className="flex-row items-center rounded-xl border border-gray-300 px-4 dark:border-gray-400"
+      className="w-full min-w-0 flex-row items-center rounded-xl border border-gray-300 px-4 dark:border-gray-400"
       style={{
         borderColor: error
           ? colorScheme === "dark"
@@ -43,7 +43,8 @@ const TextInput = ({
       <RNTextInput
         onPress={onPress}
         editable={editable}
-        className="flex-1 py-4 color-black dark:text-white"
+        className="min-w-0 flex-1 py-4 color-black dark:text-white"
+        style={{ minWidth: 0 }}
         placeholder={placeholder}
         keyboardType={keyboardType || "default"}
         autoCapitalize={autoCapitalize || "none"}
@@ -55,7 +56,7 @@ const TextInput = ({
         value={value}
       />
       {postFix && (
-        <View className="flex-row items-center">
+        <View className="shrink-0 flex-row items-center">
           <RNTextInput
             className="color-black dark:text-white"
             value={postFix}

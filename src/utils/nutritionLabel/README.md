@@ -80,6 +80,11 @@ npm run nutrition:ocr:assets
 npm run web
 ```
 
+The staging script runs automatically before `npm start`, `npm run dev`,
+`npm run web`, and `npm run build`. It skips up-to-date files and only copies
+missing or changed assets; run `npm run nutrition:ocr:assets -- --force` to
+force a full refresh.
+
 The generated `public/nutrition-ocr/` directory is ignored by Git. It must be
 available from the same origin as the app; `TesseractWebOcrProvider.create`
 checks each required file before reporting capability support. Construct it
@@ -231,8 +236,9 @@ unconfirmed/null rather than being inferred from expected nutrition math.
    photo upload and lab screens also defaults to enabled so capture, review,
    and local replay work directly. Normal food lookup and save remain
    independent.
-2. Confirm same-origin Web assets (`npm run nutrition:ocr:assets` into
-   `public/nutrition-ocr/`) and browser capability before running web OCR.
+2. Confirm same-origin Web assets (staged automatically into
+   `public/nutrition-ocr/` before web scripts run) and browser capability before
+   running web OCR.
    Native Latin OCR (`@react-native-ml-kit/text-recognition`) remains
    English/Latin-only; unsupported Arabic requests abstain explicitly.
 3. Build the `run_a` fixture baseline with 15–25 manually verified,

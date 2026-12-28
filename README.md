@@ -13,11 +13,13 @@ Existing food capture and save flows remain independent. To revert immediately,
 set `EXPO_PUBLIC_NUTRITION_LABEL_LAB_ENABLED=false` or override at runtime with
 `globalThis.__NUFI_FEATURE_FLAGS__ = { nutritionLabelLabEnabled: false }`.
 
-On Web, stage same-origin offline OCR and worker assets before building or
-running the preview:
+On Web, same-origin offline OCR and worker assets in `public/nutrition-ocr/`
+(ignored by Git) are staged automatically before `npm start`, `npm run dev`,
+`npm run web`, and `npm run build`. The preparation script only copies missing
+or outdated files, so repeat starts are fast. To force a refresh manually:
 
 ```sh
-npm run nutrition:ocr:assets
+npm run nutrition:ocr:assets -- --force
 ```
 
 ## VisionCamera patch status

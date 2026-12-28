@@ -42,26 +42,31 @@ export const InfoCard = ({
 }) => {
   const valueLabel = `${value} ${unit}`;
   return (
-    <Animated.View entering={FadeIn.delay(delay)} className="flex-1">
+    <Animated.View
+      entering={FadeIn.delay(delay)}
+      className="min-w-0 flex-1"
+      style={{ minWidth: 0 }}
+    >
       <Pressable
         onPress={onPress}
-        className="items-center justify-center rounded-xl bg-gray-100 p-2.5 dark:bg-gray-800"
+        className="w-full min-w-0 items-center justify-center rounded-xl bg-gray-100 p-2.5 dark:bg-gray-800"
+        style={{ minWidth: 0 }}
       >
         <RNImage
           source={icon}
           className="h-8 w-8"
           style={{ width: 32, height: 32, tintColor: iconColor }}
         />
-        <View className="mt-1 items-center justify-center">
+        <View className="mt-1 w-full min-w-0 items-center justify-center">
           <Text
-            numberOfLines={1}
-            className="text-xs font-semibold text-gray-500 dark:text-gray-400"
+            numberOfLines={2}
+            className="max-w-full text-center text-xs font-semibold text-gray-500 dark:text-gray-400"
           >
             {title}
           </Text>
           <Text
-            numberOfLines={1}
-            className="text-base font-extrabold text-black dark:text-white"
+            numberOfLines={2}
+            className="max-w-full text-center text-base font-extrabold text-black dark:text-white"
           >
             {valueLabel}
           </Text>
@@ -72,7 +77,9 @@ export const InfoCard = ({
 };
 
 export const Row = ({ children }: { children: React.ReactNode }) => (
-  <View className="flex flex-row justify-between gap-2">{children}</View>
+  <View className="w-full min-w-0 flex-row justify-between gap-2">
+    {children}
+  </View>
 );
 
 const SourceBadge: React.FC<{
@@ -84,10 +91,12 @@ const SourceBadge: React.FC<{
     className={
       variant === "withImage" ? badge.containerWithImage : badge.containerNoImage
     }
+    style={{ maxWidth: "100%", minWidth: 0 }}
   >
     <Ionicons name={badge.icon} size={12} color={badge.iconColor} />
     <Text
       className={variant === "withImage" ? badge.textWithImage : badge.textNoImage}
+      style={{ minWidth: 0, flexShrink: 1, textAlign: "center" }}
     >
       {badge.label}
     </Text>
@@ -136,19 +145,19 @@ export const FoodDetailHero: React.FC<{
           </Defs>
           <Rect x="0" y="0" width="100" height="100" fill="url(#grad)" />
         </Svg>
-        <View className="z-10 items-center px-4 pb-4 pt-28">
+        <View className="z-10 w-full min-w-0 items-center px-4 pb-4 pt-28">
           {sourceBadge ? (
             <SourceBadge badge={sourceBadge} variant="withImage" />
           ) : null}
           <Text
             numberOfLines={2}
-            className="text-center text-2xl font-bold text-black dark:text-white"
+            className="max-w-full text-center text-2xl font-bold text-black dark:text-white"
           >
             {displayName}
           </Text>
           <Text
             testID="selected-serving-subtitle"
-            className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+            className="max-w-full text-center text-xs font-medium text-emerald-700 dark:text-emerald-300"
           >
             {selectedServingSubtitle}
           </Text>
@@ -172,15 +181,18 @@ export const FoodDetailHero: React.FC<{
           </Defs>
           <Rect x="0" y="0" width="100" height="100" fill="url(#gradNoImg)" />
         </Svg>
-        <View className="z-10 w-full items-center px-4 pb-4 pt-8">
+        <View className="z-10 w-full min-w-0 items-center px-4 pb-4 pt-8">
           <View className="mb-3 h-20 w-20 items-center justify-center rounded-3xl bg-emerald-100 shadow-sm dark:bg-emerald-900/60">
             <Ionicons name={categoryIcon} size={42} color="#059669" />
           </View>
           {categoryTitle || sourceBadge ? (
-            <View className="mb-2.5 flex-row flex-wrap items-center justify-center gap-1.5">
+            <View className="mb-2.5 w-full min-w-0 flex-row flex-wrap items-center justify-center gap-1.5">
               {categoryTitle ? (
-                <View className="rounded-full bg-emerald-100 px-3 py-1 dark:bg-emerald-900/80">
-                  <Text className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+                <View className="max-w-full rounded-full bg-emerald-100 px-3 py-1 dark:bg-emerald-900/80">
+                  <Text
+                    className="text-xs font-semibold text-emerald-800 dark:text-emerald-200"
+                    style={{ minWidth: 0, flexShrink: 1, textAlign: "center" }}
+                  >
                     {categoryTitle}
                   </Text>
                 </View>
@@ -192,13 +204,13 @@ export const FoodDetailHero: React.FC<{
           ) : null}
           <Text
             numberOfLines={3}
-            className="text-center text-2xl font-bold text-black dark:text-white"
+            className="max-w-full text-center text-2xl font-bold text-black dark:text-white"
           >
             {displayName}
           </Text>
           <Text
             testID="selected-serving-subtitle"
-            className="mt-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+            className="max-w-full text-center text-xs font-medium text-emerald-700 dark:text-emerald-300"
           >
             {selectedServingSubtitle}
           </Text>
@@ -398,7 +410,7 @@ export const FoodDetailMicronutrientsSection: React.FC<{
                         onPress={() => onOpenNutrientDetail(item)}
                         className="flex-row items-center justify-between rounded-xl bg-white px-3 py-2.5 dark:bg-gray-900/70"
                       >
-                        <View className="mr-2 flex-1 flex-row items-center gap-2.5">
+                        <View className="mr-2 min-w-0 flex-1 flex-row items-center gap-2.5">
                           <View
                             className={`h-9 w-9 items-center justify-center rounded-lg ${badgeBgClass}`}
                           >
@@ -413,13 +425,13 @@ export const FoodDetailMicronutrientsSection: React.FC<{
                             />
                           </View>
                           <Text
-                            className="flex-1 text-sm font-medium text-gray-800 dark:text-gray-200"
+                            className="min-w-0 flex-1 text-sm font-medium text-gray-800 dark:text-gray-200"
                             numberOfLines={2}
                           >
                             {nutrientName}
                           </Text>
                         </View>
-                        <View className="flex-row items-center gap-1.5">
+                        <View className="shrink-0 flex-row items-center gap-1.5">
                           <Text className="text-sm font-bold text-gray-900 dark:text-white">
                             {amountLabel}
                           </Text>

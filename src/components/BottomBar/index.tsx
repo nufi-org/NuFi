@@ -108,13 +108,14 @@ const BottomBar = (props: BottomTabBarProps) => {
         key={route.key}
         accessibilityRole="button"
         accessibilityState={isFocused ? { selected: true } : {}}
-        className="flex-1 items-center justify-center py-1.5"
+        className="min-w-0 flex-1 items-center justify-center px-0.5 py-1.5"
         onPress={onPress}
       >
         <Image
           style={{
             width: 22,
             height: 22,
+            flexShrink: 0,
             tintColor: isFocused
               ? colorScheme === "dark"
                 ? "#34d399"
@@ -128,12 +129,13 @@ const BottomBar = (props: BottomTabBarProps) => {
           resizeMode="contain"
         />
         <Text
-          numberOfLines={1}
-          className={`mt-1 text-[10px] ${
+          numberOfLines={2}
+          className={`mt-1 max-w-full text-center text-[10px] leading-[12px] ${
             isFocused
               ? "font-bold text-emerald-600 dark:text-emerald-400"
               : "font-medium text-gray-500 dark:text-gray-400"
           }`}
+          style={{ alignSelf: "stretch" }}
         >
           {label}
         </Text>
@@ -161,7 +163,7 @@ const BottomBar = (props: BottomTabBarProps) => {
           }}
           className="w-full bg-white shadow-lg dark:bg-black"
         >
-          <View className="h-16 flex-row items-center justify-around border-t border-gray-200 bg-white px-2 dark:border-gray-800 dark:bg-black">
+          <View className="h-16 flex-row items-center justify-around border-t border-gray-200 bg-white px-1 dark:border-gray-800 dark:bg-black">
             {state.routes.map((route, index) => button(route, index))}
           </View>
         </View>

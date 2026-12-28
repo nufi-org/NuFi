@@ -24,9 +24,11 @@ export const runNutritionLabelLab = async (params: {
   }
   const dimensions = await getImageDimensions(params.photoUri);
   const ocr = createNativeNutritionOcrProvider();
-  const scripts = params.locale.toLowerCase().startsWith("ar")
-    ? ["ara" as const]
-    : ["eng" as const];
+  const scripts =
+    params.locale.toLowerCase().startsWith("ar") &&
+    ocr.capabilities.supportsArabic
+      ? ["ara" as const]
+      : ["eng" as const];
   const normalizedRoi = normalizeRoiSelection(params.normalizedRoi);
   const region = resolveNormalizedRoi(normalizedRoi, dimensions.width, dimensions.height);
   let result = await runNutritionLabelScan({

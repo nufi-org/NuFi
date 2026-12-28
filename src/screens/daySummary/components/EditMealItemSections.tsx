@@ -40,7 +40,7 @@ export const EditMealModalHeader: React.FC<{
 
   return (
     <View className="flex-row items-center justify-between gap-3 border-b border-gray-100 px-4 py-3.5 dark:border-gray-800">
-      <View className="flex-1">
+      <View className="min-w-0 flex-1">
         <Text className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
           {draft.mode === "replace"
             ? t("daySummary.replaceSearchTitle")
@@ -93,7 +93,7 @@ export const EditMealModalHeader: React.FC<{
           width: draft.closeBtnSize,
           height: draft.closeBtnSize,
         }}
-        className="items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
+        className="shrink-0 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
       >
         <Ionicons
           name="close"
@@ -128,7 +128,7 @@ const ReplacementFoodRow: React.FC<{
       onPress={() => onSelect(food)}
       className="mb-2 flex-row items-center justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 active:opacity-80 dark:border-gray-700 dark:bg-gray-800/80"
     >
-      <View className="flex-1">
+      <View className="min-w-0 flex-1">
         <Text
           numberOfLines={1}
           style={{ textAlign: isRTL ? "right" : "left" }}
@@ -160,7 +160,7 @@ const ReplacementFoodRow: React.FC<{
           })}
         </Text>
       </View>
-      <View className="items-end">
+      <View className="shrink-0 items-end">
         <Text
           style={{ fontVariant: ["tabular-nums"] }}
           className="text-xs font-bold text-emerald-700 dark:text-emerald-400"
@@ -181,7 +181,7 @@ export const EditMealReplacePanel: React.FC<{
   return (
     <View className="flex-1 px-4 pb-4 pt-3" style={{ minHeight: 360 }}>
       <View className="mb-3 flex-row items-center gap-2">
-        <View className="flex-1 flex-row items-center gap-2 rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-gray-800">
+        <View className="min-w-0 flex-1 flex-row items-center gap-2 rounded-xl border border-gray-300 bg-gray-50 px-3 py-2 dark:border-gray-700 dark:bg-gray-800">
           <Ionicons
             name="search"
             size={18}
@@ -193,8 +193,8 @@ export const EditMealReplacePanel: React.FC<{
             onChangeText={draft.setSearchTerm}
             placeholder={t("daySummary.replaceSearchPlaceholder")}
             placeholderTextColor={isDark ? "#9CA3AF" : "#6B7280"}
-            style={{ textAlign: isRTL ? "right" : "left" }}
-            className="flex-1 text-sm text-gray-900 dark:text-white"
+            style={{ minWidth: 0, textAlign: isRTL ? "right" : "left" }}
+            className="min-w-0 flex-1 text-sm text-gray-900 dark:text-white"
           />
           {draft.searchTerm.length > 0 && (
             <Pressable onPress={() => draft.setSearchTerm("")}>
@@ -210,7 +210,7 @@ export const EditMealReplacePanel: React.FC<{
           testID="edit-meal-replace-cancel"
           accessibilityRole="button"
           onPress={draft.handleCancelReplaceMode}
-          className="rounded-xl border border-gray-300 px-3 py-2.5 dark:border-gray-700"
+          className="shrink-0 rounded-xl border border-gray-300 px-3 py-2.5 dark:border-gray-700"
         >
           <Text className="text-xs font-semibold text-gray-700 dark:text-gray-200">
             {t("daySummary.replaceCancel")}
@@ -289,7 +289,7 @@ export const EditMealEditorPanel: React.FC<{
         <Text className="text-xs font-semibold text-gray-700 dark:text-gray-300">
           {t("daySummary.quantityLabel")}
         </Text>
-        <View className="flex-row items-center gap-2">
+        <View className="w-full min-w-0 flex-row items-center gap-2">
           <Pressable
             testID="edit-meal-qty-dec"
             accessibilityRole="button"
@@ -297,7 +297,7 @@ export const EditMealEditorPanel: React.FC<{
             disabled={isPending}
             onPress={() => draft.handleStepQty(-fineStep)}
             style={{ width: stepperBtnSize, height: stepperBtnSize }}
-            className="items-center justify-center rounded-xl border border-gray-300 bg-gray-50 active:opacity-80 dark:border-gray-700 dark:bg-gray-800"
+            className="shrink-0 items-center justify-center rounded-xl border border-gray-300 bg-gray-50 active:opacity-80 dark:border-gray-700 dark:bg-gray-800"
           >
             <Ionicons
               name="remove"
@@ -311,8 +311,12 @@ export const EditMealEditorPanel: React.FC<{
             onChangeText={draft.handleQtyTextChange}
             keyboardType="decimal-pad"
             accessibilityLabel={t("daySummary.quantityLabel")}
-            style={{ height: stepperBtnSize, fontVariant: ["tabular-nums"] }}
-            className="flex-1 rounded-xl border border-gray-300 bg-white px-3 text-center text-base font-bold text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+            style={{
+              height: stepperBtnSize,
+              minWidth: 0,
+              fontVariant: ["tabular-nums"],
+            }}
+            className="min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-3 text-center text-base font-bold text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
           />
           <Pressable
             testID="edit-meal-qty-inc"
@@ -321,7 +325,7 @@ export const EditMealEditorPanel: React.FC<{
             disabled={isPending}
             onPress={() => draft.handleStepQty(fineStep)}
             style={{ width: stepperBtnSize, height: stepperBtnSize }}
-            className="items-center justify-center rounded-xl border border-gray-300 bg-gray-50 active:opacity-80 dark:border-gray-700 dark:bg-gray-800"
+            className="shrink-0 items-center justify-center rounded-xl border border-gray-300 bg-gray-50 active:opacity-80 dark:border-gray-700 dark:bg-gray-800"
           >
             <Ionicons
               name="add"
@@ -387,16 +391,21 @@ export const EditMealEditorPanel: React.FC<{
             )}
           </View>
         ) : (
-          <View className="mt-1 flex-row items-center justify-between gap-2">
+          <View className="mt-1 flex-row flex-wrap items-center justify-between gap-2">
             <Text
               style={{ fontVariant: ["tabular-nums"] }}
-              className="text-sm font-bold text-gray-900 dark:text-white"
+              className="shrink-0 text-sm font-bold text-gray-900 dark:text-white"
             >
               {formatCaloriesWithUnit(localizedItem.scaledCalories, t)}
             </Text>
             <Text
-              style={{ fontVariant: ["tabular-nums"] }}
-              className="text-xs font-medium text-gray-600 dark:text-gray-300"
+              style={{
+                minWidth: 0,
+                flexShrink: 1,
+                fontVariant: ["tabular-nums"],
+                textAlign: isRTL ? "left" : "right",
+              }}
+              className="min-w-0 shrink text-xs font-medium text-gray-600 dark:text-gray-300"
             >
               {t("daySummary.macrosLine", {
                 protein: draft.scaledProtein,
@@ -423,7 +432,7 @@ export const EditMealEditorPanel: React.FC<{
                 accessibilityState={{ selected, disabled: isPending }}
                 disabled={isPending}
                 onPress={() => draft.setDraftMealTime(mt)}
-                style={{ minWidth: "47%", flexGrow: 1 }}
+                style={{ minWidth: "47%", maxWidth: "100%", flexGrow: 1 }}
                 className={`items-center justify-center rounded-xl border px-3 py-2.5 ${
                   selected
                     ? "border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-950/60"
@@ -431,7 +440,7 @@ export const EditMealEditorPanel: React.FC<{
                 }`}
               >
                 <Text
-                  className={`text-xs font-bold ${
+                  className={`text-center text-xs font-bold ${
                     selected
                       ? "text-emerald-800 dark:text-emerald-200"
                       : "text-gray-700 dark:text-gray-300"

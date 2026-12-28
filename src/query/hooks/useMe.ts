@@ -17,9 +17,9 @@ const useMe = () => {
     data: me,
     isLoading,
     isError,
-  } = useQuery<User | undefined, Error>({
+  } = useQuery<User | null, Error>({
     queryKey: ["me"],
-    queryFn: readUser,
+    queryFn: () => readUser() ?? null,
     staleTime: 1000 * 60 * 60 * 24,
   });
 

@@ -66,7 +66,7 @@ export const MicronutrientsHeaderCard = ({
 }) => (
   <View className="gap-3 rounded-2xl border border-teal-200 bg-white p-4 dark:border-teal-900/50 dark:bg-zinc-900">
     <View className="flex-row items-start justify-between gap-2">
-      <View className="flex-1 gap-1">
+      <View className="min-w-0 flex-1 gap-1">
         <Text className="text-xl font-black text-gray-900 dark:text-white">
           {model.title}
         </Text>
@@ -75,7 +75,7 @@ export const MicronutrientsHeaderCard = ({
         </Text>
       </View>
 
-      <View className="items-end gap-1 rounded-xl bg-teal-50 px-2.5 py-1.5 dark:bg-teal-950/50">
+      <View className="shrink-0 items-end gap-1 rounded-xl bg-teal-50 px-2.5 py-1.5 dark:bg-teal-950/50">
         <Text className="text-[10px] font-bold text-teal-800 dark:text-teal-300">
           {model.tierBadge}
         </Text>
@@ -100,9 +100,13 @@ export const MicronutrientsHeaderCard = ({
         />
       </Pressable>
 
-      <View className="flex-1 flex-row items-center justify-center gap-2">
+      <View className="min-w-0 flex-1 flex-row items-center justify-center gap-2">
         <Ionicons name="calendar-outline" size={15} color={model.calendarColor} />
-        <Text className="text-sm font-extrabold text-gray-900 dark:text-white">
+        <Text
+          numberOfLines={2}
+          className="min-w-0 shrink text-center text-sm font-extrabold text-gray-900 dark:text-white"
+          style={{ flexShrink: 1 }}
+        >
           {model.formattedDateLabel}
         </Text>
         {!model.isToday ? (
@@ -110,7 +114,7 @@ export const MicronutrientsHeaderCard = ({
             testID="micro-date-today"
             accessibilityRole="button"
             onPress={model.onJumpToday}
-            className="rounded-md bg-teal-600/15 px-2 py-0.5"
+            className="shrink-0 rounded-md bg-teal-600/15 px-2 py-0.5"
           >
             <Text className="text-[10px] font-extrabold text-teal-800 dark:text-teal-300">
               {model.todayChipLabel}
@@ -223,10 +227,13 @@ export const MicronutrientsDriversCard = ({
 }) => (
   <FocusHighlight id="drivers">
     <View className="gap-2.5 rounded-2xl border border-gray-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-900">
-      <View className="flex-row items-center justify-between gap-2">
-        <View className="flex-row items-center gap-1.5">
+      <View className="flex-row flex-wrap items-center justify-between gap-2">
+        <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
           <Ionicons name="pulse-outline" size={16} color="#0F766E" />
-          <Text className="text-xs font-extrabold text-gray-900 dark:text-white">
+          <Text
+            className="min-w-0 shrink text-xs font-extrabold text-gray-900 dark:text-white"
+            style={{ flexShrink: 1 }}
+          >
             {model.title}
           </Text>
         </View>
@@ -234,7 +241,7 @@ export const MicronutrientsDriversCard = ({
           testID="micro-edit-profile-cta"
           accessibilityRole="button"
           onPress={model.onEditInputs}
-          className="rounded-lg bg-gray-100 px-2.5 py-1 active:opacity-80 dark:bg-zinc-800"
+          className="shrink-0 rounded-lg bg-gray-100 px-2.5 py-1 active:opacity-80 dark:bg-zinc-800"
         >
           <Text className="text-[11px] font-bold text-gray-700 dark:text-gray-200">
             {model.editInputsCta}
@@ -250,9 +257,12 @@ export const MicronutrientsDriversCard = ({
         {model.driverLabels.map((driver) => (
           <View
             key={driver.key}
-            className="rounded-lg border border-teal-200 bg-teal-50/70 px-2 py-1 dark:border-teal-900/50 dark:bg-teal-950/40"
+            className="max-w-full rounded-lg border border-teal-200 bg-teal-50/70 px-2 py-1 dark:border-teal-900/50 dark:bg-teal-950/40"
           >
-            <Text className="text-[11px] font-semibold text-teal-900 dark:text-teal-200">
+            <Text
+              className="text-[11px] font-semibold text-teal-900 dark:text-teal-200"
+              style={{ minWidth: 0, flexShrink: 1 }}
+            >
               {driver.text}
             </Text>
           </View>
@@ -272,11 +282,14 @@ export const MicronutrientsCompletenessCard = ({
       testID="micro-completeness-card"
       className="gap-2.5 rounded-2xl border border-gray-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-900"
     >
-      <View className="flex-row items-center justify-between gap-2">
-        <Text className="text-xs font-extrabold text-gray-900 dark:text-white">
+      <View className="flex-row flex-wrap items-center justify-between gap-2">
+        <Text
+          className="min-w-0 shrink text-xs font-extrabold text-gray-900 dark:text-white"
+          style={{ flexShrink: 1 }}
+        >
           {model.title}
         </Text>
-        <Text className="text-xs font-black tabular-nums text-teal-700 dark:text-teal-300">
+        <Text className="shrink-0 text-xs font-black tabular-nums text-teal-700 dark:text-teal-300">
           {model.scoreLabel}
         </Text>
       </View>
@@ -336,7 +349,7 @@ export const MicronutrientsCompletenessCard = ({
           onPress={model.activityFallback.onPress}
           className="flex-row items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50/90 p-2.5 active:opacity-80 dark:border-teal-900/50 dark:bg-teal-950/40"
         >
-          <View className="flex-1 gap-0.5">
+          <View className="min-w-0 flex-1 gap-0.5">
             <Text className="text-xs font-extrabold text-teal-950 dark:text-teal-100">
               {model.activityFallback.title}
             </Text>
@@ -344,7 +357,12 @@ export const MicronutrientsCompletenessCard = ({
               {model.activityFallback.body}
             </Text>
           </View>
-          <Ionicons name="settings-outline" size={16} color="#0F766E" />
+          <Ionicons
+            name="settings-outline"
+            size={16}
+            color="#0F766E"
+            style={{ flexShrink: 0 }}
+          />
         </Pressable>
       ) : null}
     </View>
@@ -365,12 +383,16 @@ export const MicronutrientsSummaryStrip = ({
             key={tile.id}
             accessibilityRole="button"
             onPress={tile.onPress}
-            className={`flex-1 items-center rounded-xl border px-1.5 py-2 ${tile.cardClass}`}
+            className={`min-w-0 flex-1 items-center rounded-xl border px-1.5 py-2 ${tile.cardClass}`}
+            style={{ minWidth: 0 }}
           >
-            <Text className={`text-base font-black tabular-nums ${tile.countClass}`}>
+            <Text className={`max-w-full text-base font-black tabular-nums ${tile.countClass}`}>
               {tile.count}
             </Text>
-            <Text className={`text-center text-[10px] font-bold ${tile.labelClass}`}>
+            <Text
+              className={`max-w-full text-center text-[10px] font-bold ${tile.labelClass}`}
+              style={{ flexShrink: 1 }}
+            >
               {tile.label}
             </Text>
           </Pressable>

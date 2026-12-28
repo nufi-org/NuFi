@@ -12,7 +12,13 @@
       "Bash(file /usr/local/bin/code; head -20 /usr/local/bin/code 2>/dev/null; ls /vscode/bin/linux-x64/*/bin 2>/dev/null | head)",
       "Bash(ls /vscode/bin/linux-x64/5333c1dd678257d8b3d71cbd683e0923ad2d3d0d/bin/remote-cli; /vscode/bin/linux-x64/5333c1dd678257d8b3d71cbd683e0923ad2d3d0d/bin/remote-cli/code --help 2>&1 | head -40)",
       "Bash(tail -20 /tmp/qoder-cli-1000/-workspaces-NuFi/a0facd24-d012-47fd-bda9-50b9a479c562/tasks/bd6twl77k.output; stat -c '%y' /workspaces/NuFi/dist/index.html)",
-      "Bash(while pgrep -f \"expo export --platform web\" >/dev/null; do sleep 2; done; tail -30 /tmp/qoder-cli-1000/-workspaces-NuFi/a0facd24-d012-47fd-bda9-50b9a479c562/tasks/bd6twl77k.output; ls -la /workspaces/NuFi/dist/index.html)"
+      "Bash(while pgrep -f \"expo export --platform web\" >/dev/null; do sleep 2; done; tail -30 /tmp/qoder-cli-1000/-workspaces-NuFi/a0facd24-d012-47fd-bda9-50b9a479c562/tasks/bd6twl77k.output; ls -la /workspaces/NuFi/dist/index.html)",
+      "Bash(ls -la /workspaces/NuFi/public; echo ---; ls -la /workspaces/NuFi/dist | head -30; echo ---; ls /workspaces/NuFi/dist/_expo/static/js/web 2>/dev/null | head; echo ---; which chromium chromium-browser google-chrome playwright 2>/dev/null; ls /workspaces/NuFi/node_modules/.bin | grep -i -E 'playwright|puppeteer')",
+      "Bash(cd /workspaces/NuFi && git status --short | head -20; git log -1 --format='%h %ci %s')",
+      "Bash(ls ~/.cache/ms-playwright 2>/dev/null; ls /usr/bin | grep -i -E 'chrom|firefox|webkit' ; npx --no-install playwright --version 2>&1 | head -2; which xdg-open 2>/dev/null; echo \"CODESPACES=$CODESPACES\")",
+      "Bash(ls -la /workspaces/NuFi/src/utils/addonManager && echo \"--- imports ---\" && grep -rn \"from \\\\\"\\\\./\\\\|from \\\\\"\\\\.\\\\./addonManager\" /workspaces/NuFi/src/utils/addonManager | head -100)",
+      "Bash(grep -rn \"assets/icons\\\\|assets/images\\\\|unstable_path\\\\|unstable_path\" /workspaces/NuFi/src /workspaces/NuFi/app.config.ts /workspaces/NuFi/scripts /workspaces/NuFi/metro.config.js /workspaces/NuFi/tsconfig.json 2>/dev/null | head -120)",
+      "Bash(ls -la /workspaces/NuFi/.expo && find /workspaces/NuFi/.expo -maxdepth 2 -type f | head -50 && echo \"--- git log ---\" && git -C /workspaces/NuFi log --oneline -10 && echo \"--- diff check ---\" && git -C /workspaces/NuFi status --short)"
     ]
   }
 }

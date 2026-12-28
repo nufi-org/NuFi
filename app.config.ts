@@ -43,7 +43,6 @@ const config = {
   },
   experiments: {
     typedRoutes: true,
-    reactCompiler: true,
   },
   extra: {
     eas: {
@@ -51,7 +50,7 @@ const config = {
     },
   },
   plugins: [
-    ["expo-router", { asyncRoutes: false }],
+    "expo-router",
     ["expo-localization", { supportsRTL: true }],
     "expo-font",
     "expo-web-browser",

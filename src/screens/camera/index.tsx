@@ -29,13 +29,18 @@ const navigateCameraBack = () => {
   router.replace("/(auth)/(tabs)/(foods)");
 };
 
+const normalizePhotoUri = (filePath: string): string =>
+  /^[a-z][a-z0-9+.-]*:\/\//i.test(filePath) ? filePath : `file://${filePath}`;
+
 type PhotoCaptureRunner = ReturnType<typeof usePhotoOutput>;
 
 const executePhotoCapture = async (
   photoOutput: PhotoCaptureRunner,
   isMountedRef: React.RefObject<boolean>,
-  sessionId?: string,
-  normalizedRoi?: string,
+  sessionId: string | undefined,
+  normalizedRoi: string | undefined,
+  errorTitle: string,
+  errorMessage: string,
 ) => {
   try {
     const photo = await photoOutput.capturePhotoToFile(
@@ -46,17 +51,14 @@ const executePhotoCapture = async (
     router.replace({
       pathname: "/photoUpload",
       params: {
-        photo: photo.filePath,
+        photo: normalizePhotoUri(photo.filePath),
         ...(sessionId ? { sessionId } : {}),
         ...(normalizedRoi ? { normalizedRoi } : {}),
       },
     });
-  } catch (error) {
+  } catch {
     if (!isMountedRef.current) return;
-    Alert.alert(
-      "Unable to take photo",
-      error instanceof Error ? error.message : "Please try again.",
-    );
+    Alert.alert(errorTitle, errorMessage);
   }
 };
 
@@ -75,8 +77,22 @@ const CameraScreen = () => {
 
   const device = useCameraDevice("back");
   const { hasPermission, requestPermission } = useCameraPermission();
+  const [isRequestingPermission, setIsRequestingPermission] = useState(
+    !hasPermission,
+  );
   const photoOutput = usePhotoOutput({ containerFormat: "jpeg" });
   const isCameraReady = hasPermission && Boolean(device);
+
+  const requestCameraPermission = useCallback(async () => {
+    setIsRequestingPermission(true);
+    try {
+      await requestPermission();
+    } finally {
+      if (isMountedRef.current) {
+        setIsRequestingPermission(false);
+      }
+    }
+  }, [requestPermission]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -86,29 +102,43 @@ const CameraScreen = () => {
   }, []);
 
   useEffect(() => {
-    if (!hasPermission) {
-      void requestPermission();
-    }
+    if (hasPermission) return;
+    let active = true;
+    void requestPermission().finally(() => {
+      if (active && isMountedRef.current) {
+        setIsRequestingPermission(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [hasPermission, requestPermission]);
 
   const handleTakePicture = useCallback(async () => {
     if (isCapturingRef.current) return;
     if (!cameraRef.current || !device) {
-      Alert.alert("Camera unavailable", "The camera is not ready yet.");
+      Alert.alert(t("camera.notAvailable"), t("camera.notReady"));
       return;
     }
 
     isCapturingRef.current = true;
     setIsCapturing(true);
     try {
-      await executePhotoCapture(photoOutput, isMountedRef, sessionId, normalizedRoiJson);
+      await executePhotoCapture(
+        photoOutput,
+        isMountedRef,
+        sessionId,
+        normalizedRoiJson,
+        t("camera.captureFailedTitle"),
+        t("camera.captureFailedFallback"),
+      );
     } finally {
       isCapturingRef.current = false;
       if (isMountedRef.current) {
         setIsCapturing(false);
       }
     }
-  }, [device, photoOutput, sessionId, normalizedRoiJson]);
+  }, [device, photoOutput, sessionId, normalizedRoiJson, t]);
 
   const handleCapturePress = useCallback(() => {
     void handleTakePicture();
@@ -131,7 +161,11 @@ const CameraScreen = () => {
           outputs={[photoOutput]}
         />
       ) : (
-        <CameraPermissionFallback hasPermission={hasPermission} />
+        <CameraPermissionFallback
+          hasPermission={hasPermission}
+          requesting={!hasPermission && isRequestingPermission}
+          onRequestPermission={() => void requestCameraPermission()}
+        />
       )}
 
       <CameraViewfinderOverlay nutritionLabelMode={nutritionLabelMode} />

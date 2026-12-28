@@ -23,7 +23,7 @@ import {
   archiveAddonPlacements,
   getPreservedPlacement,
   readStoredStandaloneWidgets,
-} from "./placementsAndArchive";
+} from "./standalonePlacementState";
 import {
   getAddonStorageItem,
   haveAddonTranslationsChanged,

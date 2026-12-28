@@ -40,10 +40,10 @@ const NumberSelector = () => {
   };
 
   return (
-    <View className="flex-row items-center justify-between rounded-2xl border border-gray-200 bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-      <View className="flex-row items-center gap-2">
+    <View className="w-full min-w-0 flex-row flex-wrap items-center justify-between gap-2 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+      <View className="min-w-0 flex-row items-center gap-2">
         <Pressable
-          className="h-10 w-10 items-center justify-center rounded-xl bg-gray-100 active:bg-gray-200 dark:bg-zinc-800 dark:active:bg-zinc-700"
+          className="h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gray-100 active:bg-gray-200 dark:bg-zinc-800 dark:active:bg-zinc-700"
           onPress={() =>
             setValue(clamp(currentValue - 1, BOUNDS.min, BOUNDS.max))
           }
@@ -55,8 +55,11 @@ const NumberSelector = () => {
           />
         </Pressable>
 
-        <View className="min-w-[70px] items-center justify-center px-2">
-          <Text className="text-xl font-black text-gray-900 dark:text-gray-100">
+        <View className="min-w-[70px] max-w-[150px] items-center justify-center px-2">
+          <Text
+            numberOfLines={2}
+            className="text-center text-xl font-black text-gray-900 dark:text-gray-100"
+          >
             {currentValue}
             {translateText(" ")}
             <Text className="text-xs font-semibold text-gray-500">
@@ -66,7 +69,7 @@ const NumberSelector = () => {
         </View>
 
         <Pressable
-          className="h-10 w-10 items-center justify-center rounded-xl bg-gray-100 active:bg-gray-200 dark:bg-zinc-800 dark:active:bg-zinc-700"
+          className="h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gray-100 active:bg-gray-200 dark:bg-zinc-800 dark:active:bg-zinc-700"
           onPress={() =>
             setValue(clamp(currentValue + 1, BOUNDS.min, BOUNDS.max))
           }
@@ -81,7 +84,7 @@ const NumberSelector = () => {
 
       <Pressable
         onPress={handleWeightUpdate}
-        className="h-10 flex-row items-center justify-center rounded-xl bg-emerald-600 px-4 active:bg-emerald-700 dark:bg-emerald-500 dark:active:bg-emerald-600"
+        className="h-10 max-w-full shrink-0 flex-row items-center justify-center rounded-xl bg-emerald-600 px-4 active:bg-emerald-700 dark:bg-emerald-500 dark:active:bg-emerald-600"
       >
         <Text className="text-xs font-bold text-white">
           {t("home.WEIGHT_UPDATE")}

@@ -37,8 +37,8 @@ export const MeasurementRowsSection = ({
             key={itemKey}
             className="flex w-full flex-col items-center justify-between rounded-lg bg-gray-100 pb-2 dark:bg-gray-800"
           >
-            <View className="flex w-full flex-row items-center justify-between rounded-lg bg-gray-100 p-4 dark:bg-gray-800">
-              <View className="flex flex-row items-center flex-1 mr-2">
+            <View className="flex w-full min-w-0 flex-row items-center justify-between gap-2 rounded-lg bg-gray-100 p-4 dark:bg-gray-800">
+              <View className="flex min-w-0 flex-1 flex-row items-center">
                 <Image
                   source={iconSource}
                   className="mr-3 h-10 w-10 rounded-lg"
@@ -49,20 +49,26 @@ export const MeasurementRowsSection = ({
                     resizeMode: "contain",
                   }}
                 />
-                <View className="flex flex-col flex-1">
-                  <Text className="text-base font-bold text-black dark:text-white">
+                <View className="flex min-w-0 flex-1 flex-col">
+                  <Text
+                    numberOfLines={2}
+                    className="text-base font-bold text-black dark:text-white"
+                  >
                     {t(
                       `home.addMeal.MEASUREMENTS.${measurement.type.toUpperCase()}`,
                       { defaultValue: measurement.type },
                     )}
                   </Text>
-                  <Text className="text-xs text-gray-500 dark:text-gray-400">
+                  <Text
+                    numberOfLines={2}
+                    className="text-xs text-gray-500 dark:text-gray-400"
+                  >
                     {subtitleText}
                   </Text>
                 </View>
               </View>
 
-              <View className="flex flex-row items-center gap-2">
+              <View className="flex shrink-0 flex-row items-center gap-2">
                 <TouchableOpacity
                   onPress={() => onAmountChange(itemKey, -1)}
                   className="rounded-lg bg-gray-200 p-2 dark:bg-gray-700"

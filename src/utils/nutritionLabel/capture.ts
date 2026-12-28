@@ -117,6 +117,27 @@ export interface GlareDetection {
   rows: number;
 }
 
+const estimateDarkInkRatio = (image: RgbaImage): number => {
+  const stride = Math.max(
+    1,
+    Math.floor(Math.min(image.width, image.height) / 200),
+  );
+  let dark = 0;
+  let total = 0;
+  for (let y = 0; y < image.height; y += stride) {
+    for (let x = 0; x < image.width; x += stride) {
+      const offset = (y * image.width + x) * 4;
+      if ((image.data[offset + 3] ?? 255) < 16) continue;
+      const red = image.data[offset] ?? 0;
+      const green = image.data[offset + 1] ?? 0;
+      const blue = image.data[offset + 2] ?? 0;
+      if ((red * 299 + green * 587 + blue * 114) / 1000 < 110) dark += 1;
+      total += 1;
+    }
+  }
+  return total === 0 ? 0 : dark / total;
+};
+
 export const detectGlareMask = (
   image: RgbaImage,
   options: {
@@ -156,6 +177,16 @@ export const detectGlareMask = (
   }
   const glarePixels = mask.filter(Boolean).length;
   const ratio = mask.length === 0 ? 0 : glarePixels / mask.length;
+  const paperWhiteBackground = ratio >= 0.45 && estimateDarkInkRatio(image) >= 0.005;
+  if (paperWhiteBackground) {
+    return {
+      occluded: false,
+      ratio: 0,
+      mask: mask.map(() => false),
+      columns,
+      rows,
+    };
+  }
   return { occluded: ratio >= minimumOccludedRatio, ratio, mask, columns, rows };
 };
 

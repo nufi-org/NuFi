@@ -298,7 +298,11 @@ const useAddMealSubmission = ({
   useEffect(() => {
     if (isSuccess) {
       resetToNow();
-      router.back();
+      if (typeof router.canGoBack !== "function" || router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace("/(auth)/(tabs)/(home)");
+      }
     }
   }, [isSuccess, resetToNow]);
   useEffect(() => {
