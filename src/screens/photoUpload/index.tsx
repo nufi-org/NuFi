@@ -23,7 +23,7 @@ const PhotoUploadScreen = () => {
 
   const [progress, setProgress] = useState(0);
   const [analysisRequested, setAnalysisRequested] = useState(false);
-  const [labMode, setLabMode] = useState(false);
+  const [labMode, setLabMode] = useState(true);
   const labAvailable = getFeatureFlag("nutritionLabelLabEnabled");
 
   const { result, isLoading, error } = usePhotoSearch(

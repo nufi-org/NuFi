@@ -24,6 +24,7 @@ import type {
   HandSelectionSide,
 } from "@/src/types/handCalibration";
 import {
+  SHADOW_MODE_PROMOTION_CONFIG,
   buildPlatformStorageCandidates,
   evaluateHandPortionEstimate,
   loadHandCalibrationSession,
@@ -163,6 +164,9 @@ export const HandPortionWidget: React.FC<HandPortionWidgetProps> = ({
         preparationState: prepState,
         handSelection: handSide,
         secondaryHandConfirmed: secondaryConfirmed,
+        explicitlyPromoted:
+          SHADOW_MODE_PROMOTION_CONFIG.caliperGateVerified &&
+          !SHADOW_MODE_PROMOTION_CONFIG.autoPromotionBlocked,
         nowIso: new Date().toISOString(),
       }),
     [food, measurements, activeSession, quantity, prepState, handSide, secondaryConfirmed],

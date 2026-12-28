@@ -10,7 +10,7 @@ const DEFAULT_FLAGS: Record<FeatureFlagName, boolean> = {
   aiRecommendationsEnabled: true,
   voicePreviewAdvancedEnabled: true,
   dailyTipsMigrationsEnabled: true,
-  nutritionLabelLabEnabled: false,
+  nutritionLabelLabEnabled: true,
 };
 
 let runtimeOverrides: FeatureFlagOverrides = {};

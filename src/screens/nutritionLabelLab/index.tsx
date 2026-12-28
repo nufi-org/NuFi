@@ -83,7 +83,7 @@ export default function NutritionLabelLabScreen() {
     normalizedRoi?: string;
   }>();
   const { t, i18n } = useTranslation();
-  const [labMode, setLabMode] = useState(false);
+  const [labMode, setLabMode] = useState(true);
   const [record, setRecord] = useState<NutritionLabSessionRecord | null>(null);
   const [reconciledFields, setReconciledFields] = useState<NutritionField[] | null>(null);
   const [conflicts, setConflicts] = useState<NutritionFieldConflict[]>([]);

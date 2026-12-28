@@ -3,8 +3,8 @@
 The deterministic engine in this folder parses OCR reads, preserves field
 provenance, and abstains on unsupported or uncertain values. It makes no cloud
 requests and does not use an LLM/VLM or barcode scanning. Capture and review
-entry points are isolated behind the single `nutritionLabelLabEnabled` kill
-switch, which defaults to off.
+entry points are controlled by the single `nutritionLabelLabEnabled` flag,
+which **defaults to `true` (enabled)**.
 
 ## Adapters and capability reporting
 
@@ -226,19 +226,27 @@ unconfirmed/null rather than being inferred from expected nutrition math.
 
 ## Rollout, privacy, and retention
 
-1. Keep `nutritionLabelLabEnabled: false` in production until the trial is
-   approved. Enabling the flag exposes the Shadow / Lab toggle and optional
-   label framing overlay; normal food lookup and save remain independent.
-2. Confirm same-origin Web assets and browser capability before enabling web
-   OCR. Native Latin OCR is English-only; unsupported Arabic requests abstain.
+1. `nutritionLabelLabEnabled` **defaults to `true`** in
+   `src/components/shared/featureFlags.ts`. The Lab / Shadow toggle on the
+   photo upload and lab screens also defaults to enabled so capture, review,
+   and local replay work directly. Normal food lookup and save remain
+   independent.
+2. Confirm same-origin Web assets (`npm run nutrition:ocr:assets` into
+   `public/nutrition-ocr/`) and browser capability before running web OCR.
+   Native Latin OCR (`@react-native-ml-kit/text-recognition`) remains
+   English/Latin-only; unsupported Arabic requests abstain explicitly.
 3. Build the `run_a` fixture baseline with 15–25 manually verified,
    rights-cleared packages, ideally covering `bold_blur`, `cylinder_curve`,
    `specular_glare`, `column_swap`, `rtl_ltr_mix`, and `edge_clip`. Do not add
    private photos to source control.
 4. Use stable fixture IDs for each `run_b`; inspect outcome flips, CER/WER,
-   parser/layout attribution, and winning-variant changes before rollout.
-5. Roll back immediately by disabling the same flag. It gates lab capture,
-   framing additions, Web image processing/OCR, local review, and replay export.
+   parser/layout attribution, and winning-variant changes before changes to
+   parsing rules.
+5. Roll back immediately by setting `EXPO_PUBLIC_NUTRITION_LABEL_LAB_ENABLED=false`,
+   setting `globalThis.__NUFI_FEATURE_FLAGS__ = { nutritionLabelLabEnabled: false }`,
+   or changing `DEFAULT_FLAGS.nutritionLabelLabEnabled` back to `false`. It
+   gates lab capture, framing additions, Web image processing/OCR, local review,
+   and replay export.
 
 Lab artifacts are local only. Native and Web records are retained for at most
 7 days and capped at 50 records; replay PNGs are stripped of ancillary metadata

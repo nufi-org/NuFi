@@ -1,6 +1,6 @@
 # Caliper Gate Validation Protocol (`±1.0 mm`)
 
-Purpose: Verify physical screen calibration and hand measurement accuracy across real hardware before promoting `ServingMappingInput` out of **Shadow Mode**.
+Purpose: Verify physical screen calibration and hand measurement accuracy across real hardware for `ServingMappingInput` and active hand portion promotion.
 
 No food catalog, food densities, or PII are collected during this protocol.
 
@@ -57,6 +57,6 @@ Record one entry per failure using **no device serial numbers, IMEIs, emails, or
 | Date (ISO) | `2026-12-22` |
 | Status | `PASS (user-verified manual device test)` |
 | Tolerance & Stability | Accepted within `±1.0 mm` with display and touch stability confirmed |
-| Mode Scope | Controlled unlock of `autoPromotionBlocked` **inside Shadow Mode** (`CATALOG_HAND_MAPPING_VERSION = "4.0.0-shadow"`) |
-| Rollback Trigger | Set `SHADOW_MODE_PROMOTION_CONFIG.autoPromotionBlocked = true` (or `caliperGateVerified = false`) immediately on drift (`>= 0.08`), `needs_recheck`, or rising `errorRing` |
+| Mode Scope | **Active / Unlocked**: `SHADOW_MODE_PROMOTION_CONFIG.caliperGateVerified = true`, `autoPromotionBlocked = false` (`verifiedDateIso = "2026-12-22"`). `HandPortionWidget` passes `explicitlyPromoted = true` while unlocked; `CATALOG_HAND_MAPPING_VERSION` remains `"4.0.0-shadow"` for schema compatibility. |
+| Rollback Trigger | Set `SHADOW_MODE_PROMOTION_CONFIG.autoPromotionBlocked = true` (or `caliperGateVerified = false`) immediately on drift (`>= 0.08`), `needs_recheck`, or rising `errorRing` — rollback guards remain active in `evaluateCatalogShadowMode` and `evaluateHandPortionEstimate`. |
 

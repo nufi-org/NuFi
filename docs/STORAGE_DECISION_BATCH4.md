@@ -19,7 +19,7 @@
 
 ## 3. تذكرة معزولة — أخطاء TypeScript القديمة في `src/components/ConsumedAtChip/index.tsx`
 
-لم يتم تعديل `src/components/ConsumedAtChip/index.tsx` تنفيذًا لحدود النطاق. أخطاء `tsc --noEmit` الـ 6 القائمة مسبقًا:
+لم يتم تعديل `src/components/ConsumedAtChip/index.tsx` تنفيذًا لحدود النطاق. الأخطاء الـ 6 التي كانت مسجّلة تاريخيًا (وعند آخر تشغيل `npx tsc --noEmit` لم تعد تظهر أي أخطاء في الملف):
 
 1. السطر `308`: `Property 'scrollToEnd' does not exist on type ...`
 2. السطر `310`: `Property 'focus' does not exist on type 'TextInputType'`
@@ -28,8 +28,11 @@
 5. السطر `910`: `RefObject<TextInputType | null>` غير قابل للإسناد إلى `Ref<_TextInputInstance>`
 6. السطر `1045`: `RefObject<TextInputType | null>` غير قابل للإسناد إلى `Ref<_TextInputInstance>`
 
-## 4. بوابة الخروج من Shadow Mode (Caliper Gate)
+## 4. حالة التفعيل وبوابة الخروج (Caliper Gate)
 
-تبقى المرحلة 4 (Batch 4) في **Shadow Mode فقط** مع حظر الترقية التلقائية (`autoPromotionBlocked: true`) إلى حين:
-1. تنفيذ `docs/CALIPER_GATE_PROTOCOL.md` على **3 أجهزة مختلفة** باستخدام **فرجار رقمي** ضمن تسامح **`±1.0 mm`**.
-2. بقاء نتيجة **Bucket Shift Gate** عند **`≤ 10%`**.
+تم فكّ حظر الترقية التلقائية في الكود بناءً على التحقق اليدوي الموثّق بتاريخ `2026-12-22` في `docs/CALIPER_GATE_PROTOCOL.md`:
+- `SHADOW_MODE_PROMOTION_CONFIG.caliperGateVerified = true`
+- `SHADOW_MODE_PROMOTION_CONFIG.autoPromotionBlocked = false`
+- يقوم `HandPortionWidget` بتمرير `explicitlyPromoted = true` تلقائيًا ما دامت البوابة مفعّلة وغير محظورة، مع بقاء آليات التراجع الآمن (`drift >= 0.08` أو `errorRing` غير فارغ أو `Bucket Shift Gate > 10%`).
+- بقي الثابت `CATALOG_HAND_MAPPING_VERSION = "4.0.0-shadow"` للحفاظ على توافق المخططات والاختبارات القائمة.
+- للتراجع الفوري في أي وقت: اضبط `SHADOW_MODE_PROMOTION_CONFIG.autoPromotionBlocked = true` أو `caliperGateVerified = false`.

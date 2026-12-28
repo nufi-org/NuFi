@@ -1,7 +1,6 @@
 import {
   FOOD_CATALOG,
   findFood,
-  type LocalFoodDetails,
 } from "@/src/mocks/foodCatalog";
 import type { User } from "@/src/query/hooks/useMe";
 import { Food as MealFood, MealTime } from "@/src/screens/home/types";
@@ -448,6 +447,73 @@ const validateInsertMealRequest = (
   }
   if (!foods.length) {
     throw new Error("Select at least one food before saving a meal.");
+  }
+};
+
+type InsertedMealFoodInput = Awaited<ReturnType<typeof buildMealFoods>>[number];
+
+const finalizeInsertedMealFoods = (
+  mealFoods: InsertedMealFoodInput[],
+  mealTime: string,
+): MealFood[] =>
+  mealFoods.map((food) => ({
+    ...food,
+    source: normalizeMealItemSource(
+      food as Partial<MealFood> & Record<string, unknown>,
+      { mealTime },
+    ),
+  })) as MealFood[];
+
+const appendInsertedMealHistory = (
+  mealTime: string,
+  finalizedMealFoods: MealFood[],
+  consumedAtIso: string,
+  mealDay: string,
+  mealOrder: number,
+  existingHistory: FoodLogHistoryEntry[],
+): void => {
+  if (mealTime === MealTime.Supplements) {
+    return;
+  }
+
+  const newEntries: FoodLogHistoryEntry[] = [];
+  for (const food of finalizedMealFoods) {
+    const raw = food as MealFood & Record<string, unknown>;
+    if (isSupplementFoodEntry(raw, { mealTime })) {
+      continue;
+    }
+    const name = String(raw.name ?? raw.foodName ?? "");
+    const categoryId =
+      typeof raw.category_id === "number"
+        ? raw.category_id
+        : typeof raw.wweia_category_number === "number"
+          ? raw.wweia_category_number
+          : undefined;
+    const aliases = Array.isArray(raw.aliases)
+      ? raw.aliases.filter((alias): alias is string => typeof alias === "string")
+      : undefined;
+
+    newEntries.push({
+      foodId: String(raw.id),
+      name,
+      name_en: typeof raw.name_en === "string" ? raw.name_en : name,
+      name_ar: typeof raw.name_ar === "string" ? raw.name_ar : name,
+      ...(aliases && aliases.length > 0 ? { aliases } : {}),
+      energy: Number(raw.energy) || 0,
+      protein: Number(raw.protein) || 0,
+      carbohydrate: Number(raw.carbohydrate) || 0,
+      fat: Number(raw.fat ?? raw.total_fat) || 0,
+      image: typeof raw.image === "string" ? raw.image : "",
+      categoryId,
+      timestamp: consumedAtIso,
+      day: mealDay,
+      mealOrder,
+      mealTime,
+    });
+  }
+
+  if (newEntries.length > 0) {
+    writeFoodLogHistory([...existingHistory, ...newEntries]);
   }
 };
 

@@ -7,12 +7,31 @@ NuFi is an Expo / React Native nutrition application with a Web preview.
 
 The deterministic nutrition-label engine and rollout instructions are in
 [src/utils/nutritionLabel/README.md](./src/utils/nutritionLabel/README.md).
-The single `nutritionLabelLabEnabled` kill switch is **off by default**. Keep it
-off for production; enabling it adds only the isolated Shadow / Lab capture,
-review, and local replay paths. Existing food capture and save flows remain
-unchanged when disabled. Roll back immediately by setting the flag to `false`.
-Development builds can override it with
-`globalThis.__NUFI_FEATURE_FLAGS__ = { nutritionLabelLabEnabled: true }`.
+The single `nutritionLabelLabEnabled` flag is **enabled (`true`) by default**
+so Shadow / Lab capture, review, and local replay paths are directly active.
+Existing food capture and save flows remain independent. To revert immediately,
+set `EXPO_PUBLIC_NUTRITION_LABEL_LAB_ENABLED=false` or override at runtime with
+`globalThis.__NUFI_FEATURE_FLAGS__ = { nutritionLabelLabEnabled: false }`.
+
+On Web, stage same-origin offline OCR and worker assets before building or
+running the preview:
+
+```sh
+npm run nutrition:ocr:assets
+```
+
+## VisionCamera patch status
+
+- A durable legacy patch already exists at
+  `patches/react-native-vision-camera+4.0.3.patch` (adjusting
+  `minSdkVersion` `21 -> 23`, `VisionCamera_kotlinVersion` `1.7.20 -> 1.9.22`,
+  and `@OptIn(FrameworkAPI::class)` on `VisionCameraProxy.kt` for v4.0.3).
+- `package.json` currently targets `react-native-vision-camera` `^5.2.4`
+  (installed `5.2.5`), where `VisionCamera_minSdkVersion=23` and
+  `VisionCamera_kotlinVersion=2.2.21` are already built into
+  `android/gradle.properties` and `VisionCameraProxy.kt` no longer exists.
+- No `patch-package` dependency is installed in `package.json`; `postinstall`
+  only runs `node ./scripts/patch-expo-router.js`.
 
 The trial makes no cloud API calls, does not use generative AI/LLM/VLM models,
 and does not scan barcodes. Do not enable Arabic OCR claims on native: the

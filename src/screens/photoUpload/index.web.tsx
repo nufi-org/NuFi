@@ -20,7 +20,7 @@ const PhotoUploadWebScreen = () => {
   const { width } = useWindowDimensions();
   const [progress, setProgress] = useState(0);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [labMode, setLabMode] = useState(false);
+  const [labMode, setLabMode] = useState(true);
   const labAvailable = getFeatureFlag("nutritionLabelLabEnabled");
 
   useEffect(() => {

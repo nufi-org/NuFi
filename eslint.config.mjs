@@ -88,7 +88,7 @@ const COMPONENT_ALLOWLIST = [
 export default defineConfig([
   expoConfig,
   {
-    ignores: ["dist/**", "scripts/**"],
+    ignores: ["dist/**", "scripts/**", "public/nutrition-ocr/**"],
   },
   {
     files: ["__mocks__/**/*.js"],
