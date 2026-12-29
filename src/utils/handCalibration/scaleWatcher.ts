@@ -18,22 +18,33 @@ export interface ScaleWatcherHandle {
 
 const round4 = (n: number): number => Math.round(n * 10_000) / 10_000;
 
+const isPositiveFiniteNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value > 0;
+
+const readVisualViewportZoom = (): number | null => {
+  const vvScale = window.visualViewport?.scale;
+  if (!isPositiveFiniteNumber(vvScale)) return null;
+  return round4(vvScale);
+};
+
+const hasUsableWindowDimensions = (): boolean =>
+  typeof window.outerWidth === "number" &&
+  typeof window.innerWidth === "number" &&
+  window.innerWidth > 0 &&
+  window.outerWidth > 0;
+
+const isUsableWindowZoomRatio = (ratio: number): boolean =>
+  ratio >= 0.25 && ratio <= 5;
+
+const readWindowRatioZoom = (): number | null => {
+  if (!hasUsableWindowDimensions()) return null;
+  const ratio = window.outerWidth / window.innerWidth;
+  return isUsableWindowZoomRatio(ratio) ? round4(ratio) : null;
+};
+
 const readBrowserZoom = (): number => {
   if (typeof window === "undefined") return 1;
-  const vvScale = window.visualViewport?.scale;
-  if (typeof vvScale === "number" && Number.isFinite(vvScale) && vvScale > 0) {
-    return round4(vvScale);
-  }
-  if (
-    typeof window.outerWidth === "number" &&
-    typeof window.innerWidth === "number" &&
-    window.innerWidth > 0 &&
-    window.outerWidth > 0
-  ) {
-    const ratio = window.outerWidth / window.innerWidth;
-    if (ratio >= 0.25 && ratio <= 5) return round4(ratio);
-  }
-  return 1;
+  return readVisualViewportZoom() ?? readWindowRatioZoom() ?? 1;
 };
 
 const readViewportDimensions = (): {
@@ -60,6 +71,90 @@ const readViewportDimensions = (): {
   };
 };
 
+const hasViewportDimensionChange = (
+  previous: ViewportScaleSnapshot,
+  next: {
+    width: number;
+    height: number;
+    pixelRatio: number;
+  },
+): boolean =>
+  Math.abs(next.width - previous.width) >= 1 ||
+  Math.abs(next.height - previous.height) >= 1 ||
+  Math.abs(next.pixelRatio - previous.pixelRatio) > 0.005;
+
+const hasBrowserZoomChange = (
+  previous: ViewportScaleSnapshot,
+  next: { browserZoom: number },
+): boolean =>
+  Math.abs(next.browserZoom - previous.browserZoom) > BROWSER_ZOOM_TOLERANCE;
+
+type ScaleScheduler = (source: ViewportScaleSnapshot["source"]) => void;
+
+const bindMediaQueryListener = (scheduleEmit: ScaleScheduler): (() => void) => {
+  if (typeof window.matchMedia !== "function") return () => {};
+  let mediaQueryList: MediaQueryList | null = null;
+  let mediaListener: (() => void) | null = null;
+  const detach = () => {
+    if (mediaQueryList && mediaListener) {
+      mediaQueryList.removeEventListener?.("change", mediaListener);
+    }
+  };
+  const attach = () => {
+    detach();
+    const dpr = window.devicePixelRatio || 1;
+    const mql = window.matchMedia(`(resolution: ${dpr}dppx)`);
+    const listener = () => {
+      scheduleEmit("match_media");
+      attach();
+    };
+    mql.addEventListener?.("change", listener);
+    mediaQueryList = mql;
+    mediaListener = listener;
+  };
+  attach();
+  return () => {
+    detach();
+    mediaQueryList = null;
+    mediaListener = null;
+  };
+};
+
+const bindWebScaleListeners = (
+  scheduleEmit: ScaleScheduler,
+): (() => void)[] => {
+  const cleanups: (() => void)[] = [];
+  const onResize = () => scheduleEmit("window_resize");
+  window.addEventListener("resize", onResize, { passive: true });
+  cleanups.push(() => window.removeEventListener("resize", onResize));
+
+  if (window.visualViewport) {
+    const vv = window.visualViewport;
+    const onVvChange = () => scheduleEmit("visual_viewport");
+    vv.addEventListener("resize", onVvChange);
+    vv.addEventListener("scroll", onVvChange);
+    cleanups.push(() => {
+      vv.removeEventListener("resize", onVvChange);
+      vv.removeEventListener("scroll", onVvChange);
+    });
+  }
+  cleanups.push(bindMediaQueryListener(scheduleEmit));
+  return cleanups;
+};
+
+const bindNativeScaleListeners = (
+  scheduleEmit: ScaleScheduler,
+): (() => void)[] => {
+  const sub = Dimensions.addEventListener("change", () => {
+    scheduleEmit("native_dimensions");
+  });
+  return [
+    () => {
+      sub?.remove?.();
+    },
+  ];
+};
+
 /**
  * Pure debounced unified generationId scale watcher.
  * - Web: listens to `VisualViewport`, `matchMedia(resolution: ...dppx)`, and `window.resize`.
@@ -84,8 +179,24 @@ export const createScaleWatcher = (
 
   let timer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
-  let mediaQueryList: MediaQueryList | null = null;
-  let mediaListener: (() => void) | null = null;
+  const buildNextSnapshot = (
+    source: ViewportScaleSnapshot["source"],
+  ): ViewportScaleSnapshot | null => {
+    const next = readViewportDimensions();
+    const dimChanged = hasViewportDimensionChange(snapshot, next);
+    const zoomChanged = hasBrowserZoomChange(snapshot, next);
+    if (!dimChanged && !zoomChanged) return null;
+    return {
+      ...next,
+      // Increment generationId ONLY when physical viewport/DPR changes,
+      // isolating pure browserZoom deltas from calibration identity.
+      generationId: dimChanged
+        ? snapshot.generationId + 1
+        : snapshot.generationId,
+      source,
+      zoomChanged,
+    };
+  };
 
   const scheduleEmit = (source: ViewportScaleSnapshot["source"]) => {
     if (disposed) return;
@@ -95,79 +206,18 @@ export const createScaleWatcher = (
     timer = setTimeout(() => {
       timer = null;
       if (disposed) return;
-      const next = readViewportDimensions();
-      const dimChanged =
-        Math.abs(next.width - snapshot.width) >= 1 ||
-        Math.abs(next.height - snapshot.height) >= 1 ||
-        Math.abs(next.pixelRatio - snapshot.pixelRatio) > 0.005;
-      const zoomChanged =
-        Math.abs(next.browserZoom - snapshot.browserZoom) >
-        BROWSER_ZOOM_TOLERANCE;
-
-      if (!dimChanged && !zoomChanged) return;
-
-      snapshot = {
-        ...next,
-        // Increment generationId ONLY when physical viewport/DPR changes,
-        // isolating pure browserZoom deltas from calibration identity.
-        generationId: dimChanged
-          ? snapshot.generationId + 1
-          : snapshot.generationId,
-        source,
-        zoomChanged,
-      };
+      const nextSnapshot = buildNextSnapshot(source);
+      if (!nextSnapshot) return;
+      snapshot = nextSnapshot;
       onChange(snapshot);
     }, debounceMs);
   };
 
-  const cleanupFunctions: (() => void)[] = [];
-
+  let cleanupFunctions: (() => void)[] = [];
   if (Platform.OS === "web" && typeof window !== "undefined") {
-    const onResize = () => scheduleEmit("window_resize");
-    window.addEventListener("resize", onResize, { passive: true });
-    cleanupFunctions.push(() => window.removeEventListener("resize", onResize));
-
-    if (window.visualViewport) {
-      const vv = window.visualViewport;
-      const onVvChange = () => scheduleEmit("visual_viewport");
-      vv.addEventListener("resize", onVvChange);
-      vv.addEventListener("scroll", onVvChange);
-      cleanupFunctions.push(() => {
-        vv.removeEventListener("resize", onVvChange);
-        vv.removeEventListener("scroll", onVvChange);
-      });
-    }
-
-    const bindMediaQuery = () => {
-      if (typeof window.matchMedia !== "function") return;
-      if (mediaQueryList && mediaListener) {
-        mediaQueryList.removeEventListener?.("change", mediaListener);
-      }
-      const dpr = window.devicePixelRatio || 1;
-      const mql = window.matchMedia(`(resolution: ${dpr}dppx)`);
-      const listener = () => {
-        scheduleEmit("match_media");
-        bindMediaQuery();
-      };
-      mql.addEventListener?.("change", listener);
-      mediaQueryList = mql;
-      mediaListener = listener;
-    };
-    bindMediaQuery();
-    cleanupFunctions.push(() => {
-      if (mediaQueryList && mediaListener) {
-        mediaQueryList.removeEventListener?.("change", mediaListener);
-      }
-      mediaQueryList = null;
-      mediaListener = null;
-    });
+    cleanupFunctions = bindWebScaleListeners(scheduleEmit);
   } else {
-    const sub = Dimensions.addEventListener("change", () => {
-      scheduleEmit("native_dimensions");
-    });
-    cleanupFunctions.push(() => {
-      sub?.remove?.();
-    });
+    cleanupFunctions = bindNativeScaleListeners(scheduleEmit);
   }
 
   return {

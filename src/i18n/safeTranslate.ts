@@ -19,10 +19,13 @@ const NEUTRAL_FALLBACK_BY_LANG = {
   ar: "قيد المراجعة",
 } as const;
 
-const recordMissingKey = (
-  key: string,
-  reason: MissingI18nKeyEntry["reason"],
-): void => {
+const recordMissingKey = ({
+  key,
+  reason,
+}: {
+  key: string;
+  reason: MissingI18nKeyEntry["reason"];
+}): void => {
   const safeKey = String(key ?? "").trim() || "<empty>";
   const existing = missingKeyRegistry.get(safeKey);
   const nowIso = new Date().toISOString();
@@ -53,6 +56,19 @@ export const resetMissingI18nKeyDiagnostics = (): void => {
  * Returns true if the rendered value looks like an unresolved translation key,
  * undefined/null literal, or object stringification leak.
  */
+const LEAK_LITERAL_VALUES = new Set(["undefined", "null", "[object Object]"]);
+
+const matchesRequestedKey = ({
+  trimmed,
+  requestedKey,
+}: {
+  trimmed: string;
+  requestedKey?: string;
+}): boolean => {
+  if (!requestedKey) return false;
+  return trimmed === requestedKey.trim();
+};
+
 export const isRawTranslationKeyLeak = (
   value: unknown,
   requestedKey?: string,
@@ -60,33 +76,82 @@ export const isRawTranslationKeyLeak = (
   if (typeof value !== "string") return true;
   const trimmed = value.trim();
   if (!trimmed) return true;
-  if (
-    trimmed === "undefined" ||
-    trimmed === "null" ||
-    trimmed === "[object Object]"
-  ) {
-    return true;
-  }
-  if (requestedKey && trimmed === requestedKey.trim()) return true;
+  if (LEAK_LITERAL_VALUES.has(trimmed)) return true;
+  if (matchesRequestedKey({ trimmed, requestedKey })) return true;
   if (trimmed.startsWith("aiRecommendation.")) return true;
   if (RAW_DOT_PATH_REGEX.test(trimmed)) return true;
   return false;
 };
 
-const pickNeutralFallback = (
-  explicitFallback?: string,
-  language?: string,
-): string => {
-  if (
-    typeof explicitFallback === "string" &&
-    explicitFallback.trim().length > 0 &&
-    !isRawTranslationKeyLeak(explicitFallback)
-  ) {
-    return explicitFallback;
+const isUsableExplicitFallback = ({
+  fallback,
+}: {
+  fallback?: string;
+}): boolean => {
+  if (typeof fallback !== "string") return false;
+  if (!fallback.trim()) return false;
+  return !isRawTranslationKeyLeak(fallback);
+};
+
+const pickNeutralFallback = ({
+  explicitFallback,
+  language,
+}: {
+  explicitFallback?: string;
+  language?: string;
+}): string => {
+  if (isUsableExplicitFallback({ fallback: explicitFallback })) {
+    return explicitFallback as string;
   }
   return language?.startsWith("ar")
     ? NEUTRAL_FALLBACK_BY_LANG.ar
     : NEUTRAL_FALLBACK_BY_LANG.en;
+};
+
+const normalizeSafeKey = ({ key }: { key: string }): string =>
+  typeof key === "string" ? key.trim() : "";
+
+const hasMalformedKeyContent = ({ key }: { key: string }): boolean => {
+  if (!key) return true;
+  if (key.includes("undefined")) return true;
+  return key.includes("null");
+};
+
+const resolveMissingTranslationFallback = ({
+  cleanKey,
+  reason,
+  options,
+}: {
+  cleanKey: string;
+  reason: MissingI18nKeyEntry["reason"];
+  options?: { fallback?: string; language?: string };
+}): string => {
+  recordMissingKey({ key: cleanKey, reason });
+  return pickNeutralFallback({
+    explicitFallback: options?.fallback,
+    language: options?.language,
+  });
+};
+
+const attemptTranslate = ({
+  t,
+  key,
+  params,
+}: {
+  t: unknown;
+  key: string;
+  params?: Record<string, string | number>;
+}): { ok: true; raw: unknown } | { ok: false } => {
+  try {
+    const translate = t as (
+      key: string,
+      options?: Record<string, unknown>,
+    ) => unknown;
+    const raw = params ? translate(key, params) : translate(key);
+    return { ok: true, raw };
+  } catch {
+    return { ok: false };
+  }
 };
 
 /**
@@ -102,28 +167,26 @@ export const safeTranslate = (
   params?: Record<string, string | number>,
   options?: { fallback?: string; language?: string },
 ): string => {
-  const cleanKey = typeof key === "string" ? key.trim() : "";
-  if (!cleanKey || cleanKey.includes("undefined") || cleanKey.includes("null")) {
-    recordMissingKey(cleanKey, "empty_or_malformed_key");
-    return pickNeutralFallback(options?.fallback, options?.language);
-  }
-
-  let raw: unknown;
-  try {
-    const translate = t as (key: string, options?: Record<string, unknown>) => unknown;
-    raw = params ? translate(cleanKey, params) : translate(cleanKey);
-  } catch {
-    recordMissingKey(cleanKey, "invalid_value");
-    return pickNeutralFallback(options?.fallback, options?.language);
-  }
-
-  if (isRawTranslationKeyLeak(raw, cleanKey)) {
-    recordMissingKey(
+  const cleanKey = normalizeSafeKey({ key });
+  if (hasMalformedKeyContent({ key: cleanKey })) {
+    return resolveMissingTranslationFallback({
       cleanKey,
-      raw === cleanKey ? "raw_key_returned" : "invalid_value",
-    );
-    return pickNeutralFallback(options?.fallback, options?.language);
+      reason: "empty_or_malformed_key",
+      options,
+    });
   }
-
-  return String(raw);
+  const attempt = attemptTranslate({ t, key: cleanKey, params });
+  if (!attempt.ok) {
+    return resolveMissingTranslationFallback({
+      cleanKey,
+      reason: "invalid_value",
+      options,
+    });
+  }
+  if (isRawTranslationKeyLeak(attempt.raw, cleanKey)) {
+    const reason =
+      attempt.raw === cleanKey ? "raw_key_returned" : "invalid_value";
+    return resolveMissingTranslationFallback({ cleanKey, reason, options });
+  }
+  return String(attempt.raw);
 };

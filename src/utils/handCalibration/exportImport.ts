@@ -93,32 +93,30 @@ export interface ImportJsonResult {
  * rejects `non_standard_card` multi-profile reference imports, and imports via
  * `importAsProfile` with a new `calibrationId` and explicit `importedFromId`.
  */
-export const importProfileFromJson = (
-  rawJson: string,
-  options: ImportAsProfileOptions,
-): ImportJsonResult => {
-  let parsedJson: unknown;
+const isRecordObject = (value: unknown): value is Record<string, unknown> => {
+  if (value === null) return false;
+  if (typeof value !== "object") return false;
+  return !Array.isArray(value);
+};
+
+const parseJsonRecord = (rawJson: string): Record<string, unknown> | null => {
   try {
-    parsedJson = JSON.parse(rawJson);
+    const parsedJson: unknown = JSON.parse(rawJson);
+    return isRecordObject(parsedJson) ? parsedJson : null;
   } catch {
-    return { ok: false, errorCode: "INVALID_JSON" };
+    return null;
   }
+};
 
-  if (!parsedJson || typeof parsedJson !== "object" || Array.isArray(parsedJson)) {
-    return { ok: false, errorCode: "INVALID_JSON" };
-  }
-
-  const record = parsedJson as Record<string, unknown>;
-  const safeLabel = sanitizeExportLabel(options.profileLabel);
-
-  // Reconstruct candidate strictly without allowing arbitrary unknown keys
-  const candidate = {
+const buildImportCandidate = (options: {
+  record: Record<string, unknown>;
+  safeLabel: string;
+}) => {
+  const { record, safeLabel } = options;
+  const base = {
     schemaVersion: record.schemaVersion,
     definitionVersion: record.definitionVersion,
     calibrationId: record.calibrationId,
-    ...(record.importedFromId !== undefined
-      ? { importedFromId: record.importedFromId }
-      : {}),
     profileLabel: safeLabel,
     state: record.state,
     screenCalibration: record.screenCalibration,
@@ -130,6 +128,31 @@ export const importProfileFromJson = (
     auditTrail: Array.isArray(record.auditTrail) ? record.auditTrail.slice(-5) : [],
     updatedAt: record.updatedAt,
   };
+  if (record.importedFromId === undefined) return base;
+  return { ...base, importedFromId: record.importedFromId };
+};
+
+const hasValidBlockChecksums = (
+  session: HandCalibrationSession,
+): boolean => {
+  const checks = verifyBlockChecksums(session);
+  if (!checks.screen) return false;
+  if (!checks.metrics) return false;
+  return checks.corrections;
+};
+
+export const importProfileFromJson = (
+  rawJson: string,
+  options: ImportAsProfileOptions,
+): ImportJsonResult => {
+  const record = parseJsonRecord(rawJson);
+  if (!record) {
+    return { ok: false, errorCode: "INVALID_JSON" };
+  }
+
+  const safeLabel = sanitizeExportLabel(options.profileLabel);
+  // Reconstruct candidate strictly without allowing arbitrary unknown keys
+  const candidate = buildImportCandidate({ record, safeLabel });
 
   const validated = handCalibrationSessionSchema.safeParse(candidate);
   if (!validated.success) {
@@ -140,8 +163,7 @@ export const importProfileFromJson = (
     return { ok: false, errorCode: "TEMPORARY_CARD_FORBIDDEN" };
   }
 
-  const checks = verifyBlockChecksums(validated.data);
-  if (!checks.screen || !checks.metrics || !checks.corrections) {
+  if (!hasValidBlockChecksums(validated.data)) {
     return { ok: false, errorCode: "CHECKSUM_MISMATCH" };
   }
 
@@ -222,34 +244,51 @@ export const requiresDoubleConfirmForDeleteOrReplace = (
   target.calibrationId === activeCalibrationId ||
   target.optionalCorrections.enabled;
 
+interface MetricBoundRange {
+  min: number;
+  max: number;
+}
+
+interface MetricAnthropometricBounds {
+  width?: MetricBoundRange;
+  length?: MetricBoundRange;
+}
+
+const METRIC_ANTHROPOMETRIC_BOUNDS: Partial<
+  Record<HandMetricKey, MetricAnthropometricBounds>
+> = {
+  palm: {
+    width: ANTHROPOMETRIC_BOUNDS_MM.palmWidth,
+    length: ANTHROPOMETRIC_BOUNDS_MM.palmLength,
+  },
+  fist: {
+    width: ANTHROPOMETRIC_BOUNDS_MM.fistWidth,
+    length: ANTHROPOMETRIC_BOUNDS_MM.fistLength,
+  },
+  thumb: { length: ANTHROPOMETRIC_BOUNDS_MM.thumbLength },
+};
+
+const isOutsideBoundRange = (options: {
+  value: number;
+  range?: MetricBoundRange;
+}): boolean => {
+  const { value, range } = options;
+  if (!range) return false;
+  if (value < range.min) return true;
+  return value > range.max;
+};
+
 export const isMetricOutOfAnthropometricRange = (
   metric: HandMetricKey,
   widthMm: number,
   lengthMm: number,
 ): boolean => {
-  if (metric === "palm") {
-    return (
-      widthMm < ANTHROPOMETRIC_BOUNDS_MM.palmWidth.min ||
-      widthMm > ANTHROPOMETRIC_BOUNDS_MM.palmWidth.max ||
-      lengthMm < ANTHROPOMETRIC_BOUNDS_MM.palmLength.min ||
-      lengthMm > ANTHROPOMETRIC_BOUNDS_MM.palmLength.max
-    );
+  const bounds = METRIC_ANTHROPOMETRIC_BOUNDS[metric];
+  if (!bounds) return false;
+  if (isOutsideBoundRange({ value: widthMm, range: bounds.width })) {
+    return true;
   }
-  if (metric === "fist") {
-    return (
-      widthMm < ANTHROPOMETRIC_BOUNDS_MM.fistWidth.min ||
-      widthMm > ANTHROPOMETRIC_BOUNDS_MM.fistWidth.max ||
-      lengthMm < ANTHROPOMETRIC_BOUNDS_MM.fistLength.min ||
-      lengthMm > ANTHROPOMETRIC_BOUNDS_MM.fistLength.max
-    );
-  }
-  if (metric === "thumb") {
-    return (
-      lengthMm < ANTHROPOMETRIC_BOUNDS_MM.thumbLength.min ||
-      lengthMm > ANTHROPOMETRIC_BOUNDS_MM.thumbLength.max
-    );
-  }
-  return false;
+  return isOutsideBoundRange({ value: lengthMm, range: bounds.length });
 };
 
 export interface SoftExpiryStatus {
@@ -288,30 +327,49 @@ export const evaluateSoftExpiry = (
  * Extended consistency check adding Batch 3 `manual_override` and `stale_unit`
  * flags on top of Batch 1 dominant/secondary & anatomical ratio checks.
  */
+const ALL_HAND_METRICS: HandMetricKey[] = [
+  "palm",
+  "fist",
+  "thumb",
+  "cuppedHand",
+];
+
+const buildStaleUnitWarning = (options: {
+  severity: ConsistencyWarning["severity"];
+  deltaRatio: number;
+}): ConsistencyWarning => ({
+  code: "stale_unit",
+  severity: options.severity,
+  deltaRatio: options.deltaRatio,
+  affectedMetrics: ALL_HAND_METRICS,
+});
+
+const collectManualLockedMetrics = (
+  handMetrics: HandCalibrationSession["handMetrics"],
+): HandMetricKey[] =>
+  ALL_HAND_METRICS.filter((metricKey) => {
+    const metric = handMetrics[metricKey];
+    return metric.manualLockOnMetric;
+  });
+
+const resolveSoftExpirySeverity = (
+  ageStatus: CalibrationAgeStatus,
+): ConsistencyWarning["severity"] =>
+  ageStatus === "expired" ? "warning" : "info";
+
 export const evaluateExtendedConsistencyWarning = (
   session: HandCalibrationSession,
   nowIso: string,
   options: { unitScaleChanged?: boolean } = {},
 ): ConsistencyWarning | undefined => {
   if (options.unitScaleChanged) {
-    return {
-      code: "stale_unit",
-      severity: "warning",
-      deltaRatio: 0,
-      affectedMetrics: ["palm", "fist", "thumb", "cuppedHand"],
-    };
+    return buildStaleUnitWarning({ severity: "warning", deltaRatio: 0 });
   }
 
   const base = evaluateConsistencyWarning(session.handMetrics);
   if (base) return base;
 
-  const { palm, fist, thumb, cuppedHand } = session.handMetrics;
-  const manualLocked: HandMetricKey[] = [];
-  if (palm.manualLockOnMetric) manualLocked.push("palm");
-  if (fist.manualLockOnMetric) manualLocked.push("fist");
-  if (thumb.manualLockOnMetric) manualLocked.push("thumb");
-  if (cuppedHand.manualLockOnMetric) manualLocked.push("cuppedHand");
-
+  const manualLocked = collectManualLockedMetrics(session.handMetrics);
   if (manualLocked.length > 0) {
     return {
       code: "manual_override",
@@ -322,14 +380,9 @@ export const evaluateExtendedConsistencyWarning = (
   }
 
   const softExpiry = evaluateSoftExpiry(session, nowIso);
-  if (softExpiry.softExpired) {
-    return {
-      code: "stale_unit",
-      severity: softExpiry.ageStatus === "expired" ? "warning" : "info",
-      deltaRatio: Math.round((1 - softExpiry.effectiveConfidence) * 1000) / 1000,
-      affectedMetrics: ["palm", "fist", "thumb", "cuppedHand"],
-    };
-  }
-
-  return undefined;
+  if (!softExpiry.softExpired) return undefined;
+  return buildStaleUnitWarning({
+    severity: resolveSoftExpirySeverity(softExpiry.ageStatus),
+    deltaRatio: Math.round((1 - softExpiry.effectiveConfidence) * 1000) / 1000,
+  });
 };

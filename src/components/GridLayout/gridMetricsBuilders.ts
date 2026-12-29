@@ -341,6 +341,68 @@ export const computePreviewRowCount = (
   return Math.max(previewBottom, ...pushedBottoms);
 };
 
+interface RowBucketState {
+  rowCovered: boolean[];
+  itemsByEndRow: Map<number, LayoutItem[]>;
+}
+
+const bucketItemsByEndRow = (
+  items: LayoutItem[],
+  rowCount: number,
+): RowBucketState => {
+  const rowCovered = new Array<boolean>(rowCount).fill(false);
+  const itemsByEndRow = new Map<number, LayoutItem[]>();
+  for (const item of items) {
+    const startRow = Math.max(0, item.row ?? 0);
+    const endRow = Math.min(rowCount, startRow + Math.max(1, item.rowSpan ?? 1));
+    for (let r = startRow; r < endRow; r += 1) {
+      rowCovered[r] = true;
+    }
+    const bucket = itemsByEndRow.get(endRow) ?? [];
+    bucket.push(item);
+    itemsByEndRow.set(endRow, bucket);
+  }
+  return { rowCovered, itemsByEndRow };
+};
+
+const resolveItemRowHeight = ({
+  item,
+  rowHeight,
+  measuredHeights,
+}: {
+  item: LayoutItem;
+  rowHeight: number;
+  measuredHeights: Record<string, number>;
+}): number => {
+  const measured = measuredHeights[item.instanceId];
+  if (typeof measured === "number" && measured > 0) return measured + 10;
+  return Math.max(1, item.rowSpan ?? 1) * rowHeight;
+};
+
+const resolveNextRowOffset = ({
+  r,
+  offsets,
+  rowCovered,
+  items,
+  rowHeight,
+  measuredHeights,
+}: {
+  r: number;
+  offsets: number[];
+  rowCovered: boolean[];
+  items: LayoutItem[];
+  rowHeight: number;
+  measuredHeights: Record<string, number>;
+}): number => {
+  let nextY = offsets[r - 1] + (rowCovered[r - 1] ? 0 : rowHeight);
+  for (const item of items) {
+    const startRow = Math.max(0, item.row ?? 0);
+    const needed = resolveItemRowHeight({ item, rowHeight, measuredHeights });
+    nextY = Math.max(nextY, offsets[startRow] + needed);
+  }
+  return nextY;
+};
+
 export const computeNormalRowOffsets = (
   items: LayoutItem[],
   rowCount: number,
@@ -352,35 +414,17 @@ export const computeNormalRowOffsets = (
 ): number[] => {
   const offsets = new Array<number>(rowCount + 1).fill(0);
   if (ctx.editMode || rowCount === 0) return offsets;
-
-  const rowCovered = new Array<boolean>(rowCount).fill(false);
-  const itemsByEndRow = new Map<number, LayoutItem[]>();
-
-  for (const item of items) {
-    const startRow = Math.max(0, item.row ?? 0);
-    const endRow = Math.min(rowCount, startRow + Math.max(1, item.rowSpan ?? 1));
-    for (let r = startRow; r < endRow; r += 1) {
-      rowCovered[r] = true;
-    }
-    const bucket = itemsByEndRow.get(endRow) ?? [];
-    bucket.push(item);
-    itemsByEndRow.set(endRow, bucket);
-  }
-
+  const { rowCovered, itemsByEndRow } = bucketItemsByEndRow(items, rowCount);
   for (let r = 1; r <= rowCount; r += 1) {
-    let nextY = offsets[r - 1] + (rowCovered[r - 1] ? 0 : ctx.rowHeight);
-    for (const item of itemsByEndRow.get(r) ?? []) {
-      const startRow = Math.max(0, item.row ?? 0);
-      const measured = ctx.measuredHeights[item.instanceId];
-      const needed =
-        typeof measured === "number" && measured > 0
-          ? measured + 10
-          : Math.max(1, item.rowSpan ?? 1) * ctx.rowHeight;
-      nextY = Math.max(nextY, offsets[startRow] + needed);
-    }
-    offsets[r] = nextY;
+    offsets[r] = resolveNextRowOffset({
+      r,
+      offsets,
+      rowCovered,
+      items: itemsByEndRow.get(r) ?? [],
+      rowHeight: ctx.rowHeight,
+      measuredHeights: ctx.measuredHeights,
+    });
   }
-
   return offsets;
 };
 
@@ -479,29 +523,44 @@ export const resolveDropForItemInMetrics = (
   };
 };
 
+const cellsMatch = (
+  left: { row: number; col: number },
+  right: { row: number; col: number },
+): boolean => left.row === right.row && left.col === right.col;
+
+const pushedItemsMatch = (
+  current: DragPreviewState["pushedItems"],
+  next: Omit<DragPreviewState, "snapshot">["pushedItems"],
+): boolean => {
+  if (current.length !== next.length) return false;
+  return current.every((pushed, index) => {
+    const other = next[index];
+    return (
+      pushed.instanceId === other.instanceId &&
+      pushed.row === other.row &&
+      pushed.col === other.col
+    );
+  });
+};
+
+const dragPreviewPositionsMatch = (
+  current: DragPreviewState,
+  next: Omit<DragPreviewState, "snapshot">,
+): boolean =>
+  cellsMatch(current.hovered, next.hovered) &&
+  cellsMatch(current.resolved, next.resolved) &&
+  pushedItemsMatch(current.pushedItems, next.pushedItems);
+
 export const isSameDragPreview = (
   current: DragPreviewState | null,
   next: Omit<DragPreviewState, "snapshot">,
   frozenSnapshot: DragBoundsSnapshot | null,
 ): boolean => {
-  if (!current || current.instanceId !== next.instanceId) return false;
+  if (!current) return false;
+  if (current.instanceId !== next.instanceId) return false;
   if (current.snapshot !== frozenSnapshot) return false;
   if (current.hasCollision !== next.hasCollision) return false;
-  if (
-    current.hovered.row !== next.hovered.row ||
-    current.hovered.col !== next.hovered.col ||
-    current.resolved.row !== next.resolved.row ||
-    current.resolved.col !== next.resolved.col
-  ) {
-    return false;
-  }
-  if (current.pushedItems.length !== next.pushedItems.length) return false;
-  return current.pushedItems.every(
-    (pushed, index) =>
-      pushed.instanceId === next.pushedItems[index].instanceId &&
-      pushed.row === next.pushedItems[index].row &&
-      pushed.col === next.pushedItems[index].col,
-  );
+  return dragPreviewPositionsMatch(current, next);
 };
 
 export const buildOverlayRectStyle = (
@@ -619,6 +678,69 @@ export const buildNormalItemStyle = (
   };
 };
 
+const resolveCellCoordinates = ({
+  item,
+  previewed,
+  editPos,
+}: {
+  item: LayoutItem;
+  previewed: DragPreviewState["pushedItems"][number] | undefined;
+  editPos: GridPosition | undefined;
+}) => ({
+  col: Math.max(0, previewed?.col ?? editPos?.col ?? item.col ?? 0),
+  row: Math.max(0, previewed?.row ?? editPos?.row ?? item.row ?? 0),
+});
+
+const hasMeasuredBounds = (
+  measured: MeasuredElementInfo | undefined,
+): measured is MeasuredElementInfo =>
+  Boolean(
+    measured && measured.bounds.width > 0 && measured.bounds.height > 0,
+  );
+
+const resolveCellContentBoxWidth = ({
+  metrics,
+  item,
+  span,
+  gridContext,
+}: {
+  metrics: GridMetricsSnapshot;
+  item: LayoutItem;
+  span: GridSpan;
+  gridContext: GridContext;
+}): number => {
+  const baseSpan = metrics.baseSpansById[item.instanceId] ?? span;
+  return (
+    metrics.contentBoxWidthById[item.instanceId] ??
+    Math.max(1, baseSpan.colSpan * gridContext.cellWidth)
+  );
+};
+
+const resolveCellStyle = ({
+  editMode,
+  placement,
+  engineBounds,
+  contentBoxWidth,
+  gridContext,
+  ctx,
+}: {
+  editMode: boolean;
+  placement: { row: number; col: number; span: GridSpan };
+  engineBounds: RenderedBounds | null;
+  contentBoxWidth: number;
+  gridContext: GridContext;
+  ctx: GridMetricsContext;
+}): Record<string, unknown> => {
+  if (editMode) {
+    return buildEditItemStyle(
+      placement,
+      { engineBounds, contentBoxWidth },
+      gridContext,
+    );
+  }
+  return buildNormalItemStyle(placement, ctx);
+};
+
 export const buildCellDescriptor = (
   item: LayoutItem,
   ctx: GridMetricsContext,
@@ -631,17 +753,15 @@ export const buildCellDescriptor = (
     (entry) => entry.instanceId === item.instanceId,
   );
   const editPos = metrics.editPositionsById[item.instanceId];
-  const col = Math.max(0, previewed?.col ?? editPos?.col ?? item.col ?? 0);
-  const row = Math.max(0, previewed?.row ?? editPos?.row ?? item.row ?? 0);
-  const baseSpan = metrics.baseSpansById[item.instanceId] ?? span;
-  const contentBoxWidth =
-    metrics.contentBoxWidthById[item.instanceId] ??
-    Math.max(1, baseSpan.colSpan * gridContext.cellWidth);
+  const { col, row } = resolveCellCoordinates({ item, previewed, editPos });
+  const contentBoxWidth = resolveCellContentBoxWidth({
+    metrics,
+    item,
+    span,
+    gridContext,
+  });
   const measured = ctx.measuredElements[item.instanceId];
-  const engineBounds =
-    measured && measured.bounds.width > 0 && measured.bounds.height > 0
-      ? measured.bounds
-      : null;
+  const engineBounds = hasMeasuredBounds(measured) ? measured.bounds : null;
 
   return {
     item,
@@ -654,12 +774,13 @@ export const buildCellDescriptor = (
     canMove: ctx.canMoveItem?.(item) ?? true,
     engineBounds,
     contentBoxWidth,
-    style: editMode
-      ? buildEditItemStyle(
-          { row, col, span },
-          { engineBounds, contentBoxWidth },
-          gridContext,
-        )
-      : buildNormalItemStyle({ row, col, span }, ctx),
+    style: resolveCellStyle({
+      editMode,
+      placement: { row, col, span },
+      engineBounds,
+      contentBoxWidth,
+      gridContext,
+      ctx,
+    }),
   };
 };

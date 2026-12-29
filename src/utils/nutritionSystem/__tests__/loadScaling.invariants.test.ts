@@ -32,6 +32,29 @@ const getTarget = (
   return found;
 };
 
+const ACTIVE_UL_SCOPES = new Set(["total", "cdrr"]);
+
+const hasActiveUl = (target: MicronutrientTarget): boolean => {
+  if (target.ul === null) return false;
+  return ACTIVE_UL_SCOPES.has(target.ulScope ?? "");
+};
+
+const expectWithinActiveUl = (target: MicronutrientTarget) => {
+  if (hasActiveUl(target)) {
+    expect(target.adjustedTarget).toBeLessThanOrEqual(target.ul!);
+  }
+};
+
+const expectTargetsValid = (targets: readonly MicronutrientTarget[]) => {
+  for (const target of targets) {
+    expect(Number.isFinite(target.baseDri)).toBe(true);
+    expect(Number.isFinite(target.adjustedTarget)).toBe(true);
+    expect(target.baseDri).toBeGreaterThan(0);
+    expect(target.adjustedTarget).toBeGreaterThanOrEqual(target.baseDri);
+    expectWithinActiveUl(target);
+  }
+};
+
 describe("loadScaling invariants, monotonicity, and table guards", () => {
   it("enforces monotonic or non-decreasing targets across rising workout intensities and exertion minutes", () => {
     const profile = makeProfile({ sex: "male", age: 27, weightKg: 75 });
@@ -71,12 +94,7 @@ describe("loadScaling invariants, monotonicity, and table guards", () => {
         const curr = getTarget(results[i].primaryExertion, id);
         const prev = getTarget(results[i - 1].primaryExertion, id);
         expect(curr.adjustedTarget).toBeGreaterThanOrEqual(prev.adjustedTarget);
-        if (
-          curr.ul !== null &&
-          (curr.ulScope === "total" || curr.ulScope === "cdrr")
-        ) {
-          expect(curr.adjustedTarget).toBeLessThanOrEqual(curr.ul);
-        }
+        expectWithinActiveUl(curr);
       }
     }
   });
@@ -98,18 +116,7 @@ describe("loadScaling invariants, monotonicity, and table guards", () => {
         expect(Number.isFinite(res.recommendedHydrationMl)).toBe(true);
         expect(res.recommendedHydrationMl).toBeGreaterThan(0);
 
-        for (const t of [...res.primaryExertion, ...res.secondaryReference]) {
-          expect(Number.isFinite(t.baseDri)).toBe(true);
-          expect(Number.isFinite(t.adjustedTarget)).toBe(true);
-          expect(t.baseDri).toBeGreaterThan(0);
-          expect(t.adjustedTarget).toBeGreaterThanOrEqual(t.baseDri);
-          if (
-            t.ul !== null &&
-            (t.ulScope === "total" || t.ulScope === "cdrr")
-          ) {
-            expect(t.adjustedTarget).toBeLessThanOrEqual(t.ul);
-          }
-        }
+        expectTargetsValid([...res.primaryExertion, ...res.secondaryReference]);
       }
     }
 

@@ -54,6 +54,17 @@ export interface NutritionScanResult extends NutritionLabelResult {
   qualityIssues: CaptureQualityIssue[];
 }
 
+interface ScanPreflight {
+  croppedImage: ProcessedNutritionImage;
+  qualityMetrics: ImageQualityMetrics | null;
+  qualityIssues: CaptureQualityIssue[];
+  ocrCapabilities: OcrCapabilities;
+  scripts: OcrScript[];
+  unsupportedScripts: OcrScript[];
+  capabilityWarnings: string[];
+  stageLatenciesMs: NutritionScanResult["stageLatenciesMs"];
+}
+
 const averageConfidence = (confidence: number[]): number =>
   confidence.length === 0
     ? 0
@@ -65,111 +76,121 @@ const scoreRead = (confidence: number[], text: string): number => {
   return averageConfidence(confidence) * (0.75 + textSignal * 0.25);
 };
 
-export const runNutritionLabelScan = async (params: {
+const cropScanRegion = async (
+  imageUri: string,
+  imageProcessor: NutritionImageProcessor | AdvancedNutritionImageProcessor,
+  scan: ScanOptions,
+): Promise<ProcessedNutritionImage> => {
+  if (isAdvancedImageProcessor(imageProcessor)) {
+    return imageProcessor.crop(imageUri, scan.region, {
+      glareDetection: true,
+    });
+  }
+  return legacyCropResult(
+    await imageProcessor.crop(imageUri, scan.region),
+    scan.region,
+  );
+};
+
+const prepareScanPreflight = async (params: {
   imageUri: string;
   ocr: LocalOcrEngine;
   imageProcessor: NutritionImageProcessor | AdvancedNutritionImageProcessor;
   scan: ScanOptions;
   parse: ParseNutritionOptions;
-}): Promise<NutritionScanResult> => {
-  const { imageUri, ocr, imageProcessor, scan, parse } = params;
+}): Promise<ScanPreflight> => {
   const stageLatenciesMs = { crop: 0, preprocessing: 0, ocr: 0, parse: 0 };
-  validateScanInput(imageUri, scan);
   const cropStarted = Date.now();
-  const croppedImage = isAdvancedImageProcessor(imageProcessor)
-    ? await imageProcessor.crop(imageUri, scan.region, {
-        glareDetection: true,
-      })
-    : legacyCropResult(
-        await imageProcessor.crop(imageUri, scan.region),
-        scan.region,
-      );
-  stageLatenciesMs.crop = Date.now() - cropStarted;
-  if (!croppedImage.uri.trim()) {
-    throw new Error("The local image processor returned an empty crop.");
-  }
-  const qualityMetrics = croppedImage.qualityMetrics ?? null;
-  const qualityIssues = assessCaptureQuality(qualityMetrics);
-  const ocrCapabilities = getOcrCapabilities(ocr);
-  const scripts = requestedScripts(scan, parse.locale);
-  const unsupportedScripts = getUnsupportedScripts(ocrCapabilities, scripts);
-  const capabilityWarnings = getCapabilityWarnings(ocr, ocrCapabilities);
-  if (
-    qualityIssues.length > 0 ||
-    unsupportedScripts.length > 0 ||
-    !ocrCapabilities.hasBoundingBoxes
-  ) {
-    return buildAbstainedResult({
-      ocr,
-      ocrCapabilities,
-      parse,
-      imageWidth: croppedImage.sourceWidth,
-      imageHeight: croppedImage.sourceHeight,
-      cropUri: croppedImage.uri,
-      partialCrop: croppedImage.partialCrop,
-      glareOccluded: croppedImage.glareOccluded,
-      glareMask: croppedImage.glareMask,
-      qualityMetrics,
-      qualityIssues,
-      unsupportedScripts,
-      capabilityWarnings,
-      stageLatenciesMs,
-    });
-  }
-  const preprocessingStarted = Date.now();
-  const variants = await getCandidates(
-    croppedImage,
-    imageProcessor,
-    scan.budget,
-    scan.variantLimit,
-    scan.preprocessingToggles,
-    scan.minimumConfidence,
-    null,
+  const croppedImage = await cropScanRegion(
+    params.imageUri,
+    params.imageProcessor,
+    params.scan,
   );
-  stageLatenciesMs.preprocessing = Date.now() - preprocessingStarted;
+  stageLatenciesMs.crop = Date.now() - cropStarted;
+  const qualityMetrics = croppedImage.qualityMetrics ?? null;
+  const ocrCapabilities = getOcrCapabilities(params.ocr);
+  const scripts = requestedScripts(params.scan, params.parse.locale);
+  return {
+    croppedImage,
+    qualityMetrics,
+    qualityIssues: assessCaptureQuality(qualityMetrics),
+    ocrCapabilities,
+    scripts,
+    unsupportedScripts: getUnsupportedScripts(ocrCapabilities, scripts),
+    capabilityWarnings: getCapabilityWarnings(params.ocr, ocrCapabilities),
+    stageLatenciesMs,
+  };
+};
+
+const shouldAbstainScan = (preflight: ScanPreflight): boolean => {
+  if (preflight.qualityIssues.length > 0) return true;
+  if (preflight.unsupportedScripts.length > 0) return true;
+  return !preflight.ocrCapabilities.hasBoundingBoxes;
+};
+
+const evaluateCandidate = (params: {
+  rawRead: OcrRead;
+  candidate: NutritionImageVariant;
+  ocrVersion: string;
+}): BestCandidate => {
+  validateOcrRead(params.rawRead, params.ocrVersion);
+  const partialRead = inspectRoiCrop(
+    {
+      x: 0,
+      y: 0,
+      width: params.rawRead.imageWidth,
+      height: params.rawRead.imageHeight,
+    },
+    params.rawRead.lines,
+    params.rawRead.imageWidth,
+    params.rawRead.imageHeight,
+  );
+  const read = mapReadToSource(params.rawRead, params.candidate);
+  validateOcrRead(read, params.ocrVersion);
+  const score = scoreRead(
+    read.lines.map(({ confidence }) => confidence),
+    read.text,
+  );
+  return {
+    read,
+    rawRead: params.rawRead,
+    variant: params.candidate.id,
+    score,
+    partialCrop: partialRead.partialCrop || params.candidate.partialCrop,
+    glareOccluded: params.candidate.glareOccluded,
+    occludedBounds: params.candidate.occludedBounds,
+  };
+};
+
+const createCandidateCollector = (params: {
+  ocr: LocalOcrEngine;
+  scripts: OcrScript[];
+  stageLatenciesMs: NutritionScanResult["stageLatenciesMs"];
+}) => {
   const failures: NutritionScanResult["candidateFailures"] = [];
   const candidateUris = new Map<string, string>();
   const best: { value: BestCandidate | undefined } = { value: undefined };
   const tried = new Set<string>();
-  const runCandidates = async (
-    candidates: NutritionImageVariant[],
-  ): Promise<void> => {
+  const run = async (candidates: NutritionImageVariant[]): Promise<void> => {
     for (const candidate of candidates) {
       if (tried.has(candidate.id)) continue;
       tried.add(candidate.id);
       candidateUris.set(candidate.id, candidate.uri);
       try {
         const ocrStarted = Date.now();
-        const rawRead = await ocr.recognize(candidate.uri, undefined, scripts);
-        stageLatenciesMs.ocr += Date.now() - ocrStarted;
-        validateOcrRead(rawRead, ocr.version);
-        const partialRead = inspectRoiCrop(
-          {
-            x: 0,
-            y: 0,
-            width: rawRead.imageWidth,
-            height: rawRead.imageHeight,
-          },
-          rawRead.lines,
-          rawRead.imageWidth,
-          rawRead.imageHeight,
+        const rawRead = await params.ocr.recognize(
+          candidate.uri,
+          undefined,
+          params.scripts,
         );
-        const read = mapReadToSource(rawRead, candidate);
-        validateOcrRead(read, ocr.version);
-        const score = scoreRead(
-          read.lines.map(({ confidence }) => confidence),
-          read.text,
-        );
-        if (!best.value || score > best.value.score) {
-          best.value = {
-            read,
-            rawRead,
-            variant: candidate.id,
-            score,
-            partialCrop: partialRead.partialCrop || candidate.partialCrop,
-            glareOccluded: candidate.glareOccluded,
-            occludedBounds: candidate.occludedBounds,
-          };
+        params.stageLatenciesMs.ocr += Date.now() - ocrStarted;
+        const evaluated = evaluateCandidate({
+          rawRead,
+          candidate,
+          ocrVersion: params.ocr.version,
+        });
+        if (!best.value || evaluated.score > best.value.score) {
+          best.value = evaluated;
         }
       } catch (error) {
         failures.push({
@@ -179,83 +200,179 @@ export const runNutritionLabelScan = async (params: {
       }
     }
   };
-  await runCandidates(variants);
-  if (
-    scan.budget === "live" &&
-    best.value &&
-    selectComputeBudget("live", best.value.score, scan.minimumConfidence) ===
-      "capture"
-  ) {
-    const preprocessingStarted = Date.now();
-    await runCandidates(
-      await getCandidates(
-        croppedImage,
-        imageProcessor,
-        "capture",
-        scan.variantLimit,
-        scan.preprocessingToggles,
-        scan.minimumConfidence,
-        best.value.score,
-      ),
-    );
-    stageLatenciesMs.preprocessing += Date.now() - preprocessingStarted;
-  }
+  return { run, failures, candidateUris, best };
+};
 
-  if (!best.value) {
-    const details = failures
+const createCandidates = async (params: {
+  preflight: ScanPreflight;
+  imageProcessor: NutritionImageProcessor | AdvancedNutritionImageProcessor;
+  scan: ScanOptions;
+  budget: ComputeBudget;
+  confidence: number | null;
+}): Promise<NutritionImageVariant[]> => {
+  const started = Date.now();
+  const candidates = await getCandidates({
+    croppedImage: params.preflight.croppedImage,
+    imageProcessor: params.imageProcessor,
+    budget: params.budget,
+    variantLimit: params.scan.variantLimit,
+    preprocessingToggles: params.scan.preprocessingToggles,
+    minimumConfidence: params.scan.minimumConfidence,
+    confidence: params.confidence,
+  });
+  params.preflight.stageLatenciesMs.preprocessing += Date.now() - started;
+  return candidates;
+};
+
+const resolveCaptureUpgradeConfidence = (
+  scan: ScanOptions,
+  best: BestCandidate | undefined,
+): number | null => {
+  if (!best) return null;
+  if (scan.budget !== "live") return null;
+  if (
+    selectComputeBudget("live", best.score, scan.minimumConfidence) !== "capture"
+  ) {
+    return null;
+  }
+  return best.score;
+};
+
+const finalizeScanResult = (params: {
+  parse: ParseNutritionOptions;
+  scan: ScanOptions;
+  preflight: ScanPreflight;
+  collector: ReturnType<typeof createCandidateCollector>;
+}): NutritionScanResult => {
+  const best = params.collector.best.value;
+  if (!best) {
+    const details = params.collector.failures
       .map(({ variant, message }) => `${variant}: ${message}`)
       .join("; ");
     throw new Error(`Local OCR failed for every candidate. ${details}`);
   }
-  if (best.value.score === 0) {
+  if (best.score === 0) {
     throw new Error("Local OCR returned no readable text for any candidate.");
   }
-
-  const { read, variant } = best.value;
+  const { read, variant } = best;
   const parseStarted = Date.now();
   const result = parseNutritionLabel(read, {
-    ...parse,
+    ...params.parse,
     selectedVariant: variant,
-    minimumConfidence: parse.minimumConfidence ?? scan.minimumConfidence,
-    partialCrop: parse.partialCrop || best.value.partialCrop,
-    glareOccluded: parse.glareOccluded || best.value.glareOccluded,
-    occludedBounds: best.value.occludedBounds,
+    minimumConfidence:
+      params.parse.minimumConfidence ?? params.scan.minimumConfidence,
+    partialCrop: params.parse.partialCrop || best.partialCrop,
+    glareOccluded: params.parse.glareOccluded || best.glareOccluded,
+    occludedBounds: best.occludedBounds,
   });
   assertNoZeroCoercion(result.fields);
-  stageLatenciesMs.parse = Date.now() - parseStarted;
+  params.preflight.stageLatenciesMs.parse = Date.now() - parseStarted;
   return {
     ...result,
     averageConfidence: averageConfidence(
       read.lines.map(({ confidence }) => confidence),
     ),
-    candidateFailures: failures,
-    ocrCapabilities,
-    unsupportedScripts,
-    capabilityWarnings,
-    stageLatenciesMs,
+    candidateFailures: params.collector.failures,
+    ocrCapabilities: params.preflight.ocrCapabilities,
+    unsupportedScripts: params.preflight.unsupportedScripts,
+    capabilityWarnings: params.preflight.capabilityWarnings,
+    stageLatenciesMs: params.preflight.stageLatenciesMs,
     diagnostics: {
-      cropUri: croppedImage.uri,
-      candidateUris: [...candidateUris.entries()].map(([variant, uri]) => ({
-        variant,
-        uri,
-      })),
-      glareMask: croppedImage.glareMask,
-      rawOcr: best.value.rawRead,
+      cropUri: params.preflight.croppedImage.uri,
+      candidateUris: [...params.collector.candidateUris.entries()].map(
+        ([variantId, uri]) => ({
+          variant: variantId,
+          uri,
+        }),
+      ),
+      glareMask: params.preflight.croppedImage.glareMask,
+      rawOcr: best.rawRead,
     },
-    qualityMetrics,
-    qualityIssues,
+    qualityMetrics: params.preflight.qualityMetrics,
+    qualityIssues: params.preflight.qualityIssues,
   };
 };
 
-const getCandidates = async (
-  croppedImage: ProcessedNutritionImage,
-  imageProcessor: NutritionImageProcessor | AdvancedNutritionImageProcessor,
-  budget: ComputeBudget,
+export const runNutritionLabelScan = async (params: {
+  imageUri: string;
+  ocr: LocalOcrEngine;
+  imageProcessor: NutritionImageProcessor | AdvancedNutritionImageProcessor;
+  scan: ScanOptions;
+  parse: ParseNutritionOptions;
+}): Promise<NutritionScanResult> => {
+  const { imageUri, ocr, imageProcessor, scan, parse } = params;
+  validateScanInput(imageUri, scan);
+  const preflight = await prepareScanPreflight(params);
+  if (!preflight.croppedImage.uri.trim()) {
+    throw new Error("The local image processor returned an empty crop.");
+  }
+  if (shouldAbstainScan(preflight)) {
+    return buildAbstainedResult({
+      ocr,
+      ocrCapabilities: preflight.ocrCapabilities,
+      parse,
+      imageWidth: preflight.croppedImage.sourceWidth,
+      imageHeight: preflight.croppedImage.sourceHeight,
+      cropUri: preflight.croppedImage.uri,
+      partialCrop: preflight.croppedImage.partialCrop,
+      glareOccluded: preflight.croppedImage.glareOccluded,
+      glareMask: preflight.croppedImage.glareMask,
+      qualityMetrics: preflight.qualityMetrics,
+      qualityIssues: preflight.qualityIssues,
+      unsupportedScripts: preflight.unsupportedScripts,
+      capabilityWarnings: preflight.capabilityWarnings,
+      stageLatenciesMs: preflight.stageLatenciesMs,
+    });
+  }
+  const collector = createCandidateCollector({
+    ocr,
+    scripts: preflight.scripts,
+    stageLatenciesMs: preflight.stageLatenciesMs,
+  });
+  await collector.run(
+    await createCandidates({
+      preflight,
+      imageProcessor,
+      scan,
+      budget: scan.budget,
+      confidence: null,
+    }),
+  );
+  const upgradeConfidence = resolveCaptureUpgradeConfidence(
+    scan,
+    collector.best.value,
+  );
+  if (upgradeConfidence !== null) {
+    await collector.run(
+      await createCandidates({
+        preflight,
+        imageProcessor,
+        scan,
+        budget: "capture",
+        confidence: upgradeConfidence,
+      }),
+    );
+  }
+  return finalizeScanResult({ parse, scan, preflight, collector });
+};
+
+const getCandidates = async ({
+  croppedImage,
+  imageProcessor,
+  budget,
   variantLimit = 4,
-  preprocessingToggles?: ScanOptions["preprocessingToggles"],
+  preprocessingToggles,
   minimumConfidence = 0.65,
-  confidence: number | null = null,
-): Promise<NutritionImageVariant[]> => {
+  confidence = null,
+}: {
+  croppedImage: ProcessedNutritionImage;
+  imageProcessor: NutritionImageProcessor | AdvancedNutritionImageProcessor;
+  budget: ComputeBudget;
+  variantLimit?: number;
+  preprocessingToggles?: ScanOptions["preprocessingToggles"];
+  minimumConfidence?: number;
+  confidence?: number | null;
+}): Promise<NutritionImageVariant[]> => {
   if (budget === "live") return [{ ...croppedImage, id: "roi_direct" }];
   const toggles = getPreprocessingToggles(preprocessingToggles);
   const variants = isAdvancedImageProcessor(imageProcessor)
@@ -282,8 +399,7 @@ const getCandidates = async (
       }));
   const unique = new Map<string, NutritionImageVariant>();
   for (const variant of variants) {
-    if (variant.id.trim() && variant.uri.trim())
-      unique.set(variant.id, variant);
+    if (variant.id.trim() && variant.uri.trim()) unique.set(variant.id, variant);
   }
   if (unique.size === 0) {
     throw new Error(
@@ -417,18 +533,37 @@ const getUnsupportedScripts = (
       : !capabilities.supportsEnglish,
   );
 
+const DEFAULT_PREPROCESSING_TOGGLES: PreprocessingToggles = {
+  contrast: true,
+  denoise: true,
+  upscale: true,
+  deskew: true,
+  curvature: true,
+  strokeWeight: true,
+  gridLines: true,
+  inverted: true,
+};
+
+const PREPROCESSING_TOGGLE_KEYS: readonly (keyof PreprocessingToggles)[] = [
+  "contrast",
+  "denoise",
+  "upscale",
+  "deskew",
+  "curvature",
+  "strokeWeight",
+  "gridLines",
+  "inverted",
+];
+
 const getPreprocessingToggles = (
   toggles: ScanOptions["preprocessingToggles"],
-): PreprocessingToggles => ({
-  contrast: toggles?.contrast ?? true,
-  denoise: toggles?.denoise ?? true,
-  upscale: toggles?.upscale ?? true,
-  deskew: toggles?.deskew ?? true,
-  curvature: toggles?.curvature ?? true,
-  strokeWeight: toggles?.strokeWeight ?? true,
-  gridLines: toggles?.gridLines ?? true,
-  inverted: toggles?.inverted ?? true,
-});
+): PreprocessingToggles => {
+  const result = { ...DEFAULT_PREPROCESSING_TOGGLES };
+  for (const key of PREPROCESSING_TOGGLE_KEYS) {
+    result[key] = toggles?.[key] ?? true;
+  }
+  return result;
+};
 
 const isAdvancedImageProcessor = (
   imageProcessor: NutritionImageProcessor | AdvancedNutritionImageProcessor,
@@ -538,17 +673,19 @@ const validateOcrRead = (
   }
 };
 
+const isValidMinimumConfidence = (value: number): boolean => {
+  if (!Number.isFinite(value)) return false;
+  if (value < 0) return false;
+  return value <= 1;
+};
+
 const validateScanInput = (
   imageUri: string,
   scan: ScanOptions,
 ): void => {
   if (!imageUri.trim()) throw new Error("A local image URI is required.");
   validateRegion(scan.region);
-  if (
-    !Number.isFinite(scan.minimumConfidence) ||
-    scan.minimumConfidence < 0 ||
-    scan.minimumConfidence > 1
-  ) {
+  if (!isValidMinimumConfidence(scan.minimumConfidence)) {
     throw new Error("The minimum OCR confidence must be between 0 and 1.");
   }
 };
@@ -590,23 +727,45 @@ const hasValidOcrBounds = (line: OcrLine): boolean => {
   );
 };
 
+const hasFiniteRegionOrigin = (region: ScanOptions["region"]): boolean => {
+  if (!Number.isFinite(region.x)) return false;
+  return Number.isFinite(region.y);
+};
+
+const hasPositiveRegionWidth = (region: ScanOptions["region"]): boolean => {
+  if (!Number.isFinite(region.width)) return false;
+  return region.width > 0;
+};
+
+const hasPositiveRegionHeight = (region: ScanOptions["region"]): boolean => {
+  if (!Number.isFinite(region.height)) return false;
+  return region.height > 0;
+};
+
+const hasFiniteRegionExtent = (region: ScanOptions["region"]): boolean => {
+  if (!Number.isFinite(region.x + region.width)) return false;
+  return Number.isFinite(region.y + region.height);
+};
+
 const validateRegion = (region: ScanOptions["region"]): void => {
-  if (
-    !Number.isFinite(region.x) ||
-    !Number.isFinite(region.y) ||
-    !Number.isFinite(region.width) ||
-    !Number.isFinite(region.height) ||
-    region.x < 0 ||
-    region.y < 0 ||
-    region.width <= 0 ||
-    region.height <= 0 ||
-    !Number.isFinite(region.x + region.width) ||
-    !Number.isFinite(region.y + region.height)
-  ) {
-    throw new Error(
-      "The nutrition label scan region must be a positive image rectangle.",
-    );
+  if (!hasFiniteRegionOrigin(region)) {
+    throwRegionError();
   }
+  if (!hasPositiveRegionWidth(region)) {
+    throwRegionError();
+  }
+  if (!hasPositiveRegionHeight(region)) {
+    throwRegionError();
+  }
+  if (!hasFiniteRegionExtent(region)) {
+    throwRegionError();
+  }
+};
+
+const throwRegionError = (): never => {
+  throw new Error(
+    "The nutrition label scan region must be a positive image rectangle.",
+  );
 };
 
 export const selectComputeBudget = (

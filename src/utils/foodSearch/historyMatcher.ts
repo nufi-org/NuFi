@@ -152,22 +152,36 @@ function evaluateDistanceRules(
   return null;
 }
 
+type HistoryMatchResolver = (
+  ctx: HistoryMatchContext,
+) => HistoryTokenScore | null;
+
+const DIRECT_MATCH_RESOLVERS: readonly HistoryMatchResolver[] = [
+  ({ field, query }) =>
+    field.token === query.token ? { tier: "exact", weight: 120 } : null,
+  ({ field, query }) =>
+    !query.isArabic && isEnglishPluralPair(query.token, field.token)
+      ? { tier: "exact", weight: 115 }
+      : null,
+  ({ field, query }) =>
+    field.stripped === query.stripped
+      ? { tier: "normalized", weight: 110 }
+      : null,
+  ({ field, query }) =>
+    query.token.length >= 2 && field.token.startsWith(query.token)
+      ? { tier: "normalized", weight: 95 }
+      : null,
+  ({ field, query }) =>
+    query.stripped.length >= 2 &&
+    field.stripped.startsWith(query.stripped)
+      ? { tier: "normalized", weight: 92 }
+      : null,
+];
+
 function matchExactOrNormalized(ctx: HistoryMatchContext): HistoryTokenScore | null {
-  const { field, query } = ctx;
-  if (field.token === query.token) {
-    return { tier: "exact", weight: 120 };
-  }
-  if (!query.isArabic && isEnglishPluralPair(query.token, field.token)) {
-    return { tier: "exact", weight: 115 };
-  }
-  if (field.stripped === query.stripped) {
-    return { tier: "normalized", weight: 110 };
-  }
-  if (query.token.length >= 2 && field.token.startsWith(query.token)) {
-    return { tier: "normalized", weight: 95 };
-  }
-  if (query.stripped.length >= 2 && field.stripped.startsWith(query.stripped)) {
-    return { tier: "normalized", weight: 92 };
+  for (const resolver of DIRECT_MATCH_RESOLVERS) {
+    const match = resolver(ctx);
+    if (match) return match;
   }
   return null;
 }
@@ -372,6 +386,49 @@ function matchAllHistoryTokens(
   return { baseWeight, minTierNum };
 }
 
+const isCompoundContained = ({
+  qNoSpaces,
+  fJoined,
+}: {
+  qNoSpaces: string;
+  fJoined: string;
+}): boolean => {
+  const contained =
+    fJoined.includes(qNoSpaces) || qNoSpaces.includes(fJoined);
+  if (!contained) return false;
+  return Math.min(fJoined.length, qNoSpaces.length) >= 5;
+};
+
+const isCompoundFuzzyCandidate = ({
+  qNoSpaces,
+  qArabic,
+  fJoined,
+}: {
+  qNoSpaces: string;
+  qArabic: boolean;
+  fJoined: string;
+}): boolean => {
+  const checks = [
+    qArabic === ARABIC_CHAR_RE.test(fJoined),
+    qNoSpaces.length >= 6,
+    Math.abs(fJoined.length - qNoSpaces.length) <= 2,
+  ];
+  return checks.every(Boolean);
+};
+
+const isCompoundFuzzyMatch = ({
+  qJoinedFolded,
+  fJoined,
+}: {
+  qJoinedFolded: string;
+  fJoined: string;
+}): boolean => {
+  const fJoinedFolded = foldSimilarLetters(fJoined);
+  const maxLen = Math.max(qJoinedFolded.length, fJoinedFolded.length);
+  const dist = damerauLevenshtein(qJoinedFolded, fJoinedFolded, 2);
+  return dist <= 2 && dist / maxLen <= 0.25;
+};
+
 function matchJoinedCompoundField(
   normQuery: string,
   fields: PreparedHistoryFields,
@@ -379,8 +436,6 @@ function matchJoinedCompoundField(
   const qNoSpaces = normQuery.replace(/\s+/g, "");
   if (qNoSpaces.length < 5) return null;
 
-  const qJoinedFolded = foldSimilarLetters(qNoSpaces);
-  const qArabic = ARABIC_CHAR_RE.test(qNoSpaces);
   const joinedFields = [
     fields.normEn,
     fields.normAr,
@@ -389,28 +444,22 @@ function matchJoinedCompoundField(
   ]
     .map((text) => text.replace(/\s+/g, ""))
     .filter(Boolean);
-
-  for (const fJoined of joinedFields) {
-    const isContained =
-      fJoined.includes(qNoSpaces) || qNoSpaces.includes(fJoined);
-    if (isContained && Math.min(fJoined.length, qNoSpaces.length) >= 5) {
-      return { baseWeight: 70, minTierNum: TIER_RANK.fuzzy };
-    }
-    const canCompareFuzzy =
-      qArabic === ARABIC_CHAR_RE.test(fJoined) &&
-      qNoSpaces.length >= 6 &&
-      Math.abs(fJoined.length - qNoSpaces.length) <= 2;
-    if (!canCompareFuzzy) continue;
-
-    const fJoinedFolded = foldSimilarLetters(fJoined);
-    const maxLen = Math.max(qJoinedFolded.length, fJoinedFolded.length);
-    const dist = damerauLevenshtein(qJoinedFolded, fJoinedFolded, 2);
-    if (dist <= 2 && dist / maxLen <= 0.25) {
-      return { baseWeight: 55, minTierNum: TIER_RANK.fuzzy };
-    }
+  const hasContainedMatch = joinedFields.some((fJoined) =>
+    isCompoundContained({ qNoSpaces, fJoined }),
+  );
+  if (hasContainedMatch) {
+    return { baseWeight: 70, minTierNum: TIER_RANK.fuzzy };
   }
-
-  return null;
+  const qJoinedFolded = foldSimilarLetters(qNoSpaces);
+  const qArabic = ARABIC_CHAR_RE.test(qNoSpaces);
+  const hasFuzzyMatch = joinedFields.some((fJoined) => {
+    if (!isCompoundFuzzyCandidate({ qNoSpaces, qArabic, fJoined })) {
+      return false;
+    }
+    return isCompoundFuzzyMatch({ qJoinedFolded, fJoined });
+  });
+  if (!hasFuzzyMatch) return null;
+  return { baseWeight: 55, minTierNum: TIER_RANK.fuzzy };
 }
 
 function resolveTierFromRank(minTierNum: number): TokenMatchTier {

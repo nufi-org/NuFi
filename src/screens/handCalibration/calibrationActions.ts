@@ -225,12 +225,17 @@ const resolveMeasurementSource = (
 
 const buildDerivedMetricPatch = <
   T extends { widthMm: number; lengthMm: number; areaMm2: number },
->(
-  current: T,
-  derived: { widthMm: number; lengthMm: number; areaMm2: number },
-  source: "device_estimate" | "card_calibration",
-  nowIso: string,
-): T => ({
+>({
+  current,
+  derived,
+  source,
+  nowIso,
+}: {
+  current: T;
+  derived: { widthMm: number; lengthMm: number; areaMm2: number };
+  source: "device_estimate" | "card_calibration";
+  nowIso: string;
+}): T => ({
   ...current,
   widthMm: derived.widthMm,
   lengthMm: derived.lengthMm,
@@ -239,11 +244,15 @@ const buildDerivedMetricPatch = <
   measuredAt: nowIso,
 });
 
-export const applySilhouetteScaleToSession = (
-  prev: HandCalibrationSession,
-  scale: number,
-  nowIso: string,
-): HandCalibrationSession => {
+export const applySilhouetteScaleToSession = ({
+  prev,
+  scale,
+  nowIso,
+}: {
+  prev: HandCalibrationSession;
+  scale: number;
+  nowIso: string;
+}): HandCalibrationSession => {
   const derived = computeHandSilhouetteMetrics(scale);
   const source = resolveMeasurementSource(prev);
   const withPalm = prev.handMetrics.palm.manualLockOnMetric
@@ -262,20 +271,35 @@ export const applySilhouetteScaleToSession = (
     ...withPalm.handMetrics,
     fist: prev.handMetrics.fist.manualLockOnMetric
       ? withPalm.handMetrics.fist
-      : buildDerivedMetricPatch(withPalm.handMetrics.fist, derived.fist, source, nowIso),
+      : buildDerivedMetricPatch({
+          current: withPalm.handMetrics.fist,
+          derived: derived.fist,
+          source,
+          nowIso,
+        }),
     thumb: prev.handMetrics.thumb.manualLockOnMetric
       ? withPalm.handMetrics.thumb
-      : buildDerivedMetricPatch(withPalm.handMetrics.thumb, derived.thumb, source, nowIso),
+      : buildDerivedMetricPatch({
+          current: withPalm.handMetrics.thumb,
+          derived: derived.thumb,
+          source,
+          nowIso,
+        }),
   };
   return finalizeMetricsChange(withPalm, nextHandMetrics, nowIso);
 };
 
-export const applyShapeScaleToSession = (
-  prev: HandCalibrationSession,
-  shapeKind: Exclude<ResizableHandShapeKind, "hand">,
-  scale: number,
-  nowIso: string,
-): HandCalibrationSession => {
+export const applyShapeScaleToSession = ({
+  prev,
+  shapeKind,
+  scale,
+  nowIso,
+}: {
+  prev: HandCalibrationSession;
+  shapeKind: Exclude<ResizableHandShapeKind, "hand">;
+  scale: number;
+  nowIso: string;
+}): HandCalibrationSession => {
   const derived = computeHandSilhouetteMetrics(scale);
   const source = resolveMeasurementSource(prev);
 
@@ -293,9 +317,69 @@ export const applyShapeScaleToSession = (
   }
   const patch =
     shapeKind === "fist"
-      ? { fist: buildDerivedMetricPatch(prev.handMetrics.fist, derived.fist, source, nowIso) }
-      : { thumb: buildDerivedMetricPatch(prev.handMetrics.thumb, derived.thumb, source, nowIso) };
+      ? {
+          fist: buildDerivedMetricPatch({
+            current: prev.handMetrics.fist,
+            derived: derived.fist,
+            source,
+            nowIso,
+          }),
+        }
+      : {
+          thumb: buildDerivedMetricPatch({
+            current: prev.handMetrics.thumb,
+            derived: derived.thumb,
+            source,
+            nowIso,
+          }),
+        };
   return finalizeMetricsChange(prev, { ...prev.handMetrics, ...patch }, nowIso);
+};
+
+const hasLocalCanGoBack = (navigation: StackNavigationLike): boolean =>
+  typeof navigation.canGoBack === "function" && navigation.canGoBack();
+
+const popLocalStack = ({
+  navigation,
+  localCanGoBack,
+}: {
+  navigation: StackNavigationLike;
+  localCanGoBack: boolean;
+}) => {
+  if (localCanGoBack && navigation.goBack) {
+    navigation.goBack();
+    return;
+  }
+  router.back();
+};
+
+const shouldPopLocalStack = ({
+  navigation,
+  localCanGoBack,
+  plan,
+}: {
+  navigation: StackNavigationLike;
+  localCanGoBack: boolean;
+  plan: Extract<ReturnType<typeof resolveBackPlan>, { type: "cross_tab_navigate" }>;
+}): boolean => {
+  if (!plan.popLocalStack) return false;
+  if (!localCanGoBack) return false;
+  return typeof navigation.dispatch === "function";
+};
+
+const navigateCrossTab = ({
+  navigation,
+  localCanGoBack,
+  plan,
+}: {
+  navigation: StackNavigationLike;
+  localCanGoBack: boolean;
+  plan: Extract<ReturnType<typeof resolveBackPlan>, { type: "cross_tab_navigate" }>;
+}) => {
+  if (shouldPopLocalStack({ navigation, localCanGoBack, plan })) {
+    navigation.dispatch?.({ type: "POP_TO_TOP" });
+  }
+  router.navigate(plan.target as Href);
 };
 
 export const executeBackNavigationPlan = (params: {
@@ -303,11 +387,7 @@ export const executeBackNavigationPlan = (params: {
   currentRoute: string | null;
   returnToParam?: string | string[];
 }) => {
-  const localCanGoBack = Boolean(
-    params.navigation &&
-      typeof params.navigation.canGoBack === "function" &&
-      params.navigation.canGoBack(),
-  );
+  const localCanGoBack = hasLocalCanGoBack(params.navigation);
   const plan = resolveBackPlan({
     currentRoute: params.currentRoute,
     returnToParam: params.returnToParam,
@@ -317,24 +397,12 @@ export const executeBackNavigationPlan = (params: {
     fallbackRoute: "/(auth)/(tabs)/(profile)",
   });
   popVisitedRoute(params.currentRoute);
-
   if (plan.type === "pop_local_stack") {
-    if (localCanGoBack && params.navigation.goBack) {
-      params.navigation.goBack();
-      return;
-    }
-    router.back();
+    popLocalStack({ navigation: params.navigation, localCanGoBack });
     return;
   }
   if (plan.type === "cross_tab_navigate") {
-    if (
-      plan.popLocalStack &&
-      localCanGoBack &&
-      typeof params.navigation.dispatch === "function"
-    ) {
-      params.navigation.dispatch({ type: "POP_TO_TOP" });
-    }
-    router.navigate(plan.target as Href);
+    navigateCrossTab({ navigation: params.navigation, localCanGoBack, plan });
     return;
   }
   if (plan.type === "router_back") {
@@ -344,10 +412,13 @@ export const executeBackNavigationPlan = (params: {
   router.replace(plan.target as Href);
 };
 
-const rotateWithTolerance = (
-  prev: HandCalibrationSession,
-  nowIso: string,
-): HandCalibrationSession => {
+const rotateWithTolerance = ({
+  prev,
+  nowIso,
+}: {
+  prev: HandCalibrationSession;
+  nowIso: string;
+}): HandCalibrationSession => {
   const rotated = rotateSessionOrientation(
     prev,
     prev.screenCalibration.orientationDeg === 0 ? 90 : 0,
@@ -367,12 +438,17 @@ const rotateWithTolerance = (
   );
 };
 
-const tuneCardWithTransition = (
-  prev: HandCalibrationSession,
-  deltaMm: number,
-  aspectLock: boolean,
-  nowIso: string,
-): HandCalibrationSession => {
+const tuneCardWithTransition = ({
+  prev,
+  deltaMm,
+  aspectLock,
+  nowIso,
+}: {
+  prev: HandCalibrationSession;
+  deltaMm: number;
+  aspectLock: boolean;
+  nowIso: string;
+}): HandCalibrationSession => {
   let next = tuneCardWidthByMm(prev, deltaMm, aspectLock, nowIso);
   if (next.screenCalibration.method === "device") {
     next = applyScreenCalibrationUpdate(
@@ -390,13 +466,19 @@ const tuneCardWithTransition = (
     : next;
 };
 
-const applyTouchCalibrationWithTolerance = (
-  prev: HandCalibrationSession,
-  pxPerMmX: number,
-  pxPerMmY: number,
-  edgeBowFlag: boolean,
-  nowIso: string,
-): HandCalibrationSession => {
+const applyTouchCalibrationWithTolerance = ({
+  prev,
+  pxPerMmX,
+  pxPerMmY,
+  edgeBowFlag,
+  nowIso,
+}: {
+  prev: HandCalibrationSession;
+  pxPerMmX: number;
+  pxPerMmY: number;
+  edgeBowFlag: boolean;
+  nowIso: string;
+}): HandCalibrationSession => {
   const tolerance = computeCardFitToleranceMm({
     pxPerMmX,
     pxPerMmY,
@@ -451,10 +533,10 @@ export const buildScreenStageActions = (
       ),
     ),
   handleRotate90: () =>
-    commitChange((prev, nowIso) => rotateWithTolerance(prev, nowIso)),
+    commitChange((prev, nowIso) => rotateWithTolerance({ prev, nowIso })),
   handleTuneCardMm: (deltaMm: number, aspectLock: boolean) =>
     commitContinuousChange((prev, nowIso) =>
-      tuneCardWithTransition(prev, deltaMm, aspectLock, nowIso),
+      tuneCardWithTransition({ prev, deltaMm, aspectLock, nowIso }),
     ),
   handleSwitchToTemplate: () =>
     commitChange((prev, nowIso) =>
@@ -466,9 +548,36 @@ export const buildScreenStageActions = (
     edgeBowFlag: boolean,
   ) =>
     commitChange((prev, nowIso) =>
-      applyTouchCalibrationWithTolerance(prev, pxPerMmX, pxPerMmY, edgeBowFlag, nowIso),
+      applyTouchCalibrationWithTolerance({
+        prev,
+        pxPerMmX,
+        pxPerMmY,
+        edgeBowFlag,
+        nowIso,
+      }),
     ),
 });
+
+const createDimensionAdjustTransition = (
+  metric: "palm" | "fist",
+  widthMm: number,
+  lengthMm: number,
+  nowIso: string,
+): CalibrationTransition =>
+  metric === "palm"
+    ? { type: "adjust", metric: "palm", widthMm, lengthMm, nowIso }
+    : { type: "adjust", metric: "fist", widthMm, lengthMm, nowIso };
+
+const createDimensionAdjustAction = (
+  commitContinuousChange: CommitFn,
+  metric: "palm" | "fist",
+) => (widthMm: number, lengthMm: number) =>
+  commitContinuousChange((prev, nowIso) =>
+    transitionCalibrationSession(
+      prev,
+      createDimensionAdjustTransition(metric, widthMm, lengthMm, nowIso),
+    ),
+  );
 
 export const buildHandMeasurementActions = (
   commitChange: CommitFn,
@@ -482,26 +591,14 @@ export const buildHandMeasurementActions = (
         nowIso,
       ),
     ),
-  handleUpdatePalmMm: (widthMm: number, lengthMm: number) =>
-    commitContinuousChange((prev, nowIso) =>
-      transitionCalibrationSession(prev, {
-        type: "adjust",
-        metric: "palm",
-        widthMm,
-        lengthMm,
-        nowIso,
-      }),
-    ),
-  handleUpdateFistMm: (widthMm: number, lengthMm: number) =>
-    commitContinuousChange((prev, nowIso) =>
-      transitionCalibrationSession(prev, {
-        type: "adjust",
-        metric: "fist",
-        widthMm,
-        lengthMm,
-        nowIso,
-      }),
-    ),
+  handleUpdatePalmMm: createDimensionAdjustAction(
+    commitContinuousChange,
+    "palm",
+  ),
+  handleUpdateFistMm: createDimensionAdjustAction(
+    commitContinuousChange,
+    "fist",
+  ),
   handleUpdateThumbLengthMm: (lengthMm: number) =>
     commitContinuousChange((prev, nowIso) =>
       transitionCalibrationSession(prev, {
@@ -629,17 +726,21 @@ export const performCalibrationSave = (params: {
   };
 };
 
+const areInsetsEqual = (
+  a: { top: number; right: number; bottom: number; left: number },
+  b: { top: number; right: number; bottom: number; left: number },
+): boolean =>
+  a.top === b.top &&
+  a.right === b.right &&
+  a.bottom === b.bottom &&
+  a.left === b.left;
+
 export const withUpdatedInsets = (
   session: HandCalibrationSession,
   insets: { top: number; right: number; bottom: number; left: number },
 ): HandCalibrationSession => {
   const prev = session.screenCalibration.safeAreaInsets;
-  if (
-    prev.top === insets.top &&
-    prev.right === insets.right &&
-    prev.bottom === insets.bottom &&
-    prev.left === insets.left
-  ) {
+  if (areInsetsEqual(prev, insets)) {
     return session;
   }
   return {

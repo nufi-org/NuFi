@@ -41,19 +41,25 @@ export {
 
 
 export const getAddonScreenPlacements = (
-  widget: Pick<InstalledStandaloneWidget, "id" | "screenPlacements">,
-  screenId: string,
+  ...args: [
+    widget: Pick<InstalledStandaloneWidget, "id" | "screenPlacements">,
+    screenId: string,
+  ]
 ): AddonScreenPlacement[] => {
+  const [widget, screenId] = args;
   const normalizedScreen = normalizeAddonScreenId(screenId);
   return normalizeScreenPlacements(widget.screenPlacements, widget.id)[
     normalizedScreen
   ] ?? [];
 };
 
-const getPlacement = (
-  widget: InstalledStandaloneWidget,
-  screenId: string,
-): AddonScreenPlacement[] => getAddonScreenPlacements(widget, screenId);
+const getPlacement = ({
+  widget,
+  screenId,
+}: {
+  widget: InstalledStandaloneWidget;
+  screenId: string;
+}): AddonScreenPlacement[] => getAddonScreenPlacements(widget, screenId);
 
 const getPlacementDuplicateInfo = (
   placements: AddonScreenPlacement[],
@@ -113,15 +119,18 @@ export const getStandaloneWidgetsForMutation = async (): Promise<
     .standaloneWidgets;
 };
 
-const expandWidgetPlacementsForScreen = (
-  widget: InstalledStandaloneWidget,
-  normalizedScreen: string,
-): InstalledStandaloneWidget[] => {
+const expandWidgetPlacementsForScreen = ({
+  widget,
+  normalizedScreen,
+}: {
+  widget: InstalledStandaloneWidget;
+  normalizedScreen: string;
+}): InstalledStandaloneWidget[] => {
   const targetScreens = widget.targetScreens?.map(normalizeAddonScreenId);
   if (targetScreens?.length && !targetScreens.includes(normalizedScreen)) {
     return [];
   }
-  const placements = getPlacement(widget, normalizedScreen);
+  const placements = getPlacement({ widget, screenId: normalizedScreen });
   return placements.map((placement) => ({
     ...widget,
     instanceId: placement.instanceId,
@@ -129,25 +138,31 @@ const expandWidgetPlacementsForScreen = (
   }));
 };
 
-const getInstanceOrder = (
-  widget: InstalledStandaloneWidget,
-  normalizedScreen: string,
-): number =>
-  getPlacement(widget, normalizedScreen).find(
+const getInstanceOrder = ({
+  widget,
+  normalizedScreen,
+}: {
+  widget: InstalledStandaloneWidget;
+  normalizedScreen: string;
+}): number =>
+  getPlacement({ widget, screenId: normalizedScreen }).find(
     (placement) => placement.instanceId === widget.instanceId,
   )?.order ?? 0;
 
 export const getInstalledStandaloneWidgetsForScreen = async (
-  screenId: string,
+  ...args: [screenId: string]
 ): Promise<InstalledStandaloneWidget[]> => {
+  const [screenId] = args;
   const widgets = await getInstalledStandaloneWidgets();
   const normalizedScreen = normalizeAddonScreenId(screenId);
   return Object.values(widgets)
-    .flatMap((widget) => expandWidgetPlacementsForScreen(widget, normalizedScreen))
+    .flatMap((widget) =>
+      expandWidgetPlacementsForScreen({ widget, normalizedScreen }),
+    )
     .sort(
       (left, right) =>
-        getInstanceOrder(left, normalizedScreen) -
-        getInstanceOrder(right, normalizedScreen),
+        getInstanceOrder({ widget: left, normalizedScreen }) -
+        getInstanceOrder({ widget: right, normalizedScreen }),
     );
 };
 
@@ -167,7 +182,7 @@ const buildScreenPlacementEntry = ({
   placementOptions,
 }: BuildScreenPlacementEntryOptions): AddonScreenPlacement => {
   const screenCount = Object.values(widgets).flatMap((candidate) =>
-    getPlacement(candidate, targetScreen),
+    getPlacement({ widget: candidate, screenId: targetScreen }),
   ).length;
   const order =
     typeof placementOptions.order === "number" &&
@@ -219,10 +234,13 @@ const saveScreenPlacement = async ({
   });
 };
 
-const resolveValidatedTargetScreen = (
-  widget: InstalledStandaloneWidget,
-  screenId?: string,
-): string => {
+const resolveValidatedTargetScreen = ({
+  widget,
+  screenId,
+}: {
+  widget: InstalledStandaloneWidget;
+  screenId?: string;
+}): string => {
   const targetScreen = normalizeAddonScreenId(
     screenId?.trim() || resolveAddonDefaultScreen(widget),
   );
@@ -238,16 +256,19 @@ const resolveValidatedTargetScreen = (
 };
 
 export const addStandaloneAddonToScreen = async (
-  addonId: string,
-  screenId?: string,
-  options: AddStandaloneAddonPlacementOptions = {},
+  ...args: [
+    addonId: string,
+    screenId?: string,
+    options?: AddStandaloneAddonPlacementOptions,
+  ]
 ): Promise<AddStandaloneAddonPlacementResult> =>
   withAddonStateLock(async () => {
+    const [addonId, screenId, options = {}] = args;
     const widgets = await getStandaloneWidgetsForMutation();
     const widget = widgets[addonId];
     if (!widget) throw new Error("STANDALONE_ADDON_NOT_INSTALLED");
 
-    const targetScreen = resolveValidatedTargetScreen(widget, screenId);
+    const targetScreen = resolveValidatedTargetScreen({ widget, screenId });
     const existingPlacements = normalizeScreenPlacements(
       widget.screenPlacements,
       addonId,
@@ -295,11 +316,10 @@ export const addStandaloneAddonToScreen = async (
   });
 
 export const removeStandaloneAddonFromScreen = async (
-  addonId: string,
-  screenId: string,
-  instanceId?: string,
+  ...args: [addonId: string, screenId: string, instanceId?: string]
 ): Promise<void> =>
   withAddonStateLock(async () => {
+    const [addonId, screenId, instanceId] = args;
     if (!/^[a-z0-9_-]+$/.test(screenId.trim().toLowerCase())) return;
     const normalizedScreen = normalizeAddonScreenId(screenId);
     const widgets = await getStandaloneWidgetsForMutation();
@@ -362,73 +382,136 @@ const applyPlacementUpdates = (
   };
 };
 
-export const updateStandaloneAddonPlacement = async (
-  addonId: string,
-  screenId: string,
-  instanceId: string,
-  updates: Pick<
-    AddStandaloneAddonPlacementOptions,
-    "order" | "size" | "position"
-  >,
-): Promise<void> =>
+interface PlacementMutationContext {
+  widgets: Record<string, InstalledStandaloneWidget>;
+  widget: InstalledStandaloneWidget;
+  placements: Record<string, AddonScreenPlacement[]>;
+  normalizedScreen: string;
+  currentPlacements: AddonScreenPlacement[];
+}
+
+interface UpdateScreenPlacementsOptions {
+  addonId: string;
+  screenId: string;
+  applyUpdate: (context: PlacementMutationContext) => boolean;
+}
+
+const persistPlacementsMutation = async ({
+  addonId,
+  widgets,
+  widget,
+  placements,
+}: {
+  addonId: string;
+  widgets: Record<string, InstalledStandaloneWidget>;
+  widget: InstalledStandaloneWidget;
+  placements: Record<string, AddonScreenPlacement[]>;
+}): Promise<void> => {
+  await setAddonStorageItemIfChanged(INSTALLED_STANDALONE_WIDGETS_KEY, {
+    ...widgets,
+    [addonId]: { ...widget, screenPlacements: placements },
+  });
+};
+
+const updateScreenPlacements = async ({
+  addonId,
+  screenId,
+  applyUpdate,
+}: UpdateScreenPlacementsOptions): Promise<void> =>
   withAddonStateLock(async () => {
     const normalizedScreen = normalizeAddonScreenId(screenId);
     const widgets = await getStandaloneWidgetsForMutation();
     const widget = widgets[addonId];
     if (!widget) return;
-
     const placements = normalizeScreenPlacements(
       widget.screenPlacements,
       addonId,
     );
     const currentPlacements = placements[normalizedScreen] ?? [];
-    const targetIndex = currentPlacements.findIndex(
-      (placement) => placement.instanceId === instanceId,
-    );
-    if (targetIndex < 0) return;
-
-    placements[normalizedScreen] = currentPlacements.map((placement, index) =>
-      index === targetIndex ? applyPlacementUpdates(placement, updates) : placement,
-    );
-    await setAddonStorageItemIfChanged(INSTALLED_STANDALONE_WIDGETS_KEY, {
-      ...widgets,
-      [addonId]: { ...widget, screenPlacements: placements },
+    const changed = applyUpdate({
+      widgets,
+      widget,
+      placements,
+      normalizedScreen,
+      currentPlacements,
     });
+    if (!changed) return;
+    await persistPlacementsMutation({ addonId, widgets, widget, placements });
   });
+
+const findPlacementIndex = ({
+  placements,
+  instanceId,
+}: {
+  placements: AddonScreenPlacement[];
+  instanceId: string;
+}): number =>
+  placements.findIndex((placement) => placement.instanceId === instanceId);
+
+export const updateStandaloneAddonPlacement = async (
+  ...args: [
+    addonId: string,
+    screenId: string,
+    instanceId: string,
+    updates: Pick<
+      AddStandaloneAddonPlacementOptions,
+      "order" | "size" | "position"
+    >,
+  ]
+): Promise<void> => {
+  const [addonId, screenId, instanceId, updates] = args;
+  return updateScreenPlacements({
+    addonId,
+    screenId,
+    applyUpdate: ({
+      placements,
+      normalizedScreen,
+      currentPlacements,
+    }: PlacementMutationContext): boolean => {
+      const targetIndex = findPlacementIndex({
+        placements: currentPlacements,
+        instanceId,
+      });
+      if (targetIndex < 0) return false;
+      placements[normalizedScreen] = currentPlacements.map((placement, index) =>
+        index === targetIndex
+          ? applyPlacementUpdates(placement, updates)
+          : placement,
+      );
+      return true;
+    },
+  });
+};
 
 export const migrateStandaloneAddonPlacementInstanceId = async (
-  addonId: string,
-  screenId: string,
-  previousInstanceId: string,
-  instanceId: string,
-): Promise<void> =>
-  withAddonStateLock(async () => {
-    const normalizedScreen = normalizeAddonScreenId(screenId);
-    const widgets = await getStandaloneWidgetsForMutation();
-    const widget = widgets[addonId];
-    if (!widget) return;
-
-    const placements = normalizeScreenPlacements(
-      widget.screenPlacements,
-      addonId,
-    );
-    const currentPlacements = placements[normalizedScreen] ?? [];
-    if (
-      currentPlacements.some((placement) => placement.instanceId === instanceId)
-    ) {
-      return;
-    }
-    const index = currentPlacements.findIndex(
-      (placement) => placement.instanceId === previousInstanceId,
-    );
-    if (index < 0) return;
-
-    placements[normalizedScreen] = currentPlacements.map(
-      (placement, itemIndex) =>
-        itemIndex === index ? { ...placement, instanceId } : placement,
-    );
-    await setAddonStorageItemIfChanged(INSTALLED_STANDALONE_WIDGETS_KEY, {
-      ...widgets,
-      [addonId]: { ...widget, screenPlacements: placements },
-    });
+  ...args: [
+    addonId: string,
+    screenId: string,
+    previousInstanceId: string,
+    instanceId: string,
+  ]
+): Promise<void> => {
+  const [addonId, screenId, previousInstanceId, instanceId] = args;
+  return updateScreenPlacements({
+    addonId,
+    screenId,
+    applyUpdate: ({
+      placements,
+      normalizedScreen,
+      currentPlacements,
+    }: PlacementMutationContext): boolean => {
+      const hasTargetInstance =
+        findPlacementIndex({ placements: currentPlacements, instanceId }) >= 0;
+      if (hasTargetInstance) return false;
+      const sourceIndex = findPlacementIndex({
+        placements: currentPlacements,
+        instanceId: previousInstanceId,
+      });
+      if (sourceIndex < 0) return false;
+      placements[normalizedScreen] = currentPlacements.map((placement, index) =>
+        index === sourceIndex ? { ...placement, instanceId } : placement,
+      );
+      return true;
+    },
   });
+};

@@ -67,6 +67,22 @@ function toPositiveNumberOrDefault(value: number | null | undefined, fallback: n
     : fallback;
 }
 
+interface ServingMetrics {
+  qty: number;
+  totalCal: number;
+}
+
+const isLightServing = ({ qty, totalCal }: ServingMetrics): boolean => {
+  if (qty <= 0.75) return true;
+  if (totalCal <= 0) return false;
+  return totalCal <= 120;
+};
+
+const isLargeServing = ({ qty, totalCal }: ServingMetrics): boolean => {
+  if (qty >= 1.75) return true;
+  return totalCal >= 450;
+};
+
 export const inferServingBucket = (
   quantity?: number | null,
   caloriesPerServing?: number | null,
@@ -74,59 +90,89 @@ export const inferServingBucket = (
   const qty = toPositiveNumberOrDefault(quantity, 1);
   const perServing = toPositiveNumberOrDefault(caloriesPerServing, 0);
   const totalCal = perServing * qty;
-  if (qty <= 0.75 || (totalCal > 0 && totalCal <= 120)) return "light";
-  if (qty >= 1.75 || totalCal >= 450) return "large";
+  if (isLightServing({ qty, totalCal })) return "light";
+  if (isLargeServing({ qty, totalCal })) return "large";
   return "standard";
 };
 
-function isSupplementCandidate(
-  food: LiveFoodCandidate,
-  slotId?: string,
-): boolean {
-  return (
-    food.source === "supplement" ||
-    slotId === MealTime.Supplements ||
-    isPureMicronutrientSupplement(food as Record<string, unknown>, {
-      mealTime: slotId,
-    })
-  );
+function isSupplementCandidate(params: {
+  food: LiveFoodCandidate;
+  slotId?: string;
+}): boolean {
+  const { food, slotId } = params;
+  if (food.source === "supplement") return true;
+  if (slotId === MealTime.Supplements) return true;
+  return isPureMicronutrientSupplement(food as Record<string, unknown>, {
+    mealTime: slotId,
+  });
 }
 
-function isBeverageCandidate(
-  food: LiveFoodCandidate,
-  text: string,
-  catId: number,
-): boolean {
+function isBeverageCandidate(params: {
+  food: LiveFoodCandidate;
+  text: string;
+  catId: number;
+}): boolean {
+  const { food, text, catId } = params;
   if (catId === 14) return true;
   return isFoodAllowedForDrinkSearch(food) && BEVERAGE_NAME_RE.test(text);
 }
+
+const resolveCandidateText = (food: LiveFoodCandidate): string =>
+  `${food.name_en ?? ""} ${food.name ?? ""} ${food.foodName ?? ""} ${food.name_ar ?? ""}`.trim();
+
+const resolveCandidateCategoryId = (food: LiveFoodCandidate): number =>
+  food.categoryId ?? food.category_id ?? 0;
+
+const resolveEffectiveKcal = (food: LiveFoodCandidate): number => {
+  const energy = finiteNonNegative(food.energy, 0);
+  const rawQty = finiteNonNegative(food.multiplier ?? food.quantity, 1);
+  const qty = rawQty || 1;
+  return energy * qty;
+};
+
+const resolveCandidateQty = (food: LiveFoodCandidate): number => {
+  const rawQty = finiteNonNegative(food.multiplier ?? food.quantity, 1);
+  return rawQty || 1;
+};
+
+const isCompoundCandidate = (params: {
+  text: string;
+  effectiveKcal: number;
+}): boolean => {
+  const { text, effectiveKcal } = params;
+  if (effectiveKcal < 260) return false;
+  return COMPOUND_ITEM_RE.test(text);
+};
+
+const isSnackCandidate = (params: {
+  text: string;
+  catId: number;
+  qty: number;
+  effectiveKcal: number;
+}): boolean => {
+  const { text, catId, qty, effectiveKcal } = params;
+  if (SNACK_CATEGORY_IDS.has(catId)) return true;
+  const isSnackByName =
+    FRUIT_OR_SNACK_RE.test(text) && effectiveKcal <= 260;
+  if (isSnackByName) return true;
+  if (effectiveKcal <= 0) return false;
+  if (effectiveKcal > 180) return false;
+  if (qty > 1.25) return false;
+  return catId !== 14;
+};
 
 export const classifySemanticTag = (
   food: LiveFoodCandidate,
   context?: { slotId?: string },
 ): SemanticMealTag => {
-  if (isSupplementCandidate(food, context?.slotId)) return "supplement";
-
-  const text = `${food.name_en ?? ""} ${food.name ?? ""} ${food.foodName ?? ""} ${food.name_ar ?? ""}`.trim();
-  const catId = food.categoryId ?? food.category_id ?? 0;
-  if (isBeverageCandidate(food, text, catId)) return "beverage";
-
-  const energy = finiteNonNegative(food.energy, 0);
-  const qty = finiteNonNegative(food.multiplier ?? food.quantity, 1) || 1;
-  const effectiveKcal = energy * qty;
-
-  if (COMPOUND_ITEM_RE.test(text) && effectiveKcal >= 260) {
-    return "compound_item";
-  }
-
-  const isSnackCategory = SNACK_CATEGORY_IDS.has(catId);
-  const isSnackByName = FRUIT_OR_SNACK_RE.test(text) && effectiveKcal <= 260;
-  const isLightNonDrink =
-    effectiveKcal > 0 && effectiveKcal <= 180 && qty <= 1.25 && catId !== 14;
-  if (isSnackCategory || isSnackByName || isLightNonDrink) {
-    return "fruit_snack";
-  }
-
+  if (isSupplementCandidate({ food, slotId: context?.slotId })) return "supplement";
+  const text = resolveCandidateText(food);
+  const catId = resolveCandidateCategoryId(food);
+  if (isBeverageCandidate({ food, text, catId })) return "beverage";
+  const effectiveKcal = resolveEffectiveKcal(food);
+  if (isCompoundCandidate({ text, effectiveKcal })) return "compound_item";
+  const qty = resolveCandidateQty(food);
+  if (isSnackCandidate({ text, catId, qty, effectiveKcal })) return "fruit_snack";
   return "main_meal";
 };
 

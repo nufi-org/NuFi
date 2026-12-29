@@ -7,14 +7,7 @@ import {
 } from "@/src/screens/addMeal/selectionUtils";
 import type { Food as MealFood, MealTime } from "@/src/screens/home/types";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
-import {
-  getInstalledAddons,
-  getInstalledEmbeddedData,
-} from "@/src/utils/addonManager";
-import {
-  extractAddonFoodCatalogFromDefinitions,
-  getCachedAddonFoodDetails,
-} from "@/src/utils/addonManager/foodAddonAdapter";
+import { getCachedAddonFoodDetails } from "@/src/utils/addonManager/foodAddonAdapter";
 import {
   deleteMealById,
   fetchFoodSearch,
@@ -46,15 +39,11 @@ import {
   type VoiceRepeatMealRequest,
 } from "@/src/utils/voiceMealParser";
 
-export const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
+import { getFiniteNumber, isRecord } from "./voiceValueUtils";
+import { loadAddonFoods } from "./voiceAddonFoods";
 
-export const getFiniteNumber = (value: unknown): number => {
-  const parsed = Number(value ?? 0);
-  return Number.isFinite(parsed) ? parsed : 0;
-};
+export { getFiniteNumber, isRecord, loadAddonFoods };
 
-const MAX_VOICE_ADDON_FOODS = 500;
 const MAX_ENRICHMENT_SEGMENTS = 4;
 const MAX_SEARCH_RESULTS_PER_SEGMENT = 3;
 type FoodSearchResult = Awaited<ReturnType<typeof fetchFoodSearch>>["data"][number];
@@ -90,84 +79,6 @@ export const buildBaseFoods = (language: string): FoodItem[] =>
       };
     }),
   );
-
-export const loadAddonFoods = async (language: string): Promise<FoodItem[]> => {
-  const definitions: Record<string, unknown> = {};
-  try {
-    if (typeof getInstalledAddons === "function") {
-      const installed = await getInstalledAddons();
-      if (isRecord(installed)) {
-        for (const [id, status] of Object.entries(installed)) {
-          if (!isRecord(status)) continue;
-          const addon = isRecord(status.addon) ? status.addon : status;
-          if (
-            isRecord(addon) &&
-            (isRecord(addon.config) || addon.id || addon.type)
-          ) {
-            definitions[id] = addon;
-          }
-        }
-      }
-    }
-  } catch (error) {
-    console.warn("Could not read installed addons for voice foods:", error);
-  }
-
-  try {
-    const embedded = await getInstalledEmbeddedData("nutrition");
-    if (isRecord(embedded)) {
-      for (const [id, addon] of Object.entries(embedded)) {
-        if (isRecord(addon) && !(id in definitions)) {
-          definitions[id] = addon;
-        }
-      }
-    }
-  } catch (error) {
-    console.warn("Could not read nutrition data for voice foods:", error);
-  }
-
-  if (Object.keys(definitions).length === 0) return [];
-
-  try {
-    const catalog = await extractAddonFoodCatalogFromDefinitions(definitions);
-    const languageIsArabic = language.toLowerCase().startsWith("ar");
-    const foods: FoodItem[] = [];
-    for (const { record } of catalog.entries) {
-      if (foods.length >= MAX_VOICE_ADDON_FOODS) {
-        console.warn(
-          `Voice food candidates capped at ${MAX_VOICE_ADDON_FOODS} addon foods.`,
-        );
-        break;
-      }
-      const name = languageIsArabic
-        ? record.name_ar || record.name_en
-        : record.name_en || record.name_ar;
-      foods.push({
-        id: record.id,
-        name: localizeFoodDisplayName(
-          { name, name_en: record.name_en, name_ar: record.name_ar },
-          language,
-        ),
-        name_en: record.name_en || name,
-        name_ar: record.name_ar || name,
-        calories: getFiniteNumber(record.energy),
-        protein: getFiniteNumber(record.protein),
-        carbs: getFiniteNumber(record.carbohydrate),
-        fat: getFiniteNumber(record.fat),
-        ...(record.aliases.length > 0
-          ? { aliases: [...record.aliases] }
-          : {}),
-        ...(record.measurements.length > 0
-          ? { measurements: record.measurements.map((item) => ({ ...item })) }
-          : {}),
-      });
-    }
-    return foods;
-  } catch (error) {
-    console.warn("Could not extract addon foods for voice:", error);
-    return [];
-  }
-};
 
 const normalizeEnrichmentSegments = (
   segments: readonly string[],
@@ -321,6 +232,33 @@ const mergeExistingCatalogFood = (
   };
 };
 
+const hasBetterCandidateRank = ({
+  candidateRank,
+  existingRank,
+}: {
+  candidateRank: number;
+  existingRank: number | undefined;
+}): boolean => {
+  if (existingRank === undefined) return true;
+  return candidateRank < existingRank;
+};
+
+const isPreferredHistoryTie = ({
+  existing,
+  candidate,
+  candidateRank,
+  existingRank,
+}: {
+  existing: FoodItem["searchMetadata"];
+  candidate: FoodItem["searchMetadata"];
+  candidateRank: number;
+  existingRank: number | undefined;
+}): boolean => {
+  if (candidateRank !== existingRank) return false;
+  if (candidate?.fromHistory !== true) return false;
+  return existing?.fromHistory !== true;
+};
+
 const shouldPreferCandidateMetadata = (
   existing: FoodItem["searchMetadata"],
   candidate: FoodItem["searchMetadata"],
@@ -328,12 +266,13 @@ const shouldPreferCandidateMetadata = (
   const candidateRank = candidate?.rank;
   if (candidateRank === undefined) return false;
   const existingRank = existing?.rank;
-  if (existingRank === undefined || candidateRank < existingRank) return true;
-  return (
-    candidateRank === existingRank &&
-    candidate?.fromHistory === true &&
-    existing?.fromHistory !== true
-  );
+  if (hasBetterCandidateRank({ candidateRank, existingRank })) return true;
+  return isPreferredHistoryTie({
+    existing,
+    candidate,
+    candidateRank,
+    existingRank,
+  });
 };
 
 const hasUsableMeasurements = (
@@ -868,13 +807,13 @@ export const applyFollowUpWithCatalog = async (
     language,
   );
 
-  const { result, catalog } = await enrichFollowUpResult(
+  const { result, catalog } = await enrichFollowUpResult({
     commandText,
     currentItems,
     language,
-    localCatalog,
+    baseCatalog: localCatalog,
     preliminary,
-  );
+  });
   const hydratedItems = await hydrateFollowUpItems(result.items);
 
   const hiddenSuggestions = await resolveHiddenCalorieSuggestions(
@@ -908,13 +847,19 @@ const buildFollowUpEnrichmentHints = (
   return queryWords ? [...unmatched, queryWords] : unmatched;
 };
 
-const enrichFollowUpResult = async (
-  commandText: string,
-  currentItems: readonly VoiceParsedItem[],
-  language: string,
-  baseCatalog: FoodItem[],
-  preliminary: ReturnType<typeof parseVoiceFollowUpEdit>,
-): Promise<{
+const enrichFollowUpResult = async ({
+  commandText,
+  currentItems,
+  language,
+  baseCatalog,
+  preliminary,
+}: {
+  commandText: string;
+  currentItems: readonly VoiceParsedItem[];
+  language: string;
+  baseCatalog: FoodItem[];
+  preliminary: ReturnType<typeof parseVoiceFollowUpEdit>;
+}): Promise<{
   result: ReturnType<typeof parseVoiceFollowUpEdit>;
   catalog: FoodItem[];
 }> => {

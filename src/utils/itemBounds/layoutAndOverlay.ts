@@ -95,21 +95,26 @@ const resolveDragOverlayRectFromInput = ({
   };
 };
 
-export const resolveDragOverlayRect = (
+type DragOverlayRectArgs = [
   row: number,
   col: number,
   cellWidth: number,
   rowHeight: number,
   isRTL: boolean,
   snapshot: DragBoundsSnapshot,
+];
+
+export const resolveDragOverlayRect = (
+  ...args: DragOverlayRectArgs
 ): {
   left?: number;
   right?: number;
   top: number;
   width: number;
   height: number;
-} =>
-  resolveDragOverlayRectFromInput({
+} => {
+  const [row, col, cellWidth, rowHeight, isRTL, snapshot] = args;
+  return resolveDragOverlayRectFromInput({
     row,
     col,
     cellWidth,
@@ -117,6 +122,7 @@ export const resolveDragOverlayRect = (
     isRTL,
     snapshot,
   });
+};
 
 export const buildGeometryOutlineStyle = (
   geometry: WidgetGeometry,
@@ -174,6 +180,47 @@ export const buildShapeOutlineStyle = (
     : null),
 });
 
+const isPositiveFinite = (value: number): boolean => {
+  if (!Number.isFinite(value)) return false;
+  return value > 0;
+};
+
+const isValidMeasuredBounds = (
+  bounds: GridSpanInput["bounds"],
+): bounds is NonNullable<GridSpanInput["bounds"]> => {
+  if (!bounds) return false;
+  if (bounds.width <= 0) return false;
+  return bounds.height > 0;
+};
+
+const resolveRowSpan = (params: {
+  rowHeight: number;
+  boundsHeight: number;
+  gridRows: number;
+  baseRowSpan: number;
+}): number => {
+  const { rowHeight, boundsHeight, gridRows, baseRowSpan } = params;
+  if (!isPositiveFinite(rowHeight)) return baseRowSpan;
+  return Math.max(1, Math.min(gridRows, Math.ceil(boundsHeight / rowHeight)));
+};
+
+const resolveColSpan = (params: {
+  cellWidth: number;
+  boundsWidth: number;
+  gridColumns: number;
+  baseColSpan: number;
+  isIntrinsicWidth: boolean;
+}): number => {
+  const { cellWidth, boundsWidth, gridColumns, baseColSpan, isIntrinsicWidth } = params;
+  if (!isPositiveFinite(cellWidth)) return baseColSpan;
+  const measuredCols = Math.max(
+    1,
+    Math.min(gridColumns, Math.ceil((boundsWidth - 0.5) / cellWidth)),
+  );
+  if (isIntrinsicWidth) return measuredCols;
+  return measuredCols !== baseColSpan ? measuredCols : baseColSpan;
+};
+
 const computeGridSpanFromInput = ({
   bounds,
   cellWidth,
@@ -182,30 +229,24 @@ const computeGridSpanFromInput = ({
   grid,
   isIntrinsicWidth = false,
 }: GridSpanInput): GridSpan => {
-  if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
-    return baseSpan;
-  }
-
-  const rowSpan =
-    Number.isFinite(rowHeight) && rowHeight > 0
-      ? Math.max(1, Math.min(grid.rows, Math.ceil(bounds.height / rowHeight)))
-      : baseSpan.rowSpan;
-
-  let colSpan = baseSpan.colSpan;
-  if (Number.isFinite(cellWidth) && cellWidth > 0) {
-    const measuredCols = Math.max(
-      1,
-      Math.min(grid.columns, Math.ceil((bounds.width - 0.5) / cellWidth)),
-    );
-    if (isIntrinsicWidth || measuredCols !== baseSpan.colSpan) {
-      colSpan = measuredCols;
-    }
-  }
-
+  if (!isValidMeasuredBounds(bounds)) return baseSpan;
+  const rowSpan = resolveRowSpan({
+    rowHeight,
+    boundsHeight: bounds.height,
+    gridRows: grid.rows,
+    baseRowSpan: baseSpan.rowSpan,
+  });
+  const colSpan = resolveColSpan({
+    cellWidth,
+    boundsWidth: bounds.width,
+    gridColumns: grid.columns,
+    baseColSpan: baseSpan.colSpan,
+    isIntrinsicWidth,
+  });
   return { colSpan, rowSpan };
 };
 
-export const computeGridSpanFromBounds = (
+type GridSpanFromBoundsArgs = [
   bounds:
     | (Pick<RenderedBounds, "x" | "width" | "height"> & { y?: number })
     | null
@@ -214,9 +255,14 @@ export const computeGridSpanFromBounds = (
   rowHeight: number,
   baseSpan: GridSpan,
   grid: GridDimensions,
-  isIntrinsicWidth = false,
-): GridSpan =>
-  computeGridSpanFromInput({
+  isIntrinsicWidth?: boolean,
+];
+
+export const computeGridSpanFromBounds = (
+  ...args: GridSpanFromBoundsArgs
+): GridSpan => {
+  const [bounds, cellWidth, rowHeight, baseSpan, grid, isIntrinsicWidth = false] = args;
+  return computeGridSpanFromInput({
     bounds,
     cellWidth,
     rowHeight,
@@ -224,6 +270,7 @@ export const computeGridSpanFromBounds = (
     grid,
     isIntrinsicWidth,
   });
+};
 
 const resolvePolygonFrame = (
   points: readonly { x: number; y: number }[],
@@ -249,6 +296,16 @@ const resolvePolygonFrame = (
   };
 };
 
+const hasValidPolygonInput = (
+  points: readonly { x: number; y: number }[],
+  width: number,
+  height: number,
+): boolean => {
+  if (points.length === 0) return false;
+  if (width <= 0) return false;
+  return height > 0;
+};
+
 const scalePolygonPointsFromInput = ({
   points,
   width,
@@ -256,7 +313,7 @@ const scalePolygonPointsFromInput = ({
   viewBox,
   inset = 1,
 }: PolygonScaleInput): string => {
-  if (points.length === 0 || width <= 0 || height <= 0) return "";
+  if (!hasValidPolygonInput(points, width, height)) return "";
   const { minX, minY, vbWidth, vbHeight } = resolvePolygonFrame(
     points,
     viewBox,
@@ -273,17 +330,21 @@ const scalePolygonPointsFromInput = ({
     .join(" ");
 };
 
-export const scalePolygonPoints = (
+type ScalePolygonArgs = [
   points: { x: number; y: number }[],
   width: number,
   height: number,
   viewBox?: { x: number; y: number; width: number; height: number },
-  inset = 1,
-): string =>
-  scalePolygonPointsFromInput({
+  inset?: number,
+];
+
+export const scalePolygonPoints = (...args: ScalePolygonArgs): string => {
+  const [points, width, height, viewBox, inset = 1] = args;
+  return scalePolygonPointsFromInput({
     points,
     width,
     height,
     viewBox,
     inset,
   });
+};

@@ -65,75 +65,96 @@ function loadSourceTables(csvDir) {
   return tables;
 }
 
+function isNumericTuple(values) {
+  return values.every(isFiniteNumeric);
+}
+
+function appendNutrientRow(state, row, index) {
+  const { fdc_id: fdcIdValue, nutrient_id: nutrientIdValue, amount: amountValue } = row;
+  if (!isNumericTuple([fdcIdValue, nutrientIdValue, amountValue])) {
+    state.rowDiagnostics.push(createDiagnostic(
+      "USDA_NUTRIENT_ROW_INVALID", index + 2,
+      "Nutrient row requires numeric fdc_id, nutrient_id, and amount.",
+      { file: "food_nutrient_6d07e6fc.csv" },
+    ));
+    return;
+  }
+  const fdcId = Number(fdcIdValue);
+  const nutrientId = Number(nutrientIdValue);
+  const amount = Number(amountValue);
+  state.seenNutrientIds.add(nutrientId);
+  const nutrients = state.nutrientsByFdc.get(fdcId) ?? [];
+  nutrients.push([nutrientId, amount]);
+  state.nutrientsByFdc.set(fdcId, nutrients);
+}
+
+function buildPortionEntry(row, gramWeight) {
+  return {
+    seqNum: Number(row.seq_num) || 999,
+    amount: Number(row.amount) || 1,
+    measureUnitId: Number(row.measure_unit_id) || 9999,
+    portionDescription: (row.portion_description || "").trim(),
+    modifier: (row.modifier || "").trim(),
+    gramWeight,
+  };
+}
+
+function appendPortionRow(state, row, index) {
+  if (!isNumericTuple([row.fdc_id, row.gram_weight])) {
+    state.rowDiagnostics.push(createDiagnostic(
+      "USDA_PORTION_ROW_INVALID", index + 2,
+      "Portion row requires numeric fdc_id and gram_weight.",
+      { file: "food_portion_6332e29d.csv" },
+    ));
+    return;
+  }
+  const fdcId = Number(row.fdc_id);
+  const gramWeight = Number(row.gram_weight);
+  if (gramWeight <= 0) return;
+  const portions = state.portionsByFdc.get(fdcId) ?? [];
+  portions.push(buildPortionEntry(row, gramWeight));
+  state.portionsByFdc.set(fdcId, portions);
+}
+
+function assertNutrientMetadataComplete(seenNutrientIds) {
+  const missingNutrientMeta = [...seenNutrientIds].filter((id) => !USDA_NUTRIENTS[id]);
+  if (missingNutrientMeta.length === 0) return;
+  throw new IngestDataError(
+    `Missing nutrient translations for IDs: ${missingNutrientMeta.join(", ")}`,
+    missingNutrientMeta.map((id) => createDiagnostic(
+      "USDA_NUTRIENT_METADATA_MISSING", id,
+      "Nutrient ID is absent from the USDA translation catalog.",
+      { nutrientId: id },
+    )),
+  );
+}
+
 function buildSourceIndexes(tables) {
   const ndbByFdc = new Map(
     tables.srRows.map((row) => [Number(row.fdc_id), row.NDB_number]),
   );
   const nutrientRankById = loadNutrientRanks(tables.nutrientDefRows);
-  const nutrientsByFdc = new Map();
-  const portionsByFdc = new Map();
-  const seenNutrientIds = new Set();
-  const rowDiagnostics = [];
-  tables.foodNutrientRows.forEach((row, index) => {
-    const { fdc_id: fdcIdValue, nutrient_id: nutrientIdValue, amount: amountValue } = row;
-    if (![fdcIdValue, nutrientIdValue, amountValue].every(isFiniteNumeric)) {
-      rowDiagnostics.push(createDiagnostic(
-        "USDA_NUTRIENT_ROW_INVALID", index + 2,
-        "Nutrient row requires numeric fdc_id, nutrient_id, and amount.",
-        { file: "food_nutrient_6d07e6fc.csv" },
-      ));
-      return;
-    }
-    const fdcId = Number(fdcIdValue);
-    const nutrientId = Number(nutrientIdValue);
-    const amount = Number(amountValue);
-    seenNutrientIds.add(nutrientId);
-    const nutrients = nutrientsByFdc.get(fdcId) ?? [];
-    nutrients.push([nutrientId, amount]);
-    nutrientsByFdc.set(fdcId, nutrients);
-  });
-  tables.foodPortionRows.forEach((row, index) => {
-    if (![row.fdc_id, row.gram_weight].every(isFiniteNumeric)) {
-      rowDiagnostics.push(createDiagnostic(
-        "USDA_PORTION_ROW_INVALID", index + 2,
-        "Portion row requires numeric fdc_id and gram_weight.",
-        { file: "food_portion_6332e29d.csv" },
-      ));
-      return;
-    }
-    const fdcId = Number(row.fdc_id);
-    const gramWeight = Number(row.gram_weight);
-    if (gramWeight <= 0) return;
-    const portions = portionsByFdc.get(fdcId) ?? [];
-    portions.push({
-      seqNum: Number(row.seq_num) || 999,
-      amount: Number(row.amount) || 1,
-      measureUnitId: Number(row.measure_unit_id) || 9999,
-      portionDescription: (row.portion_description || "").trim(),
-      modifier: (row.modifier || "").trim(),
-      gramWeight,
-    });
-    portionsByFdc.set(fdcId, portions);
-  });
-  if (rowDiagnostics.length > 0) {
+  const state = {
+    nutrientsByFdc: new Map(),
+    portionsByFdc: new Map(),
+    seenNutrientIds: new Set(),
+    rowDiagnostics: [],
+  };
+  tables.foodNutrientRows.forEach((row, index) => appendNutrientRow(state, row, index));
+  tables.foodPortionRows.forEach((row, index) => appendPortionRow(state, row, index));
+  if (state.rowDiagnostics.length > 0) {
     throw new IngestDataError(
-      `USDA nutrient/portion tables quarantined ${rowDiagnostics.length} invalid row(s).`,
-      rowDiagnostics,
+      `USDA nutrient/portion tables quarantined ${state.rowDiagnostics.length} invalid row(s).`,
+      state.rowDiagnostics,
     );
   }
-  const missingNutrientMeta = [...seenNutrientIds].filter((id) => !USDA_NUTRIENTS[id]);
-  if (missingNutrientMeta.length > 0) {
-    throw new IngestDataError(
-      `Missing nutrient translations for IDs: ${missingNutrientMeta.join(", ")}`,
-      missingNutrientMeta.map((id) => createDiagnostic(
-        "USDA_NUTRIENT_METADATA_MISSING", id,
-        "Nutrient ID is absent from the USDA translation catalog.",
-        { nutrientId: id },
-      )),
-    );
-  }
-
-  return { ndbByFdc, nutrientRankById, nutrientsByFdc, portionsByFdc };
+  assertNutrientMetadataComplete(state.seenNutrientIds);
+  return {
+    ndbByFdc,
+    nutrientRankById,
+    nutrientsByFdc: state.nutrientsByFdc,
+    portionsByFdc: state.portionsByFdc,
+  };
 }
 
 function loadCheckpoint(dataDir, totalFoods, resume) {
@@ -156,6 +177,52 @@ export function canResumeCheckpoint(checkpoint, totalFoods) {
   return checkpoint?.totalFoods === totalFoods && Array.isArray(checkpoint.items);
 }
 
+const MACRO_NUTRIENT_SETTINGS = {
+  1008: ["energy", 1],
+  1003: ["protein", 2],
+  1005: ["carbohydrate", 2],
+  1004: ["fat", 2],
+};
+
+function collectMacroValues(nutrients) {
+  const macros = { energy: 0, protein: 0, carbohydrate: 0, fat: 0 };
+  for (const [nutrientId, amount] of nutrients) {
+    const setting = MACRO_NUTRIENT_SETTINGS[nutrientId];
+    if (!setting) continue;
+    const [field, precision] = setting;
+    macros[field] = roundNum(amount, precision);
+  }
+  return macros;
+}
+
+function buildPortionOutputRow(portion) {
+  const labels = translatePortionLabel({
+    amount: portion.amount,
+    measureUnitId: portion.measureUnitId,
+    portionDescription: portion.portionDescription,
+    modifier: portion.modifier,
+    gramWeight: roundNum(portion.gramWeight, 1),
+  });
+  return [
+    roundNum(portion.amount, 3),
+    portion.measureUnitId,
+    resolvePortionIconType(
+      portion.measureUnitId,
+      portion.modifier,
+      portion.portionDescription,
+    ),
+    labels.enLabel,
+    labels.arLabel,
+    roundNum(portion.gramWeight, 2),
+  ];
+}
+
+function buildPortionOutputRows(portionsByFdc, fdcId) {
+  return (portionsByFdc.get(fdcId) || [])
+    .sort((a, b) => a.seqNum - b.seqNum)
+    .map(buildPortionOutputRow);
+}
+
 function normalizeFoodRecord(row, indexes) {
   const fdcId = Number(row.fdc_id);
   const categoryId = Number(row.food_category_id) || 0;
@@ -168,36 +235,7 @@ function normalizeFoodRecord(row, indexes) {
       (indexes.nutrientRankById.get(a[0]) ?? 99999) -
       (indexes.nutrientRankById.get(b[0]) ?? 99999),
   );
-  const macros = { energy: 0, protein: 0, carbohydrate: 0, fat: 0 };
-  for (const [nutrientId, amount] of nutrients) {
-    if (nutrientId === 1008) macros.energy = roundNum(amount, 1);
-    else if (nutrientId === 1003) macros.protein = roundNum(amount, 2);
-    else if (nutrientId === 1005) macros.carbohydrate = roundNum(amount, 2);
-    else if (nutrientId === 1004) macros.fat = roundNum(amount, 2);
-  }
-  const portions = (indexes.portionsByFdc.get(fdcId) || [])
-    .sort((a, b) => a.seqNum - b.seqNum)
-    .map((portion) => {
-      const labels = translatePortionLabel({
-        amount: portion.amount,
-        measureUnitId: portion.measureUnitId,
-        portionDescription: portion.portionDescription,
-        modifier: portion.modifier,
-        gramWeight: roundNum(portion.gramWeight, 1),
-      });
-      return [
-        roundNum(portion.amount, 3),
-        portion.measureUnitId,
-        resolvePortionIconType(
-          portion.measureUnitId,
-          portion.modifier,
-          portion.portionDescription,
-        ),
-        labels.enLabel,
-        labels.arLabel,
-        roundNum(portion.gramWeight, 2),
-      ];
-    });
+  const portions = buildPortionOutputRows(indexes.portionsByFdc, fdcId);
   return {
     fdcId,
     ndbNumber: indexes.ndbByFdc.get(fdcId) || "",
@@ -205,7 +243,7 @@ function normalizeFoodRecord(row, indexes) {
     nameEn,
     nameAr,
     aliases,
-    ...macros,
+    ...collectMacroValues(nutrients),
     nutrients,
     portions,
   };
@@ -275,6 +313,15 @@ function processFoodBatches({ foodRows, indexes, checkpoint, checkpointPath, res
   return { totalBatches, counters };
 }
 
+function isValidDatabaseOutput({ searchRows, metadata, chunkRanges, totalBatches }) {
+  const rowsValid = searchRows.every((row) => Array.isArray(row) && row.length === 9);
+  return (
+    searchRows.length === metadata.totalFoods &&
+    rowsValid &&
+    chunkRanges.length === totalBatches
+  );
+}
+
 function buildDatabaseOutputs(checkpoint, totalBatches, outDir) {
   const searchRows = new Array(checkpoint.items.length);
   const chunkRanges = [];
@@ -322,11 +369,7 @@ function buildDatabaseOutputs(checkpoint, totalBatches, outDir) {
     chunkRanges,
     catalog: { categories: USDA_CATEGORIES, nutrients: USDA_NUTRIENTS, measureUnits: USDA_MEASURE_UNITS },
   });
-  if (
-    searchRows.length !== metadata.totalFoods ||
-    searchRows.some((row) => !Array.isArray(row) || row.length !== 9) ||
-    chunkRanges.length !== totalBatches
-  ) {
+  if (!isValidDatabaseOutput({ searchRows, metadata, chunkRanges, totalBatches })) {
     throw new Error("USDA database output validation failed.");
   }
   return { searchRows, chunkRanges, compressedChunks, compressedIndex, metadata, totalChunkBytes, outDir };

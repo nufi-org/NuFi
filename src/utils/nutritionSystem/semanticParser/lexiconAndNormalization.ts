@@ -227,23 +227,86 @@ export const normalizeNutritionText = (raw: string): string => {
   return s.replace(/\s+/g, " ").trim();
 };
 
-const computeDamerauCell = (
-  dp: number[][],
-  a: string,
-  b: string,
-  i: number,
-  j: number,
-): number => {
+const isDamerauTransposition = ({
+  a,
+  b,
+  i,
+  j,
+}: {
+  a: string;
+  b: string;
+  i: number;
+  j: number;
+}): boolean => {
+  if (i <= 1) return false;
+  if (j <= 1) return false;
+  if (a[i - 1] !== b[j - 2]) return false;
+  return a[i - 2] === b[j - 1];
+};
+
+const computeDamerauCell = ({
+  dp,
+  a,
+  b,
+  i,
+  j,
+}: {
+  dp: number[][];
+  a: string;
+  b: string;
+  i: number;
+  j: number;
+}): number => {
   const cost = a[i - 1] === b[j - 1] ? 0 : 1;
   let val = Math.min(
     dp[i - 1][j] + 1,
     dp[i][j - 1] + 1,
     dp[i - 1][j - 1] + cost,
   );
-  if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+  if (isDamerauTransposition({ a, b, i, j })) {
     val = Math.min(val, dp[i - 2][j - 2] + 1);
   }
   return val;
+};
+
+const createDistanceMatrix = ({
+  rows,
+  cols,
+}: {
+  rows: number;
+  cols: number;
+}): number[][] => {
+  const dp: number[][] = Array.from({ length: rows + 1 }, () =>
+    new Array<number>(cols + 1).fill(0),
+  );
+  for (let i = 0; i <= rows; i++) dp[i][0] = i;
+  for (let j = 0; j <= cols; j++) dp[0][j] = j;
+  return dp;
+};
+
+const computeDamerauDistance = ({
+  a,
+  b,
+  maxDist,
+  dp,
+}: {
+  a: string;
+  b: string;
+  maxDist: number;
+  dp: number[][];
+}): number => {
+  const m = a.length;
+  const n = b.length;
+  for (let i = 1; i <= m; i++) {
+    let rowMin = maxDist + 1;
+    for (let j = 1; j <= n; j++) {
+      const val = computeDamerauCell({ dp, a, b, i, j });
+      dp[i][j] = val;
+      if (val < rowMin) rowMin = val;
+    }
+    if (rowMin > maxDist) return maxDist + 1;
+  }
+  return dp[m][n];
 };
 
 export const damerauLevenshtein = (
@@ -251,27 +314,10 @@ export const damerauLevenshtein = (
   b: string,
   maxDist: number,
 ): number => {
-  const m = a.length;
-  const n = b.length;
-  if (Math.abs(m - n) > maxDist) return maxDist + 1;
+  if (Math.abs(a.length - b.length) > maxDist) return maxDist + 1;
   if (a === b) return 0;
-
-  const dp: number[][] = Array.from({ length: m + 1 }, () =>
-    new Array<number>(n + 1).fill(0),
-  );
-  for (let i = 0; i <= m; i++) dp[i][0] = i;
-  for (let j = 0; j <= n; j++) dp[0][j] = j;
-
-  for (let i = 1; i <= m; i++) {
-    let rowMin = maxDist + 1;
-    for (let j = 1; j <= n; j++) {
-      const val = computeDamerauCell(dp, a, b, i, j);
-      dp[i][j] = val;
-      if (val < rowMin) rowMin = val;
-    }
-    if (rowMin > maxDist) return maxDist + 1;
-  }
-  return dp[m][n];
+  const dp = createDistanceMatrix({ rows: a.length, cols: b.length });
+  return computeDamerauDistance({ a, b, maxDist, dp });
 };
 
 export const CLAUSE_SPLIT_RE =
@@ -309,32 +355,76 @@ export const splitClauses = (normalized: string): NormalizedClause[] =>
       tokens: text.split(/\s+/).filter(Boolean),
     }));
 
-const escapeRegex = (value: string): string =>
+const escapeRegex = ({ value }: { value: string }): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const ASCII_TERM_RE = /^[a-z0-9 ]+$/;
 
-const compileTerm = (
-  rawTerm: string,
-  kind: "primary" | "dialect",
-  isExclusionRule: boolean,
-): CompiledTerm | null => {
+const resolveTermMethod = ({
+  rawTerm,
+  term,
+  kind,
+}: {
+  rawTerm: string;
+  term: string;
+  kind: "primary" | "dialect";
+}): "exact" | "normalized" | "dialect" => {
+  if (kind === "dialect") return "dialect";
+  if (rawTerm === term) return "exact";
+  return "normalized";
+};
+
+const resolveTermConfidence = ({
+  kind,
+  isAscii,
+}: {
+  kind: "primary" | "dialect";
+  isAscii: boolean;
+}): number => {
+  if (kind === "dialect") return 0.82;
+  return isAscii ? 0.94 : 0.92;
+};
+
+const resolveExclusionRequirement = ({
+  kind,
+  isExclusionRule,
+  term,
+}: {
+  kind: "primary" | "dialect";
+  isExclusionRule: boolean;
+  term: string;
+}): boolean => {
+  if (kind === "dialect") return isExclusionRule;
+  return isExclusionRule && BARE_FOOD_EXCLUSION_TERMS.has(term);
+};
+
+const compileTerm = ({
+  rawTerm,
+  kind,
+  isExclusionRule,
+}: {
+  rawTerm: string;
+  kind: "primary" | "dialect";
+  isExclusionRule: boolean;
+}): CompiledTerm | null => {
   const term = normalizeNutritionText(rawTerm);
   if (!term) return null;
-  const escaped = escapeRegex(term);
+  const escaped = escapeRegex({ value: term });
   const isAscii = ASCII_TERM_RE.test(term);
   const regex = isAscii
     ? new RegExp(`(?:^|\\s)${escaped}(?=\\s|$)`)
     : new RegExp(escaped);
-  const method =
-    kind === "dialect" ? "dialect" : rawTerm === term ? "exact" : "normalized";
-  const confidence = kind === "dialect" ? 0.82 : isAscii ? 0.94 : 0.92;
-  const requiresExclusionCue =
-    kind === "dialect"
-      ? isExclusionRule
-      : isExclusionRule && BARE_FOOD_EXCLUSION_TERMS.has(term);
-
-  return { term, regex, method, confidence, requiresExclusionCue };
+  return {
+    term,
+    regex,
+    method: resolveTermMethod({ rawTerm, term, kind }),
+    confidence: resolveTermConfidence({ kind, isAscii }),
+    requiresExclusionCue: resolveExclusionRequirement({
+      kind,
+      isExclusionRule,
+      term,
+    }),
+  };
 };
 
 export const LEXICON_RULES: LexiconRule[] = [
@@ -1366,10 +1456,14 @@ export const COMPILED_LEXICON_RULES: readonly CompiledLexiconRule[] =
   LEXICON_RULES.map((rule) => {
     const isExclusionRule = Boolean(rule.isExclusionRule);
     const primaryTerms = rule.terms
-      .map((t) => compileTerm(t, "primary", isExclusionRule))
+      .map((t) =>
+        compileTerm({ rawTerm: t, kind: "primary", isExclusionRule }),
+      )
       .filter((t): t is CompiledTerm => t !== null);
     const dialectTerms = (rule.dialectTerms ?? [])
-      .map((t) => compileTerm(t, "dialect", isExclusionRule))
+      .map((t) =>
+        compileTerm({ rawTerm: t, kind: "dialect", isExclusionRule }),
+      )
       .filter((t): t is CompiledTerm => t !== null);
     const fuzzyTargets =
       rule.fuzzyTokens && rule.fuzzyTokens.length > 0
@@ -1518,35 +1612,45 @@ export interface CompiledSportEntry {
   fuzzyPatterns: readonly string[];
 }
 
-const buildSportRegex = (pat: string): RegExp => {
-  const escaped = escapeRegex(pat);
+const usesExactSportBoundary = (pat: string): boolean => {
+  if (ASCII_TERM_RE.test(pat)) return true;
+  if (pat.length <= 2) return true;
+  return pat.includes(" ");
+};
+
+const buildSportRegex = ({ pat }: { pat: string }): RegExp => {
+  const escaped = escapeRegex({ value: pat });
   if (SPORT_PREFIX_STEMS.has(pat)) {
     return new RegExp(`(?:^|\\s)${escaped}`);
   }
-  if (ASCII_TERM_RE.test(pat) || pat.length <= 2 || pat.includes(" ")) {
+  if (usesExactSportBoundary(pat)) {
     return new RegExp(`(?:^|\\s)${escaped}(?=\\s|$)`);
   }
   return new RegExp(`(?:^|\\s)(?:ال)?${escaped}(?=\\s|$)`);
 };
 
+const compileSportEntry = (
+  entry: (typeof SPORT_KEYWORDS)[number],
+): CompiledSportEntry => {
+  const normalizedPatterns = entry.patterns
+    .map(normalizeNutritionText)
+    .filter(Boolean);
+  return {
+    type: entry.type,
+    regexes: normalizedPatterns.map((pat) => buildSportRegex({ pat })),
+    fuzzyPatterns: entry.patterns.filter(
+      (pat) => !pat.includes(" ") && pat.length >= 5,
+    ),
+  };
+};
+
 export const COMPILED_SPORT_KEYWORDS: readonly CompiledSportEntry[] =
-  SPORT_KEYWORDS.map((entry) => {
-    const normalizedPatterns = entry.patterns
-      .map(normalizeNutritionText)
-      .filter(Boolean);
-    return {
-      type: entry.type,
-      regexes: normalizedPatterns.map(buildSportRegex),
-      fuzzyPatterns: entry.patterns.filter(
-        (pat) => !pat.includes(" ") && pat.length >= 5,
-      ),
-    };
-  });
+  SPORT_KEYWORDS.map(compileSportEntry);
 
 export const sportPatternMatches = (
   normalized: string,
   rawPattern: string,
 ): boolean => {
   const pat = normalizeNutritionText(rawPattern);
-  return pat ? buildSportRegex(pat).test(normalized) : false;
+  return pat ? buildSportRegex({ pat }).test(normalized) : false;
 };

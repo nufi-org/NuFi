@@ -1,15 +1,18 @@
 import React, { useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { useProportionalScale } from "@/src/utils/scaling";
 import { formatStoreItemSize } from "@/src/utils/storeItemMetadata";
+import { storeItemInfoBarStyles as styles } from "./StoreItemInfoBar.styles";
+import {
+  StoreItemConnectionTag,
+  StoreItemSizeTag,
+  StoreItemThumbnail,
+  StoreItemTypeTag,
+  type StoreItemImageState,
+} from "./StoreItemInfoBarParts";
 
 export interface StoreItemInfoBarProps {
   name: string;
@@ -21,6 +24,11 @@ export interface StoreItemInfoBarProps {
   requiresNetwork: boolean;
 }
 
+interface ImageStatusEntry {
+  uri: string;
+  status: "loading" | "loaded" | "error";
+}
+
 const VALID_IONICON_NAMES = new Set(Object.keys(Ionicons.glyphMap ?? {}));
 
 const resolveSafeIconName = (
@@ -30,6 +38,77 @@ const resolveSafeIconName = (
     return candidate as keyof typeof Ionicons.glyphMap;
   }
   return "cube-outline";
+};
+
+const resolveImageState = (
+  imageUrl: string | undefined,
+  entry: ImageStatusEntry | null,
+): StoreItemImageState => {
+  if (!imageUrl) return "idle";
+  if (!entry) return "loading";
+  if (entry.uri !== imageUrl) return "loading";
+  return entry.status;
+};
+
+const resolveLoadEndState = (
+  previous: ImageStatusEntry | null,
+  uri: string,
+): ImageStatusEntry => {
+  if (!previous) return { uri, status: "loaded" };
+  if (previous.uri !== uri) return { uri, status: "loaded" };
+  if (previous.status === "error") return previous;
+  return { uri, status: "loaded" };
+};
+
+const useStoreItemImageState = (imageUrl?: string) => {
+  const [entry, setEntry] = useState<ImageStatusEntry | null>(null);
+  const imageState = resolveImageState(imageUrl, entry);
+  const markStatus = (status: "loading" | "loaded" | "error") => {
+    if (!imageUrl) return;
+    setEntry({ uri: imageUrl, status });
+  };
+  const handleLoadStart = () => markStatus("loading");
+  const handleLoad = () => markStatus("loaded");
+  const handleError = () => markStatus("error");
+  const handleLoadEnd = () => {
+    if (!imageUrl) return;
+    setEntry((previous) => resolveLoadEndState(previous, imageUrl));
+  };
+  return {
+    imageState,
+    onLoadStart: handleLoadStart,
+    onLoad: handleLoad,
+    onError: handleError,
+    onLoadEnd: handleLoadEnd,
+  };
+};
+
+const resolveStoreItemLabels = ({
+  t,
+  sizeBytes,
+  requiresNetwork,
+}: {
+  t: TFunction;
+  sizeBytes?: number;
+  requiresNetwork: boolean;
+}) => {
+  const formattedSize = formatStoreItemSize(sizeBytes);
+  let sizeLabel = t("addonsStore.size_unknown");
+  let sizeA11yLabel = t("addonsStore.size_unknown_a11y");
+  if (formattedSize.unit === "mb") {
+    sizeLabel = t("addonsStore.size_mb_value", { size: formattedSize.value });
+    sizeA11yLabel = t("addonsStore.size_mb_a11y", { size: formattedSize.value });
+  } else if (formattedSize.unit === "kb") {
+    sizeLabel = t("addonsStore.size_kb_value", { size: formattedSize.value });
+    sizeA11yLabel = t("addonsStore.size_kb_a11y", { size: formattedSize.value });
+  }
+  let connectionLabel = t("addonsStore.connection_offline_compact");
+  let connectionA11yLabel = t("addonsStore.connection_offline_a11y");
+  if (requiresNetwork) {
+    connectionLabel = t("addonsStore.connection_online_compact");
+    connectionA11yLabel = t("addonsStore.connection_online_a11y");
+  }
+  return { sizeLabel, sizeA11yLabel, connectionLabel, connectionA11yLabel };
 };
 
 export default function StoreItemInfoBar({
@@ -44,41 +123,8 @@ export default function StoreItemInfoBar({
   const { t, i18n } = useTranslation();
   const { scale, responsiveSize } = useProportionalScale();
   const isRTL = i18n.dir() === "rtl";
-
-  const [imageStatusByUri, setImageStatusByUri] = useState<{
-    uri: string;
-    status: "loading" | "loaded" | "error";
-  } | null>(null);
-
-  const imageState: "idle" | "loading" | "loaded" | "error" = !imageUrl
-    ? "idle"
-    : imageStatusByUri?.uri === imageUrl
-      ? imageStatusByUri.status
-      : "loading";
-
-  const formattedSize = formatStoreItemSize(sizeBytes);
-  const sizeLabel =
-    formattedSize.unit === "mb"
-      ? t("addonsStore.size_mb_value", { size: formattedSize.value })
-      : formattedSize.unit === "kb"
-        ? t("addonsStore.size_kb_value", { size: formattedSize.value })
-        : t("addonsStore.size_unknown");
-
-  const sizeA11yLabel =
-    formattedSize.unit === "mb"
-      ? t("addonsStore.size_mb_a11y", { size: formattedSize.value })
-      : formattedSize.unit === "kb"
-        ? t("addonsStore.size_kb_a11y", { size: formattedSize.value })
-        : t("addonsStore.size_unknown_a11y");
-
-  const connectionLabel = requiresNetwork
-    ? t("addonsStore.connection_online_compact")
-    : t("addonsStore.connection_offline_compact");
-
-  const connectionA11yLabel = requiresNetwork
-    ? t("addonsStore.connection_online_a11y")
-    : t("addonsStore.connection_offline_a11y");
-
+  const image = useStoreItemImageState(imageUrl);
+  const labels = resolveStoreItemLabels({ t, sizeBytes, requiresNetwork });
   const thumbSize = responsiveSize(28, { min: 26, max: 36 });
   const iconSize = responsiveSize(16, { min: 15, max: 20 });
   const nameFontSize = responsiveSize(12.5, { min: 11.5, max: 15 });
@@ -86,9 +132,8 @@ export default function StoreItemInfoBar({
   const barGap = scale(5, { min: 4, max: 9 });
   const barPaddingX = scale(7, { min: 6, max: 12 });
   const barPaddingY = responsiveSize(6, { min: 5, max: 9 });
-
   const safeIconName = resolveSafeIconName(fallbackIconName);
-  const showLiveImage = Boolean(imageUrl) && imageState !== "error";
+  const textAlign = isRTL ? "right" : "left";
 
   return (
     <View
@@ -104,236 +149,44 @@ export default function StoreItemInfoBar({
         },
       ]}
     >
-      <View
-        style={[
-          styles.imageSlot,
-          {
-            width: thumbSize,
-            height: thumbSize,
-            borderColor: `${accentColor}44`,
-          },
-        ]}
-        accessible
-        accessibilityLabel={t("addonsStore.item_image_a11y", { name })}
-      >
-        {showLiveImage && imageUrl ? (
-          <>
-            <Image
-              testID="store-item-image"
-              source={{ uri: imageUrl }}
-              style={styles.image}
-              resizeMode="cover"
-              onLoadStart={() =>
-                setImageStatusByUri({ uri: imageUrl, status: "loading" })
-              }
-              onLoadEnd={() =>
-                setImageStatusByUri((prev) =>
-                  prev?.uri === imageUrl && prev.status === "error"
-                    ? prev
-                    : { uri: imageUrl, status: "loaded" },
-                )
-              }
-              onLoad={() =>
-                setImageStatusByUri({ uri: imageUrl, status: "loaded" })
-              }
-              onError={() =>
-                setImageStatusByUri({ uri: imageUrl, status: "error" })
-              }
-            />
-            {imageState === "loading" ? (
-              <View
-                testID="store-item-image-loading"
-                style={styles.loadingOverlay}
-              >
-                <ActivityIndicator size="small" color={accentColor} />
-              </View>
-            ) : null}
-          </>
-        ) : (
-          <View
-            testID="store-item-image-fallback"
-            style={styles.fallbackIconWrap}
-          >
-            <Ionicons name={safeIconName} size={iconSize} color={accentColor} />
-          </View>
-        )}
-      </View>
-
+      <StoreItemThumbnail
+        imageUrl={imageUrl}
+        imageState={image.imageState}
+        accentColor={accentColor}
+        safeIconName={safeIconName}
+        thumbSize={thumbSize}
+        iconSize={iconSize}
+        name={name}
+        onLoadStart={image.onLoadStart}
+        onLoadEnd={image.onLoadEnd}
+        onLoad={image.onLoad}
+        onError={image.onError}
+      />
       <Text
         testID="store-item-name"
         numberOfLines={1}
         ellipsizeMode="tail"
-        style={[
-          styles.nameText,
-          {
-            fontSize: nameFontSize,
-            textAlign: isRTL ? "right" : "left",
-          },
-        ]}
+        style={[styles.nameText, { fontSize: nameFontSize, textAlign }]}
       >
         {name}
       </Text>
-
-      <View
-        testID="store-item-type"
-        style={[
-          styles.metaTag,
-          {
-            borderColor: `${accentColor}40`,
-            backgroundColor: `${accentColor}16`,
-          },
-        ]}
-      >
-        <Text
-          numberOfLines={1}
-          style={[styles.typeText, { color: accentColor, fontSize: metaFontSize }]}
-        >
-          {itemTypeLabel}
-        </Text>
-      </View>
-
-      <View
-        testID="store-item-size"
-        accessible
-        accessibilityLabel={sizeA11yLabel}
-        style={styles.metaTagNeutral}
-      >
-        <Text
-          numberOfLines={1}
-          style={[styles.sizeText, { fontSize: metaFontSize }]}
-        >
-          {sizeLabel}
-        </Text>
-      </View>
-
-      <View
-        testID="store-item-connection"
-        accessible
-        accessibilityLabel={connectionA11yLabel}
-        style={[
-          styles.connectionTag,
-          {
-            flexDirection: "row",
-            direction: isRTL ? "rtl" : "ltr",
-            borderColor: requiresNetwork
-              ? "rgba(245, 158, 11, 0.35)"
-              : "rgba(34, 197, 94, 0.35)",
-            backgroundColor: requiresNetwork
-              ? "rgba(245, 158, 11, 0.12)"
-              : "rgba(34, 197, 94, 0.12)",
-          },
-        ]}
-      >
-        <View
-          style={[
-            styles.connectionDot,
-            { backgroundColor: requiresNetwork ? "#F59E0B" : "#22C55E" },
-          ]}
-        />
-        <Text
-          numberOfLines={1}
-          style={[
-            styles.connectionText,
-            {
-              color: requiresNetwork ? "#FCD34D" : "#86EFAC",
-              fontSize: metaFontSize,
-            },
-          ]}
-        >
-          {connectionLabel}
-        </Text>
-      </View>
+      <StoreItemTypeTag
+        itemTypeLabel={itemTypeLabel}
+        accentColor={accentColor}
+        metaFontSize={metaFontSize}
+      />
+      <StoreItemSizeTag
+        sizeLabel={labels.sizeLabel}
+        sizeA11yLabel={labels.sizeA11yLabel}
+        metaFontSize={metaFontSize}
+      />
+      <StoreItemConnectionTag
+        requiresNetwork={requiresNetwork}
+        connectionLabel={labels.connectionLabel}
+        connectionA11yLabel={labels.connectionA11yLabel}
+        metaFontSize={metaFontSize}
+        isRTL={isRTL}
+      />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  bar: {
-    width: "100%",
-    alignItems: "center",
-    flexWrap: "wrap",
-    backgroundColor: "#141417",
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#27272A",
-    marginBottom: 10,
-  },
-  imageSlot: {
-    borderRadius: 7,
-    borderWidth: 1,
-    backgroundColor: "#1E1E24",
-    overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  image: {
-    width: "100%",
-    height: "100%",
-  },
-  loadingOverlay: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(20, 20, 23, 0.65)",
-  },
-  fallbackIconWrap: {
-    width: "100%",
-    height: "100%",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  nameText: {
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 56,
-    color: "#F4F4F5",
-    fontWeight: "700",
-  },
-  metaTag: {
-    paddingHorizontal: 5,
-    paddingVertical: 2.5,
-    borderRadius: 6,
-    borderWidth: 1,
-    flexShrink: 0,
-  },
-  typeText: {
-    fontWeight: "600",
-  },
-  metaTagNeutral: {
-    paddingHorizontal: 5,
-    paddingVertical: 2.5,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: "#2E2E35",
-    backgroundColor: "#1C1C22",
-    flexShrink: 0,
-  },
-  sizeText: {
-    color: "#E4E4E7",
-    fontWeight: "600",
-    fontVariant: ["tabular-nums"],
-  },
-  connectionTag: {
-    alignItems: "center",
-    gap: 3.5,
-    paddingHorizontal: 5,
-    paddingVertical: 2.5,
-    borderRadius: 6,
-    borderWidth: 1,
-    flexShrink: 0,
-  },
-  connectionDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    flexShrink: 0,
-  },
-  connectionText: {
-    fontWeight: "600",
-  },
-});

@@ -1,0 +1,127 @@
+import { StyleSheet } from "react-native";
+
+export const storeItemDetailsStyles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.72)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 16,
+  },
+  dialog: {
+    width: "100%",
+    maxWidth: 400,
+    maxHeight: "80%",
+    overflow: "hidden",
+    backgroundColor: "#18181B",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#27272A",
+  },
+  headerRow: {
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  modalTitle: {
+    color: "#F4F4F5",
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  closeIconBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#27272A",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bodyScroll: {
+    flexShrink: 1,
+    marginBottom: 14,
+  },
+  heroRow: {
+    alignItems: "flex-start",
+    gap: 12,
+    marginBottom: 14,
+  },
+  imageSlot: {
+    borderRadius: 10,
+    borderWidth: 1,
+    backgroundColor: "#202026",
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  image: {
+    width: "100%",
+    height: "100%",
+  },
+  loadingOverlay: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(24, 24, 27, 0.65)",
+  },
+  heroTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  itemName: {
+    color: "#F4F4F5",
+    fontSize: 16,
+    fontWeight: "700",
+    marginBottom: 4,
+  },
+  descriptionText: {
+    color: "#A1A1AA",
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  rowsContainer: {
+    backgroundColor: "#121215",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#27272A",
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  detailRow: {
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingVertical: 9,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#27272A",
+  },
+  detailRowLast: {
+    borderBottomWidth: 0,
+  },
+  detailLabel: {
+    color: "#A1A1AA",
+    fontSize: 12.5,
+    fontWeight: "600",
+  },
+  detailValue: {
+    flex: 1,
+    color: "#F4F4F5",
+    fontSize: 12.5,
+    fontWeight: "600",
+  },
+  closeBtn: {
+    backgroundColor: "#27272A",
+    paddingVertical: 9,
+    borderRadius: 10,
+    alignItems: "center",
+  },
+  closeBtnText: {
+    color: "#F4F4F5",
+    fontSize: 13,
+    fontWeight: "600",
+  },
+});

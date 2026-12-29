@@ -83,212 +83,191 @@ const SCHEDULE_DAY_SCENARIO_IDS: ReadonlySet<string> = new Set([
   "rest_day",
 ]);
 
-export const resolveAdvisorContextNavigationTarget = ({
-  badgeId,
-  effectiveDate,
-  systemTier,
-  dayOfWeek,
-  caffeineMg = 0,
-  caffeineLimitMg = 400,
-  focusNonce,
-}: ResolveAdvisorContextTargetParams): AdvisorContextNavigationTarget => {
-  const nonce = focusNonce ?? buildFocusNonce();
-  const resolvedDay = dayOfWeek ?? parseIsoDateToDayOfWeek(effectiveDate);
-  const returnTo = `/(auth)/(tabs)/(home)/aiRecommendation?startDate=${encodeURIComponent(effectiveDate)}&endDate=${encodeURIComponent(effectiveDate)}`;
+interface AdvisorNavContext extends Omit<ResolveAdvisorContextTargetParams, "caffeineMg" | "caffeineLimitMg"> {
+  caffeineMg: number;
+  caffeineLimitMg: number;
+  nonce: string;
+  resolvedDay: DayOfWeek;
+  returnTo: string;
+}
 
-  const toNutritionSystem = (
-    params: Record<string, string>,
-  ): AdvisorContextNavigationTarget => ({
+interface AdvisorNavBuilders {
+  toNutritionSystem: (params: Record<string, string>) => AdvisorContextNavigationTarget;
+  toMealHistory: () => AdvisorContextNavigationTarget;
+  toAddWater: () => AdvisorContextNavigationTarget;
+}
+
+const createAdvisorNavBuilders = (ctx: AdvisorNavContext): AdvisorNavBuilders => ({
+  toNutritionSystem: (params) => ({
     pathname: "/(auth)/(tabs)/(profile)/nutritionSystem",
-    params: {
-      ...params,
-      focusTs: nonce,
-      returnTo,
-    },
-  });
-
-  const toMealHistory = (): AdvisorContextNavigationTarget => ({
+    params: { ...params, focusTs: ctx.nonce, returnTo: ctx.returnTo },
+  }),
+  toMealHistory: () => ({
     pathname: "/(auth)/(tabs)/(home)/mealHistory",
     params: {
-      date: effectiveDate,
+      date: ctx.effectiveDate,
       focusSection: "edit_meals",
-      focusTs: nonce,
-      returnTo,
+      focusTs: ctx.nonce,
+      returnTo: ctx.returnTo,
     },
-  });
-
-  const toAddWater = (): AdvisorContextNavigationTarget => ({
+  }),
+  toAddWater: () => ({
     pathname: "/(auth)/(tabs)/(home)/addWater",
     params: {
-      date: effectiveDate,
+      date: ctx.effectiveDate,
       focusSection: "water_intake",
-      focusTs: nonce,
-      returnTo,
+      focusTs: ctx.nonce,
+      returnTo: ctx.returnTo,
     },
-  });
+  }),
+});
 
-  if (WATER_SCENARIO_IDS.has(badgeId)) {
-    return toAddWater();
+interface TierNavParams {
+  tab?: string;
+  section: string;
+  expand?: string;
+  day?: boolean;
+}
+
+interface TieredScenarioConfig {
+  advanced: TierNavParams;
+  recommended: TierNavParams;
+  standard: TierNavParams;
+}
+
+const buildTierNavParams = (
+  params: TierNavParams,
+  ctx: AdvisorNavContext,
+): Record<string, string> => {
+  const built: Record<string, string> = { focusSection: params.section };
+  if (params.tab) built.focusTab = params.tab;
+  if (params.expand) built.focusExpand = params.expand;
+  if (params.day) built.focusDay = ctx.resolvedDay;
+  return built;
+};
+
+export const resolveTieredScenarioTarget = (
+  ctx: AdvisorNavContext,
+  builders: AdvisorNavBuilders,
+  config: TieredScenarioConfig,
+): AdvisorContextNavigationTarget => {
+  const selected =
+    ctx.systemTier === "advanced"
+      ? config.advanced
+      : ctx.systemTier === "recommended"
+        ? config.recommended
+        : config.standard;
+  return builders.toNutritionSystem(buildTierNavParams(selected, ctx));
+};
+
+const SLEEP_BEDTIME_CONFIG: TieredScenarioConfig = {
+  advanced: { tab: "schedule", section: "schedule-bedtime", expand: "sleep_bedtime", day: true },
+  recommended: { section: "recommended-bedtime", expand: "sleep_bedtime" },
+  standard: { section: "standard-bedtime", expand: "sleep_bedtime" },
+};
+
+const SLEEP_STATE_CONFIG: TieredScenarioConfig = {
+  advanced: { tab: "schedule", section: "schedule-state-tags", expand: "detailed_state", day: true },
+  recommended: { section: "recommended-bedtime", expand: "sleep_bedtime" },
+  standard: { section: "standard-bedtime", expand: "sleep_bedtime" },
+};
+
+const SCHEDULE_STATE_CONFIG: TieredScenarioConfig = {
+  advanced: { tab: "schedule", section: "schedule-state-tags", expand: "detailed_state", day: true },
+  recommended: { section: "recommended-health" },
+  standard: { section: "standard-health" },
+};
+
+const SPORT_CONFIG: TieredScenarioConfig = {
+  advanced: { tab: "schedule", section: "schedule-workout-details", expand: "workout_details", day: true },
+  recommended: { section: "recommended-activity" },
+  standard: { section: "standard-activity" },
+};
+
+const SCHEDULE_DAY_CONFIG: TieredScenarioConfig = {
+  advanced: { tab: "schedule", section: "schedule-day", day: true },
+  recommended: { section: "recommended-activity" },
+  standard: { section: "standard-activity" },
+};
+
+const PLANT_BASED_CONFIG: TieredScenarioConfig = {
+  advanced: { tab: "physiology", section: "physiology-food-sources", expand: "food_sources" },
+  recommended: { section: "recommended-diet" },
+  standard: { section: "standard-core" },
+};
+
+const GOAL_CORE_CONFIG: TieredScenarioConfig = {
+  advanced: { tab: "physiology", section: "physiology-core" },
+  recommended: { section: "recommended-core" },
+  standard: { section: "standard-core" },
+};
+
+const CLINICAL_CONFIG: TieredScenarioConfig = {
+  advanced: { tab: "physiology", section: "physiology-status", expand: "physiology_status" },
+  recommended: { section: "recommended-health" },
+  standard: { section: "standard-health" },
+};
+
+const DIET_BREAK_CONFIG: TieredScenarioConfig = {
+  advanced: { tab: "calibration", section: "calibration-adjustment" },
+  recommended: { section: "capabilities" },
+  standard: { section: "capabilities" },
+};
+
+const resolveCaffeineAlertTarget = (ctx: AdvisorNavContext, builders: AdvisorNavBuilders) => {
+  if (ctx.caffeineMg > ctx.caffeineLimitMg) return builders.toMealHistory();
+  if (ctx.systemTier === "advanced") {
+    return resolveTieredScenarioTarget(ctx, builders, SCHEDULE_STATE_CONFIG);
   }
+  return builders.toMealHistory();
+};
 
-  if (FOOD_OR_MEAL_SCENARIO_IDS.has(badgeId)) {
-    return toMealHistory();
-  }
+const resolveTiered = (config: TieredScenarioConfig) =>
+  (ctx: AdvisorNavContext, builders: AdvisorNavBuilders) =>
+    resolveTieredScenarioTarget(ctx, builders, config);
 
-  if (CIRCADIAN_BEDTIME_SCENARIO_IDS.has(badgeId)) {
-    if (systemTier === "advanced") {
-      return toNutritionSystem({
-        focusTab: "schedule",
-        focusSection: "schedule-bedtime",
-        focusDay: resolvedDay,
-        focusExpand: "sleep_bedtime",
-      });
-    }
-    return toNutritionSystem({
-      focusSection:
-        systemTier === "recommended"
-          ? "recommended-bedtime"
-          : "standard-bedtime",
-      focusExpand: "sleep_bedtime",
-    });
-  }
+const isScheduleStateScenario = (ctx: AdvisorNavContext) =>
+  SCHEDULE_STATE_SCENARIO_IDS.has(ctx.badgeId);
 
-  if (badgeId === "poor_sleep") {
-    if (systemTier === "advanced") {
-      return toNutritionSystem({
-        focusTab: "schedule",
-        focusSection: "schedule-state-tags",
-        focusDay: resolvedDay,
-        focusExpand: "detailed_state",
-      });
-    }
-    return toNutritionSystem({
-      focusSection:
-        systemTier === "recommended"
-          ? "recommended-bedtime"
-          : "standard-bedtime",
-      focusExpand: "sleep_bedtime",
-    });
-  }
+const isGoalOrCoreScenario = (ctx: AdvisorNavContext) =>
+  ctx.badgeId.startsWith("goal_") || CORE_PROFILE_SCENARIO_IDS.has(ctx.badgeId);
 
-  if (badgeId === "caffeine_alert") {
-    if (caffeineMg > caffeineLimitMg) {
-      return toMealHistory();
-    }
-    if (systemTier === "advanced") {
-      return toNutritionSystem({
-        focusTab: "schedule",
-        focusSection: "schedule-state-tags",
-        focusDay: resolvedDay,
-        focusExpand: "detailed_state",
-      });
-    }
-    return toMealHistory();
-  }
+const isClinicalOrPhysiologyScenario = (ctx: AdvisorNavContext) =>
+  ctx.badgeId.startsWith("physiological_") || ctx.badgeId.startsWith("clinical_");
 
-  if (SCHEDULE_STATE_SCENARIO_IDS.has(badgeId)) {
-    if (systemTier === "advanced") {
-      return toNutritionSystem({
-        focusTab: "schedule",
-        focusSection: "schedule-state-tags",
-        focusDay: resolvedDay,
-        focusExpand: "detailed_state",
-      });
-    }
-    return toNutritionSystem({
-      focusSection:
-        systemTier === "recommended" ? "recommended-health" : "standard-health",
-    });
-  }
+const SCENARIO_HANDLERS: Array<{
+  matches: (ctx: AdvisorNavContext) => boolean;
+  resolve: (ctx: AdvisorNavContext, builders: AdvisorNavBuilders) => AdvisorContextNavigationTarget;
+}> = [
+  { matches: (ctx) => WATER_SCENARIO_IDS.has(ctx.badgeId), resolve: (_, b) => b.toAddWater() },
+  { matches: (ctx) => FOOD_OR_MEAL_SCENARIO_IDS.has(ctx.badgeId), resolve: (_, b) => b.toMealHistory() },
+  { matches: (ctx) => CIRCADIAN_BEDTIME_SCENARIO_IDS.has(ctx.badgeId), resolve: resolveTiered(SLEEP_BEDTIME_CONFIG) },
+  { matches: (ctx) => ctx.badgeId === "poor_sleep", resolve: resolveTiered(SLEEP_STATE_CONFIG) },
+  { matches: (ctx) => ctx.badgeId === "caffeine_alert", resolve: resolveCaffeineAlertTarget },
+  { matches: isScheduleStateScenario, resolve: resolveTiered(SCHEDULE_STATE_CONFIG) },
+  { matches: (ctx) => ctx.badgeId.startsWith("sport_"), resolve: resolveTiered(SPORT_CONFIG) },
+  { matches: (ctx) => SCHEDULE_DAY_SCENARIO_IDS.has(ctx.badgeId), resolve: resolveTiered(SCHEDULE_DAY_CONFIG) },
+  { matches: (ctx) => ctx.badgeId === "plant_based_diet", resolve: resolveTiered(PLANT_BASED_CONFIG) },
+  { matches: isGoalOrCoreScenario, resolve: resolveTiered(GOAL_CORE_CONFIG) },
+  { matches: isClinicalOrPhysiologyScenario, resolve: resolveTiered(CLINICAL_CONFIG) },
+  { matches: (ctx) => ctx.badgeId === "diet_break_recommended", resolve: resolveTiered(DIET_BREAK_CONFIG) },
+];
 
-  if (badgeId.startsWith("sport_")) {
-    if (systemTier === "advanced") {
-      return toNutritionSystem({
-        focusTab: "schedule",
-        focusSection: "schedule-workout-details",
-        focusDay: resolvedDay,
-        focusExpand: "workout_details",
-      });
-    }
-    return toNutritionSystem({
-      focusSection:
-        systemTier === "recommended"
-          ? "recommended-activity"
-          : "standard-activity",
-    });
-  }
-
-  if (SCHEDULE_DAY_SCENARIO_IDS.has(badgeId)) {
-    if (systemTier === "advanced") {
-      return toNutritionSystem({
-        focusTab: "schedule",
-        focusSection: "schedule-day",
-        focusDay: resolvedDay,
-      });
-    }
-    return toNutritionSystem({
-      focusSection:
-        systemTier === "recommended"
-          ? "recommended-activity"
-          : "standard-activity",
-    });
-  }
-
-  if (badgeId === "plant_based_diet") {
-    if (systemTier === "advanced") {
-      return toNutritionSystem({
-        focusTab: "physiology",
-        focusSection: "physiology-food-sources",
-        focusExpand: "food_sources",
-      });
-    }
-    return toNutritionSystem({
-      focusSection:
-        systemTier === "recommended" ? "recommended-diet" : "standard-core",
-    });
-  }
-
-  if (badgeId.startsWith("goal_") || CORE_PROFILE_SCENARIO_IDS.has(badgeId)) {
-    return toNutritionSystem({
-      ...(systemTier === "advanced" ? { focusTab: "physiology" } : {}),
-      focusSection:
-        systemTier === "advanced"
-          ? "physiology-core"
-          : systemTier === "recommended"
-            ? "recommended-core"
-            : "standard-core",
-    });
-  }
-
-  if (
-    badgeId.startsWith("physiological_") ||
-    badgeId.startsWith("clinical_")
-  ) {
-    if (systemTier === "advanced") {
-      return toNutritionSystem({
-        focusTab: "physiology",
-        focusSection: "physiology-status",
-        focusExpand: "physiology_status",
-      });
-    }
-    return toNutritionSystem({
-      focusSection:
-        systemTier === "recommended" ? "recommended-health" : "standard-health",
-    });
-  }
-
-  if (badgeId === "diet_break_recommended") {
-    if (systemTier === "advanced") {
-      return toNutritionSystem({
-        focusTab: "calibration",
-        focusSection: "calibration-adjustment",
-      });
-    }
-    return toNutritionSystem({
-      focusSection: "capabilities",
-    });
-  }
-
-  // Safe default fallback: edit today's logged meals
-  return toMealHistory();
+export const resolveAdvisorContextNavigationTarget = (
+  params: ResolveAdvisorContextTargetParams,
+): AdvisorContextNavigationTarget => {
+  const nonce = params.focusNonce ?? buildFocusNonce();
+  const resolvedDay = params.dayOfWeek ?? parseIsoDateToDayOfWeek(params.effectiveDate);
+  const returnTo = `/(auth)/(tabs)/(home)/aiRecommendation?startDate=${encodeURIComponent(params.effectiveDate)}&endDate=${encodeURIComponent(params.effectiveDate)}`;
+  const ctx: AdvisorNavContext = {
+    ...params,
+    caffeineMg: params.caffeineMg ?? 0,
+    caffeineLimitMg: params.caffeineLimitMg ?? 400,
+    nonce,
+    resolvedDay,
+    returnTo,
+  };
+  const builders = createAdvisorNavBuilders(ctx);
+  const handler = SCENARIO_HANDLERS.find((candidate) => candidate.matches(ctx));
+  return handler ? handler.resolve(ctx, builders) : builders.toMealHistory();
 };

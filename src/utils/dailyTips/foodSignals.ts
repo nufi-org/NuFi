@@ -168,6 +168,214 @@ const applyTextMatchers = (
   return caffeineCountDelta;
 };
 
+interface FoodSignalAccumulator {
+  flags: Record<FoodFlagKey, boolean>;
+  totalItems: number;
+  hasFatInCurrentMeals: boolean;
+  hasHeavyCarbMeal: boolean;
+  hasLoggedDinner: boolean;
+  dinnerCalories: number;
+  breakfastProtein: number;
+  totalProtein: number;
+  totalCalories: number;
+  caffeineItems: number;
+  fiberG: number;
+  sodiumMg: number;
+  sugarsG: number;
+  satFatG: number;
+  transFatG: number;
+  caffeineMg: number;
+  alcoholG: number;
+  omega3G: number;
+}
+
+const createFoodSignalAccumulator = (): FoodSignalAccumulator => ({
+  flags: createEmptyFlags(),
+  totalItems: 0,
+  hasFatInCurrentMeals: false,
+  hasHeavyCarbMeal: false,
+  hasLoggedDinner: false,
+  dinnerCalories: 0,
+  breakfastProtein: 0,
+  totalProtein: 0,
+  totalCalories: 0,
+  caffeineItems: 0,
+  fiberG: 0,
+  sodiumMg: 0,
+  sugarsG: 0,
+  satFatG: 0,
+  transFatG: 0,
+  caffeineMg: 0,
+  alcoholG: 0,
+  omega3G: 0,
+});
+
+const scaledNumericField = ({
+  value,
+  mult,
+}: {
+  value: unknown;
+  mult: number;
+}): number => {
+  const numeric = Number(value ?? 0);
+  return (numeric || 0) * mult;
+};
+
+const resolveFoodFatField = ({ food }: { food: Food }): unknown =>
+  food.total_fat ?? (food as { fat?: number }).fat;
+
+const updateBreakfastAndDinnerMetrics = ({
+  bucket,
+  firstMainSlot,
+  lastMainSlot,
+  calories,
+  protein,
+  state,
+}: {
+  bucket: string;
+  firstMainSlot: string;
+  lastMainSlot: string;
+  calories: number;
+  protein: number;
+  state: FoodSignalAccumulator;
+}): void => {
+  if (bucket === "breakfast" || bucket === firstMainSlot) {
+    state.breakfastProtein += protein;
+  }
+  if (bucket === "dinner" || bucket === lastMainSlot) {
+    state.hasLoggedDinner = true;
+    state.dinnerCalories += calories;
+  }
+};
+
+const applyFoodItemTextAndQualitySignals = ({
+  food,
+  fat,
+  carbs,
+  state,
+}: {
+  food: Food;
+  fat: number;
+  carbs: number;
+  state: FoodSignalAccumulator;
+}): void => {
+  if (fat >= 8) state.hasFatInCurrentMeals = true;
+  if (carbs >= 35) state.hasHeavyCarbMeal = true;
+  state.caffeineItems += applyTextMatchers(getFoodText(food), state.flags);
+};
+
+const accumulateFoodItem = ({
+  food,
+  bucket,
+  state,
+  firstMainSlot,
+  lastMainSlot,
+}: {
+  food: Food;
+  bucket: string;
+  state: FoodSignalAccumulator;
+  firstMainSlot: string;
+  lastMainSlot: string;
+}): void => {
+  state.totalItems += 1;
+  const mult = resolveMultiplier(food);
+  const calories = scaledNumericField({ value: food.energy, mult });
+  const protein = scaledNumericField({ value: food.protein, mult });
+  const carbs = scaledNumericField({ value: food.carbohydrate, mult });
+  const fat = scaledNumericField({ value: resolveFoodFatField({ food }), mult });
+
+  state.totalCalories += calories;
+  state.totalProtein += protein;
+  state.fiberG += scaledNumericField({ value: food.fiber_total, mult });
+  state.sodiumMg += scaledNumericField({ value: food.sodium, mult });
+  state.sugarsG += scaledNumericField({ value: food.sugars_total, mult });
+  state.satFatG += scaledNumericField({ value: food.fatty_acids, mult });
+  state.transFatG += getOptionalNumber(food, "trans_fat") * mult;
+  state.caffeineMg += scaledNumericField({ value: food.caffeine, mult });
+  state.alcoholG += scaledNumericField({ value: food.alcohol, mult });
+  state.omega3G += getOptionalNumber(food, "omega_3") * mult;
+
+  updateBreakfastAndDinnerMetrics({
+    bucket,
+    firstMainSlot,
+    lastMainSlot,
+    calories,
+    protein,
+    state,
+  });
+  applyFoodItemTextAndQualitySignals({ food, fat, carbs, state });
+};
+
+const accumulateFoodBucket = ({
+  bucket,
+  items,
+  state,
+  firstMainSlot,
+  lastMainSlot,
+}: {
+  bucket: string;
+  items: Food[];
+  state: FoodSignalAccumulator;
+  firstMainSlot: string;
+  lastMainSlot: string;
+}): void => {
+  for (const food of items) {
+    accumulateFoodItem({
+      food,
+      bucket,
+      state,
+      firstMainSlot,
+      lastMainSlot,
+    });
+  }
+};
+
+const buildFoodSignalEval = ({
+  state,
+  waterMl,
+  targetWaterMl,
+  targetProteinG,
+}: {
+  state: FoodSignalAccumulator;
+  waterMl: number;
+  targetWaterMl: number;
+  targetProteinG: number;
+}): DailyTipFoodEval => {
+  const safeWaterTarget = Math.max(0, Number(targetWaterMl) || 0);
+  const safeWaterMl = Math.max(0, Number(waterMl) || 0);
+  return {
+    totalItems: state.totalItems,
+    ...state.flags,
+    hasFatInCurrentMeals: state.hasFatInCurrentMeals,
+    hasHeavyCarbMeal: state.hasHeavyCarbMeal,
+    hasLoggedDinner: state.hasLoggedDinner,
+    dinnerCalories: state.dinnerCalories,
+    breakfastProtein: state.breakfastProtein,
+    totalProtein: state.totalProtein,
+    totalCalories: state.totalCalories,
+    caffeineItems: state.caffeineItems,
+    fiberG: state.fiberG,
+    sodiumMg: state.sodiumMg,
+    sugarPct:
+      state.totalCalories > 0
+        ? ((state.sugarsG * 4) / state.totalCalories) * 100
+        : 0,
+    satFatPct:
+      state.totalCalories > 0
+        ? ((state.satFatG * 9) / state.totalCalories) * 100
+        : 0,
+    transFatG: state.transFatG,
+    caffeineMg: state.caffeineMg,
+    alcoholG: state.alcoholG,
+    omega3G: state.omega3G,
+    proteinGapG: Math.max(0, targetProteinG - state.totalProtein),
+    waterMl: safeWaterMl,
+    waterTargetMl: safeWaterTarget,
+    waterGapMl: Math.max(0, safeWaterTarget - safeWaterMl),
+    waterPct: safeWaterTarget > 0 ? (safeWaterMl / safeWaterTarget) * 100 : 0,
+  };
+};
+
 export const detectFoodSignals = (input: FoodSignalInput): DailyTipFoodEval => {
   const {
     meals,
@@ -177,94 +385,53 @@ export const detectFoodSignals = (input: FoodSignalInput): DailyTipFoodEval => {
     targetWaterMl = 2200,
     targetProteinG = 100,
   } = input;
-
-  const flags = createEmptyFlags();
-  let totalItems = 0;
-  let hasFatInCurrentMeals = false;
-  let hasHeavyCarbMeal = false;
-  let hasLoggedDinner = false;
-  let dinnerCalories = 0;
-  let breakfastProtein = 0;
-  let totalProtein = 0;
-  let totalCalories = 0;
-  let caffeineItems = 0;
-  let fiberG = 0;
-  let sodiumMg = 0;
-  let sugarsG = 0;
-  let satFatG = 0;
-  let transFatG = 0;
-  let caffeineMg = 0;
-  let alcoholG = 0;
-  let omega3G = 0;
-
+  const state = createFoodSignalAccumulator();
   for (const [bucket, items] of Object.entries(meals ?? {})) {
     if (!Array.isArray(items)) continue;
-    for (const food of items) {
-      totalItems += 1;
-      const mult = resolveMultiplier(food);
-      const calories = (Number(food.energy ?? 0) || 0) * mult;
-      const protein = (Number(food.protein ?? 0) || 0) * mult;
-      const carbs = (Number(food.carbohydrate ?? 0) || 0) * mult;
-      const fat =
-        (Number(food.total_fat ?? (food as { fat?: number }).fat ?? 0) || 0) *
-        mult;
-
-      totalCalories += calories;
-      totalProtein += protein;
-      fiberG += (Number(food.fiber_total ?? 0) || 0) * mult;
-      sodiumMg += (Number(food.sodium ?? 0) || 0) * mult;
-      sugarsG += (Number(food.sugars_total ?? 0) || 0) * mult;
-      satFatG += (Number(food.fatty_acids ?? 0) || 0) * mult;
-      transFatG += getOptionalNumber(food, "trans_fat") * mult;
-      caffeineMg += (Number(food.caffeine ?? 0) || 0) * mult;
-      alcoholG += (Number(food.alcohol ?? 0) || 0) * mult;
-      omega3G += getOptionalNumber(food, "omega_3") * mult;
-
-      if (bucket === "breakfast" || bucket === firstMainSlot) {
-        breakfastProtein += protein;
-      }
-      if (bucket === "dinner" || bucket === lastMainSlot) {
-        hasLoggedDinner = true;
-        dinnerCalories += calories;
-      }
-      if (fat >= 8) hasFatInCurrentMeals = true;
-      if (carbs >= 35) hasHeavyCarbMeal = true;
-      caffeineItems += applyTextMatchers(getFoodText(food), flags);
-    }
+    accumulateFoodBucket({
+      bucket,
+      items,
+      state,
+      firstMainSlot,
+      lastMainSlot,
+    });
   }
-
-  const safeWaterTarget = Math.max(0, Number(targetWaterMl) || 0);
-  const safeWaterMl = Math.max(0, Number(waterMl) || 0);
-
-  return {
-    totalItems,
-    ...flags,
-    hasFatInCurrentMeals,
-    hasHeavyCarbMeal,
-    hasLoggedDinner,
-    dinnerCalories,
-    breakfastProtein,
-    totalProtein,
-    totalCalories,
-    caffeineItems,
-    fiberG,
-    sodiumMg,
-    sugarPct: totalCalories > 0 ? ((sugarsG * 4) / totalCalories) * 100 : 0,
-    satFatPct: totalCalories > 0 ? ((satFatG * 9) / totalCalories) * 100 : 0,
-    transFatG,
-    caffeineMg,
-    alcoholG,
-    omega3G,
-    proteinGapG: Math.max(0, targetProteinG - totalProtein),
-    waterMl: safeWaterMl,
-    waterTargetMl: safeWaterTarget,
-    waterGapMl: Math.max(0, safeWaterTarget - safeWaterMl),
-    waterPct: safeWaterTarget > 0 ? (safeWaterMl / safeWaterTarget) * 100 : 0,
-  };
+  return buildFoodSignalEval({
+    state,
+    waterMl,
+    targetWaterMl,
+    targetProteinG,
+  });
 };
 
 const takeHigher = (coachValue: number | undefined, current: number): number =>
   typeof coachValue === "number" && coachValue > current ? coachValue : current;
+
+type CoachFoodQuality = NonNullable<
+  DailyTipsCoachSnapshot["foodQualitySummary"]
+>;
+
+const resolveCoachHigherMetric = ({
+  current,
+  coachFoodQuality,
+  metricKey,
+}: {
+  current: number;
+  coachFoodQuality?: CoachFoodQuality;
+  metricKey: keyof CoachFoodQuality;
+}): number => {
+  const coachValue = coachFoodQuality?.[metricKey];
+  return takeHigher(
+    typeof coachValue === "number" ? coachValue : undefined,
+    current,
+  );
+};
+
+const resolveCoachFiberConsumed = ({
+  aiRecommendation,
+}: {
+  aiRecommendation: DailyTipsCoachSnapshot | null;
+}): number | undefined => aiRecommendation?.targetsSnapshot?.fiberConsumed;
 
 export const mergeCoachFoodMetrics = (
   foodsRaw: DailyTipFoodEval,
@@ -273,16 +440,41 @@ export const mergeCoachFoodMetrics = (
   const fq = aiRecommendation?.foodQualitySummary;
   return {
     ...foodsRaw,
-    sodiumMg: takeHigher(fq?.sodiumMg, foodsRaw.sodiumMg),
-    sugarPct: takeHigher(fq?.freeSugarPctOfEnergy, foodsRaw.sugarPct),
-    satFatPct: takeHigher(fq?.satFatPctOfEnergy, foodsRaw.satFatPct),
-    transFatG: takeHigher(fq?.transFatGrams, foodsRaw.transFatG),
-    caffeineMg: takeHigher(fq?.caffeineMg, foodsRaw.caffeineMg),
-    alcoholG: takeHigher(fq?.alcoholG, foodsRaw.alcoholG),
-    omega3G: takeHigher(fq?.omega3G, foodsRaw.omega3G),
-    fiberG: takeHigher(
-      aiRecommendation?.targetsSnapshot?.fiberConsumed,
-      foodsRaw.fiberG,
-    ),
+    sodiumMg: resolveCoachHigherMetric({
+      current: foodsRaw.sodiumMg,
+      coachFoodQuality: fq,
+      metricKey: "sodiumMg",
+    }),
+    sugarPct: resolveCoachHigherMetric({
+      current: foodsRaw.sugarPct,
+      coachFoodQuality: fq,
+      metricKey: "freeSugarPctOfEnergy",
+    }),
+    satFatPct: resolveCoachHigherMetric({
+      current: foodsRaw.satFatPct,
+      coachFoodQuality: fq,
+      metricKey: "satFatPctOfEnergy",
+    }),
+    transFatG: resolveCoachHigherMetric({
+      current: foodsRaw.transFatG,
+      coachFoodQuality: fq,
+      metricKey: "transFatGrams",
+    }),
+    caffeineMg: resolveCoachHigherMetric({
+      current: foodsRaw.caffeineMg,
+      coachFoodQuality: fq,
+      metricKey: "caffeineMg",
+    }),
+    alcoholG: resolveCoachHigherMetric({
+      current: foodsRaw.alcoholG,
+      coachFoodQuality: fq,
+      metricKey: "alcoholG",
+    }),
+    omega3G: resolveCoachHigherMetric({
+      current: foodsRaw.omega3G,
+      coachFoodQuality: fq,
+      metricKey: "omega3G",
+    }),
+    fiberG: takeHigher(resolveCoachFiberConsumed({ aiRecommendation }), foodsRaw.fiberG),
   };
 };

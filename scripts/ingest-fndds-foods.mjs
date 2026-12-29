@@ -238,28 +238,43 @@ function validateIngestOutputs({ updatedMetadata, combinedSearchRows, chunkPaylo
   validateUtf8Json(updatedMetadata, "metadata");
 }
 
-function validateMetadataAndSearchRows(updatedMetadata, combinedSearchRows) {
-  if (!Array.isArray(combinedSearchRows) || combinedSearchRows.length === 0) {
-    throwValidationError("combined search rows cannot be empty.");
+function assertMetadataConsistency(updatedMetadata, combinedSearchRows) {
+  if (!Array.isArray(updatedMetadata.chunkRanges)) {
+    throwValidationError("chunkRanges must be an array.");
   }
   if (updatedMetadata.totalFoods !== combinedSearchRows.length) {
     throwValidationError("metadata.totalFoods mismatch.");
   }
-  if (
-    !Array.isArray(updatedMetadata.chunkRanges) ||
-    updatedMetadata.chunkCount !== updatedMetadata.chunkRanges.length
-  ) {
+  if (updatedMetadata.chunkCount !== updatedMetadata.chunkRanges.length) {
     throwValidationError("chunkCount does not match chunkRanges length.");
   }
+}
+
+function assertSearchRowValid(row, index) {
+  if (!Array.isArray(row)) {
+    throwValidationError(`invalid search row ${index}.`);
+  }
+  if (row.length < 9) {
+    throwValidationError(`invalid search row ${index}.`);
+  }
+  if (row.length > 10) {
+    throwValidationError(`invalid search row ${index}.`);
+  }
+  if (!isFiniteNumeric(row[0])) {
+    throwValidationError(`invalid search row ${index}.`);
+  }
+}
+
+function validateMetadataAndSearchRows(updatedMetadata, combinedSearchRows) {
+  if (!Array.isArray(combinedSearchRows)) {
+    throwValidationError("combined search rows cannot be empty.");
+  }
+  if (combinedSearchRows.length === 0) {
+    throwValidationError("combined search rows cannot be empty.");
+  }
+  assertMetadataConsistency(updatedMetadata, combinedSearchRows);
   for (const [index, row] of combinedSearchRows.entries()) {
-    if (
-      !Array.isArray(row) ||
-      row.length < 9 ||
-      row.length > 10 ||
-      !isFiniteNumeric(row[0])
-    ) {
-      throwValidationError(`invalid search row ${index}.`);
-    }
+    assertSearchRowValid(row, index);
   }
 }
 
@@ -269,15 +284,23 @@ function throwValidationError(reason) {
   ]);
 }
 
+function isIdInChunkRange(id, minFdc, maxFdc) {
+  if (!isFiniteNumeric(id)) return false;
+  if (id < minFdc) return false;
+  return id <= maxFdc;
+}
+
+function isValidChunkRange(payload, ids) {
+  if (payload.minFdc > payload.maxFdc) return false;
+  if (payload.count <= 0) return false;
+  if (ids.length !== payload.count) return false;
+  return ids.every((id) => isIdInChunkRange(id, payload.minFdc, payload.maxFdc));
+}
+
 function validateChunkPayloads(chunkPayloads) {
   for (const payload of chunkPayloads) {
     const ids = Object.keys(payload.chunkMap).map(Number);
-    if (
-      payload.minFdc > payload.maxFdc ||
-      payload.count <= 0 ||
-      ids.length !== payload.count ||
-      ids.some((id) => !isFiniteNumeric(id) || id < payload.minFdc || id > payload.maxFdc)
-    ) {
+    if (!isValidChunkRange(payload, ids)) {
       throwValidationError(`invalid chunk ${payload.chunkIdx} range.`);
     }
     validateUtf8Json(payload.chunkMap, `chunk ${payload.chunkIdx}`);

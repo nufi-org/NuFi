@@ -1,24 +1,17 @@
-import { MealTime, type Food } from "@/src/screens/home/types";
+import { MealTime } from "@/src/screens/home/types";
 import type { MicronutrientAnalyzedItem } from "@/src/types/nutritionSystem";
 import { resolveConfiguredMainMealSlots } from "@/src/utils/nutritionSystem/mealSlots";
-import { isHourInPersonalDinnerBuffer } from "../circadianProfile";
 import {
   buildMealTimeline,
   deriveBudgetState,
   deriveMealTimingSignals,
-  getClockPartsInTimezone,
   resolveEvaluationScope,
   type RawTimelineSlotInput,
 } from "../contextExtractors";
 import {
   analyzeFoodLogHistory,
-  evaluateFoodImpactForUser,
   summarizeFoodQuality,
 } from "../foodQualityAnalyzer";
-import {
-  isLegacySupplementFood,
-  resolveEffectiveFoodTimestamp,
-} from "../adapters/legacyAdapter";
 import type { NormalizedRecommendationInput } from "../inputs";
 import { round1 } from "../primitives";
 import {
@@ -43,6 +36,10 @@ import type {
   TargetsSnapshot,
   VerdictMode,
 } from "../types";
+import {
+  aggregateMealsAndImpacts,
+  type MealAggregationResult,
+} from "./mealAnalysisAggregation";
 import {
   assembleDailyAdvisorContext,
   attachTimelineToFoodImpacts,
@@ -140,234 +137,6 @@ export interface StageContext {
   sourceBasisCaveats: SourceBasisCaveat[];
 }
 
-const MEAL_TIME_ORDER: readonly MealTime[] = [
-  MealTime.Breakfast,
-  MealTime.Lunch,
-  MealTime.Dinner,
-  MealTime.Meal4,
-  MealTime.Meal5,
-  MealTime.Meal6,
-  MealTime.Snack,
-  MealTime.QuickMeal,
-  MealTime.PreWorkout,
-  MealTime.PostWorkout,
-  MealTime.Drink,
-  MealTime.Supplements,
-];
-
-interface MealAggregationResult {
-  foodImpacts: AnalyzedFoodImpact[];
-  caloriesConsumed: number;
-  proteinConsumed: number;
-  carbsConsumed: number;
-  fatConsumed: number;
-  fiberConsumed: number;
-  breakfastCalories: number;
-  lunchCalories: number;
-  dinnerCalories: number;
-  lateWindowCalories: number;
-  lateWindowFat: number;
-  anyFoodHasExplicitLoggedAt: boolean;
-  mealCaloriesBySlot: Map<MealTime, number>;
-  slotAggregates: Map<MealTime, RawTimelineSlotInput>;
-  loggedMealSlots: Set<MealTime>;
-}
-
-const isEarlierSlotEntry = (
-  existing: RawTimelineSlotInput,
-  itemTsMs: number | null,
-  itemId: string,
-): boolean => {
-  if (itemTsMs === null) return false;
-  if (existing.timestampMs === null) return true;
-  if (itemTsMs < existing.timestampMs) return true;
-  return (
-    itemTsMs === existing.timestampMs &&
-    Boolean(itemId) &&
-    (!existing.mealId || itemId.localeCompare(existing.mealId) < 0)
-  );
-};
-
-interface SlotMergeInput {
-  existing: RawTimelineSlotInput | undefined;
-  mealTime: MealTime;
-  analyzed: AnalyzedFoodImpact;
-  food: Food;
-  slotTsRaw: string | undefined;
-}
-
-const mergeSlotAggregate = ({
-  existing,
-  mealTime,
-  analyzed,
-  food,
-  slotTsRaw,
-}: SlotMergeInput): RawTimelineSlotInput => {
-  const ts = resolveEffectiveFoodTimestamp(food, slotTsRaw);
-  const itemId = String(food.id ?? food.name ?? "");
-  if (!existing) {
-    return {
-      mealTime,
-      mealId: itemId || null,
-      loggedAt: ts.effectiveFoodTs ?? null,
-      rawTimestamps: ts.rawTsList,
-      calories: analyzed.nutrients.calories,
-      protein: analyzed.nutrients.protein,
-      carbs: analyzed.nutrients.carbs,
-      fat: analyzed.nutrients.fat,
-      timestampIso: ts.itemTsIso,
-      timestampMs: ts.itemTsMs,
-    };
-  }
-
-  const shouldReplaceTime = isEarlierSlotEntry(existing, ts.itemTsMs, itemId);
-  const shouldReplaceId =
-    Boolean(itemId) &&
-    (!existing.mealId || itemId.localeCompare(existing.mealId) < 0);
-
-  return {
-    ...existing,
-    calories: existing.calories + analyzed.nutrients.calories,
-    protein: existing.protein + analyzed.nutrients.protein,
-    carbs: existing.carbs + analyzed.nutrients.carbs,
-    fat: existing.fat + analyzed.nutrients.fat,
-    rawTimestamps: [...(existing.rawTimestamps ?? []), ...ts.rawTsList],
-    timestampMs: shouldReplaceTime ? ts.itemTsMs : existing.timestampMs,
-    timestampIso: shouldReplaceTime ? ts.itemTsIso : existing.timestampIso,
-    loggedAt: shouldReplaceTime
-      ? (ts.effectiveFoodTs ?? existing.loggedAt ?? null)
-      : existing.loggedAt,
-    mealId:
-      shouldReplaceTime && itemId
-        ? itemId
-        : shouldReplaceId
-          ? itemId
-          : existing.mealId,
-  };
-};
-
-const isFoodInLateWindow = (
-  mealTime: MealTime,
-  hasValidLoggedAt: boolean,
-  parsedLoggedAt: number,
-  input: NormalizedRecommendationInput,
-): boolean => {
-  if (mealTime === MealTime.Dinner) return true;
-  if (input.lifestyleFlags.nightShift || !hasValidLoggedAt) return false;
-  const loggedClock = getClockPartsInTimezone(
-    new Date(parsedLoggedAt),
-    input.resolvedTimezone,
-  );
-  return (
-    loggedClock !== null &&
-    isHourInPersonalDinnerBuffer(
-      loggedClock.hour + loggedClock.minute / 60,
-      input.circadianSchedule,
-    )
-  );
-};
-
-const recordNonSupplementFood = (
-  agg: MealAggregationResult,
-  input: NormalizedRecommendationInput,
-  mealTime: MealTime,
-  food: Food,
-  analyzed: AnalyzedFoodImpact,
-): void => {
-  const slotTsRaw = input.mealTimestamps?.[mealTime];
-  const ts = resolveEffectiveFoodTimestamp(food, slotTsRaw);
-  if (ts.hasValidLoggedAt) agg.anyFoodHasExplicitLoggedAt = true;
-
-  agg.loggedMealSlots.add(mealTime);
-  agg.caloriesConsumed += analyzed.nutrients.calories;
-  agg.proteinConsumed += analyzed.nutrients.protein;
-  agg.carbsConsumed += analyzed.nutrients.carbs;
-  agg.fatConsumed += analyzed.nutrients.fat;
-  agg.fiberConsumed += analyzed.nutrients.fiber;
-
-  agg.mealCaloriesBySlot.set(
-    mealTime,
-    (agg.mealCaloriesBySlot.get(mealTime) ?? 0) + analyzed.nutrients.calories,
-  );
-  if (mealTime === MealTime.Breakfast) {
-    agg.breakfastCalories += analyzed.nutrients.calories;
-  } else if (mealTime === MealTime.Lunch) {
-    agg.lunchCalories += analyzed.nutrients.calories;
-  } else if (mealTime === MealTime.Dinner) {
-    agg.dinnerCalories += analyzed.nutrients.calories;
-  }
-
-  agg.slotAggregates.set(
-    mealTime,
-    mergeSlotAggregate({
-      existing: agg.slotAggregates.get(mealTime),
-      mealTime,
-      analyzed,
-      food,
-      slotTsRaw,
-    }),
-  );
-
-  if (isFoodInLateWindow(mealTime, ts.hasValidLoggedAt, ts.parsedLoggedAt, input)) {
-    agg.lateWindowCalories += analyzed.nutrients.calories;
-    agg.lateWindowFat += analyzed.nutrients.fat;
-  }
-};
-
-const aggregateMealsAndImpacts = (
-  input: NormalizedRecommendationInput,
-  configuredMainSlots: readonly MealTime[],
-): MealAggregationResult => {
-  const foodContext = {
-    state: input.nutritionState,
-    clinical: input.clinicalFlags,
-    sport: input.sportContext,
-    menstrualPhase: input.menstrualPhase,
-    poorSleep: input.lifestyleFlags.poorSleep,
-    lateCaffeine: input.lateCaffeine,
-    referenceLookup: input.referenceLookup,
-  };
-  const agg: MealAggregationResult = {
-    foodImpacts: [],
-    caloriesConsumed: 0,
-    proteinConsumed: 0,
-    carbsConsumed: 0,
-    fatConsumed: 0,
-    fiberConsumed: 0,
-    breakfastCalories: 0,
-    lunchCalories: 0,
-    dinnerCalories: 0,
-    lateWindowCalories: 0,
-    lateWindowFat: 0,
-    anyFoodHasExplicitLoggedAt: false,
-    mealCaloriesBySlot: new Map<MealTime, number>(),
-    slotAggregates: new Map<MealTime, RawTimelineSlotInput>(),
-    loggedMealSlots: new Set<MealTime>(),
-  };
-
-  const configuredSet = new Set<MealTime>(configuredMainSlots);
-  const iterationOrder: MealTime[] = [
-    ...configuredMainSlots,
-    ...MEAL_TIME_ORDER.filter((slot) => !configuredSet.has(slot)),
-  ];
-
-  for (const mt of iterationOrder) {
-    for (const food of input.meals[mt] ?? []) {
-      const analyzed = evaluateFoodImpactForUser(
-        food,
-        mt,
-        foodContext,
-        input.language,
-      );
-      agg.foodImpacts.push(analyzed);
-      if (!isLegacySupplementFood(food, mt)) {
-        recordNonSupplementFood(agg, input, mt, food, analyzed);
-      }
-    }
-  }
-  return agg;
-};
-
 const resolveVerdictMode = (evaluationScope: EvaluationScope): VerdictMode => {
   if (evaluationScope === "day_plan") return "opening_plan";
   if (evaluationScope === "partial_day") return "provisional";
@@ -379,16 +148,13 @@ const resolveExpectedRemainingMeals = (
   budgetState: BudgetState,
   remainingConfiguredMainSlots: number,
 ): number => {
-  if (
-    input.timeOfDayPhase === "past_day" ||
-    budgetState === "over_budget" ||
-    input.advisorTimeOfDay === "late_night"
-  ) {
-    return 0;
+  if (input.timeOfDayPhase === "past_day") return 0;
+  if (budgetState === "over_budget") return 0;
+  if (input.advisorTimeOfDay === "late_night") return 0;
+  if (input.advisorTimeOfDay === "evening") {
+    return Math.min(1, remainingConfiguredMainSlots);
   }
-  return input.advisorTimeOfDay === "evening"
-    ? Math.min(1, remainingConfiguredMainSlots)
-    : remainingConfiguredMainSlots;
+  return remainingConfiguredMainSlots;
 };
 
 const buildRemainingMacros = (
@@ -439,42 +205,58 @@ const computeDayFitScoreAndTimeline = (params: {
   };
 };
 
-export const runMealAnalysisStage = (
-  input: NormalizedRecommendationInput,
-): StageContext => {
-  const configuredMainSlots = resolveConfiguredMainMealSlots(
-    input.nutritionState.profile.mealsPerDay,
-    input.nutritionState.profile.mainMealOrder,
-  );
-  const agg = aggregateMealsAndImpacts(input, configuredMainSlots);
-  const useWholeDayAsLate =
-    agg.lateWindowCalories === 0 &&
-    !agg.anyFoodHasExplicitLoggedAt &&
-    input.timeBindingApplied &&
-    input.advisorTimeOfDay === "late_night" &&
-    agg.loggedMealSlots.size === 1;
-  const lateMealCalories = useWholeDayAsLate
-    ? agg.caloriesConsumed
-    : agg.lateWindowCalories;
-  const lateMealFat = useWholeDayAsLate ? agg.fatConsumed : agg.lateWindowFat;
+const isSingleMealLateNight = ({
+  agg,
+  input,
+}: {
+  agg: MealAggregationResult;
+  input: NormalizedRecommendationInput;
+}): boolean => {
+  if (agg.lateWindowCalories !== 0) return false;
+  if (agg.anyFoodHasExplicitLoggedAt) return false;
+  if (!input.timeBindingApplied) return false;
+  if (input.advisorTimeOfDay !== "late_night") return false;
+  return agg.loggedMealSlots.size === 1;
+};
 
-  const foodQualitySummary = summarizeFoodQuality(agg.foodImpacts);
-  const historyInsights = analyzeFoodLogHistory(
-    input.foodHistory,
-    input.referenceDateKey ?? "",
-    input.language,
-  );
-  const targetsAndMicros = buildTargetsAndMicroBuckets({
-    input,
-    caloriesConsumed: agg.caloriesConsumed,
-    proteinConsumed: agg.proteinConsumed,
-    carbsConsumed: agg.carbsConsumed,
-    fatConsumed: agg.fatConsumed,
-    fiberConsumed: agg.fiberConsumed,
-    foodQualitySummary,
-  });
-  const { targetsSnapshot, waterTargetMl, caffeineLimitMg } = targetsAndMicros;
+const resolveLateMealTotals = ({
+  agg,
+  input,
+}: {
+  agg: MealAggregationResult;
+  input: NormalizedRecommendationInput;
+}) => {
+  if (isSingleMealLateNight({ agg, input })) {
+    return {
+      lateMealCalories: agg.caloriesConsumed,
+      lateMealFat: agg.fatConsumed,
+    };
+  }
+  return {
+    lateMealCalories: agg.lateWindowCalories,
+    lateMealFat: agg.lateWindowFat,
+  };
+};
 
+const isTargetsConfigured = (input: NormalizedRecommendationInput): boolean => {
+  const profile = input.nutritionState.profile;
+  if (profile.weightKg <= 0) return false;
+  if (profile.heightCm <= 0) return false;
+  const targetCalories = input.activeTargets.targetCalories;
+  return Number.isFinite(targetCalories) && targetCalories > 0;
+};
+
+const resolveStageScope = ({
+  input,
+  agg,
+  configuredMainSlots,
+  targetsSnapshot,
+}: {
+  input: NormalizedRecommendationInput;
+  agg: MealAggregationResult;
+  configuredMainSlots: MealTime[];
+  targetsSnapshot: TargetsSnapshot;
+}) => {
   const loggedMealsCount = agg.loggedMealSlots.size;
   const isFirstMealOfDay = loggedMealsCount === 1;
   const evaluationScope = resolveEvaluationScope({
@@ -484,11 +266,7 @@ export const runMealAnalysisStage = (
     configuredMealsPerDay: input.nutritionState.profile.mealsPerDay,
   });
   const verdictMode = resolveVerdictMode(evaluationScope);
-  const targetsConfigured =
-    input.nutritionState.profile.weightKg > 0 &&
-    input.nutritionState.profile.heightCm > 0 &&
-    Number.isFinite(input.activeTargets.targetCalories) &&
-    input.activeTargets.targetCalories > 0;
+  const targetsConfigured = isTargetsConfigured(input);
   const remainingConfiguredMainSlots = configuredMainSlots.filter(
     (slot) => (agg.mealCaloriesBySlot.get(slot) ?? 0) === 0,
   ).length;
@@ -503,7 +281,61 @@ export const runMealAnalysisStage = (
     budgetState,
     remainingConfiguredMainSlots,
   );
+  return {
+    loggedMealsCount,
+    isFirstMealOfDay,
+    evaluationScope,
+    verdictMode,
+    targetsConfigured,
+    remainingBudgetRatio,
+    budgetState,
+    expectedRemainingMeals,
+  };
+};
 
+const shouldApplyFirstMealLeniency = ({
+  input,
+  flags,
+  foodQualitySummary,
+  isFirstMealOfDay,
+  loggedMealsCount,
+}: {
+  input: NormalizedRecommendationInput;
+  flags: ReturnType<typeof evaluateDailyThresholdFlags>;
+  foodQualitySummary: FoodQualitySummary;
+  isFirstMealOfDay: boolean;
+  loggedMealsCount: number;
+}): boolean => {
+  if (flags.isPastDay) return false;
+  if (foodQualitySummary.totalFoodItems <= 0) return false;
+  if (isFirstMealOfDay) return true;
+  if (loggedMealsCount < 2) return true;
+  return input.advisorTimeOfDay === "morning";
+};
+
+interface TimingFlagsInput {
+  input: NormalizedRecommendationInput;
+  targetsSnapshot: TargetsSnapshot;
+  foodQualitySummary: FoodQualitySummary;
+  targetsConfigured: boolean;
+  budgetState: BudgetState;
+  waterTargetMl: number;
+  isFirstMealOfDay: boolean;
+  loggedMealsCount: number;
+  lateMealCalories: number;
+  lateMealFat: number;
+}
+
+const resolveTimingAndFlags = ({
+  input,
+  targetsSnapshot,
+  foodQualitySummary,
+  targetsConfigured,
+  budgetState,
+  waterTargetMl,
+  isFirstMealOfDay,
+  loggedMealsCount,
+}: TimingFlagsInput) => {
   const { firstMealLocalTime, hoursSinceLastMeal } = deriveMealTimingSignals({
     meals: input.meals,
     mealTimestamps: input.mealTimestamps,
@@ -519,12 +351,38 @@ export const runMealAnalysisStage = (
     budgetState,
     waterTargetMl,
   });
-  const wouldApplyFirstMealLeniency =
-    !flags.isPastDay &&
-    foodQualitySummary.totalFoodItems > 0 &&
-    (isFirstMealOfDay ||
-      loggedMealsCount < 2 ||
-      input.advisorTimeOfDay === "morning");
+  const wouldApplyFirstMealLeniency = shouldApplyFirstMealLeniency({
+    input,
+    flags,
+    foodQualitySummary,
+    isFirstMealOfDay,
+    loggedMealsCount,
+  });
+  return {
+    firstMealLocalTime,
+    hoursSinceLastMeal,
+    flags,
+    wouldApplyFirstMealLeniency,
+  };
+};
+
+const resolveLateNightAndPrecedence = ({
+  input,
+  targetsSnapshot,
+  foodQualitySummary,
+  lateMealCalories,
+  lateMealFat,
+  flags,
+  wouldApplyFirstMealLeniency,
+}: {
+  input: NormalizedRecommendationInput;
+  targetsSnapshot: TargetsSnapshot;
+  foodQualitySummary: FoodQualitySummary;
+  lateMealCalories: number;
+  lateMealFat: number;
+  flags: ReturnType<typeof evaluateDailyThresholdFlags>;
+  wouldApplyFirstMealLeniency: boolean;
+}) => {
   const lateNightCaveatActive = isLateNightCaveatTriggered({
     input,
     totalFoodItems: foodQualitySummary.totalFoodItems,
@@ -542,178 +400,600 @@ export const runMealAnalysisStage = (
     nightShift: input.lifestyleFlags.nightShift,
     advisorTimeOfDay: input.advisorTimeOfDay,
   });
+  return { lateNightCaveatActive, precedence };
+};
 
-  const rawMealTimeline = buildMealTimeline({
-    slots: Array.from(agg.slotAggregates.values()),
+const resolveTimingFlagsAndPrecedence = (params: TimingFlagsInput) => {
+  const timing = resolveTimingAndFlags(params);
+  const precedence = resolveLateNightAndPrecedence({
+    input: params.input,
+    targetsSnapshot: params.targetsSnapshot,
+    foodQualitySummary: params.foodQualitySummary,
+    lateMealCalories: params.lateMealCalories,
+    lateMealFat: params.lateMealFat,
+    flags: timing.flags,
+    wouldApplyFirstMealLeniency: timing.wouldApplyFirstMealLeniency,
+  });
+  return { ...timing, ...precedence };
+};
+
+const buildBaseScoreParams = ({
+  input,
+  targetsSnapshot,
+  foodQualitySummary,
+  targetsAndMicros,
+  scope,
+  waterTargetMl,
+  lateMealCalories,
+  lateMealFat,
+}: {
+  input: NormalizedRecommendationInput;
+  targetsSnapshot: TargetsSnapshot;
+  foodQualitySummary: FoodQualitySummary;
+  targetsAndMicros: ReturnType<typeof buildTargetsAndMicroBuckets>;
+  scope: ReturnType<typeof resolveStageScope>;
+  waterTargetMl: number;
+  lateMealCalories: number;
+  lateMealFat: number;
+}): Omit<ScoreBreakdownParams, "spacingPattern" | "pacingStatus"> => {
+  const eveningWorkout =
+    input.sportContext.hasTrainingToday &&
+    input.sportContext.workoutTiming === "evening";
+  const missedTraining =
+    input.sportContext.adherenceStatus === "missed" &&
+    Boolean(input.dayEntry?.hasTraining);
+  return {
+    timeOfDayPhase: input.timeOfDayPhase,
+    timeOfDay: input.advisorTimeOfDay,
+    timeBindingApplied: input.timeBindingApplied,
+    targets: targetsSnapshot,
+    budgetState: scope.budgetState,
+    remainingBudgetRatio: scope.remainingBudgetRatio,
+    expectedRemainingMeals: scope.expectedRemainingMeals,
+    isFirstMealOfDay: scope.isFirstMealOfDay,
+    lateMealCalories,
+    lateMealFat,
+    userGoal: input.nutritionState.profile.goal,
+    eveningWorkout,
+    giRefluxOrIbs: input.clinicalFlags.giRefluxOrIbs,
+    nightShift: input.lifestyleFlags.nightShift,
+    ramadanFasting: input.lifestyleFlags.ramadanFasting,
+    heavyLateDinnerNote: input.lifestyleFlags.heavyLateDinnerNote,
+    foodCount: foodQualitySummary.totalFoodItems,
+    foodSummary: foodQualitySummary,
+    micronutrientItemsCount: targetsAndMicros.evaluatedMicrosCount,
+    microOptimalCount: targetsAndMicros.microOptimalCount,
+    microAttentionLow: targetsAndMicros.microAttentionLow.length,
+    microCriticalLow: targetsAndMicros.microCriticalLow.length,
+    microCriticalHigh: targetsAndMicros.microCriticalHighCount,
+    waterTargetMl,
+    waterConsumedMl: input.waterMl,
+    dailySweatMinutes: input.sportContext.dailySweatMinutes,
+    sleepHours: input.sleepHours,
+    sleepQuality: input.sleepQuality,
+    poorSleep: input.lifestyleFlags.poorSleep,
+    lateCaffeine: input.lateCaffeine,
+    highStress: input.lifestyleFlags.highStress,
+    missedTraining,
+    hypertension: input.clinicalFlags.hypertension,
+    dyslipidemia: input.clinicalFlags.dyslipidemia,
+    diabetesOrIR: input.clinicalFlags.diabetesOrInsulinResistance,
+  };
+};
+
+const buildRawMealTimeline = ({
+  input,
+  targetsSnapshot,
+  scope,
+  lateNightCaveatActive,
+  slotAggregates,
+}: {
+  input: NormalizedRecommendationInput;
+  targetsSnapshot: TargetsSnapshot;
+  scope: ReturnType<typeof resolveStageScope>;
+  lateNightCaveatActive: boolean;
+  slotAggregates: Map<MealTime, RawTimelineSlotInput>;
+}) =>
+  buildMealTimeline({
+    slots: Array.from(slotAggregates.values()),
     timeBindingApplied: input.timeBindingApplied,
     timeOfDayPhase: input.timeOfDayPhase,
     localTime: input.localTime,
     timezone: input.resolvedTimezone,
     caloriesTarget: targetsSnapshot.caloriesTarget,
-    targetsConfigured,
-    budgetState,
-    remainingBudgetRatio,
+    targetsConfigured: scope.targetsConfigured,
+    budgetState: scope.budgetState,
+    remainingBudgetRatio: scope.remainingBudgetRatio,
     lateNightCaveatActive,
     circadianSchedule: input.circadianSchedule,
     nightShift: input.lifestyleFlags.nightShift,
   });
+
+const buildTimelineAndScore = ({
+  input,
+  targetsSnapshot,
+  foodQualitySummary,
+  targetsAndMicros,
+  scope,
+  flags,
+  rawFoodImpacts,
+  wouldApplyFirstMealLeniency,
+  lateNightCaveatActive,
+  lateMealCalories,
+  lateMealFat,
+  waterTargetMl,
+  slotAggregates,
+}: {
+  input: NormalizedRecommendationInput;
+  targetsSnapshot: TargetsSnapshot;
+  foodQualitySummary: FoodQualitySummary;
+  targetsAndMicros: ReturnType<typeof buildTargetsAndMicroBuckets>;
+  scope: ReturnType<typeof resolveStageScope>;
+  flags: ReturnType<typeof evaluateDailyThresholdFlags>;
+  rawFoodImpacts: AnalyzedFoodImpact[];
+  wouldApplyFirstMealLeniency: boolean;
+  lateNightCaveatActive: boolean;
+  lateMealCalories: number;
+  lateMealFat: number;
+  waterTargetMl: number;
+  slotAggregates: Map<MealTime, RawTimelineSlotInput>;
+}) => {
+  const rawMealTimeline = buildRawMealTimeline({
+    input,
+    targetsSnapshot,
+    scope,
+    lateNightCaveatActive,
+    slotAggregates,
+  });
   const foodImpacts = attachTimelineToFoodImpacts(
-    agg.foodImpacts,
+    rawFoodImpacts,
     rawMealTimeline,
   );
   const suppressDayVerdict =
     wouldApplyFirstMealLeniency && !flags.isOverCalories;
-
+  const baseScoreParams = buildBaseScoreParams({
+    input,
+    targetsSnapshot,
+    foodQualitySummary,
+    targetsAndMicros,
+    scope,
+    waterTargetMl,
+    lateMealCalories,
+    lateMealFat,
+  });
   const { mealTimeline, scoreBreakdown } = computeDayFitScoreAndTimeline({
     suppressDayVerdict,
     rawMealTimeline,
-    baseScoreParams: {
-      timeOfDayPhase: input.timeOfDayPhase,
-      timeOfDay: input.advisorTimeOfDay,
-      timeBindingApplied: input.timeBindingApplied,
-      targets: targetsSnapshot,
-      budgetState,
-      remainingBudgetRatio,
-      expectedRemainingMeals,
-      isFirstMealOfDay,
-      lateMealCalories,
-      lateMealFat,
-      userGoal: input.nutritionState.profile.goal,
-      eveningWorkout:
-        input.sportContext.hasTrainingToday &&
-        input.sportContext.workoutTiming === "evening",
-      giRefluxOrIbs: input.clinicalFlags.giRefluxOrIbs,
-      nightShift: input.lifestyleFlags.nightShift,
-      ramadanFasting: input.lifestyleFlags.ramadanFasting,
-      heavyLateDinnerNote: input.lifestyleFlags.heavyLateDinnerNote,
-      foodCount: foodQualitySummary.totalFoodItems,
-      foodSummary: foodQualitySummary,
-      micronutrientItemsCount: targetsAndMicros.evaluatedMicrosCount,
-      microOptimalCount: targetsAndMicros.microOptimalCount,
-      microAttentionLow: targetsAndMicros.microAttentionLow.length,
-      microCriticalLow: targetsAndMicros.microCriticalLow.length,
-      microCriticalHigh: targetsAndMicros.microCriticalHighCount,
-      waterTargetMl,
-      waterConsumedMl: input.waterMl,
-      dailySweatMinutes: input.sportContext.dailySweatMinutes,
-      sleepHours: input.sleepHours,
-      sleepQuality: input.sleepQuality,
-      poorSleep: input.lifestyleFlags.poorSleep,
-      lateCaffeine: input.lateCaffeine,
-      highStress: input.lifestyleFlags.highStress,
-      missedTraining:
-        input.sportContext.adherenceStatus === "missed" &&
-        Boolean(input.dayEntry?.hasTraining),
-      hypertension: input.clinicalFlags.hypertension,
-      dyslipidemia: input.clinicalFlags.dyslipidemia,
-      diabetesOrIR: input.clinicalFlags.diabetesOrInsulinResistance,
-    },
+    baseScoreParams,
   });
+  return {
+    rawMealTimeline,
+    foodImpacts,
+    suppressDayVerdict,
+    mealTimeline,
+    scoreBreakdown,
+  };
+};
 
-  const isEarlyInDay =
-    input.timeBindingApplied &&
-    !flags.isPastDay &&
-    (input.advisorTimeOfDay === "morning" ||
-      input.advisorTimeOfDay === "afternoon");
-  const remaining = buildRemainingMacros(targetsConfigured, targetsSnapshot);
+const resolveIsEarlyInDay = ({
+  input,
+  flags,
+}: {
+  input: NormalizedRecommendationInput;
+  flags: ReturnType<typeof evaluateDailyThresholdFlags>;
+}): boolean => {
+  if (!input.timeBindingApplied) return false;
+  if (flags.isPastDay) return false;
+  return (
+    input.advisorTimeOfDay === "morning" ||
+    input.advisorTimeOfDay === "afternoon"
+  );
+};
+
+const resolveRecoveryCheckinLogged = ({
+  input,
+  foodQualitySummary,
+}: {
+  input: NormalizedRecommendationInput;
+  foodQualitySummary: FoodQualitySummary;
+}): boolean => {
+  if (input.sleepHours !== null) return true;
+  if (input.sleepQuality !== null) return true;
+  if (input.lifestyleFlags.poorSleep) return true;
+  if (input.lifestyleFlags.highStress) return true;
+  if (input.lateCaffeine) return true;
+  return foodQualitySummary.caffeineMg > 0;
+};
+
+const resolveNonMealState = ({
+  input,
+  foodImpacts,
+  foodQualitySummary,
+  caloriesConsumed,
+}: {
+  input: NormalizedRecommendationInput;
+  foodImpacts: AnalyzedFoodImpact[];
+  foodQualitySummary: FoodQualitySummary;
+  caloriesConsumed: number;
+}) => {
+  const supplementsLoggedCount = foodImpacts.filter(
+    (item) => item.qualityTier === "supplement",
+  ).length;
+  const hasRecovery = resolveRecoveryCheckinLogged({ input, foodQualitySummary });
+  const hasNoMealsYet =
+    foodQualitySummary.totalFoodItems === 0 || caloriesConsumed <= 0;
+  const nonMealKind = classifyNonMealKind({
+    hasWater: input.waterMl > 0,
+    hasSupplements: supplementsLoggedCount > 0,
+    hasRecovery,
+  });
+  return { hasNoMealsYet, nonMealKind };
+};
+
+const buildDerivedContext = ({
+  input,
+  flags,
+  scope,
+  targetsSnapshot,
+  foodImpacts,
+  foodQualitySummary,
+  timing,
+  mealTimeline,
+  suppressDayVerdict,
+  lateNightCaveatActive,
+}: {
+  input: NormalizedRecommendationInput;
+  flags: ReturnType<typeof evaluateDailyThresholdFlags>;
+  scope: ReturnType<typeof resolveStageScope>;
+  targetsSnapshot: TargetsSnapshot;
+  foodImpacts: AnalyzedFoodImpact[];
+  foodQualitySummary: FoodQualitySummary;
+  timing: ReturnType<typeof resolveTimingFlagsAndPrecedence>;
+  mealTimeline: MealTimelineSummary;
+  suppressDayVerdict: boolean;
+  lateNightCaveatActive: boolean;
+}) => {
+  const isEarlyInDay = resolveIsEarlyInDay({ input, flags });
+  const remaining = buildRemainingMacros(
+    scope.targetsConfigured,
+    targetsSnapshot,
+  );
   const { sourceBasisCaveats, dataGapsSummary } = buildSourceBasisAndDataGaps({
     foodImpacts,
     foodQualitySummary,
     mealTimeline,
-    targetsConfigured,
+    targetsConfigured: scope.targetsConfigured,
     timeBindingApplied: input.timeBindingApplied,
   });
   const dailyContext = assembleDailyAdvisorContext({
     input,
-    evaluationScope,
-    verdictMode,
-    firstMealLocalTime,
-    hoursSinceLastMeal,
-    loggedMealsCount,
+    evaluationScope: scope.evaluationScope,
+    verdictMode: scope.verdictMode,
+    firstMealLocalTime: timing.firstMealLocalTime,
+    hoursSinceLastMeal: timing.hoursSinceLastMeal,
+    loggedMealsCount: scope.loggedMealsCount,
     mealTimeline,
-    isFirstMealOfDay,
+    isFirstMealOfDay: scope.isFirstMealOfDay,
     isEarlyInDay,
     suppressDayVerdict,
-    targetsConfigured,
+    targetsConfigured: scope.targetsConfigured,
     ...remaining,
-    remainingBudgetRatio,
-    budgetState,
-    expectedRemainingMeals,
-    precedence,
+    remainingBudgetRatio: scope.remainingBudgetRatio,
+    budgetState: scope.budgetState,
+    expectedRemainingMeals: scope.expectedRemainingMeals,
+    precedence: timing.precedence,
     dataGapsSummary,
     sourceBasisCaveats,
     lateNightCaveatActive,
   });
+  return { isEarlyInDay, remaining, sourceBasisCaveats, dataGapsSummary, dailyContext };
+};
 
-  const supplementsLoggedCount = foodImpacts.filter(
-    (item) => item.qualityTier === "supplement",
-  ).length;
-  const hasRecoveryCheckinLogged =
-    input.sleepHours !== null ||
-    input.sleepQuality !== null ||
-    input.lifestyleFlags.poorSleep ||
-    input.lifestyleFlags.highStress ||
-    input.lateCaffeine ||
-    foodQualitySummary.caffeineMg > 0;
-
-  return {
+const prepareMealAnalysisState = (input: NormalizedRecommendationInput) => {
+  const configuredMainSlots = resolveConfiguredMainMealSlots(
+    input.nutritionState.profile.mealsPerDay,
+    input.nutritionState.profile.mainMealOrder,
+  );
+  const agg = aggregateMealsAndImpacts(input, configuredMainSlots);
+  const { lateMealCalories, lateMealFat } = resolveLateMealTotals({
+    agg,
     input,
-    foodImpacts,
-    foodQualitySummary,
-    historyInsights,
-    targetsSnapshot,
+  });
+  const foodQualitySummary = summarizeFoodQuality(agg.foodImpacts);
+  const historyInsights = analyzeFoodLogHistory(
+    input.foodHistory,
+    input.referenceDateKey ?? "",
+    input.language,
+  );
+  const targetsAndMicros = buildTargetsAndMicroBuckets({
+    input,
     caloriesConsumed: agg.caloriesConsumed,
     proteinConsumed: agg.proteinConsumed,
+    carbsConsumed: agg.carbsConsumed,
+    fatConsumed: agg.fatConsumed,
     fiberConsumed: agg.fiberConsumed,
-    breakfastCalories: agg.breakfastCalories,
-    lunchCalories: agg.lunchCalories,
-    dinnerCalories: agg.dinnerCalories,
+    foodQualitySummary,
+  });
+  const { targetsSnapshot, waterTargetMl, caffeineLimitMg } = targetsAndMicros;
+  const scope = resolveStageScope({
+    input,
+    agg,
+    configuredMainSlots,
+    targetsSnapshot,
+  });
+  return {
+    configuredMainSlots,
+    agg,
     lateMealCalories,
     lateMealFat,
-    mealCaloriesBySlot: agg.mealCaloriesBySlot,
-    configuredMainSlots,
-    loggedMealsCount,
-    isFirstMealOfDay,
-    isEarlyInDay,
-    isPastDay: flags.isPastDay,
-    evaluationScope,
-    verdictMode,
-    targetsConfigured,
-    remainingBudgetRatio,
-    budgetState,
-    expectedRemainingMeals,
-    ...remaining,
+    foodQualitySummary,
+    historyInsights,
+    targetsAndMicros,
+    targetsSnapshot,
     waterTargetMl,
     caffeineLimitMg,
-    caloriesOver: flags.caloriesOver,
-    isOverCalories: flags.isOverCalories,
-    isMeaningfullyOverCalories: flags.isOverCalories,
-    proteinOver: flags.proteinOver,
-    isOverProtein: flags.isOverProtein,
-    isOverWater: flags.isOverWater,
-    sodiumLimit: flags.sodiumLimit,
-    isOverSodium: flags.isOverSodium,
-    severeUndereating: flags.severeUndereating,
-    alcoholLogged: flags.alcoholLogged,
-    lateNightCaveatActive,
-    suppressDayVerdict,
-    hasNoMealsYet:
-      foodQualitySummary.totalFoodItems === 0 || agg.caloriesConsumed <= 0,
-    nonMealKind: classifyNonMealKind({
-      hasWater: input.waterMl > 0,
-      hasSupplements: supplementsLoggedCount > 0,
-      hasRecovery: hasRecoveryCheckinLogged,
-    }),
-    microCriticalLow: targetsAndMicros.microCriticalLow,
-    microAttentionLow: targetsAndMicros.microAttentionLow,
-    microHigh: targetsAndMicros.microHigh,
-    mealTimeline,
-    scoreBreakdown,
-    dailyContext,
-    appliedConflictPrecedence: precedence.appliedConflictPrecedence,
-    appliedPrecedenceOrder: precedence.appliedPrecedenceOrder,
-    initialSuppressedCaveats: precedence.suppressedCaveats,
-    dataGapsSummary,
-    sourceBasisCaveats,
+    scope,
   };
 };
+
+const assembleMealAnalysisStage = ({
+  state,
+  timing,
+  input,
+  timeline,
+  derived,
+  nonMealState,
+}: {
+  input: NormalizedRecommendationInput;
+  state: ReturnType<typeof prepareMealAnalysisState>;
+  timing: ReturnType<typeof resolveTimingFlagsAndPrecedence>;
+  timeline: ReturnType<typeof buildTimelineAndScore>;
+  derived: ReturnType<typeof buildDerivedContext>;
+  nonMealState: ReturnType<typeof resolveNonMealState>;
+}): StageContext => {
+  const {
+    configuredMainSlots,
+    agg,
+    lateMealCalories,
+    lateMealFat,
+    foodQualitySummary,
+    historyInsights,
+    targetsAndMicros,
+    targetsSnapshot,
+    waterTargetMl,
+    caffeineLimitMg,
+    scope,
+  } = state;
+  return {
+    ...buildStageCoreFields({
+      input,
+      agg,
+      foodImpacts: timeline.foodImpacts,
+      foodQualitySummary,
+      historyInsights,
+      targetsSnapshot,
+      lateMealCalories,
+      lateMealFat,
+      configuredMainSlots,
+    }),
+    ...buildStageScopeFields({
+      scope,
+      remaining: derived.remaining,
+      waterTargetMl,
+      caffeineLimitMg,
+      isEarlyInDay: derived.isEarlyInDay,
+      isPastDay: timing.flags.isPastDay,
+    }),
+    ...buildStageThresholdFields({
+      flags: timing.flags,
+      lateNightCaveatActive: timing.lateNightCaveatActive,
+      suppressDayVerdict: timeline.suppressDayVerdict,
+      hasNoMealsYet: nonMealState.hasNoMealsYet,
+      nonMealKind: nonMealState.nonMealKind,
+    }),
+    ...buildStageTimelineFields({
+      targetsAndMicros,
+      mealTimeline: timeline.mealTimeline,
+      scoreBreakdown: timeline.scoreBreakdown,
+    }),
+    ...buildStageTailFields({
+      dailyContext: derived.dailyContext,
+      precedence: timing.precedence,
+      dataGapsSummary: derived.dataGapsSummary,
+      sourceBasisCaveats: derived.sourceBasisCaveats,
+    }),
+  };
+};
+
+export const runMealAnalysisStage = (
+  input: NormalizedRecommendationInput,
+): StageContext => {
+  const state = prepareMealAnalysisState(input);
+  const { agg, foodQualitySummary, targetsAndMicros, targetsSnapshot, scope } =
+    state;
+  const timing = resolveTimingFlagsAndPrecedence({
+    input,
+    targetsSnapshot,
+    foodQualitySummary,
+    targetsConfigured: scope.targetsConfigured,
+    budgetState: scope.budgetState,
+    waterTargetMl: state.waterTargetMl,
+    isFirstMealOfDay: scope.isFirstMealOfDay,
+    loggedMealsCount: scope.loggedMealsCount,
+    lateMealCalories: state.lateMealCalories,
+    lateMealFat: state.lateMealFat,
+  });
+  const timeline = buildTimelineAndScore({
+    input,
+    targetsSnapshot,
+    foodQualitySummary,
+    targetsAndMicros,
+    scope,
+    flags: timing.flags,
+    rawFoodImpacts: agg.foodImpacts,
+    wouldApplyFirstMealLeniency: timing.wouldApplyFirstMealLeniency,
+    lateNightCaveatActive: timing.lateNightCaveatActive,
+    lateMealCalories: state.lateMealCalories,
+    lateMealFat: state.lateMealFat,
+    waterTargetMl: state.waterTargetMl,
+    slotAggregates: agg.slotAggregates,
+  });
+  const derived = buildDerivedContext({
+    input,
+    flags: timing.flags,
+    scope,
+    targetsSnapshot,
+    foodImpacts: timeline.foodImpacts,
+    foodQualitySummary,
+    timing,
+    mealTimeline: timeline.mealTimeline,
+    suppressDayVerdict: timeline.suppressDayVerdict,
+    lateNightCaveatActive: timing.lateNightCaveatActive,
+  });
+  const nonMealState = resolveNonMealState({
+    input,
+    foodImpacts: timeline.foodImpacts,
+    foodQualitySummary,
+    caloriesConsumed: agg.caloriesConsumed,
+  });
+  return assembleMealAnalysisStage({
+    input,
+    state,
+    timing,
+    timeline,
+    derived,
+    nonMealState,
+  });
+};
+
+const buildStageCoreFields = ({
+  input,
+  agg,
+  foodImpacts,
+  foodQualitySummary,
+  historyInsights,
+  targetsSnapshot,
+  lateMealCalories,
+  lateMealFat,
+  configuredMainSlots,
+}: {
+  input: NormalizedRecommendationInput;
+  agg: MealAggregationResult;
+  foodImpacts: AnalyzedFoodImpact[];
+  foodQualitySummary: FoodQualitySummary;
+  historyInsights: FoodHistoryInsights;
+  targetsSnapshot: TargetsSnapshot;
+  lateMealCalories: number;
+  lateMealFat: number;
+  configuredMainSlots: MealTime[];
+}) => ({
+  input,
+  foodImpacts,
+  foodQualitySummary,
+  historyInsights,
+  targetsSnapshot,
+  caloriesConsumed: agg.caloriesConsumed,
+  proteinConsumed: agg.proteinConsumed,
+  fiberConsumed: agg.fiberConsumed,
+  breakfastCalories: agg.breakfastCalories,
+  lunchCalories: agg.lunchCalories,
+  dinnerCalories: agg.dinnerCalories,
+  lateMealCalories,
+  lateMealFat,
+  mealCaloriesBySlot: agg.mealCaloriesBySlot,
+  configuredMainSlots,
+});
+
+const buildStageScopeFields = ({
+  scope,
+  remaining,
+  waterTargetMl,
+  caffeineLimitMg,
+  isEarlyInDay,
+  isPastDay,
+}: {
+  scope: ReturnType<typeof resolveStageScope>;
+  remaining: ReturnType<typeof buildRemainingMacros>;
+  waterTargetMl: number;
+  caffeineLimitMg: number;
+  isEarlyInDay: boolean;
+  isPastDay: boolean;
+}) => ({
+  loggedMealsCount: scope.loggedMealsCount,
+  isFirstMealOfDay: scope.isFirstMealOfDay,
+  isEarlyInDay,
+  isPastDay,
+  evaluationScope: scope.evaluationScope,
+  verdictMode: scope.verdictMode,
+  targetsConfigured: scope.targetsConfigured,
+  remainingBudgetRatio: scope.remainingBudgetRatio,
+  budgetState: scope.budgetState,
+  expectedRemainingMeals: scope.expectedRemainingMeals,
+  ...remaining,
+  waterTargetMl,
+  caffeineLimitMg,
+});
+
+const buildStageThresholdFields = ({
+  flags,
+  lateNightCaveatActive,
+  suppressDayVerdict,
+  hasNoMealsYet,
+  nonMealKind,
+}: {
+  flags: ReturnType<typeof evaluateDailyThresholdFlags>;
+  lateNightCaveatActive: boolean;
+  suppressDayVerdict: boolean;
+  hasNoMealsYet: boolean;
+  nonMealKind: NonMealKind;
+}) => ({
+  caloriesOver: flags.caloriesOver,
+  isOverCalories: flags.isOverCalories,
+  isMeaningfullyOverCalories: flags.isOverCalories,
+  proteinOver: flags.proteinOver,
+  isOverProtein: flags.isOverProtein,
+  isOverWater: flags.isOverWater,
+  sodiumLimit: flags.sodiumLimit,
+  isOverSodium: flags.isOverSodium,
+  severeUndereating: flags.severeUndereating,
+  alcoholLogged: flags.alcoholLogged,
+  lateNightCaveatActive,
+  suppressDayVerdict,
+  hasNoMealsYet,
+  nonMealKind,
+});
+
+const buildStageTimelineFields = ({
+  targetsAndMicros,
+  mealTimeline,
+  scoreBreakdown,
+}: {
+  targetsAndMicros: ReturnType<typeof buildTargetsAndMicroBuckets>;
+  mealTimeline: MealTimelineSummary;
+  scoreBreakdown: ScoreBreakdown;
+}) => ({
+  microCriticalLow: targetsAndMicros.microCriticalLow,
+  microAttentionLow: targetsAndMicros.microAttentionLow,
+  microHigh: targetsAndMicros.microHigh,
+  mealTimeline,
+  scoreBreakdown,
+});
+
+const buildStageTailFields = ({
+  dailyContext,
+  precedence,
+  dataGapsSummary,
+  sourceBasisCaveats,
+}: {
+  dailyContext: DailyAdvisorContext;
+  precedence: ReturnType<typeof resolveConflictPrecedence>;
+  dataGapsSummary: DataGapSummary;
+  sourceBasisCaveats: SourceBasisCaveat[];
+}) => ({
+  dailyContext,
+  appliedConflictPrecedence: precedence.appliedConflictPrecedence,
+  appliedPrecedenceOrder: precedence.appliedPrecedenceOrder,
+  initialSuppressedCaveats: precedence.suppressedCaveats,
+  dataGapsSummary,
+  sourceBasisCaveats,
+});

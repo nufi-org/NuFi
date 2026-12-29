@@ -89,38 +89,55 @@ const collectConflictCodes = (
   return conflictCodes;
 };
 
-const evaluateConflictRule = (
+interface ConflictRuleEvalParams {
+  readonly unifiedFlags: ReturnType<typeof selectUnifiedAdvisorState>["stateFlags"];
+  readonly isUnifiedValid: boolean;
+  readonly semanticEnabled: boolean;
+  readonly activeCodes: Record<string, boolean>;
+  readonly hasHeadacheGiTag: boolean;
+  readonly symptomCombined: string;
+  readonly lifestyleText: string;
+  readonly symptomNotNegated: boolean;
+  readonly lifestyleNotNegated: boolean;
+}
+
+const resolveUnifiedConflictFlag = (
   rule: ConflictSignalRule,
-  params: {
-    unifiedFlags: ReturnType<typeof selectUnifiedAdvisorState>["stateFlags"];
-    isUnifiedValid: boolean;
-    semanticEnabled: boolean;
-    activeCodes: Record<string, boolean>;
-    hasHeadacheGiTag: boolean;
-    symptomCombined: string;
-    lifestyleText: string;
-    symptomNotNegated: boolean;
-    lifestyleNotNegated: boolean;
-  },
+  params: ConflictRuleEvalParams,
+): boolean | null => {
+  if (!rule.unifiedFlagKey) return null;
+  if (!params.isUnifiedValid) return null;
+  if (!params.unifiedFlags) return null;
+  return Boolean(params.unifiedFlags[rule.unifiedFlagKey]);
+};
+
+const resolveFallbackConflictMatch = (
+  rule: ConflictSignalRule,
+  params: ConflictRuleEvalParams,
 ): boolean => {
-  if (rule.includeHeadacheGiTag && params.hasHeadacheGiTag) {
-    return true;
-  }
-  if (rule.unifiedFlagKey && params.isUnifiedValid && params.unifiedFlags) {
-    return Boolean(params.unifiedFlags[rule.unifiedFlagKey]);
-  }
-  if (params.semanticEnabled) {
-    return rule.semanticCodeKeys.some((codeKey) => Boolean(params.activeCodes[codeKey]));
-  }
   const targetText =
     rule.negationScope === "symptom"
       ? params.symptomCombined
       : params.lifestyleText;
-  const notNegated =
-    rule.negationScope === "symptom"
-      ? params.symptomNotNegated
-      : params.lifestyleNotNegated;
-  return rule.fallbackPattern.test(targetText) && notNegated;
+  if (!rule.fallbackPattern.test(targetText)) return false;
+  return rule.negationScope === "symptom"
+    ? params.symptomNotNegated
+    : params.lifestyleNotNegated;
+};
+
+const evaluateConflictRule = (
+  rule: ConflictSignalRule,
+  params: ConflictRuleEvalParams,
+): boolean => {
+  if (rule.includeHeadacheGiTag && params.hasHeadacheGiTag) {
+    return true;
+  }
+  const unifiedFlag = resolveUnifiedConflictFlag(rule, params);
+  if (unifiedFlag !== null) return unifiedFlag;
+  if (params.semanticEnabled) {
+    return rule.semanticCodeKeys.some((codeKey) => Boolean(params.activeCodes[codeKey]));
+  }
+  return resolveFallbackConflictMatch(rule, params);
 };
 
 interface ParsedNoteFieldSet {
@@ -265,6 +282,19 @@ const pickPositive = (
   fallback: number,
 ): number => (typeof value === "number" && value > 0 ? value : fallback);
 
+const resolveCalorieMultiplier = (options: {
+  age: number;
+  isCutting: boolean;
+  isBulking: boolean;
+}): number => {
+  const isMinor = options.age < 18;
+  if (options.isCutting && !isMinor) return 24;
+  return options.isBulking ? 36 : 30;
+};
+
+const resolveMinimumCalorieTarget = (age: number): number =>
+  age < 18 ? 0 : 1200;
+
 const resolveCalorieTarget = (
   weightKg: number,
   snapshotCaloriesTarget: number | null | undefined,
@@ -280,12 +310,25 @@ const resolveCalorieTarget = (
     return snapshotCaloriesTarget;
   }
   if (weightKg <= 0) return 0;
-
-  const isMinor = options.age < 18;
-  const multiplier =
-    options.isCutting && !isMinor ? 24 : options.isBulking ? 36 : 30;
-  return Math.max(isMinor ? 0 : 1200, Math.round(weightKg * multiplier));
+  const multiplier = resolveCalorieMultiplier(options);
+  return Math.max(
+    resolveMinimumCalorieTarget(options.age),
+    Math.round(weightKg * multiplier),
+  );
 };
+
+const resolveOptionalTarget = (
+  targetsExplicitlyUnconfigured: boolean,
+  snapshotValue: number | null | undefined,
+  fallback: number,
+): number =>
+  targetsExplicitlyUnconfigured ? 0 : pickPositive(snapshotValue, fallback);
+
+const resolveFallbackWaterTarget = (weightKg: number): number =>
+  Math.max(2000, Math.round(weightKg * 32));
+
+const resolveFallbackProteinTarget = (weightKg: number): number =>
+  Math.max(60, Math.round(weightKg * 1.4));
 
 export const resolveNutritionTargets = ({
   profile,
@@ -302,20 +345,16 @@ export const resolveNutritionTargets = ({
   const effectiveWaterMl =
     waterMl > 0 ? waterMl : pickPositive(snap?.waterConsumedMl, 0);
 
-  const effectiveWaterTargetMl = targetsExplicitlyUnconfigured
-    ? 0
-    : pickPositive(
-        snap?.waterTargetMl,
-        Math.max(2000, Math.round(referenceWeightKg * 32)),
-      );
-
-  const effectiveProteinTargetG = targetsExplicitlyUnconfigured
-    ? 0
-    : pickPositive(
-        snap?.proteinTarget,
-        Math.max(60, Math.round(referenceWeightKg * 1.4)),
-      );
-
+  const effectiveWaterTargetMl = resolveOptionalTarget(
+    targetsExplicitlyUnconfigured,
+    snap?.waterTargetMl,
+    resolveFallbackWaterTarget(referenceWeightKg),
+  );
+  const effectiveProteinTargetG = resolveOptionalTarget(
+    targetsExplicitlyUnconfigured,
+    snap?.proteinTarget,
+    resolveFallbackProteinTarget(referenceWeightKg),
+  );
   const effectiveCalorieTarget = resolveCalorieTarget(
     profile.weightKg,
     snap?.caloriesTarget,
@@ -338,37 +377,47 @@ export const resolveNutritionTargets = ({
 const toNullableNumber = (value: number | null | undefined): number | null =>
   typeof value === "number" ? value : null;
 
+type HistoryInsights = NonNullable<
+  DailyTipsCoachSnapshot["historyInsights"]
+>;
+
+const hasLowProduceHistory = (historyInsights?: HistoryInsights): boolean =>
+  typeof historyInsights?.lowProduceDaysCount === "number" &&
+  historyInsights.lowProduceDaysCount >= 2;
+
+const hasLowDiversityHistory = (historyInsights?: HistoryInsights): boolean =>
+  typeof historyInsights?.uniqueFoodsCount === "number" &&
+  historyInsights.recentDaysCount !== undefined &&
+  historyInsights.recentDaysCount >= 3 &&
+  historyInsights.uniqueFoodsCount <= 8;
+
+const hasNoFishHistory = (historyInsights?: HistoryInsights): boolean =>
+  historyInsights?.hasFishInHistory === false &&
+  (historyInsights?.recentDaysCount ?? 0) >= 2;
+
+const buildCoachScoreFields = (
+  scoreBreakdown: DailyTipsCoachSnapshot["scoreBreakdown"],
+) => ({
+  overall: toNullableNumber(scoreBreakdown?.overall),
+  macroAlignment: toNullableNumber(scoreBreakdown?.macroAlignment),
+  foodQuality: toNullableNumber(scoreBreakdown?.foodQuality),
+  hydration: toNullableNumber(scoreBreakdown?.hydration),
+  micronutrients: toNullableNumber(scoreBreakdown?.micronutrients),
+  recoveryAndTiming: toNullableNumber(scoreBreakdown?.recoveryAndTiming),
+});
+
 export const buildCoachEval = (
   aiRecommendation: DailyTipsCoachSnapshot | null,
 ): DailyTipCoachEval => {
-  const scoreBreakdown = aiRecommendation?.scoreBreakdown;
   const historyInsights = aiRecommendation?.historyInsights;
   const fq = aiRecommendation?.foodQualitySummary;
-
-  const hasLowProduceHistory =
-    typeof historyInsights?.lowProduceDaysCount === "number" &&
-    historyInsights.lowProduceDaysCount >= 2;
-  const hasLowDiversityHistory =
-    typeof historyInsights?.uniqueFoodsCount === "number" &&
-    historyInsights.recentDaysCount !== undefined &&
-    historyInsights.recentDaysCount >= 3 &&
-    historyInsights.uniqueFoodsCount <= 8;
-  const hasNoFishHistory =
-    historyInsights?.hasFishInHistory === false &&
-    (historyInsights?.recentDaysCount ?? 0) >= 2;
-
   return {
-    overall: toNullableNumber(scoreBreakdown?.overall),
-    macroAlignment: toNullableNumber(scoreBreakdown?.macroAlignment),
-    foodQuality: toNullableNumber(scoreBreakdown?.foodQuality),
-    hydration: toNullableNumber(scoreBreakdown?.hydration),
-    micronutrients: toNullableNumber(scoreBreakdown?.micronutrients),
-    recoveryAndTiming: toNullableNumber(scoreBreakdown?.recoveryAndTiming),
+    ...buildCoachScoreFields(aiRecommendation?.scoreBreakdown),
     upfCount:
       typeof fq?.ultraProcessedCount === "number" ? fq.ultraProcessedCount : 0,
-    lowProduceHistory: hasLowProduceHistory,
-    lowDiversityHistory: hasLowDiversityHistory,
-    noFishHistory: hasNoFishHistory,
+    lowProduceHistory: hasLowProduceHistory(historyInsights),
+    lowDiversityHistory: hasLowDiversityHistory(historyInsights),
+    noFishHistory: hasNoFishHistory(historyInsights),
     inputsActiveCount: aiRecommendation?.inputsActiveCount ?? 0,
   };
 };

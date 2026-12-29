@@ -510,38 +510,72 @@ const requireString = (value: unknown, field: string): string =>
     ? value
     : throwPackedRowError("invalid_type", field);
 
-const validateOptionalPackedFields = (
-  row: readonly unknown[],
-): void => {
-  if (
-    row[4] !== undefined &&
-    (!Array.isArray(row[4]) ||
-      !row[4].every((alias) => typeof alias === "string"))
-  ) {
+const MACRO_PACKED_FIELDS = [
+  [5, "energy"],
+  [6, "protein"],
+  [7, "carbohydrate"],
+  [8, "fat"],
+] as const;
+
+const PACKED_SOURCES: ReadonlySet<unknown> = new Set([
+  "foundation",
+  "sr_legacy",
+  "fndds",
+]);
+
+const isValidAliasArray = (value: unknown): boolean =>
+  Array.isArray(value) && value.every((alias) => typeof alias === "string");
+
+const validatePackedAliases = (row: readonly unknown[]): void => {
+  if (row[4] !== undefined && !isValidAliasArray(row[4])) {
     throwPackedRowError("invalid_type", "aliases");
   }
-  for (const [index, field] of [
-    [5, "energy"],
-    [6, "protein"],
-    [7, "carbohydrate"],
-    [8, "fat"],
-  ] as const) {
-    const value = row[index];
-    if (value === undefined) continue;
-    const number = requireNumber(value, field);
-    if (!Number.isFinite(number) || number < 0) {
-      throwPackedRowError("out_of_range", field);
-    }
+};
+
+const validatePackedMacroValue = (value: unknown, field: string): void => {
+  if (value === undefined) return;
+  const number = requireNumber(value, field);
+  if (!Number.isFinite(number) || number < 0) {
+    throwPackedRowError("out_of_range", field);
   }
-  if (
-    row[9] !== undefined &&
-    row[9] !== "foundation" &&
-    row[9] !== "sr_legacy" &&
-    row[9] !== "fndds"
-  ) {
+};
+
+const validatePackedSource = (value: unknown): void => {
+  if (value !== undefined && !PACKED_SOURCES.has(value)) {
     throwPackedRowError("invalid_type", "source");
   }
 };
+
+const validateOptionalPackedFields = (
+  row: readonly unknown[],
+): void => {
+  validatePackedAliases(row);
+  for (const [index, field] of MACRO_PACKED_FIELDS) {
+    validatePackedMacroValue(row[index], field);
+  }
+  validatePackedSource(row[9]);
+};
+
+const isValidFdcId = (fdcId: number): boolean => Number.isSafeInteger(fdcId) && fdcId > 0;
+
+const isValidCategoryId = (categoryId: number): boolean =>
+  Number.isInteger(categoryId) &&
+  categoryId >= 1 &&
+  categoryId <= USDA_CATEGORY_IDS.qualityControl;
+
+const validatePackedIdentity = (row: readonly unknown[]) => {
+  const fdcId = requireNumber(requirePresent(row[0], "fdcId"), "fdcId");
+  const categoryId = requireNumber(requirePresent(row[1], "categoryId"), "categoryId");
+  const nameEn = requireString(requirePresent(row[2], "nameEn"), "nameEn");
+  const nameAr = requireString(requirePresent(row[3], "nameAr"), "nameAr");
+  if (!isValidFdcId(fdcId)) throwPackedRowError("out_of_range", "fdcId");
+  if (!isValidCategoryId(categoryId)) throwPackedRowError("out_of_range", "categoryId");
+  if (!nameEn.trim()) throwPackedRowError("missing", "nameEn");
+  return { fdcId, categoryId, nameEn, nameAr };
+};
+
+const resolvePackedSource = (value: unknown): ValidatedUsdaPackedRow["source"] =>
+  value === "foundation" || value === "fndds" ? value : "sr_legacy";
 
 const validateUsdaPackedRow = (
   input: unknown,
@@ -553,38 +587,9 @@ const validateUsdaPackedRow = (
     ? input
     : throwPackedRowError("invalid_type", "row");
   if (row.length < 4) throwPackedRowError("missing", "required_fields");
-
-  const fdcId = requireNumber(requirePresent(row[0], "fdcId"), "fdcId");
-  const categoryId = requireNumber(
-    requirePresent(row[1], "categoryId"),
-    "categoryId",
-  );
-  const nameEn = requireString(requirePresent(row[2], "nameEn"), "nameEn");
-  const nameAr = requireString(requirePresent(row[3], "nameAr"), "nameAr");
-
-  if (!Number.isSafeInteger(fdcId) || fdcId <= 0) {
-    throwPackedRowError("out_of_range", "fdcId");
-  }
-  if (
-    !Number.isInteger(categoryId) ||
-    categoryId < 1 ||
-    categoryId > USDA_CATEGORY_IDS.qualityControl
-  ) {
-    throwPackedRowError("out_of_range", "categoryId");
-  }
-  if (!nameEn.trim()) throwPackedRowError("missing", "nameEn");
-
+  const identity = validatePackedIdentity(row);
   validateOptionalPackedFields(row);
-  return {
-    fdcId,
-    categoryId,
-    nameEn,
-    nameAr,
-    source:
-      row[9] === "foundation" || row[9] === "fndds"
-        ? row[9]
-        : "sr_legacy",
-  };
+  return { ...identity, source: resolvePackedSource(row[9]) };
 };
 
 const UNIT_THRESHOLDS_MM: Record<
@@ -719,6 +724,13 @@ const getCandidateDecision = (
     ? "eligible"
     : "excluded";
 
+const shouldRecordParitySample = (
+  parity: CatalogAggregation["classificationParity"],
+  mismatchReason: string | null,
+): boolean =>
+  parity.samples.length < 12 &&
+  (mismatchReason !== null || parity.mismatchCount === 0);
+
 const addDecisionParity = (
   state: CatalogAggregation,
   result: CatalogHandEligibilityResult,
@@ -731,14 +743,9 @@ const addDecisionParity = (
       : "status_and_mapping_disagree";
   const parity = state.classificationParity;
   parity.comparedCount += 1;
-  if (mismatchReason && parity.mismatchCount === 0) {
-    parity.samples.length = 0;
-  }
+  if (mismatchReason && parity.mismatchCount === 0) parity.samples.length = 0;
   if (mismatchReason) parity.mismatchCount += 1;
-  if (
-    parity.samples.length < 12 &&
-    (mismatchReason !== null || parity.mismatchCount === 0)
-  ) {
+  if (shouldRecordParitySample(parity, mismatchReason)) {
     parity.samples.push({
       id: result.id,
       legacyDecision,

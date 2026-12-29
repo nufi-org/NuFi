@@ -15,6 +15,64 @@ import type {
   StandardActivityLevel,
 } from "@/src/types/nutritionSystem";
 
+const buildAdherentLogs = (
+  startDate: string,
+  plan: ReturnType<typeof computeIntegratedNutritionPlan>,
+  count: number,
+  options: { includeWater?: boolean; waterMl?: number } = {},
+) =>
+  Array.from({ length: count }, (_, idx) => ({
+    date: new Date(Date.parse(startDate) + idx * 86400000)
+      .toISOString()
+      .slice(0, 10),
+    mealsCount: 3,
+    calories: plan.standard.targetCalories,
+    proteinGrams: plan.standard.proteinGrams,
+    carbsGrams: plan.standard.carbsGrams,
+    fatGrams: plan.standard.fatGrams,
+    waterMl: options.includeWater ? (options.waterMl ?? 2800) : 0,
+    hasMicronutrientData: false,
+    micronutrientTotals: {},
+  }));
+
+const buildTier2CheckIns = (
+  startDate: string,
+  targetCalories: number,
+  count: number,
+): CalibrationCheckIn[] =>
+  Array.from({ length: count }, (_, i) => ({
+    id: `ci-${i}`,
+    date: new Date(Date.parse(startDate) + i * 86400000)
+      .toISOString()
+      .slice(0, 10),
+    morningWeightKg: 75,
+    waistCm: null,
+    caloriesLogged: targetCalories,
+    adherencePct: 92,
+    fastedMorningWeighIn: true,
+    hydrationConsistent: true,
+    sleepHours: 7.5,
+    hasSymptomsOrDisruption: false,
+  }));
+
+const buildTier2CompleteState = (startDate: string) => {
+  const state = createDefaultNutritionSystemState(
+    {
+      healthStatusConfirmed: true,
+      bodyFatMethod: "direct",
+      directBodyFatPct: 15,
+    },
+    startDate,
+    "recommended",
+  );
+  state.progressionMeta = {
+    initialTier: "standard",
+    earlySwitchTier: null,
+    dismissedNudges: {},
+  };
+  return state;
+};
+
 describe("Event-Driven Bidirectional Sync & Value-Change Guards", () => {
   it("returns null from filterChangedProfilePatch when nextValue === currentValue", () => {
     const state = createDefaultNutritionSystemState();
@@ -213,58 +271,34 @@ describe("Data-Driven Capability Unlocking & Progression Nudges", () => {
     expect(unlockedIds).toContain("hydration_and_bioavailability");
   });
 
-  it("enforces Tier 1 -> Tier 2 progression criteria (required fields, >=6 days, >=3 adherent days) and handles sparse/tracked water & micros", () => {
+  it("blocks Tier 1 -> Tier 2 progression when required fields, active days, or adherent days are insufficient", () => {
     const startDate = "2026-12-01";
     const evalDate = "2026-12-08"; // 7 days active (>= 6)
 
-    // 1. Missing required Tier 1 confirmation (healthStatusConfirmed: false) -> blocked even with adherent logs
     const incompleteTier1 = createDefaultNutritionSystemState(
       { healthStatusConfirmed: false },
       startDate,
       "standard",
     );
-    const incompletePlan = computeIntegratedNutritionPlan(
-      incompleteTier1,
-      evalDate,
-    );
-    const buildAdherentLogs = (count: number, includeWater = false, waterMl = 2800) =>
-      Array.from({ length: count }, (_, idx) => ({
-        date: new Date(Date.parse(startDate) + idx * 86400000)
-          .toISOString()
-          .slice(0, 10),
-        mealsCount: 3,
-        calories: incompletePlan.standard.targetCalories,
-        proteinGrams: incompletePlan.standard.proteinGrams,
-        carbsGrams: incompletePlan.standard.carbsGrams,
-        fatGrams: incompletePlan.standard.fatGrams,
-        waterMl: includeWater ? waterMl : 0,
-        hasMicronutrientData: false,
-        micronutrientTotals: {},
-      }));
-
+    const incompletePlan = computeIntegratedNutritionPlan(incompleteTier1, evalDate);
     expect(
       evaluateNutritionCapabilities(incompleteTier1, incompletePlan, evalDate, {
-        dailyLogs: buildAdherentLogs(3),
+        dailyLogs: buildAdherentLogs(startDate, incompletePlan, 3),
       }).progressionNudge,
     ).toBeNull();
 
-    // 2. Complete Tier 1 fields, 5 days active (< 6) -> blocked
     const completeTier1TooSoon = createDefaultNutritionSystemState(
       { healthStatusConfirmed: true },
       "2026-12-03",
       "standard",
     );
-    const planSoon = computeIntegratedNutritionPlan(
-      completeTier1TooSoon,
-      evalDate,
-    );
+    const planSoon = computeIntegratedNutritionPlan(completeTier1TooSoon, evalDate);
     expect(
       evaluateNutritionCapabilities(completeTier1TooSoon, planSoon, evalDate, {
-        dailyLogs: buildAdherentLogs(3),
+        dailyLogs: buildAdherentLogs("2026-12-03", planSoon, 3),
       }).progressionNudge,
     ).toBeNull();
 
-    // 3. Complete Tier 1 fields, >= 6 days active, only 2 adherent days (< 3) -> blocked
     const completeTier1 = createDefaultNutritionSystemState(
       { healthStatusConfirmed: true },
       startDate,
@@ -273,16 +307,26 @@ describe("Data-Driven Capability Unlocking & Progression Nudges", () => {
     const planComplete = computeIntegratedNutritionPlan(completeTier1, evalDate);
     expect(
       evaluateNutritionCapabilities(completeTier1, planComplete, evalDate, {
-        dailyLogs: buildAdherentLogs(2),
+        dailyLogs: buildAdherentLogs(startDate, planComplete, 2),
       }).progressionNudge,
     ).toBeNull();
+  });
 
-    // 4. Complete Tier 1 fields, >= 6 days active, 3 adherent days (with absent water/micros fallback) -> triggers Tier 2 nudge
+  it("triggers Tier 1 -> Tier 2 progression with adherent logs and respects tracked water/micros failures", () => {
+    const startDate = "2026-12-01";
+    const evalDate = "2026-12-08";
+    const completeTier1 = createDefaultNutritionSystemState(
+      { healthStatusConfirmed: true },
+      startDate,
+      "standard",
+    );
+    const planComplete = computeIntegratedNutritionPlan(completeTier1, evalDate);
+
     const eligibleEval = evaluateNutritionCapabilities(
       completeTier1,
       planComplete,
       evalDate,
-      { dailyLogs: buildAdherentLogs(3, false) },
+      { dailyLogs: buildAdherentLogs(startDate, planComplete, 3) },
     );
     expect(eligibleEval.adherence.tier1FieldsComplete).toBe(true);
     expect(eligibleEval.adherence.usageDaysCount).toBe(7);
@@ -293,18 +337,23 @@ describe("Data-Driven Capability Unlocking & Progression Nudges", () => {
       "nutritionSystem.capabilities.nudges.prefilledHint",
     );
 
-    // 5. When water IS tracked and consistently below 80% target, adherence fails -> blocked
     const lowWaterEval = evaluateNutritionCapabilities(
       completeTier1,
       planComplete,
       evalDate,
-      { dailyLogs: buildAdherentLogs(3, true, 900) },
+      {
+        dailyLogs: buildAdherentLogs(startDate, planComplete, 3, {
+          includeWater: true,
+          waterMl: 900,
+        }),
+      },
     );
     expect(lowWaterEval.adherence.adherentDaysCount).toBe(0);
     expect(lowWaterEval.progressionNudge).toBeNull();
 
-    // 6. When micronutrients ARE tracked and consistently low, adherence fails on Tier 2 / micro-unlocked profile
-    const microLogsLow = buildAdherentLogs(3, true, 2800).map((log) => ({
+    const microLogsLow = buildAdherentLogs(startDate, planComplete, 3, {
+      includeWater: true,
+    }).map((log) => ({
       ...log,
       hasMicronutrientData: true,
       micronutrientTotals: {
@@ -328,11 +377,9 @@ describe("Data-Driven Capability Unlocking & Progression Nudges", () => {
     ).toBeNull();
   });
 
-  it("enforces Tier 2 -> Tier 3 criteria (Tier 2 fields, >=10 days, >=4 adherent days) and excludes direct-entry / early-switch users", () => {
+  it("blocks Tier 2 -> Tier 3 progression when body fat, duration, or adherent days are insufficient", () => {
     const startDate = "2026-11-25";
     const evalDate = "2026-12-08"; // 13 days active
-
-    // 1. Tier 2 user who started in Tier 1 (eligible progression) but lacks real body fat % -> blocked
     const tier2MissingBf = createDefaultNutritionSystemState(
       { healthStatusConfirmed: true },
       startDate,
@@ -344,55 +391,27 @@ describe("Data-Driven Capability Unlocking & Progression Nudges", () => {
       dismissedNudges: {},
     };
     const planNoBf = computeIntegratedNutritionPlan(tier2MissingBf, evalDate);
-    const tier2CheckIns: CalibrationCheckIn[] = Array.from(
-      { length: 4 },
-      (_, i) => ({
-        id: `ci-${i}`,
-        date: new Date(Date.parse(startDate) + i * 86400000)
-          .toISOString()
-          .slice(0, 10),
-        morningWeightKg: 75,
-        waistCm: null,
-        caloriesLogged: planNoBf.recommended.targetCalories,
-        adherencePct: 92,
-        fastedMorningWeighIn: true,
-        hydrationConsistent: true,
-        sleepHours: 7.5,
-        hasSymptomsOrDisruption: false,
-      }),
+    tier2MissingBf.checkIns = buildTier2CheckIns(
+      startDate,
+      planNoBf.recommended.targetCalories,
+      4,
     );
-    tier2MissingBf.checkIns = tier2CheckIns;
     expect(
       evaluateNutritionCapabilities(tier2MissingBf, planNoBf, evalDate)
         .progressionNudge,
     ).toBeNull();
 
-    // 2. With real body fat %, <10 days -> blocked; >=10 days + 3 adherent days -> blocked; >=10 days + 4 adherent days -> triggers Tier 3 nudge
-    const tier2Complete = createDefaultNutritionSystemState(
-      {
-        healthStatusConfirmed: true,
-        bodyFatMethod: "direct",
-        directBodyFatPct: 15,
-      },
-      startDate,
-      "recommended",
-    );
-    tier2Complete.progressionMeta = {
-      initialTier: "standard",
-      earlySwitchTier: null,
-      dismissedNudges: {},
-    };
+    const tier2Complete = buildTier2CompleteState(startDate);
     const planWithBf = computeIntegratedNutritionPlan(tier2Complete, evalDate);
-    tier2Complete.checkIns = tier2CheckIns.map((c) => ({
-      ...c,
-      caloriesLogged: planWithBf.recommended.targetCalories,
-    }));
-
+    tier2Complete.checkIns = buildTier2CheckIns(
+      startDate,
+      planWithBf.recommended.targetCalories,
+      4,
+    );
     expect(
       evaluateNutritionCapabilities(tier2Complete, planWithBf, "2026-12-03")
         .progressionNudge,
     ).toBeNull();
-
     const threeAdherent = {
       ...tier2Complete,
       checkIns: tier2Complete.checkIns.slice(0, 3),
@@ -411,8 +430,19 @@ describe("Data-Driven Capability Unlocking & Progression Nudges", () => {
     expect(eligibleTier2Eval.adherence.usageDaysCount).toBe(13);
     expect(eligibleTier2Eval.adherence.adherentDaysCount).toBe(4);
     expect(eligibleTier2Eval.progressionNudge?.targetTier).toBe("advanced");
+  });
 
-    // 3. Direct-entry Tier 2 or Tier 3 user -> NEVER shown upgrade nudges even with all fields & high adherence
+  it("excludes direct-entry, early-switch, and existing Tier 3 users from progression nudges", () => {
+    const startDate = "2026-11-25";
+    const evalDate = "2026-12-08";
+    const tier2Complete = buildTier2CompleteState(startDate);
+    const planWithBf = computeIntegratedNutritionPlan(tier2Complete, evalDate);
+    tier2Complete.checkIns = buildTier2CheckIns(
+      startDate,
+      planWithBf.recommended.targetCalories,
+      4,
+    );
+
     const directTier2 = {
       ...tier2Complete,
       progressionMeta: {
@@ -426,7 +456,6 @@ describe("Data-Driven Capability Unlocking & Progression Nudges", () => {
         .progressionNudge,
     ).toBeNull();
 
-    // 4. Early-switch user -> NEVER shown Tier 1->2 or Tier 2->3 prompts
     const earlySwitcher = {
       ...tier2Complete,
       progressionMeta: {
@@ -440,17 +469,14 @@ describe("Data-Driven Capability Unlocking & Progression Nudges", () => {
         .progressionNudge,
     ).toBeNull();
 
-    // 5. Tier 3 user -> NEVER shown upgrade prompt
-    const tier3User = {
-      ...tier2Complete,
-      systemTier: "advanced" as const,
-    };
+    const tier3User = { ...tier2Complete, systemTier: "advanced" as const };
     expect(
       evaluateNutritionCapabilities(tier3User, planWithBf, evalDate)
         .progressionNudge,
     ).toBeNull();
+  });
 
-    // 6. Unlocks True TDEE capability directly on Tier 1 when 14+ days of check-ins exist
+  it("unlocks True TDEE capability on Tier 1 when 14+ days of check-ins exist", () => {
     const tier1WithCal = createDefaultNutritionSystemState(
       { healthStatusConfirmed: true },
       "2026-11-20",

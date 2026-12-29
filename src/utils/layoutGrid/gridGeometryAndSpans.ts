@@ -84,19 +84,25 @@ export const getGridScale = (grid: GridDimensions): number =>
   grid.columns / GRID_COLUMNS;
 
 export const clampInteger = (
-  value: unknown,
-  fallback: number,
-  minimum = 0,
-): number =>
-  typeof value === "number" && Number.isInteger(value)
+  ...args: [value: unknown, fallback: number, minimum?: number]
+): number => {
+  const [value, fallback, minimum = 0] = args;
+  return typeof value === "number" && Number.isInteger(value)
     ? Math.max(minimum, value)
     : fallback;
+};
 
-export const toPositiveDimension = (value: number, fallback = 1): number =>
-  Number.isFinite(value) && value > 0 ? value : fallback;
+export const toPositiveDimension = (
+  ...args: [value: number, fallback?: number]
+): number => {
+  const [value, fallback = 1] = args;
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+};
 
-export const toFiniteOffset = (value: number | undefined): number =>
-  Number.isFinite(value) ? (value as number) : 0;
+export const toFiniteOffset = (...args: [value: number | undefined]): number => {
+  const [value] = args;
+  return Number.isFinite(value) ? (value as number) : 0;
+};
 
 export const clampSpanToBounds = (
   span: GridSpan,
@@ -106,67 +112,54 @@ export const clampSpanToBounds = (
   rowSpan: Math.min(grid.rows, Math.max(1, span.rowSpan)),
 });
 
+const isFiniteNumber = ({ value }: { value: number }): boolean =>
+  Number.isFinite(value);
+
+const isPositiveFiniteNumber = ({ value }: { value: number }): boolean =>
+  Number.isFinite(value) && value > 0;
+
 export const getGridColumnOffset = (
-  col: number,
-  cellWidth: number,
-  isRTL = false,
+  ...args: [col: number, cellWidth: number, isRTL?: boolean]
 ): number => {
-  if (!Number.isFinite(col) || !Number.isFinite(cellWidth) || cellWidth <= 0) {
-    return 0;
-  }
+  const [col, cellWidth, isRTL = false] = args;
+  if (!isFiniteNumber({ value: col })) return 0;
+  if (!isPositiveFiniteNumber({ value: cellWidth })) return 0;
   return (isRTL ? -1 : 1) * col * cellWidth;
 };
 
 export const getGridControlEdge = (
-  isRTL: boolean,
-  logicalEdge: "leading" | "trailing",
+  ...args: [isRTL: boolean, logicalEdge: "leading" | "trailing"]
 ): "left" | "right" => {
+  const [isRTL, logicalEdge] = args;
   const isLeft = logicalEdge === "leading" ? !isRTL : isRTL;
   return isLeft ? "left" : "right";
 };
 
 export const getGridColumnDeltaFromDrag = (
-  deltaX: number,
-  cellWidth: number,
-  isRTL = false,
+  ...args: [deltaX: number, cellWidth: number, isRTL?: boolean]
 ): number => {
-  if (
-    !Number.isFinite(deltaX) ||
-    !Number.isFinite(cellWidth) ||
-    cellWidth <= 0
-  ) {
-    return 0;
-  }
+  const [deltaX, cellWidth, isRTL = false] = args;
+  if (!isFiniteNumber({ value: deltaX })) return 0;
+  if (!isPositiveFiniteNumber({ value: cellWidth })) return 0;
   return Math.round(deltaX / cellWidth) * (isRTL ? -1 : 1);
 };
 
 export const getGridRowDeltaFromDrag = (
-  deltaY: number,
-  rowHeight: number,
+  ...args: [deltaY: number, rowHeight: number]
 ): number => {
-  if (
-    !Number.isFinite(deltaY) ||
-    !Number.isFinite(rowHeight) ||
-    rowHeight <= 0
-  ) {
-    return 0;
-  }
+  const [deltaY, rowHeight] = args;
+  if (!isFiniteNumber({ value: deltaY })) return 0;
+  if (!isPositiveFiniteNumber({ value: rowHeight })) return 0;
   return Math.round(deltaY / rowHeight);
 };
 
 export const getMaxGridColForPixelWidth = (
-  pixelWidth: number,
-  cellWidth: number,
-  grid: GridDimensions = GRID_RESOLUTIONS.standard,
+  ...args: [pixelWidth: number, cellWidth: number, grid?: GridDimensions]
 ): number => {
-  if (
-    !Number.isFinite(cellWidth) ||
-    cellWidth <= 0 ||
-    !Number.isFinite(pixelWidth) ||
-    pixelWidth <= 0
-  ) {
-    return Math.max(0, grid.columns - 1);
-  }
+  const [pixelWidth, cellWidth, grid = GRID_RESOLUTIONS.standard] = args;
+  const fallbackCol = Math.max(0, grid.columns - 1);
+  if (!isPositiveFiniteNumber({ value: cellWidth })) return fallbackCol;
+  if (!isPositiveFiniteNumber({ value: pixelWidth })) return fallbackCol;
   const gridWidth = grid.columns * cellWidth;
   const maxFitCol = Math.floor(
     (gridWidth - pixelWidth + PIXEL_OVERLAP_EPSILON) / cellWidth,
@@ -175,25 +168,31 @@ export const getMaxGridColForPixelWidth = (
 };
 
 export const clampPixelRectX = (
-  col: number,
-  offsetX: number,
-  width: number,
-  cellWidth: number,
-  grid: GridDimensions = GRID_RESOLUTIONS.standard,
+  ...args: [
+    col: number,
+    offsetX: number,
+    width: number,
+    cellWidth: number,
+    grid?: GridDimensions,
+  ]
 ): number => {
+  const [col, offsetX, width, cellWidth, grid = GRID_RESOLUTIONS.standard] =
+    args;
   const maxStartX = Math.max(0, grid.columns * cellWidth - width);
   return Math.max(0, Math.min(maxStartX, col * cellWidth + offsetX));
 };
 
 export const pixelRectsOverlap = (
-  first: GridPixelBounds,
-  second: GridPixelBounds,
-  epsilon = PIXEL_OVERLAP_EPSILON,
-): boolean =>
-  first.x < second.x + second.width - epsilon &&
-  first.x + first.width > second.x + epsilon &&
-  first.y < second.y + second.height - epsilon &&
-  first.y + first.height > second.y + epsilon;
+  ...args: [first: GridPixelBounds, second: GridPixelBounds, epsilon?: number]
+): boolean => {
+  const [first, second, epsilon = PIXEL_OVERLAP_EPSILON] = args;
+  return (
+    first.x < second.x + second.width - epsilon &&
+    first.x + first.width > second.x + epsilon &&
+    first.y < second.y + second.height - epsilon &&
+    first.y + first.height > second.y + epsilon
+  );
+};
 
 export const gridItemsOverlap = (
   first: GridCell,
@@ -204,19 +203,51 @@ export const gridItemsOverlap = (
   first.col < second.col + second.colSpan &&
   first.col + first.colSpan > second.col;
 
-const rangesOverlap = (
-  startA: number,
-  sizeA: number,
-  startB: number,
-  sizeB: number,
-): boolean => startA < startB + sizeB && startA + sizeA > startB;
+interface RangePair {
+  startA: number;
+  sizeA: number;
+  startB: number;
+  sizeB: number;
+}
 
-const rangesTouch = (
-  startA: number,
-  sizeA: number,
-  startB: number,
-  sizeB: number,
-): boolean => startA + sizeA === startB || startB + sizeB === startA;
+const rangesOverlap = ({ startA, sizeA, startB, sizeB }: RangePair): boolean =>
+  startA < startB + sizeB && startA + sizeA > startB;
+
+const rangesTouch = ({ startA, sizeA, startB, sizeB }: RangePair): boolean =>
+  startA + sizeA === startB || startB + sizeB === startA;
+
+interface GridRanges {
+  firstStart: number;
+  firstSize: number;
+  secondStart: number;
+  secondSize: number;
+}
+
+const gridRangesTouch = ({
+  firstStart,
+  firstSize,
+  secondStart,
+  secondSize,
+}: GridRanges): boolean =>
+  rangesTouch({
+    startA: firstStart,
+    sizeA: firstSize,
+    startB: secondStart,
+    sizeB: secondSize,
+  });
+
+const gridRangesOverlap = ({
+  firstStart,
+  firstSize,
+  secondStart,
+  secondSize,
+}: GridRanges): boolean =>
+  rangesOverlap({
+    startA: firstStart,
+    sizeA: firstSize,
+    startB: secondStart,
+    sizeB: secondSize,
+  });
 
 export const areGridItemsAdjacent = (
   first: GridCell,
@@ -224,11 +255,31 @@ export const areGridItemsAdjacent = (
 ): boolean => {
   if (gridItemsOverlap(first, second)) return false;
   const touchesHorizontally =
-    rangesTouch(first.col, first.colSpan, second.col, second.colSpan) &&
-    rangesOverlap(first.row, first.rowSpan, second.row, second.rowSpan);
+    gridRangesTouch({
+      firstStart: first.col,
+      firstSize: first.colSpan,
+      secondStart: second.col,
+      secondSize: second.colSpan,
+    }) &&
+    gridRangesOverlap({
+      firstStart: first.row,
+      firstSize: first.rowSpan,
+      secondStart: second.row,
+      secondSize: second.rowSpan,
+    });
   const touchesVertically =
-    rangesTouch(first.row, first.rowSpan, second.row, second.rowSpan) &&
-    rangesOverlap(first.col, first.colSpan, second.col, second.colSpan);
+    gridRangesTouch({
+      firstStart: first.row,
+      firstSize: first.rowSpan,
+      secondStart: second.row,
+      secondSize: second.rowSpan,
+    }) &&
+    gridRangesOverlap({
+      firstStart: first.col,
+      firstSize: first.colSpan,
+      secondStart: second.col,
+      secondSize: second.colSpan,
+    });
   return touchesHorizontally || touchesVertically;
 };
 
@@ -267,45 +318,55 @@ export const hasGridCollision = (
       gridItemsOverlap(candidate, item),
   );
 
-const resolvePresetColumns = (
-  size: WidgetSize,
-  grid: GridDimensions,
-  scale: number,
-): number => {
+const resolvePresetColumns = ({
+  size,
+  grid,
+  scale,
+}: {
+  size: WidgetSize;
+  grid: GridDimensions;
+  scale: number;
+}): number => {
   if (size === "compact") return 4 * scale;
   if (size === "half") return 10 * scale;
   return grid.columns;
 };
 
-const resolveMinHeightRows = (
-  minHeight: number | undefined,
-  scale: number,
-): number => {
+const resolveMinHeightRows = ({
+  minHeight,
+  scale,
+}: {
+  minHeight: number | undefined;
+  scale: number;
+}): number => {
   if (typeof minHeight !== "number" || minHeight <= 0) return 1;
   return Math.ceil(minHeight / (GRID_ROW_UNIT_HEIGHT / scale));
 };
 
 export const getWidgetGridSpan = (
-  size: WidgetSize,
-  sizing?: WidgetSizing,
-  grid: GridDimensions = GRID_RESOLUTIONS.standard,
+  ...args: [size: WidgetSize, sizing?: WidgetSizing, grid?: GridDimensions]
 ): GridSpan => {
+  const [size, sizing, grid = GRID_RESOLUTIONS.standard] = args;
   const scale = getGridScale(grid);
   const metadataColumns = sizing?.columns?.[size];
-  const presetColumns = resolvePresetColumns(size, grid, scale);
+  const presetColumns = resolvePresetColumns({ size, grid, scale });
   const colSpan =
     typeof metadataColumns === "number" && Number.isInteger(metadataColumns)
       ? metadataColumns * scale
       : presetColumns;
-  const rowSpan = resolveMinHeightRows(sizing?.minHeight, scale);
+  const rowSpan = resolveMinHeightRows({ minHeight: sizing?.minHeight, scale });
   return clampSpanToBounds({ colSpan, rowSpan }, grid);
 };
 
-const resolveOptionalIntegerSpan = (
-  value: number | undefined,
-  max: number,
-  fallback: number,
-): number =>
+const resolveOptionalIntegerSpan = ({
+  value,
+  max,
+  fallback,
+}: {
+  value: number | undefined;
+  max: number;
+  fallback: number;
+}): number =>
   typeof value === "number" &&
   Number.isInteger(value) &&
   value > 0 &&
@@ -320,11 +381,11 @@ export const getLayoutItemGridSpan = (
 ): GridSpan => {
   const sizing = widget?.sizing ?? item.sizing;
   const fallback = getWidgetGridSpan(item.size, sizing, grid);
-  const colSpan = resolveOptionalIntegerSpan(
-    item.colSpan,
-    grid.columns,
-    fallback.colSpan,
-  );
+  const colSpan = resolveOptionalIntegerSpan({
+    value: item.colSpan,
+    max: grid.columns,
+    fallback: fallback.colSpan,
+  });
   const rowSpan =
     typeof item.rowSpan === "number" &&
     Number.isInteger(item.rowSpan) &&

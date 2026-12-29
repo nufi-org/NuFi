@@ -144,35 +144,57 @@ const computePinchDistance = (
   );
 };
 
-const readPointerCoords = (
-  e: RawGestureEvent,
-): { xPx: number; yPx: number; pageY: number; pointerId: number } => {
-  const rect = e.currentTarget?.getBoundingClientRect?.();
-  const clientX = e.clientX;
-  const clientY = e.clientY;
-  const xPx =
-    rect && typeof clientX === "number"
-      ? clientX - rect.left
-      : (e.nativeEvent?.locationX ?? 0);
-  const yPx =
-    rect && typeof clientY === "number"
-      ? clientY - rect.top
-      : (e.nativeEvent?.locationY ?? 0);
-  const pageY = clientY ?? e.nativeEvent?.pageY ?? yPx;
-  const pointerId = typeof e.pointerId === "number" ? e.pointerId : 1;
-  return { xPx, yPx, pageY, pointerId };
-};
-
-const readResponderCoords = (
-  e: RawGestureEvent,
-): {
+interface ChannelCoords {
   xPx: number;
   yPx: number;
   pageY: number;
   pointerId: number;
   touchCount: number;
   pinchDistancePx: number | null;
-} => {
+}
+
+const resolveAxisCoordinate = (
+  rect: { left: number; top: number } | undefined,
+  clientValue: number | undefined,
+  edge: "left" | "top",
+  fallback: number,
+): number => {
+  if (!rect) return fallback;
+  if (typeof clientValue !== "number") return fallback;
+  return clientValue - rect[edge];
+};
+
+const resolvePageY = (
+  clientY: number | undefined,
+  nativePageY: number | undefined,
+  yPx: number,
+): number => clientY ?? nativePageY ?? yPx;
+
+const readPointerCoords = (e: RawGestureEvent): ChannelCoords => {
+  const rect = e.currentTarget?.getBoundingClientRect?.();
+  const xPx = resolveAxisCoordinate(
+    rect,
+    e.clientX,
+    "left",
+    e.nativeEvent?.locationX ?? 0,
+  );
+  const yPx = resolveAxisCoordinate(
+    rect,
+    e.clientY,
+    "top",
+    e.nativeEvent?.locationY ?? 0,
+  );
+  return {
+    xPx,
+    yPx,
+    pageY: resolvePageY(e.clientY, e.nativeEvent?.pageY, yPx),
+    pointerId: typeof e.pointerId === "number" ? e.pointerId : 1,
+    touchCount: 1,
+    pinchDistancePx: null,
+  };
+};
+
+const readResponderCoords = (e: RawGestureEvent): ChannelCoords => {
   const native = e.nativeEvent ?? {};
   const touches = native.touches;
   const xPx = native.locationX ?? 0;
@@ -255,144 +277,161 @@ const createChannelLockGuard = (): ChannelLockGuard => {
   };
 };
 
-const buildPointerHandlers = (
-  guard: ChannelLockGuard,
-  getSink: () => PointerResponderSink,
-) => ({
-  onPointerDown: (e: RawGestureEvent) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    const nowMs = Date.now();
-    const coords = readPointerCoords(e);
-    if (!guard.claim("pointer", coords.pointerId, nowMs, e)) return;
-    e.currentTarget?.setPointerCapture?.(coords.pointerId);
-    getSink().onEvent({
-      type: "start",
-      channel: "pointer",
-      ...coords,
-      touchCount: 1,
-      pinchDistancePx: null,
-      coalescedCount: extractCoalescedSampleCount(e.nativeEvent ?? e),
-      nowMs,
-    });
-  },
-  onPointerMove: (e: RawGestureEvent) => {
-    const coords = readPointerCoords(e);
-    if (!guard.canHandleActive("pointer", coords.pointerId, e)) return;
-    getSink().onEvent({
-      type: "move",
-      channel: "pointer",
-      ...coords,
-      touchCount: 1,
-      pinchDistancePx: null,
-      coalescedCount: extractCoalescedSampleCount(e.nativeEvent ?? e),
-      nowMs: Date.now(),
-    });
-  },
-  onPointerUp: (e: RawGestureEvent) => {
-    const coords = readPointerCoords(e);
-    if (!guard.canHandleActive("pointer", coords.pointerId, e)) return;
-    guard.clear();
-    e.currentTarget?.releasePointerCapture?.(coords.pointerId);
-    getSink().onEvent({
-      type: "end",
-      channel: "pointer",
-      ...coords,
-      nowMs: Date.now(),
-    });
-  },
-  onPointerCancel: (e?: RawGestureEvent) => {
-    if (!guard.tryCancel("pointer", false, e)) return;
-    getSink().onEvent({
-      type: "cancel",
-      channel: "pointer",
-      reason: "pointer_cancel",
-      nowMs: Date.now(),
-    });
-  },
-  onPointerLeave: (e?: RawGestureEvent) => {
-    if (!guard.tryCancel("pointer", true, e)) return;
-    getSink().onEvent({
-      type: "cancel",
-      channel: "pointer",
-      reason: "pointer_leave",
-      nowMs: Date.now(),
-    });
-  },
-  onWheel: (e: RawGestureEvent) => {
-    if (guard.getActiveChannel() !== null) return;
-    const dx = e.deltaX ?? 0;
-    const dy = e.deltaY ?? 0;
-    if (!Number.isFinite(dy) || dy === 0 || Math.abs(dx) > Math.abs(dy)) return;
-    if (!guard.tryMarkSeen(e)) return;
-    e.preventDefault?.();
-    getSink().onEvent({
-      type: "zoom",
-      channel: "wheel",
-      deltaX: dx,
-      deltaY: dy,
-      nowMs: Date.now(),
-      preventDefault: e.preventDefault,
-    });
-  },
-});
+interface ChannelHandlerSet {
+  start: (e: RawGestureEvent) => void;
+  move: (e: RawGestureEvent) => void;
+  end: (e: RawGestureEvent) => void;
+  cancel: (
+    e: RawGestureEvent | undefined,
+    reason: "pointer_cancel" | "pointer_leave",
+    requireExactMatch: boolean,
+  ) => void;
+}
 
-const buildResponderHandlers = (
+const createChannelHandlerSet = ({
+  guard,
+  getSink,
+  channel,
+  readCoords,
+  getCoalescedCount,
+  onClaimedStart,
+  onActiveEnd,
+}: {
+  guard: ChannelLockGuard;
+  getSink: () => PointerResponderSink;
+  channel: "pointer" | "responder";
+  readCoords: (e: RawGestureEvent) => ChannelCoords;
+  getCoalescedCount: (e: RawGestureEvent) => number;
+  onClaimedStart?: (e: RawGestureEvent, coords: ChannelCoords) => void;
+  onActiveEnd?: (e: RawGestureEvent, coords: ChannelCoords) => void;
+}): ChannelHandlerSet => {
+  const emit = (event: NormalizedGestureEvent) => getSink().onEvent(event);
+
+  return {
+    start: (e) => {
+      const nowMs = Date.now();
+      const coords = readCoords(e);
+      if (!guard.claim(channel, coords.pointerId, nowMs, e)) return;
+      onClaimedStart?.(e, coords);
+      emit({
+        type: "start",
+        channel,
+        ...coords,
+        coalescedCount: getCoalescedCount(e),
+        nowMs,
+      });
+    },
+    move: (e) => {
+      const coords = readCoords(e);
+      if (!guard.canHandleActive(channel, coords.pointerId, e)) return;
+      emit({
+        type: "move",
+        channel,
+        ...coords,
+        coalescedCount: getCoalescedCount(e),
+        nowMs: Date.now(),
+      });
+    },
+    end: (e) => {
+      const coords = readCoords(e);
+      if (!guard.canHandleActive(channel, coords.pointerId, e)) return;
+      guard.clear();
+      onActiveEnd?.(e, coords);
+      emit({
+        type: "end",
+        channel,
+        pointerId: coords.pointerId,
+        xPx: coords.xPx,
+        yPx: coords.yPx,
+        pageY: coords.pageY,
+        nowMs: Date.now(),
+      });
+    },
+    cancel: (e, reason, requireExactMatch) => {
+      if (!guard.tryCancel(channel, requireExactMatch, e)) return;
+      emit({
+        type: "cancel",
+        channel,
+        reason,
+        nowMs: Date.now(),
+      });
+    },
+  };
+};
+
+const isUsableWheelDelta = (deltaX: number, deltaY: number): boolean => {
+  if (!Number.isFinite(deltaY)) return false;
+  if (deltaY === 0) return false;
+  return Math.abs(deltaX) <= Math.abs(deltaY);
+};
+
+const buildGestureHandlers = (
   guard: ChannelLockGuard,
   getSink: () => PointerResponderSink,
-) => ({
-  onStartShouldSetResponder: (e: RawGestureEvent) =>
-    guard.getActiveChannel() !== "pointer" &&
-    (getSink().shouldSetResponder ? getSink().shouldSetResponder!(e) : true),
-  onMoveShouldSetResponder: (e: RawGestureEvent) =>
-    guard.getActiveChannel() !== "pointer" &&
-    (getSink().shouldMoveResponder ? getSink().shouldMoveResponder!(e) : false),
-  onResponderGrant: (e: RawGestureEvent) => {
-    const nowMs = Date.now();
-    const coords = readResponderCoords(e);
-    if (!guard.claim("responder", coords.pointerId, nowMs, e)) return;
-    getSink().onEvent({
-      type: "start",
-      channel: "responder",
-      ...coords,
-      coalescedCount: 1,
-      nowMs,
-    });
-  },
-  onResponderMove: (e: RawGestureEvent) => {
-    const coords = readResponderCoords(e);
-    if (!guard.canHandleActive("responder", coords.pointerId, e)) return;
-    getSink().onEvent({
-      type: "move",
-      channel: "responder",
-      ...coords,
-      coalescedCount: 1,
-      nowMs: Date.now(),
-    });
-  },
-  onResponderRelease: (e: RawGestureEvent) => {
-    const coords = readResponderCoords(e);
-    if (!guard.canHandleActive("responder", coords.pointerId, e)) return;
-    guard.clear();
-    getSink().onEvent({
-      type: "end",
-      channel: "responder",
-      pointerId: coords.pointerId,
-      xPx: coords.xPx,
-      yPx: coords.yPx,
-      pageY: coords.pageY,
-      nowMs: Date.now(),
-    });
-  },
-  onResponderTerminate: (e?: RawGestureEvent) => {
-    if (!guard.tryCancel("responder", false, e)) return;
-    getSink().onEvent({
-      type: "cancel",
-      channel: "responder",
-      reason: "pointer_cancel",
-      nowMs: Date.now(),
-    });
-  },
-});
+) => {
+  const pointer = createChannelHandlerSet({
+    guard,
+    getSink,
+    channel: "pointer",
+    readCoords: readPointerCoords,
+    getCoalescedCount: (e) => extractCoalescedSampleCount(e.nativeEvent ?? e),
+    onClaimedStart: (e, coords) => {
+      e.currentTarget?.setPointerCapture?.(coords.pointerId);
+    },
+    onActiveEnd: (e, coords) => {
+      e.currentTarget?.releasePointerCapture?.(coords.pointerId);
+    },
+  });
+  const responder = createChannelHandlerSet({
+    guard,
+    getSink,
+    channel: "responder",
+    readCoords: readResponderCoords,
+    getCoalescedCount: () => 1,
+  });
+  const pointerHandlers = {
+    onPointerDown: (e: RawGestureEvent) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      pointer.start(e);
+    },
+    onPointerMove: pointer.move,
+    onPointerUp: pointer.end,
+    onPointerCancel: (e?: RawGestureEvent) =>
+      pointer.cancel(e, "pointer_cancel", false),
+    onPointerLeave: (e?: RawGestureEvent) =>
+      pointer.cancel(e, "pointer_leave", true),
+    onWheel: (e: RawGestureEvent) => {
+      if (guard.getActiveChannel() !== null) return;
+      const dx = e.deltaX ?? 0;
+      const dy = e.deltaY ?? 0;
+      if (!isUsableWheelDelta(dx, dy)) return;
+      if (!guard.tryMarkSeen(e)) return;
+      e.preventDefault?.();
+      getSink().onEvent({
+        type: "zoom",
+        channel: "wheel",
+        deltaX: dx,
+        deltaY: dy,
+        nowMs: Date.now(),
+        preventDefault: e.preventDefault,
+      });
+    },
+  };
+  const responderHandlers = {
+    onStartShouldSetResponder: (e: RawGestureEvent) =>
+      guard.getActiveChannel() !== "pointer" &&
+      (getSink().shouldSetResponder ? getSink().shouldSetResponder!(e) : true),
+    onMoveShouldSetResponder: (e: RawGestureEvent) =>
+      guard.getActiveChannel() !== "pointer" &&
+      (getSink().shouldMoveResponder ? getSink().shouldMoveResponder!(e) : false),
+    onResponderGrant: responder.start,
+    onResponderMove: responder.move,
+    onResponderRelease: responder.end,
+    onResponderTerminate: (e?: RawGestureEvent) =>
+      responder.cancel(e, "pointer_cancel", false),
+  };
+  return { ...pointerHandlers, ...responderHandlers };
+};
 
 const selectSurfaceProps = (
   handlers: PointerResponderHandlers,
@@ -440,10 +479,10 @@ export const createPointerResponderAdapter = (
   let sink = initialSink;
   const guard = createChannelLockGuard();
   const getSink = () => sink;
-  const handlers: PointerResponderHandlers = {
-    ...buildPointerHandlers(guard, getSink),
-    ...buildResponderHandlers(guard, getSink),
-  };
+  const handlers: PointerResponderHandlers = buildGestureHandlers(
+    guard,
+    getSink,
+  );
 
   return {
     updateSink: (nextSink) => {
@@ -482,13 +521,19 @@ const beginPinchAnchor = (
   acc.dragStartY = null;
 };
 
-const applyMoveResizeEvent = (
-  event: Extract<NormalizedGestureEvent, { type: "move" }>,
-  acc: ResizeGestureAccumulator,
-  currentValue: number,
-  dragDivisor: number,
-  onApplyValue: (nextValue: number) => void,
-) => {
+const applyMoveResizeEvent = ({
+  event,
+  acc,
+  currentValue,
+  dragDivisor,
+  onApplyValue,
+}: {
+  event: Extract<NormalizedGestureEvent, { type: "move" }>;
+  acc: ResizeGestureAccumulator;
+  currentValue: number;
+  dragDivisor: number;
+  onApplyValue: (nextValue: number) => void;
+}) => {
   if (event.pinchDistancePx !== null) {
     if (!acc.pinchStartDistPx) {
       beginPinchAnchor(acc, event.pinchDistancePx, currentValue);
@@ -504,7 +549,7 @@ const applyMoveResizeEvent = (
   }
 };
 
-export const applyNormalizedResizeEvent = (params: {
+type ResizeEventParams = {
   event: NormalizedGestureEvent;
   acc: ResizeGestureAccumulator;
   currentValue: number;
@@ -513,30 +558,34 @@ export const applyNormalizedResizeEvent = (params: {
   onStart?: () => void;
   onApplyValue: (nextValue: number) => void;
   onEnd?: () => void;
-}): void => {
-  const { event, acc, currentValue, onStart, onApplyValue, onEnd } = params;
-  if (event.type === "zoom") {
-    onStart?.();
-    const delta = event.deltaY < 0 ? params.wheelStep : -params.wheelStep;
-    onApplyValue(currentValue + delta);
-    onEnd?.();
+};
+
+const applyWheelZoomResizeEvent = (
+  params: ResizeEventParams & {
+    event: Extract<NormalizedGestureEvent, { type: "zoom" }>;
+  },
+) => {
+  params.onStart?.();
+  const delta = params.event.deltaY < 0 ? params.wheelStep : -params.wheelStep;
+  params.onApplyValue(params.currentValue + delta);
+  params.onEnd?.();
+};
+
+const applyStartResizeEvent = (params: ResizeEventParams) => {
+  params.onStart?.();
+  const { event, acc, currentValue } = params;
+  if (event.type !== "start") return;
+  if (event.pinchDistancePx !== null) {
+    beginPinchAnchor(acc, event.pinchDistancePx, currentValue);
     return;
   }
-  if (event.type === "start") {
-    onStart?.();
-    if (event.pinchDistancePx !== null) {
-      beginPinchAnchor(acc, event.pinchDistancePx, currentValue);
-    } else {
-      acc.pinchStartDistPx = null;
-      acc.dragStartY = event.pageY;
-      acc.dragStartVal = currentValue;
-    }
-    return;
-  }
-  if (event.type === "move") {
-    applyMoveResizeEvent(event, acc, currentValue, params.dragDivisor, onApplyValue);
-    return;
-  }
+  acc.pinchStartDistPx = null;
+  acc.dragStartY = event.pageY;
+  acc.dragStartVal = currentValue;
+};
+
+const finalizeResizeEvent = (params: ResizeEventParams) => {
+  const { event, acc } = params;
   const hadActiveDrag =
     acc.dragStartY !== null ||
     acc.pinchStartDistPx !== null ||
@@ -544,6 +593,29 @@ export const applyNormalizedResizeEvent = (params: {
   acc.pinchStartDistPx = null;
   acc.dragStartY = null;
   if (hadActiveDrag) {
-    onEnd?.();
+    params.onEnd?.();
   }
+};
+
+export const applyNormalizedResizeEvent = (params: ResizeEventParams): void => {
+  const { event } = params;
+  if (event.type === "zoom") {
+    applyWheelZoomResizeEvent({ ...params, event });
+    return;
+  }
+  if (event.type === "start") {
+    applyStartResizeEvent(params);
+    return;
+  }
+  if (event.type === "move") {
+    applyMoveResizeEvent({
+      event,
+      acc: params.acc,
+      currentValue: params.currentValue,
+      dragDivisor: params.dragDivisor,
+      onApplyValue: params.onApplyValue,
+    });
+    return;
+  }
+  finalizeResizeEvent(params);
 };

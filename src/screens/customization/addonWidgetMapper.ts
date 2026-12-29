@@ -15,52 +15,153 @@ import {
 
 const ALL_WIDGET_SIZES: WidgetSize[] = ["compact", "half", "full"];
 
+const hasColumnRecord = ({
+  sourceSizing,
+}: {
+  sourceSizing: InstalledStandaloneWidget["sizing"];
+}): boolean => {
+  const columns = sourceSizing?.columns;
+  if (!columns) return false;
+  return [typeof columns === "object", !Array.isArray(columns)].every(Boolean);
+};
+
+interface ValidColumnEntry {
+  size: WidgetSize;
+  count: number;
+}
+
+const resolveValidColumnCount = ({
+  count,
+}: {
+  count: unknown;
+}): number | null => {
+  if (typeof count !== "number") return null;
+  const checks = [
+    Number.isInteger(count),
+    count >= 1,
+    count <= GRID_COLUMNS,
+  ];
+  if (!checks.every(Boolean)) return null;
+  return count;
+};
+
+const resolveValidColumnEntry = ({
+  size,
+  count,
+}: {
+  size: string;
+  count: unknown;
+}): ValidColumnEntry | null => {
+  if (!isWidgetSize(size)) return null;
+  const validCount = resolveValidColumnCount({ count });
+  if (validCount === null) return null;
+  return { size, count: validCount };
+};
+
 const resolveAddonColumns = (
   sourceSizing: InstalledStandaloneWidget["sizing"],
 ): Partial<Record<WidgetSize, number>> => {
   const columns: Partial<Record<WidgetSize, number>> = {};
-  if (
-    !sourceSizing?.columns ||
-    typeof sourceSizing.columns !== "object" ||
-    Array.isArray(sourceSizing.columns)
-  ) {
-    return columns;
-  }
-
-  for (const [size, count] of Object.entries(sourceSizing.columns)) {
-    if (
-      isWidgetSize(size) &&
-      typeof count === "number" &&
-      Number.isInteger(count) &&
-      count >= 1 &&
-      count <= GRID_COLUMNS
-    ) {
-      columns[size] = count;
+  if (!hasColumnRecord({ sourceSizing })) return columns;
+  const columnEntries = Object.entries(sourceSizing?.columns ?? {});
+  for (const [size, count] of columnEntries) {
+    const entry = resolveValidColumnEntry({ size, count });
+    if (entry) {
+      columns[entry.size] = entry.count;
     }
   }
   return columns;
+};
+
+const resolveRequestedDefaultSize = ({
+  addon,
+  sourceSizing,
+}: {
+  addon: InstalledStandaloneWidget;
+  sourceSizing: InstalledStandaloneWidget["sizing"];
+}): WidgetSize => {
+  const requestedDefault =
+    sourceSizing?.defaultSize ?? addon.defaultSize ?? "full";
+  if (isWidgetSize(requestedDefault)) return requestedDefault;
+  return "full";
+};
+
+const resolveFilteredSizes = ({
+  addon,
+  sourceSizing,
+}: {
+  addon: InstalledStandaloneWidget;
+  sourceSizing: InstalledStandaloneWidget["sizing"];
+}): WidgetSize[] => {
+  const requestedSizes = sourceSizing?.supportedSizes ?? addon.supportedSizes;
+  if (!Array.isArray(requestedSizes)) return [...ALL_WIDGET_SIZES];
+  return requestedSizes.filter(isWidgetSize);
+};
+
+const resolveSupportedSizes = ({
+  filteredSizes,
+  defaultSize,
+}: {
+  filteredSizes: WidgetSize[];
+  defaultSize: WidgetSize;
+}): WidgetSize[] => {
+  if (filteredSizes.length === 0) return [defaultSize];
+  return filteredSizes;
+};
+
+const resolveDefaultSupportedSize = ({
+  defaultSize,
+  supportedSizes,
+}: {
+  defaultSize: WidgetSize;
+  supportedSizes: WidgetSize[];
+}): WidgetSize => {
+  if (supportedSizes.includes(defaultSize)) return defaultSize;
+  return supportedSizes[0];
 };
 
 const resolveAddonSizes = (
   addon: InstalledStandaloneWidget,
   sourceSizing: InstalledStandaloneWidget["sizing"],
 ): { defaultSize: WidgetSize; supportedSizes: WidgetSize[] } => {
-  const requestedDefault =
-    sourceSizing?.defaultSize ?? addon.defaultSize ?? "full";
-  const defaultSize = isWidgetSize(requestedDefault)
-    ? requestedDefault
-    : "full";
-  const requestedSizes = sourceSizing?.supportedSizes ?? addon.supportedSizes;
-  const filteredSizes = Array.isArray(requestedSizes)
-    ? requestedSizes.filter(isWidgetSize)
-    : [...ALL_WIDGET_SIZES];
-  const supportedSizes: WidgetSize[] =
-    filteredSizes.length > 0 ? filteredSizes : [defaultSize];
-  const resolvedDefault = supportedSizes.includes(defaultSize)
-    ? defaultSize
-    : supportedSizes[0];
-
+  const defaultSize = resolveRequestedDefaultSize({ addon, sourceSizing });
+  const filteredSizes = resolveFilteredSizes({ addon, sourceSizing });
+  const supportedSizes = resolveSupportedSizes({
+    filteredSizes,
+    defaultSize,
+  });
+  const resolvedDefault = resolveDefaultSupportedSize({
+    defaultSize,
+    supportedSizes,
+  });
   return { defaultSize: resolvedDefault, supportedSizes };
+};
+
+const resolveTargetScreens = ({
+  addon,
+  targetScreens,
+  placedScreens,
+}: {
+  addon: InstalledStandaloneWidget;
+  targetScreens: CustomizationScreenId[] | undefined;
+  placedScreens: CustomizationScreenId[];
+}): CustomizationScreenId[] => {
+  if (targetScreens?.length) return targetScreens;
+  return [normalizeScreenId(addon.defaultScreen ?? placedScreens[0])];
+};
+
+const resolvePrimaryScreenId = ({
+  addon,
+  targetScreens,
+  placedScreens,
+}: {
+  addon: InstalledStandaloneWidget;
+  targetScreens: CustomizationScreenId[] | undefined;
+  placedScreens: CustomizationScreenId[];
+}): CustomizationScreenId => {
+  const primarySource =
+    addon.defaultScreen ?? targetScreens?.[0] ?? placedScreens[0];
+  return normalizeScreenId(primarySource);
 };
 
 const resolveAddonScreens = (
@@ -73,15 +174,53 @@ const resolveAddonScreens = (
   const placedScreens = Object.keys(addon.screenPlacements ?? {}).map(
     normalizeScreenId,
   );
-  const screenId = normalizeScreenId(
-    addon.defaultScreen ?? targetScreens?.[0] ?? placedScreens[0],
-  );
-  const resolvedTargets =
-    (targetScreens?.length ?? 0) > 0
-      ? targetScreens!
-      : [normalizeScreenId(addon.defaultScreen ?? placedScreens[0])];
+  return {
+    screenId: resolvePrimaryScreenId({ addon, targetScreens, placedScreens }),
+    targetScreens: resolveTargetScreens({
+      addon,
+      targetScreens,
+      placedScreens,
+    }),
+  };
+};
 
-  return { screenId, targetScreens: resolvedTargets };
+const resolveAddonResizable = ({
+  sourceSizing,
+  supportedSizes,
+}: {
+  sourceSizing: InstalledStandaloneWidget["sizing"];
+  supportedSizes: WidgetSize[];
+}): boolean => {
+  if (typeof sourceSizing?.resizable === "boolean") {
+    return sourceSizing.resizable;
+  }
+  return supportedSizes.length > 1;
+};
+
+const attachOptionalMinHeight = ({
+  sizing,
+  sourceSizing,
+}: {
+  sizing: WidgetSizing;
+  sourceSizing: InstalledStandaloneWidget["sizing"];
+}) => {
+  if (typeof sourceSizing?.minHeight === "number") {
+    sizing.minHeight = sourceSizing.minHeight;
+  }
+  return sizing;
+};
+
+const attachColumnsIfPresent = ({
+  sizing,
+  columns,
+}: {
+  sizing: WidgetSizing;
+  columns: Partial<Record<WidgetSize, number>>;
+}) => {
+  if (Object.keys(columns).length > 0) {
+    sizing.columns = columns;
+  }
+  return sizing;
 };
 
 const buildAddonSizing = (
@@ -89,18 +228,15 @@ const buildAddonSizing = (
   defaultSize: WidgetSize,
   supportedSizes: WidgetSize[],
   columns: Partial<Record<WidgetSize, number>>,
-): WidgetSizing => ({
-  defaultSize,
-  supportedSizes,
-  resizable:
-    typeof sourceSizing?.resizable === "boolean"
-      ? sourceSizing.resizable
-      : supportedSizes.length > 1,
-  ...(typeof sourceSizing?.minHeight === "number"
-    ? { minHeight: sourceSizing.minHeight }
-    : {}),
-  ...(Object.keys(columns).length > 0 ? { columns } : {}),
-});
+): WidgetSizing => {
+  const sizing: WidgetSizing = {
+    defaultSize,
+    supportedSizes,
+    resizable: resolveAddonResizable({ sourceSizing, supportedSizes }),
+  };
+  attachOptionalMinHeight({ sizing, sourceSizing });
+  return attachColumnsIfPresent({ sizing, columns });
+};
 
 export const toAddonWidget = (
   addon: InstalledStandaloneWidget,

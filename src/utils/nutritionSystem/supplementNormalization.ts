@@ -378,36 +378,76 @@ export const convertSupplementDoseToCanonical = (
     supplementUl,
   };
 };
-export const normalizeMealItemSource = (
-  food?: Partial<MealFood> | (Partial<MealFood> & Record<string, unknown>),
-  meal?: { mealTime?: string; source?: string },
-): "food" | "supplement" => {
-  const extra = food as Record<string, unknown> | undefined;
-  const isSupplement =
-    food?.source === "supplement" ||
-    extra?.isSupplement === true ||
-    extra?.sourceType === "supplement" ||
-    meal?.source === "supplement" ||
-    meal?.mealTime === "supplements";
-  return isSupplement ? "supplement" : "food";
+const SUPPLEMENT_MARKERS = new Set<unknown>(["supplement"]);
+const SUPPLEMENT_MEAL_TIMES = new Set<unknown>(["supplements"]);
+
+type MealFoodLike =
+  | Partial<MealFood>
+  | (Partial<MealFood> & Record<string, unknown>);
+type MealContext = { mealTime?: string; source?: string };
+
+const hasSupplementFoodMarker = ({
+  food,
+}: {
+  food?: MealFoodLike;
+}): boolean => {
+  if (!food) return false;
+  const extra = food as Record<string, unknown>;
+  const markers = [food.source, extra.sourceType];
+  return (
+    markers.some((marker) => SUPPLEMENT_MARKERS.has(marker)) ||
+    extra.isSupplement === true
+  );
 };
 
+const hasSupplementMealMarker = ({
+  meal,
+}: {
+  meal?: MealContext;
+}): boolean => {
+  if (!meal) return false;
+  return (
+    SUPPLEMENT_MARKERS.has(meal.source) ||
+    SUPPLEMENT_MEAL_TIMES.has(meal.mealTime)
+  );
+};
+
+export const normalizeMealItemSource = (
+  food?: MealFoodLike,
+  meal?: MealContext,
+): "food" | "supplement" =>
+  hasSupplementFoodMarker({ food }) || hasSupplementMealMarker({ meal })
+    ? "supplement"
+    : "food";
+
 export const isSupplementFoodEntry = (
-  food?: Partial<MealFood> | (Partial<MealFood> & Record<string, unknown>),
-  meal?: { mealTime?: string; source?: string },
+  food?: MealFoodLike,
+  meal?: MealContext,
 ): boolean => normalizeMealItemSource(food, meal) === "supplement";
 
+const resolveMacroNumber = ({ value }: { value: unknown }): number => {
+  const numeric = Number(value ?? 0);
+  if (!Number.isFinite(numeric)) return 0;
+  return numeric;
+};
+
 export const isPureMicronutrientSupplement = (
-  food?: Partial<MealFood> | (Partial<MealFood> & Record<string, unknown>),
-  meal?: { mealTime?: string; source?: string },
+  food?: MealFoodLike,
+  meal?: MealContext,
 ): boolean => {
   if (normalizeMealItemSource(food, meal) !== "supplement") return false;
   const extra = food as Record<string, unknown> | undefined;
-  const energy = Number(food?.energy ?? 0) || 0;
-  const protein = Number(food?.protein ?? 0) || 0;
-  const carbs = Number(food?.carbohydrate ?? 0) || 0;
-  const fat = Number(food?.total_fat ?? extra?.fat ?? 0) || 0;
-  return energy < 2 && protein < 0.5 && carbs < 0.5 && fat < 0.5;
+  const amounts = [
+    food?.energy,
+    food?.protein,
+    food?.carbohydrate,
+    food?.total_fat ?? extra?.fat,
+  ];
+  const limits = [2, 0.5, 0.5, 0.5];
+  return amounts.every(
+    (value, index) =>
+      resolveMacroNumber({ value }) < limits[index]!,
+  );
 };
 
 export interface BuildSupplementFoodInput {

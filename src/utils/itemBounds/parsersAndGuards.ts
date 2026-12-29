@@ -185,11 +185,15 @@ export const parseSvgViewBox = (
   };
 };
 
+const isNonInspectableComponentType = (type: unknown): boolean => {
+  if (typeof type === "function") return false;
+  if (type === null) return true;
+  return typeof type !== "object";
+};
+
 export const getComponentDisplayName = (type: unknown): string => {
   if (typeof type === "string") return type;
-  if (typeof type !== "function" && (typeof type !== "object" || type === null)) {
-    return "";
-  }
+  if (isNonInspectableComponentType(type)) return "";
   const typed = type as { displayName?: string; name?: string };
   return typed.displayName || typed.name || "";
 };
@@ -212,27 +216,49 @@ export const isTransparentCssColor = (
   );
 };
 
+const extractPolygonInner = (
+  clipPath: string | null | undefined,
+): string | null => {
+  if (!clipPath) return null;
+  if (!clipPath.startsWith("polygon(")) return null;
+  return clipPath.slice("polygon(".length, -1);
+};
+
+const parsePolygonCoordinate = (options: {
+  token: string;
+  axis: number;
+}): number => {
+  const { token, axis } = options;
+  if (!token.endsWith("%")) return Number.parseFloat(token);
+  return (Number.parseFloat(token) / 100) * axis;
+};
+
+const parsePolygonPoint = (options: {
+  parts: string[];
+  width: number;
+  height: number;
+}): { x: number; y: number } | null => {
+  const { parts, width, height } = options;
+  if (parts.length < 2) return null;
+  const x = parsePolygonCoordinate({ token: parts[0], axis: width });
+  const y = parsePolygonCoordinate({ token: parts[1], axis: height });
+  if (!Number.isFinite(x)) return null;
+  if (!Number.isFinite(y)) return null;
+  return { x, y };
+};
+
 export const parseCssClipPathPolygon = (
   clipPath: string | null | undefined,
   width: number,
   height: number,
 ): { x: number; y: number }[] | null => {
-  if (!clipPath || !clipPath.startsWith("polygon(")) return null;
-  const inner = clipPath.slice("polygon(".length, -1);
+  const inner = extractPolygonInner(clipPath);
+  if (inner === null) return null;
   const vertices = inner.split(",").map((pair) => pair.trim().split(/\s+/));
-  const toPx = (token: string, axis: number) =>
-    token.endsWith("%")
-      ? (Number.parseFloat(token) / 100) * axis
-      : Number.parseFloat(token);
-
   const points: { x: number; y: number }[] = [];
   for (const parts of vertices) {
-    if (parts.length < 2) continue;
-    const x = toPx(parts[0], width);
-    const y = toPx(parts[1], height);
-    if (Number.isFinite(x) && Number.isFinite(y)) {
-      points.push({ x, y });
-    }
+    const point = parsePolygonPoint({ parts, width, height });
+    if (point) points.push(point);
   }
   return points.length >= 3 ? points : null;
 };
@@ -260,12 +286,24 @@ export const isOverflowClipped = (value: string | null | undefined): boolean =>
 const hasPositiveSide = (values: readonly (string | null | undefined)[]): boolean =>
   values.some((value) => parseCssPixelValue(value) > 0);
 
+const MEDIA_DECORATION_TAGS = new Set(["svg", "img", "canvas"]);
+
+const hasNonNoneCssValue = (value: string | null | undefined): boolean => {
+  if (!value) return false;
+  return value !== "none";
+};
+
+const hasVisibleClipOrShadow = (cs: CSSStyleDeclaration): boolean => {
+  if (hasNonNoneCssValue(cs.clipPath)) return true;
+  return hasNonNoneCssValue(cs.boxShadow);
+};
+
 export const hasVisualWebDecorationFromStyle = (
   tagName: string,
   cs: CSSStyleDeclaration,
 ): boolean => {
   const tag = tagName.toLowerCase();
-  if (tag === "svg" || tag === "img" || tag === "canvas") return true;
+  if (MEDIA_DECORATION_TAGS.has(tag)) return true;
   if (!isTransparentCssColor(cs.backgroundColor)) return true;
   if (
     hasPositiveSide([
@@ -287,10 +325,41 @@ export const hasVisualWebDecorationFromStyle = (
   ) {
     return true;
   }
-  return Boolean(
-    (cs.clipPath && cs.clipPath !== "none") ||
-      (cs.boxShadow && cs.boxShadow !== "none"),
-  );
+  return hasVisibleClipOrShadow(cs);
+};
+
+const hasScrollOverflow = (cs: CSSStyleDeclaration): boolean => {
+  if (isOverflowScroll(cs.overflowX)) return true;
+  return isOverflowScroll(cs.overflowY);
+};
+
+const isHorizontalChildOverflow = (options: {
+  elRect: DOMRect;
+  childRect: DOMRect;
+}): boolean => {
+  const { elRect, childRect } = options;
+  if (childRect.left < elRect.left - 1) return true;
+  return childRect.right > elRect.right + 1;
+};
+
+const isVerticalChildOverflow = (options: {
+  elRect: DOMRect;
+  childRect: DOMRect;
+}): boolean => {
+  const { elRect, childRect } = options;
+  if (childRect.top < elRect.top - 1) return true;
+  return childRect.bottom > elRect.bottom + 1;
+};
+
+const hasClippedChildOverflow = (options: {
+  clipX: boolean;
+  clipY: boolean;
+  elRect: DOMRect;
+  childRect: DOMRect;
+}): boolean => {
+  const { clipX, clipY, elRect, childRect } = options;
+  if (clipX && isHorizontalChildOverflow({ elRect, childRect })) return true;
+  return clipY && isVerticalChildOverflow({ elRect, childRect });
 };
 
 export const isWebClipOrScrollBoundaryFromSnapshots = (
@@ -298,17 +367,9 @@ export const isWebClipOrScrollBoundaryFromSnapshots = (
   elRect: DOMRect,
   childRect: DOMRect,
 ): boolean => {
-  if (isOverflowScroll(cs.overflowX) || isOverflowScroll(cs.overflowY)) {
-    return true;
-  }
+  if (hasScrollOverflow(cs)) return true;
   const clipX = isOverflowClipped(cs.overflowX);
   const clipY = isOverflowClipped(cs.overflowY);
   if (!clipX && !clipY) return false;
-  const clippedHorizontally =
-    clipX &&
-    (childRect.left < elRect.left - 1 || childRect.right > elRect.right + 1);
-  const clippedVertically =
-    clipY &&
-    (childRect.top < elRect.top - 1 || childRect.bottom > elRect.bottom + 1);
-  return clippedHorizontally || clippedVertically;
+  return hasClippedChildOverflow({ clipX, clipY, elRect, childRect });
 };

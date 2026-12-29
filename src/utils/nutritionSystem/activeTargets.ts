@@ -46,27 +46,125 @@ export interface MealCalorieTargets {
   dinner: number;
 }
 
+const ISO_DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
+
+interface IsoDateParts {
+  year: number;
+  month: number;
+  day: number;
+}
+
+const areValidDateParts = ({ year, month, day }: IsoDateParts): boolean => {
+  if (![year, month, day].every((value) => Number.isFinite(value))) return false;
+  if (month < 1 || month > 12) return false;
+  return day >= 1 && day <= 31;
+};
+
+const parseIsoDateParts = (isoDate?: string): IsoDateParts | null => {
+  if (!isoDate || !ISO_DATE_PREFIX.test(isoDate)) return null;
+  const [year, month, day] = isoDate.slice(0, 10).split("-").map(Number);
+  const parts = { year, month, day };
+  return areValidDateParts(parts) ? parts : null;
+};
+
+const dayOfWeekFromDate = (date: Date): DayOfWeek =>
+  JS_DAY_INDEX_TO_DAY_OF_WEEK[date.getDay()] ?? DAYS_OF_WEEK[0];
+
 export const parseIsoDateToDayOfWeek = (isoDate?: string): DayOfWeek => {
-  if (isoDate && /^\d{4}-\d{2}-\d{2}/.test(isoDate)) {
-    const [y, m, d] = isoDate.slice(0, 10).split("-").map(Number);
-    if (
-      Number.isFinite(y) &&
-      Number.isFinite(m) &&
-      Number.isFinite(d) &&
-      m >= 1 &&
-      m <= 12 &&
-      d >= 1 &&
-      d <= 31
-    ) {
-      const localDate = new Date(y, m - 1, d);
-      return JS_DAY_INDEX_TO_DAY_OF_WEEK[localDate.getDay()] ?? DAYS_OF_WEEK[0];
-    }
-  }
-  const now = new Date();
-  return JS_DAY_INDEX_TO_DAY_OF_WEEK[now.getDay()] ?? DAYS_OF_WEEK[0];
+  const parts = parseIsoDateParts(isoDate);
+  if (!parts) return dayOfWeekFromDate(new Date());
+  return dayOfWeekFromDate(new Date(parts.year, parts.month - 1, parts.day));
 };
 
 export const getDayOfWeekFromIsoDate = parseIsoDateToDayOfWeek;
+
+const resolveConfiguredHydration = (
+  state: NutritionSystemState,
+  fallbackMl: number,
+): number => {
+  const configured = state.profile.dailyWaterTargetMl;
+  return typeof configured === "number" && configured > 0 ? configured : fallbackMl;
+};
+
+const resolveAdvancedTargets = (
+  state: NutritionSystemState,
+  plan: IntegratedNutritionPlan,
+  dayOfWeek: DayOfWeek,
+): ActiveDailyTargets => {
+  const dayMacro = plan.macros.days[dayOfWeek];
+  const dayEnergy = plan.energy.days[dayOfWeek];
+  return {
+    tier: "advanced",
+    targetCalories: dayMacro.targetKcal,
+    tdeeKcal: dayEnergy.totalDayTdeeKcal,
+    bmrKcal: plan.energy.combinedBmrKcal,
+    proteinGrams: dayMacro.proteinGrams,
+    carbsGrams: dayMacro.carbsGrams,
+    fatGrams: dayMacro.fatGrams,
+    fiberGrams: dayMacro.fiberGrams,
+    saturatedFatCapGrams: plan.macros.fatBreakdown.saturatedCapGrams,
+    hydrationTargetMl: resolveConfiguredHydration(
+      state,
+      plan.micronutrients.recommendedHydrationMl,
+    ),
+    dayOfWeek,
+    isDayAdjusted: true,
+  };
+};
+
+const resolveRecommendedTargets = (
+  state: NutritionSystemState,
+  plan: IntegratedNutritionPlan,
+  dayOfWeek: DayOfWeek,
+): ActiveDailyTargets => ({
+  tier: "recommended",
+  targetCalories: plan.recommended.targetCalories,
+  tdeeKcal: plan.recommended.tdeeKcal,
+  bmrKcal: plan.recommended.combinedBmrKcal,
+  proteinGrams: plan.recommended.proteinGrams,
+  carbsGrams: plan.recommended.carbsGrams,
+  fatGrams: plan.recommended.fatGrams,
+  fiberGrams: plan.recommended.fiberGrams,
+  saturatedFatCapGrams: plan.recommended.saturatedCapGrams,
+  hydrationTargetMl: resolveConfiguredHydration(
+    state,
+    plan.recommended.recommendedHydrationMl,
+  ),
+  dayOfWeek,
+  isDayAdjusted: false,
+});
+
+const hasPrecisionMacrosCapability = (
+  evaluation?: CapabilityEvaluationResult,
+): boolean =>
+  Boolean(
+    evaluation?.unlockedCapabilities.some(
+      (capability) => capability.id === "precision_macros_and_fiber",
+    ),
+  );
+
+const resolveStandardMacros = (
+  plan: IntegratedNutritionPlan,
+  precisionMacrosUnlocked: boolean,
+): Pick<ActiveDailyTargets, "proteinGrams" | "carbsGrams" | "fatGrams"> => {
+  if (!precisionMacrosUnlocked) {
+    return {
+      proteinGrams: plan.standard.proteinGrams,
+      carbsGrams: plan.standard.carbsGrams,
+      fatGrams: plan.standard.fatGrams,
+    };
+  }
+  const stdTarget = plan.standard.targetCalories;
+  const recTarget = Math.max(1, plan.recommended.targetCalories);
+  const scale = stdTarget / recTarget;
+  const proteinGrams = Math.round(plan.recommended.proteinGrams * scale);
+  const fatGrams = Math.round(plan.recommended.fatGrams * scale);
+  const carbsGrams = Math.max(
+    0,
+    Math.round((stdTarget - proteinGrams * 4 - fatGrams * 9) / 4),
+  );
+  return { proteinGrams, carbsGrams, fatGrams };
+};
 
 export const resolveActiveDailyTargets = (
   state: NutritionSystemState,
@@ -76,91 +174,27 @@ export const resolveActiveDailyTargets = (
 ): ActiveDailyTargets => {
   const dayOfWeek = parseIsoDateToDayOfWeek(isoDate);
   const tier = state.systemTier;
-
   if (tier === "advanced") {
-    const dayMacro = plan.macros.days[dayOfWeek];
-    const dayEnergy = plan.energy.days[dayOfWeek];
-    const userHydration =
-      typeof state.profile.dailyWaterTargetMl === "number" &&
-      state.profile.dailyWaterTargetMl > 0
-        ? state.profile.dailyWaterTargetMl
-        : plan.micronutrients.recommendedHydrationMl;
-    return {
-      tier,
-      targetCalories: dayMacro.targetKcal,
-      tdeeKcal: dayEnergy.totalDayTdeeKcal,
-      bmrKcal: plan.energy.combinedBmrKcal,
-      proteinGrams: dayMacro.proteinGrams,
-      carbsGrams: dayMacro.carbsGrams,
-      fatGrams: dayMacro.fatGrams,
-      fiberGrams: dayMacro.fiberGrams,
-      saturatedFatCapGrams: plan.macros.fatBreakdown.saturatedCapGrams,
-      hydrationTargetMl: userHydration,
-      dayOfWeek,
-      isDayAdjusted: true,
-    };
+    return resolveAdvancedTargets(state, plan, dayOfWeek);
   }
-
   if (tier === "recommended") {
-    const userHydration =
-      typeof state.profile.dailyWaterTargetMl === "number" &&
-      state.profile.dailyWaterTargetMl > 0
-        ? state.profile.dailyWaterTargetMl
-        : plan.recommended.recommendedHydrationMl;
-    return {
-      tier,
-      targetCalories: plan.recommended.targetCalories,
-      tdeeKcal: plan.recommended.tdeeKcal,
-      bmrKcal: plan.recommended.combinedBmrKcal,
-      proteinGrams: plan.recommended.proteinGrams,
-      carbsGrams: plan.recommended.carbsGrams,
-      fatGrams: plan.recommended.fatGrams,
-      fiberGrams: plan.recommended.fiberGrams,
-      saturatedFatCapGrams: plan.recommended.saturatedCapGrams,
-      hydrationTargetMl: userHydration,
-      dayOfWeek,
-      isDayAdjusted: false,
-    };
+    return resolveRecommendedTargets(state, plan, dayOfWeek);
   }
-
-  const precisionMacrosUnlocked = Boolean(
-    evaluation?.unlockedCapabilities.some(
-      (c) => c.id === "precision_macros_and_fiber",
-    ),
-  );
-
-  const fallbackWater =
+  const precisionMacrosUnlocked = hasPrecisionMacrosCapability(evaluation);
+  const macros = resolveStandardMacros(plan, precisionMacrosUnlocked);
+  const hydrationTargetMl =
     state.profile.dailyWaterTargetMl > 0
       ? state.profile.dailyWaterTargetMl
       : plan.recommended.recommendedHydrationMl;
-
-  let proteinGrams = plan.standard.proteinGrams;
-  let carbsGrams = plan.standard.carbsGrams;
-  let fatGrams = plan.standard.fatGrams;
-
-  if (precisionMacrosUnlocked) {
-    const stdTarget = plan.standard.targetCalories;
-    const recTarget = Math.max(1, plan.recommended.targetCalories);
-    const scale = stdTarget / recTarget;
-    proteinGrams = Math.round(plan.recommended.proteinGrams * scale);
-    fatGrams = Math.round(plan.recommended.fatGrams * scale);
-    carbsGrams = Math.max(
-      0,
-      Math.round((stdTarget - proteinGrams * 4 - fatGrams * 9) / 4),
-    );
-  }
-
   return {
     tier,
     targetCalories: plan.standard.targetCalories,
     tdeeKcal: plan.standard.tdeeKcal,
     bmrKcal: plan.standard.bmrKcal,
-    proteinGrams,
-    carbsGrams,
-    fatGrams,
+    ...macros,
     fiberGrams: plan.recommended.fiberGrams,
     saturatedFatCapGrams: plan.recommended.saturatedCapGrams,
-    hydrationTargetMl: fallbackWater,
+    hydrationTargetMl,
     dayOfWeek,
     isDayAdjusted: false,
   };

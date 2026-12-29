@@ -159,6 +159,52 @@ const resolveMergedFoodBase = ({
   };
 };
 
+const isDefined = <T,>(value: T | null | undefined): value is T => {
+  return value !== undefined && value !== null;
+};
+
+const firstDefined = <T,>(
+  values: readonly (T | null | undefined)[],
+): T | undefined => {
+  for (const value of values) {
+    if (isDefined(value)) return value;
+  }
+  return undefined;
+};
+
+const firstNonEmpty = (
+  values: readonly (string | null | undefined)[],
+): string | undefined => {
+  for (const value of values) {
+    if (value) return value;
+  }
+  return undefined;
+};
+
+const resolveReferencedCategoryId = ({
+  usdaEntry,
+  localCatalog,
+}: {
+  usdaEntry?: { categoryId?: number } | null;
+  localCatalog?: { category_id?: number } | null;
+}): number | undefined => {
+  const usdaCategory = usdaEntry ? usdaEntry.categoryId : undefined;
+  if (isDefined(usdaCategory)) return usdaCategory;
+  if (!localCatalog) return undefined;
+  return localCatalog.category_id;
+};
+
+const resolveAddonCategoryId = ({
+  addonDetails,
+}: {
+  addonDetails?: { category_id?: number } | null;
+}): number | undefined => {
+  const addonCategory = addonDetails ? addonDetails.category_id : undefined;
+  if (!addonCategory) return undefined;
+  if (addonCategory <= 0) return undefined;
+  return addonCategory;
+};
+
 const resolveFoodCategoryId = ({
   item,
   usdaEntry,
@@ -170,19 +216,14 @@ const resolveFoodCategoryId = ({
   localCatalog?: { category_id?: number } | null;
   addonDetails?: { category_id?: number } | null;
 }): number | undefined => {
-  if (item.category_id !== undefined && item.category_id !== null) {
-    return item.category_id;
-  }
+  if (isDefined(item.category_id)) return item.category_id;
   if (item.wweia_category_number > 0) return item.wweia_category_number;
-  if (usdaEntry?.categoryId !== undefined && usdaEntry.categoryId !== null) {
-    return usdaEntry.categoryId;
-  }
-  if (localCatalog?.category_id !== undefined && localCatalog.category_id !== null) {
-    return localCatalog.category_id;
-  }
-  const addonCategory = addonDetails?.category_id;
-  if (addonCategory && addonCategory > 0) return addonCategory;
-  return undefined;
+  const referencedCategory = resolveReferencedCategoryId({
+    usdaEntry,
+    localCatalog,
+  });
+  if (referencedCategory !== undefined) return referencedCategory;
+  return resolveAddonCategoryId({ addonDetails });
 };
 
 const resolveEnglishFoodName = ({
@@ -196,17 +237,14 @@ const resolveEnglishFoodName = ({
   addonDetails?: { name_en?: string } | null;
   usdaEntry?: { name_en?: string } | null;
 }): string | undefined => {
-  if (item.name_en !== undefined && item.name_en !== null) return item.name_en;
-  if (localCatalog?.name_en !== undefined && localCatalog.name_en !== null) {
-    return localCatalog.name_en;
-  }
-  if (addonDetails?.name_en !== undefined && addonDetails.name_en !== null) {
-    return addonDetails.name_en;
-  }
-  if (usdaEntry?.name_en !== undefined && usdaEntry.name_en !== null) {
-    return usdaEntry.name_en;
-  }
-  if (item.name !== undefined && item.name !== null) return item.name;
+  const resolvedName = firstDefined([
+    item.name_en,
+    localCatalog?.name_en,
+    addonDetails?.name_en,
+    usdaEntry?.name_en,
+  ]);
+  if (resolvedName !== undefined) return resolvedName;
+  if (isDefined(item.name)) return item.name;
   return item.foodName;
 };
 
@@ -221,17 +259,12 @@ const resolveArabicFoodName = ({
   addonDetails?: { name_ar?: string } | null;
   usdaEntry?: { name_ar?: string | null } | null;
 }): string | undefined => {
-  if (item.name_ar !== undefined && item.name_ar !== null) return item.name_ar;
-  if (localCatalog?.name_ar !== undefined && localCatalog.name_ar !== null) {
-    return localCatalog.name_ar;
-  }
-  if (addonDetails?.name_ar !== undefined && addonDetails.name_ar !== null) {
-    return addonDetails.name_ar;
-  }
-  if (usdaEntry?.name_ar !== undefined && usdaEntry.name_ar !== null) {
-    return usdaEntry.name_ar;
-  }
-  return undefined;
+  return firstDefined([
+    item.name_ar,
+    localCatalog?.name_ar,
+    addonDetails?.name_ar,
+    usdaEntry?.name_ar,
+  ]);
 };
 
 const resolveFoodCategoryDescription = ({
@@ -245,15 +278,14 @@ const resolveFoodCategoryDescription = ({
   localCatalog?: { category_description?: string } | null;
   addonDetails?: { category_description?: string } | null;
 }): string => {
-  if (item.category_description) return item.category_description;
-  if (catInfo?.name_en) return catInfo.name_en;
-  if (localCatalog?.category_description) {
-    return localCatalog.category_description;
-  }
-  if (addonDetails?.category_description) {
-    return addonDetails.category_description;
-  }
-  return "";
+  return (
+    firstNonEmpty([
+      item.category_description,
+      catInfo?.name_en,
+      localCatalog?.category_description,
+      addonDetails?.category_description,
+    ]) ?? ""
+  );
 };
 
 const resolveFoodCategoryAr = ({
@@ -267,19 +299,12 @@ const resolveFoodCategoryAr = ({
   localCatalog?: { category_ar?: string } | null;
   addonDetails?: { category_ar?: string } | null;
 }): string | undefined => {
-  if (item.category_ar !== undefined && item.category_ar !== null) {
-    return item.category_ar;
-  }
-  if (catInfo?.name_ar !== undefined && catInfo.name_ar !== null) {
-    return catInfo.name_ar;
-  }
-  if (localCatalog?.category_ar !== undefined && localCatalog.category_ar !== null) {
-    return localCatalog.category_ar;
-  }
-  if (addonDetails?.category_ar !== undefined && addonDetails.category_ar !== null) {
-    return addonDetails.category_ar;
-  }
-  return undefined;
+  return firstDefined([
+    item.category_ar,
+    catInfo?.name_ar,
+    localCatalog?.category_ar,
+    addonDetails?.category_ar,
+  ]);
 };
 
 const resolveMainFoodDescriptionAr = ({
@@ -291,25 +316,11 @@ const resolveMainFoodDescriptionAr = ({
   localCatalog?: { main_food_description_ar?: string } | null;
   addonDetails?: { main_food_description_ar?: string } | null;
 }): string | undefined => {
-  if (
-    item.main_food_description_ar !== undefined &&
-    item.main_food_description_ar !== null
-  ) {
-    return item.main_food_description_ar;
-  }
-  if (
-    localCatalog?.main_food_description_ar !== undefined &&
-    localCatalog.main_food_description_ar !== null
-  ) {
-    return localCatalog.main_food_description_ar;
-  }
-  if (
-    addonDetails?.main_food_description_ar !== undefined &&
-    addonDetails.main_food_description_ar !== null
-  ) {
-    return addonDetails.main_food_description_ar;
-  }
-  return undefined;
+  return firstDefined([
+    item.main_food_description_ar,
+    localCatalog?.main_food_description_ar,
+    addonDetails?.main_food_description_ar,
+  ]);
 };
 
 interface NormalizeMealFoodParams {

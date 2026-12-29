@@ -261,50 +261,85 @@ function evaluateBands(
   return refs;
 }
 
-function resolveTierDecision(
-  ctx: ClassificationContext,
-  lookup: FoodReferenceLookupResult,
-  metrics: DerivedNutrientMetrics,
-): { tier: FoodQualityTier; fallbackKey: string | null } {
+interface TierDecision {
+  tier: FoodQualityTier;
+  fallbackKey: string | null;
+}
+
+const resolveLookupStatusTier = ({
+  lookup,
+}: {
+  lookup: FoodReferenceLookupResult;
+}): TierDecision | null => {
   if (lookup.lookupStatus === "unverified_lookup") {
     return {
       tier: "unverified",
       fallbackKey: "aiRecommendation.lookup.unverifiedLimitNote",
     };
   }
-  if (metrics.isIndustrialUpf) {
-    return {
-      tier: "ultra_processed_limit",
-      fallbackKey: "aiRecommendation.foodReasons.ultraProcessedMatrix",
-    };
-  }
   if (lookup.lookupStatus === "context_dependent") {
     return { tier: "context_dependent", fallbackKey: lookup.sourceNoteKey };
   }
-  if (lookup.isHomemadePrepared && metrics.isFriedName) {
-    return {
-      tier: "balanced_moderate",
-      fallbackKey: "aiRecommendation.cookingNotes.homemadeFryingFatNote",
-    };
+  return null;
+};
+
+const hasHighSatNonWholeProfile = ({
+  ctx,
+  metrics,
+}: {
+  ctx: ClassificationContext;
+  metrics: DerivedNutrientMetrics;
+}): boolean => {
+  const categoryId = ctx.categoryId ?? -1;
+  const checks = [
+    metrics.satFatPct >= 18,
+    ctx.nutrients.saturatedFat >= 5,
+    !WHOLE_FOOD_CATEGORY_IDS.has(categoryId),
+  ];
+  return checks.every(Boolean);
+};
+
+const resolveVerifiedNovaOneTier = ({
+  ctx,
+  lookup,
+  metrics,
+}: {
+  ctx: ClassificationContext;
+  lookup: FoodReferenceLookupResult;
+  metrics: DerivedNutrientMetrics;
+}): TierDecision | null => {
+  if (lookup.lookupStatus !== "verified") return null;
+  if (lookup.novaGroup !== 1) return null;
+  if (hasHighSatNonWholeProfile({ ctx, metrics })) {
+    return { tier: "balanced_moderate", fallbackKey: null };
   }
-  if (lookup.lookupStatus === "verified" && lookup.novaGroup === 1) {
-    const isHighSatNonWhole =
-      metrics.satFatPct >= 18 &&
-      ctx.nutrients.saturatedFat >= 5 &&
-      !WHOLE_FOOD_CATEGORY_IDS.has(ctx.categoryId ?? -1);
-    return isHighSatNonWhole
-      ? { tier: "balanced_moderate", fallbackKey: null }
-      : {
-          tier: "whole_nutrient_dense",
-          fallbackKey: "aiRecommendation.foodReasons.wholeMinimallyProcessed",
-        };
-  }
-  const isWholeGrainCandidate =
-    ctx.categoryId !== undefined &&
-    MODERATE_CATEGORY_IDS.has(ctx.categoryId) &&
-    metrics.fiberPer100 >= 1.8 &&
-    ctx.nutrients.sodiumMg < 500;
-  if (isWholeGrainCandidate) {
+  return {
+    tier: "whole_nutrient_dense",
+    fallbackKey: "aiRecommendation.foodReasons.wholeMinimallyProcessed",
+  };
+};
+
+const isWholeGrainCandidate = ({
+  ctx,
+  metrics,
+}: {
+  ctx: ClassificationContext;
+  metrics: DerivedNutrientMetrics;
+}): boolean => {
+  if (ctx.categoryId === undefined) return false;
+  if (!MODERATE_CATEGORY_IDS.has(ctx.categoryId)) return false;
+  if (metrics.fiberPer100 < 1.8) return false;
+  return ctx.nutrients.sodiumMg < 500;
+};
+
+const resolveBalancedOrWholeTier = ({
+  ctx,
+  metrics,
+}: {
+  ctx: ClassificationContext;
+  metrics: DerivedNutrientMetrics;
+}): TierDecision => {
+  if (isWholeGrainCandidate({ ctx, metrics })) {
     return {
       tier: "whole_nutrient_dense",
       fallbackKey: "aiRecommendation.foodReasons.wholeGrainOrBalanced",
@@ -314,7 +349,60 @@ function resolveTierDecision(
     tier: "balanced_moderate",
     fallbackKey: "aiRecommendation.foodReasons.balancedNutrientProfile",
   };
+};
+
+function resolveTierDecision(
+  ctx: ClassificationContext,
+  lookup: FoodReferenceLookupResult,
+  metrics: DerivedNutrientMetrics,
+): TierDecision {
+  const statusTier = resolveLookupStatusTier({ lookup });
+  if (statusTier) return statusTier;
+  if (metrics.isIndustrialUpf) {
+    return {
+      tier: "ultra_processed_limit",
+      fallbackKey: "aiRecommendation.foodReasons.ultraProcessedMatrix",
+    };
+  }
+  if (lookup.isHomemadePrepared && metrics.isFriedName) {
+    return {
+      tier: "balanced_moderate",
+      fallbackKey: "aiRecommendation.cookingNotes.homemadeFryingFatNote",
+    };
+  }
+  const novaOneTier = resolveVerifiedNovaOneTier({ ctx, lookup, metrics });
+  if (novaOneTier) return novaOneTier;
+  return resolveBalancedOrWholeTier({ ctx, metrics });
 }
+
+const resolveFinalReasons = ({
+  allReasons,
+  fallbackKey,
+}: {
+  allReasons: LocalizedTextRef[];
+  fallbackKey: string | null;
+}): LocalizedTextRef[] => {
+  if (allReasons.length > 0) return allReasons.slice(0, 3);
+  if (fallbackKey) return [{ key: fallbackKey }];
+  return [];
+};
+
+const shouldAddWholeBaseEnergyHighlight = ({
+  positiveHighlights,
+  lookup,
+  ctx,
+}: {
+  positiveHighlights: LocalizedTextRef[];
+  lookup: FoodReferenceLookupResult;
+  ctx: ClassificationContext;
+}): boolean => {
+  const checks = [
+    positiveHighlights.length === 0,
+    lookup.isHomemadePrepared,
+    ctx.nutrients.potassiumMg >= 200,
+  ];
+  return checks.every(Boolean);
+};
 
 export const classifyFoodQualityFromContext = (
   ctx: ClassificationContext,
@@ -344,23 +432,13 @@ export const classifyFoodQualityFromContext = (
     metrics,
   );
 
-  if (
-    positiveHighlights.length === 0 &&
-    lookup.isHomemadePrepared &&
-    ctx.nutrients.potassiumMg >= 200
-  ) {
+  if (shouldAddWholeBaseEnergyHighlight({ positiveHighlights, lookup, ctx })) {
     positiveHighlights.push({ key: "aiRecommendation.positives.wholeBaseEnergy" });
   }
 
   const allReasons = [...cookingAndNutrientNotes, ...positiveHighlights];
   const { tier, fallbackKey } = resolveTierDecision(ctx, lookup, metrics);
-  const finalReasons =
-    allReasons.length > 0
-      ? allReasons.slice(0, 3)
-      : fallbackKey
-        ? [{ key: fallbackKey }]
-        : [];
-
+  const finalReasons = resolveFinalReasons({ allReasons, fallbackKey });
   return {
     tier,
     reasons: finalReasons,
@@ -371,19 +449,22 @@ export const classifyFoodQualityFromContext = (
 };
 
 export const classifyFoodQuality = (
-  name: string,
-  categoryId: number | undefined,
-  nutrients: NormalizedNutrients,
-  isSupplement: boolean,
-  options?: {
-    ingredientsText?: string;
-    dataType?: string | null;
-    fdcId?: number | null;
-    brandOwner?: string | null;
-    referenceLookup?: FoodReferenceLookupProvider;
-  },
-): FoodQualityClassificationResult =>
-  classifyFoodQualityFromContext({
+  ...args: [
+    name: string,
+    categoryId: number | undefined,
+    nutrients: NormalizedNutrients,
+    isSupplement: boolean,
+    options?: {
+      ingredientsText?: string;
+      dataType?: string | null;
+      fdcId?: number | null;
+      brandOwner?: string | null;
+      referenceLookup?: FoodReferenceLookupProvider;
+    },
+  ]
+): FoodQualityClassificationResult => {
+  const [name, categoryId, nutrients, isSupplement, options] = args;
+  return classifyFoodQualityFromContext({
     name,
     categoryId,
     nutrients,
@@ -394,3 +475,4 @@ export const classifyFoodQuality = (
     brandOwner: options?.brandOwner,
     referenceLookup: options?.referenceLookup,
   });
+};

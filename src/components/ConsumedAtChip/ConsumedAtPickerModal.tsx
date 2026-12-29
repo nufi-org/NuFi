@@ -114,6 +114,154 @@ const PickerHeader: React.FC<PickerHeaderProps> = ({
   );
 };
 
+interface PresetButtonProps {
+  t: TranslationFn;
+  presetId: NonCustomPresetId;
+  labelKey: string;
+  selected: boolean;
+  isRelativeRow: boolean;
+  presetMinHeight: number;
+  presetFontSize: number;
+  onSelectPreset: (id: NonCustomPresetId) => void;
+}
+
+const resolvePresetButtonClass = ({
+  isRelativeRow,
+  selected,
+}: {
+  isRelativeRow: boolean;
+  selected: boolean;
+}): string => {
+  const baseFlex = isRelativeRow ? "" : "flex-1 ";
+  const horizontalPadding = isRelativeRow ? "px-2.5" : "px-2";
+  const selectedClass = selected
+    ? "border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-950/60"
+    : "border-slate-200 bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800";
+  return `${baseFlex}items-center justify-center rounded-xl border ${horizontalPadding} py-2 active:opacity-80 ${selectedClass}`;
+};
+
+const resolvePresetLabelClass = (selected: boolean): string =>
+  selected
+    ? "text-center font-semibold text-emerald-800 dark:text-emerald-200"
+    : "text-center font-semibold text-slate-700 dark:text-slate-200";
+
+const PresetButton: React.FC<PresetButtonProps> = ({
+  t,
+  presetId,
+  labelKey,
+  selected,
+  isRelativeRow,
+  presetMinHeight,
+  presetFontSize,
+  onSelectPreset,
+}) => (
+  <Pressable
+    key={presetId}
+    testID={`consumed-at-preset-${presetId}`}
+    accessibilityRole="button"
+    onPress={() => onSelectPreset(presetId)}
+    style={
+      isRelativeRow
+        ? { minHeight: presetMinHeight, flexBasis: "47%", flexGrow: 1 }
+        : { minHeight: presetMinHeight }
+    }
+    className={resolvePresetButtonClass({ isRelativeRow, selected })}
+  >
+    <Text
+      numberOfLines={1}
+      style={{ fontSize: presetFontSize }}
+      className={resolvePresetLabelClass(selected)}
+    >
+      {t(labelKey)}
+    </Text>
+  </Pressable>
+);
+
+interface CustomTimeButtonProps {
+  t: TranslationFn;
+  isDark: boolean;
+  isCustomHighlighted: boolean;
+  presetMinHeight: number;
+  customBtnFontSize: number;
+  onFocusCustom: () => void;
+}
+
+const resolveCustomIconColor = ({
+  isCustomHighlighted,
+  isDark,
+}: {
+  isCustomHighlighted: boolean;
+  isDark: boolean;
+}): string => {
+  if (isCustomHighlighted) return isDark ? "#6EE7B7" : "#047857";
+  return isDark ? "#7DD3FC" : "#0369A1";
+};
+
+const resolveCustomButtonClass = (isCustomHighlighted: boolean): string => {
+  if (isCustomHighlighted) {
+    return "border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-950/60";
+  }
+  return "border-sky-300 bg-sky-50/80 dark:border-sky-700 dark:bg-sky-950/40";
+};
+
+const CustomTimeButton: React.FC<CustomTimeButtonProps> = ({
+  t,
+  isDark,
+  isCustomHighlighted,
+  presetMinHeight,
+  customBtnFontSize,
+  onFocusCustom,
+}) => (
+  <Pressable
+    testID="consumed-at-custom-time-btn"
+    accessibilityRole="button"
+    onPress={onFocusCustom}
+    style={{ minHeight: presetMinHeight }}
+    className={`flex-row items-center justify-center gap-2 rounded-xl border px-3 py-2 active:opacity-80 ${resolveCustomButtonClass(isCustomHighlighted)}`}
+  >
+    <Ionicons
+      name="options-outline"
+      size={16}
+      color={resolveCustomIconColor({ isCustomHighlighted, isDark })}
+    />
+    <Text
+      style={{ fontSize: customBtnFontSize }}
+      className={`font-bold ${
+        isCustomHighlighted
+          ? "text-emerald-800 dark:text-emerald-200"
+          : "text-sky-800 dark:text-sky-200"
+      }`}
+    >
+      {t("consumedAt.customTimeButton")}
+    </Text>
+  </Pressable>
+);
+
+const resolvePresetLabelKey = ({
+  isDraftToday,
+  presetId,
+}: {
+  isDraftToday: boolean;
+  presetId: NonCustomPresetId;
+}): string =>
+  isDraftToday
+    ? PRESET_LABEL_KEYS[presetId]
+    : NON_TODAY_PRESET_LABEL_KEYS[presetId];
+
+const resolvePresetSelected = ({
+  isDraftToday,
+  activePreset,
+  presetId,
+}: {
+  isDraftToday: boolean;
+  activePreset: ConsumedAtPresetId;
+  presetId: NonCustomPresetId;
+}): boolean => {
+  if (activePreset !== presetId) return false;
+  if (isDraftToday) return true;
+  return presetId !== "now";
+};
+
 interface PresetButtonsSectionProps {
   t: TranslationFn;
   isDark: boolean;
@@ -144,49 +292,6 @@ const PresetButtonsSection: React.FC<PresetButtonsSectionProps> = ({
   onFocusCustom,
 }) => {
   const isCustomHighlighted = customFocused || activePreset === "custom";
-
-  const renderPresetButton = (
-    presetId: NonCustomPresetId,
-    selected: boolean,
-    isRelativeRow: boolean,
-  ) => {
-    const labelKey = isDraftToday
-      ? PRESET_LABEL_KEYS[presetId]
-      : NON_TODAY_PRESET_LABEL_KEYS[presetId];
-    return (
-      <Pressable
-        key={presetId}
-        testID={`consumed-at-preset-${presetId}`}
-        accessibilityRole="button"
-        onPress={() => onSelectPreset(presetId)}
-        style={
-          isRelativeRow
-            ? { minHeight: presetMinHeight, flexBasis: "47%", flexGrow: 1 }
-            : { minHeight: presetMinHeight }
-        }
-        className={`${isRelativeRow ? "" : "flex-1 "}items-center justify-center rounded-xl border ${
-          isRelativeRow ? "px-2.5" : "px-2"
-        } py-2 active:opacity-80 ${
-          selected
-            ? "border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-950/60"
-            : "border-slate-200 bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800"
-        }`}
-      >
-        <Text
-          numberOfLines={1}
-          style={{ fontSize: presetFontSize }}
-          className={`text-center font-semibold ${
-            selected
-              ? "text-emerald-800 dark:text-emerald-200"
-              : "text-slate-700 dark:text-slate-200"
-          }`}
-        >
-          {t(labelKey)}
-        </Text>
-      </Pressable>
-    );
-  };
-
   return (
     <View className="gap-2">
       <Text
@@ -199,55 +304,49 @@ const PresetButtonsSection: React.FC<PresetButtonsSectionProps> = ({
       </Text>
       <View className="gap-2">
         <View className="flex-row flex-wrap gap-2">
-          {RELATIVE_PRESETS.map((presetId) => {
-            const selected = isDraftToday
-              ? activePreset === presetId
-              : activePreset === presetId && presetId !== "now";
-            return renderPresetButton(presetId, selected, true);
-          })}
+          {RELATIVE_PRESETS.map((presetId) => (
+            <PresetButton
+              key={presetId}
+              t={t}
+              presetId={presetId}
+              labelKey={resolvePresetLabelKey({ isDraftToday, presetId })}
+              selected={resolvePresetSelected({
+                isDraftToday,
+                activePreset,
+                presetId,
+              })}
+              isRelativeRow
+              presetMinHeight={presetMinHeight}
+              presetFontSize={presetFontSize}
+              onSelectPreset={onSelectPreset}
+            />
+          ))}
         </View>
 
         <View className="flex-row gap-2">
-          {CLOCK_PRESETS.map((presetId) =>
-            renderPresetButton(presetId, activePreset === presetId, false),
-          )}
+          {CLOCK_PRESETS.map((presetId) => (
+            <PresetButton
+              key={presetId}
+              t={t}
+              presetId={presetId}
+              labelKey={resolvePresetLabelKey({ isDraftToday, presetId })}
+              selected={activePreset === presetId}
+              isRelativeRow={false}
+              presetMinHeight={presetMinHeight}
+              presetFontSize={presetFontSize}
+              onSelectPreset={onSelectPreset}
+            />
+          ))}
         </View>
 
-        <Pressable
-          testID="consumed-at-custom-time-btn"
-          accessibilityRole="button"
-          onPress={onFocusCustom}
-          style={{ minHeight: presetMinHeight }}
-          className={`flex-row items-center justify-center gap-2 rounded-xl border px-3 py-2 active:opacity-80 ${
-            isCustomHighlighted
-              ? "border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-950/60"
-              : "border-sky-300 bg-sky-50/80 dark:border-sky-700 dark:bg-sky-950/40"
-          }`}
-        >
-          <Ionicons
-            name="options-outline"
-            size={16}
-            color={
-              isCustomHighlighted
-                ? isDark
-                  ? "#6EE7B7"
-                  : "#047857"
-                : isDark
-                  ? "#7DD3FC"
-                  : "#0369A1"
-            }
-          />
-          <Text
-            style={{ fontSize: customBtnFontSize }}
-            className={`font-bold ${
-              isCustomHighlighted
-                ? "text-emerald-800 dark:text-emerald-200"
-                : "text-sky-800 dark:text-sky-200"
-            }`}
-          >
-            {t("consumedAt.customTimeButton")}
-          </Text>
-        </Pressable>
+        <CustomTimeButton
+          t={t}
+          isDark={isDark}
+          isCustomHighlighted={isCustomHighlighted}
+          presetMinHeight={presetMinHeight}
+          customBtnFontSize={customBtnFontSize}
+          onFocusCustom={onFocusCustom}
+        />
       </View>
     </View>
   );
@@ -616,6 +715,71 @@ const CustomDateTimeSection: React.FC<{ vm: ConsumedAtChipViewModel }> = ({
   );
 };
 
+const NonTodayBanner: React.FC<{
+  t: TranslationFn;
+  isDark: boolean;
+  isRTL: boolean;
+  formattedDraftDate: string;
+}> = ({ t, isDark, isRTL, formattedDraftDate }) => (
+  <View
+    testID="consumed-at-non-today-banner"
+    className="flex-row items-center gap-2 rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2 dark:border-amber-700/60 dark:bg-amber-950/40"
+  >
+    <Ionicons
+      name="calendar-outline"
+      size={15}
+      color={isDark ? "#FCD34D" : "#B45309"}
+    />
+    <Text
+      style={{ textAlign: isRTL ? "right" : "left" }}
+      className="flex-1 text-xs font-medium text-amber-900 dark:text-amber-200"
+    >
+      {t("consumedAt.nonTodayBanner", { date: formattedDraftDate })}
+    </Text>
+  </View>
+);
+
+interface ConsumedAtFooterActionsProps {
+  t: TranslationFn;
+  isDraftToday: boolean;
+  inputHeight: number;
+  onReset: () => void;
+  onApply: () => void;
+}
+
+const ConsumedAtFooterActions: React.FC<ConsumedAtFooterActionsProps> = ({
+  t,
+  isDraftToday,
+  inputHeight,
+  onReset,
+  onApply,
+}) => (
+  <View className="flex-row gap-2 pt-1">
+    <Pressable
+      testID="consumed-at-reset-btn"
+      accessibilityRole="button"
+      onPress={onReset}
+      style={{ minHeight: inputHeight }}
+      className="flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 dark:border-zinc-700 dark:bg-zinc-800"
+    >
+      <Text className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+        {isDraftToday
+          ? t("consumedAt.resetNow")
+          : t("consumedAt.resetAtThisTime")}
+      </Text>
+    </Pressable>
+    <Pressable
+      testID="consumed-at-apply-btn"
+      accessibilityRole="button"
+      onPress={onApply}
+      style={{ minHeight: inputHeight }}
+      className="flex-1 items-center justify-center rounded-xl bg-emerald-600 px-3 active:opacity-90"
+    >
+      <Text className="text-sm font-bold text-white">{t("consumedAt.apply")}</Text>
+    </Pressable>
+  </View>
+);
+
 export interface ConsumedAtPickerModalProps {
   readonly vm: ConsumedAtChipViewModel;
 }
@@ -685,22 +849,12 @@ export const ConsumedAtPickerModal: React.FC<ConsumedAtPickerModalProps> = ({
             showsVerticalScrollIndicator={false}
           >
             {!isDraftToday ? (
-              <View
-                testID="consumed-at-non-today-banner"
-                className="flex-row items-center gap-2 rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2 dark:border-amber-700/60 dark:bg-amber-950/40"
-              >
-                <Ionicons
-                  name="calendar-outline"
-                  size={15}
-                  color={isDark ? "#FCD34D" : "#B45309"}
-                />
-                <Text
-                  style={{ textAlign: isRTL ? "right" : "left" }}
-                  className="flex-1 text-xs font-medium text-amber-900 dark:text-amber-200"
-                >
-                  {t("consumedAt.nonTodayBanner", { date: formattedDraftDate })}
-                </Text>
-              </View>
+              <NonTodayBanner
+                t={t}
+                isDark={isDark}
+                isRTL={isRTL}
+                formattedDraftDate={formattedDraftDate}
+              />
             ) : null}
 
             <PresetButtonsSection
@@ -720,32 +874,13 @@ export const ConsumedAtPickerModal: React.FC<ConsumedAtPickerModalProps> = ({
 
             <CustomDateTimeSection vm={vm} />
 
-            <View className="flex-row gap-2 pt-1">
-              <Pressable
-                testID="consumed-at-reset-btn"
-                accessibilityRole="button"
-                onPress={() => actions.handleSelectPreset("now")}
-                style={{ minHeight: metrics.inputHeight }}
-                className="flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 dark:border-zinc-700 dark:bg-zinc-800"
-              >
-                <Text className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                  {isDraftToday
-                    ? t("consumedAt.resetNow")
-                    : t("consumedAt.resetAtThisTime")}
-                </Text>
-              </Pressable>
-              <Pressable
-                testID="consumed-at-apply-btn"
-                accessibilityRole="button"
-                onPress={actions.handleApplyCustom}
-                style={{ minHeight: metrics.inputHeight }}
-                className="flex-1 items-center justify-center rounded-xl bg-emerald-600 px-3 active:opacity-90"
-              >
-                <Text className="text-sm font-bold text-white">
-                  {t("consumedAt.apply")}
-                </Text>
-              </Pressable>
-            </View>
+            <ConsumedAtFooterActions
+              t={t}
+              isDraftToday={isDraftToday}
+              inputHeight={metrics.inputHeight}
+              onReset={() => actions.handleSelectPreset("now")}
+              onApply={actions.handleApplyCustom}
+            />
           </ScrollView>
         </View>
       </KeyboardAvoidingView>

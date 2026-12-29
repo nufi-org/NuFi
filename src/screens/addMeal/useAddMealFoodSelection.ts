@@ -1,44 +1,23 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, AppState } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { useState } from "react";
 import type { TFunction } from "i18next";
 import useDebounce from "@/src/hooks/useDebounce";
+import { useFoodSearch } from "@/src/query/hooks/useFoodSearch";
+import { getMealTimeMeta } from "./selectionUtils";
 import {
-  Datum,
-  FOOD_SEARCH_PAGE_SIZE,
-  Food as FoodType,
-  useFoodSearch,
-} from "@/src/query/hooks/useFoodSearch";
+  PAGE_SIZE,
+  useDisplayedSearchRows,
+  useAddMealCategoryFilters,
+  useAddMealFilterSignature,
+  useAddMealPagination,
+  resolveIsPreSearchMode,
+} from "./useAddMealFoodSelectionQuery";
 import {
-  getPreSearchFoodGroups,
-  subscribeFoodLogHistory,
-} from "@/src/utils/foodSearchHistory";
-import {
-  FoodCategoryFilterOption,
-  getAvailableFoodCategories,
-  getStaticFoodCategories,
-  searchAllFoods,
-} from "@/src/utils/usdaDatabase";
-import {
-  buildDisplayedSearchRows,
-  buildExcludedCategoryKey,
-  buildPreSearchRows,
-  buildSelectedQuantityMap,
-  computeAllCategoriesHidden,
-  computePaginationState,
-  computeVisibleCategories,
-  mapDrinkFallbackPicks,
-} from "./addMealDraftMachine";
-import {
-  addOrToggleMealFood,
-  getMealTimeMeta,
-  QUANTITY_STEP,
-  removeMealFood,
-  SelectedMealFood,
-  updateMealFoodQuantity,
-} from "./selectionUtils";
-
-const PAGE_SIZE = FOOD_SEARCH_PAGE_SIZE;
+  useDrinkFallbackPicks,
+  useFoodCategories,
+  useFoodHistoryClock,
+  usePreSearchRows,
+} from "./useAddMealFoodSelectionSources";
+import { useAddMealFoodSelectionActions } from "./useAddMealFoodSelectionActions";
 
 interface UseAddMealFoodSelectionOptions {
   isSupplementCategory: boolean;
@@ -48,6 +27,14 @@ interface UseAddMealFoodSelectionOptions {
   t: TFunction;
 }
 
+const resolveSearchEnabled = (
+  isSupplementCategory: boolean,
+  isPreSearchMode: boolean,
+): boolean => {
+  if (isSupplementCategory) return false;
+  return !isPreSearchMode;
+};
+
 export const useAddMealFoodSelection = ({
   isSupplementCategory,
   isDrinkMode,
@@ -55,286 +42,50 @@ export const useAddMealFoodSelection = ({
   language,
   t,
 }: UseAddMealFoodSelectionOptions) => {
+  const { evaluatedNow, historyRevision, bumpHistoryClock } = useFoodHistoryClock(isSupplementCategory);
+  const categories = useFoodCategories({ isSupplementCategory, bumpHistoryClock });
+  const drinkFallbackPicks = useDrinkFallbackPicks({ historyRevision, isDrinkMode, language });
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedItems, setSelectedItems] = useState<SelectedMealFood[]>([]);
-  const [categories, setCategories] = useState<FoodCategoryFilterOption[]>(() =>
-    getStaticFoodCategories(),
-  );
-  const [drinkFallbackPicks, setDrinkFallbackPicks] = useState<Datum[]>([]);
-  const [excludedCategoryIds, setExcludedCategoryIds] = useState<number[]>([]);
-  const [evaluatedNow, setEvaluatedNow] = useState(() => new Date());
-  const [historyRevision, setHistoryRevision] = useState(0);
-
-  const bumpHistoryClock = useCallback(() => {
-    setEvaluatedNow(new Date());
-    setHistoryRevision((prev) => prev + 1);
-  }, []);
-
-  useEffect(() => {
-    if (isSupplementCategory) return;
-    let active = true;
-    void getAvailableFoodCategories().then(
-      (loaded) => {
-        if (!active) return;
-        if (loaded.length > 0) setCategories(loaded);
-        bumpHistoryClock();
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, [bumpHistoryClock, isSupplementCategory]);
-
-  useEffect(() => {
-    if (!isDrinkMode) return;
-    let active = true;
-    void searchAllFoods({
-      searchTerm: "",
-      categoryId: 14,
-      page: 1,
-      pageSize: 18,
-      language,
-    }).then(
-      (res) => {
-        if (active) {
-          setDrinkFallbackPicks(mapDrinkFallbackPicks(res.data, language));
-        }
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, [historyRevision, isDrinkMode, language]);
-
-  useEffect(() => {
-    if (isSupplementCategory) return;
-    const unsubscribeHistory = subscribeFoodLogHistory(bumpHistoryClock);
-    const appStateSubscription = AppState.addEventListener("change", (next) => {
-      if (next === "active") setEvaluatedNow(new Date());
-    });
-    return () => {
-      unsubscribeHistory();
-      appStateSubscription.remove();
-    };
-  }, [bumpHistoryClock, isSupplementCategory]);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (isSupplementCategory) return;
-      bumpHistoryClock();
-      let active = true;
-      void getAvailableFoodCategories().then(
-        (loaded) => {
-          if (!active) return;
-          if (loaded.length > 0) setCategories(loaded);
-          bumpHistoryClock();
-        },
-        () => undefined,
-      );
-      return () => {
-        active = false;
-      };
-    }, [bumpHistoryClock, isSupplementCategory]),
-  );
-
   const debouncedSearchTerm = useDebounce(searchTerm, 250);
-  const excludedKey = useMemo(
-    () => buildExcludedCategoryKey(excludedCategoryIds),
-    [excludedCategoryIds],
-  );
-  const filterSignature = `${debouncedSearchTerm}::${excludedKey}::${mealMeta.mealTime}`;
-  const [pagination, setPagination] = useState({
-    signature: filterSignature,
-    count: PAGE_SIZE,
+  const isPreSearchMode = resolveIsPreSearchMode({ isSupplementCategory, searchTerm, debouncedSearchTerm });
+  const filters = useAddMealCategoryFilters({ isDrinkMode, categories });
+  const filterSignature = useAddMealFilterSignature({
+    debouncedSearchTerm, excludedKey: filters.excludedKey, mealMeta,
   });
-  const displayCount =
-    pagination.signature === filterSignature ? pagination.count : PAGE_SIZE;
-  const isPreSearchMode =
-    !isSupplementCategory &&
-    (searchTerm.trim().length === 0 || debouncedSearchTerm.trim().length === 0);
-
-  const {
-    results,
-    isLoading,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    isError,
-  } = useFoodSearch({
-    searchTerm: debouncedSearchTerm,
-    pageSize: PAGE_SIZE,
-    excludedCategoryIds,
-    mealTime: mealMeta.mealTime,
-    enabled: !isSupplementCategory && !isPreSearchMode,
+  const search = useFoodSearch({
+    searchTerm: debouncedSearchTerm, pageSize: PAGE_SIZE,
+    excludedCategoryIds: filters.excludedCategoryIds, mealTime: mealMeta.mealTime,
+    enabled: resolveSearchEnabled(isSupplementCategory, isPreSearchMode),
   });
-
-  const visibleCategories = useMemo(
-    () => computeVisibleCategories(categories, isDrinkMode),
-    [categories, isDrinkMode],
-  );
-
-  const preSearchRows = useMemo(() => {
-    if (isSupplementCategory || !isPreSearchMode) return [];
-    void historyRevision;
-    const groups = getPreSearchFoodGroups({
-      now: evaluatedNow,
-      language,
-      excludedCategoryIds,
-      mealTime: mealMeta.mealTime,
-    });
-    return buildPreSearchRows({
-      groups,
-      isDrinkMode,
-      drinkFallbackPicks,
-      excludedCategoryIds,
-      mealMeta,
-      t,
-    });
-  }, [
-    drinkFallbackPicks,
-    evaluatedNow,
-    excludedCategoryIds,
-    historyRevision,
-    isDrinkMode,
-    isPreSearchMode,
-    isSupplementCategory,
-    language,
-    mealMeta,
-    t,
-  ]);
-
-  const displayedSearchRows = useMemo(
-    () =>
-      isSupplementCategory || isPreSearchMode
-        ? []
-        : buildDisplayedSearchRows({ results, displayCount, t }),
-    [displayCount, isPreSearchMode, isSupplementCategory, results, t],
-  );
-
-  const handleEndReached = useCallback(() => {
-    if (isPreSearchMode) return;
-    const action = computePaginationState({
-      prevSignature: pagination.signature,
-      prevCount: pagination.count,
-      filterSignature,
-      pageSize: PAGE_SIZE,
-      totalLoaded: results.length,
-      hasNextPage: Boolean(hasNextPage),
-      isFetchingNextPage,
-    });
-    if (action.nextCount !== null) {
-      setPagination({ signature: filterSignature, count: action.nextCount });
-    }
-    if (action.shouldFetchNext) {
-      void fetchNextPage();
-    }
-  }, [
-    fetchNextPage,
-    filterSignature,
-    hasNextPage,
-    isFetchingNextPage,
-    isPreSearchMode,
-    pagination.count,
-    pagination.signature,
-    results.length,
-  ]);
-
-  const selectedQuantityMap = useMemo(
-    () => buildSelectedQuantityMap(selectedItems),
-    [selectedItems],
-  );
-
-  const handleToggleCategory = useCallback((categoryId: number) => {
-    setExcludedCategoryIds((prev) =>
-      prev.includes(categoryId)
-        ? prev.filter((id) => id !== categoryId)
-        : [...prev, categoryId],
-    );
-  }, []);
-
-  const handleSelectAllCategories = useCallback(
-    () => setExcludedCategoryIds([]),
-    [],
-  );
-
-  const handleClearAllCategories = useCallback(
-    () => setExcludedCategoryIds(visibleCategories.map((category) => category.id)),
-    [visibleCategories],
-  );
-
-  const handleFoodPress = useCallback(
-    (food: FoodType) => {
-      setSelectedItems((prev) => {
-        const result = addOrToggleMealFood(prev, food);
-        if (result.status === "limit") {
-          Alert.alert(
-            t("home.addMeal.FOOD_LIMIT_TITLE"),
-            t("home.addMeal.FOOD_LIMIT_MESSAGE"),
-          );
-        }
-        return result.items;
-      });
-    },
-    [t],
-  );
-
-  const handleIncrementById = useCallback((foodId: string) => {
-    setSelectedItems((prev) =>
-      updateMealFoodQuantity(prev, foodId, QUANTITY_STEP),
-    );
-  }, []);
-
-  const handleDecrementById = useCallback((foodId: string) => {
-    setSelectedItems((prev) =>
-      updateMealFoodQuantity(prev, foodId, -QUANTITY_STEP),
-    );
-  }, []);
-
-  const handleIncrementFood = useCallback(
-    (food: FoodType) => handleIncrementById(food.id),
-    [handleIncrementById],
-  );
-
-  const handleDecrementFood = useCallback(
-    (food: FoodType) => handleDecrementById(food.id),
-    [handleDecrementById],
-  );
-
-  const handleRemoveFood = useCallback((foodId: string) => {
-    setSelectedItems((prev) => removeMealFood(prev, foodId));
-  }, []);
-
-  const handleClearAll = useCallback(() => setSelectedItems([]), []);
+  const preSearchRows = usePreSearchRows({
+    isSupplementCategory, isPreSearchMode, evaluatedNow, historyRevision, language,
+    excludedCategoryIds: filters.excludedCategoryIds, mealMeta, isDrinkMode,
+    drinkFallbackPicks, t,
+  });
+  const pagination = useAddMealPagination({
+    filterSignature, isPreSearchMode, results: search.results,
+    hasNextPage: search.hasNextPage, isFetchingNextPage: search.isFetchingNextPage,
+    fetchNextPage: search.fetchNextPage,
+  });
+  const displayedSearchRows = useDisplayedSearchRows({
+    isSupplementCategory, isPreSearchMode, results: search.results,
+    displayCount: pagination.displayCount, t,
+  });
+  const actions = useAddMealFoodSelectionActions(t);
 
   return {
-    searchTerm,
-    setSearchTerm,
-    selectedItems,
-    selectedQuantityMap,
-    visibleCategories,
-    excludedCategoryIds,
-    handleToggleCategory,
-    handleSelectAllCategories,
-    handleClearAllCategories,
+    searchTerm, setSearchTerm, ...actions,
+    visibleCategories: filters.visibleCategories,
+    excludedCategoryIds: filters.excludedCategoryIds,
+    handleToggleCategory: filters.handleToggleCategory,
+    handleSelectAllCategories: filters.handleSelectAllCategories,
+    handleClearAllCategories: filters.handleClearAllCategories,
     handleVoiceSaved: bumpHistoryClock,
     listData: isPreSearchMode ? preSearchRows : displayedSearchRows,
-    handleEndReached,
+    handleEndReached: pagination.handleEndReached,
     evaluatedNow,
-    allCategoriesHidden: computeAllCategoriesHidden(
-      visibleCategories,
-      excludedCategoryIds,
-    ),
+    allCategoriesHidden: filters.allCategoriesHidden,
     isPreSearchMode,
-    isError,
-    isLoading,
-    handleFoodPress,
-    handleIncrementById,
-    handleDecrementById,
-    handleIncrementFood,
-    handleDecrementFood,
-    handleRemoveFood,
-    handleClearAll,
+    isError: search.isError, isLoading: search.isLoading,
   };
 };

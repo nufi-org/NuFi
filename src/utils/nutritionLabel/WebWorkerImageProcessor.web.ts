@@ -154,48 +154,9 @@ export class WebWorkerImageProcessor implements AdvancedNutritionImageProcessor 
     imageUri: string,
     region: ImageRect,
   ): Promise<WorkerResponse> {
-    if (!getFeatureFlag("nutritionLabelLabEnabled")) {
-      throw new NutritionWorkerError(
-        "ocr_unavailable",
-        "Nutrition-label lab mode is disabled.",
-      );
-    }
-    let response: Response;
-    try {
-      response = await fetch(imageUri);
-    } catch (error) {
-      throw new NutritionWorkerError("ocr_unavailable", errorMessage(error));
-    }
-    if (!response.ok) {
-      throw new NutritionWorkerError(
-        "ocr_unavailable",
-        `Unable to read local photo (${response.status}).`,
-      );
-    }
-    let blob: Blob;
-    try {
-      blob = await response.blob();
-    } catch (error) {
-      throw new NutritionWorkerError(
-        isMemoryError(error) ? "worker_oom" : "ocr_unavailable",
-        errorMessage(error),
-      );
-    }
-    if (blob.size > 25 * 1024 * 1024) {
-      throw new NutritionWorkerError(
-        "worker_oom",
-        "Photo exceeds the offline worker's 25 MB input limit.",
-      );
-    }
-    let bitmap: ImageBitmap;
-    try {
-      bitmap = await createImageBitmap(blob);
-    } catch (error) {
-      throw new NutritionWorkerError(
-        isMemoryError(error) ? "worker_oom" : "ocr_unavailable",
-        errorMessage(error),
-      );
-    }
+    this.assertLoadEnabled();
+    const blob = await fetchLocalImageBlob(imageUri);
+    let bitmap = await createBitmapFromBlob(blob);
     try {
       this.sourceWidth = bitmap.width;
       this.sourceHeight = bitmap.height;
@@ -208,18 +169,7 @@ export class WebWorkerImageProcessor implements AdvancedNutritionImageProcessor 
       const scale = Math.min(1, 3000 / Math.max(bitmap.width, bitmap.height));
       if (scale < 1) {
         const original = bitmap;
-        try {
-          bitmap = await createImageBitmap(original, {
-            resizeWidth: Math.max(1, Math.round(original.width * scale)),
-            resizeHeight: Math.max(1, Math.round(original.height * scale)),
-            resizeQuality: "high",
-          });
-        } catch (error) {
-          throw new NutritionWorkerError(
-            isMemoryError(error) ? "worker_oom" : "ocr_unavailable",
-            errorMessage(error),
-          );
-        }
+        bitmap = await resizeBitmap(original, scale);
         original.close();
       }
       return await this.request(
@@ -235,6 +185,15 @@ export class WebWorkerImageProcessor implements AdvancedNutritionImageProcessor 
       );
     } finally {
       bitmap.close();
+    }
+  }
+
+  private assertLoadEnabled(): void {
+    if (!getFeatureFlag("nutritionLabelLabEnabled")) {
+      throw new NutritionWorkerError(
+        "ocr_unavailable",
+        "Nutrition-label lab mode is disabled.",
+      );
     }
   }
 
@@ -330,6 +289,70 @@ export class WebWorkerImageProcessor implements AdvancedNutritionImageProcessor 
 const isMemoryError = (error: unknown): boolean =>
   error instanceof RangeError ||
   /memory|allocation/i.test(errorMessage(error));
+
+const toWorkerError = (error: unknown): NutritionWorkerError =>
+  new NutritionWorkerError(
+    isMemoryError(error) ? "worker_oom" : "ocr_unavailable",
+    errorMessage(error),
+  );
+
+const fetchImageResponse = async (imageUri: string): Promise<Response> => {
+  try {
+    return await fetch(imageUri);
+  } catch (error) {
+    throw new NutritionWorkerError("ocr_unavailable", errorMessage(error));
+  }
+};
+
+const readResponseBlob = async (response: Response): Promise<Blob> => {
+  try {
+    const blob = await response.blob();
+    if (blob.size > 25 * 1024 * 1024) {
+      throw new NutritionWorkerError(
+        "worker_oom",
+        "Photo exceeds the offline worker's 25 MB input limit.",
+      );
+    }
+    return blob;
+  } catch (error) {
+    if (error instanceof NutritionWorkerError) throw error;
+    throw toWorkerError(error);
+  }
+};
+
+const fetchLocalImageBlob = async (imageUri: string): Promise<Blob> => {
+  const response = await fetchImageResponse(imageUri);
+  if (!response.ok) {
+    throw new NutritionWorkerError(
+      "ocr_unavailable",
+      `Unable to read local photo (${response.status}).`,
+    );
+  }
+  return readResponseBlob(response);
+};
+
+const createBitmapFromBlob = async (blob: Blob): Promise<ImageBitmap> => {
+  try {
+    return await createImageBitmap(blob);
+  } catch (error) {
+    throw toWorkerError(error);
+  }
+};
+
+const resizeBitmap = async (
+  original: ImageBitmap,
+  scale: number,
+): Promise<ImageBitmap> => {
+  try {
+    return await createImageBitmap(original, {
+      resizeWidth: Math.max(1, Math.round(original.width * scale)),
+      resizeHeight: Math.max(1, Math.round(original.height * scale)),
+      resizeQuality: "high",
+    });
+  } catch (error) {
+    throw toWorkerError(error);
+  }
+};
 
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);

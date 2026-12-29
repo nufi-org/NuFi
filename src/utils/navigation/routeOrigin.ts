@@ -33,69 +33,92 @@ const EPHEMERAL_FOCUS_PARAMS: ReadonlySet<string> = new Set([
   "focusTs",
 ]);
 
+const buildRoutePathname = (segments: readonly string[]): string | null => {
+  const cleaned = segments.filter((segment) => Boolean(segment));
+  if (cleaned.length === 0) return null;
+  if (cleaned[cleaned.length - 1] === "index") {
+    cleaned.pop();
+  }
+  return cleaned.length > 0 ? `/${cleaned.join("/")}` : "/";
+};
+
+const shouldSkipSearchParam = (key: string): boolean => {
+  if (key === "returnTo") return true;
+  if (key.startsWith("__EXPO_ROUTER")) return true;
+  return EPHEMERAL_FOCUS_PARAMS.has(key);
+};
+
+const extractSearchParamValue = (
+  raw: string | string[] | undefined,
+): string | null => {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof value !== "string") return null;
+  return value.length > 0 ? value : null;
+};
+
+const buildRouteQueryParts = (searchParams: SearchParamRecord): string[] => {
+  const queryParts: string[] = [];
+  const keys = Object.keys(searchParams).sort((left, right) =>
+    left.localeCompare(right),
+  );
+  for (const key of keys) {
+    if (shouldSkipSearchParam(key)) continue;
+    const value = extractSearchParamValue(searchParams[key]);
+    if (value === null) continue;
+    queryParts.push(`${encodeURIComponent(key)}=${encodeURIComponent(value)}`);
+  }
+  return queryParts;
+};
+
 export function buildRouteHref(
   segments: readonly string[],
   searchParams?: SearchParamRecord,
 ): string | null {
-  const cleaned = segments.filter((segment) => Boolean(segment));
-  if (cleaned.length === 0) return null;
-
-  if (cleaned[cleaned.length - 1] === "index") {
-    cleaned.pop();
-  }
-
-  const pathname = cleaned.length > 0 ? `/${cleaned.join("/")}` : "/";
+  const pathname = buildRoutePathname(segments);
+  if (!pathname) return null;
   if (!searchParams) return pathname;
-
-  const queryParts: string[] = [];
-  const keys = Object.keys(searchParams).sort((left, right) => left.localeCompare(right));
-  for (const key of keys) {
-    if (
-      key === "returnTo" ||
-      key.startsWith("__EXPO_ROUTER") ||
-      EPHEMERAL_FOCUS_PARAMS.has(key)
-    ) {
-      continue;
-    }
-    const raw = searchParams[key];
-    const value = Array.isArray(raw) ? raw[0] : raw;
-    if (typeof value === "string" && value.length > 0) {
-      queryParts.push(
-        `${encodeURIComponent(key)}=${encodeURIComponent(value)}`,
-      );
-    }
-  }
-
-  return queryParts.length > 0 ? `${pathname}?${queryParts.join("&")}` : pathname;
+  const queryParts = buildRouteQueryParts(searchParams);
+  if (queryParts.length === 0) return pathname;
+  return `${pathname}?${queryParts.join("&")}`;
 }
+
+const resolveReturnToCandidate = (raw: unknown): string | null => {
+  const candidate = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof candidate !== "string") return null;
+  return candidate.trim();
+};
+
+const isSafeReturnToPath = (trimmed: string): boolean => {
+  if (trimmed.length === 0) return false;
+  if (trimmed.length > 512) return false;
+  if (!trimmed.startsWith("/")) return false;
+  if (trimmed.startsWith("//")) return false;
+  return !trimmed.includes("://");
+};
+
+const stripHashFragment = (value: string): string => {
+  const hashIndex = value.indexOf("#");
+  return hashIndex >= 0 ? value.slice(0, hashIndex) : value;
+};
+
+const isSameReturnPath = (
+  normalized: string,
+  currentRoute?: string | null,
+): boolean => {
+  const currentPath = getPathnameOnly(currentRoute);
+  if (!currentPath) return false;
+  return getPathnameOnly(normalized) === currentPath;
+};
 
 export function sanitizeReturnTo(
   raw: unknown,
   currentRoute?: string | null,
 ): string | null {
-  const candidate = Array.isArray(raw) ? raw[0] : raw;
-  if (typeof candidate !== "string") return null;
-
-  const trimmed = candidate.trim();
-  if (
-    trimmed.length === 0 ||
-    trimmed.length > 512 ||
-    !trimmed.startsWith("/") ||
-    trimmed.startsWith("//") ||
-    trimmed.includes("://")
-  ) {
-    return null;
-  }
-
-  const hashIndex = trimmed.indexOf("#");
-  const normalized = hashIndex >= 0 ? trimmed.slice(0, hashIndex) : trimmed;
-
-  const candidatePath = getPathnameOnly(normalized);
-  const currentPath = getPathnameOnly(currentRoute);
-  if (currentPath && candidatePath === currentPath) {
-    return null;
-  }
-
+  const candidate = resolveReturnToCandidate(raw);
+  if (candidate === null) return null;
+  if (!isSafeReturnToPath(candidate)) return null;
+  const normalized = stripHashFragment(candidate);
+  if (isSameReturnPath(normalized, currentRoute)) return null;
   return normalized;
 }
 
@@ -169,6 +192,67 @@ export interface ResolveBackPlanInput {
   fallbackRoute: string;
 }
 
+const isSameTabGroup = (
+  currentRoute: string | null,
+  explicitOrigin: string,
+): boolean => {
+  const currentTab = getTabGroup(currentRoute);
+  const originTab = getTabGroup(explicitOrigin);
+  if (!currentTab) return false;
+  if (!originTab) return false;
+  return currentTab === originTab;
+};
+
+const isOriginTabRoot = (explicitOrigin: string): boolean => {
+  const originTab = getTabGroup(explicitOrigin);
+  if (!originTab) return false;
+  return getPathnameOnly(explicitOrigin) === `/(auth)/(tabs)/${originTab}`;
+};
+
+const shouldCrossTabNavigate = ({
+  sameTab,
+  originTabRoot,
+  localStackCanGoBack,
+}: {
+  sameTab: boolean;
+  originTabRoot: boolean;
+  localStackCanGoBack: boolean;
+}): boolean => {
+  if (!sameTab) return true;
+  if (!originTabRoot) return true;
+  return !localStackCanGoBack;
+};
+
+const resolveExplicitOriginBackPlan = ({
+  currentRoute,
+  explicitOrigin,
+  localStackCanGoBack,
+}: {
+  currentRoute: string | null;
+  explicitOrigin: string;
+  localStackCanGoBack: boolean;
+}): BackNavigationPlan | null => {
+  const sameTab = isSameTabGroup(currentRoute, explicitOrigin);
+  const originTabRoot = isOriginTabRoot(explicitOrigin);
+
+  if (sameTab && localStackCanGoBack) {
+    return { type: "pop_local_stack" };
+  }
+
+  if (
+    shouldCrossTabNavigate({ sameTab, originTabRoot, localStackCanGoBack })
+  ) {
+    const popLocalStack = localStackCanGoBack ? !sameTab : false;
+    return {
+      type: "cross_tab_navigate",
+      target: explicitOrigin,
+      popLocalStack,
+    };
+  }
+
+  return null;
+};
+
 export function resolveBackPlan(
   input: ResolveBackPlanInput,
 ): BackNavigationPlan {
@@ -186,25 +270,12 @@ export function resolveBackPlan(
   const explicitOrigin = sanitizeReturnTo(returnToParam, currentRoute);
 
   if (explicitOrigin) {
-    const currentTab = getTabGroup(currentRoute);
-    const originTab = getTabGroup(explicitOrigin);
-    const isSameTab =
-      Boolean(currentTab) && Boolean(originTab) && currentTab === originTab;
-    const isOriginTabRoot =
-      Boolean(originTab) &&
-      getPathnameOnly(explicitOrigin) === `/(auth)/(tabs)/${originTab}`;
-
-    if (isSameTab && localStackCanGoBack) {
-      return { type: "pop_local_stack" };
-    }
-
-    if (!isSameTab || !isOriginTabRoot || !localStackCanGoBack) {
-      return {
-        type: "cross_tab_navigate",
-        target: explicitOrigin,
-        popLocalStack: localStackCanGoBack && !isSameTab,
-      };
-    }
+    const originPlan = resolveExplicitOriginBackPlan({
+      currentRoute,
+      explicitOrigin,
+      localStackCanGoBack,
+    });
+    if (originPlan) return originPlan;
   }
 
   if (localStackCanGoBack) {

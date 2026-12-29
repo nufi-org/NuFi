@@ -1,0 +1,277 @@
+import React, { type ComponentRef } from "react";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { router } from "expo-router";
+import { Platform, Pressable, Text, TextInput, View } from "react-native";
+import { useTranslation } from "react-i18next";
+import {
+  resolveInputTextStyle,
+  resolveLeadingIconColor,
+  resolveSearchContainerClass,
+  resolveSearchContainerStyle,
+} from "./searchBarFieldStyles";
+
+interface SearchBarFieldProps {
+  currentText: string;
+  disabled: boolean;
+  isDark: boolean;
+  isFocused: boolean;
+  isRTL: boolean;
+  hasActiveFilter: boolean;
+  excludedCount: number;
+  showVoiceButton: boolean;
+  isListening: boolean;
+  inputRef: React.RefObject<ComponentRef<typeof TextInput> | null>;
+  barMinHeight: number;
+  actionSize: number;
+  iconSize: number;
+  fontSize: number;
+  responsiveSize: (size: number, options: { min: number; max: number }) => number;
+  onFocus: () => void;
+  onBlur: () => void;
+  onChangeText: (text: string) => void;
+  onClear: () => void;
+  onOpenFilter: () => void;
+  onVoicePress: () => void;
+  onVoiceLongPress: () => void;
+}
+
+const SearchLeadingIcon = ({ isFocused, hasText, isDark, iconSize }: {
+  isFocused: boolean;
+  hasText: boolean;
+  isDark: boolean;
+  iconSize: number;
+}) => (
+  <View className="items-center justify-center px-1.5">
+    <Ionicons
+      name="search-outline"
+      size={iconSize}
+      color={resolveLeadingIconColor({ isFocused, hasText, isDark })}
+    />
+  </View>
+);
+
+const ClearSearchButton = ({ isDark, disabled, responsiveSize, onClear }: {
+  isDark: boolean;
+  disabled: boolean;
+  responsiveSize: SearchBarFieldProps["responsiveSize"];
+  onClear: () => void;
+}) => {
+  const { t } = useTranslation();
+  if (disabled) return null;
+  return (
+    <Pressable
+      onPress={onClear}
+      testID="foods-search-clear-btn"
+      accessibilityRole="button"
+      accessibilityLabel={t("foods.search.clearSearch")}
+      className="items-center justify-center rounded-xl p-1.5"
+    >
+      <Ionicons
+        name="close-circle"
+        size={responsiveSize(18, { min: 16, max: 21 })}
+        color={isDark ? "#9CA3AF" : "#6B7280"}
+      />
+    </Pressable>
+  );
+};
+
+const FilterActionButton = ({ isDark, disabled, hasActiveFilter, excludedCount, actionSize, responsiveSize, onOpen }: {
+  isDark: boolean;
+  disabled: boolean;
+  hasActiveFilter: boolean;
+  excludedCount: number;
+  actionSize: number;
+  responsiveSize: SearchBarFieldProps["responsiveSize"];
+  onOpen: () => void;
+}) => {
+  const { t } = useTranslation();
+  return (
+    <Pressable
+      onPress={() => {
+        if (!disabled) onOpen();
+      }}
+      disabled={disabled}
+      testID="foods-category-filter-btn"
+      accessibilityRole="button"
+      accessibilityLabel={t("foods.search.filterButton")}
+      className={`relative items-center justify-center rounded-xl ${
+        hasActiveFilter ? "bg-emerald-500" : "bg-white dark:bg-gray-800"
+      }`}
+      style={{
+        width: actionSize,
+        height: actionSize,
+        borderWidth: hasActiveFilter ? 0 : 1,
+        borderColor: isDark ? "#374151" : "#E5E7EB",
+      }}
+    >
+      <Ionicons
+        name="options-outline"
+        size={responsiveSize(18, { min: 17, max: 21 })}
+        color={hasActiveFilter ? "#FFFFFF" : isDark ? "#E5E7EB" : "#374151"}
+      />
+      {hasActiveFilter ? (
+        <View
+          testID="foods-category-filter-badge"
+          className="absolute -right-1 -top-1 items-center justify-center rounded-full bg-amber-500 px-1"
+          style={{ minWidth: 16, height: 16 }}
+        >
+          <Text className="text-[10px] font-bold text-white">{excludedCount}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+};
+
+const VoiceActionButton = ({ isDark, isRTL, disabled, isListening, actionSize, responsiveSize, onPress, onLongPress }: {
+  isDark: boolean;
+  isRTL: boolean;
+  disabled: boolean;
+  isListening: boolean;
+  actionSize: number;
+  responsiveSize: SearchBarFieldProps["responsiveSize"];
+  onPress: () => void;
+  onLongPress: () => void;
+}) => {
+  const { t } = useTranslation();
+  return (
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      disabled={disabled}
+      testID="foods-voice-input-btn"
+      accessibilityRole="button"
+      accessibilityLabel={isListening ? t("voice.listening") : t("voice.microphone")}
+      className={`items-center justify-center rounded-xl ${
+        isListening ? "bg-red-600" : "bg-blue-50 dark:bg-blue-950/70"
+      }`}
+      style={{
+        width: actionSize,
+        height: actionSize,
+        marginLeft: isRTL ? 0 : 6,
+        marginRight: isRTL ? 6 : 0,
+      }}
+    >
+      <Ionicons
+        name={isListening ? "mic" : "mic-outline"}
+        size={responsiveSize(19, { min: 17, max: 22 })}
+        color={isListening ? "#FFFFFF" : isDark ? "#60A5FA" : "#2563EB"}
+      />
+    </Pressable>
+  );
+};
+
+const CameraActionButton = ({ isRTL, disabled, actionSize, responsiveSize }: {
+  isRTL: boolean;
+  disabled: boolean;
+  actionSize: number;
+  responsiveSize: SearchBarFieldProps["responsiveSize"];
+}) => {
+  const { t } = useTranslation();
+  return (
+    <Pressable
+      onPress={() => {
+        if (!disabled) router.push("/camera");
+      }}
+      disabled={disabled}
+      testID="foods-camera-scan-btn"
+      accessibilityRole="button"
+      accessibilityLabel={t("foods.search.openCamera")}
+      className="items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-950/70"
+      style={{
+        width: actionSize,
+        height: actionSize,
+        marginLeft: isRTL ? 0 : 6,
+        marginRight: isRTL ? 6 : 0,
+      }}
+    >
+      <Ionicons
+        name="scan-outline"
+        size={responsiveSize(19, { min: 17, max: 22 })}
+        color="#10B981"
+      />
+    </Pressable>
+  );
+};
+
+export const SearchBarField = (props: SearchBarFieldProps) => {
+  const { t } = useTranslation();
+  const {
+    currentText, disabled, isDark, isFocused, isRTL, hasActiveFilter,
+    excludedCount, showVoiceButton, isListening, inputRef, barMinHeight,
+    actionSize, iconSize, fontSize, responsiveSize,
+  } = props;
+  const pxSize = responsiveSize(18, { min: 16, max: 21 });
+  return (
+    <View
+      testID="foods-search-bar-container"
+      className={`flex-row items-center rounded-2xl border px-2.5 ${resolveSearchContainerClass(isFocused)}`}
+      style={resolveSearchContainerStyle({ isFocused, isDark, isRTL, barMinHeight })}
+    >
+      <SearchLeadingIcon
+        isFocused={isFocused}
+        hasText={currentText.length > 0}
+        isDark={isDark}
+        iconSize={iconSize}
+      />
+      <TextInput
+        ref={inputRef}
+        testID="foods-search-input"
+        value={currentText}
+        onChangeText={props.onChangeText}
+        onFocus={props.onFocus}
+        onBlur={props.onBlur}
+        editable={!disabled}
+        placeholder={t("home.addMeal.SEARCH_FOOD")}
+        placeholderTextColor={isDark ? "#9CA3AF" : "#6B7280"}
+        returnKeyType="search"
+        accessibilityLabel={t("home.addMeal.SEARCH_FOOD")}
+        className="min-w-0 flex-1 px-1.5 py-2 font-medium text-gray-900 dark:text-white"
+        style={{
+          ...resolveInputTextStyle({ fontSize, isRTL }),
+          ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : {}),
+        }}
+      />
+      {currentText.length > 0 ? (
+        <ClearSearchButton
+          isDark={isDark}
+          disabled={disabled}
+          responsiveSize={responsiveSize}
+          onClear={props.onClear}
+        />
+      ) : null}
+      <View
+        className="mx-1.5 bg-gray-300 dark:bg-gray-700"
+        style={{ width: 1, height: responsiveSize(22, { min: 18, max: 26 }) }}
+      />
+      <FilterActionButton
+        isDark={isDark}
+        disabled={disabled}
+        hasActiveFilter={hasActiveFilter}
+        excludedCount={excludedCount}
+        actionSize={actionSize}
+        responsiveSize={responsiveSize}
+        onOpen={props.onOpenFilter}
+      />
+      {showVoiceButton ? (
+        <VoiceActionButton
+          isDark={isDark}
+          isRTL={isRTL}
+          disabled={disabled}
+          isListening={isListening}
+          actionSize={actionSize}
+          responsiveSize={responsiveSize}
+          onPress={props.onVoicePress}
+          onLongPress={props.onVoiceLongPress}
+        />
+      ) : null}
+      <CameraActionButton
+        isRTL={isRTL}
+        disabled={disabled}
+        actionSize={actionSize}
+        responsiveSize={responsiveSize}
+      />
+    </View>
+  );
+};
+
+export type { SearchBarFieldProps };

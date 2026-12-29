@@ -14,36 +14,40 @@ export const DEFAULT_NORMALIZED_ROI: NormalizedRoiSelection = Object.freeze({
   height: 0.76,
 });
 
+const isValidUnitNumber = (value: unknown): value is number => {
+  if (typeof value !== "number") return false;
+  if (!Number.isFinite(value)) return false;
+  if (value < 0) return false;
+  return value <= 1;
+};
+
+const isValidNormalizedRoi = (
+  candidate: Partial<NormalizedRoiSelection>,
+): candidate is NormalizedRoiSelection => {
+  const { x, y, width, height } = candidate;
+  if (!isValidUnitNumber(x)) return false;
+  if (!isValidUnitNumber(y)) return false;
+  if (!isValidUnitNumber(width)) return false;
+  if (!isValidUnitNumber(height)) return false;
+  if (width <= 0) return false;
+  if (height <= 0) return false;
+  if (x + width > 1) return false;
+  return y + height <= 1;
+};
+
 export const normalizeRoiSelection = (
   value: unknown,
   fallback: NormalizedRoiSelection = DEFAULT_NORMALIZED_ROI,
 ): NormalizedRoiSelection => {
-  if (!value || typeof value !== "object") return { ...fallback };
+  if (value === null) return { ...fallback };
+  if (typeof value !== "object") return { ...fallback };
   const candidate = value as Partial<NormalizedRoiSelection>;
-  const numbers = [candidate.x, candidate.y, candidate.width, candidate.height];
-  if (
-    numbers.some(
-      (number) =>
-        typeof number !== "number" ||
-        !Number.isFinite(number) ||
-        number < 0 ||
-        number > 1,
-    )
-  ) {
-    return { ...fallback };
-  }
-  if ((candidate.width ?? 0) <= 0 || (candidate.height ?? 0) <= 0) {
-    return { ...fallback };
-  }
-  if ((candidate.x ?? 0) + (candidate.width ?? 0) > 1 ||
-      (candidate.y ?? 0) + (candidate.height ?? 0) > 1) {
-    return { ...fallback };
-  }
+  if (!isValidNormalizedRoi(candidate)) return { ...fallback };
   return {
-    x: candidate.x!,
-    y: candidate.y!,
-    width: candidate.width!,
-    height: candidate.height!,
+    x: candidate.x,
+    y: candidate.y,
+    width: candidate.width,
+    height: candidate.height,
   };
 };
 
@@ -68,37 +72,97 @@ export interface CropInspection {
   touchedEdges: CropEdge[];
 }
 
-export const inspectRoiCrop = (
-  region: ImageRect,
-  lines: OcrLine[],
-  imageWidth: number,
-  imageHeight: number,
-  tolerance = 2,
-): CropInspection => {
-  const touchedEdges = new Set<CropEdge>();
+const touchesStartEdge = (options: {
+  lineStart: number;
+  regionStart: number;
+  tolerance: number;
+}): boolean => {
+  if (options.lineStart < options.regionStart) return true;
+  return Math.abs(options.lineStart - options.regionStart) <= options.tolerance;
+};
+
+const touchesEndEdge = (options: {
+  lineEnd: number;
+  regionEnd: number;
+  tolerance: number;
+}): boolean => {
+  if (options.lineEnd > options.regionEnd) return true;
+  return Math.abs(options.lineEnd - options.regionEnd) <= options.tolerance;
+};
+
+const markLineTouchedEdges = (options: {
+  bounds: ImageRect;
+  region: ImageRect;
+  tolerance: number;
+  touchedEdges: Set<CropEdge>;
+}): void => {
+  const { bounds, region, tolerance, touchedEdges } = options;
   const right = region.x + region.width;
   const bottom = region.y + region.height;
-  for (const line of lines) {
-    const bounds = line.bounds;
-    const lineRight = bounds.x + bounds.width;
-    const lineBottom = bounds.y + bounds.height;
-    if (bounds.x < region.x) touchedEdges.add("left");
-    if (lineRight > right) touchedEdges.add("right");
-    if (bounds.y < region.y) touchedEdges.add("top");
-    if (lineBottom > bottom) touchedEdges.add("bottom");
-    if (Math.abs(bounds.x - region.x) <= tolerance) touchedEdges.add("left");
-    if (Math.abs(lineRight - right) <= tolerance) touchedEdges.add("right");
-    if (Math.abs(bounds.y - region.y) <= tolerance) touchedEdges.add("top");
-    if (Math.abs(lineBottom - bottom) <= tolerance) touchedEdges.add("bottom");
+  const lineRight = bounds.x + bounds.width;
+  const lineBottom = bounds.y + bounds.height;
+  if (touchesStartEdge({ lineStart: bounds.x, regionStart: region.x, tolerance })) {
+    touchedEdges.add("left");
   }
+  if (touchesEndEdge({ lineEnd: lineRight, regionEnd: right, tolerance })) {
+    touchedEdges.add("right");
+  }
+  if (touchesStartEdge({ lineStart: bounds.y, regionStart: region.y, tolerance })) {
+    touchedEdges.add("top");
+  }
+  if (touchesEndEdge({ lineEnd: lineBottom, regionEnd: bottom, tolerance })) {
+    touchedEdges.add("bottom");
+  }
+};
 
-  const clippedPastImage =
-    region.x < 0 ||
-    region.y < 0 ||
-    right > imageWidth ||
-    bottom > imageHeight;
+const collectTouchedEdges = (options: {
+  region: ImageRect;
+  lines: OcrLine[];
+  tolerance: number;
+}): Set<CropEdge> => {
+  const { region, lines, tolerance } = options;
+  const touchedEdges = new Set<CropEdge>();
+  for (const line of lines) {
+    markLineTouchedEdges({
+      bounds: line.bounds,
+      region,
+      tolerance,
+      touchedEdges,
+    });
+  }
+  return touchedEdges;
+};
+
+const isRegionClippedPastImage = (options: {
+  region: ImageRect;
+  imageWidth: number;
+  imageHeight: number;
+}): boolean => {
+  const { region, imageWidth, imageHeight } = options;
+  if (region.x < 0) return true;
+  if (region.y < 0) return true;
+  if (region.x + region.width > imageWidth) return true;
+  return region.y + region.height > imageHeight;
+};
+
+export const inspectRoiCrop = (
+  ...args: [
+    region: ImageRect,
+    lines: OcrLine[],
+    imageWidth: number,
+    imageHeight: number,
+    tolerance?: number,
+  ]
+): CropInspection => {
+  const [region, lines, imageWidth, imageHeight, tolerance = 2] = args;
+  const touchedEdges = collectTouchedEdges({ region, lines, tolerance });
+  const clippedPastImage = isRegionClippedPastImage({
+    region,
+    imageWidth,
+    imageHeight,
+  });
   return {
-    partialCrop: clippedPastImage || touchedEdges.size > 0,
+    partialCrop: clippedPastImage ? true : touchedEdges.size > 0,
     touchedEdges: [...touchedEdges],
   };
 };

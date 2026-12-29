@@ -191,33 +191,65 @@ const ADVANCED_CATALOG: FoodItem[] = [
   },
 ];
 
+const expectParsedUnit = ({
+  items,
+  mealId,
+  unit,
+  grams,
+  multiplier,
+}: {
+  items: ReturnType<typeof parseVoiceMealTranscript>["items"];
+  mealId: string;
+  unit: string;
+  grams: number;
+  multiplier: number;
+}) => {
+  const item = items.find((entry) => entry.matched_meal_id === mealId);
+  expect(item?.unit).toBe(unit);
+  expect(item?.matched_portion?.unit).toBe(grams);
+  expect(computeVoiceItemMultiplier(item!)).toBeCloseTo(multiplier, 2);
+};
+
 describe("voiceMealParser advanced real-world coverage (AR + EN + extensible locales)", () => {
-  it("binds spoken units and size modifiers to real FoodMeasurement gram weights", () => {
+  it("binds spoken units to real FoodMeasurement gram weights", () => {
     const res = parseVoiceMealTranscript(
-      "1 cup white rice and 1 tbsp olive oil and 2 large bananas and 2 slices whole wheat bread",
+      "1 cup white rice and 1 tbsp olive oil and 2 slices whole wheat bread",
       ADVANCED_CATALOG,
       "en",
     );
+    expectParsedUnit({
+      items: res.items,
+      mealId: "local-rice",
+      unit: "cup",
+      grams: 195,
+      multiplier: 1.95,
+    });
+    expectParsedUnit({
+      items: res.items,
+      mealId: "local-oil",
+      unit: "tablespoon",
+      grams: 14,
+      multiplier: 0.14,
+    });
+    expectParsedUnit({
+      items: res.items,
+      mealId: "local-bread",
+      unit: "slice",
+      grams: 28,
+      multiplier: 0.56,
+    });
+  });
 
-    const rice = res.items.find((i) => i.matched_meal_id === "local-rice");
-    expect(rice?.unit).toBe("cup");
-    expect(rice?.matched_portion?.unit).toBe(195);
-    expect(computeVoiceItemMultiplier(rice!)).toBeCloseTo(1.95, 2);
-
-    const oil = res.items.find((i) => i.matched_meal_id === "local-oil");
-    expect(oil?.unit).toBe("tablespoon");
-    expect(oil?.matched_portion?.unit).toBe(14);
-    expect(computeVoiceItemMultiplier(oil!)).toBeCloseTo(0.14, 2);
-
+  it("binds spoken size modifiers to real FoodMeasurement gram weights", () => {
+    const res = parseVoiceMealTranscript(
+      "2 large bananas",
+      ADVANCED_CATALOG,
+      "en",
+    );
     const banana = res.items.find((i) => i.matched_meal_id === "local-banana");
     expect(banana?.quantity).toBe(2);
     expect(banana?.matched_portion?.unit).toBe(136);
     expect(computeVoiceItemMultiplier(banana!)).toBeCloseTo(2.72, 2);
-
-    const bread = res.items.find((i) => i.matched_meal_id === "local-bread");
-    expect(bread?.unit).toBe("slice");
-    expect(bread?.matched_portion?.unit).toBe(28);
-    expect(computeVoiceItemMultiplier(bread!)).toBeCloseTo(0.56, 2);
 
     const eggsRes = parseVoiceMealTranscript("2 eggs", ADVANCED_CATALOG, "en");
     const eggItem = eggsRes.items.find((i) => i.matched_meal_id === "local-egg");
@@ -226,7 +258,7 @@ describe("voiceMealParser advanced real-world coverage (AR + EN + extensible loc
     expect(computeVoiceItemMultiplier(eggItem!)).toBeCloseTo(1, 2);
   });
 
-  it("supports new units across both English and Arabic (tsp, ml, oz, lb, scoop, bottle, can, pack)", () => {
+  it("supports new units across English (tsp, ml, oz, lb, scoop, bottle, can, pack)", () => {
     const enRes = parseVoiceMealTranscript(
       "1 tsp olive oil and 250ml milk and 2 scoops whey protein and 1 can tuna and 4 oz chicken breast",
       ADVANCED_CATALOG,
@@ -237,7 +269,9 @@ describe("voiceMealParser advanced real-world coverage (AR + EN + extensible loc
     expect(enRes.items.find((i) => i.matched_meal_id === "local-whey")?.unit).toBe("scoop");
     expect(enRes.items.find((i) => i.matched_meal_id === "local-tuna")?.unit).toBe("can");
     expect(enRes.items.find((i) => i.matched_meal_id === "local-chicken")?.unit).toBe("ounce");
+  });
 
+  it("supports new units across Arabic (tsp, scoop, bottle, can)", () => {
     const arRes = parseVoiceMealTranscript(
       "ملعقة صغيرة زيت زيتون و2 سكوب واي بروتين وزجاجة حليب وعلبة تونة",
       ADVANCED_CATALOG,
@@ -478,45 +512,44 @@ describe("voiceMealParser advanced real-world coverage (AR + EN + extensible loc
     expect(afterRemove.items.map((i) => i.matched_meal_id)).toEqual(["local-banana"]);
   });
 
-  it("enforces deterministic countable/plural/fraction precedence before any gram fallback while keeping explicit mass untouched", () => {
-    const customFruitCatalog: FoodItem[] = [
-      ...ADVANCED_CATALOG,
-      {
-        id: "usda-mango",
-        name: "Mango, raw",
-        name_en: "Mango, raw",
-        name_ar: "مانجو",
-        calories: 60,
-        protein: 0.8,
-        carbs: 15,
-        fat: 0.4,
-        measurements: [
-          { id: "m-mango-piece", type: "piece", unit: 207, description: "1 mango (207g)", description_ar: "حبة مانجو (207غ)" },
-        ],
-      },
-      {
-        id: "usda-fig",
-        name: "Fig, raw",
-        name_en: "Fig, raw",
-        name_ar: "تين",
-        calories: 74,
-        protein: 0.8,
-        carbs: 19,
-        fat: 0.3,
-      },
-      {
-        id: "usda-pear",
-        name: "Pear, raw",
-        name_en: "Pear, raw",
-        name_ar: "كمثرى",
-        calories: 57,
-        protein: 0.4,
-        carbs: 15,
-        fat: 0.1,
-      },
-    ];
+  const customFruitCatalog: FoodItem[] = [
+    ...ADVANCED_CATALOG,
+    {
+      id: "usda-mango",
+      name: "Mango, raw",
+      name_en: "Mango, raw",
+      name_ar: "مانجو",
+      calories: 60,
+      protein: 0.8,
+      carbs: 15,
+      fat: 0.4,
+      measurements: [
+        { id: "m-mango-piece", type: "piece", unit: 207, description: "1 mango (207g)", description_ar: "حبة مانجو (207غ)" },
+      ],
+    },
+    {
+      id: "usda-fig",
+      name: "Fig, raw",
+      name_en: "Fig, raw",
+      name_ar: "تين",
+      calories: 74,
+      protein: 0.8,
+      carbs: 19,
+      fat: 0.3,
+    },
+    {
+      id: "usda-pear",
+      name: "Pear, raw",
+      name_en: "Pear, raw",
+      name_ar: "كمثرى",
+      calories: 57,
+      protein: 0.4,
+      carbs: 15,
+      fat: 0.1,
+    },
+  ];
 
-    // Arabic anchors
+  it("enforces countable and fraction precedence for Arabic fruit anchors", () => {
     const singleApple = parseVoiceMealTranscript("تفاحة", customFruitCatalog, "ar");
     expect(singleApple.items[0].matched_meal_id).toBe("local-apple");
     expect(singleApple.items[0].unit).toBe("piece");
@@ -555,8 +588,9 @@ describe("voiceMealParser advanced real-world coverage (AR + EN + extensible loc
     expect(appleAndHalfAndBanana.items[0].quantity).toBe(1.5);
     expect(appleAndHalfAndBanana.items[0].unit).toBe("piece");
     expect(appleAndHalfAndBanana.items[1].unit).toBe("piece");
+  });
 
-    // Correction switching from grams to standalone feminine number word "واحدة"
+  it("enforces correction and generalizable countable-unit precedence", () => {
     const correctedToOne = parseVoiceMealTranscript(
       "200 جم تفاح لا خليها واحدة",
       customFruitCatalog,
@@ -565,7 +599,6 @@ describe("voiceMealParser advanced real-world coverage (AR + EN + extensible loc
     expect(correctedToOne.items[0].quantity).toBe(1);
     expect(correctedToOne.items[0].unit).toBe("piece");
 
-    // Generalizable countable items (not hardcoded) with number word / plural / fraction
     const onePear = parseVoiceMealTranscript("كمثرى واحدة", customFruitCatalog, "ar");
     expect(onePear.items[0].matched_meal_id).toBe("usda-pear");
     expect(onePear.items[0].quantity).toBe(1);
@@ -583,14 +616,14 @@ describe("voiceMealParser advanced real-world coverage (AR + EN + extensible loc
     expect(halfMango.items[0].unit).toBe("piece");
     expect(halfMango.items[0].matched_portion?.id).toBe("m-mango-piece");
 
-    // Indefinite article after fraction must NOT overwrite quantity to 1
     const halfBanana = parseVoiceMealTranscript("half of a banana", customFruitCatalog, "en");
     expect(halfBanana.items[0].matched_meal_id).toBe("local-banana");
     expect(halfBanana.items[0].quantity).toBe(0.5);
     expect(halfBanana.items[0].unit).toBe("piece");
     expect(halfBanana.items[0].raw_name).toBe("banana");
+  });
 
-    // Explicit mass and volume remain untouched
+  it("keeps explicit mass and volume untouched", () => {
     const explicitMassAr = parseVoiceMealTranscript("200 جم تفاح", customFruitCatalog, "ar");
     expect(explicitMassAr.items[0].quantity).toBe(200);
     expect(explicitMassAr.items[0].unit).toBe("gram");
@@ -599,4 +632,5 @@ describe("voiceMealParser advanced real-world coverage (AR + EN + extensible loc
     expect(explicitVolEn.items[0].quantity).toBe(250);
     expect(explicitVolEn.items[0].unit).toBe("milliliter");
   });
+
 });

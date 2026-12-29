@@ -22,6 +22,11 @@ import {
   isValidDateInstance,
   type VerifiedTimeResolution,
 } from "./timeContext";
+import {
+  buildSequenceFactRef,
+  isFrontLoadedWindow,
+  resolveRemainingPct,
+} from "./mealTimelineSequence";
 
 export interface RawTimelineSlotInput {
   mealTime: MealTime;
@@ -138,6 +143,35 @@ export const deriveMealTimingSignals = (params: {
   };
 };
 
+const isBudgetConfigurationValid = ({
+  targetsConfigured,
+  caloriesTarget,
+  caloriesConsumed,
+}: {
+  targetsConfigured: boolean;
+  caloriesTarget: number;
+  caloriesConsumed: number;
+}): boolean => {
+  if (!targetsConfigured) return false;
+  const checks = [
+    Number.isFinite(caloriesTarget),
+    caloriesTarget > 0,
+    Number.isFinite(caloriesConsumed),
+  ];
+  return checks.every(Boolean);
+};
+
+const isBudgetOverLimit = ({
+  over,
+  goal,
+}: {
+  over: number;
+  goal: "cut" | "bulk" | "maintain";
+}): boolean => {
+  if (over >= TIMING_AND_PACING_THRESHOLDS.overBudgetBufferKcal) return true;
+  return goal !== "bulk" && over > 0;
+};
+
 export const deriveBudgetState = (
   caloriesTarget: number,
   caloriesConsumed: number,
@@ -145,10 +179,11 @@ export const deriveBudgetState = (
   targetsConfigured = true,
 ): { remainingBudgetRatio: number | null; budgetState: BudgetState } => {
   if (
-    !targetsConfigured ||
-    !Number.isFinite(caloriesTarget) ||
-    caloriesTarget <= 0 ||
-    !Number.isFinite(caloriesConsumed)
+    !isBudgetConfigurationValid({
+      targetsConfigured,
+      caloriesTarget,
+      caloriesConsumed,
+    })
   ) {
     return { remainingBudgetRatio: null, budgetState: "unconfigured" };
   }
@@ -156,10 +191,9 @@ export const deriveBudgetState = (
   const ratio =
     Math.round(((caloriesTarget - caloriesConsumed) / safeTarget) * 100) / 100;
   const over = caloriesConsumed - caloriesTarget;
-  const isOver =
-    over >= TIMING_AND_PACING_THRESHOLDS.overBudgetBufferKcal ||
-    (goal !== "bulk" && over > 0);
-  if (isOver) return { remainingBudgetRatio: ratio, budgetState: "over_budget" };
+  if (isBudgetOverLimit({ over, goal })) {
+    return { remainingBudgetRatio: ratio, budgetState: "over_budget" };
+  }
   if (ratio <= TIMING_AND_PACING_THRESHOLDS.nearLimitRemainingRatio) {
     return { remainingBudgetRatio: ratio, budgetState: "near_limit" };
   }
@@ -405,30 +439,6 @@ const classifySpacingPattern = (params: {
   return "balanced";
 };
 
-const isFrontLoadedWindow = ({
-  nightShift,
-  remainingDayFraction,
-  consumedBudgetPct,
-}: {
-  nightShift: boolean;
-  remainingDayFraction: number | null;
-  consumedBudgetPct: number | null;
-}): boolean => {
-  if (nightShift) return false;
-  if (remainingDayFraction === null) return false;
-  if (consumedBudgetPct === null) return false;
-  if (
-    remainingDayFraction <
-    TIMING_AND_PACING_THRESHOLDS.frontLoadedRemainingDayFraction
-  ) {
-    return false;
-  }
-  return (
-    consumedBudgetPct >=
-    TIMING_AND_PACING_THRESHOLDS.frontLoadedConsumedBudgetPct
-  );
-};
-
 const isLastMealHeavy = ({
   lastEntry,
   caloriesTarget,
@@ -603,189 +613,6 @@ const classifyPacingStatus = (params: PacingStatusParams): MealPacingStatus => {
     return "early_light";
   }
   return "on_pace";
-};
-
-const buildUnverifiedSequenceRef = (count: number): LocalizedTextRef => ({
-  key: "aiRecommendation.sequence.unverifiedTimestamps",
-  params: { count },
-});
-
-const resolveRemainingPct = (
-  remainingDayFraction: number | null,
-): number | null => {
-  if (remainingDayFraction === null) return null;
-  return Math.round(remainingDayFraction * 100);
-};
-
-const hasVerifiedSequenceTimestamp = (params: {
-  hasVerifiedMealTimestamps: boolean;
-  timeBindingApplied: boolean;
-  lastEntry: MealTimelineEntry;
-}): boolean => {
-  if (!params.hasVerifiedMealTimestamps) return false;
-  if (!params.timeBindingApplied) return false;
-  return Boolean(params.lastEntry.timestampLocal);
-};
-
-const buildSingleMealSequenceRef = ({
-  timestamp,
-  targetsConfigured,
-  consumedBudgetPct,
-  remainingPct,
-}: {
-  timestamp: string;
-  targetsConfigured: boolean;
-  consumedBudgetPct: number | null;
-  remainingPct: number | null;
-}): LocalizedTextRef => {
-  const hasBudgetPct =
-    targetsConfigured &&
-    consumedBudgetPct !== null &&
-    remainingPct !== null;
-  if (hasBudgetPct) {
-    return {
-      key: "aiRecommendation.sequence.singleMealVerified",
-      params: {
-        timestamp,
-        consumedPct: consumedBudgetPct as number,
-        remainingPct: remainingPct as number,
-      },
-    };
-  }
-  return {
-    key: "aiRecommendation.sequence.singleMealQualitative",
-    params: { timestamp, remainingPct: remainingPct ?? 0 },
-  };
-};
-
-const buildFrontLoadedSequenceRef = ({
-  lastEntry,
-  count,
-  consumedBudgetPct,
-  hoursUntilBed,
-  schedule,
-}: {
-  lastEntry: MealTimelineEntry;
-  count: number;
-  consumedBudgetPct: number;
-  hoursUntilBed: number | null;
-  schedule: CircadianSchedule;
-}): LocalizedTextRef => ({
-  key: "aiRecommendation.sequence.multiMealFrontLoaded",
-  params: {
-    index: lastEntry.mealSequenceIndex,
-    count,
-    timestamp: lastEntry.timestampLocal as string,
-    gap: lastEntry.gapFromPreviousHours as number,
-    consumedPct: consumedBudgetPct,
-    hoursUntilBed: hoursUntilBed ?? 0,
-    bedtime: schedule.bedLocalTime,
-    eveningStart: schedule.eveningStartLocalTime,
-  },
-});
-
-const buildMultiMealVerifiedRef = ({
-  lastEntry,
-  count,
-  consumedBudgetPct,
-}: {
-  lastEntry: MealTimelineEntry;
-  count: number;
-  consumedBudgetPct: number;
-}): LocalizedTextRef => ({
-  key: "aiRecommendation.sequence.multiMealVerified",
-  params: {
-    index: lastEntry.mealSequenceIndex,
-    count,
-    timestamp: lastEntry.timestampLocal as string,
-    gap: lastEntry.gapFromPreviousHours as number,
-    consumedPct: consumedBudgetPct,
-  },
-});
-
-const buildMultiMealQualitativeRef = ({
-  lastEntry,
-  count,
-}: {
-  lastEntry: MealTimelineEntry;
-  count: number;
-}): LocalizedTextRef => ({
-  key: "aiRecommendation.sequence.multiMealQualitative",
-  params: {
-    index: lastEntry.mealSequenceIndex,
-    count,
-    timestamp: lastEntry.timestampLocal as string,
-    gap: lastEntry.gapFromPreviousHours as number,
-  },
-});
-
-const isFrontLoadedMultiMealSequence = (params: {
-  targetsConfigured: boolean;
-  nightShift: boolean;
-  remainingDayFraction: number | null;
-  consumedBudgetPct: number | null;
-}): boolean => {
-  if (!params.targetsConfigured) return false;
-  return isFrontLoadedWindow({
-    nightShift: params.nightShift,
-    remainingDayFraction: params.remainingDayFraction,
-    consumedBudgetPct: params.consumedBudgetPct,
-  });
-};
-
-const buildSequenceFactRef = (params: {
-  entriesCount: number;
-  lastEntry: MealTimelineEntry;
-  hasVerifiedMealTimestamps: boolean;
-  timeBindingApplied: boolean;
-  targetsConfigured: boolean;
-  consumedBudgetPct: number | null;
-  remainingDayFraction: number | null;
-  nightShift: boolean;
-  hoursUntilBed: number | null;
-  schedule: CircadianSchedule;
-}): LocalizedTextRef => {
-  const { entriesCount: count, lastEntry, consumedBudgetPct } = params;
-  const remainingPct = resolveRemainingPct(params.remainingDayFraction);
-  if (!hasVerifiedSequenceTimestamp(params)) {
-    return buildUnverifiedSequenceRef(count);
-  }
-  const timestampLocal = lastEntry.timestampLocal as string;
-  if (count === 1) {
-    return buildSingleMealSequenceRef({
-      timestamp: timestampLocal,
-      targetsConfigured: params.targetsConfigured,
-      consumedBudgetPct,
-      remainingPct,
-    });
-  }
-  if (lastEntry.gapFromPreviousHours === null) {
-    return buildUnverifiedSequenceRef(count);
-  }
-  if (
-    isFrontLoadedMultiMealSequence({
-      targetsConfigured: params.targetsConfigured,
-      nightShift: params.nightShift,
-      remainingDayFraction: params.remainingDayFraction,
-      consumedBudgetPct,
-    })
-  ) {
-    return buildFrontLoadedSequenceRef({
-      lastEntry,
-      count,
-      consumedBudgetPct: consumedBudgetPct as number,
-      hoursUntilBed: params.hoursUntilBed,
-      schedule: params.schedule,
-    });
-  }
-  if (params.targetsConfigured && consumedBudgetPct !== null) {
-    return buildMultiMealVerifiedRef({
-      lastEntry,
-      count,
-      consumedBudgetPct,
-    });
-  }
-  return buildMultiMealQualitativeRef({ lastEntry, count });
 };
 
 const collectAllRawTimestamps = (
@@ -975,35 +802,22 @@ const resolveHoursUntilBed = ({
   return evaluateRelativeDayPosition(localDecimalHour, schedule).hoursUntilBedtime;
 };
 
-export const buildMealTimeline = (
-  params: BuildMealTimelineParams,
-): MealTimelineSummary => {
-  const {
-    slots,
-    caloriesTarget,
-    targetsConfigured,
-    budgetState,
-    remainingBudgetRatio,
-    lateNightCaveatActive,
-  } = params;
-  const context = resolveTimelineContext(params);
-  const { nightShift, timeBindingApplied, timeOfDayPhase, localTime, timezone, effectiveSchedule } = context;
-  const remainingDayFraction = computeRemainingDayFraction({
-    timeBindingApplied,
-    timeOfDayPhase,
-    localTime,
-    timezone,
-    circadianSchedule: effectiveSchedule,
-  });
-  if (slots.length === 0) {
-    return buildEmptyTimelineSummary({
-      timeBindingApplied,
-      localTime,
-      remainingDayFraction,
-      targetsConfigured,
-      caloriesTarget,
-    });
-  }
+interface TimelineBaseline {
+  timezoneShiftDetected: boolean;
+  detectedTimezoneOffsets: string[];
+  hasVerifiedMealTimestamps: boolean;
+  built: BuiltTimelineEntries;
+}
+
+const prepareTimelineBaseline = ({
+  slots,
+  timeBindingApplied,
+  timezone,
+}: {
+  slots: RawTimelineSlotInput[];
+  timeBindingApplied: boolean;
+  timezone: string | null;
+}): TimelineBaseline => {
   const { timezoneShiftDetected, detectedTimezoneOffsets } = detectTimezoneShifts(
     collectAllRawTimestamps(slots),
   );
@@ -1011,9 +825,110 @@ export const buildMealTimeline = (
     timeBindingApplied && slots.every(hasFiniteTimestamp);
   const sorted = [...slots].sort(compareTimelineSlots);
   const built = buildTimelineEntries(sorted, timeBindingApplied, timezone);
+  return {
+    timezoneShiftDetected,
+    detectedTimezoneOffsets,
+    hasVerifiedMealTimestamps,
+    built,
+  };
+};
+
+interface TimelineSummarySignals {
+  lastMealSpacingHours: number | null;
+  maxGapHours: number | null;
+  minGapHours: number | null;
+  spacingPattern: MealSpacingPattern;
+  pacingStatus: MealPacingStatus;
+  cumulativeCaloriesSoFar: number;
+  cumulativeMacrosSoFar: MacroAccumulator;
+  consumedBudgetPct: number | null;
+  sequenceFactRef: LocalizedTextRef;
+}
+
+const resolveTimelinePacingStatus = ({
+  params,
+  context,
+  remainingDayFraction,
+  entryCount,
+  consumedBudgetPct,
+  lastEntry,
+}: {
+  params: BuildMealTimelineParams;
+  context: ReturnType<typeof resolveTimelineContext>;
+  remainingDayFraction: number | null;
+  entryCount: number;
+  consumedBudgetPct: number | null;
+  lastEntry: MealTimelineEntry;
+}): MealPacingStatus =>
+  classifyPacingStatus({
+    budgetState: params.budgetState,
+    timeBindingApplied: context.timeBindingApplied,
+    timeOfDayPhase: context.timeOfDayPhase,
+    remainingDayFraction,
+    targetsConfigured: params.targetsConfigured,
+    consumedBudgetPct,
+    remainingBudgetRatio: params.remainingBudgetRatio,
+    lateNightCaveatActive: params.lateNightCaveatActive,
+    nightShift: context.nightShift,
+    entryCount,
+    lastEntry,
+    caloriesTarget: params.caloriesTarget,
+  });
+
+const resolveTimelineSequenceFact = ({
+  params,
+  context,
+  remainingDayFraction,
+  entryCount,
+  hasVerifiedMealTimestamps,
+  consumedBudgetPct,
+  lastEntry,
+}: {
+  params: BuildMealTimelineParams;
+  context: ReturnType<typeof resolveTimelineContext>;
+  remainingDayFraction: number | null;
+  entryCount: number;
+  hasVerifiedMealTimestamps: boolean;
+  consumedBudgetPct: number | null;
+  lastEntry: MealTimelineEntry;
+}): LocalizedTextRef => {
+  const hoursUntilBed = resolveHoursUntilBed({
+    timeBindingApplied: context.timeBindingApplied,
+    localTime: context.localTime,
+    nightShift: context.nightShift,
+    schedule: context.effectiveSchedule,
+  });
+  return buildSequenceFactRef({
+    entriesCount: entryCount,
+    lastEntry,
+    hasVerifiedMealTimestamps,
+    timeBindingApplied: context.timeBindingApplied,
+    targetsConfigured: params.targetsConfigured,
+    consumedBudgetPct,
+    remainingDayFraction,
+    nightShift: context.nightShift,
+    hoursUntilBed,
+    schedule: context.effectiveSchedule,
+  });
+};
+
+const resolveTimelineSummarySignals = ({
+  params,
+  context,
+  remainingDayFraction,
+  built,
+}: {
+  params: BuildMealTimelineParams;
+  context: ReturnType<typeof resolveTimelineContext>;
+  remainingDayFraction: number | null;
+  built: BuiltTimelineEntries;
+}): TimelineSummarySignals => {
   const { entries, mealSpacingHours, cumulativeMacros } = built;
   const { lastMealSpacingHours, maxGapHours, minGapHours } =
     computeSpacingBounds(mealSpacingHours);
+  const hasVerifiedMealTimestamps =
+    context.timeBindingApplied &&
+    entries.every((entry) => entry.timestampVerified);
   const spacingPattern = classifySpacingPattern({
     entryCount: entries.length,
     hasVerifiedMealTimestamps,
@@ -1022,47 +937,29 @@ export const buildMealTimeline = (
     hasAnyGap: mealSpacingHours.length > 0,
   });
   const consumedBudgetPct = resolveConsumedBudgetPct({
-    targetsConfigured,
-    caloriesTarget,
+    targetsConfigured: params.targetsConfigured,
+    caloriesTarget: params.caloriesTarget,
     cumulativeCalories: cumulativeMacros.calories,
   });
-  const lastEntry = entries[entries.length - 1];
-  const hoursUntilBed = resolveHoursUntilBed({
-    timeBindingApplied,
-    localTime,
-    nightShift,
-    schedule: effectiveSchedule,
-  });
-  const pacingStatus = classifyPacingStatus({
-    budgetState,
-    timeBindingApplied,
-    timeOfDayPhase,
+  const lastEntry = entries[entries.length - 1]!;
+  const pacingStatus = resolveTimelinePacingStatus({
+    params,
+    context,
     remainingDayFraction,
-    targetsConfigured,
-    consumedBudgetPct,
-    remainingBudgetRatio,
-    lateNightCaveatActive,
-    nightShift,
     entryCount: entries.length,
-    lastEntry,
-    caloriesTarget,
-  });
-  const sequenceFactRef = buildSequenceFactRef({
-    entriesCount: entries.length,
-    lastEntry,
-    hasVerifiedMealTimestamps,
-    timeBindingApplied,
-    targetsConfigured,
     consumedBudgetPct,
+    lastEntry,
+  });
+  const sequenceFactRef = resolveTimelineSequenceFact({
+    params,
+    context,
     remainingDayFraction,
-    nightShift,
-    hoursUntilBed,
-    schedule: effectiveSchedule,
+    entryCount: entries.length,
+    hasVerifiedMealTimestamps,
+    consumedBudgetPct,
+    lastEntry,
   });
   return {
-    entries,
-    mealTimestampsLocal: built.mealTimestampsLocal,
-    mealSpacingHours,
     lastMealSpacingHours,
     maxGapHours,
     minGapHours,
@@ -1070,13 +967,52 @@ export const buildMealTimeline = (
     pacingStatus,
     cumulativeCaloriesSoFar: cumulativeMacros.calories,
     cumulativeMacrosSoFar: cumulativeMacros,
-    remainingDayFraction,
     consumedBudgetPct,
-    hasVerifiedMealTimestamps,
-    timezoneShiftDetected,
-    detectedTimezoneOffsets,
+    sequenceFactRef,
+  };
+};
+
+export const buildMealTimeline = (
+  params: BuildMealTimelineParams,
+): MealTimelineSummary => {
+  const context = resolveTimelineContext(params);
+  const remainingDayFraction = computeRemainingDayFraction({
+    timeBindingApplied: context.timeBindingApplied,
+    timeOfDayPhase: context.timeOfDayPhase,
+    localTime: context.localTime,
+    timezone: context.timezone,
+    circadianSchedule: context.effectiveSchedule,
+  });
+  if (params.slots.length === 0) {
+    return buildEmptyTimelineSummary({
+      timeBindingApplied: context.timeBindingApplied,
+      localTime: context.localTime,
+      remainingDayFraction,
+      targetsConfigured: params.targetsConfigured,
+      caloriesTarget: params.caloriesTarget,
+    });
+  }
+  const baseline = prepareTimelineBaseline({
+    slots: params.slots,
+    timeBindingApplied: context.timeBindingApplied,
+    timezone: context.timezone,
+  });
+  const signals = resolveTimelineSummarySignals({
+    params,
+    context,
+    remainingDayFraction,
+    built: baseline.built,
+  });
+  return {
+    entries: baseline.built.entries,
+    mealTimestampsLocal: baseline.built.mealTimestampsLocal,
+    mealSpacingHours: baseline.built.mealSpacingHours,
+    ...signals,
+    remainingDayFraction,
+    hasVerifiedMealTimestamps: baseline.hasVerifiedMealTimestamps,
+    timezoneShiftDetected: baseline.timezoneShiftDetected,
+    detectedTimezoneOffsets: baseline.detectedTimezoneOffsets,
     dayFitAdjusted: false,
     dayFitDelta: 0,
-    sequenceFactRef,
   };
 };

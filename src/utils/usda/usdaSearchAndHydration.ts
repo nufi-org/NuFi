@@ -116,36 +116,43 @@ export function getUsdaNutrientsMap(): Record<string, UsdaNutrientMeta> {
   return usdaMetadata.nutrients as Record<string, UsdaNutrientMeta>;
 }
 
+const DEFAULT_CATEGORY_META: UsdaCategoryMeta = {
+  en: "Foods",
+  ar: "أطعمة",
+  icon: "nutrition-outline",
+};
+
+const resolveCategoryMeta = (
+  categoryId: number | undefined,
+): UsdaCategoryMeta => {
+  const cats = getUsdaCategoriesMap();
+  const entry = categoryId ? cats[String(categoryId)] : undefined;
+  if (entry) return entry;
+  const addonMeta = getAddonFoodCategoryMeta(categoryId);
+  if (addonMeta) return addonMeta;
+  return DEFAULT_CATEGORY_META;
+};
+
+const buildLocalizedCategoryInfo = (options: {
+  meta: UsdaCategoryMeta;
+  language?: string;
+}) => {
+  const { meta, language } = options;
+  const isAr = isArabicLanguage(language);
+  return {
+    name: isAr ? meta.ar : meta.en,
+    name_en: meta.en,
+    name_ar: meta.ar,
+    icon: meta.icon || "nutrition-outline",
+  };
+};
+
 export function getUsdaCategoryInfo(
   categoryId: number | undefined,
   language?: string,
 ): { name: string; icon: string; name_en: string; name_ar: string } {
-  const cats = getUsdaCategoriesMap();
-  const entry = categoryId ? cats[String(categoryId)] : undefined;
-  const isAr = isArabicLanguage(language);
-  if (!entry) {
-    const addonMeta = getAddonFoodCategoryMeta(categoryId);
-    if (addonMeta) {
-      return {
-        name: isAr ? addonMeta.ar : addonMeta.en,
-        name_en: addonMeta.en,
-        name_ar: addonMeta.ar,
-        icon: addonMeta.icon || "nutrition-outline",
-      };
-    }
-    return {
-      name: isAr ? "أطعمة" : "Foods",
-      name_en: "Foods",
-      name_ar: "أطعمة",
-      icon: "nutrition-outline",
-    };
-  }
-  return {
-    name: isAr ? entry.ar : entry.en,
-    name_en: entry.en,
-    name_ar: entry.ar,
-    icon: entry.icon || "nutrition-outline",
-  };
+  const meta = resolveCategoryMeta(categoryId);
+  return buildLocalizedCategoryInfo({ meta, language });
 }
 
 export function localizeFoodDisplayName(
@@ -241,50 +248,63 @@ export function getStaticFoodCategories(): FoodCategoryFilterOption[] {
     .sort((a, b) => a.id - b.id);
 }
 
-export async function getAvailableFoodCategories(): Promise<
-  FoodCategoryFilterOption[]
-> {
-  const cached = getCachedAvailableCategories();
-  if (cached) return cached;
-
-  const index = await loadUsdaSearchIndex();
+const countEntriesByCategory = (
+  entries: FoodSearchIndex["entries"],
+): Map<number, number> => {
   const counts = new Map<number, number>();
-  for (const entry of index.entries) {
-    const cid = entry.raw.categoryId;
-    if (cid > 0) {
-      counts.set(cid, (counts.get(cid) ?? 0) + 1);
+  for (const entry of entries) {
+    const categoryId = entry.raw.categoryId;
+    if (categoryId > 0) {
+      counts.set(categoryId, (counts.get(categoryId) ?? 0) + 1);
     }
   }
+  return counts;
+};
 
-  const metaById = new Map<number, { en: string; ar: string; icon: string }>();
+const toCategoryMeta = (meta: UsdaCategoryMeta): UsdaCategoryMeta => ({
+  en: meta.en,
+  ar: meta.ar,
+  icon: meta.icon || "nutrition-outline",
+});
+
+const addStaticCategoryMeta = (
+  metaById: Map<number, UsdaCategoryMeta>,
+): void => {
   for (const [id, meta] of Object.entries(getUsdaCategoriesMap())) {
     const numericId = Number(id);
     if (!Number.isFinite(numericId)) continue;
-    metaById.set(numericId, {
-      en: meta.en,
-      ar: meta.ar,
-      icon: meta.icon || "nutrition-outline",
-    });
+    metaById.set(numericId, toCategoryMeta(meta));
   }
+};
+
+const addAddonCategoryMeta = (
+  metaById: Map<number, UsdaCategoryMeta>,
+): void => {
   for (const meta of getAddonFoodCategories()) {
-    metaById.set(meta.id, {
-      en: meta.en,
-      ar: meta.ar,
-      icon: meta.icon || "nutrition-outline",
-    });
+    metaById.set(meta.id, toCategoryMeta(meta));
   }
+};
+
+const addMissingCategoryMeta = (options: {
+  counts: Map<number, number>;
+  metaById: Map<number, UsdaCategoryMeta>;
+}): void => {
+  const { counts, metaById } = options;
   for (const categoryId of counts.keys()) {
     if (metaById.has(categoryId)) continue;
     const addonMeta = getAddonFoodCategoryMeta(categoryId);
     if (addonMeta) {
-      metaById.set(categoryId, {
-        en: addonMeta.en,
-        ar: addonMeta.ar,
-        icon: addonMeta.icon || "nutrition-outline",
-      });
+      metaById.set(categoryId, toCategoryMeta(addonMeta));
     }
   }
-  const options = Array.from(metaById.entries())
+};
+
+const buildCategoryFilterOptions = (options: {
+  counts: Map<number, number>;
+  metaById: Map<number, UsdaCategoryMeta>;
+}): FoodCategoryFilterOption[] => {
+  const { counts, metaById } = options;
+  return Array.from(metaById.entries())
     .map(([id, meta]) => ({
       id,
       en: meta.en,
@@ -294,6 +314,21 @@ export async function getAvailableFoodCategories(): Promise<
     }))
     .filter((option) => option.count > 0)
     .sort((a, b) => a.id - b.id);
+};
+
+export async function getAvailableFoodCategories(): Promise<
+  FoodCategoryFilterOption[]
+> {
+  const cached = getCachedAvailableCategories();
+  if (cached) return cached;
+
+  const index = await loadUsdaSearchIndex();
+  const counts = countEntriesByCategory(index.entries);
+  const metaById = new Map<number, UsdaCategoryMeta>();
+  addStaticCategoryMeta(metaById);
+  addAddonCategoryMeta(metaById);
+  addMissingCategoryMeta({ counts, metaById });
+  const options = buildCategoryFilterOptions({ counts, metaById });
 
   setCachedAvailableCategories(options);
   return options;
@@ -448,38 +483,21 @@ function resolveVitaminD(nutrientValues: Map<number, number>): number {
   return 0;
 }
 
-function assembleLocalFoodDetails(
-  foodId: string,
-  fdcId: number,
-  record: PackedChunkRecord,
-): LocalFoodDetails {
-  const [
-    ndbNumber,
-    categoryId,
-    nameEn,
-    nameAr,
-    aliases,
-    nutrientPairs,
-    rawPortions,
-    rawSource,
-  ] = record;
-  const foodSource: "foundation" | "sr_legacy" | "fndds" =
-    rawSource === "foundation" || rawSource === "fndds"
-      ? rawSource
-      : "sr_legacy";
-  const { nutrientValues, additionalNutrients } =
-    buildNutrientMapAndList(nutrientPairs);
+const resolveFoodSource = (
+  rawSource: PackedChunkRecord[7],
+): "foundation" | "sr_legacy" | "fndds" => {
+  if (rawSource === "foundation") return "foundation";
+  if (rawSource === "fndds") return "fndds";
+  return "sr_legacy";
+};
+
+const buildStandardNutrientFields = (options: {
+  nutrientValues: Map<number, number>;
+}) => {
+  const { nutrientValues } = options;
   const getVal = (id: number, decimals = 2) =>
     roundNutrient(nutrientValues.get(id) ?? 0, decimals);
-  const catMeta = getUsdaCategoriesMap()[String(categoryId)];
-
   return {
-    id: foodId,
-    name: nameEn,
-    name_en: nameEn,
-    name_ar: nameAr,
-    aliases,
-    foodName: nameEn,
     protein: getVal(1003),
     fat: getVal(1004),
     total_fat: getVal(1004),
@@ -506,6 +524,38 @@ function assembleLocalFoodDetails(
     vitamin_d: resolveVitaminD(nutrientValues),
     vitamin_e: getVal(1109) || getVal(2068),
     vitamin_k: getVal(1185),
+  };
+};
+
+function assembleLocalFoodDetails(
+  foodId: string,
+  fdcId: number,
+  record: PackedChunkRecord,
+): LocalFoodDetails {
+  const [
+    ndbNumber,
+    categoryId,
+    nameEn,
+    nameAr,
+    aliases,
+    nutrientPairs,
+    rawPortions,
+    rawSource,
+  ] = record;
+  const foodSource = resolveFoodSource(rawSource);
+  const { nutrientValues, additionalNutrients } =
+    buildNutrientMapAndList(nutrientPairs);
+  const standardFields = buildStandardNutrientFields({ nutrientValues });
+  const catMeta = getUsdaCategoriesMap()[String(categoryId)];
+
+  return {
+    id: foodId,
+    name: nameEn,
+    name_en: nameEn,
+    name_ar: nameAr,
+    aliases,
+    foodName: nameEn,
+    ...standardFields,
     category_id: categoryId,
     category_description:
       catMeta?.en ?? SOURCE_CATEGORY_FALLBACK_LABELS[foodSource],

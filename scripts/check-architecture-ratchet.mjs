@@ -188,12 +188,10 @@ function collectRawInventory() {
   return { componentFiles, nutritionFiles, records, sourceImports };
 }
 
-function evaluateInventory(inventory, { today }) {
+function collectLocFindings(records, today) {
   const errors = [];
   const warnings = [];
-  const graph = new Map(inventory.records.map(({ file, deps }) => [file, deps]));
-
-  for (const { file, loc } of inventory.records) {
+  for (const { file, loc } of records) {
     for (const rule of LOC_RULES) {
       if (!rule.appliesTo(file)) continue;
       const findings = rule.collect(file, loc, { today });
@@ -201,7 +199,12 @@ function evaluateInventory(inventory, { today }) {
       warnings.push(...(findings.warnings ?? []));
     }
   }
+  return { errors, warnings };
+}
 
+function collectCycleErrors(records) {
+  const errors = [];
+  const graph = new Map(records.map(({ file, deps }) => [file, deps]));
   const visiting = new Set();
   const visited = new Set();
   const detectCycle = (node, stack = []) => {
@@ -215,20 +218,43 @@ function evaluateInventory(inventory, { today }) {
     visiting.delete(node);
     visited.add(node);
   };
-  for (const { file } of inventory.records) detectCycle(file);
+  for (const { file } of records) detectCycle(file);
+  return errors;
+}
 
-  for (const { file, spec } of inventory.sourceImports) {
+function collectBoundaryErrors(sourceImports) {
+  const errors = [];
+  for (const { file, spec } of sourceImports) {
     const inComponentTarget = COMPONENT_TARGET_DIRS.some((dir) => file.startsWith(`${dir}/`));
-    if (
-      !inComponentTarget &&
-      restrictedComponentPrefix.test(spec) &&
-      !ALLOWED_EXTERNAL_SUBPATHS.has(spec)
-    ) errors.push(`Restricted internal component import in ${file}: ${spec}`);
-    if (!file.startsWith(`${NUTRITION_SYSTEM_DIR}/`) && restrictedNutritionPrefix.test(spec)) {
+    if (isRestrictedComponentImport({ file, spec, inComponentTarget })) {
+      errors.push(`Restricted internal component import in ${file}: ${spec}`);
+    }
+    if (isRestrictedNutritionImport({ file, spec })) {
       errors.push(`Restricted internal nutritionSystem import in ${file}: ${spec}`);
     }
   }
-  return { errors, warnings };
+  return errors;
+}
+
+function isRestrictedComponentImport({ spec, inComponentTarget }) {
+  if (inComponentTarget) return false;
+  if (!restrictedComponentPrefix.test(spec)) return false;
+  return !ALLOWED_EXTERNAL_SUBPATHS.has(spec);
+}
+
+function isRestrictedNutritionImport({ file, spec }) {
+  if (file.startsWith(`${NUTRITION_SYSTEM_DIR}/`)) return false;
+  return restrictedNutritionPrefix.test(spec);
+}
+
+function evaluateInventory(inventory, { today }) {
+  const locFindings = collectLocFindings(inventory.records, today);
+  const errors = [
+    ...locFindings.errors,
+    ...collectCycleErrors(inventory.records),
+    ...collectBoundaryErrors(inventory.sourceImports),
+  ];
+  return { errors, warnings: locFindings.warnings };
 }
 
 const applyStrictExpiry = (findings, strictExpiry) =>

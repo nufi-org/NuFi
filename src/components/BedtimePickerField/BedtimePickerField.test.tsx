@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, TextInput } from "react-native";
 import TestRenderer, { act } from "react-test-renderer";
 import BedtimePickerField from "./index";
 
@@ -53,19 +53,19 @@ describe("BedtimePickerField", () => {
     expect(String(card.props.className)).toContain("w-full");
     expect(String(card.props.className)).toContain("overflow-hidden");
 
-    const input = renderer.root.findByProps({ testID: "schedule-bedtime-input" });
+    const input = renderer.root.findByType(TextInput);
     const flatInputStyle = StyleSheet.flatten(input.props.style);
     expect(flatInputStyle?.minWidth).toBe(0);
     expect(flatInputStyle?.flexShrink).toBe(1);
     expect(String(input.props.className)).toContain("min-w-0");
     expect(String(input.props.className)).toContain("flex-1");
 
-    const minusBtn = renderer.root.findByProps({
-      testID: "schedule-bedtime-minus-30",
-    });
-    const plusBtn = renderer.root.findByProps({
-      testID: "schedule-bedtime-plus-30",
-    });
+    const findStepButton = (testID: string) =>
+      renderer.root
+        .findAllByProps({ testID })
+        .find((node) => typeof node.props.className === "string")!;
+    const minusBtn = findStepButton("schedule-bedtime-minus-30");
+    const plusBtn = findStepButton("schedule-bedtime-plus-30");
     expect(String(minusBtn.props.className)).toContain("shrink-0");
     expect(String(plusBtn.props.className)).toContain("shrink-0");
 

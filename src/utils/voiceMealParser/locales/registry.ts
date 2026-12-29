@@ -1,6 +1,10 @@
 import type { VoiceMealUnit } from "../schemas/contracts";
 import { AR_VOICE_LOCALE } from "./ar";
 import { EN_VOICE_LOCALE } from "./en";
+import {
+  createVoiceLocaleAccumulator,
+  mergePackIntoAccumulator,
+} from "./localePackMerge";
 import type {
   CompoundFractionRule,
   DualFormEntry,
@@ -81,161 +85,53 @@ export interface MergedVoiceLexicon {
 const dedupeSortedLongestFirst = (items: readonly string[]): string[] =>
   Array.from(new Set(items.filter(Boolean))).sort((a, b) => b.length - a.length);
 
+const multiWordUnitsSort = (acc: ReturnType<typeof createVoiceLocaleAccumulator>): void => {
+  acc.multiWordUnits.sort((a, b) => b.phrase.length - a.phrase.length);
+  acc.compoundFractions.sort((a, b) => b.words.length - a.words.length);
+  acc.mealTimePhrases.sort((a, b) => b.phrase.length - a.phrase.length);
+  acc.repeatMealPhrases.sort((a, b) => b.phrase.length - a.phrase.length);
+  acc.timeOfDayPhrases.sort((a, b) => b.phrase.length - a.phrase.length);
+};
+
 export const mergeVoiceLocalePacks = (
   packs: readonly VoiceLocalePack[] = getRegisteredVoiceLocalePacks(),
 ): MergedVoiceLexicon => {
-  const digitMap: Record<string, string> = {};
-  const catalogAliases: Record<string, string[]> = {};
-  const countableHints = new Set<string>();
-  const weightHints = new Set<string>();
-  const wordQuantities: Record<string, number> = {};
-  const multiplierSuffixes: Record<string, number> = {};
-  const compoundFractions: CompoundFractionRule[] = [];
-  const dualForms: Record<string, DualFormEntry> = {};
-  const unitKeywords: Record<string, UnitLexiconEntry> = {};
-  const multiWordUnits: MultiWordUnitEntry[] = [];
-  const sizeModifiers: Record<string, SizeModifierEntry> = {};
-  const conjunctionWords: string[] = [];
-  const correctionMarkers: string[] = [];
-  const negationMarkers: string[] = [];
-  const wholeNegationPhrases: string[] = [];
-  const rangeConnectors = new Set<string>();
-  const numberJoiners = new Set<string>();
-  const multiWordFillers: string[] = [];
-  const singleWordFillers = new Set<string>();
-  const quantityConnectors = new Set<string>();
-  const unitAliasesForPortionMatch: Record<string, string[]> = {};
-  const sizeAliasesForPortionMatch: Record<
-    "small" | "medium" | "large" | "extra_large",
-    string[]
-  > = {
-    small: [],
-    medium: [],
-    large: [],
-    extra_large: [],
-  };
-  const mealTimePhrases: import("./types").MealTimePhraseRule[] = [];
-  const repeatMealPhrases: import("./types").RepeatMealPhraseRule[] = [];
-  const preparationCueRules: import("./types").PreparationCueRule[] = [];
-  const addPrefixes: string[] = [];
-  const removePrefixes: string[] = [];
-  const sharedDishRules: import("./types").SharedDishBreakdownRule[] = [];
-  const subPartRules: import("./types").SubPartBindingRule[] = [];
-  const timeOfDayPhrases: import("./types").TimeOfDayPhraseRule[] = [];
-
-  for (const pack of packs) {
-    if (pack.digitMap) {
-      Object.assign(digitMap, pack.digitMap);
-    }
-    if (pack.catalogAliases) {
-      for (const [foodId, aliases] of Object.entries(pack.catalogAliases)) {
-        const list = catalogAliases[foodId] ?? [];
-        for (const alias of aliases) {
-          if (!list.includes(alias)) list.push(alias);
-        }
-        catalogAliases[foodId] = list;
-      }
-    }
-    pack.countableHints.forEach((h) => countableHints.add(h));
-    pack.weightHints.forEach((h) => weightHints.add(h));
-    Object.assign(wordQuantities, pack.wordQuantities);
-    if (pack.multiplierSuffixes) {
-      Object.assign(multiplierSuffixes, pack.multiplierSuffixes);
-    }
-    if (pack.compoundFractions) {
-      compoundFractions.push(...pack.compoundFractions);
-    }
-    Object.assign(dualForms, pack.dualForms);
-    Object.assign(unitKeywords, pack.unitKeywords);
-    multiWordUnits.push(...pack.multiWordUnits);
-    Object.assign(sizeModifiers, pack.sizeModifiers);
-    conjunctionWords.push(...pack.conjunctionWords);
-    correctionMarkers.push(...pack.correctionMarkers);
-    negationMarkers.push(...pack.negationMarkers);
-    wholeNegationPhrases.push(...pack.wholeNegationPhrases);
-    pack.rangeConnectors.forEach((c) => rangeConnectors.add(c));
-    pack.numberJoiners.forEach((c) => numberJoiners.add(c));
-    multiWordFillers.push(...pack.multiWordFillers);
-    pack.singleWordFillers.forEach((f) => singleWordFillers.add(f));
-    pack.quantityConnectors.forEach((c) => quantityConnectors.add(c));
-    for (const [unit, aliases] of Object.entries(pack.unitAliasesForPortionMatch)) {
-      const list = unitAliasesForPortionMatch[unit] ?? [];
-      for (const alias of aliases) {
-        if (!list.includes(alias)) list.push(alias);
-      }
-      unitAliasesForPortionMatch[unit] = list;
-    }
-    for (const key of ["small", "medium", "large", "extra_large"] as const) {
-      for (const alias of pack.sizeAliasesForPortionMatch[key]) {
-        if (!sizeAliasesForPortionMatch[key].includes(alias)) {
-          sizeAliasesForPortionMatch[key].push(alias);
-        }
-      }
-    }
-    if (pack.mealTimePhrases) {
-      mealTimePhrases.push(...pack.mealTimePhrases);
-    }
-    if (pack.repeatMealPhrases) {
-      repeatMealPhrases.push(...pack.repeatMealPhrases);
-    }
-    if (pack.preparationCueRules) {
-      preparationCueRules.push(...pack.preparationCueRules);
-    }
-    if (pack.followUpCommands) {
-      addPrefixes.push(...pack.followUpCommands.addPrefixes);
-      removePrefixes.push(...pack.followUpCommands.removePrefixes);
-    }
-    if (pack.sharedDishRules) {
-      sharedDishRules.push(...pack.sharedDishRules);
-    }
-    if (pack.subPartRules) {
-      subPartRules.push(...pack.subPartRules);
-    }
-    if (pack.timeOfDayPhrases) {
-      timeOfDayPhrases.push(...pack.timeOfDayPhrases);
-    }
-  }
-
-  // Sort multi-word lists longest-first so specific phrases win before shorter prefixes
-  multiWordUnits.sort((a, b) => b.phrase.length - a.phrase.length);
-  compoundFractions.sort((a, b) => b.words.length - a.words.length);
-  mealTimePhrases.sort((a, b) => b.phrase.length - a.phrase.length);
-  repeatMealPhrases.sort((a, b) => b.phrase.length - a.phrase.length);
-  timeOfDayPhrases.sort((a, b) => b.phrase.length - a.phrase.length);
-
+  const acc = createVoiceLocaleAccumulator();
+  for (const pack of packs) mergePackIntoAccumulator(acc, pack);
+  multiWordUnitsSort(acc);
   return {
-    digitMap,
-    catalogAliases,
-    countableHints,
-    weightHints,
-    wordQuantities,
-    multiplierSuffixes,
-    compoundFractions,
-    dualForms,
-    unitKeywords,
-    multiWordUnits,
-    sizeModifiers,
-    conjunctionWords: dedupeSortedLongestFirst(conjunctionWords),
-    correctionMarkers: dedupeSortedLongestFirst(correctionMarkers),
-    negationMarkers: dedupeSortedLongestFirst(negationMarkers),
-    wholeNegationPhrases: dedupeSortedLongestFirst(wholeNegationPhrases),
-    rangeConnectors,
-    numberJoiners,
-    multiWordFillers: dedupeSortedLongestFirst(multiWordFillers),
-    singleWordFillers,
-    quantityConnectors,
-    unitAliasesForPortionMatch,
-    sizeAliasesForPortionMatch,
-    mealTimePhrases,
-    repeatMealPhrases,
-    preparationCueRules,
+    digitMap: acc.digitMap,
+    catalogAliases: acc.catalogAliases,
+    countableHints: acc.countableHints,
+    weightHints: acc.weightHints,
+    wordQuantities: acc.wordQuantities,
+    multiplierSuffixes: acc.multiplierSuffixes,
+    compoundFractions: acc.compoundFractions,
+    dualForms: acc.dualForms,
+    unitKeywords: acc.unitKeywords,
+    multiWordUnits: acc.multiWordUnits,
+    sizeModifiers: acc.sizeModifiers,
+    conjunctionWords: dedupeSortedLongestFirst(acc.conjunctionWords),
+    correctionMarkers: dedupeSortedLongestFirst(acc.correctionMarkers),
+    negationMarkers: dedupeSortedLongestFirst(acc.negationMarkers),
+    wholeNegationPhrases: dedupeSortedLongestFirst(acc.wholeNegationPhrases),
+    rangeConnectors: acc.rangeConnectors,
+    numberJoiners: acc.numberJoiners,
+    multiWordFillers: dedupeSortedLongestFirst(acc.multiWordFillers),
+    singleWordFillers: acc.singleWordFillers,
+    quantityConnectors: acc.quantityConnectors,
+    unitAliasesForPortionMatch: acc.unitAliasesForPortionMatch,
+    sizeAliasesForPortionMatch: acc.sizeAliasesForPortionMatch,
+    mealTimePhrases: acc.mealTimePhrases,
+    repeatMealPhrases: acc.repeatMealPhrases,
+    preparationCueRules: acc.preparationCueRules,
     followUpCommands: {
-      addPrefixes: dedupeSortedLongestFirst(addPrefixes),
-      removePrefixes: dedupeSortedLongestFirst(removePrefixes),
+      addPrefixes: dedupeSortedLongestFirst(acc.addPrefixes),
+      removePrefixes: dedupeSortedLongestFirst(acc.removePrefixes),
     },
-    sharedDishRules,
-    subPartRules,
-    timeOfDayPhrases,
+    sharedDishRules: acc.sharedDishRules,
+    subPartRules: acc.subPartRules,
+    timeOfDayPhrases: acc.timeOfDayPhrases,
   };
 };
 

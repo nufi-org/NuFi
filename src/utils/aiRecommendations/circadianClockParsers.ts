@@ -134,20 +134,69 @@ export const parseHHMMToDecimalHour = (
   return hh + mm / CLOCK_BOUNDS.MINUTES_PER_HOUR;
 };
 
-const applyMeridiemAdjustment = (
-  hour: number,
-  meridiem: string,
-  options: ClockMatchOptions,
-): number => {
-  if (PM_MERIDIEM_REGEX.test(meridiem) && hour >= 1 && hour <= 11) {
-    return hour + 12;
-  }
-  if (options.amPattern.test(meridiem) && hour === 12) {
-    return 0;
-  }
-  if (options.inferBareNightToPm && !meridiem && hour >= 7 && hour <= 11) {
-    return hour + 12;
-  }
+const isHourInRange = ({
+  hour,
+  min,
+  max,
+}: {
+  hour: number;
+  min: number;
+  max: number;
+}): boolean => {
+  if (hour < min) return false;
+  return hour <= max;
+};
+
+const isAfternoonMeridiemHour = ({
+  hour,
+  meridiem,
+}: {
+  hour: number;
+  meridiem: string;
+}): boolean => {
+  if (!PM_MERIDIEM_REGEX.test(meridiem)) return false;
+  return isHourInRange({ hour, min: 1, max: 11 });
+};
+
+const isTwelveHourAm = ({
+  hour,
+  meridiem,
+  options,
+}: {
+  hour: number;
+  meridiem: string;
+  options: ClockMatchOptions;
+}): boolean => {
+  if (!options.amPattern.test(meridiem)) return false;
+  return hour === 12;
+};
+
+const shouldInferBareNightPm = ({
+  hour,
+  meridiem,
+  options,
+}: {
+  hour: number;
+  meridiem: string;
+  options: ClockMatchOptions;
+}): boolean => {
+  if (!options.inferBareNightToPm) return false;
+  if (meridiem) return false;
+  return isHourInRange({ hour, min: 7, max: 11 });
+};
+
+const applyMeridiemAdjustment = ({
+  hour,
+  meridiem,
+  options,
+}: {
+  hour: number;
+  meridiem: string;
+  options: ClockMatchOptions;
+}): number => {
+  if (isAfternoonMeridiemHour({ hour, meridiem })) return hour + 12;
+  if (isTwelveHourAm({ hour, meridiem, options })) return 0;
+  if (shouldInferBareNightPm({ hour, meridiem, options })) return hour + 12;
   return hour;
 };
 
@@ -160,7 +209,7 @@ export const resolveMatchedClockHour = (
   const minute = match[2] ? Number(match[2]) : 0;
   if (!isValidClockPair(rawHour, minute)) return null;
   const meridiem = (match[3] ?? "").toLowerCase();
-  const adjustedHour = applyMeridiemAdjustment(rawHour, meridiem, options);
+  const adjustedHour = applyMeridiemAdjustment({ hour: rawHour, meridiem, options });
   return normalizeHour24(adjustedHour + minute / CLOCK_BOUNDS.MINUTES_PER_HOUR);
 };
 

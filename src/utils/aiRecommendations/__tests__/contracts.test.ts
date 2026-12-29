@@ -21,6 +21,123 @@ import {
   type AIRecommendation,
 } from "@/src/utils/aiRecommendations";
 
+const buildLegacyFoodImpact = () => ({
+  id: "legacy-1",
+  name: "Plain Yogurt",
+  mealTime: "breakfast",
+  qualityTier: "whole_nutrient_dense",
+  impactTone: "positive",
+  lookupStatus: "verified",
+  groundingStatus: "verified",
+  novaGroup: 1,
+  lookupSource: "FAO 2019 (Monteiro et al.)",
+  lookupNote: "Minimally processed.",
+  cookingAndNutrientNotes: [],
+  positiveHighlights: ["Good protein"],
+  calories: 140,
+  protein: 14,
+  carbs: 12,
+  fat: 3,
+  fiber: 0,
+  sugars: 8,
+  sodiumMg: 70,
+  saturatedFat: 1.5,
+  qualityReasons: [],
+  personalImpact: "Good fit.",
+});
+
+const buildLegacyQualitySummary = () => ({
+  totalFoodItems: 1,
+  wholeCount: 1,
+  moderateCount: 0,
+  cautionCount: 0,
+  ultraProcessedCount: 0,
+  contextDependentCount: 0,
+  lowConfidenceCount: 0,
+  unverifiedCount: 0,
+  supplementCount: 0,
+  groundingStatus: "verified",
+  wholeCaloriesPct: 100,
+  processedCaloriesPct: 0,
+  fiberPer1000Kcal: 0,
+  freeSugarPctOfEnergy: 0,
+  satFatPctOfEnergy: 9,
+  transFatGrams: 0,
+  sodiumMg: 70,
+  potassiumMg: 200,
+  caffeineMg: 0,
+  alcoholG: 0,
+  omega3G: 0,
+});
+
+const buildLegacyHistoryInsights = () => ({
+  recentDaysCount: 1,
+  recentEntriesCount: 1,
+  uniqueFoodsCount: 1,
+  diversityCategoriesCount: 1,
+  ultraProcessedDaysCount: 0,
+  ultraProcessedSharePct: 0,
+  lowProduceDaysCount: 0,
+  hasFishInHistory: false,
+  repeatedFoods: [],
+});
+
+const buildLegacyTargetsSnapshot = () => ({
+  caloriesTarget: 2000,
+  caloriesConsumed: 140,
+  proteinTarget: 130,
+  proteinConsumed: 14,
+  carbsTarget: 220,
+  carbsConsumed: 12,
+  fatTarget: 65,
+  fatConsumed: 3,
+  fiberTarget: 28,
+  fiberConsumed: 0,
+  waterTargetMl: 2200,
+  waterConsumedMl: 400,
+  caffeineMg: 0,
+  caffeineLimitMg: 400,
+});
+
+const buildLegacyV1Payload = () => ({
+  date: "2026-12-18",
+  timeOfDayPhase: "morning",
+  comments: "Balanced first meal.",
+  sequenceFact: "Meal 1 of 1 at 09:00.",
+  "healthiness-point": 7,
+  suggestions: "Add vegetables later.",
+  foodImpacts: [buildLegacyFoodImpact()],
+  foodQualitySummary: buildLegacyQualitySummary(),
+  recommendations: [],
+  historySummary: "Steady.",
+  historyInsights: buildLegacyHistoryInsights(),
+  targetsSnapshot: buildLegacyTargetsSnapshot(),
+  inputsActiveCount: 3,
+});
+
+const buildAdvisorStepContext = () => ({
+  evaluationScope: "day_plan",
+  verdictMode: "opening_plan",
+  timeBindingApplied: false,
+  timeBasis: "time_unverified",
+});
+
+const buildMinimalAdvisorPayload = () =>
+  ({
+    date: "2026-12-20",
+    timeOfDayPhase: "morning",
+    evaluationScope: "day_plan",
+    dailyContext: buildAdvisorStepContext(),
+    diagnostics: buildAdvisorStepContext(),
+    comments: "Opening plan",
+    sequenceFact: "Unverified",
+    "healthiness-point": null,
+    suggestions: "Log first meal.",
+    foodImpacts: [],
+    recommendations: [],
+    inputsActiveCount: 0,
+  }) as unknown as AIRecommendation;
+
 describe("Phase 2 Advisor Contracts, Expand-Contract Parsers, Cache Versioning & Telemetry", () => {
   beforeEach(() => {
     clearReferenceLookupCache();
@@ -28,93 +145,7 @@ describe("Phase 2 Advisor Contracts, Expand-Contract Parsers, Cache Versioning &
   });
 
   it("Gate 1 — parses legacy un-enveloped v1 payloads cleanly without data loss and tracks deprecated-field reads", () => {
-    const legacyV1Payload = {
-      date: "2026-12-18",
-      timeOfDayPhase: "morning",
-      comments: "Balanced first meal.",
-      sequenceFact: "Meal 1 of 1 at 09:00.",
-      "healthiness-point": 7,
-      suggestions: "Add vegetables later.",
-      foodImpacts: [
-        {
-          id: "legacy-1",
-          name: "Plain Yogurt",
-          mealTime: "breakfast",
-          qualityTier: "whole_nutrient_dense",
-          impactTone: "positive",
-          lookupStatus: "verified",
-          groundingStatus: "verified",
-          novaGroup: 1,
-          lookupSource: "FAO 2019 (Monteiro et al.)",
-          lookupNote: "Minimally processed.",
-          cookingAndNutrientNotes: [],
-          positiveHighlights: ["Good protein"],
-          calories: 140,
-          protein: 14,
-          carbs: 12,
-          fat: 3,
-          fiber: 0,
-          sugars: 8,
-          sodiumMg: 70,
-          saturatedFat: 1.5,
-          qualityReasons: [],
-          personalImpact: "Good fit.",
-        },
-      ],
-      foodQualitySummary: {
-        totalFoodItems: 1,
-        wholeCount: 1,
-        moderateCount: 0,
-        cautionCount: 0,
-        ultraProcessedCount: 0,
-        contextDependentCount: 0,
-        lowConfidenceCount: 0,
-        unverifiedCount: 0,
-        supplementCount: 0,
-        groundingStatus: "verified",
-        wholeCaloriesPct: 100,
-        processedCaloriesPct: 0,
-        fiberPer1000Kcal: 0,
-        freeSugarPctOfEnergy: 0,
-        satFatPctOfEnergy: 9,
-        transFatGrams: 0,
-        sodiumMg: 70,
-        potassiumMg: 200,
-        caffeineMg: 0,
-        alcoholG: 0,
-        omega3G: 0,
-      },
-      recommendations: [],
-      historySummary: "Steady.",
-      historyInsights: {
-        recentDaysCount: 1,
-        recentEntriesCount: 1,
-        uniqueFoodsCount: 1,
-        diversityCategoriesCount: 1,
-        ultraProcessedDaysCount: 0,
-        ultraProcessedSharePct: 0,
-        lowProduceDaysCount: 0,
-        hasFishInHistory: false,
-        repeatedFoods: [],
-      },
-      targetsSnapshot: {
-        caloriesTarget: 2000,
-        caloriesConsumed: 140,
-        proteinTarget: 130,
-        proteinConsumed: 14,
-        carbsTarget: 220,
-        carbsConsumed: 12,
-        fatTarget: 65,
-        fatConsumed: 3,
-        fiberTarget: 28,
-        fiberConsumed: 0,
-        waterTargetMl: 2200,
-        waterConsumedMl: 400,
-        caffeineMg: 0,
-        caffeineLimitMg: 400,
-      },
-      inputsActiveCount: 3,
-    };
+    const legacyV1Payload = buildLegacyV1Payload();
 
     const parsed = parsePersistedAdvisorPayload(JSON.stringify(legacyV1Payload));
     expect(parsed.ok).toBe(true);
@@ -225,49 +256,22 @@ describe("Phase 2 Advisor Contracts, Expand-Contract Parsers, Cache Versioning &
     const b = canonicalStableStringify({ a: { b: 2, c: 3 }, z: 1 });
     expect(a).toBe(b);
 
-    const baseKey = buildAdvisorCacheKey({
+    const baseInput = {
       date: "2026-12-20",
       language: "ar",
       stateUpdatedAt: "2026-12-20T00:00:00Z",
       usageSignalsRevision: 4,
-    });
+    };
+    const baseKey = buildAdvisorCacheKey(baseInput);
+    expect(buildAdvisorCacheKey(baseInput)).toBe(baseKey);
     expect(
-      buildAdvisorCacheKey({
-        date: "2026-12-20",
-        language: "ar",
-        stateUpdatedAt: "2026-12-20T00:00:00Z",
-        usageSignalsRevision: 4,
-      }),
-    ).toBe(baseKey);
-
-    expect(
-      buildAdvisorCacheKey({
-        date: "2026-12-20",
-        language: "ar",
-        stateUpdatedAt: "2026-12-20T00:00:00Z",
-        usageSignalsRevision: 4,
-        schemaVersion: "2.1.0",
-      }),
+      buildAdvisorCacheKey({ ...baseInput, schemaVersion: "2.1.0" }),
     ).not.toBe(baseKey);
-
     expect(
-      buildAdvisorCacheKey({
-        date: "2026-12-20",
-        language: "ar",
-        stateUpdatedAt: "2026-12-20T00:00:00Z",
-        usageSignalsRevision: 4,
-        taxonomyVersion: "2026.12.p2",
-      }),
+      buildAdvisorCacheKey({ ...baseInput, taxonomyVersion: "2026.12.p2" }),
     ).not.toBe(baseKey);
-
     expect(
-      buildAdvisorCacheKey({
-        date: "2026-12-20",
-        language: "ar",
-        stateUpdatedAt: "2026-12-20T00:00:00Z",
-        usageSignalsRevision: 4,
-        rulesetVersion: "2026.12.r99",
-      }),
+      buildAdvisorCacheKey({ ...baseInput, rulesetVersion: "2026.12.r99" }),
     ).not.toBe(baseKey);
 
     expect(
@@ -296,32 +300,11 @@ describe("Phase 2 Advisor Contracts, Expand-Contract Parsers, Cache Versioning &
         rulesetVersion: "2026.12.r99",
       }),
     ).not.toBe(lookupBase);
+  });
 
+  it("Gate 3b — enforces deterministic envelopes, strict version rejection, and cache eviction", () => {
     // Envelope serialization determinism + strict stale-version rejection
-    const minimalPayload = {
-      date: "2026-12-20",
-      timeOfDayPhase: "morning",
-      evaluationScope: "day_plan",
-      dailyContext: {
-        evaluationScope: "day_plan",
-        verdictMode: "opening_plan",
-        timeBindingApplied: false,
-        timeBasis: "time_unverified",
-      },
-      diagnostics: {
-        evaluationScope: "day_plan",
-        verdictMode: "opening_plan",
-        timeBindingApplied: false,
-        timeBasis: "time_unverified",
-      },
-      comments: "Opening plan",
-      sequenceFact: "Unverified",
-      "healthiness-point": null,
-      suggestions: "Log first meal.",
-      foodImpacts: [],
-      recommendations: [],
-      inputsActiveCount: 0,
-    } as unknown as AIRecommendation;
+    const minimalPayload = buildMinimalAdvisorPayload();
 
     const envA = serializeAdvisorCacheEnvelope(minimalPayload, {
       date: "2026-12-20",
@@ -414,7 +397,7 @@ describe("Phase 2 Advisor Contracts, Expand-Contract Parsers, Cache Versioning &
     expect(parsed.data.nutritionalCaveats?.[1].kind).toBe("cooking_method");
   });
 
-  it("normalizes persisted daily-context fields and falls back safely for partial payloads", () => {
+  it("normalizes persisted daily-context fields from complete payloads", () => {
     const parsed = parsePersistedAdvisorPayload({
       evaluationScope: "partial_day",
       dailyContext: {
@@ -455,7 +438,9 @@ describe("Phase 2 Advisor Contracts, Expand-Contract Parsers, Cache Versioning &
       },
       unmappedInputs: ["unknown_food"],
     });
+  });
 
+  it("falls back safely for partial persisted daily-context payloads", () => {
     const partial = parsePersistedAdvisorPayload({
       evaluationScope: "partial_day",
       dailyContext: {
@@ -505,3 +490,4 @@ describe("Phase 2 Advisor Contracts, Expand-Contract Parsers, Cache Versioning &
     expect(parsePersistedAdvisorPayload(null).ok).toBe(false);
   });
 });
+

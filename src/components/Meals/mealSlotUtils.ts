@@ -64,29 +64,50 @@ export const buildDaySummaryHref = (
   return query ? `/daySummary?${query}` : "/daySummary";
 };
 
+const resolveSnapshotCalories = ({
+  consumedFromSnapshot,
+  isSupplementSection,
+}: {
+  consumedFromSnapshot: number | undefined;
+  isSupplementSection: boolean;
+}): number | null => {
+  if (isSupplementSection) return null;
+  if (typeof consumedFromSnapshot !== "number") return null;
+  if (!Number.isFinite(consumedFromSnapshot)) return null;
+  return consumedFromSnapshot;
+};
+
+const resolveFoodMultiplier = ({ item }: { item: Food }): number => {
+  const multiplier = item.multiplier;
+  if (typeof multiplier !== "number") return 1;
+  if (!Number.isFinite(multiplier)) return 1;
+  if (multiplier <= 0) return 1;
+  return multiplier;
+};
+
+const resolveFoodEnergy = ({ item }: { item: Food }): number => {
+  const energy = Number(item.energy);
+  return Number.isFinite(energy) ? energy : 0;
+};
+
+const computeMealItemsCalories = ({ mealData }: { mealData: readonly Food[] }): number =>
+  mealData.reduce(
+    (sum, item) =>
+      sum + resolveFoodEnergy({ item }) * resolveFoodMultiplier({ item }),
+    0,
+  );
+
 export const computeSlotLoggedCalories = (
   mealData: readonly Food[],
   consumedFromSnapshot: number | undefined,
   isSupplementSection: boolean,
 ): number => {
-  if (
-    typeof consumedFromSnapshot === "number" &&
-    Number.isFinite(consumedFromSnapshot) &&
-    !isSupplementSection
-  ) {
-    return consumedFromSnapshot;
-  }
-
-  return mealData.reduce((sum, item) => {
-    const mult =
-      typeof item.multiplier === "number" &&
-      Number.isFinite(item.multiplier) &&
-      item.multiplier > 0
-        ? item.multiplier
-        : 1;
-    const energy = Number(item.energy);
-    return sum + (Number.isFinite(energy) ? energy : 0) * mult;
-  }, 0);
+  const snapshotCalories = resolveSnapshotCalories({
+    consumedFromSnapshot,
+    isSupplementSection,
+  });
+  if (snapshotCalories !== null) return snapshotCalories;
+  return computeMealItemsCalories({ mealData });
 };
 
 export const sortMealItemsForSection = (
@@ -106,6 +127,76 @@ export const sortMealItemsForSection = (
     .slice(0, MAX_RECORDS_TO_SHOW);
 };
 
+const isExtraLoggedSlotEntry = ({
+  slotId,
+  list,
+}: {
+  slotId: string;
+  list: Food[];
+}): boolean => {
+  if (slotId === MealTime.Supplements) return false;
+  if (!Array.isArray(list)) return false;
+  return list.length > 0;
+};
+
+const collectExtraLoggedKeys = ({
+  meals,
+}: {
+  meals: Record<string, Food[]> | undefined;
+}): string[] =>
+  Object.entries(meals ?? {})
+    .filter(([slotId, list]) => isExtraLoggedSlotEntry({ slotId, list }))
+    .map(([slotId]) => slotId);
+
+const hasLoggedMeal = ({
+  meals,
+  slot,
+}: {
+  meals: Record<string, Food[]> | undefined;
+  slot: MealTime;
+}): boolean => (meals?.[slot]?.length ?? 0) > 0;
+
+const collectWorkoutSlots = ({
+  visibleSlots,
+  meals,
+}: {
+  visibleSlots: {
+    mainSlots: readonly MealTime[];
+    showWorkoutButtons: boolean;
+    showDrinkButton: boolean;
+  };
+  meals: Record<string, Food[]> | undefined;
+}): string[] => {
+  if (visibleSlots.showWorkoutButtons) {
+    return [MealTime.PreWorkout, MealTime.PostWorkout];
+  }
+  const slots: string[] = [];
+  if (hasLoggedMeal({ meals, slot: MealTime.PreWorkout })) {
+    slots.push(MealTime.PreWorkout);
+  }
+  if (hasLoggedMeal({ meals, slot: MealTime.PostWorkout })) {
+    slots.push(MealTime.PostWorkout);
+  }
+  return slots;
+};
+
+const collectDrinkSlots = ({
+  visibleSlots,
+}: {
+  visibleSlots: {
+    mainSlots: readonly MealTime[];
+    showWorkoutButtons: boolean;
+    showDrinkButton: boolean;
+  };
+}): MealTime[] => (visibleSlots.showDrinkButton ? [MealTime.Drink] : []);
+
+const collectQuickMealSlots = ({
+  meals,
+}: {
+  meals: Record<string, Food[]> | undefined;
+}): MealTime[] =>
+  hasLoggedMeal({ meals, slot: MealTime.QuickMeal }) ? [MealTime.QuickMeal] : [];
+
 export const buildLiveSlotOrder = (
   visibleSlots: {
     mainSlots: readonly MealTime[];
@@ -114,37 +205,16 @@ export const buildLiveSlotOrder = (
   },
   meals: Record<string, Food[]> | undefined,
 ): LiveSlotDescriptor[] => {
-  const extraLoggedKeys = Object.entries(meals ?? {})
-    .filter(
-      ([slotId, list]) =>
-        slotId !== MealTime.Supplements &&
-        Array.isArray(list) &&
-        list.length > 0,
-    )
-    .map(([slotId]) => slotId);
-
-  const workoutSlots: string[] = [];
-  if (
-    visibleSlots.showWorkoutButtons ||
-    (meals?.[MealTime.PreWorkout]?.length ?? 0) > 0
-  ) {
-    workoutSlots.push(MealTime.PreWorkout);
-  }
-  if (
-    visibleSlots.showWorkoutButtons ||
-    (meals?.[MealTime.PostWorkout]?.length ?? 0) > 0
-  ) {
-    workoutSlots.push(MealTime.PostWorkout);
-  }
-
+  const extraLoggedKeys = collectExtraLoggedKeys({ meals });
+  const workoutSlots = collectWorkoutSlots({ visibleSlots, meals });
+  const drinkSlots = collectDrinkSlots({ visibleSlots });
+  const quickMealSlots = collectQuickMealSlots({ meals });
   return normalizeLiveSlots([
     ...visibleSlots.mainSlots,
     MealTime.Snack,
     ...workoutSlots,
-    ...(visibleSlots.showDrinkButton ? [MealTime.Drink] : []),
-    ...((meals?.[MealTime.QuickMeal]?.length ?? 0) > 0
-      ? [MealTime.QuickMeal]
-      : []),
+    ...drinkSlots,
+    ...quickMealSlots,
     ...extraLoggedKeys,
   ]);
 };

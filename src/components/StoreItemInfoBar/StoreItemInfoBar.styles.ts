@@ -1,0 +1,92 @@
+import { StyleSheet } from "react-native";
+
+export const storeItemInfoBarStyles = StyleSheet.create({
+  bar: {
+    width: "100%",
+    alignItems: "center",
+    flexWrap: "wrap",
+    backgroundColor: "#141417",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#27272A",
+    marginBottom: 10,
+  },
+  imageSlot: {
+    borderRadius: 7,
+    borderWidth: 1,
+    backgroundColor: "#1E1E24",
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  image: {
+    width: "100%",
+    height: "100%",
+  },
+  loadingOverlay: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(20, 20, 23, 0.65)",
+  },
+  fallbackIconWrap: {
+    width: "100%",
+    height: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  nameText: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 56,
+    color: "#F4F4F5",
+    fontWeight: "700",
+  },
+  metaTag: {
+    paddingHorizontal: 5,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+    borderWidth: 1,
+    flexShrink: 0,
+  },
+  typeText: {
+    fontWeight: "600",
+  },
+  metaTagNeutral: {
+    paddingHorizontal: 5,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "#2E2E35",
+    backgroundColor: "#1C1C22",
+    flexShrink: 0,
+  },
+  sizeText: {
+    color: "#E4E4E7",
+    fontWeight: "600",
+    fontVariant: ["tabular-nums"],
+  },
+  connectionTag: {
+    alignItems: "center",
+    gap: 3.5,
+    paddingHorizontal: 5,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+    borderWidth: 1,
+    flexShrink: 0,
+  },
+  connectionDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    flexShrink: 0,
+  },
+  connectionText: {
+    fontWeight: "600",
+  },
+});

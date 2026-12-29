@@ -308,52 +308,90 @@ const collectScalarParams = (source: unknown): Record<string, AddonScalarValue> 
   return result;
 };
 
+const resolveWidgetEndpointSources = (
+  widget: Pick<InstalledStandaloneWidget, "dataSources" | "config">,
+) => ({
+  config: isPlainRecord(widget.config) ? widget.config : {},
+  dataSourceObj: isPlainRecord(widget.dataSources)
+    ? widget.dataSources
+    : undefined,
+});
+
+const pickRawAddonEndpoint = (
+  dataSourceObj: Record<string, unknown> | undefined,
+  config: Record<string, unknown>,
+): unknown =>
+  dataSourceObj?.endpoint ??
+  config.endpoint ??
+  config.apiUrl ??
+  config.api_url ??
+  config.url;
+
 export const resolveAddonEndpointConfig = (
   widget: Pick<InstalledStandaloneWidget, "dataSources" | "config">,
 ): AddonEndpointConfig | undefined => {
-  const config = isPlainRecord(widget.config) ? widget.config : {};
-  const dataSourceObj = isPlainRecord(widget.dataSources)
-    ? widget.dataSources
-    : undefined;
-
-  const rawEndpoint =
-    dataSourceObj?.endpoint ??
-    config.endpoint ??
-    config.apiUrl ??
-    config.api_url ??
-    config.url;
-
+  const { config, dataSourceObj } = resolveWidgetEndpointSources(widget);
+  const rawEndpoint = pickRawAddonEndpoint(dataSourceObj, config);
   if (!isSafeExternalUrl(rawEndpoint)) {
     return undefined;
   }
-
   return buildAddonEndpointConfig(rawEndpoint, config, dataSourceObj);
 };
+
+const resolveEndpointQueryParams = ({
+  config,
+  dataSourceObj,
+}: {
+  config: Record<string, unknown>;
+  dataSourceObj: Record<string, unknown> | undefined;
+}) => ({
+  ...collectScalarParams(dataSourceObj?.queryParams),
+  ...collectScalarParams(config.queryParams ?? config.query_params),
+});
+
+const resolveEndpointRefreshInterval = ({
+  config,
+  dataSourceObj,
+}: {
+  config: Record<string, unknown>;
+  dataSourceObj: Record<string, unknown> | undefined;
+}) =>
+  clampRefreshInterval(
+    dataSourceObj?.refreshIntervalMinutes ??
+      config.refreshIntervalMinutes ??
+      config.refresh_interval_minutes,
+  );
+
+const resolveEndpointStringPath = ({
+  config,
+  dataSourceObj,
+  key,
+}: {
+  config: Record<string, unknown>;
+  dataSourceObj: Record<string, unknown> | undefined;
+  key: "dataPath" | "unitsPath";
+}) => firstStringValue(dataSourceObj?.[key], config[key]);
 
 const buildAddonEndpointConfig = (
   rawEndpoint: string,
   config: Record<string, unknown>,
   dataSourceObj: Record<string, unknown> | undefined,
 ): AddonEndpointConfig => {
-  const queryParams = {
-    ...collectScalarParams(dataSourceObj?.queryParams),
-    ...collectScalarParams(config.queryParams ?? config.query_params),
-  };
-
-  const refreshIntervalMinutes = clampRefreshInterval(
-    dataSourceObj?.refreshIntervalMinutes ??
-      config.refreshIntervalMinutes ??
-      config.refresh_interval_minutes,
-  );
-
-  const dataPath = firstStringValue(
-    dataSourceObj?.dataPath,
-    config.dataPath,
-  );
-  const unitsPath = firstStringValue(
-    dataSourceObj?.unitsPath,
-    config.unitsPath,
-  );
+  const queryParams = resolveEndpointQueryParams({ config, dataSourceObj });
+  const refreshIntervalMinutes = resolveEndpointRefreshInterval({
+    config,
+    dataSourceObj,
+  });
+  const dataPath = resolveEndpointStringPath({
+    config,
+    dataSourceObj,
+    key: "dataPath",
+  });
+  const unitsPath = resolveEndpointStringPath({
+    config,
+    dataSourceObj,
+    key: "unitsPath",
+  });
 
   return {
     endpoint: rawEndpoint.trim(),
@@ -400,32 +438,10 @@ const getByDotPath = (
   return current;
 };
 
-const toCamelCase = (input: string): string => {
-  let result = "";
-  let index = 0;
-  while (index < input.length) {
-    const current = input[index];
-    if (current !== "_" && current !== "-") {
-      result += current;
-      index += 1;
-      continue;
-    }
-
-    let nextIndex = index;
-    while (input[nextIndex] === "_" || input[nextIndex] === "-") {
-      nextIndex += 1;
-    }
-    const next = input[nextIndex];
-    if (next && /[a-zA-Z0-9]/.test(next)) {
-      result += next.toUpperCase();
-      index = nextIndex + 1;
-      continue;
-    }
-    result += input.slice(index, nextIndex);
-    index = nextIndex;
-  }
-  return result;
-};
+const toCamelCase = (input: string): string =>
+  input.replace(/([-_]+)([A-Za-z0-9])?/g, (_match, separators, next) =>
+    next ? String(next).toUpperCase() : separators,
+  );
 
 const humanizeKey = (key: string): string => {
   const cleaned = key
@@ -453,19 +469,22 @@ const getLabelCandidates = (key: string): string[] => {
   return [...candidates].filter(Boolean);
 };
 
+const formatNumericMetricValue = (value: number): string => {
+  if (Number.isInteger(value)) return String(value);
+  return String(Math.round(value * 10) / 10);
+};
+
+const formatStringMetricValue = (value: string): string | undefined => {
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+};
+
 const formatMetricValue = (value: unknown): string | undefined => {
   if (typeof value === "number" && Number.isFinite(value)) {
-    if (Number.isInteger(value)) return String(value);
-    const rounded = Math.round(value * 10) / 10;
-    return String(rounded);
+    return formatNumericMetricValue(value);
   }
-  if (typeof value === "boolean") {
-    return value ? "1" : "0";
-  }
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    return trimmed.length > 0 ? trimmed : undefined;
-  }
+  if (typeof value === "boolean") return value ? "1" : "0";
+  if (typeof value === "string") return formatStringMetricValue(value);
   return undefined;
 };
 
@@ -571,12 +590,14 @@ interface DisplayFieldSpec {
   unit?: string;
 }
 
-const parseDisplayFieldSpec = (item: unknown): DisplayFieldSpec | undefined => {
-  if (typeof item === "string") {
-    const key = item.trim();
-    return key ? { key } : undefined;
-  }
-  if (!isPlainRecord(item)) return undefined;
+const parseStringDisplayFieldSpec = (item: string): DisplayFieldSpec | undefined => {
+  const key = item.trim();
+  return key ? { key } : undefined;
+};
+
+const parseRecordDisplayFieldSpec = (
+  item: Record<string, unknown>,
+): DisplayFieldSpec | undefined => {
   const key = firstStringValue(item.key)?.trim();
   if (!key) return undefined;
   return {
@@ -584,6 +605,12 @@ const parseDisplayFieldSpec = (item: unknown): DisplayFieldSpec | undefined => {
     ...(typeof item.labelKey === "string" ? { labelKey: item.labelKey } : {}),
     ...(typeof item.unit === "string" ? { unit: item.unit } : {}),
   };
+};
+
+const parseDisplayFieldSpec = (item: unknown): DisplayFieldSpec | undefined => {
+  if (typeof item === "string") return parseStringDisplayFieldSpec(item);
+  if (!isPlainRecord(item)) return undefined;
+  return parseRecordDisplayFieldSpec(item);
 };
 
 const parseDisplayFields = (
@@ -597,6 +624,17 @@ const parseDisplayFields = (
   return specs.length > 0 ? specs : undefined;
 };
 
+const findTranslatedMetricLabel = (
+  key: string,
+  translateAddon: AddonTranslatorLike["t"],
+): string | undefined => {
+  for (const candidate of getLabelCandidates(key)) {
+    const translated = translateAddon(candidate, { defaultValue: "" });
+    if (translated) return translated;
+  }
+  return undefined;
+};
+
 const resolveMetricLabel = (
   key: string,
   translateAddon: AddonTranslatorLike["t"],
@@ -606,11 +644,102 @@ const resolveMetricLabel = (
     const explicit = translateAddon(labelKey, { defaultValue: "" });
     if (explicit) return explicit;
   }
-  for (const candidate of getLabelCandidates(key)) {
-    const translated = translateAddon(candidate, { defaultValue: "" });
-    if (translated) return translated;
+  return (
+    findTranslatedMetricLabel(key, translateAddon) ?? humanizeKey(key)
+  );
+};
+
+const createAddonMetricItem = ({
+  key,
+  label,
+  value,
+  unit,
+}: {
+  key: string;
+  label: string;
+  value: string;
+  unit?: string;
+}): AddonMetricItem => ({
+  key,
+  label,
+  value,
+  ...(unit ? { unit } : {}),
+});
+
+const collectAddonRawValues = (
+  data: Record<string, unknown>,
+): Record<string, AddonScalarValue> => {
+  const rawValues: Record<string, AddonScalarValue> = {};
+  Object.entries(data).forEach(([key, value]) => {
+    if (!UNSAFE_KEYS.has(key) && isScalarValue(value)) {
+      rawValues[key] = value;
+    }
+  });
+  return rawValues;
+};
+
+const buildDisplayFieldMetrics = ({
+  data,
+  units,
+  translateAddon,
+  displayFields,
+  maxMetrics,
+}: {
+  data: Record<string, unknown>;
+  units: Record<string, unknown>;
+  translateAddon: AddonTranslatorLike["t"];
+  displayFields: DisplayFieldSpec[];
+  maxMetrics: number;
+}): AddonMetricItem[] => {
+  const metrics: AddonMetricItem[] = [];
+  for (const spec of displayFields) {
+    if (metrics.length >= maxMetrics) break;
+    const value = formatMetricValue(data[spec.key]);
+    if (value === undefined) continue;
+    const unit = formatMetricUnit(spec.unit ?? units[spec.key]);
+    metrics.push(
+      createAddonMetricItem({
+        key: spec.key,
+        label: resolveMetricLabel(spec.key, translateAddon, spec.labelKey),
+        value,
+        unit,
+      }),
+    );
   }
-  return humanizeKey(key);
+  return metrics;
+};
+
+const isSkippedAutoMetricKey = (key: string): boolean =>
+  UNSAFE_KEYS.has(key) || RESPONSE_META_KEYS.has(key);
+
+const buildAutoDetectedMetrics = ({
+  data,
+  units,
+  translateAddon,
+  maxMetrics,
+}: {
+  data: Record<string, unknown>;
+  units: Record<string, unknown>;
+  translateAddon: AddonTranslatorLike["t"];
+  maxMetrics: number;
+}): AddonMetricItem[] => {
+  const metrics: AddonMetricItem[] = [];
+  for (const [key, rawVal] of Object.entries(data)) {
+    if (metrics.length >= maxMetrics) break;
+    if (isSkippedAutoMetricKey(key)) continue;
+    const value = formatMetricValue(rawVal);
+    if (value === undefined) continue;
+    const unit = formatMetricUnit(units[key]);
+    metrics.push(
+      createAddonMetricItem({
+        key,
+        label: resolveMetricLabel(key, translateAddon),
+        value,
+        unit,
+      }),
+    );
+  }
+  return metrics;
 };
 
 export const extractAddonResponseMetrics = (
@@ -632,45 +761,23 @@ export const extractAddonResponseMetrics = (
     options?.dataPath,
     options?.unitsPath,
   );
-  const rawValues: Record<string, AddonScalarValue> = {};
-  Object.entries(data).forEach(([key, value]) => {
-    if (!UNSAFE_KEYS.has(key) && isScalarValue(value)) {
-      rawValues[key] = value;
-    }
-  });
-
+  const rawValues = collectAddonRawValues(data);
   const maxMetrics = options?.maxMetrics ?? 8;
   const displayFields = parseDisplayFields(config);
-  const metrics: AddonMetricItem[] = [];
-
-  if (displayFields) {
-    for (const spec of displayFields) {
-      if (metrics.length >= maxMetrics) break;
-      const value = formatMetricValue(data[spec.key]);
-      if (value === undefined) continue;
-      const unit = formatMetricUnit(spec.unit ?? units[spec.key]);
-      metrics.push({
-        key: spec.key,
-        label: resolveMetricLabel(spec.key, translateAddon, spec.labelKey),
-        value,
-        ...(unit ? { unit } : {}),
+  const metrics = displayFields
+    ? buildDisplayFieldMetrics({
+        data,
+        units,
+        translateAddon,
+        displayFields,
+        maxMetrics,
+      })
+    : buildAutoDetectedMetrics({
+        data,
+        units,
+        translateAddon,
+        maxMetrics,
       });
-    }
-  } else {
-    for (const [key, rawVal] of Object.entries(data)) {
-      if (metrics.length >= maxMetrics) break;
-      if (UNSAFE_KEYS.has(key) || RESPONSE_META_KEYS.has(key)) continue;
-      const value = formatMetricValue(rawVal);
-      if (value === undefined) continue;
-      const unit = formatMetricUnit(units[key]);
-      metrics.push({
-        key,
-        label: resolveMetricLabel(key, translateAddon),
-        value,
-        ...(unit ? { unit } : {}),
-      });
-    }
-  }
 
   return {
     metrics,
@@ -1001,11 +1108,17 @@ export const resolveAddonActionRoute = (
   return BASE_TAB_ROUTES[normalized] ?? ADDITIONAL_SCREEN_ROUTES[normalized];
 };
 
-export const resolveAddonActionLabel = (
+const ACTION_TYPE_LABEL_KEYS: Partial<Record<AddonAction["type"], string>> = {
+  open_store: "addonsStore.title",
+  refresh: "customization.addonRuntime.refresh",
+  open_url: "customization.addonRuntime.openLink",
+};
+
+const resolveDirectActionLabel = (
   action: AddonAction,
   translateAddon: AddonTranslatorLike["t"],
   t: (key: string, options?: Record<string, unknown>) => string,
-): string => {
+): string | undefined => {
   if (action.labelKey) {
     const addonLabel = translateAddon(action.labelKey, { defaultValue: "" });
     if (addonLabel) return addonLabel;
@@ -1015,22 +1128,29 @@ export const resolveAddonActionLabel = (
   if (typeof action.label === "string" && action.label.trim().length > 0) {
     return action.label.trim();
   }
-  if (action.type === "open_store") {
-    return t("addonsStore.title");
-  }
-  if (action.type === "refresh") {
-    return t("customization.addonRuntime.refresh");
-  }
-  if (action.type === "open_url") {
-    return t("customization.addonRuntime.openLink");
-  }
-  if (action.screen) {
-    const normalized = normalizeScreenAlias(action.screen);
-    const localizedScreen = t(`customization.screenNames.${normalized}`, {
-      defaultValue: "",
-    });
-    if (localizedScreen) return localizedScreen;
-    return humanizeKey(action.screen);
-  }
+  return undefined;
+};
+
+const resolveActionScreenLabel = (
+  screen: string,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string => {
+  const normalized = normalizeScreenAlias(screen);
+  const localizedScreen = t(`customization.screenNames.${normalized}`, {
+    defaultValue: "",
+  });
+  return localizedScreen || humanizeKey(screen);
+};
+
+export const resolveAddonActionLabel = (
+  action: AddonAction,
+  translateAddon: AddonTranslatorLike["t"],
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string => {
+  const directLabel = resolveDirectActionLabel(action, translateAddon, t);
+  if (directLabel) return directLabel;
+  const typeLabelKey = ACTION_TYPE_LABEL_KEYS[action.type];
+  if (typeLabelKey) return t(typeLabelKey);
+  if (action.screen) return resolveActionScreenLabel(action.screen, t);
   return t("customization.openScreen");
 };

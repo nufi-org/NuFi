@@ -84,14 +84,20 @@ interface GridPatchResult {
 
 const NO_OP_FAILURE: GridPatchResult = { changed: false, succeeded: false };
 
-const validateMovableTarget = (
-  items: LayoutItem[],
-  screenId: string,
-  instanceId: string,
-  widget?: CustomizableWidget,
-): LayoutItem | null => {
+const validateMovableTarget = ({
+  items,
+  screenId,
+  instanceId,
+  widget,
+}: {
+  items: LayoutItem[];
+  screenId: string;
+  instanceId: string;
+  widget?: CustomizableWidget;
+}): LayoutItem | null => {
   const item = items.find((entry) => entry.instanceId === instanceId);
-  if (!item || !canMoveWidget(widget, item)) return null;
+  if (!item) return null;
+  if (!canMoveWidget(widget, item)) return null;
   if (widget && !isSupportedOnScreen(screenId, widget)) return null;
   return item;
 };
@@ -125,12 +131,12 @@ const computeMoveGridPatch = (
   command: MoveGridItemCommand,
 ): GridPatchResult => {
   const items = getWorkingLayouts(state)[command.screenId] ?? [];
-  const item = validateMovableTarget(
+  const item = validateMovableTarget({
     items,
-    command.screenId,
-    command.instanceId,
-    command.widget,
-  );
+    screenId: command.screenId,
+    instanceId: command.instanceId,
+    widget: command.widget,
+  });
   if (!item) return NO_OP_FAILURE;
 
   const grid = getGridDimensions(state.gridResolution);
@@ -194,12 +200,12 @@ const computeApplyGridMovePatch = (
   command: ApplyGridMoveCommand,
 ): GridPatchResult => {
   const items = getWorkingLayouts(state)[command.screenId] ?? [];
-  const item = validateMovableTarget(
+  const item = validateMovableTarget({
     items,
-    command.screenId,
-    command.instanceId,
-    command.widget,
-  );
+    screenId: command.screenId,
+    instanceId: command.instanceId,
+    widget: command.widget,
+  });
   if (!item) return NO_OP_FAILURE;
 
   const grid = getGridDimensions(state.gridResolution);
@@ -247,13 +253,19 @@ const computeApplyGridMovePatch = (
   };
 };
 
-const hasResizeCollision = (
-  items: LayoutItem[],
-  instanceId: string,
-  candidate: GridCell,
-  screenMeasured: Record<string, GridSpan>,
-  grid: GridDimensions,
-): boolean =>
+const hasResizeCollision = ({
+  items,
+  instanceId,
+  candidate,
+  screenMeasured,
+  grid,
+}: {
+  items: LayoutItem[];
+  instanceId: string;
+  candidate: GridCell;
+  screenMeasured: Record<string, GridSpan>;
+  grid: GridDimensions;
+}): boolean =>
   items
     .filter((entry) => entry.instanceId !== instanceId && entry.visible)
     .some((entry) =>
@@ -269,15 +281,36 @@ const hasResizeCollision = (
       }),
     );
 
+const isResizableTarget = (
+  item: LayoutItem,
+  widget: CustomizableWidget,
+): boolean => !isLockedItem(item) && canResizeWidget(widget, item);
+
+const isUnchangedResize = ({
+  item,
+  resolvedSize,
+  snapped,
+  span,
+}: {
+  item: LayoutItem;
+  resolvedSize: WidgetSize;
+  snapped: { row: number; col: number };
+  span: GridSpan;
+}): boolean =>
+  item.size === resolvedSize &&
+  (item.row ?? 0) === snapped.row &&
+  (item.col ?? 0) === snapped.col &&
+  item.colSpan === span.colSpan &&
+  item.rowSpan === span.rowSpan;
+
 const computeResizeGridPatch = (
   state: CustomizationState,
   command: ResizeGridItemCommand,
 ): GridPatchResult => {
   const items = getWorkingLayouts(state)[command.screenId] ?? [];
   const item = items.find((entry) => entry.instanceId === command.instanceId);
-  if (!item || isLockedItem(item) || !canResizeWidget(command.widget, item)) {
-    return NO_OP_FAILURE;
-  }
+  if (!item) return NO_OP_FAILURE;
+  if (!isResizableTarget(item, command.widget)) return NO_OP_FAILURE;
 
   const resolvedSize = resolveSupportedSize(command.widget, command.size);
   const grid = getGridDimensions(state.gridResolution);
@@ -288,24 +321,19 @@ const computeResizeGridPatch = (
   );
   const snapped = snapToGridPosition(item.row ?? 0, item.col ?? 0, span, grid);
   const screenMeasured = state.measuredSpans[command.screenId] ?? {};
-  if (
-    hasResizeCollision(
-      items,
-      command.instanceId,
-      { ...snapped, ...span },
-      screenMeasured,
-      grid,
-    )
-  ) {
+  const candidate = { ...snapped, ...span };
+  if (hasResizeCollision({
+    items,
+    instanceId: command.instanceId,
+    candidate,
+    screenMeasured,
+    grid,
+  })) {
     return NO_OP_FAILURE;
   }
-  const unchanged =
-    item.size === resolvedSize &&
-    (item.row ?? 0) === snapped.row &&
-    (item.col ?? 0) === snapped.col &&
-    item.colSpan === span.colSpan &&
-    item.rowSpan === span.rowSpan;
-  if (unchanged) return NO_OP_FAILURE;
+  if (isUnchangedResize({ item, resolvedSize, snapped, span })) {
+    return NO_OP_FAILURE;
+  }
 
   const nextScreenMeasured = { ...screenMeasured };
   delete nextScreenMeasured[command.instanceId];
@@ -361,13 +389,32 @@ const runGridCommand = (
   return succeeded;
 };
 
+const needsReplacementFallback = ({
+  position,
+  span,
+  occupied,
+  grid,
+}: {
+  position: { row: number; col: number };
+  span: GridSpan;
+  occupied: GridCell[];
+  grid: GridDimensions;
+}): boolean => {
+  if (!isGridPositionValid(position, span, grid)) return true;
+  const candidate: GridCell = { ...position, ...span };
+  return occupied.some((entry) => gridItemsOverlap(candidate, entry));
+};
+
 export const resolveReplacementSlot = (
-  item: LayoutItem,
-  widget: CustomizableWidget,
-  current: LayoutItem[],
-  replacedInstanceId: string,
-  grid: GridDimensions,
+  ...args: [
+    item: LayoutItem,
+    widget: CustomizableWidget,
+    current: LayoutItem[],
+    replacedInstanceId: string,
+    grid: GridDimensions,
+  ]
 ): GridCell => {
+  const [item, widget, current, replacedInstanceId, grid] = args;
   const span = getLayoutItemGridSpan(item, widget, grid);
   const position = snapToGridPosition(item.row ?? 0, item.col ?? 0, span, grid);
   const occupied: GridCell[] = current
@@ -377,15 +424,24 @@ export const resolveReplacementSlot = (
       col: entry.col ?? 0,
       ...getLayoutItemGridSpan(entry, undefined, grid),
     }));
-  const candidate: GridCell = { ...position, ...span };
-  const needsFallback =
-    !isGridPositionValid(position, span, grid) ||
-    occupied.some((entry) => gridItemsOverlap(candidate, entry));
-  const resolved = needsFallback
+  const resolved = needsReplacementFallback({
+    position,
+    span,
+    occupied,
+    grid,
+  })
     ? findFirstAvailableGridSlot(span, occupied, grid)
     : position;
   return { ...resolved, ...span };
 };
+
+const hasSameMeasuredSpan = (
+  prev: GridSpan | undefined,
+  next: GridSpan,
+): boolean =>
+  prev !== undefined &&
+  prev.colSpan === next.colSpan &&
+  prev.rowSpan === next.rowSpan;
 
 export const createGridDraftActions = (set: StoreSet, get: StoreGet) => ({
   sanitizeDraftLayouts: () =>
@@ -426,11 +482,7 @@ export const createGridDraftActions = (set: StoreSet, get: StoreGet) => ({
       const nextSpan = clampSpan(span, getGridDimensions(state.gridResolution));
       const screenMeasured = state.measuredSpans[screenId];
       const prev = screenMeasured?.[instanceId];
-      if (
-        prev &&
-        prev.colSpan === nextSpan.colSpan &&
-        prev.rowSpan === nextSpan.rowSpan
-      ) {
+      if (hasSameMeasuredSpan(prev, nextSpan)) {
         return state;
       }
       return {
@@ -493,12 +545,15 @@ export const createGridDraftActions = (set: StoreSet, get: StoreGet) => ({
     })),
 
   moveGridItem: (
-    screenId: string,
-    instanceId: string,
-    row: number,
-    col: number,
-    widget?: CustomizableWidget,
+    ...args: [
+      screenId: string,
+      instanceId: string,
+      row: number,
+      col: number,
+      widget?: CustomizableWidget,
+    ]
   ): boolean => {
+    const [screenId, instanceId, row, col, widget] = args;
     if (!get().isEditing) return false;
     return runGridCommand(set, screenId, (state) =>
       computeMoveGridPatch(state, { screenId, instanceId, row, col, widget }),
@@ -506,14 +561,17 @@ export const createGridDraftActions = (set: StoreSet, get: StoreGet) => ({
   },
 
   applyGridMove: (
-    screenId: string,
-    instanceId: string,
-    row: number,
-    col: number,
-    pushedItems: GridPushPlacement[],
-    span?: GridSpan,
-    widget?: CustomizableWidget,
+    ...args: [
+      screenId: string,
+      instanceId: string,
+      row: number,
+      col: number,
+      pushedItems: GridPushPlacement[],
+      span?: GridSpan,
+      widget?: CustomizableWidget,
+    ]
   ): boolean => {
+    const [screenId, instanceId, row, col, pushedItems, span, widget] = args;
     if (!get().isEditing) return false;
     return runGridCommand(set, screenId, (state) =>
       computeApplyGridMovePatch(state, {

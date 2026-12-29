@@ -20,34 +20,33 @@ const NEUTRAL_EMPTY_FALLBACK = {
   ar: "قيد المراجعة",
 } as const;
 
+const stripTemplatePlaceholders = ({ value }: { value: string }): string =>
+  value.replace(/\{\{[\s\S]*?\}\}/g, "");
+
+const normalizeScrubbedWhitespace = ({ value }: { value: string }): string =>
+  value
+    .replace(/\s+/g, " ")
+    .replace(/\s+([,.;:،؛])/g, "$1")
+    .trim();
+
+const resolveEmptyPlaceholderFallback = ({
+  language,
+}: {
+  language?: string;
+}): string =>
+  language?.startsWith("ar")
+    ? NEUTRAL_EMPTY_FALLBACK.ar
+    : NEUTRAL_EMPTY_FALLBACK.en;
+
 export const scrubUnresolvedPlaceholders = (
   value: string,
   language?: string,
 ): string => {
   if (!value.includes("{{")) return value;
-  let cleaned = value;
-  while (cleaned.includes("{{")) {
-    const start = cleaned.indexOf("{{");
-    const end = cleaned.indexOf("}}", start + 2);
-    if (end < 0) break;
-    cleaned = `${cleaned.slice(0, start)}${cleaned.slice(end + 2)}`;
-  }
-  let normalized = "";
-  let whitespacePending = false;
-  for (const character of cleaned) {
-    if (/\s/.test(character)) {
-      whitespacePending = normalized.length > 0;
-    } else {
-      if (whitespacePending && !",.;:،؛".includes(character)) normalized += " ";
-      normalized += character;
-      whitespacePending = false;
-    }
-  }
-  cleaned = normalized.trim();
-  if (cleaned) return cleaned;
-  return language?.startsWith("ar")
-    ? NEUTRAL_EMPTY_FALLBACK.ar
-    : NEUTRAL_EMPTY_FALLBACK.en;
+  const cleaned = normalizeScrubbedWhitespace({
+    value: stripTemplatePlaceholders({ value }),
+  });
+  return cleaned || resolveEmptyPlaceholderFallback({ language });
 };
 
 export const resolveLocalizedText = (
@@ -106,37 +105,80 @@ const pickLocalizedFoodName = (
     ? item.name_ar || item.name || item.name_en || ""
     : item.name_en || item.name || item.name_ar || "";
 
+type LocalizedFoodImpact = AIRecommendation["foodImpacts"][number];
+
+const assignDefinedProvenanceField = <K extends keyof LocalizedFoodImpact>({
+  target,
+  key,
+  value,
+}: {
+  target: Partial<LocalizedFoodImpact>;
+  key: K;
+  value: LocalizedFoodImpact[K] | undefined;
+}): void => {
+  if (value !== undefined) target[key] = value;
+};
+
+const resolveReferenceCitation = (
+  item: StructuredFoodImpact,
+): LocalizedFoodImpact["referenceCitation"] | undefined => {
+  if (item.referenceCitation === undefined) return undefined;
+  if (item.lookupStatus === "unverified_lookup") return null;
+  return item.referenceCitation;
+};
+
 const pickOptionalFoodProvenance = (
   item: StructuredFoodImpact,
-): Partial<AIRecommendation["foodImpacts"][number]> => ({
-  ...(item.fdcId !== undefined ? { fdcId: item.fdcId } : {}),
-  ...(item.dataType !== undefined ? { dataType: item.dataType } : {}),
-  ...(item.ingredientsInspected !== undefined
-    ? { ingredientsInspected: item.ingredientsInspected }
-    : {}),
-  ...(item.ingredientCompleteness !== undefined
-    ? { ingredientCompleteness: item.ingredientCompleteness }
-    : {}),
-  ...(item.sourceSyncDate !== undefined ? { sourceSyncDate: item.sourceSyncDate } : {}),
-  ...(item.preparationOrigin !== undefined
-    ? { preparationOrigin: item.preparationOrigin }
-    : {}),
-  ...(item.recordGroundingStatus !== undefined
-    ? { recordGroundingStatus: item.recordGroundingStatus }
-    : {}),
-  ...(item.referenceCitation !== undefined
-    ? {
-        referenceCitation:
-          item.lookupStatus === "unverified_lookup" ? null : item.referenceCitation,
-      }
-    : {}),
-  ...(item.suppressVerifiedBadge !== undefined
-    ? { suppressVerifiedBadge: item.suppressVerifiedBadge }
-    : {}),
-  ...(item.nutritionalCaveats !== undefined
-    ? { nutritionalCaveats: item.nutritionalCaveats }
-    : {}),
-});
+): Partial<LocalizedFoodImpact> => {
+  const provenance: Partial<LocalizedFoodImpact> = {};
+  assignDefinedProvenanceField({ target: provenance, key: "fdcId", value: item.fdcId });
+  assignDefinedProvenanceField({
+    target: provenance,
+    key: "dataType",
+    value: item.dataType,
+  });
+  assignDefinedProvenanceField({
+    target: provenance,
+    key: "ingredientsInspected",
+    value: item.ingredientsInspected,
+  });
+  assignDefinedProvenanceField({
+    target: provenance,
+    key: "ingredientCompleteness",
+    value: item.ingredientCompleteness,
+  });
+  assignDefinedProvenanceField({
+    target: provenance,
+    key: "sourceSyncDate",
+    value: item.sourceSyncDate,
+  });
+  assignDefinedProvenanceField({
+    target: provenance,
+    key: "preparationOrigin",
+    value: item.preparationOrigin,
+  });
+  assignDefinedProvenanceField({
+    target: provenance,
+    key: "recordGroundingStatus",
+    value: item.recordGroundingStatus,
+  });
+  assignDefinedProvenanceField({
+    target: provenance,
+    key: "referenceCitation",
+    value: resolveReferenceCitation(item),
+  });
+  assignDefinedProvenanceField({
+    target: provenance,
+    key: "suppressVerifiedBadge",
+    value: item.suppressVerifiedBadge,
+  });
+  assignDefinedProvenanceField({
+    target: provenance,
+    key: "nutritionalCaveats",
+    value: item.nutritionalCaveats,
+  });
+  return provenance;
+};
 
 const localizeFoodImpactItem = (
   item: StructuredFoodImpact,

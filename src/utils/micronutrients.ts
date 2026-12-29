@@ -263,6 +263,12 @@ export function roundScaledNutrient(value: number): number {
   return rounded > 0 ? rounded : value;
 }
 
+const isValidPositiveNumber = (value: unknown): value is number => {
+  if (typeof value !== "number") return false;
+  if (!Number.isFinite(value)) return false;
+  return value > 0;
+};
+
 export function scaleNutrientAmount(
   per100gAmount: number | string | null | undefined,
   weightGrams: number,
@@ -271,16 +277,8 @@ export function scaleNutrientAmount(
     typeof per100gAmount === "string"
       ? Number(per100gAmount)
       : per100gAmount;
-  if (
-    typeof numericAmount !== "number" ||
-    !Number.isFinite(numericAmount) ||
-    numericAmount <= 0
-  ) {
-    return 0;
-  }
-  if (!Number.isFinite(weightGrams) || weightGrams <= 0) {
-    return 0;
-  }
+  if (!isValidPositiveNumber(numericAmount)) return 0;
+  if (!isValidPositiveNumber(weightGrams)) return 0;
   return roundScaledNutrient((numericAmount * weightGrams) / 100);
 }
 
@@ -352,82 +350,151 @@ const FALLBACK_SCALAR_FIELDS: FallbackScalarSpec[] = [
   { id: 1018, field: "alcohol", name_en: "Alcohol, ethyl", name_ar: "الكحول الإيثيلي", unit_en: "g", unit_ar: "غ", group: "other" },
 ];
 
-export function buildDynamicMicronutrients(
-  foodDetails: Partial<LocalFoodDetails> | null | undefined,
-  weightGrams = 100,
-): GroupedMicronutrients[] {
-  if (!foodDetails || !Number.isFinite(weightGrams) || weightGrams <= 0) {
-    return [];
+type MicronutrientBuckets = Record<
+  MicronutrientGroup,
+  ScaledMicronutrient[]
+>;
+
+const createEmptyBuckets = (): MicronutrientBuckets => ({
+  vitamin: [],
+  mineral: [],
+  carbohydrate: [],
+  fatty_acid: [],
+  amino_acid: [],
+  other: [],
+});
+
+const buildScaledNutrient = (options: {
+  id: number;
+  amount: number;
+  name_en: string;
+  name_ar: string;
+  unit_en: string;
+  unit_ar: string;
+  group: MicronutrientGroup;
+}): ScaledMicronutrient => ({
+  ...options,
+  iconKey: resolveNutrientIconKey(options.id, options.group),
+  nutritionInfoKey: getNutritionInfoKeyForUsdaId(options.id),
+});
+
+const appendAdditionalNutrient = (options: {
+  rawItem: NonNullable<Partial<LocalFoodDetails>["additionalNutrients"]>[number] | null;
+  weightGrams: number;
+  buckets: MicronutrientBuckets;
+  seenIds: Set<number>;
+}): void => {
+  const { rawItem, weightGrams, buckets, seenIds } = options;
+  if (!rawItem) return;
+  if (CORE_MACRO_NUTRIENT_IDS.has(rawItem.id)) return;
+  if (seenIds.has(rawItem.id)) return;
+  seenIds.add(rawItem.id);
+  const scaledAmount = scaleNutrientAmount(rawItem.amount, weightGrams);
+  if (scaledAmount <= 0) return;
+  const group = normalizeGroup(rawItem.group);
+  buckets[group].push(
+    buildScaledNutrient({
+      id: rawItem.id,
+      amount: scaledAmount,
+      name_en: rawItem.name_en,
+      name_ar: rawItem.name_ar,
+      unit_en: rawItem.unit_en,
+      unit_ar: rawItem.unit_ar,
+      group,
+    }),
+  );
+};
+
+const appendAdditionalNutrients = (options: {
+  items: NonNullable<Partial<LocalFoodDetails>["additionalNutrients"]>;
+  weightGrams: number;
+  buckets: MicronutrientBuckets;
+}): void => {
+  const seenIds = new Set<number>();
+  for (const rawItem of options.items) {
+    appendAdditionalNutrient({
+      rawItem,
+      weightGrams: options.weightGrams,
+      buckets: options.buckets,
+      seenIds,
+    });
   }
+};
 
-  const buckets: Record<MicronutrientGroup, ScaledMicronutrient[]> = {
-    vitamin: [],
-    mineral: [],
-    carbohydrate: [],
-    fatty_acid: [],
-    amino_acid: [],
-    other: [],
-  };
+const appendFallbackNutrient = (options: {
+  spec: FallbackScalarSpec;
+  foodDetails: Partial<LocalFoodDetails>;
+  weightGrams: number;
+  buckets: MicronutrientBuckets;
+}): void => {
+  const { spec, foodDetails, weightGrams, buckets } = options;
+  const rawVal = foodDetails[spec.field];
+  const rawNumber = typeof rawVal === "number" ? rawVal : 0;
+  const scaledAmount = scaleNutrientAmount(rawNumber, weightGrams);
+  if (scaledAmount <= 0) return;
+  buckets[spec.group].push(
+    buildScaledNutrient({
+      id: spec.id,
+      amount: scaledAmount,
+      name_en: spec.name_en,
+      name_ar: spec.name_ar,
+      unit_en: spec.unit_en,
+      unit_ar: spec.unit_ar,
+      group: spec.group,
+    }),
+  );
+};
 
-  const hasAdditional =
-    Array.isArray(foodDetails.additionalNutrients) &&
-    foodDetails.additionalNutrients.length > 0;
-
-  if (hasAdditional) {
-    const seenIds = new Set<number>();
-    for (const rawItem of foodDetails.additionalNutrients!) {
-      if (!rawItem || CORE_MACRO_NUTRIENT_IDS.has(rawItem.id)) {
-        continue;
-      }
-      if (seenIds.has(rawItem.id)) continue;
-      seenIds.add(rawItem.id);
-
-      const scaledAmount = scaleNutrientAmount(rawItem.amount, weightGrams);
-      if (scaledAmount <= 0) {
-        continue;
-      }
-
-      const group = normalizeGroup(rawItem.group);
-      buckets[group].push({
-        id: rawItem.id,
-        amount: scaledAmount,
-        name_en: rawItem.name_en,
-        name_ar: rawItem.name_ar,
-        unit_en: rawItem.unit_en,
-        unit_ar: rawItem.unit_ar,
-        group,
-        iconKey: resolveNutrientIconKey(rawItem.id, group),
-        nutritionInfoKey: getNutritionInfoKeyForUsdaId(rawItem.id),
-      });
-    }
-  } else {
-    for (const spec of FALLBACK_SCALAR_FIELDS) {
-      const rawVal = foodDetails[spec.field];
-      const scaledAmount = scaleNutrientAmount(
-        typeof rawVal === "number" ? rawVal : 0,
-        weightGrams,
-      );
-      if (scaledAmount <= 0) {
-        continue;
-      }
-      buckets[spec.group].push({
-        id: spec.id,
-        amount: scaledAmount,
-        name_en: spec.name_en,
-        name_ar: spec.name_ar,
-        unit_en: spec.unit_en,
-        unit_ar: spec.unit_ar,
-        group: spec.group,
-        iconKey: resolveNutrientIconKey(spec.id, spec.group),
-        nutritionInfoKey: getNutritionInfoKeyForUsdaId(spec.id),
-      });
-    }
+const appendFallbackNutrients = (options: {
+  foodDetails: Partial<LocalFoodDetails>;
+  weightGrams: number;
+  buckets: MicronutrientBuckets;
+}): void => {
+  for (const spec of FALLBACK_SCALAR_FIELDS) {
+    appendFallbackNutrient({
+      spec,
+      foodDetails: options.foodDetails,
+      weightGrams: options.weightGrams,
+      buckets: options.buckets,
+    });
   }
+};
 
-  return MICRONUTRIENT_GROUP_ORDER.filter(
+const getAdditionalNutrients = (
+  foodDetails: Partial<LocalFoodDetails>,
+): NonNullable<Partial<LocalFoodDetails>["additionalNutrients"]> | null => {
+  const items = foodDetails.additionalNutrients;
+  if (!Array.isArray(items)) return null;
+  if (items.length === 0) return null;
+  return items;
+};
+
+const formatGroupedMicronutrients = (
+  buckets: MicronutrientBuckets,
+): GroupedMicronutrients[] =>
+  MICRONUTRIENT_GROUP_ORDER.filter(
     (group) => buckets[group].length > 0,
   ).map((group) => ({
     group,
     items: buckets[group],
   }));
+
+export function buildDynamicMicronutrients(
+  foodDetails: Partial<LocalFoodDetails> | null | undefined,
+  weightGrams = 100,
+): GroupedMicronutrients[] {
+  if (!foodDetails) return [];
+  if (!isValidPositiveNumber(weightGrams)) return [];
+  const buckets = createEmptyBuckets();
+  const additionalNutrients = getAdditionalNutrients(foodDetails);
+  if (additionalNutrients) {
+    appendAdditionalNutrients({
+      items: additionalNutrients,
+      weightGrams,
+      buckets,
+    });
+  } else {
+    appendFallbackNutrients({ foodDetails, weightGrams, buckets });
+  }
+  return formatGroupedMicronutrients(buckets);
 }

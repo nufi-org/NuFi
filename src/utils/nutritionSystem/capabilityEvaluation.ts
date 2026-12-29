@@ -115,6 +115,21 @@ interface DailyAdherenceContext {
   microsApplicable: boolean;
 }
 
+type WeeklyScheduleDay =
+  NutritionSystemState["weeklySchedule"][keyof NutritionSystemState["weeklySchedule"]];
+
+interface CapabilityBuildContext {
+  state: NutritionSystemState;
+  plan: IntegratedNutritionPlan;
+  appSignals: AppUsageSignals;
+  profile: CorePhysiologyProfile;
+  weeklySchedule: NutritionSystemState["weeklySchedule"];
+  bodyComposition: BodyCompositionResult;
+  recommended: IntegratedNutritionPlan["recommended"];
+  macros: IntegratedNutritionPlan["macros"];
+  micronutrients: IntegratedNutritionPlan["micronutrients"];
+}
+
 interface ProgressionNudgeRule {
   dismissKey: "recommended" | "advanced";
   minUsageDays: number;
@@ -259,21 +274,34 @@ export const evaluateTierFieldCompleteness = (
   };
 };
 
-export const indexUsageDates = (
+const indexLogsByDate = (
   dailyLogs: readonly DailyTrackedNutritionTotals[] | undefined,
-  checkIns: NutritionSystemState["checkIns"],
-): IndexedUsageDates => {
+): Map<string, DailyTrackedNutritionTotals> => {
   const logsByDate = new Map<string, DailyTrackedNutritionTotals>();
   for (const log of dailyLogs ?? []) {
     if (isValidIsoDayString(log.date)) logsByDate.set(log.date, log);
   }
+  return logsByDate;
+};
 
-  const checkInsByDate = new Map<string, NutritionSystemState["checkIns"][number]>();
+const indexCheckInsByDate = (
+  checkIns: NutritionSystemState["checkIns"],
+): Map<string, NutritionSystemState["checkIns"][number]> => {
+  const checkInsByDate = new Map<
+    string,
+    NutritionSystemState["checkIns"][number]
+  >();
   for (const checkIn of checkIns) {
     const key = checkIn.date?.slice(0, 10);
     if (isValidIsoDayString(key)) checkInsByDate.set(key, checkIn);
   }
+  return checkInsByDate;
+};
 
+const collectUsageDates = (
+  logsByDate: Map<string, DailyTrackedNutritionTotals>,
+  checkInsByDate: Map<string, NutritionSystemState["checkIns"][number]>,
+): { allUsageDates: Set<string>; nutritionDates: Set<string> } => {
   const allUsageDates = new Set<string>();
   const nutritionDates = new Set<string>();
   for (const [date, log] of logsByDate.entries()) {
@@ -285,8 +313,43 @@ export const indexUsageDates = (
     allUsageDates.add(date);
     nutritionDates.add(date);
   }
+  return { allUsageDates, nutritionDates };
+};
 
+export const indexUsageDates = (
+  dailyLogs: readonly DailyTrackedNutritionTotals[] | undefined,
+  checkIns: NutritionSystemState["checkIns"],
+): IndexedUsageDates => {
+  const logsByDate = indexLogsByDate(dailyLogs);
+  const checkInsByDate = indexCheckInsByDate(checkIns);
+  const { allUsageDates, nutritionDates } = collectUsageDates(
+    logsByDate,
+    checkInsByDate,
+  );
   return { logsByDate, checkInsByDate, allUsageDates, nutritionDates };
+};
+
+const isPositiveFiniteNumber = (value: unknown): value is number => {
+  if (typeof value !== "number") return false;
+  if (!Number.isFinite(value)) return false;
+  return value > 0;
+};
+
+const resolveAdjustedRatio = (
+  intake: number,
+  target: MicronutrientTarget,
+): number => {
+  if (target.adjustedTarget <= 0) return 1;
+  return intake / target.adjustedTarget;
+};
+
+const isMicronutrientThresholdMet = (
+  metCount: number,
+  ratioSum: number,
+  trackedCount: number,
+): boolean => {
+  if (metCount / trackedCount >= 0.5) return true;
+  return ratioSum / trackedCount >= 0.65;
 };
 
 const evaluateMicronutrientDayAdherence = (
@@ -297,25 +360,26 @@ const evaluateMicronutrientDayAdherence = (
     dayLog.hasFoodMicronutrientData ?? dayLog.hasMicronutrientData;
   if (!hasFoodMicros) return true;
 
-  const microSource = dayLog.foodMicronutrientTotals ?? dayLog.micronutrientTotals;
-  const trackedTargets = coreTargets.filter((target) => {
-    const val = microSource[target.id];
-    return typeof val === "number" && Number.isFinite(val) && val > 0;
-  });
+  const microSource =
+    dayLog.foodMicronutrientTotals ?? dayLog.micronutrientTotals;
+  const trackedTargets = coreTargets.filter((target) =>
+    isPositiveFiniteNumber(microSource[target.id]),
+  );
   if (trackedTargets.length < 3) return true;
 
   let metCount = 0;
   let ratioSum = 0;
   for (const target of trackedTargets) {
     const intake = microSource[target.id] ?? 0;
-    const ratio = target.adjustedTarget > 0 ? intake / target.adjustedTarget : 1;
+    const ratio = resolveAdjustedRatio(intake, target);
     ratioSum += Math.min(1.5, ratio);
     if (ratio >= 0.65) metCount += 1;
   }
 
-  return (
-    metCount / trackedTargets.length >= 0.5 ||
-    ratioSum / trackedTargets.length >= 0.65
+  return isMicronutrientThresholdMet(
+    metCount,
+    ratioSum,
+    trackedTargets.length,
   );
 };
 
@@ -334,42 +398,68 @@ const resolveHydrationTarget = (
     : plan.recommended.recommendedHydrationMl;
 };
 
+const safeRatio = (
+  value: number,
+  target: number,
+  fallbackWhenTargetNonPositive: number,
+): number => {
+  if (target > 0) return value / target;
+  return fallbackWhenTargetNonPositive;
+};
+
+const areMealMacrosWithinRange = (
+  mealLog: DailyTrackedNutritionTotals,
+  dayTargets: ReturnType<typeof resolveActiveDailyTargets>,
+): boolean => {
+  const calRatio = safeRatio(
+    mealLog.calories,
+    dayTargets.targetCalories,
+    0,
+  );
+  const proRatio = safeRatio(
+    mealLog.proteinGrams,
+    dayTargets.proteinGrams,
+    1,
+  );
+  const carbRatio = safeRatio(mealLog.carbsGrams, dayTargets.carbsGrams, 1);
+  const fatRatio = safeRatio(mealLog.fatGrams, dayTargets.fatGrams, 1);
+  if (!isInRange(calRatio, 0.85, 1.15)) return false;
+  if (!isInRange(proRatio, 0.85, 1.4)) return false;
+  if (!isInRange(carbRatio, 0.75, 1.25)) return false;
+  return isInRange(fatRatio, 0.75, 1.25);
+};
+
+const isCheckInMacrosAdherent = (
+  checkIn: NutritionSystemState["checkIns"][number],
+  dayTargets: ReturnType<typeof resolveActiveDailyTargets>,
+): boolean => {
+  const calRatio = safeRatio(
+    checkIn.caloriesLogged,
+    dayTargets.targetCalories,
+    0,
+  );
+  if (!isInRange(calRatio, 0.85, 1.15)) return false;
+  return checkIn.adherencePct >= 80;
+};
+
+const hasFoodMeals = (
+  log: DailyTrackedNutritionTotals | undefined,
+): log is DailyTrackedNutritionTotals => {
+  if (!log) return false;
+  const foodMealsCount = log.foodMealsCount ?? log.mealsCount;
+  return foodMealsCount > 0;
+};
+
 const isDayMacrosAdherent = (
   mealLog: DailyTrackedNutritionTotals | undefined,
   checkIn: NutritionSystemState["checkIns"][number] | undefined,
   dayTargets: ReturnType<typeof resolveActiveDailyTargets>,
 ): boolean => {
-  const foodMealsCount = mealLog ? (mealLog.foodMealsCount ?? mealLog.mealsCount) : 0;
-  if (mealLog && foodMealsCount > 0) {
-    const calRatio =
-      dayTargets.targetCalories > 0
-        ? mealLog.calories / dayTargets.targetCalories
-        : 0;
-    const proRatio =
-      dayTargets.proteinGrams > 0
-        ? mealLog.proteinGrams / dayTargets.proteinGrams
-        : 1;
-    const carbRatio =
-      dayTargets.carbsGrams > 0
-        ? mealLog.carbsGrams / dayTargets.carbsGrams
-        : 1;
-    const fatRatio =
-      dayTargets.fatGrams > 0 ? mealLog.fatGrams / dayTargets.fatGrams : 1;
-
-    return (
-      isInRange(calRatio, 0.85, 1.15) &&
-      isInRange(proRatio, 0.85, 1.4) &&
-      isInRange(carbRatio, 0.75, 1.25) &&
-      isInRange(fatRatio, 0.75, 1.25)
-    );
+  if (hasFoodMeals(mealLog)) {
+    return areMealMacrosWithinRange(mealLog, dayTargets);
   }
-
   if (!checkIn) return false;
-  const calRatio =
-    dayTargets.targetCalories > 0
-      ? checkIn.caloriesLogged / dayTargets.targetCalories
-      : 0;
-  return isInRange(calRatio, 0.85, 1.15) && checkIn.adherencePct >= 80;
+  return isCheckInMacrosAdherent(checkIn, dayTargets);
 };
 
 const isDayWaterAdherent = (
@@ -383,6 +473,26 @@ const isDayWaterAdherent = (
   return checkIn?.hydrationConsistent !== false;
 };
 
+const resolveTrackedDayTargets = (
+  state: NutritionSystemState,
+  plan: IntegratedNutritionPlan,
+  date: string,
+  baseTargets: ReturnType<typeof resolveActiveDailyTargets>,
+): ReturnType<typeof resolveActiveDailyTargets> => {
+  if (state.systemTier === "advanced") {
+    return resolveActiveDailyTargets(state, plan, date);
+  }
+  return baseTargets;
+};
+
+const shouldEvaluateMicronutrientAdherence = (
+  microsApplicable: boolean,
+  mealLog: DailyTrackedNutritionTotals | undefined,
+): mealLog is DailyTrackedNutritionTotals => {
+  if (!microsApplicable) return false;
+  return hasFoodMeals(mealLog);
+};
+
 const isTrackedDayAdherent = (
   date: string,
   ctx: DailyAdherenceContext,
@@ -392,16 +502,12 @@ const isTrackedDayAdherent = (
   const { state, plan, indexedUsage, microsApplicable } = ctx;
   const mealLog = indexedUsage.logsByDate.get(date);
   const checkIn = indexedUsage.checkInsByDate.get(date);
-  const dayTargets =
-    state.systemTier === "advanced"
-      ? resolveActiveDailyTargets(state, plan, date)
-      : baseTargets;
+  const dayTargets = resolveTrackedDayTargets(state, plan, date, baseTargets);
 
   if (!isDayMacrosAdherent(mealLog, checkIn, dayTargets)) return false;
   if (!isDayWaterAdherent(mealLog, checkIn, hydrationTarget)) return false;
 
-  const foodMealsCount = mealLog ? (mealLog.foodMealsCount ?? mealLog.mealsCount) : 0;
-  if (microsApplicable && mealLog && foodMealsCount > 0) {
+  if (shouldEvaluateMicronutrientAdherence(microsApplicable, mealLog)) {
     return evaluateMicronutrientDayAdherence(
       mealLog,
       plan.recommended.coreMicronutrients,
@@ -430,6 +536,33 @@ const evaluateDailyAdherence = (ctx: DailyAdherenceContext): AdherenceSummary =>
   };
 };
 
+const isProgressionMetaEligible = (
+  systemTier: NutritionSystemMode,
+  progressionMeta: NutritionSystemState["progressionMeta"] | undefined,
+  rule: ProgressionNudgeRule,
+): boolean => {
+  if ((progressionMeta?.initialTier ?? systemTier) !== "standard") return false;
+  if (progressionMeta?.earlySwitchTier != null) return false;
+  if (progressionMeta?.dismissedNudges?.[rule.dismissKey]) return false;
+  return true;
+};
+
+const hasRequiredProgressionTierFields = (
+  rule: ProgressionNudgeRule,
+  adherence: AdherenceSummary,
+): boolean => {
+  if (rule.requiresTier2Fields) return adherence.tier2FieldsComplete;
+  return adherence.tier1FieldsComplete;
+};
+
+const meetsProgressionDayThresholds = (
+  adherence: AdherenceSummary,
+  rule: ProgressionNudgeRule,
+): boolean => {
+  if (adherence.usageDaysCount < rule.minUsageDays) return false;
+  return adherence.adherentDaysCount >= rule.minAdherentDays;
+};
+
 const resolveProgressionNudge = (
   systemTier: NutritionSystemMode,
   adherence: AdherenceSummary,
@@ -437,18 +570,19 @@ const resolveProgressionNudge = (
 ): ProgressionNudge | null => {
   const rule = PROGRESSION_NUDGE_RULES[systemTier];
   if (!rule) return null;
-  if ((progressionMeta?.initialTier ?? systemTier) !== "standard") return null;
-  if (progressionMeta?.earlySwitchTier != null) return null;
-  if (progressionMeta?.dismissedNudges?.[rule.dismissKey]) return null;
-
-  const fieldsOk = rule.requiresTier2Fields
-    ? adherence.tier2FieldsComplete
-    : adherence.tier1FieldsComplete;
-  if (!fieldsOk) return null;
-  if (adherence.usageDaysCount < rule.minUsageDays) return null;
-  if (adherence.adherentDaysCount < rule.minAdherentDays) return null;
-
+  if (!isProgressionMetaEligible(systemTier, progressionMeta, rule)) return null;
+  if (!hasRequiredProgressionTierFields(rule, adherence)) return null;
+  if (!meetsProgressionDayThresholds(adherence, rule)) return null;
   return rule.nudge;
+};
+
+const hasCustomScheduleDay = (entry: WeeklyScheduleDay): boolean => {
+  if (typeof entry.nonExerciseSteps === "number") return true;
+  if (typeof entry.trainingDurationMinutes === "number") return true;
+  if (typeof entry.setsCount === "number") return true;
+  if ((entry.sportType?.trim().length ?? 0) > 0) return true;
+  if (entry.executionLog.adherenceStatus !== "as_planned") return true;
+  return (entry.executionLog.stateTags?.length ?? 0) > 0;
 };
 
 const hasScheduleCustomization = (
@@ -457,17 +591,7 @@ const hasScheduleCustomization = (
   const dayTiers = new Set(DAYS_OF_WEEK.map((d) => weeklySchedule[d].exertionTier));
   if (dayTiers.size > 1) return true;
 
-  return DAYS_OF_WEEK.some((d) => {
-    const entry = weeklySchedule[d];
-    return (
-      typeof entry.nonExerciseSteps === "number" ||
-      typeof entry.trainingDurationMinutes === "number" ||
-      typeof entry.setsCount === "number" ||
-      (entry.sportType?.trim().length ?? 0) > 0 ||
-      entry.executionLog.adherenceStatus !== "as_planned" ||
-      (entry.executionLog.stateTags?.length ?? 0) > 0
-    );
-  });
+  return DAYS_OF_WEEK.some((d) => hasCustomScheduleDay(weeklySchedule[d]));
 };
 
 const hasHydrationAndSunSignals = (
@@ -482,135 +606,215 @@ const hasHydrationAndSunSignals = (
   profile.physiologicalStatus !== "standard" ||
   profile.foodSources.dietaryPattern !== "omnivore";
 
+const hasRealBodyFat = (bodyComposition: BodyCompositionResult): boolean =>
+  bodyComposition.bodyFatSource !== "estimated_fallback";
+
+const hasWaistReading = (bodyComposition: BodyCompositionResult): boolean =>
+  bodyComposition.waistToHeightRatio !== null;
+
+const hasValidCoreAnthropometrics = (
+  profile: CorePhysiologyProfile,
+): boolean => {
+  if (!isPositiveFiniteNumber(profile.weightKg)) return false;
+  if (!isPositiveFiniteNumber(profile.heightCm)) return false;
+  return isPositiveFiniteNumber(profile.age);
+};
+
+const hasDietaryContext = (profile: CorePhysiologyProfile): boolean => {
+  if (profile.currentEatingHabit !== "typical_mixed") return true;
+  if (profile.foodSources.dietaryPattern !== "omnivore") return true;
+  return profile.foodSources.notes.trim().length > 0;
+};
+
+const hasTrainingDaySignal = (entry: WeeklyScheduleDay): boolean => {
+  if (typeof entry.trainingDurationMinutes === "number") return true;
+  return typeof entry.setsCount === "number";
+};
+
+const hasPeriodizationSignals = (ctx: CapabilityBuildContext): boolean => {
+  if (!hasScheduleCustomization(ctx.weeklySchedule)) return false;
+  if (hasRealBodyFat(ctx.bodyComposition)) return true;
+  if (ctx.profile.mealsPerDay !== 3) return true;
+  if ((ctx.appSignals.loggedMealsCount ?? 0) > 0) return true;
+  return DAYS_OF_WEEK.some((d) =>
+    hasTrainingDaySignal(ctx.weeklySchedule[d]),
+  );
+};
+
+const resolveBodyCompMissingKeys = (
+  profile: CorePhysiologyProfile,
+  realBodyFat: boolean,
+): string[] => {
+  if (realBodyFat) return [];
+  if (profile.bodyFatMethod === "direct") return [`${MISSING_PREFIX}directBf`];
+  if (profile.sex === "female") {
+    return [`${MISSING_PREFIX}navyCircumferencesFemale`];
+  }
+  return [`${MISSING_PREFIX}navyCircumferencesMale`];
+};
+
+const buildBodyCompCapability = (
+  ctx: CapabilityBuildContext,
+): EvaluatedCapability => {
+  const realBodyFat = hasRealBodyFat(ctx.bodyComposition);
+  const hasCore = hasValidCoreAnthropometrics(ctx.profile);
+  const unlocked = hasCore && realBodyFat;
+  return {
+    id: "body_composition_precision",
+    unlocked,
+    sourceTier: "recommended",
+    titleKey: `${ITEM_PREFIX}bodyCompTitle`,
+    missingDataKeys: resolveBodyCompMissingKeys(ctx.profile, realBodyFat),
+    summaryValue: unlocked
+      ? `${ctx.bodyComposition.effectiveBodyFatPct}% · ${ctx.bodyComposition.lbmKg} / ${ctx.recommended.ffmi}`
+      : undefined,
+  };
+};
+
+const buildWaistCapability = (
+  ctx: CapabilityBuildContext,
+): EvaluatedCapability => {
+  const hasWaist = hasWaistReading(ctx.bodyComposition);
+  const unlocked = hasValidCoreAnthropometrics(ctx.profile) && hasWaist;
+  return {
+    id: "central_adiposity_risk",
+    unlocked,
+    sourceTier: "recommended",
+    titleKey: `${ITEM_PREFIX}waistRiskTitle`,
+    missingDataKeys: hasWaist
+      ? []
+      : [`${MISSING_PREFIX}waistCircumference`],
+    summaryValue: unlocked
+      ? `${ctx.bodyComposition.waistToHeightRatio}`
+      : undefined,
+  };
+};
+
+const isPrecisionMacrosUnlocked = (ctx: CapabilityBuildContext): boolean => {
+  if (!hasValidCoreAnthropometrics(ctx.profile)) return false;
+  if (hasRealBodyFat(ctx.bodyComposition)) return true;
+  return hasDietaryContext(ctx.profile);
+};
+
+const buildPrecisionMacrosCapability = (
+  ctx: CapabilityBuildContext,
+): EvaluatedCapability => {
+  const unlocked = isPrecisionMacrosUnlocked(ctx);
+  return {
+    id: "precision_macros_and_fiber",
+    unlocked,
+    sourceTier: "recommended",
+    titleKey: `${ITEM_PREFIX}precisionMacrosTitle`,
+    missingDataKeys: unlocked
+      ? []
+      : [`${MISSING_PREFIX}bodyFatOrEatingHabit`],
+    summaryValue: unlocked
+      ? `${ctx.recommended.proteinGrams}g P · ≤${ctx.recommended.saturatedCapGrams}g Sat · ${ctx.recommended.fiberGrams}g Fib`
+      : undefined,
+  };
+};
+
+const isHydrationMicrosUnlocked = (ctx: CapabilityBuildContext): boolean => {
+  if (!hasValidCoreAnthropometrics(ctx.profile)) return false;
+  return hasHydrationAndSunSignals(ctx.profile, ctx.appSignals);
+};
+
+const resolveHydrationDisplayMl = (ctx: CapabilityBuildContext): number => {
+  if (ctx.state.systemTier === "advanced") {
+    return ctx.micronutrients.recommendedHydrationMl;
+  }
+  return ctx.recommended.recommendedHydrationMl;
+};
+
+const buildHydrationMicrosCapability = (
+  ctx: CapabilityBuildContext,
+  unlocked: boolean,
+): EvaluatedCapability => ({
+  id: "hydration_and_bioavailability",
+  unlocked,
+  sourceTier: "recommended",
+  titleKey: `${ITEM_PREFIX}hydrationMicrosTitle`,
+  missingDataKeys: unlocked
+    ? []
+    : [`${MISSING_PREFIX}waterOrSunDiet`],
+  summaryValue: unlocked ? `${resolveHydrationDisplayMl(ctx)} mL` : undefined,
+});
+
+const buildCarbPeriodizationCapability = (
+  ctx: CapabilityBuildContext,
+): EvaluatedCapability => {
+  const unlocked = hasPeriodizationSignals(ctx);
+  const carbValues = DAYS_OF_WEEK.map((d) => ctx.macros.days[d].carbsGrams);
+  return {
+    id: "weekly_carb_periodization",
+    unlocked,
+    sourceTier: "advanced",
+    titleKey: `${ITEM_PREFIX}carbPeriodizationTitle`,
+    missingDataKeys: unlocked
+      ? []
+      : [`${MISSING_PREFIX}scheduleOrMealLog`],
+    summaryValue: unlocked
+      ? `${Math.min(...carbValues)}–${Math.max(...carbValues)} g`
+      : undefined,
+  };
+};
+
+const resolveTrueTdeeSummary = (
+  unlocked: boolean,
+  trueTdeeKcal: number | null,
+): string | undefined => {
+  if (!unlocked) return undefined;
+  if (trueTdeeKcal === null) return undefined;
+  return `${trueTdeeKcal}`;
+};
+
+const buildTrueTdeeCapability = (
+  ctx: CapabilityBuildContext,
+): EvaluatedCapability => {
+  const unlocked = ctx.plan.calibration.trueTdeeReady;
+  return {
+    id: "true_tdee_calibration",
+    unlocked,
+    sourceTier: "advanced",
+    titleKey: `${ITEM_PREFIX}trueTdeeTitle`,
+    missingDataKeys: unlocked
+      ? []
+      : [`${MISSING_PREFIX}calibrationCheckIns`],
+    summaryValue: resolveTrueTdeeSummary(
+      unlocked,
+      ctx.plan.calibration.trueTdeeKcal,
+    ),
+  };
+};
+
 const buildCapabilitiesList = (
   state: NutritionSystemState,
   plan: IntegratedNutritionPlan,
   appSignals: AppUsageSignals,
 ): { capabilities: EvaluatedCapability[]; hydrationMicrosUnlocked: boolean } => {
-  const { profile, weeklySchedule } = state;
-  const { bodyComposition, recommended, macros, micronutrients } = plan;
-
-  const hasValidCoreAnthropometrics =
-    Number.isFinite(profile.weightKg) &&
-    profile.weightKg > 0 &&
-    Number.isFinite(profile.heightCm) &&
-    profile.heightCm > 0 &&
-    Number.isFinite(profile.age) &&
-    profile.age > 0;
-  const hasRealBodyFat = bodyComposition.bodyFatSource !== "estimated_fallback";
-  const hasWaistReading = bodyComposition.waistToHeightRatio !== null;
-  const hasDietaryContext =
-    profile.currentEatingHabit !== "typical_mixed" ||
-    profile.foodSources.dietaryPattern !== "omnivore" ||
-    profile.foodSources.notes.trim().length > 0;
-
-  const bodyCompUnlocked = hasValidCoreAnthropometrics && hasRealBodyFat;
-  const waistUnlocked = hasValidCoreAnthropometrics && hasWaistReading;
-  const precisionMacrosUnlocked =
-    hasValidCoreAnthropometrics && (hasRealBodyFat || hasDietaryContext);
-  const hydrationMicrosUnlocked =
-    hasValidCoreAnthropometrics && hasHydrationAndSunSignals(profile, appSignals);
-
-  const hasPeriodizationSignals =
-    hasScheduleCustomization(weeklySchedule) &&
-    (hasRealBodyFat ||
-      profile.mealsPerDay !== 3 ||
-      (appSignals.loggedMealsCount ?? 0) > 0 ||
-      DAYS_OF_WEEK.some(
-        (d) =>
-          typeof weeklySchedule[d].trainingDurationMinutes === "number" ||
-          typeof weeklySchedule[d].setsCount === "number",
-      ));
-
-  const bodyCompMissing = hasRealBodyFat
-    ? []
-    : [
-        profile.bodyFatMethod === "direct"
-          ? `${MISSING_PREFIX}directBf`
-          : profile.sex === "female"
-            ? `${MISSING_PREFIX}navyCircumferencesFemale`
-            : `${MISSING_PREFIX}navyCircumferencesMale`,
-      ];
-  const carbValues = DAYS_OF_WEEK.map((d) => macros.days[d].carbsGrams);
-  const trueTdeeUnlocked = plan.calibration.trueTdeeReady;
-  const hydrationMl =
-    state.systemTier === "advanced"
-      ? micronutrients.recommendedHydrationMl
-      : recommended.recommendedHydrationMl;
-
-  const capabilities: EvaluatedCapability[] = [
-    {
-      id: "body_composition_precision",
-      unlocked: bodyCompUnlocked,
-      sourceTier: "recommended",
-      titleKey: `${ITEM_PREFIX}bodyCompTitle`,
-      missingDataKeys: bodyCompMissing,
-      summaryValue: bodyCompUnlocked
-        ? `${bodyComposition.effectiveBodyFatPct}% · ${bodyComposition.lbmKg} / ${recommended.ffmi}`
-        : undefined,
-    },
-    {
-      id: "central_adiposity_risk",
-      unlocked: waistUnlocked,
-      sourceTier: "recommended",
-      titleKey: `${ITEM_PREFIX}waistRiskTitle`,
-      missingDataKeys: hasWaistReading
-        ? []
-        : [`${MISSING_PREFIX}waistCircumference`],
-      summaryValue: waistUnlocked
-        ? `${bodyComposition.waistToHeightRatio}`
-        : undefined,
-    },
-    {
-      id: "precision_macros_and_fiber",
-      unlocked: precisionMacrosUnlocked,
-      sourceTier: "recommended",
-      titleKey: `${ITEM_PREFIX}precisionMacrosTitle`,
-      missingDataKeys: precisionMacrosUnlocked
-        ? []
-        : [`${MISSING_PREFIX}bodyFatOrEatingHabit`],
-      summaryValue: precisionMacrosUnlocked
-        ? `${recommended.proteinGrams}g P · ≤${recommended.saturatedCapGrams}g Sat · ${recommended.fiberGrams}g Fib`
-        : undefined,
-    },
-    {
-      id: "hydration_and_bioavailability",
-      unlocked: hydrationMicrosUnlocked,
-      sourceTier: "recommended",
-      titleKey: `${ITEM_PREFIX}hydrationMicrosTitle`,
-      missingDataKeys: hydrationMicrosUnlocked
-        ? []
-        : [`${MISSING_PREFIX}waterOrSunDiet`],
-      summaryValue: hydrationMicrosUnlocked ? `${hydrationMl} mL` : undefined,
-    },
-    {
-      id: "weekly_carb_periodization",
-      unlocked: hasPeriodizationSignals,
-      sourceTier: "advanced",
-      titleKey: `${ITEM_PREFIX}carbPeriodizationTitle`,
-      missingDataKeys: hasPeriodizationSignals
-        ? []
-        : [`${MISSING_PREFIX}scheduleOrMealLog`],
-      summaryValue: hasPeriodizationSignals
-        ? `${Math.min(...carbValues)}–${Math.max(...carbValues)} g`
-        : undefined,
-    },
-    {
-      id: "true_tdee_calibration",
-      unlocked: trueTdeeUnlocked,
-      sourceTier: "advanced",
-      titleKey: `${ITEM_PREFIX}trueTdeeTitle`,
-      missingDataKeys: trueTdeeUnlocked
-        ? []
-        : [`${MISSING_PREFIX}calibrationCheckIns`],
-      summaryValue:
-        trueTdeeUnlocked && plan.calibration.trueTdeeKcal !== null
-          ? `${plan.calibration.trueTdeeKcal}`
-          : undefined,
-    },
-  ];
-
-  return { capabilities, hydrationMicrosUnlocked };
+  const ctx: CapabilityBuildContext = {
+    state,
+    plan,
+    appSignals,
+    profile: state.profile,
+    weeklySchedule: state.weeklySchedule,
+    bodyComposition: plan.bodyComposition,
+    recommended: plan.recommended,
+    macros: plan.macros,
+    micronutrients: plan.micronutrients,
+  };
+  const hydrationMicrosUnlocked = isHydrationMicrosUnlocked(ctx);
+  return {
+    capabilities: [
+      buildBodyCompCapability(ctx),
+      buildWaistCapability(ctx),
+      buildPrecisionMacrosCapability(ctx),
+      buildHydrationMicrosCapability(ctx, hydrationMicrosUnlocked),
+      buildCarbPeriodizationCapability(ctx),
+      buildTrueTdeeCapability(ctx),
+    ],
+    hydrationMicrosUnlocked,
+  };
 };
 
 export const evaluateNutritionCapabilities = (

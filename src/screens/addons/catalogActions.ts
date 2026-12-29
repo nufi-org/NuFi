@@ -346,6 +346,130 @@ const processPendingDownloadRequests = async (params: {
   }
 };
 
+const loadCachedCatalogIfPresent = async (params: {
+  installedSnapshot: Record<string, InstalledAddon>;
+  setAddons: React.Dispatch<React.SetStateAction<StoreAddon[]>>;
+  setNetworkState: React.Dispatch<React.SetStateAction<NetworkState>>;
+  setLoading: React.Dispatch<React.SetStateAction<boolean>>;
+}): Promise<boolean> => {
+  const cachedCatalog = await getCachedAddonCatalog();
+  if (!cachedCatalog) return false;
+  const cachedItems = await loadCatalogItems(
+    cachedCatalog.entries,
+    "cache",
+    params.installedSnapshot,
+  );
+  params.setAddons(cachedItems.items);
+  params.setNetworkState("checking");
+  params.setLoading(false);
+  return true;
+};
+
+const applyFreshCatalog = (params: {
+  freshItems: Awaited<ReturnType<typeof loadCatalogItems>>;
+  probe: Awaited<ReturnType<typeof probeStoreConnectivity>>;
+  setAddons: React.Dispatch<React.SetStateAction<StoreAddon[]>>;
+  setNetworkState: React.Dispatch<React.SetStateAction<NetworkState>>;
+  setStoreError: React.Dispatch<React.SetStateAction<boolean>>;
+}): void => {
+  params.setAddons(params.freshItems.items);
+  if (params.freshItems.networkAvailable) {
+    params.setNetworkState("online");
+    params.setStoreError(false);
+    return;
+  }
+  params.setNetworkState("offline");
+  params.setStoreError(
+    params.probe.isOnline && params.probe.hasHttpOrServerError,
+  );
+};
+
+const warnIfUnavailableDefinitions = (items: StoreAddon[]): void => {
+  if (items.some((addon) => !addon.definitionAvailable)) {
+    console.warn("Some addons definitions could not be fetched live.");
+  }
+};
+
+const resolveFallbackProbe = (
+  probePromise: Promise<Awaited<ReturnType<typeof probeStoreConnectivity>>>,
+) =>
+  probePromise.catch(() => probeStoreConnectivity(ADDON_CATALOG_URL));
+
+const fetchFreshCatalog = async (params: {
+  installedSnapshot: Record<string, InstalledAddon>;
+  probePromise: Promise<Awaited<ReturnType<typeof probeStoreConnectivity>>>;
+  applyProbeSnapshot: (
+    probe: Awaited<ReturnType<typeof probeStoreConnectivity>>,
+  ) => void;
+}) => {
+  const catalog = await loadLiveAddonCatalog();
+  const freshItems = await loadCatalogItems(
+    catalog.entries,
+    catalog.source,
+    params.installedSnapshot,
+  );
+  const probe = await params.probePromise;
+  params.applyProbeSnapshot(probe);
+  return { freshItems, probe };
+};
+
+const performCatalogFetch = async (params: {
+  setAddons: React.Dispatch<React.SetStateAction<StoreAddon[]>>;
+  setInstalled: React.Dispatch<
+    React.SetStateAction<Record<string, InstalledAddon>>
+  >;
+  setStandaloneWidgets: React.Dispatch<
+    React.SetStateAction<Record<string, InstalledStandaloneWidget>>
+  >;
+  setLoading: React.Dispatch<React.SetStateAction<boolean>>;
+  setNetworkState: React.Dispatch<React.SetStateAction<NetworkState>>;
+  setStoreError: React.Dispatch<React.SetStateAction<boolean>>;
+  applyProbeSnapshot: (
+    probe: Awaited<ReturnType<typeof probeStoreConnectivity>>,
+  ) => void;
+}) => {
+  let hasCachedCatalog = false;
+  const probePromise = probeStoreConnectivity(ADDON_CATALOG_URL).then(
+    (probe) => {
+      params.applyProbeSnapshot(probe);
+      return probe;
+    },
+  );
+  try {
+    const installedSnapshot = await getInstalledAddons();
+    params.setInstalled(installedSnapshot);
+    params.setStandaloneWidgets(await getInstalledStandaloneWidgets());
+    hasCachedCatalog = await loadCachedCatalogIfPresent({
+      installedSnapshot,
+      setAddons: params.setAddons,
+      setNetworkState: params.setNetworkState,
+      setLoading: params.setLoading,
+    });
+    const { freshItems, probe } = await fetchFreshCatalog({
+      installedSnapshot,
+      probePromise,
+      applyProbeSnapshot: params.applyProbeSnapshot,
+    });
+    applyFreshCatalog({
+      freshItems,
+      probe,
+      setAddons: params.setAddons,
+      setNetworkState: params.setNetworkState,
+      setStoreError: params.setStoreError,
+    });
+    warnIfUnavailableDefinitions(freshItems.items);
+  } catch (error) {
+    console.warn("Could not load the addons catalog:", error);
+    const probe = await resolveFallbackProbe(probePromise);
+    params.applyProbeSnapshot(probe);
+    params.setNetworkState("offline");
+    params.setStoreError(probe.isOnline);
+    if (!hasCachedCatalog) params.setAddons([]);
+  } finally {
+    params.setLoading(false);
+  }
+};
+
 const useCatalogLoader = (params: {
   setAddons: React.Dispatch<React.SetStateAction<StoreAddon[]>>;
   setInstalled: React.Dispatch<
@@ -372,62 +496,15 @@ const useCatalogLoader = (params: {
   } = params;
 
   const fetchCatalog = useCallback(async () => {
-    let hasCachedCatalog = false;
-    const probePromise = probeStoreConnectivity(ADDON_CATALOG_URL).then(
-      (probe) => {
-        applyProbeSnapshot(probe);
-        return probe;
-      },
-    );
-    try {
-      const installedSnapshot = await getInstalledAddons();
-      setInstalled(installedSnapshot);
-      setStandaloneWidgets(await getInstalledStandaloneWidgets());
-
-      const cachedCatalog = await getCachedAddonCatalog();
-      if (cachedCatalog) {
-        hasCachedCatalog = true;
-        const cachedItems = await loadCatalogItems(
-          cachedCatalog.entries,
-          "cache",
-          installedSnapshot,
-        );
-        setAddons(cachedItems.items);
-        setNetworkState("checking");
-        setLoading(false);
-      }
-
-      const catalog = await loadLiveAddonCatalog();
-      const freshItems = await loadCatalogItems(
-        catalog.entries,
-        catalog.source,
-        installedSnapshot,
-      );
-      const probe = await probePromise;
-      applyProbeSnapshot(probe);
-      setAddons(freshItems.items);
-      if (freshItems.networkAvailable) {
-        setNetworkState("online");
-        setStoreError(false);
-      } else {
-        setNetworkState("offline");
-        setStoreError(probe.isOnline && probe.hasHttpOrServerError);
-      }
-      if (freshItems.items.some((addon) => !addon.definitionAvailable)) {
-        console.warn("Some addons definitions could not be fetched live.");
-      }
-    } catch (error) {
-      console.warn("Could not load the addons catalog:", error);
-      const probe = await probePromise.catch(() =>
-        probeStoreConnectivity(ADDON_CATALOG_URL),
-      );
-      applyProbeSnapshot(probe);
-      setNetworkState("offline");
-      setStoreError(probe.isOnline);
-      if (!hasCachedCatalog) setAddons([]);
-    } finally {
-      setLoading(false);
-    }
+    await performCatalogFetch({
+      setAddons,
+      setInstalled,
+      setStandaloneWidgets,
+      setLoading,
+      setNetworkState,
+      setStoreError,
+      applyProbeSnapshot,
+    });
   }, [
     applyProbeSnapshot,
     setAddons,
@@ -443,6 +520,71 @@ const useCatalogLoader = (params: {
   }, [fetchCatalog]);
 
   return fetchCatalog;
+};
+
+const updateConnectivityFromProbe = (params: {
+  probe: Awaited<ReturnType<typeof probeStoreConnectivity>>;
+  applyProbeSnapshot: (
+    probe: Awaited<ReturnType<typeof probeStoreConnectivity>>,
+  ) => void;
+  setNetworkState: React.Dispatch<React.SetStateAction<NetworkState>>;
+  setStoreError: React.Dispatch<React.SetStateAction<boolean>>;
+  onCatalogReachable: () => void;
+}): void => {
+  params.applyProbeSnapshot(params.probe);
+  if (!params.probe.isOnline) {
+    params.setNetworkState("offline");
+    params.setStoreError(false);
+    return;
+  }
+  if (params.probe.catalogReachable) {
+    params.setNetworkState("online");
+    params.setStoreError(false);
+    params.onCatalogReachable();
+    return;
+  }
+  if (params.probe.hasHttpOrServerError) {
+    params.setNetworkState("offline");
+    params.setStoreError(true);
+  }
+};
+
+const subscribePendingRequestCount = (params: {
+  setPendingRequestsCount: React.Dispatch<React.SetStateAction<number>>;
+}): (() => void) => {
+  let active = true;
+  void getPendingOfflineRequests().then((items) => {
+    if (active) params.setPendingRequestsCount(items.length);
+  });
+  const unsubscribeQueue = subscribeOfflineRequests((items) => {
+    if (active) params.setPendingRequestsCount(items.length);
+  });
+  return () => {
+    active = false;
+    unsubscribeQueue();
+  };
+};
+
+const canListenToWebNetworkEvents = (): boolean => {
+  if (Platform.OS !== "web") return false;
+  if (typeof window === "undefined") return false;
+  return typeof window.addEventListener === "function";
+};
+
+const attachWebConnectivityListeners = (
+  refreshConnectivity: () => void,
+): (() => void) => {
+  const navConnection = getNavigatorNetworkInfo().connection;
+  if (!canListenToWebNetworkEvents()) return () => {};
+  window.addEventListener("online", refreshConnectivity);
+  window.addEventListener("offline", refreshConnectivity);
+  navConnection?.addEventListener?.("change", refreshConnectivity);
+  return () => {
+    if (typeof window.removeEventListener !== "function") return;
+    window.removeEventListener("online", refreshConnectivity);
+    window.removeEventListener("offline", refreshConnectivity);
+    navConnection?.removeEventListener?.("change", refreshConnectivity);
+  };
 };
 
 const useStoreConnectivitySync = (params: {
@@ -468,58 +610,39 @@ const useStoreConnectivitySync = (params: {
 
   useEffect(() => {
     let active = true;
-    void getPendingOfflineRequests().then((items) => {
-      if (active) setPendingRequestsCount(items.length);
+    const unsubscribePending = subscribePendingRequestCount({
+      setPendingRequestsCount,
     });
-    const unsubscribeQueue = subscribeOfflineRequests((items) => {
-      if (active) setPendingRequestsCount(items.length);
-    });
-
     const refreshConnectivity = async () => {
       const probe = await probeStoreConnectivity(ADDON_CATALOG_URL);
       if (!active) return;
-      applyProbeSnapshot(probe);
-      if (!probe.isOnline) {
-        setNetworkState("offline");
-        setStoreError(false);
-      } else if (probe.catalogReachable) {
-        setNetworkState("online");
-        setStoreError(false);
-        void processPendingDownloadRequests({
-          setProgress,
-          clearItemProgress,
-          loadInstalledStatus,
-        });
-      } else if (probe.hasHttpOrServerError) {
-        setNetworkState("offline");
-        setStoreError(true);
-      }
+      updateConnectivityFromProbe({
+        probe,
+        applyProbeSnapshot,
+        setNetworkState,
+        setStoreError,
+        onCatalogReachable: () => {
+          void processPendingDownloadRequests({
+            setProgress,
+            clearItemProgress,
+            loadInstalledStatus,
+          });
+        },
+      });
     };
 
     const appStateSub = AppState.addEventListener("change", (nextState) => {
       if (nextState === "active") void refreshConnectivity();
     });
-    const navConnection = getNavigatorNetworkInfo().connection;
-    const handleWebNetworkEvent = () => void refreshConnectivity();
-    const canListenWeb =
-      Platform.OS === "web" &&
-      typeof window !== "undefined" &&
-      typeof window.addEventListener === "function";
-    if (canListenWeb) {
-      window.addEventListener("online", handleWebNetworkEvent);
-      window.addEventListener("offline", handleWebNetworkEvent);
-      navConnection?.addEventListener?.("change", handleWebNetworkEvent);
-    }
+    const detachWebListeners = attachWebConnectivityListeners(() => {
+      void refreshConnectivity();
+    });
 
     return () => {
       active = false;
-      unsubscribeQueue();
+      unsubscribePending();
       appStateSub.remove();
-      if (canListenWeb && typeof window.removeEventListener === "function") {
-        window.removeEventListener("online", handleWebNetworkEvent);
-        window.removeEventListener("offline", handleWebNetworkEvent);
-        navConnection?.removeEventListener?.("change", handleWebNetworkEvent);
-      }
+      detachWebListeners();
     };
   }, [
     applyProbeSnapshot,
@@ -728,15 +851,17 @@ const useAddonCatalogMutations = (params: {
   return { handleDownload, handleDelete, handleQuickAdd };
 };
 
-export const useAddonsStoreController = ({
-  t,
-  activeLanguage,
-  router,
-}: {
-  t: TranslateFn;
-  activeLanguage: string;
-  router: AppRouter;
-}) => {
+const readInitialSignalTelemetry = (): SignalTelemetryState => {
+  const info = getNavigatorNetworkInfo();
+  return {
+    isOnline: info.navigatorOnline !== false,
+    latencyMs: info.rttMs,
+    effectiveType: info.effectiveType,
+    downlinkMbps: info.downlinkMbps,
+  };
+};
+
+const useAddonsStoreState = () => {
   const [addons, setAddons] = useState<StoreAddon[]>([]);
   const [installed, setInstalled] = useState<Record<string, InstalledAddon>>(
     {},
@@ -749,15 +874,7 @@ export const useAddonsStoreController = ({
   const [networkState, setNetworkState] = useState<NetworkState>("checking");
   const [storeError, setStoreError] = useState(false);
   const [signalTelemetry, setSignalTelemetry] = useState<SignalTelemetryState>(
-    () => {
-      const info = getNavigatorNetworkInfo();
-      return {
-        isOnline: info.navigatorOnline !== false,
-        latencyMs: info.rttMs,
-        effectiveType: info.effectiveType,
-        downlinkMbps: info.downlinkMbps,
-      };
-    },
+    readInitialSignalTelemetry,
   );
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
 
@@ -785,54 +902,91 @@ export const useAddonsStoreController = ({
     [],
   );
 
-  const fetchCatalog = useCatalogLoader({
+  return {
+    addons,
     setAddons,
+    installed,
     setInstalled,
+    standaloneWidgets,
     setStandaloneWidgets,
+    loading,
     setLoading,
-    setNetworkState,
-    setStoreError,
-    applyProbeSnapshot,
-  });
-
-  useStoreConnectivitySync({
-    applyProbeSnapshot,
-    clearItemProgress,
-    loadInstalledStatus,
-    setNetworkState,
-    setStoreError,
+    progress,
     setProgress,
+    clearItemProgress,
+    networkState,
+    setNetworkState,
+    storeError,
+    setStoreError,
+    signalTelemetry,
+    pendingRequestsCount,
     setPendingRequestsCount,
-  });
+    loadInstalledStatus,
+    applyProbeSnapshot,
+  };
+};
 
+const useAddonsCatalogSync = (state: ReturnType<typeof useAddonsStoreState>) => {
+  const fetchCatalog = useCatalogLoader({
+    setAddons: state.setAddons,
+    setInstalled: state.setInstalled,
+    setStandaloneWidgets: state.setStandaloneWidgets,
+    setLoading: state.setLoading,
+    setNetworkState: state.setNetworkState,
+    setStoreError: state.setStoreError,
+    applyProbeSnapshot: state.applyProbeSnapshot,
+  });
+  useStoreConnectivitySync({
+    applyProbeSnapshot: state.applyProbeSnapshot,
+    clearItemProgress: state.clearItemProgress,
+    loadInstalledStatus: state.loadInstalledStatus,
+    setNetworkState: state.setNetworkState,
+    setStoreError: state.setStoreError,
+    setProgress: state.setProgress,
+    setPendingRequestsCount: state.setPendingRequestsCount,
+  });
+  return fetchCatalog;
+};
+
+export const useAddonsStoreController = ({
+  t,
+  activeLanguage,
+  router,
+}: {
+  t: TranslateFn;
+  activeLanguage: string;
+  router: AppRouter;
+}) => {
+  const state = useAddonsStoreState();
+  const fetchCatalog = useAddonsCatalogSync(state);
   const mutations = useAddonCatalogMutations({
     t,
     activeLanguage,
     router,
-    installed,
-    standaloneWidgets,
-    networkState,
-    signalOnline: signalTelemetry.isOnline,
-    setProgress,
-    clearItemProgress,
-    loadInstalledStatus,
+    installed: state.installed,
+    standaloneWidgets: state.standaloneWidgets,
+    networkState: state.networkState,
+    signalOnline: state.signalTelemetry.isOnline,
+    setProgress: state.setProgress,
+    clearItemProgress: state.clearItemProgress,
+    loadInstalledStatus: state.loadInstalledStatus,
   });
-
+  const { setLoading } = state;
   const retryFetchCatalog = useCallback(() => {
     setLoading(true);
     void fetchCatalog();
-  }, [fetchCatalog]);
+  }, [fetchCatalog, setLoading]);
 
   return {
-    addons,
-    installed,
-    standaloneWidgets,
-    loading,
-    progress,
-    networkState,
-    storeError,
-    signalTelemetry,
-    pendingRequestsCount,
+    addons: state.addons,
+    installed: state.installed,
+    standaloneWidgets: state.standaloneWidgets,
+    loading: state.loading,
+    progress: state.progress,
+    networkState: state.networkState,
+    storeError: state.storeError,
+    signalTelemetry: state.signalTelemetry,
+    pendingRequestsCount: state.pendingRequestsCount,
     retryFetchCatalog,
     ...mutations,
   };

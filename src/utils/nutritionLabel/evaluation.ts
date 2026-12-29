@@ -97,6 +97,137 @@ const percentile = (values: number[], percentileValue: number): number | null =>
   return ordered[Math.min(Math.ceil(percentileValue * ordered.length) - 1, ordered.length - 1)];
 };
 
+interface NutrientCounts {
+  truePositives: number;
+  falsePositives: number;
+  falseNegatives: number;
+  missing: number;
+  abstentions: number;
+  glareOccluded: number;
+}
+
+type Prediction = NutritionField | undefined;
+
+const hasGlareOcclusion = (
+  target: GroundTruthNutrient,
+  prediction: Prediction,
+): boolean => {
+  if (target.glareOccluded) return true;
+  return prediction?.flags.includes("glare_occluded") === true;
+};
+
+const applyNullTargetOutcome = (
+  counts: NutrientCounts,
+  prediction: Prediction,
+): void => {
+  if (prediction !== undefined && prediction.observedAmount !== null) {
+    counts.falsePositives += 1;
+    return;
+  }
+  counts.missing += 1;
+  counts.abstentions += 1;
+};
+
+const outcomeMatchesTarget = (
+  target: GroundTruthNutrient,
+  prediction: Prediction,
+): boolean => {
+  if (!prediction || prediction.observedAmount === null) return false;
+  if (prediction.observedAmount !== target.value) return false;
+  return prediction.unit === target.unit;
+};
+
+const applyPresentTargetOutcome = (
+  counts: NutrientCounts,
+  target: GroundTruthNutrient,
+  prediction: Prediction,
+): void => {
+  if (!prediction || prediction.observedAmount === null) {
+    counts.missing += 1;
+    counts.abstentions += 1;
+    counts.falseNegatives += 1;
+    return;
+  }
+  if (outcomeMatchesTarget(target, prediction)) {
+    counts.truePositives += 1;
+    return;
+  }
+  counts.falsePositives += 1;
+  counts.falseNegatives += 1;
+};
+
+const applyTargetOutcome = (
+  counts: NutrientCounts,
+  target: GroundTruthNutrient,
+  prediction: Prediction,
+): void => {
+  if (hasGlareOcclusion(target, prediction)) {
+    counts.glareOccluded += 1;
+    return;
+  }
+  if (target.value === null) {
+    applyNullTargetOutcome(counts, prediction);
+    return;
+  }
+  applyPresentTargetOutcome(counts, target, prediction);
+};
+
+const evaluateNutrient = (
+  nutrientId: string,
+  fields: NutritionField[],
+  groundTruth: GroundTruthNutrient[],
+): NutrientEvaluation => {
+  const expected = groundTruth.filter((entry) => entry.nutrientId === nutrientId);
+  const counts: NutrientCounts = {
+    truePositives: 0,
+    falsePositives: 0,
+    falseNegatives: 0,
+    missing: 0,
+    abstentions: 0,
+    glareOccluded: 0,
+  };
+  for (const target of expected) {
+    const prediction = fields.find(
+      (field) =>
+        field.nutrientId === nutrientId && fieldBasis(field) === target.basisId,
+    );
+    applyTargetOutcome(counts, target, prediction);
+  }
+  const scorable =
+    expected.filter((entry) => entry.value !== null).length - counts.glareOccluded;
+  return {
+    nutrientId,
+    ...counts,
+    coverage:
+      scorable === 0
+        ? 0
+        : (counts.truePositives + counts.falsePositives) / scorable,
+    exactMatchRate: scorable === 0 ? 0 : counts.truePositives / scorable,
+  };
+};
+
+const buildStageLatency = (
+  samplesByStage: Partial<Record<BenchmarkStage, number[]>> | undefined,
+): BenchmarkReport["stageLatency"] =>
+  Object.fromEntries(
+    Object.entries(samplesByStage ?? {}).map(([stage, samples]) => [
+      stage,
+      {
+        p50Ms: percentile(samples ?? [], 0.5),
+        p95Ms: percentile(samples ?? [], 0.95),
+      },
+    ]),
+  );
+
+const resolveManualEditRate = (
+  expectedCount: number,
+  manuallyEditedFieldCount: number | undefined,
+): number | null => {
+  if (expectedCount === 0) return null;
+  if (manuallyEditedFieldCount === undefined) return null;
+  return manuallyEditedFieldCount / expectedCount;
+};
+
 export const evaluateNutritionFields = (params: {
   fields: NutritionField[];
   groundTruth: GroundTruthNutrient[];
@@ -108,105 +239,48 @@ export const evaluateNutritionFields = (params: {
 }): BenchmarkReport => {
   const { fields, groundTruth } = params;
   const nutrientIds = [...new Set(groundTruth.map(({ nutrientId }) => nutrientId))];
-  const perNutrient = nutrientIds.map((nutrientId): NutrientEvaluation => {
-    const expected = groundTruth.filter((entry) => entry.nutrientId === nutrientId);
-    let truePositives = 0;
-    let falsePositives = 0;
-    let falseNegatives = 0;
-    let missing = 0;
-    let abstentions = 0;
-    let glareOccluded = 0;
-    for (const target of expected) {
-      const prediction = fields.find(
-        (field) =>
-          field.nutrientId === nutrientId && fieldBasis(field) === target.basisId,
-      );
-      if (target.glareOccluded || prediction?.flags.includes("glare_occluded")) {
-        glareOccluded += 1;
-        continue;
-      }
-      if (target.value === null) {
-        if (prediction?.observedAmount !== null && prediction !== undefined) {
-          falsePositives += 1;
-        } else {
-          missing += 1;
-          abstentions += 1;
-        }
-        continue;
-      }
-      if (!prediction || prediction.observedAmount === null) {
-        missing += 1;
-        abstentions += 1;
-        falseNegatives += 1;
-        continue;
-      }
-      if (
-        prediction.observedAmount === target.value &&
-        prediction.unit === target.unit
-      ) {
-        truePositives += 1;
-      } else {
-        falsePositives += 1;
-        falseNegatives += 1;
-      }
-    }
-    const scorable =
-      expected.filter((entry) => entry.value !== null).length - glareOccluded;
-    return {
-      nutrientId,
-      truePositives,
-      falsePositives,
-      falseNegatives,
-      missing,
-      abstentions,
-      glareOccluded,
-      coverage:
-        scorable === 0
-          ? 0
-          : (truePositives + falsePositives) / scorable,
-      exactMatchRate: scorable === 0 ? 0 : truePositives / scorable,
-    };
-  });
+  const perNutrient = nutrientIds.map((nutrientId) =>
+    evaluateNutrient(nutrientId, fields, groundTruth),
+  );
   const expectedValues = groundTruth.filter(({ value }) => value !== null);
   const latency = params.latencySamplesMs ?? [];
+  const rawText = params.rawText ?? "";
   return {
     perNutrient,
     characterErrorRate: params.expectedText
-      ? errorRate(params.rawText ?? "", params.expectedText, false)
+      ? errorRate(rawText, params.expectedText, false)
       : null,
     wordErrorRate: params.expectedText
-      ? errorRate(params.rawText ?? "", params.expectedText, true)
+      ? errorRate(rawText, params.expectedText, true)
       : null,
-    manualEditRate:
-      expectedValues.length === 0 ||
-      params.manuallyEditedFieldCount === undefined
-        ? null
-        : params.manuallyEditedFieldCount / expectedValues.length,
+    manualEditRate: resolveManualEditRate(
+      expectedValues.length,
+      params.manuallyEditedFieldCount,
+    ),
     p50LatencyMs: percentile(latency, 0.5),
     p95LatencyMs: percentile(latency, 0.95),
-    stageLatency: Object.fromEntries(
-      Object.entries(params.stageLatencySamplesMs ?? {}).map(([stage, samples]) => [
-        stage,
-        {
-          p50Ms: percentile(samples ?? [], 0.5),
-          p95Ms: percentile(samples ?? [], 0.95),
-        },
-      ]),
-    ),
+    stageLatency: buildStageLatency(params.stageLatencySamplesMs),
   };
+};
+
+const isNonEmptyText = (value: string): boolean => value.trim().length > 0;
+
+const hasCompleteProvenance = (fixture: EvaluationFixture): boolean => {
+  const requiredTexts = [
+    fixture.id,
+    fixture.cropUri,
+    fixture.ocrEngineVersion,
+    fixture.rulesetVersion,
+  ];
+  if (!requiredTexts.every(isNonEmptyText)) return false;
+  if (fixture.rawOcr.engineVersion !== fixture.ocrEngineVersion) return false;
+  return fixture.rawOcr.text === fixture.rawText;
 };
 
 export const validateEvaluationFixture = (
   fixture: EvaluationFixture,
 ): void => {
-  if (
-    !fixture.id.trim() ||
-    !fixture.cropUri.trim() ||
-    !fixture.ocrEngineVersion.trim() ||
-    !fixture.rulesetVersion.trim() ||
-    fixture.rawOcr.engineVersion !== fixture.ocrEngineVersion ||
-    fixture.rawOcr.text !== fixture.rawText
-  ) {
+  if (!hasCompleteProvenance(fixture)) {
     throw new Error(`Evaluation fixture "${fixture.id}" has incomplete provenance.`);
   }
   const unknownModes = fixture.failureModes.filter(

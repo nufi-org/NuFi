@@ -76,6 +76,9 @@ type SpeechWindow = Window & {
 
 export const WEB_SILENCE_MS = 2500;
 
+const resolveSpeechLanguage = ({ language }: { language: string }): string =>
+  language === "ar" ? "ar-SA" : language;
+
 const SPEECH_ERROR_CODE_MAP: Record<string, SpeechErrorKind> = {
   "not-allowed": "permission_denied",
   "service-not-allowed": "permission_denied",
@@ -110,26 +113,39 @@ export const transitionNativeSpeechEvent = (
     : { type: "error", kind: error };
 };
 
-const readErrorProperty = (error: unknown, key: "name" | "message"): string => {
-  if (error && typeof error === "object" && key in error) {
-    return String((error as Record<string, unknown>)[key] ?? "");
-  }
-  return "";
+const readErrorProperty = ({
+  error,
+  key,
+}: {
+  error: unknown;
+  key: "name" | "message";
+}): string => {
+  if (!error || typeof error !== "object") return "";
+  if (!(key in error)) return "";
+  const value = (error as Record<string, unknown>)[key];
+  return value == null ? "" : String(value);
 };
+
+const PERMISSION_MEDIA_ERROR_NAMES = new Set([
+  "NotAllowedError",
+  "PermissionDeniedError",
+  "SecurityError",
+]);
+
+const NO_MIC_MEDIA_ERROR_NAMES = new Set([
+  "NotFoundError",
+  "DevicesNotFoundError",
+]);
 
 export const classifyMediaError = (
   mediaErr: unknown,
 ): SpeechErrorKind | "unsupported" => {
-  const errName = readErrorProperty(mediaErr, "name");
-  const errMessage = readErrorProperty(mediaErr, "message");
-  if (
-    errName === "NotAllowedError" ||
-    errName === "PermissionDeniedError" ||
-    errName === "SecurityError"
-  ) {
+  const errName = readErrorProperty({ error: mediaErr, key: "name" });
+  const errMessage = readErrorProperty({ error: mediaErr, key: "message" });
+  if (PERMISSION_MEDIA_ERROR_NAMES.has(errName)) {
     return "permission_denied";
   }
-  if (errName === "NotFoundError" || errName === "DevicesNotFoundError") {
+  if (NO_MIC_MEDIA_ERROR_NAMES.has(errName)) {
     return "no_mic_found";
   }
   if (errMessage === "MEDIA_DEVICES_NOT_SUPPORTED") {
@@ -138,26 +154,42 @@ export const classifyMediaError = (
   return "recording_error";
 };
 
+const resolveLegacyGetUserMedia = (legacyNav: LegacyNavigator) => {
+  if (legacyNav.getUserMedia) return legacyNav.getUserMedia;
+  if (legacyNav.webkitGetUserMedia) return legacyNav.webkitGetUserMedia;
+  if (legacyNav.mozGetUserMedia) return legacyNav.mozGetUserMedia;
+  return legacyNav.msGetUserMedia ?? null;
+};
+
+const requestLegacyAudioStream = (
+  legacyGetUserMedia: NonNullable<LegacyNavigator["getUserMedia"]>,
+): Promise<MediaStream> =>
+  new Promise<MediaStream>((resolve, reject) => {
+    legacyGetUserMedia.call(navigator, { audio: true }, resolve, reject);
+  });
+
+const resolveBrowserNavigator = (): Navigator | null => {
+  if (typeof window === "undefined") return null;
+  if (typeof navigator === "undefined") return null;
+  return navigator;
+};
+
+const hasModernMediaDevices = (nav: Navigator): boolean => {
+  if (!nav.mediaDevices) return false;
+  return typeof nav.mediaDevices.getUserMedia === "function";
+};
+
 export const getWebAudioStream = async (): Promise<MediaStream> => {
-  if (typeof window === "undefined" || typeof navigator === "undefined") {
-    throw new Error("WINDOW_UNAVAILABLE");
+  const nav = resolveBrowserNavigator();
+  if (!nav) throw new Error("WINDOW_UNAVAILABLE");
+  if (hasModernMediaDevices(nav)) {
+    return nav.mediaDevices.getUserMedia({ audio: true });
   }
-  if (
-    navigator.mediaDevices &&
-    typeof navigator.mediaDevices.getUserMedia === "function"
-  ) {
-    return navigator.mediaDevices.getUserMedia({ audio: true });
-  }
-  const legacyNav = navigator as LegacyNavigator;
-  const legacyGetUserMedia =
-    legacyNav.getUserMedia ||
-    legacyNav.webkitGetUserMedia ||
-    legacyNav.mozGetUserMedia ||
-    legacyNav.msGetUserMedia;
-  if (typeof legacyGetUserMedia === "function") {
-    return new Promise<MediaStream>((resolve, reject) => {
-      legacyGetUserMedia.call(navigator, { audio: true }, resolve, reject);
-    });
+  const legacyGetUserMedia = resolveLegacyGetUserMedia(
+    nav as LegacyNavigator,
+  );
+  if (legacyGetUserMedia) {
+    return requestLegacyAudioStream(legacyGetUserMedia);
   }
   throw new Error("MEDIA_DEVICES_NOT_SUPPORTED");
 };
@@ -177,11 +209,9 @@ export const extractWebTranscript = (
 
 const isInsecureWebOrigin = (): boolean => {
   if (typeof window === "undefined") return false;
-  return (
-    window.isSecureContext === false &&
-    window.location.hostname !== "localhost" &&
-    window.location.hostname !== "127.0.0.1"
-  );
+  if (window.isSecureContext !== false) return false;
+  const hostname = window.location.hostname;
+  return hostname !== "localhost" && hostname !== "127.0.0.1";
 };
 
 const createOptionalMediaRecorder = (
@@ -231,7 +261,7 @@ export const createWebSpeechSession = (
   let mediaRecorder: MediaRecorder | null = null;
   let mediaStream: MediaStream | null = null;
 
-  const setState = (next: VoiceSessionState) => {
+  const setState = ({ next }: { next: VoiceSessionState }) => {
     state = next;
     callbacks.onStateChange(next);
   };
@@ -270,70 +300,93 @@ export const createWebSpeechSession = (
     }
   };
 
-  const scheduleSilenceStop = (activeSessionId: number) => {
+  const isActiveRecognitionSession = ({
+    activeSessionId,
+  }: {
+    activeSessionId: number;
+  }): boolean => {
+    if (sessionId !== activeSessionId) return false;
+    if (state !== "listening") return false;
+    return callbacks.isMounted();
+  };
+
+  const scheduleSilenceStop = ({
+    activeSessionId,
+  }: {
+    activeSessionId: number;
+  }) => {
     clearSilenceTimer();
     silenceTimer = setTimeout(() => {
-      if (
-        sessionId !== activeSessionId ||
-        state !== "listening" ||
-        lastTranscript.trim().length === 0
-      ) {
-        return;
-      }
+      if (sessionId !== activeSessionId) return;
+      if (state !== "listening") return;
+      if (lastTranscript.trim().length === 0) return;
       const captured = stop();
       callbacks.onSilenceStop(captured);
     }, WEB_SILENCE_MS);
   };
 
-  const attachRecognition = (language: string, activeSessionId: number) => {
-    const SpeechRecognition =
-      typeof window !== "undefined"
-        ? (window as SpeechWindow).SpeechRecognition ||
-          (window as SpeechWindow).webkitSpeechRecognition
-        : undefined;
+  const handleRecognitionResult = ({
+    activeSessionId,
+    event,
+  }: {
+    activeSessionId: number;
+    event: WebSpeechRecognitionResultEvent;
+  }) => {
+    if (!isActiveRecognitionSession({ activeSessionId })) return;
+    const text = extractWebTranscript(event);
+    if (!text) return;
+    lastTranscript = text;
+    callbacks.onTranscript(text);
+    scheduleSilenceStop({ activeSessionId });
+  };
+
+  const handleRecognitionError = ({
+    activeSessionId,
+    event,
+  }: {
+    activeSessionId: number;
+    event: WebSpeechRecognitionErrorEvent;
+  }) => {
+    if (!isActiveRecognitionSession({ activeSessionId })) return;
+    const classified = classifySpeechErrorCode(event?.error);
+    cleanup();
+    sessionId += 1;
+    if (classified === "aborted") {
+      setState({ next: "idle" });
+      return;
+    }
+    setState({ next: "error" });
+    callbacks.onError(classified);
+  };
+
+  const resolveSpeechRecognitionCtor = ():
+    | WebSpeechRecognitionCtor
+    | undefined => {
+    if (typeof window === "undefined") return undefined;
+    const speechWindow = window as SpeechWindow;
+    if (speechWindow.SpeechRecognition) return speechWindow.SpeechRecognition;
+    return speechWindow.webkitSpeechRecognition;
+  };
+
+  const attachRecognition = ({
+    language,
+    activeSessionId,
+  }: {
+    language: string;
+    activeSessionId: number;
+  }) => {
+    const SpeechRecognition = resolveSpeechRecognitionCtor();
     if (!SpeechRecognition) return null;
     try {
       const instance = new SpeechRecognition();
-      instance.lang = language === "ar" ? "ar-SA" : language;
+      instance.lang = resolveSpeechLanguage({ language });
       instance.interimResults = true;
       instance.continuous = true;
       instance.maxAlternatives = 1;
-
-      instance.onresult = (event) => {
-        if (
-          sessionId !== activeSessionId ||
-          state !== "listening" ||
-          !callbacks.isMounted()
-        ) {
-          return;
-        }
-        const text = extractWebTranscript(event);
-        if (text) {
-          lastTranscript = text;
-          callbacks.onTranscript(text);
-          scheduleSilenceStop(activeSessionId);
-        }
-      };
-
-      instance.onerror = (event) => {
-        if (
-          sessionId !== activeSessionId ||
-          state !== "listening" ||
-          !callbacks.isMounted()
-        ) {
-          return;
-        }
-        const classified = classifySpeechErrorCode(event?.error);
-        cleanup();
-        sessionId += 1;
-        if (classified === "aborted") {
-          setState("idle");
-          return;
-        }
-        setState("error");
-        callbacks.onError(classified);
-      };
-
+      instance.onresult = (event) =>
+        handleRecognitionResult({ activeSessionId, event });
+      instance.onerror = (event) =>
+        handleRecognitionError({ activeSessionId, event });
       instance.onend = () => undefined;
       instance.start();
       return instance;
@@ -358,49 +411,81 @@ export const createWebSpeechSession = (
     }
   };
 
+  const resolveStartEnvironmentError = (): SpeechErrorKind | null => {
+    if (typeof window === "undefined") return "recording_error";
+    if (isInsecureWebOrigin()) return "https_required";
+    return null;
+  };
+
+  const isStaleStartSession = ({
+    activeSessionId,
+  }: {
+    activeSessionId: number;
+  }): boolean => {
+    if (sessionId !== activeSessionId) return true;
+    return !callbacks.isMounted();
+  };
+
+  const releaseStreamOnStaleStart = (
+    streamResult: Awaited<ReturnType<typeof acquireOptionalStream>>,
+  ) => {
+    if (!streamResult.ok) return;
+    if (!streamResult.stream) return;
+    streamResult.stream.getTracks().forEach((track) => track.stop());
+  };
+
+  const attachSessionMedia = ({
+    stream,
+    language,
+    activeSessionId,
+  }: {
+    stream: MediaStream | null;
+    language: string;
+    activeSessionId: number;
+  }) => {
+    mediaStream = stream;
+    if (mediaStream) {
+      mediaRecorder = createOptionalMediaRecorder(mediaStream);
+    }
+    recognition = attachRecognition({ language, activeSessionId });
+  };
+
   const start = async (language: string): Promise<boolean> => {
     cleanup();
     const activeSessionId = ++sessionId;
     lastTranscript = "";
     callbacks.onTranscript("");
 
-    if (typeof window === "undefined") {
-      setState("error");
-      callbacks.onError("recording_error");
-      return false;
-    }
-    if (isInsecureWebOrigin()) {
-      setState("error");
-      callbacks.onError("https_required");
+    const envError = resolveStartEnvironmentError();
+    if (envError) {
+      setState({ next: "error" });
+      callbacks.onError(envError);
       return false;
     }
 
-    setState("requesting_mic");
+    setState({ next: "requesting_mic" });
     const streamResult = await acquireOptionalStream();
-    if (sessionId !== activeSessionId || !callbacks.isMounted()) {
-      if (streamResult.ok && streamResult.stream) {
-        streamResult.stream.getTracks().forEach((track) => track.stop());
-      }
+    if (isStaleStartSession({ activeSessionId })) {
+      releaseStreamOnStaleStart(streamResult);
       return false;
     }
     if (!streamResult.ok) {
-      setState("error");
+      setState({ next: "error" });
       callbacks.onError(streamResult.kind);
       return false;
     }
 
-    mediaStream = streamResult.stream;
-    if (mediaStream) {
-      mediaRecorder = createOptionalMediaRecorder(mediaStream);
-    }
-    recognition = attachRecognition(language, activeSessionId);
-
+    attachSessionMedia({
+      stream: streamResult.stream,
+      language,
+      activeSessionId,
+    });
     if (mediaStream || recognition) {
-      setState("listening");
+      setState({ next: "listening" });
       return true;
     }
 
-    setState("error");
+    setState({ next: "error" });
     callbacks.onError(
       streamResult.stream === null ? "no_mic_found" : "recording_error",
     );
@@ -411,14 +496,14 @@ export const createWebSpeechSession = (
     const captured = lastTranscript;
     sessionId += 1;
     cleanup();
-    setState("transcribing");
+    setState({ next: "transcribing" });
     return captured;
   };
 
   const cancel = () => {
     sessionId += 1;
     cleanup();
-    setState("idle");
+    setState({ next: "idle" });
   };
 
   return {
@@ -458,7 +543,7 @@ export const startNativeSpeechSession = async (
       };
     }
     ExpoSpeechRecognitionModule.start({
-      lang: language === "ar" ? "ar-SA" : language,
+      lang: resolveSpeechLanguage({ language }),
       interimResults: true,
       maxAlternatives: 1,
     });

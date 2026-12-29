@@ -33,23 +33,29 @@ export const isStaticWebRender = (): boolean =>
 const isValidTimestamp = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0;
 
+const isRecordObject = (value: unknown): value is Record<string, unknown> => {
+  if (!value) return false;
+  if (typeof value !== "object") return false;
+  return !Array.isArray(value);
+};
+
+const hasValidPayloadField = (candidate: Record<string, unknown>): boolean => {
+  if (!("payload" in candidate)) return false;
+  return candidate.payload !== undefined;
+};
+
+const hasValidExpiry = (candidate: Record<string, unknown>): boolean => {
+  if (candidate.expiresAt === undefined) return true;
+  return isValidTimestamp(candidate.expiresAt);
+};
+
 export const isValidCachedPayload = (
   value: unknown,
 ): value is CachedRemotePayload => {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return false;
-  }
-  const candidate = value as Record<string, unknown>;
-  if (!("payload" in candidate) || candidate.payload === undefined) {
-    return false;
-  }
-  if (!isValidTimestamp(candidate.fetchedAt)) {
-    return false;
-  }
-  if (candidate.expiresAt !== undefined && !isValidTimestamp(candidate.expiresAt)) {
-    return false;
-  }
-  return true;
+  if (!isRecordObject(value)) return false;
+  if (!hasValidPayloadField(value)) return false;
+  if (!isValidTimestamp(value.fetchedAt)) return false;
+  return hasValidExpiry(value);
 };
 
 export const isCacheEntryExpired = (
@@ -84,33 +90,50 @@ export const evaluateRuntimeCacheEntry = (
   };
 };
 
+const parseCacheEntry = (
+  raw: string,
+  options: ReadRuntimeCacheOptions,
+): CachedRemotePayload | undefined => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+  if (!isValidCachedPayload(parsed)) return undefined;
+  const now = options.now ?? Date.now();
+  if (parsed.fetchedAt > now) return undefined;
+  if (options.rejectExpired && isCacheEntryExpired(parsed, now)) return undefined;
+  return {
+    payload: parsed.payload,
+    fetchedAt: parsed.fetchedAt,
+    ...(parsed.expiresAt !== undefined ? { expiresAt: parsed.expiresAt } : {}),
+  };
+};
+
 export const readRuntimeCache = async (
   cacheKey: string,
   options: ReadRuntimeCacheOptions = {},
 ): Promise<CachedRemotePayload | undefined> => {
-  if (isStaticWebRender() || !cacheKey.trim()) return undefined;
+  if (isStaticWebRender()) return undefined;
+  if (!cacheKey.trim()) return undefined;
   try {
     const raw = await AsyncStorage.getItem(cacheKey);
     if (!raw) return undefined;
-    const parsed: unknown = JSON.parse(raw);
-    if (!isValidCachedPayload(parsed)) {
-      return undefined;
-    }
-    const now = options.now ?? Date.now();
-    if (parsed.fetchedAt > now) {
-      return undefined;
-    }
-    if (options.rejectExpired && isCacheEntryExpired(parsed, now)) {
-      return undefined;
-    }
-    return {
-      payload: parsed.payload,
-      fetchedAt: parsed.fetchedAt,
-      ...(parsed.expiresAt !== undefined ? { expiresAt: parsed.expiresAt } : {}),
-    };
+    return parseCacheEntry(raw, options);
   } catch {
     return undefined;
   }
+};
+
+const resolveCacheExpiry = (
+  entry: CachedRemotePayload,
+  refreshIntervalMinutes?: number,
+): number | undefined => {
+  if (refreshIntervalMinutes === undefined) return entry.expiresAt;
+  if (!Number.isFinite(refreshIntervalMinutes)) return entry.expiresAt;
+  if (refreshIntervalMinutes <= 0) return entry.expiresAt;
+  return entry.fetchedAt + refreshIntervalMinutes * MS_PER_MINUTE;
 };
 
 export const writeRuntimeCache = async (
@@ -118,19 +141,14 @@ export const writeRuntimeCache = async (
   entry: CachedRemotePayload,
   refreshIntervalMinutes?: number,
 ): Promise<boolean> => {
-  if (isStaticWebRender() || !cacheKey.trim() || !isValidCachedPayload(entry)) {
-    return false;
-  }
+  if (isStaticWebRender()) return false;
+  if (!cacheKey.trim()) return false;
+  if (!isValidCachedPayload(entry)) return false;
+  const expiresAt = resolveCacheExpiry(entry, refreshIntervalMinutes);
   const serializedEntry: CachedRemotePayload = {
     payload: entry.payload,
     fetchedAt: entry.fetchedAt,
-    ...(refreshIntervalMinutes !== undefined &&
-    Number.isFinite(refreshIntervalMinutes) &&
-    refreshIntervalMinutes > 0
-      ? { expiresAt: entry.fetchedAt + refreshIntervalMinutes * MS_PER_MINUTE }
-      : entry.expiresAt !== undefined
-        ? { expiresAt: entry.expiresAt }
-        : {}),
+    ...(expiresAt !== undefined ? { expiresAt } : {}),
   };
   try {
     await AsyncStorage.setItem(cacheKey, JSON.stringify(serializedEntry));

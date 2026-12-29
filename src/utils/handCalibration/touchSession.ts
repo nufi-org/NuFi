@@ -102,10 +102,10 @@ interface NormalizedPoint {
   ny: number;
 }
 
-const CORNER_RULES: Array<{
+const CORNER_RULES: {
   classification: Exclude<TouchPointClassification, "edge_probe" | "unclassified">;
   matches: (point: NormalizedPoint) => boolean;
-}> = [
+}[] = [
   {
     classification: "corner_tl",
     matches: ({ nx, ny }) => nx < 0.35 && ny < 0.35,
@@ -180,42 +180,54 @@ export const extractCoalescedSampleCount = (event: unknown): number => {
   return 1;
 };
 
+const resolveEdgeDeviation = ({
+  first,
+  second,
+  axis,
+  probe,
+  refDim,
+}: {
+  first: ClassifiedCardPoint | undefined;
+  second: ClassifiedCardPoint | undefined;
+  axis: "x" | "y";
+  probe: number;
+  refDim: number;
+}): number => {
+  if (!first) return 0;
+  if (!second) return 0;
+  const firstCoord = axis === "y" ? first.yPx : first.xPx;
+  const secondCoord = axis === "y" ? second.yPx : second.xPx;
+  const midCoord = (firstCoord + secondCoord) / 2;
+  const deviation = Math.abs(probe - midCoord);
+  if (deviation >= refDim * 0.25) return 0;
+  return deviation;
+};
+
 /**
  * Computes edge-bow ratio from an edge probe relative to the line between
  * opposing classified corners (without retaining raw touch paths).
  */
-export const computeEdgeBowDeviation = (
-  points: CardTouchSessionState["classifiedPoints"],
-  probeX: number,
-  probeY: number,
-  surfaceWidthPx: number,
-  surfaceHeightPx: number,
-): { deviationRatio: number; edgeBowFlag: boolean } => {
-  const tl = points.corner_tl;
-  const tr = points.corner_tr;
-  const bl = points.corner_bl;
-  const br = points.corner_br;
-
+export const computeEdgeBowDeviation = ({
+  points,
+  probeX,
+  probeY,
+  surfaceWidthPx,
+  surfaceHeightPx,
+}: {
+  points: CardTouchSessionState["classifiedPoints"];
+  probeX: number;
+  probeY: number;
+  surfaceWidthPx: number;
+  surfaceHeightPx: number;
+}): { deviationRatio: number; edgeBowFlag: boolean } => {
+  const { corner_tl: tl, corner_tr: tr, corner_bl: bl, corner_br: br } = points;
   const refDim = Math.max(Math.min(surfaceWidthPx, surfaceHeightPx), 1);
-  let maxDeviationPx = 0;
-
-  if (tl && tr && Math.abs(probeY - (tl.yPx + tr.yPx) / 2) < refDim * 0.25) {
-    const midY = (tl.yPx + tr.yPx) / 2;
-    maxDeviationPx = Math.max(maxDeviationPx, Math.abs(probeY - midY));
-  }
-  if (bl && br && Math.abs(probeY - (bl.yPx + br.yPx) / 2) < refDim * 0.25) {
-    const midY = (bl.yPx + br.yPx) / 2;
-    maxDeviationPx = Math.max(maxDeviationPx, Math.abs(probeY - midY));
-  }
-  if (tl && bl && Math.abs(probeX - (tl.xPx + bl.xPx) / 2) < refDim * 0.25) {
-    const midX = (tl.xPx + bl.xPx) / 2;
-    maxDeviationPx = Math.max(maxDeviationPx, Math.abs(probeX - midX));
-  }
-  if (tr && br && Math.abs(probeX - (tr.xPx + br.xPx) / 2) < refDim * 0.25) {
-    const midX = (tr.xPx + br.xPx) / 2;
-    maxDeviationPx = Math.max(maxDeviationPx, Math.abs(probeX - midX));
-  }
-
+  const maxDeviationPx = Math.max(
+    resolveEdgeDeviation({ first: tl, second: tr, axis: "y", probe: probeY, refDim }),
+    resolveEdgeDeviation({ first: bl, second: br, axis: "y", probe: probeY, refDim }),
+    resolveEdgeDeviation({ first: tl, second: bl, axis: "x", probe: probeX, refDim }),
+    resolveEdgeDeviation({ first: tr, second: br, axis: "x", probe: probeX, refDim }),
+  );
   const deviationRatio = round4(maxDeviationPx / refDim);
   return {
     deviationRatio,
@@ -368,13 +380,13 @@ const finishEdgeProbe = ({
   state: CardTouchSessionState;
   input: CardPointerInput;
 }): CardTouchSessionState => {
-  const bow = computeEdgeBowDeviation(
-    state.classifiedPoints,
-    input.xPx,
-    input.yPx,
-    input.surfaceWidthPx,
-    input.surfaceHeightPx,
-  );
+  const bow = computeEdgeBowDeviation({
+    points: state.classifiedPoints,
+    probeX: input.xPx,
+    probeY: input.yPx,
+    surfaceWidthPx: input.surfaceWidthPx,
+    surfaceHeightPx: input.surfaceHeightPx,
+  });
   return releasePointerSession({
     state,
     nowMs: input.nowMs,
@@ -494,13 +506,52 @@ export const computeCardFitToleranceMm = (input: {
  * Estimates pxPerMmX / pxPerMmY from all 4 classified card corners relative to
  * ISO/IEC 7810 ID-1 dimensions (85.60 x 53.98 mm).
  */
+const resolveCardCorners = (
+  points: CardTouchSessionState["classifiedPoints"],
+) => {
+  const { corner_tl: tl, corner_tr: tr, corner_bl: bl, corner_br: br } = points;
+  if (!tl) return null;
+  if (!tr) return null;
+  if (!bl) return null;
+  if (!br) return null;
+  return { tl, tr, bl, br };
+};
+
+const areCardDimensionsUsable = ({
+  avgWidthPx,
+  avgHeightPx,
+}: {
+  avgWidthPx: number;
+  avgHeightPx: number;
+}): boolean => {
+  if (avgWidthPx < 40) return false;
+  return avgHeightPx >= 40;
+};
+
+const resolveOrientationTargets = ({
+  orientationDeg,
+}: {
+  orientationDeg: CalibrationOrientationDeg;
+}) => {
+  if (orientationDeg === 0) {
+    return {
+      targetWidthMm: ISO_ID1_CARD.widthMm,
+      targetHeightMm: ISO_ID1_CARD.heightMm,
+    };
+  }
+  return {
+    targetWidthMm: ISO_ID1_CARD.heightMm,
+    targetHeightMm: ISO_ID1_CARD.widthMm,
+  };
+};
+
 export const estimatePxPerMmFromCardPoints = (
   points: CardTouchSessionState["classifiedPoints"],
   orientationDeg: CalibrationOrientationDeg,
 ): { pxPerMmX: number; pxPerMmY: number } | null => {
-  const { corner_tl: tl, corner_tr: tr, corner_bl: bl, corner_br: br } = points;
-  if (!tl || !tr || !bl || !br) return null;
-
+  const corners = resolveCardCorners(points);
+  if (!corners) return null;
+  const { tl, tr, bl, br } = corners;
   const avgWidthPx =
     (Math.hypot(tr.xPx - tl.xPx, tr.yPx - tl.yPx) +
       Math.hypot(br.xPx - bl.xPx, br.yPx - bl.yPx)) /
@@ -509,14 +560,10 @@ export const estimatePxPerMmFromCardPoints = (
     (Math.hypot(bl.xPx - tl.xPx, bl.yPx - tl.yPx) +
       Math.hypot(br.xPx - tr.xPx, br.yPx - tr.yPx)) /
     2;
-
-  if (avgWidthPx < 40 || avgHeightPx < 40) return null;
-
-  const targetWidthMm =
-    orientationDeg === 0 ? ISO_ID1_CARD.widthMm : ISO_ID1_CARD.heightMm;
-  const targetHeightMm =
-    orientationDeg === 0 ? ISO_ID1_CARD.heightMm : ISO_ID1_CARD.widthMm;
-
+  if (!areCardDimensionsUsable({ avgWidthPx, avgHeightPx })) return null;
+  const { targetWidthMm, targetHeightMm } = resolveOrientationTargets({
+    orientationDeg,
+  });
   return {
     pxPerMmX: round4(avgWidthPx / targetWidthMm),
     pxPerMmY: round4(avgHeightPx / targetHeightMm),

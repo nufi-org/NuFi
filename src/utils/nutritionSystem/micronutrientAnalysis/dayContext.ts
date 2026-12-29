@@ -231,35 +231,65 @@ const resolveAdvancedFallbackContext = (
   };
 };
 
+const resolveOptionalFiniteNumber = (value: unknown): number | null => {
+  if (!isFiniteNonNegativeNumber(value)) return null;
+  return value;
+};
+
+const computeStepsExtraMinutes = (explicitSteps: number | null): number => {
+  if (explicitSteps === null) return 0;
+  if (explicitSteps <= 4000) return 0;
+  return (explicitSteps - 4000) / 115;
+};
+
+const resolveBaseWalkMinutes = ({
+  explicitWalkMin,
+  explicitSteps,
+  stepsExtraMin,
+  defaultWalkMin,
+}: {
+  explicitWalkMin: number | null;
+  explicitSteps: number | null;
+  stepsExtraMin: number;
+  defaultWalkMin: number;
+}): number => {
+  if (explicitWalkMin !== null) return explicitWalkMin;
+  if (explicitSteps !== null) return stepsExtraMin;
+  return defaultWalkMin;
+};
+
+const isExplicitWalkDriver = (walkMin: number | null): boolean => {
+  if (walkMin === null) return false;
+  return walkMin >= 30;
+};
+
+const isStepsDriver = (steps: number | null): boolean => {
+  if (steps === null) return false;
+  return steps >= 8000;
+};
+
 const computeWalkingLoadMinutes = (
   entry: DayScheduleEntry,
   defaultWalkMin: number,
   adherenceStatus: AdherenceStatus,
 ): { effectiveWalkMin: number; hasWalkingDriver: boolean } => {
-  const explicitWalkMin = isFiniteNonNegativeNumber(entry.mandatoryWalkingMinutes)
-    ? entry.mandatoryWalkingMinutes
-    : null;
-  const explicitSteps = isFiniteNonNegativeNumber(entry.nonExerciseSteps)
-    ? entry.nonExerciseSteps
-    : null;
-  const stepsExtraMin =
-    explicitSteps !== null && explicitSteps > 4000
-      ? (explicitSteps - 4000) / 115
-      : 0;
-  const baseWalkMin =
-    explicitWalkMin !== null
-      ? explicitWalkMin
-      : explicitSteps !== null
-        ? stepsExtraMin
-        : defaultWalkMin;
+  const explicitWalkMin = resolveOptionalFiniteNumber(
+    entry.mandatoryWalkingMinutes,
+  );
+  const explicitSteps = resolveOptionalFiniteNumber(entry.nonExerciseSteps);
+  const stepsExtraMin = computeStepsExtraMinutes(explicitSteps);
+  const baseWalkMin = resolveBaseWalkMinutes({
+    explicitWalkMin,
+    explicitSteps,
+    stepsExtraMin,
+    defaultWalkMin,
+  });
   const paceFactor = WALKING_PACE_FACTOR[entry.walkingPace ?? ""] ?? 0.8;
   const adherenceFactor = WALK_ADHERENCE_FACTOR[adherenceStatus] ?? 1.0;
-
   return {
     effectiveWalkMin: Math.max(0, baseWalkMin * paceFactor * adherenceFactor),
     hasWalkingDriver:
-      (explicitWalkMin !== null && explicitWalkMin >= 30) ||
-      (explicitSteps !== null && explicitSteps >= 8000),
+      isExplicitWalkDriver(explicitWalkMin) || isStepsDriver(explicitSteps),
   };
 };
 
@@ -269,11 +299,27 @@ const resolveScheduledWorkoutIntensity = (
   fallbackIntensity: Tier2ExerciseIntensity | undefined,
 ): Tier2ExerciseIntensity => {
   if (entry.effortMethod === "explosive") return "very_heavy";
-  if (entry.effortMethod === "near_failure" || plannedTier === "high") {
-    return "heavy";
-  }
+  if (entry.effortMethod === "near_failure") return "heavy";
+  if (plannedTier === "high") return "heavy";
   if (plannedTier === "moderate") return "moderate";
   return fallbackIntensity ?? "moderate";
+};
+
+const resolveTrainingDuration = ({
+  entry,
+  defaultTrainMin,
+}: {
+  entry: DayScheduleEntry;
+  defaultTrainMin: number;
+}): number => {
+  if (typeof entry.trainingDurationMinutes !== "number") {
+    return defaultTrainMin;
+  }
+  if (!Number.isFinite(entry.trainingDurationMinutes)) {
+    return defaultTrainMin;
+  }
+  if (entry.trainingDurationMinutes <= 0) return defaultTrainMin;
+  return entry.trainingDurationMinutes;
 };
 
 const computeTrainingLoadMinutes = (params: {
@@ -283,15 +329,12 @@ const computeTrainingLoadMinutes = (params: {
   defaultTrainMin: number;
   sportCategory: SportMicronutrientProfile;
 }): number => {
-  if (!params.tierHasTraining || params.adherenceStatus === "missed") {
-    return 0;
-  }
-  const rawDuration =
-    typeof params.entry.trainingDurationMinutes === "number" &&
-    Number.isFinite(params.entry.trainingDurationMinutes) &&
-    params.entry.trainingDurationMinutes > 0
-      ? params.entry.trainingDurationMinutes
-      : params.defaultTrainMin;
+  if (!params.tierHasTraining) return 0;
+  if (params.adherenceStatus === "missed") return 0;
+  const rawDuration = resolveTrainingDuration({
+    entry: params.entry,
+    defaultTrainMin: params.defaultTrainMin,
+  });
   const adherenceFactor = params.adherenceStatus === "adjusted" ? 0.78 : 1.0;
   const effortFactor =
     TRAINING_EFFORT_FACTOR[params.entry.effortMethod ?? ""] ?? 1.0;
@@ -299,27 +342,37 @@ const computeTrainingLoadMinutes = (params: {
   return rawDuration * adherenceFactor * effortFactor * mobilityFactor;
 };
 
+const hasDurationOverride = (entry: DayScheduleEntry): boolean => {
+  if (typeof entry.trainingDurationMinutes === "number") return true;
+  if (typeof entry.mandatoryWalkingMinutes === "number") return true;
+  return typeof entry.nonExerciseSteps === "number";
+};
+
 const hasScheduledSpecifics = (
   entry: DayScheduleEntry,
   adherenceStatus: AdherenceStatus,
-): boolean =>
-  Boolean(
-    entry.sportType?.trim() ||
-      typeof entry.trainingDurationMinutes === "number" ||
-      typeof entry.mandatoryWalkingMinutes === "number" ||
-      typeof entry.nonExerciseSteps === "number" ||
-      entry.workMovement !== "sedentary" ||
-      adherenceStatus !== "as_planned",
-  );
+): boolean => {
+  if (entry.sportType?.trim()) return true;
+  if (hasDurationOverride(entry)) return true;
+  if (entry.workMovement !== "sedentary") return true;
+  return adherenceStatus !== "as_planned";
+};
 
-const appendTrainingDriverKeys = (
-  driverKeys: string[],
-  tierHasTraining: boolean,
-  adherenceStatus: AdherenceStatus,
-  sportCategory: SportMicronutrientProfile,
-  workoutIntensity: Tier2ExerciseIntensity,
-  plannedTier: DayExertionTier,
-): void => {
+const appendTrainingDriverKeys = ({
+  driverKeys,
+  tierHasTraining,
+  adherenceStatus,
+  sportCategory,
+  workoutIntensity,
+  plannedTier,
+}: {
+  driverKeys: string[];
+  tierHasTraining: boolean;
+  adherenceStatus: AdherenceStatus;
+  sportCategory: SportMicronutrientProfile;
+  workoutIntensity: Tier2ExerciseIntensity;
+  plannedTier: DayExertionTier;
+}): void => {
   if (adherenceStatus === "missed" && tierHasTraining) {
     driverKeys.push("missed_training");
     return;
@@ -335,6 +388,274 @@ const appendTrainingDriverKeys = (
   driverKeys.push(`intensity_${workoutIntensity}`, `tier_${plannedTier}`);
 };
 
+const resolveTierHasTraining = ({
+  entry,
+  plannedTier,
+}: {
+  entry: DayScheduleEntry;
+  plannedTier: DayExertionTier;
+}): boolean => {
+  if (entry.hasTraining) return true;
+  if (plannedTier === "moderate") return true;
+  return plannedTier === "high";
+};
+
+const resolveWorkSweatMinutes = ({
+  entry,
+  driverKeys,
+}: {
+  entry: DayScheduleEntry;
+  driverKeys: string[];
+}): number => {
+  const workSweatMin = TIER3_WORK_SWEAT_MINUTES[entry.workMovement] ?? 6;
+  if (entry.workMovement !== "sedentary") {
+    driverKeys.push(`work_${entry.workMovement}`);
+  }
+  return workSweatMin;
+};
+
+const resolveEffectiveWalkMinutes = ({
+  entry,
+  defaultWalkMin,
+  adherenceStatus,
+  driverKeys,
+}: {
+  entry: DayScheduleEntry;
+  defaultWalkMin: number;
+  adherenceStatus: AdherenceStatus;
+  driverKeys: string[];
+}): number => {
+  const { effectiveWalkMin, hasWalkingDriver } = computeWalkingLoadMinutes(
+    entry,
+    defaultWalkMin,
+    adherenceStatus,
+  );
+  if (hasWalkingDriver) driverKeys.push("walking_load");
+  return effectiveWalkMin;
+};
+
+const resolveScheduledSportCategory = ({
+  tierHasTraining,
+  adherenceStatus,
+  fallbackSportLabel,
+}: {
+  tierHasTraining: boolean;
+  adherenceStatus: AdherenceStatus;
+  fallbackSportLabel: SportMicronutrientProfile;
+}): SportMicronutrientProfile => {
+  if (!tierHasTraining) return "none";
+  if (adherenceStatus === "missed") return "none";
+  return fallbackSportLabel;
+};
+
+const resolveScheduledTrainingProfile = ({
+  state,
+  entry,
+  plannedTier,
+  tierHasTraining,
+  adherenceStatus,
+}: {
+  state: NutritionSystemState;
+  entry: DayScheduleEntry;
+  plannedTier: DayExertionTier;
+  tierHasTraining: boolean;
+  adherenceStatus: AdherenceStatus;
+}) => {
+  const { profile } = state;
+  const tierDefaults = EXERTION_TIER_DEFAULTS[plannedTier];
+  const sportFromText = classifySportType(
+    entry.sportType,
+    state.semanticParsingEnabled !== false,
+  );
+  const fallbackSportLabel =
+    sportFromText ?? (profile.doesExercise ? profile.exerciseType : "mixed");
+  const resolvedSportCategory = resolveScheduledSportCategory({
+    tierHasTraining,
+    adherenceStatus,
+    fallbackSportLabel,
+  });
+  const resolvedWorkoutIntensity = resolveScheduledWorkoutIntensity(
+    entry,
+    plannedTier,
+    profile.exerciseIntensity,
+  );
+  const trainSweatMin = computeTrainingLoadMinutes({
+    entry,
+    tierHasTraining,
+    adherenceStatus,
+    defaultTrainMin: tierDefaults.defaultTrainMin,
+    sportCategory: resolvedSportCategory,
+  });
+  return {
+    fallbackSportLabel,
+    resolvedSportCategory,
+    resolvedWorkoutIntensity,
+    trainSweatMin,
+  };
+};
+
+const resolveMenstrualPhaseActive = ({
+  profile,
+  menstrualPhase,
+  hasMenstrualTag,
+}: {
+  profile: NutritionSystemState["profile"];
+  menstrualPhase: MenstrualCyclePhase;
+  hasMenstrualTag: boolean;
+}): boolean => {
+  if (profile.sex !== "female") return false;
+  if (menstrualPhase === "menstrual") return true;
+  return hasMenstrualTag;
+};
+
+const resolveScheduledMenstrualState = ({
+  profile,
+  entry,
+}: {
+  profile: NutritionSystemState["profile"];
+  entry: DayScheduleEntry;
+}) => {
+  const menstrualPhase: MenstrualCyclePhase =
+    entry.executionLog?.menstrualCyclePhase ?? "not_applicable";
+  const hasMenstrualTag =
+    entry.executionLog?.stateTags?.includes("menstrual_shift") ?? false;
+  return {
+    menstrualPhase,
+    menstrualPhaseActive: resolveMenstrualPhaseActive({
+      profile,
+      menstrualPhase,
+      hasMenstrualTag,
+    }),
+  };
+};
+
+const resolveScheduledSportLabel = ({
+  entry,
+  tierHasTraining,
+  fallbackSportLabel,
+}: {
+  entry: DayScheduleEntry;
+  tierHasTraining: boolean;
+  fallbackSportLabel: SportMicronutrientProfile;
+}): string | null => {
+  const sportText = entry.sportType?.trim();
+  if (sportText) return sportText;
+  if (tierHasTraining) return fallbackSportLabel;
+  return null;
+};
+
+const hasMissingScheduledSportType = ({
+  entry,
+  tierHasTraining,
+}: {
+  entry: DayScheduleEntry;
+  tierHasTraining: boolean;
+}): boolean => {
+  if (!tierHasTraining) return false;
+  if (!entry.sportType) return true;
+  return !entry.sportType.trim();
+};
+
+const isMissingWorkLevel = ({
+  entry,
+}: {
+  entry: DayScheduleEntry;
+}): boolean => {
+  if (!entry.workMovement) return true;
+  return entry.workMovement === "sedentary";
+};
+
+const resolveScheduledTrainingDay = ({
+  tierHasTraining,
+  adherenceStatus,
+}: {
+  tierHasTraining: boolean;
+  adherenceStatus: AdherenceStatus;
+}): boolean => {
+  if (!tierHasTraining) return false;
+  return adherenceStatus !== "missed";
+};
+
+const resolveScheduledExertionTier = ({
+  plannedTier,
+  tierHasTraining,
+  adherenceStatus,
+}: {
+  plannedTier: DayExertionTier;
+  tierHasTraining: boolean;
+  adherenceStatus: AdherenceStatus;
+}): DayExertionTier => {
+  if (adherenceStatus === "missed" && tierHasTraining) return "rest";
+  return plannedTier;
+};
+
+const buildScheduledDayContext = ({
+  entry,
+  dayOfWeek,
+  adherenceStatus,
+  plannedTier,
+  tierHasTraining,
+  workSweatMin,
+  effectiveWalkMin,
+  training,
+  menstrualPhase,
+  menstrualPhaseActive,
+  driverKeys,
+}: {
+  entry: DayScheduleEntry;
+  dayOfWeek: DayOfWeek;
+  adherenceStatus: AdherenceStatus;
+  plannedTier: DayExertionTier;
+  tierHasTraining: boolean;
+  workSweatMin: number;
+  effectiveWalkMin: number;
+  training: {
+    fallbackSportLabel: SportMicronutrientProfile;
+    resolvedSportCategory: SportMicronutrientProfile;
+    resolvedWorkoutIntensity: Tier2ExerciseIntensity;
+    trainSweatMin: number;
+  };
+  menstrualPhase: MenstrualCyclePhase;
+  menstrualPhaseActive: boolean;
+  driverKeys: string[];
+}): ResolvedMicronutrientDayContext => ({
+  dayOfWeek,
+  hasTrainingDay: resolveScheduledTrainingDay({
+    tierHasTraining,
+    adherenceStatus,
+  }),
+  adherenceStatus,
+  sportLabel: resolveScheduledSportLabel({
+    entry,
+    tierHasTraining,
+    fallbackSportLabel: training.fallbackSportLabel,
+  }),
+  sportCategory: training.resolvedSportCategory,
+  workoutIntensity: training.resolvedWorkoutIntensity,
+  exertionTier: resolveScheduledExertionTier({
+    plannedTier,
+    tierHasTraining,
+    adherenceStatus,
+  }),
+  workDemandLevel: entry.workMovement,
+  dailySweatMinutes: Math.round(
+    workSweatMin + effectiveWalkMin + training.trainSweatMin,
+  ),
+  menstrualPhase,
+  menstrualPhaseActive,
+  driverKeys,
+  hasScheduleSpecifics: hasScheduledSpecifics(entry, adherenceStatus),
+  missingInputs: {
+    missingSportType: hasMissingScheduledSportType({
+      entry,
+      tierHasTraining,
+    }),
+    missingExerciseIntensity: false,
+    missingWorkLevel: isMissingWorkLevel({ entry }),
+    tier1StandardMode: false,
+  },
+});
+
 const resolveAdvancedScheduledContext = (
   state: NutritionSystemState,
   entry: DayScheduleEntry,
@@ -347,90 +668,46 @@ const resolveAdvancedScheduledContext = (
     entry.executionLog?.adherenceStatus ?? "as_planned";
   const plannedTier = resolveEffectiveExertionTier(entry);
   const tierDefaults = EXERTION_TIER_DEFAULTS[plannedTier];
-  const tierHasTraining =
-    Boolean(entry.hasTraining) ||
-    plannedTier === "moderate" ||
-    plannedTier === "high";
-
-  const workSweatMin = TIER3_WORK_SWEAT_MINUTES[entry.workMovement] ?? 6;
-  if (entry.workMovement !== "sedentary") {
-    driverKeys.push(`work_${entry.workMovement}`);
-  }
-
-  const { effectiveWalkMin, hasWalkingDriver } = computeWalkingLoadMinutes(
+  const tierHasTraining = resolveTierHasTraining({ entry, plannedTier });
+  const workSweatMin = resolveWorkSweatMinutes({ entry, driverKeys });
+  const effectiveWalkMin = resolveEffectiveWalkMinutes({
     entry,
-    tierDefaults.defaultWalkMin,
+    defaultWalkMin: tierDefaults.defaultWalkMin,
     adherenceStatus,
-  );
-  if (hasWalkingDriver) {
-    driverKeys.push("walking_load");
-  }
-
-  const sportFromText = classifySportType(
-    entry.sportType,
-    state.semanticParsingEnabled !== false,
-  );
-  const fallbackSportLabel =
-    sportFromText ?? (profile.doesExercise ? profile.exerciseType : "mixed");
-  const resolvedSportCategory: SportMicronutrientProfile =
-    !tierHasTraining || adherenceStatus === "missed" ? "none" : fallbackSportLabel;
-  const resolvedWorkoutIntensity = resolveScheduledWorkoutIntensity(
+    driverKeys,
+  });
+  const training = resolveScheduledTrainingProfile({
+    state,
     entry,
     plannedTier,
-    profile.exerciseIntensity,
-  );
-
-  const trainSweatMin = computeTrainingLoadMinutes({
-    entry,
     tierHasTraining,
     adherenceStatus,
-    defaultTrainMin: tierDefaults.defaultTrainMin,
-    sportCategory: resolvedSportCategory,
   });
-
-  appendTrainingDriverKeys(
+  appendTrainingDriverKeys({
     driverKeys,
     tierHasTraining,
     adherenceStatus,
-    resolvedSportCategory,
-    resolvedWorkoutIntensity,
+    sportCategory: training.resolvedSportCategory,
+    workoutIntensity: training.resolvedWorkoutIntensity,
     plannedTier,
-  );
-
-  const menstrualPhase: MenstrualCyclePhase =
-    entry.executionLog?.menstrualCyclePhase ?? "not_applicable";
-  const hasMenstrualTag =
-    entry.executionLog?.stateTags?.includes("menstrual_shift") ?? false;
-  const menstrualPhaseActive =
-    profile.sex === "female" && (menstrualPhase === "menstrual" || hasMenstrualTag);
-  if (menstrualPhaseActive) {
+  });
+  const menstrual = resolveScheduledMenstrualState({ profile, entry });
+  if (menstrual.menstrualPhaseActive) {
     driverKeys.push("menstrual_phase");
   }
-
-  return {
+  return buildScheduledDayContext({
+    entry,
     dayOfWeek,
-    hasTrainingDay: tierHasTraining && adherenceStatus !== "missed",
     adherenceStatus,
-    sportLabel: entry.sportType?.trim() || (tierHasTraining ? fallbackSportLabel : null),
-    sportCategory: resolvedSportCategory,
-    workoutIntensity: resolvedWorkoutIntensity,
-    exertionTier:
-      adherenceStatus === "missed" && tierHasTraining ? "rest" : plannedTier,
-    workDemandLevel: entry.workMovement,
-    dailySweatMinutes: Math.round(workSweatMin + effectiveWalkMin + trainSweatMin),
-    menstrualPhase,
-    menstrualPhaseActive,
+    plannedTier,
+    tierHasTraining,
+    workSweatMin,
+    effectiveWalkMin,
+    training,
+    menstrualPhase: menstrual.menstrualPhase,
+    menstrualPhaseActive: menstrual.menstrualPhaseActive,
     driverKeys,
-    hasScheduleSpecifics: hasScheduledSpecifics(entry, adherenceStatus),
-    missingInputs: {
-      missingSportType: Boolean(
-        tierHasTraining && (!entry.sportType || !entry.sportType.trim()),
-      ),
-      missingExerciseIntensity: false,
-      missingWorkLevel: !entry.workMovement || entry.workMovement === "sedentary",
-      tier1StandardMode: false,
-    },
-  };
+  });
 };
 
 export const resolveMicronutrientDayContext = (

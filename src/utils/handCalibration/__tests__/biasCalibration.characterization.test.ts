@@ -30,6 +30,44 @@ const createBaseSession = () =>
     nowIso: T0,
   });
 
+const createActiveBiasBucket = (session: ReturnType<typeof createBaseSession>) => ({
+  ...createEmptyHandScaleBiasBucket(
+    session.screenCalibration.calibrationFingerprint,
+    session.definitionVersion,
+  ),
+  biasFactor: 1.1,
+  acceptedCount: 2,
+  sampleCount: 2,
+});
+
+const expectOutlier = (
+  sample: Parameters<typeof evaluateScaleSampleOutlier>[0],
+  session: ReturnType<typeof createBaseSession>,
+  bucket: ReturnType<typeof createActiveBiasBucket>,
+  expected: Record<string, unknown>,
+) => {
+  expect(
+    evaluateScaleSampleOutlier(sample, bucket, {
+      session,
+      handSide: "dominant",
+    }),
+  ).toMatchObject(expected);
+};
+
+const buildThreeSampleSession = () => {
+  let session = createBaseSession();
+  for (let i = 0; i < 3; i += 1) {
+    session = recordScaleCalibrationSample(session, {
+      foodId: "chicken",
+      sampleGrams: 115,
+      estimatedGrams: 100,
+      unit: "palm",
+      nowIso: T1,
+    }).session;
+  }
+  return session;
+};
+
 describe("biasCalibration characterization", () => {
   it("creates neutral empty bucket and computes clamped weights with prep/definition modifiers", () => {
     const empty = createEmptyHandScaleBiasBucket("fp_1", "1.0.0");
@@ -78,132 +116,97 @@ describe("biasCalibration characterization", () => {
     ).toBe(0.8075);
   });
 
-  it("evaluates all outlier guard conditions and includesActiveBiasFactor baseline division", () => {
+  it("evaluates cuppedHand, manual lock, and definition mismatch outlier guards", () => {
     const session = createBaseSession();
-    const bucket = {
-      ...createEmptyHandScaleBiasBucket(
-        session.screenCalibration.calibrationFingerprint,
-        session.definitionVersion,
-      ),
-      biasFactor: 1.1,
-      acceptedCount: 2,
-      sampleCount: 2,
-    };
+    const bucket = createActiveBiasBucket(session);
 
-    expect(
-      evaluateScaleSampleOutlier(
-        {
-          foodId: "f1",
-          sampleGrams: 50,
-          estimatedGrams: 40,
-          unit: "cuppedHand",
-        },
-        bucket,
-        { session, handSide: "dominant" },
-      ),
-    ).toMatchObject({
-      isOutlier: true,
-      reason: "cupped_hand_excluded",
-      code: NUMERIC_SCALE_BIAS_OUTLIER_CODES.CUPPED_HAND_EXCLUDED,
-      rawRatio: null,
-      baselineGrams: null,
-    });
+    expectOutlier(
+      { foodId: "f1", sampleGrams: 50, estimatedGrams: 40, unit: "cuppedHand" },
+      session,
+      bucket,
+      {
+        isOutlier: true,
+        reason: "cupped_hand_excluded",
+        code: NUMERIC_SCALE_BIAS_OUTLIER_CODES.CUPPED_HAND_EXCLUDED,
+        rawRatio: null,
+        baselineGrams: null,
+      },
+    );
 
     const lockedSession = updateSessionPalmMetric(
       session,
       { manualLockOnMetric: true },
       T1,
     );
-    expect(
-      evaluateScaleSampleOutlier(
-        {
-          foodId: "f1",
-          sampleGrams: 100,
-          estimatedGrams: 100,
-          unit: "palm",
-        },
-        bucket,
-        { session: lockedSession, handSide: "dominant" },
-      ),
-    ).toMatchObject({
-      isOutlier: true,
-      reason: "manual_locked_unit",
-      code: NUMERIC_SCALE_BIAS_OUTLIER_CODES.MANUAL_LOCKED_UNIT,
-    });
+    expectOutlier(
+      { foodId: "f1", sampleGrams: 100, estimatedGrams: 100, unit: "palm" },
+      lockedSession,
+      bucket,
+      {
+        isOutlier: true,
+        reason: "manual_locked_unit",
+        code: NUMERIC_SCALE_BIAS_OUTLIER_CODES.MANUAL_LOCKED_UNIT,
+      },
+    );
 
-    expect(
-      evaluateScaleSampleOutlier(
-        {
-          foodId: "   ",
-          sampleGrams: 100,
-          estimatedGrams: 100,
-          unit: "palm",
-        },
-        bucket,
-        { session, handSide: "dominant" },
-      ),
-    ).toMatchObject({
-      isOutlier: true,
-      reason: "definition_mismatch",
-      code: NUMERIC_SCALE_BIAS_OUTLIER_CODES.DEFINITION_MISMATCH,
-    });
+    expectOutlier(
+      { foodId: "   ", sampleGrams: 100, estimatedGrams: 100, unit: "palm" },
+      session,
+      bucket,
+      {
+        isOutlier: true,
+        reason: "definition_mismatch",
+        code: NUMERIC_SCALE_BIAS_OUTLIER_CODES.DEFINITION_MISMATCH,
+      },
+    );
 
-    expect(
-      evaluateScaleSampleOutlier(
-        {
-          foodId: "f1",
-          sampleGrams: 100,
-          estimatedGrams: 100,
-          unit: "palm",
-          definitionId: "d1",
-          expectedDefinitionId: "d2",
-        },
-        bucket,
-        { session, handSide: "dominant" },
-      ),
-    ).toMatchObject({
-      isOutlier: true,
-      reason: "definition_mismatch",
-      code: NUMERIC_SCALE_BIAS_OUTLIER_CODES.DEFINITION_MISMATCH,
-    });
+    expectOutlier(
+      {
+        foodId: "f1",
+        sampleGrams: 100,
+        estimatedGrams: 100,
+        unit: "palm",
+        definitionId: "d1",
+        expectedDefinitionId: "d2",
+      },
+      session,
+      bucket,
+      {
+        isOutlier: true,
+        reason: "definition_mismatch",
+        code: NUMERIC_SCALE_BIAS_OUTLIER_CODES.DEFINITION_MISMATCH,
+      },
+    );
+  });
 
-    expect(
-      evaluateScaleSampleOutlier(
-        {
-          foodId: "f1",
-          sampleGrams: -5,
-          estimatedGrams: 100,
-          unit: "palm",
-        },
-        bucket,
-        { session, handSide: "dominant" },
-      ),
-    ).toMatchObject({
-      isOutlier: true,
-      reason: "non_positive_weight",
-      code: NUMERIC_SCALE_BIAS_OUTLIER_CODES.NON_POSITIVE_WEIGHT,
-    });
+  it("evaluates non-positive/ratio outliers and includesActiveBiasFactor baseline division", () => {
+    const session = createBaseSession();
+    const bucket = createActiveBiasBucket(session);
 
-    expect(
-      evaluateScaleSampleOutlier(
-        {
-          foodId: "f1",
-          sampleGrams: 40,
-          estimatedGrams: 100,
-          unit: "palm",
-        },
-        bucket,
-        { session, handSide: "dominant" },
-      ),
-    ).toMatchObject({
-      isOutlier: true,
-      reason: "ratio_below_min",
-      code: NUMERIC_SCALE_BIAS_OUTLIER_CODES.RATIO_BELOW_MIN,
-      rawRatio: 0.4,
-      baselineGrams: 100,
-    });
+    expectOutlier(
+      { foodId: "f1", sampleGrams: -5, estimatedGrams: 100, unit: "palm" },
+      session,
+      bucket,
+      {
+        isOutlier: true,
+        reason: "non_positive_weight",
+        code: NUMERIC_SCALE_BIAS_OUTLIER_CODES.NON_POSITIVE_WEIGHT,
+      },
+    );
 
-    // When includesActiveBiasFactor is true, estimatedGrams (110) / biasFactor (1.1) = baselineGrams (100)
+    expectOutlier(
+      { foodId: "f1", sampleGrams: 40, estimatedGrams: 100, unit: "palm" },
+      session,
+      bucket,
+      {
+        isOutlier: true,
+        reason: "ratio_below_min",
+        code: NUMERIC_SCALE_BIAS_OUTLIER_CODES.RATIO_BELOW_MIN,
+        rawRatio: 0.4,
+        baselineGrams: 100,
+      },
+    );
+
     const unbiasedCheck = evaluateScaleSampleOutlier(
       {
         foodId: "f1",
@@ -224,12 +227,9 @@ describe("biasCalibration characterization", () => {
     });
   });
 
-  it("preserves exact status precedence across cuppedHand, manualLock, freeze, disabled, pause, collecting, and active", () => {
-    let session = createBaseSession();
-
-    // Missing bucket yet manualLocked unit -> superseded_by_higher_priority
+  it("preserves status precedence for cuppedHand, manual lock, scale shift, and drift freeze", () => {
     const missingBucketLocked = updateSessionPalmMetric(
-      session,
+      createBaseSession(),
       { manualLockOnMetric: true },
       T1,
     );
@@ -244,18 +244,7 @@ describe("biasCalibration characterization", () => {
       manualLocked: true,
     });
 
-    // Populate 3 active samples
-    for (let i = 0; i < 3; i += 1) {
-      session = recordScaleCalibrationSample(session, {
-        foodId: "chicken",
-        sampleGrams: 115,
-        estimatedGrams: 100,
-        unit: "palm",
-        nowIso: T1,
-      }).session;
-    }
-
-    // cuppedHand check takes precedence even when bucket is active
+    const session = buildThreeSampleSession();
     expect(
       evaluateScaleBiasStatus(session, {
         handSide: "dominant",
@@ -268,8 +257,6 @@ describe("biasCalibration characterization", () => {
       biasApplied: false,
       effectiveBiasFactor: 1,
     });
-
-    // Radical scale shift triggers scale_shift_frozen
     expect(
       evaluateScaleBiasStatus(session, {
         handSide: "dominant",
@@ -282,7 +269,6 @@ describe("biasCalibration characterization", () => {
       freezeReviewRequired: true,
     });
 
-    // High consistency warning freezes without radical scale shift
     const mismatchSession = updateSessionSecondaryHandMetrics(
       session,
       {
@@ -307,8 +293,10 @@ describe("biasCalibration characterization", () => {
     expect(
       unfreezeScaleBiasAfterReview(mismatchSession, "dominant", T2).unfrozen,
     ).toBe(false);
+  });
 
-    // Definition mismatch triggers paused_fingerprint_mismatch with definition_version_changed
+  it("preserves status precedence for definition mismatch, disabled, and resumed collection", () => {
+    const session = buildThreeSampleSession();
     const defChangedSession = { ...session, definitionVersion: "9.9.9" };
     expect(
       evaluateScaleBiasStatus(defChangedSession, {
@@ -321,7 +309,6 @@ describe("biasCalibration characterization", () => {
       freezeReviewRequired: false,
     });
 
-    // Disabled bucket returns user_disabled
     const disabled = resetOrDisableScaleBias(session, "disable", "dominant", T2);
     expect(
       evaluateScaleBiasStatus(disabled, {
@@ -334,7 +321,6 @@ describe("biasCalibration characterization", () => {
       biasApplied: false,
     });
 
-    // Recording on a disabled bucket transitions back to collecting and binds current fp
     const resumed = recordScaleCalibrationSample(disabled, {
       foodId: "chicken",
       sampleGrams: 112,

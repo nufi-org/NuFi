@@ -40,200 +40,112 @@ export interface PrimaryTargetDescriptor {
   readonly build: (bundle: PrimaryComputationBundle) => BaseTargetSpec;
 }
 
+interface PrimaryTargetSpecInput {
+  readonly id: string;
+  readonly kind: MicronutrientTarget["kind"];
+  readonly nameKey: string;
+  readonly unit: MicronutrientTarget["unit"];
+  readonly driType: MicronutrientTarget["driType"];
+  readonly baseDri: number;
+  readonly adjustedTarget: number;
+  readonly ul: number | null;
+  readonly ear: number | null;
+  readonly ulScope: MicronutrientUlScope;
+  readonly cadence: MicronutrientCadence;
+  readonly exertionUpliftNoteKey?: string;
+  readonly bioavailabilityNoteKey?: string;
+}
+
+const buildPrimaryTargetSpec = (
+  input: PrimaryTargetSpecInput,
+): BaseTargetSpec => ({
+  id: input.id,
+  kind: input.kind,
+  category: "primary_exertion",
+  nameKey: input.nameKey,
+  unit: input.unit,
+  driType: input.driType,
+  baseDri: input.baseDri,
+  adjustedTarget: input.adjustedTarget,
+  ul: input.ul,
+  ear: input.ear,
+  ulScope: input.ulScope,
+  cadence: input.cadence,
+  ...(input.exertionUpliftNoteKey !== undefined
+    ? { exertionUpliftNoteKey: input.exertionUpliftNoteKey }
+    : {}),
+  ...("bioavailabilityNoteKey" in input
+    ? { bioavailabilityNoteKey: input.bioavailabilityNoteKey }
+    : {}),
+});
+
 export const PRIMARY_TARGET_DESCRIPTORS: readonly PrimaryTargetDescriptor[] = [
   {
-    build: ({ electrolytes }) => ({
-      id: "sodium",
-      kind: "mineral",
-      category: "primary_exertion",
-      nameKey: "nutritionSystem.micros.items.sodium",
-      unit: "mg",
-      driType: "AI",
-      baseDri: electrolytes.sodiumBase,
-      adjustedTarget: electrolytes.sodiumTarget,
-      ul: 2300,
-      ear: null,
-      ulScope: "cdrr",
-      cadence: "daily",
-      exertionUpliftNoteKey: "nutritionSystem.micros.notes.sodiumSweat",
+    build: ({ electrolytes }) => buildPrimaryTargetSpec({
+      id: "sodium", kind: "mineral", unit: "mg", driType: "AI", ul: 2300, ear: null, ulScope: "cdrr", cadence: "daily",
+      nameKey: "nutritionSystem.micros.items.sodium", baseDri: electrolytes.sodiumBase, adjustedTarget: electrolytes.sodiumTarget, exertionUpliftNoteKey: "nutritionSystem.micros.notes.sodiumSweat",
     }),
   },
   {
-    build: ({ electrolytes }) => ({
-      id: "potassium",
-      kind: "mineral",
-      category: "primary_exertion",
-      nameKey: "nutritionSystem.micros.items.potassium",
-      unit: "mg",
-      driType: "AI",
-      baseDri: electrolytes.potassiumBase,
-      adjustedTarget: electrolytes.potassiumTarget,
-      ul: null,
-      ear: null,
-      ulScope: "none",
-      cadence: "daily",
-      exertionUpliftNoteKey: "nutritionSystem.micros.notes.potassiumBalance",
+    build: ({ electrolytes }) => buildPrimaryTargetSpec({
+      id: "potassium", kind: "mineral", unit: "mg", driType: "AI", ul: null, ear: null, ulScope: "none", cadence: "daily",
+      nameKey: "nutritionSystem.micros.items.potassium", baseDri: electrolytes.potassiumBase, adjustedTarget: electrolytes.potassiumTarget, exertionUpliftNoteKey: "nutritionSystem.micros.notes.potassiumBalance",
     }),
   },
   {
-    build: ({ electrolytes }) => ({
-      id: "magnesium",
-      kind: "mineral",
-      category: "primary_exertion",
-      nameKey: "nutritionSystem.micros.items.magnesium",
-      unit: "mg",
-      driType: "RDA",
-      baseDri: electrolytes.magnesiumBase,
-      adjustedTarget: electrolytes.magnesiumTarget,
-      ul: 350,
-      ear: electrolytes.magnesiumEar,
-      ulScope: "supplement_or_fortified",
-      cadence: "daily",
-      exertionUpliftNoteKey: "nutritionSystem.micros.notes.magnesiumWater",
+    build: ({ electrolytes }) => buildPrimaryTargetSpec({
+      id: "magnesium", kind: "mineral", unit: "mg", driType: "RDA", ul: 350, ear: electrolytes.magnesiumEar, ulScope: "supplement_or_fortified", cadence: "daily",
+      nameKey: "nutritionSystem.micros.items.magnesium", baseDri: electrolytes.magnesiumBase, adjustedTarget: electrolytes.magnesiumTarget, exertionUpliftNoteKey: "nutritionSystem.micros.notes.magnesiumWater",
     }),
   },
   {
-    build: ({ trace }) => ({
-      id: "iron",
-      kind: "mineral",
-      category: "primary_exertion",
-      nameKey: "nutritionSystem.micros.items.iron",
-      unit: "mg",
-      driType: "RDA",
-      baseDri: trace.ironBase,
-      adjustedTarget: trace.ironTarget,
-      ul: trace.ironUl,
-      ear: trace.ironEar,
-      ulScope: "total",
-      cadence: "weekly_averaged",
-      exertionUpliftNoteKey: "nutritionSystem.micros.notes.ironOxygen",
-      bioavailabilityNoteKey: "nutritionSystem.micros.notes.ironVitaminC",
+    build: ({ trace }) => buildPrimaryTargetSpec({
+      id: "iron", kind: "mineral", unit: "mg", driType: "RDA", ul: trace.ironUl, ear: trace.ironEar, ulScope: "total", cadence: "weekly_averaged",
+      nameKey: "nutritionSystem.micros.items.iron", baseDri: trace.ironBase, adjustedTarget: trace.ironTarget, exertionUpliftNoteKey: "nutritionSystem.micros.notes.ironOxygen", bioavailabilityNoteKey: "nutritionSystem.micros.notes.ironVitaminC",
     }),
   },
   {
-    build: ({ ctx, trace }) => ({
-      id: "zinc",
-      kind: "mineral",
-      category: "primary_exertion",
-      nameKey: "nutritionSystem.micros.items.zinc",
-      unit: "mg",
-      driType: "RDA",
-      baseDri: trace.zincBase,
-      adjustedTarget: trace.zincTarget,
-      ul: trace.zincUl,
-      ear: trace.zincEar,
-      ulScope: "total",
-      cadence: "weekly_averaged",
-      exertionUpliftNoteKey: "nutritionSystem.micros.notes.zincRecovery",
-      bioavailabilityNoteKey: ctx.isPlantFocused
-        ? "nutritionSystem.micros.notes.zincPhytate"
-        : undefined,
+    build: ({ ctx, trace }) => buildPrimaryTargetSpec({
+      id: "zinc", kind: "mineral", unit: "mg", driType: "RDA", ul: trace.zincUl, ear: trace.zincEar, ulScope: "total", cadence: "weekly_averaged",
+      nameKey: "nutritionSystem.micros.items.zinc", baseDri: trace.zincBase, adjustedTarget: trace.zincTarget, exertionUpliftNoteKey: "nutritionSystem.micros.notes.zincRecovery", bioavailabilityNoteKey: ctx.isPlantFocused ? "nutritionSystem.micros.notes.zincPhytate" : undefined,
     }),
   },
   {
-    build: ({ bComplex }) => ({
-      id: "vitamin_b1",
-      kind: "vitamin",
-      category: "primary_exertion",
-      nameKey: "nutritionSystem.micros.items.b1",
-      unit: "mg",
-      driType: "RDA",
-      baseDri: bComplex.b1Base,
-      adjustedTarget: roundTo(bComplex.b1Base * bComplex.bExertionMult, 2),
-      ul: null,
-      ear: bComplex.b1Ear,
-      ulScope: "none",
-      cadence: "daily",
-      exertionUpliftNoteKey: "nutritionSystem.micros.notes.bEnergy",
+    build: ({ bComplex }) => buildPrimaryTargetSpec({
+      id: "vitamin_b1", kind: "vitamin", unit: "mg", driType: "RDA", ul: null, ear: bComplex.b1Ear, ulScope: "none", cadence: "daily",
+      nameKey: "nutritionSystem.micros.items.b1", baseDri: bComplex.b1Base, adjustedTarget: roundTo(bComplex.b1Base * bComplex.bExertionMult, 2), exertionUpliftNoteKey: "nutritionSystem.micros.notes.bEnergy",
     }),
   },
   {
-    build: ({ bComplex }) => ({
-      id: "vitamin_b2",
-      kind: "vitamin",
-      category: "primary_exertion",
-      nameKey: "nutritionSystem.micros.items.b2",
-      unit: "mg",
-      driType: "RDA",
-      baseDri: bComplex.b2Base,
-      adjustedTarget: roundTo(bComplex.b2Base * bComplex.bExertionMult, 2),
-      ul: null,
-      ear: bComplex.b2Ear,
-      ulScope: "none",
-      cadence: "daily",
-      exertionUpliftNoteKey: "nutritionSystem.micros.notes.bEnergy",
+    build: ({ bComplex }) => buildPrimaryTargetSpec({
+      id: "vitamin_b2", kind: "vitamin", unit: "mg", driType: "RDA", ul: null, ear: bComplex.b2Ear, ulScope: "none", cadence: "daily",
+      nameKey: "nutritionSystem.micros.items.b2", baseDri: bComplex.b2Base, adjustedTarget: roundTo(bComplex.b2Base * bComplex.bExertionMult, 2), exertionUpliftNoteKey: "nutritionSystem.micros.notes.bEnergy",
     }),
   },
   {
-    build: ({ bComplex }) => ({
-      id: "vitamin_b3",
-      kind: "vitamin",
-      category: "primary_exertion",
-      nameKey: "nutritionSystem.micros.items.b3",
-      unit: "mg",
-      driType: "RDA",
-      baseDri: bComplex.b3Base,
-      adjustedTarget: bComplex.b3Adjusted,
-      ul: bComplex.b3Ul,
-      ear: bComplex.b3Ear,
-      ulScope: "supplement_or_fortified",
-      cadence: "daily",
-      exertionUpliftNoteKey: "nutritionSystem.micros.notes.bEnergy",
+    build: ({ bComplex }) => buildPrimaryTargetSpec({
+      id: "vitamin_b3", kind: "vitamin", unit: "mg", driType: "RDA", ul: bComplex.b3Ul, ear: bComplex.b3Ear, ulScope: "supplement_or_fortified", cadence: "daily",
+      nameKey: "nutritionSystem.micros.items.b3", baseDri: bComplex.b3Base, adjustedTarget: bComplex.b3Adjusted, exertionUpliftNoteKey: "nutritionSystem.micros.notes.bEnergy",
     }),
   },
   {
     nonExertional: true,
-    build: ({ bComplex }) => ({
-      id: "vitamin_b5",
-      kind: "vitamin",
-      category: "primary_exertion",
-      nameKey: "nutritionSystem.micros.items.b5",
-      unit: "mg",
-      driType: "AI",
-      baseDri: bComplex.b5Base,
-      adjustedTarget: bComplex.b5Base,
-      ul: null,
-      ear: null,
-      ulScope: "none",
-      cadence: "daily",
-      exertionUpliftNoteKey: "nutritionSystem.micros.notes.bEnergy",
+    build: ({ bComplex }) => buildPrimaryTargetSpec({
+      id: "vitamin_b5", kind: "vitamin", unit: "mg", driType: "AI", ul: null, ear: null, ulScope: "none", cadence: "daily",
+      nameKey: "nutritionSystem.micros.items.b5", baseDri: bComplex.b5Base, adjustedTarget: bComplex.b5Base, exertionUpliftNoteKey: "nutritionSystem.micros.notes.bEnergy",
     }),
   },
   {
-    build: ({ bComplex }) => ({
-      id: "vitamin_b6",
-      kind: "vitamin",
-      category: "primary_exertion",
-      nameKey: "nutritionSystem.micros.items.b6",
-      unit: "mg",
-      driType: "RDA",
-      baseDri: bComplex.b6Base,
-      adjustedTarget: bComplex.b6Adjusted,
-      ul: bComplex.b6Ul,
-      ear: bComplex.b6Ear,
-      ulScope: "total",
-      cadence: "daily",
-      exertionUpliftNoteKey: "nutritionSystem.micros.notes.bEnergy",
+    build: ({ bComplex }) => buildPrimaryTargetSpec({
+      id: "vitamin_b6", kind: "vitamin", unit: "mg", driType: "RDA", ul: bComplex.b6Ul, ear: bComplex.b6Ear, ulScope: "total", cadence: "daily",
+      nameKey: "nutritionSystem.micros.items.b6", baseDri: bComplex.b6Base, adjustedTarget: bComplex.b6Adjusted, exertionUpliftNoteKey: "nutritionSystem.micros.notes.bEnergy",
     }),
   },
   {
     nonExertional: true,
-    build: ({ ctx, bComplex }) => ({
-      id: "vitamin_b12",
-      kind: "vitamin",
-      category: "primary_exertion",
-      nameKey: "nutritionSystem.micros.items.b12",
-      unit: "mcg",
-      driType: "RDA",
-      baseDri: bComplex.b12Base,
-      adjustedTarget: bComplex.b12Base,
-      ul: null,
-      ear: bComplex.b12Ear,
-      ulScope: "none",
-      cadence: "weekly_averaged",
-      bioavailabilityNoteKey: ctx.isVegan
-        ? "nutritionSystem.micros.notes.b12Vegan"
-        : undefined,
+    build: ({ ctx, bComplex }) => buildPrimaryTargetSpec({
+      id: "vitamin_b12", kind: "vitamin", unit: "mcg", driType: "RDA", ul: null, ear: bComplex.b12Ear, ulScope: "none", cadence: "weekly_averaged",
+      nameKey: "nutritionSystem.micros.items.b12", baseDri: bComplex.b12Base, adjustedTarget: bComplex.b12Base, bioavailabilityNoteKey: ctx.isVegan ? "nutritionSystem.micros.notes.b12Vegan" : undefined,
     }),
   },
 ];
@@ -254,6 +166,21 @@ export interface SecondaryReferenceDescriptor {
     nonExertionalNoticeKey?: string;
   };
 }
+
+const hasHigherCalciumNeed = (ctx: ResolvedLoadContext): boolean => {
+  if (ctx.age >= 71) return true;
+  if (ctx.age < 51) return false;
+  return ctx.isFemale;
+};
+
+const resolveCalciumValues = (ctx: ResolvedLoadContext) => {
+  const higherCalcium = hasHigherCalciumNeed(ctx);
+  return {
+    baseDri: ctx.isTeen ? 1300 : higherCalcium ? 1200 : 1000,
+    ear: ctx.isTeen ? 1100 : higherCalcium ? 1000 : 800,
+    ul: ctx.isTeen ? 3000 : ctx.age >= 51 ? 2000 : 2500,
+  };
+};
 
 export const SECONDARY_REFERENCE_DESCRIPTORS: readonly SecondaryReferenceDescriptor[] = [
   {
@@ -354,14 +281,7 @@ export const SECONDARY_REFERENCE_DESCRIPTORS: readonly SecondaryReferenceDescrip
     ulScope: "total",
     cadence: "weekly_averaged",
     bioavailabilityNoteKey: "nutritionSystem.micros.notes.calciumIronTiming",
-    resolve: (ctx) => {
-      const higherCalcium = (ctx.age >= 51 && ctx.isFemale) || ctx.age >= 71;
-      return {
-        baseDri: ctx.isTeen ? 1300 : higherCalcium ? 1200 : 1000,
-        ear: ctx.isTeen ? 1100 : higherCalcium ? 1000 : 800,
-        ul: ctx.isTeen ? 3000 : ctx.age >= 51 ? 2000 : 2500,
-      };
-    },
+    resolve: resolveCalciumValues,
   },
   {
     id: "phosphorus",

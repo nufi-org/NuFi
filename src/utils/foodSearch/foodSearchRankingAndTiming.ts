@@ -181,33 +181,62 @@ export const normalizeExplicitMealTime = (
 ): string | undefined =>
   mealTime && VALID_EXPLICIT_MEAL_TIMES.has(mealTime) ? mealTime : undefined;
 
+const resolveTimeReference = ({
+  timeRef,
+}: {
+  timeRef: FoodTimeReference | Date;
+}): FoodTimeReference =>
+  timeRef instanceof Date ? { referenceDate: timeRef } : timeRef;
+
+const collectTodayMealStats = ({
+  entries,
+  todayKey,
+}: {
+  entries: readonly Pick<TimingHistoryRecord, "day" | "mealOrder" | "timestamp">[];
+  todayKey: string;
+}): { maxOrderToday: number; distinctTimestamps: Set<string> } => {
+  let maxOrderToday = 0;
+  const distinctTimestamps = new Set<string>();
+  for (const entry of entries) {
+    if (entry.day !== todayKey) continue;
+    if (
+      typeof entry.mealOrder === "number" &&
+      entry.mealOrder > maxOrderToday
+    ) {
+      maxOrderToday = entry.mealOrder;
+    }
+    distinctTimestamps.add(entry.timestamp);
+  }
+  return { maxOrderToday, distinctTimestamps };
+};
+
+const resolveExplicitMealOrder = ({
+  explicitMealTime,
+}: {
+  explicitMealTime?: string;
+}): number | null => {
+  if (!explicitMealTime) return null;
+  const mapped = EXPLICIT_MEAL_ORDER_MAP[explicitMealTime];
+  return mapped ?? null;
+};
+
 export const computeCurrentMealOrder = (
   entries: readonly Pick<TimingHistoryRecord, "day" | "mealOrder" | "timestamp">[],
   timeRef: FoodTimeReference | Date,
   explicitMealTime?: string,
 ): number => {
-  const ref: FoodTimeReference =
-    timeRef instanceof Date ? { referenceDate: timeRef } : timeRef;
+  const ref = resolveTimeReference({ timeRef });
   const todayKey = localDateKey(ref.referenceDate, ref.timeZoneKey);
-  let maxOrderToday = 0;
-  const distinctTimestamps = new Set<string>();
-
-  for (const entry of entries) {
-    if (entry.day !== todayKey) continue;
-    if (typeof entry.mealOrder === "number" && entry.mealOrder > maxOrderToday) {
-      maxOrderToday = entry.mealOrder;
-    }
-    distinctTimestamps.add(entry.timestamp);
-  }
+  const { maxOrderToday, distinctTimestamps } = collectTodayMealStats({
+    entries,
+    todayKey,
+  });
 
   if (maxOrderToday > 0 || distinctTimestamps.size > 0) {
     return Math.max(maxOrderToday, distinctTimestamps.size) + 1;
   }
-
-  if (explicitMealTime && explicitMealTime in EXPLICIT_MEAL_ORDER_MAP) {
-    return EXPLICIT_MEAL_ORDER_MAP[explicitMealTime];
-  }
-  return 1;
+  const explicitOrder = resolveExplicitMealOrder({ explicitMealTime });
+  return explicitOrder ?? 1;
 };
 
 export const matchesMealContext = ({
@@ -345,6 +374,92 @@ export interface RankedHistoryBucket<T extends TimingHistoryRecord> {
   sameMealCount: number;
 }
 
+const resolveBucketTier = ({
+  tier1Count,
+  timeWindowCount,
+  sameMealCount,
+}: {
+  tier1Count: number;
+  timeWindowCount: number;
+  sameMealCount: number;
+}): 1 | 2 | 3 => {
+  if (tier1Count > 0) return 1;
+  if (timeWindowCount > 0 || sameMealCount > 0) return 2;
+  return 3;
+};
+
+const resolveTier2SubRank = ({
+  timeWindowCount,
+  sameMealCount,
+}: {
+  timeWindowCount: number;
+  sameMealCount: number;
+}): number => {
+  if (timeWindowCount > 0) return 2;
+  if (sameMealCount > 0) return 1;
+  return 0;
+};
+
+const resolveSortFrequency = ({
+  tier,
+  tier1Count,
+  totalCount,
+}: {
+  tier: 1 | 2 | 3;
+  tier1Count: number;
+  totalCount: number;
+}): number => (tier === 1 ? tier1Count : totalCount);
+
+const resolveRankedBucket = <T extends TimingHistoryRecord>({
+  group,
+}: {
+  group: RankedHistoryBucket<T>;
+}): {
+  group: RankedHistoryBucket<T>;
+  tier: 1 | 2 | 3;
+  tier2SubRank: number;
+  sortFrequency: number;
+} => {
+  const tier = resolveBucketTier({
+    tier1Count: group.tier1Count,
+    timeWindowCount: group.timeWindowCount,
+    sameMealCount: group.sameMealCount,
+  });
+  return {
+    group,
+    tier,
+    tier2SubRank: resolveTier2SubRank({
+      timeWindowCount: group.timeWindowCount,
+      sameMealCount: group.sameMealCount,
+    }),
+    sortFrequency: resolveSortFrequency({
+      tier,
+      tier1Count: group.tier1Count,
+      totalCount: group.totalCount,
+    }),
+  };
+};
+
+const compareRankedBuckets = <T extends TimingHistoryRecord>(
+  a: {
+    group: RankedHistoryBucket<T>;
+    tier: 1 | 2 | 3;
+    tier2SubRank: number;
+    sortFrequency: number;
+  },
+  b: {
+    group: RankedHistoryBucket<T>;
+    tier: 1 | 2 | 3;
+    tier2SubRank: number;
+    sortFrequency: number;
+  },
+): number =>
+  a.tier - b.tier ||
+  b.tier2SubRank - a.tier2SubRank ||
+  b.sortFrequency - a.sortFrequency ||
+  b.group.totalCount - a.group.totalCount ||
+  b.group.latest.timestamp.localeCompare(a.group.latest.timestamp);
+
 export function rankHistoryBuckets<T extends TimingHistoryRecord>(
   buckets: Iterable<RankedHistoryBucket<T>>,
 ): {
@@ -354,24 +469,6 @@ export function rankHistoryBuckets<T extends TimingHistoryRecord>(
   sortFrequency: number;
 }[] {
   return Array.from(buckets)
-    .map((group) => {
-      const tier: 1 | 2 | 3 =
-        group.tier1Count > 0
-          ? 1
-          : group.timeWindowCount > 0 || group.sameMealCount > 0
-            ? 2
-            : 3;
-      const tier2SubRank =
-        group.timeWindowCount > 0 ? 2 : group.sameMealCount > 0 ? 1 : 0;
-      const sortFrequency = tier === 1 ? group.tier1Count : group.totalCount;
-      return { group, tier, tier2SubRank, sortFrequency };
-    })
-    .sort(
-      (a, b) =>
-        a.tier - b.tier ||
-        b.tier2SubRank - a.tier2SubRank ||
-        b.sortFrequency - a.sortFrequency ||
-        b.group.totalCount - a.group.totalCount ||
-        b.group.latest.timestamp.localeCompare(a.group.latest.timestamp),
-    );
+    .map((group) => resolveRankedBucket({ group }))
+    .sort(compareRankedBuckets);
 }

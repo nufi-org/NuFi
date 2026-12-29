@@ -37,24 +37,42 @@ export const lookupSportValue = (
   return row ? row[ctx.effectiveIntensity] : fallbackValue;
 };
 
+const pickTeenOrAdult = (
+  ctx: ResolvedLoadContext,
+  teenValue: number,
+  adultValue: number,
+): number => (ctx.isTeen ? teenValue : adultValue);
+
+const pickFemaleDemographic = (
+  ctx: ResolvedLoadContext,
+  values: DemographicValues,
+): number => {
+  if (ctx.isTeen) return values.femaleTeen;
+  if (ctx.age < 51) return values.femaleAdult;
+  return values.femaleAdult51Plus ?? values.femaleAdult;
+};
+
+const pickMaleDemographic = (
+  ctx: ResolvedLoadContext,
+  values: DemographicValues,
+): number => {
+  if (ctx.isTeen) return values.maleTeen;
+  if (ctx.age < 51) return values.maleAdult;
+  return values.maleAdult51Plus ?? values.maleAdult;
+};
+
 export const pickDemographic = (
   ctx: ResolvedLoadContext,
   values: DemographicValues,
 ): number => {
-  if (ctx.isPregnant) return ctx.isTeen ? values.pregTeen : values.pregAdult;
-  if (ctx.isLactating) return ctx.isTeen ? values.lactTeen : values.lactAdult;
-  if (ctx.isFemale) {
-    if (ctx.isTeen) return values.femaleTeen;
-    if (ctx.age >= 51 && values.femaleAdult51Plus !== undefined) {
-      return values.femaleAdult51Plus;
-    }
-    return values.femaleAdult;
+  if (ctx.isPregnant) {
+    return pickTeenOrAdult(ctx, values.pregTeen, values.pregAdult);
   }
-  if (ctx.isTeen) return values.maleTeen;
-  if (ctx.age >= 51 && values.maleAdult51Plus !== undefined) {
-    return values.maleAdult51Plus;
+  if (ctx.isLactating) {
+    return pickTeenOrAdult(ctx, values.lactTeen, values.lactAdult);
   }
-  return values.maleAdult;
+  if (ctx.isFemale) return pickFemaleDemographic(ctx, values);
+  return pickMaleDemographic(ctx, values);
 };
 
 export const pickByAgeBand = (
@@ -67,45 +85,63 @@ export const pickByAgeBand = (
   return ctx.isFemale ? bands.female[idx] : bands.male[idx];
 };
 
+const resolvePositiveOrFallback = (value: number, fallback: number): number =>
+  Number.isFinite(value) && value > 0 ? value : fallback;
+
+const resolveSafeExertionMin = (
+  options: MicronutrientLoadOptions,
+  avgDailyExertionMin: number,
+): number => {
+  if (typeof options.dailySweatMinutes === "number") {
+    if (Number.isFinite(options.dailySweatMinutes)) {
+      return Math.max(0, options.dailySweatMinutes);
+    }
+  }
+  if (Number.isFinite(avgDailyExertionMin) && avgDailyExertionMin >= 0) {
+    return avgDailyExertionMin;
+  }
+  return 0;
+};
+
 const resolvePhysiologyBasics = (
   profile: CorePhysiologyProfile,
   avgDailyExertionMin: number,
   options: MicronutrientLoadOptions,
 ) => {
   const isFemale = profile.sex === "female";
-  const rawAge = Number.isFinite(profile.age) && profile.age > 0 ? profile.age : 28;
-  const age = Math.max(14, rawAge);
-  const safeWeightKg =
-    Number.isFinite(profile.weightKg) && profile.weightKg > 0 ? profile.weightKg : 70;
-  const safeExertionMin =
-    typeof options.dailySweatMinutes === "number" &&
-    Number.isFinite(options.dailySweatMinutes)
-      ? Math.max(0, options.dailySweatMinutes)
-      : Number.isFinite(avgDailyExertionMin) && avgDailyExertionMin >= 0
-        ? avgDailyExertionMin
-        : 0;
-
+  const age = Math.max(14, resolvePositiveOrFallback(profile.age, 28));
+  const safeWeightKg = resolvePositiveOrFallback(profile.weightKg, 70);
+  const safeExertionMin = resolveSafeExertionMin(options, avgDailyExertionMin);
   return { isFemale, age, isTeen: age >= 14 && age <= 18, safeWeightKg, safeExertionMin };
+};
+
+const isAllowedPlantProteinSource = (source: string): boolean =>
+  source === "legumes" || source === "tofu";
+
+const isPlantProteinOnly = (profile: CorePhysiologyProfile): boolean => {
+  const sources = profile.foodSources?.proteinSources;
+  if (!Array.isArray(sources) || sources.length === 0) return false;
+  return sources.every(isAllowedPlantProteinSource);
+};
+
+const isVeganProfile = (
+  profile: CorePhysiologyProfile,
+  options: MicronutrientLoadOptions,
+): boolean => {
+  if (options.veganOverride) return true;
+  if (profile.foodSources?.dietaryPattern === "vegan") return true;
+  return profile.currentEatingHabit === "vegan_plant";
 };
 
 const resolveDietaryFlags = (
   profile: CorePhysiologyProfile,
   options: MicronutrientLoadOptions,
 ) => {
-  const proteinSources = profile.foodSources?.proteinSources;
-  const isPlantProteinOnly =
-    Array.isArray(proteinSources) &&
-    proteinSources.length > 0 &&
-    proteinSources.every((s) => s === "legumes" || s === "tofu");
-  const isVegan =
-    Boolean(options.veganOverride) ||
-    profile.foodSources?.dietaryPattern === "vegan" ||
-    profile.currentEatingHabit === "vegan_plant";
+  const isVegan = isVeganProfile(profile, options);
   const isPlantFocused =
     isVegan ||
     profile.foodSources?.dietaryPattern === "vegetarian" ||
-    isPlantProteinOnly;
-
+    isPlantProteinOnly(profile);
   return { isVegan, isPlantFocused };
 };
 

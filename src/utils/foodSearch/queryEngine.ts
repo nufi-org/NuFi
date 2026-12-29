@@ -554,8 +554,18 @@ function hasSameOrderInPrimaryFields(
   mode: TokenMatchTier,
 ): boolean {
   return (
-    doesTokensMatchInOrder(entry.tokensEn, queryTokens, queryMeta, mode) ||
-    doesTokensMatchInOrder(entry.tokensAr, queryTokens, queryMeta, mode)
+    doesTokensMatchInOrder({
+      fieldTokens: entry.tokensEn,
+      queryTokens,
+      queryMeta,
+      mode,
+    }) ||
+    doesTokensMatchInOrder({
+      fieldTokens: entry.tokensAr,
+      queryTokens,
+      queryMeta,
+      mode,
+    })
   );
 }
 
@@ -569,8 +579,18 @@ const computeSamePrimaryFieldBonus = ({
   queryMeta: readonly QueryTokenMeta[];
 }): number => {
   const samePrimaryField =
-    doesFieldContainAllTokens(entry.tokensEn, queryTokens, queryMeta, "fuzzy") ||
-    doesFieldContainAllTokens(entry.tokensAr, queryTokens, queryMeta, "fuzzy");
+    doesFieldContainAllTokens({
+      fieldTokens: entry.tokensEn,
+      queryTokens,
+      queryMeta,
+      mode: "fuzzy",
+    }) ||
+    doesFieldContainAllTokens({
+      fieldTokens: entry.tokensAr,
+      queryTokens,
+      queryMeta,
+      mode: "fuzzy",
+    });
   if (!samePrimaryField) return 0;
   return SCORING_WEIGHTS.orderBonus.samePrimaryField;
 };
@@ -598,7 +618,12 @@ const computeExactTierScore = ({
     return tw.exactSameOrder + ob.exactPrimary + primaryFieldBonus;
   }
   const aliasExact = entry.tokensAliases.some((aToks) =>
-    doesTokensMatchInOrder(aToks, queryTokens, queryMeta, "exact"),
+    doesTokensMatchInOrder({
+      fieldTokens: aToks,
+      queryTokens,
+      queryMeta,
+      mode: "exact",
+    }),
   );
   if (aliasExact) {
     return tw.exactSameOrder + ob.exactAlias + primaryFieldBonus;

@@ -146,23 +146,28 @@ const CLINICAL_FLAG_RULES: readonly ClinicalFlagRule[] = [
   },
 ];
 
-const evaluateClinicalRule = (
-  rule: ClinicalFlagRule,
-  activeCodes: Readonly<Record<string, boolean>>,
-  combinedLower: string,
-  allergies: readonly string[],
-  semanticParsingEnabled: boolean,
-): boolean => {
+const evaluateClinicalRule = ({
+  rule,
+  activeCodes,
+  combinedLower,
+  allergies,
+  semanticParsingEnabled,
+}: {
+  rule: ClinicalFlagRule;
+  activeCodes: Readonly<Record<string, boolean>>;
+  combinedLower: string;
+  allergies: readonly string[];
+  semanticParsingEnabled: boolean;
+}): boolean => {
   const allergyHit =
     rule.allergyRe !== undefined &&
     allergies.some((allergy) => rule.allergyRe?.test(allergy));
   if (allergyHit) return true;
   if (semanticParsingEnabled) {
-    return (
-      Boolean(activeCodes[rule.key]) ||
-      (rule.semanticAllergyCode !== undefined &&
-        Boolean(activeCodes[rule.semanticAllergyCode]))
-    );
+    const allergyCodeActive =
+      rule.semanticAllergyCode !== undefined &&
+      Boolean(activeCodes[rule.semanticAllergyCode]);
+    return Boolean(activeCodes[rule.key]) || allergyCodeActive;
   }
   return rule.fallbackRe.test(combinedLower);
 };
@@ -193,13 +198,13 @@ export const extractClinicalFlags = (
 
   const entries = CLINICAL_FLAG_RULES.map((rule) => [
     rule.key,
-    evaluateClinicalRule(
+    evaluateClinicalRule({
       rule,
-      parsed.activeCodes,
+      activeCodes: parsed.activeCodes,
       combinedLower,
       allergies,
       semanticParsingEnabled,
-    ),
+    }),
   ] as const);
 
   const flags = Object.fromEntries(entries) as Record<ClinicalFlagKey, boolean>;
@@ -258,29 +263,41 @@ const RECOMMENDED_WORK_STEPS: Readonly<
   heavy_physical: 11000,
 };
 
+const isHeavyExerciseIntensity = (
+  intensity: CorePhysiologyProfile["exerciseIntensity"],
+): boolean => intensity === "heavy" || intensity === "very_heavy";
+
+const resolveRecommendedExertionTier = (
+  profile: CorePhysiologyProfile,
+  active: boolean,
+): DayExertionTier => {
+  if (!active) return "rest";
+  if (profile.exerciseType === "mobility") return "light";
+  return isHeavyExerciseIntensity(profile.exerciseIntensity)
+    ? "high"
+    : "moderate";
+};
+
+const resolveRecommendedDuration = (
+  active: boolean,
+  intensity: CorePhysiologyProfile["exerciseIntensity"],
+): number =>
+  active ? (RECOMMENDED_DURATION_MINUTES[intensity] ?? 25) : 0;
+
 const resolveRecommendedSportContext = (
   profile: CorePhysiologyProfile,
   dailySweatMinutes: number,
 ): ResolvedSportContext => {
   const active = Boolean(profile.doesExercise);
   const intensity = profile.exerciseIntensity;
-  const exertionTier: DayExertionTier = !active
-    ? "rest"
-    : profile.exerciseType === "mobility"
-      ? "light"
-      : intensity === "heavy" || intensity === "very_heavy"
-        ? "high"
-        : "moderate";
   return {
     hasTrainingToday: active,
     discipline: active ? (profile.exerciseType ?? "mixed") : "none",
     sportLabel: active ? profile.exerciseType : null,
     targetMuscles: null,
-    exertionTier,
+    exertionTier: resolveRecommendedExertionTier(profile, active),
     workoutTiming: active ? "afternoon" : "none",
-    durationMinutes: active
-      ? (RECOMMENDED_DURATION_MINUTES[intensity] ?? 25)
-      : 0,
+    durationMinutes: resolveRecommendedDuration(active, intensity),
     setsCount: 0,
     steps: RECOMMENDED_WORK_STEPS[profile.dailyWorkLevel] ?? 6500,
     walkingMinutes: 25,
@@ -299,6 +316,74 @@ const nonNegativeOrDefault = (
   fallback: number,
 ): number => (typeof value === "number" && value >= 0 ? value : fallback);
 
+const isModerateOrHighTier = (tier: DayExertionTier): boolean =>
+  tier === "moderate" || tier === "high";
+
+const resolveAdvancedDiscipline = ({
+  state,
+  dayEntry,
+  hasTrainingToday,
+}: {
+  state: NutritionSystemState;
+  dayEntry: DayScheduleEntry;
+  hasTrainingToday: boolean;
+}): ResolvedSportContext["discipline"] => {
+  if (!hasTrainingToday) return "none";
+  const classified = classifySportType(
+    dayEntry.sportType,
+    state.semanticParsingEnabled !== false,
+  );
+  if (classified) return classified;
+  return state.profile.doesExercise ? state.profile.exerciseType : "mixed";
+};
+
+const resolveAdvancedExertionTier = ({
+  plannedTier,
+  adherenceStatus,
+  tierHasTraining,
+}: {
+  plannedTier: DayExertionTier;
+  adherenceStatus: ResolvedSportContext["adherenceStatus"];
+  tierHasTraining: boolean;
+}): DayExertionTier => {
+  if (adherenceStatus === "missed" && tierHasTraining) return "rest";
+  return plannedTier;
+};
+
+const trimmedOrNull = (value: string | undefined): string | null =>
+  value?.trim() || null;
+
+const resolveAdvancedTrainingState = (
+  dayEntry: DayScheduleEntry,
+  plannedTier: DayExertionTier,
+) => {
+  const adherenceStatus = dayEntry.executionLog?.adherenceStatus ?? "as_planned";
+  const tierHasTraining =
+    Boolean(dayEntry.hasTraining) || isModerateOrHighTier(plannedTier);
+  return {
+    adherenceStatus,
+    tierHasTraining,
+    hasTrainingToday: tierHasTraining && adherenceStatus !== "missed",
+  };
+};
+
+const resolveAdvancedDurationAndSets = ({
+  dayEntry,
+  tierDefaults,
+  hasTrainingToday,
+}: {
+  dayEntry: DayScheduleEntry;
+  tierDefaults: (typeof EXERTION_TIER_DEFAULTS)[DayExertionTier];
+  hasTrainingToday: boolean;
+}) => ({
+  durationMinutes: hasTrainingToday
+    ? positiveOrDefault(dayEntry.trainingDurationMinutes, tierDefaults.defaultTrainMin)
+    : 0,
+  setsCount: hasTrainingToday
+    ? positiveOrDefault(dayEntry.setsCount, tierDefaults.defaultSets)
+    : 0,
+});
+
 const resolveAdvancedSportContext = (
   state: NutritionSystemState,
   dayEntry: DayScheduleEntry,
@@ -306,35 +391,21 @@ const resolveAdvancedSportContext = (
 ): ResolvedSportContext => {
   const plannedTier = resolveEffectiveExertionTier(dayEntry);
   const tierDefaults = EXERTION_TIER_DEFAULTS[plannedTier];
-  const adherenceStatus = dayEntry.executionLog?.adherenceStatus ?? "as_planned";
-  const tierHasTraining =
-    Boolean(dayEntry.hasTraining) ||
-    plannedTier === "moderate" ||
-    plannedTier === "high";
-  const hasTrainingToday = tierHasTraining && adherenceStatus !== "missed";
-
-  const classified = classifySportType(
-    dayEntry.sportType,
-    state.semanticParsingEnabled !== false,
-  );
-  const discipline = !hasTrainingToday
-    ? "none"
-    : (classified ?? (state.profile.doesExercise ? state.profile.exerciseType : "mixed"));
+  const { adherenceStatus, tierHasTraining, hasTrainingToday } =
+    resolveAdvancedTrainingState(dayEntry, plannedTier);
 
   return {
     hasTrainingToday,
-    discipline,
-    sportLabel: dayEntry.sportType?.trim() || null,
-    targetMuscles: dayEntry.targetMuscles?.trim() || null,
-    exertionTier:
-      adherenceStatus === "missed" && tierHasTraining ? "rest" : plannedTier,
+    discipline: resolveAdvancedDiscipline({ state, dayEntry, hasTrainingToday }),
+    sportLabel: trimmedOrNull(dayEntry.sportType),
+    targetMuscles: trimmedOrNull(dayEntry.targetMuscles),
+    exertionTier: resolveAdvancedExertionTier({
+      plannedTier,
+      adherenceStatus,
+      tierHasTraining,
+    }),
     workoutTiming: dayEntry.workoutTiming ?? "none",
-    durationMinutes: hasTrainingToday
-      ? positiveOrDefault(dayEntry.trainingDurationMinutes, tierDefaults.defaultTrainMin)
-      : 0,
-    setsCount: hasTrainingToday
-      ? positiveOrDefault(dayEntry.setsCount, tierDefaults.defaultSets)
-      : 0,
+    ...resolveAdvancedDurationAndSets({ dayEntry, tierDefaults, hasTrainingToday }),
     steps: nonNegativeOrDefault(dayEntry.nonExerciseSteps, tierDefaults.defaultSteps),
     walkingMinutes: nonNegativeOrDefault(
       dayEntry.mandatoryWalkingMinutes,
@@ -359,6 +430,19 @@ export const resolveSportContext = (
   return resolveAdvancedSportContext(state, dayEntry, dailySweatMinutes);
 };
 
+const resolveFullDayMealThreshold = (
+  configuredMealsPerDay: number | undefined,
+): number => {
+  const configured =
+    typeof configuredMealsPerDay === "number" && configuredMealsPerDay > 0
+      ? Math.round(configuredMealsPerDay)
+      : 3;
+  return Math.max(3, configured);
+};
+
+const isEveningOrNightPhase = (phase: TimeOfDayPhase): boolean =>
+  phase === "evening" || phase === "night";
+
 export const resolveEvaluationScope = (params: {
   loggedMealsCount: number;
   timeOfDayPhase: TimeOfDayPhase;
@@ -368,17 +452,12 @@ export const resolveEvaluationScope = (params: {
   if (params.loggedMealsCount <= 0) return "day_plan";
   if (params.loggedMealsCount === 1) return "partial_day";
 
-  const fullDayMealThreshold = Math.max(
-    3,
-    typeof params.configuredMealsPerDay === "number" && params.configuredMealsPerDay > 0
-      ? Math.round(params.configuredMealsPerDay)
-      : 3,
+  const fullDayMealThreshold = resolveFullDayMealThreshold(
+    params.configuredMealsPerDay,
   );
   if (params.timeOfDayPhase === "past_day") return "full_day";
   if (params.loggedMealsCount >= fullDayMealThreshold) return "full_day";
   if (!params.timeBindingApplied) return "partial_day";
-  if (params.timeOfDayPhase === "evening" || params.timeOfDayPhase === "night") {
-    return "full_day";
-  }
+  if (isEveningOrNightPhase(params.timeOfDayPhase)) return "full_day";
   return "partial_day";
 };

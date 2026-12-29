@@ -139,6 +139,56 @@ export const isWorkoutMealSlot = (mealTime: MealTime): boolean =>
  * preserving any valid custom ordering when `mealsPerDay > 3` while inserting
  * newly unlocked slots at their smart default anchor position.
  */
+const hasNonEmptyOrder = ({
+  customOrder,
+}: {
+  customOrder?: readonly string[] | null;
+}): boolean => {
+  if (!Array.isArray(customOrder)) return false;
+  return customOrder.length > 0;
+};
+
+const collectValidCustomSlots = ({
+  customOrder,
+  defaultOrder,
+}: {
+  customOrder: readonly string[];
+  defaultOrder: readonly MealTime[];
+}) => {
+  const defaultSet = new Set<MealTime>(defaultOrder);
+  const resolved: MealTime[] = [];
+  const seen = new Set<MealTime>();
+  for (const raw of customOrder) {
+    const slot = raw as MealTime;
+    if (!defaultSet.has(slot)) continue;
+    if (seen.has(slot)) continue;
+    resolved.push(slot);
+    seen.add(slot);
+  }
+  return { resolved, seen };
+};
+
+const insertMissingDefaultSlots = ({
+  defaultOrder,
+  resolved,
+  seen,
+}: {
+  defaultOrder: readonly MealTime[];
+  resolved: MealTime[];
+  seen: Set<MealTime>;
+}) => {
+  for (let i = 0; i < defaultOrder.length; i++) {
+    const slot = defaultOrder[i];
+    if (seen.has(slot)) continue;
+    const prevAnchor = i > 0 ? defaultOrder[i - 1] : null;
+    const anchorIndex = prevAnchor ? resolved.indexOf(prevAnchor) : -1;
+    const insertIndex =
+      anchorIndex >= 0 ? anchorIndex + 1 : Math.min(i, resolved.length);
+    resolved.splice(insertIndex, 0, slot);
+    seen.add(slot);
+  }
+};
+
 export const resolveConfiguredMainMealSlots = (
   mealsPerDay: number | null | undefined,
   customOrder?: readonly string[] | null,
@@ -147,38 +197,29 @@ export const resolveConfiguredMainMealSlots = (
   const defaultOrder = [
     ...(MAIN_SLOTS_BY_COUNT[count] ?? MAIN_SLOTS_BY_COUNT[DEFAULT_MEALS_PER_DAY]),
   ];
-
-  if (count <= 3 || !Array.isArray(customOrder) || customOrder.length === 0) {
-    return defaultOrder;
-  }
-
-  const defaultSet = new Set<MealTime>(defaultOrder);
-  const resolved: MealTime[] = [];
-  const seen = new Set<MealTime>();
-
-  for (const raw of customOrder) {
-    const slot = raw as MealTime;
-    if (defaultSet.has(slot) && !seen.has(slot)) {
-      resolved.push(slot);
-      seen.add(slot);
-    }
-  }
-
-  // Insert any newly activated default slots at their anchor position
-  for (let i = 0; i < defaultOrder.length; i++) {
-    const slot = defaultOrder[i];
-    if (seen.has(slot)) continue;
-    const prevAnchor = i > 0 ? defaultOrder[i - 1] : null;
-    const anchorIndex = prevAnchor ? resolved.indexOf(prevAnchor) : -1;
-    if (anchorIndex >= 0) {
-      resolved.splice(anchorIndex + 1, 0, slot);
-    } else {
-      resolved.splice(Math.min(i, resolved.length), 0, slot);
-    }
-    seen.add(slot);
-  }
-
+  if (count <= 3) return defaultOrder;
+  if (!hasNonEmptyOrder({ customOrder })) return defaultOrder;
+  const { resolved, seen } = collectValidCustomSlots({
+    customOrder: customOrder as readonly string[],
+    defaultOrder,
+  });
+  insertMissingDefaultSlots({ defaultOrder, resolved, seen });
   return resolved;
+};
+
+const isValidSlotMove = ({
+  slots,
+  index,
+  targetIndex,
+}: {
+  slots: readonly MealTime[];
+  index: number;
+  targetIndex: number;
+}): boolean => {
+  if (index < 0) return false;
+  if (index >= slots.length) return false;
+  if (targetIndex < 0) return false;
+  return targetIndex < slots.length;
 };
 
 export const moveMainMealSlot = (
@@ -187,12 +228,7 @@ export const moveMainMealSlot = (
   direction: "up" | "down",
 ): MealTime[] => {
   const targetIndex = direction === "up" ? index - 1 : index + 1;
-  if (
-    index < 0 ||
-    index >= slots.length ||
-    targetIndex < 0 ||
-    targetIndex >= slots.length
-  ) {
+  if (!isValidSlotMove({ slots, index, targetIndex })) {
     return [...slots];
   }
   const next = [...slots];
@@ -206,9 +242,8 @@ export const isCustomMainMealOrder = (
   customOrder?: readonly string[] | null,
 ): boolean => {
   const count = clampMealsPerDay(mealsPerDay);
-  if (count <= 3 || !Array.isArray(customOrder) || customOrder.length === 0) {
-    return false;
-  }
+  if (count <= 3) return false;
+  if (!hasNonEmptyOrder({ customOrder })) return false;
   const defaultOrder = resolveConfiguredMainMealSlots(count, null);
   const current = resolveConfiguredMainMealSlots(count, customOrder);
   return defaultOrder.some((slot, idx) => current[idx] !== slot);
@@ -231,6 +266,34 @@ const invokeTranslate = (
  *   matching their exact 1-based position in the user's ordered meal list
  *   (e.g., index 0 -> "First Meal", index 1 -> "Meal 2", index 3 -> "Meal 4").
  */
+const resolveVariantKey = ({
+  variant,
+  fullKey,
+  shortKey,
+}: {
+  variant: "full" | "short";
+  fullKey: string;
+  shortKey: string;
+}): string => (variant === "short" ? shortKey : fullKey);
+
+const resolveFallbackExtraPosition = ({ mealTime }: { mealTime: MealTime }) => {
+  if (mealTime === MealTime.Meal4) return 4;
+  if (mealTime === MealTime.Meal5) return 5;
+  return 6;
+};
+
+const resolveExtraMealPosition = ({
+  mealTime,
+  orderedMainSlots,
+}: {
+  mealTime: MealTime;
+  orderedMainSlots: readonly MealTime[];
+}) => {
+  const posIndex = orderedMainSlots.indexOf(mealTime);
+  if (posIndex < 0) return resolveFallbackExtraPosition({ mealTime });
+  return posIndex + 1;
+};
+
 export const resolveMealSlotLabel = ({
   mealTime,
   orderedMainSlots,
@@ -242,38 +305,35 @@ export const resolveMealSlotLabel = ({
   t: TranslateFn;
   variant?: "full" | "short";
 }): string => {
-  if (isExtraStorageMainSlot(mealTime)) {
-    const posIndex = orderedMainSlots.indexOf(mealTime);
-    if (posIndex === 0) {
-      return invokeTranslate(
-        t,
-        variant === "short"
-          ? "home.addMeal.MEAL_NAMES_SHORT.FIRST_MEAL"
-          : "Meals.FIRST_MEAL",
-      );
-    }
-    const position =
-      posIndex >= 0
-        ? posIndex + 1
-        : mealTime === MealTime.Meal4
-          ? 4
-          : mealTime === MealTime.Meal5
-            ? 5
-            : 6;
+  if (!isExtraStorageMainSlot(mealTime)) {
     return invokeTranslate(
       t,
-      variant === "short"
-        ? "home.addMeal.MEAL_NAMES_SHORT.POSITIONAL_MEAL"
-        : "Meals.POSITIONAL_MEAL",
-      { position },
+      resolveVariantKey({
+        variant,
+        fullKey: MEAL_SLOT_I18N_KEYS[mealTime],
+        shortKey: MEAL_SLOT_SHORT_I18N_KEYS[mealTime],
+      }),
     );
   }
-
+  const posIndex = orderedMainSlots.indexOf(mealTime);
+  if (posIndex === 0) {
+    return invokeTranslate(
+      t,
+      resolveVariantKey({
+        variant,
+        fullKey: "Meals.FIRST_MEAL",
+        shortKey: "home.addMeal.MEAL_NAMES_SHORT.FIRST_MEAL",
+      }),
+    );
+  }
   return invokeTranslate(
     t,
-    variant === "short"
-      ? MEAL_SLOT_SHORT_I18N_KEYS[mealTime]
-      : MEAL_SLOT_I18N_KEYS[mealTime],
+    resolveVariantKey({
+      variant,
+      fullKey: "Meals.POSITIONAL_MEAL",
+      shortKey: "home.addMeal.MEAL_NAMES_SHORT.POSITIONAL_MEAL",
+    }),
+    { position: resolveExtraMealPosition({ mealTime, orderedMainSlots }) },
   );
 };
 
@@ -353,6 +413,17 @@ export const resolveVisibleMealSlots = ({
   };
 };
 
+const normalizeCalorieTotal = ({
+  totalCalories,
+}: {
+  totalCalories: number;
+}): number => {
+  if (typeof totalCalories !== "number") return 0;
+  if (!Number.isFinite(totalCalories)) return 0;
+  if (totalCalories <= 0) return 0;
+  return Math.round(totalCalories);
+};
+
 export const computeMealCalorieTargetsForSlots = (
   totalCalories: number,
   configuredSlots: readonly MealTime[],
@@ -372,12 +443,7 @@ export const computeMealCalorieTargetsForSlots = (
     [MealTime.Supplements]: 0,
   };
 
-  const safeTotal =
-    typeof totalCalories === "number" &&
-    Number.isFinite(totalCalories) &&
-    totalCalories > 0
-      ? Math.round(totalCalories)
-      : 0;
+  const safeTotal = normalizeCalorieTotal({ totalCalories });
 
   if (safeTotal <= 0 || configuredSlots.length === 0) {
     return result;

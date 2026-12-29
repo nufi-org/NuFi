@@ -80,75 +80,83 @@ const RESTAURANT_FASTFOOD_EXCLUDE_RE =
 const SAVORY_OR_MEAT_GLOBAL_EXCLUDE_RE =
   /\b(beef|pork|chicken|turkey|duck|lamb|veal|bacon|ham|sausage|salami|bologna|frankfurter|hot dog|fish|salmon|tuna|cod|trout|shrimp|crab|lobster|oyster|clam|squid|meatball|burger|cheeseburger|taco|burrito|pizza|spaghetti|lasagna|macaroni|noodles|gravy|ketchup|mayonnaise|mustard|broth|bouillon)\b|لحم بقري|لحم خنزير|دجاج|ديك رومي|لحم ضأن|سجق|نقانق|سمك|سلمون|تونة|روبيان|جمبري|برجر|بيتزا|معكرونة|مايونيز|كاتشب/i;
 
+interface DrinkCategoryTextRule {
+  include?: RegExp;
+  exclude?: RegExp;
+  rejectOnly?: boolean;
+}
+
+const BEVERAGE_SAVORY_EXCLUDE_RE = /\b(gravy|broth|bouillon)\b/i;
+
+const CATEGORY_TEXT_RULES: Partial<Record<number, DrinkCategoryTextRule>> = {
+  1: { include: DAIRY_INCLUDE_RE, exclude: DAIRY_EXCLUDE_RE },
+  2: { include: SPICE_INCLUDE_RE },
+  8: { include: GRAIN_CEREAL_INCLUDE_RE, exclude: GRAIN_CEREAL_EXCLUDE_RE },
+  9: { exclude: FRUIT_EXCLUDE_RE, rejectOnly: true },
+  11: { include: VEG_INCLUDE_RE, exclude: VEG_EXCLUDE_RE },
+  12: { include: NUT_SEED_INCLUDE_RE, exclude: NUT_SEED_EXCLUDE_RE },
+  16: { include: LEGUME_INCLUDE_RE },
+  19: { include: SWEET_INCLUDE_RE, exclude: SWEET_EXCLUDE_RE },
+  20: { include: GRAIN_CEREAL_INCLUDE_RE, exclude: GRAIN_CEREAL_EXCLUDE_RE },
+  21: {
+    include: RESTAURANT_FASTFOOD_DRINK_RE,
+    exclude: RESTAURANT_FASTFOOD_EXCLUDE_RE,
+  },
+  25: {
+    include: RESTAURANT_FASTFOOD_DRINK_RE,
+    exclude: RESTAURANT_FASTFOOD_EXCLUDE_RE,
+  },
+};
+
+const matchesDrinkRule = ({
+  text,
+  rule,
+}: {
+  text: string;
+  rule: DrinkCategoryTextRule;
+}): boolean => {
+  if (rule.exclude?.test(text)) return false;
+  if (rule.rejectOnly) return true;
+  return rule.include?.test(text) ?? false;
+};
+
+const isBeverageCategoryAllowed = ({ text }: { text: string }): boolean =>
+  !BEVERAGE_SAVORY_EXCLUDE_RE.test(text);
+
+const isAlwaysExcludedCategory = ({
+  categoryId,
+}: {
+  categoryId: number;
+}): boolean =>
+  categoryId > 0 && ALWAYS_EXCLUDED_CATEGORY_IDS.has(categoryId);
+
+const hasDefaultDrinkCues = ({ text }: { text: string }): boolean => {
+  if (RESTAURANT_FASTFOOD_DRINK_RE.test(text)) return true;
+  if (DAIRY_INCLUDE_RE.test(text)) return true;
+  return SWEET_INCLUDE_RE.test(text);
+};
+
 export function isFoodAllowedForDrinkSearch(
   food: DrinkFilterCandidate,
 ): boolean {
   const categoryId = food.categoryId ?? food.category_id ?? 0;
   const text = `${food.name_en ?? ""} ${food.name_ar ?? ""} ${food.name ?? ""}`.trim();
 
-  // Beverages category: allow unless an obvious savory soup/gravy slipped in
   if (categoryId === 14) {
-    return !/\b(gravy|broth|bouillon)\b/i.test(text);
+    return isBeverageCategoryAllowed({ text });
   }
-
-  // Always disallow explicitly solid/savory/meat/baked/snack/oil categories
-  if (categoryId > 0 && ALWAYS_EXCLUDED_CATEGORY_IDS.has(categoryId)) {
+  if (isAlwaysExcludedCategory({ categoryId })) {
     return false;
   }
-
-  // Guard against savory meats/fast-food phrases across mixed/uncategorized entries
   if (SAVORY_OR_MEAT_GLOBAL_EXCLUDE_RE.test(text)) {
     return false;
   }
 
-  if (categoryId === 9) {
-    return !FRUIT_EXCLUDE_RE.test(text);
+  const rule = CATEGORY_TEXT_RULES[categoryId];
+  if (rule) {
+    return matchesDrinkRule({ text, rule });
   }
-
-  if (categoryId === 1) {
-    if (DAIRY_EXCLUDE_RE.test(text)) return false;
-    return DAIRY_INCLUDE_RE.test(text);
-  }
-
-  if (categoryId === 2) {
-    return SPICE_INCLUDE_RE.test(text);
-  }
-
-  if (categoryId === 11) {
-    if (VEG_EXCLUDE_RE.test(text)) return false;
-    return VEG_INCLUDE_RE.test(text);
-  }
-
-  if (categoryId === 12) {
-    if (NUT_SEED_EXCLUDE_RE.test(text)) return false;
-    return NUT_SEED_INCLUDE_RE.test(text);
-  }
-
-  if (categoryId === 16) {
-    return LEGUME_INCLUDE_RE.test(text);
-  }
-
-  if (categoryId === 19) {
-    if (SWEET_EXCLUDE_RE.test(text)) return false;
-    return SWEET_INCLUDE_RE.test(text);
-  }
-
-  if (categoryId === 8 || categoryId === 20) {
-    if (GRAIN_CEREAL_EXCLUDE_RE.test(text)) return false;
-    return GRAIN_CEREAL_INCLUDE_RE.test(text);
-  }
-
-  if (categoryId === 21 || categoryId === 25) {
-    if (RESTAURANT_FASTFOOD_EXCLUDE_RE.test(text)) return false;
-    return RESTAURANT_FASTFOOD_DRINK_RE.test(text);
-  }
-
-  // Uncategorized / custom foods: check positive beverage or dairy/fruit/sweet/spice cues
-  return (
-    RESTAURANT_FASTFOOD_DRINK_RE.test(text) ||
-    DAIRY_INCLUDE_RE.test(text) ||
-    SWEET_INCLUDE_RE.test(text)
-  );
+  return hasDefaultDrinkCues({ text });
 }
 
 export function isCategoryRelevantForDrink(categoryId: number): boolean {

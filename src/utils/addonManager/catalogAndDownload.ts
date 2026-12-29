@@ -67,10 +67,9 @@ export {
 };
 
 export const fetchWithTimeout = async (
-  url: string,
-  options: RequestInit = {},
-  timeoutMs = 10000,
+  ...args: [url: string, options?: RequestInit, timeoutMs?: number]
 ): Promise<Response> => {
+  const [url, options = {}, timeoutMs = 10000] = args;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -80,7 +79,8 @@ export const fetchWithTimeout = async (
   }
 };
 
-export const getAddonFileUrl = (file: string): string => {
+export const getAddonFileUrl = (...args: [file: string]): string => {
+  const [file] = args;
   if (!ADDON_FILE_PATTERN.test(file)) {
     throw new Error("INVALID_ADDON_FILE_PATH");
   }
@@ -102,10 +102,13 @@ export const getAddonFileUrl = (file: string): string => {
   return fileUrl.toString();
 };
 
-const parseAddonCatalogEntry = (
-  entry: unknown,
-  ids: Set<string>,
-): AddonCatalogEntry => {
+const parseAddonCatalogEntry = ({
+  entry,
+  ids,
+}: {
+  entry: unknown;
+  ids: Set<string>;
+}): AddonCatalogEntry => {
   if (!isValidCatalogEntry(entry)) {
     throw new Error("INVALID_ADDONS_CATALOG");
   }
@@ -133,7 +136,7 @@ const collectValidCatalogEntries = (
 
   for (const entry of rawEntries) {
     try {
-      validEntries.push(parseAddonCatalogEntry(entry, ids));
+      validEntries.push(parseAddonCatalogEntry({ entry, ids }));
     } catch (error) {
       firstError ??= error;
       console.warn("Skipping invalid addon catalog entry:", error);
@@ -143,21 +146,34 @@ const collectValidCatalogEntries = (
   return { validEntries, firstError };
 };
 
+const hasOnlyInvalidCatalogEntries = (
+  rawCount: number,
+  validCount: number,
+  firstError: unknown,
+): boolean =>
+  validCount === 0 && rawCount > 0 && Boolean(firstError);
+
 export const parseAddonCatalog = (value: unknown): AddonCatalogEntry[] => {
-  if (!isRecord(value) || !Array.isArray(value.addons)) {
+  if (!isRecord(value)) {
+    throw new Error("INVALID_ADDONS_CATALOG");
+  }
+  if (!Array.isArray(value.addons)) {
     throw new Error("INVALID_ADDONS_CATALOG");
   }
   const { validEntries, firstError } = collectValidCatalogEntries(value.addons);
-  if (validEntries.length === 0 && value.addons.length > 0 && firstError) {
+  if (hasOnlyInvalidCatalogEntries(value.addons.length, validEntries.length, firstError)) {
     throw firstError;
   }
   return validEntries;
 };
 
-const persistCatalogCache = async (
-  catalog: unknown,
-  cachedAt: number,
-): Promise<void> => {
+const persistCatalogCache = async ({
+  catalog,
+  cachedAt,
+}: {
+  catalog: unknown;
+  cachedAt: number;
+}): Promise<void> => {
   try {
     await setAddonStorageItem(
       ADDON_CATALOG_CACHE_KEY,
@@ -199,7 +215,7 @@ export const loadAddonCatalog = async (
     const catalog: unknown = await response.json();
     const entries = parseAddonCatalog(catalog);
     const cachedAt = Date.now();
-    await persistCatalogCache(catalog, cachedAt);
+    await persistCatalogCache({ catalog, cachedAt });
     return { entries, source: "network", cachedAt };
   } catch {
     const cachedCatalog = await getCachedAddonCatalog();
@@ -222,8 +238,9 @@ const probeUrlWithGet = async (probeUrl: string): Promise<boolean> => {
 };
 
 export const checkAddonNetworkAvailability = async (
-  targetUrl?: string,
+  ...args: [targetUrl?: string]
 ): Promise<boolean> => {
+  const [targetUrl] = args;
   const probeUrl =
     typeof targetUrl === "string" && targetUrl.startsWith("https://")
       ? targetUrl
@@ -241,17 +258,18 @@ export const checkAddonNetworkAvailability = async (
 };
 
 export const ensureAddonNetwork = async (
-  requiresNetwork: boolean,
+  ...args: [requiresNetwork: boolean]
 ): Promise<void> => {
+  const [requiresNetwork] = args;
   if (requiresNetwork && !(await checkAddonNetworkAvailability())) {
     throw new Error("ADDON_NETWORK_UNAVAILABLE");
   }
 };
 
 export const throwDownloadFailure = async (
-  error: unknown,
-  requiresNetwork: boolean,
+  ...args: [error: unknown, requiresNetwork: boolean]
 ): Promise<never> => {
+  const [error, requiresNetwork] = args;
   await ensureAddonNetwork(requiresNetwork);
   throw error;
 };
@@ -267,10 +285,13 @@ const cacheAddonDefinition = async (addon: AddonDefinition): Promise<void> => {
   }
 };
 
-const clearCorruptCachedDefinition = async (
-  addonId: string,
-  cacheKey: string,
-): Promise<void> => {
+const clearCorruptCachedDefinition = async ({
+  addonId,
+  cacheKey,
+}: {
+  addonId: string;
+  cacheKey: string;
+}): Promise<void> => {
   try {
     await removeAddonStorageItem(cacheKey);
   } catch (removeError) {
@@ -282,8 +303,9 @@ const clearCorruptCachedDefinition = async (
 };
 
 export const getCachedAddonDefinition = async (
-  addonId: string,
+  ...args: [addonId: string]
 ): Promise<AddonDefinition | undefined> => {
+  const [addonId] = args;
   const cacheKey = `${ADDON_DEFINITION_CACHE_PREFIX}${addonId}`;
   try {
     const data = await getAddonStorageItem(cacheKey);
@@ -291,7 +313,7 @@ export const getCachedAddonDefinition = async (
     return parseAddonDefinition(JSON.parse(data), addonId);
   } catch (error) {
     console.warn(`Could not read cached addon definition ${addonId}:`, error);
-    await clearCorruptCachedDefinition(addonId, cacheKey);
+    await clearCorruptCachedDefinition({ addonId, cacheKey });
     return undefined;
   }
 };
@@ -349,10 +371,13 @@ export const fetchAddonDefinition = async (
   return addon;
 };
 
-const toDownloadProgress = (
-  totalBytesWritten: number,
-  totalBytesExpectedToWrite: number,
-): number => {
+const toDownloadProgress = ({
+  totalBytesWritten,
+  totalBytesExpectedToWrite,
+}: {
+  totalBytesWritten: number;
+  totalBytesExpectedToWrite: number;
+}): number => {
   if (totalBytesExpectedToWrite <= 0) return 0;
   return Math.min(
     100,
@@ -360,22 +385,35 @@ const toDownloadProgress = (
   );
 };
 
-const downloadAddonToTemporaryFile = async (
-  downloadUrl: string,
-  temporaryUri: string,
-  onProgress: (progress: number) => void,
-  requiresNetwork: boolean,
-) => {
+const isSuccessfulDownloadStatus = (status: number | undefined): boolean =>
+  status !== undefined && status >= 200 && status < 300;
+
+const isValidDownloadResult = (
+  result: { uri?: string; status?: number } | undefined,
+): result is { uri: string; status: number } =>
+  typeof result?.uri === "string" && isSuccessfulDownloadStatus(result.status);
+
+const downloadAddonToTemporaryFile = async ({
+  downloadUrl,
+  temporaryUri,
+  onProgress,
+  requiresNetwork,
+}: {
+  downloadUrl: string;
+  temporaryUri: string;
+  onProgress: (progress: number) => void;
+  requiresNetwork: boolean;
+}) => {
   const downloadResumable = FileSystem.createDownloadResumable(
     downloadUrl,
     temporaryUri,
     {},
     (progress) => {
       onProgress(
-        toDownloadProgress(
-          progress.totalBytesWritten,
-          progress.totalBytesExpectedToWrite,
-        ),
+        toDownloadProgress({
+          totalBytesWritten: progress.totalBytesWritten,
+          totalBytesExpectedToWrite: progress.totalBytesExpectedToWrite,
+        }),
       );
     },
   );
@@ -386,13 +424,17 @@ const downloadAddonToTemporaryFile = async (
   } catch (error) {
     return throwDownloadFailure(error, requiresNetwork);
   }
-  if (!result?.uri || result.status < 200 || result.status >= 300) {
+  if (!isValidDownloadResult(result)) {
     return throwDownloadFailure(new Error("DOWNLOAD_FAILED"), requiresNetwork);
   }
   return result;
 };
 
-const cleanTemporaryAddonFile = async (temporaryUri: string): Promise<void> => {
+const cleanTemporaryAddonFile = async ({
+  temporaryUri,
+}: {
+  temporaryUri: string;
+}): Promise<void> => {
   if (Platform.OS === "web") return;
   try {
     await FileSystem.deleteAsync(temporaryUri, { idempotent: true });
@@ -401,11 +443,15 @@ const cleanTemporaryAddonFile = async (temporaryUri: string): Promise<void> => {
   }
 };
 
-const writeAddonPayloadFile = async (
-  addon: AddonDefinition,
-  addonId: string,
-  fileUri: string,
-): Promise<void> => {
+const writeAddonPayloadFile = async ({
+  addon,
+  addonId,
+  fileUri,
+}: {
+  addon: AddonDefinition;
+  addonId: string;
+  fileUri: string;
+}): Promise<void> => {
   const serialized = JSON.stringify(addon);
   if (Platform.OS === "web") {
     await setAddonStorageItem(`${WEB_ADDON_STORAGE_PREFIX}${addonId}`, serialized);
@@ -414,11 +460,15 @@ const writeAddonPayloadFile = async (
   await FileSystem.writeAsStringAsync(fileUri, serialized);
 };
 
-const applyRestoredArchivePlacements = async (
-  addon: AddonDefinition,
-  addonId: string,
-  previousWidgets: Record<string, InstalledStandaloneWidget>,
-): Promise<boolean> => {
+const applyRestoredArchivePlacements = async ({
+  addon,
+  addonId,
+  previousWidgets,
+}: {
+  addon: AddonDefinition;
+  addonId: string;
+  previousWidgets: Record<string, InstalledStandaloneWidget>;
+}): Promise<boolean> => {
   if (resolveAddonDeliveryTarget(addon) !== "standalone_widget") return false;
   const archivedPlacements = await restoreArchivedAddonPlacements(addonId);
   if (!archivedPlacements) return false;
@@ -437,7 +487,11 @@ const applyRestoredArchivePlacements = async (
   return true;
 };
 
-const clearRestoredArchiveSafely = async (addonId: string): Promise<void> => {
+const clearRestoredArchiveSafely = async ({
+  addonId,
+}: {
+  addonId: string;
+}): Promise<void> => {
   try {
     await removeAddonPlacementArchive(addonId);
   } catch (error) {
@@ -445,21 +499,34 @@ const clearRestoredArchiveSafely = async (addonId: string): Promise<void> => {
   }
 };
 
-const saveDownloadedAddon = async (
-  addon: AddonDefinition,
-  addonId: string,
-  file: string,
-  fileUri: string,
-): Promise<void> => {
-  await writeAddonPayloadFile(addon, addonId, fileUri);
+const shouldSyncTranslations = (
+  previousTranslations: AddonDefinition["translations"] | undefined,
+  nextTranslations: AddonDefinition["translations"],
+): boolean => {
+  if (previousTranslations === undefined) return true;
+  return JSON.stringify(previousTranslations) !== JSON.stringify(nextTranslations);
+};
+
+const saveDownloadedAddon = async ({
+  addon,
+  addonId,
+  file,
+  fileUri,
+}: {
+  addon: AddonDefinition;
+  addonId: string;
+  file: string;
+  fileUri: string;
+}): Promise<void> => {
+  await writeAddonPayloadFile({ addon, addonId, fileUri });
   const existing = await auditInstalledAddonsInternal();
   const previousWidgets = await readStoredStandaloneWidgets();
   const previousTranslations = existing[addonId]?.addon?.translations;
-  const restoredArchive = await applyRestoredArchivePlacements(
+  const restoredArchive = await applyRestoredArchivePlacements({
     addon,
     addonId,
     previousWidgets,
-  );
+  });
 
   existing[addonId] = {
     installed: true,
@@ -470,23 +537,28 @@ const saveDownloadedAddon = async (
   };
 
   await saveInstalledState(existing, previousWidgets);
-  if (restoredArchive) await clearRestoredArchiveSafely(addonId);
+  if (restoredArchive) await clearRestoredArchiveSafely({ addonId });
   await cacheAddonDefinition(addon);
-  if (
-    previousTranslations === undefined ||
-    JSON.stringify(previousTranslations) !== JSON.stringify(addon.translations)
-  ) {
+  if (shouldSyncTranslations(previousTranslations, addon.translations)) {
     syncTranslationsSafely(existing);
   }
 };
 
-const downloadAddonOnWeb = async (
-  addonId: string,
-  file: string,
-  downloadUrl: string,
-  onProgress: (progress: number) => void,
-  requiresNetwork: boolean,
-): Promise<AddonDefinition> => {
+interface DownloadAddonTarget {
+  addonId: string;
+  file: string;
+  downloadUrl: string;
+  onProgress: (progress: number) => void;
+  requiresNetwork: boolean;
+}
+
+const downloadAddonOnWeb = async ({
+  addonId,
+  file,
+  downloadUrl,
+  onProgress,
+  requiresNetwork,
+}: DownloadAddonTarget): Promise<AddonDefinition> => {
   onProgress(15);
   const response = await fetchWithTimeout(downloadUrl).catch((error) =>
     throwDownloadFailure(error, requiresNetwork),
@@ -498,51 +570,67 @@ const downloadAddonOnWeb = async (
   const json: unknown = await response.json();
   const addon = parseAddonFileContent(JSON.stringify(json), addonId);
   onProgress(85);
-  await saveDownloadedAddon(addon, addonId, file, `web://${addonId}.json`);
+  await saveDownloadedAddon({
+    addon,
+    addonId,
+    file,
+    fileUri: `web://${addonId}.json`,
+  });
   onProgress(100);
   return addon;
 };
 
-const downloadAddonOnNative = async (
-  addonId: string,
-  file: string,
-  downloadUrl: string,
-  onProgress: (progress: number) => void,
-  requiresNetwork: boolean,
-): Promise<AddonDefinition> => {
+const downloadAddonOnNative = async ({
+  addonId,
+  file,
+  downloadUrl,
+  onProgress,
+  requiresNetwork,
+}: DownloadAddonTarget): Promise<AddonDefinition> => {
   await ensureAddonsDirExists();
   const fileUri = `${ADDONS_DIR}${addonId}.json`;
   const temporaryUri = `${ADDONS_DIR}${addonId}.${Date.now()}.download`;
 
   try {
-    const result = await downloadAddonToTemporaryFile(
+    const result = await downloadAddonToTemporaryFile({
       downloadUrl,
       temporaryUri,
       onProgress,
       requiresNetwork,
-    );
+    });
     const content = await FileSystem.readAsStringAsync(result.uri);
     const addon = parseAddonFileContent(content, addonId);
-    await saveDownloadedAddon(addon, addonId, file, fileUri);
+    await saveDownloadedAddon({ addon, addonId, file, fileUri });
     return addon;
   } finally {
-    await cleanTemporaryAddonFile(temporaryUri);
+    await cleanTemporaryAddonFile({ temporaryUri });
   }
 };
 
 export const downloadAddon = async (
-  addonId: string,
-  file: string,
-  onProgress: (progress: number) => void,
-  requiresNetwork = false,
-): Promise<AddonDefinition> =>
-  withAddonStateLock(async () => {
+  ...args: [
+    addonId: string,
+    file: string,
+    onProgress: (progress: number) => void,
+    requiresNetwork?: boolean,
+  ]
+): Promise<AddonDefinition> => {
+  const [addonId, file, onProgress, requiresNetwork = false] = args;
+  return withAddonStateLock(async () => {
     if (!isValidAddonId(addonId)) {
       throw new Error("INVALID_ADDON_ID");
     }
     const downloadUrl = getAddonFileUrl(file);
     await ensureAddonNetwork(requiresNetwork);
+    const target: DownloadAddonTarget = {
+      addonId,
+      file,
+      downloadUrl,
+      onProgress,
+      requiresNetwork,
+    };
     return Platform.OS === "web"
-      ? downloadAddonOnWeb(addonId, file, downloadUrl, onProgress, requiresNetwork)
-      : downloadAddonOnNative(addonId, file, downloadUrl, onProgress, requiresNetwork);
+      ? downloadAddonOnWeb(target)
+      : downloadAddonOnNative(target);
   });
+};

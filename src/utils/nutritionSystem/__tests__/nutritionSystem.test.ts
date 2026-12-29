@@ -18,6 +18,70 @@ import {
 } from "../index";
 import type { CalibrationCheckIn } from "@/src/types/nutritionSystem";
 
+const buildWeeklyScheduleScenarioState = () => {
+  const state = createDefaultNutritionSystemState({
+    sex: "male",
+    age: 30,
+    heightCm: 180,
+    weightKg: 80,
+    goal: "cut",
+    goalPace: "moderate",
+    directBodyFatPct: 18,
+    bodyFatMethod: "direct",
+  });
+  state.weeklySchedule.saturday = createDefaultDayScheduleEntry("saturday", {
+    exertionTier: "high",
+    hasTraining: true,
+  });
+  state.weeklySchedule.sunday = createDefaultDayScheduleEntry("sunday", {
+    exertionTier: "rest",
+    hasTraining: false,
+  });
+  state.weeklySchedule.monday = createDefaultDayScheduleEntry("monday", {
+    exertionTier: "moderate",
+    hasTraining: true,
+    executionLog: {
+      ...createDefaultDayScheduleEntry("monday").executionLog,
+      adherenceStatus: "adjusted",
+    },
+  });
+  state.weeklySchedule.tuesday = createDefaultDayScheduleEntry("tuesday", {
+    exertionTier: "moderate",
+    hasTraining: true,
+    executionLog: {
+      ...createDefaultDayScheduleEntry("tuesday").executionLog,
+      adherenceStatus: "missed",
+      stateTags: ["poor_sleep", "low_energy"],
+    },
+  });
+  return state;
+};
+
+const createRecommendedBaseState = () =>
+  createDefaultNutritionSystemState({
+    sex: "male",
+    age: 28,
+    heightCm: 178,
+    weightKg: 80,
+    goal: "cut",
+    goalPace: "moderate",
+    directBodyFatPct: 15,
+    bodyFatMethod: "direct",
+    dailyWorkLevel: "desk",
+    doesExercise: true,
+    exerciseType: "resistance",
+    exerciseIntensity: "moderate",
+    currentEatingHabit: "typical_mixed",
+  });
+
+const computeRecommendedPair = (state: ReturnType<typeof createRecommendedBaseState>) => {
+  const bodyComp = computeBodyComposition(state.profile);
+  return {
+    bodyComp,
+    summary: computeRecommendedTierSummary(state.profile, bodyComp),
+  };
+};
+
 describe("Integrated Nutrition System Calculation Engine", () => {
   it("supports single reading + optional 2nd verification reading, and excludes chest/thigh from BF% calculation", () => {
     expect(averageSiteReadings([38.0, null])).toBe(38.0);
@@ -125,45 +189,7 @@ describe("Integrated Nutrition System Calculation Engine", () => {
   });
 
   it("weights 7-day TDEE by exertionTier and plan adherence while omitting granular fat subtypes", () => {
-    const state = createDefaultNutritionSystemState({
-      sex: "male",
-      age: 30,
-      heightCm: 180,
-      weightKg: 80,
-      goal: "cut",
-      goalPace: "moderate",
-      directBodyFatPct: 18,
-      bodyFatMethod: "direct",
-    });
-
-    // Saturday high exertion (detailed sets/duration omitted -> smart tier defaults),
-    // Sunday rest, Monday moderate adjusted, Tuesday moderate missed
-    state.weeklySchedule.saturday = createDefaultDayScheduleEntry("saturday", {
-      exertionTier: "high",
-      hasTraining: true,
-    });
-    state.weeklySchedule.sunday = createDefaultDayScheduleEntry("sunday", {
-      exertionTier: "rest",
-      hasTraining: false,
-    });
-    state.weeklySchedule.monday = createDefaultDayScheduleEntry("monday", {
-      exertionTier: "moderate",
-      hasTraining: true,
-      executionLog: {
-        ...createDefaultDayScheduleEntry("monday").executionLog,
-        adherenceStatus: "adjusted",
-      },
-    });
-    state.weeklySchedule.tuesday = createDefaultDayScheduleEntry("tuesday", {
-      exertionTier: "moderate",
-      hasTraining: true,
-      executionLog: {
-        ...createDefaultDayScheduleEntry("tuesday").executionLog,
-        adherenceStatus: "missed",
-        stateTags: ["poor_sleep", "low_energy"],
-      },
-    });
-
+    const state = buildWeeklyScheduleScenarioState();
     const plan = computeIntegratedNutritionPlan(state);
     expect(plan.energy.days.saturday.totalDayTdeeKcal).toBeGreaterThan(
       plan.energy.days.monday.totalDayTdeeKcal,
@@ -179,8 +205,11 @@ describe("Integrated Nutrition System Calculation Engine", () => {
     expect(plan.macros.days.saturday.carbsGrams).toBeGreaterThan(
       plan.macros.days.sunday.carbsGrams,
     );
+  });
 
-    // Explicit rebalanced mode matches weekly average carbs target exactly
+  it("matches rebalanced weekly carbs and simplifies fat, fiber, and weekly summary outputs", () => {
+    const state = buildWeeklyScheduleScenarioState();
+    const plan = computeIntegratedNutritionPlan(state);
     const rebalancedPlan = computeIntegratedNutritionPlan({
       ...state,
       scheduleBaselineMode: "rebalanced",
@@ -193,8 +222,6 @@ describe("Integrated Nutrition System Calculation Engine", () => {
     expect(Math.round(avgCarbs)).toBe(
       rebalancedPlan.macros.weeklyAverageCarbsGrams,
     );
-
-    // Simplified fat breakdown keeps total fat, saturated cap <10% kcal, 0g trans fat
     expect(plan.macros.fatBreakdown.saturatedCapGrams * 9).toBeLessThan(
       plan.macros.weeklyAverageTargetKcal * 0.1,
     );
@@ -202,7 +229,6 @@ describe("Integrated Nutrition System Calculation Engine", () => {
     expect(plan.macros.fatBreakdown.unsaturatedFocusNoteKey).toBe(
       "nutritionSystem.macros.unsaturatedFocus",
     );
-
     expect(plan.macros.fiberTargetGrams).toBeGreaterThanOrEqual(25);
     expect(plan.macros.fiberTargetGrams).toBeLessThanOrEqual(38);
 
@@ -435,59 +461,34 @@ describe("Integrated Nutrition System Calculation Engine", () => {
     ).toBe(true);
   });
 
-  it("computes Tier 2 Recommended BMR combination, work NEAT, exercise expenditure, macros, and derived insights", () => {
-    const baseState = createDefaultNutritionSystemState({
-      sex: "male",
-      age: 28,
-      heightCm: 178,
-      weightKg: 80,
-      goal: "cut",
-      goalPace: "moderate",
-      directBodyFatPct: 15,
-      bodyFatMethod: "direct",
-      dailyWorkLevel: "desk",
-      doesExercise: true,
-      exerciseType: "resistance",
-      exerciseIntensity: "moderate",
-      currentEatingHabit: "typical_mixed",
-    });
-
-    const bodyComp = computeBodyComposition(baseState.profile);
-    const recSummary = computeRecommendedTierSummary(
-      baseState.profile,
-      bodyComp,
-    );
-
-    // Combined BMR Mifflin + Katch-McArdle
+  it("computes Tier 2 Recommended BMR combination, work NEAT, exercise expenditure, and deficit", () => {
+    const baseState = createRecommendedBaseState();
+    const { bodyComp, summary: recSummary } = computeRecommendedPair(baseState);
     const expectedMifflin = Math.round(
       calculateMifflinBmr("male", 80, 178, 28),
     );
-    const expectedKatch = Math.round(
-      calculateKatchMcArdleBmr(bodyComp.lbmKg),
-    );
+    const expectedKatch = Math.round(calculateKatchMcArdleBmr(bodyComp.lbmKg));
     const expectedCombinedBmr = Math.round(
       (expectedMifflin + expectedKatch) / 2,
     );
     expect(recSummary.combinedBmrKcal).toBe(expectedCombinedBmr);
-
-    // Work NEAT at desk is 0.20 of combined BMR
     expect(recSummary.workNeatKcal).toBe(Math.round(expectedCombinedBmr * 0.2));
-
-    // Exercise expenditure: resistance base 210 * 1.0 * (80/70) = ~240 kcal
-    expect(recSummary.exerciseDailyKcal).toBe(Math.round(210 * 1.0 * (80 / 70)));
-
-    // TDEE is combined BMR + work NEAT + exercise
+    expect(recSummary.exerciseDailyKcal).toBe(
+      Math.round(210 * 1.0 * (80 / 70)),
+    );
     expect(recSummary.tdeeKcal).toBe(
       expectedCombinedBmr +
         recSummary.workNeatKcal +
         recSummary.exerciseDailyKcal,
     );
-
-    // Moderate cut deficit is -450 kcal
     expect(recSummary.targetCalories).toBe(recSummary.tdeeKcal - 450);
     expect(recSummary.goalDeltaKcal).toBe(-450);
+  });
 
-    // Macronutrients
+  it("computes Tier 2 Recommended macros and derived body composition metrics", () => {
+    const { bodyComp, summary: recSummary } = computeRecommendedPair(
+      createRecommendedBaseState(),
+    );
     expect(recSummary.proteinGrams).toBeGreaterThan(120);
     expect(recSummary.fatGrams).toBeGreaterThan(40);
     expect(recSummary.carbsGrams).toBeGreaterThan(80);
@@ -495,8 +496,6 @@ describe("Integrated Nutrition System Calculation Engine", () => {
     expect(recSummary.saturatedCapGrams * 9).toBeLessThanOrEqual(
       recSummary.targetCalories * 0.1 + 1,
     );
-
-    // Derived body composition metrics
     expect(recSummary.bmi).toBeCloseTo(80 / (1.78 * 1.78), 1);
     expect(recSummary.bmiCategoryKey).toBe("overweight");
     expect(recSummary.ffmi).toBeCloseTo(bodyComp.lbmKg / (1.78 * 1.78), 1);
@@ -504,38 +503,30 @@ describe("Integrated Nutrition System Calculation Engine", () => {
       (-450 * 7) / 7700,
       2,
     );
+  });
 
-    // Core micronutrients list has essential items
+  it("computes Tier 2 core micronutrients and handles exercise and eating habit variants", () => {
+    const baseState = createRecommendedBaseState();
+    const { summary: recSummary } = computeRecommendedPair(baseState);
     expect(recSummary.coreMicronutrients.length).toBeGreaterThanOrEqual(8);
-    expect(
-      recSummary.coreMicronutrients.some((item) => item.id === "iron"),
-    ).toBe(true);
-    expect(
-      recSummary.coreMicronutrients.some((item) => item.id === "zinc"),
-    ).toBe(true);
-    expect(
-      recSummary.coreMicronutrients.some((item) => item.id === "vitamin_d"),
-    ).toBe(true);
-    expect(
-      recSummary.coreMicronutrients.some((item) => item.id === "calcium"),
-    ).toBe(true);
-
-    // Eating habit insight key matches habit
+    for (const id of ["iron", "zinc", "vitamin_d", "calcium"]) {
+      expect(recSummary.coreMicronutrients.some((item) => item.id === id)).toBe(
+        true,
+      );
+    }
     expect(recSummary.dietInsightKey).toContain("typical_mixed");
 
-    // Test exercise = false zeroes exercise expenditure
-    const noExerciseSummary = computeRecommendedTierSummary(
-      { ...baseState.profile, doesExercise: false },
-      bodyComp,
-    );
+    const { summary: noExerciseSummary } = computeRecommendedPair({
+      ...baseState,
+      profile: { ...baseState.profile, doesExercise: false },
+    });
     expect(noExerciseSummary.exerciseDailyKcal).toBe(0);
     expect(noExerciseSummary.tdeeKcal).toBeLessThan(recSummary.tdeeKcal);
 
-    // Test vegan diet habit reflects plant iron multiplier
-    const veganSummary = computeRecommendedTierSummary(
-      { ...baseState.profile, currentEatingHabit: "vegan_plant" },
-      bodyComp,
-    );
+    const { summary: veganSummary } = computeRecommendedPair({
+      ...baseState,
+      profile: { ...baseState.profile, currentEatingHabit: "vegan_plant" },
+    });
     const veganIron = veganSummary.coreMicronutrients.find(
       (m) => m.id === "iron",
     );
@@ -545,37 +536,41 @@ describe("Integrated Nutrition System Calculation Engine", () => {
     expect(veganIron?.adjustedTarget).toBeGreaterThan(
       regularIron?.adjustedTarget ?? 0,
     );
+  });
 
-    // Test work level scaling from desk to heavy physical
-    const heavyWorkSummary = computeRecommendedTierSummary(
-      { ...baseState.profile, dailyWorkLevel: "heavy_physical" },
-      bodyComp,
+  it("scales Tier 2 work level and enforces safety calorie floors", () => {
+    const baseState = createRecommendedBaseState();
+    const { bodyComp, summary: recSummary } = computeRecommendedPair(baseState);
+    const expectedCombinedBmr = Math.round(
+      (Math.round(calculateMifflinBmr("male", 80, 178, 28)) +
+        Math.round(calculateKatchMcArdleBmr(bodyComp.lbmKg))) /
+        2,
     );
+    const { summary: heavyWorkSummary } = computeRecommendedPair({
+      ...baseState,
+      profile: { ...baseState.profile, dailyWorkLevel: "heavy_physical" },
+    });
     expect(heavyWorkSummary.workNeatKcal).toBe(
       Math.round(expectedCombinedBmr * 0.6),
     );
     expect(heavyWorkSummary.tdeeKcal).toBeGreaterThan(recSummary.tdeeKcal);
 
-    // Test safety calorie floor (male min 1500 kcal)
+    const severeProfile = {
+      ...baseState.profile,
+      weightKg: 50,
+      heightCm: 160,
+      age: 60,
+      directBodyFatPct: 15,
+      dailyWorkLevel: "desk" as const,
+      doesExercise: false,
+      goal: "cut" as const,
+      goalPace: "aggressive" as const,
+    };
     const severeDeficitSummary = computeRecommendedTierSummary(
-      {
-        ...baseState.profile,
-        weightKg: 50,
-        heightCm: 160,
-        age: 60,
-        dailyWorkLevel: "desk",
-        doesExercise: false,
-        goal: "cut",
-        goalPace: "aggressive",
-      },
-      computeBodyComposition({
-        ...baseState.profile,
-        weightKg: 50,
-        heightCm: 160,
-        age: 60,
-        directBodyFatPct: 15,
-      }),
+      severeProfile,
+      computeBodyComposition(severeProfile),
     );
     expect(severeDeficitSummary.targetCalories).toBeGreaterThanOrEqual(1500);
   });
+
 });

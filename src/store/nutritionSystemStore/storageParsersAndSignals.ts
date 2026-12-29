@@ -5,40 +5,19 @@ import type {
   CorePhysiologyProfile,
   NutritionGoal,
 } from "@/src/types/nutritionSystem";
-import { resolveRecordConsumedDay } from "@/src/utils/consumedAt";
 import { getActivityLevelByKey } from "@/src/utils/measurementUnits";
 import {
   averageSiteReadings,
-  type DailyTrackedNutritionTotals,
 } from "@/src/utils/nutritionSystem";
-import { isSupplementFoodEntry } from "@/src/utils/nutritionSystem/supplementUtils";
 
-export const ISO_DAY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-
-export const MAX_SINGLE_WATER_ENTRY_ML = 5000;
-export const MAX_DAILY_WATER_SUM_ML = 12000;
-
-export interface RawWaterEntry {
-  id?: string;
-  createdAt?: string;
-  consumedAt?: string;
-  timezone?: string;
-  utcOffsetMinutes?: number;
-  day?: string;
-  ml?: number;
-}
-
-export interface RawMealEntry {
-  createdAt?: string;
-  loggedAt?: string;
-  consumedAt?: string;
-  timezone?: string;
-  utcOffsetMinutes?: number;
-  day?: string;
-  mealTime?: string;
-  source?: string;
-  food?: Record<string, unknown>[];
-}
+export {
+  ISO_DAY_REGEX,
+  MAX_SINGLE_WATER_ENTRY_ML,
+  MAX_DAILY_WATER_SUM_ML,
+  parseWaterEntries,
+  parseMealEntries,
+} from "./waterAndMealParsers";
+export type { RawWaterEntry, RawMealEntry } from "./waterAndMealParsers";
 
 export interface SeedStorageSnapshot {
   user: Partial<User> | undefined;
@@ -99,97 +78,6 @@ export const parseJsonObject = <T>(raw: string | undefined): T | undefined => {
   }
 };
 
-export const parseWaterEntries = (
-  entries: RawWaterEntry[],
-  todayIso: string,
-  onDayWater: (date: string, ml: number) => void,
-): { waterEntriesCount: number; todayWaterMl: number } => {
-  let todayWaterMl = 0;
-  let validCount = 0;
-  const seenKeys = new Set<string>();
-  const dailyTotals = new Map<string, number>();
-
-  for (const item of entries) {
-    if (!item || typeof item !== "object") continue;
-    const itemDay = resolveRecordConsumedDay(item).slice(0, 10);
-    const ml =
-      typeof item.ml === "number" && Number.isFinite(item.ml) ? item.ml : 0;
-    if (ml <= 0 || ml > MAX_SINGLE_WATER_ENTRY_ML) {
-      continue;
-    }
-
-    const dedupeKey =
-      typeof item.id === "string" && item.id.trim().length > 0
-        ? `id:${item.id.trim()}`
-        : item.consumedAt
-          ? `ts:${itemDay}|${item.consumedAt}|${ml}`
-          : null;
-    if (dedupeKey) {
-      if (seenKeys.has(dedupeKey)) continue;
-      seenKeys.add(dedupeKey);
-    }
-
-    validCount += 1;
-    const prevDayTotal = dailyTotals.get(itemDay) ?? 0;
-    const nextDayTotal = Math.min(MAX_DAILY_WATER_SUM_ML, prevDayTotal + ml);
-    const acceptedDelta = Math.max(0, nextDayTotal - prevDayTotal);
-    if (acceptedDelta <= 0) continue;
-
-    dailyTotals.set(itemDay, nextDayTotal);
-    if (itemDay === todayIso) {
-      todayWaterMl += acceptedDelta;
-    }
-    if (ISO_DAY_REGEX.test(itemDay)) {
-      onDayWater(itemDay, acceptedDelta);
-    }
-  }
-  return { waterEntriesCount: validCount, todayWaterMl };
-};
-
-const mealContainsNonSupplementFood = (
-  meal: RawMealEntry,
-  foods: Record<string, unknown>[],
-): boolean => {
-  if (meal.mealTime === "supplements" || meal.source === "supplement") {
-    return false;
-  }
-  return (
-    foods.length === 0 ||
-    foods.some(
-      (f) => f && typeof f === "object" && !isSupplementFoodEntry(f, meal),
-    )
-  );
-};
-
-export const parseMealEntries = (
-  meals: RawMealEntry[],
-  getDayLog: (date: string) => DailyTrackedNutritionTotals,
-  recordFood: (
-    dayLog: DailyTrackedNutritionTotals,
-    food: Record<string, unknown>,
-    meal: RawMealEntry,
-  ) => void,
-): number => {
-  let loggedMealsCount = 0;
-  for (const meal of meals) {
-    const mealDay = resolveRecordConsumedDay(meal).slice(0, 10);
-    if (!ISO_DAY_REGEX.test(mealDay)) continue;
-
-    const dayLog = getDayLog(mealDay);
-    const foods = Array.isArray(meal.food) ? meal.food : [];
-    if (mealContainsNonSupplementFood(meal, foods)) {
-      loggedMealsCount += 1;
-      dayLog.mealsCount += 1;
-      dayLog.foodMealsCount = (dayLog.foodMealsCount ?? 0) + 1;
-    }
-    for (const food of foods) {
-      if (!food || typeof food !== "object") continue;
-      recordFood(dayLog, food, meal);
-    }
-  }
-  return loggedMealsCount;
-};
-
 export const readSeedStorageSnapshot = (): SeedStorageSnapshot => {
   const user = parseJsonObject<Partial<User>>(Storage.getItem("USER"));
   return {
@@ -204,25 +92,21 @@ export const readSeedStorageSnapshot = (): SeedStorageSnapshot => {
   };
 };
 
+const resolveSeedGoal = (rawGoal: string | undefined): NutritionGoal => {
+  const allowed: readonly string[] = ["cut", "bulk", "maintain"];
+  return rawGoal && allowed.includes(rawGoal) ? (rawGoal as NutritionGoal) : "maintain";
+};
+
 export const buildSeedProfileFromSnapshot = (
   snapshot: SeedStorageSnapshot,
   todayWaterMl: number,
-): Partial<CorePhysiologyProfile> => {
-  const sex = snapshot.gender === "female" ? "female" : "male";
-  const goal: NutritionGoal =
-    snapshot.rawGoal === "cut" ||
-    snapshot.rawGoal === "bulk" ||
-    snapshot.rawGoal === "maintain"
-      ? snapshot.rawGoal
-      : "maintain";
-  return {
-    sex,
-    age: snapshot.age ?? snapshot.user?.age ?? 28,
-    heightCm: snapshot.heightCm ?? snapshot.user?.height ?? 175,
-    weightKg: snapshot.weightKg ?? snapshot.user?.weight ?? 75,
-    goal,
-    directBodyFatPct: snapshot.bodyFat ?? null,
-    standardActivityLevel: getActivityLevelByKey(snapshot.fixedActivity).key,
-    ...(todayWaterMl > 0 ? { dailyWaterLoggedMl: todayWaterMl } : {}),
-  };
-};
+): Partial<CorePhysiologyProfile> => ({
+  sex: snapshot.gender === "female" ? "female" : "male",
+  age: snapshot.age ?? snapshot.user?.age ?? 28,
+  heightCm: snapshot.heightCm ?? snapshot.user?.height ?? 175,
+  weightKg: snapshot.weightKg ?? snapshot.user?.weight ?? 75,
+  goal: resolveSeedGoal(snapshot.rawGoal),
+  directBodyFatPct: snapshot.bodyFat ?? null,
+  standardActivityLevel: getActivityLevelByKey(snapshot.fixedActivity).key,
+  ...(todayWaterMl > 0 ? { dailyWaterLoggedMl: todayWaterMl } : {}),
+});

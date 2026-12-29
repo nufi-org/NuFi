@@ -26,6 +26,9 @@ import {
 const isValidSystemTier = (value: unknown): value is NutritionSystemMode =>
   value === "standard" || value === "recommended" || value === "advanced";
 
+const resolveSystemTier = (value: unknown): NutritionSystemMode =>
+  isValidSystemTier(value) ? value : "standard";
+
 const filterStringArray = (raw: unknown): string[] =>
   Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
 
@@ -142,46 +145,69 @@ const normalizeLoadedSchedule = (
   return mergedSchedule;
 };
 
+const resolveOptionalProgressionTier = (
+  value: unknown,
+): NutritionSystemMode | null =>
+  isValidSystemTier(value) ? value : null;
+
 const normalizeLoadedProgressionMeta = (
   rawMeta: NutritionSystemState["progressionMeta"],
   resolvedTier: NutritionSystemMode,
 ): NonNullable<NutritionSystemState["progressionMeta"]> => ({
-  initialTier: isValidSystemTier(rawMeta?.initialTier)
-    ? rawMeta.initialTier
-    : resolvedTier,
-  earlySwitchTier: isValidSystemTier(rawMeta?.earlySwitchTier)
-    ? rawMeta.earlySwitchTier
-    : null,
+  initialTier: resolveOptionalProgressionTier(rawMeta?.initialTier) ?? resolvedTier,
+  earlySwitchTier: resolveOptionalProgressionTier(rawMeta?.earlySwitchTier),
   dismissedNudges: {
     recommended: Boolean(rawMeta?.dismissedNudges?.recommended),
     advanced: Boolean(rawMeta?.dismissedNudges?.advanced),
   },
 });
 
-export const loadInitialState = (): NutritionSystemState => {
-  const raw = Storage.getItem("NUTRITION_SYSTEM_STATE");
-  const fallback = createDefaultNutritionSystemState(readSeedFromAppStorage());
-  if (!raw) return fallback;
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-  let parsed: Partial<NutritionSystemState>;
+const parsePersistedState = (
+  raw: string,
+): Partial<NutritionSystemState> | null => {
   try {
-    parsed = JSON.parse(raw) as Partial<NutritionSystemState>;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!isRecord(parsed)) return null;
+    if (!parsed.profile) return null;
+    return parsed as Partial<NutritionSystemState>;
   } catch {
-    return fallback;
+    return null;
   }
-  if (!parsed || typeof parsed !== "object" || !parsed.profile) {
-    return fallback;
-  }
+};
 
-  const resolvedTier: NutritionSystemMode = isValidSystemTier(parsed.systemTier)
-    ? parsed.systemTier
-    : "standard";
-  const isLegacySnapshot =
-    !parsed.schemaVersion || !parsed.parserVersion || !parsed.rulesVersion;
+const isLegacySnapshot = (parsed: Partial<NutritionSystemState>): boolean =>
+  !parsed.schemaVersion || !parsed.parserVersion || !parsed.rulesVersion;
 
+const resolveSemanticParsing = (
+  parsed: Partial<NutritionSystemState>,
+): boolean =>
+  typeof parsed.semanticParsingEnabled === "boolean"
+    ? parsed.semanticParsingEnabled
+    : true;
+
+const resolveScheduleBaselineMode = (
+  parsed: Partial<NutritionSystemState>,
+): NutritionSystemState["scheduleBaselineMode"] =>
+  parsed.scheduleBaselineMode === "rebalanced" ? "rebalanced" : "isolated";
+
+const resolveAuditLog = (
+  parsed: Partial<NutritionSystemState>,
+): NutritionSystemState["auditLog"] =>
+  Array.isArray(parsed.auditLog)
+    ? parsed.auditLog.slice(-MAX_AUDIT_LOG_ENTRIES)
+    : [];
+
+const buildLoadedState = (
+  parsed: Partial<NutritionSystemState>,
+  fallback: NutritionSystemState,
+): NutritionSystemState => {
+  const resolvedTier = resolveSystemTier(parsed.systemTier);
   return {
     systemTier: resolvedTier,
-    profile: normalizeLoadedProfile(parsed.profile, fallback.profile),
+    profile: normalizeLoadedProfile(parsed.profile!, fallback.profile),
     weeklySchedule: normalizeLoadedSchedule(
       parsed.weeklySchedule,
       fallback.weeklySchedule,
@@ -199,16 +225,18 @@ export const loadInitialState = (): NutritionSystemState => {
     parserVersion: SEMANTIC_PARSER_VERSION,
     rulesVersion: NUTRITION_RULES_VERSION,
     drisVersion: DRIS_VERSION,
-    semanticParsingEnabled:
-      typeof parsed.semanticParsingEnabled === "boolean"
-        ? parsed.semanticParsingEnabled
-        : true,
-    migratedFromLegacy: Boolean(parsed.migratedFromLegacy || isLegacySnapshot),
-    scheduleBaselineMode:
-      parsed.scheduleBaselineMode === "rebalanced" ? "rebalanced" : "isolated",
-    auditLog: Array.isArray(parsed.auditLog)
-      ? parsed.auditLog.slice(-MAX_AUDIT_LOG_ENTRIES)
-      : [],
+    semanticParsingEnabled: resolveSemanticParsing(parsed),
+    migratedFromLegacy: Boolean(parsed.migratedFromLegacy || isLegacySnapshot(parsed)),
+    scheduleBaselineMode: resolveScheduleBaselineMode(parsed),
+    auditLog: resolveAuditLog(parsed),
     updatedAt: parsed.updatedAt ?? fallback.updatedAt,
   };
+};
+
+export const loadInitialState = (): NutritionSystemState => {
+  const raw = Storage.getItem("NUTRITION_SYSTEM_STATE");
+  const fallback = createDefaultNutritionSystemState(readSeedFromAppStorage());
+  if (!raw) return fallback;
+  const parsed = parsePersistedState(raw);
+  return parsed ? buildLoadedState(parsed, fallback) : fallback;
 };

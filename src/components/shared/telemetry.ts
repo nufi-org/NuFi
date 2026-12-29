@@ -95,19 +95,42 @@ const isDevRuntime = (): boolean => {
   return typeof process !== "undefined" && process.env?.NODE_ENV !== "production";
 };
 
+const isSensitiveMetaString = (value: string): boolean => {
+  const checks = [
+    hasEmailLikeText,
+    hasPhoneLikeText,
+    (text: string) => BEARER_OR_JWT_PATTERN.test(text),
+    (text: string) => SESSION_ID_VALUE_PATTERN.test(text),
+  ];
+  return checks.some((check) => check(value));
+};
+
 const redactMetaString = (value: string): string => {
-  if (
-    hasEmailLikeText(value) ||
-    hasPhoneLikeText(value) ||
-    BEARER_OR_JWT_PATTERN.test(value) ||
-    SESSION_ID_VALUE_PATTERN.test(value)
-  ) {
-    return "[redacted]";
+  if (isSensitiveMetaString(value)) return "[redacted]";
+  return value.length > MAX_STRING_META_LENGTH ? "[redacted:len]" : value;
+};
+
+const isDisallowedMetaKey = (key: string, counterAllow: ReadonlySet<string>): boolean =>
+  !GLOBAL_ALLOWED_META_KEYS.has(key) ||
+  !counterAllow.has(key) ||
+  BLOCKED_META_KEY_PATTERN.test(key);
+
+const collectMetaViolations = (
+  meta: Record<string, unknown>,
+  counterAllow: ReadonlySet<string>,
+) => {
+  const unapprovedKeys: string[] = [];
+  const redactedKeys: string[] = [];
+  for (const [key, value] of Object.entries(meta)) {
+    if (isDisallowedMetaKey(key, counterAllow)) {
+      unapprovedKeys.push(key);
+      continue;
+    }
+    if (typeof value === "string" && redactMetaString(value) !== value) {
+      redactedKeys.push(key);
+    }
   }
-  if (value.length > MAX_STRING_META_LENGTH) {
-    return "[redacted:len]";
-  }
-  return value;
+  return { unapprovedKeys, redactedKeys };
 };
 
 export const inspectTelemetryMetaViolations = (
@@ -116,25 +139,16 @@ export const inspectTelemetryMetaViolations = (
 ): TelemetryRedactionViolation | null => {
   if (!meta || typeof meta !== "object") return null;
   const counterAllow = COUNTER_ALLOWED_META_KEYS[counter] ?? GLOBAL_ALLOWED_META_KEYS;
-  const unapprovedKeys: string[] = [];
-  const redactedKeys: string[] = [];
-
-  for (const [key, value] of Object.entries(meta)) {
-    const disallowed =
-      !GLOBAL_ALLOWED_META_KEYS.has(key) ||
-      !counterAllow.has(key) ||
-      BLOCKED_META_KEY_PATTERN.test(key);
-    if (disallowed) {
-      unapprovedKeys.push(key);
-      continue;
-    }
-    if (typeof value === "string" && redactMetaString(value) !== value) {
-      redactedKeys.push(key);
-    }
-  }
-
+  const { unapprovedKeys, redactedKeys } = collectMetaViolations(meta, counterAllow);
   if (unapprovedKeys.length === 0 && redactedKeys.length === 0) return null;
   return { counter, unapprovedKeys, redactedKeys };
+};
+
+const sanitizeMetaPrimitive = (value: unknown): TelemetryMetaPrimitive | undefined => {
+  if (typeof value === "string") return redactMetaString(value);
+  if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
+  if (typeof value === "boolean") return value;
+  return undefined;
 };
 
 export const sanitizeTelemetryMeta = (
@@ -147,18 +161,11 @@ export const sanitizeTelemetryMeta = (
   let count = 0;
 
   for (const [key, value] of Object.entries(meta)) {
-    if (!GLOBAL_ALLOWED_META_KEYS.has(key) || !counterAllow.has(key)) continue;
-    if (BLOCKED_META_KEY_PATTERN.test(key)) continue;
-    if (typeof value === "string") {
-      sanitized[key] = redactMetaString(value);
-      count++;
-    } else if (typeof value === "number" && Number.isFinite(value)) {
-      sanitized[key] = value;
-      count++;
-    } else if (typeof value === "boolean") {
-      sanitized[key] = value;
-      count++;
-    }
+    if (isDisallowedMetaKey(key, counterAllow)) continue;
+    const primitive = sanitizeMetaPrimitive(value);
+    if (primitive === undefined) continue;
+    sanitized[key] = primitive;
+    count++;
   }
 
   return count > 0 ? sanitized : undefined;

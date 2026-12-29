@@ -123,6 +123,247 @@ const summarizeAnalysis = (
   })),
 });
 
+const buildMinPlausibleResults = () => {
+  const targets = [NaN, -100, 0, 1000, 1250, 1750, 2000, 2250, 3000];
+  return targets.map((target) => ({
+    target,
+    min: computeMinPlausibleDayCalories(target),
+  }));
+};
+
+const buildCoreUnderloggedCases = () => [
+  {
+    label: "past_underlogged",
+    date: "2026-12-08",
+    ref: "2026-12-10",
+    log: buildCompleteLog("2026-12-08", { calories: 350, foodMealsCount: 1 }),
+    target: 2000,
+  },
+  {
+    label: "past_exact_boundary",
+    date: "2026-12-08",
+    ref: "2026-12-10",
+    log: buildCompleteLog("2026-12-08", { calories: 800, foodMealsCount: 2 }),
+    target: 2000,
+  },
+  {
+    label: "today_exempt",
+    date: "2026-12-10",
+    ref: "2026-12-10",
+    log: buildCompleteLog("2026-12-10", { calories: 100, foodMealsCount: 1 }),
+    target: 2000,
+  },
+  {
+    label: "future_exempt",
+    date: "2026-12-12",
+    ref: "2026-12-10",
+    log: buildCompleteLog("2026-12-12", { calories: 50, foodMealsCount: 1 }),
+    target: 2000,
+  },
+];
+
+const buildEdgeUnderloggedCases = () => [
+  {
+    label: "invalid_date",
+    date: "not-a-date",
+    ref: "2026-12-10",
+    log: buildCompleteLog("2026-12-08", { calories: 50, foodMealsCount: 1 }),
+    target: 2000,
+  },
+  {
+    label: "missing_log",
+    date: "2026-12-08",
+    ref: "2026-12-10",
+    log: undefined,
+    target: 2000,
+  },
+  {
+    label: "supplement_only_exempt",
+    date: "2026-12-08",
+    ref: "2026-12-10",
+    log: buildCompleteLog("2026-12-08", {
+      mealsCount: 0,
+      foodMealsCount: 0,
+      supplementEntriesCount: 2,
+      calories: 0,
+    }),
+    target: 2000,
+  },
+  {
+    label: "fallback_meals_count_used_when_food_meals_undefined",
+    date: "2026-12-08",
+    ref: "2026-12-10",
+    log: {
+      ...buildCompleteLog("2026-12-08", { calories: 300, mealsCount: 1 }),
+      foodMealsCount: undefined,
+    },
+    target: 2000,
+  },
+];
+
+const buildTier2HighMicroTotals = (date: string) => ({
+  ...buildCompleteLog(date).micronutrientTotals,
+  iron: 5,
+  vitamin_c: 90,
+  vitamin_b12: 1.0,
+  folate: 500,
+  zinc: 26,
+  copper: 450,
+  calcium: 650,
+  vitamin_d: 4,
+  vitamin_b3: 32,
+  vitamin_a: 3100,
+  sodium: 2500,
+  potassium: 1000,
+  vitamin_k: 45,
+});
+
+const buildTier2EnrichedLog = (
+  date: string,
+  extra: Partial<DailyTrackedNutritionTotals> = {},
+): DailyTrackedNutritionTotals =>
+  buildCompleteLog(date, {
+    micronutrientTotals: buildTier2HighMicroTotals(date),
+    addedOrSupplementTotals: { folate: 460, vitamin_b3: 30 },
+    supplementMicronutrientTotals: { folate: 460, vitamin_b3: 30 },
+    preformedRetinolMcg: 3050,
+    hasRetinolAssayData: true,
+    ...extra,
+  });
+
+const buildTier2Logs = (): DailyTrackedNutritionTotals[] => [
+  buildTier2EnrichedLog("2026-12-05"),
+  buildTier2EnrichedLog("2026-12-07", { caffeineMg: 200 }),
+  buildCompleteLog("2026-12-08", {
+    mealsCount: 2,
+    foodMealsCount: 2,
+    hasMicronutrientData: false,
+    hasFoodMicronutrientData: false,
+    hasSupplementData: true,
+    supplementEntriesCount: 1,
+    micronutrientTotals: { vitamin_d: 20 },
+    supplementMicronutrientTotals: { vitamin_d: 20 },
+    supplementedNutrientIds: ["vitamin_d"],
+  }),
+  buildTier2EnrichedLog("2026-12-10", { caffeineMg: 200 }),
+];
+
+const configureAdvancedBaseState = (
+  state: ReturnType<typeof createDefaultNutritionSystemState>,
+) => {
+  state.weeklySchedule.monday = createDefaultDayScheduleEntry("monday", {
+    exertionTier: "high",
+    hasTraining: true,
+    sportType: "HIIT Boxing",
+    effortMethod: "explosive",
+    trainingDurationMinutes: 60,
+    workMovement: "heavy_physical",
+    nonExerciseSteps: 11000,
+    walkingPace: "incline",
+    executionLog: {
+      ...createDefaultDayScheduleEntry("monday").executionLog,
+      adherenceStatus: "adjusted",
+    },
+  });
+  state.weeklySchedule.tuesday = createDefaultDayScheduleEntry("tuesday", {
+    exertionTier: "rest",
+    hasTraining: false,
+    workMovement: "sedentary",
+    mandatoryWalkingMinutes: 20,
+    walkingPace: "easy",
+  });
+  delete (state.weeklySchedule as Record<string, unknown>).wednesday;
+};
+
+const configureAdvancedFemaleSchedule = (
+  state: ReturnType<typeof createDefaultNutritionSystemState>,
+) => {
+  state.weeklySchedule.thursday = createDefaultDayScheduleEntry("thursday", {
+    exertionTier: "moderate",
+    hasTraining: true,
+    sportType: "Strength Lifting",
+    effortMethod: "near_failure",
+    executionLog: {
+      ...createDefaultDayScheduleEntry("thursday").executionLog,
+      adherenceStatus: "as_planned",
+      stateTags: ["menstrual_shift"],
+    },
+  });
+  state.weeklySchedule.friday = createDefaultDayScheduleEntry("friday", {
+    exertionTier: "high",
+    hasTraining: true,
+    sportType: "Running",
+    executionLog: {
+      ...createDefaultDayScheduleEntry("friday").executionLog,
+      adherenceStatus: "missed",
+    },
+  });
+};
+
+const buildTier3Logs = (): DailyTrackedNutritionTotals[] => [
+  buildCompleteLog("2026-12-06", {
+    calories: 320,
+    foodMealsCount: 1,
+    micronutrientTotals: {
+      ...buildCompleteLog("2026-12-06").micronutrientTotals,
+      iron: 0,
+      potassium: 0,
+    },
+  }),
+  buildCompleteLog("2026-12-07", {
+    micronutrientTotals: {
+      ...buildCompleteLog("2026-12-07").micronutrientTotals,
+      iron: 0,
+      potassium: 0,
+      vitamin_c: 150,
+    },
+  }),
+  buildCompleteLog("2026-12-08", {
+    micronutrientTotals: {
+      ...buildCompleteLog("2026-12-08").micronutrientTotals,
+      iron: 10,
+      potassium: 0,
+      vitamin_c: 80,
+    },
+  }),
+  buildCompleteLog("2026-12-09", {
+    micronutrientTotals: {
+      ...buildCompleteLog("2026-12-09").micronutrientTotals,
+      iron: 14,
+      potassium: 0,
+      vitamin_c: 82,
+    },
+  }),
+  buildCompleteLog("2026-12-10", {
+    micronutrientTotals: {
+      ...buildCompleteLog("2026-12-10").micronutrientTotals,
+      iron: 18,
+      potassium: 0,
+      vitamin_c: 81,
+    },
+  }),
+];
+
+const summarizeTier3Slice = ({
+  state,
+  isoDate,
+  referenceTodayIso,
+  dailyLogs,
+}: {
+  state: ReturnType<typeof createDefaultNutritionSystemState>;
+  isoDate: string;
+  referenceTodayIso: string;
+  dailyLogs: DailyTrackedNutritionTotals[];
+}) =>
+  summarizeAnalysis(
+    analyzeMicronutrients({
+      state,
+      isoDate,
+      referenceTodayIso,
+      appSignals: { dailyLogs },
+    }),
+  );
+
 describe("micronutrientAnalysis characterization tests", () => {
   describe("classifySportType", () => {
     it("matches exact profiles, empty inputs, EN/AR regexes, semantic fallback, and mixed default", () => {
@@ -160,78 +401,11 @@ describe("micronutrientAnalysis characterization tests", () => {
 
   describe("computeMinPlausibleDayCalories & isDayUnderlogged", () => {
     it("preserves threshold clamping and date/meal edge cases", () => {
-      const targets = [NaN, -100, 0, 1000, 1250, 1750, 2000, 2250, 3000];
-      expect(
-        targets.map((t) => ({ target: t, min: computeMinPlausibleDayCalories(t) })),
-      ).toMatchSnapshot();
-
+      expect(buildMinPlausibleResults()).toMatchSnapshot();
       const cases = [
-        {
-          label: "past_underlogged",
-          date: "2026-12-08",
-          ref: "2026-12-10",
-          log: buildCompleteLog("2026-12-08", { calories: 350, foodMealsCount: 1 }),
-          target: 2000,
-        },
-        {
-          label: "past_exact_boundary",
-          date: "2026-12-08",
-          ref: "2026-12-10",
-          log: buildCompleteLog("2026-12-08", { calories: 800, foodMealsCount: 2 }),
-          target: 2000,
-        },
-        {
-          label: "today_exempt",
-          date: "2026-12-10",
-          ref: "2026-12-10",
-          log: buildCompleteLog("2026-12-10", { calories: 100, foodMealsCount: 1 }),
-          target: 2000,
-        },
-        {
-          label: "future_exempt",
-          date: "2026-12-12",
-          ref: "2026-12-10",
-          log: buildCompleteLog("2026-12-12", { calories: 50, foodMealsCount: 1 }),
-          target: 2000,
-        },
-        {
-          label: "invalid_date",
-          date: "not-a-date",
-          ref: "2026-12-10",
-          log: buildCompleteLog("2026-12-08", { calories: 50, foodMealsCount: 1 }),
-          target: 2000,
-        },
-        {
-          label: "missing_log",
-          date: "2026-12-08",
-          ref: "2026-12-10",
-          log: undefined,
-          target: 2000,
-        },
-        {
-          label: "supplement_only_exempt",
-          date: "2026-12-08",
-          ref: "2026-12-10",
-          log: buildCompleteLog("2026-12-08", {
-            mealsCount: 0,
-            foodMealsCount: 0,
-            supplementEntriesCount: 2,
-            calories: 0,
-          }),
-          target: 2000,
-        },
-        {
-          label: "fallback_meals_count_used_when_food_meals_undefined",
-          date: "2026-12-08",
-          ref: "2026-12-10",
-          log: {
-            ...buildCompleteLog("2026-12-08", { calories: 300, mealsCount: 1 }),
-            foodMealsCount: undefined,
-          },
-          target: 2000,
-        },
+        ...buildCoreUnderloggedCases(),
+        ...buildEdgeUnderloggedCases(),
       ];
-
       expect(
         cases.map((c) => ({
           label: c.label,
@@ -313,113 +487,13 @@ describe("micronutrientAnalysis characterization tests", () => {
         "recommended",
       );
 
-      const logs: DailyTrackedNutritionTotals[] = [
-        buildCompleteLog("2026-12-05", {
-          micronutrientTotals: {
-            ...buildCompleteLog("2026-12-05").micronutrientTotals,
-            iron: 5,
-            vitamin_c: 90,
-            vitamin_b12: 1.0,
-            folate: 500,
-            zinc: 26,
-            copper: 450,
-            calcium: 650,
-            vitamin_d: 4,
-            vitamin_b3: 32,
-            vitamin_a: 3100,
-            sodium: 2500,
-            potassium: 1000,
-            vitamin_k: 45,
-          },
-          addedOrSupplementTotals: {
-            folate: 460,
-            vitamin_b3: 30,
-          },
-          supplementMicronutrientTotals: {
-            folate: 460,
-            vitamin_b3: 30,
-          },
-          preformedRetinolMcg: 3050,
-          hasRetinolAssayData: true,
-        }),
-        buildCompleteLog("2026-12-07", {
-          micronutrientTotals: {
-            ...buildCompleteLog("2026-12-07").micronutrientTotals,
-            iron: 5,
-            vitamin_c: 90,
-            vitamin_b12: 1.0,
-            folate: 500,
-            zinc: 26,
-            copper: 450,
-            calcium: 650,
-            vitamin_d: 4,
-            vitamin_b3: 32,
-            vitamin_a: 3100,
-            sodium: 2500,
-            potassium: 1000,
-            vitamin_k: 45,
-          },
-          addedOrSupplementTotals: {
-            folate: 460,
-            vitamin_b3: 30,
-          },
-          supplementMicronutrientTotals: {
-            folate: 460,
-            vitamin_b3: 30,
-          },
-          preformedRetinolMcg: 3050,
-          hasRetinolAssayData: true,
-          caffeineMg: 200,
-        }),
-        buildCompleteLog("2026-12-08", {
-          mealsCount: 2,
-          foodMealsCount: 2,
-          hasMicronutrientData: false,
-          hasFoodMicronutrientData: false,
-          hasSupplementData: true,
-          supplementEntriesCount: 1,
-          micronutrientTotals: { vitamin_d: 20 },
-          supplementMicronutrientTotals: { vitamin_d: 20 },
-          supplementedNutrientIds: ["vitamin_d"],
-        }),
-        buildCompleteLog("2026-12-10", {
-          micronutrientTotals: {
-            ...buildCompleteLog("2026-12-10").micronutrientTotals,
-            iron: 5,
-            vitamin_c: 90,
-            vitamin_b12: 1.0,
-            folate: 500,
-            zinc: 26,
-            copper: 450,
-            calcium: 650,
-            vitamin_d: 4,
-            vitamin_b3: 32,
-            vitamin_a: 3100,
-            sodium: 2500,
-            potassium: 1000,
-            vitamin_k: 45,
-          },
-          addedOrSupplementTotals: {
-            folate: 460,
-            vitamin_b3: 30,
-          },
-          supplementMicronutrientTotals: {
-            folate: 460,
-            vitamin_b3: 30,
-          },
-          preformedRetinolMcg: 3050,
-          hasRetinolAssayData: true,
-          caffeineMg: 200,
-        }),
-      ];
-
       expect(
         summarizeAnalysis(
           analyzeMicronutrients({
             state,
             isoDate: "2026-12-10",
             referenceTodayIso: "2026-12-10",
-            appSignals: { dailyLogs: logs },
+            appSignals: { dailyLogs: buildTier2Logs() },
           }),
         ),
       ).toMatchSnapshot();
@@ -440,36 +514,8 @@ describe("micronutrientAnalysis characterization tests", () => {
         "2026-12-10",
         "advanced",
       );
+      configureAdvancedBaseState(baseState);
 
-      // Explosive + steps + incline + heavy physical work
-      baseState.weeklySchedule.monday = createDefaultDayScheduleEntry("monday", {
-        exertionTier: "high",
-        hasTraining: true,
-        sportType: "HIIT Boxing",
-        effortMethod: "explosive",
-        trainingDurationMinutes: 60,
-        workMovement: "heavy_physical",
-        nonExerciseSteps: 11000,
-        walkingPace: "incline",
-        executionLog: {
-          ...createDefaultDayScheduleEntry("monday").executionLog,
-          adherenceStatus: "adjusted",
-        },
-      });
-
-      // Rest day with light walking and sedentary work
-      baseState.weeklySchedule.tuesday = createDefaultDayScheduleEntry("tuesday", {
-        exertionTier: "rest",
-        hasTraining: false,
-        workMovement: "sedentary",
-        mandatoryWalkingMinutes: 20,
-        walkingPace: "easy",
-      });
-
-      // Missing day entry triggers schedule_fallback
-      delete (baseState.weeklySchedule as Record<string, unknown>).wednesday;
-
-      // Near-failure resistance with menstrual shift tag on female athlete
       const femaleState = createDefaultNutritionSystemState(
         {
           sex: "female",
@@ -480,117 +526,40 @@ describe("micronutrientAnalysis characterization tests", () => {
         "2026-12-10",
         "advanced",
       );
-      femaleState.weeklySchedule.thursday = createDefaultDayScheduleEntry(
-        "thursday",
-        {
-          exertionTier: "moderate",
-          hasTraining: true,
-          sportType: "Strength Lifting",
-          effortMethod: "near_failure",
-          executionLog: {
-            ...createDefaultDayScheduleEntry("thursday").executionLog,
-            adherenceStatus: "as_planned",
-            stateTags: ["menstrual_shift"],
-          },
-        },
-      );
+      configureAdvancedFemaleSchedule(femaleState);
 
-      // Missed workout
-      femaleState.weeklySchedule.friday = createDefaultDayScheduleEntry("friday", {
-        exertionTier: "high",
-        hasTraining: true,
-        sportType: "Running",
-        executionLog: {
-          ...createDefaultDayScheduleEntry("friday").executionLog,
-          adherenceStatus: "missed",
-        },
-      });
-
-      const logs: DailyTrackedNutritionTotals[] = [
-        buildCompleteLog("2026-12-06", {
-          calories: 320,
-          foodMealsCount: 1,
-          micronutrientTotals: {
-            ...buildCompleteLog("2026-12-06").micronutrientTotals,
-            iron: 0,
-            potassium: 0,
-          },
-        }),
-        buildCompleteLog("2026-12-07", {
-          micronutrientTotals: {
-            ...buildCompleteLog("2026-12-07").micronutrientTotals,
-            iron: 0,
-            potassium: 0,
-            vitamin_c: 150,
-          },
-        }),
-        buildCompleteLog("2026-12-08", {
-          micronutrientTotals: {
-            ...buildCompleteLog("2026-12-08").micronutrientTotals,
-            iron: 10,
-            potassium: 0,
-            vitamin_c: 80,
-          },
-        }),
-        buildCompleteLog("2026-12-09", {
-          micronutrientTotals: {
-            ...buildCompleteLog("2026-12-09").micronutrientTotals,
-            iron: 14,
-            potassium: 0,
-            vitamin_c: 82,
-          },
-        }),
-        buildCompleteLog("2026-12-10", {
-          micronutrientTotals: {
-            ...buildCompleteLog("2026-12-10").micronutrientTotals,
-            iron: 18,
-            potassium: 0,
-            vitamin_c: 81,
-          },
-        }),
-      ];
-
+      const logs = buildTier3Logs();
       const snapshots = [
-        summarizeAnalysis(
-          analyzeMicronutrients({
-            state: baseState,
-            isoDate: "2026-12-07", // Monday
-            referenceTodayIso: "2026-12-10",
-            appSignals: { dailyLogs: logs },
-          }),
-        ),
-        summarizeAnalysis(
-          analyzeMicronutrients({
-            state: baseState,
-            isoDate: "2026-12-08", // Tuesday
-            referenceTodayIso: "2026-12-10",
-            appSignals: { dailyLogs: logs },
-          }),
-        ),
-        summarizeAnalysis(
-          analyzeMicronutrients({
-            state: baseState,
-            isoDate: "2026-12-09", // Wednesday (fallback)
-            referenceTodayIso: "2026-12-10",
-            appSignals: { dailyLogs: logs },
-          }),
-        ),
-        summarizeAnalysis(
-          analyzeMicronutrients({
-            state: femaleState,
-            isoDate: "2026-12-10", // Thursday (menstrual_shift + medical_condition)
-            referenceTodayIso: "2026-12-10",
-            appSignals: { dailyLogs: logs },
-          }),
-        ),
-        summarizeAnalysis(
-          analyzeMicronutrients({
-            state: femaleState,
-            isoDate: "2026-12-11", // Friday (missed)
-            referenceTodayIso: "2026-12-12",
-            appSignals: { dailyLogs: logs },
-          }),
-        ),
+        summarizeTier3Slice({
+          state: baseState,
+          isoDate: "2026-12-07",
+          referenceTodayIso: "2026-12-10",
+          dailyLogs: logs,
+        }),
+        summarizeTier3Slice({
+          state: baseState,
+          isoDate: "2026-12-08",
+          referenceTodayIso: "2026-12-10",
+          dailyLogs: logs,
+        }),
+        summarizeTier3Slice({
+          state: baseState,
+          isoDate: "2026-12-09",
+          referenceTodayIso: "2026-12-10",
+          dailyLogs: logs,
+        }),
+        summarizeTier3Slice({
+          state: femaleState,
+          isoDate: "2026-12-10",
+          referenceTodayIso: "2026-12-10",
+          dailyLogs: logs,
+        }),
+        summarizeTier3Slice({
+          state: femaleState,
+          isoDate: "2026-12-11",
+          referenceTodayIso: "2026-12-12",
+          dailyLogs: logs,
+        }),
       ];
       expect(snapshots).toMatchSnapshot();
     });

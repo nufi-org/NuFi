@@ -14,11 +14,7 @@ import AddonErrorBoundary from "../../components/AddonErrorBoundary";
 import StoreCategoryGrid from "../../components/StoreCategoryGrid";
 import StoreItemDetailsModal from "../../components/StoreItemDetailsModal";
 import StoreStatusBar from "../../components/StoreStatusBar";
-import {
-  ADDON_CATALOG_URL,
-  getAddonScreenPlacements,
-  resolveAddonDefaultScreen,
-} from "../../utils/addonManager";
+import { ADDON_CATALOG_URL } from "../../utils/addonManager";
 import {
   countAddonsByCategory,
   filterAddonsByCategory,
@@ -36,11 +32,11 @@ import {
   resolveStoreConnectionStatus,
 } from "../../utils/storeStatusLogic";
 import { AddonStoreCard } from "./AddonStoreCard";
+import { resolveStoreAddonCardModel } from "./addonsStoreItemModel";
 import { useAddonsStoreController } from "./catalogActions";
 import {
   buildStoreLabels,
   getAddonMessage,
-  getAddonScreenDestination,
   getDeliveryTarget,
   getLocalizedText,
   type StoreAddon,
@@ -171,19 +167,19 @@ const StoreAddonListItem = ({
   onHide: (id: string) => void;
   onOpenDetails: (item: StoreAddon) => void;
 }) => {
-  const isInstalled = controller.installed[item.id]?.installed;
-  const installedVersion = controller.installed[item.id]?.addon?.version;
-  const deliveryTarget = getDeliveryTarget(item);
-  const categoryDescriptor = getStoreCategoryDescriptor(
-    resolveStoreCategory(item, deliveryTarget),
-  );
-  const standaloneWidget = controller.standaloneWidgets[item.id];
-  const requestedScreen = standaloneWidget
-    ? resolveAddonDefaultScreen(standaloneWidget)
-    : "";
-  const targetScreen = requestedScreen
-    ? getAddonScreenDestination(requestedScreen).screenId
-    : "";
+  const {
+    isInstalled,
+    installedVersion,
+    categoryDescriptor,
+    updateAvailable,
+    fallbackIconName,
+    showQuickAdd,
+    placedOnScreen,
+  } = resolveStoreAddonCardModel({
+    item,
+    installedEntry: controller.installed[item.id],
+    standaloneWidget: controller.standaloneWidgets[item.id],
+  });
 
   return (
     <AddonErrorBoundary
@@ -201,34 +197,16 @@ const StoreAddonListItem = ({
         item={item}
         installed={isInstalled}
         installedVersion={installedVersion}
-        updateAvailable={
-          isInstalled &&
-          typeof item.version === "string" &&
-          item.version !== "unknown" &&
-          typeof installedVersion === "string" &&
-          installedVersion !== item.version
-        }
+        updateAvailable={updateAvailable}
         progress={controller.progress[item.id]}
         networkAvailable={controller.networkState === "online"}
         isRTL={isRTL}
         language={activeLanguage}
         imageUrl={resolveLiveStoreImageUrl(item, ADDON_CATALOG_URL)}
-        fallbackIconName={
-          typeof item.icon === "string" && item.icon.trim()
-            ? item.icon
-            : categoryDescriptor.iconName
-        }
+        fallbackIconName={fallbackIconName}
         accentColor={categoryDescriptor.accentColor}
-        showQuickAdd={
-          isInstalled &&
-          deliveryTarget === "standalone_widget" &&
-          standaloneWidget !== undefined
-        }
-        placedOnScreen={
-          targetScreen !== "" &&
-          standaloneWidget !== undefined &&
-          getAddonScreenPlacements(standaloneWidget, targetScreen).length > 0
-        }
+        showQuickAdd={showQuickAdd}
+        placedOnScreen={placedOnScreen}
         labels={labels}
         isDark={isDark}
         onOpenDetails={onOpenDetails}

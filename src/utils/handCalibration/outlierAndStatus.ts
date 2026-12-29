@@ -14,6 +14,7 @@ import {
   NUMERIC_SCALE_BIAS_OUTLIER_CODES,
   SCALE_BIAS_CONFIG,
 } from "./constants";
+import { resolveActiveMetricsForHand } from "./activeMetrics";
 import { clampBiasFactor, evaluateDriftStatus } from "./metrics";
 
 export interface ScaleCalibrationSampleInput {
@@ -139,17 +140,8 @@ export const getHandMetricsForSide = (
   session: HandCalibrationSession,
   handSide: HandSelectionSide,
 ): HandMeasurementSet => {
-  const secondary = session.handMetrics.secondaryHandMetrics;
-  const useSecondary = handSide === "secondary" && Boolean(secondary);
-  return {
-    palm: useSecondary && secondary?.palm ? secondary.palm : session.handMetrics.palm,
-    fist: useSecondary && secondary?.fist ? secondary.fist : session.handMetrics.fist,
-    thumb: useSecondary && secondary?.thumb ? secondary.thumb : session.handMetrics.thumb,
-    cuppedHand:
-      useSecondary && secondary?.cuppedHand
-        ? secondary.cuppedHand
-        : session.handMetrics.cuppedHand,
-  };
+  const { palm, fist, thumb, cuppedHand } = resolveActiveMetricsForHand(session, handSide);
+  return { palm, fist, thumb, cuppedHand };
 };
 
 export const isUnitManuallyLocked = (
@@ -238,6 +230,26 @@ const makeOutlierResult = (params: {
   baselineGrams: params.baselineGrams ?? null,
 });
 
+const hasValidFoodId = (foodId: string): boolean =>
+  typeof foodId === "string" && foodId.trim().length > 0;
+
+const isDefinitionVersionCompatible = (
+  input: ScaleCalibrationSampleInput,
+  session: HandCalibrationSession,
+): boolean =>
+  !input.definitionVersion || input.definitionVersion === session.definitionVersion;
+
+const isDefinitionIdCompatible = (input: ScaleCalibrationSampleInput): boolean =>
+  !input.expectedDefinitionId ||
+  !input.definitionId ||
+  input.definitionId === input.expectedDefinitionId;
+
+const hasNonPositiveWeight = (input: ScaleCalibrationSampleInput): boolean =>
+  !Number.isFinite(input.sampleGrams) ||
+  !Number.isFinite(input.estimatedGrams) ||
+  input.sampleGrams <= 0 ||
+  input.estimatedGrams <= 0;
+
 const evaluatePreRatioOutlier = (
   input: ScaleCalibrationSampleInput,
   session: HandCalibrationSession,
@@ -255,25 +267,17 @@ const evaluatePreRatioOutlier = (
       code: NUMERIC_SCALE_BIAS_OUTLIER_CODES.MANUAL_LOCKED_UNIT,
     });
   }
-  const foodIdOk = typeof input.foodId === "string" && input.foodId.trim().length > 0;
-  const defVersionOk =
-    !input.definitionVersion || input.definitionVersion === session.definitionVersion;
-  const defIdOk =
-    !input.expectedDefinitionId ||
-    !input.definitionId ||
-    input.definitionId === input.expectedDefinitionId;
-  if (!foodIdOk || !defVersionOk || !defIdOk) {
+  const definitionMismatch =
+    !hasValidFoodId(input.foodId) ||
+    !isDefinitionVersionCompatible(input, session) ||
+    !isDefinitionIdCompatible(input);
+  if (definitionMismatch) {
     return makeOutlierResult({
       reason: "definition_mismatch",
       code: NUMERIC_SCALE_BIAS_OUTLIER_CODES.DEFINITION_MISMATCH,
     });
   }
-  if (
-    !Number.isFinite(input.sampleGrams) ||
-    !Number.isFinite(input.estimatedGrams) ||
-    input.sampleGrams <= 0 ||
-    input.estimatedGrams <= 0
-  ) {
+  if (hasNonPositiveWeight(input)) {
     return makeOutlierResult({
       reason: "non_positive_weight",
       code: NUMERIC_SCALE_BIAS_OUTLIER_CODES.NON_POSITIVE_WEIGHT,
@@ -375,6 +379,43 @@ const resolveFrozenDisabledReason = (
   return "frozen_drift";
 };
 
+const isBucketFrozen = (
+  bucket: HandScaleBiasBucket,
+  freezeCheck: { frozen: boolean },
+): boolean =>
+  bucket.freezeReviewRequired ||
+  bucket.lifecycleState === "frozen_drift" ||
+  freezeCheck.frozen;
+
+const isDefinitionVersionMismatch = (
+  bucket: HandScaleBiasBucket,
+  session: HandCalibrationSession,
+): boolean =>
+  bucket.boundDefinitionVersion !== null &&
+  bucket.boundDefinitionVersion !== session.definitionVersion;
+
+const isFingerprintMismatch = (
+  bucket: HandScaleBiasBucket,
+  session: HandCalibrationSession,
+): boolean =>
+  bucket.boundCalibrationFingerprint !== null &&
+  bucket.boundCalibrationFingerprint !==
+    session.screenCalibration.calibrationFingerprint;
+
+const resolvePausedDisabledReason = (
+  versionMismatch: boolean,
+): "definition_version_changed" | "fingerprint_changed" =>
+  versionMismatch ? "definition_version_changed" : "fingerprint_changed";
+
+const needsPausedStatus = (
+  bucket: HandScaleBiasBucket,
+  versionMismatch: boolean,
+  fingerprintMismatch: boolean,
+): boolean =>
+  versionMismatch ||
+  fingerprintMismatch ||
+  bucket.lifecycleState === "paused_fingerprint_mismatch";
+
 const evaluateBlockedBucketStatus = (params: {
   session: HandCalibrationSession;
   ctx: StatusBaseContext;
@@ -400,11 +441,7 @@ const evaluateBlockedBucketStatus = (params: {
     session,
     options.previousScalePxPerMm,
   );
-  if (
-    ctx.bucket.freezeReviewRequired ||
-    ctx.bucket.lifecycleState === "frozen_drift" ||
-    freezeCheck.frozen
-  ) {
+  if (isBucketFrozen(ctx.bucket, freezeCheck)) {
     return buildStatusResult(ctx, {
       lifecycleState: "frozen_drift",
       disabledReason: resolveFrozenDisabledReason(
@@ -435,24 +472,13 @@ const evaluateExistingBucketStatus = (params: {
     });
   }
 
-  const versionMismatch =
-    bucket.boundDefinitionVersion !== null &&
-    bucket.boundDefinitionVersion !== session.definitionVersion;
-  const fingerprintMismatch =
-    bucket.boundCalibrationFingerprint !== null &&
-    bucket.boundCalibrationFingerprint !==
-      session.screenCalibration.calibrationFingerprint;
+  const versionMismatch = isDefinitionVersionMismatch(bucket, session);
+  const fingerprintMismatch = isFingerprintMismatch(bucket, session);
 
-  if (
-    versionMismatch ||
-    fingerprintMismatch ||
-    bucket.lifecycleState === "paused_fingerprint_mismatch"
-  ) {
+  if (needsPausedStatus(bucket, versionMismatch, fingerprintMismatch)) {
     return buildStatusResult(ctx, {
       lifecycleState: "paused_fingerprint_mismatch",
-      disabledReason: versionMismatch
-        ? "definition_version_changed"
-        : "fingerprint_changed",
+      disabledReason: resolvePausedDisabledReason(versionMismatch),
     });
   }
 

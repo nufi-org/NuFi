@@ -275,31 +275,58 @@ const buildThumbKeyDownProps = (
   };
 };
 
-const stepDimensionPair = (
-  current: { widthMm: number; lengthMm: number },
-  axis: "width" | "length",
-  dir: -1 | 1,
-  widthBounds: DimensionBoundsSpec,
-  lengthBounds: DimensionBoundsSpec,
-): [number, number] =>
-  axis === "width"
+const stepDimensionPair = (params: {
+  current: { widthMm: number; lengthMm: number };
+  axis: "width" | "length";
+  dir: -1 | 1;
+  widthBounds: DimensionBoundsSpec;
+  lengthBounds: DimensionBoundsSpec;
+}): [number, number] =>
+  params.axis === "width"
     ? [
-        stepMeasurementDimension(current.widthMm, dir, widthBounds),
-        clampMeasurementDimension(current.lengthMm, lengthBounds),
+        stepMeasurementDimension(params.current.widthMm, params.dir, params.widthBounds),
+        clampMeasurementDimension(params.current.lengthMm, params.lengthBounds),
       ]
     : [
-        clampMeasurementDimension(current.widthMm, widthBounds),
-        stepMeasurementDimension(current.lengthMm, dir, lengthBounds),
+        clampMeasurementDimension(params.current.widthMm, params.widthBounds),
+        stepMeasurementDimension(params.current.lengthMm, params.dir, params.lengthBounds),
       ];
+
+const buildPairStepHandlers = (params: {
+  current: { widthMm: number; lengthMm: number };
+  widthBounds: DimensionBoundsSpec;
+  lengthBounds: DimensionBoundsSpec;
+  onUpdate: (widthMm: number, lengthMm: number) => void;
+}) => ({
+  width: (dir: -1 | 1) =>
+    params.onUpdate(
+      ...stepDimensionPair({
+        current: params.current,
+        axis: "width",
+        dir,
+        widthBounds: params.widthBounds,
+        lengthBounds: params.lengthBounds,
+      }),
+    ),
+  length: (dir: -1 | 1) =>
+    params.onUpdate(
+      ...stepDimensionPair({
+        current: params.current,
+        axis: "length",
+        dir,
+        widthBounds: params.widthBounds,
+        lengthBounds: params.lengthBounds,
+      }),
+    ),
+});
 
 const resolveActivePrecisionStep = (
   manualTab: MeasurementStepKey | null,
   shapeKind: ResizableHandShapeKind,
 ): MeasurementStepKey => {
   if (manualTab) return manualTab;
-  if (shapeKind === "fist" || shapeKind === "thumb" || shapeKind === "palm") {
-    return shapeKind;
-  }
+  if (shapeKind === "fist") return "fist";
+  if (shapeKind === "thumb") return "thumb";
   return "palm";
 };
 
@@ -342,6 +369,18 @@ export const useHandMeasurementController = (props: HandMeasurementStageProps) =
     Math.max(48, handMetrics.thumb.lengthMm * 2.4),
   );
   const thumbStartX = (padWidth - thumbSpanPx) / 2;
+  const palmSteppers = buildPairStepHandlers({
+    current: handMetrics.palm,
+    widthBounds: MEASUREMENT_DIMENSION_BOUNDS.palmWidth,
+    lengthBounds: MEASUREMENT_DIMENSION_BOUNDS.palmLength,
+    onUpdate: props.onUpdatePalmMm,
+  });
+  const fistSteppers = buildPairStepHandlers({
+    current: handMetrics.fist,
+    widthBounds: MEASUREMENT_DIMENSION_BOUNDS.fistWidth,
+    lengthBounds: MEASUREMENT_DIMENSION_BOUNDS.fistLength,
+    onUpdate: props.onUpdateFistMm,
+  });
 
   return {
     t,
@@ -370,46 +409,10 @@ export const useHandMeasurementController = (props: HandMeasurementStageProps) =
     handMetrics,
     handlePalmTap,
     handleShapeScale,
-    stepPalmWidth: (dir: -1 | 1) =>
-      props.onUpdatePalmMm(
-        ...stepDimensionPair(
-          handMetrics.palm,
-          "width",
-          dir,
-          MEASUREMENT_DIMENSION_BOUNDS.palmWidth,
-          MEASUREMENT_DIMENSION_BOUNDS.palmLength,
-        ),
-      ),
-    stepPalmLength: (dir: -1 | 1) =>
-      props.onUpdatePalmMm(
-        ...stepDimensionPair(
-          handMetrics.palm,
-          "length",
-          dir,
-          MEASUREMENT_DIMENSION_BOUNDS.palmWidth,
-          MEASUREMENT_DIMENSION_BOUNDS.palmLength,
-        ),
-      ),
-    stepFistWidth: (dir: -1 | 1) =>
-      props.onUpdateFistMm(
-        ...stepDimensionPair(
-          handMetrics.fist,
-          "width",
-          dir,
-          MEASUREMENT_DIMENSION_BOUNDS.fistWidth,
-          MEASUREMENT_DIMENSION_BOUNDS.fistLength,
-        ),
-      ),
-    stepFistLength: (dir: -1 | 1) =>
-      props.onUpdateFistMm(
-        ...stepDimensionPair(
-          handMetrics.fist,
-          "length",
-          dir,
-          MEASUREMENT_DIMENSION_BOUNDS.fistWidth,
-          MEASUREMENT_DIMENSION_BOUNDS.fistLength,
-        ),
-      ),
+    stepPalmWidth: palmSteppers.width,
+    stepPalmLength: palmSteppers.length,
+    stepFistWidth: fistSteppers.width,
+    stepFistLength: fistSteppers.length,
     stepThumbLength: (dir: -1 | 1) =>
       props.onUpdateThumbLengthMm(
         stepMeasurementDimension(

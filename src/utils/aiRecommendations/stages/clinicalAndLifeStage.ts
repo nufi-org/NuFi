@@ -61,102 +61,109 @@ const scenarioAndRec = (params: {
 const hasFoodImpactKey = (ctx: StageContext, key: string): boolean =>
   ctx.foodImpacts.some((f) => f.personalImpact.key === key);
 
+const buildPregnantPatch = (goal: string): StagePatch =>
+  scenarioAndRec({
+    scenario: {
+      id: "physiological_pregnant",
+      tone: "info",
+      titleKey: "aiRecommendation.scenarios.pregnant",
+    },
+    rec: {
+      id: "pregnancy_support",
+      priority: goal === "cut" ? "high" : "medium",
+      category: "clinical",
+      titleKey: "aiRecommendation.recs.pregnantTitle",
+      bodyKey:
+        goal === "cut"
+          ? "aiRecommendation.recs.pregnantNoDeficitBody"
+          : "aiRecommendation.recs.pregnantBody",
+      actionKey: "aiRecommendation.recs.pregnantAction",
+      evidenceSource: "ACOG / IOM",
+    },
+  });
+
+const buildLactatingPatch = (waterTargetMl: number): StagePatch =>
+  scenarioAndRec({
+    scenario: {
+      id: "physiological_lactating",
+      tone: "info",
+      titleKey: "aiRecommendation.scenarios.lactating",
+    },
+    rec: {
+      id: "lactation_support",
+      priority: "medium",
+      category: "clinical",
+      titleKey: "aiRecommendation.recs.lactatingTitle",
+      bodyKey: "aiRecommendation.recs.lactatingBody",
+      bodyParams: { water: waterTargetMl },
+      actionKey: "aiRecommendation.recs.lactatingAction",
+      evidenceSource: "ACOG / CDC / IOM",
+    },
+  });
+
+const buildPostpartumPatch = (goal: string): StagePatch =>
+  scenarioAndRec({
+    scenario: {
+      id: "physiological_postpartum",
+      tone: goal === "cut" ? "warning" : "info",
+      titleKey: "aiRecommendation.scenarios.postpartum",
+    },
+    rec: {
+      id: "postpartum_support",
+      priority: goal === "cut" ? "high" : "medium",
+      category: "clinical",
+      titleKey: "aiRecommendation.recs.postpartumTitle",
+      bodyKey: "aiRecommendation.recs.postpartumBody",
+      actionKey: "aiRecommendation.recs.postpartumAction",
+      evidenceSource: "ACOG",
+    },
+  });
+
+const buildMenstrualPatch = (): StagePatch =>
+  scenarioAndRec({
+    scenario: {
+      id: "menstrual_phase",
+      tone: "info",
+      titleKey: "aiRecommendation.scenarios.menstrualPhase",
+    },
+    rec: {
+      id: "menstrual_iron_support",
+      priority: "medium",
+      category: "clinical",
+      titleKey: "aiRecommendation.recs.menstrualTitle",
+      bodyKey: "aiRecommendation.recs.menstrualBody",
+      actionKey: "aiRecommendation.recs.menstrualAction",
+      evidenceSource: "NIH / ACOG",
+    },
+  });
+
+const buildLutealPatch = (): StagePatch =>
+  scenarioAndRec({
+    scenario: {
+      id: "luteal_phase",
+      tone: "info",
+      titleKey: "aiRecommendation.scenarios.lutealPhase",
+    },
+    rec: {
+      id: "luteal_cravings_support",
+      priority: "info",
+      category: "clinical",
+      titleKey: "aiRecommendation.recs.lutealTitle",
+      bodyKey: "aiRecommendation.recs.lutealBody",
+      actionKey: "aiRecommendation.recs.lutealAction",
+      evidenceSource: "ACOG",
+    },
+  });
+
 const buildPhysiologicalOrCyclePatch = (ctx: StageContext): StagePatch => {
   const { physiologicalStatus, goal } = ctx.input.nutritionState.profile;
-  if (physiologicalStatus === "pregnant") {
-    return scenarioAndRec({
-      scenario: {
-        id: "physiological_pregnant",
-        tone: "info",
-        titleKey: "aiRecommendation.scenarios.pregnant",
-      },
-      rec: {
-        id: "pregnancy_support",
-        priority: goal === "cut" ? "high" : "medium",
-        category: "clinical",
-        titleKey: "aiRecommendation.recs.pregnantTitle",
-        bodyKey:
-          goal === "cut"
-            ? "aiRecommendation.recs.pregnantNoDeficitBody"
-            : "aiRecommendation.recs.pregnantBody",
-        actionKey: "aiRecommendation.recs.pregnantAction",
-        evidenceSource: "ACOG / IOM",
-      },
-    });
-  }
+  if (physiologicalStatus === "pregnant") return buildPregnantPatch(goal);
   if (physiologicalStatus === "lactating") {
-    return scenarioAndRec({
-      scenario: {
-        id: "physiological_lactating",
-        tone: "info",
-        titleKey: "aiRecommendation.scenarios.lactating",
-      },
-      rec: {
-        id: "lactation_support",
-        priority: "medium",
-        category: "clinical",
-        titleKey: "aiRecommendation.recs.lactatingTitle",
-        bodyKey: "aiRecommendation.recs.lactatingBody",
-        bodyParams: { water: ctx.waterTargetMl },
-        actionKey: "aiRecommendation.recs.lactatingAction",
-        evidenceSource: "ACOG / CDC / IOM",
-      },
-    });
+    return buildLactatingPatch(ctx.waterTargetMl);
   }
-  if (physiologicalStatus === "postpartum") {
-    return scenarioAndRec({
-      scenario: {
-        id: "physiological_postpartum",
-        tone: goal === "cut" ? "warning" : "info",
-        titleKey: "aiRecommendation.scenarios.postpartum",
-      },
-      rec: {
-        id: "postpartum_support",
-        priority: goal === "cut" ? "high" : "medium",
-        category: "clinical",
-        titleKey: "aiRecommendation.recs.postpartumTitle",
-        bodyKey: "aiRecommendation.recs.postpartumBody",
-        actionKey: "aiRecommendation.recs.postpartumAction",
-        evidenceSource: "ACOG",
-      },
-    });
-  }
-  if (ctx.input.menstrualPhase === "menstrual") {
-    return scenarioAndRec({
-      scenario: {
-        id: "menstrual_phase",
-        tone: "info",
-        titleKey: "aiRecommendation.scenarios.menstrualPhase",
-      },
-      rec: {
-        id: "menstrual_iron_support",
-        priority: "medium",
-        category: "clinical",
-        titleKey: "aiRecommendation.recs.menstrualTitle",
-        bodyKey: "aiRecommendation.recs.menstrualBody",
-        actionKey: "aiRecommendation.recs.menstrualAction",
-        evidenceSource: "NIH / ACOG",
-      },
-    });
-  }
-  if (ctx.input.menstrualPhase === "luteal") {
-    return scenarioAndRec({
-      scenario: {
-        id: "luteal_phase",
-        tone: "info",
-        titleKey: "aiRecommendation.scenarios.lutealPhase",
-      },
-      rec: {
-        id: "luteal_cravings_support",
-        priority: "info",
-        category: "clinical",
-        titleKey: "aiRecommendation.recs.lutealTitle",
-        bodyKey: "aiRecommendation.recs.lutealBody",
-        actionKey: "aiRecommendation.recs.lutealAction",
-        evidenceSource: "ACOG",
-      },
-    });
-  }
+  if (physiologicalStatus === "postpartum") return buildPostpartumPatch(goal);
+  if (ctx.input.menstrualPhase === "menstrual") return buildMenstrualPatch();
+  if (ctx.input.menstrualPhase === "luteal") return buildLutealPatch();
   return EMPTY_STAGE_PATCH;
 };
 
@@ -202,577 +209,284 @@ const buildAgeGroupPatch = (ctx: StageContext): StagePatch => {
   return EMPTY_STAGE_PATCH;
 };
 
-const CLINICAL_RULES: readonly ClinicalRuleEntry[] = [
-  {
-    when: (ctx) => ctx.input.isPlantBased,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "plant_based_diet",
-          tone: "info",
-          titleKey: "aiRecommendation.scenarios.plantBased",
-        },
-        rec: {
-          id: "plant_based_checklist",
-          priority: "medium",
-          category: "micronutrients",
-          titleKey: "aiRecommendation.recs.plantBasedTitle",
-          bodyKey: "aiRecommendation.recs.plantBasedBody",
-          actionKey: "aiRecommendation.recs.plantBasedAction",
-          evidenceSource: "AND / NIH ODS",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.diabetesOrInsulinResistance,
-    build: (ctx) =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_diabetes",
-          tone: "info",
-          titleKey: "aiRecommendation.scenarios.diabetesControl",
-        },
-        rec: {
-          id: "clinical_diabetes_guide",
-          priority:
-            ctx.foodQualitySummary.freeSugarPctOfEnergy >= 8 ? "high" : "medium",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.diabetesTitle",
-          bodyKey: "aiRecommendation.recs.diabetesBody",
-          bodyParams: { fiberTarget: ctx.targetsSnapshot.fiberTarget },
-          actionKey: "aiRecommendation.recs.diabetesAction",
-          evidenceSource: "ADA",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.hypertension,
-    build: (ctx) =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_hypertension",
-          tone: ctx.foodQualitySummary.sodiumMg > 1500 ? "warning" : "info",
-          titleKey: "aiRecommendation.scenarios.hypertensionDash",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.kidneyCaution,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_kidney",
-          tone: "warning",
-          titleKey: "aiRecommendation.scenarios.kidneyCaution",
-        },
-        rec: {
-          id: "clinical_kidney_guard",
-          priority: "high",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.kidneyTitle",
-          bodyKey: "aiRecommendation.recs.kidneyBody",
-          actionKey: "aiRecommendation.recs.kidneyAction",
-          evidenceSource: "KDIGO",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.thyroid,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_thyroid",
-          tone: "info",
-          titleKey: "aiRecommendation.scenarios.thyroidTiming",
-        },
-        rec: {
-          id: "thyroid_medication_timing",
-          priority: "medium",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.thyroidTitle",
-          bodyKey: "aiRecommendation.recs.thyroidBody",
-          actionKey: "aiRecommendation.recs.thyroidAction",
-          evidenceSource: "Mayo Clinic",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.glp1Medication,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_glp1",
-          tone: "info",
-          titleKey: "aiRecommendation.scenarios.glp1Care",
-        },
-        rec: {
-          id: "glp1_nutrition_care",
-          priority: "high",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.glp1Title",
-          bodyKey: "aiRecommendation.recs.glp1Body",
-          actionKey: "aiRecommendation.recs.glp1Action",
-          evidenceSource: "Harvard Health / Cleveland Clinic",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.warfarinOrAnticoagulant,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_warfarin",
-          tone: "warning",
-          titleKey: "aiRecommendation.scenarios.warfarinCare",
-        },
-        rec: {
-          id: "warfarin_vitamin_k_consistency",
-          priority: "high",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.warfarinTitle",
-          bodyKey: "aiRecommendation.recs.warfarinBody",
-          actionKey: "aiRecommendation.recs.warfarinAction",
-          evidenceSource: "NIH ODS / AHA",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.anemiaOrLowIron,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_anemia",
-          tone: "info",
-          titleKey: "aiRecommendation.scenarios.anemiaCare",
-        },
-        rec: {
-          id: "anemia_iron_absorption",
-          priority: "medium",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.anemiaTitle",
-          bodyKey: "aiRecommendation.recs.anemiaBody",
-          actionKey: "aiRecommendation.recs.anemiaAction",
-          evidenceSource: "NIH ODS / WHO",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.gout,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_gout",
-          tone: "warning",
-          titleKey: "aiRecommendation.scenarios.goutCare",
-        },
-        rec: {
-          id: "gout_prevention",
-          priority: "medium",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.goutTitle",
-          bodyKey: "aiRecommendation.recs.goutBody",
-          actionKey: "aiRecommendation.recs.goutAction",
-          evidenceSource: "Mayo Clinic / Arthritis Foundation",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.giRefluxOrIbs,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_gi_reflux",
-          tone: "info",
-          titleKey: "aiRecommendation.scenarios.giRefluxCare",
-        },
-        rec: {
-          id: "gi_reflux_ibs_timing",
-          priority: "medium",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.giRefluxTitle",
-          bodyKey: "aiRecommendation.recs.giRefluxBody",
-          actionKey: "aiRecommendation.recs.giRefluxAction",
-          evidenceSource: "NIDDK",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.pcos,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_pcos",
-          tone: "info",
-          titleKey: "aiRecommendation.scenarios.pcosCare",
-        },
-        rec: {
-          id: "pcos_metabolic_balance",
-          priority: "medium",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.pcosTitle",
-          bodyKey: "aiRecommendation.recs.pcosBody",
-          actionKey: "aiRecommendation.recs.pcosAction",
-          evidenceSource: "ACOG / Johns Hopkins",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.dyslipidemia,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_dyslipidemia",
-          tone: "info",
-          titleKey: "aiRecommendation.scenarios.dyslipidemiaCare",
-        },
-        rec: {
-          id: "dyslipidemia_heart_habits",
-          priority: "medium",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.dyslipidemiaTitle",
-          bodyKey: "aiRecommendation.recs.dyslipidemiaBody",
-          actionKey: "aiRecommendation.recs.dyslipidemiaAction",
-          evidenceSource: "AHA",
-        },
-      }),
-  },
-  {
-    when: (ctx) =>
-      hasFoodImpactKey(ctx, "aiRecommendation.foodImpacts.grapefruitDrugCaution") ||
-      ctx.input.clinicalFlags.grapefruitSensitiveMed,
-    build: (ctx) =>
-      hasFoodImpactKey(ctx, "aiRecommendation.foodImpacts.grapefruitDrugCaution")
-        ? scenarioAndRec({
-            scenario: {
-              id: "grapefruit_drug_alert",
-              tone: "critical",
-              titleKey: "aiRecommendation.scenarios.grapefruitAlert",
-            },
-            rec: {
-              id: "grapefruit_drug_alert",
-              priority: "high",
-              category: "clinical",
-              titleKey: "aiRecommendation.recs.grapefruitAlertTitle",
-              bodyKey: "aiRecommendation.recs.grapefruitAlertBody",
-              actionKey: "aiRecommendation.recs.grapefruitAlertAction",
-              evidenceSource: "FDA",
-            },
-          })
-        : scenarioAndRec({
-            rec: {
-              id: "grapefruit_med_note",
-              priority: "info",
-              category: "clinical",
-              titleKey: "aiRecommendation.recs.grapefruitNoteTitle",
-              bodyKey: "aiRecommendation.recs.grapefruitNoteBody",
-              actionKey: "aiRecommendation.recs.grapefruitNoteAction",
-              evidenceSource: "FDA",
-            },
-          }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.fattyLiver,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_fatty_liver",
-          tone: "info",
-          titleKey: "aiRecommendation.scenarios.fattyLiverCare",
-        },
-        rec: {
-          id: "fatty_liver_care",
-          priority: "medium",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.fattyLiverTitle",
-          bodyKey: "aiRecommendation.recs.fattyLiverBody",
-          actionKey: "aiRecommendation.recs.fattyLiverAction",
-          evidenceSource: "AASLD / NIDDK",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.kidneyStones,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_kidney_stones",
-          tone: "info",
-          titleKey: "aiRecommendation.scenarios.kidneyStonesCare",
-        },
-        rec: {
-          id: "kidney_stones_prevention",
-          priority: "medium",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.kidneyStonesTitle",
-          bodyKey: "aiRecommendation.recs.kidneyStonesBody",
-          actionKey: "aiRecommendation.recs.kidneyStonesAction",
-          evidenceSource: "AUA / NIDDK",
-        },
-      }),
-  },
-  {
-    when: (ctx) =>
-      hasFoodImpactKey(ctx, "aiRecommendation.foodImpacts.celiacGlutenCaution") ||
-      ctx.input.clinicalFlags.celiac,
-    build: (ctx) =>
-      hasFoodImpactKey(ctx, "aiRecommendation.foodImpacts.celiacGlutenCaution")
-        ? scenarioAndRec({
-            scenario: {
-              id: "clinical_celiac_alert",
-              tone: "critical",
-              titleKey: "aiRecommendation.scenarios.celiacCare",
-            },
-            rec: {
-              id: "celiac_gluten_alert",
-              priority: "high",
-              category: "clinical",
-              titleKey: "aiRecommendation.recs.celiacAlertTitle",
-              bodyKey: "aiRecommendation.recs.celiacAlertBody",
-              actionKey: "aiRecommendation.recs.celiacAlertAction",
-              evidenceSource: "NIDDK / Celiac Disease Foundation",
-            },
-          })
-        : scenarioAndRec({
-            scenario: {
-              id: "clinical_celiac",
-              tone: "info",
-              titleKey: "aiRecommendation.scenarios.celiacCare",
-            },
-            rec: {
-              id: "celiac_gluten_free_care",
-              priority: "medium",
-              category: "clinical",
-              titleKey: "aiRecommendation.recs.celiacTitle",
-              bodyKey: "aiRecommendation.recs.celiacBody",
-              actionKey: "aiRecommendation.recs.celiacAction",
-              evidenceSource: "NIDDK / Celiac Disease Foundation",
-            },
-          }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.lactoseIntolerance,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_lactose",
-          tone: "info",
-          titleKey: "aiRecommendation.scenarios.lactoseCare",
-        },
-        rec: {
-          id: "lactose_calcium_care",
-          priority: "info",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.lactoseTitle",
-          bodyKey: "aiRecommendation.recs.lactoseBody",
-          actionKey: "aiRecommendation.recs.lactoseAction",
-          evidenceSource: "NIDDK",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.osteoporosis,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_osteoporosis",
-          tone: "info",
-          titleKey: "aiRecommendation.scenarios.osteoporosisCare",
-        },
-        rec: {
-          id: "osteoporosis_bone_care",
-          priority: "medium",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.osteoporosisTitle",
-          bodyKey: "aiRecommendation.recs.osteoporosisBody",
-          actionKey: "aiRecommendation.recs.osteoporosisAction",
-          evidenceSource: "NIH / BHOF",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.migraine,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_migraine",
-          tone: "info",
-          titleKey: "aiRecommendation.scenarios.migraineCare",
-        },
-        rec: {
-          id: "migraine_trigger_care",
-          priority: "medium",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.migraineTitle",
-          bodyKey: "aiRecommendation.recs.migraineBody",
-          actionKey: "aiRecommendation.recs.migraineAction",
-          evidenceSource: "American Migraine Foundation / Migraine Trust",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.heartFailure,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_heart_failure",
-          tone: "critical",
-          titleKey: "aiRecommendation.scenarios.heartFailureCare",
-        },
-        rec: {
-          id: "heart_failure_care",
-          priority: "high",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.heartFailureTitle",
-          bodyKey: "aiRecommendation.recs.heartFailureBody",
-          actionKey: "aiRecommendation.recs.heartFailureAction",
-          evidenceSource: "AHA",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.gallbladderCare,
-    build: (ctx) => {
-      const { goal, goalPace } = ctx.input.nutritionState.profile;
-      const isAggCut = goal === "cut" && goalPace === "aggressive";
-      return scenarioAndRec({
-        scenario: {
-          id: "clinical_gallbladder",
-          tone: isAggCut ? "warning" : "info",
-          titleKey: "aiRecommendation.scenarios.gallbladderCare",
-        },
-        rec: {
-          id: "gallbladder_care",
-          priority: isAggCut ? "high" : "medium",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.gallbladderTitle",
-          bodyKey: isAggCut
-            ? "aiRecommendation.recs.gallbladderRapidCutBody"
-            : "aiRecommendation.recs.gallbladderBody",
-          actionKey: "aiRecommendation.recs.gallbladderAction",
-          evidenceSource: "NIDDK / Mayo Clinic",
-        },
-      });
+type ClinicalFlagKey = keyof StageContext["input"]["clinicalFlags"];
+
+interface StandardPatchSpec {
+  scenarioId: string;
+  scenarioTitle: string;
+  scenarioTone?: ScenarioTone;
+  recId: string;
+  recTitle: string;
+  recPriority?: RecommendationPriority;
+  recCategory?: RecommendationCategory;
+  actionTitle?: string;
+  bodyTitle?: string;
+  bodyParams?: Record<string, string | number>;
+  evidenceSource: string;
+}
+
+const buildStandardPatch = ({
+  scenarioId,
+  scenarioTitle,
+  scenarioTone = "info",
+  recId,
+  recTitle,
+  recPriority = "medium",
+  recCategory = "clinical",
+  actionTitle = recTitle,
+  bodyTitle = recTitle,
+  bodyParams,
+  evidenceSource,
+}: StandardPatchSpec): StagePatch =>
+  scenarioAndRec({
+    scenario: {
+      id: scenarioId,
+      tone: scenarioTone,
+      titleKey: `aiRecommendation.scenarios.${scenarioTitle}`,
     },
+    rec: {
+      id: recId,
+      priority: recPriority,
+      category: recCategory,
+      titleKey: `aiRecommendation.recs.${recTitle}Title`,
+      bodyKey: `aiRecommendation.recs.${bodyTitle}Body`,
+      ...(bodyParams ? { bodyParams } : {}),
+      actionKey: `aiRecommendation.recs.${actionTitle}Action`,
+      evidenceSource,
+    },
+  });
+
+interface FlagRuleSpec {
+  flag: ClinicalFlagKey;
+  spec: StandardPatchSpec;
+}
+
+const SIMPLE_CLINICAL_RULES: readonly FlagRuleSpec[] = [
+  { flag: "kidneyCaution", spec: { scenarioId: "clinical_kidney", scenarioTitle: "kidneyCaution", scenarioTone: "warning", recId: "clinical_kidney_guard", recTitle: "kidney", recPriority: "high", evidenceSource: "KDIGO" } },
+  { flag: "thyroid", spec: { scenarioId: "clinical_thyroid", scenarioTitle: "thyroidTiming", recId: "thyroid_medication_timing", recTitle: "thyroid", evidenceSource: "Mayo Clinic" } },
+  { flag: "glp1Medication", spec: { scenarioId: "clinical_glp1", scenarioTitle: "glp1Care", recId: "glp1_nutrition_care", recTitle: "glp1", recPriority: "high", evidenceSource: "Harvard Health / Cleveland Clinic" } },
+  { flag: "warfarinOrAnticoagulant", spec: { scenarioId: "clinical_warfarin", scenarioTitle: "warfarinCare", scenarioTone: "warning", recId: "warfarin_vitamin_k_consistency", recTitle: "warfarin", recPriority: "high", evidenceSource: "NIH ODS / AHA" } },
+  { flag: "anemiaOrLowIron", spec: { scenarioId: "clinical_anemia", scenarioTitle: "anemiaCare", recId: "anemia_iron_absorption", recTitle: "anemia", evidenceSource: "NIH ODS / WHO" } },
+  { flag: "gout", spec: { scenarioId: "clinical_gout", scenarioTitle: "goutCare", scenarioTone: "warning", recId: "gout_prevention", recTitle: "gout", evidenceSource: "Mayo Clinic / Arthritis Foundation" } },
+  { flag: "giRefluxOrIbs", spec: { scenarioId: "clinical_gi_reflux", scenarioTitle: "giRefluxCare", recId: "gi_reflux_ibs_timing", recTitle: "giReflux", evidenceSource: "NIDDK" } },
+  { flag: "pcos", spec: { scenarioId: "clinical_pcos", scenarioTitle: "pcosCare", recId: "pcos_metabolic_balance", recTitle: "pcos", evidenceSource: "ACOG / Johns Hopkins" } },
+  { flag: "dyslipidemia", spec: { scenarioId: "clinical_dyslipidemia", scenarioTitle: "dyslipidemiaCare", recId: "dyslipidemia_heart_habits", recTitle: "dyslipidemia", evidenceSource: "AHA" } },
+  { flag: "fattyLiver", spec: { scenarioId: "clinical_fatty_liver", scenarioTitle: "fattyLiverCare", recId: "fatty_liver_care", recTitle: "fattyLiver", evidenceSource: "AASLD / NIDDK" } },
+  { flag: "kidneyStones", spec: { scenarioId: "clinical_kidney_stones", scenarioTitle: "kidneyStonesCare", recId: "kidney_stones_prevention", recTitle: "kidneyStones", evidenceSource: "AUA / NIDDK" } },
+  { flag: "lactoseIntolerance", spec: { scenarioId: "clinical_lactose", scenarioTitle: "lactoseCare", recId: "lactose_calcium_care", recTitle: "lactose", recPriority: "info", evidenceSource: "NIDDK" } },
+  { flag: "osteoporosis", spec: { scenarioId: "clinical_osteoporosis", scenarioTitle: "osteoporosisCare", recId: "osteoporosis_bone_care", recTitle: "osteoporosis", evidenceSource: "NIH / BHOF" } },
+  { flag: "migraine", spec: { scenarioId: "clinical_migraine", scenarioTitle: "migraineCare", recId: "migraine_trigger_care", recTitle: "migraine", evidenceSource: "American Migraine Foundation / Migraine Trust" } },
+  { flag: "heartFailure", spec: { scenarioId: "clinical_heart_failure", scenarioTitle: "heartFailureCare", scenarioTone: "critical", recId: "heart_failure_care", recTitle: "heartFailure", recPriority: "high", evidenceSource: "AHA" } },
+  { flag: "corticosteroids", spec: { scenarioId: "clinical_corticosteroids", scenarioTitle: "corticosteroidsCare", scenarioTone: "warning", recId: "corticosteroids_care", recTitle: "corticosteroids", recPriority: "high", evidenceSource: "NHS / Mayo Clinic" } },
+  { flag: "ppiOrMetforminB12", spec: { scenarioId: "clinical_ppi_metformin_b12", scenarioTitle: "ppiMetforminB12Care", recId: "ppi_metformin_b12_care", recTitle: "ppiMetforminB12", evidenceSource: "FDA / NIH ODS" } },
+  { flag: "antibiotics", spec: { scenarioId: "clinical_antibiotics", scenarioTitle: "antibioticsCare", scenarioTone: "warning", recId: "antibiotics_spacing", recTitle: "antibiotics", recPriority: "high", evidenceSource: "FDA / NIH" } },
+];
+
+const simpleRuleFor = (entry: FlagRuleSpec): ClinicalRuleEntry => ({
+  when: (ctx) => ctx.input.clinicalFlags[entry.flag],
+  build: () => buildStandardPatch(entry.spec),
+});
+
+const simpleRulesByFlags = (flags: readonly ClinicalFlagKey[]): ClinicalRuleEntry[] =>
+  flags.map((flag) => {
+    const entry = SIMPLE_CLINICAL_RULES.find((item) => item.flag === flag);
+    if (!entry) throw new Error(`Unknown clinical rule flag: ${flag}`);
+    return simpleRuleFor(entry);
+  });
+
+const buildPlantBasedRule = (): ClinicalRuleEntry => ({
+  when: (ctx) => ctx.input.isPlantBased,
+  build: () =>
+    buildStandardPatch({
+      scenarioId: "plant_based_diet",
+      scenarioTitle: "plantBased",
+      recId: "plant_based_checklist",
+      recTitle: "plantBased",
+      recCategory: "micronutrients",
+      evidenceSource: "AND / NIH ODS",
+    }),
+});
+
+const buildDiabetesRule = (): ClinicalRuleEntry => ({
+  when: (ctx) => ctx.input.clinicalFlags.diabetesOrInsulinResistance,
+  build: (ctx) =>
+    buildStandardPatch({
+      scenarioId: "clinical_diabetes",
+      scenarioTitle: "diabetesControl",
+      recId: "clinical_diabetes_guide",
+      recTitle: "diabetes",
+      recPriority:
+        ctx.foodQualitySummary.freeSugarPctOfEnergy >= 8 ? "high" : "medium",
+      bodyParams: { fiberTarget: ctx.targetsSnapshot.fiberTarget },
+      evidenceSource: "ADA",
+    }),
+});
+
+const buildHypertensionRule = (): ClinicalRuleEntry => ({
+  when: (ctx) => ctx.input.clinicalFlags.hypertension,
+  build: (ctx) =>
+    scenarioAndRec({
+      scenario: {
+        id: "clinical_hypertension",
+        tone: ctx.foodQualitySummary.sodiumMg > 1500 ? "warning" : "info",
+        titleKey: "aiRecommendation.scenarios.hypertensionDash",
+      },
+    }),
+});
+
+const buildGrapefruitRule = (): ClinicalRuleEntry => ({
+  when: (ctx) =>
+    hasFoodImpactKey(ctx, "aiRecommendation.foodImpacts.grapefruitDrugCaution") ||
+    ctx.input.clinicalFlags.grapefruitSensitiveMed,
+  build: (ctx) =>
+    hasFoodImpactKey(ctx, "aiRecommendation.foodImpacts.grapefruitDrugCaution")
+      ? buildStandardPatch({
+          scenarioId: "grapefruit_drug_alert",
+          scenarioTitle: "grapefruitAlert",
+          scenarioTone: "critical",
+          recId: "grapefruit_drug_alert",
+          recTitle: "grapefruitAlert",
+          recPriority: "high",
+          evidenceSource: "FDA",
+        })
+      : scenarioAndRec({
+          rec: {
+            id: "grapefruit_med_note",
+            priority: "info",
+            category: "clinical",
+            titleKey: "aiRecommendation.recs.grapefruitNoteTitle",
+            bodyKey: "aiRecommendation.recs.grapefruitNoteBody",
+            actionKey: "aiRecommendation.recs.grapefruitNoteAction",
+            evidenceSource: "FDA",
+          },
+        }),
+});
+
+const buildCeliacRule = (): ClinicalRuleEntry => ({
+  when: (ctx) =>
+    hasFoodImpactKey(ctx, "aiRecommendation.foodImpacts.celiacGlutenCaution") ||
+    ctx.input.clinicalFlags.celiac,
+  build: (ctx) =>
+    hasFoodImpactKey(ctx, "aiRecommendation.foodImpacts.celiacGlutenCaution")
+      ? buildStandardPatch({
+          scenarioId: "clinical_celiac_alert",
+          scenarioTitle: "celiacCare",
+          scenarioTone: "critical",
+          recId: "celiac_gluten_alert",
+          recTitle: "celiacAlert",
+          recPriority: "high",
+          evidenceSource: "NIDDK / Celiac Disease Foundation",
+        })
+      : buildStandardPatch({
+          scenarioId: "clinical_celiac",
+          scenarioTitle: "celiacCare",
+          recId: "celiac_gluten_free_care",
+          recTitle: "celiac",
+          evidenceSource: "NIDDK / Celiac Disease Foundation",
+        }),
+});
+
+const buildGallbladderRule = (): ClinicalRuleEntry => ({
+  when: (ctx) => ctx.input.clinicalFlags.gallbladderCare,
+  build: (ctx) => {
+    const { goal, goalPace } = ctx.input.nutritionState.profile;
+    const isAggCut = goal === "cut" && goalPace === "aggressive";
+    return buildStandardPatch({
+      scenarioId: "clinical_gallbladder",
+      scenarioTitle: "gallbladderCare",
+      scenarioTone: isAggCut ? "warning" : "info",
+      recId: "gallbladder_care",
+      recTitle: "gallbladder",
+      recPriority: isAggCut ? "high" : "medium",
+      bodyTitle: isAggCut ? "gallbladderRapidCut" : "gallbladder",
+      evidenceSource: "NIDDK / Mayo Clinic",
+    });
   },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.corticosteroids,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_corticosteroids",
-          tone: "warning",
-          titleKey: "aiRecommendation.scenarios.corticosteroidsCare",
-        },
-        rec: {
-          id: "corticosteroids_care",
-          priority: "high",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.corticosteroidsTitle",
-          bodyKey: "aiRecommendation.recs.corticosteroidsBody",
-          actionKey: "aiRecommendation.recs.corticosteroidsAction",
-          evidenceSource: "NHS / Mayo Clinic",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.ppiOrMetforminB12,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_ppi_metformin_b12",
-          tone: "info",
-          titleKey: "aiRecommendation.scenarios.ppiMetforminB12Care",
-        },
-        rec: {
-          id: "ppi_metformin_b12_care",
-          priority: "medium",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.ppiMetforminB12Title",
-          bodyKey: "aiRecommendation.recs.ppiMetforminB12Body",
-          actionKey: "aiRecommendation.recs.ppiMetforminB12Action",
-          evidenceSource: "FDA / NIH ODS",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.clinicalFlags.antibiotics,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "clinical_antibiotics",
-          tone: "warning",
-          titleKey: "aiRecommendation.scenarios.antibioticsCare",
-        },
-        rec: {
-          id: "antibiotics_spacing",
-          priority: "high",
-          category: "clinical",
-          titleKey: "aiRecommendation.recs.antibioticsTitle",
-          bodyKey: "aiRecommendation.recs.antibioticsBody",
-          actionKey: "aiRecommendation.recs.antibioticsAction",
-          evidenceSource: "FDA / NIH",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.lifestyleFlags.ramadanFasting,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "ramadan_fasting",
-          tone: "info",
-          titleKey: "aiRecommendation.scenarios.ramadanFasting",
-        },
-        rec: {
-          id: "ramadan_fasting_guide",
-          priority: "high",
-          category: "timing",
-          titleKey: "aiRecommendation.recs.ramadanTitle",
-          bodyKey: "aiRecommendation.recs.ramadanBody",
-          actionKey: "aiRecommendation.recs.ramadanAction",
-          evidenceSource: "WHO EMRO",
-        },
-      }),
-  },
-  {
-    when: (ctx) => ctx.input.lifestyleFlags.nightShift,
-    build: () =>
-      scenarioAndRec({
-        scenario: {
-          id: "night_shift_work",
-          tone: "info",
-          titleKey: "aiRecommendation.scenarios.nightShift",
-        },
-        rec: {
-          id: "night_shift_nutrition",
-          priority: "medium",
-          category: "timing",
-          titleKey: "aiRecommendation.recs.nightShiftTitle",
-          bodyKey: "aiRecommendation.recs.nightShiftBody",
-          actionKey: "aiRecommendation.recs.nightShiftAction",
-          evidenceSource: "CDC / NIOSH",
-        },
-      }),
-  },
-  {
-    when: (ctx) =>
-      ctx.input.nutritionState.profile.sunExposure === "minimal" ||
-      ctx.input.clinicalFlags.vitaminDLow,
-    build: (ctx) =>
-      scenarioAndRec({
-        rec: {
-          id: "sun_vitamin_d",
-          priority: ctx.input.clinicalFlags.vitaminDLow ? "medium" : "info",
-          category: "micronutrients",
-          titleKey: "aiRecommendation.recs.vitaminDTitle",
-          bodyKey: "aiRecommendation.recs.vitaminDBody",
-          actionKey: ctx.input.isVegan
-            ? "aiRecommendation.recs.vitaminDPlantAction"
-            : "aiRecommendation.recs.vitaminDAction",
-          evidenceSource: "IOM / Endocrine",
-        },
-      }),
-  },
+});
+
+const buildRamadanRule = (): ClinicalRuleEntry => ({
+  when: (ctx) => ctx.input.lifestyleFlags.ramadanFasting,
+  build: () =>
+    buildStandardPatch({
+      scenarioId: "ramadan_fasting",
+      scenarioTitle: "ramadanFasting",
+      recId: "ramadan_fasting_guide",
+      recTitle: "ramadan",
+      recPriority: "high",
+      recCategory: "timing",
+      evidenceSource: "WHO EMRO",
+    }),
+});
+
+const buildNightShiftRule = (): ClinicalRuleEntry => ({
+  when: (ctx) => ctx.input.lifestyleFlags.nightShift,
+  build: () =>
+    buildStandardPatch({
+      scenarioId: "night_shift_work",
+      scenarioTitle: "nightShift",
+      recId: "night_shift_nutrition",
+      recTitle: "nightShift",
+      recCategory: "timing",
+      evidenceSource: "CDC / NIOSH",
+    }),
+});
+
+const buildVitaminDRule = (): ClinicalRuleEntry => ({
+  when: (ctx) =>
+    ctx.input.nutritionState.profile.sunExposure === "minimal" ||
+    ctx.input.clinicalFlags.vitaminDLow,
+  build: (ctx) =>
+    scenarioAndRec({
+      rec: {
+        id: "sun_vitamin_d",
+        priority: ctx.input.clinicalFlags.vitaminDLow ? "medium" : "info",
+        category: "micronutrients",
+        titleKey: "aiRecommendation.recs.vitaminDTitle",
+        bodyKey: "aiRecommendation.recs.vitaminDBody",
+        actionKey: ctx.input.isVegan
+          ? "aiRecommendation.recs.vitaminDPlantAction"
+          : "aiRecommendation.recs.vitaminDAction",
+        evidenceSource: "IOM / Endocrine",
+      },
+    }),
+});
+
+const CLINICAL_RULES: readonly ClinicalRuleEntry[] = [
+  buildPlantBasedRule(),
+  buildDiabetesRule(),
+  buildHypertensionRule(),
+  ...simpleRulesByFlags([
+    "kidneyCaution",
+    "thyroid",
+    "glp1Medication",
+    "warfarinOrAnticoagulant",
+    "anemiaOrLowIron",
+    "gout",
+    "giRefluxOrIbs",
+    "pcos",
+    "dyslipidemia",
+  ]),
+  buildGrapefruitRule(),
+  ...simpleRulesByFlags([
+    "fattyLiver",
+    "kidneyStones",
+  ]),
+  buildCeliacRule(),
+  ...simpleRulesByFlags([
+    "lactoseIntolerance",
+    "osteoporosis",
+    "migraine",
+    "heartFailure",
+  ]),
+  buildGallbladderRule(),
+  ...simpleRulesByFlags([
+    "corticosteroids",
+    "ppiOrMetforminB12",
+    "antibiotics",
+  ]),
+  buildRamadanRule(),
+  buildNightShiftRule(),
+  buildVitaminDRule(),
 ];
 
 export const buildClinicalAndLifePatch = (ctx: StageContext): StagePatch =>

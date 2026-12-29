@@ -609,6 +609,121 @@ export const buildFoodHabitSignals = ({
   return signals;
 };
 
+interface SearchEntryFlags {
+  withinWindow: boolean;
+  sameMeal: boolean;
+  isTier1: boolean;
+}
+
+const isHistoryEntryAllowedForSearch = ({
+  entry,
+  isDrinkMode,
+}: {
+  entry: FoodLogHistoryEntry;
+  isDrinkMode: boolean;
+}): boolean => {
+  if (isDrinkMode) {
+    if (!isFoodAllowedForDrinkSearch(entry)) return false;
+    return !entry.foodId.startsWith("custom-meal-");
+  }
+  return !entry.foodId.startsWith("custom-drink-");
+};
+
+const isHistoryEntryEligibleForSearch = ({
+  entry,
+  excludedSet,
+  isDrinkMode,
+  normQuery,
+}: {
+  entry: FoodLogHistoryEntry;
+  excludedSet: Set<number>;
+  isDrinkMode: boolean;
+  normQuery: string;
+}): boolean => {
+  if (isCategoryExcluded({ categoryId: entry.categoryId, excludedSet })) {
+    return false;
+  }
+  if (!isHistoryEntryAllowedForSearch({ entry, isDrinkMode })) return false;
+  return matchesHistoryQuery(entry, normQuery);
+};
+
+const resolveSearchEntryFlags = ({
+  entry,
+  now,
+  explicitMealTime,
+  currentMealOrder,
+}: {
+  entry: FoodLogHistoryEntry;
+  now: Date;
+  explicitMealTime: string | undefined;
+  currentMealOrder: number;
+}): SearchEntryFlags => {
+  const withinWindow = isWithinLocalTimeWindow(entry.timestamp, now, 3);
+  const sameMeal = matchesMealContext({
+    entry,
+    explicitMealTime,
+    currentMealOrder,
+  });
+  return { withinWindow, sameMeal, isTier1: withinWindow && sameMeal };
+};
+
+const createSearchHistoryBucket = ({
+  entry,
+  flags,
+}: {
+  entry: FoodLogHistoryEntry;
+  flags: SearchEntryFlags;
+}): RankedHistoryBucket<FoodLogHistoryEntry> => ({
+  latest: entry,
+  totalCount: 1,
+  tier1Count: flags.isTier1 ? 1 : 0,
+  timeWindowCount: flags.withinWindow ? 1 : 0,
+  sameMealCount: flags.sameMeal ? 1 : 0,
+});
+
+const incrementSearchHistoryBucket = ({
+  existing,
+  flags,
+}: {
+  existing: RankedHistoryBucket<FoodLogHistoryEntry>;
+  flags: SearchEntryFlags;
+}): void => {
+  existing.totalCount += 1;
+  existing.tier1Count += flags.isTier1 ? 1 : 0;
+  existing.timeWindowCount += flags.withinWindow ? 1 : 0;
+  existing.sameMealCount += flags.sameMeal ? 1 : 0;
+};
+
+const promoteLatestSearchHistoryEntry = ({
+  existing,
+  entry,
+}: {
+  existing: RankedHistoryBucket<FoodLogHistoryEntry>;
+  entry: FoodLogHistoryEntry;
+}): void => {
+  if (entry.timestamp > existing.latest.timestamp) {
+    existing.latest = entry;
+  }
+};
+
+const addSearchGroupedEntry = ({
+  grouped,
+  entry,
+  flags,
+}: {
+  grouped: Map<string, RankedHistoryBucket<FoodLogHistoryEntry>>;
+  entry: FoodLogHistoryEntry;
+  flags: SearchEntryFlags;
+}): void => {
+  const existing = grouped.get(entry.foodId);
+  if (!existing) {
+    grouped.set(entry.foodId, createSearchHistoryBucket({ entry, flags }));
+    return;
+  }
+  incrementSearchHistoryBucket({ existing, flags });
+  promoteLatestSearchHistoryEntry({ existing, entry });
+};
+
 export const searchFoodHistory = ({
   searchTerm,
   now,
@@ -644,40 +759,23 @@ export const searchFoodHistory = ({
   const grouped = new Map<string, RankedHistoryBucket<FoodLogHistoryEntry>>();
 
   for (const entry of entries) {
-    if (entry.categoryId !== undefined && excludedSet.has(entry.categoryId)) {
+    if (
+      !isHistoryEntryEligibleForSearch({
+        entry,
+        excludedSet,
+        isDrinkMode,
+        normQuery,
+      })
+    ) {
       continue;
     }
-    if (isDrinkMode && !isFoodAllowedForDrinkSearch(entry)) continue;
-    if (isDrinkMode && entry.foodId.startsWith("custom-meal-")) continue;
-    if (!isDrinkMode && entry.foodId.startsWith("custom-drink-")) continue;
-    if (!matchesHistoryQuery(entry, normQuery)) continue;
-
-    const withinWindow = isWithinLocalTimeWindow(entry.timestamp, now, 3);
-    const sameMeal = matchesMealContext({
+    const flags = resolveSearchEntryFlags({
       entry,
+      now,
       explicitMealTime,
       currentMealOrder,
     });
-    const isTier1 = withinWindow && sameMeal;
-    const existing = grouped.get(entry.foodId);
-
-    if (!existing) {
-      grouped.set(entry.foodId, {
-        latest: entry,
-        totalCount: 1,
-        tier1Count: isTier1 ? 1 : 0,
-        timeWindowCount: withinWindow ? 1 : 0,
-        sameMealCount: sameMeal ? 1 : 0,
-      });
-    } else {
-      existing.totalCount += 1;
-      if (isTier1) existing.tier1Count += 1;
-      if (withinWindow) existing.timeWindowCount += 1;
-      if (sameMeal) existing.sameMealCount += 1;
-      if (entry.timestamp > existing.latest.timestamp) {
-        existing.latest = entry;
-      }
-    }
+    addSearchGroupedEntry({ grouped, entry, flags });
   }
 
   return rankHistoryBuckets(grouped.values()).map(({ group, tier }) => ({
@@ -906,12 +1004,32 @@ const addPreSearchGroupedEntry = ({
   }
 };
 
-function groupPreSearchHistoryEntries(
-  entries: FoodLogHistoryEntry[],
-  now: Date,
-  explicitMealTime: string | undefined,
-  currentMealOrder: number,
-) {
+const isPreSearchEntryEligible = ({
+  entry,
+  excludedSet,
+  isDrinkMode,
+}: {
+  entry: FoodLogHistoryEntry;
+  excludedSet: Set<number>;
+  isDrinkMode: boolean;
+}): boolean => {
+  if (isCategoryExcluded({ categoryId: entry.categoryId, excludedSet })) {
+    return false;
+  }
+  return isHistoryEntryAllowedForSearch({ entry, isDrinkMode });
+};
+
+function groupPreSearchHistoryEntries({
+  entries,
+  now,
+  explicitMealTime,
+  currentMealOrder,
+}: {
+  entries: FoodLogHistoryEntry[];
+  now: Date;
+  explicitMealTime: string | undefined;
+  currentMealOrder: number;
+}): Map<string, PreSearchHistoryGroup> {
   const grouped = new Map<string, PreSearchHistoryGroup>();
   for (const entry of entries) {
     const withinWindow = isWithinLocalTimeWindow(entry.timestamp, now, 3);
@@ -930,6 +1048,66 @@ function groupPreSearchHistoryEntries(
   }
   return grouped;
 }
+
+const selectPreSearchGroup1Items = ({
+  values,
+}: {
+  values: PreSearchHistoryGroup[];
+}): PreSearchHistoryGroup[] =>
+  values
+    .filter((item) => item.inContextFrequency > 0)
+    .sort(
+      (a, b) =>
+        b.inContextFrequency - a.inContextFrequency ||
+        b.totalFrequency - a.totalFrequency ||
+        b.latest.timestamp.localeCompare(a.latest.timestamp),
+    )
+    .slice(0, 8);
+
+const selectPreSearchGroup2Items = ({
+  values,
+  group1Items,
+}: {
+  values: PreSearchHistoryGroup[];
+  group1Items: PreSearchHistoryGroup[];
+}): PreSearchHistoryGroup[] => {
+  const group1Ids = new Set(group1Items.map((item) => item.latest.foodId));
+  return values
+    .filter((item) => !group1Ids.has(item.latest.foodId))
+    .sort(
+      (a, b) =>
+        b.totalFrequency - a.totalFrequency ||
+        b.latest.timestamp.localeCompare(a.latest.timestamp),
+    )
+    .slice(0, 15);
+};
+
+type PreSearchFrequencyKey = "inContextFrequency" | "totalFrequency";
+
+const mapPreSearchGroupItems = ({
+  items,
+  language,
+  tier,
+  frequencyKey,
+}: {
+  items: PreSearchHistoryGroup[];
+  language?: string;
+  tier: 1 | 2;
+  frequencyKey: PreSearchFrequencyKey;
+}): { food: Datum; frequency: number }[] =>
+  items.map((item) => {
+    const frequency = item[frequencyKey];
+    return {
+      food: toFoodDatum({
+        entry: item.latest,
+        language,
+        frequency,
+        tier,
+      }),
+      frequency,
+    };
+  });
+
 export const getPreSearchFoodGroups = ({
   now,
   language,
@@ -954,12 +1132,8 @@ export const getPreSearchFoodGroups = ({
   const excludedSet = new Set(excludedCategoryIds ?? []);
   const isDrinkMode = mealTime === "drink";
   const allEntries = history ?? getEffectiveFoodLogHistory();
-  const entries = allEntries.filter(
-    (entry) =>
-      (entry.categoryId === undefined || !excludedSet.has(entry.categoryId)) &&
-      (!isDrinkMode || isFoodAllowedForDrinkSearch(entry)) &&
-      (!isDrinkMode || !entry.foodId.startsWith("custom-meal-")) &&
-      (isDrinkMode || !entry.foodId.startsWith("custom-drink-")),
+  const entries = allEntries.filter((entry) =>
+    isPreSearchEntryEligible({ entry, excludedSet, isDrinkMode }),
   );
   const explicitMealTime = normalizeExplicitMealTime(mealTime);
   const currentMealOrder = computeCurrentMealOrder(
@@ -978,54 +1152,30 @@ export const getPreSearchFoodGroups = ({
     };
   }
 
-  const grouped = groupPreSearchHistoryEntries(
+  const grouped = groupPreSearchHistoryEntries({
     entries,
     now,
     explicitMealTime,
     currentMealOrder,
-  );
+  });
   const values = Array.from(grouped.values());
-
-  const group1Items = values
-    .filter((item) => item.inContextFrequency > 0)
-    .sort(
-      (a, b) =>
-        b.inContextFrequency - a.inContextFrequency ||
-        b.totalFrequency - a.totalFrequency ||
-        b.latest.timestamp.localeCompare(a.latest.timestamp),
-    )
-    .slice(0, 8);
-  const group1Ids = new Set(group1Items.map((item) => item.latest.foodId));
-  const group2Items = values
-    .filter((item) => !group1Ids.has(item.latest.foodId))
-    .sort(
-      (a, b) =>
-        b.totalFrequency - a.totalFrequency ||
-        b.latest.timestamp.localeCompare(a.latest.timestamp),
-    )
-    .slice(0, 15);
-
+  const group1Items = selectPreSearchGroup1Items({ values });
+  const group2Items = selectPreSearchGroup2Items({ values, group1Items });
   return {
     mode: "history",
     currentMealOrder,
-    group1: group1Items.map((item) => ({
-      food: toFoodDatum({
-        entry: item.latest,
-        language,
-        frequency: item.inContextFrequency,
-        tier: 1,
-      }),
-      frequency: item.inContextFrequency,
-    })),
-    group2: group2Items.map((item) => ({
-      food: toFoodDatum({
-        entry: item.latest,
-        language,
-        frequency: item.totalFrequency,
-        tier: 2,
-      }),
-      frequency: item.totalFrequency,
-    })),
+    group1: mapPreSearchGroupItems({
+      items: group1Items,
+      language,
+      tier: 1,
+      frequencyKey: "inContextFrequency",
+    }),
+    group2: mapPreSearchGroupItems({
+      items: group2Items,
+      language,
+      tier: 2,
+      frequencyKey: "totalFrequency",
+    }),
     fallback: [],
   };
 };

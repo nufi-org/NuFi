@@ -46,43 +46,102 @@ export const normalizeMealMultiplier = (value: number): number => {
 const resolveStoredMealDay = (meal: StoredMealRecord): string =>
   resolveRecordConsumedDay(meal);
 
+const isValidStoredFoodIndex = ({
+  foodList,
+  index,
+  foodId,
+}: {
+  foodList: MealFood[];
+  index: unknown;
+  foodId: string;
+}): boolean => {
+  if (typeof index !== "number") return false;
+  if (index < 0) return false;
+  if (index >= foodList.length) return false;
+  return foodList[index]?.id === foodId;
+};
+
+const locateInReferencedMeal = (
+  meals: StoredMealRecord[],
+  ref: LoggedMealItemRef,
+): LocatedMealItem | null => {
+  if (!ref.storedMealId) return null;
+  const mealIndex = meals.findIndex((meal) => meal.id === ref.storedMealId);
+  if (mealIndex === -1) return null;
+  const foodList = meals[mealIndex].food;
+  if (
+    isValidStoredFoodIndex({
+      foodList,
+      index: ref.storedFoodIndex,
+      foodId: ref.foodId,
+    })
+  ) {
+    return { mealIndex, foodIndex: ref.storedFoodIndex as number };
+  }
+  const fallbackFoodIndex = foodList.findIndex(
+    (item) => item.id === ref.foodId,
+  );
+  return fallbackFoodIndex === -1
+    ? null
+    : { mealIndex, foodIndex: fallbackFoodIndex };
+};
+
+const matchesMealLocationFilters = (
+  meal: StoredMealRecord,
+  ref: LoggedMealItemRef,
+): boolean => {
+  if (ref.day && resolveStoredMealDay(meal) !== ref.day) return false;
+  if (ref.mealTime && meal.mealTime !== ref.mealTime) return false;
+  return true;
+};
+
+const locateByLocationFilters = (
+  meals: StoredMealRecord[],
+  ref: LoggedMealItemRef,
+): LocatedMealItem | null => {
+  for (let mIdx = 0; mIdx < meals.length; mIdx += 1) {
+    const meal = meals[mIdx];
+    if (!matchesMealLocationFilters(meal, ref)) continue;
+    const foodIndex = meal.food.findIndex((item) => item.id === ref.foodId);
+    if (foodIndex !== -1) return { mealIndex: mIdx, foodIndex };
+  }
+  return null;
+};
+
 export function locateStoredMealItem(
   meals: StoredMealRecord[],
   ref: LoggedMealItemRef,
 ): LocatedMealItem | null {
-  if (ref.storedMealId) {
-    const mealIndex = meals.findIndex((m) => m.id === ref.storedMealId);
-    if (mealIndex !== -1) {
-      const foodList = meals[mealIndex].food;
-      if (
-        typeof ref.storedFoodIndex === "number" &&
-        ref.storedFoodIndex >= 0 &&
-        ref.storedFoodIndex < foodList.length &&
-        foodList[ref.storedFoodIndex]?.id === ref.foodId
-      ) {
-        return { mealIndex, foodIndex: ref.storedFoodIndex };
-      }
-      const fallbackFoodIndex = foodList.findIndex(
-        (item) => item.id === ref.foodId,
-      );
-      if (fallbackFoodIndex !== -1) {
-        return { mealIndex, foodIndex: fallbackFoodIndex };
-      }
-    }
-  }
-
-  for (let mIdx = 0; mIdx < meals.length; mIdx += 1) {
-    const meal = meals[mIdx];
-    if (ref.day && resolveStoredMealDay(meal) !== ref.day) continue;
-    if (ref.mealTime && meal.mealTime !== ref.mealTime) continue;
-    const fIdx = meal.food.findIndex((item) => item.id === ref.foodId);
-    if (fIdx !== -1) {
-      return { mealIndex: mIdx, foodIndex: fIdx };
-    }
-  }
-
-  return null;
+  const referenced = locateInReferencedMeal(meals, ref);
+  if (referenced) return referenced;
+  return locateByLocationFilters(meals, ref);
 }
+
+const requireLocatedMealItem = (
+  meals: StoredMealRecord[],
+  ref: LoggedMealItemRef,
+): LocatedMealItem => {
+  const located = locateStoredMealItem(meals, ref);
+  if (!located) {
+    throw new Error("Logged meal item could not be found.");
+  }
+  return located;
+};
+
+const updateLocatedFood = (
+  meals: StoredMealRecord[],
+  located: LocatedMealItem,
+  updateFood: (food: MealFood) => MealFood,
+): StoredMealRecord[] =>
+  meals.map((meal, mealIndex) => {
+    if (mealIndex !== located.mealIndex) return meal;
+    return {
+      ...meal,
+      food: meal.food.map((item, foodIndex) =>
+        foodIndex === located.foodIndex ? updateFood(item) : item,
+      ),
+    };
+  });
 
 export function applyUpdateMealItemQuantity(
   meals: StoredMealRecord[],
@@ -90,22 +149,11 @@ export function applyUpdateMealItemQuantity(
   nextMultiplier: number,
 ): StoredMealRecord[] {
   const safeMultiplier = normalizeMealMultiplier(nextMultiplier);
-  const located = locateStoredMealItem(meals, ref);
-  if (!located) {
-    throw new Error("Logged meal item could not be found.");
-  }
-
-  return meals.map((meal, mIdx) => {
-    if (mIdx !== located.mealIndex) return meal;
-    return {
-      ...meal,
-      food: meal.food.map((item, fIdx) =>
-        fIdx === located.foodIndex
-          ? { ...item, multiplier: safeMultiplier }
-          : item,
-      ),
-    };
-  });
+  const located = requireLocatedMealItem(meals, ref);
+  return updateLocatedFood(meals, located, (item) => ({
+    ...item,
+    multiplier: safeMultiplier,
+  }));
 }
 
 export function applyDeleteMealItem(
@@ -134,6 +182,52 @@ export function applyDeleteMealItem(
   return nextMeals;
 }
 
+const updateMealTimeAt = (
+  meals: StoredMealRecord[],
+  mealIndexToUpdate: number,
+  targetMealTime: MealTime,
+): StoredMealRecord[] =>
+  meals.map((meal, mealIndex) =>
+    mealIndex === mealIndexToUpdate
+      ? { ...meal, mealTime: targetMealTime }
+      : meal,
+  );
+
+const removeFoodFromMeal = (
+  meal: StoredMealRecord,
+  foodIndexToRemove: number,
+): StoredMealRecord => ({
+  ...meal,
+  food: meal.food.filter((_, foodIndex) => foodIndex !== foodIndexToRemove),
+});
+
+const moveSingleFoodToNewMeal = ({
+  meals,
+  located,
+  targetMealTime,
+  createId,
+}: {
+  meals: StoredMealRecord[];
+  located: LocatedMealItem;
+  targetMealTime: MealTime;
+  createId: () => string;
+}): StoredMealRecord[] => {
+  const sourceMeal = meals[located.mealIndex];
+  const movedFood = sourceMeal.food[located.foodIndex];
+  const updatedMeals = meals.map((meal, mealIndex) =>
+    mealIndex === located.mealIndex
+      ? removeFoodFromMeal(meal, located.foodIndex)
+      : meal,
+  );
+  updatedMeals.push({
+    ...sourceMeal,
+    id: createId(),
+    mealTime: targetMealTime,
+    food: [movedFood],
+  });
+  return updatedMeals;
+};
+
 export function applyMoveMealItemType(
   meals: StoredMealRecord[],
   ref: LoggedMealItemRef,
@@ -144,42 +238,18 @@ export function applyMoveMealItemType(
   if (!isValidMealTime(targetMealTime)) {
     throw new Error(`Invalid meal time: ${String(targetMealTime)}`);
   }
-
-  const located = locateStoredMealItem(meals, ref);
-  if (!located) {
-    throw new Error("Logged meal item could not be found.");
-  }
-
+  const located = requireLocatedMealItem(meals, ref);
   const sourceMeal = meals[located.mealIndex];
-  if (sourceMeal.mealTime === targetMealTime) {
-    return meals;
-  }
-
+  if (sourceMeal.mealTime === targetMealTime) return meals;
   if (sourceMeal.food.length === 1) {
-    return meals.map((meal, mIdx) =>
-      mIdx === located.mealIndex
-        ? { ...meal, mealTime: targetMealTime }
-        : meal,
-    );
+    return updateMealTimeAt(meals, located.mealIndex, targetMealTime);
   }
-
-  const movedFood = sourceMeal.food[located.foodIndex];
-  const updatedMeals = meals.map((meal, mIdx) => {
-    if (mIdx !== located.mealIndex) return meal;
-    return {
-      ...meal,
-      food: meal.food.filter((_, fIdx) => fIdx !== located.foodIndex),
-    };
+  return moveSingleFoodToNewMeal({
+    meals,
+    located,
+    targetMealTime,
+    createId,
   });
-
-  updatedMeals.push({
-    ...sourceMeal,
-    id: createId(),
-    mealTime: targetMealTime,
-    food: [movedFood],
-  });
-
-  return updatedMeals;
 }
 
 export function applyReplaceMealItem(
@@ -187,20 +257,8 @@ export function applyReplaceMealItem(
   ref: LoggedMealItemRef,
   replacementFood: MealFood,
 ): StoredMealRecord[] {
-  const located = locateStoredMealItem(meals, ref);
-  if (!located) {
-    throw new Error("Logged meal item could not be found.");
-  }
-
-  return meals.map((meal, mIdx) => {
-    if (mIdx !== located.mealIndex) return meal;
-    return {
-      ...meal,
-      food: meal.food.map((item, fIdx) =>
-        fIdx === located.foodIndex ? replacementFood : item,
-      ),
-    };
-  });
+  const located = requireLocatedMealItem(meals, ref);
+  return updateLocatedFood(meals, located, () => replacementFood);
 }
 
 export function applyUpdateMealConsumedAt(

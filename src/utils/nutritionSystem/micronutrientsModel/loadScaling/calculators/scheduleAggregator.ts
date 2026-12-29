@@ -102,27 +102,33 @@ const computeScheduleDayMinutes = (entry: DayScheduleEntry): number => {
   return walkMin + resolveDayWorkoutMinutes(entry);
 };
 
+const SPORT_PROFILE_VALUES = new Set<string>([
+  "endurance",
+  "resistance",
+  "explosive",
+  "mixed",
+  "mobility",
+]);
+
+const resolveExplicitSportProfile = (
+  rawSportType: string,
+): SportMicronutrientProfile | null => {
+  const normalized = rawSportType.toLowerCase();
+  if (SPORT_PROFILE_VALUES.has(normalized)) {
+    return normalized as SportMicronutrientProfile;
+  }
+  return classifySportTypeSemantic(rawSportType, true);
+};
+
 const resolveEntrySportProfile = (
   entry: DayScheduleEntry,
   profile: CorePhysiologyProfile,
 ): SportMicronutrientProfile => {
   const raw = (entry.sportType ?? "").trim();
-  if (raw) {
-    const normalized = raw.toLowerCase();
-    if (
-      normalized === "endurance" ||
-      normalized === "resistance" ||
-      normalized === "explosive" ||
-      normalized === "mixed" ||
-      normalized === "mobility"
-    ) {
-      return normalized;
-    }
-    const semantic = classifySportTypeSemantic(raw, true);
-    if (semantic) return semantic;
-    return "mixed";
+  if (!raw) {
+    return profile.doesExercise ? profile.exerciseType : "mixed";
   }
-  return profile.doesExercise ? profile.exerciseType : "mixed";
+  return resolveExplicitSportProfile(raw) ?? "mixed";
 };
 
 const resolveEntryIntensity = (
@@ -135,62 +141,120 @@ const resolveEntryIntensity = (
   return "light";
 };
 
+interface WeeklyScheduleAggregate {
+  menstrualPhaseActive: boolean;
+  trainingDaysCount: number;
+  peakIntensity: NonNullable<MicronutrientLoadOptions["workoutIntensity"]>;
+  peakWorkRank: number;
+  dominantWork?: WorkDemandInput;
+  explicitSportSeen: boolean;
+  sportWeights: Map<SportMicronutrientProfile, number>;
+}
+
+const updateWorkDemand = (
+  aggregate: WeeklyScheduleAggregate,
+  entry: DayScheduleEntry,
+): void => {
+  const workRank = WORK_RANK[entry.workMovement] ?? 0;
+  if (workRank > aggregate.peakWorkRank) {
+    aggregate.peakWorkRank = workRank;
+    aggregate.dominantWork = entry.workMovement;
+  }
+};
+
+const updateTrainingAggregate = ({
+  aggregate,
+  entry,
+  profile,
+  trainMin,
+}: {
+  aggregate: WeeklyScheduleAggregate;
+  entry: DayScheduleEntry;
+  profile: CorePhysiologyProfile;
+  trainMin: number;
+}): void => {
+  aggregate.trainingDaysCount += 1;
+  if (entry.sportType?.trim()) aggregate.explicitSportSeen = true;
+  const sport = resolveEntrySportProfile(entry, profile);
+  aggregate.sportWeights.set(
+    sport,
+    (aggregate.sportWeights.get(sport) ?? 0) + trainMin,
+  );
+  const dayIntensity = resolveEntryIntensity(entry);
+  const peakRank = INTENSITY_RANK[aggregate.peakIntensity] ?? 0;
+  if ((INTENSITY_RANK[dayIntensity] ?? 0) > peakRank) {
+    aggregate.peakIntensity = dayIntensity;
+  }
+};
+
+const accumulateScheduleDay = ({
+  aggregate,
+  entry,
+  profile,
+}: {
+  aggregate: WeeklyScheduleAggregate;
+  entry: DayScheduleEntry;
+  profile: CorePhysiologyProfile;
+}): number => {
+  if (hasMenstrualScheduleFlag(entry)) {
+    aggregate.menstrualPhaseActive = true;
+  }
+  updateWorkDemand(aggregate, entry);
+  const trainMin = resolveDayWorkoutMinutes(entry);
+  if (trainMin > 0) {
+    updateTrainingAggregate({ aggregate, entry, profile, trainMin });
+  }
+  return computeScheduleDayMinutes(entry);
+};
+
+const resolveDominantSport = (
+  aggregate: WeeklyScheduleAggregate,
+  profile: CorePhysiologyProfile,
+): SportMicronutrientProfile | undefined => {
+  if (aggregate.trainingDaysCount === 0) return "none";
+  const hasSportSource = aggregate.explicitSportSeen || profile.doesExercise;
+  if (!hasSportSource) return undefined;
+  let dominantSport: SportMicronutrientProfile | undefined;
+  let bestWeight = -1;
+  for (const [sport, weight] of aggregate.sportWeights.entries()) {
+    if (weight > bestWeight) {
+      bestWeight = weight;
+      dominantSport = sport;
+    }
+  }
+  return dominantSport;
+};
+
 export const computeMicronutrients = (
   profile: CorePhysiologyProfile,
   weeklySchedule: Record<DayOfWeek, DayScheduleEntry>,
 ): MicronutrientsResult => {
-  let menstrualPhaseActive = false;
-  let trainingDaysCount = 0;
-  let peakIntensity: NonNullable<MicronutrientLoadOptions["workoutIntensity"]> = "light";
-  let peakWorkRank = 0;
-  let dominantWork: WorkDemandInput | undefined;
-  let explicitSportSeen = false;
-  const sportWeights = new Map<SportMicronutrientProfile, number>();
+  const aggregate: WeeklyScheduleAggregate = {
+    menstrualPhaseActive: false,
+    trainingDaysCount: 0,
+    peakIntensity: "light",
+    peakWorkRank: 0,
+    explicitSportSeen: false,
+    sportWeights: new Map<SportMicronutrientProfile, number>(),
+  };
 
   const weeklyActivityMinutes = DAYS_OF_WEEK.reduce((sum, day) => {
     const entry = weeklySchedule[day];
     if (!entry) return sum;
-    if (hasMenstrualScheduleFlag(entry)) {
-      menstrualPhaseActive = true;
-    }
-    const workRank = WORK_RANK[entry.workMovement] ?? 0;
-    if (workRank > peakWorkRank) {
-      peakWorkRank = workRank;
-      dominantWork = entry.workMovement;
-    }
-    const trainMin = resolveDayWorkoutMinutes(entry);
-    if (trainMin > 0) {
-      trainingDaysCount += 1;
-      if (entry.sportType?.trim()) explicitSportSeen = true;
-      const sport = resolveEntrySportProfile(entry, profile);
-      sportWeights.set(sport, (sportWeights.get(sport) ?? 0) + trainMin);
-      const dayIntensity = resolveEntryIntensity(entry);
-      if ((INTENSITY_RANK[dayIntensity] ?? 0) > (INTENSITY_RANK[peakIntensity] ?? 0)) {
-        peakIntensity = dayIntensity;
-      }
-    }
-    return sum + computeScheduleDayMinutes(entry);
+    return sum + accumulateScheduleDay({ aggregate, entry, profile });
   }, 0);
-
-  let dominantSport: SportMicronutrientProfile | undefined;
-  if (trainingDaysCount > 0 && (explicitSportSeen || profile.doesExercise)) {
-    let bestWeight = -1;
-    for (const [sport, weight] of sportWeights.entries()) {
-      if (weight > bestWeight) {
-        bestWeight = weight;
-        dominantSport = sport;
-      }
-    }
-  } else if (trainingDaysCount === 0) {
-    dominantSport = "none";
-  }
+  const dominantSport = resolveDominantSport(aggregate, profile);
 
   return computeMicronutrientsForLoad(profile, weeklyActivityMinutes / 7, {
-    menstrualPhaseActive,
-    hasTrainingDay: trainingDaysCount > 0,
-    isRestDay: trainingDaysCount === 0,
+    menstrualPhaseActive: aggregate.menstrualPhaseActive,
+    hasTrainingDay: aggregate.trainingDaysCount > 0,
+    isRestDay: aggregate.trainingDaysCount === 0,
     ...(dominantSport !== undefined ? { sportProfile: dominantSport } : {}),
-    ...(trainingDaysCount > 0 ? { workoutIntensity: peakIntensity } : {}),
-    ...(dominantWork !== undefined ? { workIntensity: dominantWork } : {}),
+    ...(aggregate.trainingDaysCount > 0
+      ? { workoutIntensity: aggregate.peakIntensity }
+      : {}),
+    ...(aggregate.dominantWork !== undefined
+      ? { workIntensity: aggregate.dominantWork }
+      : {}),
   });
 };

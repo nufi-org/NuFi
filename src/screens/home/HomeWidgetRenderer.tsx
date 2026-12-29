@@ -19,6 +19,10 @@ import type { LayoutItem } from "@/src/store/customizationStore";
 import { buildFocusNonce } from "@/src/utils/navigation/focusTarget";
 import type { ActiveDailyTargets } from "@/src/utils/nutritionSystem";
 import HomeNutritionInsightsCard from "./components/HomeNutritionInsightsCard";
+import { areHomeWidgetPropsEqual } from "./homeWidgetPropsComparison";
+import { resolveHomeWidgetComponentKey } from "./homeWidgetKeys";
+
+export { resolveHomeWidgetComponentKey } from "./homeWidgetKeys";
 
 const TIER_TITLE_KEYS = {
   standard: "nutritionSystem.tiers.tier1Title",
@@ -46,27 +50,6 @@ export type HomeWidgetRendererProps = {
 type WidgetRenderArgs = HomeWidgetRendererProps & {
   t: (key: string) => string;
 };
-
-const WIDGET_ID_TO_COMPONENT: Record<string, string> = {
-  "navigation.meal_history": "home.mealHistory",
-  "addons_store.shortcut": "home.addonStore",
-  "daily_targets.summary": "home.dailyTargets",
-  "calendar_selector.slider": "home.dateSelector",
-  "calories_summary.overview": "home.overview",
-  "nutrition_insights.card": "home.nutritionInsights",
-  "meals_tracker.list": "home.meals",
-  "water_tracker.overview": "home.water",
-  "weight_tracker.selector": "home.weight",
-  "daily_tips.cards": "home.tips",
-  "voice_input.floating_mic": "home.voiceInput",
-  "recommendation.ai": "home.aiRecommendation",
-};
-
-export const resolveHomeWidgetComponentKey = (
-  item: LayoutItem,
-  descriptor?: CustomizableWidget,
-): string | undefined =>
-  descriptor?.integration?.component ?? WIDGET_ID_TO_COMPONENT[item.widgetId];
 
 const DailyTargetsWidget = ({
   dailyTargets,
@@ -134,33 +117,50 @@ const DailyTargetsWidget = ({
   );
 };
 
+const HomeHeaderShortcutButton = ({
+  testID,
+  iconName,
+  iconSize,
+  iconColor,
+  route,
+}: {
+  testID: string;
+  iconName: keyof typeof Ionicons.glyphMap;
+  iconSize: number;
+  iconColor: string;
+  route: Href;
+}) => (
+  <View testID={testID} className="self-start rounded-full">
+    <IconButton
+      onPress={() => {
+        router.push(route);
+      }}
+      icon={<Ionicons name={iconName} size={iconSize} color={iconColor} />}
+    />
+  </View>
+);
+
 export const HOME_WIDGET_RENDERERS: Record<
   string,
   (args: WidgetRenderArgs) => React.ReactNode
 > = {
   "home.mealHistory": ({ iconColor }) => (
-    <View
+    <HomeHeaderShortcutButton
       testID="home-header-meal-history-button"
-      className="self-start rounded-full"
-    >
-      <IconButton
-        onPress={() => {
-          router.push("/(auth)/(tabs)/(home)/mealHistory");
-        }}
-        icon={<Ionicons name="calendar-outline" size={24} color={iconColor} />}
-      />
-    </View>
+      iconName="calendar-outline"
+      iconSize={24}
+      iconColor={iconColor}
+      route="/(auth)/(tabs)/(home)/mealHistory"
+    />
   ),
   "home.addonStore": ({ iconColor }) => (
-    <View
+    <HomeHeaderShortcutButton
       testID="home-header-addons-store-button"
-      className="self-start rounded-full"
-    >
-      <IconButton
-        onPress={() => router.push("/(auth)/(tabs)/(home)/addonsStore")}
-        icon={<Ionicons name="cloud-outline" size={22} color={iconColor} />}
-      />
-    </View>
+      iconName="cloud-outline"
+      iconSize={22}
+      iconColor={iconColor}
+      route="/(auth)/(tabs)/(home)/addonsStore"
+    />
   ),
   "home.dailyTargets": ({ dailyTargets, chevronName, t }) => (
     <DailyTargetsWidget
@@ -253,58 +253,6 @@ const HomeWidgetRendererComponent = (props: HomeWidgetRendererProps) => {
       onHide={handleHide}
     />
   );
-};
-
-const areHomeWidgetPropsEqual = (
-  prev: HomeWidgetRendererProps,
-  next: HomeWidgetRendererProps,
-): boolean => {
-  if (prev.item !== next.item || prev.descriptor !== next.descriptor) {
-    return false;
-  }
-
-  const prevKey = resolveHomeWidgetComponentKey(prev.item, prev.descriptor);
-  const nextKey = resolveHomeWidgetComponentKey(next.item, next.descriptor);
-  if (prevKey !== nextKey) {
-    return false;
-  }
-
-  switch (nextKey) {
-    case "home.mealHistory":
-    case "home.addonStore":
-      return prev.iconColor === next.iconColor;
-    case "home.dailyTargets":
-      return (
-        prev.chevronName === next.chevronName &&
-        prev.dailyTargets.tier === next.dailyTargets.tier &&
-        prev.dailyTargets.tdeeKcal === next.dailyTargets.tdeeKcal &&
-        prev.dailyTargets.bmrKcal === next.dailyTargets.bmrKcal &&
-        prev.dailyTargets.isDayAdjusted === next.dailyTargets.isDayAdjusted &&
-        prev.dailyTargets.dayOfWeek === next.dailyTargets.dayOfWeek
-      );
-    case "home.dateSelector":
-      return prev.onDateChange === next.onDateChange;
-    case "home.overview":
-    case "home.meals":
-      return (
-        prev.startDate === next.startDate && prev.endDate === next.endDate
-      );
-    case "home.water":
-      return (
-        prev.startDate === next.startDate &&
-        prev.dailyTargets.hydrationTargetMl ===
-          next.dailyTargets.hydrationTargetMl
-      );
-    case "home.nutritionInsights":
-    case "home.tips":
-    case "home.aiRecommendation":
-      return prev.startDate === next.startDate;
-    case "home.weight":
-    case "home.voiceInput":
-      return true;
-    default:
-      return prev.onHideAddon === next.onHideAddon;
-  }
 };
 
 export const HomeWidgetRenderer = React.memo(

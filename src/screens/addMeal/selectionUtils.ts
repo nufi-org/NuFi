@@ -45,17 +45,24 @@ export const MAX_QUANTITY = PORTION_QUANTITY_BOUNDS.maxServing;
 const roundQuantity = (value: number): number =>
   Math.round(value * 10) / 10;
 
+const VALID_FOOD_MEAL_TIMES: readonly string[] = [
+  "breakfast",
+  "lunch",
+  "dinner",
+  "meal_4",
+  "meal_5",
+  "meal_6",
+  "snack",
+  "quick_meal",
+  "pre_workout",
+  "post_workout",
+  "drink",
+];
+
 export const normalizeFoodMealTime = (value?: string): FoodMealTime => {
-  if (value === "lunch") return "lunch";
-  if (value === "dinner") return "dinner";
-  if (value === "meal_4") return "meal_4";
-  if (value === "meal_5") return "meal_5";
-  if (value === "meal_6") return "meal_6";
-  if (value === "snack") return "snack";
-  if (value === "quick_meal") return "quick_meal";
-  if (value === "pre_workout") return "pre_workout";
-  if (value === "post_workout") return "post_workout";
-  if (value === "drink") return "drink";
+  if (value && VALID_FOOD_MEAL_TIMES.includes(value)) {
+    return value as FoodMealTime;
+  }
   return "breakfast";
 };
 
@@ -78,161 +85,97 @@ export const resolveVoiceMealTime = (
   return inferMealTimeFromDate(consumedDate);
 };
 
-export const getMealTimeMeta = (value?: string): MealTimeMeta => {
-  const mealTime = normalizeFoodMealTime(value);
+type BadgeTone = "amber" | "teal" | "indigo" | "emerald" | "sky";
+type MealTimeMetaFields = Omit<MealTimeMeta, "mealTime">;
 
-  if (mealTime === "lunch") {
-    return {
-      mealTime: "lunch",
-      mealOrder: 2,
-      mealEmojiNameKey: "Meals.LUNCH",
-      shortNameKey: "home.addMeal.MEAL_NAMES_SHORT.LUNCH",
-      preSearchTitleKey: "home.addMeal.MEAL_PRE_SEARCH.LUNCH_TITLE",
-      preSearchSubtitleKey: "home.addMeal.MEAL_PRE_SEARCH.LUNCH_SUBTITLE",
-      accentColor: "#0D9488",
-      badgeBgClass: "bg-teal-50 dark:bg-teal-950/50",
-      badgeBorderClass: "border-teal-200 dark:border-teal-800/70",
-      badgeTextClass: "text-teal-800 dark:text-teal-200",
-      saveButtonClass: "bg-teal-600 dark:bg-teal-500",
-      iconName: "partly-sunny-outline",
-    };
-  }
-
-  if (mealTime === "dinner") {
-    return {
-      mealTime: "dinner",
-      mealOrder: 3,
-      mealEmojiNameKey: "Meals.DINNER",
-      shortNameKey: "home.addMeal.MEAL_NAMES_SHORT.DINNER",
-      preSearchTitleKey: "home.addMeal.MEAL_PRE_SEARCH.DINNER_TITLE",
-      preSearchSubtitleKey: "home.addMeal.MEAL_PRE_SEARCH.DINNER_SUBTITLE",
-      accentColor: "#4F46E5",
-      badgeBgClass: "bg-indigo-50 dark:bg-indigo-950/50",
-      badgeBorderClass: "border-indigo-200 dark:border-indigo-800/70",
-      badgeTextClass: "text-indigo-800 dark:text-indigo-200",
-      saveButtonClass: "bg-indigo-600 dark:bg-indigo-500",
-      iconName: "moon-outline",
-    };
-  }
-
-  if (mealTime === "meal_4" || mealTime === "meal_5" || mealTime === "meal_6") {
-    const order = mealTime === "meal_4" ? 4 : mealTime === "meal_5" ? 5 : 6;
-    const upper = mealTime.toUpperCase();
-    return {
-      mealTime,
-      mealOrder: order,
-      mealEmojiNameKey: `Meals.${upper}`,
-      shortNameKey: `home.addMeal.MEAL_NAMES_SHORT.${upper}`,
-      preSearchTitleKey: "home.addMeal.MEAL_PRE_SEARCH.EXTRA_MEAL_TITLE",
-      preSearchSubtitleKey: "home.addMeal.MEAL_PRE_SEARCH.EXTRA_MEAL_SUBTITLE",
-      accentColor: "#059669",
-      badgeBgClass: "bg-emerald-50 dark:bg-emerald-950/50",
-      badgeBorderClass: "border-emerald-200 dark:border-emerald-800/70",
-      badgeTextClass: "text-emerald-800 dark:text-emerald-200",
-      saveButtonClass: "bg-emerald-600 dark:bg-emerald-500",
-      iconName: "restaurant-outline",
-    };
-  }
-
-  if (mealTime === "snack") {
-    return {
-      mealTime: "snack",
-      mealOrder: 7,
-      mealEmojiNameKey: "Meals.SNACK",
-      shortNameKey: "home.addMeal.MEAL_NAMES_SHORT.SNACK",
-      preSearchTitleKey: "home.addMeal.MEAL_PRE_SEARCH.SNACK_TITLE",
-      preSearchSubtitleKey: "home.addMeal.MEAL_PRE_SEARCH.SNACK_SUBTITLE",
-      accentColor: "#B45309",
-      badgeBgClass: "bg-amber-50 dark:bg-amber-950/50",
-      badgeBorderClass: "border-amber-200 dark:border-amber-800/70",
-      badgeTextClass: "text-amber-800 dark:text-amber-200",
-      saveButtonClass: "bg-amber-600 dark:bg-amber-500",
-      iconName: "cafe-outline",
-    };
-  }
-
-  if (mealTime === "quick_meal") {
-    return {
-      mealTime: "quick_meal",
-      mealOrder: 8,
-      mealEmojiNameKey: "Meals.QUICK_MEAL",
-      shortNameKey: "home.addMeal.MEAL_NAMES_SHORT.QUICK_MEAL",
-      preSearchTitleKey: "home.addMeal.MEAL_PRE_SEARCH.QUICK_MEAL_TITLE",
-      preSearchSubtitleKey: "home.addMeal.MEAL_PRE_SEARCH.QUICK_MEAL_SUBTITLE",
-      accentColor: "#0369A1",
-      badgeBgClass: "bg-sky-50 dark:bg-sky-950/50",
-      badgeBorderClass: "border-sky-200 dark:border-sky-800/70",
-      badgeTextClass: "text-sky-800 dark:text-sky-200",
-      saveButtonClass: "bg-sky-600 dark:bg-sky-500",
-      iconName: "flash-outline",
-    };
-  }
-
-  if (mealTime === "pre_workout") {
-    return {
-      mealTime: "pre_workout",
-      mealOrder: 9,
-      mealEmojiNameKey: "Meals.PRE_WORKOUT",
-      shortNameKey: "home.addMeal.MEAL_NAMES_SHORT.PRE_WORKOUT",
-      preSearchTitleKey: "home.addMeal.MEAL_PRE_SEARCH.PRE_WORKOUT_TITLE",
-      preSearchSubtitleKey: "home.addMeal.MEAL_PRE_SEARCH.PRE_WORKOUT_SUBTITLE",
-      accentColor: "#047857",
-      badgeBgClass: "bg-emerald-50 dark:bg-emerald-950/50",
-      badgeBorderClass: "border-emerald-200 dark:border-emerald-800/70",
-      badgeTextClass: "text-emerald-800 dark:text-emerald-200",
-      saveButtonClass: "bg-emerald-600 dark:bg-emerald-500",
-      iconName: "barbell-outline",
-    };
-  }
-
-  if (mealTime === "post_workout") {
-    return {
-      mealTime: "post_workout",
-      mealOrder: 10,
-      mealEmojiNameKey: "Meals.POST_WORKOUT",
-      shortNameKey: "home.addMeal.MEAL_NAMES_SHORT.POST_WORKOUT",
-      preSearchTitleKey: "home.addMeal.MEAL_PRE_SEARCH.POST_WORKOUT_TITLE",
-      preSearchSubtitleKey: "home.addMeal.MEAL_PRE_SEARCH.POST_WORKOUT_SUBTITLE",
-      accentColor: "#0F766E",
-      badgeBgClass: "bg-teal-50 dark:bg-teal-950/50",
-      badgeBorderClass: "border-teal-200 dark:border-teal-800/70",
-      badgeTextClass: "text-teal-800 dark:text-teal-200",
-      saveButtonClass: "bg-teal-600 dark:bg-teal-500",
-      iconName: "fitness-outline",
-    };
-  }
-
-  if (mealTime === "drink") {
-    return {
-      mealTime: "drink",
-      mealOrder: 11,
-      mealEmojiNameKey: "Meals.DRINK",
-      shortNameKey: "home.addMeal.MEAL_NAMES_SHORT.DRINK",
-      preSearchTitleKey: "home.addMeal.MEAL_PRE_SEARCH.DRINK_TITLE",
-      preSearchSubtitleKey: "home.addMeal.MEAL_PRE_SEARCH.DRINK_SUBTITLE",
-      accentColor: "#0369A1",
-      badgeBgClass: "bg-sky-50 dark:bg-sky-950/50",
-      badgeBorderClass: "border-sky-200 dark:border-sky-800/70",
-      badgeTextClass: "text-sky-800 dark:text-sky-200",
-      saveButtonClass: "bg-sky-600 dark:bg-sky-500",
-      iconName: "water-outline",
-    };
-  }
-
-  return {
-    mealTime: "breakfast",
-    mealOrder: 1,
-    mealEmojiNameKey: "Meals.BREAKFAST",
-    shortNameKey: "home.addMeal.MEAL_NAMES_SHORT.BREAKFAST",
-    preSearchTitleKey: "home.addMeal.MEAL_PRE_SEARCH.BREAKFAST_TITLE",
-    preSearchSubtitleKey: "home.addMeal.MEAL_PRE_SEARCH.BREAKFAST_SUBTITLE",
-    accentColor: "#D97706",
+const BADGE_CLASSES: Record<
+  BadgeTone,
+  Pick<MealTimeMeta, "badgeBgClass" | "badgeBorderClass" | "badgeTextClass">
+> = {
+  amber: {
     badgeBgClass: "bg-amber-50 dark:bg-amber-950/50",
     badgeBorderClass: "border-amber-200 dark:border-amber-800/70",
     badgeTextClass: "text-amber-800 dark:text-amber-200",
-    saveButtonClass: "bg-emerald-600 dark:bg-emerald-500",
-    iconName: "sunny-outline",
-  };
+  },
+  teal: {
+    badgeBgClass: "bg-teal-50 dark:bg-teal-950/50",
+    badgeBorderClass: "border-teal-200 dark:border-teal-800/70",
+    badgeTextClass: "text-teal-800 dark:text-teal-200",
+  },
+  indigo: {
+    badgeBgClass: "bg-indigo-50 dark:bg-indigo-950/50",
+    badgeBorderClass: "border-indigo-200 dark:border-indigo-800/70",
+    badgeTextClass: "text-indigo-800 dark:text-indigo-200",
+  },
+  emerald: {
+    badgeBgClass: "bg-emerald-50 dark:bg-emerald-950/50",
+    badgeBorderClass: "border-emerald-200 dark:border-emerald-800/70",
+    badgeTextClass: "text-emerald-800 dark:text-emerald-200",
+  },
+  sky: {
+    badgeBgClass: "bg-sky-50 dark:bg-sky-950/50",
+    badgeBorderClass: "border-sky-200 dark:border-sky-800/70",
+    badgeTextClass: "text-sky-800 dark:text-sky-200",
+  },
+};
+
+const SAVE_BUTTON_CLASSES: Record<BadgeTone, string> = {
+  amber: "bg-amber-600 dark:bg-amber-500",
+  teal: "bg-teal-600 dark:bg-teal-500",
+  indigo: "bg-indigo-600 dark:bg-indigo-500",
+  emerald: "bg-emerald-600 dark:bg-emerald-500",
+  sky: "bg-sky-600 dark:bg-sky-500",
+};
+
+interface MealMetaConfig {
+  mealOrder: number;
+  emojiKey: string;
+  shortSuffix: string;
+  preSearchPrefix: string;
+  accentColor: string;
+  badgeTone: BadgeTone;
+  saveTone: BadgeTone;
+  iconName: MealTimeMeta["iconName"];
+}
+
+const createMealMeta = ({
+  mealOrder,
+  emojiKey,
+  shortSuffix,
+  preSearchPrefix,
+  accentColor,
+  badgeTone,
+  saveTone,
+  iconName,
+}: MealMetaConfig): MealTimeMetaFields => ({
+  mealOrder,
+  mealEmojiNameKey: `Meals.${emojiKey}`,
+  shortNameKey: `home.addMeal.MEAL_NAMES_SHORT.${shortSuffix}`,
+  preSearchTitleKey: `home.addMeal.MEAL_PRE_SEARCH.${preSearchPrefix}_TITLE`,
+  preSearchSubtitleKey: `home.addMeal.MEAL_PRE_SEARCH.${preSearchPrefix}_SUBTITLE`,
+  accentColor,
+  ...BADGE_CLASSES[badgeTone],
+  saveButtonClass: SAVE_BUTTON_CLASSES[saveTone],
+  iconName,
+});
+
+const MEAL_TIME_META: Record<FoodMealTime, MealTimeMetaFields> = {
+  breakfast: createMealMeta({ mealOrder: 1, emojiKey: "BREAKFAST", shortSuffix: "BREAKFAST", preSearchPrefix: "BREAKFAST", accentColor: "#D97706", badgeTone: "amber", saveTone: "emerald", iconName: "sunny-outline" }),
+  lunch: createMealMeta({ mealOrder: 2, emojiKey: "LUNCH", shortSuffix: "LUNCH", preSearchPrefix: "LUNCH", accentColor: "#0D9488", badgeTone: "teal", saveTone: "teal", iconName: "partly-sunny-outline" }),
+  dinner: createMealMeta({ mealOrder: 3, emojiKey: "DINNER", shortSuffix: "DINNER", preSearchPrefix: "DINNER", accentColor: "#4F46E5", badgeTone: "indigo", saveTone: "indigo", iconName: "moon-outline" }),
+  meal_4: createMealMeta({ mealOrder: 4, emojiKey: "MEAL_4", shortSuffix: "MEAL_4", preSearchPrefix: "EXTRA_MEAL", accentColor: "#059669", badgeTone: "emerald", saveTone: "emerald", iconName: "restaurant-outline" }),
+  meal_5: createMealMeta({ mealOrder: 5, emojiKey: "MEAL_5", shortSuffix: "MEAL_5", preSearchPrefix: "EXTRA_MEAL", accentColor: "#059669", badgeTone: "emerald", saveTone: "emerald", iconName: "restaurant-outline" }),
+  meal_6: createMealMeta({ mealOrder: 6, emojiKey: "MEAL_6", shortSuffix: "MEAL_6", preSearchPrefix: "EXTRA_MEAL", accentColor: "#059669", badgeTone: "emerald", saveTone: "emerald", iconName: "restaurant-outline" }),
+  snack: createMealMeta({ mealOrder: 7, emojiKey: "SNACK", shortSuffix: "SNACK", preSearchPrefix: "SNACK", accentColor: "#B45309", badgeTone: "amber", saveTone: "amber", iconName: "cafe-outline" }),
+  quick_meal: createMealMeta({ mealOrder: 8, emojiKey: "QUICK_MEAL", shortSuffix: "QUICK_MEAL", preSearchPrefix: "QUICK_MEAL", accentColor: "#0369A1", badgeTone: "sky", saveTone: "sky", iconName: "flash-outline" }),
+  pre_workout: createMealMeta({ mealOrder: 9, emojiKey: "PRE_WORKOUT", shortSuffix: "PRE_WORKOUT", preSearchPrefix: "PRE_WORKOUT", accentColor: "#047857", badgeTone: "emerald", saveTone: "emerald", iconName: "barbell-outline" }),
+  post_workout: createMealMeta({ mealOrder: 10, emojiKey: "POST_WORKOUT", shortSuffix: "POST_WORKOUT", preSearchPrefix: "POST_WORKOUT", accentColor: "#0F766E", badgeTone: "teal", saveTone: "teal", iconName: "fitness-outline" }),
+  drink: createMealMeta({ mealOrder: 11, emojiKey: "DRINK", shortSuffix: "DRINK", preSearchPrefix: "DRINK", accentColor: "#0369A1", badgeTone: "sky", saveTone: "sky", iconName: "water-outline" }),
+};
+
+export const getMealTimeMeta = (value?: string): MealTimeMeta => {
+  const mealTime = normalizeFoodMealTime(value);
+  return { mealTime, ...MEAL_TIME_META[mealTime] };
 };
 
 export const addOrToggleMealFood = (

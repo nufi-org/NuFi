@@ -1,6 +1,9 @@
 import * as testHarness from "../__fixtures__/testHarness";
-import { MealTime, type Food } from "@/src/screens/home/types";
-import type { NutritionSystemState } from "@/src/types/nutritionSystem";
+import {
+  buildFoodQualityMeals,
+  nonMealScoreScenarios,
+} from "../__fixtures__/recommendationEngine.dataFixtures";
+import { MealTime } from "@/src/screens/home/types";
 import { generateStructuredAIRecommendation } from "@/src/utils/aiRecommendations";
 
 describe("AI Recommendation Engine — Scoring & Non-Meal Days", () => {
@@ -39,79 +42,9 @@ describe("AI Recommendation Engine — Scoring & Non-Meal Days", () => {
     expect(waterOnlyRec.recommendations.some((r) => r.id === "water_only_status")).toBe(true);
   });
 
-  it.each([
-    {
-      label: "water-only reaching target",
-      waterMl: 3000,
-      expectedScenario: "water_only_day",
-      expectedCommentKey: "aiRecommendation.summary.waterOnly",
-      expectedHydration: 10,
-      checkRecovery: false,
-    },
-    {
-      label: "recovery-only with sleep",
-      waterMl: 0,
-      mutate: (s: NutritionSystemState) => {
-        s.weeklySchedule.friday.executionLog.sleepHours = 8;
-        s.weeklySchedule.friday.executionLog.sleepQuality = 4;
-      },
-      expectedScenario: "recovery_only_day",
-      checkRecovery: true,
-    },
-    {
-      label: "supplements-only",
-      waterMl: 0,
-      meals: (): Record<MealTime, Food[]> => {
-        const m = testHarness.createEmptyTestMeals();
-        m[MealTime.Supplements] = [
-          testHarness.makeRecommendationFood({
-            id: "supp-vit-d",
-            name: "Vitamin D3 Supplement",
-            energy: 0,
-            protein: 0,
-            carbohydrate: 0,
-            total_fat: 0,
-            vitamin_d: 25,
-          }),
-        ];
-        return m;
-      },
-      expectedScenario: "supplements_only_day",
-      checkRecovery: false,
-    },
-    {
-      label: "water + sleep non-meal partial",
-      waterMl: 1200,
-      mutate: (s: NutritionSystemState) => {
-        s.weeklySchedule.friday.executionLog.sleepHours = 7.5;
-      },
-      expectedScenario: "non_meal_partial_day",
-      checkRecovery: true,
-      checkHydrationNumber: true,
-    },
-    {
-      label: "zero-calorie water drink",
-      waterMl: 500,
-      meals: (): Record<MealTime, Food[]> => {
-        const m = testHarness.createEmptyTestMeals();
-        m[MealTime.Drink] = [
-          testHarness.makeRecommendationFood({
-            id: "plain-water-drink",
-            name: "Water",
-            category_id: 14,
-            energy: 0,
-            protein: 0,
-            carbohydrate: 0,
-            total_fat: 0,
-            water: 250,
-          }),
-        ];
-        return m;
-      },
-      expectedScenario: "water_only_day",
-      checkRecovery: false,
-    },
-  ])("never emits overall score for $label and localizes cleanly", (scenario) => {
+  it.each(nonMealScoreScenarios)(
+    "never emits overall score for $label and localizes cleanly",
+    (scenario) => {
     const rec = generateStructuredAIRecommendation(
       testHarness.buildInput(scenario.mutate, {
         now: new Date("2026-12-18T14:00:00"),
@@ -170,53 +103,7 @@ describe("AI Recommendation Engine — Scoring & Non-Meal Days", () => {
 
 describe("AI Recommendation Engine — Food Quality, Sports & Over-Budget Precedence", () => {
   it("differentiates food quality and personal clinical impacts", () => {
-    const meals = testHarness.createEmptyTestMeals();
-    meals[MealTime.Lunch] = [
-      testHarness.makeRecommendationFood({
-        id: "burger-1",
-        name: "Double Cheeseburger & Fries",
-        category_id: 21,
-        energy: 780,
-        protein: 28,
-        carbohydrate: 62,
-        total_fat: 45,
-        fatty_acids: 16,
-        sugars_total: 14,
-        fiber_total: 1,
-        sodium: 1380,
-      }),
-      testHarness.makeRecommendationFood({
-        id: "soda-1",
-        name: "Cola Soda",
-        category_id: 14,
-        energy: 150,
-        protein: 0,
-        carbohydrate: 39,
-        total_fat: 0,
-        fatty_acids: 0,
-        sugars_total: 39,
-        fiber_total: 0,
-        sodium: 45,
-      }),
-    ];
-    meals[MealTime.Dinner] = [
-      testHarness.makeRecommendationFood({
-        id: "salmon-1",
-        name: "Wild Baked Salmon",
-        category_id: 15,
-        energy: 280,
-        protein: 34,
-        carbohydrate: 0,
-        total_fat: 15,
-        fatty_acids: 2.5,
-        fiber_total: 0,
-        sugars_total: 0,
-        sodium: 85,
-        potassium: 540,
-        vitamin_d: 14,
-        additionalNutrients: [{ id: 1278, amount: 1.2 }],
-      }),
-    ];
+    const meals = buildFoodQualityMeals();
 
     const rec = generateStructuredAIRecommendation(
       testHarness.buildInput(

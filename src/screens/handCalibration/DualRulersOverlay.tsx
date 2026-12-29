@@ -22,92 +22,160 @@ const getTickLength = (isCm: boolean, isHalfCm: boolean): number => {
   return 4;
 };
 
-const buildXAxisTicks = (params: {
-  maxMm: number;
-  safeW: number;
-  safePxX: number;
-  isRtl: boolean;
-  labelColor: string;
-}): React.ReactNode[] => {
-  const { maxMm, safeW, safePxX, isRtl, labelColor } = params;
-  const ticks: React.ReactNode[] = [];
-  for (let mm = 0; mm <= maxMm; mm += 1) {
-    const isCm = mm % 10 === 0;
-    const isHalfCm = mm % 5 === 0 && !isCm;
-    if (!isCm && !isHalfCm && safePxX < 3) continue;
-    const offset = mm * safePxX;
-    const x = isRtl ? safeW - offset : offset;
-    ticks.push(
-      <Line
-        key={`x-${mm}`}
-        x1={x}
-        y1={0}
-        x2={x}
-        y2={getTickLength(isCm, isHalfCm)}
-        stroke={RULER_STROKE_COLOR}
-        strokeWidth={isCm ? 1.2 : 0.7}
-      />,
-    );
-    if (isCm && mm > 0 && offset < safeW - 14) {
-      ticks.push(
-        <SvgText
-          key={`xl-${mm}`}
-          x={x}
-          y={20}
-          fill={labelColor}
-          fontSize={8.5}
-          textAnchor="middle"
-        >
-          {mm / 10}
-        </SvgText>,
-      );
-    }
-  }
-  return ticks;
+interface AxisTickItem {
+  mm: number;
+  isCm: boolean;
+  isHalfCm: boolean;
+  offset: number;
+  tickLength: number;
+}
+
+interface AxisLabelCheck {
+  mm: number;
+  isCm: boolean;
+  offset: number;
+  safeLength: number;
+  margin: number;
+}
+
+const shouldShowAxisLabel = (params: AxisLabelCheck): boolean => {
+  const { mm, isCm, offset, safeLength, margin } = params;
+  if (!isCm) return false;
+  if (mm <= 0) return false;
+  return offset < safeLength - margin;
 };
 
-const buildYAxisTicks = (params: {
+const shouldSkipTick = (params: {
+  isCm: boolean;
+  isHalfCm: boolean;
+  safePx: number;
+}): boolean => {
+  const { isCm, isHalfCm, safePx } = params;
+  if (isCm) return false;
+  if (isHalfCm) return false;
+  return safePx < 3;
+};
+
+const buildAxisTickItems = (params: {
   maxMm: number;
-  safeH: number;
-  safePxY: number;
-  isRtl: boolean;
-  labelColor: string;
-}): React.ReactNode[] => {
-  const { maxMm, safeH, safePxY, isRtl, labelColor } = params;
-  const ticks: React.ReactNode[] = [];
+  safePx: number;
+}): AxisTickItem[] => {
+  const { maxMm, safePx } = params;
+  const items: AxisTickItem[] = [];
   for (let mm = 0; mm <= maxMm; mm += 1) {
     const isCm = mm % 10 === 0;
     const isHalfCm = mm % 5 === 0 && !isCm;
-    if (!isCm && !isHalfCm && safePxY < 3) continue;
-    const y = mm * safePxY;
-    const tickLen = getTickLength(isCm, isHalfCm);
-    ticks.push(
+    if (shouldSkipTick({ isCm, isHalfCm, safePx })) continue;
+    items.push({
+      mm,
+      isCm,
+      isHalfCm,
+      offset: mm * safePx,
+      tickLength: getTickLength(isCm, isHalfCm),
+    });
+  }
+  return items;
+};
+
+interface AxisTickLayout {
+  orientation: "x" | "y";
+  safeLength: number;
+  isRtl: boolean;
+}
+
+const resolveTickPosition = (item: AxisTickItem, layout: AxisTickLayout): number => {
+  const { orientation, safeLength, isRtl } = layout;
+  if (orientation === "y") return item.offset;
+  return isRtl ? safeLength - item.offset : item.offset;
+};
+
+const buildAxisLineNode = (
+  item: AxisTickItem,
+  position: number,
+  orientation: "x" | "y",
+  isRtl: boolean,
+): React.ReactNode => {
+  if (orientation === "x") {
+    return (
       <Line
-        key={`y-${mm}`}
-        x1={isRtl ? RULER_THICKNESS - tickLen : 0}
-        y1={y}
-        x2={isRtl ? RULER_THICKNESS : tickLen}
-        y2={y}
+        key={`x-${item.mm}`}
+        x1={position}
+        y1={0}
+        x2={position}
+        y2={item.tickLength}
         stroke={RULER_STROKE_COLOR}
-        strokeWidth={isCm ? 1.2 : 0.7}
-      />,
+        strokeWidth={item.isCm ? 1.2 : 0.7}
+      />
     );
-    if (isCm && mm > 0 && y < safeH - 12) {
-      ticks.push(
-        <SvgText
-          key={`yl-${mm}`}
-          x={isRtl ? 6 : 16}
-          y={y + 3}
-          fill={labelColor}
-          fontSize={8}
-          textAnchor="middle"
-        >
-          {mm / 10}
-        </SvgText>,
+  }
+  return (
+    <Line
+      key={`y-${item.mm}`}
+      x1={isRtl ? RULER_THICKNESS - item.tickLength : 0}
+      y1={position}
+      x2={isRtl ? RULER_THICKNESS : item.tickLength}
+      y2={position}
+      stroke={RULER_STROKE_COLOR}
+      strokeWidth={item.isCm ? 1.2 : 0.7}
+    />
+  );
+};
+
+const buildAxisLabelNode = (
+  item: AxisTickItem,
+  position: number,
+  layout: {
+    orientation: "x" | "y";
+    isRtl: boolean;
+    labelColor: string;
+  },
+): React.ReactNode => {
+  const isX = layout.orientation === "x";
+  return (
+    <SvgText
+      key={`${layout.orientation}l-${item.mm}`}
+      x={isX ? position : layout.isRtl ? 6 : 16}
+      y={isX ? 20 : position + 3}
+      fill={layout.labelColor}
+      fontSize={isX ? 8.5 : 8}
+      textAnchor="middle"
+    >
+      {item.mm / 10}
+    </SvgText>
+  );
+};
+
+const buildAxisTicks = (params: {
+  orientation: "x" | "y";
+  maxMm: number;
+  safeLength: number;
+  safePx: number;
+  isRtl: boolean;
+  labelColor: string;
+}): React.ReactNode[] => {
+  const { orientation, maxMm, safeLength, safePx, isRtl, labelColor } = params;
+  const margin = orientation === "x" ? 14 : 12;
+  const layout: AxisTickLayout = { orientation, safeLength, isRtl };
+  const items = buildAxisTickItems({ maxMm, safePx });
+  return items.flatMap((item) => {
+    const position = resolveTickPosition(item, layout);
+    const nodes: React.ReactNode[] = [
+      buildAxisLineNode(item, position, orientation, isRtl),
+    ];
+    const shouldShow = shouldShowAxisLabel({
+      mm: item.mm,
+      isCm: item.isCm,
+      offset: item.offset,
+      safeLength,
+      margin,
+    });
+    if (shouldShow) {
+      nodes.push(
+        buildAxisLabelNode(item, position, { orientation, isRtl, labelColor }),
       );
     }
-  }
-  return ticks;
+    return nodes;
+  });
 };
 
 /**
@@ -131,17 +199,19 @@ export const DualRulersOverlay: React.FC<DualRulersOverlayProps> = ({
   const safePxY = Math.max(1, pxPerMmY);
 
   const usableInsetStart = isRtl ? safeAreaInsets.right : safeAreaInsets.left;
-  const xTicks = buildXAxisTicks({
+  const xTicks = buildAxisTicks({
+    orientation: "x",
     maxMm: Math.min(200, Math.floor(safeW / safePxX)),
-    safeW,
-    safePxX,
+    safeLength: safeW,
+    safePx: safePxX,
     isRtl,
     labelColor,
   });
-  const yTicks = buildYAxisTicks({
+  const yTicks = buildAxisTicks({
+    orientation: "y",
     maxMm: Math.min(200, Math.floor(safeH / safePxY)),
-    safeH,
-    safePxY,
+    safeLength: safeH,
+    safePx: safePxY,
     isRtl,
     labelColor,
   });

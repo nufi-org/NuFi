@@ -40,6 +40,12 @@ interface EntryInspectionResult {
   shouldSyncTranslations: boolean;
 }
 
+const stringOrDefault = (params: { value: unknown; fallback: string }): string =>
+  typeof params.value === "string" ? params.value : params.fallback;
+
+const recordOrEmpty = <T,>(value: unknown): T =>
+  (isRecord(value) ? value : {}) as T;
+
 export const parseAddonDefinition = (
   value: unknown,
   expectedId: string,
@@ -54,20 +60,20 @@ export const parseAddonDefinition = (
     ...value,
     schemaVersion: (value.schemaVersion as string | number | undefined) ?? 1,
     id: expectedId,
-    version: typeof value.version === "string" ? value.version : "1.0.0",
-    type: typeof value.type === "string" ? value.type : "addon",
+    version: stringOrDefault({ value: value.version, fallback: "1.0.0" }),
+    type: stringOrDefault({ value: value.type, fallback: "addon" }),
     requiresNetwork: Boolean(value.requiresNetwork),
-    translations: isRecord(value.translations)
-      ? (value.translations as Record<string, AddonTranslation>)
-      : {},
-    config: isRecord(value.config) ? value.config : {},
+    translations: recordOrEmpty<Record<string, AddonTranslation>>(value.translations),
+    config: recordOrEmpty<Record<string, unknown>>(value.config),
   };
 };
 
+type ParseAddonFileContentArgs = [content: string, expectedId: string];
+
 export const parseAddonFileContent = (
-  content: string,
-  expectedId: string,
+  ...args: ParseAddonFileContentArgs
 ): AddonDefinition => {
+  const [content, expectedId] = args;
   try {
     return parseAddonDefinition(JSON.parse(content), expectedId);
   } catch (error) {
@@ -197,10 +203,11 @@ const inspectWebAddonEntry = async (
 };
 
 // Stage 3 (native): file existence check -> file read & manifest parse.
-const readVerifiedNativeAddon = async (
-  id: string,
-  localUri: string,
-): Promise<{ status: "valid"; addon: AddonDefinition } | { status: "missing" } | { status: "corrupt" }> => {
+const readVerifiedNativeAddon = async (params: {
+  id: string;
+  localUri: string;
+}): Promise<{ status: "valid"; addon: AddonDefinition } | { status: "missing" } | { status: "corrupt" }> => {
+  const { id, localUri } = params;
   try {
     const fileInfo = await FileSystem.getInfoAsync(localUri);
     if (!fileInfo.exists) return { status: "missing" };
@@ -216,7 +223,10 @@ const inspectNativeAddonEntry = async (
   id: string,
   status: Record<string, unknown> & { localUri: string },
 ): Promise<EntryInspectionResult> => {
-  const verification = await readVerifiedNativeAddon(id, status.localUri);
+  const verification = await readVerifiedNativeAddon({
+    id,
+    localUri: status.localUri,
+  });
   if (verification.status === "missing") {
     return { shouldSyncTranslations: true };
   }
@@ -404,11 +414,13 @@ export const getInstalledEmbeddedData = async (
   );
 };
 
+type RemoveAddonArgs = [addonId: string, localUri: string];
+
 export const removeAddon = async (
-  addonId: string,
-  localUri: string,
+  ...args: RemoveAddonArgs
 ): Promise<void> =>
   withAddonStateLock(async () => {
+    const [addonId, localUri] = args;
     if (!isValidAddonId(addonId)) throw new Error("INVALID_ADDON_ID");
     const expectedUri = `${ADDONS_DIR}${addonId}.json`;
     if (Platform.OS !== "web" && localUri !== expectedUri) {

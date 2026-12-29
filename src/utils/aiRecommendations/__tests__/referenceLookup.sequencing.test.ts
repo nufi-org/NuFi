@@ -2,6 +2,61 @@ import * as testHarness from "../__fixtures__/testHarness";
 import { MealTime } from "@/src/screens/home/types";
 import { clearReferenceLookupCache, generateStructuredAIRecommendation } from "@/src/utils/aiRecommendations";
 
+const buildMixedQualityMeals = () => {
+  const mixedMeals = testHarness.createEmptyTestMeals();
+  mixedMeals[MealTime.Breakfast] = [
+    testHarness.makeReferenceFood({
+      id: "whole-oats",
+      name: "Fresh Apple",
+      category_id: 9,
+      energy: 350,
+      protein: 1,
+      carbohydrate: 90,
+      total_fat: 1,
+      fiber_total: 12,
+      sodium: 5,
+    }),
+  ];
+  mixedMeals[MealTime.Lunch] = [
+    testHarness.makeReferenceFood({
+      id: "moderate-cottage",
+      name: "Plain Cottage Cheese",
+      category_id: 26,
+      energy: 650,
+      protein: 65,
+      carbohydrate: 18,
+      total_fat: 25,
+      sodium: 300,
+    }),
+  ];
+  mixedMeals[MealTime.Dinner] = [
+    testHarness.makeReferenceFood({
+      id: "mystery-dish",
+      name: "Unlisted Local Dish",
+      category_id: undefined,
+      energy: 333,
+      protein: 12,
+      carbohydrate: 40,
+      total_fat: 12,
+      sodium: 200,
+    }),
+  ];
+  return mixedMeals;
+};
+
+const expectSpacingPattern = (
+  recommendation: ReturnType<typeof generateStructuredAIRecommendation>,
+  balanced: ReturnType<typeof generateStructuredAIRecommendation>,
+  pattern: string,
+  hours: number[],
+) => {
+  expect(recommendation.dailyContext.mealTimeline.spacingPattern).toBe(pattern);
+  expect(recommendation.dailyContext.mealSpacingHours).toEqual(hours);
+  expect(recommendation.scoreBreakdown.recoveryAndTiming!).toBeLessThan(
+    balanced.scoreBreakdown.recoveryAndTiming!,
+  );
+};
+
 describe("Meal Timeline Sequencing (g) & 100% Calorie Accounting", () => {
   beforeEach(() => {
     clearReferenceLookupCache();
@@ -86,13 +141,7 @@ describe("Meal Timeline Sequencing (g) & 100% Calorie Accounting", () => {
         recommendation: ReturnType<typeof generateStructuredAIRecommendation>,
         balanced: ReturnType<typeof generateStructuredAIRecommendation>,
       ) => {
-        expect(recommendation.dailyContext.mealTimeline.spacingPattern).toBe(
-          "clustered",
-        );
-        expect(recommendation.dailyContext.mealSpacingHours).toEqual([0.8]);
-        expect(
-          recommendation.scoreBreakdown.recoveryAndTiming!,
-        ).toBeLessThan(balanced.scoreBreakdown.recoveryAndTiming!);
+        expectSpacingPattern(recommendation, balanced, "clustered", [0.8]);
       },
     },
     {
@@ -119,13 +168,7 @@ describe("Meal Timeline Sequencing (g) & 100% Calorie Accounting", () => {
         recommendation: ReturnType<typeof generateStructuredAIRecommendation>,
         balanced: ReturnType<typeof generateStructuredAIRecommendation>,
       ) => {
-        expect(recommendation.dailyContext.mealTimeline.spacingPattern).toBe(
-          "long_gap",
-        );
-        expect(recommendation.dailyContext.mealSpacingHours).toEqual([10]);
-        expect(
-          recommendation.scoreBreakdown.recoveryAndTiming!,
-        ).toBeLessThan(balanced.scoreBreakdown.recoveryAndTiming!);
+        expectSpacingPattern(recommendation, balanced, "long_gap", [10]);
       },
     },
   ] as const;
@@ -279,45 +322,7 @@ describe("Meal Timeline Sequencing (g) & 100% Calorie Accounting", () => {
   });
 
   it("accounts for 100% of logged calories across whole, moderate, processed, and unverified buckets", () => {
-    const mixedMeals = testHarness.createEmptyTestMeals();
-    mixedMeals[MealTime.Breakfast] = [
-      testHarness.makeReferenceFood({
-        id: "whole-oats",
-        name: "Fresh Apple",
-        category_id: 9,
-        energy: 350,
-        protein: 1,
-        carbohydrate: 90,
-        total_fat: 1,
-        fiber_total: 12,
-        sodium: 5,
-      }),
-    ];
-    mixedMeals[MealTime.Lunch] = [
-      testHarness.makeReferenceFood({
-        id: "moderate-cottage",
-        name: "Plain Cottage Cheese",
-        category_id: 26,
-        energy: 650,
-        protein: 65,
-        carbohydrate: 18,
-        total_fat: 25,
-        sodium: 300,
-      }),
-    ];
-    mixedMeals[MealTime.Dinner] = [
-      testHarness.makeReferenceFood({
-        id: "mystery-dish",
-        name: "Unlisted Local Dish",
-        category_id: undefined,
-        energy: 333,
-        protein: 12,
-        carbohydrate: 40,
-        total_fat: 12,
-        sodium: 200,
-      }),
-    ];
-
+    const mixedMeals = buildMixedQualityMeals();
     for (const lang of ["en", "ar"] as const) {
       const rec = generateStructuredAIRecommendation(
         testHarness.buildReferenceInput(mixedMeals, {
@@ -338,14 +343,19 @@ describe("Meal Timeline Sequencing (g) & 100% Calorie Accounting", () => {
       expect(fq.moderateCaloriesPct).toBeGreaterThan(0);
       expect(fq.unverifiedCaloriesPct).toBeGreaterThan(0);
       expect(fq.processedCaloriesPct).toBe(0);
-      expect(rec.commentsRef.key).toBe("aiRecommendation.summary.loggedOverviewWithUnverified");
+      expect(rec.commentsRef.key).toBe(
+        "aiRecommendation.summary.loggedOverviewWithUnverified",
+      );
       const loc = testHarness.localizeForTest(rec, lang);
       testHarness.assertNoLocalizationLeaks([loc.comments]);
       expect(loc.comments).toContain(`${fq.wholeCaloriesPct}%`);
       expect(loc.comments).toContain(`${fq.moderateCaloriesPct}%`);
       expect(loc.comments).toContain(`${fq.unverifiedCaloriesPct}%`);
     }
+  });
 
+  it("accounts for 100% of logged calories when all meals are verified", () => {
+    const mixedMeals = buildMixedQualityMeals();
     const verifiedMeals = testHarness.createEmptyTestMeals();
     verifiedMeals[MealTime.Breakfast] = mixedMeals[MealTime.Breakfast];
     verifiedMeals[MealTime.Lunch] = mixedMeals[MealTime.Lunch];
@@ -366,7 +376,12 @@ describe("Meal Timeline Sequencing (g) & 100% Calorie Accounting", () => {
     expect(verifiedRec.commentsRef.key).toBe("aiRecommendation.summary.loggedOverview");
     const locAr = testHarness.localizeForTest(verifiedRec, "ar");
     testHarness.assertNoLocalizationLeaks([locAr.comments]);
-    expect(locAr.comments).toContain(`${verifiedRec.foodQualitySummary.wholeCaloriesPct}%`);
-    expect(locAr.comments).toContain(`${verifiedRec.foodQualitySummary.moderateCaloriesPct}%`);
+    expect(locAr.comments).toContain(
+      `${verifiedRec.foodQualitySummary.wholeCaloriesPct}%`,
+    );
+    expect(locAr.comments).toContain(
+      `${verifiedRec.foodQualitySummary.moderateCaloriesPct}%`,
+    );
   });
+
 });

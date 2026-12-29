@@ -173,7 +173,10 @@ export const DEFAULT_WATER_VESSELS: readonly WaterVesselPreset[] = [
 
 let sessionLastLoggedVesselId: WaterVesselId | null = null;
 
-export const recordSessionLoggedVessel = (vesselId: WaterVesselId): void => {
+export const recordSessionLoggedVessel = (
+  ...args: [vesselId: WaterVesselId]
+): void => {
+  const [vesselId] = args;
   sessionLastLoggedVesselId = vesselId;
 };
 
@@ -185,9 +188,12 @@ export const resetSessionWaterMemory = (): void => {
 };
 
 export const resolveInitialHeroVesselId = (
-  vessels: readonly WaterVesselPreset[],
-  sessionVesselId: WaterVesselId | null = sessionLastLoggedVesselId,
+  ...args: [
+    vessels: readonly WaterVesselPreset[],
+    sessionVesselId?: WaterVesselId | null,
+  ]
 ): WaterVesselId => {
+  const [vessels, sessionVesselId = sessionLastLoggedVesselId] = args;
   if (
     sessionVesselId &&
     vessels.some((vessel) => vessel.id === sessionVesselId)
@@ -202,33 +208,36 @@ export const resolveInitialHeroVesselId = (
 
 /* ---------------- Canonical ml / oz conversions ---------------- */
 
-export const mlToOz = (ml: number): number => {
+export const mlToOz = (...args: [ml: number]): number => {
+  const [ml] = args;
   if (!Number.isFinite(ml)) return 0;
   return ml / ML_PER_FL_OZ;
 };
 
-export const mlToDisplayOz = (ml: number): number => {
+export const mlToDisplayOz = (...args: [ml: number]): number => {
+  const [ml] = args;
   if (!Number.isFinite(ml)) return 0;
   return Math.round(mlToOz(ml) * 10) / 10;
 };
 
-export const ozToMl = (oz: number): number => {
+export const ozToMl = (...args: [oz: number]): number => {
+  const [oz] = args;
   if (!Number.isFinite(oz)) return 0;
   return Math.round(oz * ML_PER_FL_OZ);
 };
 
 export const convertInputToCanonicalMl = (
-  value: number,
-  unit: WaterDisplayUnit,
+  ...args: [value: number, unit: WaterDisplayUnit]
 ): number => {
+  const [value, unit] = args;
   if (!Number.isFinite(value)) return Number.NaN;
   return unit === "oz" ? ozToMl(value) : Math.round(value);
 };
 
 export const formatVolumeNumber = (
-  ml: number,
-  unit: WaterDisplayUnit,
+  ...args: [ml: number, unit: WaterDisplayUnit]
 ): string => {
+  const [ml, unit] = args;
   const safeMl = Number.isFinite(ml) ? Math.max(0, ml) : 0;
   if (unit === "oz") {
     const oz = mlToDisplayOz(safeMl);
@@ -242,11 +251,14 @@ export const formatVolumeNumber = (
  * keep numeric value + unit visually unambiguous (e.g. `250 ml` / `8.5 oz`).
  */
 export const formatVolumeLabel = (
-  ml: number,
-  unit: WaterDisplayUnit,
-  unitLabel: string,
-  isRTL = false,
+  ...args: [
+    ml: number,
+    unit: WaterDisplayUnit,
+    unitLabel: string,
+    isRTL?: boolean,
+  ]
 ): string => {
+  const [ml, unit, unitLabel, isRTL = false] = args;
   const numText = formatVolumeNumber(ml, unit);
   const core = `${numText} ${unitLabel}`;
   // Wrap in LTR isolate in RTL strings so digits stay anchored to their unit
@@ -254,13 +266,19 @@ export const formatVolumeLabel = (
 };
 
 /** Always evaluate overflow strictly on canonical ml to prevent oz rounding jitter. */
-export const isExtremeOverflow = (canonicalMl: number): boolean =>
-  Number.isFinite(canonicalMl) && canonicalMl > EXTREME_OVERFLOW_THRESHOLD_ML;
+export const isExtremeOverflow = (
+  ...args: [canonicalMl: number]
+): boolean => {
+  const [canonicalMl] = args;
+  return (
+    Number.isFinite(canonicalMl) && canonicalMl > EXTREME_OVERFLOW_THRESHOLD_ML
+  );
+};
 
 export const parseManualWaterInput = (
-  raw: string,
-  unit: WaterDisplayUnit,
+  ...args: [raw: string, unit: WaterDisplayUnit]
 ): ManualParseResult => {
+  const [raw, unit] = args;
   const normalized = normalizeDigits(raw)
     .replace(/٫/g, ".")
     .replace(/,/g, ".")
@@ -295,9 +313,12 @@ export const parseManualWaterInput = (
 /* ---------------- Vessel presets & directional carousel ordering ---------------- */
 
 export const clampVesselCapacity = (
-  vessel: Pick<WaterVesselPreset, "minCapacityMl" | "maxCapacityMl">,
-  nextCapacityMl: number,
+  ...args: [
+    vessel: Pick<WaterVesselPreset, "minCapacityMl" | "maxCapacityMl">,
+    nextCapacityMl: number,
+  ]
 ): number => {
+  const [vessel, nextCapacityMl] = args;
   if (!Number.isFinite(nextCapacityMl)) return vessel.minCapacityMl;
   return Math.min(
     vessel.maxCapacityMl,
@@ -321,12 +342,15 @@ export const createDefaultVesselList = (
   });
 
 export const getVesselById = (
-  vessels: readonly WaterVesselPreset[],
-  id: WaterVesselId,
-): WaterVesselPreset =>
-  vessels.find((vessel) => vessel.id === id) ??
-  vessels[0] ??
-  DEFAULT_WATER_VESSELS[1];
+  ...args: [vessels: readonly WaterVesselPreset[], id: WaterVesselId]
+): WaterVesselPreset => {
+  const [vessels, id] = args;
+  return (
+    vessels.find((vessel) => vessel.id === id) ??
+    vessels[0] ??
+    DEFAULT_WATER_VESSELS[1]
+  );
+};
 
 export const sortVesselsByCapacity = (
   vessels: readonly WaterVesselPreset[],
@@ -344,9 +368,9 @@ export const getMaxPresetCapacityMl = (
  * For odd counts of side vessels, the extra vessel is placed on the starting side.
  */
 export const buildInitialCarouselOrder = (
-  vessels: readonly WaterVesselPreset[],
-  heroId: WaterVesselId,
+  ...args: [vessels: readonly WaterVesselPreset[], heroId: WaterVesselId]
 ): VesselCarouselOrder => {
+  const [vessels, heroId] = args;
   const hero = getVesselById(vessels, heroId);
   const sideSortedAsc = sortVesselsByCapacity(
     vessels.filter((vessel) => vessel.id !== hero.id),
@@ -365,10 +389,13 @@ export const buildInitialCarouselOrder = (
 };
 
 export const resolveOrderedVesselLayout = (
-  vessels: readonly WaterVesselPreset[],
-  order: VesselCarouselOrder,
-  isRTL = false,
+  ...args: [
+    vessels: readonly WaterVesselPreset[],
+    order: VesselCarouselOrder,
+    isRTL?: boolean,
+  ]
 ): OrderedVesselLayout => {
+  const [vessels, order, isRTL = false] = args;
   const map = new Map(vessels.map((vessel) => [vessel.id, vessel]));
   const hero = map.get(order.heroId) ?? getVesselById(vessels, order.heroId);
   const startSide = order.startIds
@@ -398,9 +425,9 @@ export const resolveOrderedVesselLayout = (
  * previous center hero vessel into the exact tapped slot, preserving stable IDs.
  */
 export const swapSideVesselWithHero = (
-  order: VesselCarouselOrder,
-  tappedId: WaterVesselId,
+  ...args: [order: VesselCarouselOrder, tappedId: WaterVesselId]
 ): VesselCarouselOrder => {
+  const [order, tappedId] = args;
   if (tappedId === order.heroId) return order;
 
   const startIdx = order.startIds.indexOf(tappedId);
@@ -430,14 +457,78 @@ export const swapSideVesselWithHero = (
 
 /* ---------------- Hysteresis auto-swap logic ---------------- */
 
-export const getPromoteMarginMl = (capacityMl: number): number =>
-  Math.max(HYSTERESIS_MIN_MARGIN_ML, Math.round(capacityMl * HYSTERESIS_UP_RATIO));
+export const getPromoteMarginMl = (...args: [capacityMl: number]): number => {
+  const [capacityMl] = args;
+  return Math.max(
+    HYSTERESIS_MIN_MARGIN_ML,
+    Math.round(capacityMl * HYSTERESIS_UP_RATIO),
+  );
+};
 
-export const getDemoteMarginMl = (smallerCapacityMl: number): number =>
-  Math.max(
+export const getDemoteMarginMl = (
+  ...args: [smallerCapacityMl: number]
+): number => {
+  const [smallerCapacityMl] = args;
+  return Math.max(
     HYSTERESIS_MIN_MARGIN_ML,
     Math.round(smallerCapacityMl * HYSTERESIS_DOWN_RATIO),
   );
+};
+
+const resolveManualAutoSwap = ({
+  volumeMl,
+  currentVesselId,
+  current,
+  currentIdx,
+  sorted,
+}: {
+  volumeMl: number;
+  currentVesselId: WaterVesselId;
+  current: WaterVesselPreset;
+  currentIdx: number;
+  sorted: readonly WaterVesselPreset[];
+}): { nextVesselId: WaterVesselId; reason: AutoSwapReason | null } => {
+  const canPromote =
+    volumeMl > current.capacityMl && currentIdx < sorted.length - 1;
+  if (!canPromote) return { nextVesselId: currentVesselId, reason: null };
+  const target =
+    sorted.find((v) => v.capacityMl >= volumeMl) ?? sorted[sorted.length - 1];
+  if (!target || target.id === current.id) {
+    return { nextVesselId: currentVesselId, reason: null };
+  }
+  return { nextVesselId: target.id, reason: "manual" };
+};
+
+const resolveDragAutoSwap = ({
+  volumeMl,
+  currentVesselId,
+  current,
+  currentIdx,
+  sorted,
+  isStrongDownDrag,
+}: {
+  volumeMl: number;
+  currentVesselId: WaterVesselId;
+  current: WaterVesselPreset;
+  currentIdx: number;
+  sorted: readonly WaterVesselPreset[];
+  isStrongDownDrag: boolean;
+}): { nextVesselId: WaterVesselId; reason: AutoSwapReason | null } => {
+  const promoteThreshold =
+    current.capacityMl + getPromoteMarginMl(current.capacityMl);
+  if (volumeMl > promoteThreshold && currentIdx < sorted.length - 1) {
+    return { nextVesselId: sorted[currentIdx + 1]!.id, reason: "drag_up" };
+  }
+  if (isStrongDownDrag && currentIdx > 0) {
+    const smallerVessel = sorted[currentIdx - 1]!;
+    const demoteThreshold =
+      smallerVessel.capacityMl - getDemoteMarginMl(smallerVessel.capacityMl);
+    if (volumeMl <= demoteThreshold) {
+      return { nextVesselId: smallerVessel.id, reason: "drag_down" };
+    }
+  }
+  return { nextVesselId: currentVesselId, reason: null };
+};
 
 export const resolveAutoSwapForVolume = ({
   volumeMl,
@@ -458,89 +549,101 @@ export const resolveAutoSwapForVolume = ({
   if (!Number.isFinite(volumeMl) || volumeMl <= 0) {
     return { nextVesselId: currentVesselId, reason: null };
   }
-
   const sorted = sortVesselsByCapacity(vessels);
   const currentIdx = sorted.findIndex((v) => v.id === currentVesselId);
   if (currentIdx === -1) {
     return { nextVesselId: currentVesselId, reason: null };
   }
-
-  const current = sorted[currentIdx];
-
+  const current = sorted[currentIdx]!;
   if (source === "manual") {
-    // Manual entry auto-promotes immediately once value exceeds active vessel capacity
-    if (volumeMl > current.capacityMl && currentIdx < sorted.length - 1) {
-      const target =
-        sorted.find((v) => v.capacityMl >= volumeMl) ??
-        sorted[sorted.length - 1];
-      if (target && target.id !== current.id) {
-        return { nextVesselId: target.id, reason: "manual" };
-      }
-    }
-    return { nextVesselId: currentVesselId, reason: null };
+    return resolveManualAutoSwap({
+      volumeMl,
+      currentVesselId,
+      current,
+      currentIdx,
+      sorted,
+    });
   }
+  return resolveDragAutoSwap({
+    volumeMl,
+    currentVesselId,
+    current,
+    currentIdx,
+    sorted,
+    isStrongDownDrag,
+  });
+};
 
-  // Gesture-driven drag applies hysteresis dead-band to prevent rim jitter
-  const promoteThreshold =
-    current.capacityMl + getPromoteMarginMl(current.capacityMl);
-  if (volumeMl > promoteThreshold && currentIdx < sorted.length - 1) {
-    const nextVessel = sorted[currentIdx + 1];
-    return { nextVesselId: nextVessel.id, reason: "drag_up" };
-  }
+const isNearPromoteBoundary = ({
+  volumeMl,
+  currentVessel,
+  currentIdx,
+  sorted,
+}: {
+  volumeMl: number;
+  currentVessel: WaterVesselPreset;
+  currentIdx: number;
+  sorted: readonly WaterVesselPreset[];
+}): boolean => {
+  if (currentIdx >= sorted.length - 1) return false;
+  const capacity = currentVessel.capacityMl;
+  const checks = [
+    volumeMl > capacity,
+    volumeMl <= capacity + getPromoteMarginMl(capacity),
+  ];
+  return checks.every(Boolean);
+};
 
-  if (isStrongDownDrag && currentIdx > 0) {
-    const smallerVessel = sorted[currentIdx - 1];
-    const demoteThreshold =
-      smallerVessel.capacityMl - getDemoteMarginMl(smallerVessel.capacityMl);
-    if (volumeMl <= demoteThreshold) {
-      return { nextVesselId: smallerVessel.id, reason: "drag_down" };
-    }
-  }
-
-  return { nextVesselId: currentVesselId, reason: null };
+const isNearDemoteBoundary = ({
+  volumeMl,
+  currentIdx,
+  sorted,
+}: {
+  volumeMl: number;
+  currentIdx: number;
+  sorted: readonly WaterVesselPreset[];
+}): boolean => {
+  if (currentIdx <= 0) return false;
+  const smaller = sorted[currentIdx - 1]!;
+  const demoteThreshold =
+    smaller.capacityMl - getDemoteMarginMl(smaller.capacityMl);
+  return volumeMl > demoteThreshold && volumeMl <= smaller.capacityMl;
 };
 
 export const getHysteresisBoundaryState = (
-  volumeMl: number,
-  currentVessel: WaterVesselPreset,
-  vessels: readonly WaterVesselPreset[],
+  ...args: [
+    volumeMl: number,
+    currentVessel: WaterVesselPreset,
+    vessels: readonly WaterVesselPreset[],
+  ]
 ): HysteresisBoundaryState => {
+  const [volumeMl, currentVessel, vessels] = args;
   if (isExtremeOverflow(volumeMl)) {
     return "overflow";
   }
   const sorted = sortVesselsByCapacity(vessels);
   const currentIdx = sorted.findIndex((v) => v.id === currentVessel.id);
   if (currentIdx === -1) return "normal";
-
-  if (
-    currentIdx < sorted.length - 1 &&
-    volumeMl > currentVessel.capacityMl &&
-    volumeMl <=
-      currentVessel.capacityMl + getPromoteMarginMl(currentVessel.capacityMl)
-  ) {
+  if (isNearPromoteBoundary({ volumeMl, currentVessel, currentIdx, sorted })) {
     return "near_promote";
   }
-
-  if (currentIdx > 0) {
-    const smaller = sorted[currentIdx - 1];
-    const demoteThreshold =
-      smaller.capacityMl - getDemoteMarginMl(smaller.capacityMl);
-    if (volumeMl > demoteThreshold && volumeMl <= smaller.capacityMl) {
-      return "near_demote";
-    }
+  if (isNearDemoteBoundary({ volumeMl, currentIdx, sorted })) {
+    return "near_demote";
   }
-
   return "normal";
 };
 
 /* ---------------- Scale ticks, snapshots & cooldown helpers ---------------- */
 
 export const getScaleTicks = (
-  capacityMl: number,
-  unit: WaterDisplayUnit,
-  unitLabel: string,
-  isRTL = false,
+  ...args: [
+    capacityMl: number,
+    unit: WaterDisplayUnit,
+    unitLabel: string,
+    isRTL?: boolean,
+  ]
 ): ScaleTick[] => {
+  const [capacityMl, unit, unitLabel, isRTL = false] = args;
   const safeCapacity = Math.max(50, Math.round(capacityMl));
   const ratios = [0, 0.25, 0.5, 0.75, 1];
   return ratios.map((ratio) => {
@@ -555,10 +658,17 @@ export const getScaleTicks = (
   });
 };
 
-export const shouldUpdateLastValidSnapshot = (volumeMl: number): boolean =>
-  Number.isFinite(volumeMl) &&
-  volumeMl > 0 &&
-  volumeMl <= EXTREME_OVERFLOW_THRESHOLD_ML;
+export const shouldUpdateLastValidSnapshot = (
+  ...args: [volumeMl: number]
+): boolean => {
+  const [volumeMl] = args;
+  const checks = [
+    Number.isFinite(volumeMl),
+    volumeMl > 0,
+    volumeMl <= EXTREME_OVERFLOW_THRESHOLD_ML,
+  ];
+  return checks.every(Boolean);
+};
 
 export const cloneSnapshot = (
   snapshot: WaterDraftSnapshot,
@@ -583,10 +693,9 @@ export const cloneSnapshot = (
 });
 
 export const computeSaveCooldownState = (
-  startedAtMs: number | null,
-  nowMs: number,
-  totalMs = OVERFLOW_COOLDOWN_MS,
+  ...args: [startedAtMs: number | null, nowMs: number, totalMs?: number]
 ): SaveCooldownState => {
+  const [startedAtMs, nowMs, totalMs = OVERFLOW_COOLDOWN_MS] = args;
   if (startedAtMs === null) {
     return { active: false, remainingMs: 0, totalMs };
   }
@@ -600,9 +709,9 @@ export const computeSaveCooldownState = (
 };
 
 export const getVesselFillRatio = (
-  volumeMl: number,
-  capacityMl: number,
+  ...args: [volumeMl: number, capacityMl: number]
 ): number => {
+  const [volumeMl, capacityMl] = args;
   if (!Number.isFinite(volumeMl) || volumeMl <= 0) return 0;
   if (!Number.isFinite(capacityMl) || capacityMl <= 0) return 0;
   return Math.min(1, Math.max(0, volumeMl / capacityMl));

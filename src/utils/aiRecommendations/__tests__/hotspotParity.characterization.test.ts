@@ -31,6 +31,333 @@ import {
   resolveWithExternalLookupCache,
 } from "../referenceLookup";
 
+const buildReferenceCasesPrimary = () => ({
+  brandedNoIngredients: lookupFoodClassification({
+    name: "Acme Protein Bar",
+    dataType: "Branded",
+    brandOwner: "Acme Foods",
+  }),
+  brandedWithAdditives: lookupFoodClassification({
+    name: "Acme Protein Bar",
+    dataType: "Branded",
+    ingredientsText: "whey, maltodextrin, modified starch, emulsifier",
+  }),
+  foundationOliveOil: lookupFoodClassification({
+    name: "Oil, olive, salad or cooking",
+    dataType: "Foundation",
+  }),
+  foundationApple: lookupFoodClassification({
+    name: "Apple, raw",
+    dataType: "Foundation",
+  }),
+  friedWholeUnmarked: lookupFoodClassification({
+    name: "Fried chicken breast",
+    dataType: "SR Legacy",
+  }),
+  cottageAdditives: lookupFoodClassification({
+    name: "Cottage cheese",
+    ingredientsText: "carrageenan, guar gum, modified starch",
+  }),
+  cottageDessert: lookupFoodClassification({
+    name: "Cottage cheese gelatin dessert with fruit",
+  }),
+  cottagePlain: lookupFoodClassification({ name: "Cottage cheese" }),
+  culinarySugar: lookupFoodClassification({
+    name: "Sugars, granulated",
+  }),
+});
+
+const buildReferenceCasesSecondary = () => ({
+  unsweetenedJuice: lookupFoodClassification({
+    name: "Unsweetened orange juice",
+  }),
+  homemadeFries: lookupFoodClassification({
+    name: "Homemade air-fried potato fries",
+  }),
+  industrialFries: lookupFoodClassification({
+    name: "Fast food french fries",
+    categoryId: 21,
+  }),
+  unspecifiedFries: lookupFoodClassification({ name: "French fries" }),
+  sugaryDrink: lookupFoodClassification({
+    name: "Mango smoothie",
+    nutrients: {
+      calories: 210,
+      sugars: 28,
+      fiber: 0.5,
+      transFat: 0,
+      saturatedFat: 0,
+      sodiumMg: 20,
+      alcoholG: 0,
+    },
+  }),
+  highSugarDairy: lookupFoodClassification({
+    name: "Sweet yogurt cup",
+    categoryId: 1,
+    nutrients: {
+      calories: 180,
+      sugars: 22,
+      fiber: 0,
+      transFat: 0,
+      saturatedFat: 1.5,
+      sodiumMg: 70,
+      alcoholG: 0,
+    },
+  }),
+  moderateDish: lookupFoodClassification({
+    name: "Grilled rice dish",
+    categoryId: 22,
+  }),
+  cautionCategory: lookupFoodClassification({
+    name: "Mystery baked puff",
+    categoryId: 18,
+  }),
+  unverifiedUnknown: lookupFoodClassification({
+    name: "Quantum Zorb Snack",
+  }),
+});
+
+const buildNutrientInput = (
+  overrides: Partial<Parameters<typeof resolveNutrientMathGrounding>[1]> = {},
+) => ({
+  calories: 0,
+  protein: 0,
+  carbs: 0,
+  fat: 0,
+  fiber: 0,
+  sugars: 0,
+  saturatedFat: 0,
+  transFat: 0,
+  sodiumMg: 0,
+  potassiumMg: 0,
+  caffeineMg: 0,
+  alcoholG: 0,
+  ironMg: 0,
+  calciumMg: 0,
+  vitaminCMg: 0,
+  vitaminDMcg: 0,
+  omega3G: 0,
+  ...overrides,
+});
+
+const buildGroundingCases = () => ({
+  zeroMacros: resolveNutrientMathGrounding(
+    { id: "usda-1" },
+    buildNutrientInput(),
+  ),
+  usda: resolveNutrientMathGrounding(
+    { food_source: "foundation" },
+    buildNutrientInput({
+      calories: 100,
+      protein: 2,
+      carbs: 20,
+      fat: 1,
+      fiber: 3,
+      sugars: 10,
+      sodiumMg: 5,
+      potassiumMg: 150,
+    }),
+  ),
+  catalogHigh: resolveNutrientMathGrounding(
+    { food_code: 12345 },
+    buildNutrientInput({
+      calories: 120,
+      protein: 4,
+      carbs: 15,
+      fat: 3,
+      fiber: 2,
+      sugars: 2,
+      saturatedFat: 1,
+      sodiumMg: 120,
+    }),
+  ),
+  catalogMed: resolveNutrientMathGrounding(
+    { category_id: 5 },
+    buildNutrientInput({
+      calories: 120,
+      protein: 20,
+      fat: 3,
+    }),
+  ),
+  customFallback: resolveNutrientMathGrounding(
+    {},
+    buildNutrientInput({
+      calories: 80,
+      protein: 1,
+      carbs: 10,
+      fat: 2,
+    }),
+  ),
+});
+
+const buildLookupErrorCases = () => ({
+  rateLimited: resolveWithExternalLookupCache(
+    () => {
+      throw new Error("HTTP 429 rate limit exceeded");
+    },
+    { name: "Test Food" },
+  ),
+  timeout: resolveWithExternalLookupCache(
+    () => {
+      throw new Error("Request timed out");
+    },
+    { name: "Test Food 2" },
+  ),
+  unavailable: resolveWithExternalLookupCache(
+    () => {
+      throw new Error("Network down");
+    },
+    { name: "Test Food 3" },
+  ),
+});
+
+const buildContractFoods = () => ({
+  foodA: {
+    id: "f1",
+    name: "Eggs",
+    energy: 140,
+    protein: 12,
+    carbohydrate: 1,
+    total_fat: 10,
+    multiplier: 1,
+  } as never,
+  foodB: {
+    id: "f2",
+    name: "Oats",
+    energy: 200,
+    protein: 8,
+    carbohydrate: 35,
+    total_fat: 4,
+    multiplier: 1,
+  } as never,
+});
+
+const buildParsedLookupCases = () => ({
+  invalidJson: parseFoodReferenceLookupPayload("{bad"),
+  brandedDowngrade: parseFoodReferenceLookupPayload({
+    dataType: "branded",
+    ingredientsInspected: false,
+    recordGroundingStatus: "verified_item",
+    novaGroup: 4,
+    lookupStatus: "verified",
+    sourceName: "Legacy Src",
+    groundingStatus: "verified",
+  }),
+  unknownOriginDowngrade: parseFoodReferenceLookupPayload({
+    dataType: "local_catalog",
+    ingredientsInspected: true,
+    preparationOrigin: "unknown_origin",
+    recordGroundingStatus: "verified_item",
+  }),
+});
+
+const buildParsedAdvisorCases = () => ({
+  legacyUnEnveloped: parsePersistedAdvisorPayload({
+    foodImpacts: [
+      {
+        id: "imp-1",
+        recordGroundingStatus: "needs_ingredient_check",
+        novaGroup: 4,
+        qualityTier: "moderate",
+      },
+    ],
+    "healthiness-point": 75,
+    timeOfDayPhase: "morning",
+    foodQualitySummary: { processedCaloriesPct: 20 },
+  }),
+  staleStrict: parsePersistedAdvisorPayload(
+    {
+      schemaVersion: "0.1.0",
+      taxonomyVersion: "0.1.0",
+      rulesetVersion: "0.1.0",
+      payload: {},
+    },
+    { strictVersionCheck: true },
+  ),
+  staleMigrate: parsePersistedAdvisorPayload({
+    schemaVersion: "0.1.0",
+    taxonomyVersion: "0.1.0",
+    rulesetVersion: "0.1.0",
+    payload: { evaluationScope: "partial_day" },
+  }),
+});
+
+const buildAdvisorSelections = (legacyHomeScope: SurfaceConsumerScope) => ({
+  missing: selectUnifiedAdvisorState(null, legacyHomeScope),
+  missingBoth: selectUnifiedAdvisorState({}, "daily_tips"),
+  valid: selectUnifiedAdvisorState(
+    {
+      evaluationScope: "partial_day",
+      diagnostics: { groundingStatus: "verified" } as never,
+      dailyContext: {
+        evaluationScope: "partial_day",
+        timeBindingApplied: true,
+        timeBasis: "local_clock",
+        budgetState: "within_budget",
+        targetsConfigured: true,
+      } as never,
+      rulesetVersion: "2026.12.r4",
+    },
+    legacyHomeScope,
+  ),
+});
+
+type EngineInput = Parameters<typeof generateStructuredAIRecommendation>[0];
+
+const makeEmptyMeals = (): Record<MealTime, Food[]> =>
+  Object.values(MealTime).reduce(
+    (acc, slot) => {
+      acc[slot] = [];
+      return acc;
+    },
+    {} as Record<MealTime, Food[]>,
+  );
+
+const buildClinicalMeals = () => ({
+  ...makeEmptyMeals(),
+  [MealTime.Dinner]: [
+    {
+      id: "d1",
+      name: "Late salty burger",
+      energy: 2300,
+      protein: 90,
+      carbohydrate: 180,
+      total_fat: 120,
+      sodium: 2800,
+      loggedAt: "2026-12-23T22:15:00Z",
+    } as never,
+  ],
+});
+
+const buildEngineResult = ({
+  state,
+  meals,
+  waterMl,
+  now,
+}: {
+  state: EngineInput["nutritionState"];
+  meals: EngineInput["meals"];
+  waterMl: number;
+  now: Date;
+}) => {
+  const plan = computeIntegratedNutritionPlan(state);
+  const micronutrientAnalysis = analyzeMicronutrients({ state, plan });
+  return generateStructuredAIRecommendation(
+    {
+      date: "2026-12-23",
+      nutritionState: state,
+      nutritionPlan: plan,
+      micronutrientAnalysis,
+      meals,
+      waterMl,
+      foodHistory: [],
+      now,
+      timezone: "UTC",
+    },
+    "en",
+  );
+};
+
 describe("aiRecommendations hotspot parity characterization", () => {
   beforeEach(() => {
     clearReferenceLookupCache();
@@ -40,308 +367,23 @@ describe("aiRecommendations hotspot parity characterization", () => {
 
   it("captures referenceLookup USDA-gate, heuristic, grounding, and cache-error parity", () => {
     const cases = {
-      brandedNoIngredients: lookupFoodClassification({
-        name: "Acme Protein Bar",
-        dataType: "Branded",
-        brandOwner: "Acme Foods",
-      }),
-      brandedWithAdditives: lookupFoodClassification({
-        name: "Acme Protein Bar",
-        dataType: "Branded",
-        ingredientsText: "whey, maltodextrin, modified starch, emulsifier",
-      }),
-      foundationOliveOil: lookupFoodClassification({
-        name: "Oil, olive, salad or cooking",
-        dataType: "Foundation",
-      }),
-      foundationApple: lookupFoodClassification({
-        name: "Apple, raw",
-        dataType: "Foundation",
-      }),
-      friedWholeUnmarked: lookupFoodClassification({
-        name: "Fried chicken breast",
-        dataType: "SR Legacy",
-      }),
-      cottageAdditives: lookupFoodClassification({
-        name: "Cottage cheese",
-        ingredientsText: "carrageenan, guar gum, modified starch",
-      }),
-      cottageDessert: lookupFoodClassification({
-        name: "Cottage cheese gelatin dessert with fruit",
-      }),
-      cottagePlain: lookupFoodClassification({ name: "Cottage cheese" }),
-      culinarySugar: lookupFoodClassification({
-        name: "Sugars, granulated",
-      }),
-      unsweetenedJuice: lookupFoodClassification({
-        name: "Unsweetened orange juice",
-      }),
-      homemadeFries: lookupFoodClassification({
-        name: "Homemade air-fried potato fries",
-      }),
-      industrialFries: lookupFoodClassification({
-        name: "Fast food french fries",
-        categoryId: 21,
-      }),
-      unspecifiedFries: lookupFoodClassification({ name: "French fries" }),
-      sugaryDrink: lookupFoodClassification({
-        name: "Mango smoothie",
-        nutrients: {
-          calories: 210,
-          sugars: 28,
-          fiber: 0.5,
-          transFat: 0,
-          saturatedFat: 0,
-          sodiumMg: 20,
-          alcoholG: 0,
-        },
-      }),
-      highSugarDairy: lookupFoodClassification({
-        name: "Sweet yogurt cup",
-        categoryId: 1,
-        nutrients: {
-          calories: 180,
-          sugars: 22,
-          fiber: 0,
-          transFat: 0,
-          saturatedFat: 1.5,
-          sodiumMg: 70,
-          alcoholG: 0,
-        },
-      }),
-      moderateDish: lookupFoodClassification({
-        name: "Grilled rice dish",
-        categoryId: 22,
-      }),
-      cautionCategory: lookupFoodClassification({
-        name: "Mystery baked puff",
-        categoryId: 18,
-      }),
-      unverifiedUnknown: lookupFoodClassification({
-        name: "Quantum Zorb Snack",
-      }),
+      ...buildReferenceCasesPrimary(),
+      ...buildReferenceCasesSecondary(),
     };
-
-    const microDefaults = {
-      ironMg: 0,
-      calciumMg: 0,
-      vitaminCMg: 0,
-      vitaminDMcg: 0,
-      omega3G: 0,
-    };
-
-    const grounding = {
-      zeroMacros: resolveNutrientMathGrounding(
-        { id: "usda-1" },
-        {
-          calories: 0,
-          protein: 0,
-          carbs: 0,
-          fat: 0,
-          fiber: 0,
-          sugars: 0,
-          saturatedFat: 0,
-          transFat: 0,
-          sodiumMg: 0,
-          potassiumMg: 0,
-          caffeineMg: 0,
-          alcoholG: 0,
-          ...microDefaults,
-        },
-      ),
-      usda: resolveNutrientMathGrounding(
-        { food_source: "foundation" },
-        {
-          calories: 100,
-          protein: 2,
-          carbs: 20,
-          fat: 1,
-          fiber: 3,
-          sugars: 10,
-          saturatedFat: 0,
-          transFat: 0,
-          sodiumMg: 5,
-          potassiumMg: 150,
-          caffeineMg: 0,
-          alcoholG: 0,
-          ...microDefaults,
-        },
-      ),
-      catalogHigh: resolveNutrientMathGrounding(
-        { food_code: 12345 },
-        {
-          calories: 120,
-          protein: 4,
-          carbs: 15,
-          fat: 3,
-          fiber: 2,
-          sugars: 2,
-          saturatedFat: 1,
-          transFat: 0,
-          sodiumMg: 120,
-          potassiumMg: 0,
-          caffeineMg: 0,
-          alcoholG: 0,
-          ...microDefaults,
-        },
-      ),
-      catalogMed: resolveNutrientMathGrounding(
-        { category_id: 5 },
-        {
-          calories: 120,
-          protein: 20,
-          carbs: 0,
-          fat: 3,
-          fiber: 0,
-          sugars: 0,
-          saturatedFat: 0,
-          transFat: 0,
-          sodiumMg: 0,
-          potassiumMg: 0,
-          caffeineMg: 0,
-          alcoholG: 0,
-          ...microDefaults,
-        },
-      ),
-      customFallback: resolveNutrientMathGrounding(
-        {},
-        {
-          calories: 80,
-          protein: 1,
-          carbs: 10,
-          fat: 2,
-          fiber: 0,
-          sugars: 0,
-          saturatedFat: 0,
-          transFat: 0,
-          sodiumMg: 0,
-          potassiumMg: 0,
-          caffeineMg: 0,
-          alcoholG: 0,
-          ...microDefaults,
-        },
-      ),
-    };
-
-    const errorCases = {
-      rateLimited: resolveWithExternalLookupCache(
-        () => {
-          throw new Error("HTTP 429 rate limit exceeded");
-        },
-        { name: "Test Food" },
-      ),
-      timeout: resolveWithExternalLookupCache(
-        () => {
-          throw new Error("Request timed out");
-        },
-        { name: "Test Food 2" },
-      ),
-      unavailable: resolveWithExternalLookupCache(
-        () => {
-          throw new Error("Network down");
-        },
-        { name: "Test Food 3" },
-      ),
-    };
-
+    const grounding = buildGroundingCases();
+    const errorCases = buildLookupErrorCases();
     expect({ cases, grounding, errorCases }).toMatchSnapshot();
   });
 
   it("captures contracts payload parsing, safety gates, selection, and order-stable hashes", () => {
-    const foodA = {
-      id: "f1",
-      name: "Eggs",
-      energy: 140,
-      protein: 12,
-      carbohydrate: 1,
-      total_fat: 10,
-      multiplier: 1,
-    } as never;
-    const foodB = {
-      id: "f2",
-      name: "Oats",
-      energy: 200,
-      protein: 8,
-      carbohydrate: 35,
-      total_fat: 4,
-      multiplier: 1,
-    } as never;
-
+    const { foodA, foodB } = buildContractFoods();
     const hashAB = computeMealSnapshotHash({ [MealTime.Breakfast]: [foodA, foodB] }, 500);
     const hashBA = computeMealSnapshotHash({ [MealTime.Breakfast]: [foodB, foodA] }, 500);
     expect(hashAB).toBe(hashBA);
-
-    const parsedLookup = {
-      invalidJson: parseFoodReferenceLookupPayload("{bad"),
-      brandedDowngrade: parseFoodReferenceLookupPayload({
-        dataType: "branded",
-        ingredientsInspected: false,
-        recordGroundingStatus: "verified_item",
-        novaGroup: 4,
-        lookupStatus: "verified",
-        sourceName: "Legacy Src",
-        groundingStatus: "verified",
-      }),
-      unknownOriginDowngrade: parseFoodReferenceLookupPayload({
-        dataType: "local_catalog",
-        ingredientsInspected: true,
-        preparationOrigin: "unknown_origin",
-        recordGroundingStatus: "verified_item",
-      }),
-    };
-
-    const parsedAdvisor = {
-      legacyUnEnveloped: parsePersistedAdvisorPayload({
-        foodImpacts: [
-          {
-            id: "imp-1",
-            recordGroundingStatus: "needs_ingredient_check",
-            novaGroup: 4,
-            qualityTier: "moderate",
-          },
-        ],
-        "healthiness-point": 75,
-        timeOfDayPhase: "morning",
-        foodQualitySummary: { processedCaloriesPct: 20 },
-      }),
-      staleStrict: parsePersistedAdvisorPayload(
-        {
-          schemaVersion: "0.1.0",
-          taxonomyVersion: "0.1.0",
-          rulesetVersion: "0.1.0",
-          payload: {},
-        },
-        { strictVersionCheck: true },
-      ),
-      staleMigrate: parsePersistedAdvisorPayload({
-        schemaVersion: "0.1.0",
-        taxonomyVersion: "0.1.0",
-        rulesetVersion: "0.1.0",
-        payload: { evaluationScope: "partial_day" },
-      }),
-    };
-
+    const parsedLookup = buildParsedLookupCases();
+    const parsedAdvisor = buildParsedAdvisorCases();
     const legacyHomeScope = "home_card" as SurfaceConsumerScope;
-    const selections = {
-      missing: selectUnifiedAdvisorState(null, legacyHomeScope),
-      missingBoth: selectUnifiedAdvisorState({}, "daily_tips"),
-      valid: selectUnifiedAdvisorState(
-        {
-          evaluationScope: "partial_day",
-          diagnostics: { groundingStatus: "verified" } as never,
-          dailyContext: {
-            evaluationScope: "partial_day",
-            timeBindingApplied: true,
-            timeBasis: "local_clock",
-            budgetState: "within_budget",
-            targetsConfigured: true,
-          } as never,
-          rulesetVersion: "2026.12.r4",
-        },
-        legacyHomeScope,
-      ),
-    };
-
+    const selections = buildAdvisorSelections(legacyHomeScope);
     const keyInput = {
       date: "2026-12-23T12:00:00Z",
       language: "AR",
@@ -352,7 +394,6 @@ describe("aiRecommendations hotspot parity characterization", () => {
       mealSnapshotHash: hashAB,
       timeBucket: "12",
     };
-
     expect({
       hashAB,
       cacheKey: buildAdvisorCacheKey(keyInput),
@@ -489,7 +530,6 @@ describe("aiRecommendations hotspot parity characterization", () => {
       weightKg: 82,
       goal: "cut",
     });
-
     const clinicalState = {
       ...baseState,
       profile: {
@@ -505,69 +545,18 @@ describe("aiRecommendations hotspot parity characterization", () => {
         } as never,
       ],
     };
-    const makeEmptyMeals = (): Record<MealTime, Food[]> =>
-      Object.values(MealTime).reduce(
-        (acc, slot) => {
-          acc[slot] = [];
-          return acc;
-        },
-        {} as Record<MealTime, Food[]>,
-      );
-
-    const clinicalPlan = computeIntegratedNutritionPlan(clinicalState);
-    const clinicalMicros = analyzeMicronutrients({
+    const clinicalAndOver = buildEngineResult({
       state: clinicalState,
-      plan: clinicalPlan,
+      meals: buildClinicalMeals(),
+      waterMl: 500,
+      now: new Date("2026-12-23T22:30:00Z"),
     });
-    const clinicalAndOver = generateStructuredAIRecommendation(
-      {
-        date: "2026-12-23",
-        nutritionState: clinicalState,
-        nutritionPlan: clinicalPlan,
-        micronutrientAnalysis: clinicalMicros,
-        meals: {
-          ...makeEmptyMeals(),
-          [MealTime.Dinner]: [
-            {
-              id: "d1",
-              name: "Late salty burger",
-              energy: 2300,
-              protein: 90,
-              carbohydrate: 180,
-              total_fat: 120,
-              sodium: 2800,
-              loggedAt: "2026-12-23T22:15:00Z",
-            } as never,
-          ],
-        },
-        waterMl: 500,
-        foodHistory: [],
-        now: new Date("2026-12-23T22:30:00Z"),
-        timezone: "UTC",
-      },
-      "en",
-    );
-
-    const basePlan = computeIntegratedNutritionPlan(baseState);
-    const baseMicros = analyzeMicronutrients({
+    const waterOnly = buildEngineResult({
       state: baseState,
-      plan: basePlan,
+      meals: makeEmptyMeals(),
+      waterMl: 750,
+      now: new Date("2026-12-23T14:00:00Z"),
     });
-    const waterOnly = generateStructuredAIRecommendation(
-      {
-        date: "2026-12-23",
-        nutritionState: baseState,
-        nutritionPlan: basePlan,
-        micronutrientAnalysis: baseMicros,
-        meals: makeEmptyMeals(),
-        waterMl: 750,
-        foodHistory: [],
-        now: new Date("2026-12-23T14:00:00Z"),
-        timezone: "UTC",
-      },
-      "en",
-    );
-
     expect({
       clinicalPrecedence: clinicalAndOver.dailyContext.appliedConflictPrecedence,
       clinicalOrder: clinicalAndOver.dailyContext.appliedPrecedenceOrder,

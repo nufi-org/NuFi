@@ -105,45 +105,82 @@ const resolveDeviceTimezone = (): string | null => {
   }
 };
 
+const resolveEffectiveNow = (
+  options?: FetchAiRecommendationOptions,
+): Date | null | undefined => {
+  if (!options) return new Date();
+  if ("now" in options) return options.now;
+  return new Date();
+};
+
+const isValidDateValue = (value: unknown): value is Date => {
+  if (!(value instanceof Date)) return false;
+  return !Number.isNaN(value.getTime());
+};
+
+const resolveTargetDate = (options: {
+  date: string;
+  effectiveNow: Date | null | undefined;
+}): string => {
+  const { date, effectiveNow } = options;
+  if (date && /^\d{4}-\d{2}-\d{2}/.test(date)) return date.slice(0, 10);
+  if (isValidDateValue(effectiveNow)) return formatLocalDateKey(effectiveNow);
+  return formatLocalDateKey(new Date());
+};
+
+const resolveRecommendationLanguage = (options: {
+  requested?: string;
+  current?: string;
+}): string => {
+  if (options.requested != null) return options.requested;
+  if (options.current != null) return options.current;
+  return "en";
+};
+
+const resolveTimezoneOption = (
+  options?: FetchAiRecommendationOptions,
+): string | null | undefined => {
+  if (!options) return resolveDeviceTimezone();
+  if ("timezone" in options) return options.timezone;
+  return resolveDeviceTimezone();
+};
+
+const loadRecommendationRuntime = () => {
+  const { useNutritionSystemStore, readAppUsageSignalsFromStorage } =
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require("@/src/store/nutritionSystemStore") as typeof import("@/src/store/nutritionSystemStore");
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const i18nModule = require("@/src/i18n") as typeof import("@/src/i18n");
+  return {
+    useNutritionSystemStore,
+    readAppUsageSignalsFromStorage,
+    i18n: i18nModule.default,
+  };
+};
+
 function normalizeRecommendationInput(
   date: string,
   options?: FetchAiRecommendationOptions,
 ): NormalizedRecommendationInput {
-  const effectiveNow =
-    options && "now" in options ? options.now : new Date();
-  const targetDate =
-    date && /^\d{4}-\d{2}-\d{2}/.test(date)
-      ? date.slice(0, 10)
-      : effectiveNow instanceof Date && !Number.isNaN(effectiveNow.getTime())
-        ? formatLocalDateKey(effectiveNow)
-        : formatLocalDateKey(new Date());
-
-  const { useNutritionSystemStore, readAppUsageSignalsFromStorage } =
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    require("@/src/store/nutritionSystemStore") as typeof import("@/src/store/nutritionSystemStore");
-
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const i18nModule = require("@/src/i18n") as typeof import("@/src/i18n");
-  const i18n = i18nModule.default;
-
-  const storeState = useNutritionSystemStore.getState();
-  const language = options?.language ?? i18n.language ?? "en";
-  const resolvedTimezone =
-    options && "timezone" in options
-      ? options.timezone
-      : resolveDeviceTimezone();
-
+  const effectiveNow = resolveEffectiveNow(options);
+  const targetDate = resolveTargetDate({ date, effectiveNow });
+  const runtime = loadRecommendationRuntime();
+  const storeState = runtime.useNutritionSystemStore.getState();
+  const language = resolveRecommendationLanguage({
+    requested: options?.language,
+    current: runtime.i18n.language,
+  });
   return {
     targetDate,
     effectiveNow,
     language,
-    resolvedTimezone,
+    resolvedTimezone: resolveTimezoneOption(options),
     timeVerified: options?.timeVerified,
     surfaceScope: options?.surfaceScope ?? "primary_advisor",
     referenceLookup: options?.referenceLookup,
-    i18n,
+    i18n: runtime.i18n,
     storeState,
-    readAppUsageSignalsFromStorage,
+    readAppUsageSignalsFromStorage: runtime.readAppUsageSignalsFromStorage,
   };
 }
 
@@ -257,42 +294,53 @@ function storeInCache(
   });
 }
 
-function requestRecommendationPayload(
-  context: RecommendationContext,
-): StructuredAIRecommendation {
-  const { input, meals, water, appSignals, micronutrientAnalysis, foodHistory } =
-    context;
-  const { storeState, targetDate, effectiveNow, language } = input;
-
+const loadRecommendationRequestModules = () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const nutritionSystemMod = require("@/src/utils/nutritionSystem") as typeof import("@/src/utils/nutritionSystem");
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const routingStoreMod = require("@/src/screens/addMeal/mealRoutingStore") as typeof import("@/src/screens/addMeal/mealRoutingStore");
-  const routingPrefs = routingStoreMod.loadAddMealRoutingPreferences();
+  return { nutritionSystemMod, routingStoreMod };
+};
 
-  const validNow =
-    effectiveNow instanceof Date && !Number.isNaN(effectiveNow.getTime())
-      ? effectiveNow
-      : null;
+const resolveConfiguredLiveSlots = (options: {
+  nutritionSystemMod: ReturnType<typeof loadRecommendationRequestModules>["nutritionSystemMod"];
+  profile: NormalizedRecommendationInput["storeState"]["state"]["profile"];
+}) => {
+  const { nutritionSystemMod, profile } = options;
+  const mainSlots = nutritionSystemMod.resolveConfiguredMainMealSlots(
+    profile.mealsPerDay,
+    profile.mainMealOrder,
+  );
+  return nutritionSystemMod.normalizeLiveSlots([
+    ...mainSlots,
+    "snack",
+    ...(profile.showWorkoutMeals ? ["pre_workout", "post_workout"] : []),
+    ...(profile.showDrinkShortcut !== false ? ["drink"] : []),
+  ]);
+};
+
+const buildRequestLiveMealContext = (options: {
+  context: RecommendationContext;
+  nutritionSystemMod: ReturnType<typeof loadRecommendationRequestModules>["nutritionSystemMod"];
+  routingStoreMod: ReturnType<typeof loadRecommendationRequestModules>["routingStoreMod"];
+  routingPrefs: ReturnType<
+    ReturnType<typeof loadRecommendationRequestModules>["routingStoreMod"]["loadAddMealRoutingPreferences"]
+  >;
+}) => {
+  const { context, nutritionSystemMod, routingStoreMod, routingPrefs } = options;
+  const { input, meals, water, appSignals } = context;
+  const { storeState, targetDate, effectiveNow } = input;
+  const validNow = isValidDateValue(effectiveNow) ? effectiveNow : null;
   const todayDateKey = formatLocalDateKey(validNow ?? new Date());
-
   const activeTargets = nutritionSystemMod.resolveActiveDailyTargets(
     storeState.state,
     storeState.plan,
     targetDate,
   );
-  const mainSlots = nutritionSystemMod.resolveConfiguredMainMealSlots(
-    storeState.state.profile.mealsPerDay,
-    storeState.state.profile.mainMealOrder,
-  );
-  const liveSlots = nutritionSystemMod.normalizeLiveSlots([
-    ...mainSlots,
-    "snack",
-    ...(storeState.state.profile.showWorkoutMeals
-      ? ["pre_workout", "post_workout"]
-      : []),
-    ...(storeState.state.profile.showDrinkShortcut !== false ? ["drink"] : []),
-  ]);
+  const liveSlots = resolveConfiguredLiveSlots({
+    nutritionSystemMod,
+    profile: storeState.state.profile,
+  });
   const liveSnapshot = nutritionSystemMod.buildLiveMealSnapshot({
     date: targetDate,
     todayDate: todayDateKey,
@@ -306,14 +354,27 @@ function requestRecommendationPayload(
     isDraft: false,
     generatedAt: validNow ? validNow.toISOString() : undefined,
   });
-  const liveMealContext = nutritionSystemMod.buildAdvisorContextFromSnapshot(
-    liveSnapshot,
-    {
-      now: effectiveNow,
-      postSaveMovesCount: routingStoreMod.getPostSaveMovesCount(),
-    },
-  );
+  return nutritionSystemMod.buildAdvisorContextFromSnapshot(liveSnapshot, {
+    now: effectiveNow,
+    postSaveMovesCount: routingStoreMod.getPostSaveMovesCount(),
+  });
+};
 
+function requestRecommendationPayload(
+  context: RecommendationContext,
+): StructuredAIRecommendation {
+  const { input, meals, water, appSignals, micronutrientAnalysis, foodHistory } =
+    context;
+  const { storeState, targetDate, effectiveNow, language } = input;
+  const { nutritionSystemMod, routingStoreMod } =
+    loadRecommendationRequestModules();
+  const routingPrefs = routingStoreMod.loadAddMealRoutingPreferences();
+  const liveMealContext = buildRequestLiveMealContext({
+    context,
+    nutritionSystemMod,
+    routingStoreMod,
+    routingPrefs,
+  });
   return generateStructuredAIRecommendation(
     {
       date: targetDate,
@@ -336,25 +397,45 @@ function requestRecommendationPayload(
   );
 }
 
+const hasStringKeyRef = (ref: unknown): boolean => {
+  if (!ref) return false;
+  if (typeof ref !== "object") return false;
+  return typeof (ref as { key?: unknown }).key === "string";
+};
+
+const hasRequiredStructuredRefs = (
+  candidate: Partial<StructuredAIRecommendation>,
+): boolean => {
+  if (!hasStringKeyRef(candidate.commentsRef)) return false;
+  if (!hasStringKeyRef(candidate.sequenceFactRef)) return false;
+  return hasStringKeyRef(candidate.suggestionsRef);
+};
+
+const hasRequiredStructuredArrays = (
+  candidate: Partial<StructuredAIRecommendation>,
+): boolean => {
+  if (!Array.isArray(candidate.extraCommentRefs)) return false;
+  if (!Array.isArray(candidate.activeScenarios)) return false;
+  return Array.isArray(candidate.foodImpacts);
+};
+
+const hasRequiredStructuredSections = (
+  candidate: Partial<StructuredAIRecommendation>,
+): boolean => {
+  if (!candidate.diagnostics) return false;
+  if (!candidate.historyInsights) return false;
+  return Boolean(candidate.sportContext);
+};
+
 function isCompleteStructuredPayload(
   payload: unknown,
 ): payload is StructuredAIRecommendation {
-  if (!payload || typeof payload !== "object") return false;
+  if (payload === null) return false;
+  if (typeof payload !== "object") return false;
   const candidate = payload as Partial<StructuredAIRecommendation>;
-  return Boolean(
-    candidate.commentsRef &&
-      typeof candidate.commentsRef.key === "string" &&
-      candidate.sequenceFactRef &&
-      typeof candidate.sequenceFactRef.key === "string" &&
-      candidate.suggestionsRef &&
-      typeof candidate.suggestionsRef.key === "string" &&
-      Array.isArray(candidate.extraCommentRefs) &&
-      Array.isArray(candidate.activeScenarios) &&
-      Array.isArray(candidate.foodImpacts) &&
-      candidate.diagnostics &&
-      candidate.historyInsights &&
-      candidate.sportContext,
-  );
+  if (!hasRequiredStructuredRefs(candidate)) return false;
+  if (!hasRequiredStructuredArrays(candidate)) return false;
+  return hasRequiredStructuredSections(candidate);
 }
 
 function isCompleteLocalizedRecommendation(

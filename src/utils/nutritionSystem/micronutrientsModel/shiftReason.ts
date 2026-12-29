@@ -71,26 +71,69 @@ const resolveUnshiftedReasonKey = (ctx: TargetShiftReasonFlags): string => {
   return `${REASON_PREFIX}baseline`;
 };
 
-const resolveIronReasonKey = (ctx: TargetShiftReasonFlags): string => {
-  if (ctx.isPlantFocused && ctx.hasTrainingDay && ctx.sportProfile === "endurance") {
-    return `${REASON_PREFIX}plantAndEnduranceIron`;
-  }
-  if (ctx.isPlantFocused) return `${REASON_PREFIX}plantBioavailability`;
+const resolvePlantIronReasonKey = (ctx: TargetShiftReasonFlags): string => {
+  if (ctx.sportProfile !== "endurance") return `${REASON_PREFIX}plantBioavailability`;
+  return ctx.hasTrainingDay
+    ? `${REASON_PREFIX}plantAndEnduranceIron`
+    : `${REASON_PREFIX}plantBioavailability`;
+};
+
+const resolveNonPlantIronReasonKey = (ctx: TargetShiftReasonFlags): string => {
   if (ctx.menstrualPhaseActive) return `${REASON_PREFIX}menstrualShift`;
   if (ctx.sportProfile === "endurance") return `${REASON_PREFIX}sportEndurance`;
   return `${REASON_PREFIX}sportMixed`;
 };
 
-const resolveZincReasonKey = (ctx: TargetShiftReasonFlags): string => {
-  const isPowerSport =
-    ctx.sportProfile === "resistance" || ctx.sportProfile === "explosive";
-  if (ctx.isPlantFocused && ctx.hasTrainingDay && isPowerSport) {
-    return `${REASON_PREFIX}plantAndResistanceZinc`;
-  }
-  if (ctx.isPlantFocused) return `${REASON_PREFIX}plantBioavailability`;
+const resolveIronReasonKey = (ctx: TargetShiftReasonFlags): string => {
+  if (ctx.isPlantFocused) return resolvePlantIronReasonKey(ctx);
+  return resolveNonPlantIronReasonKey(ctx);
+};
+
+const isPowerSport = (ctx: TargetShiftReasonFlags): boolean => {
+  if (ctx.sportProfile === "resistance") return true;
+  return ctx.sportProfile === "explosive";
+};
+
+const resolvePlantZincReasonKey = (ctx: TargetShiftReasonFlags): string => {
+  if (!ctx.hasTrainingDay) return `${REASON_PREFIX}plantBioavailability`;
+  if (!isPowerSport(ctx)) return `${REASON_PREFIX}plantBioavailability`;
+  return `${REASON_PREFIX}plantAndResistanceZinc`;
+};
+
+const resolveNonPlantZincReasonKey = (ctx: TargetShiftReasonFlags): string => {
   if (ctx.sportProfile === "resistance") return `${REASON_PREFIX}sportResistance`;
   if (ctx.sportProfile === "explosive") return `${REASON_PREFIX}sportExplosive`;
   return `${REASON_PREFIX}sportMixed`;
+};
+
+const resolveZincReasonKey = (ctx: TargetShiftReasonFlags): string => {
+  if (ctx.isPlantFocused) return resolvePlantZincReasonKey(ctx);
+  return resolveNonPlantZincReasonKey(ctx);
+};
+
+const PHYSICAL_WORK_LEVELS: ReadonlySet<string> = new Set([
+  "heavy_physical",
+  "moderate_active",
+]);
+
+const isPhysicalWork = (ctx: TargetShiftReasonFlags): boolean =>
+  PHYSICAL_WORK_LEVELS.has(ctx.workIntensity);
+
+const hasSportUplift = (ctx: TargetShiftReasonFlags): boolean => {
+  if (!ctx.hasTrainingDay) return false;
+  if (ctx.sportProfile === "none") return false;
+  return ctx.sportProfile !== "mobility";
+};
+
+const resolveSportOnlyReasonKey = (ctx: TargetShiftReasonFlags): string => {
+  if (!hasSportUplift(ctx)) return `${REASON_PREFIX}baseline`;
+  return SPORT_REASON_KEYS[ctx.sportProfile] ?? `${REASON_PREFIX}sportMixed`;
+};
+
+const resolveWorkSportReasonKey = (ctx: TargetShiftReasonFlags): string => {
+  if (!isPhysicalWork(ctx)) return resolveSportOnlyReasonKey(ctx);
+  if (!hasSportUplift(ctx)) return `${REASON_PREFIX}heavyWork`;
+  return `${REASON_PREFIX}stackedSportAndWork`;
 };
 
 const resolveShiftedReasonKey = (
@@ -99,23 +142,7 @@ const resolveShiftedReasonKey = (
 ): string => {
   if (nutrientId === "iron") return resolveIronReasonKey(ctx);
   if (nutrientId === "zinc") return resolveZincReasonKey(ctx);
-
-  const isPhysicalWork =
-    ctx.workIntensity === "heavy_physical" ||
-    ctx.workIntensity === "moderate_active";
-  const hasSportUplift =
-    ctx.hasTrainingDay &&
-    ctx.sportProfile !== "none" &&
-    ctx.sportProfile !== "mobility";
-
-  if (isPhysicalWork && hasSportUplift) {
-    return `${REASON_PREFIX}stackedSportAndWork`;
-  }
-  if (hasSportUplift) {
-    return SPORT_REASON_KEYS[ctx.sportProfile] ?? `${REASON_PREFIX}sportMixed`;
-  }
-  if (isPhysicalWork) return `${REASON_PREFIX}heavyWork`;
-  return `${REASON_PREFIX}baseline`;
+  return resolveWorkSportReasonKey(ctx);
 };
 
 export const buildTargetShiftReasonWithContext = (
@@ -152,16 +179,20 @@ export const buildTargetShiftReasonWithContext = (
 };
 
 export const buildTargetShiftReason = (
-  nutrientId: string,
-  baseDri: number,
-  adjustedTarget: number,
-  unit: string,
-  ctx: TargetShiftReasonFlags,
-): TargetShiftReasonResult =>
-  buildTargetShiftReasonWithContext({
+  ...args: [
+    nutrientId: string,
+    baseDri: number,
+    adjustedTarget: number,
+    unit: string,
+    ctx: TargetShiftReasonFlags,
+  ]
+): TargetShiftReasonResult => {
+  const [nutrientId, baseDri, adjustedTarget, unit, ctx] = args;
+  return buildTargetShiftReasonWithContext({
     ...ctx,
     nutrientId,
     baseDri,
     adjustedTarget,
     unit,
   });
+};

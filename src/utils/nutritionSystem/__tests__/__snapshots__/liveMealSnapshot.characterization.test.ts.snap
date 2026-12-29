@@ -442,7 +442,7 @@ exports[`liveMealSnapshot characterization tests resolveTargetSlot priority chai
     ],
     "overCapWarning": false,
     "reasonCode": "low_confidence_suggestion",
-    "routingSource": "sequential_live_scan",
+    "routingSource": "low_confidence_suggestion",
     "semanticTag": "main_meal",
     "servingBucket": "standard",
     "slotDeletedOrRenamedFallback": false,

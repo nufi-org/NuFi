@@ -64,6 +64,7 @@ interface DatePickerRuntimeRefs {
   prependRafId: MutableRefObject<number | null>;
   hasInitiallyCentered: MutableRefObject<boolean>;
   lastCenteredViewportWidth: MutableRefObject<number>;
+  pendingResetDates: MutableRefObject<Date[] | null>;
 }
 
 const cancelPendingPrepend = ({
@@ -86,6 +87,7 @@ const useDatePickerRuntimeRefs = (): DatePickerRuntimeRefs => {
   const prependRafId = useRef<number | null>(null);
   const hasInitiallyCentered = useRef(false);
   const lastCenteredViewportWidth = useRef(0);
+  const pendingResetDates = useRef<Date[] | null>(null);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -106,6 +108,7 @@ const useDatePickerRuntimeRefs = (): DatePickerRuntimeRefs => {
     prependRafId,
     hasInitiallyCentered,
     lastCenteredViewportWidth,
+    pendingResetDates,
   };
 };
 
@@ -197,6 +200,7 @@ const useDatePickerRangeReset = ({
     setSelectedDate(today);
     selectedDateRef.current = today;
     const nextRange = buildDateRange(today, daysAgo);
+    runtimeRefs.pendingResetDates.current = nextRange;
     datesRef.current = nextRange;
     setDates(nextRange);
   }, [daysAgo, today, setSelectedDate, setDates, selectedDateRef, datesRef, runtimeRefs]);
@@ -590,6 +594,9 @@ const runDatePickerCentering = ({
   ) {
     return;
   }
+  const pendingResetDates = runtimeRefs.pendingResetDates.current;
+  if (pendingResetDates !== null && dates !== pendingResetDates) return;
+  runtimeRefs.pendingResetDates.current = null;
   const isInitial = !runtimeRefs.hasInitiallyCentered.current;
   const centered = isInitial
     ? centerInitialDate({

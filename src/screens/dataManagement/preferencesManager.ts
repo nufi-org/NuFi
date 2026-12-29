@@ -27,38 +27,65 @@ interface PreferenceUndoSnapshot {
   present: PreferenceStorageKey[];
 }
 
-const isDefaultValue = (key: PreferenceStorageKey, raw: string): boolean => {
+const isObjectRecordEmpty = (value: unknown): boolean =>
+  Object.keys((value as object | null | undefined) ?? {}).length === 0;
+
+const isArrayEmptyOrAbsent = (value: unknown): boolean =>
+  Array.isArray(value) ? value.length === 0 : true;
+
+const parseJsonObject = ({ raw }: { raw: string }): Record<string, unknown> | null => {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    return parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+};
+
+const isWaterVesselDefaultRecord = (parsed: Record<string, unknown>): boolean => {
+  if (!Array.isArray(parsed.customVessels)) return false;
+  if (parsed.customVessels.length !== 0) return false;
+  return (
+    isObjectRecordEmpty(parsed.capacityOverrides) &&
+    isObjectRecordEmpty(parsed.shapeOverrides)
+  );
+};
+
+const isWaterVesselDefault = ({ raw }: { raw: string }): boolean => {
+  const parsed = parseJsonObject({ raw });
+  if (!parsed) return false;
+  return isWaterVesselDefaultRecord(parsed);
+};
+
+const isRoutingPreferencesDefaultRecord = (
+  parsed: Record<string, unknown>,
+): boolean => {
+  if (!isObjectRecordEmpty(parsed.learnedPreferences)) return false;
+  if (!isObjectRecordEmpty(parsed.slotTargetOverrides)) return false;
+  if (!isArrayEmptyOrAbsent(parsed.lockedSlots)) return false;
+  if (parsed.strictNoOverflow) return false;
+  return isArrayEmptyOrAbsent(parsed.offDayDates);
+};
+
+const isRoutingPreferencesDefault = ({ raw }: { raw: string }): boolean => {
+  const parsed = parseJsonObject({ raw });
+  if (!parsed) return false;
+  return isRoutingPreferencesDefaultRecord(parsed);
+};
+
+const isDefaultValue = ({
+  key,
+  raw,
+}: {
+  key: PreferenceStorageKey;
+  raw: string;
+}): boolean => {
   const defaultValue = PREFERENCE_DEFAULTS[key];
   if (defaultValue !== undefined) return raw === defaultValue;
   if (key === "COLOR_SCHEME") return raw !== "dark" && raw !== "light";
-  if (key === "WATER_VESSEL_PREFERENCES") {
-    try {
-      const parsed = JSON.parse(raw) as Record<string, unknown>;
-      return (
-        Array.isArray(parsed.customVessels) &&
-        parsed.customVessels.length === 0 &&
-        Object.keys((parsed.capacityOverrides as object) ?? {}).length === 0 &&
-        Object.keys((parsed.shapeOverrides as object) ?? {}).length === 0
-      );
-    } catch {
-      return false;
-    }
-  }
-  try {
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const learned = parsed.learnedPreferences;
-    const overrides = parsed.slotTargetOverrides;
-    const locked = parsed.lockedSlots;
-    return (
-      (!learned || Object.keys(learned as object).length === 0) &&
-      (!overrides || Object.keys(overrides as object).length === 0) &&
-      (!locked || (Array.isArray(locked) && locked.length === 0)) &&
-      !parsed.strictNoOverflow &&
-      (!Array.isArray(parsed.offDayDates) || parsed.offDayDates.length === 0)
-    );
-  } catch {
-    return false;
-  }
+  if (key === "WATER_VESSEL_PREFERENCES") return isWaterVesselDefault({ raw });
+  return isRoutingPreferencesDefault({ raw });
 };
 
 export const getPreferenceOverrideSummary = (): {
@@ -69,7 +96,7 @@ export const getPreferenceOverrideSummary = (): {
   for (const key of PREFERENCE_STORAGE_KEYS) {
     try {
       const raw = Storage.getItem(key);
-      if (raw !== undefined && !isDefaultValue(key, raw)) {
+      if (raw !== undefined && !isDefaultValue({ key, raw })) {
         overridden += 1;
       }
     } catch {
@@ -79,36 +106,78 @@ export const getPreferenceOverrideSummary = (): {
   return { overridden, total: PREFERENCE_STORAGE_KEYS.length };
 };
 
-export const resetPreferencesToDefault = (): DataOperationOutcome => {
-  prepareForDataMutation();
+const capturePreferencesForReset = (): {
+  values: Partial<Record<PreferenceStorageKey, string>>;
+  present: PreferenceStorageKey[];
+  failed: number;
+  errors: string[];
+} => {
   const values: Partial<Record<PreferenceStorageKey, string>> = {};
   const present: PreferenceStorageKey[] = [];
   let failed = 0;
   const errors: string[] = [];
-
   for (const key of PREFERENCE_STORAGE_KEYS) {
     try {
       const raw = Storage.getItem(key);
-      if (raw !== undefined) {
-        values[key] = raw;
-        present.push(key);
-      }
+      if (raw === undefined) continue;
+      values[key] = raw;
+      present.push(key);
     } catch (error) {
       failed += 1;
       errors.push(error instanceof Error ? error.message : `${key}_read_failed`);
     }
   }
+  return { values, present, failed, errors };
+};
 
-  if (failed > 0) {
-    return createOutcome({ failed, errors });
+const clearPreferenceKeys = (): {
+  resetCount: number;
+  failed: number;
+  errors: string[];
+} => {
+  let resetCount = 0;
+  let failed = 0;
+  const errors: string[] = [];
+  for (const key of PREFERENCE_STORAGE_KEYS) {
+    try {
+      const raw = Storage.getItem(key);
+      if (raw === undefined || isDefaultValue({ key, raw })) continue;
+      const defaultValue = PREFERENCE_DEFAULTS[key];
+      if (defaultValue !== undefined) {
+        Storage.setItem(key, defaultValue);
+      } else {
+        Storage.removeItem(key);
+      }
+      resetCount += 1;
+    } catch (error) {
+      failed += 1;
+      errors.push(error instanceof Error ? error.message : `${key}_reset_failed`);
+    }
+  }
+  return { resetCount, failed, errors };
+};
+
+const resyncRoutingPreferences = (): void => {
+  try {
+    reloadAddMealRoutingPreferencesFromStorage();
+  } catch {
+    // Best-effort in-memory resync for the routing prefs store.
+  }
+};
+
+export const resetPreferencesToDefault = (): DataOperationOutcome => {
+  prepareForDataMutation();
+  const captured = capturePreferencesForReset();
+  if (captured.failed > 0) {
+    return createOutcome({ failed: captured.failed, errors: captured.errors });
   }
 
   const snapshot: PreferenceUndoSnapshot = {
     version: 1,
     scope: "preferences",
     createdAt: new Date().toISOString(),
-    values,
-    present,
+    values: captured.values,
+    present: captured.present,
   };
   try {
     Storage.setItem(PREFERENCES_UNDO_KEY, JSON.stringify(snapshot));
@@ -123,35 +192,59 @@ export const resetPreferencesToDefault = (): DataOperationOutcome => {
     });
   }
 
-  let resetCount = 0;
+  const cleared = clearPreferenceKeys();
+  resyncRoutingPreferences();
+  return createOutcome({
+    deleted: cleared.resetCount,
+    failed: cleared.failed,
+    ...(cleared.errors.length ? { errors: cleared.errors } : {}),
+  });
+};
+
+const isPreferenceUndoSnapshot = (
+  parsed: unknown,
+): parsed is PreferenceUndoSnapshot => {
+  if (!parsed || typeof parsed !== "object") return false;
+  const candidate = parsed as Partial<PreferenceUndoSnapshot>;
+  if (candidate.version !== 1) return false;
+  return candidate.scope === "preferences";
+};
+
+const parseUndoSnapshot = ({
+  raw,
+}: { raw: string }): PreferenceUndoSnapshot | null | "invalid" => {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return isPreferenceUndoSnapshot(parsed) ? parsed : null;
+  } catch {
+    return "invalid";
+  }
+};
+
+const restorePreferenceSnapshot = (snapshot: PreferenceUndoSnapshot): {
+  restored: number;
+  failed: number;
+  errors: string[];
+} => {
+  let restored = 0;
+  let failed = 0;
+  const errors: string[] = [];
+  const presentSet = new Set(snapshot.present ?? []);
   for (const key of PREFERENCE_STORAGE_KEYS) {
     try {
-      const raw = Storage.getItem(key);
-      if (raw === undefined || isDefaultValue(key, raw)) continue;
-      const defaultValue = PREFERENCE_DEFAULTS[key];
-      if (defaultValue !== undefined) {
-        Storage.setItem(key, defaultValue);
+      const value = snapshot.values?.[key];
+      if (presentSet.has(key) && value !== undefined) {
+        Storage.setItem(key, value);
+        restored += 1;
       } else {
         Storage.removeItem(key);
       }
-      resetCount += 1;
     } catch (error) {
       failed += 1;
-      errors.push(error instanceof Error ? error.message : `${key}_reset_failed`);
+      errors.push(error instanceof Error ? error.message : `${key}_undo_failed`);
     }
   }
-
-  try {
-    reloadAddMealRoutingPreferencesFromStorage();
-  } catch {
-    // Best-effort in-memory resync for the routing prefs store.
-  }
-
-  return createOutcome({
-    deleted: resetCount,
-    failed,
-    ...(errors.length ? { errors } : {}),
-  });
+  return { restored, failed, errors };
 };
 
 export const undoPreferenceReset = (): DataOperationOutcome => {
@@ -166,46 +259,17 @@ export const undoPreferenceReset = (): DataOperationOutcome => {
     });
   }
   if (!raw) return createOutcome({ skipped: 1 });
-  let snapshot: PreferenceUndoSnapshot;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (
-      !parsed ||
-      typeof parsed !== "object" ||
-      (parsed as PreferenceUndoSnapshot).version !== 1 ||
-      (parsed as PreferenceUndoSnapshot).scope !== "preferences"
-    ) {
-      return createOutcome({ skipped: 1 });
-    }
-    snapshot = parsed as PreferenceUndoSnapshot;
-  } catch {
+  const snapshot = parseUndoSnapshot({ raw });
+  if (snapshot === "invalid") {
     return createOutcome({ failed: 1, errors: ["invalid_preferences_undo_snapshot"] });
   }
+  if (!snapshot) return createOutcome({ skipped: 1 });
 
-  let failed = 0;
-  let restored = 0;
-  const errors: string[] = [];
-  const presentSet = new Set(snapshot.present ?? []);
-  for (const key of PREFERENCE_STORAGE_KEYS) {
-    try {
-      if (presentSet.has(key) && snapshot.values?.[key] !== undefined) {
-        Storage.setItem(key, snapshot.values[key] as string);
-        restored += 1;
-      } else {
-        Storage.removeItem(key);
-      }
-    } catch (error) {
-      failed += 1;
-      errors.push(error instanceof Error ? error.message : `${key}_undo_failed`);
-    }
-  }
+  const restoredResult = restorePreferenceSnapshot(snapshot);
+  resyncRoutingPreferences();
 
-  try {
-    reloadAddMealRoutingPreferencesFromStorage();
-  } catch {
-    // Best-effort resync.
-  }
-
+  let failed = restoredResult.failed;
+  const errors = [...restoredResult.errors];
   if (failed === 0) {
     try {
       Storage.removeItem(PREFERENCES_UNDO_KEY);
@@ -214,9 +278,8 @@ export const undoPreferenceReset = (): DataOperationOutcome => {
       errors.push("preferences_undo_clear_failed");
     }
   }
-
   return createOutcome({
-    restored,
+    restored: restoredResult.restored,
     undone: true,
     failed,
     ...(errors.length ? { errors } : {}),

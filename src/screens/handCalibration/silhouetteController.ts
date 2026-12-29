@@ -3,6 +3,7 @@ import type { MutableRefObject } from "react";
 import { Platform, useWindowDimensions } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
+import type { TFunction } from "i18next";
 import type {
   DominantHand,
   HandCalibrationSession,
@@ -105,6 +106,62 @@ const useSilhouetteScaleDraft = (
   };
 };
 
+const shouldHandleSilhouetteResize = ({
+  needsHorizontalScroll,
+  event,
+}: {
+  needsHorizontalScroll: boolean;
+  event: { nativeEvent?: { touches?: readonly unknown[] } };
+}): boolean => {
+  if (!needsHorizontalScroll) return true;
+  const touchCount = event.nativeEvent?.touches?.length ?? 0;
+  return touchCount >= 2;
+};
+
+const cancelSilhouetteGesture = ({
+  resizeAccRef,
+  cancelDraft,
+}: {
+  resizeAccRef: MutableRefObject<ResizeGestureAccumulator>;
+  cancelDraft: () => void;
+}): void => {
+  resizeAccRef.current.dragStartY = null;
+  resizeAccRef.current.pinchStartDistPx = null;
+  cancelDraft();
+};
+
+const handleSilhouetteGestureEvent = (params: {
+  event: Parameters<
+    Parameters<PointerResponderAdapter["updateSink"]>[0]["onEvent"]
+  >[0];
+  resizeAccRef: MutableRefObject<ResizeGestureAccumulator>;
+  latestDraftRef: MutableRefObject<number>;
+  onGestureStart?: () => void;
+  updateDraftOrCommit: (rawScale: number, forceCommit?: boolean) => void;
+  endGestureAndFlush: () => void;
+  cancelDraft: () => void;
+}): void => {
+  const { event } = params;
+  if (event.type === "cancel") {
+    cancelSilhouetteGesture({
+      resizeAccRef: params.resizeAccRef,
+      cancelDraft: params.cancelDraft,
+    });
+    return;
+  }
+  applyNormalizedResizeEvent({
+    event,
+    acc: params.resizeAccRef.current,
+    currentValue: params.latestDraftRef.current,
+    dragDivisor: event.channel === "pointer" ? 220 : 240,
+    wheelStep: 0.03,
+    onStart: params.onGestureStart,
+    onApplyValue: (value) =>
+      params.updateDraftOrCommit(value, event.type === "zoom"),
+    onEnd: params.endGestureAndFlush,
+  });
+};
+
 const useSilhouetteGestureController = (params: {
   scale: number;
   needsHorizontalScroll: boolean;
@@ -131,30 +188,22 @@ const useSilhouetteGestureController = (params: {
   );
 
   useEffect(() => {
+    const shouldHandleResize = (event: {
+      nativeEvent?: { touches?: readonly unknown[] };
+    }) => shouldHandleSilhouetteResize({ event, needsHorizontalScroll });
     adapter.updateSink({
-      shouldSetResponder: (e) =>
-        !needsHorizontalScroll || (e.nativeEvent?.touches?.length ?? 0) >= 2,
-      shouldMoveResponder: (e) =>
-        !needsHorizontalScroll || (e.nativeEvent?.touches?.length ?? 0) >= 2,
-      onEvent: (event) => {
-        if (event.type === "cancel") {
-          resizeAccRef.current.dragStartY = null;
-          resizeAccRef.current.pinchStartDistPx = null;
-          cancelDraft();
-          return;
-        }
-        applyNormalizedResizeEvent({
+      shouldSetResponder: shouldHandleResize,
+      shouldMoveResponder: shouldHandleResize,
+      onEvent: (event) =>
+        handleSilhouetteGestureEvent({
           event,
-          acc: resizeAccRef.current,
-          currentValue: latestDraftRef.current,
-          dragDivisor: event.channel === "pointer" ? 220 : 240,
-          wheelStep: 0.03,
-          onStart: onGestureStart,
-          onApplyValue: (value) =>
-            updateDraftOrCommit(value, event.type === "zoom"),
-          onEnd: endGestureAndFlush,
-        });
-      },
+          resizeAccRef,
+          latestDraftRef,
+          onGestureStart,
+          updateDraftOrCommit,
+          endGestureAndFlush,
+          cancelDraft,
+        }),
     });
   }, [
     adapter,
@@ -257,18 +306,116 @@ const buildThumbKeyboardProps = (params: {
   return shapeKind === "thumb" ? { tabIndex: 0 as const } : {};
 };
 
+const useSilhouetteStageData = (params: {
+  shapeKind: ResizableHandShapeKind;
+  config: ShapeHandleConfig;
+  splitMode: boolean;
+  cardScale: number;
+  windowHeight: number;
+  committedScale: number;
+  handMetrics: HandCalibrationSession["handMetrics"];
+  scaleDraft: ScaleDraftController;
+  onGestureStart?: () => void;
+  onGestureEnd?: () => void;
+}) => {
+  const [stageWidth, setStageWidth] = useState(340);
+  const currentScale = params.scaleDraft.draftScale ?? params.committedScale;
+  const stageGeometry: SilhouetteStageGeometry =
+    computeSilhouetteStageGeometry({
+      shapeKind: params.shapeKind,
+      scale: currentScale,
+      cardScale: params.cardScale,
+      stageWidthPx: stageWidth,
+      windowHeightPx: params.windowHeight,
+      splitMode: params.splitMode,
+    });
+  const adapter = useSilhouetteGestureController({
+    scale: currentScale,
+    needsHorizontalScroll: stageGeometry.needsHorizontalScroll,
+    onGestureStart: params.onGestureStart,
+    updateDraftOrCommit: params.scaleDraft.updateDraftOrCommit,
+    endGestureAndFlush: params.scaleDraft.endGestureAndFlush,
+    cancelDraft: params.scaleDraft.cancelDraft,
+    latestDraftRef: params.scaleDraft.latestDraftRef,
+  });
+  const draftPreviewMetrics = computeHandSilhouetteMetrics(currentScale);
+  const committedMetrics = computeHandSilhouetteMetrics(params.committedScale);
+  const footerMetrics = params.config.useLivePreviewReadout
+    ? draftPreviewMetrics
+    : params.handMetrics;
+  return {
+    stageWidth,
+    setStageWidth,
+    currentScale,
+    stageGeometry,
+    adapter,
+    draftPreviewMetrics,
+    committedMetrics,
+    footerMetrics,
+  };
+};
+
+const buildSilhouetteControllerResult = (params: {
+  isDark: boolean;
+  isRtl: boolean;
+  config: ShapeHandleConfig;
+  shapeKind: ResizableHandShapeKind;
+  isLeftHand: boolean;
+  currentScale: number;
+  committedScale: number;
+  draftPreviewMetrics: HandSilhouetteMetrics;
+  committedMetrics: HandSilhouetteMetrics;
+  stageGeometry: SilhouetteStageGeometry;
+  setStageWidth: (width: number) => void;
+  adapter: PointerResponderAdapter;
+  isWeb: boolean;
+  keyboardProps: Record<string, unknown>;
+  footerMetrics: HandCalibrationSession["handMetrics"] | HandSilhouetteMetrics;
+  handMetrics: HandCalibrationSession["handMetrics"];
+  screenCalibration: HandCalibrationSession["screenCalibration"];
+  scaleDraft: ScaleDraftController;
+  onGestureStart?: () => void;
+  onGestureEnd?: () => void;
+  onQuickToggleHand?: (nextHand: DominantHand) => void;
+  t: TFunction;
+}) => ({
+  isDark: params.isDark,
+  isRtl: params.isRtl,
+  config: params.config,
+  shapeKind: params.shapeKind,
+  isLeftHand: params.isLeftHand,
+  currentScale: params.currentScale,
+  committedScale: params.committedScale,
+  draftPreviewMetrics: params.draftPreviewMetrics,
+  committedMetrics: params.committedMetrics,
+  stageGeometry: params.stageGeometry,
+  setStageWidth: params.setStageWidth,
+  ...buildSilhouetteThemePalette(params.isDark),
+  badgeSizeLabel: params.config.formatBadgeLabel(params.handMetrics, params.t),
+  footerPalm: params.footerMetrics.palm,
+  footerFist: params.footerMetrics.fist,
+  footerThumb: params.footerMetrics.thumb,
+  cuppedMedianMm: params.handMetrics.cuppedHand.medianMm,
+  pxScaleX: Math.max(params.screenCalibration.pxPerMmX, 1),
+  stageHandlers: {
+    ...params.adapter.getSurfaceProps(params.isWeb),
+    ...params.keyboardProps,
+  },
+  ...buildSilhouetteCallbacks({
+    isLeftHand: params.isLeftHand,
+    scaleDraft: params.scaleDraft,
+    onGestureStart: params.onGestureStart,
+    onGestureEnd: params.onGestureEnd,
+    onQuickToggleHand: params.onQuickToggleHand,
+  }),
+});
+
 export const useSilhouetteController = (
   props: ResizableHandSilhouetteProps,
 ) => {
   const {
-    session,
-    splitMode,
-    isRtl,
-    shapeKind = "hand",
-    onApplySilhouetteScale,
-    onThumbNudgeMm,
-    onGestureStart,
-    onGestureEnd,
+    session, splitMode, isRtl, shapeKind = "hand",
+    onApplySilhouetteScale, onThumbNudgeMm, onGestureStart, onGestureEnd,
     onQuickToggleHand,
   } = props;
   const { t } = useTranslation();
@@ -278,81 +425,36 @@ export const useSilhouetteController = (
   const config = SHAPE_HANDLE_CONFIGS[shapeKind];
   const { handMetrics, screenCalibration } = session;
   const committedScale = config.deriveScale(handMetrics);
-  const [stageWidth, setStageWidth] = useState(340);
   const scaleDraft = useSilhouetteScaleDraft(
     committedScale,
     onApplySilhouetteScale,
     onGestureEnd,
   );
-  const currentScale = scaleDraft.draftScale ?? committedScale;
-  const stageGeometry: SilhouetteStageGeometry =
-    computeSilhouetteStageGeometry({
-      shapeKind,
-      scale: currentScale,
-      cardScale: screenCalibration.cardScale,
-      stageWidthPx: stageWidth,
-      windowHeightPx: windowHeight,
-      splitMode,
-    });
-  const adapter = useSilhouetteGestureController({
-    scale: currentScale,
-    needsHorizontalScroll: stageGeometry.needsHorizontalScroll,
-    onGestureStart,
-    updateDraftOrCommit: scaleDraft.updateDraftOrCommit,
-    endGestureAndFlush: scaleDraft.endGestureAndFlush,
-    cancelDraft: scaleDraft.cancelDraft,
-    latestDraftRef: scaleDraft.latestDraftRef,
+  const stageData = useSilhouetteStageData({
+    shapeKind, config, splitMode,
+    cardScale: screenCalibration.cardScale,
+    windowHeight, committedScale, handMetrics, scaleDraft,
+    onGestureStart, onGestureEnd,
   });
-  const draftPreviewMetrics: HandSilhouetteMetrics =
-    computeHandSilhouetteMetrics(currentScale);
-  const committedMetrics: HandSilhouetteMetrics =
-    computeHandSilhouetteMetrics(committedScale);
-  const footerMetrics = config.useLivePreviewReadout
-    ? draftPreviewMetrics
-    : handMetrics;
   const isWeb = Platform.OS === "web";
   const keyboardProps = buildThumbKeyboardProps({
-    isWeb,
-    shapeKind,
-    config,
-    handMetrics,
-    onThumbNudgeMm,
-    onGestureStart,
-    onGestureEnd,
+    isWeb, shapeKind, config, handMetrics, onThumbNudgeMm,
+    onGestureStart, onGestureEnd,
   });
-  const isLeftHand = handMetrics.dominantHand === "left";
-
-  return {
-    isDark,
-    isRtl,
-    config,
-    shapeKind,
-    isLeftHand,
-    currentScale,
+  return buildSilhouetteControllerResult({
+    isDark, isRtl, config, shapeKind,
+    isLeftHand: handMetrics.dominantHand === "left",
+    currentScale: stageData.currentScale,
     committedScale,
-    draftPreviewMetrics,
-    committedMetrics,
-    stageGeometry,
-    setStageWidth,
-    ...buildSilhouetteThemePalette(isDark),
-    badgeSizeLabel: config.formatBadgeLabel(handMetrics, t),
-    footerPalm: footerMetrics.palm,
-    footerFist: footerMetrics.fist,
-    footerThumb: footerMetrics.thumb,
-    cuppedMedianMm: handMetrics.cuppedHand.medianMm,
-    pxScaleX: Math.max(screenCalibration.pxPerMmX, 1),
-    stageHandlers: {
-      ...adapter.getSurfaceProps(isWeb),
-      ...keyboardProps,
-    },
-    ...buildSilhouetteCallbacks({
-      isLeftHand,
-      scaleDraft,
-      onGestureStart,
-      onGestureEnd,
-      onQuickToggleHand,
-    }),
-  };
+    draftPreviewMetrics: stageData.draftPreviewMetrics,
+    committedMetrics: stageData.committedMetrics,
+    stageGeometry: stageData.stageGeometry,
+    setStageWidth: stageData.setStageWidth,
+    adapter: stageData.adapter,
+    isWeb, keyboardProps, footerMetrics: stageData.footerMetrics,
+    handMetrics, screenCalibration, scaleDraft,
+    onGestureStart, onGestureEnd, onQuickToggleHand, t,
+  });
 };
 
 export type SilhouetteController = ReturnType<typeof useSilhouetteController>;

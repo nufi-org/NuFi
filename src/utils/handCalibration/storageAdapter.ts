@@ -28,27 +28,36 @@ export interface PersistedHandCalibrationEnvelope {
 
 const MAX_VALID_HISTORY_SNAPSHOTS = 3;
 
-const classifyStorageError = (error: unknown): StorageErrorCode => {
+const QUOTA_ERROR_TOKENS = ["quota", "storage full", "exceeded"] as const;
+
+const classifyStorageError = ({ error }: { error: unknown }): StorageErrorCode => {
   const message =
     error instanceof Error ? error.message.toLowerCase() : String(error ?? "").toLowerCase();
-  if (
-    message.includes("quota") ||
-    message.includes("storage full") ||
-    message.includes("exceeded")
-  ) {
-    return "QUOTA_EXCEEDED";
-  }
-  return "WRITE_FAILED";
+  return QUOTA_ERROR_TOKENS.some((token) => message.includes(token))
+    ? "QUOTA_EXCEEDED"
+    : "WRITE_FAILED";
 };
 
-const isEnvelope = (value: unknown): value is PersistedHandCalibrationEnvelope => {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+const isObjectRecord = ({ value }: { value: unknown }): boolean => {
+  if (!value) return false;
+  if (typeof value !== "object") return false;
+  return !Array.isArray(value);
+};
+
+const resolveEnvelope = ({
+  value,
+}: {
+  value: unknown;
+}): PersistedHandCalibrationEnvelope | null => {
+  if (!isObjectRecord({ value })) return null;
   const rec = value as Record<string, unknown>;
-  return (
-    rec.envelopeVersion === 1 &&
-    "active" in rec &&
-    Array.isArray(rec.history)
-  );
+  const checks = [
+    rec.envelopeVersion === 1,
+    "active" in rec,
+    Array.isArray(rec.history),
+  ];
+  if (!checks.every(Boolean)) return null;
+  return value as PersistedHandCalibrationEnvelope;
 };
 
 export interface LoadSessionResult {
@@ -58,6 +67,126 @@ export interface LoadSessionResult {
   storageErrorCode: StorageErrorCode;
   recoveredBlocks: RecoverSessionBlocksResult["recoveredBlocks"];
 }
+
+/**
+ * Loads and validates persisted hand calibration state through the storage driver
+ * using per-block checksums and "latest valid after upgrade" recovery.
+ * Never throws and never persists raw touch logs, images, or PII.
+ */
+const buildReadFailureResult = ({
+  fallback,
+  nowIso,
+}: {
+  fallback: HandCalibrationSession;
+  nowIso: string;
+}): LoadSessionResult => {
+  const tsMs = Date.parse(nowIso) || 0;
+  return {
+    session: {
+      ...fallback,
+      storageErrorCode: "READ_FAILED",
+      errorRing: appendErrorEvent({
+        ring: fallback.errorRing,
+        code: "READ_FAILED",
+        tsMs,
+      }),
+    },
+    history: [],
+    status: "fallback",
+    storageErrorCode: "READ_FAILED",
+    recoveredBlocks: [],
+  };
+};
+
+const buildEmptyStorageResult = ({
+  fallback,
+}: {
+  fallback: HandCalibrationSession;
+}): LoadSessionResult => ({
+  session: fallback,
+  history: [],
+  status: "empty",
+  storageErrorCode: "NONE",
+  recoveredBlocks: [],
+});
+
+const buildCorruptJsonResult = ({
+  fallback,
+  nowIso,
+}: {
+  fallback: HandCalibrationSession;
+  nowIso: string;
+}): LoadSessionResult => {
+  const recovery = recoverSessionBlocks(null, fallback, {
+    currentSchemaVersion: HAND_CALIBRATION_VERSIONS.schemaVersion,
+    nowIso,
+  });
+  return {
+    session: {
+      ...recovery.session,
+      storageErrorCode: "CORRUPT_JSON",
+    },
+    history: [],
+    status: "fallback",
+    storageErrorCode: "CORRUPT_JSON",
+    recoveredBlocks: recovery.recoveredBlocks,
+  };
+};
+
+const resolveValidHistoryEntry = ({
+  entry,
+}: {
+  entry: unknown;
+}): HandCalibrationSession | null => {
+  const parsed = handCalibrationSessionSchema.safeParse(entry);
+  if (!parsed.success) return null;
+  return parsed.data;
+};
+
+const extractPersistedCandidates = ({
+  parsedJson,
+}: {
+  parsedJson: unknown;
+}): {
+  candidate: unknown;
+  previousValidSessions: HandCalibrationSession[];
+} => {
+  const envelope = resolveEnvelope({ value: parsedJson });
+  if (!envelope) {
+    return { candidate: parsedJson, previousValidSessions: [] };
+  }
+  const previousValidSessions = envelope.history
+    .map((entry) => resolveValidHistoryEntry({ entry }))
+    .filter((entry): entry is HandCalibrationSession => entry !== null);
+  return {
+    candidate: envelope.active,
+    previousValidSessions,
+  };
+};
+
+const readRawStorageValue = ({
+  driver,
+}: {
+  driver: HandCalibrationStorageDriver;
+}): { ok: true; raw: string | null | undefined } | { ok: false } => {
+  try {
+    return { ok: true, raw: driver.getItem() };
+  } catch {
+    return { ok: false };
+  }
+};
+
+const parseJsonSafely = ({
+  raw,
+}: {
+  raw: string;
+}): { ok: true; value: unknown } | { ok: false } => {
+  try {
+    return { ok: true, value: JSON.parse(raw) };
+  } catch {
+    return { ok: false };
+  }
+};
 
 /**
  * Loads and validates persisted hand calibration state through the storage driver
@@ -77,69 +206,26 @@ export const loadHandCalibrationSession = (
     profileLabel: options.fallbackProfileLabel ?? "Default Profile",
     nowIso: options.nowIso,
   });
-
-  let raw: string | null | undefined;
-  try {
-    raw = driver.getItem();
-  } catch {
-    const tsMs = Date.parse(options.nowIso) || 0;
-    return {
-      session: {
-        ...fallback,
-        storageErrorCode: "READ_FAILED",
-        errorRing: appendErrorEvent({ ring: fallback.errorRing, code: "READ_FAILED", tsMs }),
-      },
-      history: [],
-      status: "fallback",
-      storageErrorCode: "READ_FAILED",
-      recoveredBlocks: [],
-    };
+  const rawRead = readRawStorageValue({ driver });
+  if (!rawRead.ok) {
+    return buildReadFailureResult({ fallback, nowIso: options.nowIso });
   }
-
+  const raw = rawRead.raw;
   if (!raw || !raw.trim()) {
-    return {
-      session: fallback,
-      history: [],
-      status: "empty",
-      storageErrorCode: "NONE",
-      recoveredBlocks: [],
-    };
+    return buildEmptyStorageResult({ fallback });
   }
-
-  let parsedJson: unknown;
-  try {
-    parsedJson = JSON.parse(raw);
-  } catch {
-    const recovery = recoverSessionBlocks(null, fallback, {
-      currentSchemaVersion: HAND_CALIBRATION_VERSIONS.schemaVersion,
-      nowIso: options.nowIso,
-    });
-    return {
-      session: {
-        ...recovery.session,
-        storageErrorCode: "CORRUPT_JSON",
-      },
-      history: [],
-      status: "fallback",
-      storageErrorCode: "CORRUPT_JSON",
-      recoveredBlocks: recovery.recoveredBlocks,
-    };
+  const parsed = parseJsonSafely({ raw });
+  if (!parsed.ok) {
+    return buildCorruptJsonResult({ fallback, nowIso: options.nowIso });
   }
-
-  const candidate = isEnvelope(parsedJson) ? parsedJson.active : parsedJson;
-  const previousValidSessions = isEnvelope(parsedJson)
-    ? parsedJson.history.filter(
-        (entry): entry is HandCalibrationSession =>
-          handCalibrationSessionSchema.safeParse(entry).success,
-      )
-    : [];
-
+  const { candidate, previousValidSessions } = extractPersistedCandidates({
+    parsedJson: parsed.value,
+  });
   const recovery = recoverSessionBlocks(candidate, fallback, {
     currentSchemaVersion: HAND_CALIBRATION_VERSIONS.schemaVersion,
     previousValidSessions,
     nowIso: options.nowIso,
   });
-
   return {
     session: recovery.session,
     history: previousValidSessions,
@@ -211,7 +297,7 @@ export const saveHandCalibrationSession = (
   } catch (error) {
     return {
       saved: false,
-      storageErrorCode: classifyStorageError(error),
+      storageErrorCode: classifyStorageError({ error }),
       history: [...existingHistory],
     };
   }

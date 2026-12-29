@@ -43,22 +43,30 @@ export interface ConflictResolutionRequest {
   targetScreen?: string;
 }
 
-const isNonNegativeInt = (value: number | undefined): value is number =>
-  typeof value === "number" && Number.isInteger(value) && value >= 0;
+interface LifecycleContext {
+  set: StoreSet;
+  get: StoreGet;
+}
 
-const commitNormalizedScreen = (
-  set: StoreSet,
-  screenId: string,
-  items: LayoutItem[],
-  item: LayoutItem,
-  grid: ReturnType<typeof getGridDimensions>,
-): AddItemResult => {
+const commitNormalizedScreen = ({
+  context,
+  screenId,
+  items,
+  item,
+  grid,
+}: {
+  context: LifecycleContext;
+  screenId: string;
+  items: LayoutItem[];
+  item: LayoutItem;
+  grid: ReturnType<typeof getGridDimensions>;
+}): AddItemResult => {
   const normalized = normalizeGridLayout(
     items,
     buildBuiltInWidgetMap(screenId),
     grid,
   );
-  set((latestState) =>
+  context.set((latestState) =>
     applyWorkingLayouts(latestState, {
       ...getWorkingLayouts(latestState),
       [screenId]: normalized,
@@ -71,55 +79,105 @@ const commitNormalizedScreen = (
   };
 };
 
-const addWidgetUnchecked = (
-  set: StoreSet,
-  get: StoreGet,
-  screenId: string,
-  widget: CustomizableWidget,
-  placement?: AddItemPlacement,
-): AddItemResult => {
-  const state = get();
-  const current = getWorkingLayouts(state)[screenId] ?? [];
-  const grid = getGridDimensions(state.gridResolution);
-  const item = createLayoutItem({
-    widget,
-    order: isNonNegativeInt(placement?.order) ? placement.order : current.length,
-    instanceId: placement?.instanceId,
-    size: placement?.size,
-    grid,
-  });
+const isNonNegativeInt = (value: number | undefined): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0;
+
+const resolvePlacementOrder = ({
+  placement,
+  fallbackOrder,
+}: {
+  placement: AddItemPlacement | undefined;
+  fallbackOrder: number;
+}): number =>
+  isNonNegativeInt(placement?.order) ? placement.order : fallbackOrder;
+
+const applyPlacementCoordinates = ({
+  item,
+  placement,
+}: {
+  item: LayoutItem;
+  placement: AddItemPlacement | undefined;
+}): LayoutItem => {
   if (isNonNegativeInt(placement?.row)) item.row = placement.row;
   if (isNonNegativeInt(placement?.col)) item.col = placement.col;
-  return commitNormalizedScreen(set, screenId, [...current, item], item, grid);
+  return item;
 };
 
-const addItemWithValidation = (
-  set: StoreSet,
-  get: StoreGet,
-  screenId: string,
-  widget: CustomizableWidget,
-  placement?: AddItemPlacement,
-): AddItemResult => {
+const addWidgetUnchecked = ({
+  context,
+  screenId,
+  widget,
+  placement,
+}: {
+  context: LifecycleContext;
+  screenId: string;
+  widget: CustomizableWidget;
+  placement?: AddItemPlacement;
+}): AddItemResult => {
+  const state = context.get();
+  const current = getWorkingLayouts(state)[screenId] ?? [];
+  const grid = getGridDimensions(state.gridResolution);
+  const item = applyPlacementCoordinates({
+    item: createLayoutItem({
+      widget,
+      order: resolvePlacementOrder({ placement, fallbackOrder: current.length }),
+      instanceId: placement?.instanceId,
+      size: placement?.size,
+      grid,
+    }),
+    placement,
+  });
+  return commitNormalizedScreen({
+    context,
+    screenId,
+    items: [...current, item],
+    item,
+    grid,
+  });
+};
+
+const addItemWithValidation = (params: {
+  context: LifecycleContext;
+  screenId: string;
+  widget: CustomizableWidget;
+  placement?: AddItemPlacement;
+}): AddItemResult => {
+  const { context, screenId, widget, placement } = params;
   if (!isSupportedOnScreen(screenId, widget)) {
     return { status: "unsupported_screen" };
   }
-  const current = getWorkingLayouts(get())[screenId] ?? [];
+  const current = getWorkingLayouts(context.get())[screenId] ?? [];
   const conflict =
     placement?.checkPrefixConflict === false
       ? undefined
       : findPrefixConflict(current, widget);
   if (conflict) return { status: "conflict", item: conflict, screenId };
-  return addWidgetUnchecked(set, get, screenId, widget, placement);
+  return addWidgetUnchecked({ context, screenId, widget, placement });
 };
 
-const replaceItemOnScreen = (
-  set: StoreSet,
-  get: StoreGet,
-  screenId: string,
-  instanceId: string,
+const canReplaceExistingItem = (
+  item: LayoutItem,
   widget: CustomizableWidget,
-): AddItemResult => {
-  const state = get();
+  existingWidget: CustomizableWidget | undefined,
+): boolean => {
+  if (isLockedItem(item)) return false;
+  if (!canRemoveWidget(existingWidget, item)) return false;
+  if (widget.locked && widget.id !== item.widgetId) return false;
+  return true;
+};
+
+const replaceItemOnScreen = ({
+  context,
+  screenId,
+  instanceId,
+  widget,
+}: {
+  context: LifecycleContext;
+  screenId: string;
+  instanceId: string;
+  widget: CustomizableWidget;
+}): AddItemResult => {
+  const state = context.get();
   const current = getWorkingLayouts(state)[screenId] ?? [];
   const index = current.findIndex((item) => item.instanceId === instanceId);
   if (index < 0) return { status: "cancelled" };
@@ -130,11 +188,7 @@ const replaceItemOnScreen = (
   const existingWidget = getBuiltInWidgets(screenId).find(
     (entry) => entry.id === existing.widgetId,
   );
-  if (
-    isLockedItem(existing) ||
-    !canRemoveWidget(existingWidget, existing) ||
-    (widget.locked && widget.id !== existing.widgetId)
-  ) {
+  if (!canReplaceExistingItem(existing, widget, existingWidget)) {
     return { status: "duplicate", item: existing };
   }
 
@@ -156,38 +210,43 @@ const replaceItemOnScreen = (
   item.rowSpan = slot.rowSpan;
 
   const updated = current.map((entry, i) => (i === index ? item : entry));
-  return commitNormalizedScreen(
-    set,
+  return commitNormalizedScreen({
+    context,
     screenId,
-    normalizeOrder(updated),
+    items: normalizeOrder(updated),
     item,
     grid,
-  );
+  });
 };
 
-const resolveConflictAndAddRequest = (
-  set: StoreSet,
-  get: StoreGet,
-  request: ConflictResolutionRequest,
-): AddItemResult => {
+const resolveConflictAndAddRequest = ({
+  context,
+  request,
+}: {
+  context: LifecycleContext;
+  request: ConflictResolutionRequest;
+}): AddItemResult => {
   if (request.strategy === "cancel") return { status: "cancelled" };
   if (request.strategy === "replace") {
-    const current = getWorkingLayouts(get())[request.screenId] ?? [];
+    const current = getWorkingLayouts(context.get())[request.screenId] ?? [];
     const conflict =
       current.find(
         (item) =>
           item.instanceId === request.conflictInstanceId && item.visible,
       ) ?? findPrefixConflict(current, request.widget);
     if (!conflict) {
-      return addItemWithValidation(set, get, request.screenId, request.widget);
+      return addItemWithValidation({
+        context,
+        screenId: request.screenId,
+        widget: request.widget,
+      });
     }
-    return replaceItemOnScreen(
-      set,
-      get,
-      request.screenId,
-      conflict.instanceId,
-      request.widget,
-    );
+    return replaceItemOnScreen({
+      context,
+      screenId: request.screenId,
+      instanceId: conflict.instanceId,
+      widget: request.widget,
+    });
   }
   const destination =
     request.strategy === "another_screen"
@@ -196,13 +255,20 @@ const resolveConflictAndAddRequest = (
   if (!destination || !isSupportedOnScreen(destination, request.widget)) {
     return { status: "unsupported_screen" };
   }
-  return addWidgetUnchecked(set, get, destination, request.widget);
+  return addWidgetUnchecked({
+    context,
+    screenId: destination,
+    widget: request.widget,
+  });
 };
 
-const removeWidgetFromLayoutMap = (
-  layouts: Record<string, LayoutItem[]>,
-  widgetId: string,
-): Record<string, LayoutItem[]> =>
+const removeWidgetFromLayoutMap = ({
+  layouts,
+  widgetId,
+}: {
+  layouts: Record<string, LayoutItem[]>;
+  widgetId: string;
+}): Record<string, LayoutItem[]> =>
   Object.fromEntries(
     Object.entries(layouts).map(([screenId, items]) => [
       screenId,
@@ -212,40 +278,53 @@ const removeWidgetFromLayoutMap = (
     ]),
   );
 
-export const createItemLifecycleActions = (set: StoreSet, get: StoreGet) => ({
+const isItemRemovable = (
+  item: LayoutItem | undefined,
+  widget: CustomizableWidget | undefined,
+): boolean => {
+  if (!item) return false;
+  if (isLockedItem(item)) return false;
+  return canRemoveWidget(widget, item);
+};
+
+export const createItemLifecycleActions = (set: StoreSet, get: StoreGet) => {
+  const context: LifecycleContext = { set, get };
+  return {
   addItem: (
-    screenId: string,
-    widget: CustomizableWidget,
-    placement?: AddItemPlacement,
-  ): AddItemResult => addItemWithValidation(set, get, screenId, widget, placement),
+    ...args: [string, CustomizableWidget, AddItemPlacement?]
+  ): AddItemResult => {
+    const [screenId, widget, placement] = args;
+    return addItemWithValidation({ context, screenId, widget, placement });
+  },
 
   resolveConflictAndAdd: (
-    screenId: string,
-    widget: CustomizableWidget,
-    strategy: ConflictStrategy,
-    conflictInstanceId?: string,
-    targetScreen?: string,
-  ): AddItemResult =>
-    resolveConflictAndAddRequest(set, get, {
-      screenId,
-      widget,
-      strategy,
-      conflictInstanceId,
-      targetScreen,
-    }),
+    ...args: [string, CustomizableWidget, ConflictStrategy, string?, string?]
+  ): AddItemResult => {
+    const [screenId, widget, strategy, conflictInstanceId, targetScreen] = args;
+    return resolveConflictAndAddRequest({
+      context,
+      request: {
+        screenId,
+        widget,
+        strategy,
+        conflictInstanceId,
+        targetScreen,
+      },
+    });
+  },
 
   replaceItem: (
-    screenId: string,
-    instanceId: string,
-    widget: CustomizableWidget,
-  ): AddItemResult => replaceItemOnScreen(set, get, screenId, instanceId, widget),
+    ...args: [string, string, CustomizableWidget]
+  ): AddItemResult => {
+    const [screenId, instanceId, widget] = args;
+    return replaceItemOnScreen({ context, screenId, instanceId, widget });
+  },
 
   rollbackReplacement: (
-    screenId: string,
-    replacementInstanceId: string,
-    originalItem: LayoutItem,
+    ...args: [string, string, LayoutItem]
   ) =>
     set((state) => {
+      const [screenId, replacementInstanceId, originalItem] = args;
       const working = getWorkingLayouts(state);
       const current = (working[screenId] ?? []).filter(
         (item) => item.instanceId !== replacementInstanceId,
@@ -261,8 +340,9 @@ export const createItemLifecycleActions = (set: StoreSet, get: StoreGet) => ({
       });
     }),
 
-  removeItem: (screenId: string, instanceId: string) =>
+  removeItem: (...args: [string, string]) =>
     set((state) => {
+      const [screenId, instanceId] = args;
       const working = getWorkingLayouts(state);
       const current = working[screenId] ?? [];
       const item = current.find((entry) => entry.instanceId === instanceId);
@@ -271,7 +351,7 @@ export const createItemLifecycleActions = (set: StoreSet, get: StoreGet) => ({
             (entry) => entry.id === item.widgetId,
           )
         : undefined;
-      if (!item || isLockedItem(item) || !canRemoveWidget(widget, item)) {
+      if (!isItemRemovable(item, widget)) {
         return state;
       }
       return applyWorkingLayouts(state, {
@@ -282,16 +362,23 @@ export const createItemLifecycleActions = (set: StoreSet, get: StoreGet) => ({
       });
     }),
 
-  removeAddonFromLayouts: (widgetId: string) =>
-    set((state) => ({
-      layouts: removeWidgetFromLayoutMap(state.layouts, widgetId),
-      draftLayouts: state.draftLayouts
-        ? removeWidgetFromLayoutMap(state.draftLayouts, widgetId)
-        : null,
-    })),
-
-  moveItem: (screenId: string, instanceId: string, order: number) =>
+  removeAddonFromLayouts: (...args: [string]) =>
     set((state) => {
+      const [widgetId] = args;
+      return {
+      layouts: removeWidgetFromLayoutMap({ layouts: state.layouts, widgetId }),
+      draftLayouts: state.draftLayouts
+        ? removeWidgetFromLayoutMap({
+            layouts: state.draftLayouts,
+            widgetId,
+          })
+        : null,
+    };
+    }),
+
+  moveItem: (...args: [string, string, number]) =>
+    set((state) => {
+      const [screenId, instanceId, order] = args;
       const working = getWorkingLayouts(state);
       const current = [...(working[screenId] ?? [])].sort(
         (left, right) => left.order - right.order,
@@ -317,8 +404,9 @@ export const createItemLifecycleActions = (set: StoreSet, get: StoreGet) => ({
       });
     }),
 
-  toggleVisibility: (screenId: string, instanceId: string) =>
+  toggleVisibility: (...args: [string, string]) =>
     set((state) => {
+      const [screenId, instanceId] = args;
       const working = getWorkingLayouts(state);
       const items = working[screenId] ?? [];
       const target = items.find((item) => item.instanceId === instanceId);
@@ -341,4 +429,5 @@ export const createItemLifecycleActions = (set: StoreSet, get: StoreGet) => ({
         ),
       });
     }),
-});
+};
+};

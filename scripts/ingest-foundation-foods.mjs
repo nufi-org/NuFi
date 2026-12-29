@@ -27,29 +27,40 @@ import {
   writeQuarantineReport,
 } from "./shared/ingestPipelineCore.mjs";
 
+function requireFoundationNutrient(nutrient) {
+  if (!nutrient || !isFiniteNumeric(nutrient.id)) {
+    throw new Error("Foundation nutrient row requires a numeric nutrient id.");
+  }
+  return nutrient;
+}
+
+function readFoundationNutrientAmount(foodNutrient, nutrient) {
+  if (!isFiniteNumeric(foodNutrient.amount)) {
+    throw new Error(`Foundation nutrient ${nutrient.id} has a non-numeric amount.`);
+  }
+  return Number(foodNutrient.amount);
+}
+
+function registerFoundationNutrientRank(nutrient, nutrientRanks) {
+  if (isFiniteNumeric(nutrient.rank) && !nutrientRanks.has(nutrient.id)) {
+    nutrientRanks.set(nutrient.id, nutrient.rank);
+  }
+}
+
+function convertFoundationNutrientAmount(amount, nutrient) {
+  const targetUnit =
+    USDA_NUTRIENTS[nutrient.id]?.unitEn ?? normalizeUnit(nutrient.unitName);
+  return convertAmountToTargetUnit(amount, nutrient.unitName, targetUnit);
+}
+
 function collectFoundationNutrients(food, nutrientRanks) {
   const rawById = new Map();
   for (const foodNutrient of food.foodNutrients || []) {
-    const nutrient = foodNutrient?.nutrient;
-    if (!nutrient || !isFiniteNumeric(nutrient.id)) {
-      throw new Error("Foundation nutrient row requires a numeric nutrient id.");
-    }
-    const amount = Number(foodNutrient.amount);
-    if (!isFiniteNumeric(foodNutrient.amount)) {
-      throw new Error(`Foundation nutrient ${nutrient.id} has a non-numeric amount.`);
-    }
+    const nutrient = requireFoundationNutrient(foodNutrient?.nutrient);
+    const amount = readFoundationNutrientAmount(foodNutrient, nutrient);
     if (amount <= 0) continue;
-
-    if (isFiniteNumeric(nutrient.rank) && !nutrientRanks.has(nutrient.id)) {
-      nutrientRanks.set(nutrient.id, nutrient.rank);
-    }
-    const targetUnit =
-      USDA_NUTRIENTS[nutrient.id]?.unitEn ?? normalizeUnit(nutrient.unitName);
-    const normalizedAmount = convertAmountToTargetUnit(
-      amount,
-      nutrient.unitName,
-      targetUnit,
-    );
+    registerFoundationNutrientRank(nutrient, nutrientRanks);
+    const normalizedAmount = convertFoundationNutrientAmount(amount, nutrient);
     if (normalizedAmount > 0) rawById.set(nutrient.id, normalizedAmount);
   }
   return rawById;
@@ -84,45 +95,53 @@ function buildCanonicalNutrientMap(rawById, macros) {
   return canonicalMap;
 }
 
-function buildFoundationPortions(food) {
-  const rawPortions = food.foodPortions || [];
+function validateFoundationPortions(rawPortions) {
   if (!Array.isArray(rawPortions)) {
     throw new Error("Foundation foodPortions must be an array.");
   }
-  const hasInvalidPortion = rawPortions.some(
-    (portion) => !portion || !isFiniteNumeric(portion.gramWeight),
-  );
-  if (hasInvalidPortion) {
-    throw new Error("Foundation portion row requires a numeric gramWeight.");
+  for (const portion of rawPortions) {
+    if (!portion || !isFiniteNumeric(portion.gramWeight)) {
+      throw new Error("Foundation portion row requires a numeric gramWeight.");
+    }
   }
-  const sorted = [...rawPortions]
-    .filter((portion) => Number(portion.gramWeight) > 0)
-    .sort(
-      (a, b) =>
-        (Number(a.sequenceNumber) || 999) - (Number(b.sequenceNumber) || 999),
-    );
-  return sorted.map((portion) => {
-    const amount = Number(portion.amount) || Number(portion.value) || 1;
-    const measureUnitId = Number(portion.measureUnit?.id) || 9999;
-    const modifier = String(portion.modifier || "").trim();
-    const description = String(portion.portionDescription || "").trim();
-    const gramWeight = Number(portion.gramWeight);
-    const labels = translatePortionLabel({
-      amount,
-      measureUnitId,
-      portionDescription: description,
-      modifier,
-      gramWeight: roundNum(gramWeight, 1),
-    });
-    return [
-      roundNum(amount, 3),
-      measureUnitId,
-      resolvePortionIconType(measureUnitId, modifier, description),
-      labels.enLabel,
-      labels.arLabel,
-      roundNum(gramWeight, 2),
-    ];
+}
+
+function compareFoundationPortionSequence(a, b) {
+  return (
+    (Number(a.sequenceNumber) || 999) - (Number(b.sequenceNumber) || 999)
+  );
+}
+
+function buildFoundationPortionRow(portion) {
+  const amount = Number(portion.amount) || Number(portion.value) || 1;
+  const measureUnitId = Number(portion.measureUnit?.id) || 9999;
+  const modifier = String(portion.modifier || "").trim();
+  const description = String(portion.portionDescription || "").trim();
+  const gramWeight = Number(portion.gramWeight);
+  const labels = translatePortionLabel({
+    amount,
+    measureUnitId,
+    portionDescription: description,
+    modifier,
+    gramWeight: roundNum(gramWeight, 1),
   });
+  return [
+    roundNum(amount, 3),
+    measureUnitId,
+    resolvePortionIconType(measureUnitId, modifier, description),
+    labels.enLabel,
+    labels.arLabel,
+    roundNum(gramWeight, 2),
+  ];
+}
+
+function buildFoundationPortions(food) {
+  const rawPortions = food.foodPortions || [];
+  validateFoundationPortions(rawPortions);
+  return [...rawPortions]
+    .filter((portion) => Number(portion.gramWeight) > 0)
+    .sort(compareFoundationPortionSequence)
+    .map(buildFoundationPortionRow);
 }
 
 export function parseFoundationFood(food, categoryLookup, nutrientRanks) {
@@ -242,6 +261,36 @@ function sortedNutrientEntries(nutrientMap, nutrientRanks) {
     );
 }
 
+function buildMergedNutrientMap(parsed, srNutrients) {
+  const nutrientMap = new Map(
+    [...parsed.canonicalMap].filter(([, amount]) => amount > 0),
+  );
+  for (const [nutrientId, amount] of srNutrients || []) {
+    if (amount > 0 && !nutrientMap.has(nutrientId)) {
+      nutrientMap.set(nutrientId, amount);
+    }
+  }
+  return nutrientMap;
+}
+
+function buildMergedAliases(srAliases, srNameEn, srNameAr, finalCategoryId) {
+  return [
+    ...new Set([
+      ...(srAliases || []),
+      ...generateFoodAliases(srNameEn, srNameAr, finalCategoryId),
+    ]),
+  ];
+}
+
+function buildMergedFoundationMacros(nutrientMap, srRow) {
+  return [
+    roundNum(nutrientMap.get(1008) ?? srRow[5] ?? 0, 1),
+    roundNum(nutrientMap.get(1003) ?? srRow[6] ?? 0, 2),
+    roundNum(nutrientMap.get(1005) ?? srRow[7] ?? 0, 2),
+    roundNum(nutrientMap.get(1004) ?? srRow[8] ?? 0, 2),
+  ];
+}
+
 function mergeMatchedFoundationFood(parsed, matchIndex, state) {
   const srRow = state.baseSrRows[matchIndex];
   const srFdcId = srRow[0];
@@ -251,27 +300,16 @@ function mergeMatchedFoundationFood(parsed, matchIndex, state) {
 
   const [srNdb, srCategoryId, srNameEn, srNameAr, srAliases, srNutrients, srPortions] =
     record;
-  const nutrientMap = new Map(
-    [...parsed.canonicalMap].filter(([, amount]) => amount > 0),
-  );
-  for (const [nutrientId, amount] of srNutrients || []) {
-    if (amount > 0 && !nutrientMap.has(nutrientId)) nutrientMap.set(nutrientId, amount);
-  }
-
+  const nutrientMap = buildMergedNutrientMap(parsed, srNutrients);
   const finalCategoryId = srCategoryId || parsed.categoryId;
-  const aliases = [
-    ...new Set([
-      ...(srAliases || []),
-      ...generateFoodAliases(srNameEn, srNameAr, finalCategoryId),
-    ]),
-  ];
+  const aliases = buildMergedAliases(
+    srAliases,
+    srNameEn,
+    srNameAr,
+    finalCategoryId,
+  );
   const mergedPortions = mergeAndDeduplicatePortions(parsed.portions, srPortions || []);
-  const finalMacros = [
-    roundNum(nutrientMap.get(1008) ?? srRow[5] ?? 0, 1),
-    roundNum(nutrientMap.get(1003) ?? srRow[6] ?? 0, 2),
-    roundNum(nutrientMap.get(1005) ?? srRow[7] ?? 0, 2),
-    roundNum(nutrientMap.get(1004) ?? srRow[8] ?? 0, 2),
-  ];
+  const finalMacros = buildMergedFoundationMacros(nutrientMap, srRow);
 
   state.baseSrRows[matchIndex] = [
     srFdcId,
@@ -377,7 +415,7 @@ function normalizeAndMergeFoods(foundationFoods, categoryLookup, nutrientRanks, 
   return { state: { ...state, combinedSearchRows }, diagnostics };
 }
 
-function buildFoundationOutputs(inputs, state) {
+function resolveFinalChunkRanges(state) {
   const finalChunkRanges = [...state.chunkRanges];
   if (state.newSearchRows.length > 0) {
     finalChunkRanges.push([
@@ -385,54 +423,78 @@ function buildFoundationOutputs(inputs, state) {
       state.newSearchRows[state.newSearchRows.length - 1][0],
     ]);
   }
-  const updatedMetadata = createCatalogMetadata({
+  return finalChunkRanges;
+}
+
+function buildFoundationMetadata(state, finalChunkRanges) {
+  const foundationFoodsCount = state.exactMatchesReplaced + state.newItemsAdded;
+  return createCatalogMetadata({
     version: "sr_legacy_2018_04+foundation_2025",
     totalFoods: state.combinedSearchRows.length,
     chunkRanges: finalChunkRanges,
     catalog: { categories: USDA_CATEGORIES, nutrients: USDA_NUTRIENTS, measureUnits: USDA_MEASURE_UNITS },
     extra: {
-      foundationFoodsCount: state.exactMatchesReplaced + state.newItemsAdded,
-      srLegacyOnlyCount: state.combinedSearchRows.length - (state.exactMatchesReplaced + state.newItemsAdded),
+      foundationFoodsCount,
+      srLegacyOnlyCount: state.combinedSearchRows.length - foundationFoodsCount,
     },
   });
-  const invalidRowIndex = state.combinedSearchRows.findIndex(
-    (row) =>
-      !Array.isArray(row) ||
-      (row.length !== 9 && row.length !== 10) ||
-      !isFiniteNumeric(row[0]),
+}
+
+function hasValidFoundationRowLength(row) {
+  return row.length === 9 || row.length === 10;
+}
+
+function isInvalidFoundationSearchRow(row) {
+  if (!Array.isArray(row)) return true;
+  if (!hasValidFoundationRowLength(row)) return true;
+  return !isFiniteNumeric(row[0]);
+}
+
+function resolveFoundationOutputValidationError(metadata, finalChunkRanges, rows) {
+  const invalidRowIndex = rows.findIndex(isInvalidFoundationSearchRow);
+  if (invalidRowIndex >= 0) {
+    return `Search row ${invalidRowIndex} has an invalid schema.`;
+  }
+  if (metadata.totalFoods !== rows.length) {
+    return "Metadata totals or chunk ranges do not match the output payload.";
+  }
+  if (metadata.chunkCount !== finalChunkRanges.length) {
+    return "Metadata totals or chunk ranges do not match the output payload.";
+  }
+  return null;
+}
+
+function compressFoundationChunks(state) {
+  return state.chunkData.map((chunk, index) =>
+    state.chunkDirty[index] ? compressJson(chunk) : null,
   );
-  if (
-    updatedMetadata.totalFoods !== state.combinedSearchRows.length ||
-    updatedMetadata.chunkCount !== finalChunkRanges.length ||
-    invalidRowIndex >= 0
-  ) {
-    const reason =
-      invalidRowIndex >= 0
-        ? `Search row ${invalidRowIndex} has an invalid schema.`
-        : "Metadata totals or chunk ranges do not match the output payload.";
+}
+
+function buildCompressedNewChunk(state) {
+  return state.newSearchRows.length > 0 ? compressJson(state.newChunkMap) : null;
+}
+
+function buildFoundationOutputs(inputs, state) {
+  const finalChunkRanges = resolveFinalChunkRanges(state);
+  const updatedMetadata = buildFoundationMetadata(state, finalChunkRanges);
+  const validationError = resolveFoundationOutputValidationError(
+    updatedMetadata,
+    finalChunkRanges,
+    state.combinedSearchRows,
+  );
+  if (validationError) {
     throw new IngestDataError("Foundation output validation failed.", [
-      createDiagnostic("FOUNDATION_OUTPUT_INVALID", null, reason, { stage: "validate/emit" }),
+      createDiagnostic("FOUNDATION_OUTPUT_INVALID", null, validationError, { stage: "validate/emit" }),
     ]);
   }
-  const compressedIndex = compressJson(state.combinedSearchRows);
-  const compressedChunks = state.chunkData.map((chunk, index) =>
-    state.chunkDirty[index]
-      ? compressJson(chunk)
-      : null,
-  );
-  const newChunkIndex = state.srChunkCount;
-  const compressedNewChunk =
-    state.newSearchRows.length > 0
-      ? compressJson(state.newChunkMap)
-      : null;
   return {
     ...inputs,
     ...state,
     updatedMetadata,
-    compressedIndex,
-    compressedChunks,
-    newChunkIndex,
-    compressedNewChunk,
+    compressedIndex: compressJson(state.combinedSearchRows),
+    compressedChunks: compressFoundationChunks(state),
+    newChunkIndex: state.srChunkCount,
+    compressedNewChunk: buildCompressedNewChunk(state),
   };
 }
 

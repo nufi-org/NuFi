@@ -40,15 +40,17 @@ export class NutritionZeroCoercionError extends Error {
   }
 }
 
+const isAbstainedField = (field: NutritionField): boolean =>
+  field.flags.some((flag) => ABSTENTION_FLAGS.has(flag));
+
+const hasZeroCoercedValue = (field: NutritionField): boolean =>
+  field.amount === 0 || field.percentDailyValue === 0;
+
 export const assertNoZeroCoercion = (fields: NutritionField[]): void => {
   for (const field of fields) {
-    const abstained = field.flags.some((flag) => ABSTENTION_FLAGS.has(flag));
-    if (
-      abstained &&
-      (field.amount === 0 || field.percentDailyValue === 0)
-    ) {
-      throw new NutritionZeroCoercionError(field.nutrientId);
-    }
+    if (!isAbstainedField(field)) continue;
+    if (!hasZeroCoercedValue(field)) continue;
+    throw new NutritionZeroCoercionError(field.nutrientId);
   }
 };
 
@@ -120,41 +122,87 @@ export type NutritionFieldOutcome = {
   outcome: "tp" | "fp" | "fn" | "fp_fn" | "abstain" | "glare";
 };
 
+interface GroundTruthField {
+  nutrientId: string;
+  basisId: string;
+  value: number | null;
+  unit: string | null;
+  glareOccluded?: boolean;
+}
+
+type FieldOutcomeCode = NutritionFieldOutcome["outcome"];
+
+const fieldMatchesTarget = ({
+  candidate,
+  target,
+}: {
+  candidate: NutritionField;
+  target: GroundTruthField;
+}): boolean =>
+  candidate.nutrientId === target.nutrientId &&
+  (candidate.provenance[0]?.basisId ?? "unknown") === target.basisId;
+
+const findMatchingField = ({
+  fields,
+  target,
+}: {
+  fields: NutritionField[];
+  target: GroundTruthField;
+}): NutritionField | undefined =>
+  fields.find((candidate) => fieldMatchesTarget({ candidate, target }));
+
+const isGlareOutcome = ({
+  target,
+  field,
+}: {
+  target: GroundTruthField;
+  field: NutritionField | undefined;
+}): boolean => Boolean(target.glareOccluded || field?.flags.includes("glare_occluded"));
+
+const resolveNullTargetOutcome = (
+  field: NutritionField | undefined,
+): FieldOutcomeCode => {
+  if (!field) return "abstain";
+  return field.observedAmount === null ? "abstain" : "fp";
+};
+
+const resolvePresentTargetOutcome = ({
+  target,
+  field,
+}: {
+  target: GroundTruthField;
+  field: NutritionField | undefined;
+}): FieldOutcomeCode => {
+  if (!field) return "fn";
+  if (field.observedAmount === null) return "fn";
+  if (field.observedAmount === target.value && field.unit === target.unit) {
+    return "tp";
+  }
+  return "fp_fn";
+};
+
+const resolveFieldOutcome = ({
+  target,
+  field,
+}: {
+  target: GroundTruthField;
+  field: NutritionField | undefined;
+}): FieldOutcomeCode => {
+  if (isGlareOutcome({ target, field })) return "glare";
+  if (target.value === null) return resolveNullTargetOutcome(field);
+  return resolvePresentTargetOutcome({ target, field });
+};
+
 export const getNutritionFieldOutcomes = (
   fields: NutritionField[],
-  groundTruth: {
-    nutrientId: string;
-    basisId: string;
-    value: number | null;
-    unit: string | null;
-    glareOccluded?: boolean;
-  }[],
+  groundTruth: GroundTruthField[],
 ): NutritionFieldOutcome[] =>
   groundTruth.map((target) => {
-    const field = fields.find(
-      (candidate) =>
-        candidate.nutrientId === target.nutrientId &&
-        (candidate.provenance[0]?.basisId ?? "unknown") === target.basisId,
-    );
-    let outcome: NutritionFieldOutcome["outcome"];
-    if (target.glareOccluded || field?.flags.includes("glare_occluded")) {
-      outcome = "glare";
-    } else if (target.value === null) {
-      outcome = field?.observedAmount === null || !field ? "abstain" : "fp";
-    } else if (field?.observedAmount === null || !field) {
-      outcome = "fn";
-    } else if (
-      field.observedAmount === target.value &&
-      field.unit === target.unit
-    ) {
-      outcome = "tp";
-    } else {
-      outcome = "fp_fn";
-    }
+    const field = findMatchingField({ fields, target });
     return {
       nutrientId: target.nutrientId,
       basisId: target.basisId,
-      outcome,
+      outcome: resolveFieldOutcome({ target, field }),
     };
   });
 
@@ -206,58 +254,107 @@ export const classifyNutritionErrorAttribution = (params: {
   return "none";
 };
 
+type NutritionRunDiffFlip = NutritionRunDiff["flippedFields"][number];
+type NutritionRunDiffAttribution = NutritionRunDiff["attributionShifts"][number];
+type NutritionRunDiffVariant = NutritionRunDiff["winningVariantChanges"][number];
+
+const compareIdentifier = (left: string, right: string): number =>
+  left.localeCompare(right);
+
+const collectSortedIds = (
+  before: Map<string, NutritionRunImage>,
+  after: Map<string, NutritionRunImage>,
+): string[] =>
+  [...new Set([...before.keys(), ...after.keys()])].sort(compareIdentifier);
+
+const buildFieldOutcomeMap = (
+  image: NutritionRunImage | undefined,
+): Map<string, NutritionFieldOutcome> =>
+  new Map(
+    image?.fieldOutcomes?.map((field) => [
+      `${field.nutrientId}:${field.basisId}`,
+      field,
+    ]),
+  );
+
+const collectFieldFlips = ({
+  id,
+  leftFields,
+  rightFields,
+}: {
+  id: string;
+  leftFields: Map<string, NutritionFieldOutcome>;
+  rightFields: Map<string, NutritionFieldOutcome>;
+}): NutritionRunDiffFlip[] => {
+  const keys = [
+    ...new Set([...leftFields.keys(), ...rightFields.keys()]),
+  ].sort(compareIdentifier);
+  const flips: NutritionRunDiffFlip[] = [];
+  for (const key of keys) {
+    const from = leftFields.get(key)?.outcome;
+    const to = rightFields.get(key)?.outcome;
+    if (!from || !to) continue;
+    if (from === to) continue;
+    const [nutrientId, basisId] = key.split(/:(.*)/s);
+    flips.push({ id, nutrientId: nutrientId!, basisId: basisId!, from, to });
+  }
+  return flips;
+};
+
+const buildAttributionShift = (
+  id: string,
+  left: NutritionRunImage | undefined,
+  right: NutritionRunImage | undefined,
+): NutritionRunDiffAttribution | null => {
+  const fromAttribution = left?.errorAttribution ?? "none";
+  const toAttribution = right?.errorAttribution ?? "none";
+  if (fromAttribution === toAttribution) return null;
+  return {
+    id,
+    from: fromAttribution,
+    to: toAttribution,
+    fromOcrEngineVersion: left?.ocrEngineVersion ?? null,
+    toOcrEngineVersion: right?.ocrEngineVersion ?? null,
+    fromRulesetVersion: left?.rulesetVersion ?? null,
+    toRulesetVersion: right?.rulesetVersion ?? null,
+  };
+};
+
+const buildVariantChange = (
+  id: string,
+  left: NutritionRunImage | undefined,
+  right: NutritionRunImage | undefined,
+): NutritionRunDiffVariant | null => {
+  const fromVariant = left?.winningVariant ?? null;
+  const toVariant = right?.winningVariant ?? null;
+  if (fromVariant === toVariant) return null;
+  return { id, from: fromVariant, to: toVariant };
+};
+
 export const diffNutritionRuns = (
   runA: NutritionRunImage[],
   runB: NutritionRunImage[],
 ): NutritionRunDiff => {
   const before = new Map(runA.map((image) => [image.id, image]));
   const after = new Map(runB.map((image) => [image.id, image]));
-  const ids = [...new Set([...before.keys(), ...after.keys()])].sort((left, right) => left.localeCompare(right));
   const flippedFields: NutritionRunDiff["flippedFields"] = [];
   const attributionShifts: NutritionRunDiff["attributionShifts"] = [];
   const winningVariantChanges: NutritionRunDiff["winningVariantChanges"] = [];
 
-  for (const id of ids) {
+  for (const id of collectSortedIds(before, after)) {
     const left = before.get(id);
     const right = after.get(id);
-    const leftFields = new Map(
-      left?.fieldOutcomes?.map((field) => [
-        `${field.nutrientId}:${field.basisId}`,
-        field,
-      ]),
-    );
-    const rightFields = new Map(
-      right?.fieldOutcomes?.map((field) => [
-        `${field.nutrientId}:${field.basisId}`,
-        field,
-      ]),
-    );
-    for (const key of [...new Set([...leftFields.keys(), ...rightFields.keys()])].sort((left, right) => left.localeCompare(right))) {
-      const from = leftFields.get(key)?.outcome;
-      const to = rightFields.get(key)?.outcome;
-      if (from !== to && from && to) {
-        const [nutrientId, basisId] = key.split(/:(.*)/s);
-        flippedFields.push({ id, nutrientId: nutrientId!, basisId: basisId!, from, to });
-      }
-    }
-    const fromAttribution = left?.errorAttribution ?? "none";
-    const toAttribution = right?.errorAttribution ?? "none";
-    if (fromAttribution !== toAttribution) {
-      attributionShifts.push({
+    flippedFields.push(
+      ...collectFieldFlips({
         id,
-        from: fromAttribution,
-        to: toAttribution,
-        fromOcrEngineVersion: left?.ocrEngineVersion ?? null,
-        toOcrEngineVersion: right?.ocrEngineVersion ?? null,
-        fromRulesetVersion: left?.rulesetVersion ?? null,
-        toRulesetVersion: right?.rulesetVersion ?? null,
-      });
-    }
-    const fromVariant = left?.winningVariant ?? null;
-    const toVariant = right?.winningVariant ?? null;
-    if (fromVariant !== toVariant) {
-      winningVariantChanges.push({ id, from: fromVariant, to: toVariant });
-    }
+        leftFields: buildFieldOutcomeMap(left),
+        rightFields: buildFieldOutcomeMap(right),
+      }),
+    );
+    const attributionShift = buildAttributionShift(id, left, right);
+    if (attributionShift) attributionShifts.push(attributionShift);
+    const variantChange = buildVariantChange(id, left, right);
+    if (variantChange) winningVariantChanges.push(variantChange);
   }
   return { flippedFields, attributionShifts, winningVariantChanges };
 };

@@ -29,6 +29,110 @@ jest.mock("@/src/query/QueryProvider", () => ({
   },
 }));
 
+const buildLegacyFoodMeal = () => ({
+  id: "legacy-food-meal",
+  mealTime: "breakfast",
+  day: "2026-12-10",
+  food: [
+    {
+      id: "legacy-oats",
+      multiplier: 1,
+      energy: 300,
+      protein: 10,
+      carbohydrate: 50,
+      total_fat: 6,
+      magnesium: 120,
+      iron: 3,
+    },
+  ],
+});
+
+const buildSupplementMeal = () => ({
+  id: "supp-meal",
+  mealTime: "supplements",
+  day: "2026-12-10",
+  food: [
+    {
+      id: "supp-mg",
+      source: "supplement",
+      multiplier: 1,
+      energy: 0,
+      protein: 0,
+      carbohydrate: 0,
+      total_fat: 0,
+      magnesium: 200,
+      supplementMeta: {
+        nutrientId: "magnesium",
+        enteredDose: 200,
+        enteredUnit: "mg",
+        canonicalDose: 200,
+        canonicalUnit: "mg",
+      },
+    },
+    {
+      id: "supp-beta",
+      source: "supplement",
+      multiplier: 1,
+      energy: 0,
+      protein: 0,
+      carbohydrate: 0,
+      total_fat: 0,
+      vitamin_a: 1500,
+      supplementMeta: {
+        nutrientId: "vitamin_a",
+        enteredDose: 3000,
+        enteredUnit: "mcg",
+        canonicalDose: 1500,
+        canonicalUnit: "mcg",
+        isPreformedRetinol: false,
+        preformedRetinolMcg: 0,
+      },
+    },
+    {
+      id: "supp-folic",
+      source: "supplement",
+      multiplier: 1,
+      energy: 0,
+      protein: 0,
+      carbohydrate: 0,
+      total_fat: 0,
+      folate: 667,
+      supplementMeta: {
+        nutrientId: "folate",
+        enteredDose: 400,
+        enteredUnit: "mcg",
+        canonicalDose: 667,
+        canonicalUnit: "mcg",
+        syntheticFolicAcidMcg: 400,
+      },
+    },
+  ],
+});
+
+const buildLegacyAndSupplementMeals = () =>
+  JSON.stringify([buildLegacyFoodMeal(), buildSupplementMeal()]);
+
+const buildSupplementOnlyMeals = () =>
+  JSON.stringify([
+    {
+      id: "supp-only-day",
+      mealTime: "supplements",
+      day: "2026-12-11",
+      food: [
+        {
+          id: "supp-d3",
+          source: "supplement",
+          multiplier: 1,
+          energy: 0,
+          protein: 0,
+          carbohydrate: 0,
+          total_fat: 0,
+          vitamin_d: 50,
+        },
+      ],
+    },
+  ]);
+
 describe("useNutritionSystemStore optimization behavior", () => {
   const mockedStorage = Storage as unknown as {
     getItem: jest.Mock;
@@ -314,14 +418,12 @@ describe("useNutritionSystemStore optimization behavior", () => {
     expect(syncedProfile.standardActivityLevel).toBe("sedentary");
   });
 
-  it("tracks early-switch exclusions, preserves earned progression, persists dismissals, and aggregates MEALS/WATER logs", () => {
-    // 1. Switching from Tier 1 to Tier 2 before meeting thresholds marks earlySwitchTier
+  it("tracks early-switch exclusions and preserves earned progression dismissals across rehydration", () => {
     useNutritionSystemStore.getState().setSystemTier("recommended");
     expect(
       useNutritionSystemStore.getState().state.progressionMeta?.earlySwitchTier,
     ).toBe("recommended");
 
-    // Even if user switches back to Tier 1 later, progression nudge stays disabled
     useNutritionSystemStore.getState().setSystemTier("standard");
     useNutritionSystemStore.getState().updateProfile({
       healthStatusConfirmed: true,
@@ -354,7 +456,6 @@ describe("useNutritionSystemStore optimization behavior", () => {
     );
     expect(earlyCheck.progressionNudge).toBeNull();
 
-    // 2. Earned progression + persistent dismissal
     useNutritionSystemStore.getState().resetAll();
     useNutritionSystemStore.getState().updateProfile({
       healthStatusConfirmed: true,
@@ -365,15 +466,15 @@ describe("useNutritionSystemStore optimization behavior", () => {
         .recommended,
     ).toBe(true);
 
-    // Rehydrating from Storage preserves dismissedNudges and inferred initialTier for legacy states
     useNutritionSystemStore.setState({ hydrated: false });
     useNutritionSystemStore.getState().hydrate();
     expect(
       useNutritionSystemStore.getState().state.progressionMeta?.dismissedNudges
         .recommended,
     ).toBe(true);
+  });
 
-    // 3. Aggregates MEALS & WATER_INTAKES into dailyLogs accurately
+  it("aggregates MEALS and WATER_INTAKES into daily logs and syncs water without plan recompute", () => {
     mockedStorage.setItem(
       "WATER_INTAKES",
       JSON.stringify([
@@ -416,7 +517,6 @@ describe("useNutritionSystemStore optimization behavior", () => {
     });
     expect(signals.dailyLogs[0].micronutrientTotals.potassium).toBe(1400);
 
-    // 4. syncUsageSignals updates todayWaterLoggedMl without full plan recompute and bumps usageSignalsRevision
     const beforeRev = useNutritionSystemStore.getState().usageSignalsRevision;
     const planBeforeWater = useNutritionSystemStore.getState().plan;
     const d = new Date();
@@ -536,98 +636,13 @@ describe("useNutritionSystemStore optimization behavior", () => {
     expect(updated.dailyLogs[0].micronutrientTotals.vitamin_d).toBeCloseTo(10, 5);
   });
 
-  it("isolates supplements from calories/macros/mealsCount, normalizes legacy entries missing source to food, and tracks retinol & folic acid ULs", () => {
-    mockedStorage.setItem(
-      "MEALS",
-      JSON.stringify([
-        {
-          id: "legacy-food-meal",
-          mealTime: "breakfast",
-          day: "2026-12-10",
-          food: [
-            {
-              // Legacy food item with NO `source` property
-              id: "legacy-oats",
-              multiplier: 1,
-              energy: 300,
-              protein: 10,
-              carbohydrate: 50,
-              total_fat: 6,
-              magnesium: 120,
-              iron: 3,
-            },
-          ],
-        },
-        {
-          id: "supp-meal",
-          mealTime: "supplements",
-          day: "2026-12-10",
-          food: [
-            {
-              id: "supp-mg",
-              source: "supplement",
-              multiplier: 1,
-              energy: 0,
-              protein: 0,
-              carbohydrate: 0,
-              total_fat: 0,
-              magnesium: 200,
-              supplementMeta: {
-                nutrientId: "magnesium",
-                enteredDose: 200,
-                enteredUnit: "mg",
-                canonicalDose: 200,
-                canonicalUnit: "mg",
-              },
-            },
-            {
-              id: "supp-beta",
-              source: "supplement",
-              multiplier: 1,
-              energy: 0,
-              protein: 0,
-              carbohydrate: 0,
-              total_fat: 0,
-              vitamin_a: 1500,
-              supplementMeta: {
-                nutrientId: "vitamin_a",
-                enteredDose: 3000,
-                enteredUnit: "mcg",
-                canonicalDose: 1500,
-                canonicalUnit: "mcg",
-                isPreformedRetinol: false,
-                preformedRetinolMcg: 0,
-              },
-            },
-            {
-              id: "supp-folic",
-              source: "supplement",
-              multiplier: 1,
-              energy: 0,
-              protein: 0,
-              carbohydrate: 0,
-              total_fat: 0,
-              folate: 667,
-              supplementMeta: {
-                nutrientId: "folate",
-                enteredDose: 400,
-                enteredUnit: "mcg",
-                canonicalDose: 667,
-                canonicalUnit: "mcg",
-                syntheticFolicAcidMcg: 400,
-              },
-            },
-          ],
-        },
-      ]),
-    );
-
+  it("isolates supplements from calories/macros/mealsCount and normalizes legacy entries missing source", () => {
+    mockedStorage.setItem("MEALS", buildLegacyAndSupplementMeals());
     const signals = readAppUsageSignalsFromStorage();
     expect(signals.dailyLogs).toHaveLength(1);
     const dayLog = signals.dailyLogs[0];
 
     expect(dayLog.date).toBe("2026-12-10");
-    // Only legacy breakfast meal counts toward foodMealsCount / mealsCount / calories / macros
     expect(dayLog.mealsCount).toBe(1);
     expect(dayLog.foodMealsCount).toBe(1);
     expect(dayLog.supplementEntriesCount).toBe(3);
@@ -635,50 +650,25 @@ describe("useNutritionSystemStore optimization behavior", () => {
     expect(dayLog.proteinGrams).toBe(10);
     expect(dayLog.carbsGrams).toBe(50);
     expect(dayLog.fatGrams).toBe(6);
-
-    // Food vs Supplement micronutrients strictly separated without double-counting
     expect(dayLog.foodMicronutrientTotals?.magnesium).toBe(120);
     expect(dayLog.supplementMicronutrientTotals?.magnesium).toBe(200);
     expect(dayLog.micronutrientTotals.magnesium).toBe(320);
     expect(dayLog.supplementedNutrientIds).toEqual(
       expect.arrayContaining(["magnesium", "vitamin_a", "folate"]),
     );
-
-    // Beta-carotene adds 0 to preformedRetinolMcg while syntheticFolicAcidMcg tracks 400 mcg UL load
     expect(dayLog.preformedRetinolMcg).toBe(0);
     expect(dayLog.addedOrSupplementTotals?.folate).toBe(400);
     expect(dayLog.addedOrSupplementTotals?.magnesium).toBe(200);
 
-    // syncUsageSignals invalidates cache when storage updates with a supplement-only day
-    mockedStorage.setItem(
-      "MEALS",
-      JSON.stringify([
-        {
-          id: "supp-only-day",
-          mealTime: "supplements",
-          day: "2026-12-11",
-          food: [
-            {
-              id: "supp-d3",
-              source: "supplement",
-              multiplier: 1,
-              energy: 0,
-              protein: 0,
-              carbohydrate: 0,
-              total_fat: 0,
-              vitamin_d: 50,
-            },
-          ],
-        },
-      ]),
-    );
+    const beforeSignals = signals;
+    mockedStorage.setItem("MEALS", buildSupplementOnlyMeals());
     const revBefore = useNutritionSystemStore.getState().usageSignalsRevision;
     useNutritionSystemStore.getState().syncUsageSignals();
     expect(useNutritionSystemStore.getState().usageSignalsRevision).toBe(
       revBefore + 1,
     );
     const updatedSignals = readAppUsageSignalsFromStorage();
-    expect(updatedSignals).not.toBe(signals);
+    expect(updatedSignals).not.toBe(beforeSignals);
     expect(updatedSignals.dailyLogs[0].foodMealsCount).toBe(0);
     expect(updatedSignals.dailyLogs[0].supplementEntriesCount).toBe(1);
     expect(updatedSignals.dailyLogs[0].calories).toBe(0);

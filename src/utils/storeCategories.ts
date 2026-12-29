@@ -131,73 +131,84 @@ const THEME_KEYWORDS = new Set([
   "style_pack",
 ]);
 
-const collectMetadataTokens = (input: StoreCategoryInput): string[] => {
-  const rawValues: string[] = [];
-  if (typeof input.category === "string") rawValues.push(input.category);
-  if (typeof input.type === "string") rawValues.push(input.type);
-  if (typeof input.domain === "string") rawValues.push(input.domain);
-  if (typeof input.id === "string") {
-    const [prefix] = input.id.split(".");
-    if (prefix) rawValues.push(prefix);
-  }
-  if (Array.isArray(input.capabilities)) {
-    input.capabilities.forEach((cap) => {
-      if (typeof cap === "string") rawValues.push(cap);
-    });
-  }
+const toStringMetadataValues = (values: readonly unknown[]): string[] =>
+  values.filter((value): value is string => typeof value === "string");
 
-  const tokens: string[] = [];
-  rawValues.forEach((raw) => {
-    const normalized = raw.trim().toLowerCase();
-    if (!normalized) return;
-    tokens.push(normalized);
-    normalized.split(/[.\s/]+/).forEach((part) => {
-      if (part) tokens.push(part);
-    });
-  });
-  return tokens;
+const collectIdPrefix = ({ id }: { id?: string }): string[] => {
+  if (!id) return [];
+  const [prefix] = id.split(".");
+  return prefix ? [prefix] : [];
 };
+
+const collectMetadataRawValues = (input: StoreCategoryInput): string[] => [
+  ...toStringMetadataValues([input.category, input.type, input.domain]),
+  ...collectIdPrefix({ id: input.id }),
+  ...toStringMetadataValues(input.capabilities ?? []),
+];
+
+const expandMetadataToken = ({ raw }: { raw: string }): string[] => {
+  const normalized = raw.trim().toLowerCase();
+  if (!normalized) return [];
+  const parts = normalized.split(/[.\s/]+/).filter(Boolean);
+  return [normalized, ...parts];
+};
+
+const collectMetadataTokens = (input: StoreCategoryInput): string[] =>
+  collectMetadataRawValues(input).flatMap((raw) =>
+    expandMetadataToken({ raw }),
+  );
 
 const hasMatchingKeyword = (
   tokens: readonly string[],
   keywords: ReadonlySet<string>,
 ): boolean => tokens.some((token) => keywords.has(token));
 
+const resolveKeywordCategory = (
+  tokens: readonly string[],
+): StoreCategoryId | null => {
+  if (hasMatchingKeyword(tokens, MODE_KEYWORDS)) return "modes";
+  if (hasMatchingKeyword(tokens, THEME_KEYWORDS)) return "themes";
+  return null;
+};
+
+const resolveDeliveryTargetCategory = (
+  target?: "standalone_widget" | "embedded_data",
+): StoreCategoryId | null => {
+  if (target === "standalone_widget") return "widgets";
+  if (target === "embedded_data") return "data_packs";
+  return null;
+};
+
+const WIDGET_RENDER_KINDS = new Set([
+  "action_button",
+  "static_widget",
+  "dynamic_widget",
+  "interactive_screen",
+]);
+
+const hasWidgetRenderKind = (input: StoreCategoryInput): boolean =>
+  WIDGET_RENDER_KINDS.has(input.renderKind ?? "");
+
+const hasWidgetShapeHints = (input: StoreCategoryInput): boolean =>
+  [input.defaultSize, input.supportedSizes, input.defaultScreen].some(
+    (value) => value !== undefined,
+  );
+
+const hasWidgetHints = (input: StoreCategoryInput): boolean =>
+  hasWidgetRenderKind(input) || hasWidgetShapeHints(input);
+
 export const resolveStoreCategory = (
   input: StoreCategoryInput,
   resolvedDeliveryTarget?: "standalone_widget" | "embedded_data",
 ): StoreCategoryId => {
-  const tokens = collectMetadataTokens(input);
+  const keywordCategory = resolveKeywordCategory(collectMetadataTokens(input));
+  if (keywordCategory) return keywordCategory;
 
-  if (hasMatchingKeyword(tokens, MODE_KEYWORDS)) {
-    return "modes";
-  }
-
-  if (hasMatchingKeyword(tokens, THEME_KEYWORDS)) {
-    return "themes";
-  }
-
-  const target = resolvedDeliveryTarget ?? input.deliveryTarget;
-  if (target === "standalone_widget") {
-    return "widgets";
-  }
-  if (target === "embedded_data") {
-    return "data_packs";
-  }
-
-  if (
-    input.renderKind === "action_button" ||
-    input.renderKind === "static_widget" ||
-    input.renderKind === "dynamic_widget" ||
-    input.renderKind === "interactive_screen" ||
-    input.defaultSize !== undefined ||
-    input.supportedSizes !== undefined ||
-    input.defaultScreen !== undefined
-  ) {
-    return "widgets";
-  }
-
-  return "data_packs";
+  const targetCategory = resolveDeliveryTargetCategory(
+    resolvedDeliveryTarget ?? input.deliveryTarget,
+  );
+  if (targetCategory) return targetCategory;
+  return hasWidgetHints(input) ? "widgets" : "data_packs";
 };
 
 export const getStoreCategoryDescriptor = (

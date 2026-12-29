@@ -1,15 +1,11 @@
 import { useMemo } from "react";
-import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
 import useDailyTips from "@/src/query/hooks/useDailyTips";
 import type { PersonalizedDailyTip } from "@/src/utils/dailyTips";
 import { useProportionalScale } from "@/src/utils/scaling";
-import {
-  DailyTipsActionsRow,
-  DailyTipsAllDoneCard,
-  DailyTipsLoadingCard,
-} from "./DailyTipsStates";
+import { DailyTipsAllDoneCard, DailyTipsLoadingCard } from "./DailyTipsStates";
+import { DailyTipsContentView } from "./DailyTipsContentView";
 import { buildTipViewModel } from "./tipViewModel";
 import { useDailyTipsController } from "./useDailyTipsController";
 
@@ -18,13 +14,48 @@ interface DailyTipsCardProps {
   tips: PersonalizedDailyTip[];
 }
 
-const DailyTipsCard = ({ effectiveDate, tips }: DailyTipsCardProps) => {
+const useDailyTipsViewModel = ({
+  controller,
+  tipsCount,
+}: {
+  controller: ReturnType<typeof useDailyTipsController>;
+  tipsCount: number;
+}) => {
   const { t, i18n } = useTranslation();
   const isRTL = i18n.dir() === "rtl";
+  const { currentTip, actionSpec } = controller;
+  return useMemo(() => {
+    if (!currentTip) return null;
+    if (!actionSpec) return null;
+    return buildTipViewModel({
+      t,
+      tip: currentTip,
+      actionSpec,
+      safeIndex: controller.safeIndex,
+      totalTips: tipsCount,
+      isCurrentDone: controller.isCurrentDone,
+      showStudy: controller.showStudy,
+      isRTL,
+    });
+  }, [
+    actionSpec,
+    controller.isCurrentDone,
+    controller.safeIndex,
+    controller.showStudy,
+    currentTip,
+    isRTL,
+    t,
+    tipsCount,
+  ]);
+};
+
+const DailyTipsCard = ({ effectiveDate, tips }: DailyTipsCardProps) => {
+  const { t } = useTranslation();
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
   const { responsiveSize } = useProportionalScale();
   const controller = useDailyTipsController(effectiveDate, tips);
+  const vm = useDailyTipsViewModel({ controller, tipsCount: tips.length });
 
   const cardPadding = responsiveSize(16, { min: 14, max: 20 });
   const titleFontSize = responsiveSize(16, { min: 15, max: 18 });
@@ -33,35 +64,11 @@ const DailyTipsCard = ({ effectiveDate, tips }: DailyTipsCardProps) => {
   const iconMutedColor = isDark ? "#a1a1aa" : "#64748b";
   const accentColor = isDark ? "#34d399" : "#059669";
 
-  const vm = useMemo(
-    () =>
-      controller.currentTip && controller.actionSpec
-        ? buildTipViewModel({
-            t,
-            tip: controller.currentTip,
-            actionSpec: controller.actionSpec,
-            safeIndex: controller.safeIndex,
-            totalTips: tips.length,
-            isCurrentDone: controller.isCurrentDone,
-            showStudy: controller.showStudy,
-            isRTL,
-          })
-        : null,
-    [
-      controller.actionSpec,
-      controller.currentTip,
-      controller.isCurrentDone,
-      controller.safeIndex,
-      controller.showStudy,
-      isRTL,
-      t,
-      tips.length,
-    ],
-  );
-
-  if (!controller.currentTip || !controller.actionSpec || !vm) {
-    return null;
-  }
+  const currentTip = controller.currentTip;
+  const actionSpec = controller.actionSpec;
+  if (!currentTip) return null;
+  if (!actionSpec) return null;
+  if (!vm) return null;
 
   if (controller.allDone) {
     return (
@@ -79,96 +86,18 @@ const DailyTipsCard = ({ effectiveDate, tips }: DailyTipsCardProps) => {
   }
 
   return (
-    <View
-      testID="daily-tips-card"
-      style={{ padding: cardPadding, gap: 12 }}
-      className="rounded-2xl border border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
-    >
-      <View className="flex-row items-center justify-between gap-3">
-        <Text
-          numberOfLines={1}
-          style={{ fontSize: metaFontSize }}
-          className="flex-1 font-medium text-emerald-700 dark:text-emerald-400"
-        >
-          {vm.metaLine}
-        </Text>
-        <Text
-          style={{ fontSize: metaFontSize, fontVariant: ["tabular-nums"] }}
-          className="font-medium text-gray-500 dark:text-zinc-400"
-        >
-          {vm.counterText}
-        </Text>
-      </View>
-
-      <View className="gap-1.5">
-        <Text
-          style={{ fontSize: titleFontSize }}
-          className="font-bold leading-6 text-gray-900 dark:text-white"
-        >
-          {vm.titleText}
-        </Text>
-        <Text
-          style={{ fontSize: bodyFontSize }}
-          className="leading-5 text-gray-700 dark:text-zinc-300"
-        >
-          {vm.bodyText}
-        </Text>
-      </View>
-
-      <View className="gap-1 border-t border-gray-100 pt-2.5 dark:border-zinc-800">
-        <Text
-          style={{ fontSize: metaFontSize }}
-          className="text-gray-500 dark:text-zinc-400"
-        >
-          {vm.whyLine}
-        </Text>
-        <Text
-          style={{ fontSize: metaFontSize }}
-          className="font-medium text-gray-600 dark:text-zinc-300"
-        >
-          {vm.sourceLine}
-        </Text>
-
-        {controller.showStudy ? (
-          <Text
-            testID="daily-tips-study-detail"
-            style={{ fontSize: metaFontSize }}
-            className="pt-1 leading-5 text-gray-600 dark:text-zinc-300"
-          >
-            {vm.studyDetailText}
-          </Text>
-        ) : null}
-
-        {controller.storageWarning ? (
-          <Text
-            testID="daily-tips-storage-warning"
-            accessibilityLiveRegion="polite"
-            style={{ fontSize: metaFontSize }}
-            className="pt-1 font-medium text-amber-700 dark:text-amber-300"
-          >
-            {vm.storageWarningLabel}
-          </Text>
-        ) : null}
-      </View>
-
-      <DailyTipsActionsRow
-        vm={vm}
-        actionSpec={controller.actionSpec}
-        isCurrentDone={controller.isCurrentDone}
-        showStudy={controller.showStudy}
-        canUndoDone={controller.canUndoDone}
-        totalTips={tips.length}
-        accentColor={accentColor}
-        iconMutedColor={iconMutedColor}
-        onSetupConfirm={controller.handleSetupConfirmPress}
-        onToggleDone={controller.handleToggleDone}
-        onUndoDone={controller.handleUndoDone}
-        onLocationPress={controller.handleLocationPress}
-        onToggleStudy={controller.toggleStudy}
-        onPrev={controller.handlePrev}
-        onNext={controller.handleNext}
-      />
-    </View>
+    <DailyTipsContentView
+      vm={vm}
+      controller={controller}
+      actionSpec={actionSpec}
+      tipsCount={tips.length}
+      cardPadding={cardPadding}
+      titleFontSize={titleFontSize}
+      bodyFontSize={bodyFontSize}
+      metaFontSize={metaFontSize}
+      accentColor={accentColor}
+      iconMutedColor={iconMutedColor}
+    />
   );
 };
 

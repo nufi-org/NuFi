@@ -10,6 +10,49 @@ import {
   type VoiceTriageSessionState,
 } from "./voiceTriageTypes";
 
+const SESSION_BOUNDARIES = new Set<VoiceDemotionBoundary>([
+  "confirm_all",
+  "resort",
+  "save",
+  "reopen",
+]);
+
+type VoiceKeyedEntry = ReturnType<typeof buildKeyedEntries>[string];
+
+const partitionPendingDemotions = (
+  state: VoiceTriageSessionState,
+  entriesByKey: ReturnType<typeof buildKeyedEntries>,
+  keySet: Set<string>,
+  targetFilter: Set<string> | null,
+): { toFlush: VoiceKeyedEntry[]; remainingPending: Record<string, boolean> } => {
+  const toFlush: VoiceKeyedEntry[] = [];
+  const remainingPending: Record<string, boolean> = {};
+  for (const key of Object.keys(state.pendingDemotionKeys)) {
+    if (!state.pendingDemotionKeys[key] || !keySet.has(key)) continue;
+    if (!targetFilter || targetFilter.has(key)) {
+      toFlush.push(entriesByKey[key]);
+    } else {
+      remainingPending[key] = true;
+    }
+  }
+  return { toFlush, remainingPending };
+};
+
+const buildNextDemotedOrder = (
+  state: VoiceTriageSessionState,
+  toFlush: VoiceKeyedEntry[],
+  keySet: Set<string>,
+): { nextDemotedOrder: string[]; demotedFinalSet: Set<string> } => {
+  toFlush.sort(compareByConfidenceThenInputOrder);
+  const existingKeys = state.demotedOrder.filter((k) => keySet.has(k));
+  const existingDemotedSet = new Set(existingKeys);
+  const newlyFlushedKeys = toFlush
+    .map((entry) => entry.key)
+    .filter((key) => !existingDemotedSet.has(key));
+  const nextDemotedOrder = [...existingKeys, ...newlyFlushedKeys];
+  return { nextDemotedOrder, demotedFinalSet: new Set(nextDemotedOrder) };
+};
+
 /**
  * Demotes pending confirmed items ONLY at clean boundaries, appending flushed
  * items to the end of the bottom bucket so existing bottom-bucket items never jump.
@@ -20,11 +63,7 @@ export const flushPendingDemotions = (
   boundary: VoiceDemotionBoundary,
   options?: { targetKeys?: readonly string[] },
 ): VoiceTriageSessionState => {
-  const isSessionBoundary =
-    boundary === "confirm_all" ||
-    boundary === "resort" ||
-    boundary === "save" ||
-    boundary === "reopen";
+  const isSessionBoundary = SESSION_BOUNDARIES.has(boundary);
 
   // Open picker / sheet / active edit blocks non-session demotion to prevent mid-gesture jumps.
   if (!isSessionBoundary && state.activeInteractionKey !== null) {
@@ -34,31 +73,23 @@ export const flushPendingDemotions = (
   const keys = getVoiceItemStableKeys(items);
   const keySet = new Set(keys);
   const entriesByKey = buildKeyedEntries(items, keys);
-
   const targetFilter = options?.targetKeys ? new Set(options.targetKeys) : null;
-  const toFlush = [] as ReturnType<typeof buildKeyedEntries>[string][];
-  const remainingPending: Record<string, boolean> = {};
-
-  for (const key of Object.keys(state.pendingDemotionKeys)) {
-    if (!state.pendingDemotionKeys[key] || !keySet.has(key)) continue;
-    if (!targetFilter || targetFilter.has(key)) {
-      toFlush.push(entriesByKey[key]);
-    } else {
-      remainingPending[key] = true;
-    }
-  }
+  const { toFlush, remainingPending } = partitionPendingDemotions(
+    state,
+    entriesByKey,
+    keySet,
+    targetFilter,
+  );
 
   if (toFlush.length === 0 && !isSessionBoundary) {
     return state;
   }
 
-  toFlush.sort(compareByConfidenceThenInputOrder);
-  const existingDemotedSet = new Set(state.demotedOrder.filter((k) => keySet.has(k)));
-  const nextDemotedOrder = [
-    ...state.demotedOrder.filter((k) => keySet.has(k)),
-    ...toFlush.map((e) => e.key).filter((k) => !existingDemotedSet.has(k)),
-  ];
-
+  const { nextDemotedOrder, demotedFinalSet } = buildNextDemotedOrder(
+    state,
+    toFlush,
+    keySet,
+  );
   const { displayOrder } = computeInitialBucketOrder(
     items,
     keys,
@@ -68,8 +99,7 @@ export const flushPendingDemotions = (
   );
 
   // Preserve relative order of existing bottom-bucket items + demoted append order
-  const demotedFinalSet = new Set(nextDemotedOrder);
-  const topAndNaturalResolved = displayOrder.filter((k) => !demotedFinalSet.has(k));
+  const topAndNaturalResolved = displayOrder.filter((key) => !demotedFinalSet.has(key));
   const finalDisplayOrder = [...topAndNaturalResolved, ...nextDemotedOrder];
 
   return {

@@ -6,28 +6,46 @@ import {
   type TokenMatchTier,
 } from "./normalization";
 
-function computeCellDistance(
-  matrix: number[][],
-  a: string,
-  b: string,
-  i: number,
-  j: number,
-): number {
-  const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+interface CellDistanceParams {
+  matrix: number[][];
+  a: string;
+  b: string;
+  row: number;
+  column: number;
+}
+
+function computeCellDistance(params: CellDistanceParams): number {
+  const { matrix, a, b, row, column } = params;
+  const cost = a[row - 1] === b[column - 1] ? 0 : 1;
   let distance = Math.min(
-    matrix[i - 1][j] + 1,
-    matrix[i][j - 1] + 1,
-    matrix[i - 1][j - 1] + cost,
+    matrix[row - 1][column] + 1,
+    matrix[row][column - 1] + 1,
+    matrix[row - 1][column - 1] + cost,
   );
-  const canTranspose =
-    i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1];
-  if (canTranspose) {
-    distance = Math.min(distance, matrix[i - 2][j - 2] + 1);
+  if (canTransposeCells({ a, b, row, column })) {
+    distance = Math.min(distance, matrix[row - 2][column - 2] + 1);
   }
   return distance;
 }
 
-function createDistanceMatrix(lenA: number, lenB: number): number[][] {
+const canTransposeCells = ({
+  a,
+  b,
+  row,
+  column,
+}: {
+  a: string;
+  b: string;
+  row: number;
+  column: number;
+}): boolean => {
+  if (row <= 1 || column <= 1) return false;
+  if (a[row - 1] !== b[column - 2]) return false;
+  return a[row - 2] === b[column - 1];
+};
+
+function createDistanceMatrix(lengths: { lenA: number; lenB: number }): number[][] {
+  const { lenA, lenB } = lengths;
   const matrix: number[][] = Array.from({ length: lenA + 1 }, () =>
     new Array<number>(lenB + 1).fill(0),
   );
@@ -35,6 +53,25 @@ function createDistanceMatrix(lenA: number, lenB: number): number[][] {
   for (let j = 0; j <= lenB; j++) matrix[0][j] = j;
   return matrix;
 }
+
+const fillDistanceRows = (params: {
+  matrix: number[][];
+  a: string;
+  b: string;
+  maxDistance: number;
+}): boolean => {
+  const { matrix, a, b, maxDistance } = params;
+  for (let row = 1; row <= a.length; row++) {
+    let rowMin = maxDistance + 1;
+    for (let column = 1; column <= b.length; column++) {
+      const value = computeCellDistance({ matrix, a, b, row, column });
+      matrix[row][column] = value;
+      if (value < rowMin) rowMin = value;
+    }
+    if (rowMin > maxDistance) return false;
+  }
+  return true;
+};
 
 export function damerauLevenshtein(
   a: string,
@@ -48,18 +85,10 @@ export function damerauLevenshtein(
   if (lenA === 0) return lenB;
   if (lenB === 0) return lenA;
 
-  const matrix = createDistanceMatrix(lenA, lenB);
-
-  for (let i = 1; i <= lenA; i++) {
-    let rowMin = maxDistance + 1;
-    for (let j = 1; j <= lenB; j++) {
-      const value = computeCellDistance(matrix, a, b, i, j);
-      matrix[i][j] = value;
-      if (value < rowMin) rowMin = value;
-    }
-    if (rowMin > maxDistance) return maxDistance + 1;
+  const matrix = createDistanceMatrix({ lenA, lenB });
+  if (!fillDistanceRows({ matrix, a, b, maxDistance })) {
+    return maxDistance + 1;
   }
-
   return matrix[lenA][lenB];
 }
 
@@ -94,27 +123,51 @@ export interface TokenMatchContext {
   sameScriptArabic: boolean;
 }
 
-export function tokenMatchesFieldToken(ctx: TokenMatchContext): boolean {
-  const { fieldTok, qTok, qStripped, qFolded, mode, sameScriptArabic } = ctx;
-
+const matchesExactTokenRules = ({ fieldTok, qTok }: TokenMatchContext): boolean => {
   if (fieldTok === qTok) return true;
-  if (isEnglishPluralPair(qTok, fieldTok)) return true;
-  if (mode === "exact") return false;
+  return isEnglishPluralPair(qTok, fieldTok);
+};
 
-  const fieldStripped = stripArabicDefiniteArticle(fieldTok);
-  if (fieldStripped === qStripped) return true;
-  if (qTok.length >= 2 && fieldTok.startsWith(qTok)) return true;
-  if (mode === "normalized") return false;
+const matchesPrefixRules = (options: {
+  ctx: TokenMatchContext;
+  fieldStripped: string;
+}): boolean => {
+  const { ctx, fieldStripped } = options;
+  if (fieldStripped === ctx.qStripped) return true;
+  return ctx.qTok.length >= 2 && ctx.fieldTok.startsWith(ctx.qTok);
+};
 
-  if (qTok.length >= 3 && fieldTok.includes(qTok)) return true;
-  if (foldSimilarLetters(fieldStripped) === qFolded) return true;
-  if (qStripped.length < 3) return false;
+const matchesContainsRules = (options: {
+  ctx: TokenMatchContext;
+  fieldStripped: string;
+}): boolean => {
+  const { ctx, fieldStripped } = options;
+  if (ctx.qTok.length >= 3 && ctx.fieldTok.includes(ctx.qTok)) return true;
+  return foldSimilarLetters(fieldStripped) === ctx.qFolded;
+};
 
-  const fieldArabic = ARABIC_CHAR_RE.test(fieldTok);
-  if (sameScriptArabic !== fieldArabic) return false;
+const matchesFuzzyTokenRule = (options: {
+  ctx: TokenMatchContext;
+  fieldStripped: string;
+}): boolean => {
+  const { ctx, fieldStripped } = options;
+  const fieldArabic = ARABIC_CHAR_RE.test(ctx.fieldTok);
+  if (ctx.sameScriptArabic !== fieldArabic) return false;
+  const maxDist = computeQueryMaxDistance(ctx.qStripped.length);
+  return damerauLevenshtein(ctx.qStripped, fieldStripped, maxDist) <= maxDist;
+};
 
-  const maxDist = computeQueryMaxDistance(qStripped.length);
-  return damerauLevenshtein(qStripped, fieldStripped, maxDist) <= maxDist;
+export function tokenMatchesFieldToken(ctx: TokenMatchContext): boolean {
+  if (matchesExactTokenRules(ctx)) return true;
+  if (ctx.mode === "exact") return false;
+
+  const fieldStripped = stripArabicDefiniteArticle(ctx.fieldTok);
+  if (matchesPrefixRules({ ctx, fieldStripped })) return true;
+  if (ctx.mode === "normalized") return false;
+
+  if (matchesContainsRules({ ctx, fieldStripped })) return true;
+  if (ctx.qStripped.length < 3) return false;
+  return matchesFuzzyTokenRule({ ctx, fieldStripped });
 }
 
 export interface SequenceMatchOptions {
@@ -134,9 +187,11 @@ export function matchTokensInSequence(options: SequenceMatchOptions): boolean {
     const qTok = queryTokens[qi];
     const meta = queryMeta[qi];
     const startIdx = ordered ? cursor : 0;
-    const matchIdx = findMatchingTokenIndex(fieldTokens, startIdx, (ft) =>
-      matchesToken(ft, qTok, meta),
-    );
+    const matchIdx = findMatchingTokenIndex({
+      tokens: fieldTokens,
+      startIndex: startIdx,
+      predicate: (ft) => matchesToken(ft, qTok, meta),
+    });
     if (matchIdx < 0) return false;
     if (ordered) {
       cursor = matchIdx + 1;
@@ -145,24 +200,26 @@ export function matchTokensInSequence(options: SequenceMatchOptions): boolean {
   return true;
 }
 
-function findMatchingTokenIndex(
-  tokens: readonly string[],
-  startIdx: number,
-  predicate: (token: string) => boolean,
-): number {
-  for (let i = startIdx; i < tokens.length; i++) {
+function findMatchingTokenIndex(params: {
+  tokens: readonly string[];
+  startIndex: number;
+  predicate: (token: string) => boolean;
+}): number {
+  const { tokens, startIndex, predicate } = params;
+  for (let i = startIndex; i < tokens.length; i++) {
     if (predicate(tokens[i])) return i;
   }
   return -1;
 }
 
-function matchWithTierMode(
-  fieldTokens: readonly string[],
-  queryTokens: readonly string[],
-  queryMeta: readonly QueryTokenMeta[],
-  mode: TokenMatchTier,
-  ordered: boolean,
-): boolean {
+function matchWithTierMode(options: {
+  fieldTokens: readonly string[];
+  queryTokens: readonly string[];
+  queryMeta: readonly QueryTokenMeta[];
+  mode: TokenMatchTier;
+  ordered: boolean;
+}): boolean {
+  const { fieldTokens, queryTokens, queryMeta, mode, ordered } = options;
   return matchTokensInSequence({
     fieldTokens,
     queryTokens,
@@ -180,20 +237,23 @@ function matchWithTierMode(
   });
 }
 
-export function doesTokensMatchInOrder(
-  fieldTokens: readonly string[],
-  queryTokens: readonly string[],
-  queryMeta: readonly QueryTokenMeta[],
-  mode: TokenMatchTier,
-): boolean {
-  return matchWithTierMode(fieldTokens, queryTokens, queryMeta, mode, true);
+export interface TierMatchRequest {
+  fieldTokens: readonly string[];
+  queryTokens: readonly string[];
+  queryMeta: readonly QueryTokenMeta[];
+  mode: TokenMatchTier;
 }
 
-export function doesFieldContainAllTokens(
-  fieldTokens: readonly string[],
-  queryTokens: readonly string[],
-  queryMeta: readonly QueryTokenMeta[],
-  mode: TokenMatchTier,
-): boolean {
-  return matchWithTierMode(fieldTokens, queryTokens, queryMeta, mode, false);
-}
+const createOrderedTokenMatcher = (options: { ordered: boolean }) => {
+  const { ordered } = options;
+  return (request: TierMatchRequest): boolean =>
+    matchWithTierMode({ ...request, ordered });
+};
+
+export const doesTokensMatchInOrder = createOrderedTokenMatcher({
+  ordered: true,
+});
+
+export const doesFieldContainAllTokens = createOrderedTokenMatcher({
+  ordered: false,
+});

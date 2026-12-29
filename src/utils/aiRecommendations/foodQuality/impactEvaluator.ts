@@ -405,25 +405,59 @@ const PERSONAL_IMPACT_RULES: readonly ImpactRule[] = [
   },
 ];
 
+function isAddonFood(food: Food, rawFood: Record<string, unknown>): boolean {
+  if (food.food_source === "addon") return true;
+  if (typeof rawFood.addon_id === "string") return true;
+  return String(food.id ?? "").startsWith("addon-");
+}
+
+function extractNumericRawId(
+  primary: unknown,
+  secondary: unknown,
+): number | null {
+  if (typeof primary === "number" && Number.isFinite(primary)) return primary;
+  if (typeof secondary === "number" && Number.isFinite(secondary)) return secondary;
+  return null;
+}
+
 function extractRawFdcId(
   food: Food,
   rawFood: Record<string, unknown>,
 ): number | null {
-  if (
-    food.food_source === "addon" ||
-    typeof rawFood.addon_id === "string" ||
-    String(food.id ?? "").startsWith("addon-")
-  ) {
-    return null;
-  }
-  if (typeof rawFood.fdc_id === "number" && Number.isFinite(rawFood.fdc_id)) {
-    return rawFood.fdc_id;
-  }
-  if (typeof rawFood.fdcId === "number" && Number.isFinite(rawFood.fdcId)) {
-    return rawFood.fdcId;
-  }
+  if (isAddonFood(food, rawFood)) return null;
+  const rawId = extractNumericRawId(rawFood.fdc_id, rawFood.fdcId);
+  if (rawId !== null) return rawId;
   const idText = String(food.id ?? "");
   return DIGITS_ONLY_RE.test(idText) ? Number(idText) : null;
+}
+
+function resolveDisplayFoodName(food: Food, isAr: boolean): string {
+  const localized = isAr ? food.name_ar : food.name_en;
+  return firstNonEmptyText(localized, food.name, food.foodName);
+}
+
+function firstNonEmptyText(...values: (string | undefined)[]): string {
+  for (const value of values) {
+    if (value) return value;
+  }
+  return "";
+}
+
+function resolveRawDataType(food: Food, rawFood: Record<string, unknown>) {
+  if (typeof rawFood.dataType === "string") return rawFood.dataType;
+  if (typeof food.food_source === "string") return food.food_source;
+  return null;
+}
+
+function resolveRawBrandOwner(rawFood: Record<string, unknown>) {
+  if (typeof rawFood.brandOwner === "string") return rawFood.brandOwner;
+  if (typeof rawFood.brand_owner === "string") return rawFood.brand_owner;
+  return null;
+}
+
+function resolveCategoryId(food: Food): number | undefined {
+  if (food.category_id !== undefined) return food.category_id;
+  return food.wweia_category_number > 0 ? food.wweia_category_number : undefined;
 }
 
 function extractFoodMetadata(
@@ -431,35 +465,19 @@ function extractFoodMetadata(
   mealTime: MealTime,
   language?: string,
 ): ExtractedFoodMetadata {
-  const isAr = language?.startsWith("ar");
-  const displayName = isAr
-    ? food.name_ar || food.name || food.foodName
-    : food.name_en || food.name || food.foodName;
+  const isAr = Boolean(language?.startsWith("ar"));
   const rawFood = food as Food & Record<string, unknown>;
-  const rawDataType =
-    (typeof rawFood.dataType === "string" && rawFood.dataType) ||
-    (typeof food.food_source === "string" && food.food_source) ||
-    null;
-  const rawBrandOwner =
-    typeof rawFood.brandOwner === "string"
-      ? rawFood.brandOwner
-      : typeof rawFood.brand_owner === "string"
-        ? rawFood.brand_owner
-        : null;
-
   return {
-    displayName,
+    displayName: resolveDisplayFoodName(food, isAr),
     combinedFoodName: `${food.name_en ?? food.name ?? ""} ${food.name_ar ?? ""}`,
-    categoryId:
-      food.category_id ??
-      (food.wweia_category_number > 0 ? food.wweia_category_number : undefined),
+    categoryId: resolveCategoryId(food),
     isSupplement: isSupplementFoodEntry(
       food as Partial<Food> & Record<string, unknown>,
       { mealTime },
     ),
-    rawDataType,
+    rawDataType: resolveRawDataType(food, rawFood),
     rawFdcId: extractRawFdcId(food, rawFood),
-    rawBrandOwner,
+    rawBrandOwner: resolveRawBrandOwner(rawFood),
     ingredientsText: getFoodIngredientsText(food),
   };
 }
@@ -506,19 +524,64 @@ function evaluateUserImpactAdjustment(
   return getDefaultImpactDelta(input.tier);
 }
 
+function resolveMatchConfidence(lookup: FoodReferenceLookupResult) {
+  if (lookup.matchConfidence) return lookup.matchConfidence;
+  if (lookup.lookupStatus === "verified") return "high";
+  if (lookup.lookupStatus === "context_dependent") return "medium";
+  return "low";
+}
+
+function resolveRecordGroundingStatus(
+  lookup: FoodReferenceLookupResult,
+  groundingStatus: GroundingContract["resolvedGroundingStatus"],
+) {
+  if (lookup.recordGroundingStatus) return lookup.recordGroundingStatus;
+  if (groundingStatus === "verified") return "verified_item";
+  if (groundingStatus === "low_confidence") return "low_confidence";
+  if (groundingStatus === "ambiguous") return "ambiguous";
+  return "unverified_item";
+}
+
+function resolvePreparationOrigin(lookup: FoodReferenceLookupResult) {
+  if (lookup.preparationOrigin) return lookup.preparationOrigin;
+  if (lookup.isHomemadePrepared) return "homemade";
+  if (lookup.lookupStatus !== "verified") return "unknown_origin";
+  if (lookup.novaGroup === 1) return "whole_or_minimal";
+  if (lookup.novaGroup === 4) return "commercial_ultra_processed";
+  return "unknown_origin";
+}
+
+const SUPPRESS_BADGE_STATUSES = new Set([
+  "needs_ingredient_check",
+  "unverified_item",
+  "low_confidence",
+]);
+
+function resolveSuppressVerifiedBadge(
+  lookup: FoodReferenceLookupResult,
+  resolvedMatchConfidence: GroundingContract["resolvedMatchConfidence"],
+  resolvedRecordGroundingStatus: GroundingContract["resolvedRecordGroundingStatus"],
+  resolvedPreparationOrigin: GroundingContract["resolvedPreparationOrigin"],
+): boolean {
+  if (lookup.suppressVerifiedBadge === true) return true;
+  if (resolvedMatchConfidence === "low") return true;
+  if (SUPPRESS_BADGE_STATUSES.has(resolvedRecordGroundingStatus)) return true;
+  if (lookup.ingredientCompleteness !== "missing") return false;
+  return (
+    resolvedPreparationOrigin === "commercial_standard" ||
+    resolvedPreparationOrigin === "unknown_origin"
+  );
+}
+
+type GroundingContract = ReturnType<typeof resolveGroundingContract>;
+
 function resolveGroundingContract(
   food: Food,
   nutrients: NormalizedNutrients,
   lookup: FoodReferenceLookupResult,
 ) {
   const nutrientGrounding = resolveNutrientMathGrounding(food, nutrients);
-  const resolvedMatchConfidence =
-    lookup.matchConfidence ??
-    (lookup.lookupStatus === "verified"
-      ? "high"
-      : lookup.lookupStatus === "context_dependent"
-        ? "medium"
-        : "low");
+  const resolvedMatchConfidence = resolveMatchConfidence(lookup);
   const resolvedGroundingStatus = resolveGroundingStatus({
     lookupStatus: lookup.lookupStatus,
     matchConfidence: resolvedMatchConfidence,
@@ -526,34 +589,17 @@ function resolveGroundingContract(
     isContextDependent: lookup.isContextDependent,
     groundingStatus: lookup.groundingStatus,
   });
-  const resolvedRecordGroundingStatus =
-    lookup.recordGroundingStatus ??
-    (resolvedGroundingStatus === "verified"
-      ? "verified_item"
-      : resolvedGroundingStatus === "low_confidence"
-        ? "low_confidence"
-        : resolvedGroundingStatus === "ambiguous"
-          ? "ambiguous"
-          : "unverified_item");
-  const resolvedPreparationOrigin =
-    lookup.preparationOrigin ??
-    (lookup.isHomemadePrepared
-      ? "homemade"
-      : lookup.lookupStatus === "verified" && lookup.novaGroup === 1
-        ? "whole_or_minimal"
-        : lookup.lookupStatus === "verified" && lookup.novaGroup === 4
-          ? "commercial_ultra_processed"
-          : "unknown_origin");
-  const resolvedSuppressVerifiedBadge =
-    lookup.suppressVerifiedBadge === true ||
-    resolvedMatchConfidence === "low" ||
-    resolvedRecordGroundingStatus === "needs_ingredient_check" ||
-    resolvedRecordGroundingStatus === "unverified_item" ||
-    resolvedRecordGroundingStatus === "low_confidence" ||
-    (lookup.ingredientCompleteness === "missing" &&
-      (resolvedPreparationOrigin === "commercial_standard" ||
-        resolvedPreparationOrigin === "unknown_origin"));
-
+  const resolvedRecordGroundingStatus = resolveRecordGroundingStatus(
+    lookup,
+    resolvedGroundingStatus,
+  );
+  const resolvedPreparationOrigin = resolvePreparationOrigin(lookup);
+  const resolvedSuppressVerifiedBadge = resolveSuppressVerifiedBadge(
+    lookup,
+    resolvedMatchConfidence,
+    resolvedRecordGroundingStatus,
+    resolvedPreparationOrigin,
+  );
   return {
     nutrientGrounding,
     resolvedMatchConfidence,
@@ -561,6 +607,74 @@ function resolveGroundingContract(
     resolvedRecordGroundingStatus,
     resolvedPreparationOrigin,
     resolvedSuppressVerifiedBadge,
+  };
+}
+
+function resolveSourceType(lookup: FoodReferenceLookupResult) {
+  if (lookup.sourceType) return lookup.sourceType;
+  if (lookup.lookupStatus === "unverified_lookup") return "unverified";
+  return "fao_nova_reference";
+}
+
+function buildOptionalLookupFields(lookup: FoodReferenceLookupResult) {
+  const fields: Partial<AnalyzedFoodImpact> = {};
+  if (lookup.fdcId !== undefined) fields.fdcId = lookup.fdcId;
+  if (lookup.dataType !== undefined) fields.dataType = lookup.dataType;
+  if (lookup.ingredientsInspected !== undefined) {
+    fields.ingredientsInspected = lookup.ingredientsInspected;
+  }
+  if (lookup.ingredientCompleteness !== undefined) {
+    fields.ingredientCompleteness = lookup.ingredientCompleteness;
+  }
+  if (lookup.sourceSyncDate !== undefined) fields.sourceSyncDate = lookup.sourceSyncDate;
+  if (lookup.referenceCitation !== undefined) {
+    fields.referenceCitation = lookup.referenceCitation;
+  }
+  if (lookup.nutritionalCaveats !== undefined) {
+    fields.nutritionalCaveats = lookup.nutritionalCaveats;
+  }
+  return fields;
+}
+
+function buildAnalyzedFoodImpact(params: {
+  food: Food;
+  mealTime: MealTime;
+  meta: ExtractedFoodMetadata;
+  nutrients: NormalizedNutrients;
+  baseQuality: FoodQualityClassificationResult;
+  adjustment: PersonalImpactDelta;
+  grounding: GroundingContract;
+}): AnalyzedFoodImpact {
+  const { food, mealTime, meta, nutrients, baseQuality, adjustment, grounding } = params;
+  const { lookup } = baseQuality;
+  return {
+    id: food.id,
+    name: meta.displayName,
+    name_en: food.name_en ?? food.name,
+    name_ar: food.name_ar,
+    mealTime,
+    categoryId: meta.categoryId,
+    qualityTier: baseQuality.tier,
+    impactTone: adjustment.impactTone,
+    lookupStatus: lookup.lookupStatus,
+    groundingStatus: grounding.resolvedGroundingStatus,
+    novaGroup: lookup.novaGroup,
+    lookupSource: lookup.sourceName,
+    sourceType: resolveSourceType(lookup),
+    matchConfidence: grounding.resolvedMatchConfidence,
+    nutrientSourceType: grounding.nutrientGrounding.nutrientSourceType,
+    nutrientMatchConfidence: grounding.nutrientGrounding.nutrientMatchConfidence,
+    lookupErrorReason: lookup.lookupErrorReason ?? null,
+    lookupNoteRef: { key: lookup.sourceNoteKey },
+    cookingAndNutrientNoteRefs: baseQuality.cookingAndNutrientNotes,
+    positiveHighlightRefs: baseQuality.positiveHighlights,
+    nutrients,
+    qualityReasons: baseQuality.reasons,
+    personalImpact: adjustment.personalImpact,
+    ...buildOptionalLookupFields(lookup),
+    preparationOrigin: grounding.resolvedPreparationOrigin,
+    recordGroundingStatus: grounding.resolvedRecordGroundingStatus,
+    suppressVerifiedBadge: grounding.resolvedSuppressVerifiedBadge,
   };
 }
 
@@ -583,55 +697,13 @@ export const evaluateFoodImpactForUser = (
     lookup: baseQuality.lookup,
   });
   const grounding = resolveGroundingContract(food, nutrients, baseQuality.lookup);
-  const { lookup } = baseQuality;
-
-  return {
-    id: food.id,
-    name: meta.displayName,
-    name_en: food.name_en ?? food.name,
-    name_ar: food.name_ar,
+  return buildAnalyzedFoodImpact({
+    food,
     mealTime,
-    categoryId: meta.categoryId,
-    qualityTier: baseQuality.tier,
-    impactTone: adjustment.impactTone,
-    lookupStatus: lookup.lookupStatus,
-    groundingStatus: grounding.resolvedGroundingStatus,
-    novaGroup: lookup.novaGroup,
-    lookupSource: lookup.sourceName,
-    sourceType:
-      lookup.sourceType ??
-      (lookup.lookupStatus === "unverified_lookup"
-        ? "unverified"
-        : "fao_nova_reference"),
-    matchConfidence: grounding.resolvedMatchConfidence,
-    nutrientSourceType: grounding.nutrientGrounding.nutrientSourceType,
-    nutrientMatchConfidence: grounding.nutrientGrounding.nutrientMatchConfidence,
-    lookupErrorReason: lookup.lookupErrorReason ?? null,
-    lookupNoteRef: { key: lookup.sourceNoteKey },
-    cookingAndNutrientNoteRefs: baseQuality.cookingAndNutrientNotes,
-    positiveHighlightRefs: baseQuality.positiveHighlights,
+    meta,
     nutrients,
-    qualityReasons: baseQuality.reasons,
-    personalImpact: adjustment.personalImpact,
-    ...(lookup.fdcId !== undefined ? { fdcId: lookup.fdcId } : {}),
-    ...(lookup.dataType !== undefined ? { dataType: lookup.dataType } : {}),
-    ...(lookup.ingredientsInspected !== undefined
-      ? { ingredientsInspected: lookup.ingredientsInspected }
-      : {}),
-    ...(lookup.ingredientCompleteness !== undefined
-      ? { ingredientCompleteness: lookup.ingredientCompleteness }
-      : {}),
-    ...(lookup.sourceSyncDate !== undefined
-      ? { sourceSyncDate: lookup.sourceSyncDate }
-      : {}),
-    preparationOrigin: grounding.resolvedPreparationOrigin,
-    recordGroundingStatus: grounding.resolvedRecordGroundingStatus,
-    suppressVerifiedBadge: grounding.resolvedSuppressVerifiedBadge,
-    ...(lookup.referenceCitation !== undefined
-      ? { referenceCitation: lookup.referenceCitation }
-      : {}),
-    ...(lookup.nutritionalCaveats !== undefined
-      ? { nutritionalCaveats: lookup.nutritionalCaveats }
-      : {}),
-  };
+    baseQuality,
+    adjustment,
+    grounding,
+  });
 };

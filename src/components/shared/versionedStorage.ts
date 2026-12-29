@@ -34,6 +34,19 @@ export interface VersionedStorageAdapterOptions<T> {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
+const isEnvelopeRecord = (
+  value: unknown,
+): value is VersionedEnvelope<unknown> & Record<string, unknown> =>
+  isRecord(value) &&
+  typeof value.schemaVersion === "number" &&
+  typeof value.version === "number" &&
+  "data" in value;
+
+const isQuarantineRecord = (value: unknown): value is QuarantineRecord =>
+  isRecord(value) &&
+  typeof value.raw === "string" &&
+  typeof value.reason === "string";
+
 const isQuotaError = (err: unknown): boolean => {
   if (!err || typeof err !== "object") return false;
   const name = "name" in err ? String(err.name) : "";
@@ -93,7 +106,42 @@ export function createVersionedStorageAdapter<T>(
     recordTelemetry("storage.quarantine", { key, reason });
   };
 
-  const decodeRaw = (raw: string | null | undefined, allowMigrate: boolean): VersionedEnvelope<T> | null => {
+  const migrateValue = (
+    value: unknown,
+    version: number,
+  ): VersionedEnvelope<T> | null => {
+    if (!migrateLegacy) return null;
+    const migrated = migrateLegacy(value);
+    if (migrated === null || !validate(migrated)) return null;
+    recordTelemetry("storage.migration_v0_to_v1", { key });
+    return { schemaVersion, version, updatedAt: Date.now(), data: migrated };
+  };
+
+  const decodeEnvelopeRecord = (
+    parsed: VersionedEnvelope<unknown> & Record<string, unknown>,
+    raw: string,
+    allowMigrate: boolean,
+  ): VersionedEnvelope<T> | null => {
+    if (parsed.schemaVersion === schemaVersion && validate(parsed.data)) {
+      return {
+        schemaVersion,
+        version: parsed.version,
+        updatedAt: typeof parsed.updatedAt === "number" ? parsed.updatedAt : 0,
+        data: parsed.data,
+      };
+    }
+    if (allowMigrate) {
+      const migrated = migrateValue(parsed.data, Math.max(1, parsed.version));
+      if (migrated) return migrated;
+    }
+    quarantine(raw, "invalid_shape");
+    return null;
+  };
+
+  const decodeRaw = (
+    raw: string | null | undefined,
+    allowMigrate: boolean,
+  ): VersionedEnvelope<T> | null => {
     if (!raw) return null;
     let parsed: unknown;
     try {
@@ -102,44 +150,16 @@ export function createVersionedStorageAdapter<T>(
       quarantine(raw, "invalid_json");
       return null;
     }
-
-    if (
-      isRecord(parsed) &&
-      typeof parsed.schemaVersion === "number" &&
-      typeof parsed.version === "number" &&
-      "data" in parsed
-    ) {
-      if (parsed.schemaVersion === schemaVersion && validate(parsed.data)) {
-        return {
-          schemaVersion,
-          version: parsed.version,
-          updatedAt: typeof parsed.updatedAt === "number" ? parsed.updatedAt : 0,
-          data: parsed.data,
-        };
-      }
-      if (allowMigrate && migrateLegacy) {
-        const migrated = migrateLegacy(parsed.data);
-        if (migrated !== null && validate(migrated)) {
-          recordTelemetry("storage.migration_v0_to_v1", { key });
-          return { schemaVersion, version: Math.max(1, parsed.version), updatedAt: Date.now(), data: migrated };
-        }
-      }
-      quarantine(raw, "invalid_shape");
-      return null;
+    if (isEnvelopeRecord(parsed)) {
+      return decodeEnvelopeRecord(parsed, raw, allowMigrate);
     }
-
-    if (allowMigrate && migrateLegacy) {
-      const migrated = migrateLegacy(parsed);
-      if (migrated !== null && validate(migrated)) {
-        recordTelemetry("storage.migration_v0_to_v1", { key });
-        return { schemaVersion, version: 1, updatedAt: Date.now(), data: migrated };
-      }
+    if (allowMigrate) {
+      const migrated = migrateValue(parsed, 1);
+      if (migrated) return migrated;
     }
-
     if (validate(parsed)) {
       return { schemaVersion, version: 1, updatedAt: Date.now(), data: parsed };
     }
-
     quarantine(raw, "invalid_shape");
     return null;
   };
@@ -200,10 +220,7 @@ export function createVersionedStorageAdapter<T>(
       const raw = Storage.getItem(quarantineKey);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as unknown;
-      if (isRecord(parsed) && typeof parsed.raw === "string" && typeof parsed.reason === "string") {
-        return parsed as unknown as QuarantineRecord;
-      }
-      return null;
+      return isQuarantineRecord(parsed) ? parsed : null;
     } catch {
       return null;
     }

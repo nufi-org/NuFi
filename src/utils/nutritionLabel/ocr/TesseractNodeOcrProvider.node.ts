@@ -41,55 +41,76 @@ const fileExistsWithSameSize = (source: string, target: string): boolean => {
   }
 };
 
-const readLines = (page: Tesseract.Page): OcrLine[] =>
+interface PixelBounds {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+const hasValidBounds = ({
+  bounds,
+}: {
+  bounds: PixelBounds;
+}): boolean => {
+  const finite = [bounds.x0, bounds.y0, bounds.x1, bounds.y1].every(
+    Number.isFinite,
+  );
+  return finite && bounds.x1 > bounds.x0 && bounds.y1 > bounds.y0;
+};
+
+const toOcrBounds = ({
+  bounds,
+}: {
+  bounds: PixelBounds;
+}) => ({
+  x: bounds.x0,
+  y: bounds.y0,
+  width: bounds.x1 - bounds.x0,
+  height: bounds.y1 - bounds.y0,
+});
+
+const normalizeConfidence = ({ confidence }: { confidence: number }): number =>
+  Math.min(1, Math.max(0, confidence / 100));
+
+const readWords = ({
+  words,
+}: {
+  words: Tesseract.Word[];
+}): OcrLine["tokens"] =>
+  words.flatMap((word) => {
+    if (!word.text.trim()) return [];
+    if (!hasValidBounds({ bounds: word.bbox })) return [];
+    return [
+      {
+        text: word.text,
+        bounds: toOcrBounds({ bounds: word.bbox }),
+        confidence: normalizeConfidence({ confidence: word.confidence }),
+      },
+    ];
+  });
+
+const readLine = ({
+  line,
+}: {
+  line: Tesseract.Line;
+}): OcrLine | null => {
+  if (!line.text.trim()) return null;
+  if (!hasValidBounds({ bounds: line.bbox })) return null;
+  return {
+    text: line.text,
+    bounds: toOcrBounds({ bounds: line.bbox }),
+    confidence: normalizeConfidence({ confidence: line.confidence }),
+    tokens: readWords({ words: line.words }),
+  };
+};
+
+const readLines = ({ page }: { page: Tesseract.Page }): OcrLine[] =>
   (page.blocks ?? []).flatMap((block) =>
     block.paragraphs.flatMap((paragraph) =>
-      paragraph.lines.flatMap((line) => {
-        const bounds = line.bbox;
-        if (
-          !line.text.trim() ||
-          !Number.isFinite(bounds.x0) ||
-          !Number.isFinite(bounds.y0) ||
-          bounds.x1 <= bounds.x0 ||
-          bounds.y1 <= bounds.y0
-        ) {
-          return [];
-        }
-        return [
-          {
-            text: line.text,
-            bounds: {
-              x: bounds.x0,
-              y: bounds.y0,
-              width: bounds.x1 - bounds.x0,
-              height: bounds.y1 - bounds.y0,
-            },
-            confidence: Math.min(1, Math.max(0, line.confidence / 100)),
-            tokens: line.words.flatMap((word) => {
-              const wordBounds = word.bbox;
-              if (
-                !word.text.trim() ||
-                wordBounds.x1 <= wordBounds.x0 ||
-                wordBounds.y1 <= wordBounds.y0
-              ) {
-                return [];
-              }
-              return [
-                {
-                  text: word.text,
-                  bounds: {
-                    x: wordBounds.x0,
-                    y: wordBounds.y0,
-                    width: wordBounds.x1 - wordBounds.x0,
-                    height: wordBounds.y1 - wordBounds.y0,
-                  },
-                  confidence: Math.min(1, Math.max(0, word.confidence / 100)),
-                },
-              ];
-            }),
-          },
-        ];
-      }),
+      paragraph.lines
+        .map((line) => readLine({ line }))
+        .filter((line): line is OcrLine => line !== null),
     ),
   );
 
@@ -123,7 +144,7 @@ export class TesseractNodeOcrProvider implements LocalOcrEngine {
     }
     return {
       text: data.text,
-      lines: readLines(data),
+      lines: readLines({ page: data }),
       imageWidth: dimensions.width,
       imageHeight: dimensions.height,
       engineVersion: this.version,

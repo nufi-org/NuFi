@@ -38,18 +38,44 @@ const assertFiniteRange = (
   }
 };
 
+const assertValidSpecIdentity = ({
+  key,
+  spec,
+}: {
+  key: string;
+  spec: MicronutrientScientificSpec;
+}): void => {
+  if (!key) throw new Error(`Mismatched scientific spec key/id: ${key}`);
+  if (!spec.id) throw new Error(`Mismatched scientific spec key/id: ${key}`);
+  if (spec.id !== key) {
+    throw new Error(`Mismatched scientific spec key/id: ${key}`);
+  }
+};
+
+const registerUniqueIdentifier = ({
+  seenIds,
+  id,
+  errorLabel,
+}: {
+  seenIds: Set<string>;
+  id: string;
+  errorLabel: string;
+}): void => {
+  if (seenIds.has(id)) throw new Error(`${errorLabel}: ${id}`);
+  seenIds.add(id);
+};
+
 export const validateSpecRegistry = (
   specs: Readonly<Record<string, MicronutrientScientificSpec>>,
 ): void => {
   const seenIds = new Set<string>();
   for (const [key, spec] of Object.entries(specs)) {
-    if (!key || !spec.id || spec.id !== key) {
-      throw new Error(`Mismatched scientific spec key/id: ${key}`);
-    }
-    if (seenIds.has(spec.id)) {
-      throw new Error(`Duplicate scientific spec id: ${spec.id}`);
-    }
-    seenIds.add(spec.id);
+    assertValidSpecIdentity({ key, spec });
+    registerUniqueIdentifier({
+      seenIds,
+      id: spec.id,
+      errorLabel: "Duplicate scientific spec id",
+    });
   }
 };
 
@@ -94,27 +120,40 @@ export const validateAgeBandTuple = (
   }
 };
 
+const assertAgeBandRange = ({ band }: { band: AgeBandBoundary }): void => {
+  if (band.maxAge !== null && band.maxAge < band.minAge) {
+    throw new Error(`Inverted age band range: ${band.id}`);
+  }
+};
+
+const assertAgeBandOrdering = ({
+  previous,
+  band,
+}: {
+  previous: AgeBandBoundary | undefined;
+  band: AgeBandBoundary;
+}): void => {
+  if (!previous) return;
+  const prevMax = previous.maxAge;
+  if (prevMax === null || band.minAge <= prevMax) {
+    throw new Error(`Out-of-order or overlapping age band: ${band.id}`);
+  }
+};
+
 export const validateAgeBandBoundaries = (
   boundaries: readonly AgeBandBoundary[],
 ): void => {
   const seenIds = new Set<string>();
   for (let i = 0; i < boundaries.length; i++) {
     const band = boundaries[i];
-    if (seenIds.has(band.id)) {
-      throw new Error(`Duplicate age band id: ${band.id}`);
-    }
-    seenIds.add(band.id);
+    registerUniqueIdentifier({
+      seenIds,
+      id: band.id,
+      errorLabel: "Duplicate age band id",
+    });
     assertFiniteRange(band.minAge, 0, `ageBand.${band.id}.minAge`);
-
-    if (band.maxAge !== null && band.maxAge < band.minAge) {
-      throw new Error(`Inverted age band range: ${band.id}`);
-    }
-    if (i > 0) {
-      const prevMax = boundaries[i - 1].maxAge;
-      if (prevMax === null || band.minAge <= prevMax) {
-        throw new Error(`Out-of-order or overlapping age band: ${band.id}`);
-      }
-    }
+    assertAgeBandRange({ band });
+    assertAgeBandOrdering({ previous: boundaries[i - 1], band });
   }
 };
 

@@ -12,14 +12,16 @@ import {
 } from "../tables/normalizationRules";
 import { convertDigits } from "./normalizeAndSegment";
 
+const isPositiveFiniteNumber = (value: number): boolean =>
+  Number.isFinite(value) && value > 0;
+
 export const parseSlashFraction = (token: string): number | null => {
   const match = token.match(SLASH_FRACTION_REGEX);
   if (!match) return null;
   const num = Number(match[1]);
   const den = Number(match[2]);
-  if (!Number.isFinite(num) || !Number.isFinite(den) || den <= 0 || num <= 0) {
-    return null;
-  }
+  if (!isPositiveFiniteNumber(num)) return null;
+  if (!isPositiveFiniteNumber(den)) return null;
   return Number((num / den).toFixed(3));
 };
 
@@ -30,9 +32,8 @@ export const parseCompactRange = (
   if (!match) return null;
   const a = Number(match[1]);
   const b = Number(match[2]);
-  if (!Number.isFinite(a) || !Number.isFinite(b) || a <= 0 || b <= 0) {
-    return null;
-  }
+  if (!isPositiveFiniteNumber(a)) return null;
+  if (!isPositiveFiniteNumber(b)) return null;
   const min = Math.min(a, b);
   const max = Math.max(a, b);
   return { min, max, mid: Number(((min + max) / 2).toFixed(2)) };

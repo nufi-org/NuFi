@@ -33,59 +33,87 @@ export interface ShapeOutlineSvgProps {
   fillColor: string;
 }
 
-export const ShapeOutlineSvg = ({
+const ShapeEllipse = ({
   width,
   height,
   shape,
   strokeColor,
   fillColor,
-}: ShapeOutlineSvgProps) => (
-  <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
-    {shape.kind === "ellipse" ? (
-      <Ellipse
-        cx={width / 2}
-        cy={height / 2}
-        rx={Math.max(1, width / 2 - 1)}
-        ry={Math.max(1, height / 2 - 1)}
-        stroke={strokeColor}
-        strokeWidth={2}
-        fill={fillColor}
-      />
-    ) : null}
-    {shape.kind === "polygon" && shape.points ? (
-      <Polygon
-        points={scalePolygonPoints(
-          shape.points,
-          width,
-          height,
-          shape.viewBox,
-          1,
-        )}
+}: ShapeOutlineSvgProps) => {
+  if (shape.kind !== "ellipse") return null;
+  return (
+    <Ellipse
+      cx={width / 2}
+      cy={height / 2}
+      rx={Math.max(1, width / 2 - 1)}
+      ry={Math.max(1, height / 2 - 1)}
+      stroke={strokeColor}
+      strokeWidth={2}
+      fill={fillColor}
+    />
+  );
+};
+
+const ShapePolygon = ({
+  width,
+  height,
+  shape,
+  strokeColor,
+  fillColor,
+}: ShapeOutlineSvgProps) => {
+  if (shape.kind !== "polygon") return null;
+  if (!shape.points) return null;
+  return (
+    <Polygon
+      points={scalePolygonPoints(
+        shape.points,
+        width,
+        height,
+        shape.viewBox,
+        1,
+      )}
+      stroke={strokeColor}
+      strokeWidth={2}
+      strokeLinejoin="round"
+      fill={fillColor}
+    />
+  );
+};
+
+const ShapePath = ({
+  width,
+  height,
+  shape,
+  strokeColor,
+  fillColor,
+}: ShapeOutlineSvgProps) => {
+  if (shape.kind !== "path") return null;
+  if (!shape.svgPath) return null;
+  const viewBox = shape.viewBox
+    ? `${shape.viewBox.x} ${shape.viewBox.y} ${shape.viewBox.width} ${shape.viewBox.height}`
+    : `0 0 ${width} ${height}`;
+  return (
+    <Svg width={width} height={height} viewBox={viewBox}>
+      <Path
+        d={shape.svgPath}
         stroke={strokeColor}
         strokeWidth={2}
         strokeLinejoin="round"
         fill={fillColor}
       />
-    ) : null}
-    {shape.kind === "path" && shape.svgPath ? (
-      <Svg
-        width={width}
-        height={height}
-        viewBox={
-          shape.viewBox
-            ? `${shape.viewBox.x} ${shape.viewBox.y} ${shape.viewBox.width} ${shape.viewBox.height}`
-            : `0 0 ${width} ${height}`
-        }
-      >
-        <Path
-          d={shape.svgPath}
-          stroke={strokeColor}
-          strokeWidth={2}
-          strokeLinejoin="round"
-          fill={fillColor}
-        />
-      </Svg>
-    ) : null}
+    </Svg>
+  );
+};
+
+export const ShapeOutlineSvg = (props: ShapeOutlineSvgProps) => (
+  <Svg
+    width={props.width}
+    height={props.height}
+    viewBox={`0 0 ${props.width} ${props.height}`}
+  >
+    <ShapeEllipse {...props} />
+    <ShapePolygon {...props} />
+    <ShapePath {...props} />
   </Svg>
 );
 
@@ -97,16 +125,21 @@ export const animateToOrigin = (value: Animated.ValueXY) =>
     useNativeDriver: Platform.OS !== "web",
   }).start();
 
+type ShapePoint = NonNullable<RenderedShape["points"]>[number];
+
+const pointEquals = (left: ShapePoint, right: ShapePoint): boolean =>
+  left.x === right.x && left.y === right.y;
+
 const pointsEqual = (
   left: RenderedShape["points"],
   right: RenderedShape["points"],
 ): boolean => {
   if (left === right) return true;
-  if (!left || !right || left.length !== right.length) return false;
-  for (let i = 0; i < left.length; i += 1) {
-    if (left[i].x !== right[i].x || left[i].y !== right[i].y) return false;
-  }
-  return true;
+  if (!left || !right) return false;
+  return (
+    left.length === right.length &&
+    left.every((point, index) => pointEquals(point, right[index]))
+  );
 };
 
 const viewBoxesEqual = (
@@ -115,13 +148,33 @@ const viewBoxesEqual = (
 ): boolean => {
   if (left === right) return true;
   if (!left || !right) return false;
-  return (
-    left.x === right.x &&
-    left.y === right.y &&
-    left.width === right.width &&
-    left.height === right.height
+  return (["x", "y", "width", "height"] as const).every(
+    (key) => left[key] === right[key],
   );
 };
+
+const SHAPE_SCALAR_KEYS = [
+  "kind",
+  "borderRadius",
+  "borderTopLeftRadius",
+  "borderTopRightRadius",
+  "borderBottomRightRadius",
+  "borderBottomLeftRadius",
+  "rotationDeg",
+] as const;
+
+const shapesScalarPropsEqual = (
+  left: RenderedShape,
+  right: RenderedShape,
+): boolean => SHAPE_SCALAR_KEYS.every((key) => left[key] === right[key]);
+
+const shapesGeometryPropsEqual = (
+  left: RenderedShape,
+  right: RenderedShape,
+): boolean =>
+  left.svgPath === right.svgPath &&
+  pointsEqual(left.points, right.points) &&
+  viewBoxesEqual(left.viewBox, right.viewBox);
 
 export const shapesEqual = (
   left: RenderedShape | null,
@@ -130,17 +183,16 @@ export const shapesEqual = (
   if (left === right) return true;
   if (!left || !right) return false;
   return (
-    left.kind === right.kind &&
-    left.borderRadius === right.borderRadius &&
-    left.borderTopLeftRadius === right.borderTopLeftRadius &&
-    left.borderTopRightRadius === right.borderTopRightRadius &&
-    left.borderBottomRightRadius === right.borderBottomRightRadius &&
-    left.borderBottomLeftRadius === right.borderBottomLeftRadius &&
-    left.rotationDeg === right.rotationDeg &&
-    left.svgPath === right.svgPath &&
-    pointsEqual(left.points, right.points) &&
-    viewBoxesEqual(left.viewBox, right.viewBox)
+    shapesScalarPropsEqual(left, right) &&
+    shapesGeometryPropsEqual(left, right)
   );
+};
+
+const isClassComponentType = (type: unknown): boolean => {
+  if (typeof type !== "function") return false;
+  const proto = (type as { prototype?: { isReactComponent?: unknown } })
+    .prototype;
+  return Boolean(proto?.isReactComponent);
 };
 
 export const canAttachDirectOnLayout = (
@@ -149,12 +201,7 @@ export const canAttachDirectOnLayout = (
   const type = element.type;
   if (typeof type === "string") return true;
   if (typeof type === "object" && type !== null) return true;
-  if (typeof type === "function") {
-    const proto = (type as { prototype?: { isReactComponent?: unknown } })
-      .prototype;
-    return Boolean(proto?.isReactComponent);
-  }
-  return false;
+  return isClassComponentType(type);
 };
 
 export interface DragResponderHandlers {
@@ -254,6 +301,28 @@ const resolveOutlinePalette = (isDragging: boolean, selected: boolean) => {
   };
 };
 
+const hasHorizontalWrapperOffset = (
+  leadingOffset: number,
+  contentBoxWidth: number,
+  engineWidth: number,
+): boolean =>
+  leadingOffset > 0.5 || Math.abs(contentBoxWidth - engineWidth) > 0.5;
+
+const hasContentWrapperOffset = ({
+  leadingOffset,
+  contentBoxWidth,
+  engineBounds,
+}: {
+  leadingOffset: number;
+  contentBoxWidth: number;
+  engineBounds: RenderedBounds;
+}): boolean =>
+  hasHorizontalWrapperOffset(
+    leadingOffset,
+    contentBoxWidth,
+    engineBounds.width,
+  ) || engineBounds.y > 0.5;
+
 const computeContentWrapperOffset = (
   engineBounds: RenderedBounds | null,
   slotMatchesEngineBounds: boolean,
@@ -266,16 +335,119 @@ const computeContentWrapperOffset = (
     resolvedContentBoxWidth,
     isRTL,
   );
-  const needsHorizontalOffset =
-    leadingOffset > 0.5 ||
-    Math.abs(resolvedContentBoxWidth - engineBounds.width) > 0.5;
-  const needsVerticalOffset = engineBounds.y > 0.5;
-  if (!needsHorizontalOffset && !needsVerticalOffset) return null;
+  if (
+    !hasContentWrapperOffset({
+      leadingOffset,
+      contentBoxWidth: resolvedContentBoxWidth,
+      engineBounds,
+    })
+  ) {
+    return null;
+  }
   return {
     position: "absolute",
     top: -engineBounds.y,
     width: resolvedContentBoxWidth,
     ...(isRTL ? { right: -leadingOffset } : { left: -leadingOffset }),
+  };
+};
+
+const resolveActiveGeometry = ({
+  isDragging,
+  activeDragSnapshot,
+  contentBounds,
+  measuredShape,
+  fallbackShape,
+}: Pick<
+  ComputeVisualModelInput,
+  | "isDragging"
+  | "activeDragSnapshot"
+  | "contentBounds"
+  | "measuredShape"
+  | "fallbackShape"
+>) => {
+  if (isDragging && activeDragSnapshot) return activeDragSnapshot.geometry;
+  if (!contentBounds) return null;
+  return deriveWidgetGeometry(contentBounds, measuredShape ?? fallbackShape);
+};
+
+const hasPositiveEngineBounds = (
+  engineBounds: RenderedBounds | null,
+): boolean =>
+  Boolean(
+    engineBounds && engineBounds.width > 0 && engineBounds.height > 0,
+  );
+
+const resolveRectShapeStyle = (
+  isSvgGeometricShape: boolean,
+  activeGeometry: ReturnType<typeof deriveWidgetGeometry> | null,
+  palette: ReturnType<typeof resolveOutlinePalette>,
+): ViewStyle | null => {
+  if (isSvgGeometricShape || !activeGeometry) return null;
+  return buildGeometryOutlineStyle(
+    activeGeometry,
+    palette.strokeColor,
+    palette.fillColor,
+  );
+};
+
+const resolveOutlineFrameStyle = ({
+  displayBounds,
+  slotMatchesEngineBounds,
+}: {
+  displayBounds: RenderedBounds | null;
+  slotMatchesEngineBounds: boolean;
+}): ViewStyle | null => {
+  if (!displayBounds) return null;
+  return {
+    left: slotMatchesEngineBounds ? 0 : displayBounds.x,
+    top: slotMatchesEngineBounds ? 0 : displayBounds.y,
+    width: displayBounds.width,
+    height: displayBounds.height,
+  };
+};
+
+const resolveRotationStyle = (activeShape: RenderedShape): ViewStyle | null => {
+  if (activeShape.rotationDeg === undefined) return null;
+  return { transform: [{ rotate: `${activeShape.rotationDeg}deg` }] };
+};
+
+const resolveLockedDragContainerStyle = ({
+  isDragging,
+  activeDragSnapshot,
+}: Pick<ComputeVisualModelInput, "isDragging" | "activeDragSnapshot">): ViewStyle | null => {
+  if (!isDragging || !activeDragSnapshot) return null;
+  return {
+    width: Math.max(1, activeDragSnapshot.geometry.bounds.width),
+    height: Math.max(1, activeDragSnapshot.geometry.bounds.height),
+  };
+};
+
+const resolveWebTouchStyle = (
+  selected: boolean,
+  canMove: boolean,
+): ViewStyle | null => {
+  if (Platform.OS !== "web") return null;
+  return {
+    touchAction: selected && canMove ? "none" : "auto",
+  } as unknown as ViewStyle;
+};
+
+const resolveSelectHitStyle = ({
+  displayBounds,
+  slotMatchesEngineBounds,
+}: {
+  displayBounds: RenderedBounds | null;
+  slotMatchesEngineBounds: boolean;
+}): ViewStyle => {
+  if (!displayBounds) return StyleSheet.absoluteFill as ViewStyle;
+  if (slotMatchesEngineBounds) return StyleSheet.absoluteFill as ViewStyle;
+  return {
+    position: "absolute",
+    left: displayBounds.x,
+    top: displayBounds.y,
+    width: displayBounds.width,
+    height: displayBounds.height,
   };
 };
 
@@ -288,94 +460,48 @@ export const computeGridItemVisualModel = (
     canMove,
     isRTL,
     activeDragSnapshot,
-    contentBounds,
-    measuredShape,
     fallbackShape,
     engineBounds,
     resolvedContentBoxWidth,
   } = input;
 
-  const activeGeometry =
-    isDragging && activeDragSnapshot
-      ? activeDragSnapshot.geometry
-      : contentBounds
-        ? deriveWidgetGeometry(contentBounds, measuredShape ?? fallbackShape)
-        : null;
+  const activeGeometry = resolveActiveGeometry(input);
   const displayBounds = activeGeometry?.bounds ?? null;
   const activeShape = activeGeometry?.shape ?? fallbackShape;
 
   const palette = resolveOutlinePalette(isDragging, selected);
   const isSvgGeometricShape = isSvgShapeKind(activeShape);
-  const rectShapeStyle =
-    !isSvgGeometricShape && activeGeometry
-      ? buildGeometryOutlineStyle(
-          activeGeometry,
-          palette.strokeColor,
-          palette.fillColor,
-        )
-      : null;
-
-  const slotMatchesEngineBounds = Boolean(
-    engineBounds && engineBounds.width > 0 && engineBounds.height > 0,
-  );
-  const outlineFrameStyle: ViewStyle | null = displayBounds
-    ? {
-        left: slotMatchesEngineBounds ? 0 : displayBounds.x,
-        top: slotMatchesEngineBounds ? 0 : displayBounds.y,
-        width: displayBounds.width,
-        height: displayBounds.height,
-      }
-    : null;
-
-  const rotationStyle: ViewStyle | null =
-    activeShape.rotationDeg !== undefined
-      ? { transform: [{ rotate: `${activeShape.rotationDeg}deg` }] }
-      : null;
-
-  const lockedDragContainerStyle: ViewStyle | null =
-    isDragging && activeDragSnapshot
-      ? {
-          width: Math.max(1, activeDragSnapshot.geometry.bounds.width),
-          height: Math.max(1, activeDragSnapshot.geometry.bounds.height),
-        }
-      : null;
-
-  const contentWrapperOffsetStyle = computeContentWrapperOffset(
-    engineBounds,
-    slotMatchesEngineBounds,
-    resolvedContentBoxWidth,
-    isRTL,
-  );
-
-  const webTouchStyle =
-    Platform.OS === "web"
-      ? ({
-          touchAction: selected && canMove ? "none" : "auto",
-        } as unknown as ViewStyle)
-      : null;
-
-  const selectHitStyle: ViewStyle =
-    displayBounds && !slotMatchesEngineBounds
-      ? {
-          position: "absolute",
-          left: displayBounds.x,
-          top: displayBounds.y,
-          width: displayBounds.width,
-          height: displayBounds.height,
-        }
-      : (StyleSheet.absoluteFill as ViewStyle);
+  const slotMatchesEngineBounds = hasPositiveEngineBounds(engineBounds);
 
   return {
     displayBounds,
     activeShape,
     ...palette,
-    rotationStyle,
+    rotationStyle: resolveRotationStyle(activeShape),
     isSvgGeometricShape,
-    rectShapeStyle,
-    outlineFrameStyle,
-    lockedDragContainerStyle,
-    contentWrapperOffsetStyle,
-    webTouchStyle,
-    selectHitStyle,
+    rectShapeStyle: resolveRectShapeStyle(
+      isSvgGeometricShape,
+      activeGeometry,
+      palette,
+    ),
+    outlineFrameStyle: resolveOutlineFrameStyle({
+      displayBounds,
+      slotMatchesEngineBounds,
+    }),
+    lockedDragContainerStyle: resolveLockedDragContainerStyle({
+      isDragging,
+      activeDragSnapshot,
+    }),
+    contentWrapperOffsetStyle: computeContentWrapperOffset(
+      engineBounds,
+      slotMatchesEngineBounds,
+      resolvedContentBoxWidth,
+      isRTL,
+    ),
+    webTouchStyle: resolveWebTouchStyle(selected, canMove),
+    selectHitStyle: resolveSelectHitStyle({
+      displayBounds,
+      slotMatchesEngineBounds,
+    }),
   };
 };
