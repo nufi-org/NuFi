@@ -171,3 +171,19 @@ const adapter = createVersionedStorageAdapter<State>({
 3. **سلوك العناصر** من حيث النسب المتكيفة مع الشاشة، و**وضع الاستخدام العادي** و**وضع التحكم والتخصيص** (نقل/حجم/استبدال/حذف)، وعلى المنصات **Android/iOS/Web**.
 4. **أوامر/نتائج التحقق** المنفذة (اختبارات، lint، typecheck، ratchet، bundle/smoke، معاينة ويب) وأي فشل قائم أو غير متعلق.
 5. **أي خطوات يدوية مطلوبة** من المستخدم (متغيرات بيئة، حزم، ترحيلات، إعادة بناء development client، أصول OCR).
+
+## 11) Code Health & Quality Gates (CodeScene + SonarQube)
+
+- **CodeScene**:
+  - حافظ على **Code Health 10.0** لكل ملف قابل للتقييم، ولا تخفض حدود القواعد أو تستثني ملفات لتجاوز الفشل.
+  - بعد أي تغيير في الشيفرة شغّل `code_health_review` على الملفات المعدّلة؛ إذا انخفضت الدرجة فأصلح السبب وأعد الفحص ثم أكّد النتيجة عبر `code_health_score`.
+  - قبل الإنهاء شغّل `pre_commit_code_health_safeguard` ولا تُنهِ المهمة إلا عند نجاحه (`quality_gates: passed`)، ويُفضّل تشغيل `analyze_change_set` مقابل الكوميت/الفرع المرجعي قبل الدفع.
+  - لا تُدخل ملفات مولدة أو محلية (`coverage/`، `dist/`، `.qoder/settings.local.json`) ضمن التغييرات أو فحص CodeScene.
+
+- **SonarQube**:
+  - إعداد التحليل في `sonar-project.properties`، ويشمل المصادر `src/` و`scripts/` والاختبارات `**/*.test.ts` و`**/*.test.tsx` و`**/*.test.js` و`**/*.test.mjs` و`**/*.node-test.ts` و`**/*.nodetest.mjs` و`**/__tests__/**`. لا تستثنِ اختبارات أو ملفات دون توثيق سبب الاستثناء في `sonar-project.properties` والتسليم.
+  - قبل الفحص شغّل: `npm run lint` و`npx tsc --noEmit` و`npm test -- --runInBand` و`node scripts/check-architecture-ratchet.mjs`؛ وعند تغيير المسارات أو البناء أضف `npm run build` ثم `node scripts/check-bundle-smoke.mjs`.
+  - لتوليد تقرير التغطية: `npx jest --coverage --coverageReporters=lcov --runInBand`، ثم شغّل `sonar-scanner` وفق بيئة SonarQube المحلية المتاحة مع `-Dsonar.javascript.lcov.reportPaths=coverage/lcov.info` و`-Dsonar.host.url`/`-Dsonar.token` من بيئة التشغيل فقط (لا تكتب الرموز أو الأسرار في المستودع).
+  - بعد اكتمال مهمة التحليل (`CE` = `SUCCESS`) تحقق عبر واجهة SonarQube من أن Quality Gate للحالة الجديدة `OK` (بما فيها `new_coverage >= 80%` و`new_violations = 0`)، وأن الاستعلام `resolved=false` يعيد **0 bugs / 0 vulnerabilities / 0 code smells / 0 security hotspots**، وأن تقييمات Reliability وSecurity وSqale هي **A**. سجّل أي فشل قائم مسبقًا بوضوح في التسليم ولا تُخفِه.
+  - احذف `coverage/` بعد الفحص ولا ترفعه، ولا تُضف `dist/` أو نواتج البناء إلى git.
+  - الاستثناءات القائمة الموثقة: اختبارات `*.node-test.ts` قد تتطلب `tsx`/امتدادات استيراد حسب بيئة `node --test`، وبعض اختبارات `scripts/ingest-fndds-foods.nodetest.mjs` لها إخفاقات قائمة على خط الأساس؛ لا تُعتبر هذه الإخفاقات القائمة سببًا لتجاوز فحص Jest أو إخفاء إخفاق جديد.
