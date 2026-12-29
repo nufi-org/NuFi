@@ -8,8 +8,8 @@ import {
   resolveStoreItemTypeKey,
 } from "../src/utils/storeItemMetadata.ts";
 
-describe("storeItemMetadata", () => {
-  it("formats item sizes in KB up to 1000 KB and switches to MB above 1000 KB", () => {
+void describe("storeItemMetadata", () => {
+  void it("formats item sizes in KB up to 1000 KB and switches to MB above 1000 KB", () => {
     assert.deepEqual(formatStoreItemSize(undefined), {
       unit: "unknown",
       value: "",
@@ -40,7 +40,7 @@ describe("storeItemMetadata", () => {
     });
   });
 
-  it("resolves live store image URLs safely without bundled fallbacks", () => {
+  void it("resolves live store image URLs safely without bundled fallbacks", () => {
     assert.equal(
       resolveLiveStoreImageUrl({
         imageUrl: "addons/images/keto.png",
@@ -68,7 +68,7 @@ describe("storeItemMetadata", () => {
     assert.equal(resolveLiveStoreImageUrl({}), undefined);
   });
 
-  it("measures payload UTF-8 bytes and respects explicit size fields", () => {
+  void it("measures payload UTF-8 bytes and respects explicit size fields", () => {
     assert.equal(getUtf8ByteLength("abc"), 3);
     assert.equal(resolveStoreItemSizeBytes({ sizeBytes: 4200 }), 4200);
     assert.equal(resolveStoreItemSizeBytes({ sizeKb: 12.5 }), 12500);
@@ -78,7 +78,7 @@ describe("storeItemMetadata", () => {
     );
   });
 
-  it("resolves granular item types by reusing existing addon metadata and categories", () => {
+  void it("resolves granular item types by reusing existing addon metadata and categories", () => {
     assert.equal(
       resolveStoreItemTypeKey(
         { renderKind: "action_button", type: "button" },

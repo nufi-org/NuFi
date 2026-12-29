@@ -19,6 +19,6 @@ export const invalidateAddonFoodCaches = (): void => {
     ["photoSearch"],
   ];
   for (const queryKey of queryKeys) {
-    _queryClient.invalidateQueries({ queryKey });
+    void _queryClient.invalidateQueries({ queryKey });
   }
 };

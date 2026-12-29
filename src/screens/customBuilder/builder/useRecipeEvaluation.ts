@@ -73,7 +73,7 @@ export function useRecipeEvaluation({
     });
     let cancelled = false;
     if (!valid) {
-      Promise.resolve().then(() => {
+      void Promise.resolve().then(() => {
         if (cancelled) return;
         setEvaluation(null);
         setEvaluating(false);

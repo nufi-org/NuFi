@@ -7,15 +7,15 @@ import {
   resolveStoreCategory,
 } from "../src/utils/storeCategories.ts";
 
-describe("storeCategories", () => {
-  it("defines the four canonical store category rectangles", () => {
+void describe("storeCategories", () => {
+  void it("defines the four canonical store category rectangles", () => {
     assert.deepEqual(
       STORE_CATEGORIES.map((category) => category.id),
       ["widgets", "data_packs", "modes", "themes"],
     );
   });
 
-  it("reuses existing deliveryTarget roles for widgets and data packs", () => {
+  void it("reuses existing deliveryTarget roles for widgets and data packs", () => {
     assert.equal(
       resolveStoreCategory(
         { id: "daily_quote.offline", category: "wellness" },
@@ -39,7 +39,7 @@ describe("storeCategories", () => {
     );
   });
 
-  it("classifies future app mode and theme packs without structural changes", () => {
+  void it("classifies future app mode and theme packs without structural changes", () => {
     assert.equal(
       resolveStoreCategory({
         id: "modes.speed",
@@ -73,7 +73,7 @@ describe("storeCategories", () => {
     );
   });
 
-  it("counts and filters addons across the four categories", () => {
+  void it("counts and filters addons across the four categories", () => {
     const sample = [
       { id: "nutrition.keto", deliveryTarget: "embedded_data" },
       { id: "daily_quote.offline", deliveryTarget: "standalone_widget" },

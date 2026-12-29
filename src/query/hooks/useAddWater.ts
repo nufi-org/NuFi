@@ -49,9 +49,9 @@ const useAddWater = () => {
             ? result.date.slice(0, 10)
             : formatLocalDateKey(new Date());
         _queryClient.setQueryData(["water", targetDay], result);
-        _queryClient.invalidateQueries({ queryKey: ["water", targetDay] });
-        _queryClient.invalidateQueries({ queryKey: ["water"] });
-        _queryClient.invalidateQueries({ queryKey: ["aiRecommendation"] });
+        void _queryClient.invalidateQueries({ queryKey: ["water", targetDay] });
+        void _queryClient.invalidateQueries({ queryKey: ["water"] });
+        void _queryClient.invalidateQueries({ queryKey: ["aiRecommendation"] });
         useNutritionSystemStore.getState().syncUsageSignals();
       },
     });

@@ -17,7 +17,7 @@ export const invalidateQueriesWithDelay = (
   args: Parameters<typeof _queryClient.invalidateQueries>[0],
 ) => {
   setTimeout(() => {
-    _queryClient.invalidateQueries(args);
+    void _queryClient.invalidateQueries(args);
   }, 1300);
 };
 

@@ -33,18 +33,18 @@ const useInsertMeal = (variables?: InsertMealVariables) => {
       clearLiveMealSnapshotCache();
       const targetDay = data?.payload?.day;
       if (targetDay) {
-        _queryClient.invalidateQueries({
+        void _queryClient.invalidateQueries({
           queryKey: ["meals", "date", targetDay, targetDay],
         });
-        _queryClient.invalidateQueries({
+        void _queryClient.invalidateQueries({
           queryKey: ["summary", targetDay, targetDay],
         });
       }
-      _queryClient.invalidateQueries({ queryKey: ["meals"] });
-      _queryClient.invalidateQueries({ queryKey: ["summary"] });
-      _queryClient.invalidateQueries({ queryKey: ["aiRecommendation"] });
-      _queryClient.invalidateQueries({ queryKey: ["food", "preSearch"] });
-      _queryClient.invalidateQueries({ queryKey: ["food", "search"] });
+      void _queryClient.invalidateQueries({ queryKey: ["meals"] });
+      void _queryClient.invalidateQueries({ queryKey: ["summary"] });
+      void _queryClient.invalidateQueries({ queryKey: ["aiRecommendation"] });
+      void _queryClient.invalidateQueries({ queryKey: ["food", "preSearch"] });
+      void _queryClient.invalidateQueries({ queryKey: ["food", "search"] });
       useNutritionSystemStore.getState().syncUsageSignals();
     },
   });

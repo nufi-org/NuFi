@@ -419,12 +419,16 @@ const emit = () => {
   listeners.forEach((listener) => listener());
 };
 
-const invalidateAdvisorQueries = () => {
+const invalidateAdvisorQuerySafely = async (): Promise<void> => {
   try {
-    _queryClient?.invalidateQueries?.({ queryKey: ["aiRecommendation"] });
+    await _queryClient?.invalidateQueries?.({ queryKey: ["aiRecommendation"] });
   } catch {
     // Ignore invalidation errors in standalone unit test environments
   }
+};
+
+const invalidateAdvisorQueries = () => {
+  void invalidateAdvisorQuerySafely();
 };
 
 const persistPrefs = (nextPrefs: AddMealRoutingPreferences) => {

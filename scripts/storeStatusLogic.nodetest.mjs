@@ -40,14 +40,14 @@ const signalQualityCases = [
   },
 ];
 
-describe("classifySignalQuality", () => {
+void describe("classifySignalQuality", () => {
   for (const { title, cases, expected } of signalQualityCases) {
-    it(title, () => {
+    void it(title, () => {
       assertSignalCases(cases, expected);
     });
   }
 
-  it("returns blue and full 3 bars for optimal connections", () => {
+  void it("returns blue and full 3 bars for optimal connections", () => {
     assert.deepEqual(
       classifySignalQuality({
         isOnline: true,
@@ -59,7 +59,7 @@ describe("classifySignalQuality", () => {
     );
   });
 
-  it("returns offline state with 0 bars when disconnected", () => {
+  void it("returns offline state with 0 bars when disconnected", () => {
     assert.deepEqual(
       classifySignalQuality({ isOnline: false, latencyMs: 100 }),
       { quality: "offline", bars: 0, color: "#EF4444" },
@@ -67,8 +67,8 @@ describe("classifySignalQuality", () => {
   });
 });
 
-describe("resolveStoreConnectionStatus", () => {
-  it("resolves checking, connected, disconnected, and error states", () => {
+void describe("resolveStoreConnectionStatus", () => {
+  void it("resolves checking, connected, disconnected, and error states", () => {
     assert.equal(
       resolveStoreConnectionStatus({
         isChecking: true,
@@ -108,8 +108,8 @@ describe("resolveStoreConnectionStatus", () => {
   });
 });
 
-describe("offline request queue & active downloads", () => {
-  it("parses valid requests and ignores invalid entries", () => {
+void describe("offline request queue & active downloads", () => {
+  void it("parses valid requests and ignores invalid entries", () => {
     const raw = JSON.stringify([
       {
         id: "meal:1",
@@ -125,7 +125,7 @@ describe("offline request queue & active downloads", () => {
     assert.equal(parsed[0].id, "meal:1");
   });
 
-  it("deduplicates and removes offline requests and counts active downloads", () => {
+  void it("deduplicates and removes offline requests and counts active downloads", () => {
     let queue = addOfflineRequest([], {
       id: "addon:hydration",
       type: "addon_download",

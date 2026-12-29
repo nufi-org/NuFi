@@ -82,8 +82,8 @@ const assertColloquialRules = () => {
   }
 };
 
-describe("shared ingestion contracts & characterization baselines", () => {
-  it("collects valid records and explicit diagnostics without losing source indices", () => {
+void describe("shared ingestion contracts & characterization baselines", () => {
+  void it("collects valid records and explicit diagnostics without losing source indices", () => {
     const result = collectRecordResults(
       [{ fdcId: 10 }, { fdcId: "invalid" }, { fdcId: 12 }],
       (food) => {
@@ -105,7 +105,7 @@ describe("shared ingestion contracts & characterization baselines", () => {
     }]);
   });
 
-  it("keeps all exported lexicon tables structurally complete", () => {
+  void it("keeps all exported lexicon tables structurally complete", () => {
     assertNumericIdLexicon(USDA_CATEGORIES, ["en", "ar", "icon"]);
     assertNumericIdLexicon(USDA_MEASURE_UNITS, ["en", "ar", "iconType"]);
     assertNumericIdLexicon(USDA_NUTRIENTS, ["en", "ar", "unitEn", "unitAr", "group"]);
@@ -114,7 +114,7 @@ describe("shared ingestion contracts & characterization baselines", () => {
     assertColloquialRules();
   });
 
-  it("preserves CSV quoted-field parsing and quarantines malformed records", () => {
+  void it("preserves CSV quoted-field parsing and quarantines malformed records", () => {
     const parsed = parseCsv(
       'id,name,note\r\n1,"A, B","quote ""inside"""\r\n2,plain,"multi\nline"\r\n3,broken,"unterminated',
     );
@@ -132,7 +132,7 @@ describe("shared ingestion contracts & characterization baselines", () => {
     assert.equal(parseCsv("id,name\n1\n").errors[0].code, "CSV_COLUMN_COUNT_MISMATCH");
   });
 
-  it("writes a quarantine report and exits non-zero before corrupt USDA CSV output", () => {
+  void it("writes a quarantine report and exits non-zero before corrupt USDA CSV output", () => {
     const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "usda-corrupt-csv-"));
     try {
       const csvDir = path.join(rootDir, "public", "assets", "aistudio");
@@ -176,7 +176,7 @@ describe("shared ingestion contracts & characterization baselines", () => {
     }
   });
 
-  it("reports invalid FNDDS JSON and exits non-zero without modifying assets", () => {
+  void it("reports invalid FNDDS JSON and exits non-zero without modifying assets", () => {
     const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "fndds-corrupt-cli-"));
     try {
       fs.mkdirSync(path.join(rootDir, "fnnds"), { recursive: true });
@@ -202,7 +202,7 @@ describe("shared ingestion contracts & characterization baselines", () => {
     }
   });
 
-  it("quarantines invalid Foundation food rows before changing generated assets", () => {
+  void it("quarantines invalid Foundation food rows before changing generated assets", () => {
     const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "foundation-corrupt-cli-"));
     try {
       const outDir = path.join(rootDir, "src", "assets", "data");
@@ -263,7 +263,7 @@ describe("shared ingestion contracts & characterization baselines", () => {
     }
   });
 
-  it("keeps English/Arabic lexicon outputs and lookup data stable", () => {
+  void it("keeps English/Arabic lexicon outputs and lookup data stable", () => {
     assert.deepEqual(Object.keys(lexiconApi).sort((left, right) => left.localeCompare(right)), [
       "COLLOQUIAL_ALIAS_RULES",
       "USDA_CATEGORIES",
@@ -330,7 +330,7 @@ describe("shared ingestion contracts & characterization baselines", () => {
     assert.deepEqual(optionsCall, oldCall);
   });
 
-  it("rejects malformed FNDDS files with explicit diagnostics", () => {
+  void it("rejects malformed FNDDS files with explicit diagnostics", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fndds-corrupt-"));
     try {
       fs.writeFileSync(path.join(dir, "1.json"), '{"SurveyFoods":[]}');
@@ -347,7 +347,7 @@ describe("shared ingestion contracts & characterization baselines", () => {
     }
   });
 
-  it("normalizes a Foundation food while preserving its nutrient and portion contract", () => {
+  void it("normalizes a Foundation food while preserving its nutrient and portion contract", () => {
     const parsed = parseFoundationFood(
       {
         fdcId: 900001,
@@ -386,8 +386,8 @@ describe("shared ingestion contracts & characterization baselines", () => {
   });
 });
 
-describe("ingest-fndds-foods unit & normalization helpers", () => {
-  it("rounds numbers and small decimals cleanly", () => {
+void describe("ingest-fndds-foods unit & normalization helpers", () => {
+  void it("rounds numbers and small decimals cleanly", () => {
     const cases = [
       [12.3456, 2, 12.35],
       [0.000412, 2, 0.00041],
@@ -399,7 +399,7 @@ describe("ingest-fndds-foods unit & normalization helpers", () => {
     }
   });
 
-  it("singularizes nouns and normalizes canonical food names", () => {
+  void it("singularizes nouns and normalizes canonical food names", () => {
     const cases = [
       ["berries", "berry"],
       ["potatoes", "potato"],
@@ -416,7 +416,7 @@ describe("ingest-fndds-foods unit & normalization helpers", () => {
     );
   });
 
-  it("normalizes units and converts across g/mg/µg and kJ/kcal", () => {
+  void it("normalizes units and converts across g/mg/µg and kJ/kcal", () => {
     const unitAliases = [
       ["mcg", "µg"],
       ["μg", "µg"],
@@ -436,7 +436,7 @@ describe("ingest-fndds-foods unit & normalization helpers", () => {
     }
   });
 
-  it("normalizes portion labels for deduplication", () => {
+  void it("normalizes portion labels for deduplication", () => {
     assert.equal(
       normalizePortionLabelForDedup("1 cup, chopped (140 g)"),
       "1 cup chopped",
@@ -444,8 +444,8 @@ describe("ingest-fndds-foods unit & normalization helpers", () => {
   });
 });
 
-describe("ingest-fndds-foods parsers & categories", () => {
-  it("partitions FNDDS payloads deterministically across balanced chunks", () => {
+void describe("ingest-fndds-foods parsers & categories", () => {
+  void it("partitions FNDDS payloads deterministically across balanced chunks", () => {
     const records = Array.from({ length: 2200 }, (_, index) => ({
       fdcId: 500000 + index,
       ndbNumber: "",
@@ -466,7 +466,7 @@ describe("ingest-fndds-foods parsers & categories", () => {
     assert.deepEqual(result.chunkPayloads.map((chunk) => chunk.chunkIdx), [9, 10]);
   });
 
-  it("resolves FNDDS categories from descriptions and foodCode prefixes", () => {
+  void it("resolves FNDDS categories from descriptions and foodCode prefixes", () => {
     const cases = [
       [{ description: "Baby food cereal" }, 3],
       [{ description: "Soup, tomato" }, 6],
@@ -480,7 +480,7 @@ describe("ingest-fndds-foods parsers & categories", () => {
     }
   });
 
-  it("translates portions while preserving numeric amount & EN/AR labels", () => {
+  void it("translates portions while preserving numeric amount & EN/AR labels", () => {
     const p1 = translateFnddsPortion("1 cup", 240);
     assert.equal(p1.amount, 1);
     assert.equal(p1.enLabel, "1 cup (240 g)");
@@ -493,7 +493,7 @@ describe("ingest-fndds-foods parsers & categories", () => {
     assert.equal(pHalf.arLabel, "1/2 كوب (120 غ)");
   });
 
-  it("parses food nutrients, Atwater/macro energy fallback, and deduplicated portions", () => {
+  void it("parses food nutrients, Atwater/macro energy fallback, and deduplicated portions", () => {
     const ranks = new Map([
       [1008, 100],
       [1003, 200],
@@ -538,8 +538,8 @@ describe("ingest-fndds-foods parsers & categories", () => {
   });
 });
 
-describe("ingest-fndds-foods end-to-end fixture parity", () => {
-  it("blocks all asset writes when pre-write schema validation fails", () => {
+void describe("ingest-fndds-foods end-to-end fixture parity", () => {
+  void it("blocks all asset writes when pre-write schema validation fails", () => {
     const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "fndds-invalid-output-"));
     try {
       const fnndsDir = path.join(rootDir, "fnnds");
@@ -597,7 +597,7 @@ describe("ingest-fndds-foods end-to-end fixture parity", () => {
     }
   });
 
-  it("loads numbered FNDDS files and supports dry-run + schema-validated write mode", () => {
+  void it("loads numbered FNDDS files and supports dry-run + schema-validated write mode", () => {
     const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "fndds-test-"));
     try {
       const fnndsDir = path.join(tmpRoot, "fnnds");
@@ -709,7 +709,7 @@ describe("ingest-fndds-foods end-to-end fixture parity", () => {
     }
   });
 
-  it("builds a deterministic SR Legacy fixture through the staged CSV pipeline", () => {
+  void it("builds a deterministic SR Legacy fixture through the staged CSV pipeline", () => {
     const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "usda-build-test-"));
     try {
       const csvDir = path.join(rootDir, "public", "assets", "aistudio");
@@ -768,7 +768,7 @@ describe("ingest-fndds-foods end-to-end fixture parity", () => {
     }
   });
 
-  it("merges Foundation records and emits only validated fixture assets", () => {
+  void it("merges Foundation records and emits only validated fixture assets", () => {
     const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "foundation-ingest-test-"));
     try {
       const outDir = path.join(rootDir, "src", "assets", "data");

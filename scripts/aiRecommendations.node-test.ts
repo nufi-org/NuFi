@@ -31,7 +31,7 @@ const extractPlaceholders = (text: string): string[] => {
   return [...new Set(matches.map((m) => m[1]))].sort((left, right) => left.localeCompare(right));
 };
 
-test("en and ar aiRecommendation translations have 100% key and placeholder parity", () => {
+void test("en and ar aiRecommendation translations have 100% key and placeholder parity", () => {
   const enLeaves = flattenLeaves(en.aiRecommendation, "aiRecommendation");
   const arLeaves = flattenLeaves(ar.aiRecommendation, "aiRecommendation");
 
@@ -105,7 +105,7 @@ const assertReferencedRecommendationKeys = (
   }
 };
 
-test("every static aiRecommendation.* key used in engine and UI exists in en and ar", () => {
+void test("every static aiRecommendation.* key used in engine and UI exists in en and ar", () => {
   const enLeaves = flattenLeaves(en, "");
   const arLeaves = flattenLeaves(ar, "");
   assertReferencedRecommendationKeys(
@@ -115,7 +115,7 @@ test("every static aiRecommendation.* key used in engine and UI exists in en and
   );
 });
 
-test("aiRecommendation locales contain no stale not-evaluated-yet copy", () => {
+void test("aiRecommendation locales contain no stale not-evaluated-yet copy", () => {
   const enLeaves = flattenLeaves(en.aiRecommendation, "aiRecommendation");
   const arLeaves = flattenLeaves(ar.aiRecommendation, "aiRecommendation");
   const forbiddenEn = /not[_\s]?(evaluated|rated)[_\s]?yet/i;

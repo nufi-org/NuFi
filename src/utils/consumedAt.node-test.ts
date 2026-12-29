@@ -16,7 +16,7 @@ import {
   resolveRecordConsumedDay,
 } from "./consumedAt";
 
-test("normalizeConsumedAtPayload outputs UTC ISO, timezone, offset, and local day", () => {
+void test("normalizeConsumedAtPayload outputs UTC ISO, timezone, offset, and local day", () => {
   const now = new Date("2026-12-21T20:00:00.000Z");
   const target = new Date("2026-12-21T08:00:00.000Z");
   const normalized = normalizeConsumedAtPayload(target, {
@@ -31,7 +31,7 @@ test("normalizeConsumedAtPayload outputs UTC ISO, timezone, offset, and local da
   assert.equal(normalized.day, "2026-12-21");
 });
 
-test("cross-midnight day key uses recorded timezone rather than raw UTC slice", () => {
+void test("cross-midnight day key uses recorded timezone rather than raw UTC slice", () => {
   // 2026-12-20T22:30:00Z is 2026-12-21 01:30 in UTC+3 (Asia/Riyadh)
   const lateUtc = new Date("2026-12-20T22:30:00.000Z");
   assert.equal(
@@ -47,7 +47,7 @@ test("cross-midnight day key uses recorded timezone rather than raw UTC slice", 
   assert.equal(formatDayKeyInTimezone(lateUtc, undefined, 180), "2026-12-21");
 });
 
-test("presets calculate Now, -15m, -30m, -1h, Morning, Midday, Evening safely", () => {
+void test("presets calculate Now, -15m, -30m, -1h, Morning, Midday, Evening safely", () => {
   const eveningNow = new Date(2026, 11, 21, 20, 30, 0, 0);
 
   const nowTs = applyConsumedAtPreset("now", eveningNow, eveningNow);
@@ -79,7 +79,7 @@ test("presets calculate Now, -15m, -30m, -1h, Morning, Midday, Evening safely", 
   assert.equal(clampedEvening.getTime(), morningNow.getTime());
 });
 
-test("detectConsumedAtPreset classifies relative and clock presets accurately", () => {
+void test("detectConsumedAtPreset classifies relative and clock presets accurately", () => {
   const now = new Date(2026, 11, 21, 20, 30, 0, 0);
   assert.equal(detectConsumedAtPreset(now, now), "now");
   assert.equal(
@@ -120,7 +120,7 @@ test("detectConsumedAtPreset classifies relative and clock presets accurately", 
   );
 });
 
-test("non-today preset scoping never jumps back to today or returns literal now", () => {
+void test("non-today preset scoping never jumps back to today or returns literal now", () => {
   const now = new Date(2026, 11, 21, 16, 45, 0, 0);
   const pastBase = new Date(2026, 11, 19, 14, 0, 0, 0);
 
@@ -149,7 +149,7 @@ test("non-today preset scoping never jumps back to today or returns literal now"
   assert.equal(detectConsumedAtPreset(minus15Past, now), "custom");
 });
 
-test("buildInitialConsumedAtForDay preserves past day with current time-of-day", () => {
+void test("buildInitialConsumedAtForDay preserves past day with current time-of-day", () => {
   const now = new Date(2026, 11, 21, 18, 45, 0, 0);
   const past = buildInitialConsumedAtForDay("2026-12-19", now);
   assert.equal(formatLocalDayKey(past), "2026-12-19");
@@ -160,7 +160,7 @@ test("buildInitialConsumedAtForDay preserves past day with current time-of-day",
   assert.equal(today.getTime(), now.getTime());
 });
 
-test("legacy fallback resolves consumedAt -> loggedAt -> createdAt without mutating createdAt", () => {
+void test("legacy fallback resolves consumedAt -> loggedAt -> createdAt without mutating createdAt", () => {
   const legacyOnlyCreated = {
     createdAt: "2026-12-18T10:00:00.000Z",
     day: "2026-12-18",
@@ -198,7 +198,7 @@ test("legacy fallback resolves consumedAt -> loggedAt -> createdAt without mutat
   assert.equal(hydrated.createdAt, "2026-12-18T22:00:00.000Z");
 });
 
-test("date/time validation and combineLocalDateAndTime reject invalid or future timestamps", () => {
+void test("date/time validation and combineLocalDateAndTime reject invalid or future timestamps", () => {
   const now = new Date(2026, 11, 21, 14, 0, 0, 0);
   assert.equal(isValidLocalDateInput("2026-12-20", now), true);
   assert.equal(isValidLocalDateInput("2026-12-21", now), true);
@@ -217,14 +217,14 @@ test("date/time validation and combineLocalDateAndTime reject invalid or future 
   assert.equal(future, null);
 });
 
-test("collectAffectedDays deduplicates old and new dates for cache invalidation", () => {
+void test("collectAffectedDays deduplicates old and new dates for cache invalidation", () => {
   assert.deepEqual(collectAffectedDays("2026-12-21", "2026-12-20", "2026-12-21"), [
     "2026-12-21",
     "2026-12-20",
   ]);
 });
 
-test("12h/24h conversion, formatting, and flexible parsing handle all hours and Arabic digits", async () => {
+void test("12h/24h conversion, formatting, and flexible parsing handle all hours and Arabic digits", async () => {
   const {
     formatTimeForDisplay,
     formatTimeInputForFormat,

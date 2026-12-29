@@ -31,15 +31,26 @@ export const prepareForDataMutation = (): void => {
   clearLiveMealSnapshotCache();
 };
 
-export const invalidateQueriesAfterMutation = (): void => {
+const invalidateQuerySafely = async (
+  queryKey: readonly string[],
+): Promise<void> => {
   try {
-    _queryClient.invalidateQueries({ queryKey: ["meals"] });
-    _queryClient.invalidateQueries({ queryKey: ["summary"] });
-    _queryClient.invalidateQueries({ queryKey: ["water"] });
-    _queryClient.invalidateQueries({ queryKey: ["me"] });
-    _queryClient.invalidateQueries({ queryKey: ["food", "preSearch"] });
-    _queryClient.invalidateQueries({ queryKey: ["aiRecommendation"] });
+    await _queryClient.invalidateQueries({ queryKey });
   } catch {
     // Query client may not be mounted in isolated tests.
+  }
+};
+
+export const invalidateQueriesAfterMutation = (): void => {
+  const queryKeys: readonly (readonly string[])[] = [
+    ["meals"],
+    ["summary"],
+    ["water"],
+    ["me"],
+    ["food", "preSearch"],
+    ["aiRecommendation"],
+  ];
+  for (const queryKey of queryKeys) {
+    void invalidateQuerySafely(queryKey);
   }
 };
