@@ -1,7 +1,8 @@
 import React from "react";
-import { Alert } from "react-native";
+import { Alert, AppState } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import AddonsStoreScreen from "../index";
+import { loadCatalogItems, useAddonsStoreController } from "../catalogActions";
 
 const mockRouterPush = jest.fn();
 const mockRouterBack = jest.fn();
@@ -465,5 +466,393 @@ describe("AddonsStoreScreen characterization", () => {
       }),
     );
     expect(mockDownloadAddon).not.toHaveBeenCalled();
+  });
+
+  it("covers catalog item loading error, cache, and fallback branches", async () => {
+    mockFetchAddonDefinitionWithMetadata
+      .mockRejectedValueOnce(new TypeError("network"))
+      .mockRejectedValueOnce(new Error("ADDON_REQUEST_FAILED"))
+      .mockRejectedValueOnce(new Error("generic"));
+    mockGetCachedAddonDefinition
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(sampleDefinition);
+
+    const result = await loadCatalogItems(
+      [
+        { id: "net", file: "a.json", version: "1.0.0", type: "widget", requiresNetwork: true },
+        { id: "request", file: "b.json" },
+        { id: "cached", file: "c.json" },
+      ] as never,
+      "network",
+      {},
+    );
+    expect(result.networkAvailable).toBe(false);
+    expect(result.items[0]).toMatchObject({
+      id: "net",
+      definitionAvailable: false,
+      schemaVersion: 1,
+    });
+    expect(result.items[1]).toMatchObject({
+      id: "request",
+      definitionAvailable: false,
+      version: "unknown",
+      type: "catalog_entry",
+      requiresNetwork: false,
+    });
+    expect(result.items[2]).toMatchObject({
+      definitionAvailable: true,
+      file: "c.json",
+    });
+
+    mockGetCachedAddonDefinition.mockResolvedValueOnce(null);
+    const cacheUnavailable = await loadCatalogItems(
+      [{ id: "cache-miss", file: "d.json" }] as never,
+      "cache",
+      {},
+    );
+    expect(cacheUnavailable.items[0]).toMatchObject({
+      definitionAvailable: false,
+      requiresNetwork: false,
+    });
+
+    mockGetCachedAddonDefinition.mockResolvedValueOnce(null);
+    const cacheInstalled = await loadCatalogItems(
+      [{ id: "installed", file: "e.json" }] as never,
+      "cache",
+      { installed: { installed: true, localUri: "x", addon: sampleDefinition } } as never,
+    );
+    expect(cacheInstalled.items[0]).toMatchObject({ definitionAvailable: true });
+    expect(cacheInstalled.networkAvailable).toBe(false);
+  });
+
+  const mountController = async (routerOverrides: Record<string, unknown> = {}) => {
+    let latest: ReturnType<typeof useAddonsStoreController> | undefined;
+    const router = {
+      push: mockRouterPush,
+      back: mockRouterBack,
+      ...routerOverrides,
+    };
+    const translate = (key: string) => key;
+    const Harness = () => {
+      latest = useAddonsStoreController({
+        t: translate as never,
+        activeLanguage: "en",
+        router: router as never,
+      });
+      return null;
+    };
+    let tree!: ReactTestRenderer;
+    await act(async () => {
+      tree = create(React.createElement(Harness));
+    });
+    mountedTrees.push(tree);
+    await flushPromises();
+    return () => latest!;
+  };
+
+  it("commits quick-add placements, respects edit mode, and handles skipped/conflict cases", async () => {
+    mockGetInstalledStandaloneWidgets.mockResolvedValue({
+      "addon-hydration": {
+        id: "addon-hydration",
+        defaultScreen: "foods",
+        defaultSize: "medium",
+      },
+    });
+
+    const controller = await mountController();
+    await controller().handleQuickAdd(sampleDefinition as never);
+    expect(mockAddStandaloneAddonToScreen).toHaveBeenCalledWith(
+      "addon-hydration",
+      "foods",
+      expect.objectContaining({ instanceId: "inst-1" }),
+    );
+    expect(mockRouterPush).toHaveBeenCalled();
+
+    mockIsEditing = true;
+    mockAddStandaloneAddonToScreen.mockClear();
+    await controller().handleQuickAdd(sampleDefinition as never);
+    expect(mockRouterBack).toHaveBeenCalled();
+    expect(mockAddStandaloneAddonToScreen).not.toHaveBeenCalled();
+    mockIsEditing = false;
+
+    await controller().handleQuickAdd({ ...sampleDefinition, id: "unknown-addon" } as never);
+
+    mockGetUnifiedWidgetRegistry.mockResolvedValueOnce([]);
+    (Alert.alert as jest.Mock).mockClear();
+    await controller().handleQuickAdd(sampleDefinition as never);
+    expect(Alert.alert).toHaveBeenCalledWith(
+      "addonsStore.error_title",
+      "addonsStore.quick_add_failed",
+    );
+
+    mockAddItem.mockReturnValueOnce({ status: "limit_reached" });
+    (Alert.alert as jest.Mock).mockClear();
+    await controller().handleQuickAdd(sampleDefinition as never);
+    expect(Alert.alert).toHaveBeenCalledWith(
+      "addonsStore.error_title",
+      "addonsStore.quick_add_failed",
+    );
+  });
+
+  it("handles conflict strategies and rollback paths without crashing", async () => {
+    mockGetInstalledStandaloneWidgets.mockResolvedValue({
+      "addon-hydration": {
+        id: "addon-hydration",
+        defaultScreen: "foods",
+        defaultSize: "medium",
+      },
+    });
+    const replacedItem = {
+      instanceId: "old-inst",
+      widgetId: "old-widget",
+      source: "addon",
+      order: 0,
+      size: "small",
+      col: 0,
+      row: 0,
+    };
+    const addedItem = {
+      instanceId: "new-inst",
+      widgetId: "addon-hydration",
+      source: "addon",
+      order: 0,
+      size: "medium",
+      col: 0,
+      row: 0,
+    };
+
+    const controller = await mountController();
+    mockAddItem.mockReturnValueOnce({ status: "conflict", item: replacedItem });
+    mockResolveConflictAndAdd.mockReturnValueOnce({ status: "added", item: addedItem });
+    await controller().handleQuickAdd(sampleDefinition as never);
+    let alertCall = (Alert.alert as jest.Mock).mock.calls.find(
+      (call) => call[0] === "customization.prefixConflict",
+    );
+    await act(async () => {
+      alertCall![2][1].onPress();
+    });
+    await flushPromises();
+    expect(mockResolveConflictAndAdd).toHaveBeenCalledWith(
+      "foods",
+      expect.any(Object),
+      "keep_both",
+      undefined,
+    );
+    expect(mockAddStandaloneAddonToScreen).toHaveBeenCalled();
+
+    mockAddItem.mockReturnValueOnce({ status: "conflict", item: replacedItem });
+    mockResolveConflictAndAdd.mockReturnValueOnce({ status: "conflict", item: replacedItem });
+    (Alert.alert as jest.Mock).mockClear();
+    await controller().handleQuickAdd(sampleDefinition as never);
+    alertCall = (Alert.alert as jest.Mock).mock.calls.find(
+      (call) => call[0] === "customization.prefixConflict",
+    );
+    await act(async () => {
+      alertCall![2][0].onPress();
+    });
+    expect(Alert.alert).toHaveBeenCalledWith(
+      "customization.duplicateTitle",
+      "customization.duplicateMessage",
+    );
+
+    mockAddStandaloneAddonToScreen.mockRejectedValueOnce(new Error("placement failed"));
+    mockRemoveItem.mockClear();
+    (Alert.alert as jest.Mock).mockClear();
+    await controller().handleQuickAdd(sampleDefinition as never);
+    expect(mockRemoveItem).toHaveBeenCalledWith("foods", "inst-1");
+    expect(Alert.alert).toHaveBeenCalledWith(
+      "addonsStore.error_title",
+      "addonsStore.quick_add_failed",
+    );
+  });
+
+  it("rolls back a replaced placement when navigation fails", async () => {
+    mockGetInstalledStandaloneWidgets.mockResolvedValue({
+      "addon-hydration": {
+        id: "addon-hydration",
+        defaultScreen: "foods",
+        defaultSize: "medium",
+      },
+    });
+    const replacedItem = {
+      instanceId: "old-inst",
+      widgetId: "old-widget",
+      source: "addon",
+      order: 0,
+      size: "small",
+      col: 0,
+      row: 0,
+    };
+    const addedItem = {
+      instanceId: "new-inst",
+      widgetId: "addon-hydration",
+      source: "addon",
+      order: 0,
+      size: "medium",
+      col: 0,
+      row: 0,
+    };
+    mockRouterPush.mockImplementationOnce(() => {
+      throw new Error("navigation failed");
+    });
+
+    const controller = await mountController();
+    mockAddItem.mockReturnValueOnce({ status: "conflict", item: replacedItem });
+    mockResolveConflictAndAdd.mockReturnValueOnce({ status: "added", item: addedItem });
+    await controller().handleQuickAdd(sampleDefinition as never);
+    const alertCall = (Alert.alert as jest.Mock).mock.calls.find(
+      (call) => call[0] === "customization.prefixConflict",
+    );
+    await act(async () => {
+      alertCall![2][0].onPress();
+    });
+    await flushPromises();
+    expect(mockAddStandaloneAddonToScreen).toHaveBeenCalledWith(
+      "old-widget",
+      "foods",
+      expect.objectContaining({ instanceId: "old-inst" }),
+    );
+    expect(mockRollbackReplacement).toHaveBeenCalledWith(
+      "foods",
+      "new-inst",
+      replacedItem,
+    );
+  });
+
+  it("covers download/delete error branches and reconnect pending processing", async () => {
+    const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: { onLine: true },
+    });
+    try {
+    mockGetInstalledAddons.mockResolvedValue({
+      "addon-hydration": {
+        installed: true,
+        localUri: "file:///addon.json",
+        addon: { ...sampleDefinition, version: "1.0.0" },
+      },
+    });
+    let appStateHandler: ((state: string) => void) | undefined;
+    let pendingListener: ((items: unknown[]) => void) | undefined;
+    jest.spyOn(AppState, "addEventListener").mockImplementation(((
+      _type: string,
+      handler: (state: string) => void,
+    ) => {
+      appStateHandler = handler;
+      return { remove: jest.fn() } as never;
+    }) as never);
+    mockSubscribeOfflineRequests.mockImplementationOnce((handler: (items: unknown[]) => void) => {
+      pendingListener = handler;
+      return () => undefined;
+    });
+
+    const controller = await mountController();
+    await act(async () => {
+      pendingListener?.([{}, {}]);
+      await Promise.resolve();
+    });
+    expect(controller().pendingRequestsCount).toBe(2);
+
+    mockDownloadAddon.mockImplementationOnce(async (_id, _file, onProgress) => {
+      onProgress?.(0.5);
+      throw new Error("disk full");
+    });
+    await controller().handleDownload(sampleDefinition as never);
+    expect(Alert.alert).toHaveBeenCalledWith(
+      "addonsStore.error_title",
+      "addonsStore.download_failed",
+    );
+
+    mockDownloadAddon.mockRejectedValueOnce(new Error("ADDON_NETWORK_UNAVAILABLE"));
+    mockEnqueuePendingOfflineRequest.mockClear();
+    await controller().handleDownload(sampleDefinition as never);
+    expect(mockEnqueuePendingOfflineRequest).toHaveBeenCalled();
+
+    await expect(
+      controller().handleDownload({ ...sampleDefinition, file: undefined } as never),
+    ).rejects.toThrow("ADDON_FILE_MISSING");
+
+    mockRemoveAddon.mockRejectedValueOnce(new Error("remove failed"));
+    await controller().handleDelete(sampleDefinition as never);
+    expect(Alert.alert).toHaveBeenCalledWith(
+      "addonsStore.error_title",
+      "addonsStore.delete_failed",
+    );
+    await controller().handleDelete({ ...sampleDefinition, id: "not-installed" } as never);
+
+    mockProbeStoreConnectivity.mockResolvedValueOnce({
+      isOnline: false,
+      catalogReachable: false,
+      hasHttpOrServerError: false,
+      latencyMs: null,
+      effectiveType: null,
+      downlinkMbps: null,
+    });
+    await act(async () => {
+      appStateHandler?.("active");
+      await Promise.resolve();
+    });
+    await flushPromises();
+    expect(controller().networkState).toBe("offline");
+
+    mockProbeStoreConnectivity.mockResolvedValueOnce({
+      isOnline: true,
+      catalogReachable: false,
+      hasHttpOrServerError: true,
+      latencyMs: null,
+      effectiveType: null,
+      downlinkMbps: null,
+    });
+    await act(async () => {
+      appStateHandler?.("active");
+    });
+    await flushPromises();
+    expect(controller().storeError).toBe(true);
+
+    mockDownloadAddon.mockImplementationOnce(async (_id, _file, onProgress) => {
+      onProgress?.(1);
+    });
+    mockDownloadAddon.mockRejectedValueOnce(new Error("resume failed"));
+    mockGetPendingOfflineRequests.mockResolvedValueOnce([
+      { id: "skip-type", type: "other", payload: {} },
+      { id: "missing", type: "addon_download", payload: {} },
+      { id: "resume-ok", type: "addon_download", payload: { addonId: "a1", file: "a1.json" } },
+      { id: "resume-fail", type: "addon_download", payload: { addonId: "a2", file: "a2.json" } },
+    ]);
+    await act(async () => {
+      appStateHandler?.("active");
+    });
+    await flushPromises();
+    expect(mockRemovePendingOfflineRequest).toHaveBeenCalledWith("resume-ok");
+    expect(controller().networkState).toBe("online");
+    } finally {
+      if (originalNavigator) {
+        Object.defineProperty(globalThis, "navigator", originalNavigator);
+      } else {
+        delete (globalThis as { navigator?: unknown }).navigator;
+      }
+    }
+  });
+
+  it("hydrates cached catalog entries and warns when definitions are unavailable", async () => {
+    mockGetCachedAddonCatalog.mockResolvedValueOnce({ entries: [sampleEntry] });
+    mockGetCachedAddonDefinition.mockResolvedValue(sampleDefinition);
+    const controller = await mountController();
+    expect(controller().addons[0]).toMatchObject({
+      id: "addon-hydration",
+      definitionAvailable: true,
+    });
+
+    mockGetCachedAddonCatalog.mockResolvedValueOnce(null);
+    mockFetchAddonDefinitionWithMetadata.mockRejectedValueOnce(new Error("missing"));
+    mockGetCachedAddonDefinition.mockResolvedValueOnce(null);
+    const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const second = await mountController();
+    expect(second().addons[0]).toMatchObject({ definitionAvailable: false });
+    expect(warnSpy).toHaveBeenCalledWith(
+      "Some addons definitions could not be fetched live.",
+    );
   });
 });
