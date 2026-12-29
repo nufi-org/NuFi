@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "recordedAt": "2026-12-24",
+  "recordedAt": "2026-12-29",
   "exportCommand": "npx expo export --platform web",
-  "displaySize": "27M",
-  "routeCount": 178,
-  "distBytes": 28269122,
-  "jsBytes": 9059743,
+  "displaySize": "39M",
+  "routeCount": 182,
+  "distBytes": 40664230,
+  "jsBytes": 9864094,
   "maxSizeGrowthPct": 10,
   "maxJsGrowthPct": 10,
   "criticalRoutes": [
