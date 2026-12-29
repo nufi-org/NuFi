@@ -38,6 +38,7 @@ npm run ios                 # expo run:ios
 ```sh
 npm test                                  # Jest (jest-expo)
 npm test -- src/utils/foodSearchEngine.test.ts
+npm run test:node                         # اختبارات Node الخالصة عبر node-test-loader وtransform-types
 npm run lint                              # ESLint (يشمل formatjs/no-literal-string-in-jsx)
 npx tsc --noEmit                          # فحص أنواع TypeScript الصارم
 node scripts/check-architecture-ratchet.mjs
@@ -300,7 +301,7 @@ docs/                  # وثائق النطاق والتخزين وبوابة �
 
 ## الاختبارات والحكم المعماري و CI
 
-- **Jest 30 + jest-expo**: يلتقط 176 ملف اختبار (175 تحت `src/` + ملف `scripts/__tests__/nutrition-label-evaluate.test.js`)، وهناك 10 ملفات إضافية لاختبارات Node الخالصة (`*.node-test.ts` و`*.nodetest.mjs`: 5 تحت `src/` و5 تحت `scripts/`) مستثناة من Jest. إعداد Jest في `jest.config.js` (map لـ `@/` وmock لـ `react-native-mmkv`).
+- **Jest 30 + jest-expo**: يلتقط 225 ملف اختبار (224 تحت `src/` + ملف `scripts/__tests__/nutrition-label-evaluate.test.js`)، وهناك 12 ملفًا إضافيًا لاختبارات Node الخالصة (`*.node-test.ts` و`*.nodetest.mjs`: 7 تحت `src/` و5 تحت `scripts/`) مستثناة من Jest وتعمل عبر `npm run test:node`. إعداد Jest في `jest.config.js` (map لـ `@/` وmock لـ `react-native-mmkv`).
 - **ESLint مسطح** (`eslint.config.mjs`): قواعد صارمة لمنع النصوص الحرفية في JSX، ومنع استيراد الداخليات للمكونات المعاد تنظيمها (`DailyTips`, `Overview`, `AIRecommendation`, `FoodListItem`, `VoicePreviewModal`)، ومحلل `voiceMealParser`، و`nutritionSystem`، و`loadScaling`.
 - **TypeScript صارم** (`strict: true`) وفحص `npx tsc --noEmit`.
 - **Check Architecture Ratchet** (`scripts/check-architecture-ratchet.mjs`):

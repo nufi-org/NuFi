@@ -135,7 +135,7 @@ function translatePortionDescription(desc) {
 }
 
 function appendGramSuffix(description, grams, unit) {
-  const hasGramsMarker = description.includes("(") && description.includes(unit);
+  const hasGramsMarker = description.includes("(") && description.includes(`${unit})`);
   if (hasGramsMarker || grams <= 0) return description;
   return `${description} (${grams} ${unit})`;
 }
@@ -146,8 +146,8 @@ export function translateFnddsPortion(portionDescription, gramWeight) {
   const arDesc = translatePortionDescription(desc);
   return {
     amount: resolvePortionAmount(desc),
-    enLabel: appendGramSuffix(desc, grams, "g)"),
-    arLabel: appendGramSuffix(arDesc, grams, "غ)"),
+    enLabel: appendGramSuffix(desc, grams, "g"),
+    arLabel: appendGramSuffix(arDesc, grams, "غ"),
   };
 }
 

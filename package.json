@@ -15,6 +15,7 @@
     "preweb": "node ./scripts/prepare-nutrition-ocr-assets.cjs",
     "web": "NODE_OPTIONS=--max-old-space-size=4096 expo start --web --port 8081",
     "test": "jest",
+    "test:node": "node --experimental-transform-types --import ./scripts/node-test-loader.mjs --test \"src/**/*.node-test.ts\" \"scripts/**/*.nodetest.mjs\"",
     "lint": "eslint .",
     "nutrition:ocr:assets": "node ./scripts/prepare-nutrition-ocr-assets.cjs",
     "nutrition:ocr:evaluate": "node ./scripts/nutrition-label-evaluate.cjs",
