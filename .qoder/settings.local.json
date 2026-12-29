@@ -21,7 +21,8 @@
       "Bash(ls -la /workspaces/NuFi/.expo && find /workspaces/NuFi/.expo -maxdepth 2 -type f | head -50 && echo \"--- git log ---\" && git -C /workspaces/NuFi log --oneline -10 && echo \"--- diff check ---\" && git -C /workspaces/NuFi status --short)",
       "Bash(cd /workspaces/NuFi && ls -la && find . -maxdepth 2 -name \"*.md\" -not -path \"./node_modules/*\" | head -50)",
       "Bash(cd /workspaces/NuFi && cat package.json && git log --oneline -15)",
-      "Bash(npx tsc:*)"
+      "Bash(npx tsc:*)",
+      "Bash(ls -la /workspaces/NuFi && ls /workspaces/NuFi | head -50)"
     ]
   }
 }
