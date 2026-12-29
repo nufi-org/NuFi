@@ -1,4 +1,7 @@
-import { extractCandidatesFromAddon } from "./foodAddonAdapter/foodCandidates";
+import {
+  buildRecordSlug,
+  extractCandidatesFromAddon,
+} from "./foodAddonAdapter/foodCandidates";
 import { buildNutrientProfile } from "./foodAddonAdapter/nutrientProfile";
 import { resolveNutrientDefinition } from "./foodAddonAdapter/canonicalNutrients";
 import {
@@ -45,6 +48,7 @@ const buildTestingApi = () => ({
   resolveCategory,
   resolveItemType,
   extractServingScale,
+  buildRecordSlug,
 });
 
 export const __testing = buildTestingApi();

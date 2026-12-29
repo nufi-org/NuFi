@@ -21,7 +21,7 @@ import {
   EASTERN_ARABIC_DIGITS,
   NON_LETTER_OR_DIGIT_REGEX,
   STANDALONE_WAW_PREFIX_REGEX,
-  STANDALONE_WAW_SPACE_REGEX,
+  replaceStandaloneWawSpaces,
   TATWEEL_REGEX,
   UNICODE_FRACTION_REGEX,
   UNICODE_FRACTIONS,
@@ -321,19 +321,19 @@ export const splitAttachedArabicWaw = (
   return out.join(" ");
 };
 const MIXED_ENGLISH_AND_FRACTION_REGEX =
-  /(\d+(?:\.\d+)?)\s+and\s+(a\s+)?(half|quarter|third|three\s+quarters?|two\s+thirds?)\b/gi;
+  /(\d{1,64}(?:\.\d{1,64})?)\s{1,32}and\s{1,32}(a\s{1,32})?(half|quarter|third|three\s{1,32}quarters?|two\s{1,32}thirds?)\b/gi;
 
 const MIXED_ENGLISH_WORD_FRACTION_REGEX =
   /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|a|an)\b\s+and\s+(a\s+)?(half|quarter|third|three\s+quarters?|two\s+thirds?)\b/gi;
 
 const MIXED_ARABIC_WAW_FRACTION_REGEX =
-  /(\d+(?:\.\d+)?|واحد|واحدة|واحده|اتنين|اثنين|اثنان|تنين|ثنتين|اثنتين|تلاتة|تلاته|ثلاثة|ثلاثه|تلات|ثلاث|اربعة|اربعه|اربع|خمسة|خمسه|خمس|ستة|سته|ست|سبعة|سبعه|سبع|تمنية|تمنيه|ثمانية|ثمانيه|ثماني|تسعة|تسعه|تسع|عشرة|عشره|عشر)\s+و\s+(نص|نصف|ربع|تلت|ثلث|تلات\s+ارباع|ثلاث\s+ارباع)/giu;
+  /(\d{1,64}(?:\.\d{1,64})?|واحد|واحدة|واحده|اتنين|اثنين|اثنان|تنين|ثنتين|اثنتين|تلاتة|تلاته|ثلاثة|ثلاثه|تلات|ثلاث|اربعة|اربعه|اربع|خمسة|خمسه|خمس|ستة|سته|ست|سبعة|سبعه|سبع|تمنية|تمنيه|ثمانية|ثمانيه|ثماني|تسعة|تسعه|تسع|عشرة|عشره|عشر)\s{1,32}و\s{1,32}(نص|نصف|ربع|تلت|ثلث|تلات\s{1,32}ارباع|ثلاث\s{1,32}ارباع)/giu;
 
 const TRAILING_ARABIC_FOOD_WAW_FRACTION_REGEX =
-  /(\p{L}{2,})\s+و\s+(نص|نصف|ربع|تلت|ثلث)(?=\s*(?:$|[،,.]|\sو(?:\s|$)))/giu;
+  /(\p{L}{2,64})\s{1,32}و\s{1,32}(نص|نصف|ربع|تلت|ثلث)(?=\s{0,32}(?:$|[،,.]|\sو(?:\s|$)))/giu;
 
 const RANGE_PRESERVE_REGEX =
-  /(\d+(?:\.\d+)?)\s+(?:to|or|until|through|إلى|الى|أو|او|لحد)\s+(\d+(?:\.\d+)?)/gi;
+  /(\d{1,64}(?:\.\d{1,64})?)\s{1,32}(?:to|or|until|through|إلى|الى|أو|او|لحد)\s{1,32}(\d{1,64}(?:\.\d{1,64})?)/gi;
 
 const protectPhrases = ({
   input,
@@ -407,11 +407,12 @@ export const splitByConjunctions = (
   const converted = convertDigits(text);
   const { text: protectedText, restore } = protectPhrases({ input: converted });
 
-  const normalized = protectedText
-    .replace(CONJUNCTION_PUNCTUATION_REGEX, " | ")
-    .replace(CONJUNCTION_WORDS_REGEX, " | ")
-    .replace(STANDALONE_WAW_PREFIX_REGEX, "$1 | ")
-    .replace(STANDALONE_WAW_SPACE_REGEX, " | ");
+  const normalized = replaceStandaloneWawSpaces(
+    protectedText
+      .replace(CONJUNCTION_PUNCTUATION_REGEX, " | ")
+      .replace(CONJUNCTION_WORDS_REGEX, " | ")
+      .replace(STANDALONE_WAW_PREFIX_REGEX, "$1 | "),
+  );
 
   return normalized
     .split("|")

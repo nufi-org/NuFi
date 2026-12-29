@@ -507,9 +507,28 @@ interface NutrientNameParams {
   rawName: string;
 }
 
+const stripParenthesized = (value: string): string => {
+  let result = "";
+  let cursor = 0;
+  while (cursor < value.length) {
+    const open = value.indexOf("(", cursor);
+    if (open === -1) {
+      result += value.slice(cursor);
+      break;
+    }
+    const close = value.indexOf(")", open + 1);
+    if (close === -1) {
+      result += value.slice(cursor);
+      break;
+    }
+    result += value.slice(cursor, open) + " ";
+    cursor = close + 1;
+  }
+  return result;
+};
+
 const normalizeNutrientName = ({ rawName }: NutrientNameParams): string =>
-  rawName
-    .replace(/\([^)]*\)/g, " ")
+  stripParenthesized(rawName)
     .replace(/[µμ]/g, "u")
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .toLowerCase()
@@ -519,8 +538,8 @@ const normalizeNutrientName = ({ rawName }: NutrientNameParams): string =>
 
 const parseNumericNutrientId = (rawId: unknown): number => {
   if (typeof rawId === "number") return rawId;
-  if (typeof rawId !== "string") return NaN;
-  if (!/^\d+$/.test(rawId.trim())) return NaN;
+  if (typeof rawId !== "string") return Number.NaN;
+  if (!/^\d+$/.test(rawId.trim())) return Number.NaN;
   return Number(rawId);
 };
 

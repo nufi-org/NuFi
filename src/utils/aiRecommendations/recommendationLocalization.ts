@@ -20,13 +20,30 @@ const NEUTRAL_EMPTY_FALLBACK = {
   ar: "قيد المراجعة",
 } as const;
 
-const stripTemplatePlaceholders = ({ value }: { value: string }): string =>
-  value.replace(/\{\{[\s\S]*?\}\}/g, "");
+const stripTemplatePlaceholders = ({ value }: { value: string }): string => {
+  let result = "";
+  let cursor = 0;
+  while (cursor < value.length) {
+    const open = value.indexOf("{{", cursor);
+    if (open === -1) {
+      result += value.slice(cursor);
+      break;
+    }
+    const close = value.indexOf("}}", open + 2);
+    if (close === -1) {
+      result += value.slice(cursor);
+      break;
+    }
+    result += value.slice(cursor, open);
+    cursor = close + 2;
+  }
+  return result;
+};
 
 const normalizeScrubbedWhitespace = ({ value }: { value: string }): string =>
   value
     .replace(/\s+/g, " ")
-    .replace(/\s+([,.;:،؛])/g, "$1")
+    .replace(/ ([,.;:،؛])/g, "$1")
     .trim();
 
 const resolveEmptyPlaceholderFallback = ({

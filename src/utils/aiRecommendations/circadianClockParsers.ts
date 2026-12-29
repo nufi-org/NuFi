@@ -39,10 +39,10 @@ const HHMM_REGEX = /^(\d{1,2}):(\d{2})$/;
 const PM_MERIDIEM_REGEX = /^(pm|م|مساء)/;
 
 const BEDTIME_NOTE_RE =
-  /(?:bedtime|sleep\s*(?:at|around|time)?|go\s+to\s+bed\s*(?:at|around)?|(?:انام|نومي|النوم|موعد\s*النوم)(?:\s*(?:الساعه|حوالي|عند|ب))?)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|ص|م|صباحا|مساء|ليلا)?/i;
+  /(?:bedtime|sleep\s{0,32}(?:at|around|time)?|go\s{1,32}to\s{1,32}bed\s{0,32}(?:at|around)?|(?:انام|نومي|النوم|موعد\s{0,32}النوم)(?:\s{0,32}(?:الساعه|حوالي|عند|ب))?)\s{0,32}(\d{1,2})(?::(\d{2}))?\s{0,32}(am|pm|ص|م|صباحا|مساء|ليلا)?/i;
 
 const WAKE_NOTE_RE =
-  /(?:wake\s*(?:up)?\s*(?:at|around|time)?|(?:اصحي|استيقظ|صحياني|الاستيقاظ)(?:\s*(?:الساعه|حوالي|عند))?)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|ص|م|صباحا|مساء)?/i;
+  /(?:wake\s{0,32}(?:up)?\s{0,32}(?:at|around|time)?|(?:اصحي|استيقظ|صحياني|الاستيقاظ)(?:\s{0,32}(?:الساعه|حوالي|عند))?)\s{0,32}(\d{1,2})(?::(\d{2}))?\s{0,32}(am|pm|ص|م|صباحا|مساء)?/i;
 
 const NEGATED_EARLY_RE =
   /(?:don'?t|do not|never|not|no|ما|مش|مو|لا)\s+(?:really\s+|actually\s+|even\s+|quite\s+)?(?:an?\s+)?(?:very\s+)?(?:early sleeper|early bird|انام مبكرا|نوم مبكر|بنام بدري)/i;

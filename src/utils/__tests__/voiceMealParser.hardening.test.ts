@@ -839,3 +839,25 @@ describe("voiceMealParser regression — unseen foods, sub-parts, fractions, plu
     });
   });
 });
+
+describe("bounded regex safety", () => {
+  it("keeps normal fraction parsing while surviving adversarial whitespace and digits", () => {
+    const normal = parseVoiceMealTranscript(
+      "1 and a half apples",
+      TEST_CATALOG,
+      "en",
+    );
+    expect(normal.items.length).toBeGreaterThan(0);
+
+    const adversarialInputs = [
+      `${"9".repeat(12000)} and a half`,
+      " ".repeat(12000),
+      `تفاح${" ".repeat(8000)}و${" ".repeat(8000)}نص`,
+      `${"تفاح ".repeat(4000)}و`,
+    ];
+    for (const transcript of adversarialInputs) {
+      const parsed = parseVoiceMealTranscript(transcript, TEST_CATALOG, "ar");
+      expect(Array.isArray(parsed.items)).toBe(true);
+    }
+  });
+});

@@ -39,7 +39,46 @@ export const CONJUNCTION_WORDS_REGEX = new RegExp(
 );
 
 export const STANDALONE_WAW_PREFIX_REGEX = /(^|\s)و(?=\s|\d)/g;
-export const STANDALONE_WAW_SPACE_REGEX = /\s+و\s+/g;
+const isWhitespace = (char: string): boolean => /\s/.test(char);
+
+const scanWhitespaceEnd = (text: string, start: number): number => {
+  let end = start;
+  while (end < text.length && isWhitespace(text[end])) end += 1;
+  return end;
+};
+
+const consumeWhitespaceRun = (
+  text: string,
+  start: number,
+  chunks: string[],
+): number => {
+  const leadingEnd = scanWhitespaceEnd(text, start);
+  if (text[leadingEnd] !== "و") {
+    chunks.push(text.slice(start, leadingEnd));
+    return leadingEnd;
+  }
+  const trailingEnd = scanWhitespaceEnd(text, leadingEnd + 1);
+  if (trailingEnd === leadingEnd + 1) {
+    chunks.push(text.slice(start, leadingEnd + 1));
+    return leadingEnd + 1;
+  }
+  chunks.push(" | ");
+  return trailingEnd;
+};
+
+export const replaceStandaloneWawSpaces = (text: string): string => {
+  const chunks: string[] = [];
+  let cursor = 0;
+  while (cursor < text.length) {
+    if (isWhitespace(text[cursor])) {
+      cursor = consumeWhitespaceRun(text, cursor, chunks);
+    } else {
+      chunks.push(text[cursor]);
+      cursor += 1;
+    }
+  }
+  return chunks.join("");
+};
 
 export const CORRECTION_MARKER_REGEX = new RegExp(
   `(?:^|\\s)(?:${DEFAULT_LEXICON.correctionMarkers.map(escapeRegexLiteral).join("|")})(?=\\s|$)`,

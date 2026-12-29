@@ -463,17 +463,20 @@ interface RecordIdParams {
   occurrenceIndex: number;
 }
 
-const buildRecordSlug = ({
+export const buildRecordSlug = ({
   slugSource,
 }: {
   slugSource: string | undefined;
 }): string => {
   if (!slugSource) return "";
-  return slugSource
+  const slug = slugSource
     .toLowerCase()
-    .replace(/[^a-z0-9\u0600-\u06FF]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
+    .replace(/[^a-z0-9\u0600-\u06FF]+/g, "-");
+  let start = 0;
+  let end = slug.length;
+  while (start < end && slug[start] === "-") start += 1;
+  while (end > start && slug[end - 1] === "-") end -= 1;
+  return slug.slice(start, end).slice(0, 48);
 };
 
 interface RecordFallbackTailParams {

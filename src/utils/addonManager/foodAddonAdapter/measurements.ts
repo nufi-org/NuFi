@@ -291,7 +291,7 @@ const parseServingRecord = (value: UnknownRecord): number | undefined => {
 
 const parseServingText = (value: string): number | undefined => {
   const match = value.match(
-    /(\d+(?:[.,]\d+)?)\s*(g|grams?|غرام|جرام|غ|جم)\b/i,
+    /(?:^|\D)(\d{1,64}(?:[.,]\d{1,64})?)\s{0,64}(g|grams?|غرام|جرام|غ|جم)\b/i,
   );
   if (!match) return undefined;
   const grams = Number(match[1].replace(",", "."));
