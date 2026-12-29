@@ -131,16 +131,25 @@ const flush = async (): Promise<void> => {
   });
 };
 
-const findById = (
-  root: TestRenderer.ReactTestInstance,
-  testID: string,
-): TestRenderer.ReactTestInstance | undefined =>
+const findById = ({
+  root,
+  testID,
+}: {
+  root: TestRenderer.ReactTestInstance;
+  testID: string;
+}): TestRenderer.ReactTestInstance | undefined =>
   root.findAll((node) => node.props?.testID === testID)[0];
 
-const exists = (root: TestRenderer.ReactTestInstance, testID: string): boolean =>
-  Boolean(findById(root, testID));
+const exists = (params: {
+  root: TestRenderer.ReactTestInstance;
+  testID: string;
+}): boolean => Boolean(findById(params));
 
-const press = async (root: TestRenderer.ReactTestInstance, testID: string) => {
+const press = async (params: {
+  root: TestRenderer.ReactTestInstance;
+  testID: string;
+}) => {
+  const { root, testID } = params;
   const node = root
     .findAll(
       (item) =>
@@ -153,11 +162,12 @@ const press = async (root: TestRenderer.ReactTestInstance, testID: string) => {
   await flush();
 };
 
-const changeText = async (
-  root: TestRenderer.ReactTestInstance,
-  testID: string,
-  value: string,
-) => {
+const changeText = async (params: {
+  root: TestRenderer.ReactTestInstance;
+  testID: string;
+  value: string;
+}) => {
+  const { root, testID, value } = params;
   const node = root
     .findAll(
       (item) =>
@@ -219,34 +229,34 @@ describe("CustomBuilderScreen", () => {
       tree = TestRenderer.create(<CustomBuilderScreen />);
     });
     mountedTree = tree;
-    expect(exists(tree.root, "custom-builder-screen")).toBe(true);
-    expect(flattenText(findById(tree.root, "builder-validation-error")!)).toContain(
+    expect(exists({ root: tree.root, testID: "custom-builder-screen" })).toBe(true);
+    expect(flattenText(findById({ root: tree.root, testID: "builder-validation-error" })!)).toContain(
       "favorites.builder.errors.nameRequired",
     );
 
-    await changeText(tree.root, "builder-name-input", "Morning Bowl");
-    expect(flattenText(findById(tree.root, "builder-validation-error")!)).toContain(
+    await changeText({ root: tree.root, testID: "builder-name-input", value: "Morning Bowl" });
+    expect(flattenText(findById({ root: tree.root, testID: "builder-validation-error" })!)).toContain(
       "favorites.builder.errors.noComponents",
     );
 
-    await press(tree.root, "builder-add-component");
-    expect(exists(tree.root, "builder-mock-picker")).toBe(true);
-    await press(tree.root, "builder-mock-pick");
-    expect(exists(tree.root, "builder-component-0")).toBe(true);
-    expect(exists(tree.root, "builder-totals")).toBe(true);
-    const totalsAfterAdd = flattenText(findById(tree.root, "builder-totals")!);
+    await press({ root: tree.root, testID: "builder-add-component" });
+    expect(exists({ root: tree.root, testID: "builder-mock-picker" })).toBe(true);
+    await press({ root: tree.root, testID: "builder-mock-pick" });
+    expect(exists({ root: tree.root, testID: "builder-component-0" })).toBe(true);
+    expect(exists({ root: tree.root, testID: "builder-totals" })).toBe(true);
+    const totalsAfterAdd = flattenText(findById({ root: tree.root, testID: "builder-totals" })!);
     expect(totalsAfterAdd).toContain('"energy":"71"');
     expect(totalsAfterAdd).toContain('"protein":"2.5"');
 
-    await changeText(tree.root, "builder-component-quantity-0", "0");
-    expect(flattenText(findById(tree.root, "builder-validation-error")!)).toContain(
+    await changeText({ root: tree.root, testID: "builder-component-quantity-0", value: "0" });
+    expect(flattenText(findById({ root: tree.root, testID: "builder-validation-error" })!)).toContain(
       "favorites.builder.errors.invalidQuantity",
     );
     expect(pressableDisabled(tree.root, "builder-save")).toBe(true);
 
-    await changeText(tree.root, "builder-component-quantity-0", "100");
-    await changeText(tree.root, "builder-servings-input", "2");
-    const totalsTwoServings = flattenText(findById(tree.root, "builder-totals")!);
+    await changeText({ root: tree.root, testID: "builder-component-quantity-0", value: "100" });
+    await changeText({ root: tree.root, testID: "builder-servings-input", value: "2" });
+    const totalsTwoServings = flattenText(findById({ root: tree.root, testID: "builder-totals" })!);
     expect(totalsTwoServings).toContain('"energy":"71"');
     expect(totalsTwoServings).toContain('"energy":"35.5"');
 
@@ -261,16 +271,16 @@ describe("CustomBuilderScreen", () => {
       fat: 0.3,
       categoryId: 9,
     };
-    await press(tree.root, "builder-component-swap-0");
-    await press(tree.root, "builder-mock-pick");
-    expect(flattenText(findById(tree.root, "builder-totals")!)).toContain(
+    await press({ root: tree.root, testID: "builder-component-swap-0" });
+    await press({ root: tree.root, testID: "builder-mock-pick" });
+    expect(flattenText(findById({ root: tree.root, testID: "builder-totals" })!)).toContain(
       '"energy":"89"',
     );
-    expect(exists(tree.root, "builder-component-1")).toBe(false);
+    expect(exists({ root: tree.root, testID: "builder-component-1" })).toBe(false);
 
-    await press(tree.root, "builder-save");
-    expect(exists(tree.root, "builder-notice")).toBe(true);
-    expect(flattenText(findById(tree.root, "builder-notice")!)).toContain(
+    await press({ root: tree.root, testID: "builder-save" });
+    expect(exists({ root: tree.root, testID: "builder-notice" })).toBe(true);
+    expect(flattenText(findById({ root: tree.root, testID: "builder-notice" })!)).toContain(
       "favorites.builder.messages.saved",
     );
     const saved = readCustomRecipes().recipes;
@@ -287,7 +297,7 @@ describe("CustomBuilderScreen", () => {
       `food:${saved[0]!.id}`,
     ]);
 
-    await press(tree.root, "builder-log-now");
+    await press({ root: tree.root, testID: "builder-log-now" });
     expect(mockInsertMealAsync).toHaveBeenCalledTimes(1);
     const variables = mockInsertMealAsync.mock.calls[0]?.[0] as {
       mealTime?: string;
@@ -295,7 +305,7 @@ describe("CustomBuilderScreen", () => {
     };
     expect(variables.mealTime).toBe("breakfast");
     expect(variables.foods?.[0]?.id).toBe(saved[0]!.id);
-    expect(flattenText(findById(tree.root, "builder-notice")!)).toContain(
+    expect(flattenText(findById({ root: tree.root, testID: "builder-notice" })!)).toContain(
       "favorites.builder.messages.logged",
     );
   });
@@ -307,25 +317,25 @@ describe("CustomBuilderScreen", () => {
       tree = TestRenderer.create(<CustomBuilderScreen />);
     });
     mountedTree = tree;
-    await changeText(tree.root, "builder-name-input", "Oat Shake");
-    await press(tree.root, "builder-add-component");
-    await press(tree.root, "builder-mock-pick");
-    await changeText(tree.root, "builder-component-quantity-0", "200");
-    await changeText(tree.root, "builder-servings-input", "2");
-    await changeText(tree.root, "builder-volume-input", "250");
+    await changeText({ root: tree.root, testID: "builder-name-input", value: "Oat Shake" });
+    await press({ root: tree.root, testID: "builder-add-component" });
+    await press({ root: tree.root, testID: "builder-mock-pick" });
+    await changeText({ root: tree.root, testID: "builder-component-quantity-0", value: "200" });
+    await changeText({ root: tree.root, testID: "builder-servings-input", value: "2" });
+    await changeText({ root: tree.root, testID: "builder-volume-input", value: "250" });
 
-    const totals = flattenText(findById(tree.root, "builder-totals")!);
+    const totals = flattenText(findById({ root: tree.root, testID: "builder-totals" })!);
     expect(totals).toContain("favorites.builder.totals.per100ml");
-    expect(flattenText(findById(tree.root, "builder-total-volume")!)).toContain(
+    expect(flattenText(findById({ root: tree.root, testID: "builder-total-volume" })!)).toContain(
       '"volume":"250"',
     );
-    expect(flattenText(findById(tree.root, "builder-serving-volume")!)).toContain(
+    expect(flattenText(findById({ root: tree.root, testID: "builder-serving-volume" })!)).toContain(
       '"volume":"125"',
     );
     expect(pressableDisabled(tree.root, "builder-save")).toBe(false);
 
-    await changeText(tree.root, "builder-volume-input", "-5");
-    expect(flattenText(findById(tree.root, "builder-validation-error")!)).toContain(
+    await changeText({ root: tree.root, testID: "builder-volume-input", value: "-5" });
+    expect(flattenText(findById({ root: tree.root, testID: "builder-validation-error" })!)).toContain(
       "favorites.builder.errors.invalidVolume",
     );
     expect(pressableDisabled(tree.root, "builder-save")).toBe(true);
@@ -355,19 +365,19 @@ describe("CustomBuilderScreen", () => {
     });
     mountedTree = tree;
     await flush();
-    expect(exists(tree.root, "builder-drift-badge")).toBe(true);
-    expect(exists(tree.root, "builder-component-changed-0")).toBe(true);
-    expect(flattenText(findById(tree.root, "builder-totals")!)).toContain(
+    expect(exists({ root: tree.root, testID: "builder-drift-badge" })).toBe(true);
+    expect(exists({ root: tree.root, testID: "builder-component-changed-0" })).toBe(true);
+    expect(flattenText(findById({ root: tree.root, testID: "builder-totals" })!)).toContain(
       '"energy":"106.5"',
     );
 
-    await press(tree.root, "builder-sync");
-    expect(flattenText(findById(tree.root, "builder-notice")!)).toContain(
+    await press({ root: tree.root, testID: "builder-sync" });
+    expect(flattenText(findById({ root: tree.root, testID: "builder-notice" })!)).toContain(
       "favorites.builder.messages.synced",
     );
     const synced = readCustomRecipes().recipes[0]!;
     expect(synced.componentSnapshots[0]?.energy).toBe(71);
-    expect(exists(tree.root, "builder-drift-badge")).toBe(false);
+    expect(exists({ root: tree.root, testID: "builder-drift-badge" })).toBe(false);
 
     const rawMissing = JSON.parse(
       Storage.getItem("CUSTOM_RECIPES" as never)!,
@@ -384,9 +394,9 @@ describe("CustomBuilderScreen", () => {
     });
     mountedTree = tree;
     await flush();
-    expect(exists(tree.root, "builder-component-missing-0")).toBe(true);
-    expect(exists(tree.root, "builder-missing-badge")).toBe(true);
-    expect(flattenText(findById(tree.root, "builder-validation-error")!)).toContain(
+    expect(exists({ root: tree.root, testID: "builder-component-missing-0" })).toBe(true);
+    expect(exists({ root: tree.root, testID: "builder-missing-badge" })).toBe(true);
+    expect(flattenText(findById({ root: tree.root, testID: "builder-validation-error" })!)).toContain(
       "favorites.builder.errors.missingMacros",
     );
     expect(pressableDisabled(tree.root, "builder-save")).toBe(true);
@@ -421,7 +431,7 @@ describe("CustomBuilderScreen", () => {
     });
     mountedTree = tree;
     await flush();
-    await press(tree.root, "builder-delete");
+    await press({ root: tree.root, testID: "builder-delete" });
     expect(alertSpy).toHaveBeenCalled();
     const buttons = alertSpy.mock.calls[0]?.[2] as Array<{
       text: string;

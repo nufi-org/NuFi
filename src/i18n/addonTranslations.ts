@@ -78,12 +78,40 @@ const getAvailableLanguages = (
   return languages;
 };
 
-export const syncAddonTranslations = (
-  installed: Record<string, InstalledAddon>,
-  i18next: I18nInstance = i18n,
-) => {
-  if (!i18next.isInitialized) return;
+const mergeLocalizedAddonTranslations = ({
+  addonId,
+  addonKey,
+  translations,
+  resourcesByLanguage,
+}: {
+  addonId: string;
+  addonKey: string;
+  translations: TranslationObject;
+  resourcesByLanguage: Record<string, TranslationObject>;
+}): void => {
+  Object.entries(translations).forEach(([rawLanguage, localizedValue]) => {
+    try {
+      const language = normalizeLanguage(rawLanguage);
+      const localizedAddon = normalizeAddonTranslation(addonId, localizedValue);
+      if (!localizedAddon) {
+        throw new Error("INVALID_ADDON_TRANSLATIONS");
+      }
+      resourcesByLanguage[language] = deepMerge(
+        resourcesByLanguage[language] ?? {},
+        { [addonKey]: localizedAddon },
+      );
+    } catch (error) {
+      console.warn(
+        `Could not merge ${rawLanguage} translations for addon ${addonId}:`,
+        error,
+      );
+    }
+  });
+};
 
+const collectInstalledAddonTranslations = (
+  installed: Record<string, InstalledAddon>,
+): Record<string, TranslationObject> => {
   const resourcesByLanguage: Record<string, TranslationObject> = {};
   Object.entries(installed).forEach(([addonId, status]) => {
     try {
@@ -92,66 +120,63 @@ export const syncAddonTranslations = (
       if (!isRecord(translations)) {
         throw new Error("INVALID_ADDON_TRANSLATIONS");
       }
-
-      const addonKey = getAddonTranslationKey(addonId);
-      Object.entries(translations).forEach(([rawLanguage, localizedValue]) => {
-        try {
-          const language = normalizeLanguage(rawLanguage);
-          const localizedAddon = normalizeAddonTranslation(
-            addonId,
-            localizedValue,
-          );
-          if (!localizedAddon) {
-            throw new Error("INVALID_ADDON_TRANSLATIONS");
-          }
-          resourcesByLanguage[language] = deepMerge(
-            resourcesByLanguage[language] ?? {},
-            { [addonKey]: localizedAddon },
-          );
-        } catch (error) {
-          console.warn(
-            `Could not merge ${rawLanguage} translations for addon ${addonId}:`,
-            error,
-          );
-        }
+      mergeLocalizedAddonTranslations({
+        addonId,
+        addonKey: getAddonTranslationKey(addonId),
+        translations,
+        resourcesByLanguage,
       });
     } catch (error) {
       console.warn(`Could not merge translations for addon ${addonId}:`, error);
     }
   });
+  return resourcesByLanguage;
+};
 
-  const languages = getAvailableLanguages(i18next, installed);
-  const existingLanguages = Object.keys(i18next.store.data);
-  existingLanguages.forEach((language) => languages.add(language));
-  const englishBundle = resourcesByLanguage.en ?? {};
-
-  languages.forEach((language) => {
-    try {
-      const languageBundle = deepMerge(
-        englishBundle,
-        resourcesByLanguage[normalizeLanguage(language)] ?? {},
-      );
-      if (i18next.hasResourceBundle(language, "addons")) {
-        i18next.removeResourceBundle(language, "addons");
-      }
-      i18next.addResourceBundle(
-        language,
-        "addons",
-        languageBundle,
-        false,
-        true,
-      );
-      const resourceStore = i18next.store as {
-        emit?: (event: string, ...args: unknown[]) => void;
-      };
-      resourceStore?.emit?.("added", language, "addons");
-    } catch (error) {
-      console.warn(
-        `Could not inject addon translations for language ${language}:`,
-        error,
-      );
+const injectAddonBundle = ({
+  i18next,
+  language,
+  englishBundle,
+  resourcesByLanguage,
+}: {
+  i18next: I18nInstance;
+  language: string;
+  englishBundle: TranslationObject;
+  resourcesByLanguage: Record<string, TranslationObject>;
+}): void => {
+  try {
+    const languageBundle = deepMerge(
+      englishBundle,
+      resourcesByLanguage[normalizeLanguage(language)] ?? {},
+    );
+    if (i18next.hasResourceBundle(language, "addons")) {
+      i18next.removeResourceBundle(language, "addons");
     }
-  });
+    i18next.addResourceBundle(language, "addons", languageBundle, false, true);
+    const resourceStore = i18next.store as {
+      emit?: (event: string, ...args: unknown[]) => void;
+    };
+    resourceStore?.emit?.("added", language, "addons");
+  } catch (error) {
+    console.warn(
+      `Could not inject addon translations for language ${language}:`,
+      error,
+    );
+  }
+};
+
+export const syncAddonTranslations = (
+  installed: Record<string, InstalledAddon>,
+  i18next: I18nInstance = i18n,
+) => {
+  if (!i18next.isInitialized) return;
+  const resourcesByLanguage = collectInstalledAddonTranslations(installed);
+  const languages = getAvailableLanguages(i18next, installed);
+  Object.keys(i18next.store.data).forEach((language) => languages.add(language));
+  const englishBundle = resourcesByLanguage.en ?? {};
+  languages.forEach((language) =>
+    injectAddonBundle({ i18next, language, englishBundle, resourcesByLanguage }),
+  );
 };
 
 export const useAddonTranslator = (addonId: string) => {

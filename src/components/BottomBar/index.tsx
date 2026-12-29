@@ -61,6 +61,45 @@ const ButtonIconMap = {
   },
 } as const;
 
+function resolveTabLabel(
+  options: { tabBarLabel?: unknown; title?: unknown },
+  routeName: string,
+): string {
+  const rawLabel = options.tabBarLabel ?? options.title;
+  return typeof rawLabel === "string" ? rawLabel : routeName;
+}
+
+function resolveTabIconColor(isFocused: boolean, colorScheme: string | undefined): string {
+  const dark = colorScheme === "dark";
+  if (isFocused) return dark ? "#34d399" : "#059669";
+  return dark ? "#9ca3af" : "#4b5563";
+}
+
+function resolveTabLabelClass(isFocused: boolean): string {
+  if (isFocused) return "font-bold text-emerald-600 dark:text-emerald-400";
+  return "font-medium text-gray-500 dark:text-gray-400";
+}
+
+function createTabPressHandler(params: {
+  routeKey: string;
+  isFocused: boolean;
+  emitter: BottomTabBarProps["emitter"];
+  navigateToTab: BottomTabBarProps["navigateToTab"];
+  popNestedStackToTop?: BottomTabBarProps["popNestedStackToTop"];
+}): () => void {
+  const { routeKey, isFocused, emitter, navigateToTab, popNestedStackToTop } = params;
+  return () => {
+    const event = emitter.emit({
+      type: "tabPress",
+      target: routeKey,
+      canPreventDefault: true,
+    });
+    if (event.defaultPrevented) return;
+    if (!isFocused) navigateToTab(routeKey);
+    else popNestedStackToTop?.(routeKey);
+  };
+}
+
 const BottomBar = (props: BottomTabBarProps) => {
   const { state, descriptors, emitter, navigateToTab, popNestedStackToTop } =
     props;
@@ -75,34 +114,17 @@ const BottomBar = (props: BottomTabBarProps) => {
     }
     const routeName = normalizedName as keyof typeof ButtonIconMap;
     const { options } = descriptors[route.key] ?? { options: {} };
-    const tabLabel =
-      options.tabBarLabel !== undefined
-        ? options.tabBarLabel
-        : options.title !== undefined
-          ? options.title
-          : routeName;
-    const label = typeof tabLabel === "string" ? tabLabel : routeName;
-
+    const label = resolveTabLabel(options, routeName);
     const isFocused = state.index === index;
-
-    const onPress = () => {
-      const event = emitter.emit({
-        type: "tabPress",
-        target: route.key,
-        canPreventDefault: true,
-      });
-
-      if (event.defaultPrevented) {
-        return;
-      }
-
-      if (!isFocused) {
-        navigateToTab(route.key);
-      } else {
-        popNestedStackToTop?.(route.key);
-      }
-    };
-
+    const onPress = createTabPressHandler({
+      routeKey: route.key,
+      isFocused,
+      emitter,
+      navigateToTab,
+      popNestedStackToTop,
+    });
+    const iconColor = resolveTabIconColor(isFocused, colorScheme);
+    const labelClass = resolveTabLabelClass(isFocused);
     return (
       <Pressable
         key={route.key}
@@ -112,29 +134,14 @@ const BottomBar = (props: BottomTabBarProps) => {
         onPress={onPress}
       >
         <Image
-          style={{
-            width: 22,
-            height: 22,
-            flexShrink: 0,
-            tintColor: isFocused
-              ? colorScheme === "dark"
-                ? "#34d399"
-                : "#059669"
-              : colorScheme === "dark"
-                ? "#9ca3af"
-                : "#4b5563",
-          }}
+          style={{ width: 22, height: 22, flexShrink: 0, tintColor: iconColor }}
           source={ButtonIconMap[routeName][isFocused ? "active" : "inactive"]}
           className="h-[22px] w-[22px]"
           resizeMode="contain"
         />
         <Text
           numberOfLines={2}
-          className={`mt-1 max-w-full text-center text-[10px] leading-[12px] ${
-            isFocused
-              ? "font-bold text-emerald-600 dark:text-emerald-400"
-              : "font-medium text-gray-500 dark:text-gray-400"
-          }`}
+          className={`mt-1 max-w-full text-center text-[10px] leading-[12px] ${labelClass}`}
           style={{ alignSelf: "stretch" }}
         >
           {label}

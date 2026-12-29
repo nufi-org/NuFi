@@ -104,6 +104,29 @@ const resetStorageMocks = () => {
   });
 };
 
+const seedInstalledAddonEntry = (
+  options: {
+    localUri?: string;
+    addon?: ReturnType<typeof makeAddon>;
+    includeAddon?: boolean;
+  } = {},
+) => {
+  const {
+    localUri = "file:///documents/addons/weather.current.json",
+    addon = makeAddon(),
+    includeAddon = true,
+  } = options;
+  const entry: Record<string, unknown> = { installed: true, localUri };
+  if (includeAddon) entry.addon = addon;
+  persisted["@installed_addons"] = JSON.stringify({ "weather.current": entry });
+};
+
+const seedInstalledAddonDefinition = (definition = makeAddon()) => {
+  seedInstalledAddonEntry({ addon: definition });
+  fileSystem.readAsStringAsync.mockResolvedValue(JSON.stringify(definition));
+  return definition;
+};
+
 describe("addonManager characterization tests", () => {
   const originalOs = Platform.OS;
 
@@ -341,12 +364,8 @@ describe("addonManager characterization tests", () => {
 
   describe("staged inspection, audit, fast-index reads, and translation sync", () => {
     it("removes entries with invalid localUri metadata without reading file content", async () => {
-      persisted["@installed_addons"] = JSON.stringify({
-        "weather.current": {
-          installed: true,
-          localUri: "file:///outside/weather.current.json",
-          addon: makeAddon(),
-        },
+      seedInstalledAddonEntry({
+        localUri: "file:///outside/weather.current.json",
       });
 
       await expect(auditInstalledAddons()).resolves.toEqual({});
@@ -370,15 +389,7 @@ describe("addonManager characterization tests", () => {
     });
 
     it("skips translation sync during audit when addon translations are unchanged", async () => {
-      const definition = makeAddon();
-      persisted["@installed_addons"] = JSON.stringify({
-        "weather.current": {
-          installed: true,
-          localUri: "file:///documents/addons/weather.current.json",
-          addon: definition,
-        },
-      });
-      fileSystem.readAsStringAsync.mockResolvedValue(JSON.stringify(definition));
+      seedInstalledAddonDefinition();
 
       const result = await auditInstalledAddons();
       expect(result["weather.current"]?.addon?.id).toBe("weather.current");
@@ -390,12 +401,7 @@ describe("addonManager characterization tests", () => {
       mockSyncTranslations.mockImplementationOnce(() => {
         throw new Error("sync crash");
       });
-      persisted["@installed_addons"] = JSON.stringify({
-        "weather.current": {
-          installed: true,
-          localUri: "file:///documents/addons/weather.current.json",
-        },
-      });
+      seedInstalledAddonEntry({ includeAddon: false });
       fileSystem.readAsStringAsync.mockResolvedValue(JSON.stringify(makeAddon()));
 
       const result = await auditInstalledAddons();
@@ -434,15 +440,7 @@ describe("addonManager characterization tests", () => {
     });
 
     it("returns cached fast installed addons without waiting for disk read", async () => {
-      const definition = makeAddon();
-      persisted["@installed_addons"] = JSON.stringify({
-        "weather.current": {
-          installed: true,
-          localUri: "file:///documents/addons/weather.current.json",
-          addon: definition,
-        },
-      });
-      fileSystem.readAsStringAsync.mockResolvedValue(JSON.stringify(definition));
+      seedInstalledAddonDefinition();
 
       const fast = await getInstalledAddons();
       expect(fast["weather.current"]?.installed).toBe(true);
@@ -451,15 +449,7 @@ describe("addonManager characterization tests", () => {
 
   describe("placements, legacy migrations, archive round-trips, and storage parity", () => {
     it("updates order, size, and position, and no-ops when target instance does not exist", async () => {
-      const definition = makeAddon();
-      persisted["@installed_addons"] = JSON.stringify({
-        "weather.current": {
-          installed: true,
-          localUri: "file:///documents/addons/weather.current.json",
-          addon: definition,
-        },
-      });
-      fileSystem.readAsStringAsync.mockResolvedValue(JSON.stringify(definition));
+      seedInstalledAddonDefinition();
 
       await addStandaloneAddonToScreen("weather.current", "home", {
         instanceId: "inst-1",
@@ -486,15 +476,7 @@ describe("addonManager characterization tests", () => {
     });
 
     it("returns added=false without duplicating when adding an existing instanceId", async () => {
-      const definition = makeAddon();
-      persisted["@installed_addons"] = JSON.stringify({
-        "weather.current": {
-          installed: true,
-          localUri: "file:///documents/addons/weather.current.json",
-          addon: definition,
-        },
-      });
-      fileSystem.readAsStringAsync.mockResolvedValue(JSON.stringify(definition));
+      seedInstalledAddonDefinition();
 
       const first = await addStandaloneAddonToScreen("weather.current", "home", {
         instanceId: "fixed-id",
@@ -576,7 +558,6 @@ describe("addonManager characterization tests", () => {
     });
 
     it("archives object-dimension placements, skips invalid archived entries, and caps archive at 50", async () => {
-      const definition = makeAddon();
       const oversizedArchive: Record<string, { t: number; p: unknown[] }> = {};
       for (let i = 0; i < 55; i += 1) {
         oversizedArchive[`pkg.addon_${i}`] = {
@@ -585,13 +566,8 @@ describe("addonManager characterization tests", () => {
         };
       }
       persisted["@addon_placement_archive"] = JSON.stringify(oversizedArchive);
-      persisted["@installed_addons"] = JSON.stringify({
-        "weather.current": {
-          installed: true,
-          localUri: "file:///documents/addons/weather.current.json",
-          addon: definition,
-        },
-      });
+      const definition = makeAddon();
+      seedInstalledAddonDefinition(definition);
       persisted[INSTALLED_STANDALONE_WIDGETS_KEY] = JSON.stringify({
         "weather.current": {
           id: "weather.current",

@@ -27,7 +27,7 @@ export const createVoiceTriageSession = (
   sessionKey = "default",
 ): VoiceTriageSessionState => {
   const keys = getVoiceItemStableKeys(items);
-  const { displayOrder } = computeInitialBucketOrder(items, keys, {}, {}, []);
+  const { displayOrder } = computeInitialBucketOrder({ items, keys, confirmedKeys: {}, pendingDemotionKeys: {}, demotedOrder: [] });
   const expandedKeys = getDefaultExpandedKeys(displayOrder);
 
   return {
@@ -47,6 +47,34 @@ export const createVoiceTriageSession = (
  * appended (companion/follow-up), or removed WITHOUT jumping rows unexpectedly
  * for remaining items.
  */
+function resolveRemappedSessionState(
+  state: VoiceTriageSessionState,
+  nextKeys: readonly string[],
+  nextKeySet: ReadonlySet<string>,
+) {
+  const remapKey = createItemKeyRemapper(state.displayOrder, nextKeys);
+  return {
+    remapKey,
+    confirmedKeys: remapBooleanKeys(state.confirmedKeys, remapKey, nextKeySet),
+    pendingDemotionKeys: remapBooleanKeys(state.pendingDemotionKeys, remapKey, nextKeySet),
+    demotedOrder: state.demotedOrder.map(remapKey).filter((k) => nextKeySet.has(k)),
+    expandedKeys: remapExpandedTriageKeys(state.expandedKeys, remapKey, nextKeySet, nextKeys),
+    remappedDisplayOrder: state.displayOrder.map(remapKey).filter((k) => nextKeySet.has(k)),
+  };
+}
+
+function resolveReconciledFocusedKey(params: {
+  remappedFocusedKey: string | null;
+  nextKeySet: ReadonlySet<string>;
+  isInitialPopulation: boolean;
+  displayOrder: string[];
+}): string | null {
+  const { remappedFocusedKey, nextKeySet, isInitialPopulation, displayOrder } = params;
+  if (remappedFocusedKey && nextKeySet.has(remappedFocusedKey)) return remappedFocusedKey;
+  if (isInitialPopulation) return displayOrder[0] ?? null;
+  return null;
+}
+
 export const reconcileVoiceTriageSession = (
   state: VoiceTriageSessionState,
   items: readonly VoiceParsedItem[],
@@ -54,91 +82,51 @@ export const reconcileVoiceTriageSession = (
   const nextKeys = getVoiceItemStableKeys(items);
   const nextKeySet = new Set(nextKeys);
   const entriesByKey = buildKeyedEntries(items, nextKeys);
-
-  // Detect a same-length single-index swap (e.g. picking an alternative changes matched_meal_id)
-  // so expansion/confirmed/visual slot state stays anchored to the swapped row instead of resetting.
-  const oldKeys = state.displayOrder;
-  const remapKey = createItemKeyRemapper(oldKeys, nextKeys);
-  const confirmedKeys = remapBooleanKeys(
-    state.confirmedKeys,
-    remapKey,
-    nextKeySet,
-  );
-  const pendingDemotionKeys = remapBooleanKeys(
-    state.pendingDemotionKeys,
-    remapKey,
-    nextKeySet,
-  );
-
-  const demotedOrder = state.demotedOrder
-    .map(remapKey)
-    .filter((k) => nextKeySet.has(k));
-  const demotedSet = new Set(demotedOrder);
-
-  const expandedKeys = remapExpandedTriageKeys(
-    state.expandedKeys,
-    remapKey,
-    nextKeySet,
-    nextKeys,
-  );
-
-  const remappedDisplayOrder = state.displayOrder
-    .map(remapKey)
-    .filter((k) => nextKeySet.has(k));
-
-  // Keep existing surviving items in their current locked visual order.
-  const survivingSet = new Set(remappedDisplayOrder);
-
-  const { addedReview, addedResolved } = partitionAddedTriageEntries(
+  const remapped = resolveRemappedSessionState(state, nextKeys, nextKeySet);
+  const demotedSet = new Set(remapped.demotedOrder);
+  const survivingSet = new Set(remapped.remappedDisplayOrder);
+  const { addedReview, addedResolved } = partitionAddedTriageEntries({
     nextKeys,
     survivingSet,
     entriesByKey,
-    confirmedKeys,
-    expandedKeys,
-  );
-
+    confirmedKeys: remapped.confirmedKeys,
+    expandedKeys: remapped.expandedKeys,
+  });
   addedReview.sort(compareByConfidenceThenInputOrder);
   addedResolved.sort(compareByConfidenceThenInputOrder);
-
   const isInitialPopulation = state.displayOrder.length === 0 && nextKeys.length > 0;
   const remappedActiveKey = state.activeInteractionKey
-    ? remapKey(state.activeInteractionKey)
+    ? remapped.remapKey(state.activeInteractionKey)
     : null;
-  const hasActiveInteraction = Boolean(
-    remappedActiveKey && nextKeySet.has(remappedActiveKey),
-  );
-  // Keep active rows pinned and append arrivals; otherwise preserve survivor order
-  // while restoring the needs-review/resolved buckets.
-  const displayOrder = buildReconciledDisplayOrder(
-    remappedDisplayOrder,
+  const hasActiveInteraction = Boolean(remappedActiveKey && nextKeySet.has(remappedActiveKey));
+  const displayOrder = buildReconciledDisplayOrder({
+    existingOrder: remapped.remappedDisplayOrder,
     addedReview,
     addedResolved,
     entriesByKey,
-    demotedSet,
-    pendingDemotionKeys,
-    confirmedKeys,
+    demotedKeys: demotedSet,
+    pendingDemotionKeys: remapped.pendingDemotionKeys,
+    confirmedKeys: remapped.confirmedKeys,
     hasActiveInteraction,
-  );
-
+  });
   const finalExpandedKeys = isInitialPopulation
     ? getDefaultExpandedKeys(displayOrder)
-    : expandedKeys;
-
-  const remappedFocusedKey = state.focusedKey ? remapKey(state.focusedKey) : null;
-
+    : remapped.expandedKeys;
+  const remappedFocusedKey = state.focusedKey ? remapped.remapKey(state.focusedKey) : null;
+  const focusedKey = resolveReconciledFocusedKey({
+    remappedFocusedKey,
+    nextKeySet,
+    isInitialPopulation,
+    displayOrder,
+  });
   return {
     ...state,
     displayOrder,
-    confirmedKeys,
-    pendingDemotionKeys,
-    demotedOrder,
+    confirmedKeys: remapped.confirmedKeys,
+    pendingDemotionKeys: remapped.pendingDemotionKeys,
+    demotedOrder: remapped.demotedOrder,
     expandedKeys: finalExpandedKeys,
-    focusedKey:
-      remappedFocusedKey && nextKeySet.has(remappedFocusedKey)
-        ? remappedFocusedKey
-        : isInitialPopulation
-          ? (displayOrder[0] ?? null)
-          : null,
+    focusedKey,
     activeInteractionKey: hasActiveInteraction ? remappedActiveKey : null,
   };
 };

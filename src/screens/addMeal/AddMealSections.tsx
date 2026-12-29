@@ -58,6 +58,18 @@ export const AddMealContextBar: React.FC<AddMealContextBarProps> = ({
   );
 };
 
+function resolveSectionAppearance(
+  variant: "contextual" | "history" | "catalog" | "popular",
+  mealMeta: MealTimeMeta,
+): { iconName: keyof typeof Ionicons.glyphMap; iconColor: string } {
+  if (variant === "contextual") {
+    return { iconName: mealMeta.iconName, iconColor: mealMeta.accentColor };
+  }
+  if (variant === "history") return { iconName: "restaurant-outline", iconColor: "#059669" };
+  if (variant === "catalog") return { iconName: "library-outline", iconColor: "#64748B" };
+  return { iconName: "flame-outline", iconColor: "#F59E0B" };
+}
+
 export interface AddMealRowItemProps {
   item: FoodsListRow;
   mealMeta: MealTimeMeta;
@@ -82,22 +94,7 @@ export const AddMealRowItem: React.FC<AddMealRowItemProps> = ({
   const { t } = useTranslation();
 
   if (item.type === "section") {
-    const iconName =
-      item.variant === "contextual"
-        ? mealMeta.iconName
-        : item.variant === "history"
-          ? "restaurant-outline"
-          : item.variant === "catalog"
-            ? "library-outline"
-            : "flame-outline";
-    const iconColor =
-      item.variant === "contextual"
-        ? mealMeta.accentColor
-        : item.variant === "history"
-          ? "#059669"
-          : item.variant === "catalog"
-            ? "#64748B"
-            : "#F59E0B";
+    const { iconName, iconColor } = resolveSectionAppearance(item.variant, mealMeta);
 
     return (
       <View

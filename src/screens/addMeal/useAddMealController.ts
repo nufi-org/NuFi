@@ -12,12 +12,36 @@ import { getMealTimeMeta } from "./selectionUtils";
 import { useAddMealDraftController } from "./useAddMealDraftController";
 import { useAddMealFoodSelection } from "./useAddMealFoodSelection";
 
+const buildAddMealControllerResult = (params: {
+  isRTL: boolean;
+  emptyAnimSize: number;
+  resolvedFocusSection: ReturnType<typeof resolveAddMealFocusSection>;
+  resolvedFocusNonce: string | null;
+  isSupplementCategory: boolean;
+  mealMeta: ReturnType<typeof getMealTimeMeta>;
+  selection: ReturnType<typeof useAddMealFoodSelection>;
+  draft: ReturnType<typeof useAddMealDraftController>;
+  handleLongPress: (food: FoodType) => void;
+}) => {
+  const { getSubmitPayload: _getSubmitPayload, ...draftFields } = params.draft;
+  return {
+    isRTL: params.isRTL,
+    emptyAnimSize: params.emptyAnimSize,
+    resolvedFocusSection: params.resolvedFocusSection,
+    resolvedFocusNonce: params.resolvedFocusNonce,
+    isSupplementCategory: params.isSupplementCategory,
+    mealMeta: params.mealMeta,
+    ...params.selection,
+    ...draftFields,
+    handleLongPress: params.handleLongPress,
+  };
+};
+
 export const useAddMealController = () => {
   const { t, i18n } = useTranslation();
   const isRTL = i18n.dir() === "rtl";
   const { responsiveSize } = useProportionalScale();
   const emptyAnimSize = responsiveSize(200, { min: 140, max: 240 });
-
   const { mealTime, startDate, focusSection, focusTs } = useLocalSearchParams<{
     mealTime: MealTime;
     startDate: string;
@@ -27,82 +51,29 @@ export const useAddMealController = () => {
   }>();
   const resolvedFocusSection = resolveAddMealFocusSection(focusSection);
   const resolvedFocusNonce = getFirstParam(focusTs) ?? null;
-
   const isSupplementCategory = mealTime === "supplements";
   const mealMeta = useMemo(() => getMealTimeMeta(mealTime), [mealTime]);
   const isDrinkMode = mealMeta.mealTime === "drink";
 
-  const {
-    searchTerm,
-    setSearchTerm,
-    selectedItems,
-    selectedQuantityMap,
-    visibleCategories,
-    excludedCategoryIds,
-    handleToggleCategory,
-    handleSelectAllCategories,
-    handleClearAllCategories,
-    handleVoiceSaved,
-    listData,
-    handleEndReached,
-    evaluatedNow,
-    allCategoriesHidden,
-    isPreSearchMode,
-    isError,
-    isLoading,
-    handleFoodPress,
-    handleIncrementById,
-    handleDecrementById,
-    handleIncrementFood,
-    handleDecrementFood,
-    handleRemoveFood,
-    handleClearAll,
-  } = useAddMealFoodSelection({
+  const selection = useAddMealFoodSelection({
     isSupplementCategory,
     isDrinkMode,
     mealMeta,
     language: i18n.language,
     t,
   });
-
-  const {
-    effectiveMealTime,
-    mealLabelEmoji,
-    mealShortName,
-    formattedDateChip,
-    liveSnapshot,
-    routingDecision,
-    primarySelectedKey,
-    hasLearnedPrefForSelected,
-    routingStore,
-    targetDateKey,
-    resolveSlotShortLabel,
-    undoOverrideStack,
-    handleSelectDestinationSlot,
-    handleUndoDraft,
-    handleToggleOffDay,
-    handleToggleStrictNoOverflow,
-    handleAbsorbDelta,
-    isPending,
-    effectiveSupplementSaveError,
-    setSupplementSaveError,
-    handleSave,
-    handleSaveSupplements,
-    handleInvalidSupplementDate,
-    getSubmitPayload,
-  } = useAddMealDraftController({
+  const draft = useAddMealDraftController({
     startDate,
     mealMeta,
     isSupplementCategory,
-    selectedItems,
-    evaluatedNow,
+    selectedItems: selection.selectedItems,
+    evaluatedNow: selection.evaluatedNow,
     language: i18n.language,
     t,
   });
-
   const handleLongPress = useCallback(
     (food: FoodType) => {
-      const payload = getSubmitPayload();
+      const payload = draft.getSubmitPayload();
       router.push({
         pathname: "/measurement",
         params: {
@@ -113,62 +84,18 @@ export const useAddMealController = () => {
         },
       });
     },
-    [getSubmitPayload, mealMeta.mealTime],
+    [draft, mealMeta.mealTime],
   );
 
-  return {
+  return buildAddMealControllerResult({
     isRTL,
     emptyAnimSize,
     resolvedFocusSection,
     resolvedFocusNonce,
     isSupplementCategory,
     mealMeta,
-    effectiveMealTime,
-    mealLabelEmoji,
-    mealShortName,
-    formattedDateChip,
-    liveSnapshot,
-    routingDecision,
-    primarySelectedKey,
-    hasLearnedPrefForSelected,
-    undoOverrideStack,
-    routingStore,
-    targetDateKey,
-    selectedItems,
-    selectedQuantityMap,
-    searchTerm,
-    setSearchTerm,
-    visibleCategories,
-    excludedCategoryIds,
-    handleToggleCategory,
-    handleSelectAllCategories,
-    handleClearAllCategories,
-    handleVoiceSaved,
-    listData,
-    handleEndReached,
-    allCategoriesHidden,
-    isPreSearchMode,
-    isError,
-    isLoading,
-    isPending,
-    effectiveSupplementSaveError,
-    setSupplementSaveError,
-    handleInvalidSupplementDate,
-    handleToggleOffDay,
-    handleToggleStrictNoOverflow,
-    handleAbsorbDelta,
-    handleFoodPress,
-    handleIncrementById,
-    handleDecrementById,
-    handleIncrementFood,
-    handleDecrementFood,
-    handleRemoveFood,
-    handleClearAll,
+    selection,
+    draft,
     handleLongPress,
-    handleSelectDestinationSlot,
-    handleUndoDraft,
-    handleSave,
-    handleSaveSupplements,
-    resolveSlotShortLabel,
-  };
+  });
 };

@@ -110,45 +110,78 @@ const DEFAULT_STATE_FLAGS: AIRecommendation["dailyContext"]["stateFlags"] = {
   isFastingPattern: false,
 };
 
+function resolveFallbackBudgetState(
+  params: DeterministicAdvisorFallbackParams,
+  targetsConfigured: boolean,
+): FallbackPolicy["budgetState"] {
+  if (!targetsConfigured) return "unconfigured";
+  return params.budgetState ?? "within_budget";
+}
+
+function resolveFallbackPrecedenceOrder(
+  params: DeterministicAdvisorFallbackParams,
+  budgetState: FallbackPolicy["budgetState"],
+): string[] {
+  if (params.appliedPrecedenceOrder) return params.appliedPrecedenceOrder;
+  const order = ["failure_safe_guardrail"];
+  if (budgetState === "over_budget") order.push("over_budget_goal_guardrails");
+  order.push("first_meal_partial_day_framing");
+  return order;
+}
+
+function resolveFallbackTimeBasis(
+  params: DeterministicAdvisorFallbackParams,
+  timeBindingApplied: boolean,
+): FallbackPolicy["timeBasis"] {
+  if (!timeBindingApplied) return "time_unverified";
+  return params.timeBasis ?? "local_clock";
+}
+
+function resolveFallbackRemainingRatio(
+  params: DeterministicAdvisorFallbackParams,
+  targetsConfigured: boolean,
+): number | null {
+  if (!targetsConfigured) return null;
+  return params.remainingBudgetRatio ?? null;
+}
+
+function resolveFallbackIsArabic(language?: string): boolean {
+  return language?.startsWith("ar") === true;
+}
+
+function resolveFallbackFailureReason(
+  params: DeterministicAdvisorFallbackParams,
+): FallbackPolicy["failureReason"] {
+  return params.failureReason ?? "transient_generation_error";
+}
+
 const resolveFallbackPolicy = (
   params: DeterministicAdvisorFallbackParams,
 ): FallbackPolicy => {
   const count = Math.max(0, Math.floor(params.loggedMealsCount));
   const timeBindingApplied = params.timeBindingApplied === true;
   const targetsConfigured = params.targetsConfigured === true;
-  const budgetState = targetsConfigured
-    ? (params.budgetState ?? "within_budget")
-    : "unconfigured";
-  const failureReason = params.failureReason ?? "transient_generation_error";
-
-  const appliedPrecedenceOrder = params.appliedPrecedenceOrder ?? [
-    "failure_safe_guardrail",
-    ...(budgetState === "over_budget" ? ["over_budget_goal_guardrails"] : []),
-    "first_meal_partial_day_framing",
-  ];
-
+  const budgetState = resolveFallbackBudgetState(params, targetsConfigured);
+  const failureReason = resolveFallbackFailureReason(params);
+  const evaluationScope = count === 0 ? "day_plan" : "partial_day";
+  const verdictMode = count === 0 ? "opening_plan" : "provisional";
   return {
     date: params.date,
     count,
-    isAr: params.language?.startsWith("ar") === true,
-    evaluationScope: count === 0 ? "day_plan" : "partial_day",
-    verdictMode: count === 0 ? "opening_plan" : "provisional",
+    isAr: resolveFallbackIsArabic(params.language),
+    evaluationScope,
+    verdictMode,
     timeBindingApplied,
-    timeBasis: timeBindingApplied
-      ? (params.timeBasis ?? "local_clock")
-      : "time_unverified",
+    timeBasis: resolveFallbackTimeBasis(params, timeBindingApplied),
     targetsConfigured,
     budgetState,
-    remainingBudgetRatio: targetsConfigured
-      ? (params.remainingBudgetRatio ?? null)
-      : null,
-    appliedPrecedenceOrder,
+    remainingBudgetRatio: resolveFallbackRemainingRatio(params, targetsConfigured),
+    appliedPrecedenceOrder: resolveFallbackPrecedenceOrder(params, budgetState),
     failureReason,
     lookupFailureCount: failureReason === "lookup_unavailable" ? count : 0,
     missingTimestampCount: timeBindingApplied ? 0 : count,
   };
 };
-
 const buildFallbackCopy = (
   policy: FallbackPolicy,
 ): { comments: string; sequenceFact: string } => {

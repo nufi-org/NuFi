@@ -16,13 +16,9 @@ const parseCalendarYmd = (isoPrefix: string): number | null => {
   const month = Number(match[2]);
   const day = Number(match[3]);
   const candidate = new Date(year, month - 1, day);
-  if (
-    candidate.getFullYear() !== year ||
-    candidate.getMonth() !== month - 1 ||
-    candidate.getDate() !== day
-  ) {
-    return null;
-  }
+  if (candidate.getFullYear() !== year) return null;
+  if (candidate.getMonth() !== month - 1) return null;
+  if (candidate.getDate() !== day) return null;
   const ms = candidate.getTime();
   return Number.isFinite(ms) ? ms : null;
 };

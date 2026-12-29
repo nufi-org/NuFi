@@ -29,10 +29,9 @@ export const resolveLanguageCode = (languageCode?: string | null) => {
     : undefined;
 };
 
-export const detectDeviceLanguage = (): string => {
+function resolveLocaleLanguage(): string | undefined {
   try {
-    const locales = Localization.getLocales();
-    for (const locale of locales) {
+    for (const locale of Localization.getLocales()) {
       const resolved =
         resolveLanguageCode(locale.languageCode) ??
         resolveLanguageCode(locale.languageTag);
@@ -41,20 +40,24 @@ export const detectDeviceLanguage = (): string => {
   } catch {
     // Fallback to browser or default locale
   }
+  return undefined;
+}
 
-  if (typeof navigator !== "undefined") {
-    const browserLanguages = [
-      ...(Array.isArray(navigator.languages) ? navigator.languages : []),
-      navigator.language,
-    ];
-    for (const lang of browserLanguages) {
-      const resolved = resolveLanguageCode(lang);
-      if (resolved) return resolved;
-    }
+function resolveBrowserLanguage(): string | undefined {
+  if (typeof navigator === "undefined") return undefined;
+  const browserLanguages = [
+    ...(Array.isArray(navigator.languages) ? navigator.languages : []),
+    navigator.language,
+  ];
+  for (const lang of browserLanguages) {
+    const resolved = resolveLanguageCode(lang);
+    if (resolved) return resolved;
   }
+  return undefined;
+}
 
-  return "en";
-};
+export const detectDeviceLanguage = (): string =>
+  resolveLocaleLanguage() ?? resolveBrowserLanguage() ?? "en";
 
 // eslint-disable-next-line import/no-named-as-default-member -- Use the configured i18next singleton.
 export const translateText = (key: string): string => String(i18n.t(key));

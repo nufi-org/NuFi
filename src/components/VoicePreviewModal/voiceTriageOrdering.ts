@@ -32,13 +32,19 @@ export const buildKeyedEntries = (
   return entriesByKey;
 };
 
-export const computeInitialBucketOrder = (
-  items: readonly VoiceParsedItem[],
-  keys: readonly string[],
-  confirmedKeys: Record<string, boolean>,
-  pendingDemotionKeys: Record<string, boolean>,
-  demotedOrder: readonly string[],
-): {
+export const computeInitialBucketOrder = ({
+  items,
+  keys,
+  confirmedKeys,
+  pendingDemotionKeys,
+  demotedOrder,
+}: {
+  items: readonly VoiceParsedItem[];
+  keys: readonly string[];
+  confirmedKeys: Record<string, boolean>;
+  pendingDemotionKeys: Record<string, boolean>;
+  demotedOrder: readonly string[];
+}): {
   topKeys: string[];
   resolvedNaturalKeys: string[];
   validDemotedKeys: string[];
@@ -130,13 +136,19 @@ export const remapExpandedTriageKeys = (
   return remapped;
 };
 
-export const partitionAddedTriageEntries = (
-  nextKeys: readonly string[],
-  survivingSet: ReadonlySet<string>,
-  entriesByKey: Record<string, KeyedEntry>,
-  confirmedKeys: Record<string, boolean>,
-  expandedKeys: Record<string, boolean>,
-): { addedReview: KeyedEntry[]; addedResolved: KeyedEntry[] } => {
+export const partitionAddedTriageEntries = ({
+  nextKeys,
+  survivingSet,
+  entriesByKey,
+  confirmedKeys,
+  expandedKeys,
+}: {
+  nextKeys: readonly string[];
+  survivingSet: ReadonlySet<string>;
+  entriesByKey: Record<string, KeyedEntry>;
+  confirmedKeys: Record<string, boolean>;
+  expandedKeys: Record<string, boolean>;
+}): { addedReview: KeyedEntry[]; addedResolved: KeyedEntry[] } => {
   const addedReview: KeyedEntry[] = [];
   const addedResolved: KeyedEntry[] = [];
   for (const key of nextKeys) {
@@ -153,16 +165,25 @@ export const partitionAddedTriageEntries = (
   return { addedReview, addedResolved };
 };
 
-export const buildReconciledDisplayOrder = (
-  existingOrder: readonly string[],
-  addedReview: readonly KeyedEntry[],
-  addedResolved: readonly KeyedEntry[],
-  entriesByKey: Record<string, KeyedEntry>,
-  demotedKeys: ReadonlySet<string>,
-  pendingDemotionKeys: Record<string, boolean>,
-  confirmedKeys: Record<string, boolean>,
-  hasActiveInteraction: boolean,
-): string[] => {
+export const buildReconciledDisplayOrder = ({
+  existingOrder,
+  addedReview,
+  addedResolved,
+  entriesByKey,
+  demotedKeys,
+  pendingDemotionKeys,
+  confirmedKeys,
+  hasActiveInteraction,
+}: {
+  existingOrder: readonly string[];
+  addedReview: readonly KeyedEntry[];
+  addedResolved: readonly KeyedEntry[];
+  entriesByKey: Record<string, KeyedEntry>;
+  demotedKeys: ReadonlySet<string>;
+  pendingDemotionKeys: Record<string, boolean>;
+  confirmedKeys: Record<string, boolean>;
+  hasActiveInteraction: boolean;
+}): string[] => {
   if (hasActiveInteraction) {
     return [
       ...existingOrder,

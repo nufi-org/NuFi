@@ -24,6 +24,22 @@ export const CATALOG_TIP_RULES: readonly TipRuleSpec[] = [
 const clampCatalogScore = (raw: number): number =>
   Math.max(20, Math.min(94, Math.round(raw)));
 
+const resolveTimeSensitive = (
+  rule: TipRuleSpec,
+  ctx: DailyTipEvalContext,
+  metrics: TipRuleMetrics,
+): boolean => {
+  if (typeof rule.isTimeSensitive === "function") {
+    return rule.isTimeSensitive(ctx, metrics);
+  }
+  return Boolean(rule.isTimeSensitive);
+};
+
+const buildTipRef = (
+  key: string,
+  params: Record<string, string | number> | undefined,
+) => (params ? { key, params } : { key });
+
 const evaluateTipRule = (
   rule: TipRuleSpec,
   ctx: DailyTipEvalContext,
@@ -31,10 +47,7 @@ const evaluateTipRule = (
 ): PersonalizedDailyTip | null => {
   if (rule.include && !rule.include(ctx, metrics)) return null;
 
-  const isTimeSensitive =
-    typeof rule.isTimeSensitive === "function"
-      ? rule.isTimeSensitive(ctx, metrics)
-      : Boolean(rule.isTimeSensitive);
+  const isTimeSensitive = resolveTimeSensitive(rule, ctx, metrics);
   if (isTimeSensitive && ctx.isPastDay) return null;
 
   const tipParams = rule.params?.(ctx, metrics);
@@ -42,21 +55,12 @@ const evaluateTipRule = (
     id: rule.id,
     category: rule.category,
     priorityScore: clampCatalogScore(rule.score(ctx, metrics)),
-    titleRef: {
-      key: `dailyTips.tips.${rule.id}.title`,
-      ...(tipParams ? { params: tipParams } : {}),
-    },
-    bodyRef: {
-      key: `dailyTips.tips.${rule.id}.body`,
-      ...(tipParams ? { params: tipParams } : {}),
-    },
+    titleRef: buildTipRef(`dailyTips.tips.${rule.id}.title`, tipParams),
+    bodyRef: buildTipRef(`dailyTips.tips.${rule.id}.body`, tipParams),
     whyRef: rule.why(ctx, metrics),
     sourceLabel: rule.sourceLabel,
     sourceYear: rule.sourceYear,
-    studySummaryRef: {
-      key: `dailyTips.tips.${rule.id}.study`,
-      ...(tipParams ? { params: tipParams } : {}),
-    },
+    studySummaryRef: buildTipRef(`dailyTips.tips.${rule.id}.study`, tipParams),
     actionTagRef: { key: `dailyTips.actions.${rule.actionKey}` },
     isTimeSensitive,
   };

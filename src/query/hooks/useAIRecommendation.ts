@@ -12,6 +12,17 @@ import {
 
 export type { AIRecommendation };
 
+function resolveEffectiveDate(date?: string): string {
+  const hasDate = Boolean(date && /^\d{4}-\d{2}-\d{2}/.test(date));
+  return hasDate && date ? date.slice(0, 10) : formatLocalDateKey(new Date());
+}
+
+function resolveTimeBucket(effectiveDate: string): string {
+  const nowBucketDate = new Date();
+  if (effectiveDate !== formatLocalDateKey(nowBucketDate)) return "past_day";
+  return `h${String(nowBucketDate.getHours()).padStart(2, "0")}`;
+}
+
 const useAIRecommendation = ({
   date,
   surfaceScope = "primary_advisor",
@@ -27,17 +38,9 @@ const useAIRecommendation = ({
     (s) => s.usageSignalsRevision,
   );
 
-  const effectiveDate =
-    date && /^\d{4}-\d{2}-\d{2}/.test(date)
-      ? date.slice(0, 10)
-      : formatLocalDateKey(new Date());
-
+  const effectiveDate = resolveEffectiveDate(date);
   // Hour-granularity bucket prevents morning cache from masking evening states
-  const nowBucketDate = new Date();
-  const timeBucket =
-    effectiveDate === formatLocalDateKey(nowBucketDate)
-      ? `h${String(nowBucketDate.getHours()).padStart(2, "0")}`
-      : "past_day";
+  const timeBucket = resolveTimeBucket(effectiveDate);
 
   const { data, isLoading, isFetching, isError, refetch } = useQuery<
     AIRecommendation,

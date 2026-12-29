@@ -6,6 +6,20 @@ import { resolveAdvisorContextNavigationTarget } from "@/src/utils/navigation/ad
 import { RequestLifecycleGuard } from "@/src/components/shared/asyncGuards";
 import type { AiActionsModel } from "./aiRecommendationTypes";
 
+function pushCompactRoute(effectiveDate: string): void {
+  router.push({
+    pathname: "/(auth)/(tabs)/(home)/aiRecommendation",
+    params: { startDate: effectiveDate, endDate: effectiveDate },
+  });
+}
+
+function pushLogMealRoute(effectiveDate: string): void {
+  router.push({
+    pathname: "/(auth)/(tabs)/(home)/addMeal",
+    params: { mealTime: "breakfast", startDate: effectiveDate, endDate: effectiveDate },
+  });
+}
+
 export function useAiRecommendationActions(params: {
   effectiveDate: string;
   systemTier: NutritionSystemMode;
@@ -45,21 +59,11 @@ export function useAiRecommendationActions(params: {
   );
 
   const handleOpenCompact = useCallback(() => {
-    router.push({
-      pathname: "/(auth)/(tabs)/(home)/aiRecommendation",
-      params: { startDate: effectiveDate, endDate: effectiveDate },
-    });
+    pushCompactRoute(effectiveDate);
   }, [effectiveDate]);
 
   const handleOpenLogMeal = useCallback(() => {
-    router.push({
-      pathname: "/(auth)/(tabs)/(home)/addMeal",
-      params: {
-        mealTime: "breakfast",
-        startDate: effectiveDate,
-        endDate: effectiveDate,
-      },
-    });
+    pushLogMealRoute(effectiveDate);
   }, [effectiveDate]);
 
   const handleRefetch = useCallback(() => {

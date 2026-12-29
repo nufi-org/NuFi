@@ -126,6 +126,18 @@ export const MacroProportionBar = ({
   </View>
 );
 
+function createStopPropagationPressHandler(handler: () => void) {
+  return (event: { stopPropagation?: () => void }) => {
+    event.stopPropagation?.();
+    handler();
+  };
+}
+
+function resolveDecrementColor(selectedQuantity: number, isDark: boolean): string {
+  if (selectedQuantity <= 0.5) return "#EF4444";
+  return isDark ? "#34D399" : "#059669";
+}
+
 export const QuantityStepper = ({
   foodId,
   selectedQuantity,
@@ -170,22 +182,13 @@ export const QuantityStepper = ({
             testID={`food-qty-dec-${foodId}`}
             accessibilityRole="button"
             accessibilityLabel={t("home.addMeal.DECREASE_QTY")}
-            onPress={(event) => {
-              event.stopPropagation?.();
-              onDecrement();
-            }}
+            onPress={createStopPropagationPressHandler(onDecrement)}
             className="h-7 w-7 items-center justify-center rounded-lg border border-emerald-300 bg-white dark:border-emerald-700 dark:bg-zinc-900"
           >
             <Ionicons
               name={selectedQuantity <= 0.5 ? "trash-outline" : "remove"}
               size={15}
-              color={
-                selectedQuantity <= 0.5
-                  ? "#EF4444"
-                  : isDark
-                    ? "#34D399"
-                    : "#059669"
-              }
+              color={resolveDecrementColor(selectedQuantity, isDark)}
             />
           </Pressable>
         ) : null}
@@ -202,10 +205,7 @@ export const QuantityStepper = ({
             testID={`food-qty-inc-${foodId}`}
             accessibilityRole="button"
             accessibilityLabel={t("home.addMeal.INCREASE_QTY")}
-            onPress={(event) => {
-              event.stopPropagation?.();
-              onIncrement();
-            }}
+            onPress={createStopPropagationPressHandler(onIncrement)}
             className="h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 dark:bg-emerald-500"
           >
             <Ionicons name="add" size={16} color="#FFFFFF" />

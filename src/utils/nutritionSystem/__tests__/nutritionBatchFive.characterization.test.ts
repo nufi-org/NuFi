@@ -53,6 +53,53 @@ const buildCalibrationCheckIns = (
     ...overrides,
   }));
 
+function buildBatchFiveDates(): string[] {
+  return Array.from({ length: 16 }, (_, i) => {
+    const d = new Date(2026, 10, 1 + i);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  });
+}
+
+function assertUnstableStabilityBlockers() {
+  const unstable = evaluateDataStability(
+    buildCalibrationCheckIns(["2026-11-01", "2026-11-02"], {
+      adherencePct: 50,
+      fastedMorningWeighIn: false,
+      hydrationConsistent: false,
+      sleepHours: 5.5,
+      waistCm: null,
+    }),
+    [],
+  );
+  expect(unstable.isStable).toBe(false);
+  expect(unstable.blockerKeys).toHaveLength(6);
+}
+
+function buildAdjustedScheduleSummary(
+  state: ReturnType<typeof createDefaultNutritionSystemState>,
+) {
+  state.weeklySchedule.monday = createDefaultDayScheduleEntry("monday", {
+    executionLog: {
+      ...createDefaultDayScheduleEntry("monday").executionLog,
+      adherenceStatus: "adjusted",
+      stateTags: ["high_stress"],
+      adjustmentNotes: "Travel day",
+    },
+  });
+  return summarizeWeeklyScheduleState(state.weeklySchedule);
+}
+
+function assertAdjustedScheduleSummary(
+  summary: ReturnType<typeof summarizeWeeklyScheduleState>,
+) {
+  expect(summary.adherenceCounts.adjusted).toBe(1);
+  expect(summary.tagCounts.high_stress).toBe(1);
+  expect(summary.notesDaysCount).toBe(1);
+}
+
 describe("Batch 5 baseline & behavioral characterization", () => {
   it("preserves calibration stability blockers, shift exclusion, and goal adjustment outputs", () => {
     const state = createDefaultNutritionSystemState(
@@ -83,13 +130,7 @@ describe("Batch 5 baseline & behavioral characterization", () => {
       state.calibration,
     );
 
-    const dates = Array.from({ length: 16 }, (_, i) => {
-      const d = new Date(2026, 10, 1 + i);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${y}-${m}-${day}`;
-    });
+    const dates = buildBatchFiveDates();
     const stableCheckIns = buildCalibrationCheckIns(dates);
     const stableResult = computeCalibration(
       state.profile,
@@ -106,31 +147,10 @@ describe("Batch 5 baseline & behavioral characterization", () => {
     expect(stableResult.trueTdeeReady).toBe(true);
     expect(stableResult.trueTdeeKcal).toBeGreaterThan(2400);
 
-    const unstable = evaluateDataStability(
-      buildCalibrationCheckIns(["2026-11-01", "2026-11-02"], {
-        adherencePct: 50,
-        fastedMorningWeighIn: false,
-        hydrationConsistent: false,
-        sleepHours: 5.5,
-        waistCm: null,
-      }),
-      [],
-    );
-    expect(unstable.isStable).toBe(false);
-    expect(unstable.blockerKeys).toHaveLength(6);
+    assertUnstableStabilityBlockers();
 
-    state.weeklySchedule.monday = createDefaultDayScheduleEntry("monday", {
-      executionLog: {
-        ...createDefaultDayScheduleEntry("monday").executionLog,
-        adherenceStatus: "adjusted",
-        stateTags: ["high_stress"],
-        adjustmentNotes: "Travel day",
-      },
-    });
-    const scheduleSummary = summarizeWeeklyScheduleState(state.weeklySchedule);
-    expect(scheduleSummary.adherenceCounts.adjusted).toBe(1);
-    expect(scheduleSummary.tagCounts.high_stress).toBe(1);
-    expect(scheduleSummary.notesDaysCount).toBe(1);
+    const scheduleSummary = buildAdjustedScheduleSummary(state);
+    assertAdjustedScheduleSummary(scheduleSummary);
   });
 
   it("preserves macro, protein basis, fat breakdown, fiber target, and meal distributions", () => {

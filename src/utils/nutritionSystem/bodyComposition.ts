@@ -52,6 +52,36 @@ export const computeCircumferenceAverages = (
  * - Men: neck + waist only (chest & thigh are optional shape tracking and excluded)
  * - Women: neck + waist + hip (chest & thigh are optional shape tracking and excluded)
  */
+function finalizeNavyBodyFat(params: { denominator: number; minPct: number }): number | null {
+  if (params.denominator <= 0) return null;
+  const bf = 495 / params.denominator - 450;
+  return Number.isFinite(bf) ? roundTo(clamp(bf, params.minPct, 65), 1) : null;
+}
+
+function calculateMaleNavyBodyFat(params: {
+  heightCm: number;
+  neckCm: number;
+  waistCm: number;
+}): number | null {
+  const diff = params.waistCm - params.neckCm;
+  if (diff <= 0) return null;
+  const denominator = 1.0324 - 0.19077 * Math.log10(diff) + 0.15456 * Math.log10(params.heightCm);
+  return finalizeNavyBodyFat({ denominator, minPct: 3 });
+}
+
+function calculateFemaleNavyBodyFat(params: {
+  heightCm: number;
+  neckCm: number;
+  waistCm: number;
+  hipCm: number | null;
+}): number | null {
+  if (params.hipCm === null) return null;
+  const sumDiff = params.waistCm + params.hipCm - params.neckCm;
+  if (sumDiff <= 0) return null;
+  const denominator = 1.29579 - 0.35004 * Math.log10(sumDiff) + 0.221 * Math.log10(params.heightCm);
+  return finalizeNavyBodyFat({ denominator, minPct: 8 });
+}
+
 export const calculateNavyBodyFatPct = (
   sex: CorePhysiologyProfile["sex"],
   heightCm: number,
@@ -60,25 +90,8 @@ export const calculateNavyBodyFatPct = (
   if (!Number.isFinite(heightCm) || heightCm <= 0) return null;
   const { neckCm, waistCm, hipCm } = averages;
   if (neckCm === null || waistCm === null) return null;
-
-  if (sex === "male") {
-    const diff = waistCm - neckCm;
-    if (diff <= 0) return null;
-    const denominator =
-      1.0324 - 0.19077 * Math.log10(diff) + 0.15456 * Math.log10(heightCm);
-    if (denominator <= 0) return null;
-    const bf = 495 / denominator - 450;
-    return Number.isFinite(bf) ? roundTo(clamp(bf, 3, 65), 1) : null;
-  }
-
-  if (hipCm === null) return null;
-  const sumDiff = waistCm + hipCm - neckCm;
-  if (sumDiff <= 0) return null;
-  const denominator =
-    1.29579 - 0.35004 * Math.log10(sumDiff) + 0.221 * Math.log10(heightCm);
-  if (denominator <= 0) return null;
-  const bf = 495 / denominator - 450;
-  return Number.isFinite(bf) ? roundTo(clamp(bf, 8, 65), 1) : null;
+  if (sex === "male") return calculateMaleNavyBodyFat({ heightCm, neckCm, waistCm });
+  return calculateFemaleNavyBodyFat({ heightCm, neckCm, waistCm, hipCm });
 };
 
 /**

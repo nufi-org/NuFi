@@ -568,6 +568,40 @@ const centerSelectedDate = ({
   return true;
 };
 
+function shouldSkipCentering(params: {
+  viewportWidth: number;
+  dates: Date[];
+  runtimeRefs: DatePickerRuntimeRefs;
+}): boolean {
+  const { viewportWidth, dates, runtimeRefs } = params;
+  if (viewportWidth <= 0) return true;
+  if (isPrependInFlight(runtimeRefs)) return true;
+  const alreadyCentered = hasCenteredForViewport({
+    hasInitiallyCentered: runtimeRefs.hasInitiallyCentered.current,
+    lastCenteredViewportWidth: runtimeRefs.lastCenteredViewportWidth.current,
+    viewportWidth,
+  });
+  if (alreadyCentered) return true;
+  const pendingResetDates = runtimeRefs.pendingResetDates.current;
+  if (pendingResetDates === null) return false;
+  return dates !== pendingResetDates;
+}
+
+function centerTargetDate(params: {
+  isInitial: boolean;
+  dates: Date[];
+  selectedDate: Date;
+  today: Date;
+  metrics: DatePickerMetrics;
+  flatListRef: DatePickerRuntimeRefs["flatListRef"];
+}): boolean {
+  const { isInitial, dates, selectedDate, today, metrics, flatListRef } = params;
+  if (isInitial) {
+    return centerInitialDate({ dates, today, metrics, flatListRef });
+  }
+  return centerSelectedDate({ dates, selectedDate, metrics, flatListRef });
+}
+
 const runDatePickerCentering = ({
   viewportWidth,
   dates,
@@ -583,34 +617,17 @@ const runDatePickerCentering = ({
   today: Date;
   runtimeRefs: DatePickerRuntimeRefs;
 }): void => {
-  if (viewportWidth <= 0) return;
-  if (isPrependInFlight(runtimeRefs)) return;
-  if (
-    hasCenteredForViewport({
-      hasInitiallyCentered: runtimeRefs.hasInitiallyCentered.current,
-      lastCenteredViewportWidth: runtimeRefs.lastCenteredViewportWidth.current,
-      viewportWidth,
-    })
-  ) {
-    return;
-  }
-  const pendingResetDates = runtimeRefs.pendingResetDates.current;
-  if (pendingResetDates !== null && dates !== pendingResetDates) return;
+  if (shouldSkipCentering({ viewportWidth, dates, runtimeRefs })) return;
   runtimeRefs.pendingResetDates.current = null;
   const isInitial = !runtimeRefs.hasInitiallyCentered.current;
-  const centered = isInitial
-    ? centerInitialDate({
-        dates,
-        today,
-        metrics,
-        flatListRef: runtimeRefs.flatListRef,
-      })
-    : centerSelectedDate({
-        dates,
-        selectedDate,
-        metrics,
-        flatListRef: runtimeRefs.flatListRef,
-      });
+  const centered = centerTargetDate({
+    isInitial,
+    dates,
+    selectedDate,
+    today,
+    metrics,
+    flatListRef: runtimeRefs.flatListRef,
+  });
   if (!centered) return;
   if (isInitial) runtimeRefs.hasInitiallyCentered.current = true;
   runtimeRefs.lastCenteredViewportWidth.current = viewportWidth;

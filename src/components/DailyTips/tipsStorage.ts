@@ -76,38 +76,49 @@ export const rotationStorage = createVersionedStorageAdapter<RotationMap>({
   empty: () => ({}),
 });
 
-export const readDoneIds = (date: string): string[] => {
+export const readDoneIds = ({ date }: { date: string }): string[] => {
   const list = doneStorage.read().data[date];
   return Array.isArray(list) ? list : [];
 };
 
-export const writeDoneIds = (
-  date: string,
-  ids: string[],
-): StorageWriteResult<DoneMap> =>
+export const writeDoneIds = ({
+  date,
+  ids,
+}: {
+  date: string;
+  ids: string[];
+}): StorageWriteResult<DoneMap> =>
   doneStorage.update((current) => ({ ...current, [date]: ids }));
 
-export const readRotationState = (
-  date: string,
-): DailyTipRotationState | null => {
+export const readRotationState = ({
+  date,
+}: {
+  date: string;
+}): DailyTipRotationState | null => {
   const entry = rotationStorage.read().data[date];
   if (!entry) return null;
   return { index: entry.index, userMoved: Boolean(entry.userMoved) };
 };
 
-export const writeRotationState = (
-  date: string,
-  state: DailyTipRotationState,
-): StorageWriteResult<RotationMap> =>
+export const writeRotationState = ({
+  date,
+  state,
+}: {
+  date: string;
+  state: DailyTipRotationState;
+}): StorageWriteResult<RotationMap> =>
   rotationStorage.update((current) => ({ ...current, [date]: state }));
 
-export const subscribeTipsSync = (
-  date: string,
+export const subscribeTipsSync = ({
+  date,
+  callbacks,
+}: {
+  date: string;
   callbacks: {
     onDoneSync: (ids: string[], version: number) => void;
     onRotationSync: (state: DailyTipRotationState, version: number) => void;
-  },
-): (() => void) => {
+  };
+}): (() => void) => {
   const unsubDone = doneStorage.subscribeStorageEvents(
     (env: VersionedEnvelope<DoneMap>) => {
       const ids = env.data[date];
@@ -135,24 +146,32 @@ export const subscribeTipsSync = (
 // twice in the same app session, while resetting on app restart or reload.
 const resolvedColdEntryByDate = new Map<string, DailyTipRotationState>();
 
-export const getColdEntryForDate = (
-  date: string,
-): DailyTipRotationState | undefined => resolvedColdEntryByDate.get(date);
+export const getColdEntryForDate = ({
+  date,
+}: {
+  date: string;
+}): DailyTipRotationState | undefined => resolvedColdEntryByDate.get(date);
 
-export const setColdEntryForDate = (
-  date: string,
-  state: DailyTipRotationState,
-): void => {
+export const setColdEntryForDate = ({
+  date,
+  state,
+}: {
+  date: string;
+  state: DailyTipRotationState;
+}): void => {
   resolvedColdEntryByDate.set(date, state);
 };
 
-export const resolveColdEntryForSession = (
-  date: string,
-  totalTips: number,
-): DailyTipRotationState => {
+export const resolveColdEntryForSession = ({
+  date,
+  totalTips,
+}: {
+  date: string;
+  totalTips: number;
+}): DailyTipRotationState => {
   const cached = resolvedColdEntryByDate.get(date);
   if (cached) return cached;
-  const stored = readRotationState(date);
+  const stored = readRotationState({ date });
   const { nextState } = resolveTipIndexOnAppEntry(stored, totalTips);
   resolvedColdEntryByDate.set(date, nextState);
   return nextState;

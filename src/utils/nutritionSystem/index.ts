@@ -38,29 +38,46 @@ export * from "./drinkFoodFilter";
 export * from "./semanticParser";
 export * from "./liveMealSnapshot";
 
+const TRAINING_DAYS = new Set<DayOfWeek>([
+  "saturday",
+  "monday",
+  "wednesday",
+  "thursday",
+]);
+
+const resolveDerivedExertionTier = (
+  day: DayOfWeek,
+  overrides: Partial<DayScheduleEntry>,
+): DayExertionTier => {
+  if (overrides.exertionTier) return overrides.exertionTier;
+  if (overrides.hasTraining === true) return "moderate";
+  if (overrides.hasTraining === false) return "rest";
+  return TRAINING_DAYS.has(day) ? "moderate" : "rest";
+};
+
+const buildDefaultExecutionLog = (): DayScheduleEntry["executionLog"] => ({
+  adherenceStatus: "as_planned",
+  adjustmentNotes: "",
+  stateTags: [],
+  sleepHours: null,
+  sleepQuality: null,
+  wakeFeeling: null,
+  energyLevel: null,
+  mealsCompleted: null,
+  headachesOrSymptoms: "",
+  overallDayQuality: null,
+  caffeineTiming: "",
+  mealTimingNotes: "",
+  menstrualCyclePhase: "not_applicable",
+});
+
 export const createDefaultDayScheduleEntry = (
   day: DayOfWeek,
   overrides: Partial<DayScheduleEntry> = {},
 ): DayScheduleEntry => {
-  const isTrainingDay =
-    day === "saturday" ||
-    day === "monday" ||
-    day === "wednesday" ||
-    day === "thursday";
-
-  const derivedTier: DayExertionTier =
-    overrides.exertionTier ??
-    (overrides.hasTraining === true
-      ? "moderate"
-      : overrides.hasTraining === false
-        ? "rest"
-        : isTrainingDay
-          ? "moderate"
-          : "rest");
-
+  const derivedTier = resolveDerivedExertionTier(day, overrides);
   const tierHasTraining =
     derivedTier === "moderate" || derivedTier === "high";
-
   return {
     day,
     exertionTier: derivedTier,
@@ -75,21 +92,7 @@ export const createDefaultDayScheduleEntry = (
     setsCount: null,
     trainingDurationMinutes: null,
     workoutTiming: tierHasTraining ? "afternoon" : "none",
-    executionLog: {
-      adherenceStatus: "as_planned",
-      adjustmentNotes: "",
-      stateTags: [],
-      sleepHours: null,
-      sleepQuality: null,
-      wakeFeeling: null,
-      energyLevel: null,
-      mealsCompleted: null,
-      headachesOrSymptoms: "",
-      overallDayQuality: null,
-      caffeineTiming: "",
-      mealTimingNotes: "",
-      menstrualCyclePhase: "not_applicable",
-    },
+    executionLog: buildDefaultExecutionLog(),
     ...overrides,
   };
 };
@@ -105,66 +108,70 @@ export const createDefaultWeeklySchedule = (): Record<
   return schedule;
 };
 
+const buildDefaultPhysiologyProfile = (
+  seed: Partial<CorePhysiologyProfile>,
+): CorePhysiologyProfile => ({
+  sex: seed.sex ?? "male",
+  age: seed.age ?? 28,
+  heightCm: seed.heightCm ?? 175,
+  weightKg: seed.weightKg ?? 75,
+  goal: seed.goal ?? "maintain",
+  goalPace: seed.goalPace ?? "moderate",
+  physiologicalStatus: seed.physiologicalStatus ?? "standard",
+  healthConditions: seed.healthConditions ?? "",
+  medications: seed.medications ?? "",
+  labResults: seed.labResults ?? "",
+  bodyFatMethod:
+    seed.directBodyFatPct !== undefined && seed.directBodyFatPct !== null
+      ? "direct"
+      : "circumference",
+  directBodyFatPct: seed.directBodyFatPct ?? null,
+  circumferences: seed.circumferences ?? {
+    neck: [null, null],
+    waist: [null, null],
+    hip: [null, null],
+    chest: null,
+    thigh: null,
+  },
+  visualAssessmentNotes: seed.visualAssessmentNotes ?? "",
+  performanceNotes: seed.performanceNotes ?? "",
+  foodSources: seed.foodSources ?? {
+    dietaryPattern: "omnivore",
+    proteinSources: ["chicken", "eggs", "greek_yogurt", "legumes"],
+    fatSources: ["olive_oil", "nuts", "fatty_fish"],
+    fiberSources: ["oats", "vegetables", "berries", "lentils"],
+    notes: "",
+  },
+  sunExposure: seed.sunExposure ?? "moderate",
+  dailyWaterTargetMl: seed.dailyWaterTargetMl ?? 0,
+  dailyWaterLoggedMl: seed.dailyWaterLoggedMl ?? 2000,
+  waterConsistencyDays: seed.waterConsistencyDays ?? 5,
+  mealsPerDay: seed.mealsPerDay ?? 3,
+  mainMealOrder: seed.mainMealOrder,
+  takesSupplements: seed.takesSupplements ?? false,
+  showWorkoutMeals: seed.showWorkoutMeals ?? false,
+  showDrinkShortcut: true,
+  allergies: seed.allergies ?? [],
+  religiousDietaryRules: seed.religiousDietaryRules ?? [],
+  ingredientBans: seed.ingredientBans ?? [],
+  practicalConstraints: seed.practicalConstraints ?? [],
+  highMuscleMassAthlete: seed.highMuscleMassAthlete ?? false,
+  standardActivityLevel: seed.standardActivityLevel ?? "moderate",
+  healthStatusConfirmed: seed.healthStatusConfirmed ?? false,
+  doesExercise: seed.doesExercise ?? true,
+  exerciseType: seed.exerciseType ?? "mixed",
+  exerciseIntensity: seed.exerciseIntensity ?? "moderate",
+  dailyWorkLevel: seed.dailyWorkLevel ?? "desk",
+  currentEatingHabit: seed.currentEatingHabit ?? "typical_mixed",
+});
+
 export const createDefaultNutritionSystemState = (
   seed: Partial<CorePhysiologyProfile> = {},
   todayIso = formatLocalIsoDate(),
   systemTier: NutritionSystemMode = "standard",
 ): NutritionSystemState => ({
   systemTier,
-  profile: {
-    sex: seed.sex ?? "male",
-    age: seed.age ?? 28,
-    heightCm: seed.heightCm ?? 175,
-    weightKg: seed.weightKg ?? 75,
-    goal: seed.goal ?? "maintain",
-    goalPace: seed.goalPace ?? "moderate",
-    physiologicalStatus: seed.physiologicalStatus ?? "standard",
-    healthConditions: seed.healthConditions ?? "",
-    medications: seed.medications ?? "",
-    labResults: seed.labResults ?? "",
-    bodyFatMethod:
-      seed.directBodyFatPct !== undefined && seed.directBodyFatPct !== null
-        ? "direct"
-        : "circumference",
-    directBodyFatPct: seed.directBodyFatPct ?? null,
-    circumferences: seed.circumferences ?? {
-      neck: [null, null],
-      waist: [null, null],
-      hip: [null, null],
-      chest: null,
-      thigh: null,
-    },
-    visualAssessmentNotes: seed.visualAssessmentNotes ?? "",
-    performanceNotes: seed.performanceNotes ?? "",
-    foodSources: seed.foodSources ?? {
-      dietaryPattern: "omnivore",
-      proteinSources: ["chicken", "eggs", "greek_yogurt", "legumes"],
-      fatSources: ["olive_oil", "nuts", "fatty_fish"],
-      fiberSources: ["oats", "vegetables", "berries", "lentils"],
-      notes: "",
-    },
-    sunExposure: seed.sunExposure ?? "moderate",
-    dailyWaterTargetMl: seed.dailyWaterTargetMl ?? 0,
-    dailyWaterLoggedMl: seed.dailyWaterLoggedMl ?? 2000,
-    waterConsistencyDays: seed.waterConsistencyDays ?? 5,
-    mealsPerDay: seed.mealsPerDay ?? 3,
-    mainMealOrder: seed.mainMealOrder,
-    takesSupplements: seed.takesSupplements ?? false,
-    showWorkoutMeals: seed.showWorkoutMeals ?? false,
-    showDrinkShortcut: true,
-    allergies: seed.allergies ?? [],
-    religiousDietaryRules: seed.religiousDietaryRules ?? [],
-    ingredientBans: seed.ingredientBans ?? [],
-    practicalConstraints: seed.practicalConstraints ?? [],
-    highMuscleMassAthlete: seed.highMuscleMassAthlete ?? false,
-    standardActivityLevel: seed.standardActivityLevel ?? "moderate",
-    healthStatusConfirmed: seed.healthStatusConfirmed ?? false,
-    doesExercise: seed.doesExercise ?? true,
-    exerciseType: seed.exerciseType ?? "mixed",
-    exerciseIntensity: seed.exerciseIntensity ?? "moderate",
-    dailyWorkLevel: seed.dailyWorkLevel ?? "desk",
-    currentEatingHabit: seed.currentEatingHabit ?? "typical_mixed",
-  },
+  profile: buildDefaultPhysiologyProfile(seed),
   weeklySchedule: createDefaultWeeklySchedule(),
   checkIns: [],
   calibration: {

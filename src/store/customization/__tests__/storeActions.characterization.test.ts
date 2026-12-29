@@ -46,98 +46,95 @@ const makeWidget = (
   } as CustomizableWidget;
 };
 
-describe("storeActions characterization", () => {
-  it("handles addItem validation, conflict strategies, replaceItem overlap relocation, and rollback undo/redo parity", () => {
-    const store = createCustomizationStore();
-    store.getState().beginEditing();
+const requireAdded = <T extends { status: string }>(
+  result: T,
+): Extract<T, { status: "added" }> => {
+  expect(result.status).toBe("added");
+  if (result.status !== "added") throw new Error("expected added status");
+  return result as Extract<T, { status: "added" }>;
+};
 
-    const wA = makeWidget("addon.alpha", { capabilityPrefix: "cap.shared" });
-    const wB = makeWidget("addon.beta", { capabilityPrefix: "cap.shared" });
-    const wBlocker = makeWidget("addon.blocker", { capabilityPrefix: "cap.blocker" });
-    const unsupported = makeWidget("addon.nope", { targetScreens: ["profile"] });
+const makeLargeReplacementWidget = () =>
+  makeWidget("addon.large", {
+    capabilityPrefix: "cap.large",
+    defaultSize: "full",
+    supportedSizes: ["full"],
+    sizing: {
+      defaultSize: "full",
+      supportedSizes: ["full"],
+      resizable: false,
+      minHeight: 48,
+    },
+  });
 
-    expect(store.getState().addItem("home", unsupported)).toEqual({
-      status: "unsupported_screen",
-    });
-
-    const addedA = store.getState().addItem("home", wA, {
+const seedConflictScenario = (
+  store: ReturnType<typeof createCustomizationStore>,
+) => {
+  const wA = makeWidget("addon.alpha", { capabilityPrefix: "cap.shared" });
+  const wB = makeWidget("addon.beta", { capabilityPrefix: "cap.shared" });
+  const wBlocker = makeWidget("addon.blocker", { capabilityPrefix: "cap.blocker" });
+  const unsupported = makeWidget("addon.nope", { targetScreens: ["profile"] });
+  expect(store.getState().addItem("home", unsupported)).toEqual({
+    status: "unsupported_screen",
+  });
+  const addedA = requireAdded(
+    store.getState().addItem("home", wA, {
       row: 20,
       col: 0,
       size: "compact",
       checkPrefixConflict: false,
-    });
-    expect(addedA.status).toBe("added");
-    if (addedA.status !== "added") return;
-
-    const blocker = store.getState().addItem("home", wBlocker, {
+    }),
+  );
+  requireAdded(
+    store.getState().addItem("home", wBlocker, {
       row: 20,
       col: 4,
       size: "compact",
       checkPrefixConflict: false,
-    });
-    expect(blocker.status).toBe("added");
-
-    const conflict = store.getState().addItem("home", wB);
-    expect(conflict.status).toBe("conflict");
-
-    expect(
-      store.getState().resolveConflictAndAdd("home", wB, "cancel"),
-    ).toEqual({ status: "cancelled" });
-
-    expect(
-      store.getState().resolveConflictAndAdd("home", wB, "another_screen", undefined, "home"),
-    ).toEqual(expect.objectContaining({ status: "added" }));
-
-    const largeReplacement = makeWidget("addon.large", {
-      capabilityPrefix: "cap.large",
-      defaultSize: "full",
-      supportedSizes: ["full"],
-      sizing: {
-        defaultSize: "full",
-        supportedSizes: ["full"],
-        resizable: false,
-        minHeight: 48,
-      },
-    });
-    const replaced = store
+    }),
+  );
+  expect(store.getState().addItem("home", wB).status).toBe("conflict");
+  expect(store.getState().resolveConflictAndAdd("home", wB, "cancel")).toEqual({
+    status: "cancelled",
+  });
+  expect(
+    store
       .getState()
-      .replaceItem("home", addedA.item.instanceId, largeReplacement);
-    expect(replaced.status).toBe("added");
-    if (replaced.status !== "added") return;
+      .resolveConflictAndAdd("home", wB, "another_screen", undefined, "home"),
+  ).toEqual(expect.objectContaining({ status: "added" }));
+  return { addedA };
+};
+
+describe("storeActions characterization", () => {
+  it("handles addItem validation, conflict strategies, replaceItem overlap relocation, and rollback undo/redo parity", () => {
+    const store = createCustomizationStore();
+    store.getState().beginEditing();
+    const { addedA } = seedConflictScenario(store);
+    const replaced = requireAdded(
+      store
+        .getState()
+        .replaceItem("home", addedA.item.instanceId, makeLargeReplacementWidget()),
+    );
     expect(replaced.item.colSpan).toBe(18);
     expect(replaced.item.row).not.toBe(20);
-
     const historyBeforeRollback = store.getState().draftHistory.home?.past.length ?? 0;
     store
       .getState()
       .rollbackReplacement("home", replaced.item.instanceId, addedA.item);
+    const afterRollback = store.getState().draftLayouts?.home ?? [];
+    expect(afterRollback.some((i) => i.instanceId === addedA.item.instanceId)).toBe(true);
     expect(
-      store
-        .getState()
-        .draftLayouts?.home?.some((i) => i.instanceId === addedA.item.instanceId),
-    ).toBe(true);
-    expect(
-      store
-        .getState()
-        .draftLayouts?.home?.some((i) => i.instanceId === replaced.item.instanceId),
+      afterRollback.some((i) => i.instanceId === replaced.item.instanceId),
     ).toBe(false);
     expect(store.getState().draftHistory.home?.past.length).toBe(
       historyBeforeRollback + 1,
     );
-
     store.getState().undoDraft("home");
-    expect(
-      store
-        .getState()
-        .draftLayouts?.home?.some((i) => i.instanceId === replaced.item.instanceId),
-    ).toBe(true);
-
+    const afterUndo = store.getState().draftLayouts?.home ?? [];
+    expect(afterUndo.some((i) => i.instanceId === replaced.item.instanceId)).toBe(true);
     store.getState().redoDraft("home");
-    expect(
-      store
-        .getState()
-        .draftLayouts?.home?.some((i) => i.instanceId === addedA.item.instanceId),
-    ).toBe(true);
+    const afterRedo = store.getState().draftLayouts?.home ?? [];
+    expect(afterRedo.some((i) => i.instanceId === addedA.item.instanceId)).toBe(true);
   });
 
   it("blocks resizeGridItem on overlaps (including measured spans) and clears measured span on success", () => {
@@ -202,9 +199,12 @@ describe("storeActions characterization", () => {
     ).toBe(false);
 
     store.getState().beginEditing();
-    const a = store.getState().addItem("home", wA, { row: 20, col: 0, size: "compact" });
-    const b = store.getState().addItem("home", wB, { row: 20, col: 4, size: "compact" });
-    if (a.status !== "added" || b.status !== "added") return;
+    const a = requireAdded(
+      store.getState().addItem("home", wA, { row: 20, col: 0, size: "compact" }),
+    );
+    const b = requireAdded(
+      store.getState().addItem("home", wB, { row: 20, col: 4, size: "compact" }),
+    );
 
     const aRow = a.item.row ?? 0;
     const aCol = a.item.col ?? 0;

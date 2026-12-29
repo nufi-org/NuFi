@@ -25,9 +25,10 @@ const collectLines = (
   result.blocks.flatMap((block) =>
     block.lines.flatMap((line) => {
       const frame = line.frame ?? block.frame;
-      if (!line.text.trim() || !frame || frame.width <= 0 || frame.height <= 0) {
-        return [];
-      }
+      if (!line.text.trim()) return [];
+      if (!frame) return [];
+      if (frame.width <= 0) return [];
+      if (frame.height <= 0) return [];
       return [
         {
           text: line.text,

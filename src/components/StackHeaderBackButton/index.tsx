@@ -11,6 +11,34 @@ export interface StackHeaderBackButtonProps {
   preferCustomOnPress?: boolean;
 }
 
+function resolveHeaderColor(
+  tintColor: ColorValue | undefined,
+  colorScheme: string | undefined,
+): string {
+  if (typeof tintColor === "string") return tintColor;
+  return colorScheme === "dark" ? "#ffffff" : "#000000";
+}
+
+function createBackPressHandler(params: {
+  preferCustomOnPress: boolean;
+  onPress?: () => void;
+}) {
+  const { preferCustomOnPress, onPress } = params;
+  return () => {
+    if (preferCustomOnPress && onPress) {
+      onPress();
+      return;
+    }
+    const canGoBack = typeof router.canGoBack === "function" ? router.canGoBack() : true;
+    if (canGoBack) {
+      router.back();
+      return;
+    }
+    if (onPress) onPress();
+    else router.back();
+  };
+}
+
 const StackHeaderBackButton = ({
   tintColor,
   canGoBack = true,
@@ -23,28 +51,8 @@ const StackHeaderBackButton = ({
   if (!canGoBack) return null;
 
   const isRTL = i18n.dir() === "rtl";
-  const color =
-    typeof tintColor === "string"
-      ? tintColor
-      : colorScheme === "dark"
-        ? "#ffffff"
-        : "#000000";
-
-  const handlePress = () => {
-    if (preferCustomOnPress && onPress) {
-      onPress();
-      return;
-    }
-    if (typeof router.canGoBack === "function" ? router.canGoBack() : true) {
-      router.back();
-      return;
-    }
-    if (onPress) {
-      onPress();
-    } else {
-      router.back();
-    }
-  };
+  const color = resolveHeaderColor(tintColor, colorScheme);
+  const handlePress = createBackPressHandler({ preferCustomOnPress, onPress });
 
   return (
     <Pressable

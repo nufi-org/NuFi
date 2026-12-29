@@ -10,16 +10,26 @@ export interface TransientAnchorPoint {
   yMm: number;
 }
 
-const clamp = (value: number, min: number, max: number): number =>
-  Math.min(max, Math.max(min, value));
+interface ScalarInput {
+  readonly value: number;
+}
 
-const round2 = (value: number): number => Math.round(value * 100) / 100;
+type ScalarLike = number | ScalarInput;
+
+const readScalar = (input: ScalarLike): number =>
+  typeof input === "number" ? input : input.value;
+
+const clamp = (input: ScalarLike, min: number, max: number): number =>
+  Math.min(max, Math.max(min, readScalar(input)));
+
+const round2 = (input: ScalarLike): number =>
+  Math.round(readScalar(input) * 100) / 100;
 
 export const shouldUseSplitMode = (
-  viewportWidthPx: number,
+  viewportWidthInput: ScalarLike,
   viewportHeightPx: number,
 ): boolean =>
-  viewportWidthPx < INTERACTION_DEFAULTS.smallScreenMaxWidthPx ||
+  readScalar(viewportWidthInput) < INTERACTION_DEFAULTS.smallScreenMaxWidthPx ||
   viewportHeightPx < INTERACTION_DEFAULTS.smallScreenMaxHeightPx;
 
 /**
@@ -29,6 +39,26 @@ export const shouldUseSplitMode = (
  * Uses `pxPerMm` directly for physical readouts; `displayScaleFactor` only
  * caps overflowing cards cleanly at the stage edge.
  */
+const resolveBaseCardDimensionsMm = (params: { orientationDeg: 0 | 90 }) =>
+  params.orientationDeg === 0
+    ? { baseWidthMm: ISO_ID1_CARD.widthMm, baseHeightMm: ISO_ID1_CARD.heightMm }
+    : { baseWidthMm: ISO_ID1_CARD.heightMm, baseHeightMm: ISO_ID1_CARD.widthMm };
+
+const resolveCssBaselinePxPerMm = (params: { safeInnerW: number }): number =>
+  params.safeInnerW < 420 ? 4.0 : 3.78;
+
+const resolveStageBasePxPerMm = (params: {
+  orientationDeg: 0 | 90;
+  safeInnerW: number;
+}): number => {
+  const { orientationDeg, safeInnerW } = params;
+  const cssBaselinePxPerMm = resolveCssBaselinePxPerMm({ safeInnerW });
+  if (orientationDeg !== 0) return cssBaselinePxPerMm;
+  if (safeInnerW >= 420) return cssBaselinePxPerMm;
+  const maxFitAtOneX = safeInnerW / Math.max(ISO_ID1_CARD.widthMm, 1);
+  return Math.min(cssBaselinePxPerMm, Math.max(3.15, maxFitAtOneX * 0.94));
+};
+
 export const computeCardTemplateRenderSize = (input: {
   pxPerMmX: number;
   pxPerMmY: number;
@@ -45,10 +75,9 @@ export const computeCardTemplateRenderSize = (input: {
   cornerRadiusPx: number;
   displayScaleFactor: number;
 } => {
-  const baseWidthMm =
-    input.orientationDeg === 0 ? ISO_ID1_CARD.widthMm : ISO_ID1_CARD.heightMm;
-  const baseHeightMm =
-    input.orientationDeg === 0 ? ISO_ID1_CARD.heightMm : ISO_ID1_CARD.widthMm;
+  const { baseWidthMm, baseHeightMm } = resolveBaseCardDimensionsMm({
+    orientationDeg: input.orientationDeg,
+  });
 
   const widthMm = round2(baseWidthMm * input.cardScale);
   const heightMm = input.aspectLock
@@ -105,10 +134,9 @@ export const computeCardStageFrameSize = (input: {
   rulerPxPerMmY: number;
   exceedsStageWidth: boolean;
 } => {
-  const baseWidthMm =
-    input.orientationDeg === 0 ? ISO_ID1_CARD.widthMm : ISO_ID1_CARD.heightMm;
-  const baseHeightMm =
-    input.orientationDeg === 0 ? ISO_ID1_CARD.heightMm : ISO_ID1_CARD.widthMm;
+  const { baseWidthMm, baseHeightMm } = resolveBaseCardDimensionsMm({
+    orientationDeg: input.orientationDeg,
+  });
 
   const safeScale = clamp(
     Number.isFinite(input.cardScale) ? input.cardScale : 1,
@@ -118,14 +146,10 @@ export const computeCardStageFrameSize = (input: {
   const safeInnerW = Math.max(180, input.stageInnerWidthPx);
   const safeInnerH = Math.max(160, input.stageInnerHeightPx);
 
-  // Realistic CSS baseline (~96 DPI on wide screens; slightly higher baseline on mobile)
-  const cssBaselinePxPerMm = safeInnerW < 420 ? 4.0 : 3.78;
-  // On 0° portrait phones, keep 1.0× comfortably visible within stage width while still large
-  const maxFitAtOneX = safeInnerW / Math.max(baseWidthMm, 1);
-  const basePxPerMm =
-    input.orientationDeg === 0 && safeInnerW < 420
-      ? Math.min(cssBaselinePxPerMm, Math.max(3.15, maxFitAtOneX * 0.94))
-      : cssBaselinePxPerMm;
+  const basePxPerMm = resolveStageBasePxPerMm({
+    orientationDeg: input.orientationDeg,
+    safeInnerW,
+  });
 
   const widthMm = round2(baseWidthMm * safeScale);
   const heightMm = input.aspectLock
@@ -267,7 +291,7 @@ export const computePalmBoundsFromPoints = (
  * Normal Arrow keys step by 1.0 mm; Shift + Arrow uses 0.25 mm fine step.
  */
 export const computeThumbTipNudge = (
-  currentLengthMm: number,
+  currentLengthInput: ScalarLike,
   key: "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown",
   shiftKey: boolean,
 ): number => {
@@ -275,7 +299,7 @@ export const computeThumbTipNudge = (
     ? INTERACTION_DEFAULTS.thumbShiftArrowStepMm
     : INTERACTION_DEFAULTS.thumbArrowStepMm;
   const delta = key === "ArrowRight" || key === "ArrowUp" ? step : -step;
-  return round2(clamp(currentLengthMm + delta, 20, 110));
+  return round2(clamp(readScalar(currentLengthInput) + delta, 20, 110));
 };
 
 /**
@@ -331,7 +355,8 @@ export interface HandSilhouetteMetrics {
   };
 }
 
-export const clampHandSilhouetteScale = (scale: number): number => {
+export const clampHandSilhouetteScale = (input: ScalarLike): number => {
+  const scale = readScalar(input);
   if (!Number.isFinite(scale)) return 1;
   return round2(
     clamp(
@@ -342,14 +367,20 @@ export const clampHandSilhouetteScale = (scale: number): number => {
   );
 };
 
-export const deriveScaleFromPalmWidthMm = (palmWidthMm: number): number => {
+export const deriveScaleFromPalmWidthMm = (
+  palmWidthInput: ScalarLike,
+): number => {
+  const palmWidthMm = readScalar(palmWidthInput);
   if (!Number.isFinite(palmWidthMm) || palmWidthMm <= 0) return 1;
   return clampHandSilhouetteScale(
     palmWidthMm / HAND_SILHOUETTE_DEFAULTS.basePalmWidthMm,
   );
 };
 
-export const deriveScaleFromFistWidthMm = (fistWidthMm: number): number => {
+export const deriveScaleFromFistWidthMm = (
+  fistWidthInput: ScalarLike,
+): number => {
+  const fistWidthMm = readScalar(fistWidthInput);
   if (!Number.isFinite(fistWidthMm) || fistWidthMm <= 0) return 1;
   const baseFistW =
     HAND_SILHOUETTE_DEFAULTS.basePalmWidthMm *
@@ -357,7 +388,10 @@ export const deriveScaleFromFistWidthMm = (fistWidthMm: number): number => {
   return clampHandSilhouetteScale(fistWidthMm / baseFistW);
 };
 
-export const deriveScaleFromThumbLengthMm = (thumbLengthMm: number): number => {
+export const deriveScaleFromThumbLengthMm = (
+  thumbLengthInput: ScalarLike,
+): number => {
+  const thumbLengthMm = readScalar(thumbLengthInput);
   if (!Number.isFinite(thumbLengthMm) || thumbLengthMm <= 0) return 1;
   const baseThumbL =
     HAND_SILHOUETTE_DEFAULTS.basePalmLengthMm *
@@ -370,13 +404,13 @@ export const deriveScaleFromThumbLengthMm = (thumbLengthMm: number): number => {
  * scale factor (0.65–1.75×). Keeps measurements strictly inside safe bounds.
  */
 export const computeHandSilhouetteMetrics = (
-  rawScale: number,
+  rawScaleInput: ScalarLike,
   options?: {
     basePalmWidthMm?: number;
     basePalmLengthMm?: number;
   },
 ): HandSilhouetteMetrics => {
-  const scale = clampHandSilhouetteScale(rawScale);
+  const scale = clampHandSilhouetteScale(rawScaleInput);
   const baseW = options?.basePalmWidthMm ?? HAND_SILHOUETTE_DEFAULTS.basePalmWidthMm;
   const baseL = options?.basePalmLengthMm ?? HAND_SILHOUETTE_DEFAULTS.basePalmLengthMm;
 

@@ -87,24 +87,22 @@ export function getNutrientIconSource(
   return NUTRIENT_ICON_SOURCE_MAP[iconKey] ?? GenericNutrientIcon;
 }
 
+const GROUP_ACCENT_COLORS: Record<MicronutrientGroup | "generic", { dark: string; light: string }> = {
+  vitamin: { dark: "#FBBF24", light: "#D97706" },
+  mineral: { dark: "#38BDF8", light: "#0284C7" },
+  carbohydrate: { dark: "#34D399", light: "#059669" },
+  fatty_acid: { dark: "#FB923C", light: "#EA580C" },
+  amino_acid: { dark: "#C084FC", light: "#9333EA" },
+  other: { dark: "#2DD4BF", light: "#0D9488" },
+  generic: { dark: "#2DD4BF", light: "#0D9488" },
+};
+
 export function getGroupAccentColor(
   group: MicronutrientGroup,
   isDark: boolean,
 ): string {
-  switch (group) {
-    case "vitamin":
-      return isDark ? "#FBBF24" : "#D97706";
-    case "mineral":
-      return isDark ? "#38BDF8" : "#0284C7";
-    case "carbohydrate":
-      return isDark ? "#34D399" : "#059669";
-    case "fatty_acid":
-      return isDark ? "#FB923C" : "#EA580C";
-    case "amino_acid":
-      return isDark ? "#C084FC" : "#9333EA";
-    default:
-      return isDark ? "#2DD4BF" : "#0D9488";
-  }
+  const colors = GROUP_ACCENT_COLORS[group] ?? GROUP_ACCENT_COLORS.generic;
+  return isDark ? colors.dark : colors.light;
 }
 
 export function getGroupBadgeBgClass(group: MicronutrientGroup): string {

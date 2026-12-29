@@ -7,12 +7,10 @@ import {
 } from "../recommendationViewModel";
 import type { AiDegradationKind } from "../aiRecommendationTypes";
 
-const baseState = (
-  degradationKind: AiDegradationKind,
-  withModels = true,
-): AiRecommendationHookState => ({
-  statusModel: {
-    kind: degradationKind === "loading" ? "loading" : "ready",
+function buildStatusModel(degradationKind: AiDegradationKind) {
+  const kind = degradationKind === "loading" ? "loading" : "ready";
+  return {
+    kind,
     degradationKind,
     loadingLabel: "Loading",
     errorLabel: "Error",
@@ -23,18 +21,49 @@ const baseState = (
     disabledBody: "Off",
     partialNotice: "Partial",
     isPartial: degradationKind === "partial",
-  },
-  compactModel: withModels ? ({} as AiRecommendationHookState["compactModel"]) : null,
-  headerModel: withModels ? ({} as AiRecommendationHookState["headerModel"]) : null,
-  overviewModel: withModels ? ({} as AiRecommendationHookState["overviewModel"]) : null,
-  pillarsModel: withModels ? ({} as AiRecommendationHookState["pillarsModel"]) : null,
+  } as const;
+}
+
+function createModels(withModels: boolean): Pick<
+  AiRecommendationHookState,
+  | "compactModel"
+  | "headerModel"
+  | "overviewModel"
+  | "pillarsModel"
+  | "recommendationsModel"
+  | "foodQualityModel"
+  | "historyModel"
+> {
+  if (!withModels) {
+    return {
+      compactModel: null,
+      headerModel: null,
+      overviewModel: null,
+      pillarsModel: null,
+      recommendationsModel: null,
+      foodQualityModel: null,
+      historyModel: null,
+    };
+  }
+  return {
+    compactModel: {} as AiRecommendationHookState["compactModel"],
+    headerModel: {} as AiRecommendationHookState["headerModel"],
+    overviewModel: {} as AiRecommendationHookState["overviewModel"],
+    pillarsModel: {} as AiRecommendationHookState["pillarsModel"],
+    recommendationsModel: {} as AiRecommendationHookState["recommendationsModel"],
+    foodQualityModel: {} as AiRecommendationHookState["foodQualityModel"],
+    historyModel: {} as AiRecommendationHookState["historyModel"],
+  };
+}
+
+const baseState = (
+  degradationKind: AiDegradationKind,
+  withModels = true,
+): AiRecommendationHookState => ({
+  statusModel: buildStatusModel(degradationKind),
+  ...createModels(withModels),
   targetsModel: { title: "Targets", tiles: [] },
-  recommendationsModel: withModels
-    ? ({} as AiRecommendationHookState["recommendationsModel"])
-    : null,
-  foodQualityModel: withModels ? ({} as AiRecommendationHookState["foodQualityModel"]) : null,
   liveSyncModel: null,
-  historyModel: withModels ? ({} as AiRecommendationHookState["historyModel"]) : null,
   actionsModel: {
     onRefetch: jest.fn(),
     onOpenCompact: jest.fn(),

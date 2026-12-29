@@ -122,13 +122,19 @@ const pushCellDownUntilClear = (
   return next;
 };
 
-const pushPixelRectDownUntilClear = (
-  initialRow: number,
-  initialRect: GridPixelBounds,
-  offsetY: number,
-  rowHeight: number,
-  placed: GridPixelBounds[],
-): { row: number; rect: GridPixelBounds } => {
+const pushPixelRectDownUntilClear = ({
+  initialRow,
+  initialRect,
+  offsetY,
+  rowHeight,
+  placed,
+}: {
+  initialRow: number;
+  initialRect: GridPixelBounds;
+  offsetY: number;
+  rowHeight: number;
+  placed: GridPixelBounds[];
+}): { row: number; rect: GridPixelBounds } => {
   let row = Math.max(0, initialRow);
   let rect = { ...initialRect };
   let overlapping = placed.filter((entry) => pixelRectsOverlap(rect, entry));
@@ -155,31 +161,37 @@ export const resolveStabilizedGridDelta = ({
   isReversed = false,
   hysteresis = 0.15,
 }: StabilizedDragRequest): number => {
-  if (!Number.isFinite(deltaPx) || !Number.isFinite(cellSize) || cellSize <= 0) {
-    return 0;
-  }
+  if (!Number.isFinite(deltaPx)) return 0;
+  if (!Number.isFinite(cellSize)) return 0;
+  if (cellSize <= 0) return 0;
   const rawCells = (deltaPx / cellSize) * (isReversed ? -1 : 1);
   const safePrev = Number.isFinite(previousDeltaCells) ? previousDeltaCells : 0;
-  if (hysteresis > 0 && Math.abs(rawCells - safePrev) <= 0.5 + hysteresis) {
-    return safePrev;
-  }
+  if (hysteresis <= 0) return Math.round(rawCells);
+  if (Math.abs(rawCells - safePrev) <= 0.5 + hysteresis) return safePrev;
   return Math.round(rawCells);
 };
 
-export const getStabilizedGridDeltaFromDrag = (
+type StabilizedDeltaArgs = [
   deltaPx: number,
   cellSize: number,
   previousDeltaCells: number,
-  isReversed = false,
-  hysteresis = 0.15,
-): number =>
-  resolveStabilizedGridDelta({
+  isReversed?: boolean,
+  hysteresis?: number,
+];
+
+export const getStabilizedGridDeltaFromDrag = (
+  ...args: StabilizedDeltaArgs
+): number => {
+  const [deltaPx, cellSize, previousDeltaCells, isReversed = false, hysteresis = 0.15] =
+    args;
+  return resolveStabilizedGridDelta({
     deltaPx,
     cellSize,
     previousDeltaCells,
     isReversed,
     hysteresis,
   });
+};
 
 export const snapToGridPosition = (
   row: number,
@@ -228,13 +240,19 @@ const scoreSlotCandidate = (
   return [dr * dr + dc * dc, dr + dc, dr, row, col];
 };
 
-const findBestSlotInWindow = (
-  target: GridPosition,
-  span: GridSpan,
-  occupied: GridCell[],
-  maxSearchRow: number,
-  maxCol: number,
-): GridPosition | null => {
+const findBestSlotInWindow = ({
+  target,
+  span,
+  occupied,
+  maxSearchRow,
+  maxCol,
+}: {
+  target: GridPosition;
+  span: GridSpan;
+  occupied: GridCell[];
+  maxSearchRow: number;
+  maxCol: number;
+}): GridPosition | null => {
   let best: GridPosition | null = null;
   let bestScore: SlotScore | null = null;
 
@@ -253,13 +271,19 @@ const findBestSlotInWindow = (
   return best;
 };
 
-export const resolveNearestGridSlot = (
+type NearestGridSlotArgs = [
   requestedRow: number,
   requestedCol: number,
   span: GridSpan,
   occupied: GridCell[],
-  grid: GridDimensions = GRID_RESOLUTIONS.standard,
+  grid?: GridDimensions,
+];
+
+export const resolveNearestGridSlot = (
+  ...args: NearestGridSlotArgs
 ): GridPosition => {
+  const [requestedRow, requestedCol, span, occupied, grid = GRID_RESOLUTIONS.standard] =
+    args;
   const target = snapToGridPosition(requestedRow, requestedCol, span, grid);
   if (!occupied.some((entry) => gridItemsOverlap({ ...target, ...span }, entry))) {
     return target;
@@ -274,7 +298,13 @@ export const resolveNearestGridSlot = (
     maxOccupiedBottom + 1,
   );
   const maxCol = Math.max(0, grid.columns - span.colSpan);
-  const best = findBestSlotInWindow(target, span, occupied, maxSearchRow, maxCol);
+  const best = findBestSlotInWindow({
+    target,
+    span,
+    occupied,
+    maxSearchRow,
+    maxCol,
+  });
   return best ?? findFirstAvailableGridSlot(span, occupied, grid);
 };
 
@@ -319,15 +349,27 @@ export const resolveGridDropWithPushFromRequest = ({
   return { position, pushedItems };
 };
 
-export const resolveGridDropWithPush = (
+type GridDropWithPushArgs = [
   requestedRow: number,
   requestedCol: number,
   span: GridSpan,
   occupants: (GridOccupant & { instanceId: string })[],
   movingInstanceId: string,
-  grid: GridDimensions = GRID_RESOLUTIONS.standard,
-): GridDropResult =>
-  resolveGridDropWithPushFromRequest({
+  grid?: GridDimensions,
+];
+
+export const resolveGridDropWithPush = (
+  ...args: GridDropWithPushArgs
+): GridDropResult => {
+  const [
+    requestedRow,
+    requestedCol,
+    span,
+    occupants,
+    movingInstanceId,
+    grid = GRID_RESOLUTIONS.standard,
+  ] = args;
+  return resolveGridDropWithPushFromRequest({
     requestedRow,
     requestedCol,
     span,
@@ -335,6 +377,7 @@ export const resolveGridDropWithPush = (
     movingInstanceId,
     context: { grid },
   });
+};
 
 const buildPixelDropTarget = (
   requestedRow: number,
@@ -395,18 +438,18 @@ export const resolveGridDropWithPixelPushFromRequest = ({
 
   for (const occupant of ordered) {
     const internalYOffset = occupant.y - occupant.row * context.rowHeight;
-    const resolved = pushPixelRectDownUntilClear(
-      occupant.row,
-      {
+    const resolved = pushPixelRectDownUntilClear({
+      initialRow: occupant.row,
+      initialRect: {
         x: occupant.x,
         y: occupant.y,
         width: occupant.width,
         height: occupant.height,
       },
-      internalYOffset,
-      context.rowHeight,
+      offsetY: internalYOffset,
+      rowHeight: context.rowHeight,
       placed,
-    );
+    });
     placed.push(resolved.rect);
     if (resolved.row !== occupant.row) {
       pushedItems.push({
@@ -420,7 +463,7 @@ export const resolveGridDropWithPixelPushFromRequest = ({
   return { position, rect: draggedRect, hasCollision: true, pushedItems };
 };
 
-export const resolveGridDropWithPixelPush = (
+type PixelDropArgs = [
   requestedRow: number,
   requestedCol: number,
   movingSize: GridPixelSize,
@@ -428,9 +471,23 @@ export const resolveGridDropWithPixelPush = (
   rowHeight: number,
   occupants: GridPixelOccupant[],
   movingInstanceId: string,
-  grid: GridDimensions = GRID_RESOLUTIONS.standard,
-): PixelDropResult =>
-  resolveGridDropWithPixelPushFromRequest({
+  grid?: GridDimensions,
+];
+
+export const resolveGridDropWithPixelPush = (
+  ...args: PixelDropArgs
+): PixelDropResult => {
+  const [
+    requestedRow,
+    requestedCol,
+    movingSize,
+    cellWidth,
+    rowHeight,
+    occupants,
+    movingInstanceId,
+    grid = GRID_RESOLUTIONS.standard,
+  ] = args;
+  return resolveGridDropWithPixelPushFromRequest({
     requestedRow,
     requestedCol,
     movingSize,
@@ -438,6 +495,7 @@ export const resolveGridDropWithPixelPush = (
     movingInstanceId,
     context: { grid, cellWidth, rowHeight },
   });
+};
 
 const buildDefaultPixelSize = (
   span: GridSpan,
@@ -484,13 +542,13 @@ export const resolveMeasuredPixelPositionsInContext = (
       width: size.width,
       height: size.height,
     };
-    const resolved = pushPixelRectDownUntilClear(
+    const resolved = pushPixelRectDownUntilClear({
       initialRow,
       initialRect,
-      size.offsetY,
-      context.rowHeight,
-      occupied,
-    );
+      offsetY: size.offsetY,
+      rowHeight: context.rowHeight,
+      placed: occupied,
+    });
     positions[item.instanceId] = { row: resolved.row, col };
     occupied.push(resolved.rect);
   }
@@ -498,18 +556,30 @@ export const resolveMeasuredPixelPositionsInContext = (
   return positions;
 };
 
-export const resolveMeasuredPixelPositions = (
+type MeasuredPixelPositionsArgs = [
   items: LayoutItem[],
   pixelSizesById: Record<string, GridPixelSize>,
   cellWidth: number,
   rowHeight: number,
-  grid: GridDimensions = GRID_RESOLUTIONS.standard,
-): Record<string, GridPosition> =>
-  resolveMeasuredPixelPositionsInContext(items, pixelSizesById, {
+  grid?: GridDimensions,
+];
+
+export const resolveMeasuredPixelPositions = (
+  ...args: MeasuredPixelPositionsArgs
+): Record<string, GridPosition> => {
+  const [
+    items,
+    pixelSizesById,
+    cellWidth,
+    rowHeight,
+    grid = GRID_RESOLUTIONS.standard,
+  ] = args;
+  return resolveMeasuredPixelPositionsInContext(items, pixelSizesById, {
     grid,
     cellWidth,
     rowHeight,
   });
+};
 
 export const resolveMeasuredGridPositions = (
   items: LayoutItem[],

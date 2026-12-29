@@ -52,6 +52,36 @@ const hashJson = (value) =>
 const hashFile = (filePath) =>
   crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
 
+const assertNumericIdLexicon = (table, fields) => {
+  for (const [id, entry] of Object.entries(table)) {
+    assert.match(id, /^\d+$/);
+    for (const field of fields) assert.ok(entry[field]);
+  }
+};
+
+const assertPhraseAliases = () => {
+  for (const [phrase, arabic] of PHRASE_MAP) {
+    assert.ok(phrase.trim());
+    assert.ok(arabic.trim());
+  }
+};
+
+const assertWordMap = () => {
+  for (const [word, arabic] of Object.entries(WORD_MAP)) {
+    assert.ok(word.trim());
+    if (word === "s") assert.equal(arabic, "");
+    else assert.ok(arabic.trim());
+  }
+};
+
+const assertColloquialRules = () => {
+  for (const rule of COLLOQUIAL_ALIAS_RULES) {
+    assert.ok(rule.match instanceof RegExp);
+    assert.ok(rule.aliases.length > 0);
+    assert.ok(rule.aliases.every((alias) => alias.trim()));
+  }
+};
+
 describe("shared ingestion contracts & characterization baselines", () => {
   it("collects valid records and explicit diagnostics without losing source indices", () => {
     const result = collectRecordResults(
@@ -76,32 +106,12 @@ describe("shared ingestion contracts & characterization baselines", () => {
   });
 
   it("keeps all exported lexicon tables structurally complete", () => {
-    for (const [id, category] of Object.entries(USDA_CATEGORIES)) {
-      assert.match(id, /^\d+$/);
-      assert.ok(category.en && category.ar && category.icon);
-    }
-    for (const [id, unit] of Object.entries(USDA_MEASURE_UNITS)) {
-      assert.match(id, /^\d+$/);
-      assert.ok(unit.en && unit.ar && unit.iconType);
-    }
-    for (const [id, nutrient] of Object.entries(USDA_NUTRIENTS)) {
-      assert.match(id, /^\d+$/);
-      assert.ok(nutrient.en && nutrient.ar && nutrient.unitEn && nutrient.unitAr && nutrient.group);
-    }
-    for (const [phrase, arabic] of PHRASE_MAP) {
-      assert.ok(phrase.trim());
-      assert.ok(arabic.trim());
-    }
-    for (const [word, arabic] of Object.entries(WORD_MAP)) {
-      assert.ok(word.trim());
-      if (word === "s") assert.equal(arabic, "");
-      else assert.ok(arabic.trim());
-    }
-    for (const rule of COLLOQUIAL_ALIAS_RULES) {
-      assert.ok(rule.match instanceof RegExp);
-      assert.ok(rule.aliases.length > 0);
-      assert.ok(rule.aliases.every((alias) => alias.trim()));
-    }
+    assertNumericIdLexicon(USDA_CATEGORIES, ["en", "ar", "icon"]);
+    assertNumericIdLexicon(USDA_MEASURE_UNITS, ["en", "ar", "iconType"]);
+    assertNumericIdLexicon(USDA_NUTRIENTS, ["en", "ar", "unitEn", "unitAr", "group"]);
+    assertPhraseAliases();
+    assertWordMap();
+    assertColloquialRules();
   });
 
   it("preserves CSV quoted-field parsing and quarantines malformed records", () => {

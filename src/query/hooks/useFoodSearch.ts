@@ -32,6 +32,65 @@ export type Food = Datum;
 
 export const FOOD_SEARCH_PAGE_SIZE = 15;
 
+type FoodSearchPage = {
+  data: Datum[];
+  page: number;
+  hasNextPage?: boolean;
+};
+
+function resolveExcludedCategoryKey(excludedCategoryIds?: number[]): string {
+  if (!excludedCategoryIds || excludedCategoryIds.length === 0) return "";
+  return [...excludedCategoryIds].sort((a, b) => a - b).join(",");
+}
+
+function resolveNextPageParam(
+  lastPage: FoodSearchPage | undefined,
+  pageSize: number,
+): number | undefined {
+  if (typeof lastPage?.hasNextPage === "boolean") {
+    return lastPage.hasNextPage ? lastPage.page + 1 : undefined;
+  }
+  return lastPage?.data?.length === pageSize ? lastPage.page + 1 : undefined;
+}
+
+function useFoodSearchQuery(params: {
+  searchTerm: string;
+  initialPage: number;
+  pageSize: number;
+  language: string;
+  excludedKey: string;
+  excludedCategoryIds?: number[];
+  mealTime?: string;
+  enabled: boolean;
+}) {
+  const {
+    searchTerm,
+    initialPage,
+    pageSize,
+    language,
+    excludedKey,
+    excludedCategoryIds,
+    mealTime,
+    enabled,
+  } = params;
+  return useInfiniteQuery<FoodSearchPage, Error>({
+    queryKey: ["food", "search", searchTerm, language, pageSize, excludedKey, mealTime ?? ""],
+    enabled,
+    staleTime: 1000 * 30,
+    getNextPageParam: (lastPage) => resolveNextPageParam(lastPage, pageSize),
+    initialPageParam: initialPage,
+    queryFn: ({ pageParam }) =>
+      fetchFoodSearch({
+        searchTerm,
+        page: Number(pageParam),
+        pageSize,
+        language,
+        excludedCategoryIds,
+        mealTime,
+      }),
+  });
+}
+
 export const useFoodSearch = ({
   searchTerm,
   initialPage = 1,
@@ -54,13 +113,9 @@ export const useFoodSearch = ({
   const { i18n } = useTranslation();
   const language = customLanguage ?? i18n.language;
   const excludedKey = useMemo(
-    () =>
-      excludedCategoryIds && excludedCategoryIds.length > 0
-        ? [...excludedCategoryIds].sort((a, b) => a - b).join(",")
-        : "",
+    () => resolveExcludedCategoryKey(excludedCategoryIds),
     [excludedCategoryIds],
   );
-
   const {
     data,
     isError,
@@ -68,52 +123,20 @@ export const useFoodSearch = ({
     hasNextPage,
     isLoading,
     isFetchingNextPage,
-  } = useInfiniteQuery<
-    {
-      data: Datum[];
-      page: number;
-      hasNextPage?: boolean;
-    },
-    Error
-  >({
-    queryKey: [
-      "food",
-      "search",
-      searchTerm,
-      language,
-      pageSize,
-      excludedKey,
-      mealTime ?? "",
-    ],
+  } = useFoodSearchQuery({
+    searchTerm,
+    initialPage,
+    pageSize,
+    language,
+    excludedKey,
+    excludedCategoryIds,
+    mealTime,
     enabled,
-    staleTime: 1000 * 30, // 30 seconds so local time-window & meal-order habit boost stay fresh
-    getNextPageParam: (lastPage) => {
-      if (typeof lastPage?.hasNextPage === "boolean") {
-        return lastPage.hasNextPage ? lastPage.page + 1 : undefined;
-      }
-      return lastPage?.data?.length === pageSize
-        ? lastPage.page + 1
-        : undefined;
-    },
-    initialPageParam: initialPage,
-    queryFn: ({ pageParam }) =>
-      fetchFoodSearch({
-        searchTerm,
-        page: Number(pageParam),
-        pageSize,
-        language,
-        excludedCategoryIds,
-        mealTime,
-      }),
   });
-
   const results = useMemo(() => {
-    if (initialData) {
-      return initialData;
-    }
+    if (initialData) return initialData;
     return data?.pages.flatMap((page) => page.data).filter(Boolean) ?? [];
   }, [data, initialData]);
-
   return {
     results,
     isLoading,

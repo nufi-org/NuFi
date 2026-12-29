@@ -50,23 +50,42 @@ const LIFE_STAGE_WATER_FLOOR_ML: Partial<
   lactating: 3200,
 };
 
+function resolveBaseWaterTargetMl(baseWaterTargetMl: number): number {
+  return Math.max(1600, baseWaterTargetMl || 2200);
+}
+
+function resolveLifeStageWaterFloor(
+  status: NutritionSystemState["profile"]["physiologicalStatus"],
+): number {
+  return LIFE_STAGE_WATER_FLOOR_ML[status] ?? 0;
+}
+
+function resolveKidneyStonesFloor(clinical?: ClinicalWaterContext): number {
+  if (clinical?.kidneyStones && !clinical?.kidneyCaution) return 2500;
+  return 0;
+}
+
+function resolveSweatWaterFloor(
+  state: NutritionSystemState,
+  dailySweatMinutes: number,
+): number {
+  if (dailySweatMinutes < 60) return 0;
+  return Math.round(state.profile.weightKg * 38 + 450);
+}
+
 export const resolveClinicalWaterTargetMl = (
   state: NutritionSystemState,
   baseWaterTargetMl: number,
   dailySweatMinutes: number,
   clinical?: ClinicalWaterContext,
 ): number => {
-  const baseTarget = Math.max(1600, baseWaterTargetMl || 2200);
-  if (clinical?.heartFailure) {
-    return Math.round(Math.min(baseTarget, 2000));
-  }
-
+  const baseTarget = resolveBaseWaterTargetMl(baseWaterTargetMl);
+  if (clinical?.heartFailure) return Math.round(Math.min(baseTarget, 2000));
   const candidateFloors = [
     baseTarget,
-    LIFE_STAGE_WATER_FLOOR_ML[state.profile.physiologicalStatus] ?? 0,
-    clinical?.kidneyStones && !clinical?.kidneyCaution ? 2500 : 0,
-    dailySweatMinutes >= 60 ? Math.round(state.profile.weightKg * 38 + 450) : 0,
+    resolveLifeStageWaterFloor(state.profile.physiologicalStatus),
+    resolveKidneyStonesFloor(clinical),
+    resolveSweatWaterFloor(state, dailySweatMinutes),
   ];
-
   return Math.round(Math.max(...candidateFloors));
 };

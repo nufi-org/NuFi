@@ -163,35 +163,56 @@ const resolveSystemTimezone = (): string | null =>
     ? Intl.DateTimeFormat().resolvedOptions().timeZone || null
     : null;
 
+function resolveSafeTimezone(timezone: string | null | undefined): string | null {
+  if (!timezone) return null;
+  return isValidIanaTimezone(timezone) ? timezone.trim() : null;
+}
+
+function resolveTzOrSystem(
+  timezone: string | null | undefined,
+): string | null {
+  return timezone != null ? timezone.trim() : resolveSystemTimezone();
+}
+
+function resolveAdvisorTimeBasis(
+  timezone: string | null | undefined,
+): AdvisorTimeBasis {
+  return timezone !== undefined ? "explicit_timezone" : "local_clock";
+}
+
+function resolveVerifiedSchedule(
+  params: VerifiedTimeInput,
+  resolvedTz: string | null,
+): CircadianSchedule {
+  if (params.circadianSchedule) return params.circadianSchedule;
+  return resolveCircadianSchedule({
+    timezone: resolvedTz,
+    usualWakeTime: params.usualWakeTime,
+    usualBedtime: params.usualBedtime,
+    scheduleNotesText: params.scheduleNotesText,
+    nightShift: params.nightShift,
+  });
+}
+
+function isInvalidTimezoneOverride(
+  timezone: string | null | undefined,
+): boolean {
+  return timezone !== undefined && !isValidIanaTimezone(timezone);
+}
+
 export const resolveVerifiedTimeContext = (
   params: VerifiedTimeInput,
 ): VerifiedTimeResolution => {
   const { targetDateIso, now, timezone, timeVerified } = params;
-
   if (timeVerified === false || !isValidDateInstance(now)) {
-    const safeTz = isValidIanaTimezone(timezone) ? timezone.trim() : null;
-    return buildUnverifiedTimeResolution(safeTz);
+    return buildUnverifiedTimeResolution(resolveSafeTimezone(timezone));
   }
-
-  if (timezone !== undefined && !isValidIanaTimezone(timezone)) {
+  if (isInvalidTimezoneOverride(timezone)) {
     return buildUnverifiedTimeResolution(null);
   }
-
-  const resolvedTz =
-    timezone !== undefined ? timezone.trim() : resolveSystemTimezone();
-  const timeBasis: AdvisorTimeBasis =
-    timezone !== undefined ? "explicit_timezone" : "local_clock";
-
-  const resolvedSchedule =
-    params.circadianSchedule ??
-    resolveCircadianSchedule({
-      timezone: resolvedTz,
-      usualWakeTime: params.usualWakeTime,
-      usualBedtime: params.usualBedtime,
-      scheduleNotesText: params.scheduleNotesText,
-      nightShift: params.nightShift,
-    });
-
+  const resolvedTz = resolveTzOrSystem(timezone);
+  const timeBasis = resolveAdvisorTimeBasis(timezone);
+  const resolvedSchedule = resolveVerifiedSchedule(params, resolvedTz);
   const clock = getClockPartsInTimezone(now, resolvedTz);
   if (targetDateIso.slice(0, 10) !== clock.dateIso) {
     return {
@@ -206,11 +227,7 @@ export const resolveVerifiedTimeContext = (
       hoursUntilBedtime: null,
     };
   }
-
-  const relPos = evaluateRelativeDayPosition(
-    clock.hour + clock.minute / 60,
-    resolvedSchedule,
-  );
+  const relPos = evaluateRelativeDayPosition(clock.hour + clock.minute / 60, resolvedSchedule);
   return {
     timeBindingApplied: true,
     timeBasis,

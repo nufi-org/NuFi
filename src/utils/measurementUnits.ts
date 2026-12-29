@@ -24,20 +24,45 @@ const KG_PER_STONE = 6.35029318;
 const CM_PER_INCH = 2.54;
 const CM_PER_FOOT = 30.48;
 
+const WEIGHT_TO_KG_FACTORS: Record<WeightUnit, number> = {
+  kg: 1,
+  lb: KG_PER_POUND,
+  st: KG_PER_STONE,
+};
+const HEIGHT_TO_CM_FACTORS: Record<HeightUnit, number> = {
+  cm: 1,
+  in: CM_PER_INCH,
+  ft: CM_PER_FOOT,
+};
+
+type NumericScalar = number | { readonly value: number };
+type UnitInput<T extends string> = T | { readonly unit: T };
+type GenderInput = string | { readonly gender: string };
+
+const readScalar = (input: NumericScalar): number =>
+  typeof input === "number" ? input : input.value;
+const readUnit = <T extends string>(input: UnitInput<T>): T =>
+  typeof input === "string" ? input : input.unit;
+const readGender = (input: GenderInput): string =>
+  typeof input === "string" ? input : input.gender;
+
 const roundToOneDecimal = (value: number): number =>
   Math.round(value * 10) / 10;
 
-export const clampCanonicalWeightKg = (kg: number): number => {
+export const clampCanonicalWeightKg = (kgInput: NumericScalar): number => {
+  const kg = readScalar(kgInput);
   if (!Number.isFinite(kg)) return DEFAULT_WEIGHT_KG;
   return Math.min(MAX_WEIGHT_KG, Math.max(MIN_WEIGHT_KG, roundToOneDecimal(kg)));
 };
 
-export const clampCanonicalHeightCm = (cm: number): number => {
+export const clampCanonicalHeightCm = (cmInput: NumericScalar): number => {
+  const cm = readScalar(cmInput);
   if (!Number.isFinite(cm)) return DEFAULT_HEIGHT_CM;
   return Math.min(MAX_HEIGHT_CM, Math.max(MIN_HEIGHT_CM, roundToOneDecimal(cm)));
 };
 
-export const clampCanonicalAgeYears = (years: number): number => {
+export const clampCanonicalAgeYears = (yearsInput: NumericScalar): number => {
+  const years = readScalar(yearsInput);
   if (!Number.isFinite(years)) return DEFAULT_AGE_YEARS;
   return Math.min(MAX_AGE_YEARS, Math.max(MIN_AGE_YEARS, Math.round(years)));
 };
@@ -46,30 +71,24 @@ export const clampCanonicalAgeYears = (years: number): number => {
  * Converts any supported user weight input into canonical kilograms (kg)
  * used internally across all app calculations and storage.
  */
-export const convertWeightToKg = (value: number, unit: WeightUnit): number => {
+export const convertWeightToKg = (
+  valueInput: NumericScalar,
+  unitInput: UnitInput<WeightUnit>,
+): number => {
+  const value = readScalar(valueInput);
   if (!Number.isFinite(value)) return DEFAULT_WEIGHT_KG;
-  switch (unit) {
-    case "lb":
-      return clampCanonicalWeightKg(value * KG_PER_POUND);
-    case "st":
-      return clampCanonicalWeightKg(value * KG_PER_STONE);
-    case "kg":
-    default:
-      return clampCanonicalWeightKg(value);
-  }
+  return clampCanonicalWeightKg(value * WEIGHT_TO_KG_FACTORS[readUnit(unitInput)]);
 };
 
-export const convertKgToWeightUnit = (kg: number, unit: WeightUnit): number => {
-  const safeKg = clampCanonicalWeightKg(kg);
-  switch (unit) {
-    case "lb":
-      return Math.round(safeKg / KG_PER_POUND);
-    case "st":
-      return Math.round((safeKg / KG_PER_STONE) * 2) / 2;
-    case "kg":
-    default:
-      return Math.round(safeKg);
-  }
+export const convertKgToWeightUnit = (
+  kgInput: NumericScalar,
+  unitInput: UnitInput<WeightUnit>,
+): number => {
+  const safeKg = clampCanonicalWeightKg(readScalar(kgInput));
+  const unit = readUnit(unitInput);
+  if (unit === "st") return Math.round((safeKg / KG_PER_STONE) * 2) / 2;
+  if (unit === "lb") return Math.round(safeKg / KG_PER_POUND);
+  return Math.round(safeKg);
 };
 
 /**
@@ -77,20 +96,23 @@ export const convertKgToWeightUnit = (kg: number, unit: WeightUnit): number => {
  * used internally across all app calculations and storage.
  * Note: For wheel selection in `"ft"`, use `convertFeetInchesToCm` or pass `"in"` with total inches.
  */
-export const convertHeightToCm = (value: number, unit: HeightUnit): number => {
+export const convertHeightToCm = (
+  valueInput: NumericScalar,
+  unitInput: UnitInput<HeightUnit>,
+): number => {
+  const value = readScalar(valueInput);
   if (!Number.isFinite(value)) return DEFAULT_HEIGHT_CM;
-  switch (unit) {
-    case "in":
-      return clampCanonicalHeightCm(value * CM_PER_INCH);
-    case "ft":
-      return clampCanonicalHeightCm(value * CM_PER_FOOT);
-    case "cm":
-    default:
-      return clampCanonicalHeightCm(value);
-  }
+  return clampCanonicalHeightCm(
+    value * HEIGHT_TO_CM_FACTORS[readUnit(unitInput)],
+  );
 };
 
-export const convertFeetInchesToCm = (feet: number, inches = 0): number => {
+export const convertFeetInchesToCm = (
+  feetInput: NumericScalar,
+  inchesInput: NumericScalar = 0,
+): number => {
+  const feet = readScalar(feetInput);
+  const inches = readScalar(inchesInput);
   if (!Number.isFinite(feet) || !Number.isFinite(inches)) {
     return DEFAULT_HEIGHT_CM;
   }
@@ -98,22 +120,19 @@ export const convertFeetInchesToCm = (feet: number, inches = 0): number => {
 };
 
 export const convertCmToHeightUnit = (
-  cm: number,
-  unit: HeightUnit,
+  cmInput: NumericScalar,
+  unitInput: UnitInput<HeightUnit>,
 ): number => {
-  const safeCm = clampCanonicalHeightCm(cm);
-  switch (unit) {
-    case "in":
-    case "ft":
-      return Math.round(safeCm / CM_PER_INCH);
-    case "cm":
-    default:
-      return Math.round(safeCm);
-  }
+  const safeCm = clampCanonicalHeightCm(cmInput);
+  const unit = readUnit(unitInput);
+  if (unit === "cm") return Math.round(safeCm);
+  return Math.round(safeCm / CM_PER_INCH);
 };
 
-export const formatTotalInchesAsFeetInches = (totalInches: number): string => {
-  const safeInches = Math.max(0, Math.round(totalInches));
+export const formatTotalInchesAsFeetInches = (
+  totalInchesInput: NumericScalar,
+): string => {
+  const safeInches = Math.max(0, Math.round(readScalar(totalInchesInput)));
   const feet = Math.floor(safeInches / 12);
   const inches = safeInches % 12;
   return `${feet}' ${inches}"`;
@@ -123,12 +142,14 @@ export const formatTotalInchesAsFeetInches = (totalInches: number): string => {
  * Converts any supported age input (years, birth year, months) into canonical integer years.
  */
 export const convertAgeToYears = (
-  value: number,
-  unit: AgeUnit,
-  currentYear = new Date().getFullYear(),
+  valueInput: NumericScalar,
+  unitInput: UnitInput<AgeUnit>,
+  currentYearInput: NumericScalar = new Date().getFullYear(),
 ): number => {
+  const value = readScalar(valueInput);
+  const currentYear = readScalar(currentYearInput);
   if (!Number.isFinite(value)) return DEFAULT_AGE_YEARS;
-  switch (unit) {
+  switch (readUnit(unitInput)) {
     case "birthYear":
       return clampCanonicalAgeYears(currentYear - Math.round(value));
     case "months":
@@ -140,12 +161,13 @@ export const convertAgeToYears = (
 };
 
 export const convertYearsToAgeUnit = (
-  years: number,
-  unit: AgeUnit,
-  currentYear = new Date().getFullYear(),
+  yearsInput: NumericScalar,
+  unitInput: UnitInput<AgeUnit>,
+  currentYearInput: NumericScalar = new Date().getFullYear(),
 ): number => {
-  const safeYears = clampCanonicalAgeYears(years);
-  switch (unit) {
+  const safeYears = clampCanonicalAgeYears(yearsInput);
+  const currentYear = readScalar(currentYearInput);
+  switch (readUnit(unitInput)) {
     case "birthYear":
       return currentYear - safeYears;
     case "months":
@@ -156,7 +178,10 @@ export const convertYearsToAgeUnit = (
   }
 };
 
-export const getWeightWheelOptions = (unit: WeightUnit): WheelPickerOption[] => {
+export const getWeightWheelOptions = (
+  unitInput: UnitInput<WeightUnit>,
+): WheelPickerOption[] => {
+  const unit = readUnit(unitInput);
   if (unit === "lb") {
     const min = 44;
     const max = 1102;
@@ -182,7 +207,10 @@ export const getWeightWheelOptions = (unit: WeightUnit): WheelPickerOption[] => 
   });
 };
 
-export const getHeightWheelOptions = (unit: HeightUnit): WheelPickerOption[] => {
+export const getHeightWheelOptions = (
+  unitInput: UnitInput<HeightUnit>,
+): WheelPickerOption[] => {
+  const unit = readUnit(unitInput);
   if (unit === "in") {
     const min = 20;
     const max = 118;
@@ -209,9 +237,11 @@ export const getHeightWheelOptions = (unit: HeightUnit): WheelPickerOption[] => 
 };
 
 export const getAgeWheelOptions = (
-  unit: AgeUnit,
-  currentYear = new Date().getFullYear(),
+  unitInput: UnitInput<AgeUnit>,
+  currentYearInput: NumericScalar = new Date().getFullYear(),
 ): WheelPickerOption[] => {
+  const unit = readUnit(unitInput);
+  const currentYear = readScalar(currentYearInput);
   if (unit === "birthYear") {
     const minYear = currentYear - MAX_AGE_YEARS;
     const maxYear = currentYear - MIN_AGE_YEARS;
@@ -246,17 +276,20 @@ export const DEFAULT_HEIGHT_BY_UNIT: Record<HeightUnit, number> = {
   ft: 69, // 5' 9"
 };
 
-export const getDefaultWeightForUnit = (unit: WeightUnit): number =>
-  DEFAULT_WEIGHT_BY_UNIT[unit];
+export const getDefaultWeightForUnit = (
+  unitInput: UnitInput<WeightUnit>,
+): number => DEFAULT_WEIGHT_BY_UNIT[readUnit(unitInput)];
 
-export const getDefaultHeightForUnit = (unit: HeightUnit): number =>
-  DEFAULT_HEIGHT_BY_UNIT[unit];
+export const getDefaultHeightForUnit = (
+  unitInput: UnitInput<HeightUnit>,
+): number => DEFAULT_HEIGHT_BY_UNIT[readUnit(unitInput)];
 
 export const getDefaultAgeForUnit = (
-  unit: AgeUnit,
-  currentYear = new Date().getFullYear(),
+  unitInput: UnitInput<AgeUnit>,
+  currentYearInput: NumericScalar = new Date().getFullYear(),
 ): number => {
-  switch (unit) {
+  const currentYear = readScalar(currentYearInput);
+  switch (readUnit(unitInput)) {
     case "birthYear":
       return currentYear - DEFAULT_AGE_YEARS;
     case "months":
@@ -269,8 +302,9 @@ export const getDefaultAgeForUnit = (
 
 export const findClosestWheelOptionValue = (
   options: WheelPickerOption[],
-  targetValue: number,
+  targetValueInput: NumericScalar,
 ): number => {
+  const targetValue = readScalar(targetValueInput);
   if (options.length === 0) return targetValue;
   let closest = options[0].value;
   let smallestDiff = Math.abs(targetValue - closest);
@@ -307,21 +341,31 @@ export const ACTIVITY_LEVELS: ActivityLevelOption[] = [
 export const DEFAULT_ACTIVITY_LEVEL_KEY: ActivityLevelKey = "moderate";
 
 export const getActivityLevelByKey = (
-  key?: string | null,
-): ActivityLevelOption =>
-  ACTIVITY_LEVELS.find((entry) => entry.key === key) ?? ACTIVITY_LEVELS[2];
+  keyInput?: string | null | { readonly key?: string | null },
+): ActivityLevelOption => {
+  const key =
+    keyInput && typeof keyInput === "object" ? keyInput.key : keyInput;
+  return ACTIVITY_LEVELS.find((entry) => entry.key === key) ?? ACTIVITY_LEVELS[2];
+};
 
 export const calculateBMR = (
-  weightKg: number,
-  heightCm: number,
-  ageYears: number,
-  gender: string,
+  weightKgInput: NumericScalar,
+  heightCmInput: NumericScalar,
+  ageYearsInput: NumericScalar,
+  genderInput: GenderInput,
 ): number => {
-  const base = 10 * weightKg + 6.25 * heightCm - 5 * ageYears;
+  const base =
+    10 * readScalar(weightKgInput) +
+    6.25 * readScalar(heightCmInput) -
+    5 * readScalar(ageYearsInput);
+  const gender = readGender(genderInput);
   if (gender === "male") return base + 5;
   if (gender === "female") return base - 161;
   return base - 78;
 };
 
-export const calculateTDEE = (bmr: number, activityFactor: number): number =>
-  Math.round(bmr * activityFactor);
+export const calculateTDEE = (
+  bmrInput: NumericScalar,
+  activityFactorInput: NumericScalar,
+): number =>
+  Math.round(readScalar(bmrInput) * readScalar(activityFactorInput));

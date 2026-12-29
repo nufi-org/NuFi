@@ -1,7 +1,11 @@
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { mapRectThrough } from "./coordinates";
-import { detectGlareMask } from "./capture";
 import { createPreprocessingVariants } from "./preprocessing";
+import {
+  buildCropMapper,
+  detectCropGlareState,
+  resolveCropSourceBounds,
+} from "./expoImageProcessorParts";
 import type { PixelCodec } from "./pixelCodec";
 import type {
   AdvancedNutritionImageProcessor,
@@ -23,14 +27,6 @@ const DEFAULT_TOGGLES: PreprocessingToggles = {
   inverted: true,
 };
 
-const isPositiveRect = (rect: ImageRect): boolean =>
-  Number.isFinite(rect.x) &&
-  Number.isFinite(rect.y) &&
-  Number.isFinite(rect.width) &&
-  Number.isFinite(rect.height) &&
-  rect.width > 0 &&
-  rect.height > 0;
-
 export class ExpoNutritionImageProcessor implements AdvancedNutritionImageProcessor {
   readonly type = "advanced" as const;
 
@@ -42,32 +38,13 @@ export class ExpoNutritionImageProcessor implements AdvancedNutritionImageProces
     options: { glareDetection?: boolean } = {},
   ): Promise<ProcessedNutritionImage> {
     if (!imageUri.trim()) throw new Error("A local image URI is required.");
-    if (!isPositiveRect(region)) {
-      throw new Error(
-        "The nutrition label crop must be a positive image rectangle.",
-      );
-    }
-
     const sourceImage =
       await ImageManipulator.manipulate(imageUri).renderAsync();
-    const sourceWidth = sourceImage.width;
-    const sourceHeight = sourceImage.height;
-    const left = clamp(Math.floor(region.x), 0, sourceWidth);
-    const top = clamp(Math.floor(region.y), 0, sourceHeight);
-    const right = clamp(Math.ceil(region.x + region.width), 0, sourceWidth);
-    const bottom = clamp(Math.ceil(region.y + region.height), 0, sourceHeight);
-    if (right <= left || bottom <= top) {
-      throw new Error(
-        "The nutrition label crop does not intersect the source image.",
-      );
-    }
-
-    const sourceBounds = {
-      x: left,
-      y: top,
-      width: right - left,
-      height: bottom - top,
-    };
+    const sourceBounds = resolveCropSourceBounds(
+      region,
+      sourceImage.width,
+      sourceImage.height,
+    );
     const cropped = await ImageManipulator.manipulate(imageUri)
       .crop({
         originX: sourceBounds.x,
@@ -80,52 +57,31 @@ export class ExpoNutritionImageProcessor implements AdvancedNutritionImageProces
       format: SaveFormat.PNG,
       compress: 1,
     });
-    const mapRectToSource = (bounds: ImageRect): ImageRect =>
-      mapRectThrough(bounds, (point) => ({
-        x: sourceBounds.x + (point.x / cropped.width) * sourceBounds.width,
-        y: sourceBounds.y + (point.y / cropped.height) * sourceBounds.height,
-      }));
-    let glareOccluded = false;
-    let occludedBounds: ImageRect[] = [];
-    let glareMask: ProcessedNutritionImage["glareMask"] = null;
-    if (options.glareDetection) {
-      const image = await this.pixelCodec.read(savedCrop.uri);
-      const glare = detectGlareMask(image);
-      glareOccluded = glare.occluded;
-      glareMask = {
-        width: glare.columns,
-        height: glare.rows,
-        values: glare.mask,
-      };
-      occludedBounds = glare.mask.flatMap((isGlare, index) => {
-        if (!isGlare) return [];
-        const column = index % glare.columns;
-        const row = Math.floor(index / glare.columns);
-        return [
-          mapRectToSource({
-            x: (column / glare.columns) * image.width,
-            y: (row / glare.rows) * image.height,
-            width: image.width / glare.columns,
-            height: image.height / glare.rows,
-          }),
-        ];
-      });
-    }
+    const mapRectToSource = buildCropMapper({
+      sourceBounds,
+      croppedWidth: cropped.width,
+      croppedHeight: cropped.height,
+    });
+    const glareState = options.glareDetection
+      ? await detectCropGlareState({
+          pixelCodec: this.pixelCodec,
+          savedUri: savedCrop.uri,
+          mapRectToSource,
+        })
+      : { glareOccluded: false, glareMask: null, occludedBounds: [] };
     return {
       uri: savedCrop.uri,
       width: cropped.width,
       height: cropped.height,
-      sourceWidth,
-      sourceHeight,
+      sourceWidth: sourceImage.width,
+      sourceHeight: sourceImage.height,
       sourceBounds,
       partialCrop:
         region.x < 0 ||
         region.y < 0 ||
-        region.x + region.width > sourceWidth ||
-        region.y + region.height > sourceHeight,
-      glareOccluded,
-      glareMask,
-      occludedBounds,
+        region.x + region.width > sourceImage.width ||
+        region.y + region.height > sourceImage.height,
+      ...glareState,
       mapRectToSource,
     };
   }
@@ -182,8 +138,5 @@ export class ExpoNutritionImageProcessor implements AdvancedNutritionImageProces
     );
   }
 }
-
-const clamp = (value: number, minimum: number, maximum: number): number =>
-  Math.min(maximum, Math.max(minimum, value));
 
 export type { RgbaImage };

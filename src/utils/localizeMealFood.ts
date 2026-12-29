@@ -577,37 +577,15 @@ const resolveFoodMainDescription = ({
   });
 };
 
-export function resolveLocalizedMealFood(
-  meal: LocalizableMealFood,
-  {
-    language,
-    t,
-  }: {
-    language?: string;
-    t: TranslateFn;
-  },
-): LocalizedMealFoodResult {
-  const isAr = isArabicLanguage(language);
-  const multiplier = resolveMultiplier(meal);
-  const scaledCalories = Math.round((meal.energy || 0) * multiplier);
-  const meta = meal.supplementMeta;
-  const isSupplement = meal.source === "supplement" || Boolean(meta);
-  if (isSupplement) {
-    return resolveSupplementResult({
-      meal,
-      meta,
-      isAr,
-      multiplier,
-      scaledCalories,
-      t,
-    });
-  }
-
-  const { localCatalog, cachedUsda, cachedAddon } = resolveCatalogCandidates({
-    meal,
-  });
+function resolveStandardMealPresentation(params: {
+  meal: LocalizableMealFood;
+  language?: string;
+  isAr: boolean;
+  t: TranslateFn;
+}): { title: string; category: string; mainDescription: string } {
+  const { meal, language, isAr, t } = params;
+  const { localCatalog, cachedUsda, cachedAddon } = resolveCatalogCandidates({ meal });
   const isCustomFood = isCustomFoodRecord({ meal });
-  const categoriesMap = getUsdaCategoriesMap();
   const rawCatId = pickValidCategoryId({
     candidates: [
       meal.category_id,
@@ -616,19 +594,10 @@ export function resolveLocalizedMealFood(
       localCatalog?.category_id,
       cachedAddon?.category_id,
     ],
-    categoriesMap,
+    categoriesMap: getUsdaCategoriesMap(),
   });
-  const usdaCategory =
-    rawCatId !== undefined
-      ? getUsdaCategoryInfo(rawCatId, language)
-      : undefined;
-  const title = resolveFoodTitle({
-    meal,
-    isAr,
-    localCatalog,
-    cachedAddon,
-    cachedUsda,
-  });
+  const usdaCategory = rawCatId !== undefined ? getUsdaCategoryInfo(rawCatId, language) : undefined;
+  const title = resolveFoodTitle({ meal, isAr, localCatalog, cachedAddon, cachedUsda });
   const category = resolveFoodCategory({
     isCustomFood,
     isAr,
@@ -645,6 +614,26 @@ export function resolveLocalizedMealFood(
     localCatalog,
     cachedAddon,
     category,
+    t,
+  });
+  return { title, category, mainDescription };
+}
+
+export function resolveLocalizedMealFood(
+  meal: LocalizableMealFood,
+  { language, t }: { language?: string; t: TranslateFn },
+): LocalizedMealFoodResult {
+  const isAr = isArabicLanguage(language);
+  const multiplier = resolveMultiplier(meal);
+  const scaledCalories = Math.round((meal.energy || 0) * multiplier);
+  const meta = meal.supplementMeta;
+  if (meal.source === "supplement" || Boolean(meta)) {
+    return resolveSupplementResult({ meal, meta, isAr, multiplier, scaledCalories, t });
+  }
+  const { title, category, mainDescription } = resolveStandardMealPresentation({
+    meal,
+    language,
+    isAr,
     t,
   });
   return {

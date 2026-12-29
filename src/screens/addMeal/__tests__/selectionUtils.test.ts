@@ -12,13 +12,17 @@ import {
   updateMealFoodQuantity,
 } from "../selectionUtils";
 
-const makeFood = (id: string, energy: number, p: number, c: number, f: number): FoodType => ({
+const makeFood = (
+  id: string,
+  energy: number,
+  macros: { p: number; c: number; f: number },
+): FoodType => ({
   id,
   name: id,
   energy,
-  protein: p,
-  carbohydrate: c,
-  fat: f,
+  protein: macros.p,
+  carbohydrate: macros.c,
+  fat: macros.f,
   image: "",
 });
 
@@ -57,10 +61,10 @@ describe("addMeal selectionUtils", () => {
   });
 
   it("adds, toggles off, and enforces the 3-item meal limit", () => {
-    const f1 = makeFood("a", 52, 0.3, 14, 0.2);
-    const f2 = makeFood("b", 89, 1.1, 23, 0.3);
-    const f3 = makeFood("c", 165, 31, 0, 3.6);
-    const f4 = makeFood("d", 155, 13, 1.1, 11);
+    const f1 = makeFood("a", 52, { p: 0.3, c: 14, f: 0.2 });
+    const f2 = makeFood("b", 89, { p: 1.1, c: 23, f: 0.3 });
+    const f3 = makeFood("c", 165, { p: 31, c: 0, f: 3.6 });
+    const f4 = makeFood("d", 155, { p: 13, c: 1.1, f: 11 });
 
     let r = addOrToggleMealFood([], f1);
     expect(r.status).toBe("added");
@@ -81,7 +85,7 @@ describe("addMeal selectionUtils", () => {
   });
 
   it("updates quantities with 0.5 stepping and removes when hitting zero", () => {
-    const f1 = makeFood("apple", 52, 0.3, 14, 0.2);
+    const f1 = makeFood("apple", 52, { p: 0.3, c: 14, f: 0.2 });
     let items = addOrToggleMealFood([], f1).items;
 
     items = updateMealFoodQuantity(items, "apple", 0.5);
@@ -97,7 +101,7 @@ describe("addMeal selectionUtils", () => {
   });
 
   it("sets exact quantity clamped and removes items cleanly", () => {
-    const f1 = makeFood("oats", 71, 2.5, 12, 1.5);
+    const f1 = makeFood("oats", 71, { p: 2.5, c: 12, f: 1.5 });
     let items = addOrToggleMealFood([], f1).items;
 
     items = setMealFoodQuantity(items, "oats", 25);
@@ -112,8 +116,8 @@ describe("addMeal selectionUtils", () => {
   });
 
   it("computes scaled calories, macros, and total grams accurately", () => {
-    const f1 = makeFood("apple", 52, 0.3, 13.8, 0.2);
-    const f2 = makeFood("egg", 155, 12.6, 1.1, 10.6);
+    const f1 = makeFood("apple", 52, { p: 0.3, c: 13.8, f: 0.2 });
+    const f2 = makeFood("egg", 155, { p: 12.6, c: 1.1, f: 10.6 });
     const totals = computeSelectedMealTotals([
       { food: f1, quantity: 1.5 },
       { food: f2, quantity: 2 },

@@ -20,14 +20,10 @@ const getBmiCategory = (bmi: number) => {
 };
 
 const calculateBMI = ({ weight, height }: User) => {
-  if (
-    !Number.isFinite(weight) ||
-    !Number.isFinite(height) ||
-    weight <= 0 ||
-    height <= 0
-  ) {
-    return "N/A";
-  }
+  if (!Number.isFinite(weight)) return "N/A";
+  if (!Number.isFinite(height)) return "N/A";
+  if (weight <= 0) return "N/A";
+  if (height <= 0) return "N/A";
 
   return (weight / (height / 100) ** 2).toFixed(2);
 };

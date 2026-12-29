@@ -13,6 +13,78 @@ import {
 } from "./usdaDatabase";
 import { findFood } from "@/src/mocks/foodCatalog";
 
+const dynamicMicronutrientFood = {
+  additionalNutrients: [
+        // Core macros must be excluded from micronutrients section
+        {
+          id: 1003,
+          amount: 10,
+          name_en: "Protein",
+          name_ar: "البروتين",
+          unit_en: "g",
+          unit_ar: "غ",
+          group: "macro",
+        },
+        // Zero values must be excluded
+        {
+          id: 1057,
+          amount: 0,
+          name_en: "Caffeine",
+          name_ar: "الكافيين",
+          unit_en: "mg",
+          unit_ar: "ملغ",
+          group: "other",
+        },
+        {
+          id: 1114,
+          amount: 0,
+          name_en: "Vitamin D",
+          name_ar: "فيتامين د",
+          unit_en: "µg",
+          unit_ar: "مكغ",
+          group: "vitamin",
+        },
+        // Non-zero nutrients across groups
+        {
+          id: 1095,
+          amount: 0.16,
+          name_en: "Zinc, Zn",
+          name_ar: "الزنك",
+          unit_en: "mg",
+          unit_ar: "ملغ",
+          group: "mineral",
+        },
+        // Duplicate nutrient ID should be ignored
+        {
+          id: 1095,
+          amount: 99,
+          name_en: "Zinc, Zn",
+          name_ar: "الزنك",
+          unit_en: "mg",
+          unit_ar: "ملغ",
+          group: "mineral",
+        },
+        {
+          id: 1175,
+          amount: 0.084,
+          name_en: "Vitamin B-6",
+          name_ar: "فيتامين ب6",
+          unit_en: "mg",
+          unit_ar: "ملغ",
+          group: "vitamin",
+        },
+        {
+          id: 1210,
+          amount: 0.009,
+          name_en: "Tryptophan",
+          name_ar: "تريبتوفان",
+          unit_en: "g",
+          unit_ar: "غ",
+          group: "amino_acid",
+        },
+      ],
+};
+
 describe("Micronutrients scaling, filtering, and icon resolution", () => {
   test("scaleNutrientAmount scales per-100g amounts accurately and filters zero/invalid values", () => {
     expect(scaleNutrientAmount(100, 100)).toBe(100);
@@ -75,80 +147,7 @@ describe("Micronutrients scaling, filtering, and icon resolution", () => {
   });
 
   test("buildDynamicMicronutrients excludes zero values, core macros, and duplicates", () => {
-    const groups = buildDynamicMicronutrients(
-      {
-        additionalNutrients: [
-          // Core macros must be excluded from micronutrients section
-          {
-            id: 1003,
-            amount: 10,
-            name_en: "Protein",
-            name_ar: "البروتين",
-            unit_en: "g",
-            unit_ar: "غ",
-            group: "macro",
-          },
-          // Zero values must be excluded
-          {
-            id: 1057,
-            amount: 0,
-            name_en: "Caffeine",
-            name_ar: "الكافيين",
-            unit_en: "mg",
-            unit_ar: "ملغ",
-            group: "other",
-          },
-          {
-            id: 1114,
-            amount: 0,
-            name_en: "Vitamin D",
-            name_ar: "فيتامين د",
-            unit_en: "µg",
-            unit_ar: "مكغ",
-            group: "vitamin",
-          },
-          // Non-zero nutrients across groups
-          {
-            id: 1095,
-            amount: 0.16,
-            name_en: "Zinc, Zn",
-            name_ar: "الزنك",
-            unit_en: "mg",
-            unit_ar: "ملغ",
-            group: "mineral",
-          },
-          // Duplicate nutrient ID should be ignored
-          {
-            id: 1095,
-            amount: 99,
-            name_en: "Zinc, Zn",
-            name_ar: "الزنك",
-            unit_en: "mg",
-            unit_ar: "ملغ",
-            group: "mineral",
-          },
-          {
-            id: 1175,
-            amount: 0.084,
-            name_en: "Vitamin B-6",
-            name_ar: "فيتامين ب6",
-            unit_en: "mg",
-            unit_ar: "ملغ",
-            group: "vitamin",
-          },
-          {
-            id: 1210,
-            amount: 0.009,
-            name_en: "Tryptophan",
-            name_ar: "تريبتوفان",
-            unit_en: "g",
-            unit_ar: "غ",
-            group: "amino_acid",
-          },
-        ],
-      },
-      200,
-    );
+    const groups = buildDynamicMicronutrients(dynamicMicronutrientFood, 200);
 
     expect(groups.map((g) => g.group)).toEqual([
       "vitamin",

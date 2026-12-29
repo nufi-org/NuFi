@@ -24,6 +24,41 @@ export interface NumericFieldProps {
   ltrValue?: boolean;
 }
 
+function resolveFieldAppearance(params: {
+  error?: string;
+  hasInvalidDraft: boolean;
+  compact: boolean;
+}) {
+  const { error, hasInvalidDraft, compact } = params;
+  const hasError = Boolean(error) || hasInvalidDraft;
+  return {
+    borderClass: hasError
+      ? "border-red-500 dark:border-red-400"
+      : "border-gray-300 dark:border-zinc-700",
+    containerClass: compact ? "flex-1 gap-1" : "gap-1",
+    inputClass: compact ? "py-2 text-center" : "py-2.5",
+  };
+}
+
+function resolveFieldInputConfig(params: {
+  colorScheme: string | undefined;
+  decimal: boolean;
+  ltrValue: boolean;
+  accessibilityLabel?: string;
+  label?: string;
+  placeholder?: string;
+}) {
+  const { colorScheme, decimal, ltrValue, accessibilityLabel, label, placeholder } = params;
+  return {
+    ariaLabel: accessibilityLabel ?? label ?? placeholder,
+    placeholderTextColor: colorScheme === "dark" ? "#71717A" : "#9CA3AF",
+    keyboardType: decimal ? ("decimal-pad" as const) : ("numeric" as const),
+    style: ltrValue
+      ? ({ writingDirection: "ltr", fontVariant: ["tabular-nums"] } as const)
+      : undefined,
+  };
+}
+
 export const NumericField = memo(function NumericField({
   label,
   value,
@@ -69,13 +104,22 @@ export const NumericField = memo(function NumericField({
     field.handleBlur();
   }, [field]);
 
-  const borderClass =
-    error || hasInvalidDraft
-      ? "border-red-500 dark:border-red-400"
-      : "border-gray-300 dark:border-zinc-700";
+  const { borderClass, containerClass, inputClass } = resolveFieldAppearance({
+    error,
+    hasInvalidDraft,
+    compact,
+  });
+  const inputConfig = resolveFieldInputConfig({
+    colorScheme,
+    decimal,
+    ltrValue,
+    accessibilityLabel,
+    label,
+    placeholder,
+  });
 
   return (
-    <View className={compact ? "flex-1 gap-1" : "gap-1"}>
+    <View className={containerClass}>
       {label ? (
         <Text className="text-xs font-semibold text-gray-700 dark:text-gray-300">
           {label}
@@ -83,23 +127,17 @@ export const NumericField = memo(function NumericField({
       ) : null}
       <RNTextInput
         testID={testID}
-        accessibilityLabel={accessibilityLabel ?? label ?? placeholder}
+        accessibilityLabel={inputConfig.ariaLabel}
         value={field.displayedValue}
         onFocus={field.handleFocus}
         onBlur={handleBlur}
         onSubmitEditing={field.handleSubmit}
         onChangeText={handleChange}
         placeholder={placeholder}
-        placeholderTextColor={colorScheme === "dark" ? "#71717A" : "#9CA3AF"}
-        keyboardType={decimal ? "decimal-pad" : "numeric"}
-        style={
-          ltrValue
-            ? { writingDirection: "ltr", fontVariant: ["tabular-nums"] }
-            : undefined
-        }
-        className={`rounded-xl border bg-white px-3 text-sm text-gray-900 dark:bg-zinc-800 dark:text-white ${borderClass} ${
-          compact ? "py-2 text-center" : "py-2.5"
-        }`}
+        placeholderTextColor={inputConfig.placeholderTextColor}
+        keyboardType={inputConfig.keyboardType}
+        style={inputConfig.style}
+        className={`rounded-xl border bg-white px-3 text-sm text-gray-900 dark:bg-zinc-800 dark:text-white ${borderClass} ${inputClass}`}
       />
       {error ? (
         <Text

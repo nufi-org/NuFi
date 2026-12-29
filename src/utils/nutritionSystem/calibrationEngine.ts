@@ -116,20 +116,18 @@ export const computeWeightSlopeKgPerDay = (
   return denominator > 0 ? numerator / denominator : 0;
 };
 
-const hasExecutionNotes = (log: DayScheduleEntry["executionLog"]): boolean =>
-  Boolean(log.adjustmentNotes?.trim()) ||
-  Boolean(log.headachesOrSymptoms?.trim()) ||
-  Boolean(log.caffeineTiming?.trim()) ||
-  Boolean(log.mealTimingNotes?.trim()) ||
-  typeof log.sleepHours === "number" ||
-  typeof log.energyLevel === "number";
-
 const DAY_NOTE_FIELDS = [
   "adjustmentNotes",
   "headachesOrSymptoms",
   "caffeineTiming",
   "mealTimingNotes",
 ] as const;
+
+const hasExecutionNotes = (log: DayScheduleEntry["executionLog"]): boolean => {
+  if (DAY_NOTE_FIELDS.some((field) => Boolean(log[field]?.trim()))) return true;
+  if (typeof log.sleepHours === "number") return true;
+  return typeof log.energyLevel === "number";
+};
 
 type DayNoteField = (typeof DAY_NOTE_FIELDS)[number];
 type DayExecutionLog = NonNullable<DayScheduleEntry["executionLog"]>;

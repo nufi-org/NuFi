@@ -18,41 +18,63 @@ export type ProfileSectionProps = {
   accessibilityHint?: string;
 };
 
-export const ProfileSection = ({
+function useProfileSectionLayout() {
+  const { colorScheme } = useColorScheme();
+  const { i18n } = useTranslation();
+  const currentLanguage = i18n.resolvedLanguage ?? i18n.language;
+  const isRTL = i18n.dir(currentLanguage) === "rtl" || I18nManager.isRTL;
+  const iconColor = colorScheme === "dark" ? "white" : "black";
+  return { isRTL, iconColor };
+}
+
+function resolveProfileDirection(isRTL: boolean) {
+  return { direction: isRTL ? ("rtl" as const) : ("ltr" as const) };
+}
+
+function resolveProfileAccessibilityLabel(
+  accessibilityLabel: string | undefined,
+  text: string | undefined,
+): string | undefined {
+  return accessibilityLabel ?? text;
+}
+
+function resolveProfileContainerClass(disabled: boolean): string {
+  return disabled ? "opacity-50" : "active:opacity-80";
+}
+
+function ProfileSectionContent({
   leftIcon,
   text,
   subtitle,
   badge,
   rightIcon,
   rightComponent,
-  onPress,
-  disabled = false,
-  testID,
-  accessibilityLabel,
-  accessibilityHint,
-}: ProfileSectionProps) => {
-  const { colorScheme } = useColorScheme();
-  const { i18n } = useTranslation();
-  const currentLanguage = i18n.resolvedLanguage ?? i18n.language;
-  const isRTL = i18n.dir(currentLanguage) === "rtl" || I18nManager.isRTL;
-  const iconColor = colorScheme === "dark" ? "white" : "black";
-
-  const content = (
+  iconColor,
+  isRTL,
+}: {
+  leftIcon?: keyof typeof Ionicons.glyphMap;
+  text: string | undefined;
+  subtitle?: string;
+  badge?: string;
+  rightIcon?: keyof typeof Ionicons.glyphMap;
+  rightComponent?: ReactNode;
+  iconColor: string;
+  isRTL: boolean;
+}) {
+  const textAlign = isRTL ? "right" : "left";
+  return (
     <>
       <View className="flex flex-1 flex-row items-center gap-4">
         {leftIcon ? (
           <Ionicons name={leftIcon} size={20} color={iconColor} />
         ) : null}
         <View className="flex-1">
-          <Text
-            style={{ textAlign: isRTL ? "right" : "left" }}
-            className="text-md dark:text-white"
-          >
+          <Text style={{ textAlign }} className="text-md dark:text-white">
             {text}
           </Text>
           {subtitle ? (
             <Text
-              style={{ textAlign: isRTL ? "right" : "left" }}
+              style={{ textAlign }}
               className="mt-0.5 text-xs text-gray-500 dark:text-gray-400"
             >
               {subtitle}
@@ -73,6 +95,39 @@ export const ProfileSection = ({
       {rightComponent ? <View>{rightComponent}</View> : null}
     </>
   );
+}
+
+export const ProfileSection = ({
+  leftIcon,
+  text,
+  subtitle,
+  badge,
+  rightIcon,
+  rightComponent,
+  onPress,
+  disabled = false,
+  testID,
+  accessibilityLabel,
+  accessibilityHint,
+}: ProfileSectionProps) => {
+  const { isRTL, iconColor } = useProfileSectionLayout();
+  const directionStyle = resolveProfileDirection(isRTL);
+  const resolvedLabel = resolveProfileAccessibilityLabel(
+    accessibilityLabel,
+    text,
+  );
+  const content = (
+    <ProfileSectionContent
+      leftIcon={leftIcon}
+      text={text}
+      subtitle={subtitle}
+      badge={badge}
+      rightIcon={rightIcon}
+      rightComponent={rightComponent}
+      iconColor={iconColor}
+      isRTL={isRTL}
+    />
+  );
 
   if (onPress) {
     return (
@@ -80,15 +135,13 @@ export const ProfileSection = ({
         testID={testID}
         accessible
         accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel ?? text}
+        accessibilityLabel={resolvedLabel}
         accessibilityHint={accessibilityHint}
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={disabled ? undefined : onPress}
-        style={{ direction: isRTL ? "rtl" : "ltr" }}
-        className={`flex flex-row items-center justify-between py-1 ${
-          disabled ? "opacity-50" : "active:opacity-80"
-        }`}
+        style={directionStyle}
+        className={`flex flex-row items-center justify-between py-1 ${resolveProfileContainerClass(disabled)}`}
       >
         {content}
       </Pressable>
@@ -100,9 +153,9 @@ export const ProfileSection = ({
       testID={testID}
       accessible
       accessibilityRole="text"
-      accessibilityLabel={accessibilityLabel ?? text}
+      accessibilityLabel={resolvedLabel}
       accessibilityHint={accessibilityHint}
-      style={{ direction: isRTL ? "rtl" : "ltr" }}
+      style={directionStyle}
       className="flex flex-row items-center justify-between py-1"
     >
       {content}

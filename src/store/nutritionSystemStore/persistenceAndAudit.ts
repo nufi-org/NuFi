@@ -94,30 +94,45 @@ const writeIfChanged = (
   Storage.setItem(key, value);
 };
 
+const parseStoredUser = (rawUser: string): User | undefined => {
+  try {
+    return JSON.parse(rawUser) as User;
+  } catch {
+    return undefined;
+  }
+};
+
+const isProfileAlignedWithSystem = (
+  user: User,
+  nextState: NutritionSystemState,
+): boolean => {
+  if (user.weight !== nextState.profile.weightKg) return false;
+  if (user.height !== nextState.profile.heightCm) return false;
+  if (user.age !== nextState.profile.age) return false;
+  return user.gender === nextState.profile.sex;
+};
+
+const isNutritionNeedAligned = (
+  user: User,
+  syncedNeed: SyncedNutritionMetrics["syncedNeed"],
+): boolean => {
+  if (user.nutritionalNeed?.calories !== syncedNeed.calories) return false;
+  if (user.nutritionalNeed?.protein !== syncedNeed.protein) return false;
+  if (user.nutritionalNeed?.fat !== syncedNeed.fat) return false;
+  return user.nutritionalNeed?.carbs === syncedNeed.carbs;
+};
+
 const syncUserCacheIfChanged = (
   nextState: NutritionSystemState,
   syncedNeed: SyncedNutritionMetrics["syncedNeed"],
 ): void => {
   const rawUser = Storage.getItem("USER");
   if (!rawUser) return;
-  let user: User;
-  try {
-    user = JSON.parse(rawUser) as User;
-  } catch {
-    return;
-  }
-
-  const userChanged =
-    user.weight !== nextState.profile.weightKg ||
-    user.height !== nextState.profile.heightCm ||
-    user.age !== nextState.profile.age ||
-    user.gender !== nextState.profile.sex ||
-    user.nutritionalNeed?.calories !== syncedNeed.calories ||
-    user.nutritionalNeed?.protein !== syncedNeed.protein ||
-    user.nutritionalNeed?.fat !== syncedNeed.fat ||
-    user.nutritionalNeed?.carbs !== syncedNeed.carbs;
-
-  if (!userChanged) return;
+  const user = parseStoredUser(rawUser);
+  if (!user) return;
+  const profileAligned = isProfileAlignedWithSystem(user, nextState);
+  const needAligned = isNutritionNeedAligned(user, syncedNeed);
+  if (profileAligned && needAligned) return;
 
   const updatedUser: User = {
     ...user,

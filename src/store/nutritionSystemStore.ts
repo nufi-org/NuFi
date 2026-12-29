@@ -203,6 +203,25 @@ const recomputeCalorieAdjustedPlan = (
   };
 };
 
+const isMetadataOnlyProfileUpdate = (
+  changedPatch: Partial<CorePhysiologyProfile>,
+  syncResult: ReturnType<typeof applyEventDrivenProfileSync>,
+): boolean => {
+  if (!profileIsPureMetadataPatch(changedPatch)) return false;
+  if (syncResult.scheduleChanged) return false;
+  if (syncResult.dietPatternChanged) return false;
+  return true;
+};
+
+const isMicrosOnlyProfileUpdate = (
+  changedPatch: Partial<CorePhysiologyProfile>,
+  syncResult: ReturnType<typeof applyEventDrivenProfileSync>,
+): boolean => {
+  if (!profileNeedsMicrosOnly(changedPatch)) return false;
+  if (syncResult.tier1OrTier2OrScheduleActivityChanged) return false;
+  return true;
+};
+
 const resolveProfileUpdatedPlan = (
   nextState: NutritionSystemState,
   prevPlan: IntegratedNutritionPlan,
@@ -211,11 +230,7 @@ const resolveProfileUpdatedPlan = (
 ): IntegratedNutritionPlan => {
   const manualAdj = nextState.calibration.manualCalorieAdjustmentKcal ?? 0;
 
-  if (
-    profileIsPureMetadataPatch(changedPatch) &&
-    !syncResult.scheduleChanged &&
-    !syncResult.dietPatternChanged
-  ) {
+  if (isMetadataOnlyProfileUpdate(changedPatch, syncResult)) {
     if (changedPatch.mainMealOrder !== undefined) {
       return {
         ...prevPlan,
@@ -244,10 +259,7 @@ const resolveProfileUpdatedPlan = (
       bodyComposition,
     };
   }
-  if (
-    profileNeedsMicrosOnly(changedPatch) &&
-    !syncResult.tier1OrTier2OrScheduleActivityChanged
-  ) {
+  if (isMicrosOnlyProfileUpdate(changedPatch, syncResult)) {
     return {
       ...prevPlan,
       recommended: computeRecommendedTierSummary(

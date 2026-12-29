@@ -34,6 +34,24 @@ export const PRIORITY_ORDER: Record<RecommendationPriority, number> = {
 
 export const URGENCY_DEFAULT_TIER = 5;
 
+const TIER_ZERO_CONTEXT_GUARDS: Record<string, (ctx: UrgencyContext) => boolean> = {
+  teen_growth_safety: (ctx) => ctx.isTeenCut,
+  severe_undereating: (ctx) => ctx.isDiabetes,
+  clinical_kidney_guard: (ctx) => ctx.isKidney,
+  heart_failure_care: (ctx) => ctx.isHeartFailure,
+  pregnancy_support: (ctx) => ctx.isPregnantCut,
+  stress_symptom_care: (ctx) => ctx.dizzinessSymptom,
+  caffeine_timing_limit: (ctx) => ctx.isPregnant,
+};
+
+const TIER_ONE_CONTEXT_GUARDS: Record<string, (ctx: UrgencyContext) => boolean> = {
+  calorie_surplus_alert: (ctx) => ctx.caloriesOver >= 100,
+  gallbladder_care: (ctx) => ctx.isGallbladderAggressiveCut,
+  postpartum_support: (ctx) => ctx.isPostpartumCut,
+  sodium_high_balance: (ctx) => ctx.isHypertension || ctx.isHeartFailure,
+  who_free_sugar_limit: (ctx) => ctx.isDiabetes,
+};
+
 export const URGENCY_BANDS: readonly UrgencyBand[] = [
   {
     tier: 0,
@@ -44,13 +62,8 @@ export const URGENCY_BANDS: readonly UrgencyBand[] = [
       "water_limit_exceeded",
     ]),
     matches: (rec, ctx) => {
-      if (rec.id === "teen_growth_safety" && ctx.isTeenCut) return true;
-      if (rec.id === "severe_undereating" && ctx.isDiabetes) return true;
-      if (rec.id === "clinical_kidney_guard" && ctx.isKidney) return true;
-      if (rec.id === "heart_failure_care" && ctx.isHeartFailure) return true;
-      if (rec.id === "pregnancy_support" && ctx.isPregnantCut) return true;
-      if (rec.id === "stress_symptom_care" && ctx.dizzinessSymptom) return true;
-      if (rec.id === "caffeine_timing_limit" && ctx.isPregnant) return true;
+      const guard = TIER_ZERO_CONTEXT_GUARDS[rec.id];
+      if (guard) return guard(ctx);
       return rec.id.startsWith("micro_high_") && rec.priority === "high";
     },
   },
@@ -58,20 +71,9 @@ export const URGENCY_BANDS: readonly UrgencyBand[] = [
     tier: 1,
     exactIds: new Set(["severe_undereating", "celiac_gluten_alert"]),
     matches: (rec, ctx) => {
-      if (rec.id === "calorie_surplus_alert" && ctx.caloriesOver >= 100) {
-        return true;
-      }
-      if (rec.id === "gallbladder_care" && ctx.isGallbladderAggressiveCut) {
-        return true;
-      }
-      if (rec.id === "postpartum_support" && ctx.isPostpartumCut) return true;
-      if (
-        rec.id === "sodium_high_balance" &&
-        (ctx.isHypertension || ctx.isHeartFailure)
-      ) {
-        return true;
-      }
-      return rec.id === "who_free_sugar_limit" && ctx.isDiabetes;
+      const guard = TIER_ONE_CONTEXT_GUARDS[rec.id];
+      if (!guard) return false;
+      return guard(ctx);
     },
   },
   {

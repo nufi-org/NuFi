@@ -74,10 +74,13 @@ export const buildFoodMicroLog = (
   });
 };
 
-export const buildWaterOnlyLog = (
-  date: string,
+export const buildWaterOnlyLog = ({
+  date,
   waterMl = 1500,
-): DailyTrackedNutritionTotals =>
+}: {
+  date: string;
+  waterMl?: number;
+}): DailyTrackedNutritionTotals =>
   buildLog(date, {
     mealsCount: 0,
     foodMealsCount: 0,
@@ -112,11 +115,15 @@ export const buildSupplementOnlyLog = (
     supplementedNutrientIds: Object.keys(supplementTotals),
   });
 
-export const buildRetinolAssayLog = (
-  date: string,
-  vitaminA: number,
-  preformedRetinolMcg: number,
-): DailyTrackedNutritionTotals =>
+export const buildRetinolAssayLog = ({
+  date,
+  vitaminA,
+  preformedRetinolMcg,
+}: {
+  date: string;
+  vitaminA: number;
+  preformedRetinolMcg: number;
+}): DailyTrackedNutritionTotals =>
   buildFoodMicroLog(
     date,
     { vitamin_a: vitaminA },

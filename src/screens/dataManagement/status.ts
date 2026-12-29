@@ -24,36 +24,54 @@ export interface DataLayoutStatus {
   hasAnyRecoverableOrCustom: boolean;
 }
 
+function readHasCalibration(): boolean {
+  try {
+    return Storage.getItem("HAND_CALIBRATION_STATE") !== undefined;
+  } catch {
+    return false;
+  }
+}
+
+function readFavoriteCountSafe(): number {
+  try {
+    return readFavorites().items.length;
+  } catch {
+    return 0;
+  }
+}
+
+function readCustomRecipeCountSafe(): number {
+  try {
+    return readCustomRecipes().recipes.length;
+  } catch {
+    return 0;
+  }
+}
+
 export const getDataLayoutStatus = (now: number = Date.now()): DataLayoutStatus => {
   const layoutOptions = getLayoutScreenOptions();
-  const customLayoutScreens = layoutOptions.filter(
-    (option) => option.overridden,
-  ).length;
-  const personalSnapshots = CUSTOMIZATION_SCREENS.filter(
-    (screen) => Boolean(getPersonalLayoutSnapshotInfo(screen.id)),
+  const customLayoutScreens = layoutOptions.filter((option) => option.overridden).length;
+  const personalSnapshots = CUSTOMIZATION_SCREENS.filter((screen) =>
+    Boolean(getPersonalLayoutSnapshotInfo(screen.id)),
   ).length;
   const preferenceOverrides = getPreferenceOverrideSummary().overridden;
   const vault = getVaultSummary(now);
-  let hasCalibration = false;
-  try {
-    hasCalibration = Storage.getItem("HAND_CALIBRATION_STATE") !== undefined;
-  } catch {
-    hasCalibration = false;
-  }
+  const hasLocalCache = readHasCalibration();
   const logCounts = getLocalLogCounts();
-  let favoriteCount = 0;
-  let customRecipeCount = 0;
-  try {
-    favoriteCount = readFavorites().items.length;
-  } catch {
-    favoriteCount = 0;
-  }
-  try {
-    customRecipeCount = readCustomRecipes().recipes.length;
-  } catch {
-    customRecipeCount = 0;
-  }
-  const hasLocalCache = hasCalibration;
+  const favoriteCount = readFavoriteCountSafe();
+  const customRecipeCount = readCustomRecipeCountSafe();
+  const recoverableSignals = [
+    customLayoutScreens > 0,
+    personalSnapshots > 0,
+    preferenceOverrides > 0,
+    vault.batchCount > 0,
+    hasLocalCache,
+    logCounts.meals > 0,
+    logCounts.history > 0,
+    logCounts.weights > 0,
+    favoriteCount > 0,
+    customRecipeCount > 0,
+  ];
   return {
     customLayoutScreens,
     personalSnapshots,
@@ -65,16 +83,6 @@ export const getDataLayoutStatus = (now: number = Date.now()): DataLayoutStatus 
     logCounts,
     favoriteCount,
     customRecipeCount,
-    hasAnyRecoverableOrCustom:
-      customLayoutScreens > 0 ||
-      personalSnapshots > 0 ||
-      preferenceOverrides > 0 ||
-      vault.batchCount > 0 ||
-      hasLocalCache ||
-      logCounts.meals > 0 ||
-      logCounts.history > 0 ||
-      logCounts.weights > 0 ||
-      favoriteCount > 0 ||
-      customRecipeCount > 0,
+    hasAnyRecoverableOrCustom: recoverableSignals.some(Boolean),
   };
 };

@@ -65,6 +65,93 @@ const createResolver = (
   foods: Record<string, ResolvedRecipeFood | null>,
 ): RecipeFoodResolver => (foodId) => foods[foodId] ?? null;
 
+const createRecipeOrThrow = async (
+  draft: Parameters<typeof createCustomRecipe>[0],
+  options: Parameters<typeof createCustomRecipe>[1],
+) => {
+  const outcome = await createCustomRecipe(draft, options);
+  expect(outcome.ok).toBe(true);
+  if (!outcome.ok) throw new Error("recipe creation failed");
+  return outcome.recipe;
+};
+
+const createChickenAndRiceMeal = () =>
+  createRecipeOrThrow(
+    {
+      type: "food",
+      name: "Chicken & rice",
+      servings: 2,
+      components: [
+        { foodId: "chicken", quantity: 150 },
+        { foodId: "rice", quantity: 200 },
+      ],
+    },
+    {
+      resolver: createResolver({
+        chicken: makeFood("chicken", {
+          energy: 200,
+          protein: 30,
+          carbohydrate: 0,
+          fat: 8,
+        }),
+        rice: makeFood("rice", {
+          energy: 130,
+          protein: 2.5,
+          carbohydrate: 28,
+          fat: 0.3,
+        }),
+      }),
+      now: 1000,
+    },
+  );
+
+const createShakeDrink = () =>
+  createRecipeOrThrow(
+    {
+      type: "drink",
+      name: "Shake",
+      servings: 2,
+      volumeMl: 500,
+      components: [
+        { foodId: "milk", quantity: 200, unit: "ml" },
+        { foodId: "banana", quantity: 100 },
+      ],
+    },
+    {
+      resolver: createResolver({
+        milk: makeFood("milk", { energy: 50, protein: 3, carbohydrate: 5, fat: 2 }),
+        banana: makeFood("banana", { energy: 90, protein: 1, carbohydrate: 20, fat: 0 }),
+      }),
+      now: 2000,
+    },
+  );
+
+const createAutoVolumeDrink = () =>
+  createRecipeOrThrow(
+    {
+      type: "drink",
+      name: "Auto volume",
+      components: [{ foodId: "milk", quantity: 250, unit: "ml" }],
+    },
+    {
+      resolver: createResolver({
+        milk: makeFood("milk", { energy: 50, protein: 3, carbohydrate: 5, fat: 2 }),
+      }),
+      now: 3000,
+    },
+  );
+
+const createOatBowl = (resolver: RecipeFoodResolver) =>
+  createRecipeOrThrow(
+    {
+      type: "food",
+      name: "Oat bowl",
+      servings: 1,
+      components: [{ foodId: "oats", quantity: 100 }],
+    },
+    { resolver, now: 1000 },
+  );
+
 describe("custom recipes domain", () => {
   beforeEach(() => {
     mockStorageData.clear();
@@ -74,35 +161,8 @@ describe("custom recipes domain", () => {
   });
 
   it("computes totals, servings, and drink volume normalization from catalog components", async () => {
-    const resolver = createResolver({
-      chicken: makeFood("chicken", {
-        energy: 200,
-        protein: 30,
-        carbohydrate: 0,
-        fat: 8,
-      }),
-      rice: makeFood("rice", {
-        energy: 130,
-        protein: 2.5,
-        carbohydrate: 28,
-        fat: 0.3,
-      }),
-    });
-    const meal = await createCustomRecipe(
-      {
-        type: "food",
-        name: "Chicken & rice",
-        servings: 2,
-        components: [
-          { foodId: "chicken", quantity: 150 },
-          { foodId: "rice", quantity: 200 },
-        ],
-      },
-      { resolver, now: 1000 },
-    );
-    expect(meal.ok).toBe(true);
-    if (!meal.ok) return;
-    expect(meal.recipe.macroSnapshot).toMatchObject({
+    const meal = await createChickenAndRiceMeal();
+    expect(meal.macroSnapshot).toMatchObject({
       totals: { energy: 560, protein: 50, carbohydrate: 56, fat: 12.6 },
       perServing: { energy: 280, protein: 25, carbohydrate: 28, fat: 6.3 },
       servings: 2,
@@ -110,29 +170,8 @@ describe("custom recipes domain", () => {
       perServingVolumeMl: 0,
       per100ml: null,
     });
-
-    const drink = await createCustomRecipe(
-      {
-        type: "drink",
-        name: "Shake",
-        servings: 2,
-        volumeMl: 500,
-        components: [
-          { foodId: "milk", quantity: 200, unit: "ml" },
-          { foodId: "banana", quantity: 100 },
-        ],
-      },
-      {
-        resolver: createResolver({
-          milk: makeFood("milk", { energy: 50, protein: 3, carbohydrate: 5, fat: 2 }),
-          banana: makeFood("banana", { energy: 90, protein: 1, carbohydrate: 20, fat: 0 }),
-        }),
-        now: 2000,
-      },
-    );
-    expect(drink.ok).toBe(true);
-    if (!drink.ok) return;
-    expect(drink.recipe.macroSnapshot).toMatchObject({
+    const drink = await createShakeDrink();
+    expect(drink.macroSnapshot).toMatchObject({
       totals: { energy: 190, protein: 7, carbohydrate: 30, fat: 4 },
       perServing: { energy: 95, protein: 3.5, carbohydrate: 15, fat: 2 },
       per100ml: { energy: 38, protein: 1.4, carbohydrate: 6, fat: 0.8 },
@@ -140,23 +179,8 @@ describe("custom recipes domain", () => {
       totalVolumeMl: 500,
       perServingVolumeMl: 250,
     });
-
-    const autoVolumeDrink = await createCustomRecipe(
-      {
-        type: "drink",
-        name: "Auto volume",
-        components: [{ foodId: "milk", quantity: 250, unit: "ml" }],
-      },
-      {
-        resolver: createResolver({
-          milk: makeFood("milk", { energy: 50, protein: 3, carbohydrate: 5, fat: 2 }),
-        }),
-        now: 3000,
-      },
-    );
-    expect(autoVolumeDrink.ok).toBe(true);
-    if (!autoVolumeDrink.ok) return;
-    expect(autoVolumeDrink.recipe.macroSnapshot).toMatchObject({
+    const autoVolumeDrink = await createAutoVolumeDrink();
+    expect(autoVolumeDrink.macroSnapshot).toMatchObject({
       servings: 1,
       totalVolumeMl: 250,
       perServingVolumeMl: 250,
@@ -243,40 +267,29 @@ describe("custom recipes domain", () => {
   });
 
   it("keeps historical logged snapshots immutable after catalog edits and only updates via explicit sync/swap", async () => {
-    let resolver = createResolver({
+    const initialResolver = createResolver({
       oats: makeFood("oats", { energy: 380, protein: 13, carbohydrate: 67, fat: 7 }),
       milk: makeFood("milk", { energy: 50, protein: 3, carbohydrate: 5, fat: 2 }),
     });
-    const created = await createCustomRecipe(
-      {
-        type: "food",
-        name: "Oat bowl",
-        servings: 1,
-        components: [{ foodId: "oats", quantity: 100 }],
-      },
-      { resolver, now: 1000 },
-    );
-    expect(created.ok).toBe(true);
-    if (!created.ok) return;
-
-    resolver = createResolver({
+    const createdRecipe = await createOatBowl(initialResolver);
+    const updatedResolver = createResolver({
       oats: makeFood("oats", { energy: 450, protein: 15, carbohydrate: 60, fat: 9 }),
       milk: makeFood("milk", { energy: 60, protein: 4, carbohydrate: 5, fat: 2 }),
     });
     const firstInsert = jest.fn().mockResolvedValue(undefined);
     const logged = await logCustomRecipeNow({
-      recipe: created.recipe,
+      recipe: createdRecipe,
       mealTime: "breakfast",
       date: new Date("2026-12-18T09:00:00.000Z"),
       insert: firstInsert,
-      resolver,
+      resolver: updatedResolver,
     });
     expect(logged.ok).toBe(true);
     expect(firstInsert).toHaveBeenCalledWith(
       expect.objectContaining({
         foods: [
           expect.objectContaining({
-            id: created.recipe.id,
+            id: createdRecipe.id,
             energy: 380,
             protein: 13,
             carbohydrate: 67,
@@ -285,29 +298,26 @@ describe("custom recipes domain", () => {
         ],
       }),
     );
-
-    const storedAfterLog = getCustomRecipeById(created.recipe.id);
-    expect(storedAfterLog).toEqual(created.recipe);
+    const storedAfterLog = getCustomRecipeById(createdRecipe.id);
+    expect(storedAfterLog).toEqual(createdRecipe);
     expect(storedAfterLog?.macroSnapshot.totals.energy).toBe(380);
     expect(storedAfterLog?.componentSnapshots[0]).toMatchObject({ energy: 380 });
     expect(JSON.stringify(storedAfterLog)).not.toContain("NaN");
-
-    const synced = await syncCustomRecipeWithLive(created.recipe.id, {
-      resolver,
+    const synced = await syncCustomRecipeWithLive(createdRecipe.id, {
+      resolver: updatedResolver,
       now: 2000,
     });
     expect(synced.ok).toBe(true);
     if (!synced.ok) return;
     expect(synced.recipe.macroSnapshot.totals.energy).toBe(450);
     expect(synced.recipe.componentSnapshots[0]).toMatchObject({ energy: 450 });
-
     const secondInsert = jest.fn().mockResolvedValue(undefined);
     const loggedAgain = await logCustomRecipeNow({
       recipe: synced.recipe,
       mealTime: "lunch",
       date: new Date("2026-12-19T12:00:00.000Z"),
       insert: secondInsert,
-      resolver,
+      resolver: updatedResolver,
     });
     expect(loggedAgain.ok).toBe(true);
     expect(secondInsert).toHaveBeenCalledWith(

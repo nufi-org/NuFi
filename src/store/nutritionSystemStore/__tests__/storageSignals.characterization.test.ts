@@ -9,6 +9,63 @@ import {
   readSeedFromAppStorage,
 } from "../storageSignals";
 
+function buildRetinolFolateMealsFixture(day: string) {
+  return [
+    {
+      day,
+      mealTime: "breakfast",
+      food: [
+        {
+          energy: 100,
+          retinol: 0,
+          additionalNutrients: [
+            { id: 1104, amount: 100 },
+            { id: 1105, amount: 50 },
+            { id: 1106, amount: 120 },
+            { id: 1111, amount: 2 },
+            { id: 1112, amount: 3 },
+            { id: 1110, amount: 400 },
+            { id: 1177, amount: 20 },
+            { id: 1190, amount: 60 },
+          ],
+        },
+        { energy: 50, additionalNutrients: [{ name_en: "Dietary Folate Eq", value: 15 }] },
+        { energy: 0, additionalNutrients: [{ id: 1110, amount: 800 }] },
+      ],
+    },
+    {
+      day,
+      mealTime: "supplements",
+      source: "supplement",
+      food: [
+        {
+          isSupplement: true,
+          energy: 1,
+          protein: 0.1,
+          vitamin_a: 300,
+          folate: 400,
+          multiplier: 2,
+          supplementMeta: { isPreformedRetinol: false, syntheticFolicAcidMcg: 100 },
+        },
+      ],
+    },
+  ];
+}
+
+function assertRetinolAndFolateTotals(log: ReturnType<typeof readAppUsageSignalsFromStorage>["dailyLogs"][number]) {
+  expect(log.foodMealsCount).toBe(1);
+  expect(log.supplementEntriesCount).toBe(1);
+  expect(log.calories).toBe(150);
+  expect(log.micronutrientTotals.vitamin_a).toBe(720);
+  expect(log.micronutrientTotals.vitamin_d).toBeCloseTo(25);
+  expect(log.micronutrientTotals.folate).toBe(875);
+  expect(log.foodMicronutrientTotals?.folate).toBe(75);
+  expect(log.supplementMicronutrientTotals?.folate).toBe(800);
+  expect(log.addedOrSupplementTotals?.folate).toBe(200);
+  expect(log.preformedRetinolMcg).toBe(50);
+  expect(log.supplementedNutrientIds).toEqual(expect.arrayContaining(["vitamin_a", "folate"]));
+}
+
 describe("storageSignals characterization", () => {
   const storageMap = new Map<string, string>();
   let getItemSpy: jest.SpyInstance;
@@ -127,73 +184,9 @@ describe("storageSignals characterization", () => {
   it("preserves vitamin A/retinol, vitamin D, folate priority, and pure supplement rules", () => {
     const day = "2026-12-20";
     storageMap.set("WATER_INTAKES", "[]");
-    storageMap.set(
-      "MEALS",
-      JSON.stringify([
-        {
-          day,
-          mealTime: "breakfast",
-          food: [
-            {
-              energy: 100,
-              retinol: 0,
-              additionalNutrients: [
-                { id: 1104, amount: 100 },
-                { id: 1105, amount: 50 },
-                { id: 1106, amount: 120 },
-                { id: 1111, amount: 2 },
-                { id: 1112, amount: 3 },
-                { id: 1110, amount: 400 },
-                { id: 1177, amount: 20 },
-                { id: 1190, amount: 60 },
-              ],
-            },
-            {
-              energy: 50,
-              additionalNutrients: [{ name_en: "Dietary Folate Eq", value: 15 }],
-            },
-            {
-              energy: 0,
-              additionalNutrients: [{ id: 1110, amount: 800 }],
-            },
-          ],
-        },
-        {
-          day,
-          mealTime: "supplements",
-          source: "supplement",
-          food: [
-            {
-              isSupplement: true,
-              energy: 1,
-              protein: 0.1,
-              vitamin_a: 300,
-              folate: 400,
-              multiplier: 2,
-              supplementMeta: {
-                isPreformedRetinol: false,
-                syntheticFolicAcidMcg: 100,
-              },
-            },
-          ],
-        },
-      ]),
-    );
-
+    storageMap.set("MEALS", JSON.stringify(buildRetinolFolateMealsFixture(day)));
     const log = readAppUsageSignalsFromStorage().dailyLogs[0];
-    expect(log.foodMealsCount).toBe(1);
-    expect(log.supplementEntriesCount).toBe(1);
-    expect(log.calories).toBe(150);
-    expect(log.micronutrientTotals.vitamin_a).toBe(720);
-    expect(log.micronutrientTotals.vitamin_d).toBeCloseTo(25);
-    expect(log.micronutrientTotals.folate).toBe(875);
-    expect(log.foodMicronutrientTotals?.folate).toBe(75);
-    expect(log.supplementMicronutrientTotals?.folate).toBe(800);
-    expect(log.addedOrSupplementTotals?.folate).toBe(200);
-    expect(log.preformedRetinolMcg).toBe(50);
-    expect(log.supplementedNutrientIds).toEqual(
-      expect.arrayContaining(["vitamin_a", "folate"]),
-    );
+    assertRetinolAndFolateTotals(log);
   });
 
   it("reads seed profile with safe fallbacks for malformed user JSON and optional water signal", () => {

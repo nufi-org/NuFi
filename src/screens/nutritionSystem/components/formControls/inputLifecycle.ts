@@ -9,30 +9,11 @@ const EXTENDED_ARABIC_DIGIT_OFFSET = 0x06f0;
  * converts Arabic-Indic digits, Arabic decimal separator, and commas to ASCII.
  */
 export function normalizeNumericInput(raw: string): string {
-  let out = "";
-  for (let i = 0; i < raw.length; i += 1) {
-    const code = raw.charCodeAt(i);
-    if (code >= ARABIC_INDIC_DIGIT_OFFSET && code <= ARABIC_INDIC_DIGIT_OFFSET + 9) {
-      out += String(code - ARABIC_INDIC_DIGIT_OFFSET);
-      continue;
-    }
-    if (
-      code >= EXTENDED_ARABIC_DIGIT_OFFSET &&
-      code <= EXTENDED_ARABIC_DIGIT_OFFSET + 9
-    ) {
-      out += String(code - EXTENDED_ARABIC_DIGIT_OFFSET);
-      continue;
-    }
-    const ch = raw[i];
-    if (ch === "," || ch === "\u066B") {
-      out += ".";
-      continue;
-    }
-    out += ch;
-  }
-  return out;
+  return raw
+    .replace(/[\u0660-\u0669]/g, (ch) => String(ch.charCodeAt(0) - ARABIC_INDIC_DIGIT_OFFSET))
+    .replace(/[\u06f0-\u06f9]/g, (ch) => String(ch.charCodeAt(0) - EXTENDED_ARABIC_DIGIT_OFFSET))
+    .replace(/[,\u066B]/g, ".");
 }
-
 export function formatFiniteNumber(value: number | null | undefined): string {
   return typeof value === "number" && Number.isFinite(value)
     ? String(value)
@@ -81,44 +62,65 @@ interface UseBufferedFieldOptions<T> {
   commitOnBlurOrSubmit?: boolean;
 }
 
+function commitPendingValue<T>(params: {
+  pendingRef: { current: PendingCommit<T> | null };
+  revisionRef: { current: ReturnType<typeof createRevisionGuard> };
+  onCommitRef: { current: (value: T) => void };
+}): void {
+  const { pendingRef, revisionRef, onCommitRef } = params;
+  const pending = pendingRef.current;
+  pendingRef.current = null;
+  if (pending && revisionRef.current.isLatest(pending.token)) {
+    onCommitRef.current(pending.value);
+  }
+}
+
+function startDebounceTimer<T>(params: {
+  timerRef: { current: ReturnType<typeof setTimeout> | null };
+  pendingRef: { current: PendingCommit<T> | null };
+  revisionRef: { current: ReturnType<typeof createRevisionGuard> };
+  onCommitRef: { current: (value: T) => void };
+  debounceMs: number;
+}): void {
+  const { timerRef, pendingRef, revisionRef, onCommitRef, debounceMs } = params;
+  timerRef.current = setTimeout(() => {
+    timerRef.current = null;
+    commitPendingValue({ pendingRef, revisionRef, onCommitRef });
+  }, debounceMs);
+}
+
 /**
  * Shared focus/blur/change/submit/unmount draft lifecycle with monotonic
  * revision protection so stale timers or closures cannot overwrite newer edits.
  */
+function useLatestCommit<T>(onCommit: (value: T) => void) {
+  const ref = useRef(onCommit);
+  useEffect(() => {
+    ref.current = onCommit;
+  }, [onCommit]);
+  return ref;
+}
+
 export function useBufferedField<T>({
-  externalText,
-  onCommit,
-  debounceMs,
-  commitOnBlurOrSubmit = false,
+  externalText, onCommit, debounceMs, commitOnBlurOrSubmit = false,
 }: UseBufferedFieldOptions<T>) {
   const [isFocused, setIsFocused] = useState(false);
   const [draftText, setDraftText] = useState("");
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingRef = useRef<PendingCommit<T> | null>(null);
   const revisionRef = useRef(createRevisionGuard());
-  const onCommitRef = useRef(onCommit);
-  useEffect(() => {
-    onCommitRef.current = onCommit;
-  }, [onCommit]);
-
+  const onCommitRef = useLatestCommit(onCommit);
   const clearTimer = useCallback(() => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
   }, []);
-
   const flushPending = useCallback(() => {
     clearTimer();
-    const pending = pendingRef.current;
-    pendingRef.current = null;
-    if (pending && revisionRef.current.isLatest(pending.token)) {
-      onCommitRef.current(pending.value);
-    }
+    commitPendingValue({ pendingRef, revisionRef, onCommitRef });
   }, [clearTimer]);
-
   useEffect(() => () => flushPending(), [flushPending]);
-
   const scheduleCommit = useCallback(
     (nextValue: T) => {
       const token = revisionRef.current.next();
@@ -135,38 +137,26 @@ export function useBufferedField<T>({
       }
       pendingRef.current = { token, value: nextValue };
       clearTimer();
-      timerRef.current = setTimeout(() => {
-        const pending = pendingRef.current;
-        pendingRef.current = null;
-        timerRef.current = null;
-        if (pending && revisionRef.current.isLatest(pending.token)) {
-          onCommitRef.current(pending.value);
-        }
-      }, debounceMs);
+      startDebounceTimer({ timerRef, pendingRef, revisionRef, onCommitRef, debounceMs });
     },
     [clearTimer, commitOnBlurOrSubmit, debounceMs],
   );
-
   const cancelPending = useCallback(() => {
     clearTimer();
     pendingRef.current = null;
     revisionRef.current.invalidate();
   }, [clearTimer]);
-
   const handleFocus = useCallback(() => {
     setDraftText(externalText);
     setIsFocused(true);
   }, [externalText]);
-
   const handleBlur = useCallback(() => {
     flushPending();
     setIsFocused(false);
   }, [flushPending]);
-
   const handleSubmit = useCallback(() => {
     flushPending();
   }, [flushPending]);
-
   return {
     displayedValue: isFocused ? draftText : externalText,
     isFocused,

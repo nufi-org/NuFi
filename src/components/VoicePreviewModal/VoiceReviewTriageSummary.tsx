@@ -18,9 +18,9 @@ export const VoiceReviewTriageSummary = ({
   onConfirmAll,
 }: VoiceReviewTriageSummaryProps) => {
   const { t } = useTranslation();
-  if (!(rowsCount > 0 && (reviewCount > 0 || confirmedCount > 0))) {
-    return null;
-  }
+  if (rowsCount <= 0) return null;
+  const hasCounts = reviewCount > 0 || confirmedCount > 0;
+  if (!hasCounts) return null;
 
   return (
     <View

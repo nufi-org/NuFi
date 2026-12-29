@@ -26,13 +26,7 @@ import type {
 } from "./types";
 import { prioritizeRecommendations } from "./urgency";
 
-export const generateStructuredAIRecommendation = (
-  input: RecommendationEngineInput,
-  language?: string,
-): StructuredAIRecommendation => {
-  const normalized = normalizeInput(input, language);
-  const ctx = runMealAnalysisStage(normalized);
-
+const mergeAllStagePatches = (ctx: ReturnType<typeof runMealAnalysisStage>) => {
   const combined = mergeStagePatches([
     buildTimingAndNonMealPatch(ctx),
     buildSportAndQualityPatch(ctx),
@@ -44,38 +38,63 @@ export const generateStructuredAIRecommendation = (
     ctx,
     combined.recommendations.length,
   );
-  const activeScenarios = [...combined.activeScenarios, ...fallback.activeScenarios];
-  const allRecommendations = [
-    ...combined.recommendations,
-    ...fallback.recommendations,
-  ];
-  const suppressedCaveats = [
-    ...ctx.initialSuppressedCaveats,
-    ...combined.suppressedCaveats,
-  ];
+  return {
+    combined,
+    activeScenarios: [...combined.activeScenarios, ...fallback.activeScenarios],
+    allRecommendations: [...combined.recommendations, ...fallback.recommendations],
+    suppressedCaveats: [
+      ...ctx.initialSuppressedCaveats,
+      ...combined.suppressedCaveats,
+    ],
+  };
+};
 
-  const recommendations = prioritizeRecommendations(
-    allRecommendations,
-    buildUrgencyContext(ctx),
-    {
-      isOffDayMode: normalized.isOffDayMode,
-      isMeaningfullyOverCalories: ctx.isMeaningfullyOverCalories,
-    },
+const buildPrioritizedRecommendations = (
+  allRecommendations: ReturnType<typeof mergeAllStagePatches>["allRecommendations"],
+  ctx: ReturnType<typeof runMealAnalysisStage>,
+  normalized: ReturnType<typeof normalizeInput>,
+) =>
+  prioritizeRecommendations(allRecommendations, buildUrgencyContext(ctx), {
+    isOffDayMode: normalized.isOffDayMode,
+    isMeaningfullyOverCalories: ctx.isMeaningfullyOverCalories,
+  });
+
+const buildStateSummary = (normalized: ReturnType<typeof normalizeInput>) => ({
+  sleepHours: normalized.sleepHours,
+  sleepQuality: normalized.sleepQuality,
+  wakeFeeling: normalized.wakeFeeling,
+  energyLevel: normalized.energyLevel,
+  menstrualPhase: normalized.menstrualPhase,
+  stateTags: normalized.stateTags,
+  lateCaffeineFlag: normalized.lateCaffeine,
+});
+
+export const generateStructuredAIRecommendation = (
+  input: RecommendationEngineInput,
+  language?: string,
+): StructuredAIRecommendation => {
+  const normalized = normalizeInput(input, language);
+  const ctx = runMealAnalysisStage(normalized);
+  const merged = mergeAllStagePatches(ctx);
+  const recommendations = buildPrioritizedRecommendations(
+    merged.allRecommendations,
+    ctx,
+    normalized,
   );
   const { commentsRef, suggestionsRef, extraCommentRefs } = buildSummaryRefs(
     ctx,
     recommendations,
   );
-  const signalCounts = buildSignalCounts(ctx, activeScenarios);
+  const signalCounts = buildSignalCounts(ctx, merged.activeScenarios);
   const dailyContext = {
     ...ctx.dailyContext,
-    suppressedCaveats,
+    suppressedCaveats: merged.suppressedCaveats,
     signalCounts,
   };
   const diagnostics = buildAdvisorDiagnostics(
     ctx,
     signalCounts,
-    suppressedCaveats,
+    merged.suppressedCaveats,
   );
   const inputsActiveCount = countActiveInputs({
     state: normalized.nutritionState,
@@ -105,7 +124,7 @@ export const generateStructuredAIRecommendation = (
     sequenceFactRef: ctx.mealTimeline.sequenceFactRef,
     suggestionsRef,
     extraCommentRefs,
-    activeScenarios,
+    activeScenarios: merged.activeScenarios,
     foodImpacts: ctx.foodImpacts,
     foodQualitySummary: ctx.foodQualitySummary,
     recommendations,
@@ -113,15 +132,7 @@ export const generateStructuredAIRecommendation = (
     targetsSnapshot: ctx.targetsSnapshot,
     sportContext: normalized.sportContext,
     clinicalFlags: normalized.clinicalFlags,
-    stateSummary: {
-      sleepHours: normalized.sleepHours,
-      sleepQuality: normalized.sleepQuality,
-      wakeFeeling: normalized.wakeFeeling,
-      energyLevel: normalized.energyLevel,
-      menstrualPhase: normalized.menstrualPhase,
-      stateTags: normalized.stateTags,
-      lateCaffeineFlag: normalized.lateCaffeine,
-    },
+    stateSummary: buildStateSummary(normalized),
     inputsActiveCount,
     ...(normalized.liveMealContext !== undefined
       ? { liveMealContext: normalized.liveMealContext }

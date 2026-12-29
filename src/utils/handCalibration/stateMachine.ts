@@ -321,36 +321,18 @@ export interface CreateDefaultSessionOptions {
   importedFromId?: string;
 }
 
-export const createDefaultHandCalibrationSession = (
-  options: CreateDefaultSessionOptions,
-): HandCalibrationSession => {
-  const tsMs = parseTsMs(options.nowIso);
-  const screenCalibration = createDefaultScreenCalibration({
-    nowIso: options.nowIso,
-  });
+function createDefaultHandMetrics(options: CreateDefaultSessionOptions): HandMetrics {
   const palm: PalmMetric = createDefaultPlanarMetric({
-    mode: "2d_contact",
-    widthMm: 82,
-    lengthMm: 102,
-    areaMm2: 8364,
-    confidence: 0.72,
-    nowIso: options.nowIso,
+    mode: "2d_contact", widthMm: 82, lengthMm: 102, areaMm2: 8364,
+    confidence: 0.72, nowIso: options.nowIso,
   });
   const fist = createDefaultPlanarMetric({
-    mode: "projected_proxy",
-    widthMm: 86,
-    lengthMm: 88,
-    areaMm2: 7568,
-    confidence: 0.68,
-    nowIso: options.nowIso,
+    mode: "projected_proxy", widthMm: 86, lengthMm: 88, areaMm2: 7568,
+    confidence: 0.68, nowIso: options.nowIso,
   });
   const thumb = createDefaultPlanarMetric({
-    mode: "2d_contact",
-    widthMm: 22,
-    lengthMm: 58,
-    areaMm2: 1276,
-    confidence: 0.7,
-    nowIso: options.nowIso,
+    mode: "2d_contact", widthMm: 22, lengthMm: 58, areaMm2: 1276,
+    confidence: 0.7, nowIso: options.nowIso,
   });
   const cuppedHand = deriveCuppedHandMetric({
     palm,
@@ -368,25 +350,40 @@ export const createDefaultHandCalibrationSession = (
     cuppedHand,
   };
   const consistencyWarning = evaluateConsistencyWarning(handMetrics);
-  if (consistencyWarning) {
-    handMetrics.consistencyWarning = consistencyWarning;
-  }
-  const optionalCorrections: OptionalCorrections = {
+  if (consistencyWarning) handMetrics.consistencyWarning = consistencyWarning;
+  return handMetrics;
+}
+
+function createDefaultOptionalCorrections(
+  screenCalibration: ReturnType<typeof createDefaultScreenCalibration>,
+  nowIso: string,
+): OptionalCorrections {
+  return {
     biasFactor: BIAS_FACTOR_BOUNDS.neutral,
     enabled: false,
     boundCalibrationFingerprint: screenCalibration.calibrationFingerprint,
     boundDefinitionVersion: HAND_CALIBRATION_VERSIONS.definitionVersion,
     disabledReason: "user_disabled",
-    updatedAt: options.nowIso,
+    updatedAt: nowIso,
   };
+}
 
+function resolveImportedSessionFields(options: CreateDefaultSessionOptions) {
+  return options.importedFromId ? { importedFromId: options.importedFromId } : {};
+}
+
+export const createDefaultHandCalibrationSession = (
+  options: CreateDefaultSessionOptions,
+): HandCalibrationSession => {
+  const tsMs = parseTsMs(options.nowIso);
+  const screenCalibration = createDefaultScreenCalibration({ nowIso: options.nowIso });
+  const handMetrics = createDefaultHandMetrics(options);
+  const optionalCorrections = createDefaultOptionalCorrections(screenCalibration, options.nowIso);
   return finalizeSession({
     schemaVersion: HAND_CALIBRATION_VERSIONS.schemaVersion,
     definitionVersion: HAND_CALIBRATION_VERSIONS.definitionVersion,
     calibrationId: options.calibrationId,
-    ...(options.importedFromId
-      ? { importedFromId: options.importedFromId }
-      : {}),
+    ...resolveImportedSessionFields(options),
     profileLabel: options.profileLabel,
     state: "idle",
     screenCalibration,
@@ -394,16 +391,10 @@ export const createDefaultHandCalibrationSession = (
     optionalCorrections,
     storageErrorCode: "NONE",
     errorRing: [],
-    auditTrail: appendAuditEvent(
-      [],
-      NUMERIC_AUDIT_CODES.SESSION_CREATED,
-      1,
-      tsMs,
-    ),
+    auditTrail: appendAuditEvent([], NUMERIC_AUDIT_CODES.SESSION_CREATED, 1, tsMs),
     updatedAt: options.nowIso,
   });
 };
-
 export interface StateTransitionResult {
   session: HandCalibrationSession;
   transitioned: boolean;

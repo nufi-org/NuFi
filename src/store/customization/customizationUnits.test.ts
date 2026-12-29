@@ -133,6 +133,83 @@ describe("widgetCapabilities", () => {
   });
 });
 
+function assertSanitizedAddonLayout(
+  normalized: ReturnType<typeof normalizePersistedLayouts>,
+) {
+  expect(normalized.foods).toHaveLength(1);
+  expect(normalized.foods[0]).toMatchObject({
+    widgetId: "custom.nutrition",
+    size: "full",
+    order: 0,
+    row: 0,
+    integration: { component: "addon.custom", presentation: "floating" },
+  });
+  expect(normalized.foods[0].sizing?.supportedSizes).toEqual(["compact"]);
+  expect(normalized.foods[0].sizing?.columns).toEqual({ half: 9 });
+  expect(normalized.foods[0].sizing?.minHeight).toBeUndefined();
+}
+
+function buildAddonLayoutFixture() {
+  return {
+    nutrition: [
+      {
+        instanceId: "addon-1",
+        widgetId: "custom.nutrition",
+        source: "addon",
+        size: "invalid",
+        visible: true,
+        order: -5,
+        row: -1,
+        col: 0,
+        colSpan: 9,
+        sizing: {
+          defaultSize: "compact",
+          supportedSizes: ["compact", "bogus"],
+          columns: { compact: 99, half: 9 },
+          minHeight: -10,
+        },
+        integration: { component: "addon.custom", presentation: "floating" },
+      },
+    ],
+  };
+}
+
+function assertMigratedLegacyHome(migrated: ReturnType<typeof migratePersistedCustomizationState>) {
+  const migratedHome = migrated.layouts?.home as unknown as Record<string, unknown>[];
+  expect(migratedHome.some((e) => e && e.widgetId === "navigation.meal_history")).toBe(true);
+  expect(migratedHome.some((e) => e && e.widgetId === "addons_store.shortcut")).toBe(true);
+  const overviewEntry = migratedHome.find((e) => e && e.instanceId === "existing-overview");
+  expect(Number.isFinite(overviewEntry?.row)).toBe(true);
+  expect(Number.isFinite(overviewEntry?.order)).toBe(true);
+}
+
+function buildLegacyV1State() {
+  return {
+    gridResolution: "standard",
+    layouts: {
+      home: [
+        null,
+        {
+          instanceId: "existing-overview",
+          widgetId: "calories_summary.overview",
+          source: "builtin",
+          row: Number.NaN,
+          order: Number.NaN,
+          visible: true,
+        },
+        {
+          instanceId: "legacy-mic",
+          widgetId: "voice_input.floating_mic",
+          source: "builtin",
+          row: 4,
+          col: 0,
+          rowSpan: 1,
+        },
+      ],
+    },
+  };
+}
+
 describe("normalizePersistedLayouts and legacy migration", () => {
   it("falls back cleanly on null, array, or corrupted screen payloads while keeping built-in defaults", () => {
     const fallbackFromNull = normalizePersistedLayouts(null);
@@ -151,82 +228,10 @@ describe("normalizePersistedLayouts and legacy migration", () => {
   });
 
   it("canonicalizes screen aliases, sanitizes addon sizing, and migrates v1/v2 data safely", () => {
-    const normalized = normalizePersistedLayouts({
-      nutrition: [
-        {
-          instanceId: "addon-1",
-          widgetId: "custom.nutrition",
-          source: "addon",
-          size: "invalid",
-          visible: true,
-          order: -5,
-          row: -1,
-          col: 0,
-          colSpan: 9,
-          sizing: {
-            defaultSize: "compact",
-            supportedSizes: ["compact", "bogus"],
-            columns: { compact: 99, half: 9 },
-            minHeight: -10,
-          },
-          integration: { component: "addon.custom", presentation: "floating" },
-        },
-      ],
-    });
-
-    expect(normalized.foods).toHaveLength(1);
-    expect(normalized.foods[0]).toMatchObject({
-      widgetId: "custom.nutrition",
-      size: "full",
-      order: 0,
-      row: 0,
-      integration: { component: "addon.custom", presentation: "floating" },
-    });
-    expect(normalized.foods[0].sizing?.supportedSizes).toEqual(["compact"]);
-    expect(normalized.foods[0].sizing?.columns).toEqual({ half: 9 });
-    expect(normalized.foods[0].sizing?.minHeight).toBeUndefined();
-
-    const migrated = migratePersistedCustomizationState(
-      {
-        gridResolution: "standard",
-        layouts: {
-          home: [
-            null,
-            {
-              instanceId: "existing-overview",
-              widgetId: "calories_summary.overview",
-              source: "builtin",
-              row: Number.NaN,
-              order: Number.NaN,
-              visible: true,
-            },
-            {
-              instanceId: "legacy-mic",
-              widgetId: "voice_input.floating_mic",
-              source: "builtin",
-              row: 4,
-              col: 0,
-              rowSpan: 1,
-            },
-          ],
-        },
-      },
-      1,
-    );
-
-    const migratedHome = migrated.layouts
-      ?.home as unknown as Record<string, unknown>[];
-    expect(migratedHome.some((e) => e && e.widgetId === "navigation.meal_history")).toBe(
-      true,
-    );
-    expect(migratedHome.some((e) => e && e.widgetId === "addons_store.shortcut")).toBe(
-      true,
-    );
-    const overviewEntry = migratedHome.find(
-      (e) => e && e.instanceId === "existing-overview",
-    );
-    expect(Number.isFinite(overviewEntry?.row)).toBe(true);
-    expect(Number.isFinite(overviewEntry?.order)).toBe(true);
+    const normalized = normalizePersistedLayouts(buildAddonLayoutFixture());
+    assertSanitizedAddonLayout(normalized);
+    const migrated = migratePersistedCustomizationState(buildLegacyV1State(), 1);
+    assertMigratedLegacyHome(migrated);
   });
 });
 

@@ -9,19 +9,40 @@ export type DatePickerLayoutMetrics = {
   contentSidePadding: number;
 };
 
+function resolveVisibleItemCount(safeWidth: number): number {
+  if (safeWidth >= 900) return 9;
+  if (safeWidth >= 600) return 7;
+  return 5;
+}
+
+function resolveGap(safeWidth: number): number {
+  if (safeWidth < 360) return 4;
+  if (safeWidth < 600) return 6;
+  return 8;
+}
+
+function resolveItemWidth(
+  safeWidth: number,
+  horizontalPadding: number,
+  gap: number,
+  visibleItemCount: number,
+): number {
+  if (safeWidth <= 0) return 56;
+  const rawWidth =
+    (safeWidth - horizontalPadding * 2 - gap * (visibleItemCount - 1)) /
+    visibleItemCount;
+  return Math.max(40, Math.min(76, rawWidth));
+}
+
 export const getDatePickerLayoutMetrics = (
   viewportWidth: number,
 ): DatePickerLayoutMetrics => {
-  const safeWidth = Number.isFinite(viewportWidth) && viewportWidth > 0 ? viewportWidth : 0;
-  const visibleItemCount = safeWidth >= 900 ? 9 : safeWidth >= 600 ? 7 : 5;
-  const gap = safeWidth < 360 ? 4 : safeWidth < 600 ? 6 : 8;
+  const validWidth = Number.isFinite(viewportWidth) && viewportWidth > 0;
+  const safeWidth = validWidth ? viewportWidth : 0;
+  const visibleItemCount = resolveVisibleItemCount(safeWidth);
+  const gap = resolveGap(safeWidth);
   const horizontalPadding = safeWidth < 360 ? 8 : 12;
-  const calculatedItemWidth =
-    safeWidth > 0
-      ? (safeWidth - horizontalPadding * 2 - gap * (visibleItemCount - 1)) /
-        visibleItemCount
-      : 56;
-  const itemWidth = Math.max(40, Math.min(76, calculatedItemWidth));
+  const itemWidth = resolveItemWidth(safeWidth, horizontalPadding, gap, visibleItemCount);
   const itemHeight = safeWidth < 400 ? 64 : 72;
   const step = itemWidth + gap;
   const contentSidePadding =

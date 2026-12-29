@@ -229,6 +229,171 @@ const installFakeSearchIndex = () => {
   });
 };
 
+async function assertAddonSearchAndIndexResults() {
+  const catalog = await loadAddonFoodCatalog();
+  expect(catalog.entries).toHaveLength(2);
+
+  const index = await loadUsdaSearchIndex();
+  expect(index.idToEntry.has("golden-bowl")).toBe(true);
+  expect(getCachedUsdaSearchEntry("golden-bowl")?.source).toBe("addon");
+
+  const englishResults = await searchAllFoods({
+    searchTerm: "saffron lentil",
+    language: "en",
+  });
+  expect(englishResults.data[0]?.id).toBe("golden-bowl");
+  expect(englishResults.data[0]?.name_en).toBe("Golden Saffron Lentil Bowl");
+  expect(englishResults.data[0]?.name_ar).toBe("وعاء عدس بالزعفران الذهبي");
+
+  const arabicResults = await searchAllFoods({
+    searchTerm: "عدس ذهبي",
+    language: "ar",
+  });
+  expect(arabicResults.data[0]?.id).toBe("golden-bowl");
+  expect(arabicResults.data[0]?.name_ar).toBe("وعاء عدس بالزعفران الذهبي");
+
+  const drinkSearch = await fetchFoodSearch({
+    searchTerm: "yuzu soda",
+    page: 1,
+    language: "en",
+  });
+  expect(drinkSearch.data[0]?.id).toBe("yuzu-fizz");
+}
+
+async function assertAddonCategoriesAndDetails() {
+  const categories = await getAvailableFoodCategories();
+  expect(categories).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: 16, count: 1 }),
+      expect.objectContaining({ id: 14, count: 1 }),
+    ]),
+  );
+
+  const details = await fetchFoodDetails("golden-bowl");
+  expect(details).toMatchObject({
+    id: "golden-bowl",
+    food_source: "addon",
+    protein: 23.5,
+    iron: 4.6,
+    potassium: 880,
+    folate: 96,
+  });
+  expect(await getAddonFoodDetails("golden-bowl")).toMatchObject({
+    addon_id: HARVEST_ADDON_ID,
+    item_type: "food",
+  });
+}
+
+async function assertAddonPresearchAndLocalization() {
+  const presearch = getPreSearchFoodGroups({
+    now: new Date("2026-12-28T09:00:00.000Z"),
+    language: "en",
+    excludedCategoryIds: [],
+  });
+  expect(presearch.mode).toBe("fallback");
+  expect(presearch.fallback.some((food) => food.id === "golden-bowl")).toBe(
+    true,
+  );
+
+  const arabicFoods = await loadAddonFoodsForLanguage("ar");
+  expect(arabicFoods.map((food) => food.id)).toEqual(
+    expect.arrayContaining(["golden-bowl", "yuzu-fizz"]),
+  );
+  expect(arabicFoods.find((food) => food.id === "golden-bowl")?.name).toBe(
+    "وعاء عدس بالزعفران الذهبي",
+  );
+}
+
+async function assertAddonResolvedMealStorage() {
+  const resolved = await resolveMealFood({
+    id: "golden-bowl",
+    multiplier: 1,
+    candidateFoods: [],
+  });
+  expect(resolved).toMatchObject({
+    id: "golden-bowl",
+    food_source: "addon",
+    energy: 512,
+    protein: 23.5,
+    carbohydrate: 61.2,
+    total_fat: 17.8,
+    addon_id: HARVEST_ADDON_ID,
+  });
+  expect(resolved.measurements?.length).toBeGreaterThanOrEqual(4);
+
+  const targetDate = new Date("2026-12-28T12:30:00.000Z");
+  await insertMeal({
+    mealTime: "lunch",
+    foods: [{ id: "golden-bowl", multiplier: 1 }],
+    date: targetDate,
+    consumedAt: targetDate.toISOString(),
+    timezone: "UTC",
+    utcOffsetMinutes: 0,
+  });
+
+  const meals = await fetchMeals({
+    startDate: "2026-12-28",
+    endDate: "2026-12-28",
+  });
+  const storedFood = meals.lunch[0] as unknown as Record<string, unknown>;
+  expect(storedFood).toMatchObject({
+    id: "golden-bowl",
+    name_en: "Golden Saffron Lentil Bowl",
+    name_ar: "وعاء عدس بالزعفران الذهبي",
+    food_source: "addon",
+    iron: 4.6,
+    zinc: 2.3,
+    vitamin_c: 12.5,
+    category_id: 16,
+  });
+  expect(Array.isArray(storedFood.measurements)).toBe(true);
+  expect(
+    (storedFood.additionalNutrients as Record<string, unknown>[]).some(
+      (nutrient) => nutrient.id === 999100 && nutrient.name_en === "Lutein",
+    ),
+  ).toBe(true);
+}
+
+async function assertLegacyMealEnrichment() {
+  const rawMeals = JSON.parse(Storage.getItem("MEALS") as string);
+  rawMeals.push({
+    id: "legacy-addon-meal",
+    mealTime: "dinner",
+    createdAt: "2026-12-28T19:00:00.000Z",
+    day: "2026-12-28",
+    food: [
+      {
+        id: "golden-bowl",
+        name: "Golden Saffron Lentil Bowl",
+        multiplier: 1,
+        energy: 512,
+        protein: 23.5,
+        carbohydrate: 61.2,
+        fat: 17.8,
+      },
+    ],
+  });
+  mockStorageStore.set("MEALS", JSON.stringify(rawMeals));
+  const enriched = await fetchMeals({
+    startDate: "2026-12-28",
+    endDate: "2026-12-28",
+  });
+  expect(
+    (enriched.dinner[0] as unknown as Record<string, unknown>).food_source,
+  ).toBe("addon");
+  expect(
+    (enriched.dinner[0] as unknown as Record<string, unknown>).iron,
+  ).toBe(4.6);
+  expect(
+    (enriched.dinner[0] as unknown as Record<string, unknown>)
+      .additionalNutrients,
+  ).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: 1089, amount: 4.6 }),
+    ]),
+  );
+}
+
 describe("generic addon food integration across food systems", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -313,163 +478,14 @@ describe("generic addon food integration across food systems", () => {
   });
 
   it("feeds addon foods into search, categories, presearch, details, and localization", async () => {
-    const catalog = await loadAddonFoodCatalog();
-    expect(catalog.entries).toHaveLength(2);
-
-    const index = await loadUsdaSearchIndex();
-    expect(index.idToEntry.has("golden-bowl")).toBe(true);
-    expect(getCachedUsdaSearchEntry("golden-bowl")?.source).toBe("addon");
-
-    const englishResults = await searchAllFoods({
-      searchTerm: "saffron lentil",
-      language: "en",
-    });
-    expect(englishResults.data[0]?.id).toBe("golden-bowl");
-    expect(englishResults.data[0]?.name_en).toBe("Golden Saffron Lentil Bowl");
-    expect(englishResults.data[0]?.name_ar).toBe("وعاء عدس بالزعفران الذهبي");
-
-    const arabicResults = await searchAllFoods({
-      searchTerm: "عدس ذهبي",
-      language: "ar",
-    });
-    expect(arabicResults.data[0]?.id).toBe("golden-bowl");
-    expect(arabicResults.data[0]?.name_ar).toBe("وعاء عدس بالزعفران الذهبي");
-
-    const drinkSearch = await fetchFoodSearch({
-      searchTerm: "yuzu soda",
-      page: 1,
-      language: "en",
-    });
-    expect(drinkSearch.data[0]?.id).toBe("yuzu-fizz");
-
-    const categories = await getAvailableFoodCategories();
-    expect(categories).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ id: 16, count: 1 }),
-        expect.objectContaining({ id: 14, count: 1 }),
-      ]),
-    );
-
-    const details = await fetchFoodDetails("golden-bowl");
-    expect(details).toMatchObject({
-      id: "golden-bowl",
-      food_source: "addon",
-      protein: 23.5,
-      iron: 4.6,
-      potassium: 880,
-      folate: 96,
-    });
-    expect(await getAddonFoodDetails("golden-bowl")).toMatchObject({
-      addon_id: HARVEST_ADDON_ID,
-      item_type: "food",
-    });
-
-    const presearch = getPreSearchFoodGroups({
-      now: new Date("2026-12-28T09:00:00.000Z"),
-      language: "en",
-      excludedCategoryIds: [],
-    });
-    expect(presearch.mode).toBe("fallback");
-    expect(presearch.fallback.some((food) => food.id === "golden-bowl")).toBe(
-      true,
-    );
-
-    const arabicFoods = await loadAddonFoodsForLanguage("ar");
-    expect(arabicFoods.map((food) => food.id)).toEqual(
-      expect.arrayContaining(["golden-bowl", "yuzu-fizz"]),
-    );
-    expect(arabicFoods.find((food) => food.id === "golden-bowl")?.name).toBe(
-      "وعاء عدس بالزعفران الذهبي",
-    );
+    await assertAddonSearchAndIndexResults();
+    await assertAddonCategoriesAndDetails();
+    await assertAddonPresearchAndLocalization();
   });
 
   it("resolves, enriches, logs, and summarizes addon foods through meal services", async () => {
-    const resolved = await resolveMealFood({
-      id: "golden-bowl",
-      multiplier: 1,
-      candidateFoods: [],
-    });
-    expect(resolved).toMatchObject({
-      id: "golden-bowl",
-      food_source: "addon",
-      energy: 512,
-      protein: 23.5,
-      carbohydrate: 61.2,
-      total_fat: 17.8,
-      addon_id: HARVEST_ADDON_ID,
-    });
-    expect(resolved.measurements?.length).toBeGreaterThanOrEqual(4);
-
-    const targetDate = new Date("2026-12-28T12:30:00.000Z");
-    await insertMeal({
-      mealTime: "lunch",
-      foods: [{ id: "golden-bowl", multiplier: 1 }],
-      date: targetDate,
-      consumedAt: targetDate.toISOString(),
-      timezone: "UTC",
-      utcOffsetMinutes: 0,
-    });
-
-    const meals = await fetchMeals({
-      startDate: "2026-12-28",
-      endDate: "2026-12-28",
-    });
-    const storedFood = meals.lunch[0] as unknown as Record<string, unknown>;
-    expect(storedFood).toMatchObject({
-      id: "golden-bowl",
-      name_en: "Golden Saffron Lentil Bowl",
-      name_ar: "وعاء عدس بالزعفران الذهبي",
-      food_source: "addon",
-      iron: 4.6,
-      zinc: 2.3,
-      vitamin_c: 12.5,
-      category_id: 16,
-    });
-    expect(Array.isArray(storedFood.measurements)).toBe(true);
-    expect(
-      (storedFood.additionalNutrients as Record<string, unknown>[]).some(
-        (nutrient) => nutrient.id === 999100 && nutrient.name_en === "Lutein",
-      ),
-    ).toBe(true);
-
-    // Legacy/minimal addon meals stored with only id + macros are enriched on fetch.
-    const rawMeals = JSON.parse(Storage.getItem("MEALS") as string);
-    rawMeals.push({
-      id: "legacy-addon-meal",
-      mealTime: "dinner",
-      createdAt: "2026-12-28T19:00:00.000Z",
-      day: "2026-12-28",
-      food: [
-        {
-          id: "golden-bowl",
-          name: "Golden Saffron Lentil Bowl",
-          multiplier: 1,
-          energy: 512,
-          protein: 23.5,
-          carbohydrate: 61.2,
-          fat: 17.8,
-        },
-      ],
-    });
-    mockStorageStore.set("MEALS", JSON.stringify(rawMeals));
-    const enriched = await fetchMeals({
-      startDate: "2026-12-28",
-      endDate: "2026-12-28",
-    });
-    expect(
-      (enriched.dinner[0] as unknown as Record<string, unknown>).food_source,
-    ).toBe("addon");
-    expect(
-      (enriched.dinner[0] as unknown as Record<string, unknown>).iron,
-    ).toBe(4.6);
-    expect(
-      (enriched.dinner[0] as unknown as Record<string, unknown>)
-        .additionalNutrients,
-    ).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ id: 1089, amount: 4.6 }),
-      ]),
-    );
+    await assertAddonResolvedMealStorage();
+    await assertLegacyMealEnrichment();
   });
 
   it("matches addon foods in voice search and logs them through voice confirmation into micronutrient signals", async () => {

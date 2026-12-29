@@ -10,36 +10,42 @@ import {
   resolveStoreConnectionStatus,
 } from "../src/utils/storeStatusLogic.ts";
 
-describe("classifySignalQuality", () => {
-  it("returns red and 1 bar for weak connections", () => {
-    assert.deepEqual(
-      classifySignalQuality({ isOnline: true, latencyMs: 1450 }),
-      { quality: "weak", bars: 1, color: "#EF4444" },
-    );
-    assert.deepEqual(
-      classifySignalQuality({ isOnline: true, effectiveType: "2g" }),
-      { quality: "weak", bars: 1, color: "#EF4444" },
-    );
-    assert.deepEqual(
-      classifySignalQuality({ isOnline: true, downlinkMbps: 0.4 }),
-      { quality: "weak", bars: 1, color: "#EF4444" },
-    );
-  });
+const WEAK_SIGNAL = { quality: "weak", bars: 1, color: "#EF4444" };
+const GOOD_SIGNAL = { quality: "good", bars: 2, color: "#22C55E" };
 
-  it("returns green and 2 bars for good connections", () => {
-    assert.deepEqual(
-      classifySignalQuality({ isOnline: true, latencyMs: 600 }),
-      { quality: "good", bars: 2, color: "#22C55E" },
-    );
-    assert.deepEqual(
-      classifySignalQuality({ isOnline: true, effectiveType: "3g" }),
-      { quality: "good", bars: 2, color: "#22C55E" },
-    );
-    assert.deepEqual(
-      classifySignalQuality({ isOnline: true, downlinkMbps: 2.5 }),
-      { quality: "good", bars: 2, color: "#22C55E" },
-    );
-  });
+function assertSignalCases(cases, expected) {
+  for (const input of cases) {
+    assert.deepEqual(classifySignalQuality(input), expected);
+  }
+}
+
+const signalQualityCases = [
+  {
+    title: "returns red and 1 bar for weak connections",
+    cases: [
+      { isOnline: true, latencyMs: 1450 },
+      { isOnline: true, effectiveType: "2g" },
+      { isOnline: true, downlinkMbps: 0.4 },
+    ],
+    expected: WEAK_SIGNAL,
+  },
+  {
+    title: "returns green and 2 bars for good connections",
+    cases: [
+      { isOnline: true, latencyMs: 600 },
+      { isOnline: true, effectiveType: "3g" },
+      { isOnline: true, downlinkMbps: 2.5 },
+    ],
+    expected: GOOD_SIGNAL,
+  },
+];
+
+describe("classifySignalQuality", () => {
+  for (const { title, cases, expected } of signalQualityCases) {
+    it(title, () => {
+      assertSignalCases(cases, expected);
+    });
+  }
 
   it("returns blue and full 3 bars for optimal connections", () => {
     assert.deepEqual(

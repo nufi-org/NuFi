@@ -771,16 +771,16 @@ const resolveContextSignals = ({
     schedule.dayEntry,
     input.micronutrientAnalysis.dayContext.dailySweatMinutes,
   );
-  const lateCaffeine = detectLateCaffeineFromInputs(
-    schedule.dayEntry,
-    input.meals,
-    dateBase.validNow,
-    dateBase.cleanDate,
-    circadian.timeCtx.timeBindingApplied,
-    circadian.timeCtx.timezone,
-    circadian.circadianSchedule,
-    schedule.semanticEnabled,
-  );
+  const lateCaffeine = detectLateCaffeineFromInputs({
+    dayEntry: schedule.dayEntry,
+    meals: input.meals,
+    now: dateBase.validNow,
+    targetDateIso: dateBase.cleanDate,
+    timeBindingApplied: circadian.timeCtx.timeBindingApplied,
+    timezone: circadian.timeCtx.timezone,
+    circadianSchedule: circadian.circadianSchedule,
+    semanticParsingEnabled: schedule.semanticEnabled,
+  });
   return { clinicalFlags, sportContext, lateCaffeine };
 };
 

@@ -1075,7 +1075,7 @@ export const useWaterLoggingDraft = ({
   cooldownDurationMs = OVERFLOW_COOLDOWN_MS,
   restoreFeedbackDurationMs = RESTORE_FEEDBACK_MS,
 }: UseWaterLoggingDraftOptions): UseWaterLoggingDraftResult => {
-  const initialSetup = useMemo(buildInitialDraftSetup, []);
+  const initialSetup = useMemo(() => buildInitialDraftSetup(), []);
   const state = useWaterDraftState({ initialSetup, initialUnit });
   const refs = useWaterDraftRefs({ values: state.values, initialPrefs: initialSetup.prefs });
   const persistence = useWaterDraftPersistence({ refs, setLastValidSnapshot: state.setters.setLastValidSnapshot });

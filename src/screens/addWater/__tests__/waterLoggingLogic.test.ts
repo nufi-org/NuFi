@@ -42,20 +42,14 @@ describe("waterLoggingLogic", () => {
       "pitcher",
     ]);
 
-    expect(vessels.find((v) => v.id === "small_glass")?.minCapacityMl).toBe(100);
-    expect(vessels.find((v) => v.id === "small_glass")?.maxCapacityMl).toBe(150);
-    expect(vessels.find((v) => v.id === "standard_glass")?.minCapacityMl).toBe(200);
-    expect(vessels.find((v) => v.id === "standard_glass")?.maxCapacityMl).toBe(250);
-    expect(vessels.find((v) => v.id === "ceramic_mug")?.minCapacityMl).toBe(300);
-    expect(vessels.find((v) => v.id === "ceramic_mug")?.maxCapacityMl).toBe(350);
-    expect(vessels.find((v) => v.id === "tumbler")?.minCapacityMl).toBe(450);
-    expect(vessels.find((v) => v.id === "tumbler")?.maxCapacityMl).toBe(500);
-    expect(vessels.find((v) => v.id === "sports_bottle")?.minCapacityMl).toBe(600);
-    expect(vessels.find((v) => v.id === "sports_bottle")?.maxCapacityMl).toBe(750);
-    expect(vessels.find((v) => v.id === "liter_bottle")?.defaultCapacityMl).toBe(1000);
-    expect(vessels.find((v) => v.id === "pitcher")?.minCapacityMl).toBe(1500);
-    expect(vessels.find((v) => v.id === "pitcher")?.maxCapacityMl).toBe(2000);
-
+    const byId = new Map(vessels.map((vessel) => [vessel.id, vessel]));
+    expect(byId.get("small_glass")).toMatchObject({ minCapacityMl: 100, maxCapacityMl: 150 });
+    expect(byId.get("standard_glass")).toMatchObject({ minCapacityMl: 200, maxCapacityMl: 250 });
+    expect(byId.get("ceramic_mug")).toMatchObject({ minCapacityMl: 300, maxCapacityMl: 350 });
+    expect(byId.get("tumbler")).toMatchObject({ minCapacityMl: 450, maxCapacityMl: 500 });
+    expect(byId.get("sports_bottle")).toMatchObject({ minCapacityMl: 600, maxCapacityMl: 750 });
+    expect(byId.get("liter_bottle")).toMatchObject({ defaultCapacityMl: 1000 });
+    expect(byId.get("pitcher")).toMatchObject({ minCapacityMl: 1500, maxCapacityMl: 2000 });
     const small = vessels[0];
     expect(clampVesselCapacity(small, 50)).toBe(100);
     expect(clampVesselCapacity(small, 140)).toBe(140);

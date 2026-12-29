@@ -182,6 +182,92 @@ const flushAsync = async () => {
   await Promise.resolve();
 };
 
+function mountVoiceSearchBar(params: {
+  onVoiceSaved: () => void;
+  onVoiceManualSearch: () => void;
+}) {
+  return mount(
+    <EntryTimestampProvider>
+      <SearchBar
+        onChangeText={jest.fn()}
+        showVoiceButton
+        targetMealTime={MealTime.Lunch}
+        targetMealLabel="Lunch"
+        preserveTimestampOnVoiceExit
+        onVoiceSaved={params.onVoiceSaved}
+        onVoiceManualSearch={params.onVoiceManualSearch}
+      />
+    </EntryTimestampProvider>,
+  );
+}
+
+async function startAndEmitVoiceTranscript(root: TestRenderer.ReactTestInstance): Promise<void> {
+  const voiceButton = root.findByProps({ testID: "foods-voice-input-btn" });
+  await act(async () => {
+    await voiceButton.props.onPress();
+  });
+  await act(async () => {
+    emitSpeechEvent("result", { results: [{ transcript: "apple" }] });
+    emitSpeechEvent("end");
+    await flushAsync();
+  });
+}
+
+async function advanceVoiceTimers(): Promise<void> {
+  await act(async () => {
+    jest.advanceTimersByTime(1000);
+    await flushAsync();
+  });
+}
+
+async function confirmVoiceSave(): Promise<void> {
+  await act(async () => {
+    const confirm = latestVoiceModalProps?.onConfirmSave as (() => Promise<void> | void) | undefined;
+    await confirm?.();
+    await flushAsync();
+  });
+}
+
+function expectVoiceSaveOutcome(onVoiceSaved: jest.Mock, router: { push: jest.Mock }): void {
+  expect(mockInsertMeal).toHaveBeenCalledWith(expect.objectContaining({ mealTime: MealTime.Lunch }));
+  expect(onVoiceSaved).toHaveBeenCalledTimes(1);
+  expect(router.push).not.toHaveBeenCalled();
+}
+
+function expectToastAndUndo(): void {
+  const toast = mountedRenderers[0].root.findByProps({ testID: "voice-undo-toast" });
+  expect(toast.props.accessibilityLabel).toBe("saved:meal-searchbar-1");
+}
+
+async function triggerVoiceUndo(): Promise<void> {
+  await act(async () => {
+    await latestVoiceUndoProps?.onUndo();
+    await flushAsync();
+  });
+}
+
+function expectUndoneOutcome(): void {
+  expect(mockDeleteMealById).toHaveBeenCalledWith("meal-searchbar-1");
+  expect(latestVoiceUndoProps?.undoState?.status).toBe("undone");
+  act(() => {
+    latestVoiceUndoProps?.onDismiss();
+  });
+  expect(latestVoiceUndoProps?.undoState).toBeNull();
+}
+
+async function triggerManualSearchFallback(): Promise<void> {
+  await act(async () => {
+    const manual = latestVoiceModalProps?.onManualSearch as (() => void) | undefined;
+    manual?.();
+    jest.advanceTimersByTime(50);
+  });
+}
+
+function expectManualSearchOutcome(onVoiceManualSearch: jest.Mock, router: { push: jest.Mock }): void {
+  expect(onVoiceManualSearch).toHaveBeenCalledTimes(1);
+  expect(router.push).not.toHaveBeenCalled();
+}
+
 const TimestampProbe = ({
   onReady,
 }: {
@@ -289,91 +375,20 @@ describe("SearchBar voice input button", () => {
 
   it("saves voice items to explicit targetMealTime, surfaces VoiceUndoToast with undo, and keeps manual search fallback on screen", async () => {
     const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(jest.fn());
-    const { router } = jest.requireMock("expo-router") as {
-      router: { push: jest.Mock };
-    };
+    const { router } = jest.requireMock("expo-router") as { router: { push: jest.Mock } };
     const onVoiceSaved = jest.fn();
     const onVoiceManualSearch = jest.fn();
-
-    const renderer = mount(
-      <EntryTimestampProvider>
-        <SearchBar
-          onChangeText={jest.fn()}
-          showVoiceButton
-          targetMealTime={MealTime.Lunch}
-          targetMealLabel="Lunch"
-          preserveTimestampOnVoiceExit
-          onVoiceSaved={onVoiceSaved}
-          onVoiceManualSearch={onVoiceManualSearch}
-        />
-      </EntryTimestampProvider>,
-    );
-
-    const voiceButton = renderer.root.findByProps({
-      testID: "foods-voice-input-btn",
-    });
-
-    await act(async () => {
-      await voiceButton.props.onPress();
-    });
-
-    await act(async () => {
-      emitSpeechEvent("result", {
-        results: [{ transcript: "apple" }],
-      });
-      emitSpeechEvent("end");
-      await flushAsync();
-    });
-
-    await act(async () => {
-      jest.advanceTimersByTime(1000);
-      await flushAsync();
-    });
-
+    const renderer = mountVoiceSearchBar({ onVoiceSaved, onVoiceManualSearch });
+    await startAndEmitVoiceTranscript(renderer.root);
+    await advanceVoiceTimers();
     expect(latestVoiceModalProps?.targetMealLabel).toBe("Lunch");
-
-    await act(async () => {
-      const confirm = latestVoiceModalProps?.onConfirmSave as
-        | (() => Promise<void> | void)
-        | undefined;
-      await confirm?.();
-      await flushAsync();
-    });
-
-    expect(mockInsertMeal).toHaveBeenCalledWith(
-      expect.objectContaining({
-        mealTime: MealTime.Lunch,
-      }),
-    );
-    expect(onVoiceSaved).toHaveBeenCalledTimes(1);
-    expect(router.push).not.toHaveBeenCalled();
-
-    const toast = renderer.root.findByProps({ testID: "voice-undo-toast" });
-    expect(toast.props.accessibilityLabel).toBe("saved:meal-searchbar-1");
-
-    await act(async () => {
-      await latestVoiceUndoProps?.onUndo();
-      await flushAsync();
-    });
-
-    expect(mockDeleteMealById).toHaveBeenCalledWith("meal-searchbar-1");
-    expect(latestVoiceUndoProps?.undoState?.status).toBe("undone");
-
-    await act(async () => {
-      latestVoiceUndoProps?.onDismiss();
-    });
-    expect(latestVoiceUndoProps?.undoState).toBeNull();
-
-    await act(async () => {
-      const manual = latestVoiceModalProps?.onManualSearch as
-        | (() => void)
-        | undefined;
-      manual?.();
-      jest.advanceTimersByTime(50);
-    });
-
-    expect(onVoiceManualSearch).toHaveBeenCalledTimes(1);
-    expect(router.push).not.toHaveBeenCalled();
+    await confirmVoiceSave();
+    expectVoiceSaveOutcome(onVoiceSaved, router);
+    expectToastAndUndo();
+    await triggerVoiceUndo();
+    expectUndoneOutcome();
+    await triggerManualSearchFallback();
+    expectManualSearchOutcome(onVoiceManualSearch, router);
     alertSpy.mockRestore();
   });
 

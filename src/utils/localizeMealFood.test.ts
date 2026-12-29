@@ -3,30 +3,44 @@ import { loadUsdaSearchIndex, resetUsdaDatabaseCache } from "./usdaDatabase";
 import en from "@/src/i18n/locales/en";
 import ar from "@/src/i18n/locales/ar";
 
+function resolveNestedValue(dict: Record<string, unknown>, key: string): unknown {
+  let current: unknown = dict;
+  for (const part of key.split(".")) {
+    if (current === null || typeof current !== "object") return undefined;
+    if (!(part in current)) return undefined;
+    current = (current as Record<string, unknown>)[part];
+  }
+  return current;
+}
+
+function resolveTranslationFallback(
+  key: string,
+  options?: Record<string, unknown>,
+): string {
+  if (typeof options?.defaultValue === "string") return options.defaultValue;
+  return key;
+}
+
+function interpolateTranslation(
+  text: string,
+  options?: Record<string, unknown>,
+): string {
+  if (!options) return text;
+  return text.replace(/\{\{(\w+)\}\}/g, (_match, token) =>
+    token in options ? String(options[token]) : `{{${token}}}`,
+  );
+}
+
 function lookupTranslation(
   dict: Record<string, unknown>,
   key: string,
   options?: Record<string, unknown>,
 ): string {
-  const parts = key.split(".");
-  let current: unknown = dict;
-  for (const part of parts) {
-    if (current && typeof current === "object" && part in current) {
-      current = (current as Record<string, unknown>)[part];
-    } else {
-      current = undefined;
-      break;
-    }
-  }
+  const current = resolveNestedValue(dict, key);
   if (typeof current !== "string") {
-    return typeof options?.defaultValue === "string"
-      ? options.defaultValue
-      : key;
+    return resolveTranslationFallback(key, options);
   }
-  if (!options) return current;
-  return current.replace(/\{\{(\w+)\}\}/g, (_match, token) =>
-    token in options ? String(options[token]) : `{{${token}}}`,
-  );
+  return interpolateTranslation(current, options);
 }
 
 const makeTranslator = (locale: "en" | "ar") => {

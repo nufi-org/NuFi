@@ -43,26 +43,19 @@ const getPlacementOrder = (
 ): number =>
   isFiniteNumber(rawPlacement.order) ? rawPlacement.order : current.length;
 
+const asCoordinatePair = (value: unknown): { x: number; y: number } | null => {
+  if (!isRecord(value)) return null;
+  if (typeof value.x !== "number") return null;
+  if (typeof value.y !== "number") return null;
+  return { x: value.x, y: value.y };
+};
+
 const getPlacementPosition = (
   rawPlacement: Record<string, unknown>,
   order: number,
-): { x: number; y: number } => {
-  const position = rawPlacement.position;
-  if (
-    isRecord(position) &&
-    typeof position.x === "number" &&
-    typeof position.y === "number"
-  ) {
-    return { x: position.x, y: position.y };
-  }
-  if (
-    typeof rawPlacement.x === "number" &&
-    typeof rawPlacement.y === "number"
-  ) {
-    return { x: rawPlacement.x, y: rawPlacement.y };
-  }
-  return { x: 0, y: order };
-};
+): { x: number; y: number } =>
+  asCoordinatePair(rawPlacement.position) ??
+  asCoordinatePair(rawPlacement) ?? { x: 0, y: order };
 
 interface NormalizeScreenPlacementOptions {
   rawPlacement: unknown;

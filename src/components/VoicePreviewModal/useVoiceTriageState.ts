@@ -1,20 +1,12 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { VoiceParsedItem } from "@/src/utils/voiceMealParser";
 import {
-  type VoiceDemotionBoundary,
   type VoiceTriageRow,
   type VoiceTriageSessionState,
-  confirmAllVoiceTriageItems,
-  confirmVoiceTriageItem,
   createVoiceTriageSession,
-  flushPendingDemotions,
-  focusVoiceTriageItem,
-  reconcileVoiceTriageSession,
-  setVoiceTriagePickerActive,
-  toggleVoiceTriageExpand,
-  unconfirmVoiceTriageItem,
   getOrderedVoiceTriageRows,
 } from "./voiceTriageModel";
+import { useVoiceTriageActions } from "./useVoiceTriageActions";
 
 export interface UseVoiceTriageStateArgs {
   sessionKey: string;
@@ -38,81 +30,19 @@ export function useVoiceTriageState({
     () => getOrderedVoiceTriageRows(state, items),
     [items, state],
   );
-
   const hasPendingDemotions = useMemo(
     () => Object.values(state.pendingDemotionKeys).some(Boolean),
     [state.pendingDemotionKeys],
   );
-
   const reviewCount = useMemo(
     () => rows.filter((row) => row.needsReview).length,
     [rows],
   );
-
   const confirmedCount = useMemo(
     () => rows.filter((row) => row.isConfirmed).length,
     [rows],
   );
-
-  const toggleExpand = useCallback(
-    (itemKey: string) => {
-      setState((prev) =>
-        toggleVoiceTriageExpand(reconcileVoiceTriageSession(prev, items), itemKey, items),
-      );
-    },
-    [items],
-  );
-
-  const focusItem = useCallback(
-    (itemKey: string | null) => {
-      setState((prev) =>
-        focusVoiceTriageItem(reconcileVoiceTriageSession(prev, items), itemKey, items),
-      );
-    },
-    [items],
-  );
-
-  const setPickerOrEditActive = useCallback(
-    (itemKey: string | null) => {
-      setState((prev) =>
-        setVoiceTriagePickerActive(reconcileVoiceTriageSession(prev, items), itemKey),
-      );
-    },
-    [items],
-  );
-
-  const confirmItem = useCallback(
-    (itemKey: string) => {
-      setState((prev) =>
-        confirmVoiceTriageItem(reconcileVoiceTriageSession(prev, items), itemKey),
-      );
-    },
-    [items],
-  );
-
-  const unconfirmItem = useCallback(
-    (itemKey: string) => {
-      setState((prev) =>
-        unconfirmVoiceTriageItem(reconcileVoiceTriageSession(prev, items), itemKey, items),
-      );
-    },
-    [items],
-  );
-
-  const confirmAll = useCallback(() => {
-    setState((prev) =>
-      confirmAllVoiceTriageItems(reconcileVoiceTriageSession(prev, items), items),
-    );
-  }, [items]);
-
-  const flushDemotions = useCallback(
-    (boundary: VoiceDemotionBoundary) => {
-      setState((prev) =>
-        flushPendingDemotions(reconcileVoiceTriageSession(prev, items), items, boundary),
-      );
-    },
-    [items],
-  );
+  const actions = useVoiceTriageActions({ items, setState });
 
   return {
     rows,
@@ -121,12 +51,6 @@ export function useVoiceTriageState({
     hasPendingDemotions,
     focusedKey: state.focusedKey,
     activeInteractionKey: state.activeInteractionKey,
-    toggleExpand,
-    focusItem,
-    setPickerOrEditActive,
-    confirmItem,
-    unconfirmItem,
-    confirmAll,
-    flushDemotions,
+    ...actions,
   };
 }

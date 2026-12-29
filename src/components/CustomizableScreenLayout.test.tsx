@@ -14,6 +14,39 @@ import {
 } from "@/src/store/customizationStore";
 import en from "@/src/i18n/locales/en";
 
+function mockTranslateCustomizationKey(
+  locales: typeof en,
+  key: string,
+  options?: { defaultValue?: string },
+): string {
+  const fallback = options?.defaultValue;
+  if (key.startsWith("customization.screenNames.")) {
+    const screenKey = key.replace("customization.screenNames.", "");
+    const screenNames = locales.customization.screenNames as Record<string, string>;
+    const value = screenNames[screenKey];
+    return value !== undefined ? value : (fallback ?? screenKey);
+  }
+  if (key.startsWith("customization.")) {
+    const subKey = key.replace("customization.", "");
+    const value = locales.customization[subKey as keyof typeof locales.customization];
+    if (typeof value === "string") return value;
+    return fallback !== undefined ? fallback : key;
+  }
+  return fallback !== undefined ? fallback : key;
+}
+
+function mockTranslateKey(
+  locales: typeof en,
+  key: string,
+  options?: { defaultValue?: string; screen?: string },
+): string {
+  if (key === "General.BACK") return "Back";
+  if (key === "customization.editingScreen") {
+    return `Editing ${options?.screen ?? ""}`;
+  }
+  return mockTranslateCustomizationKey(locales, key, options);
+}
+
 jest.setTimeout(25000);
 
 let mockSearchParams: { customize?: string } = { customize: "1" };
@@ -74,27 +107,8 @@ jest.mock("react-i18next", () => {
   const locales = jest.requireActual("@/src/i18n/locales/en").default;
   return {
     useTranslation: () => ({
-      t: (key: string, options?: { defaultValue?: string; screen?: string }) => {
-        if (key === "General.BACK") return "Back";
-        if (key === "customization.editingScreen") {
-          return `Editing ${options?.screen ?? ""}`;
-        }
-        if (key.startsWith("customization.screenNames.")) {
-          const screenKey = key.replace("customization.screenNames.", "");
-          return (
-            locales.customization.screenNames[screenKey] ??
-            options?.defaultValue ??
-            screenKey
-          );
-        }
-        if (key.startsWith("customization.")) {
-          const subKey = key.replace("customization.", "");
-          return (
-            locales.customization[subKey] ?? options?.defaultValue ?? key
-          );
-        }
-        return options?.defaultValue ?? key;
-      },
+      t: (key: string, options?: { defaultValue?: string; screen?: string }) =>
+        mockTranslateKey(locales, key, options),
       i18n: {
         dir: () => mockDirection,
         t: (key: string, options?: { defaultValue?: string }) =>

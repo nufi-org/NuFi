@@ -47,15 +47,28 @@ export type InitialOnboardingSnapshot = BodyMeasurements & {
   activityLevel: ActivityLevelKey;
 };
 
+type NumericScalar = number | { readonly value: number };
+type RawScalar = string | undefined | { readonly raw: string | undefined };
+type UnitInput<T extends string> = T | { readonly unit: T };
+
+const readScalar = (input: NumericScalar): number =>
+  typeof input === "number" ? input : input.value;
+const readRaw = (input: RawScalar): string | undefined =>
+  typeof input === "string" || input === undefined ? input : input.raw;
+const readUnit = <T extends string>(input: UnitInput<T>): T =>
+  typeof input === "string" ? input : input.unit;
+
 export const parseStoredNumber = (
-  raw: string | undefined,
-  min: number,
-  max: number,
-  fallback: number,
+  rawInput: RawScalar,
+  minInput: NumericScalar,
+  maxInput: NumericScalar,
+  fallbackInput: NumericScalar,
 ): number => {
-  if (raw === undefined || raw.trim() === "") {
-    return fallback;
-  }
+  const raw = readRaw(rawInput);
+  const min = readScalar(minInput);
+  const max = readScalar(maxInput);
+  const fallback = readScalar(fallbackInput);
+  if (raw === undefined || raw.trim() === "") return fallback;
   const parsed = Number(raw);
   return Number.isFinite(parsed) && parsed >= min && parsed <= max
     ? parsed
@@ -63,10 +76,15 @@ export const parseStoredNumber = (
 };
 
 export const isWithinRange = (
-  value: number,
-  min: number,
-  max: number,
-): boolean => Number.isFinite(value) && value >= min && value <= max;
+  valueInput: NumericScalar,
+  minInput: NumericScalar,
+  maxInput: NumericScalar,
+): boolean => {
+  const value = readScalar(valueInput);
+  const min = readScalar(minInput);
+  const max = readScalar(maxInput);
+  return Number.isFinite(value) && value >= min && value <= max;
+};
 
 export const validateMeasurements = (
   measurements: BodyMeasurements,
@@ -113,37 +131,40 @@ export const validateMeasurements = (
 };
 
 export const normalizeWeightToCanonicalKg = (
-  valueInUnit: number,
-  unit: WeightUnit,
-): number => convertWeightToKg(valueInUnit, unit);
+  valueInUnit: NumericScalar,
+  unitInput: UnitInput<WeightUnit>,
+): number => convertWeightToKg(readScalar(valueInUnit), readUnit(unitInput));
 
 export const normalizeHeightToCanonicalCm = (
-  valueInUnit: number,
-  unit: HeightUnit,
-): number =>
-  unit === "ft"
-    ? convertHeightToCm(valueInUnit, "in")
-    : convertHeightToCm(valueInUnit, unit);
+  valueInUnit: NumericScalar,
+  unitInput: UnitInput<HeightUnit>,
+): number => {
+  const unit = readUnit(unitInput);
+  const value = readScalar(valueInUnit);
+  return unit === "ft"
+    ? convertHeightToCm(value, "in")
+    : convertHeightToCm(value, unit);
+};
 
 export const normalizeAgeToCanonicalYears = (
-  valueInUnit: number,
-  unit: AgeUnit,
-): number => convertAgeToYears(valueInUnit, unit);
+  valueInUnit: NumericScalar,
+  unitInput: UnitInput<AgeUnit>,
+): number => convertAgeToYears(readScalar(valueInUnit), readUnit(unitInput));
 
 export const formatCanonicalWeightForUnit = (
-  weightKg: number,
-  unit: WeightUnit,
-): number => convertKgToWeightUnit(weightKg, unit);
+  weightKgInput: NumericScalar,
+  unitInput: UnitInput<WeightUnit>,
+): number => convertKgToWeightUnit(readScalar(weightKgInput), readUnit(unitInput));
 
 export const formatCanonicalHeightForUnit = (
-  heightCm: number,
-  unit: HeightUnit,
-): number => convertCmToHeightUnit(heightCm, unit);
+  heightCmInput: NumericScalar,
+  unitInput: UnitInput<HeightUnit>,
+): number => convertCmToHeightUnit(readScalar(heightCmInput), readUnit(unitInput));
 
 export const formatCanonicalAgeForUnit = (
-  ageYears: number,
-  unit: AgeUnit,
-): number => convertYearsToAgeUnit(ageYears, unit);
+  ageYearsInput: NumericScalar,
+  unitInput: UnitInput<AgeUnit>,
+): number => convertYearsToAgeUnit(readScalar(ageYearsInput), readUnit(unitInput));
 
 export const readInitialOnboardingSnapshot = (): InitialOnboardingSnapshot => {
   const hasCompletedBefore =

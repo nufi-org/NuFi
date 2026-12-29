@@ -1,8 +1,6 @@
 import type { TFunction } from "i18next";
-import { useCallback, useMemo, useState } from "react";
 import type { WidgetSize } from "@/src/store/customizationStore";
 import type { InstalledStandaloneWidget } from "@/src/utils/addonManager";
-import { extractVaultDataSourceNames } from "@/src/utils/addonRuntime";
 import { resolveAddonRenderKind } from "@/src/utils/addonRuntime";
 import type {
   AddonActionsViewModel,
@@ -16,16 +14,16 @@ import {
   type RemoteState,
 } from "./dynamicAddonHelpers";
 import {
-  useAddonActionInvoker,
   useAddonCollectionCursor,
   useAddonNetworkAvailability,
   useAddonRemoteData,
-  useAddonRemoteMetricsModel,
-  useAddonResponseData,
-  useAddonVaultDataSources,
-  useAddonViewModelCollection,
   useAddonWidgetRuntime,
 } from "./useDynamicAddonControllerHooks";
+import {
+  useDynamicAddonDataSourceFlow,
+  useDynamicAddonDerivedModels,
+  useDynamicAddonRefreshState,
+} from "./useDynamicAddonControllerFlow";
 
 export interface DynamicAddonViewModel {
   widgetId: string;
@@ -111,8 +109,8 @@ export const useDynamicAddonController = (
   size?: WidgetSize,
 ): DynamicAddonViewModel => {
   const runtime = useAddonWidgetRuntime(widget, size);
-  const [refreshNonce, setRefreshNonce] = useState(0);
-  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const { refreshNonce, actionNotice, setActionNotice, handleRefresh } =
+    useDynamicAddonRefreshState(runtime.endpointUrl);
   const { collectionIndex, handleCycleCollection } = useAddonCollectionCursor({
     collection: runtime.collection,
     widgetId: widget.id,
@@ -129,54 +127,21 @@ export const useDynamicAddonController = (
     refreshNonce,
     setNetworkAvailable,
   });
-  const vaultSources = useMemo(
-    () => extractVaultDataSourceNames(widget.dataSources),
-    [widget.dataSources],
-  );
-  const vaultSourceKey = `${widget.id}:${vaultSources.join("|")}`;
-  const dataSourceState = useAddonVaultDataSources({
-    vaultSources,
-    vaultSourceKey,
-    t: runtime.t,
-  });
-  const response = useAddonResponseData({
+  const { response, activeDataSourceState } = useDynamicAddonDataSourceFlow({
     widget,
-    config: runtime.config,
-    collection: runtime.collection,
-    endpointConfig: runtime.endpointConfig,
-    endpointUrl: runtime.endpointUrl,
+    runtime,
     remoteState,
-    isCompact: runtime.isCompact,
-    translateAddon: runtime.translateAddon,
-    language: runtime.i18n.language,
   });
-  const handleRefresh = useCallback(() => {
-    if (!runtime.endpointUrl) return;
-    setActionNotice(null);
-    setRefreshNonce((current) => current + 1);
-  }, [runtime.endpointUrl]);
-  const invokeAction = useAddonActionInvoker({
-    widget,
-    endpointUrl: runtime.endpointUrl,
-    collection: runtime.collection,
-    handleRefresh,
-    handleCycleCollection,
-    setActionNotice,
-    t: runtime.t,
-  });
-  const models = useAddonViewModelCollection({
-    widget,
-    runtime,
-    collectionIndex,
-    handleCycleCollection,
-  });
-  const remoteMetricsModel = useAddonRemoteMetricsModel({
-    widget,
-    runtime,
-    response,
-  });
-  const activeDataSourceState =
-    dataSourceState?.sourceKey === vaultSourceKey ? dataSourceState : undefined;
+  const { invokeAction, models, remoteMetricsModel } =
+    useDynamicAddonDerivedModels({
+      widget,
+      runtime,
+      collectionIndex,
+      handleCycleCollection,
+      handleRefresh,
+      setActionNotice,
+      response,
+    });
   return buildDynamicAddonViewModel({
     widgetId: widget.id,
     title: response.title,

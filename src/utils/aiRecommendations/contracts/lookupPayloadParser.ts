@@ -7,7 +7,6 @@ import {
   RULESET_VERSION,
   SCHEMA_VERSION,
   TAXONOMY_VERSION,
-  isPlainObject,
   recordDeprecatedFieldRead,
 } from "./cacheAndTelemetry";
 import {
@@ -43,6 +42,19 @@ const VALID_ERROR_REASONS = new Set<
   NonNullable<FoodReferenceLookupResult["lookupErrorReason"]>
 >(["rate_limited", "timeout", "unavailable"]);
 
+const VALID_LOOKUP_STATUSES = new Set<
+  NonNullable<FoodReferenceLookupResult["lookupStatus"]>
+>(["verified", "context_dependent", "unverified_lookup"]);
+
+const normalizeAllowedEnum = <T extends string>(
+  raw: unknown,
+  allowed: ReadonlySet<T>,
+): T | null => {
+  if (typeof raw !== "string") return null;
+  if (!allowed.has(raw as T)) return null;
+  return raw as T;
+};
+
 const resolveLookupStatus = ({
   rawStatus,
   recordGroundingStatus,
@@ -53,13 +65,8 @@ const resolveLookupStatus = ({
   if (recordGroundingStatus === "needs_ingredient_check") {
     return "context_dependent";
   }
-  if (
-    rawStatus === "verified" ||
-    rawStatus === "context_dependent" ||
-    rawStatus === "unverified_lookup"
-  ) {
-    return rawStatus;
-  }
+  const normalizedStatus = normalizeAllowedEnum(rawStatus, VALID_LOOKUP_STATUSES);
+  if (normalizedStatus) return normalizedStatus;
   if (recordGroundingStatus === "verified_item") return "verified";
   if (recordGroundingStatus === "ambiguous") return "context_dependent";
   return "unverified_lookup";
@@ -135,31 +142,13 @@ const resolveDefaultLookupConfidence = (
 
 const normalizeCookingMethodFlag = (
   raw: unknown,
-): FoodReferenceLookupResult["cookingMethodFlag"] => {
-  if (typeof raw !== "string") return null;
-  if (
-    !VALID_COOKING_METHODS.has(
-      raw as NonNullable<FoodReferenceLookupResult["cookingMethodFlag"]>,
-    )
-  ) {
-    return null;
-  }
-  return raw as NonNullable<FoodReferenceLookupResult["cookingMethodFlag"]>;
-};
+): FoodReferenceLookupResult["cookingMethodFlag"] =>
+  normalizeAllowedEnum(raw, VALID_COOKING_METHODS);
 
 const normalizeLookupErrorReason = (
   raw: unknown,
-): FoodReferenceLookupResult["lookupErrorReason"] => {
-  if (typeof raw !== "string") return null;
-  if (
-    !VALID_ERROR_REASONS.has(
-      raw as NonNullable<FoodReferenceLookupResult["lookupErrorReason"]>,
-    )
-  ) {
-    return null;
-  }
-  return raw as NonNullable<FoodReferenceLookupResult["lookupErrorReason"]>;
-};
+): FoodReferenceLookupResult["lookupErrorReason"] =>
+  normalizeAllowedEnum(raw, VALID_ERROR_REASONS);
 
 const resolveBooleanFallback = ({
   raw,

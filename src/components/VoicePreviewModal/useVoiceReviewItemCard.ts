@@ -11,10 +11,9 @@ import {
   rankInlineCandidates,
 } from "./voiceTriageModel";
 
-export const useVoiceReviewItemCard = (props: VoiceReviewItemCardProps) => {
+function resolveVoiceReviewItemDerived(props: VoiceReviewItemCardProps) {
   const {
     item,
-    idx,
     isExpanded: isExpandedProp,
     isConfirmed: isConfirmedProp,
     isPendingDemotion: isPendingDemotionProp,
@@ -25,90 +24,118 @@ export const useVoiceReviewItemCard = (props: VoiceReviewItemCardProps) => {
     availableMealSlots,
     fallbackMealSlot,
     onChangeItemMealSlot,
+  } = props;
+  const isConfirmed = isConfirmedProp ?? false;
+  const normalizedConfidence =
+    normalizedConfidenceProp ?? normalizeVoiceConfidence(item.confidence);
+  const isLowConfidence =
+    isLowConfidenceProp ?? normalizedConfidence < VOICE_LOW_CONFIDENCE_THRESHOLD;
+  const resolvedItemMealSlot = item.meal_slot ?? fallbackMealSlot;
+  return {
+    isExpanded: isExpandedProp ?? true,
+    isConfirmed,
+    isPendingDemotion: isPendingDemotionProp ?? false,
+    matchedFood: item.matched_food ?? null,
+    normalizedConfidence,
+    isLowConfidence,
+    showVerify: needsReviewProp ?? (!isConfirmed && shouldShowVerifyBadge(item)),
+    confidencePercent: Math.round(normalizedConfidence * 100),
+    resolvedItemMealSlot,
+    canEditItemMeal: Boolean(
+      showMealChip &&
+        resolvedItemMealSlot &&
+        onChangeItemMealSlot &&
+        availableMealSlots &&
+        availableMealSlots.length > 0,
+    ),
+  };
+}
+
+function createVoiceReviewItemHandlers(params: {
+  props: VoiceReviewItemCardProps;
+  swapPickerOpen: boolean;
+  mealPickerOpen: boolean;
+  setSwapPickerOpen: (open: boolean) => void;
+  setMealPickerOpen: (open: boolean) => void;
+}) {
+  const {
+    item,
+    idx,
+    onChangeItemMealSlot,
     onManualSearch,
     onFocusItem,
     onPickerOrEditActiveChange,
     onSelectAlternative,
-  } = props;
-
-  const isExpanded = isExpandedProp ?? true;
-  const isConfirmed = isConfirmedProp ?? false;
-  const isPendingDemotion = isPendingDemotionProp ?? false;
-
-  const [swapPickerOpen, setSwapPickerOpen] = useState(false);
-  const [mealPickerOpen, setMealPickerOpen] = useState(false);
-
-  const matchedFood = item.matched_food ?? null;
-  const normalizedConfidence =
-    normalizedConfidenceProp ?? normalizeVoiceConfidence(item.confidence);
-  const isLowConfidence =
-    isLowConfidenceProp ??
-    normalizedConfidence < VOICE_LOW_CONFIDENCE_THRESHOLD;
-  const showVerify =
-    needsReviewProp ?? (!isConfirmed && shouldShowVerifyBadge(item));
-  const confidencePercent = Math.round(normalizedConfidence * 100);
-
-  const inlineCandidates = useMemo(
-    () => rankInlineCandidates(item, 5),
-    [item],
-  );
-
-  const resolvedItemMealSlot = item.meal_slot ?? fallbackMealSlot;
-  const canEditItemMeal = Boolean(
-    showMealChip &&
-      resolvedItemMealSlot &&
-      onChangeItemMealSlot &&
-      availableMealSlots &&
-      availableMealSlots.length > 0,
-  );
-
-  const shouldShowInlineCandidatePicker =
-    (inlineCandidates.length > 0 || Boolean(onManualSearch)) &&
-    (swapPickerOpen || (isLowConfidence && !isConfirmed));
-
+  } = params.props;
+  const { swapPickerOpen, mealPickerOpen, setSwapPickerOpen, setMealPickerOpen } = params;
   const setSwapOpenWithGuard = (open: boolean) => {
     setSwapPickerOpen(open);
     if (open) setMealPickerOpen(false);
     onPickerOrEditActiveChange?.(open);
   };
-
   const setMealOpenWithGuard = (open: boolean) => {
     setMealPickerOpen(open);
     if (open) setSwapPickerOpen(false);
     onPickerOrEditActiveChange?.(open);
   };
-
-  const handleSelectCandidate = (alt: VoiceParsedAlternative) => {
-    onFocusItem?.();
-    onSelectAlternative(idx, alt);
-    setSwapPickerOpen(false);
-    onPickerOrEditActiveChange?.(false);
+  return {
+    toggleSwapPicker: () => setSwapOpenWithGuard(!swapPickerOpen),
+    toggleMealPicker: () => setMealOpenWithGuard(!mealPickerOpen),
+    handleSelectCandidate: (alt: VoiceParsedAlternative) => {
+      onFocusItem?.();
+      onSelectAlternative(idx, alt);
+      setSwapPickerOpen(false);
+      onPickerOrEditActiveChange?.(false);
+    },
+    handleSelectMealSlot: (slot: FoodMealTime) => {
+      onFocusItem?.();
+      onChangeItemMealSlot?.(idx, slot);
+      setMealPickerOpen(false);
+      onPickerOrEditActiveChange?.(false);
+    },
+    handleManualSearchPress: () => {
+      setSwapPickerOpen(false);
+      onPickerOrEditActiveChange?.(false);
+      onManualSearch?.();
+      void item;
+    },
   };
+}
 
-  const handleSelectMealSlot = (slot: FoodMealTime) => {
-    onFocusItem?.();
-    onChangeItemMealSlot?.(idx, slot);
-    setMealPickerOpen(false);
-    onPickerOrEditActiveChange?.(false);
-  };
-
-  const handleManualSearchPress = () => {
-    setSwapPickerOpen(false);
-    onPickerOrEditActiveChange?.(false);
-    onManualSearch?.();
-  };
-
-  const toggleSwapPicker = () => setSwapOpenWithGuard(!swapPickerOpen);
-  const toggleMealPicker = () => setMealOpenWithGuard(!mealPickerOpen);
-  const mealPickerVisible = Boolean(
-    mealPickerOpen && availableMealSlots && onChangeItemMealSlot,
-  );
-
+export const useVoiceReviewItemCard = (props: VoiceReviewItemCardProps) => {
+  const { item, availableMealSlots, onChangeItemMealSlot, onManualSearch } = props;
+  const derived = resolveVoiceReviewItemDerived(props);
+  const {
+    isExpanded,
+    isConfirmed,
+    isPendingDemotion,
+    matchedFood,
+    normalizedConfidence,
+    isLowConfidence,
+    showVerify,
+    confidencePercent,
+    resolvedItemMealSlot,
+    canEditItemMeal,
+  } = derived;
+  const [swapPickerOpen, setSwapPickerOpen] = useState(false);
+  const [mealPickerOpen, setMealPickerOpen] = useState(false);
+  const inlineCandidates = useMemo(() => rankInlineCandidates(item, 5), [item]);
   const portionOptions = useMemo<FoodMeasurement[]>(
-    () =>
-      resolveVoiceReviewPortionOptions(item.matched_portion, matchedFood),
+    () => resolveVoiceReviewPortionOptions(item.matched_portion, matchedFood),
     [item.matched_portion, matchedFood],
   );
+  const shouldShowInlineCandidatePicker =
+    (inlineCandidates.length > 0 || Boolean(onManualSearch)) &&
+    (swapPickerOpen || (isLowConfidence && !isConfirmed));
+  const handlers = createVoiceReviewItemHandlers({
+    props,
+    swapPickerOpen,
+    mealPickerOpen,
+    setSwapPickerOpen,
+    setMealPickerOpen,
+  });
+  const { toggleSwapPicker, toggleMealPicker, handleSelectCandidate, handleSelectMealSlot, handleManualSearchPress } = handlers;
+  const mealPickerVisible = Boolean(mealPickerOpen && availableMealSlots && onChangeItemMealSlot);
 
   return {
     isExpanded,

@@ -251,6 +251,29 @@ const findWeakestCoachDimension = (
   return present[0];
 };
 
+const resolveSleepVal = (sleepHours: number | null): number => {
+  if (sleepHours === null || !Number.isFinite(sleepHours)) return 5.5;
+  return round1(sleepHours);
+};
+
+const resolveAiScoreVal = (overall: number | null): number =>
+  overall !== null ? round1(overall) : 5;
+
+const resolveIsLowWater = (
+  foods: DailyTipFoodEval,
+  hydration: number | null,
+): boolean => {
+  const hasWaterTargetGap = foods.waterTargetMl > 0 && foods.waterPct < 55;
+  return hasWaterTargetGap || isLowScore(hydration, 6.5);
+};
+
+const resolveIsHighCaffeine = (foods: DailyTipFoodEval): boolean =>
+  foods.caffeineMg >= 300 || foods.caffeineItems >= 3;
+
+const resolveIsPregnantOrPostpartum = (
+  status: PhysiologicalStatus,
+): boolean => status === "pregnant" || status === "postpartum";
+
 export const buildTipMetrics = (ctx: DailyTipEvalContext): TipRuleMetrics => {
   const { foods, sport, ai } = ctx;
   return {
@@ -260,30 +283,25 @@ export const buildTipMetrics = (ctx: DailyTipEvalContext): TipRuleMetrics => {
     satFatVal: round1(Math.max(0, foods.satFatPct)),
     waterGapVal: Math.max(0, Math.round(foods.waterGapMl)),
     waterPctVal: Math.max(0, Math.round(foods.waterPct)),
-    sleepVal:
-      ctx.sleepHours !== null && Number.isFinite(ctx.sleepHours)
-        ? round1(ctx.sleepHours)
-        : 5.5,
+    sleepVal: resolveSleepVal(ctx.sleepHours),
     sweatVal: Math.max(0, Math.round(sport.dailySweatMinutes)),
     workoutMinVal: Math.max(0, Math.round(sport.durationMinutes)),
     proteinGapVal: Math.max(0, Math.round(foods.proteinGapG)),
-    aiScoreVal: ai.overall !== null ? round1(ai.overall) : 5,
+    aiScoreVal: resolveAiScoreVal(ai.overall),
     caffeineVal: Math.round(Math.max(0, foods.caffeineMg)),
     waterMlVal: Math.round(Math.max(0, foods.waterMl)),
     caloriesConsumedVal: Math.round(Math.max(0, ctx.limits.caloriesConsumed)),
     calorieTargetVal: Math.round(Math.max(0, ctx.limits.calorieTarget)),
     totalProteinVal: Math.round(Math.max(0, foods.totalProtein)),
     weakestCoach: findWeakestCoachDimension(ai),
-    isLowWater:
-      (foods.waterTargetMl > 0 && foods.waterPct < 55) ||
-      isLowScore(ai.hydration, 6.5),
+    isLowWater: resolveIsLowWater(foods, ai.hydration),
     isHighFiberGap: foods.totalItems > 0 && foods.fiberG < 20,
     isHighSodium: foods.sodiumMg >= 1800,
     isHighSugar: foods.sugarPct >= 10,
     isHighSatFat: foods.satFatPct >= 10,
-    isHighCaffeine: foods.caffeineMg >= 300 || foods.caffeineItems >= 3,
-    isPregnantOrPostpartum:
-      ctx.physiologicalStatus === "pregnant" ||
-      ctx.physiologicalStatus === "postpartum",
+    isHighCaffeine: resolveIsHighCaffeine(foods),
+    isPregnantOrPostpartum: resolveIsPregnantOrPostpartum(
+      ctx.physiologicalStatus,
+    ),
   };
 };

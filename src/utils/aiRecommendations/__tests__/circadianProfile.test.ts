@@ -127,6 +127,19 @@ const buildRecInput = (params: {
   };
 };
 
+function buildFrontMeals(t1: string, t2: string) {
+  const m = createEmptyMealsByTime<Food>();
+  m[MealTime.Breakfast] = [makeFood({ id: "m1", energy: 950, protein: 55, loggedAt: t1 })];
+  m[MealTime.Lunch] = [makeFood({ id: "m2", energy: 950, protein: 55, loggedAt: t2 })];
+  return m;
+}
+
+function createFixedTranslator(lang: "ar" | "en") {
+  const fixed = i18n.getFixedT(lang);
+  return (key: string, params?: Record<string, unknown>) =>
+    params ? String(fixed(key, params)) : String(fixed(key));
+}
+
 describe("circadianProfile & timezone-aware pacing", () => {
   it("treats 18:00 local time differently across very early, early, standard, late, and very late sleeper nations", () => {
     const za = resolveCircadianSchedule({ timezone: "Africa/Johannesburg" });
@@ -232,17 +245,6 @@ describe("circadianProfile & timezone-aware pacing", () => {
   });
 
   it("produces culturally accurate front-loaded vs evening pacing and localized Arabic/English bedtime details", () => {
-    const buildFrontMeals = (t1: string, t2: string) => {
-      const m = createEmptyMealsByTime<Food>();
-      m[MealTime.Breakfast] = [
-        makeFood({ id: "m1", energy: 950, protein: 55, loggedAt: t1 }),
-      ];
-      m[MealTime.Lunch] = [
-        makeFood({ id: "m2", energy: 950, protein: 55, loggedAt: t2 }),
-      ];
-      return m;
-    };
-
     // At 18:00 local time:
     // - Egypt (08:30–01:00) still has 7h until bed -> front_loaded with ~7h before ~01:00
     // - South Africa (05:45–21:45) is already in evening (3.8h left) -> NOT front_loaded
@@ -272,23 +274,13 @@ describe("circadianProfile & timezone-aware pacing", () => {
     expect(zaRec.dailyContext.circadianSchedule?.tier).toBe("very_early");
     expect(zaRec.dailyContext.mealTimeline.pacingStatus).not.toBe("front_loaded");
 
-    const tAr = i18n.getFixedT("ar");
-    const locAr = localizeAIRecommendation(
-      egRec,
-      (k, p) => (p ? String(tAr(k, p)) : String(tAr(k))),
-      "ar",
-    );
+    const locAr = localizeAIRecommendation(egRec, createFixedTranslator("ar"), "ar");
     expect(locAr.sequenceFact).not.toMatch(/\{\{.*?\}\}|aiRecommendation\./);
     expect(locAr.sequenceFact).toContain("01:00");
     expect(locAr.sequenceFact).toContain("7");
 
     // Also verify English front-loaded recommendation interpolation
-    const tEn = i18n.getFixedT("en");
-    const locEn = localizeAIRecommendation(
-      egRec,
-      (k, p) => (p ? String(tEn(k, p)) : String(tEn(k))),
-      "en",
-    );
+    const locEn = localizeAIRecommendation(egRec, createFixedTranslator("en"), "en");
     const frontRecEn = locEn.recommendations.find(
       (r) => r.id === "budget_front_loaded",
     );

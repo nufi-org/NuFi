@@ -2,96 +2,23 @@ import React from "react";
 import { Modal, Platform, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
-import type { FoodMealTime } from "@/src/screens/addMeal/selectionUtils";
-import type { FoodMeasurement } from "@/src/utils/voiceMatcher";
-import type {
-  VoiceHiddenCalorieSuggestion,
-  VoiceParsedAlternative,
-  VoiceParsedItem,
-  VoiceParseResult,
-} from "@/src/utils/voiceMealParser";
-import type {
-  VoiceErrorKind,
-  VoiceFlowState,
-} from "@/src/hooks/useVoiceFoodInput";
+import { resolveVoicePreviewFlowView } from "./VoicePreviewFlowViews";
 import { useVoicePreviewController } from "./useVoicePreviewController";
-import { VoiceErrorFallbackView } from "./VoiceErrorFallbackView";
-import { VoiceListeningView } from "./VoiceListeningView";
-import { VoicePermissionRequestView } from "./VoicePermissionRequestView";
-import { VoiceReviewView } from "./VoiceReviewView";
-import { VoiceTranscriptPreviewView } from "./VoiceTranscriptPreviewView";
+import type { VoicePreviewModalProps } from "./voicePreviewModalTypes";
 
-export interface VoicePreviewModalProps {
-  visible: boolean;
-  flowState: VoiceFlowState;
-  spokenText: string;
-  parseResult: VoiceParseResult | null;
-  items: VoiceParsedItem[];
-  errorKind?: VoiceErrorKind | null;
-  errorMessage?: string;
-  permissionCanAskAgain?: boolean;
-  isSaving?: boolean;
-  editingTranscript?: boolean;
-  targetMealLabel?: string;
-  selectedMealTime?: FoodMealTime;
-  detectedTimeLabel?: string;
-  onChangeMealTime?: (mealTime: FoodMealTime) => void;
-  onChangeItemMealSlot?: (index: number, mealSlot: FoodMealTime) => void;
-  onSetEditingTranscript?: (editing: boolean) => void;
-  onOpenTextInput?: () => void;
-  onStopListening: () => void;
-  onSkipPreview: (openEditor?: boolean) => void;
-  onCancel: () => void;
-  onRetry: () => void;
-  onManualSearch: () => void;
-  onReparseTranscript: (text: string) => void;
-  onUpdateQuantity: (index: number, quantity: number) => void;
-  onSwitchPortion?: (index: number, measurement: FoodMeasurement) => void;
-  onSelectAlternative: (
-    index: number,
-    alternative: VoiceParsedAlternative,
-  ) => void;
-  onAddCompanionSuggestion?: (suggestion: VoiceHiddenCalorieSuggestion) => void;
-  onApplyFollowUp?: (commandText: string) => Promise<boolean> | boolean;
-  onRemoveItem: (index: number) => void;
-  onConfirmSave: () => void;
-}
+export type { VoicePreviewModalProps } from "./voicePreviewModalTypes";
 
-export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
-  visible,
-  flowState,
-  spokenText,
-  parseResult,
-  items,
-  errorKind,
-  errorMessage,
-  permissionCanAskAgain = true,
-  isSaving = false,
-  editingTranscript = false,
-  targetMealLabel,
-  selectedMealTime,
-  detectedTimeLabel,
-  onChangeMealTime,
-  onChangeItemMealSlot,
-  onSetEditingTranscript,
-  onOpenTextInput,
-  onStopListening,
-  onSkipPreview,
-  onCancel,
-  onRetry,
-  onManualSearch,
-  onReparseTranscript,
-  onUpdateQuantity,
-  onSwitchPortion,
-  onSelectAlternative,
-  onAddCompanionSuggestion,
-  onApplyFollowUp,
-  onRemoveItem,
-  onConfirmSave,
-}) => {
+
+export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = (props) => {
+  const {
+    visible,
+    flowState,
+    spokenText,
+    editingTranscript = false,
+    isSaving = false,
+  } = props;
   const { i18n } = useTranslation();
   const { colorScheme } = useColorScheme();
-  const isDark = colorScheme === "dark";
   const isRTL = i18n.dir() === "rtl";
   const textAlign: "left" | "right" = isRTL ? "right" : "left";
 
@@ -100,11 +27,11 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
     spokenText,
     editingTranscript,
     isSaving,
-    parseResult,
-    items,
-    onCancel,
-    onReparseTranscript,
-    onConfirmSave,
+    parseResult: props.parseResult,
+    items: props.items,
+    onCancel: props.onCancel,
+    onReparseTranscript: props.onReparseTranscript,
+    onConfirmSave: props.onConfirmSave,
   });
 
   return (
@@ -129,98 +56,13 @@ export const VoicePreviewModal: React.FC<VoicePreviewModalProps> = ({
             }),
           }}
         >
-          {flowState === "requesting_permission" ? (
-            <VoicePermissionRequestView
-              onCancel={controller.handleCancelRequest}
-              onOpenTextInput={onOpenTextInput}
-            />
-          ) : null}
-
-          {flowState === "listening" ? (
-            <VoiceListeningView
-              spokenText={spokenText}
-              targetMealLabel={targetMealLabel}
-              textAlign={textAlign}
-              onCancel={controller.handleCancelRequest}
-              onStopListening={onStopListening}
-              onOpenTextInput={onOpenTextInput}
-            />
-          ) : null}
-
-          {flowState === "transcript_preview" ? (
-            <VoiceTranscriptPreviewView
-              spokenText={spokenText}
-              targetMealLabel={targetMealLabel}
-              textAlign={textAlign}
-              isDark={isDark}
-              onCancel={controller.handleCancelRequest}
-              onSkipPreview={onSkipPreview}
-            />
-          ) : null}
-
-          {flowState === "review_cards" ? (
-            <VoiceReviewView
-              reviewSessionKey={`${controller.openEpoch}::${spokenText}`}
-              spokenText={spokenText}
-              targetMealLabel={targetMealLabel}
-              selectedMealTime={selectedMealTime}
-              detectedMealTimes={parseResult?.detected_meal_times}
-              detectedTimeLabel={
-                detectedTimeLabel ??
-                parseResult?.detected_time_label ??
-                parseResult?.detected_time_of_day
-              }
-              editingTranscript={editingTranscript}
-              isSaving={isSaving}
-              items={items}
-              matchedCount={controller.matchedCount}
-              totals={controller.totals}
-              draftTranscript={controller.draftTranscript}
-              canUndo={controller.canUndo}
-              canRedo={controller.canRedo}
-              validationError={controller.validationError}
-              confirmDiscardOpen={controller.confirmDiscardOpen}
-              hiddenSuggestions={parseResult?.hidden_suggestions}
-              isRepeatMeal={Boolean(parseResult?.repeat_meal_request)}
-              textAlign={textAlign}
-              onSetEditingTranscript={onSetEditingTranscript}
-              onChangeMealTime={onChangeMealTime}
-              onChangeItemMealSlot={onChangeItemMealSlot}
-              onManualSearch={onManualSearch}
-              onChangeDraft={controller.setDraftTranscript}
-              onUndoDraft={controller.undoDraft}
-              onRedoDraft={controller.redoDraft}
-              onReparse={controller.handleReparse}
-              onRemoveItem={onRemoveItem}
-              onUpdateQuantity={onUpdateQuantity}
-              onSwitchPortion={onSwitchPortion}
-              onSelectAlternative={onSelectAlternative}
-              onAddCompanionSuggestion={onAddCompanionSuggestion}
-              onApplyFollowUp={onApplyFollowUp}
-              onCancel={controller.handleCancelRequest}
-              onConfirmDiscard={controller.confirmDiscardAndClose}
-              onDismissDiscard={controller.dismissDiscardPrompt}
-              onConfirmSave={controller.handleConfirmSave}
-            />
-          ) : null}
-
-          {flowState === "error_fallback" ? (
-            <VoiceErrorFallbackView
-              errorKind={errorKind}
-              errorMessage={errorMessage}
-              permissionCanAskAgain={permissionCanAskAgain}
-              spokenText={spokenText}
-              unmatchedSegments={controller.unmatchedSegments}
-              allAlternatives={controller.allAlternatives}
-              textAlign={textAlign}
-              onSelectAlternative={onSelectAlternative}
-              onSkipPreview={onSkipPreview}
-              onRetry={onRetry}
-              onManualSearch={onManualSearch}
-              onCancel={controller.handleCancelRequest}
-              onOpenTextInput={onOpenTextInput}
-            />
-          ) : null}
+          {resolveVoicePreviewFlowView({
+            flowState,
+            props,
+            controller,
+            textAlign,
+            isDark: colorScheme === "dark",
+          })}
         </View>
       </View>
     </Modal>

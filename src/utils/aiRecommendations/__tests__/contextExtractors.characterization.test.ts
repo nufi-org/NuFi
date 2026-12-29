@@ -93,6 +93,144 @@ const makeSlot = (overrides: Partial<RawTimelineSlotInput> = {}): RawTimelineSlo
   ...overrides,
 });
 
+type TimelineInput = Parameters<typeof buildMealTimeline>[0];
+
+const makeTimelineInput = (
+  overrides: Partial<TimelineInput> & { slots?: RawTimelineSlotInput[] },
+): TimelineInput => ({
+  slots: [],
+  timeBindingApplied: true,
+  timeOfDayPhase: "morning",
+  localTime: "09:00",
+  timezone: "America/New_York",
+  caloriesTarget: 2000,
+  targetsConfigured: true,
+  budgetState: "within_budget",
+  remainingBudgetRatio: 1,
+  lateNightCaveatActive: false,
+  ...overrides,
+});
+
+const buildTimelineBasicScenarios = (
+  schedule: ReturnType<typeof resolveCircadianSchedule>,
+) => ({
+  emptyVerified: buildMealTimeline(
+    makeTimelineInput({ circadianSchedule: schedule }),
+  ),
+  emptyUnverified: buildMealTimeline(
+    makeTimelineInput({
+      timeBindingApplied: false,
+      timeOfDayPhase: "unverified",
+      localTime: null,
+      timezone: null,
+      caloriesTarget: 0,
+      targetsConfigured: false,
+      budgetState: "unconfigured",
+      remainingBudgetRatio: null,
+    }),
+  ),
+  singleVerified: buildMealTimeline(
+    makeTimelineInput({
+      slots: [makeSlot({ calories: 300 })],
+      remainingBudgetRatio: 0.85,
+      circadianSchedule: schedule,
+    }),
+  ),
+  singleQualitative: buildMealTimeline(
+    makeTimelineInput({
+      slots: [makeSlot({ calories: 300 })],
+      caloriesTarget: 0,
+      targetsConfigured: false,
+      budgetState: "unconfigured",
+      remainingBudgetRatio: null,
+      circadianSchedule: schedule,
+    }),
+  ),
+});
+
+const buildTimelineDstScenarios = (
+  schedule: ReturnType<typeof resolveCircadianSchedule>,
+  dstSlots: RawTimelineSlotInput[],
+) => ({
+  dstFrontLoaded: buildMealTimeline(
+    makeTimelineInput({
+      slots: dstSlots.map((s) => ({ ...s, calories: 850 })),
+      localTime: "10:00",
+      budgetState: "near_limit",
+      remainingBudgetRatio: 0.15,
+      circadianSchedule: schedule,
+    }),
+  ),
+  longGapEveningLateLowBudget: buildMealTimeline(
+    makeTimelineInput({
+      slots: [
+        makeSlot({
+          mealId: "m1",
+          timestampIso: "2026-06-15T12:00:00Z",
+          timestampMs: Date.parse("2026-06-15T12:00:00Z"),
+          calories: 700,
+        }),
+        makeSlot({
+          mealId: "m2",
+          mealTime: MealTime.Dinner,
+          timestampIso: "2026-06-15T22:00:00Z",
+          timestampMs: Date.parse("2026-06-15T22:00:00Z"),
+          calories: 1100,
+          fat: 40,
+        }),
+      ],
+      timeOfDayPhase: "evening",
+      localTime: "20:00",
+      budgetState: "near_limit",
+      remainingBudgetRatio: 0.1,
+      circadianSchedule: schedule,
+    }),
+  ),
+});
+
+const buildTimelineQualitativeScenarios = (
+  tieSlots: RawTimelineSlotInput[],
+) => ({
+  multiQualitativeNightShift: buildMealTimeline(
+    makeTimelineInput({
+      slots: [
+        makeSlot({
+          mealId: "m1",
+          timestampIso: "2026-06-15T12:00:00Z",
+          timestampMs: Date.parse("2026-06-15T12:00:00Z"),
+          calories: 700,
+        }),
+        makeSlot({
+          mealId: "m2",
+          mealTime: MealTime.Dinner,
+          timestampIso: "2026-06-15T16:00:00Z",
+          timestampMs: Date.parse("2026-06-15T16:00:00Z"),
+          calories: 600,
+        }),
+      ],
+      localTime: "10:00",
+      timezone: "UTC",
+      caloriesTarget: 0,
+      targetsConfigured: false,
+      budgetState: "unconfigured",
+      remainingBudgetRatio: null,
+      nightShift: true,
+    }),
+  ),
+  unverifiedTieBreakOverBudget: buildMealTimeline(
+    makeTimelineInput({
+      slots: tieSlots,
+      timeBindingApplied: false,
+      timeOfDayPhase: "unverified",
+      localTime: null,
+      timezone: null,
+      caloriesTarget: 1000,
+      budgetState: "over_budget",
+      remainingBudgetRatio: -0.15,
+    }),
+  ),
+});
+
 describe("contextExtractors characterization tests", () => {
   it("extracts ISO offsets, detects timezone shifts, and validates IANA timezones", () => {
     const offsets = [
@@ -309,114 +447,9 @@ describe("contextExtractors characterization tests", () => {
     ];
 
     expect({
-      emptyVerified: buildMealTimeline({
-        slots: [],
-        timeBindingApplied: true,
-        timeOfDayPhase: "morning",
-        localTime: "09:00",
-        timezone: "America/New_York",
-        caloriesTarget: 2000,
-        targetsConfigured: true,
-        budgetState: "within_budget",
-        remainingBudgetRatio: 1,
-        lateNightCaveatActive: false,
-        circadianSchedule: schedule,
-      }),
-      emptyUnverified: buildMealTimeline({
-        slots: [],
-        timeBindingApplied: false,
-        timeOfDayPhase: "unverified",
-        localTime: null,
-        timezone: null,
-        caloriesTarget: 0,
-        targetsConfigured: false,
-        budgetState: "unconfigured",
-        remainingBudgetRatio: null,
-        lateNightCaveatActive: false,
-      }),
-      singleVerified: buildMealTimeline({
-        slots: [makeSlot({ calories: 300 })],
-        timeBindingApplied: true,
-        timeOfDayPhase: "morning",
-        localTime: "09:00",
-        timezone: "America/New_York",
-        caloriesTarget: 2000,
-        targetsConfigured: true,
-        budgetState: "within_budget",
-        remainingBudgetRatio: 0.85,
-        lateNightCaveatActive: false,
-        circadianSchedule: schedule,
-      }),
-      singleQualitative: buildMealTimeline({
-        slots: [makeSlot({ calories: 300 })],
-        timeBindingApplied: true,
-        timeOfDayPhase: "morning",
-        localTime: "09:00",
-        timezone: "America/New_York",
-        caloriesTarget: 0,
-        targetsConfigured: false,
-        budgetState: "unconfigured",
-        remainingBudgetRatio: null,
-        lateNightCaveatActive: false,
-        circadianSchedule: schedule,
-      }),
-      dstFrontLoaded: buildMealTimeline({
-        slots: dstSlots.map((s) => ({ ...s, calories: 850 })),
-        timeBindingApplied: true,
-        timeOfDayPhase: "morning",
-        localTime: "10:00",
-        timezone: "America/New_York",
-        caloriesTarget: 2000,
-        targetsConfigured: true,
-        budgetState: "near_limit",
-        remainingBudgetRatio: 0.15,
-        lateNightCaveatActive: false,
-        circadianSchedule: schedule,
-      }),
-      longGapEveningLateLowBudget: buildMealTimeline({
-        slots: [
-          makeSlot({ mealId: "m1", timestampIso: "2026-06-15T12:00:00Z", timestampMs: Date.parse("2026-06-15T12:00:00Z"), calories: 700 }),
-          makeSlot({ mealId: "m2", mealTime: MealTime.Dinner, timestampIso: "2026-06-15T22:00:00Z", timestampMs: Date.parse("2026-06-15T22:00:00Z"), calories: 1100, fat: 40 }),
-        ],
-        timeBindingApplied: true,
-        timeOfDayPhase: "evening",
-        localTime: "20:00",
-        timezone: "America/New_York",
-        caloriesTarget: 2000,
-        targetsConfigured: true,
-        budgetState: "near_limit",
-        remainingBudgetRatio: 0.1,
-        lateNightCaveatActive: false,
-        circadianSchedule: schedule,
-      }),
-      multiQualitativeNightShift: buildMealTimeline({
-        slots: [
-          makeSlot({ mealId: "m1", timestampIso: "2026-06-15T12:00:00Z", timestampMs: Date.parse("2026-06-15T12:00:00Z"), calories: 700 }),
-          makeSlot({ mealId: "m2", mealTime: MealTime.Dinner, timestampIso: "2026-06-15T16:00:00Z", timestampMs: Date.parse("2026-06-15T16:00:00Z"), calories: 600 }),
-        ],
-        timeBindingApplied: true,
-        timeOfDayPhase: "morning",
-        localTime: "10:00",
-        timezone: "UTC",
-        caloriesTarget: 0,
-        targetsConfigured: false,
-        budgetState: "unconfigured",
-        remainingBudgetRatio: null,
-        lateNightCaveatActive: false,
-        nightShift: true,
-      }),
-      unverifiedTieBreakOverBudget: buildMealTimeline({
-        slots: tieSlots,
-        timeBindingApplied: false,
-        timeOfDayPhase: "unverified",
-        localTime: null,
-        timezone: null,
-        caloriesTarget: 1000,
-        targetsConfigured: true,
-        budgetState: "over_budget",
-        remainingBudgetRatio: -0.15,
-        lateNightCaveatActive: false,
-      }),
+      ...buildTimelineBasicScenarios(schedule),
+      ...buildTimelineDstScenarios(schedule, dstSlots),
+      ...buildTimelineQualitativeScenarios(tieSlots),
     }).toMatchSnapshot();
   });
 
@@ -555,20 +588,20 @@ describe("contextExtractors characterization tests", () => {
     const lateNow = new Date("2026-06-15T22:00:00Z");
 
     expect({
-      tagLate: detectLateCaffeineFromInputs(entryWith("", ["late_caffeine"]), emptyMeals(), lateNow, "2026-06-15", true, "UTC", schedule),
-      semanticLate: detectLateCaffeineFromInputs(entryWith("coffee at night"), emptyMeals(), lateNow, "2026-06-15", true, "UTC", schedule, true),
-      fallbackLateEn: detectLateCaffeineFromInputs(entryWith("after dinner espresso"), emptyMeals(), lateNow, "2026-06-15", true, "UTC", schedule, false),
-      fallbackNegatedEn: detectLateCaffeineFromInputs(entryWith("no coffee after dinner"), emptyMeals(), lateNow, "2026-06-15", true, "UTC", schedule, false),
-      fallbackLateAr: detectLateCaffeineFromInputs(entryWith("قهوة بالليل"), emptyMeals(), lateNow, "2026-06-15", true, "UTC", schedule, false),
-      explicitPmPastCutoff: detectLateCaffeineFromInputs(entryWith("6:30 pm"), emptyMeals(), lateNow, "2026-06-15", true, "UTC", schedule),
-      explicitAmEarly: detectLateCaffeineFromInputs(entryWith("8:00 am"), emptyMeals(), lateNow, "2026-06-15", true, "UTC", schedule),
-      explicitAfterBareHour: detectLateCaffeineFromInputs(entryWith("after 5"), emptyMeals(), lateNow, "2026-06-15", true, "UTC", schedule),
-      explicit12Am: detectLateCaffeineFromInputs(entryWith("12:00 am"), emptyMeals(), lateNow, "2026-06-15", true, "UTC", schedule),
-      dinnerCaffHigh: detectLateCaffeineFromInputs(undefined, dinnerCaffMeals, lateNow, "2026-06-15", true, "UTC", schedule),
-      dinnerCaffLow: detectLateCaffeineFromInputs(undefined, smallCaffMeals, lateNow, "2026-06-15", true, "UTC", schedule),
-      pastCutoffPoorSleep: detectLateCaffeineFromInputs(entryWith("", ["poor_sleep"]), latePoorSleepMeals, lateNow, "2026-06-15", true, "UTC", schedule),
-      pastCutoffGoodSleep: detectLateCaffeineFromInputs(undefined, latePoorSleepMeals, lateNow, "2026-06-15", true, "UTC", schedule),
-      unverifiedNoTrigger: detectLateCaffeineFromInputs(entryWith("", ["poor_sleep"]), latePoorSleepMeals, lateNow, "2026-06-15", false, "UTC", schedule),
+      tagLate: detectLateCaffeineFromInputs({ dayEntry: entryWith("", ["late_caffeine"]), meals: emptyMeals(), now: lateNow, targetDateIso: "2026-06-15", timeBindingApplied: true, timezone: "UTC", circadianSchedule: schedule }),
+      semanticLate: detectLateCaffeineFromInputs({ dayEntry: entryWith("coffee at night"), meals: emptyMeals(), now: lateNow, targetDateIso: "2026-06-15", timeBindingApplied: true, timezone: "UTC", circadianSchedule: schedule, semanticParsingEnabled: true }),
+      fallbackLateEn: detectLateCaffeineFromInputs({ dayEntry: entryWith("after dinner espresso"), meals: emptyMeals(), now: lateNow, targetDateIso: "2026-06-15", timeBindingApplied: true, timezone: "UTC", circadianSchedule: schedule, semanticParsingEnabled: false }),
+      fallbackNegatedEn: detectLateCaffeineFromInputs({ dayEntry: entryWith("no coffee after dinner"), meals: emptyMeals(), now: lateNow, targetDateIso: "2026-06-15", timeBindingApplied: true, timezone: "UTC", circadianSchedule: schedule, semanticParsingEnabled: false }),
+      fallbackLateAr: detectLateCaffeineFromInputs({ dayEntry: entryWith("قهوة بالليل"), meals: emptyMeals(), now: lateNow, targetDateIso: "2026-06-15", timeBindingApplied: true, timezone: "UTC", circadianSchedule: schedule, semanticParsingEnabled: false }),
+      explicitPmPastCutoff: detectLateCaffeineFromInputs({ dayEntry: entryWith("6:30 pm"), meals: emptyMeals(), now: lateNow, targetDateIso: "2026-06-15", timeBindingApplied: true, timezone: "UTC", circadianSchedule: schedule }),
+      explicitAmEarly: detectLateCaffeineFromInputs({ dayEntry: entryWith("8:00 am"), meals: emptyMeals(), now: lateNow, targetDateIso: "2026-06-15", timeBindingApplied: true, timezone: "UTC", circadianSchedule: schedule }),
+      explicitAfterBareHour: detectLateCaffeineFromInputs({ dayEntry: entryWith("after 5"), meals: emptyMeals(), now: lateNow, targetDateIso: "2026-06-15", timeBindingApplied: true, timezone: "UTC", circadianSchedule: schedule }),
+      explicit12Am: detectLateCaffeineFromInputs({ dayEntry: entryWith("12:00 am"), meals: emptyMeals(), now: lateNow, targetDateIso: "2026-06-15", timeBindingApplied: true, timezone: "UTC", circadianSchedule: schedule }),
+      dinnerCaffHigh: detectLateCaffeineFromInputs({ dayEntry: undefined, meals: dinnerCaffMeals, now: lateNow, targetDateIso: "2026-06-15", timeBindingApplied: true, timezone: "UTC", circadianSchedule: schedule }),
+      dinnerCaffLow: detectLateCaffeineFromInputs({ dayEntry: undefined, meals: smallCaffMeals, now: lateNow, targetDateIso: "2026-06-15", timeBindingApplied: true, timezone: "UTC", circadianSchedule: schedule }),
+      pastCutoffPoorSleep: detectLateCaffeineFromInputs({ dayEntry: entryWith("", ["poor_sleep"]), meals: latePoorSleepMeals, now: lateNow, targetDateIso: "2026-06-15", timeBindingApplied: true, timezone: "UTC", circadianSchedule: schedule }),
+      pastCutoffGoodSleep: detectLateCaffeineFromInputs({ dayEntry: undefined, meals: latePoorSleepMeals, now: lateNow, targetDateIso: "2026-06-15", timeBindingApplied: true, timezone: "UTC", circadianSchedule: schedule }),
+      unverifiedNoTrigger: detectLateCaffeineFromInputs({ dayEntry: entryWith("", ["poor_sleep"]), meals: latePoorSleepMeals, now: lateNow, targetDateIso: "2026-06-15", timeBindingApplied: false, timezone: "UTC", circadianSchedule: schedule }),
     }).toMatchSnapshot();
   });
 });

@@ -94,6 +94,23 @@ const makeWidget = (
   ...(options.targetScreens ? { targetScreens: options.targetScreens } : {}),
 });
 
+type CustomizationStoreState = ReturnType<
+  ReturnType<typeof createCustomizationStore>["getState"]
+>;
+type AddWidgetArg = Parameters<CustomizationStoreState["addItem"]>[1];
+
+function addWidgetExpectingAdded(
+  store: ReturnType<typeof createCustomizationStore>,
+  widget: AddWidgetArg,
+): string {
+  const result = store.getState().addItem("home", widget);
+  expect(result.status).toBe("added");
+  if (result.status !== "added") {
+    throw new Error("expected widget add to succeed");
+  }
+  return result.item.instanceId;
+}
+
 describe("customization layouts", () => {
   let store: ReturnType<typeof createCustomizationStore>;
 
@@ -641,35 +658,16 @@ describe("customization layouts", () => {
       defaultSize: "compact",
       supportedSizes: ["compact"],
     });
-    const first = store.getState().addItem("home", oversized);
-    const second = store.getState().addItem("home", compact);
-    expect(first.status).toBe("added");
-    expect(second.status).toBe("added");
-    if (first.status !== "added" || second.status !== "added") return;
-
+    const firstId = addWidgetExpectingAdded(store, oversized);
+    const secondId = addWidgetExpectingAdded(store, compact);
     store.getState().beginEditing();
-    const draftBefore = store.getState().draftLayouts?.home;
-
-    // Actual rendered banner is only 2 rows tall (instead of manual minHeight 5 rows)
-    store.getState().setMeasuredItemSpan("home", first.item.instanceId, {
-      colSpan: 18,
-      rowSpan: 2,
-    });
-    // Updating measured spans must not dirty draftLayouts before an actual edit
-    expect(store.getState().draftLayouts?.home).toEqual(draftBefore);
-
-    // Moving compact card directly below the rendered 2-row banner (at row 2) leaves banner untouched at row 0
-    expect(
-      store.getState().moveGridItem("home", second.item.instanceId, 2, 0, compact),
-    ).toBe(true);
-    const updatedBanner = store
-      .getState()
-      .draftLayouts?.home.find((entry) => entry.instanceId === first.item.instanceId);
-    const updatedCompact = store
-      .getState()
-      .draftLayouts?.home.find((entry) => entry.instanceId === second.item.instanceId);
-    expect(updatedBanner?.row).toBe(0);
-    expect(updatedCompact?.row).toBe(2);
+    const draftBefore = store.getState().draftLayouts!.home;
+    store.getState().setMeasuredItemSpan("home", firstId, { colSpan: 18, rowSpan: 2 });
+    expect(store.getState().draftLayouts!.home).toEqual(draftBefore);
+    expect(store.getState().moveGridItem("home", secondId, 2, 0, compact)).toBe(true);
+    const updatedHome = store.getState().draftLayouts!.home;
+    expect(updatedHome.find((entry) => entry.instanceId === firstId)?.row).toBe(0);
+    expect(updatedHome.find((entry) => entry.instanceId === secondId)?.row).toBe(2);
   });
 
   it("tracks draft undo/redo history, ignores no-ops, and clears redo when editing after undo", () => {

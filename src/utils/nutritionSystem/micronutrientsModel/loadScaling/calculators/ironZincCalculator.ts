@@ -20,10 +20,10 @@ const resolveEnduranceIronFactor = (ctx: ResolvedLoadContext): number => {
     ? (IRON_SPORT_TABLE[ctx.effectiveSport]?.[ctx.effectiveIntensity] ?? 1.0)
     : 1.0;
 
-  if (ctx.highSweatLoad && ctx.effectiveSport === "endurance" && factor < 1.12) {
-    factor = 1.12;
-  }
-  return factor;
+  if (!ctx.highSweatLoad) return factor;
+  if (ctx.effectiveSport !== "endurance") return factor;
+  if (factor >= 1.12) return factor;
+  return 1.12;
 };
 
 export const computeIronAndZinc = (

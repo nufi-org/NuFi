@@ -87,72 +87,108 @@ const addFoodMacros = (
   dayLog.fatGrams += (Number(food.total_fat ?? food.fat) || 0) * multiplier;
 };
 
-const recordFoodFromContext = ({
-  dayLog,
-  food,
-  meal,
-}: RecordFoodContext): void => {
+function resolveFoodMultiplier(food: Record<string, unknown>): number {
+  const rawMult = Number(food.multiplier);
+  return Number.isFinite(rawMult) && rawMult > 0 ? rawMult : 1;
+}
+
+function resolveSupplementMeta(food: Record<string, unknown>): SupplementEntryMeta | undefined {
+  const meta = food.supplementMeta;
+  if (meta && typeof meta === "object") return meta as SupplementEntryMeta;
+  return undefined;
+}
+
+function applyAdditionalNutrientsList(params: {
+  food: Record<string, unknown>;
+  dayLog: DailyTrackedNutritionTotals;
+  perFoodMicros: ReturnType<typeof extractScalarMicros>;
+  multiplier: number;
+  isExplicitSupplement: boolean;
+  foodCaffeine: number;
+  foodRetinolMcg: number;
+  hasExplicitRetinolSource: boolean;
+}) {
+  const {
+    food,
+    dayLog,
+    perFoodMicros,
+    multiplier,
+    isExplicitSupplement,
+    foodCaffeine,
+    foodRetinolMcg,
+    hasExplicitRetinolSource,
+  } = params;
+  const extras = Array.isArray(food.additionalNutrients)
+    ? (food.additionalNutrients as RawAdditionalNutrient[])
+    : [];
+  const hasAdditionalList = extras.length > 0;
+  let nextRetinolMcg = foodRetinolMcg;
+  let nextExplicitRetinol = hasExplicitRetinolSource;
+  if (!hasAdditionalList) {
+    return { foodCaffeine, foodRetinolMcg: nextRetinolMcg, hasExplicitRetinolSource: nextExplicitRetinol, hasAdditionalList };
+  }
+  if (!isExplicitSupplement) nextExplicitRetinol = true;
+  const extraResult = applyAdditionalNutrients({
+    extras,
+    perFoodMicros,
+    initialCaffeine: foodCaffeine,
+    multiplier,
+    isExplicitSupplement,
+    dayLog,
+  });
+  if (!isExplicitSupplement && extraResult.retinolFromUsda1105 > 0) {
+    nextRetinolMcg = extraResult.retinolFromUsda1105;
+  }
+  return {
+    foodCaffeine: extraResult.foodCaffeine,
+    foodRetinolMcg: nextRetinolMcg,
+    hasExplicitRetinolSource: nextExplicitRetinol,
+    hasAdditionalList,
+  };
+}
+
+const recordFoodFromContext = ({ dayLog, food, meal }: RecordFoodContext): void => {
   const isExplicitSupplement = isSupplementFoodEntry(food, meal);
   if (isExplicitSupplement) {
     dayLog.supplementEntriesCount = (dayLog.supplementEntriesCount ?? 0) + 1;
   } else {
     dayLog.totalFoodsCount = (dayLog.totalFoodsCount ?? 0) + 1;
   }
-
-  const rawMult = Number(food.multiplier);
-  const multiplier = Number.isFinite(rawMult) && rawMult > 0 ? rawMult : 1;
+  const multiplier = resolveFoodMultiplier(food);
   if (!isPureMicronutrientSupplement(food, meal)) {
     addFoodMacros(dayLog, food, multiplier);
   }
-
   const perFoodMicros = extractScalarMicros(food, multiplier);
-  const supplementMeta =
-    food.supplementMeta && typeof food.supplementMeta === "object"
-      ? (food.supplementMeta as SupplementEntryMeta)
-      : undefined;
-
-  let foodCaffeine = (Number(food.caffeine) || 0) * multiplier;
-  let { foodRetinolMcg, hasExplicitRetinolSource } = resolveInitialRetinol({
+  const supplementMeta = resolveSupplementMeta(food);
+  const initialRetinol = resolveInitialRetinol({
     food,
     perFoodMicros,
     isExplicitSupplement,
     supplementMeta,
     multiplier,
   });
-  const extras = Array.isArray(food.additionalNutrients)
-    ? (food.additionalNutrients as RawAdditionalNutrient[])
-    : [];
-  const hasAdditionalList = extras.length > 0;
-
-  if (hasAdditionalList) {
-    if (!isExplicitSupplement) hasExplicitRetinolSource = true;
-    const extraResult = applyAdditionalNutrients({
-      extras,
-      perFoodMicros,
-      initialCaffeine: foodCaffeine,
-      multiplier,
-      isExplicitSupplement,
-      dayLog,
-    });
-    foodCaffeine = extraResult.foodCaffeine;
-    if (!isExplicitSupplement && extraResult.retinolFromUsda1105 > 0) {
-      foodRetinolMcg = extraResult.retinolFromUsda1105;
-    }
+  const extraSummary = applyAdditionalNutrientsList({
+    food,
+    dayLog,
+    perFoodMicros,
+    multiplier,
+    isExplicitSupplement,
+    foodCaffeine: (Number(food.caffeine) || 0) * multiplier,
+    foodRetinolMcg: initialRetinol.foodRetinolMcg,
+    hasExplicitRetinolSource: initialRetinol.hasExplicitRetinolSource,
+  });
+  if (extraSummary.foodCaffeine > 0) {
+    dayLog.caffeineMg = (dayLog.caffeineMg ?? 0) + extraSummary.foodCaffeine;
   }
-
-  if (foodCaffeine > 0) {
-    dayLog.caffeineMg = (dayLog.caffeineMg ?? 0) + foodCaffeine;
-  }
-
   recordExtractedMicros({
     dayLog,
     extractedEntries: Object.entries(perFoodMicros),
-    hasAdditionalList,
+    hasAdditionalList: extraSummary.hasAdditionalList,
     isExplicitSupplement,
     supplementMeta,
     multiplier,
-    hasExplicitRetinolSource,
-    foodRetinolMcg,
+    hasExplicitRetinolSource: extraSummary.hasExplicitRetinolSource,
+    foodRetinolMcg: extraSummary.foodRetinolMcg,
   });
 };
 

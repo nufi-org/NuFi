@@ -1,48 +1,45 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
-
 import { useEntryTimestamp } from "@/src/context/EntryTimestampContext";
-import type { MealTime } from "@/src/screens/home/types";
-import type {
-  VoiceParsedItem,
-  VoiceParseResult,
-} from "@/src/utils/voiceMealParser";
 import { resolveVoiceErrorMessageKey } from "./voiceFoodInput/voiceSavePipeline";
 import { useVoiceTranscriptReview } from "./voiceFoodInput/useVoiceTranscriptReview";
 import { useVoiceReviewActions } from "./voiceFoodInput/useVoiceReviewActions";
+import { useVoiceFlowState } from "./voiceFoodInput/useVoiceFlowState";
+import type { UseVoiceFoodInputOptions } from "./voiceFoodInput/types";
 
-export type VoiceFlowState =
-  | "idle"
-  | "requesting_permission"
-  | "listening"
-  | "transcript_preview"
-  | "review_cards"
-  | "error_fallback";
+export type {
+  UseVoiceFoodInputOptions,
+  VoiceErrorKind,
+  VoiceFlowState,
+  VoiceUndoState,
+} from "./voiceFoodInput/types";
 
-export type VoiceErrorKind =
-  | "permission_denied"
-  | "https_required"
-  | "no_mic_found"
-  | "network"
-  | "no_speech"
-  | "recording_error"
-  | "no_matches"
-  | "save_error";
-
-export interface VoiceUndoState {
-  mealId: string;
-  itemCount: number;
-  status: "saved" | "undone";
-}
-
-export interface UseVoiceFoodInputOptions {
-  enabled?: boolean;
-  targetMealTime?: MealTime;
-  preserveTimestampOnExit?: boolean;
-  onSaved?: () => void;
-  onManualSearch?: () => void;
-}
+const buildVoiceFoodInputResult = (params: {
+  voice: ReturnType<typeof useVoiceFlowState>;
+  review: ReturnType<typeof useVoiceTranscriptReview>;
+  actions: ReturnType<typeof useVoiceReviewActions>;
+  resolvedErrorMessage: string;
+  openManualSearch: () => void;
+}) => {
+  const { voice, review, actions } = params;
+  return {
+    flowState: voice.flowState,
+    modalVisible: voice.flowState !== "idle",
+    isListening: voice.flowState === "listening",
+    spokenText: voice.spokenText,
+    parseResult: voice.parseResult,
+    items: voice.items,
+    errorKind: voice.errorKind,
+    errorMessage: params.resolvedErrorMessage,
+    permissionCanAskAgain: voice.permissionCanAskAgain,
+    editingTranscript: voice.editingTranscript,
+    setEditingTranscript: voice.setEditingTranscript,
+    ...review,
+    ...actions,
+    openManualSearch: params.openManualSearch,
+  };
+};
 
 export const useVoiceFoodInput = ({
   enabled = true,
@@ -53,148 +50,39 @@ export const useVoiceFoodInput = ({
 }: UseVoiceFoodInputOptions = {}) => {
   const { t, i18n } = useTranslation();
   const { getSubmitPayload, resetToNow } = useEntryTimestamp();
-
-  const [flowState, setFlowState] = useState<VoiceFlowState>("idle");
-  const [spokenText, setSpokenText] = useState("");
-  const [parseResult, setParseResult] = useState<VoiceParseResult | null>(null);
-  const [items, setItems] = useState<VoiceParsedItem[]>([]);
-  const [errorKind, setErrorKind] = useState<VoiceErrorKind | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [permissionCanAskAgain, setPermissionCanAskAgain] = useState(true);
-  const [editingTranscript, setEditingTranscript] = useState(false);
-
-  const isMountedRef = useRef(true);
-
-  const enterErrorFallback = useCallback(
-    (kind: VoiceErrorKind, customMessage?: string, canAskAgain = true) => {
-      setErrorKind(kind);
-      setErrorMessage(customMessage ?? null);
-      setPermissionCanAskAgain(kind === "permission_denied" ? canAskAgain : true);
-      setFlowState("error_fallback");
-    },
-    [],
-  );
-
-  const isMounted = useCallback(() => isMountedRef.current, []);
-  const {
-    skipPreview,
-    reparseTranscript,
-    startListening,
-    stopListening,
-    onMicPress,
-    cancelFlow,
-    openTextInput,
-  } = useVoiceTranscriptReview({
+  const voice = useVoiceFlowState();
+  const review = useVoiceTranscriptReview({
     enabled,
     language: i18n.language,
-    flowState,
-    setSpokenText,
-    setParseResult,
-    setItems,
-    setErrorKind,
-    setErrorMessage,
-    setPermissionCanAskAgain,
-    setEditingTranscript,
-    setFlowState,
-    isMounted,
-    enterErrorFallback,
+    ...voice,
   });
-
-  const {
-    isSaving,
-    undoState,
-    selectedMealTime,
-    setSelectedMealTime,
-    updateItemQuantity,
-    switchItemPortion,
-    selectAlternative,
-    updateItemMealSlot,
-    addCompanionSuggestion,
-    removeItem,
-    applyFollowUpCommand,
-    detectedTimeLabel,
-    setManualTimeOverride,
-    handleConfirmSave,
-    handleUndoSave,
-    dismissUndo,
-  } = useVoiceReviewActions({
-    items,
-    setItems,
-    parseResult,
-    spokenText,
-    flowState,
+  const actions = useVoiceReviewActions({
+    ...voice,
     language: i18n.language,
     targetMealTime,
     preserveTimestampOnExit,
     onSaved,
-    isMounted,
     getSubmitPayload,
     resetToNow,
     t,
-    setFlowState,
-    setErrorKind,
-    setErrorMessage,
-    setParseResult,
-    setEditingTranscript,
-    enterErrorFallback,
   });
-
   const openManualSearch = useCallback(() => {
-    cancelFlow();
+    review.cancelFlow();
     if (onManualSearch) {
       onManualSearch();
     } else {
       router.push("/(auth)/(tabs)/(foods)");
     }
-  }, [cancelFlow, onManualSearch]);
-
+  }, [onManualSearch, review]);
   const resolvedErrorMessage = useMemo(
-    () => errorMessage || t(resolveVoiceErrorMessageKey(errorKind)),
-    [errorKind, errorMessage, t],
+    () => voice.errorMessage || t(resolveVoiceErrorMessageKey(voice.errorKind)),
+    [t, voice.errorKind, voice.errorMessage],
   );
-
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
-
-  return {
-    flowState,
-    modalVisible: flowState !== "idle",
-    isListening: flowState === "listening",
-    spokenText,
-    parseResult,
-    items,
-    errorKind,
-    errorMessage: resolvedErrorMessage,
-    permissionCanAskAgain,
-    isSaving,
-    editingTranscript,
-    setEditingTranscript,
-    undoState,
-    selectedMealTime,
-    setSelectedMealTime,
-    detectedTimeLabel,
-    setManualTimeOverride,
-    onMicPress,
-    startListening,
-    stopListening,
-    skipPreview,
-    cancelFlow,
-    openTextInput,
-    reparseTranscript,
-    updateItemQuantity,
-    switchItemPortion,
-    selectAlternative,
-    updateItemMealSlot,
-    addCompanionSuggestion,
-    removeItem,
-    applyFollowUpCommand,
-    handleConfirmSave,
-    handleUndoSave,
-    dismissUndo,
+  return buildVoiceFoodInputResult({
+    voice,
+    review,
+    actions,
+    resolvedErrorMessage,
     openManualSearch,
-  };
+  });
 };

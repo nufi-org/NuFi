@@ -51,22 +51,158 @@ interface SelectedFoodsPillBarProps {
   onSave: () => void;
 }
 
-export const SelectedFoodsPillBar: React.FC<SelectedFoodsPillBarProps> = ({
-  selectedItems,
-  mealMeta,
-  mealLabelEmoji,
-  mealShortName,
-  pillSummaryText,
-  miniThumbSize,
-  quickSaveSize,
-  isDark,
-  isRTL,
-  isSaving,
-  onOpenSummary,
-  onSave,
-}) => {
-  const { t } = useTranslation();
+function SelectedFoodsPillThumbnails(props: {
+  selectedItems: SelectedMealFood[];
+  miniThumbSize: number;
+  isDark: boolean;
+}) {
+  const { selectedItems, miniThumbSize, isDark } = props;
+  return (
+    <View className="flex-row items-center">
+      {selectedItems.slice(0, 3).map((entry, idx) => (
+        <View
+          key={entry.food.id}
+          className="overflow-hidden rounded-full border-2 border-white bg-emerald-100 dark:border-zinc-900 dark:bg-emerald-950"
+          style={{
+            width: miniThumbSize,
+            height: miniThumbSize,
+            marginStart: idx === 0 ? 0 : -10,
+            zIndex: 10 - idx,
+          }}
+        >
+          {entry.food.image ? (
+            <Image
+              source={{ uri: entry.food.image }}
+              style={{ width: miniThumbSize, height: miniThumbSize }}
+            />
+          ) : (
+            <View className="flex-1 items-center justify-center">
+              <Ionicons
+                name="nutrition"
+                size={14}
+                color={isDark ? "#34D399" : "#059669"}
+              />
+            </View>
+          )}
+        </View>
+      ))}
+    </View>
+  );
+}
 
+function SelectedFoodsPillSummaryContent(props: {
+  pillSummaryText: string;
+  mealLabelEmoji: string;
+  isDark: boolean;
+  isRTL: boolean;
+}) {
+  const { t } = useTranslation();
+  const { pillSummaryText, mealLabelEmoji, isDark, isRTL } = props;
+  return (
+    <View className="min-w-0 shrink">
+      <View className="flex-row items-center gap-1.5">
+        <Text
+          numberOfLines={1}
+          className="text-xs font-bold text-slate-900 dark:text-slate-50"
+          style={{ fontVariant: ["tabular-nums"] }}
+        >
+          {pillSummaryText}
+        </Text>
+        <Ionicons
+          name="chevron-up"
+          size={14}
+          color={isDark ? "#94A3B8" : "#64748B"}
+        />
+      </View>
+      <Text
+        numberOfLines={1}
+        className="text-[11px] font-medium text-slate-500 dark:text-slate-400"
+        style={{ textAlign: isRTL ? "right" : "left" }}
+      >
+        {t("home.addMeal.ADDING_TO_MEAL", { meal: mealLabelEmoji })}
+      </Text>
+    </View>
+  );
+}
+
+function SelectedFoodsPillSummaryButton(props: SelectedFoodsPillBarProps) {
+  const { t } = useTranslation();
+  const { isDark, isRTL, mealShortName, miniThumbSize } = props;
+  return (
+    <Pressable
+      testID="add-meal-summary-btn"
+      accessibilityRole="button"
+      accessibilityLabel={t("home.addMeal.SUMMARY_TITLE", {
+        meal: mealShortName,
+      })}
+      onPress={props.onOpenSummary}
+      className="flex-row items-center gap-2.5 rounded-full border border-slate-200/90 bg-white/95 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900/95"
+      style={{
+        flexShrink: 1,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+        shadowColor: "#0F172A",
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: isDark ? 0.45 : 0.16,
+        shadowRadius: 14,
+        elevation: 8,
+        ...(Platform.OS === "web"
+          ? ({ backdropFilter: "blur(10px)" } as object)
+          : {}),
+      }}
+    >
+      <SelectedFoodsPillThumbnails
+        selectedItems={props.selectedItems}
+        miniThumbSize={miniThumbSize}
+        isDark={isDark}
+      />
+      <SelectedFoodsPillSummaryContent
+        pillSummaryText={props.pillSummaryText}
+        mealLabelEmoji={props.mealLabelEmoji}
+        isDark={isDark}
+        isRTL={isRTL}
+      />
+    </Pressable>
+  );
+}
+
+function SelectedFoodsQuickSaveButton(props: SelectedFoodsPillBarProps) {
+  const { t } = useTranslation();
+  const { mealMeta, mealShortName, quickSaveSize, isDark, isSaving } = props;
+  return (
+    <Pressable
+      testID="add-meal-quick-save-btn"
+      accessibilityRole="button"
+      accessibilityLabel={t("home.addMeal.SAVE_TO_MEAL", {
+        meal: mealShortName,
+      })}
+      disabled={isSaving}
+      onPress={props.onSave}
+      className={`items-center justify-center rounded-full ${mealMeta.saveButtonClass}`}
+      style={{
+        width: quickSaveSize,
+        height: quickSaveSize,
+        flexShrink: 0,
+        shadowColor: "#0F172A",
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: isDark ? 0.45 : 0.2,
+        shadowRadius: 12,
+        elevation: 8,
+        opacity: isSaving ? 0.7 : 1,
+      }}
+    >
+      {isSaving ? (
+        <ActivityIndicator size="small" color="#FFFFFF" />
+      ) : (
+        <Ionicons name="checkmark" size={24} color="#FFFFFF" />
+      )}
+    </Pressable>
+  );
+}
+
+export const SelectedFoodsPillBar: React.FC<SelectedFoodsPillBarProps> = (props) => {
+  const { isRTL } = props;
   return (
     <Animated.View
       entering={FadeInUp.duration(220)}
@@ -83,111 +219,8 @@ export const SelectedFoodsPillBar: React.FC<SelectedFoodsPillBarProps> = ({
         direction: isRTL ? "rtl" : "ltr",
       }}
     >
-      <Pressable
-        testID="add-meal-summary-btn"
-        accessibilityRole="button"
-        accessibilityLabel={t("home.addMeal.SUMMARY_TITLE", {
-          meal: mealShortName,
-        })}
-        onPress={onOpenSummary}
-        className="flex-row items-center gap-2.5 rounded-full border border-slate-200/90 bg-white/95 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900/95"
-        style={{
-          flexShrink: 1,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 10,
-          shadowColor: "#0F172A",
-          shadowOffset: { width: 0, height: 6 },
-          shadowOpacity: isDark ? 0.45 : 0.16,
-          shadowRadius: 14,
-          elevation: 8,
-          ...(Platform.OS === "web"
-            ? ({ backdropFilter: "blur(10px)" } as object)
-            : {}),
-        }}
-      >
-        <View className="flex-row items-center">
-          {selectedItems.slice(0, 3).map((entry, idx) => (
-            <View
-              key={entry.food.id}
-              className="overflow-hidden rounded-full border-2 border-white bg-emerald-100 dark:border-zinc-900 dark:bg-emerald-950"
-              style={{
-                width: miniThumbSize,
-                height: miniThumbSize,
-                marginStart: idx === 0 ? 0 : -10,
-                zIndex: 10 - idx,
-              }}
-            >
-              {entry.food.image ? (
-                <Image
-                  source={{ uri: entry.food.image }}
-                  style={{ width: miniThumbSize, height: miniThumbSize }}
-                />
-              ) : (
-                <View className="flex-1 items-center justify-center">
-                  <Ionicons
-                    name="nutrition"
-                    size={14}
-                    color={isDark ? "#34D399" : "#059669"}
-                  />
-                </View>
-              )}
-            </View>
-          ))}
-        </View>
-
-        <View className="min-w-0 shrink">
-          <View className="flex-row items-center gap-1.5">
-            <Text
-              numberOfLines={1}
-              className="text-xs font-bold text-slate-900 dark:text-slate-50"
-              style={{ fontVariant: ["tabular-nums"] }}
-            >
-              {pillSummaryText}
-            </Text>
-            <Ionicons
-              name="chevron-up"
-              size={14}
-              color={isDark ? "#94A3B8" : "#64748B"}
-            />
-          </View>
-          <Text
-            numberOfLines={1}
-            className="text-[11px] font-medium text-slate-500 dark:text-slate-400"
-            style={{ textAlign: isRTL ? "right" : "left" }}
-          >
-            {t("home.addMeal.ADDING_TO_MEAL", { meal: mealLabelEmoji })}
-          </Text>
-        </View>
-      </Pressable>
-
-      <Pressable
-        testID="add-meal-quick-save-btn"
-        accessibilityRole="button"
-        accessibilityLabel={t("home.addMeal.SAVE_TO_MEAL", {
-          meal: mealShortName,
-        })}
-        disabled={isSaving}
-        onPress={onSave}
-        className={`items-center justify-center rounded-full ${mealMeta.saveButtonClass}`}
-        style={{
-          width: quickSaveSize,
-          height: quickSaveSize,
-          flexShrink: 0,
-          shadowColor: "#0F172A",
-          shadowOffset: { width: 0, height: 6 },
-          shadowOpacity: isDark ? 0.45 : 0.2,
-          shadowRadius: 12,
-          elevation: 8,
-          opacity: isSaving ? 0.7 : 1,
-        }}
-      >
-        {isSaving ? (
-          <ActivityIndicator size="small" color="#FFFFFF" />
-        ) : (
-          <Ionicons name="checkmark" size={24} color="#FFFFFF" />
-        )}
-      </Pressable>
+      <SelectedFoodsPillSummaryButton {...props} />
+      <SelectedFoodsQuickSaveButton {...props} />
     </Animated.View>
   );
 };

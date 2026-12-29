@@ -59,6 +59,70 @@ const ALMONDS = {
   nameAr: "لوز نيء",
 };
 
+const createGuardSession = (calibrationId: string, profileLabel: string) =>
+  createDefaultHandCalibrationSession({
+    calibrationId,
+    profileLabel,
+    nowIso: T0,
+  });
+
+const updateDualHandMetrics = (
+  base: ReturnType<typeof createDefaultHandCalibrationSession>,
+  palm: { widthMm: number; lengthMm: number },
+  fist: { widthMm: number; lengthMm: number },
+) =>
+  updateSessionSecondaryHandMetrics(
+    updateSessionPalmMetric(
+      base,
+      { ...palm, areaMm2: palm.widthMm * palm.lengthMm },
+      T1,
+    ),
+    {
+      fist: {
+        ...base.handMetrics.fist,
+        ...fist,
+        areaMm2: fist.widthMm * fist.lengthMm,
+      },
+    },
+    T1,
+  );
+
+const evaluateAtT1 = (
+  food: typeof CHICKEN | typeof ALMONDS,
+  session: ReturnType<typeof createDefaultHandCalibrationSession>,
+  extras: Partial<Parameters<typeof evaluateHandPortionEstimate>[0]> = {},
+) =>
+  evaluateHandPortionEstimate({
+    food,
+    session,
+    nowIso: T1,
+    ...extras,
+  });
+
+const assertBiasFactorRules = (
+  session: ReturnType<typeof createDefaultHandCalibrationSession>,
+) => {
+  const biasedSession = setSessionBiasFactor(session, 1.1, true, T0);
+  const withBias = evaluateAtT1(CHICKEN, biasedSession);
+  expect(withBias.biasApplied).toBe(true);
+  expect(withBias.effectiveBiasFactor).toBe(1.1);
+  const frozenShift = evaluateAtT1(CHICKEN, biasedSession, {
+    previousScalePxPerMm: biasedSession.screenCalibration.pxPerMmX * 0.5,
+  });
+  expect(frozenShift.biasApplied).toBe(false);
+  expect(frozenShift.biasDisabledReason).toBe("scale_shift_frozen");
+  const manualLocked = updateSessionPalmMetric(
+    biasedSession,
+    { manualLockOnMetric: true },
+    T1,
+  );
+  const lockedEst = evaluateAtT1(CHICKEN, manualLocked);
+  expect(lockedEst.manualLocked).toBe(true);
+  expect(lockedEst.biasApplied).toBe(false);
+  expect(lockedEst.effectiveBiasFactor).toBe(1);
+  expect(lockedEst.biasDisabledReason).toBe("superseded_by_higher_priority");
+};
+
 describe("Batch 5 — Hand Portion Widget, Hybrid Conversion & Dynamic Ratios", () => {
   it("uses hybrid cup bridge for fist/cuppedHand when cup exists, and falls back to density/state safely", () => {
     const session = createDefaultHandCalibrationSession({
@@ -124,63 +188,34 @@ describe("Batch 5 — Hand Portion Widget, Hybrid Conversion & Dynamic Ratios", 
   });
 
   it("derives dynamic ratios from active hand dimensions and recomputes inputFingerprint on calibration/generation changes", () => {
-    const base = createDefaultHandCalibrationSession({
-      calibrationId: "cal_b5_dyn",
-      profileLabel: "Dyn",
-      nowIso: T0,
-    });
-    const smallHand = updateSessionSecondaryHandMetrics(
-      updateSessionPalmMetric(
-        base,
-        { widthMm: 68, lengthMm: 86, areaMm2: 68 * 86 },
-        T1,
-      ),
-      {
-        fist: {
-          ...base.handMetrics.fist,
-          widthMm: 64,
-          lengthMm: 74,
-          areaMm2: 64 * 74,
-        },
-      },
-      T1,
+    const base = createGuardSession("cal_b5_dyn", "Dyn");
+    const smallHand = updateDualHandMetrics(
+      base,
+      { widthMm: 68, lengthMm: 86 },
+      { widthMm: 64, lengthMm: 74 },
     );
-    const largeHand = updateSessionSecondaryHandMetrics(
-      updateSessionPalmMetric(
-        base,
-        { widthMm: 102, lengthMm: 122, areaMm2: 102 * 122 },
-        T1,
-      ),
-      {
-        fist: {
-          ...base.handMetrics.fist,
-          widthMm: 98,
-          lengthMm: 112,
-          areaMm2: 98 * 112,
-        },
-      },
-      T1,
+    const largeHand = updateDualHandMetrics(
+      base,
+      { widthMm: 102, lengthMm: 122 },
+      { widthMm: 98, lengthMm: 112 },
     );
-
-    const estSmall = evaluateHandPortionEstimate({ food: CHICKEN, session: smallHand, nowIso: T1 });
-    const estLarge = evaluateHandPortionEstimate({ food: CHICKEN, session: largeHand, nowIso: T1 });
+    const estSmall = evaluateAtT1(CHICKEN, smallHand);
+    const estLarge = evaluateAtT1(CHICKEN, largeHand);
     expect(estLarge.areaRatio!).toBeGreaterThan(estSmall.areaRatio!);
     expect(estLarge.estimatedGrams!).toBeGreaterThan(estSmall.estimatedGrams!);
     expect(estLarge.inputFingerprint).not.toBe(estSmall.inputFingerprint);
 
-    // Changing generationId/fingerprint (pivotLock=false rotation) updates inputFingerprint automatically
     const rotatedNoLock = rotateSessionOrientation(
       applyScreenCalibrationUpdate(base, { pivotLock: false }, T0),
       90,
       T1,
     );
-    const estBase = evaluateHandPortionEstimate({ food: CHICKEN, session: base, nowIso: T1 });
-    const estRotated = evaluateHandPortionEstimate({ food: CHICKEN, session: rotatedNoLock, nowIso: T1 });
+    const estBase = evaluateAtT1(CHICKEN, base);
+    const estRotated = evaluateAtT1(CHICKEN, rotatedNoLock);
     expect(estRotated.generationId).toBeGreaterThan(estBase.generationId);
     expect(estRotated.calibrationFingerprint).not.toBe(estBase.calibrationFingerprint);
     expect(estRotated.inputFingerprint).not.toBe(estBase.inputFingerprint);
 
-    // Secondary hand requires explicit confirmation before switching
     const withSecondary = updateSessionSecondaryHandMetrics(
       base,
       {
@@ -193,19 +228,13 @@ describe("Batch 5 — Hand Portion Widget, Hybrid Conversion & Dynamic Ratios", 
       },
       T1,
     );
-    const unconfirmed = evaluateHandPortionEstimate({
-      food: CHICKEN,
-      session: withSecondary,
+    const unconfirmed = evaluateAtT1(CHICKEN, withSecondary, {
       handSelection: "secondary",
       secondaryHandConfirmed: false,
-      nowIso: T1,
     });
-    const confirmed = evaluateHandPortionEstimate({
-      food: CHICKEN,
-      session: withSecondary,
+    const confirmed = evaluateAtT1(CHICKEN, withSecondary, {
       handSelection: "secondary",
       secondaryHandConfirmed: true,
-      nowIso: T1,
     });
     expect(unconfirmed.activeHand).toBe("dominant");
     expect(confirmed.activeHand).toBe("secondary");
@@ -281,19 +310,8 @@ describe("Batch 5 — Hand Portion Widget, Hybrid Conversion & Dynamic Ratios", 
   });
 
   it("enforces cuppedHand derived_range_only, Shadow Mode autoPromotionBlocked, soft expiry, manualLockOnMetric, and biasFactor freeze", () => {
-    let session = createDefaultHandCalibrationSession({
-      calibrationId: "cal_b5_guards",
-      profileLabel: "Guards",
-      nowIso: T0,
-    });
-
-    // cuppedHand stays derived_range_only; healthy Shadow Mode allows promotion while errorRing/drift lock re-blocks immediately
-    const almondsEst = evaluateHandPortionEstimate({
-      food: ALMONDS,
-      session,
-      quantity: 2,
-      nowIso: T1,
-    });
+    const session = createGuardSession("cal_b5_guards", "Guards");
+    const almondsEst = evaluateAtT1(ALMONDS, session, { quantity: 2 });
     expect(almondsEst.unit).toBe("cuppedHand");
     expect(almondsEst.disclaimerTier).toBe("derived_range_only");
     expect(almondsEst.rangeGrams).not.toBeNull();
@@ -302,68 +320,29 @@ describe("Batch 5 — Hand Portion Widget, Hybrid Conversion & Dynamic Ratios", 
     expect(almondsEst.shadowMode).toBe(true);
     expect(almondsEst.autoPromotionBlocked).toBe(false);
 
-    const driftRollback = evaluateHandPortionEstimate({
-      food: ALMONDS,
-      session: applyScreenCalibrationUpdate(session, { driftRatio: 0.12 }, T1),
+    const driftRollback = evaluateAtT1(ALMONDS, session, {
       quantity: 2,
-      nowIso: T1,
+      session: applyScreenCalibrationUpdate(session, { driftRatio: 0.12 }, T1),
     });
     expect(driftRollback.autoPromotionBlocked).toBe(true);
-
-    const errorRingRollback = evaluateHandPortionEstimate({
-      food: ALMONDS,
+    const errorRingRollback = evaluateAtT1(ALMONDS, session, {
+      quantity: 2,
       session: {
         ...session,
         errorRing: [{ seq: 1, code: 905, tsMs: Date.parse(T1) }],
       },
-      quantity: 2,
-      nowIso: T1,
     });
     expect(errorRingRollback.autoPromotionBlocked).toBe(true);
-
-    // Explicit promotion toggle clears shadow lock only when opted in
-    const optedIn = evaluateHandPortionEstimate({
-      food: CHICKEN,
-      session,
-      explicitlyPromoted: true,
-      nowIso: T1,
-    });
+    const optedIn = evaluateAtT1(CHICKEN, session, { explicitlyPromoted: true });
     expect(optedIn.shadowMode).toBe(false);
     expect(optedIn.autoPromotionBlocked).toBe(false);
-
-    // Soft expiry: stale -> calibration_stale, expired -> needs_recheck
-    expect(evaluateHandPortionEstimate({ food: CHICKEN, session, nowIso: T_STALE }).recheckStatus).toBe("calibration_stale");
-    expect(evaluateHandPortionEstimate({ food: CHICKEN, session, nowIso: T_EXPIRED }).recheckStatus).toBe("needs_recheck");
-
-    // biasFactor (1.10) applies when unlocked, freezes on radical scale shift (>25%) or manualLockOnMetric
-    session = setSessionBiasFactor(session, 1.1, true, T0);
-    const withBias = evaluateHandPortionEstimate({ food: CHICKEN, session, nowIso: T1 });
-    expect(withBias.biasApplied).toBe(true);
-    expect(withBias.effectiveBiasFactor).toBe(1.1);
-
-    const frozenShift = evaluateHandPortionEstimate({
-      food: CHICKEN,
-      session,
-      previousScalePxPerMm: session.screenCalibration.pxPerMmX * 0.5,
-      nowIso: T1,
-    });
-    expect(frozenShift.biasApplied).toBe(false);
-    expect(frozenShift.biasDisabledReason).toBe("scale_shift_frozen");
-
-    const manualLockedSession = updateSessionPalmMetric(
-      session,
-      { manualLockOnMetric: true },
-      T1,
+    expect(evaluateAtT1(CHICKEN, session, { nowIso: T_STALE }).recheckStatus).toBe(
+      "calibration_stale",
     );
-    const lockedEst = evaluateHandPortionEstimate({
-      food: CHICKEN,
-      session: manualLockedSession,
-      nowIso: T1,
-    });
-    expect(lockedEst.manualLocked).toBe(true);
-    expect(lockedEst.biasApplied).toBe(false);
-    expect(lockedEst.effectiveBiasFactor).toBe(1);
-    expect(lockedEst.biasDisabledReason).toBe("superseded_by_higher_priority");
+    expect(evaluateAtT1(CHICKEN, session, { nowIso: T_EXPIRED }).recheckStatus).toBe(
+      "needs_recheck",
+    );
+    assertBiasFactorRules(session);
   });
 
   it("registers nutrition.hand_portion_widget in builtInRegistry as unlocked, resizable, and removable", () => {

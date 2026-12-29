@@ -621,9 +621,7 @@ function cloneRoutingPreview(
   };
 }
 
-export const buildLiveMealSnapshot = (
-  input: BuildLiveMealSnapshotInput,
-): LiveMealSnapshot => {
+function resolveSnapshotSetup(input: BuildLiveMealSnapshotInput) {
   const prefs: AddMealRoutingPreferences = {
     ...createDefaultAddMealRoutingPreferences(),
     ...(input.preferences ?? {}),
@@ -641,113 +639,220 @@ export const buildLiveMealSnapshot = (
     0,
     MAX_FLEXIBILITY_MARGIN_KCAL,
   );
-
-  const consumption = aggregateMealsBySlot(orderedSlots, input.mealsBySlot);
-  const { historicalSnapshotUsed, referenceGoalKcal, referenceTargets, rebalanced } =
-    resolveSnapshotTargets({ isPastDay, date, safeDailyGoal, orderedSlots, prefs });
-
-  const slotBudgets = buildSlotBudgets({
-    orderedSlots,
-    slotAgg: consumption.slotAgg,
-    referenceTargets,
-    rebalancedTargets: rebalanced.targets,
-    lockedSlots: prefs.lockedSlots,
-  });
-
-  const roundedTotalConsumed = Math.round(consumption.totalConsumedKcal);
-  const realOverageKcal = Math.max(0, roundedTotalConsumed - referenceGoalKcal);
-  const isOverDailyGoal =
-    referenceGoalKcal > 0 && roundedTotalConsumed > referenceGoalKcal;
-  const roundedBeverageCalories = Math.round(consumption.beverageCalories);
-  const beverageCalorieSharePct =
-    roundedTotalConsumed > 0
-      ? Math.min(100, Math.round((roundedBeverageCalories / roundedTotalConsumed) * 100))
-      : 0;
-  const hydrationSummary = buildHydrationSummary({ waterMl: input.waterMl, waterTargetMl: input.waterTargetMl });
-  const weeklySmoothing = computeWeeklySmoothingSummary({
-    dailyLogs: input.dailyLogs,
-    targetDate: date,
-    dailyGoalKcal: referenceGoalKcal,
-    enabled: prefs.weeklySmoothingEnabled,
-    todayConsumedKcal: roundedTotalConsumed,
-  });
-
-  const snapshotVersion = computeSnapshotVersionHash({
-    date,
-    todayDate,
-    isDraft,
-    slotListVersion,
-    referenceGoalKcal,
-    roundedTotalConsumed,
-    roundedBeverageCalories,
-    waterMl: hydrationSummary.totalMl,
-    offDayMode,
-    strictNoOverflow: prefs.strictNoOverflow,
-    historicalSnapshotUsed,
-    flexibilityMarginKcal,
-    trendStatus: weeklySmoothing.trendStatus,
-    slotBudgets,
-    routingPreview: input.routingPreview,
-  });
-
-  const memoKey = `${snapshotVersion}|${input.generatedAt ?? ""}`;
-  const cached = snapshotMemoCache.get(memoKey);
-  if (cached) return cached;
-
-  const repeatedGapSlots = slotBudgets
-    .filter((b) => b.role === "main" && b.itemCount === 0)
-    .map((b) => b.slotId);
-  const notices = buildSnapshotNotices({
-    offDayMode,
-    rebalanced,
-    isOverDailyGoal,
-    realOverageKcal,
-    routingPreview: input.routingPreview,
-  });
-
-  const snapshot: LiveMealSnapshot = {
-    schemaVersion: LIVE_MEAL_SNAPSHOT_SCHEMA_VERSION,
-    snapshotVersion,
+  return {
+    prefs,
     date,
     todayDate,
     isPastDay,
     isDraft,
-    generatedAt: input.generatedAt ?? new Date().toISOString(),
-    slotListVersion,
     orderedSlots,
+    slotListVersion,
+    offDayMode,
+    safeDailyGoal,
+    flexibilityMarginKcal,
+  };
+}
+
+function computeSnapshotSummary(
+  input: BuildLiveMealSnapshotInput,
+  setup: ReturnType<typeof resolveSnapshotSetup>,
+) {
+  const consumption = aggregateMealsBySlot(setup.orderedSlots, input.mealsBySlot);
+  const targets = resolveSnapshotTargets({
+    isPastDay: setup.isPastDay,
+    date: setup.date,
+    safeDailyGoal: setup.safeDailyGoal,
+    orderedSlots: setup.orderedSlots,
+    prefs: setup.prefs,
+  });
+  const slotBudgets = buildSlotBudgets({
+    orderedSlots: setup.orderedSlots,
+    slotAgg: consumption.slotAgg,
+    referenceTargets: targets.referenceTargets,
+    rebalancedTargets: targets.rebalanced.targets,
+    lockedSlots: setup.prefs.lockedSlots,
+  });
+  const roundedTotalConsumed = Math.round(consumption.totalConsumedKcal);
+  const realOverageKcal = Math.max(
+    0,
+    roundedTotalConsumed - targets.referenceGoalKcal,
+  );
+  const isOverDailyGoal =
+    targets.referenceGoalKcal > 0 &&
+    roundedTotalConsumed > targets.referenceGoalKcal;
+  const roundedBeverageCalories = Math.round(consumption.beverageCalories);
+  const beverageCalorieSharePct =
+    roundedTotalConsumed > 0
+      ? Math.min(
+          100,
+          Math.round((roundedBeverageCalories / roundedTotalConsumed) * 100),
+        )
+      : 0;
+  const hydrationSummary = buildHydrationSummary({
+    waterMl: input.waterMl,
+    waterTargetMl: input.waterTargetMl,
+  });
+  const weeklySmoothing = computeWeeklySmoothingSummary({
+    dailyLogs: input.dailyLogs,
+    targetDate: setup.date,
+    dailyGoalKcal: targets.referenceGoalKcal,
+    enabled: setup.prefs.weeklySmoothingEnabled,
+    todayConsumedKcal: roundedTotalConsumed,
+  });
+  return {
+    consumption,
+    targets,
     slotBudgets,
-    dailyGoalKcal: rebalanced.hasLockedOverflow ? rebalanced.sum : referenceGoalKcal,
-    referenceGoalKcal,
-    totalConsumedKcal: roundedTotalConsumed,
+    roundedTotalConsumed,
     realOverageKcal,
     isOverDailyGoal,
-    hasLockedOverflow: rebalanced.hasLockedOverflow,
-    lockedOverflowKcal: rebalanced.lockedOverflowKcal,
-    flexibilityMarginKcal,
-    isWithinFlexibilityMargin:
-      isOverDailyGoal && realOverageKcal <= flexibilityMarginKcal,
-    totalMacros: {
-      protein: round1(consumption.totalProtein),
-      carbs: round1(consumption.totalCarbs),
-      fat: round1(consumption.totalFat),
-    },
-    beverageCalories: roundedBeverageCalories,
+    roundedBeverageCalories,
     beverageCalorieSharePct,
     hydrationSummary,
-    offDayMode,
-    strictNoOverflow: prefs.strictNoOverflow,
     weeklySmoothing,
-    repeatedGapSlots,
-    historicalSnapshotUsed,
+  };
+}
+
+function computeSnapshotVersionFor(
+  input: BuildLiveMealSnapshotInput,
+  setup: ReturnType<typeof resolveSnapshotSetup>,
+  summary: ReturnType<typeof computeSnapshotSummary>,
+): string {
+  return computeSnapshotVersionHash({
+    date: setup.date,
+    todayDate: setup.todayDate,
+    isDraft: setup.isDraft,
+    slotListVersion: setup.slotListVersion,
+    referenceGoalKcal: summary.targets.referenceGoalKcal,
+    roundedTotalConsumed: summary.roundedTotalConsumed,
+    roundedBeverageCalories: summary.roundedBeverageCalories,
+    waterMl: summary.hydrationSummary.totalMl,
+    offDayMode: setup.offDayMode,
+    strictNoOverflow: setup.prefs.strictNoOverflow,
+    historicalSnapshotUsed: summary.targets.historicalSnapshotUsed,
+    flexibilityMarginKcal: setup.flexibilityMarginKcal,
+    trendStatus: summary.weeklySmoothing.trendStatus,
+    slotBudgets: summary.slotBudgets,
+    routingPreview: input.routingPreview,
+  });
+}
+
+function buildSnapshotIdentityFields(params: {
+  input: BuildLiveMealSnapshotInput;
+  setup: ReturnType<typeof resolveSnapshotSetup>;
+  summary: ReturnType<typeof computeSnapshotSummary>;
+  snapshotVersion: string;
+  notices: LiveMealSnapshot["notices"];
+}) {
+  const { input, setup, summary, snapshotVersion, notices } = params;
+  return {
+    schemaVersion: LIVE_MEAL_SNAPSHOT_SCHEMA_VERSION,
+    snapshotVersion,
+    date: setup.date,
+    todayDate: setup.todayDate,
+    isPastDay: setup.isPastDay,
+    isDraft: setup.isDraft,
+    generatedAt: input.generatedAt ?? new Date().toISOString(),
+    slotListVersion: setup.slotListVersion,
+    orderedSlots: setup.orderedSlots,
+    slotBudgets: summary.slotBudgets,
+    dailyGoalKcal: summary.targets.rebalanced.hasLockedOverflow
+      ? summary.targets.rebalanced.sum
+      : summary.targets.referenceGoalKcal,
+    referenceGoalKcal: summary.targets.referenceGoalKcal,
+    historicalSnapshotUsed: summary.targets.historicalSnapshotUsed,
     routingPreview: cloneRoutingPreview(input.routingPreview),
     notices,
+  };
+}
+
+function buildSnapshotMetricsFields(params: {
+  input: BuildLiveMealSnapshotInput;
+  setup: ReturnType<typeof resolveSnapshotSetup>;
+  summary: ReturnType<typeof computeSnapshotSummary>;
+  repeatedGapSlots: string[];
+}) {
+  const { input, setup, summary, repeatedGapSlots } = params;
+  return {
+    totalConsumedKcal: summary.roundedTotalConsumed,
+    realOverageKcal: summary.realOverageKcal,
+    isOverDailyGoal: summary.isOverDailyGoal,
+    hasLockedOverflow: summary.targets.rebalanced.hasLockedOverflow,
+    lockedOverflowKcal: summary.targets.rebalanced.lockedOverflowKcal,
+    flexibilityMarginKcal: setup.flexibilityMarginKcal,
+    isWithinFlexibilityMargin:
+      summary.isOverDailyGoal &&
+      summary.realOverageKcal <= setup.flexibilityMarginKcal,
+    totalMacros: {
+      protein: round1(summary.consumption.totalProtein),
+      carbs: round1(summary.consumption.totalCarbs),
+      fat: round1(summary.consumption.totalFat),
+    },
+    beverageCalories: summary.roundedBeverageCalories,
+    beverageCalorieSharePct: summary.beverageCalorieSharePct,
+    hydrationSummary: summary.hydrationSummary,
+    offDayMode: setup.offDayMode,
+    strictNoOverflow: setup.prefs.strictNoOverflow,
+    weeklySmoothing: summary.weeklySmoothing,
+    repeatedGapSlots,
     degradedSignals: {
-      missingMacros: consumption.missingMacros,
-      missingHistory: !Array.isArray(input.dailyLogs) || input.dailyLogs.length === 0,
-      invalidLogsIgnored: consumption.invalidLogsIgnored,
+      missingMacros: summary.consumption.missingMacros,
+      missingHistory:
+        !Array.isArray(input.dailyLogs) || input.dailyLogs.length === 0,
+      invalidLogsIgnored: summary.consumption.invalidLogsIgnored,
     },
   };
+}
 
+function buildLiveMealSnapshotRecord(params: {
+  input: BuildLiveMealSnapshotInput;
+  setup: ReturnType<typeof resolveSnapshotSetup>;
+  summary: ReturnType<typeof computeSnapshotSummary>;
+  snapshotVersion: string;
+}): LiveMealSnapshot {
+  const { input, setup, summary, snapshotVersion } = params;
+  const repeatedGapSlots = summary.slotBudgets
+    .filter((b) => b.role === "main" && b.itemCount === 0)
+    .map((b) => b.slotId);
+  const notices = buildSnapshotNotices({
+    offDayMode: setup.offDayMode,
+    rebalanced: summary.targets.rebalanced,
+    isOverDailyGoal: summary.isOverDailyGoal,
+    realOverageKcal: summary.realOverageKcal,
+    routingPreview: input.routingPreview,
+  });
+  return {
+    ...buildSnapshotIdentityFields({
+      input,
+      setup,
+      summary,
+      snapshotVersion,
+      notices,
+    }),
+    ...buildSnapshotMetricsFields({
+      input,
+      setup,
+      summary,
+      repeatedGapSlots,
+    }),
+  };
+}
+
+export const buildLiveMealSnapshot = (
+  input: BuildLiveMealSnapshotInput,
+): LiveMealSnapshot => {
+  const setup = resolveSnapshotSetup(input);
+  const summary = computeSnapshotSummary(input, setup);
+  const snapshotVersion = computeSnapshotVersionFor(input, setup, summary);
+  const memoKey = `${snapshotVersion}|${input.generatedAt ?? ""}`;
+  const cached = snapshotMemoCache.get(memoKey);
+  if (cached) return cached;
+  const snapshot = buildLiveMealSnapshotRecord({
+    input,
+    setup,
+    summary,
+    snapshotVersion,
+  });
   storeInMemoCache({ memoKey, snapshot });
   return snapshot;
 };

@@ -129,7 +129,7 @@ describe("Time-Aware Advisor Guardrails (a)–(f)", () => {
     expect(lightRec.scoreBreakdown.recoveryAndTiming).toBe(rec9am.scoreBreakdown.recoveryAndTiming);
   });
 
-  it("(b)–(d) handles late first meal pacing, over_budget precedence, and unverified timestamps/timezones", () => {
+  it("(b) handles late first meal pacing", () => {
     const lateMeals = testHarness.createEmptyTestMeals();
     lateMeals[MealTime.Lunch] = [
       testHarness.makeReferenceFood({
@@ -160,7 +160,9 @@ describe("Time-Aware Advisor Guardrails (a)–(f)", () => {
     expect(lateRec.dailyContext.remainingBudgetRatio).toBeGreaterThan(0.5);
     expect(lateRec.recommendations.some((r) => r.id === "late_first_meal_pacing")).toBe(true);
     expect(lateRec.recommendations.some((r) => r.id === "skipped_breakfast_pattern")).toBe(false);
+  });
 
+  it("(c) enforces over_budget precedence", () => {
     const overMeals = testHarness.createEmptyTestMeals();
     overMeals[MealTime.Dinner] = [
       testHarness.makeReferenceFood({
@@ -190,7 +192,9 @@ describe("Time-Aware Advisor Guardrails (a)–(f)", () => {
     );
     expect(overRec.recommendations[0].id).toBe("calorie_surplus_alert");
     expect(overRec.recommendations.some((r) => r.id === "late_night_circadian")).toBe(true);
+  });
 
+  it("(d) handles unverified timestamps and timezones", () => {
     const unvMeals = testHarness.createEmptyTestMeals();
     unvMeals[MealTime.Breakfast] = [
       testHarness.makeReferenceFood({ id: "eggs-unverified", name: "Boiled Eggs", category_id: 1, energy: 210 }),
@@ -232,7 +236,7 @@ describe("Time-Aware Advisor Guardrails (a)–(f)", () => {
     expect(locAr.comments).not.toContain("null");
   });
 
-  it("(f) emits day_plan, handles unconfigured targets, and maps groundingStatus cleanly", () => {
+  it("(f) emits day_plan and handles unconfigured targets", () => {
     const empty = testHarness.createEmptyTestMeals();
     for (const lang of ["en", "ar"] as const) {
       const rec = generateStructuredAIRecommendation(
@@ -272,7 +276,9 @@ describe("Time-Aware Advisor Guardrails (a)–(f)", () => {
     expect(unconfiguredRec.recommendations[0].body.key).toBe(
       "aiRecommendation.recs.morningStartQualitativeBody",
     );
+  });
 
+  it("(f) maps groundingStatus cleanly", () => {
     const mixedMeals = testHarness.createEmptyTestMeals();
     mixedMeals[MealTime.Lunch] = [
       testHarness.makeReferenceFood({ id: "g-verified", name: "Boiled Eggs", category_id: 1 }),

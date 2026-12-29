@@ -17,6 +17,23 @@ export interface ConsumedAtChipProps {
   testID?: string;
 }
 
+function resolveChipPalette(isHighlightedOverride: boolean, isDark: boolean) {
+  if (isHighlightedOverride) {
+    return {
+      chipTextColor: isDark ? "#A7F3D0" : "#065F46",
+      chipBorderClass:
+        "border-emerald-500/70 bg-emerald-50 dark:border-emerald-500/60 dark:bg-emerald-950/50",
+      iconColor: isDark ? "#34D399" : "#059669",
+    };
+  }
+  return {
+    chipTextColor: isDark ? "#E2E8F0" : "#334155",
+    chipBorderClass:
+      "border-slate-200 bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900",
+    iconColor: isDark ? "#CBD5E1" : "#475569",
+  };
+}
+
 export const ConsumedAtChip: React.FC<ConsumedAtChipProps> = ({
   value,
   onChange,
@@ -35,23 +52,10 @@ export const ConsumedAtChip: React.FC<ConsumedAtChipProps> = ({
     actions,
   } = vm;
 
-  const chipTextColor = isHighlightedOverride
-    ? isDark
-      ? "#A7F3D0"
-      : "#065F46"
-    : isDark
-      ? "#E2E8F0"
-      : "#334155";
-  const chipBorderClass = isHighlightedOverride
-    ? "border-emerald-500/70 bg-emerald-50 dark:border-emerald-500/60 dark:bg-emerald-950/50"
-    : "border-slate-200 bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900";
-  const iconColor = isHighlightedOverride
-    ? isDark
-      ? "#34D399"
-      : "#059669"
-    : isDark
-      ? "#CBD5E1"
-      : "#475569";
+  const { chipTextColor, chipBorderClass, iconColor } = resolveChipPalette(
+    isHighlightedOverride,
+    isDark,
+  );
 
   return (
     <>

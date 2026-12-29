@@ -121,14 +121,56 @@ const useProfileLabelDraft = (
   return { labelDraft, labelError, updateLabelDraft, handleApplyLabel };
 };
 
-const useProfileDerivedSummary = (params: {
-  session: HandCalibrationSession;
-  baselineSession: HandCalibrationSession;
-  isDark: boolean;
-  t: ReturnType<typeof useTranslation>["t"];
-}) => {
-  const { session, baselineSession, isDark, t } = params;
-  const nowIso = session.updatedAt;
+const buildProfileSummaryLines = (
+  session: HandCalibrationSession,
+  nowIso: string,
+  t: ReturnType<typeof useTranslation>["t"],
+) =>
+  buildThreeLineHumanSummary(session, nowIso, {
+    line1: (p) =>
+      t("handCalibration.exportImport.summaryLine1", {
+        label: p.label,
+        method: t(`handCalibration.methods.${p.method}`),
+        deg: p.deg,
+        state: t(`handCalibration.states.${p.state}`),
+      }),
+    line2: (p) => t("handCalibration.exportImport.summaryLine2", p),
+    line3: (p) =>
+      t("handCalibration.exportImport.summaryLine3", {
+        confidencePct: p.confidencePct,
+        ageStatus: t(`handCalibration.shadowMode.ageStatuses.${p.ageStatus}`),
+        bias: p.bias,
+      }),
+  });
+
+const resolveNeedsRecalibration = (
+  session: HandCalibrationSession,
+  softExpired: boolean,
+): boolean => {
+  if (session.state === "needs_recheck") return true;
+  if (session.state === "partial_recovery") return true;
+  return softExpired;
+};
+
+const resolvePromotionBlocked = (
+  session: HandCalibrationSession,
+  shadowReport: ReturnType<typeof buildShadowModeReport>,
+): boolean => {
+  if (SHADOW_MODE_PROMOTION_CONFIG.autoPromotionBlocked) return true;
+  if (!SHADOW_MODE_PROMOTION_CONFIG.caliperGateVerified) return true;
+  if (!shadowReport.bucketShiftGate.passed) return true;
+  if (session.errorRing.length > 0) return true;
+  return (
+    session.screenCalibration.driftRatio >=
+    session.screenCalibration.maxDriftLockRatio
+  );
+};
+
+const useProfileExpiryData = (
+  session: HandCalibrationSession,
+  baselineSession: HandCalibrationSession,
+  nowIso: string,
+) => {
   const softExpiry = useMemo(
     () => evaluateSoftExpiry(session, nowIso),
     [session, nowIso],
@@ -138,30 +180,30 @@ const useProfileDerivedSummary = (params: {
     () => buildShadowModeReport(baselineSession, session, nowIso),
     [baselineSession, session, nowIso],
   );
+  return { softExpiry, checksums, shadowReport };
+};
+
+const useProfileDerivedSummary = (params: {
+  session: HandCalibrationSession;
+  baselineSession: HandCalibrationSession;
+  isDark: boolean;
+  t: ReturnType<typeof useTranslation>["t"];
+}) => {
+  const { session, baselineSession, isDark, t } = params;
+  const nowIso = session.updatedAt;
+  const { softExpiry, checksums, shadowReport } = useProfileExpiryData(
+    session,
+    baselineSession,
+    nowIso,
+  );
   const summaryLines = useMemo(
-    () =>
-      buildThreeLineHumanSummary(session, nowIso, {
-        line1: (p) =>
-          t("handCalibration.exportImport.summaryLine1", {
-            label: p.label,
-            method: t(`handCalibration.methods.${p.method}`),
-            deg: p.deg,
-            state: t(`handCalibration.states.${p.state}`),
-          }),
-        line2: (p) => t("handCalibration.exportImport.summaryLine2", p),
-        line3: (p) =>
-          t("handCalibration.exportImport.summaryLine3", {
-            confidencePct: p.confidencePct,
-            ageStatus: t(`handCalibration.shadowMode.ageStatuses.${p.ageStatus}`),
-            bias: p.bias,
-          }),
-      }),
+    () => buildProfileSummaryLines(session, nowIso, t),
     [session, nowIso, t],
   );
-  const needsRecalibration =
-    session.state === "needs_recheck" ||
-    session.state === "partial_recovery" ||
-    softExpiry.softExpired;
+  const needsRecalibration = resolveNeedsRecalibration(
+    session,
+    softExpiry.softExpired,
+  );
   const statusShadowStyle = useMemo(
     () =>
       deriveProfileShadowStyle({
@@ -172,24 +214,15 @@ const useProfileDerivedSummary = (params: {
       }),
     [isDark, needsRecalibration, session.screenCalibration.confidence],
   );
-  const isPromotionBlocked =
-    SHADOW_MODE_PROMOTION_CONFIG.autoPromotionBlocked ||
-    !SHADOW_MODE_PROMOTION_CONFIG.caliperGateVerified ||
-    !shadowReport.bucketShiftGate.passed ||
-    session.errorRing.length > 0 ||
-    session.screenCalibration.driftRatio >=
-      session.screenCalibration.maxDriftLockRatio;
-
   return {
     needsRecalibration,
     softExpiryMessageKey:
       AGE_STATUS_KEY_MAP[softExpiry.ageStatus] ?? "softExpiryExpired",
-    checksumsOk:
-      checksums.screen && checksums.metrics && checksums.corrections,
+    checksumsOk: checksums.screen && checksums.metrics && checksums.corrections,
     shadowReport,
     summaryLines,
     statusShadowStyle,
-    isPromotionBlocked,
+    isPromotionBlocked: resolvePromotionBlocked(session, shadowReport),
   };
 };
 

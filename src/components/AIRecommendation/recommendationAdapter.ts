@@ -93,6 +93,88 @@ const DEFAULT_SCORE_BREAKDOWN = {
   recoveryAndTiming: null,
 };
 
+const mergeSection = <T>(
+  raw: T | undefined,
+  defaults: T,
+): { value: T; missing: boolean } => {
+  if (!raw) return { value: defaults, missing: true };
+  return { value: { ...defaults, ...raw }, missing: false };
+};
+
+const resolveRecommendationsSection = (
+  raw: AIRecommendation["recommendations"] | undefined,
+): { value: AIRecommendation["recommendations"]; missing: boolean } => {
+  if (Array.isArray(raw)) return { value: raw, missing: false };
+  return { value: [], missing: true };
+};
+
+const resolveArrayOrEmpty = <T>(raw: T[] | undefined): T[] => {
+  if (Array.isArray(raw)) return raw;
+  return [];
+};
+
+const resolveHistoryInsights = (
+  raw: AIRecommendation["historyInsights"] | undefined,
+): AIRecommendation["historyInsights"] => {
+  if (!raw) return { repeatedFoods: [] } as unknown as AIRecommendation["historyInsights"];
+  if (!Array.isArray(raw.repeatedFoods)) {
+    return { repeatedFoods: [] } as unknown as AIRecommendation["historyInsights"];
+  }
+  return raw;
+};
+
+const normalizeAdaptedSections = (candidate: Partial<AIRecommendation>) => {
+  const scoreBreakdown = mergeSection(
+    candidate.scoreBreakdown,
+    DEFAULT_SCORE_BREAKDOWN as unknown as AIRecommendation["scoreBreakdown"],
+  );
+  const foodQualitySummary = mergeSection(
+    candidate.foodQualitySummary,
+    DEFAULT_FOOD_QUALITY as unknown as AIRecommendation["foodQualitySummary"],
+  );
+  const targetsSnapshot = mergeSection(
+    candidate.targetsSnapshot,
+    DEFAULT_TARGETS as unknown as AIRecommendation["targetsSnapshot"],
+  );
+  const recommendations = resolveRecommendationsSection(candidate.recommendations);
+  const activeScenarios = resolveArrayOrEmpty(candidate.activeScenarios);
+  const foodImpacts = resolveArrayOrEmpty(candidate.foodImpacts);
+  const historyInsights = resolveHistoryInsights(candidate.historyInsights);
+  const missingSections = [
+    scoreBreakdown.missing,
+    foodQualitySummary.missing,
+    targetsSnapshot.missing,
+    recommendations.missing,
+  ].filter(Boolean).length;
+  return {
+    missingSections,
+    scoreBreakdown: scoreBreakdown.value,
+    foodQualitySummary: foodQualitySummary.value,
+    targetsSnapshot: targetsSnapshot.value,
+    recommendations: recommendations.value,
+    activeScenarios,
+    foodImpacts,
+    historyInsights,
+  };
+};
+
+const resolveIsEmptyPayload = (
+  candidate: Partial<AIRecommendation>,
+  adapted: AIRecommendation,
+  sections: ReturnType<typeof normalizeAdaptedSections>,
+): boolean => {
+  const hasContent = [
+    Boolean(adapted.comments),
+    Boolean(adapted.suggestions),
+    sections.recommendations.length > 0,
+    sections.foodImpacts.length > 0,
+    sections.activeScenarios.length > 0,
+    sections.scoreBreakdown.overall !== null,
+  ].some(Boolean);
+  if (hasContent) return false;
+  return sections.missingSections >= 2;
+};
+
 export const adaptRecommendationPayload = (
   raw: AIRecommendation | Record<string, unknown> | null | undefined,
 ): AdaptedRecommendation => {
@@ -102,36 +184,7 @@ export const adaptRecommendationPayload = (
   reportAiSchemaDrift(raw as Record<string, unknown>);
 
   const candidate = raw as Partial<AIRecommendation>;
-  let missingSections = 0;
-
-  const scoreBreakdown = candidate.scoreBreakdown
-    ? { ...DEFAULT_SCORE_BREAKDOWN, ...candidate.scoreBreakdown }
-    : (missingSections++, DEFAULT_SCORE_BREAKDOWN);
-
-  const foodQualitySummary = candidate.foodQualitySummary
-    ? { ...DEFAULT_FOOD_QUALITY, ...candidate.foodQualitySummary }
-    : (missingSections++, DEFAULT_FOOD_QUALITY);
-
-  const targetsSnapshot = candidate.targetsSnapshot
-    ? { ...DEFAULT_TARGETS, ...candidate.targetsSnapshot }
-    : (missingSections++, DEFAULT_TARGETS);
-
-  const recommendations = Array.isArray(candidate.recommendations)
-    ? candidate.recommendations
-    : (missingSections++, []);
-
-  const activeScenarios = Array.isArray(candidate.activeScenarios)
-    ? candidate.activeScenarios
-    : [];
-
-  const foodImpacts = Array.isArray(candidate.foodImpacts)
-    ? candidate.foodImpacts
-    : [];
-
-  const historyInsights =
-    candidate.historyInsights && Array.isArray(candidate.historyInsights.repeatedFoods)
-      ? candidate.historyInsights
-      : { repeatedFoods: [] };
+  const sections = normalizeAdaptedSections(candidate);
 
   const diagnostics = candidate.diagnostics ?? {
     timeBindingApplied: false,
@@ -145,13 +198,13 @@ export const adaptRecommendationPayload = (
 
   const adapted = {
     ...candidate,
-    scoreBreakdown,
-    foodQualitySummary,
-    targetsSnapshot,
-    recommendations,
-    activeScenarios,
-    foodImpacts,
-    historyInsights,
+    scoreBreakdown: sections.scoreBreakdown,
+    foodQualitySummary: sections.foodQualitySummary,
+    targetsSnapshot: sections.targetsSnapshot,
+    recommendations: sections.recommendations,
+    activeScenarios: sections.activeScenarios,
+    foodImpacts: sections.foodImpacts,
+    historyInsights: sections.historyInsights,
     diagnostics,
     dailyContext,
     inputsActiveCount: toFiniteNumber(candidate.inputsActiveCount, 0),
@@ -164,32 +217,23 @@ export const adaptRecommendationPayload = (
   const hasLookupFailures =
     toFiniteNumber(diagnostics.dataGapsSummary?.lookupFailureCount, 0) > 0;
 
-  const isEmptyPayload =
-    !adapted.comments &&
-    !adapted.suggestions &&
-    recommendations.length === 0 &&
-    foodImpacts.length === 0 &&
-    activeScenarios.length === 0 &&
-    scoreBreakdown.overall === null &&
-    missingSections >= 2;
-
   return {
     data: adapted,
-    isPartial: missingSections > 0 || hasLookupFailures,
-    isEmptyPayload,
+    isPartial: sections.missingSections > 0 || hasLookupFailures,
+    isEmptyPayload: resolveIsEmptyPayload(candidate, adapted, sections),
   };
+};
+
+const resolveErrorMessage = (error: unknown): string => {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "string") return error;
+  return "";
 };
 
 export const classifyErrorKind = (
   error: unknown,
 ): "timeout" | "network-error" => {
-  const message =
-    error instanceof Error
-      ? error.message
-      : typeof error === "string"
-        ? error
-        : "";
-  if (/timeout|timed?\s*out|abort/i.test(message)) {
+  if (/timeout|timed?\s*out|abort/i.test(resolveErrorMessage(error))) {
     return "timeout";
   }
   return "network-error";

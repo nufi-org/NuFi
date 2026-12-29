@@ -2,6 +2,45 @@ import * as testHarness from "../__fixtures__/testHarness";
 import { MealTime } from "@/src/screens/home/types";
 import { clearReferenceLookupCache, generateStructuredAIRecommendation, lookupFoodClassification, REF_FAO_NOVA_2019, REF_FAO_WHO } from "@/src/utils/aiRecommendations";
 
+type ReferenceNuanceRow = {
+  label: string;
+  food: ReturnType<typeof testHarness.makeReferenceFood>;
+  lang: "en" | "ar";
+  expectedStatus: string;
+  expectedNova: number | null;
+  expectedSource?: string;
+  expectedTier: string;
+  expectHomeFryNote: boolean;
+};
+
+function assertHomeFryNuance(impact: ReturnType<typeof generateStructuredAIRecommendation>["foodImpacts"][number]) {
+  expect(
+    impact.cookingAndNutrientNoteRefs.some((r) => r.key.includes("homemadeFryingFatNote")),
+  ).toBe(true);
+  expect(
+    impact.positiveHighlightRefs.some(
+      (r) => r.key.includes("potassiumRich") || r.key.includes("wholeBaseEnergy"),
+    ),
+  ).toBe(true);
+}
+
+function assertReferenceNuance(row: ReferenceNuanceRow) {
+  const meals = testHarness.createEmptyTestMeals();
+  meals[MealTime.Lunch] = [row.food];
+  const rec = generateStructuredAIRecommendation(
+    testHarness.buildReferenceInput(meals, { now: new Date("2026-12-18T14:00:00") }),
+    row.lang,
+  );
+  const impact = rec.foodImpacts.find((f) => f.id === row.food.id)!;
+  expect(impact.lookupStatus).toBe(row.expectedStatus);
+  expect(impact.novaGroup).toBe(row.expectedNova);
+  expect(impact.qualityTier).toBe(row.expectedTier);
+  if (row.expectedSource) expect(impact.lookupSource).toBe(row.expectedSource);
+  if (row.expectHomeFryNote) assertHomeFryNuance(impact);
+  expect(rec.foodQualitySummary.ultraProcessedCount).toBe(0);
+  expect(rec.recommendations.some((r) => r.id === "food_quality_ultra_processed")).toBe(false);
+}
+
 describe("Reference Lookup — NOVA & Unverified Isolation", () => {
   beforeEach(() => {
     clearReferenceLookupCache();
@@ -124,31 +163,7 @@ describe("Reference Lookup — NOVA & Unverified Isolation", () => {
       expectHomeFryNote: false,
     },
   ])("preserves nuance for $label", (row) => {
-    const meals = testHarness.createEmptyTestMeals();
-    meals[MealTime.Lunch] = [row.food];
-    const rec = generateStructuredAIRecommendation(
-      testHarness.buildReferenceInput(meals, { now: new Date("2026-12-18T14:00:00") }),
-      row.lang,
-    );
-    const impact = rec.foodImpacts.find((f) => f.id === row.food.id)!;
-    expect(impact.lookupStatus).toBe(row.expectedStatus);
-    expect(impact.novaGroup).toBe(row.expectedNova);
-    expect(impact.qualityTier).toBe(row.expectedTier);
-    if (row.expectedSource) {
-      expect(impact.lookupSource).toBe(row.expectedSource);
-    }
-    if (row.expectHomeFryNote) {
-      expect(
-        impact.cookingAndNutrientNoteRefs.some((r) => r.key.includes("homemadeFryingFatNote")),
-      ).toBe(true);
-      expect(
-        impact.positiveHighlightRefs.some(
-          (r) => r.key.includes("potassiumRich") || r.key.includes("wholeBaseEnergy"),
-        ),
-      ).toBe(true);
-    }
-    expect(rec.foodQualitySummary.ultraProcessedCount).toBe(0);
-    expect(rec.recommendations.some((r) => r.id === "food_quality_ultra_processed")).toBe(false);
+    assertReferenceNuance(row as ReferenceNuanceRow);
   });
 
   it("returns unverified_lookup with null novaGroup and null sourceName for unknown foods", () => {

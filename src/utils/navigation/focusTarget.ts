@@ -423,12 +423,11 @@ const resolveMicronutrientsSectionFallback = ({
   section: MicronutrientsFocusSectionId;
   options?: { hasMicroData?: boolean; hasInteractions?: boolean };
 }): MicronutrientsFocusSectionId => {
-  if (section === "status_summary") {
-    if (options?.hasMicroData === false) return "items";
-  }
-  if (section === "interactions") {
-    if (options?.hasInteractions === false) return "items";
-  }
+  const lacksMicroData =
+    section === "status_summary" && options?.hasMicroData === false;
+  const lacksInteractions =
+    section === "interactions" && options?.hasInteractions === false;
+  if (lacksMicroData || lacksInteractions) return "items";
   return section;
 };
 

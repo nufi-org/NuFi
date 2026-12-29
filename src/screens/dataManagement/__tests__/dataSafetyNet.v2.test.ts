@@ -89,7 +89,130 @@ const meal = (id: string, day: string, label = "meal"): StoredMeal => ({
 });
 
 const parseMeals = () =>
-  JSON.parse(Storage.getItem("MEALS") ?? "[]") as Array<{ id: string }>;
+  JSON.parse(Storage.getItem("MEALS") ?? "[]") as { id: string }[];
+
+
+function recoverCorruptedVaultStores() {
+    Storage.setItem(VAULT_STORAGE_KEY, "{not-json");
+    expect(() => readVaultStore()).not.toThrow();
+    expect(readVaultStore()).toMatchObject({ failed: 1 });
+    expect(getVaultSummary(1_800_000_000_000)).toMatchObject({
+      batchCount: 0,
+      failed: 1,
+    });
+    const recovered = writeVaultBatch({
+      scope: "foodLog",
+      payload: { meals: [meal("after-corrupt", "2026-12-24")] },
+      now: 1_800_000_000_000,
+    });
+    expect(recovered.report.status).toBe("written");
+    expect(getVaultSummary(1_800_000_000_000).batchCount).toBe(1);
+
+    const store = JSON.parse(Storage.getItem(VAULT_STORAGE_KEY)!) as {
+      version: 1;
+      batches: unknown[];
+    };
+    const storedPayload = store.batches[0] as Record<string, unknown>;
+    store.batches.push(
+      { id: "bad-no-payload", scope: "foodLog" },
+      {
+        ...storedPayload,
+        id: "expired-batch",
+        expiresAt: 1,
+      },
+      {
+        ...storedPayload,
+        id: "oversized-batch",
+        compressedBytes: MAX_VAULT_COMPRESSED_BYTES + 10,
+      },
+    );
+    Storage.setItem(VAULT_STORAGE_KEY, JSON.stringify(store));
+    expect(readVaultStore().store.batches).toHaveLength(3);
+    expect(readVaultStore().failed).toBe(1);
+    const recoveredAgain = writeVaultBatch({
+      scope: "foodLog",
+      payload: { meals: [meal("after-mixed", "2026-12-25")] },
+      now: 1_800_000_000_000 + 5000,
+    });
+    expect(recoveredAgain.report.status).toBe("written");
+    expect(recoveredAgain.report.pruned).toBe(2);
+    const cleanSummary = getVaultSummary(1_800_000_000_000 + 5000);
+    expect(cleanSummary.failed).toBe(0);
+    expect(cleanSummary.batchCount).toBe(2);
+}
+
+function assertMalformedFavoritesSanitized() {
+    Storage.setItem(
+      "FAVORITES",
+      JSON.stringify([
+        null,
+        "bad",
+        { itemId: "no-type", name: "No type" },
+        {
+          itemId: "custom-meal-bad",
+          name: "NaN Meal",
+          energy: "oops",
+          protein: null,
+          carbohydrate: Number.NaN,
+          fat: -8,
+          tags: ["quick", "bogus"],
+        },
+        {
+          type: "drink",
+          itemId: "water",
+          name: "Water",
+          energy: 0,
+          protein: 0,
+          carbohydrate: 0,
+          fat: 0,
+        },
+      ]),
+    );
+    const favorites = readFavorites();
+    expect(favorites.failed).toBe(0);
+    expect(favorites.items).toHaveLength(2);
+    for (const item of favorites.items) {
+      expect(Number.isFinite(item.energy)).toBe(true);
+      expect(Number.isFinite(item.protein)).toBe(true);
+      expect(Number.isFinite(item.carbohydrate)).toBe(true);
+      expect(Number.isFinite(item.fat)).toBe(true);
+      expect(item.energy).toBeGreaterThanOrEqual(0);
+      expect(item.fat).toBeGreaterThanOrEqual(0);
+    }
+}
+
+async function assertMalformedRecipesRejected() {
+    Storage.setItem(
+      "CUSTOM_RECIPES",
+      JSON.stringify({
+        version: 1,
+        recipes: [
+          { id: "missing-type" },
+          {
+            id: "custom-meal-nan",
+            type: "food",
+            name: "Broken macros",
+            servings: 1,
+            components: [{ foodId: "local-oats", quantity: 0 }],
+            macroSnapshot: {
+              totals: { energy: "bad", protein: null },
+              perServing: {},
+              servings: 1,
+            },
+          },
+        ],
+      }),
+    );
+    const customRead = readCustomRecipes();
+    expect(customRead.recipes).toHaveLength(0);
+    const blocked = await createCustomRecipe({
+      type: "food",
+      name: "Zero quantity",
+      servings: 1,
+      components: [{ foodId: "local-oats", quantity: 0, unit: "g" }],
+    });
+    expect(blocked.ok).toBe(false);
+}
 
 describe("v2 data & layout safety net", () => {
   beforeEach(() => {
@@ -283,121 +406,9 @@ describe("v2 data & layout safety net", () => {
   });
 
   it("recovers from corrupt vault stores and malformed favorites/recipes without throwing or NaN", async () => {
-    Storage.setItem(VAULT_STORAGE_KEY, "{not-json");
-    expect(() => readVaultStore()).not.toThrow();
-    expect(readVaultStore()).toMatchObject({ failed: 1 });
-    expect(getVaultSummary(1_800_000_000_000)).toMatchObject({
-      batchCount: 0,
-      failed: 1,
-    });
-    const recovered = writeVaultBatch({
-      scope: "foodLog",
-      payload: { meals: [meal("after-corrupt", "2026-12-24")] },
-      now: 1_800_000_000_000,
-    });
-    expect(recovered.report.status).toBe("written");
-    expect(getVaultSummary(1_800_000_000_000).batchCount).toBe(1);
-
-    const store = JSON.parse(Storage.getItem(VAULT_STORAGE_KEY)!) as {
-      version: 1;
-      batches: unknown[];
-    };
-    const storedPayload = store.batches[0] as Record<string, unknown>;
-    store.batches.push(
-      { id: "bad-no-payload", scope: "foodLog" },
-      {
-        ...storedPayload,
-        id: "expired-batch",
-        expiresAt: 1,
-      },
-      {
-        ...storedPayload,
-        id: "oversized-batch",
-        compressedBytes: MAX_VAULT_COMPRESSED_BYTES + 10,
-      },
-    );
-    Storage.setItem(VAULT_STORAGE_KEY, JSON.stringify(store));
-    expect(readVaultStore().store.batches).toHaveLength(3);
-    expect(readVaultStore().failed).toBe(1);
-    const recoveredAgain = writeVaultBatch({
-      scope: "foodLog",
-      payload: { meals: [meal("after-mixed", "2026-12-25")] },
-      now: 1_800_000_000_000 + 5000,
-    });
-    expect(recoveredAgain.report.status).toBe("written");
-    expect(recoveredAgain.report.pruned).toBe(2);
-    const cleanSummary = getVaultSummary(1_800_000_000_000 + 5000);
-    expect(cleanSummary.failed).toBe(0);
-    expect(cleanSummary.batchCount).toBe(2);
-
-    Storage.setItem(
-      "FAVORITES",
-      JSON.stringify([
-        null,
-        "bad",
-        { itemId: "no-type", name: "No type" },
-        {
-          itemId: "custom-meal-bad",
-          name: "NaN Meal",
-          energy: "oops",
-          protein: null,
-          carbohydrate: Number.NaN,
-          fat: -8,
-          tags: ["quick", "bogus"],
-        },
-        {
-          type: "drink",
-          itemId: "water",
-          name: "Water",
-          energy: 0,
-          protein: 0,
-          carbohydrate: 0,
-          fat: 0,
-        },
-      ]),
-    );
-    const favorites = readFavorites();
-    expect(favorites.failed).toBe(0);
-    expect(favorites.items).toHaveLength(2);
-    for (const item of favorites.items) {
-      expect(Number.isFinite(item.energy)).toBe(true);
-      expect(Number.isFinite(item.protein)).toBe(true);
-      expect(Number.isFinite(item.carbohydrate)).toBe(true);
-      expect(Number.isFinite(item.fat)).toBe(true);
-      expect(item.energy).toBeGreaterThanOrEqual(0);
-      expect(item.fat).toBeGreaterThanOrEqual(0);
-    }
-
-    Storage.setItem(
-      "CUSTOM_RECIPES",
-      JSON.stringify({
-        version: 1,
-        recipes: [
-          { id: "missing-type" },
-          {
-            id: "custom-meal-nan",
-            type: "food",
-            name: "Broken macros",
-            servings: 1,
-            components: [{ foodId: "local-oats", quantity: 0 }],
-            macroSnapshot: {
-              totals: { energy: "bad", protein: null },
-              perServing: {},
-              servings: 1,
-            },
-          },
-        ],
-      }),
-    );
-    const customRead = readCustomRecipes();
-    expect(customRead.recipes).toHaveLength(0);
-    const blocked = await createCustomRecipe({
-      type: "food",
-      name: "Zero quantity",
-      servings: 1,
-      components: [{ foodId: "local-oats", quantity: 0, unit: "g" }],
-    });
-    expect(blocked.ok).toBe(false);
+    recoverCorruptedVaultStores();
+    assertMalformedFavoritesSanitized();
+    await assertMalformedRecipesRejected();
   });
 
   it("reports non-zero failed and preserves recovery data on partial storage failures", () => {

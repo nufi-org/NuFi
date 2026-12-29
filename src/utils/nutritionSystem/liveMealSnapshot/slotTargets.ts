@@ -1029,19 +1029,7 @@ const buildWeightingContext = ({
   servingBucket,
 });
 
-export const resolveTargetSlot = (params: {
-  food: LiveFoodCandidate;
-  liveSlots: readonly LiveSlotDescriptor[];
-  slotBudgets: readonly SlotBudgetSnapshot[];
-  learnedPreferences?: Readonly<Record<string, LearnedPreferenceEntry>>;
-  explicitOverrideSlotId?: string | null;
-  lastMainMealTimestampMs?: number | null;
-  lastMainMealSlotId?: string | null;
-  actualTimeIso?: string;
-  now?: Date;
-  offDayMode?: boolean;
-  strictNoOverflow?: boolean;
-}): RoutedItemDecision => {
+function createTargetSlotContext(params: Parameters<typeof resolveTargetSlot>[0]) {
   const {
     food, liveSlots, slotBudgets, learnedPreferences = {},
     explicitOverrideSlotId, lastMainMealTimestampMs, lastMainMealSlotId,
@@ -1068,43 +1056,65 @@ export const resolveTargetSlot = (params: {
     lastMainMealSlotId,
     now,
   });
-  appendInitialRoutingNotices({
-    state,
-    intent,
-    lastMainMealSlotId,
-    offDayMode,
-  });
-  const manualDecision = resolveManualOverrideDecision({
-    state,
-    explicitOverrideSlotId,
-    offDayMode,
-  });
+  return { itemKey, servingBucket, semanticTag, intent, state, now };
+}
+
+function resolveEarlyTargetSlotDecision(params: {
+  state: ReturnType<typeof createRoutingState>;
+  semanticTag: ReturnType<typeof classifySemanticTag>;
+  explicitOverrideSlotId?: string | null;
+  offDayMode: boolean;
+  lastMainMealSlotId?: string | null;
+  intent: ReturnType<typeof detectRapidFollowUpIntent>;
+}): RoutedItemDecision | null {
+  const { state, semanticTag, explicitOverrideSlotId, offDayMode, lastMainMealSlotId, intent } = params;
+  appendInitialRoutingNotices({ state, intent, lastMainMealSlotId, offDayMode });
+  const manualDecision = resolveManualOverrideDecision({ state, explicitOverrideSlotId, offDayMode });
   if (manualDecision) return manualDecision;
   appendMissingOverrideNotice({ state, explicitOverrideSlotId });
-  if (offDayMode) {
-    return buildOffDayDecision({ state, semanticTag, lastMainMealSlotId });
-  }
-  const prefEntry = itemKey ? learnedPreferences[itemKey] : undefined;
+  if (!offDayMode) return null;
+  return buildOffDayDecision({ state, semanticTag, lastMainMealSlotId });
+}
+
+export const resolveTargetSlot = (params: {
+  food: LiveFoodCandidate;
+  liveSlots: readonly LiveSlotDescriptor[];
+  slotBudgets: readonly SlotBudgetSnapshot[];
+  learnedPreferences?: Readonly<Record<string, LearnedPreferenceEntry>>;
+  explicitOverrideSlotId?: string | null;
+  lastMainMealTimestampMs?: number | null;
+  lastMainMealSlotId?: string | null;
+  actualTimeIso?: string;
+  now?: Date;
+  offDayMode?: boolean;
+  strictNoOverflow?: boolean;
+}): RoutedItemDecision => {
+  const { learnedPreferences = {}, explicitOverrideSlotId, lastMainMealSlotId, offDayMode = false } = params;
+  const ctx = createTargetSlotContext(params);
+  const earlyDecision = resolveEarlyTargetSlotDecision({
+    state: ctx.state,
+    semanticTag: ctx.semanticTag,
+    explicitOverrideSlotId,
+    offDayMode,
+    lastMainMealSlotId,
+    intent: ctx.intent,
+  });
+  if (earlyDecision) return earlyDecision;
+  const prefEntry = ctx.itemKey ? learnedPreferences[ctx.itemKey] : undefined;
   const affinity = evaluateLearnedAffinity({
     entry: prefEntry,
-    liveSlots,
-    now,
-    servingBucket,
+    liveSlots: params.liveSlots,
+    now: ctx.now,
+    servingBucket: ctx.servingBucket,
     currentSlotId: prefEntry?.slotId ?? null,
-    weightingContext: buildWeightingContext({ now, servingBucket }),
+    weightingContext: buildWeightingContext({ now: ctx.now, servingBucket: ctx.servingBucket }),
   });
-  appendAffinityNotices({
-    state,
-    affinity,
-    prefSlotId: prefEntry?.slotId,
-  });
+  appendAffinityNotices({ state: ctx.state, affinity, prefSlotId: prefEntry?.slotId });
   const highConfidenceDecision = resolveHighConfidenceAffinityDecision({
-    state,
+    state: ctx.state,
     affinity,
-    itemKey,
+    itemKey: ctx.itemKey,
   });
   if (highConfidenceDecision) return highConfidenceDecision;
-  return (
-    resolveSemanticMatch(state) ?? resolveSequentialOrFallback(state, affinity)
-  );
+  return resolveSemanticMatch(ctx.state) ?? resolveSequentialOrFallback(ctx.state, affinity);
 };

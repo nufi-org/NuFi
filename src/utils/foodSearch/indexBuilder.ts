@@ -125,6 +125,17 @@ function pushToBucket(
   existing.push(token);
 }
 
+function registerFieldToken(
+  token: string,
+  entryIdx: number,
+  allTokens: Set<string>,
+  tokenToEntries: Map<string, number[]>,
+): void {
+  if (allTokens.has(token)) return;
+  allTokens.add(token);
+  addTokenOccurrence(tokenToEntries, token, entryIdx);
+}
+
 function extractFieldTokens(
   text: string,
   entryIdx: number,
@@ -132,21 +143,9 @@ function extractFieldTokens(
   tokenToEntries: Map<string, number[]>,
 ): string[] {
   if (!text) return [];
-  const tokens: string[] = [];
-  let start = 0;
-  const len = text.length;
-
-  for (let pos = 0; pos <= len; pos++) {
-    if (pos !== len && text.charCodeAt(pos) !== 32) continue;
-    if (pos > start) {
-      const token = text.slice(start, pos);
-      tokens.push(token);
-      if (!allTokens.has(token)) {
-        allTokens.add(token);
-        addTokenOccurrence(tokenToEntries, token, entryIdx);
-      }
-    }
-    start = pos + 1;
+  const tokens = text.split(" ").filter(Boolean);
+  for (const token of tokens) {
+    registerFieldToken(token, entryIdx, allTokens, tokenToEntries);
   }
   return tokens;
 }

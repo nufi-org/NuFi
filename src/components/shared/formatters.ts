@@ -19,6 +19,27 @@ export const toFiniteNumber = (value: unknown, fallback = 0): number => {
   return fallback;
 };
 
+const formatNumberForLocale = (
+  normalized: number,
+  locale: string | undefined,
+  minFractionDigits: number,
+  maxFractionDigits: number,
+): string | null => {
+  if (!locale) return null;
+  if (typeof Intl === "undefined") return null;
+  if (!Intl.NumberFormat) return null;
+  try {
+    return new Intl.NumberFormat(locale, {
+      minimumFractionDigits: minFractionDigits,
+      maximumFractionDigits: maxFractionDigits,
+      numberingSystem: "latn",
+    }).format(normalized);
+  } catch {
+    // Fall through to plain formatting on unsupported locale tags
+    return null;
+  }
+};
+
 export const formatNumber = (
   value: number | null | undefined,
   options: FormatNumberOptions = {},
@@ -38,24 +59,21 @@ export const formatNumber = (
   const rounded = Math.round(value * factor) / factor;
   const normalized = Object.is(rounded, -0) ? 0 : rounded;
 
-  if (locale && typeof Intl !== "undefined" && Intl.NumberFormat) {
-    try {
-      return new Intl.NumberFormat(locale, {
-        minimumFractionDigits: minFractionDigits,
-        maximumFractionDigits: maxFractionDigits,
-        numberingSystem: "latn",
-      }).format(normalized);
-    } catch {
-      // Fall through to plain formatting on unsupported locale tags
-    }
-  }
+  const localized = formatNumberForLocale(
+    normalized,
+    locale,
+    minFractionDigits,
+    maxFractionDigits,
+  );
+  if (localized !== null) return localized;
 
   if (Number.isInteger(normalized) && minFractionDigits === 0) {
     return String(normalized);
   }
-  return minFractionDigits > 0
-    ? normalized.toFixed(Math.max(minFractionDigits, maxFractionDigits))
-    : String(normalized);
+  if (minFractionDigits > 0) {
+    return normalized.toFixed(Math.max(minFractionDigits, maxFractionDigits));
+  }
+  return String(normalized);
 };
 
 export const formatWeightForUnitSystem = (

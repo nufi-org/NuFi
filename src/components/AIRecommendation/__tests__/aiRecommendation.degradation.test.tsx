@@ -61,6 +61,14 @@ jest.mock("@/src/query/hooks/useAIRecommendation", () => ({
   default: () => mockQueryState,
 }));
 
+const renderAiRecommendation = () => {
+  let tree!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    tree = TestRenderer.create(<AiRecommendationView date="2026-12-24" />);
+  });
+  return tree;
+};
+
 describe("AIRecommendation degradation states & fixture replay", () => {
   beforeEach(() => {
     mockDir = "ltr";
@@ -143,20 +151,14 @@ describe("AIRecommendation degradation states & fixture replay", () => {
 
   it("renders disabled state when kill-switch is turned off", () => {
     setFeatureFlagOverrides({ aiRecommendationsEnabled: false });
-    let tree!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      tree = TestRenderer.create(<AiRecommendationView date="2026-12-24" />);
-    });
+    const tree = renderAiRecommendation();
     expect(
       tree.root.findAllByProps({ testID: "ai-recommendation-disabled" }).length,
     ).toBeGreaterThan(0);
   });
 
   it("renders empty state when query succeeds with null payload", () => {
-    let tree!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      tree = TestRenderer.create(<AiRecommendationView date="2026-12-24" />);
-    });
+    const tree = renderAiRecommendation();
     expect(
       tree.root.findAllByProps({ testID: "ai-recommendation-empty" }).length,
     ).toBeGreaterThan(0);
@@ -171,10 +173,7 @@ describe("AIRecommendation degradation states & fixture replay", () => {
         recommendations: [],
       },
     };
-    let tree!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      tree = TestRenderer.create(<AiRecommendationView date="2026-12-24" />);
-    });
+    const tree = renderAiRecommendation();
     expect(
       tree.root.findAllByProps({ testID: "ai-recommendation-partial-notice" }).length,
     ).toBeGreaterThan(0);
@@ -186,10 +185,7 @@ describe("AIRecommendation degradation states & fixture replay", () => {
       isError: true,
       error: new Error("Request timed out"),
     };
-    let tree!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      tree = TestRenderer.create(<AiRecommendationView date="2026-12-24" />);
-    });
+    const tree = renderAiRecommendation();
     expect(
       tree.root.findAllByProps({ testID: "ai-recommendation-error" }).length,
     ).toBeGreaterThan(0);

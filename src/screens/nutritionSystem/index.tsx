@@ -15,55 +15,74 @@ import { TierTabsBar } from "./components/screenChrome/TierTabsBar";
 import { SectionErrorBoundary } from "./shared/SectionErrorBoundary";
 import { useNutritionSystemController } from "./shared/useNutritionSystemController";
 
+type NutritionController = ReturnType<typeof useNutritionSystemController>;
+type ActiveFocus = NonNullable<NutritionController["activeFocus"]>;
+
+function AdvancedTierContent({
+  activeTab,
+  focusExpand,
+  focusNonce,
+  focusDay,
+}: {
+  activeTab: NutritionController["activeTab"];
+  focusExpand?: ActiveFocus["expand"];
+  focusNonce?: ActiveFocus["nonce"];
+  focusDay?: ActiveFocus["day"];
+}) {
+  return (
+    <SectionErrorBoundary resetKey={`advanced:${activeTab}`} testID={`eb-${activeTab}`}>
+      {activeTab === "physiology" ? (
+        <PhysiologySection focusExpand={focusExpand} focusNonce={focusNonce} />
+      ) : null}
+      {activeTab === "schedule" ? (
+        <ScheduleSection focusDay={focusDay} focusExpand={focusExpand} focusNonce={focusNonce} />
+      ) : null}
+      {activeTab === "macros" ? <EnergyMacrosSection /> : null}
+      {activeTab === "calibration" ? <CalibrationSection /> : null}
+    </SectionErrorBoundary>
+  );
+}
+
+function resolveTierFocus(activeFocus: NutritionController["activeFocus"]) {
+  return {
+    focusExpand: activeFocus?.expand,
+    focusNonce: activeFocus?.nonce,
+    focusDay: activeFocus?.day,
+  };
+}
+
+function StandardTierContent(props: {
+  focusExpand?: ActiveFocus["expand"];
+  focusNonce?: ActiveFocus["nonce"];
+}) {
+  return (
+    <SectionErrorBoundary resetKey="standard" testID="eb-standard">
+      <StandardTierSection focusExpand={props.focusExpand} focusNonce={props.focusNonce} />
+    </SectionErrorBoundary>
+  );
+}
+
+function RecommendedTierContent(props: {
+  focusExpand?: ActiveFocus["expand"];
+  focusNonce?: ActiveFocus["nonce"];
+}) {
+  return (
+    <SectionErrorBoundary resetKey="recommended" testID="eb-recommended">
+      <RecommendedTierSection focusExpand={props.focusExpand} focusNonce={props.focusNonce} />
+    </SectionErrorBoundary>
+  );
+}
+
+function TierContent({ systemTier, activeTab, activeFocus }: NutritionController) {
+  const focus = resolveTierFocus(activeFocus);
+  if (systemTier === "standard") return <StandardTierContent {...focus} />;
+  if (systemTier === "recommended") return <RecommendedTierContent {...focus} />;
+  return <AdvancedTierContent activeTab={activeTab} {...focus} />;
+}
 const NutritionSystemScreen = () => {
   const scrollViewRef = useRef<ScrollViewInstance | null>(null);
   const contentRef = useRef<ComponentRef<typeof View> | null>(null);
   const c = useNutritionSystemController();
-
-  const renderTierContent = () => {
-    if (c.systemTier === "standard") {
-      return (
-        <SectionErrorBoundary resetKey="standard" testID="eb-standard">
-          <StandardTierSection
-            focusExpand={c.activeFocus?.expand}
-            focusNonce={c.activeFocus?.nonce}
-          />
-        </SectionErrorBoundary>
-      );
-    }
-    if (c.systemTier === "recommended") {
-      return (
-        <SectionErrorBoundary resetKey="recommended" testID="eb-recommended">
-          <RecommendedTierSection
-            focusExpand={c.activeFocus?.expand}
-            focusNonce={c.activeFocus?.nonce}
-          />
-        </SectionErrorBoundary>
-      );
-    }
-    return (
-      <SectionErrorBoundary
-        resetKey={`advanced:${c.activeTab}`}
-        testID={`eb-${c.activeTab}`}
-      >
-        {c.activeTab === "physiology" ? (
-          <PhysiologySection
-            focusExpand={c.activeFocus?.expand}
-            focusNonce={c.activeFocus?.nonce}
-          />
-        ) : null}
-        {c.activeTab === "schedule" ? (
-          <ScheduleSection
-            focusDay={c.activeFocus?.day}
-            focusExpand={c.activeFocus?.expand}
-            focusNonce={c.activeFocus?.nonce}
-          />
-        ) : null}
-        {c.activeTab === "macros" ? <EnergyMacrosSection /> : null}
-        {c.activeTab === "calibration" ? <CalibrationSection /> : null}
-      </SectionErrorBoundary>
-    );
-  };
 
   return (
     <SafeAreaView edges={["bottom"]} className="flex-1 bg-white dark:bg-black">
@@ -99,7 +118,7 @@ const NutritionSystemScreen = () => {
 
               {c.contentReady ? (
                 <>
-                  {renderTierContent()}
+                  <TierContent {...c} />
                   <SectionErrorBoundary
                     resetKey="capabilities"
                     testID="eb-capabilities"

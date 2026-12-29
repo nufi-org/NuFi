@@ -98,21 +98,25 @@ export function buildRecommendedOptions(sex: BiologicalSex, t: TFunction) {
   };
 }
 
-export function buildRecommendedOutputRows(
+function buildWeeklyChangeText(
   summary: RecommendedTierSummary,
   t: TFunction,
-): {
-  energyRows: MetricRowDescriptor[];
-  macroRows: MetricRowDescriptor[];
-} {
-  const kcalUnit = t("nutritionSystem.summaryStrip.kcalUnit");
-  const gramUnit = t("nutritionSystem.standard.gramUnit");
-  const weeklyChangeText =
-    summary.estimatedWeeklyWeightChangeKg > 0
-      ? `+${summary.estimatedWeeklyWeightChangeKg} ${t("nutritionSystem.recommended.kgPerWeek")}`
-      : `${summary.estimatedWeeklyWeightChangeKg} ${t("nutritionSystem.recommended.kgPerWeek")}`;
+): string {
+  const unit = t("nutritionSystem.recommended.kgPerWeek");
+  const prefix = summary.estimatedWeeklyWeightChangeKg > 0 ? "+" : "";
+  return `${prefix}${summary.estimatedWeeklyWeightChangeKg} ${unit}`;
+}
 
-  const energyRows: MetricRowDescriptor[] = [
+function buildEnergyRows(
+  summary: RecommendedTierSummary,
+  t: TFunction,
+): MetricRowDescriptor[] {
+  const kcalUnit = t("nutritionSystem.summaryStrip.kcalUnit");
+  const lbmLabel =
+    summary.lbmEquationUsed === "cunningham"
+      ? t("nutritionSystem.macros.lbmLabelCunningham")
+      : t("nutritionSystem.macros.lbmLabelKatch");
+  return [
     {
       key: "mifflin",
       label: t("nutritionSystem.macros.mifflinLabel"),
@@ -120,10 +124,7 @@ export function buildRecommendedOutputRows(
     },
     {
       key: "lbmBmr",
-      label:
-        summary.lbmEquationUsed === "cunningham"
-          ? t("nutritionSystem.macros.lbmLabelCunningham")
-          : t("nutritionSystem.macros.lbmLabelKatch"),
+      label: lbmLabel,
       value: `${summary.lbmBmrKcal} ${kcalUnit}`,
     },
     {
@@ -157,12 +158,18 @@ export function buildRecommendedOutputRows(
     {
       key: "weeklyChange",
       label: t("nutritionSystem.recommended.weeklyChangeRow"),
-      value: weeklyChangeText,
+      value: buildWeeklyChangeText(summary, t),
       isLast: true,
     },
   ];
+}
 
-  const macroRows: MetricRowDescriptor[] = [
+function buildMacroRows(
+  summary: RecommendedTierSummary,
+  t: TFunction,
+): MetricRowDescriptor[] {
+  const gramUnit = t("nutritionSystem.standard.gramUnit");
+  return [
     {
       key: "protein",
       label: t("nutritionSystem.standard.proteinRow"),
@@ -191,8 +198,19 @@ export function buildRecommendedOutputRows(
       isLast: true,
     },
   ];
+}
 
-  return { energyRows, macroRows };
+export function buildRecommendedOutputRows(
+  summary: RecommendedTierSummary,
+  t: TFunction,
+): {
+  energyRows: MetricRowDescriptor[];
+  macroRows: MetricRowDescriptor[];
+} {
+  return {
+    energyRows: buildEnergyRows(summary, t),
+    macroRows: buildMacroRows(summary, t),
+  };
 }
 
 export function buildInsightRows(

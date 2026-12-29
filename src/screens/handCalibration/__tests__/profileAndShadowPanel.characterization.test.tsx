@@ -38,146 +38,119 @@ const findButtonByText = (tree: ReactTestRenderer, labelPrefix: string) =>
       ).length > 0,
   );
 
-describe("ProfileAndShadowPanel characterization", () => {
-  it("renders status/shadow banners, validates labels, confirms hand switches, and runs export/import/delete", () => {
-    const baseline = createDefaultHandCalibrationSession({
-      calibrationId: "cal-prof-1",
-      profileLabel: "Athlete",
-      nowIso: "2026-12-20T00:00:00.000Z",
-    });
-    const session = {
-      ...baseline,
-      state: "needs_recheck" as const,
-    };
+const pressButton = (tree: ReactTestRenderer, labelPrefix: string) => {
+  act(() => {
+    findButtonByText(tree, labelPrefix).props.onPress();
+  });
+};
 
-    const onUpdateLabel = jest.fn();
-    const onChangeDominantHand = jest.fn();
-    const onToggleSecondaryHand = jest.fn();
-    const onToggleManualLock = jest.fn();
-    const onAdjustBiasFactor = jest.fn();
-    const onResetProfile = jest.fn();
-    const onImportProfile = jest.fn();
-    const onDeleteProfile = jest.fn();
+const getInputs = (tree: ReactTestRenderer) =>
+  tree.root.findAllByType(
+    "TextInput" as unknown as React.ComponentType<Record<string, unknown>>,
+  );
 
-    let tree!: ReactTestRenderer;
-    act(() => {
-      tree = TestRenderer.create(
-        <ProfileAndShadowPanel
-          session={session}
-          baselineSession={baseline}
-          storageTier="mmkv"
-          onUpdateLabel={onUpdateLabel}
-          onChangeDominantHand={onChangeDominantHand}
-          onToggleSecondaryHand={onToggleSecondaryHand}
-          onToggleManualLock={onToggleManualLock}
-          onAdjustBiasFactor={onAdjustBiasFactor}
-          onResetProfile={onResetProfile}
-          onImportProfile={onImportProfile}
-          onDeleteProfile={onDeleteProfile}
-        />,
-      );
-    });
-
-    // Rejects PII label (e.g. email) and accepts valid label
-    const inputs = tree.root.findAllByType(
-      "TextInput" as unknown as React.ComponentType<Record<string, unknown>>,
+function setupPanel() {
+  const baseline = createDefaultHandCalibrationSession({
+    calibrationId: "cal-prof-1",
+    profileLabel: "Athlete",
+    nowIso: "2026-12-20T00:00:00.000Z",
+  });
+  const session = { ...baseline, state: "needs_recheck" as const };
+  const handlers = {
+    onUpdateLabel: jest.fn(),
+    onChangeDominantHand: jest.fn(),
+    onToggleSecondaryHand: jest.fn(),
+    onToggleManualLock: jest.fn(),
+    onAdjustBiasFactor: jest.fn(),
+    onResetProfile: jest.fn(),
+    onImportProfile: jest.fn(),
+    onDeleteProfile: jest.fn(),
+  };
+  let tree!: ReactTestRenderer;
+  act(() => {
+    tree = TestRenderer.create(
+      <ProfileAndShadowPanel
+        session={session}
+        baselineSession={baseline}
+        storageTier="mmkv"
+        {...handlers}
+      />,
     );
+  });
+  return { tree, handlers };
+}
+
+function cleanupPanel(tree: ReactTestRenderer) {
+  act(() => {
+    tree.unmount();
+  });
+}
+
+describe("ProfileAndShadowPanel characterization", () => {
+  it("validates profile labels and confirms dominant hand switches", () => {
+    const { tree, handlers } = setupPanel();
+    const inputs = getInputs(tree);
     act(() => {
       inputs[0].props.onChangeText("user@example.com");
     });
-    act(() => {
-      findButtonByText(tree, "handCalibration.profile.applyLabel").props.onPress();
-    });
-    expect(onUpdateLabel).not.toHaveBeenCalled();
+    pressButton(tree, "handCalibration.profile.applyLabel");
+    expect(handlers.onUpdateLabel).not.toHaveBeenCalled();
 
     act(() => {
       inputs[0].props.onChangeText("Runner Profile");
     });
-    act(() => {
-      findButtonByText(tree, "handCalibration.profile.applyLabel").props.onPress();
-    });
-    expect(onUpdateLabel).toHaveBeenCalledWith("Runner Profile");
+    pressButton(tree, "handCalibration.profile.applyLabel");
+    expect(handlers.onUpdateLabel).toHaveBeenCalledWith("Runner Profile");
 
-    // Two-step dominant hand change
-    act(() => {
-      findButtonByText(tree, "handCalibration.profile.handLeft").props.onPress();
-    });
-    expect(onChangeDominantHand).not.toHaveBeenCalled();
-    act(() => {
-      findButtonByText(
-        tree,
-        "handCalibration.profile.confirmDominantChange",
-      ).props.onPress();
-    });
-    expect(onChangeDominantHand).toHaveBeenCalledWith("left");
+    pressButton(tree, "handCalibration.profile.handLeft");
+    expect(handlers.onChangeDominantHand).not.toHaveBeenCalled();
+    pressButton(tree, "handCalibration.profile.confirmDominantChange");
+    expect(handlers.onChangeDominantHand).toHaveBeenCalledWith("left");
+    cleanupPanel(tree);
+  });
 
-    // Bias adjustments & manual locks
+  it("adjusts bias, toggles manual locks, and double-confirms profile reset", () => {
+    const { tree, handlers } = setupPanel();
     act(() => {
       findButtonByText(tree, "handCalibration.bias.plusStep").props.onPress();
-      findButtonByText(tree, "handCalibration.measurement.steps.palm").props.onPress();
-    });
-    expect(onAdjustBiasFactor).toHaveBeenCalledWith(expect.any(Number), true);
-    expect(onToggleManualLock).toHaveBeenCalledWith("palm");
-
-    // Double confirm reset
-    act(() => {
-      findButtonByText(tree, "handCalibration.profile.resetArm").props.onPress();
-    });
-    expect(onResetProfile).not.toHaveBeenCalled();
-    act(() => {
       findButtonByText(
         tree,
-        "handCalibration.profile.resetConfirm",
+        "handCalibration.measurement.steps.palm",
       ).props.onPress();
     });
-    expect(onResetProfile).toHaveBeenCalledTimes(1);
-
-    // Export produces JSON and invalid import shows error feedback without calling onImportProfile
-    act(() => {
-      findButtonByText(
-        tree,
-        "handCalibration.exportImport.exportButton",
-      ).props.onPress();
-    });
-    const afterExportInputs = tree.root.findAllByType(
-      "TextInput" as unknown as React.ComponentType<Record<string, unknown>>,
+    expect(handlers.onAdjustBiasFactor).toHaveBeenCalledWith(
+      expect.any(Number),
+      true,
     );
+    expect(handlers.onToggleManualLock).toHaveBeenCalledWith("palm");
+
+    pressButton(tree, "handCalibration.profile.resetArm");
+    expect(handlers.onResetProfile).not.toHaveBeenCalled();
+    pressButton(tree, "handCalibration.profile.resetConfirm");
+    expect(handlers.onResetProfile).toHaveBeenCalledTimes(1);
+    cleanupPanel(tree);
+  });
+
+  it("exports profile, rejects invalid import JSON, and double-confirms delete", () => {
+    const { tree, handlers } = setupPanel();
+    pressButton(tree, "handCalibration.exportImport.exportButton");
+    const afterExportInputs = getInputs(tree);
     expect(afterExportInputs.length).toBeGreaterThan(2);
     const importInput = afterExportInputs[afterExportInputs.length - 1];
     act(() => {
       importInput.props.onChangeText("{bad-json");
     });
-    act(() => {
-      findButtonByText(
-        tree,
-        "handCalibration.exportImport.importButton",
-      ).props.onPress();
-    });
-    expect(onImportProfile).not.toHaveBeenCalled();
+    pressButton(tree, "handCalibration.exportImport.importButton");
+    expect(handlers.onImportProfile).not.toHaveBeenCalled();
 
-    // Delete requires double confirmation when stored profile exists
-    act(() => {
-      findButtonByText(
-        tree,
-        "handCalibration.exportImport.deleteButton",
-      ).props.onPress();
-    });
-    expect(onDeleteProfile).not.toHaveBeenCalled();
-    act(() => {
-      findButtonByText(
-        tree,
-        "handCalibration.exportImport.deleteConfirmActive",
-      ).props.onPress();
-    });
-    expect(onDeleteProfile).toHaveBeenCalledTimes(1);
-
-    act(() => {
-      tree.unmount();
-    });
+    pressButton(tree, "handCalibration.exportImport.deleteButton");
+    expect(handlers.onDeleteProfile).not.toHaveBeenCalled();
+    pressButton(tree, "handCalibration.exportImport.deleteConfirmActive");
+    expect(handlers.onDeleteProfile).toHaveBeenCalledTimes(1);
+    cleanupPanel(tree);
   });
 
   it("computes deterministic shadow styles and sanitizes invalid/NaN bias values", () => {
-
     const lightAlert = deriveProfileShadowStyle({
       isDark: false,
       needsRecalibration: true,

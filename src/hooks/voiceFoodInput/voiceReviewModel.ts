@@ -118,15 +118,20 @@ export const buildDefaultVoiceParseResult = (
   status: "ready_for_review",
 });
 
-export const buildFollowUpParseResult = (
-  previous: VoiceParseResult | null,
-  fallbackTranscript: string,
-  items: VoiceParseResult["items"],
-  hiddenSuggestions: VoiceParseResult["hidden_suggestions"],
-  previewDurationMs: number,
-): VoiceParseResult => ({
-  ...(previous ??
-    buildDefaultVoiceParseResult(fallbackTranscript, items, previewDurationMs)),
+export const buildFollowUpParseResult = ({
+  previous,
+  fallbackTranscript,
+  items,
+  hiddenSuggestions,
+  previewDurationMs,
+}: {
+  previous: VoiceParseResult | null;
+  fallbackTranscript: string;
+  items: VoiceParseResult["items"];
+  hiddenSuggestions: VoiceParseResult["hidden_suggestions"];
+  previewDurationMs: number;
+}): VoiceParseResult => ({
+  ...(previous ?? buildDefaultVoiceParseResult(fallbackTranscript, items, previewDurationMs)),
   items,
   unmatched_segments: items
     .filter((it) => it.matched_meal_id === null)

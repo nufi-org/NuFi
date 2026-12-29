@@ -24,6 +24,26 @@ import {
   snapToGridPosition,
 } from "./layoutGrid";
 
+function buildMeasuredPositionItems() {
+  return [
+    {
+      instanceId: "a", widgetId: "a", capabilityPrefix: "a", source: "addon" as const,
+      size: "compact" as const, visible: true, order: 0, row: 0, col: 0, colSpan: 4, rowSpan: 2,
+    },
+    {
+      instanceId: "b", widgetId: "b", capabilityPrefix: "b", source: "addon" as const,
+      size: "compact" as const, visible: true, order: 1, row: 0, col: 1, colSpan: 4, rowSpan: 2,
+    },
+  ];
+}
+
+function buildPixelPushOccupants() {
+  return [{
+    instanceId: "n", row: 0, col: 1, colSpan: 1, rowSpan: 2,
+    x: 50, y: 0, width: 40, height: 40,
+  }];
+}
+
 describe("layout grid", () => {
   it("maps columns and drag deltas from the leading edge in LTR and RTL", () => {
     expect(getGridColumnOffset(2, 40)).toBe(80);
@@ -411,38 +431,8 @@ describe("layout grid", () => {
 
     // Two 40px-wide items at col 0 (x=0) and col 1 (x=50) never collide even if legacy colSpan was 4
     const resolvedPositions = resolveMeasuredPixelPositions(
-      [
-        {
-          instanceId: "a",
-          widgetId: "a",
-          capabilityPrefix: "a",
-          source: "addon",
-          size: "compact",
-          visible: true,
-          order: 0,
-          row: 0,
-          col: 0,
-          colSpan: 4,
-          rowSpan: 2,
-        },
-        {
-          instanceId: "b",
-          widgetId: "b",
-          capabilityPrefix: "b",
-          source: "addon",
-          size: "compact",
-          visible: true,
-          order: 1,
-          row: 0,
-          col: 1,
-          colSpan: 4,
-          rowSpan: 2,
-        },
-      ],
-      {
-        a: { width: 40, height: 40 },
-        b: { width: 40, height: 40 },
-      },
+      buildMeasuredPositionItems(),
+      { a: { width: 40, height: 40 }, b: { width: 40, height: 40 } },
       cellWidth,
       rowHeight,
       grid,
@@ -459,19 +449,7 @@ describe("layout grid", () => {
       { width: 64, height: 64 },
       cellWidth,
       rowHeight,
-      [
-        {
-          instanceId: "n",
-          row: 0,
-          col: 1,
-          colSpan: 1,
-          rowSpan: 2,
-          x: 50,
-          y: 0,
-          width: 40,
-          height: 40,
-        },
-      ],
+      buildPixelPushOccupants(),
       "mic",
       grid,
     );

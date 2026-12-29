@@ -27,6 +27,45 @@ import type {
   ResolvedLoadContext,
 } from "../schemas/contracts";
 
+function isHighDemandSport(sport: ResolvedLoadContext["effectiveSport"]): boolean {
+  return sport === "endurance" || sport === "explosive";
+}
+
+function resolveBWorkoutMultiplier(
+  ctx: ResolvedLoadContext,
+  isExertional: boolean,
+  highDemandSport: boolean,
+): number {
+  if (!isExertional) return 1.0;
+  const table = highDemandSport ? B_COMPLEX_HIGH_SPORT : B_COMPLEX_BASE_SPORT;
+  return table[ctx.effectiveIntensity];
+}
+
+function resolveBExertionMultiplier(workoutMult: number, work: ResolvedLoadContext["effectiveWork"]): number {
+  const workBonus = work === "heavy_physical" ? 0.04 : 0;
+  return Math.min(1.2, workoutMult + workBonus);
+}
+
+function resolveB6WorkoutMultiplier(ctx: ResolvedLoadContext, isExertional: boolean): number {
+  if (!isExertional) return 1.0;
+  const table = ctx.effectiveSport === "resistance" ? B6_RESISTANCE_SPORT : B6_BASE_SPORT;
+  return table[ctx.effectiveIntensity];
+}
+
+function isHeavyHighDemandTraining(ctx: ResolvedLoadContext, highDemandSport: boolean): boolean {
+  const isHeavy = ctx.effectiveIntensity === "heavy" || ctx.effectiveIntensity === "very_heavy";
+  return ctx.hasTrainingDay && isHeavy && highDemandSport;
+}
+
+function resolveB3Adjusted(
+  b3Base: number,
+  isHeavyHighDemand: boolean,
+  veryHighSweatLoad: boolean,
+): number {
+  const multiplier = isHeavyHighDemand || veryHighSweatLoad ? 1.1 : 1.0;
+  return roundTo(b3Base * multiplier, 1);
+}
+
 export const computeBComplex = (
   ctx: ResolvedLoadContext,
 ): BComplexComputation => {
@@ -43,50 +82,18 @@ export const computeBComplex = (
   const b6Ul = ctx.isTeen ? 80 : 100;
   const b12Base = pickDemographic(ctx, B12_BASE_DEMOGRAPHIC);
   const b12Ear = pickDemographic(ctx, B12_EAR_DEMOGRAPHIC);
-
   const isExertional = isExertionalSport(ctx.hasTrainingDay, ctx.effectiveSport);
-  const isHighDemandSport =
-    ctx.effectiveSport === "endurance" || ctx.effectiveSport === "explosive";
-  const bWorkoutMult = isExertional
-    ? (isHighDemandSport ? B_COMPLEX_HIGH_SPORT : B_COMPLEX_BASE_SPORT)[
-        ctx.effectiveIntensity
-      ]
-    : 1.0;
-  const bExertionMult = Math.min(
-    1.2,
-    bWorkoutMult + (ctx.effectiveWork === "heavy_physical" ? 0.04 : 0),
-  );
-
-  const b6WorkoutMult = isExertional
-    ? (ctx.effectiveSport === "resistance" ? B6_RESISTANCE_SPORT : B6_BASE_SPORT)[
-        ctx.effectiveIntensity
-      ]
-    : 1.0;
-
-  const isHeavyHighDemand =
-    ctx.hasTrainingDay &&
-    (ctx.effectiveIntensity === "heavy" || ctx.effectiveIntensity === "very_heavy") &&
-    isHighDemandSport;
-
+  const highDemandSport = isHighDemandSport(ctx.effectiveSport);
+  const bWorkoutMult = resolveBWorkoutMultiplier(ctx, isExertional, highDemandSport);
+  const bExertionMult = resolveBExertionMultiplier(bWorkoutMult, ctx.effectiveWork);
+  const b6WorkoutMult = resolveB6WorkoutMultiplier(ctx, isExertional);
+  const heavyHighDemand = isHeavyHighDemandTraining(ctx, highDemandSport);
   return {
-    b1Base,
-    b1Ear,
-    b2Base,
-    b2Ear,
-    b3Base,
-    b3Ear,
-    b3Ul,
-    b3Adjusted: roundTo(
-      b3Base * (isHeavyHighDemand || ctx.veryHighSweatLoad ? 1.1 : 1.0),
-      1,
-    ),
-    b5Base,
-    b6Base,
-    b6Ear,
-    b6Ul,
+    b1Base, b1Ear, b2Base, b2Ear, b3Base, b3Ear, b3Ul,
+    b3Adjusted: resolveB3Adjusted(b3Base, heavyHighDemand, ctx.veryHighSweatLoad),
+    b5Base, b6Base, b6Ear, b6Ul,
     b6Adjusted: roundTo(b6Base * b6WorkoutMult, 2),
-    b12Base,
-    b12Ear,
+    b12Base, b12Ear,
     bExertionMult,
   };
 };

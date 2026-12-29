@@ -9,18 +9,26 @@ import * as Crypto from "expo-crypto";
 import { getFeatureFlag } from "@/src/components/shared/featureFlags";
 import { useTranslation } from "react-i18next";
 
-const PhotoUploadWebScreen = () => {
-  const { photo, sessionId, normalizedRoi } = useLocalSearchParams<{
-    photo: string;
-    sessionId?: string;
-    normalizedRoi?: string;
-  }>();
-  const { t } = useTranslation();
-  const { width } = useWindowDimensions();
+function goBackOrCamera(): void {
+  if (typeof router.canGoBack === "function" ? router.canGoBack() : true) {
+    router.back();
+    return;
+  }
+  router.replace("/camera");
+}
+
+function useWebPhotoSampleSearch(params: {
+  photo?: string;
+  sessionId?: string;
+  normalizedRoi?: string;
+  t: (key: string) => string;
+}) {
+  const { photo, sessionId, normalizedRoi, t } = params;
   const [progress, setProgress] = useState(0);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [labMode, setLabMode] = useState(true);
   const labAvailable = getFeatureFlag("nutritionLabelLabEnabled");
+  const actionDisabled = !photo || isAnalyzing;
 
   const showSampleResult = async () => {
     if (!photo || isAnalyzing) return;
@@ -42,6 +50,49 @@ const PhotoUploadWebScreen = () => {
       setIsAnalyzing(false);
     }
   };
+
+  const openLab = () => {
+    if (!photo) return;
+    router.push({
+      pathname: "/nutritionLabelLab",
+      params: {
+        photo,
+        sessionId: sessionId ?? Crypto.randomUUID(),
+        normalizedRoi,
+      },
+    });
+  };
+
+  return {
+    progress,
+    isAnalyzing,
+    labMode,
+    setLabMode,
+    labAvailable,
+    actionDisabled,
+    showSampleResult,
+    openLab,
+  };
+}
+
+const PhotoUploadWebScreen = () => {
+  const { photo, sessionId, normalizedRoi } = useLocalSearchParams<{
+    photo: string;
+    sessionId?: string;
+    normalizedRoi?: string;
+  }>();
+  const { t } = useTranslation();
+  const { width } = useWindowDimensions();
+  const {
+    progress,
+    isAnalyzing,
+    labMode,
+    setLabMode,
+    labAvailable,
+    actionDisabled,
+    showSampleResult,
+    openLab,
+  } = useWebPhotoSampleSearch({ photo, sessionId, normalizedRoi, t });
 
   return (
     <View className="flex-1 items-center justify-between gap-4 p-4 pb-16">
@@ -85,17 +136,8 @@ const PhotoUploadWebScreen = () => {
               {labMode ? (
                 <Button
                   label={t("nutritionLabelLab.runScan")}
-                  disabled={!photo || isAnalyzing}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/nutritionLabelLab",
-                      params: {
-                        photo,
-                        sessionId: sessionId ?? Crypto.randomUUID(),
-                        normalizedRoi,
-                      },
-                    })
-                  }
+                  disabled={actionDisabled}
+                  onPress={openLab}
                 />
               ) : null}
             </>
@@ -106,19 +148,13 @@ const PhotoUploadWebScreen = () => {
                 ? t("photoUpload.preparing")
                 : t("photoUpload.showLocalSample")
             }
-            disabled={!photo || isAnalyzing}
+            disabled={actionDisabled}
             onPress={showSampleResult}
           />
           <Button
             label={t("General.BACK")}
             disabled={isAnalyzing}
-            onPress={() => {
-              if (typeof router.canGoBack === "function" ? router.canGoBack() : true) {
-                router.back();
-              } else {
-                router.replace("/camera");
-              }
-            }}
+            onPress={goBackOrCamera}
           />
         </View>
       </View>

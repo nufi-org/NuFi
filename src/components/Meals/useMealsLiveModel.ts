@@ -28,42 +28,45 @@ type UseMealsLiveModelParams = {
   endDate: string;
 };
 
-export const useMealsLiveModel = ({
-  startDate,
-  endDate,
-}: UseMealsLiveModelParams) => {
+function useMealsLiveSources({ startDate, endDate }: UseMealsLiveModelParams) {
   const todayDateKey = formatLocalDateKey(new Date());
   const effectiveDate = resolveEffectiveDateKey(startDate, new Date());
-
   const { meals } = useMeals({ startDate, endDate });
   const { water } = useWater({ date: effectiveDate });
   const { me } = useMe();
-
   const nutritionState = useNutritionSystemStore((s) => s.state);
   const nutritionPlan = useNutritionSystemStore((s) => s.plan);
-  const usageSignalsRevision = useNutritionSystemStore(
-    (s) => s.usageSignalsRevision,
-  );
+  const usageSignalsRevision = useNutritionSystemStore((s) => s.usageSignalsRevision);
   const routingStore = useAddMealRoutingStore();
-
   const appSignals = useMemo(
     () => readAppUsageSignalsFromStorage(),
     // Re-read storage logs whenever state or meal/water signal revision changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [nutritionState.updatedAt, usageSignalsRevision],
   );
-
   const activeTargets = useMemo(
-    () =>
-      resolveActiveDailyTargets(nutritionState, nutritionPlan, effectiveDate),
+    () => resolveActiveDailyTargets(nutritionState, nutritionPlan, effectiveDate),
     [nutritionState, nutritionPlan, effectiveDate],
   );
-
   const totalCalories =
-    activeTargets.targetCalories > 0
-      ? activeTargets.targetCalories
-      : me?.nutritionalNeed?.calories || 0;
+    activeTargets.targetCalories > 0 ? activeTargets.targetCalories : me?.nutritionalNeed?.calories || 0;
+  return {
+    todayDateKey,
+    effectiveDate,
+    meals,
+    water,
+    nutritionState,
+    routingStore,
+    appSignals,
+    activeTargets,
+    totalCalories,
+  };
+}
 
+export const useMealsLiveModel = ({ startDate, endDate }: UseMealsLiveModelParams) => {
+  const sources = useMealsLiveSources({ startDate, endDate });
+  const { todayDateKey, effectiveDate, meals, water, nutritionState, routingStore } = sources;
+  const { appSignals, activeTargets, totalCalories } = sources;
   const visibleSlots = useMemo(
     () =>
       resolveVisibleMealSlots({
@@ -84,12 +87,7 @@ export const useMealsLiveModel = ({
       nutritionState.profile.takesSupplements,
     ],
   );
-
-  const liveSlots = useMemo(
-    () => buildLiveSlotOrder(visibleSlots, meals),
-    [meals, visibleSlots],
-  );
-
+  const liveSlots = useMemo(() => buildLiveSlotOrder(visibleSlots, meals), [meals, visibleSlots]);
   const liveSnapshot = useMemo(
     () =>
       buildLiveMealSnapshot({
@@ -117,11 +115,9 @@ export const useMealsLiveModel = ({
       water?.daily_total,
     ],
   );
-
   const hasCustomSplit =
     Object.keys(routingStore.prefs.slotTargetOverrides).length > 0 ||
     routingStore.prefs.lockedSlots.length > 0;
-
   return {
     effectiveDate,
     visibleSlots,

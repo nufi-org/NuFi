@@ -160,6 +160,24 @@ export interface SemanticConflictFieldEntry {
 const MEDICAL_AUDIT_FIELDS: ReadonlySet<SemanticConflictFieldEntry["field"]> =
   new Set(["healthConditions", "medications", "labResults"]);
 
+const hasUnmappedMedicalCues = (
+  entry: SemanticConflictFieldEntry,
+  parsed: ReturnType<typeof parseNutritionText>,
+): boolean => {
+  if (!MEDICAL_AUDIT_FIELDS.has(entry.field)) return false;
+  if (!parsed.unmappedTextCues) return false;
+  return parsed.unmappedTextCues.length > 0;
+};
+
+const resolveUnmappedCueCode = (
+  cue: NonNullable<ReturnType<typeof parseNutritionText>["unmappedTextCues"]>[number],
+  field: SemanticConflictFieldEntry["field"],
+): string => {
+  if (cue.kind === "partial_unmapped") return `partial_unmapped_${field}`;
+  if (cue.kind === "ambiguous") return `ambiguous_${field}`;
+  return `unmapped_${field}`;
+};
+
 export const collectSemanticConflicts = (
   state: NutritionSystemState,
   entries: readonly SemanticConflictFieldEntry[],
@@ -185,19 +203,10 @@ export const collectSemanticConflicts = (
     });
     conflicts.push(...parsed.conflicts);
 
-    if (
-      MEDICAL_AUDIT_FIELDS.has(entry.field) &&
-      parsed.unmappedTextCues &&
-      parsed.unmappedTextCues.length > 0
-    ) {
+    if (hasUnmappedMedicalCues(entry, parsed)) {
       const existingConflictCodes = new Set(parsed.conflicts.map((c) => c.code));
-      parsed.unmappedTextCues.forEach((cue, idx) => {
-        const code =
-          cue.kind === "partial_unmapped"
-            ? `partial_unmapped_${entry.field}`
-            : cue.kind === "ambiguous"
-              ? `ambiguous_${entry.field}`
-              : `unmapped_${entry.field}`;
+      parsed.unmappedTextCues?.forEach((cue, idx) => {
+        const code = resolveUnmappedCueCode(cue, entry.field);
         if (existingConflictCodes.has(code)) return;
         existingConflictCodes.add(code);
         conflicts.push({

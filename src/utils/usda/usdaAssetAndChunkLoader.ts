@@ -146,24 +146,41 @@ export function setCachedAvailableCategories(
   cacheState.cachedAvailableCategories = categories;
 }
 
+const clearSearchIndexDerivedData = (): void => {
+  cacheState.cachedSearchIndex = null;
+  cacheState.cachedAvailableCategories = null;
+};
+
+const canReuseSearchIndexPromise = (signature: string | null): boolean => {
+  if (!cacheState.searchIndexPromise) return false;
+  return cacheState.searchIndexSignature === signature;
+};
+
+const clearMismatchedSearchIndex = (signature: string | null): void => {
+  if (!cacheState.cachedSearchIndex) return;
+  if (cacheState.searchIndexSignature === signature) return;
+  clearSearchIndexDerivedData();
+};
+
+const resetFailedSearchIndex = (
+  promise: Promise<FoodSearchIndex>,
+): void => {
+  if (cacheState.searchIndexPromise !== promise) return;
+  cacheState.searchIndexPromise = null;
+  cacheState.cachedSearchIndex = null;
+  cacheState.searchIndexSignature = null;
+  cacheState.cachedAvailableCategories = null;
+};
+
 export function loadOrReuseSearchIndex(
   factory: () => Promise<FoodSearchIndex>,
   signature?: string,
 ): Promise<FoodSearchIndex> {
   const normalizedSignature = signature ?? null;
-  if (
-    cacheState.searchIndexPromise &&
-    cacheState.searchIndexSignature === normalizedSignature
-  ) {
-    return cacheState.searchIndexPromise;
+  if (canReuseSearchIndexPromise(normalizedSignature)) {
+    return cacheState.searchIndexPromise as Promise<FoodSearchIndex>;
   }
-  if (
-    cacheState.cachedSearchIndex &&
-    cacheState.searchIndexSignature !== normalizedSignature
-  ) {
-    cacheState.cachedSearchIndex = null;
-    cacheState.cachedAvailableCategories = null;
-  }
+  clearMismatchedSearchIndex(normalizedSignature);
   cacheState.searchIndexSignature = normalizedSignature;
   const promise = factory()
     .then((built) => {
@@ -173,12 +190,7 @@ export function loadOrReuseSearchIndex(
       return built;
     })
     .catch((err) => {
-      if (cacheState.searchIndexPromise === promise) {
-        cacheState.searchIndexPromise = null;
-        cacheState.cachedSearchIndex = null;
-        cacheState.searchIndexSignature = null;
-        cacheState.cachedAvailableCategories = null;
-      }
+      resetFailedSearchIndex(promise);
       throw err;
     });
   cacheState.searchIndexPromise = promise;
@@ -242,11 +254,19 @@ async function fetchAssetUriBytes(
   return new Uint8Array(await response.arrayBuffer());
 }
 
+const readNativeAssetBytesIfAvailable = async (
+  asset: { localUri?: string | null; downloadAsync: () => Promise<void> },
+): Promise<Uint8Array | null> => {
+  if (resolveRuntimePlatformOs() === "web") return null;
+  if (!asset.localUri) await asset.downloadAsync();
+  if (!asset.localUri) return null;
+  return tryReadNativeExpoFileBytes(asset.localUri);
+};
+
 export async function readAssetBytes(key: UsdaAssetKey): Promise<Uint8Array> {
   if (cacheState.customByteLoader) {
     return cacheState.customByteLoader(key);
   }
-
   const nodeBytes = tryReadNodeAssetBytes(key);
   if (nodeBytes) return nodeBytes;
 
@@ -254,17 +274,8 @@ export async function readAssetBytes(key: UsdaAssetKey): Promise<Uint8Array> {
   const { Asset } = require("expo-asset");
   /* eslint-enable @typescript-eslint/no-require-imports */
   const asset = Asset.fromModule(getAssetModule(key));
-
-  if (resolveRuntimePlatformOs() !== "web") {
-    if (!asset.localUri) {
-      await asset.downloadAsync();
-    }
-    if (asset.localUri) {
-      const nativeBytes = await tryReadNativeExpoFileBytes(asset.localUri);
-      if (nativeBytes) return nativeBytes;
-    }
-  }
-
+  const nativeBytes = await readNativeAssetBytesIfAvailable(asset);
+  if (nativeBytes) return nativeBytes;
   return fetchAssetUriBytes(key, asset.localUri ?? asset.uri);
 }
 
@@ -283,29 +294,39 @@ export async function loadValidatedSearchIndexRows(): Promise<PackedSearchRow[]>
   return rows;
 }
 
+const isRecordObject = (value: unknown): value is Record<string, PackedChunkRecord> => {
+  if (!value) return false;
+  if (typeof value !== "object") return false;
+  return !Array.isArray(value);
+};
+
+const startChunkLoad = (
+  chunkIdx: number,
+): Promise<Record<string, PackedChunkRecord>> => {
+  const key = `usda_chunk_${chunkIdx}.bin` as UsdaAssetKey;
+  const pending = readAssetBytes(key)
+    .then((bytes) => {
+      const parsed = inflateJson<unknown>(bytes);
+      if (!isRecordObject(parsed)) {
+        throw new Error(`Invalid USDA chunk payload: ${key}`);
+      }
+      cacheState.chunkCaches.set(chunkIdx, parsed);
+      return parsed;
+    })
+    .catch((err) => {
+      cacheState.chunkPromises.delete(chunkIdx);
+      throw err;
+    });
+  cacheState.chunkPromises.set(chunkIdx, pending);
+  return pending;
+};
+
 export async function loadChunk(
   chunkIdx: number,
 ): Promise<Record<string, PackedChunkRecord>> {
   const cached = cacheState.chunkCaches.get(chunkIdx);
   if (cached) return cached;
-
-  let pending = cacheState.chunkPromises.get(chunkIdx);
-  if (!pending) {
-    const key = `usda_chunk_${chunkIdx}.bin` as UsdaAssetKey;
-    pending = readAssetBytes(key)
-      .then((bytes) => {
-        const parsed = inflateJson<Record<string, PackedChunkRecord>>(bytes);
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-          throw new Error(`Invalid USDA chunk payload: ${key}`);
-        }
-        cacheState.chunkCaches.set(chunkIdx, parsed);
-        return parsed;
-      })
-      .catch((err) => {
-        cacheState.chunkPromises.delete(chunkIdx);
-        throw err;
-      });
-    cacheState.chunkPromises.set(chunkIdx, pending);
-  }
-  return pending;
+  const pending = cacheState.chunkPromises.get(chunkIdx);
+  if (pending) return pending;
+  return startChunkLoad(chunkIdx);
 }

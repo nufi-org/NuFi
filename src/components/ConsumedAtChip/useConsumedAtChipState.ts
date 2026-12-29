@@ -1,32 +1,12 @@
-import { useEntryTimestamp } from "@/src/context/EntryTimestampContext";
+import { Platform, ScrollView, TextInput } from "react-native";
+import type { ComponentRef, Dispatch } from "react";
 import {
-  detectConsumedAtPreset,
-  formatLocalDayKey,
-  formatTimeForDisplay,
-  isSameLocalDay,
-  isValidLocalDateInput,
-  to12HourParts,
   type ConsumedAtPresetId,
   type MeridiemPeriod,
   type TimeFormatPreference,
 } from "@/src/utils/consumedAt";
-import { useProportionalScale, type ScaleOptions } from "@/src/utils/scaling";
-import { useColorScheme } from "nativewind";
+import type { ScaleOptions } from "@/src/utils/scaling";
 import {
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-  type ComponentRef,
-  type Dispatch,
-} from "react";
-import { useTranslation } from "react-i18next";
-import { Platform, ScrollView, TextInput } from "react-native";
-import {
-  applyDraftAction,
-  buildChipLabel,
-  createInitialDraftState,
-  formatDraftDateLabel,
   resolveCustomCommit,
   resolvePresetCommit,
   type NonCustomPresetId,
@@ -34,6 +14,11 @@ import {
   type TimeDraftState,
   type TranslationFn,
 } from "./timeDraftModel";
+import {
+  useConsumedAtChipLabels,
+  useConsumedAtDraftState,
+  useConsumedAtEnvironment,
+} from "./useConsumedAtChipStateParts";
 
 export interface UseConsumedAtChipOptions {
   readonly value?: Date;
@@ -190,163 +175,80 @@ const buildLifecycleActions = (input: LifecycleActionsInput) => {
   };
 };
 
-export const useConsumedAtChipState = ({
-  value: controlledValue,
-  onChange: controlledOnChange,
-  variant,
-  disabled,
-}: UseConsumedAtChipOptions) => {
-  const { t, i18n } = useTranslation();
-  const { colorScheme } = useColorScheme();
-  const isDark = colorScheme === "dark";
-  const isRTL = i18n.dir() === "rtl";
-  const { responsiveSize } = useProportionalScale();
+interface ConsumedAtActionsParams extends LifecycleActionsInput {
+  readonly scrollViewRef: React.RefObject<ComponentRef<typeof ScrollView> | null>;
+  readonly timeInputRef: React.RefObject<ComponentRef<typeof TextInput> | null>;
+  readonly hourInputRef: React.RefObject<ComponentRef<typeof TextInput> | null>;
+}
 
-  const ctx = useEntryTimestamp();
-  const { timeFormat, toggleTimeFormat } = ctx;
-  const isControlled =
-    controlledValue !== undefined && controlledOnChange !== undefined;
+const buildConsumedAtActions = (input: ConsumedAtActionsParams) => ({
+  ...buildDraftDispatchActions(input.dispatch, input.timeFormat),
+  ...buildLifecycleActions(input),
+  handleFocusCustomTime: () => {
+    input.dispatch({ type: "SET_CUSTOM_FOCUSED", focused: true });
+    setTimeout(() => {
+      input.scrollViewRef.current?.scrollToEnd({ animated: true });
+      if (Platform.OS === "web") {
+        input.timeInputRef.current?.focus();
+      } else {
+        input.hourInputRef.current?.focus();
+      }
+    }, 60);
+  },
+});
 
-  const currentDate = isControlled ? controlledValue : ctx.consumedAt;
-  const activePreset = useMemo<ConsumedAtPresetId>(
-    () =>
-      isControlled ? detectConsumedAtPreset(controlledValue) : ctx.preset,
-    [controlledValue, ctx.preset, isControlled],
-  );
-  const applyCommittedDate = (date: Date, preset: ConsumedAtPresetId) => {
-    if (isControlled) {
-      controlledOnChange(date, preset);
-    } else {
-      ctx.setConsumedAt(date, preset);
-    }
-  };
-
-  const isCurrentToday = useMemo(
-    () => isSameLocalDay(currentDate, new Date()),
-    [currentDate],
-  );
-  const isHighlightedOverride = isControlled
-    ? !isCurrentToday || activePreset !== "now"
-    : ctx.isOverride || !isCurrentToday;
-
-  const [open, setOpen] = useState(false);
-  const [nativePickerMode, setNativePickerMode] = useState<"date" | "time" | null>(
-    null,
-  );
-  const [draft, dispatch] = useReducer(applyDraftAction, undefined, () =>
-    createInitialDraftState(currentDate, timeFormat, false),
-  );
-
-  const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const timeInputRef = useRef<ComponentRef<typeof TextInput>>(null);
-  const hourInputRef = useRef<ComponentRef<typeof TextInput>>(null);
-
-  const draftPeriod: MeridiemPeriod = useMemo(
-    () => to12HourParts(draft.draftHour24).period,
-    [draft.draftHour24],
-  );
-
-  const nowRefDate = new Date();
-  const isDraftToday = isValidLocalDateInput(draft.draftDay, nowRefDate)
-    ? draft.draftDay.trim() === formatLocalDayKey(nowRefDate)
-    : isCurrentToday;
-
-  const formattedDraftDate = useMemo(
-    () =>
-      formatDraftDateLabel({
-        draftDay: draft.draftDay,
-        draftDateObj: draft.draftDateObj,
-        language: i18n.language,
-        t,
-      }),
-    [draft.draftDateObj, draft.draftDay, i18n.language, t],
-  );
-
-  const timeLabels = useMemo(
-    () => ({ am: t("consumedAt.am"), pm: t("consumedAt.pm") }),
-    [t],
-  );
-
-  const chipLabel = useMemo(() => {
-    const displayTime = formatTimeForDisplay(currentDate, timeFormat, timeLabels);
-    return buildChipLabel({
-      currentDate,
-      activePreset,
-      displayTime,
-      language: i18n.language,
-      t,
-    });
-  }, [activePreset, currentDate, i18n.language, t, timeFormat, timeLabels]);
-
-  const formattedDraftDisplayTime = useMemo(() => {
-    const temp = new Date(
-      draft.draftDateObj.getFullYear(),
-      draft.draftDateObj.getMonth(),
-      draft.draftDateObj.getDate(),
-      draft.draftHour24,
-      draft.draftMinute,
-      0,
-      0,
-    );
-    return formatTimeForDisplay(temp, timeFormat, timeLabels);
-  }, [
-    draft.draftDateObj,
-    draft.draftHour24,
-    draft.draftMinute,
-    timeFormat,
-    timeLabels,
-  ]);
-
-  const actions = {
-    ...buildDraftDispatchActions(dispatch, timeFormat),
-    ...buildLifecycleActions({
-      disabled,
-      open,
-      currentDate,
-      activePreset,
-      timeFormat,
-      draft,
-      nativePickerMode,
-      setOpen,
-      setNativePickerMode,
-      toggleTimeFormat,
-      applyCommittedDate,
-      dispatch,
-      t,
-    }),
-    handleFocusCustomTime: () => {
-      dispatch({ type: "SET_CUSTOM_FOCUSED", focused: true });
-      setTimeout(() => {
-        scrollViewRef.current?.scrollToEnd({ animated: true });
-        if (Platform.OS === "web") {
-          timeInputRef.current?.focus();
-        } else {
-          hourInputRef.current?.focus();
-        }
-      }, 60);
-    },
-  };
+export const useConsumedAtChipState = (
+  options: UseConsumedAtChipOptions,
+) => {
+  const env = useConsumedAtEnvironment(options);
+  const draftState = useConsumedAtDraftState(env.currentDate, env.timeFormat);
+  const labels = useConsumedAtChipLabels({
+    t: env.t,
+    language: env.i18n.language,
+    currentDate: env.currentDate,
+    activePreset: env.activePreset,
+    timeFormat: env.timeFormat,
+    draft: draftState.draft,
+  });
+  const actions = buildConsumedAtActions({
+    disabled: options.disabled,
+    open: draftState.open,
+    currentDate: env.currentDate,
+    activePreset: env.activePreset,
+    timeFormat: env.timeFormat,
+    draft: draftState.draft,
+    nativePickerMode: draftState.nativePickerMode,
+    setOpen: draftState.setOpen,
+    setNativePickerMode: draftState.setNativePickerMode,
+    toggleTimeFormat: env.toggleTimeFormat,
+    applyCommittedDate: env.applyCommittedDate,
+    dispatch: draftState.dispatch,
+    t: env.t,
+    scrollViewRef: draftState.scrollViewRef,
+    timeInputRef: draftState.timeInputRef,
+    hourInputRef: draftState.hourInputRef,
+  });
 
   return {
-    t,
-    isDark,
-    isRTL,
-    timeFormat,
-    activePreset,
-    isHighlightedOverride,
-    open,
-    nativePickerMode,
-    setNativePickerMode,
-    draft,
-    draftPeriod,
-    isDraftToday,
-    formattedDraftDate,
-    chipLabel,
-    formattedDraftDisplayTime,
-    metrics: buildChipMetrics(variant, responsiveSize),
-    scrollViewRef,
-    timeInputRef,
-    hourInputRef,
+    t: env.t,
+    isDark: env.isDark,
+    isRTL: env.isRTL,
+    timeFormat: env.timeFormat,
+    activePreset: env.activePreset,
+    isHighlightedOverride: env.isHighlightedOverride,
+    open: draftState.open,
+    nativePickerMode: draftState.nativePickerMode,
+    setNativePickerMode: draftState.setNativePickerMode,
+    draft: draftState.draft,
+    draftPeriod: draftState.draftPeriod,
+    isDraftToday: draftState.isDraftToday,
+    formattedDraftDate: labels.formattedDraftDate,
+    chipLabel: labels.chipLabel,
+    formattedDraftDisplayTime: labels.formattedDraftDisplayTime,
+    metrics: buildChipMetrics(options.variant, env.responsiveSize),
+    scrollViewRef: draftState.scrollViewRef,
+    timeInputRef: draftState.timeInputRef,
+    hourInputRef: draftState.hourInputRef,
     actions,
   };
 };

@@ -329,14 +329,15 @@ export const hasStandaloneAddonMetadata = (
   );
 };
 
+const EMBEDDED_PACK_TYPES = ["data_pack", "text_pack", "content_pack"];
+
 export const hasEmbeddedAddonMetadata = (
   addon: AddonDeliveryDescriptor,
 ): boolean => {
   const type = (addon.type ?? "").toLowerCase();
-  if (type === "data_pack" || type === "text_pack" || type === "content_pack") {
-    return true;
-  }
-  if (typeof addon.domain === "string" && addon.domain.trim()) return true;
+  if (EMBEDDED_PACK_TYPES.includes(type)) return true;
+  if (typeof addon.domain !== "string") return isRecord(addon.integration);
+  if (addon.domain.trim()) return true;
   return isRecord(addon.integration);
 };
 

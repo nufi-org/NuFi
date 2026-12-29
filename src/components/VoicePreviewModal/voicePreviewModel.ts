@@ -121,51 +121,64 @@ const reportVoiceSchemaDrift = (rawObj: Record<string, unknown>): void => {
   }
 };
 
+type VoiceParseCandidate = Partial<VoiceParseResult> & {
+  raw_text?: unknown;
+  items?: unknown[];
+  unmatchedSegments?: unknown[];
+};
+
+const resolveAdaptedItems = (candidate: VoiceParseCandidate): VoiceParsedItem[] =>
+  Array.isArray(candidate.items)
+    ? (candidate.items.filter(
+        (entry) => entry && typeof entry === "object",
+      ) as VoiceParsedItem[])
+    : [];
+
+const resolveStringList = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === "string")
+    : [];
+
+const resolveAdaptedUnmatched = (candidate: VoiceParseCandidate): string[] => {
+  const hasLegacyField = !Array.isArray(candidate.unmatched_segments);
+  const hasCamelField = Array.isArray(candidate.unmatchedSegments);
+  if (hasLegacyField && hasCamelField) {
+    recordTelemetry("voice.payload_adapted", { field: "unmatchedSegments" });
+  }
+  if (Array.isArray(candidate.unmatched_segments)) {
+    return resolveStringList(candidate.unmatched_segments);
+  }
+  return resolveStringList(candidate.unmatchedSegments);
+};
+
+const resolveAdaptedTranscript = (candidate: VoiceParseCandidate): string => {
+  if (typeof candidate.transcript === "string") return candidate.transcript;
+  if (typeof candidate.raw_text === "string") return candidate.raw_text;
+  return "";
+};
+
+const resolveAdaptedStatus = (
+  candidate: VoiceParseCandidate,
+  items: VoiceParsedItem[],
+): VoiceParseResult["status"] => {
+  if (candidate.status === "ready_for_review") return candidate.status;
+  if (candidate.status === "no_matches") return candidate.status;
+  return items.length > 0 ? "ready_for_review" : "no_matches";
+};
+
 export const adaptVoiceParseResult = (
   raw: VoiceParseResult | Record<string, unknown> | null | undefined,
 ): VoiceParseResult | null => {
   if (!raw || typeof raw !== "object") return null;
   reportVoiceSchemaDrift(raw as Record<string, unknown>);
-  const candidate = raw as Partial<VoiceParseResult> & {
-    raw_text?: unknown;
-    items?: unknown[];
-    unmatchedSegments?: unknown[];
-  };
-  const items = Array.isArray(candidate.items)
-    ? (candidate.items.filter(
-        (entry) => entry && typeof entry === "object",
-      ) as VoiceParsedItem[])
-    : [];
-  const unmatched = Array.isArray(candidate.unmatched_segments)
-    ? candidate.unmatched_segments.filter((s): s is string => typeof s === "string")
-    : Array.isArray(candidate.unmatchedSegments)
-      ? candidate.unmatchedSegments.filter((s): s is string => typeof s === "string")
-      : [];
-
-  if (!Array.isArray(candidate.unmatched_segments) && Array.isArray(candidate.unmatchedSegments)) {
-    recordTelemetry("voice.payload_adapted", { field: "unmatchedSegments" });
-  }
-
-  const transcript =
-    typeof candidate.transcript === "string"
-      ? candidate.transcript
-      : typeof candidate.raw_text === "string"
-        ? candidate.raw_text
-        : "";
-
-  const status: VoiceParseResult["status"] =
-    candidate.status === "ready_for_review" || candidate.status === "no_matches"
-      ? candidate.status
-      : items.length > 0
-        ? "ready_for_review"
-        : "no_matches";
-
+  const candidate = raw as VoiceParseCandidate;
+  const items = resolveAdaptedItems(candidate);
   return {
-    transcript,
+    transcript: resolveAdaptedTranscript(candidate),
     preview_duration_ms: toFiniteNumber(candidate.preview_duration_ms, 1000),
     items,
-    unmatched_segments: unmatched,
-    status,
+    unmatched_segments: resolveAdaptedUnmatched(candidate),
+    status: resolveAdaptedStatus(candidate, items),
   };
 };
 

@@ -17,61 +17,79 @@ import {
   resolveNonScoreShortText,
 } from "./aiRecommendationTone";
 
+type FoodQualitySummary = AIRecommendation["foodQualitySummary"];
+
+interface FoodQualitySegmentSpec {
+  id: string; pct: number;
+  barClass: string; labelKey: string;
+}
+
+const buildFoodQualitySegment = (
+  t: TFunction,
+  { id, pct, barClass, labelKey }: FoodQualitySegmentSpec,
+): AiFoodQualitySegment => ({
+  id,
+  pct,
+  barClass,
+  dotClass: barClass,
+  label: t(labelKey, { pct }),
+});
+
+const buildFoodQualitySegments = (
+  t: TFunction,
+  fq: FoodQualitySummary,
+): AiFoodQualitySegment[] => {
+  const segments = [
+    buildFoodQualitySegment(t, { id: "whole", pct: fq.wholeCaloriesPct, barClass: "bg-emerald-500", labelKey: "aiRecommendation.ui.wholeSegmentLabel" }),
+    buildFoodQualitySegment(t, { id: "moderate", pct: fq.moderateCaloriesPct, barClass: "bg-amber-400", labelKey: "aiRecommendation.ui.moderateSegmentLabel" }),
+    buildFoodQualitySegment(t, { id: "processed", pct: fq.processedCaloriesPct, barClass: "bg-rose-500", labelKey: "aiRecommendation.ui.processedSegmentLabel" }),
+  ];
+  if (fq.unverifiedCaloriesPct > 0) {
+    segments.push(
+      buildFoodQualitySegment(t, { id: "unverified", pct: fq.unverifiedCaloriesPct, barClass: "bg-slate-400", labelKey: "aiRecommendation.ui.unverifiedSegmentLabel" }),
+    );
+  }
+  return segments;
+};
+
+const resolveFoodQualitySplitSummary = (t: TFunction, fq: FoodQualitySummary) =>
+  t(
+    fq.unverifiedCaloriesPct > 0
+      ? "aiRecommendation.ui.foodQualitySplitWithUnverified"
+      : "aiRecommendation.ui.foodQualitySplit",
+    {
+      wholePct: fq.wholeCaloriesPct,
+      moderatePct: fq.moderateCaloriesPct,
+      processedPct: fq.processedCaloriesPct,
+      unverifiedPct: fq.unverifiedCaloriesPct,
+      count: fq.totalFoodItems,
+    },
+  );
+
+const resolveFoodQualityEmptyCopy = (t: TFunction, ctx: ScoreToneContext) => {
+  if (!ctx.hasNonMealState) {
+    return {
+      emptyTitle: t("aiRecommendation.ui.noFoodsTitle"),
+      emptyBody: t("aiRecommendation.ui.noFoodsBody"),
+    };
+  }
+  return {
+    emptyTitle: t(`aiRecommendation.ui.${ctx.nonMealScenarioKey}NoFoodsTitle`),
+    emptyBody: t(`aiRecommendation.ui.${ctx.nonMealScenarioKey}NoFoodsBody`),
+  };
+};
+
 export const buildFoodQualityModel = (
   t: TFunction,
   recommendation: AIRecommendation,
   ctx: ScoreToneContext,
 ): AiFoodQualityModel => {
   const fq = recommendation.foodQualitySummary;
-  const segments: AiFoodQualitySegment[] = [
-    {
-      id: "whole",
-      pct: fq.wholeCaloriesPct,
-      barClass: "bg-emerald-500",
-      dotClass: "bg-emerald-500",
-      label: t("aiRecommendation.ui.wholeSegmentLabel", { pct: fq.wholeCaloriesPct }),
-    },
-    {
-      id: "moderate",
-      pct: fq.moderateCaloriesPct,
-      barClass: "bg-amber-400",
-      dotClass: "bg-amber-400",
-      label: t("aiRecommendation.ui.moderateSegmentLabel", { pct: fq.moderateCaloriesPct }),
-    },
-    {
-      id: "processed",
-      pct: fq.processedCaloriesPct,
-      barClass: "bg-rose-500",
-      dotClass: "bg-rose-500",
-      label: t("aiRecommendation.ui.processedSegmentLabel", { pct: fq.processedCaloriesPct }),
-    },
-  ];
-  if (fq.unverifiedCaloriesPct > 0) {
-    segments.push({
-      id: "unverified",
-      pct: fq.unverifiedCaloriesPct,
-      barClass: "bg-slate-400",
-      dotClass: "bg-slate-400",
-      label: t("aiRecommendation.ui.unverifiedSegmentLabel", { pct: fq.unverifiedCaloriesPct }),
-    });
-  }
-
   return {
     title: t("aiRecommendation.ui.foodImpactTitle"),
     hasFoods: fq.totalFoodItems > 0,
-    splitSummary: t(
-      fq.unverifiedCaloriesPct > 0
-        ? "aiRecommendation.ui.foodQualitySplitWithUnverified"
-        : "aiRecommendation.ui.foodQualitySplit",
-      {
-        wholePct: fq.wholeCaloriesPct,
-        moderatePct: fq.moderateCaloriesPct,
-        processedPct: fq.processedCaloriesPct,
-        unverifiedPct: fq.unverifiedCaloriesPct,
-        count: fq.totalFoodItems,
-      },
-    ),
-    segments,
+    splitSummary: resolveFoodQualitySplitSummary(t, fq),
+    segments: buildFoodQualitySegments(t, fq),
     fiberDensityLabel: t("aiRecommendation.ui.fiberDensityLabel"),
     fiberDensityValue: t("aiRecommendation.ui.fiberDensityValue", { value: fq.fiberPer1000Kcal }),
     freeSugarLabel: t("aiRecommendation.ui.freeSugarLabel"),
@@ -79,23 +97,14 @@ export const buildFoodQualityModel = (
     satFatLabel: t("aiRecommendation.ui.satFatLabel"),
     satFatValue: `${fq.satFatPctOfEnergy}%`,
     foodImpacts: recommendation.foodImpacts,
-    emptyTitle: ctx.hasNonMealState
-      ? t(`aiRecommendation.ui.${ctx.nonMealScenarioKey}NoFoodsTitle`)
-      : t("aiRecommendation.ui.noFoodsTitle"),
-    emptyBody: ctx.hasNonMealState
-      ? t(`aiRecommendation.ui.${ctx.nonMealScenarioKey}NoFoodsBody`)
-      : t("aiRecommendation.ui.noFoodsBody"),
+    ...resolveFoodQualityEmptyCopy(t, ctx),
     logMealCta: t("aiRecommendation.ui.logMealCta"),
   };
 };
 
-export const buildLiveSyncModel = (
-  t: TFunction,
-  recommendation: AIRecommendation,
-): AiLiveSyncModel | null => {
-  const live = recommendation.liveMealContext;
-  if (!live) return null;
+type LiveMealContext = NonNullable<AIRecommendation["liveMealContext"]>;
 
+const buildLiveBaseChips = (t: TFunction, live: LiveMealContext): AiLiveSyncChip[] => {
   const chips: AiLiveSyncChip[] = [];
   if (live.offDayMode) {
     chips.push({
@@ -121,6 +130,14 @@ export const buildLiveSyncModel = (
       ? t("aiRecommendation.liveSync.HYDRATION_OVERFLOW", { ml: live.hydrationSummary.totalMl })
       : t("aiRecommendation.liveSync.HYDRATION_LINE", { ml: live.hydrationSummary.totalMl }),
   });
+  return chips;
+};
+
+const appendLiveSecondaryChips = (
+  t: TFunction,
+  live: LiveMealContext,
+  chips: AiLiveSyncChip[],
+) => {
   if (live.weeklySmoothing.evaluatedDays > 0) {
     chips.push({
       id: "weekly-smoothing",
@@ -139,17 +156,29 @@ export const buildLiveSyncModel = (
       text: t("aiRecommendation.liveSync.OVERAGE_NOTE", { kcal: live.realOverageKcal }),
     });
   }
+};
 
+const buildLiveSyncMetaText = (t: TFunction, live: LiveMealContext) =>
+  [
+    live.isDraft
+      ? t("aiRecommendation.liveSync.STATE_DRAFT")
+      : t("aiRecommendation.liveSync.STATE_SAVED"),
+    t("aiRecommendation.liveSync.FRESHNESS_LABEL", {
+      version: live.snapshotVersion.slice(0, 6),
+    }),
+  ].join(" · ");
+
+export const buildLiveSyncModel = (
+  t: TFunction,
+  recommendation: AIRecommendation,
+): AiLiveSyncModel | null => {
+  const live = recommendation.liveMealContext;
+  if (!live) return null;
+  const chips = buildLiveBaseChips(t, live);
+  appendLiveSecondaryChips(t, live, chips);
   return {
     title: t("aiRecommendation.liveSync.SYNC_TITLE"),
-    metaText: [
-      live.isDraft
-        ? t("aiRecommendation.liveSync.STATE_DRAFT")
-        : t("aiRecommendation.liveSync.STATE_SAVED"),
-      t("aiRecommendation.liveSync.FRESHNESS_LABEL", {
-        version: live.snapshotVersion.slice(0, 6),
-      }),
-    ].join(" · "),
+    metaText: buildLiveSyncMetaText(t, live),
     chips,
   };
 };
@@ -204,6 +233,31 @@ export const buildCompactModel = (params: {
   };
 };
 
+const resolveCircadianBadgeLabel = (
+  t: TFunction,
+  recommendation: AIRecommendation,
+): string | null => {
+  const daily = recommendation.dailyContext;
+  const schedule = daily.circadianSchedule;
+  if (!daily.timeBindingApplied) return null;
+  if (!schedule) return null;
+  if (schedule.source === "night_shift") return null;
+  return t("aiRecommendation.scenarios.circadianScheduleBadge", {
+    bedtime: schedule.bedLocalTime,
+    eveningStart: schedule.eveningStartLocalTime,
+    tier: t(`aiRecommendation.scenarios.circadianTier.${schedule.tier}`),
+  });
+};
+
+const resolveDegradedLookupNotice = (
+  t: TFunction,
+  recommendation: AIRecommendation,
+): string | null => {
+  const failureCount = recommendation.diagnostics.dataGapsSummary?.lookupFailureCount ?? 0;
+  if (failureCount <= 0) return null;
+  return t("aiRecommendation.ui.degradedLookupNotice");
+};
+
 export const buildHeaderModel = (params: {
   t: TFunction;
   isRtl: boolean;
@@ -217,15 +271,6 @@ export const buildHeaderModel = (params: {
   const { t, isRtl, isFetching, heroScoreSize, heroTitleSize, chevronName, recommendation, ctx } = params;
   const copy = resolveHeaderCopy(t, recommendation, ctx);
   const badgeStyle = resolveHeaderBadgeStyle(ctx);
-  const schedule = recommendation.dailyContext.circadianSchedule;
-  const circadianBadgeLabel =
-    recommendation.dailyContext.timeBindingApplied && schedule && schedule.source !== "night_shift"
-      ? t("aiRecommendation.scenarios.circadianScheduleBadge", {
-          bedtime: schedule.bedLocalTime,
-          eveningStart: schedule.eveningStartLocalTime,
-          tier: t(`aiRecommendation.scenarios.circadianTier.${schedule.tier}`),
-        })
-      : null;
 
   return {
     isRtl,
@@ -247,11 +292,8 @@ export const buildHeaderModel = (params: {
     chevronName,
     showTimeUnverifiedBadge: !recommendation.diagnostics.timeBindingApplied,
     timeUnverifiedLabel: t("aiRecommendation.ui.timeUnverifiedBadge"),
-    circadianBadgeLabel,
+    circadianBadgeLabel: resolveCircadianBadgeLabel(t, recommendation),
     activeScenarios: recommendation.activeScenarios,
-    degradedLookupNotice:
-      (recommendation.diagnostics.dataGapsSummary?.lookupFailureCount ?? 0) > 0
-        ? t("aiRecommendation.ui.degradedLookupNotice")
-        : null,
+    degradedLookupNotice: resolveDegradedLookupNotice(t, recommendation),
   };
 };

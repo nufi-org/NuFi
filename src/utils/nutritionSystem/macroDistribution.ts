@@ -45,16 +45,42 @@ const TIER_DEMAND_OFFSETS: Readonly<Record<DayExertionTier, number>> = {
   rest: -0.1,
 };
 
-const roundTo = (value: number, decimals = 1): number => {
-  const factor = 10 ** decimals;
+type NumericScalar = number | { readonly value: number };
+type GoalValue = CorePhysiologyProfile["goal"];
+type GoalInput = GoalValue | { readonly goal: GoalValue };
+type PaceInput =
+  | CorePhysiologyProfile["goalPace"]
+  | { readonly pace: CorePhysiologyProfile["goalPace"] };
+type SexInput =
+  | CorePhysiologyProfile["sex"]
+  | { readonly sex: CorePhysiologyProfile["sex"] };
+type TierInput = DayExertionTier | { readonly tier: DayExertionTier };
+
+const readScalar = (input: NumericScalar): number =>
+  typeof input === "number" ? input : input.value;
+const readGoal = (input: GoalInput): GoalValue =>
+  typeof input === "string" ? input : input.goal;
+const readPace = (input: PaceInput): CorePhysiologyProfile["goalPace"] =>
+  typeof input === "string" ? input : input.pace;
+const readSex = (input: SexInput): CorePhysiologyProfile["sex"] =>
+  typeof input === "string" ? input : input.sex;
+const readTier = (input: TierInput): DayExertionTier =>
+  typeof input === "string" ? input : input.tier;
+
+const roundTo = (valueInput: NumericScalar, decimalsInput: NumericScalar = 1): number => {
+  const value = readScalar(valueInput);
+  const factor = 10 ** readScalar(decimalsInput);
   return Math.round(value * factor) / factor;
 };
 
 export const getGoalCalorieDelta = (
-  goal: CorePhysiologyProfile["goal"],
-  pace: CorePhysiologyProfile["goalPace"],
-  tdee: number,
+  goalInput: GoalInput,
+  paceInput: PaceInput,
+  tdeeInput: NumericScalar,
 ): number => {
+  const goal = readGoal(goalInput);
+  const pace = readPace(paceInput);
+  const tdee = readScalar(tdeeInput);
   if (goal === "maintain") return 0;
   if (goal === "cut") {
     const requested =
@@ -92,10 +118,13 @@ export const computeProteinReferenceMass = (
 };
 
 export const computeFatBreakdown = (
-  weeklyTargetKcal: number,
-  referenceMassKg: number,
-  goal: CorePhysiologyProfile["goal"],
+  weeklyTargetKcalInput: NumericScalar,
+  referenceMassKgInput: NumericScalar,
+  goalInput: GoalInput,
 ): FatBreakdown => {
+  const weeklyTargetKcal = readScalar(weeklyTargetKcalInput);
+  const referenceMassKg = readScalar(referenceMassKgInput);
+  const goal = readGoal(goalInput);
   const floorGramsPerKg = goal === "cut" ? 0.65 : 0.75;
   const floorGrams = Math.round(floorGramsPerKg * referenceMassKg);
   const pctBasedGrams = Math.round((weeklyTargetKcal * 0.25) / 9);
@@ -126,12 +155,12 @@ export const computeFatBreakdown = (
 };
 
 export const computeFiberTarget = (
-  sex: CorePhysiologyProfile["sex"],
-  weeklyTargetKcal: number,
+  sexInput: SexInput,
+  weeklyTargetKcalInput: NumericScalar,
 ): { targetGrams: number; range: { min: number; max: number } } => {
-  const min = sex === "female" ? 25 : 30;
+  const min = readSex(sexInput) === "female" ? 25 : 30;
   const max = 38;
-  const rawByCalories = Math.round((weeklyTargetKcal / 1000) * 14);
+  const rawByCalories = Math.round((readScalar(weeklyTargetKcalInput) / 1000) * 14);
   return {
     targetGrams: Math.min(max, Math.max(min, rawByCalories)),
     range: { min: 25, max: 38 },
@@ -161,11 +190,12 @@ const applyRemainderDistribution = (
 };
 
 export const allocateWeightedIntegers = (
-  total: number,
+  totalInput: NumericScalar,
   weights: readonly number[],
 ): number[] => {
   const count = weights.length;
   if (count === 0) return [];
+  const total = readScalar(totalInput);
   const targetTotal = Number.isFinite(total) ? Math.max(0, Math.round(total)) : 0;
   const normalized = resolveNormalizedWeightShares(weights);
   const exactShares = normalized.weights.map((w) => (targetTotal * w) / normalized.sum);
@@ -174,9 +204,10 @@ export const allocateWeightedIntegers = (
   return allocated;
 };
 const resolveWorkoutMealIndex = (
-  count: number,
+  countInput: NumericScalar,
   workoutTiming: DayScheduleEntry["workoutTiming"],
 ): number => {
+  const count = readScalar(countInput);
   if (workoutTiming === "morning") return 0;
   if (workoutTiming === "midday") return Math.min(1, count - 1);
   if (workoutTiming === "afternoon") return Math.max(0, count - 2);
@@ -195,10 +226,10 @@ const resolveCustomMealSlots = (
 
 const resolveMealSlotCount = (
   customSlots: string[] | null,
-  mealsPerDay: number,
+  mealsPerDayInput: NumericScalar,
 ): number => {
   if (customSlots && customSlots.length > 0) return customSlots.length;
-  return Math.max(1, Math.round(mealsPerDay || 3));
+  return Math.max(1, Math.round(readScalar(mealsPerDayInput) || 3));
 };
 
 const buildCarbWeights = ({
@@ -272,9 +303,13 @@ export const distributeAcrossMeals = (
   });
 };
 const computeDemandWeight = (
-  relWeight: number,
-  effectiveTier: DayExertionTier,
-): number => Math.max(0.65, relWeight + TIER_DEMAND_OFFSETS[effectiveTier]);
+  relWeightInput: NumericScalar,
+  effectiveTierInput: TierInput,
+): number =>
+  Math.max(
+    0.65,
+    readScalar(relWeightInput) + TIER_DEMAND_OFFSETS[readTier(effectiveTierInput)],
+  );
 
 const reconcileWeeklyCarbSums = (
   dayCarbs: number[],
@@ -384,11 +419,15 @@ const resolveIsolatedOverrideDay = (params: {
 type PlannedDayBreakdown = ReturnType<typeof calculatePlannedDayEnergy>;
 type CalorieBounds = ReturnType<typeof resolveSafeCalorieBounds>;
 
-const resolveSafeAge = (age: number): number =>
-  Number.isFinite(age) && age > 0 ? age : 28;
+const resolveSafeAge = (ageInput: NumericScalar): number => {
+  const age = readScalar(ageInput);
+  return Number.isFinite(age) && age > 0 ? age : 28;
+};
 
-const resolveSafeWeightKg = (weightKg: number): number =>
-  Number.isFinite(weightKg) && weightKg > 0 ? weightKg : 70;
+const resolveSafeWeightKg = (weightKgInput: NumericScalar): number => {
+  const weightKg = readScalar(weightKgInput);
+  return Number.isFinite(weightKg) && weightKg > 0 ? weightKg : 70;
+};
 
 const resolveCalorieBounds = ({
   profile,

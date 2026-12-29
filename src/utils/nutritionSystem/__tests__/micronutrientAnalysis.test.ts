@@ -159,7 +159,7 @@ describe("Micronutrient Analysis & Personalized Calibration Engine", () => {
         "recommended",
       );
       const dailyLogs: DailyTrackedNutritionTotals[] = [
-        buildWaterOnlyLog("2026-12-04", 2500),
+        buildWaterOnlyLog({ date: "2026-12-04", waterMl: 2500 }),
         buildLog("2026-12-05", {
           mealsCount: 2,
           hasMicronutrientData: false,
@@ -284,8 +284,8 @@ describe("Micronutrient Analysis & Personalized Calibration Engine", () => {
         isoDate: "2026-12-10",
         appSignals: {
           dailyLogs: [
-            buildRetinolAssayLog("2026-12-09", 4200, 0),
-            buildRetinolAssayLog("2026-12-10", 4200, 0),
+            buildRetinolAssayLog({ date: "2026-12-09", vitaminA: 4200, preformedRetinolMcg: 0 }),
+            buildRetinolAssayLog({ date: "2026-12-10", vitaminA: 4200, preformedRetinolMcg: 0 }),
           ],
         },
       });
@@ -296,8 +296,8 @@ describe("Micronutrient Analysis & Personalized Calibration Engine", () => {
         isoDate: "2026-12-10",
         appSignals: {
           dailyLogs: [
-            buildRetinolAssayLog("2026-12-09", 4100, 3900),
-            buildRetinolAssayLog("2026-12-10", 4100, 3900),
+            buildRetinolAssayLog({ date: "2026-12-09", vitaminA: 4100, preformedRetinolMcg: 3900 }),
+            buildRetinolAssayLog({ date: "2026-12-10", vitaminA: 4100, preformedRetinolMcg: 3900 }),
           ],
         },
       });
@@ -448,7 +448,7 @@ describe("Micronutrient Analysis & Personalized Calibration Engine", () => {
       const unloggedDay = analyzeMicronutrients({
         state,
         isoDate: "2026-12-10",
-        appSignals: { dailyLogs: [...PRIOR_HIGH_UL_LOGS, buildWaterOnlyLog("2026-12-10", 1500)] },
+        appSignals: { dailyLogs: [...PRIOR_HIGH_UL_LOGS, buildWaterOnlyLog({ date: "2026-12-10", waterMl: 1500 })] },
       });
       expect(unloggedDay.todayHasMicroData).toBe(false);
       expect(unloggedDay.countsByStatus).toEqual({
@@ -499,7 +499,7 @@ describe("Micronutrient Analysis & Personalized Calibration Engine", () => {
       const adequatePast = buildLog("2026-12-09", { mealsCount: 3, foodMealsCount: 3, calories: 1850 });
       const tinyToday = buildLog("2026-12-10", { mealsCount: 1, foodMealsCount: 1, calories: 220 });
       const suppOnlyPast = buildSupplementOnlyLog("2026-12-07", { vitamin_d: 25 });
-      const waterOnlyPast = buildWaterOnlyLog("2026-12-06", 1800);
+      const waterOnlyPast = buildWaterOnlyLog({ date: "2026-12-06", waterMl: 1800 });
 
       expect(isDayUnderlogged({ date: "2026-12-08", referenceTodayIso: "2026-12-10", dayLog: tinyPastMeal, dailyTargetKcal: 2200 })).toBe(true);
       expect(isDayUnderlogged({ date: "2026-12-10", referenceTodayIso: "2026-12-10", dayLog: tinyToday, dailyTargetKcal: 2200 })).toBe(false);

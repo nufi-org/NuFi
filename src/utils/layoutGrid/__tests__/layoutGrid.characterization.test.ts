@@ -59,6 +59,26 @@ const makeWidget = (
     sizing,
   }) as CustomizableWidget;
 
+function buildPixelPushOccupants() {
+  return [
+    {
+      instanceId: "self", row: 0, col: 0, colSpan: 4, rowSpan: 2,
+      x: 0, y: 0, width: 120, height: 60,
+    },
+    {
+      instanceId: "other", row: 0, col: 0, colSpan: 4, rowSpan: 2,
+      x: 0, y: 6, width: 120, height: 50,
+    },
+  ];
+}
+
+function buildMeasuredFallbackItems() {
+  return [
+    makeLayoutItem("first", { order: 0, row: 0, col: 0, colSpan: 4, rowSpan: 2 }),
+    makeLayoutItem("second", { order: 1, row: 0, col: 0, colSpan: 4, rowSpan: 2 }),
+  ];
+}
+
 describe("layoutGrid characterization", () => {
   it("preserves dimensions, scales, offsets, control edges, and non-finite drag guards", () => {
     expect(getGridDimensions("standard")).toEqual({
@@ -310,30 +330,7 @@ describe("layoutGrid characterization", () => {
       { width: 120, height: 60, offsetX: 5, offsetY: 4 },
       0,
       Number.NaN,
-      [
-        {
-          instanceId: "self",
-          row: 0,
-          col: 0,
-          colSpan: 4,
-          rowSpan: 2,
-          x: 0,
-          y: 0,
-          width: 120,
-          height: 60,
-        },
-        {
-          instanceId: "other",
-          row: 0,
-          col: 0,
-          colSpan: 4,
-          rowSpan: 2,
-          x: 0,
-          y: 6,
-          width: 120,
-          height: 50,
-        },
-      ],
+      buildPixelPushOccupants(),
       "self",
     );
     expect(pixelDrop.position).toEqual({ row: 0, col: 0 });
@@ -342,10 +339,7 @@ describe("layoutGrid characterization", () => {
     expect(pixelDrop.pushedItems[0]?.instanceId).toBe("other");
     expect(pixelDrop.pushedItems[0]?.row).toBeGreaterThan(0);
 
-    const items = [
-      makeLayoutItem("first", { order: 0, row: 0, col: 0, colSpan: 4, rowSpan: 2 }),
-      makeLayoutItem("second", { order: 1, row: 0, col: 0, colSpan: 4, rowSpan: 2 }),
-    ];
+    const items = buildMeasuredFallbackItems();
     expect(
       resolveMeasuredPixelPositions(items, { first: { width: 100, height: 50 } }, 50, 24),
     ).toEqual({

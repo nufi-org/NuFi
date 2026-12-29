@@ -57,6 +57,25 @@ jest.mock("@expo/vector-icons", () => ({
   },
 }));
 
+function renderAndPressBackButton(canGoBack = true) {
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(
+      <OriginStackHeaderBackButton
+        canGoBack={canGoBack}
+        fallbackRoute="/(auth)/(tabs)/(profile)"
+      />,
+    );
+  });
+  const button = renderer.root.findByProps({
+    testID: "stack-header-back-button",
+  });
+  act(() => {
+    button.props.onPress();
+  });
+  return renderer;
+}
+
 describe("OriginStackHeaderBackButton", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -71,22 +90,7 @@ describe("OriginStackHeaderBackButton", () => {
     recordVisitedRoute("/(auth)/(tabs)/(home)/aiRecommendation?startDate=2026-12-22");
     recordVisitedRoute("/(auth)/(tabs)/(profile)/nutritionSystem");
 
-    let renderer!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      renderer = TestRenderer.create(
-        <OriginStackHeaderBackButton
-          canGoBack
-          fallbackRoute="/(auth)/(tabs)/(profile)"
-        />,
-      );
-    });
-
-    const button = renderer.root.findByProps({
-      testID: "stack-header-back-button",
-    });
-    act(() => {
-      button.props.onPress();
-    });
+    renderAndPressBackButton();
 
     expect(mockGoBack).toHaveBeenCalledTimes(1);
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -99,22 +103,7 @@ describe("OriginStackHeaderBackButton", () => {
     mockNavCanGoBack = false;
     mockRouterCanGoBack = true;
 
-    let renderer!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      renderer = TestRenderer.create(
-        <OriginStackHeaderBackButton
-          canGoBack={false}
-          fallbackRoute="/(auth)/(tabs)/(profile)"
-        />,
-      );
-    });
-
-    const button = renderer.root.findByProps({
-      testID: "stack-header-back-button",
-    });
-    act(() => {
-      button.props.onPress();
-    });
+    renderAndPressBackButton(false);
 
     expect(mockReplace).toHaveBeenCalledWith("/(auth)/(tabs)/(profile)");
     expect(mockNavigate).not.toHaveBeenCalled();
@@ -127,22 +116,7 @@ describe("OriginStackHeaderBackButton", () => {
         "/(auth)/(tabs)/(home)/aiRecommendation?startDate=2026-12-22&endDate=2026-12-22",
     };
 
-    let renderer!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      renderer = TestRenderer.create(
-        <OriginStackHeaderBackButton
-          canGoBack
-          fallbackRoute="/(auth)/(tabs)/(profile)"
-        />,
-      );
-    });
-
-    const button = renderer.root.findByProps({
-      testID: "stack-header-back-button",
-    });
-    act(() => {
-      button.props.onPress();
-    });
+    renderAndPressBackButton();
 
     expect(mockDispatch).toHaveBeenCalledWith({ type: "POP_TO_TOP" });
     expect(mockNavigate).toHaveBeenCalledWith(

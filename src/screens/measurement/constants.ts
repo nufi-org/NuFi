@@ -49,14 +49,10 @@ export const getParam = (value?: string | string[]): string | undefined =>
   Array.isArray(value) ? value[0] : value;
 
 export const resolveCategoryIconName = (icon?: string): IoniconName => {
-  if (
-    icon &&
-    Ionicons.glyphMap &&
-    Object.prototype.hasOwnProperty.call(Ionicons.glyphMap, icon)
-  ) {
-    return icon as IoniconName;
-  }
-  return "nutrition";
+  if (!icon) return "nutrition";
+  if (!Ionicons.glyphMap) return "nutrition";
+  const hasGlyph = Object.prototype.hasOwnProperty.call(Ionicons.glyphMap, icon);
+  return hasGlyph ? (icon as IoniconName) : "nutrition";
 };
 
 export const buildMeasurementList = (

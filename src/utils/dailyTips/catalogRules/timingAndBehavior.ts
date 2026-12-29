@@ -6,6 +6,24 @@ import {
 } from "../catalogTypes";
 import { phaseBoost, round1 } from "../primitivesAndSeeds";
 
+
+const WEAKEST_COACH_WHY_KEYS: Record<string, string> = {
+  foodQuality: "coachLowFoodQuality",
+  macros: "coachLowMacros",
+  hydration: "coachLowHydration",
+  micros: "coachLowMicros",
+};
+
+const resolveWeakestCoachWhy = (
+  weakest: { key: string; score: number } | null,
+) => {
+  const whyKey = weakest ? WEAKEST_COACH_WHY_KEYS[weakest.key] : undefined;
+  if (whyKey) {
+    return w(whyKey, { score: round1(weakest!.score) });
+  }
+  return w("coachLowTiming", { score: round1(weakest?.score ?? 5) });
+};
+
 export const TIMING_AND_BEHAVIOR_RULES: readonly TipRuleSpec[] = [
   // ── 3. Timing (28) ─────────────────────────────────────────────────────────
   {
@@ -692,22 +710,7 @@ export const TIMING_AND_BEHAVIOR_RULES: readonly TipRuleSpec[] = [
     include: (ctx, m) =>
       ctx.ai.overall !== null && ctx.ai.overall < 7.2 && m.weakestCoach !== null,
     params: (_ctx, m) => ({ aiScore: m.aiScoreVal }),
-    why: (_ctx, m) => {
-      const weakest = m.weakestCoach;
-      if (weakest?.key === "foodQuality") {
-        return w("coachLowFoodQuality", { score: round1(weakest.score) });
-      }
-      if (weakest?.key === "macros") {
-        return w("coachLowMacros", { score: round1(weakest.score) });
-      }
-      if (weakest?.key === "hydration") {
-        return w("coachLowHydration", { score: round1(weakest.score) });
-      }
-      if (weakest?.key === "micros") {
-        return w("coachLowMicros", { score: round1(weakest.score) });
-      }
-      return w("coachLowTiming", { score: round1(weakest?.score ?? 5) });
-    },
+    why: (_ctx, m) => resolveWeakestCoachWhy(m.weakestCoach),
     score: () => 80,
   },
   {

@@ -21,23 +21,34 @@ export interface LegacyReferenceDateResult {
   referenceDateKey: string | undefined;
 }
 
+function resolveValidReferenceNow(inputNow: Date | null | undefined): Date | null {
+  const rawNow = inputNow === undefined ? new Date() : inputNow;
+  return rawNow instanceof Date && !Number.isNaN(rawNow.getTime()) ? rawNow : null;
+}
+
+function resolveCleanReferenceDate(date: string, validNow: Date | null): string {
+  if (date && /^\d{4}-\d{2}-\d{2}/.test(date)) return date.slice(0, 10);
+  if (validNow) return formatLocalDateKey(validNow);
+  return "";
+}
+
+function resolveReferenceDateKey(cleanDate: string, validNow: Date | null): string | undefined {
+  if (cleanDate) return cleanDate;
+  if (validNow) return formatLocalDateKey(validNow);
+  return undefined;
+}
+
 export const resolveLegacyReferenceDate = (
   date: string,
   inputNow: Date | null | undefined,
 ): LegacyReferenceDateResult => {
-  const rawNow = inputNow === undefined ? new Date() : inputNow;
-  const validNow =
-    rawNow instanceof Date && !Number.isNaN(rawNow.getTime()) ? rawNow : null;
-  const cleanDate =
-    date && /^\d{4}-\d{2}-\d{2}/.test(date)
-      ? date.slice(0, 10)
-      : validNow
-        ? formatLocalDateKey(validNow)
-        : "";
-  const referenceDateKey =
-    cleanDate || (validNow ? formatLocalDateKey(validNow) : undefined);
-
-  return { validNow, cleanDate, referenceDateKey };
+  const validNow = resolveValidReferenceNow(inputNow);
+  const cleanDate = resolveCleanReferenceDate(date, validNow);
+  return {
+    validNow,
+    cleanDate,
+    referenceDateKey: resolveReferenceDateKey(cleanDate, validNow),
+  };
 };
 
 export interface LegacyLifestyleFallbackInput {

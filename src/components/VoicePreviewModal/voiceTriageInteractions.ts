@@ -90,13 +90,13 @@ export const flushPendingDemotions = (
     toFlush,
     keySet,
   );
-  const { displayOrder } = computeInitialBucketOrder(
+  const { displayOrder } = computeInitialBucketOrder({
     items,
     keys,
-    state.confirmedKeys,
-    remainingPending,
-    nextDemotedOrder,
-  );
+    confirmedKeys: state.confirmedKeys,
+    pendingDemotionKeys: remainingPending,
+    demotedOrder: nextDemotedOrder,
+  });
 
   // Preserve relative order of existing bottom-bucket items + demoted append order
   const topAndNaturalResolved = displayOrder.filter((key) => !demotedFinalSet.has(key));
@@ -157,13 +157,13 @@ export const unconfirmVoiceTriageItem = (
   // If it was already demoted to the bottom and item still needs review (or user explicitly unconfirmed),
   // restore ordering cleanly without disturbing other demoted items.
   const keys = getVoiceItemStableKeys(items);
-  const { displayOrder } = computeInitialBucketOrder(
+  const { displayOrder } = computeInitialBucketOrder({
     items,
     keys,
-    nextConfirmed,
-    nextPending,
-    nextDemotedOrder,
-  );
+    confirmedKeys: nextConfirmed,
+    pendingDemotionKeys: nextPending,
+    demotedOrder: nextDemotedOrder,
+  });
 
   return {
     ...state,

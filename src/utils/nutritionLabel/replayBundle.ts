@@ -60,45 +60,51 @@ const requirePng = async (
   return stripPngMetadata(data, label);
 };
 
-const stripPngMetadata = (data: Uint8Array, label: string): Uint8Array => {
+const readPngChunkLength = (data: Uint8Array, offset: number): number =>
+  data[offset]! * 0x1000000 +
+  (data[offset + 1]! << 16) +
+  (data[offset + 2]! << 8) +
+  data[offset + 3]!;
+
+const isAllowedPngChunk = (data: Uint8Array, offset: number, type: string) =>
+  (data[offset + 4]! & 0x20) === 0 &&
+  ["IHDR", "PLTE", "IDAT"].includes(type);
+
+const extractPngChunks = (data: Uint8Array, label: string): Uint8Array[] => {
   if (!PNG_SIGNATURE.every((byte, index) => data[index] === byte)) {
     throw new Error(`Replay export only accepts PNG artifacts: ${label}`);
   }
   const chunks: Uint8Array[] = [data.slice(0, PNG_SIGNATURE.length)];
   let offset = PNG_SIGNATURE.length;
-  let foundEnd = false;
   while (offset + 12 <= data.length) {
-    const length =
-      data[offset]! * 0x1000000 +
-      (data[offset + 1]! << 16) +
-      (data[offset + 2]! << 8) +
-      data[offset + 3]!;
-    const end = offset + length + 12;
+    const end = offset + readPngChunkLength(data, offset) + 12;
     if (end > data.length) break;
     const type = String.fromCharCode(...data.slice(offset + 4, offset + 8));
     if (type === "IEND") {
       chunks.push(data.slice(offset, end));
-      foundEnd = true;
-      break;
+      return chunks;
     }
-    const isCritical = (data[offset + 4]! & 0x20) === 0;
-    if (isCritical && ["IHDR", "PLTE", "IDAT"].includes(type)) {
+    if (isAllowedPngChunk(data, offset, type)) {
       chunks.push(data.slice(offset, end));
     }
     offset = end;
   }
-  if (!foundEnd) {
-    throw new Error(`Replay export received a malformed PNG artifact: ${label}`);
-  }
+  throw new Error(`Replay export received a malformed PNG artifact: ${label}`);
+};
+
+const concatChunks = (chunks: Uint8Array[]): Uint8Array => {
   const size = chunks.reduce((total, chunk) => total + chunk.length, 0);
-  const sanitized = new Uint8Array(size);
+  const output = new Uint8Array(size);
   let cursor = 0;
   for (const chunk of chunks) {
-    sanitized.set(chunk, cursor);
+    output.set(chunk, cursor);
     cursor += chunk.length;
   }
-  return sanitized;
+  return output;
 };
+
+const stripPngMetadata = (data: Uint8Array, label: string): Uint8Array =>
+  concatChunks(extractPngChunks(data, label));
 
 const encodeJson = (value: unknown): Uint8Array =>
   new TextEncoder().encode(JSON.stringify(value, null, 2));

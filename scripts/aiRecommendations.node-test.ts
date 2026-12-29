@@ -16,11 +16,12 @@ const flattenLeaves = (
     out[prefix] = node;
     return out;
   }
-  if (node && typeof node === "object" && !Array.isArray(node)) {
-    for (const [k, v] of Object.entries(node as NestedObj)) {
-      const next = prefix ? `${prefix}.${k}` : k;
-      Object.assign(out, flattenLeaves(v, next));
-    }
+  if (!node) return out;
+  if (typeof node !== "object") return out;
+  if (Array.isArray(node)) return out;
+  for (const [k, v] of Object.entries(node as NestedObj)) {
+    const next = prefix ? `${prefix}.${k}` : k;
+    Object.assign(out, flattenLeaves(v, next));
   }
   return out;
 };
@@ -63,44 +64,55 @@ test("en and ar aiRecommendation translations have 100% key and placeholder pari
   }
 });
 
-test("every static aiRecommendation.* key used in engine and UI exists in en and ar", () => {
-  const enLeaves = flattenLeaves(en, "");
-  const arLeaves = flattenLeaves(ar, "");
+const AI_RECOMMENDATION_SCAN_FILES = [
+  "src/utils/aiRecommendations/foodQualityAnalyzer.ts",
+  "src/utils/aiRecommendations/foodQuality/classification.ts",
+  "src/utils/aiRecommendations/foodQuality/historyAnalysis.ts",
+  "src/utils/aiRecommendations/foodQuality/impactEvaluator.ts",
+  "src/utils/aiRecommendations/recommendationEngine.ts",
+  "src/utils/aiRecommendations/stages/mealAnalysisStage.ts",
+  "src/utils/aiRecommendations/stages/timingAndNonMealStage.ts",
+  "src/utils/aiRecommendations/stages/sportAndQualityStage.ts",
+  "src/utils/aiRecommendations/stages/hydrationAndRecoveryStage.ts",
+  "src/utils/aiRecommendations/stages/clinicalAndLifeStage.ts",
+  "src/utils/aiRecommendations/stages/insightsAndSummaryStage.ts",
+  "src/components/AIRecommendation/index.tsx",
+  "src/screens/aiRecommendation/index.tsx",
+  "src/screens/home/components/HomeNutritionInsightsCard.tsx",
+];
 
-  const filesToScan = [
-    "src/utils/aiRecommendations/foodQualityAnalyzer.ts",
-    "src/utils/aiRecommendations/foodQuality/classification.ts",
-    "src/utils/aiRecommendations/foodQuality/historyAnalysis.ts",
-    "src/utils/aiRecommendations/foodQuality/impactEvaluator.ts",
-    "src/utils/aiRecommendations/recommendationEngine.ts",
-    "src/utils/aiRecommendations/stages/mealAnalysisStage.ts",
-    "src/utils/aiRecommendations/stages/timingAndNonMealStage.ts",
-    "src/utils/aiRecommendations/stages/sportAndQualityStage.ts",
-    "src/utils/aiRecommendations/stages/hydrationAndRecoveryStage.ts",
-    "src/utils/aiRecommendations/stages/clinicalAndLifeStage.ts",
-    "src/utils/aiRecommendations/stages/insightsAndSummaryStage.ts",
-    "src/components/AIRecommendation/index.tsx",
-    "src/screens/aiRecommendation/index.tsx",
-    "src/screens/home/components/HomeNutritionInsightsCard.tsx",
-  ];
-
+const collectReferencedRecommendationKeys = (): Set<string> => {
   const referencedKeys = new Set<string>();
-  for (const rel of filesToScan) {
+  for (const rel of AI_RECOMMENDATION_SCAN_FILES) {
     const content = fs.readFileSync(path.resolve(process.cwd(), rel), "utf8");
     const matches = content.matchAll(
       /["'`](aiRecommendation\.[a-zA-Z0-9_.]+)["'`]/g,
     );
-    for (const m of matches) {
-      referencedKeys.add(m[1]);
-    }
+    for (const m of matches) referencedKeys.add(m[1]);
   }
+  return referencedKeys;
+};
 
+const assertReferencedRecommendationKeys = (
+  referencedKeys: Set<string>,
+  enLeaves: Record<string, string>,
+  arLeaves: Record<string, string>,
+) => {
   for (const key of referencedKeys) {
-    // Skip dynamic prefixes ending with dot (e.g. from template literals)
     if (key.endsWith(".")) continue;
     assert.ok(key in enLeaves, `Missing key in en.ts: ${key}`);
     assert.ok(key in arLeaves, `Missing key in ar.ts: ${key}`);
   }
+};
+
+test("every static aiRecommendation.* key used in engine and UI exists in en and ar", () => {
+  const enLeaves = flattenLeaves(en, "");
+  const arLeaves = flattenLeaves(ar, "");
+  assertReferencedRecommendationKeys(
+    collectReferencedRecommendationKeys(),
+    enLeaves,
+    arLeaves,
+  );
 });
 
 test("aiRecommendation locales contain no stale not-evaluated-yet copy", () => {

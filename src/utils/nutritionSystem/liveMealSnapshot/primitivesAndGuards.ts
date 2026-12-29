@@ -300,9 +300,9 @@ export const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
 
 export const finiteNonNegative = (value: unknown, fallback = 0): number => {
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-    return fallback;
-  }
+  if (typeof value !== "number") return fallback;
+  if (!Number.isFinite(value)) return fallback;
+  if (value < 0) return fallback;
   return value;
 };
 
@@ -357,6 +357,18 @@ function slugifyItemName(raw: string): string {
   return slug;
 }
 
+const resolveCandidateIdPart = (item: LiveFoodCandidate): string => {
+  if (typeof item.id !== "string") return "";
+  return item.id.trim();
+};
+
+const resolveCandidateRawName = (item: LiveFoodCandidate): string => {
+  if (item.name_en) return item.name_en;
+  if (item.name) return item.name;
+  if (item.foodName) return item.foodName;
+  return item.name_ar ?? "";
+};
+
 export const normalizeItemKey = (
   item: LiveFoodCandidate | string | null | undefined,
 ): string => {
@@ -364,11 +376,10 @@ export const normalizeItemKey = (
   if (typeof item === "string") {
     return slugifyItemName(item);
   }
-  const idPart = typeof item.id === "string" ? item.id.trim() : "";
+  const idPart = resolveCandidateIdPart(item);
   if (idPart) {
     return `id:${idPart.toLowerCase().replace(WHITESPACE_RE, "_")}`;
   }
-  const rawName = item.name_en || item.name || item.foodName || item.name_ar || "";
-  const slug = slugifyItemName(rawName);
+  const slug = slugifyItemName(resolveCandidateRawName(item));
   return slug ? `name:${slug}` : "";
 };

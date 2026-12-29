@@ -1,13 +1,19 @@
 import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Image } from "expo-image";
 import Animated, { FadeIn } from "react-native-reanimated";
 import type {
   DaySummaryHeaderModel,
   MealItemViewModel,
   MealSectionViewModel,
 } from "./daySummaryModel";
+import {
+  MealItemActions,
+  MealItemMetaRow,
+  MealItemThumbnail,
+  MealItemTitleRow,
+  mealItemDescStyle,
+} from "./MealSectionAndItemParts";
 
 export const DaySummaryHeaderBar = ({
   model,
@@ -64,49 +70,6 @@ export const DaySummaryHeaderBar = ({
   </View>
 );
 
-const MealItemThumbnail = ({ item }: { item: MealItemViewModel }) => {
-  if (item.isSupplement) {
-    return (
-      <View
-        style={{ width: item.thumbSize, height: item.thumbSize }}
-        className="items-center justify-center rounded-lg bg-teal-50 dark:bg-teal-950/60"
-      >
-        <Ionicons
-          name="medkit-outline"
-          size={24}
-          color={item.isDark ? "#2DD4BF" : "#0F766E"}
-        />
-      </View>
-    );
-  }
-  if (item.lowResImage) {
-    return (
-      <Image
-        source={{ uri: item.lowResImage }}
-        style={{
-          width: item.thumbSize,
-          height: item.thumbSize,
-          borderWidth: 1,
-          borderColor: "#00000020",
-          borderRadius: 8,
-        }}
-      />
-    );
-  }
-  return (
-    <View
-      style={{ width: item.thumbSize, height: item.thumbSize }}
-      className="items-center justify-center rounded-lg bg-emerald-50 dark:bg-emerald-950/50"
-    >
-      <Ionicons
-        name="restaurant-outline"
-        size={22}
-        color={item.isDark ? "#34D399" : "#059669"}
-      />
-    </View>
-  );
-};
-
 export const MealItem = ({
   itemViewModel,
   onEdit,
@@ -125,112 +88,23 @@ export const MealItem = ({
       className="flex-1 flex-row items-center gap-2.5 active:opacity-85"
     >
       <MealItemThumbnail item={itemViewModel} />
-
       <View className="flex-1 gap-0.5">
-        <View className="flex-row items-center justify-between gap-2">
-          <Text
-            numberOfLines={1}
-            style={{ textAlign: itemViewModel.isRTL ? "right" : "left" }}
-            className="flex-1 text-sm font-bold text-black dark:text-white"
-          >
-            {itemViewModel.title}
-          </Text>
-          <View className="flex-row items-center gap-1.5">
-            <View className="rounded-md bg-emerald-50 px-1.5 py-0.5 dark:bg-emerald-950/60">
-              <Text
-                style={{ fontVariant: ["tabular-nums"] }}
-                className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300"
-              >
-                {itemViewModel.quantityBadge}
-              </Text>
-            </View>
-            <Text
-              style={{ fontVariant: ["tabular-nums"] }}
-              className="text-xs font-semibold text-gray-700 dark:text-gray-200"
-            >
-              {itemViewModel.badgeText}
-            </Text>
-          </View>
-        </View>
-
-        <View className="flex-row items-center gap-2">
-          <Text
-            numberOfLines={1}
-            style={{ textAlign: itemViewModel.isRTL ? "right" : "left" }}
-            className="shrink text-[11px] font-medium text-gray-500 dark:text-gray-400"
-          >
-            {itemViewModel.category}
-          </Text>
-          {itemViewModel.consumedTimeBadge ? (
-            <View
-              testID={`day-summary-item-time-${itemViewModel.id}`}
-              accessibilityLabel={itemViewModel.timeBadgeA11y ?? undefined}
-              className="flex-row items-center gap-0.5"
-            >
-              <Ionicons
-                name="time-outline"
-                size={11}
-                color={itemViewModel.isDark ? "#9CA3AF" : "#6B7280"}
-              />
-              <Text
-                style={{ fontVariant: ["tabular-nums"] }}
-                className="text-[11px] font-medium text-gray-500 dark:text-gray-400"
-              >
-                {itemViewModel.consumedTimeBadge}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-
+        <MealItemTitleRow item={itemViewModel} />
+        <MealItemMetaRow item={itemViewModel} />
         <Text
           numberOfLines={1}
-          style={{
-            textAlign: itemViewModel.isRTL ? "right" : "left",
-            fontVariant: ["tabular-nums"],
-          }}
+          style={mealItemDescStyle(itemViewModel)}
           className="text-[11px] text-gray-600 dark:text-gray-300"
         >
           {itemViewModel.macrosOrDescription}
         </Text>
       </View>
     </Pressable>
-
-    <View className="flex-row items-center gap-1">
-      <Pressable
-        testID={`day-summary-edit-item-${itemViewModel.id}`}
-        accessibilityRole="button"
-        accessibilityLabel={itemViewModel.editItemA11y}
-        onPress={onEdit}
-        style={{
-          width: itemViewModel.actionBtnSize,
-          height: itemViewModel.actionBtnSize,
-        }}
-        className="items-center justify-center rounded-lg bg-gray-100 active:opacity-75 dark:bg-gray-800"
-      >
-        <Ionicons
-          name="create-outline"
-          size={17}
-          color={itemViewModel.isDark ? "#34D399" : "#059669"}
-        />
-      </Pressable>
-      <Pressable
-        testID={`day-summary-delete-item-${itemViewModel.id}`}
-        accessibilityRole="button"
-        accessibilityLabel={itemViewModel.deleteItemA11y}
-        onPress={onDelete}
-        style={{
-          width: itemViewModel.actionBtnSize,
-          height: itemViewModel.actionBtnSize,
-        }}
-        className="items-center justify-center rounded-lg bg-red-50 active:opacity-75 dark:bg-red-950/50"
-      >
-        <Ionicons
-          name="trash-outline"
-          size={16}
-          color={itemViewModel.isDark ? "#F87171" : "#DC2626"}
-        />
-      </Pressable>
-    </View>
+    <MealItemActions
+      item={itemViewModel}
+      onEdit={onEdit}
+      onDelete={onDelete}
+    />
   </View>
 );
 

@@ -64,18 +64,21 @@ const useRafTouchScheduler = (
   return { pendingTouchRef, scheduleTouchRender };
 };
 
+const shouldUseDwellLoop = (
+  activePointerId: number | null,
+  pointerDownAtMs: number | null,
+): boolean => {
+  if (typeof requestAnimationFrame !== "function") return false;
+  if (activePointerId === null) return false;
+  return pointerDownAtMs !== null;
+};
+
 const useDwellProgressLoop = (
   touchState: CardTouchSessionState,
   setTouchState: React.Dispatch<React.SetStateAction<CardTouchSessionState>>,
 ) => {
   useEffect(() => {
-    if (
-      touchState.activePointerId === null ||
-      touchState.pointerDownAtMs === null ||
-      typeof requestAnimationFrame !== "function"
-    ) {
-      return;
-    }
+    if (!shouldUseDwellLoop(touchState.activePointerId, touchState.pointerDownAtMs)) return;
     let active = true;
     const tick = () => {
       if (!active) return;
@@ -165,6 +168,66 @@ const useCardTouchController = (params: {
   };
 };
 
+const useResizeSurfaceAdapter = (params: {
+  adapter: PointerResponderAdapter;
+  method: CardStageControllerParams["session"]["screenCalibration"]["method"];
+  stageNeedsHorizontalScroll: boolean;
+  latestWidthMmRef: React.MutableRefObject<number>;
+  resizeAccRef: React.MutableRefObject<ResizeGestureAccumulator>;
+  applyCardTargetWidthMm: (targetMm: number, minDelta?: number) => void;
+  dispatchTouchEvent: (event: NormalizedGestureEvent) => void;
+  onGestureStart?: CardStageControllerParams["onGestureStart"];
+  onGestureEnd?: CardStageControllerParams["onGestureEnd"];
+}) => {
+  const {
+    adapter,
+    method,
+    stageNeedsHorizontalScroll,
+    latestWidthMmRef,
+    resizeAccRef,
+    applyCardTargetWidthMm,
+    dispatchTouchEvent,
+    onGestureStart,
+    onGestureEnd,
+  } = params;
+  useEffect(() => {
+    const isTouchMode = method === "card_touch";
+    const claimSurface = (event: {
+      nativeEvent?: { touches?: readonly unknown[] };
+    }) => shouldClaimCardSurface(isTouchMode, stageNeedsHorizontalScroll, event);
+    adapter.updateSink({
+      shouldSetResponder: claimSurface,
+      shouldMoveResponder: claimSurface,
+      onEvent: (event) => {
+        if (isTouchMode) {
+          dispatchTouchEvent(event);
+          return;
+        }
+        applyNormalizedResizeEvent({
+          event,
+          acc: resizeAccRef.current,
+          currentValue: latestWidthMmRef.current,
+          dragDivisor: 4,
+          wheelStep: 1.5,
+          onStart: onGestureStart,
+          onApplyValue: (value) => applyCardTargetWidthMm(value, 0.2),
+          onEnd: onGestureEnd,
+        });
+      },
+    });
+  }, [
+    adapter,
+    applyCardTargetWidthMm,
+    dispatchTouchEvent,
+    onGestureEnd,
+    onGestureStart,
+    method,
+    resizeAccRef,
+    latestWidthMmRef,
+    stageNeedsHorizontalScroll,
+  ]);
+};
+
 const useCardResizeController = (params: {
   frame: CalibrationFrame;
   method: CardStageControllerParams["session"]["screenCalibration"]["method"];
@@ -206,41 +269,17 @@ const useCardResizeController = (params: {
     [aspectLock, frame.card.baseWidthMm, onTuneCardMm],
   );
 
-  useEffect(() => {
-    const isTouchMode = method === "card_touch";
-    const needsHScroll = frame.stage.needsHorizontalScroll;
-    const claimSurface = (event: {
-      nativeEvent?: { touches?: readonly unknown[] };
-    }) => shouldClaimCardSurface(isTouchMode, needsHScroll, event);
-    adapter.updateSink({
-      shouldSetResponder: claimSurface,
-      shouldMoveResponder: claimSurface,
-      onEvent: (event) => {
-        if (isTouchMode) {
-          dispatchTouchEvent(event);
-          return;
-        }
-        applyNormalizedResizeEvent({
-          event,
-          acc: resizeAccRef.current,
-          currentValue: latestWidthMmRef.current,
-          dragDivisor: 4,
-          wheelStep: 1.5,
-          onStart: onGestureStart,
-          onApplyValue: (value) => applyCardTargetWidthMm(value, 0.2),
-          onEnd: onGestureEnd,
-        });
-      },
-    });
-  }, [
+  useResizeSurfaceAdapter({
     adapter,
+    method,
+    stageNeedsHorizontalScroll: frame.stage.needsHorizontalScroll,
+    latestWidthMmRef,
+    resizeAccRef,
     applyCardTargetWidthMm,
     dispatchTouchEvent,
-    frame.stage.needsHorizontalScroll,
-    method,
-    onGestureEnd,
     onGestureStart,
-  ]);
+    onGestureEnd,
+  });
 
   const handleSliderChange = useCallback(
     (nextWidthMm: number) => applyCardTargetWidthMm(nextWidthMm, 0.05),

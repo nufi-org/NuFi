@@ -50,8 +50,9 @@ const getLines = (page: Tesseract.Page): OcrLine[] =>
     block.paragraphs.flatMap((paragraph) =>
       paragraph.lines.flatMap((line) => {
         const box = line.bbox;
-        if (!line.text.trim() || box.x1 <= box.x0 || box.y1 <= box.y0)
-          return [];
+        if (!line.text.trim()) return [];
+        if (box.x1 <= box.x0) return [];
+        if (box.y1 <= box.y0) return [];
         return [
           {
             text: line.text,

@@ -156,9 +156,9 @@ export function buildUnderloggedBannerModel(params: {
   flagged: boolean;
   suppressCapBanner: boolean;
 }): UnderloggedBannerModel | null {
-  if (!params.dayLog || !params.flagged || params.suppressCapBanner) {
-    return null;
-  }
+  if (!params.dayLog) return null;
+  if (!params.flagged) return null;
+  if (params.suppressCapBanner) return null;
   const rawCalories = params.dayLog.calories;
   const safeCalories =
     typeof rawCalories === "number" && Number.isFinite(rawCalories)

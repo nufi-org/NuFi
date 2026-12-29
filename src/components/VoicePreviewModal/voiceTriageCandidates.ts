@@ -11,15 +11,23 @@ const buildInlineParentHint = (parentContextId?: string): string =>
 const buildInlineSubPartHint = (subPartKey?: string): string =>
   subPartKey ? subPartKey.replace(/_/g, " ").toLocaleLowerCase() : "";
 
+const isInlineCandidateAllowed = (
+  candidate: VoiceParsedAlternative,
+  matchedMealId: string | null,
+  seen: ReadonlySet<string>,
+): boolean => {
+  if (!candidate.id) return false;
+  if (candidate.id === matchedMealId) return false;
+  return !seen.has(candidate.id);
+};
+
 const dedupeInlineCandidates = (
   candidates: readonly VoiceParsedAlternative[],
   matchedMealId: string | null,
 ): VoiceParsedAlternative[] => {
   const seen = new Set<string>();
   return candidates.filter((candidate) => {
-    if (!candidate.id || candidate.id === matchedMealId || seen.has(candidate.id)) {
-      return false;
-    }
+    if (!isInlineCandidateAllowed(candidate, matchedMealId, seen)) return false;
     seen.add(candidate.id);
     return true;
   });
@@ -74,28 +82,34 @@ export const rankInlineCandidates = (
 /**
  * Collects unique meal slots represented across items in encounter order.
  */
+const pushUniqueSlot = (slots: string[], value?: string | null): void => {
+  const trimmed = value?.trim();
+  if (!trimmed) return;
+  if (slots.includes(trimmed)) return;
+  slots.push(trimmed);
+};
+
+const collectFallbackSlots = (
+  slots: string[],
+  explicitDetectedSlots: readonly string[] | undefined,
+  fallbackSlot: string | undefined,
+): void => {
+  if (slots.length > 0) return;
+  for (const slot of explicitDetectedSlots ?? []) {
+    pushUniqueSlot(slots, slot);
+  }
+  if (slots.length === 0) pushUniqueSlot(slots, fallbackSlot);
+};
+
 export const getVoiceMealSlotsSummary = (
   items: readonly VoiceParsedItem[],
   fallbackSlot?: string,
   explicitDetectedSlots?: readonly string[],
 ): string[] => {
   const slots: string[] = [];
-  const pushUnique = (value?: string | null) => {
-    const trimmed = value?.trim();
-    if (!trimmed || slots.includes(trimmed)) return;
-    slots.push(trimmed);
-  };
-
   for (const item of items) {
-    pushUnique(item.meal_slot);
+    pushUniqueSlot(slots, item.meal_slot);
   }
-  if (slots.length === 0 && explicitDetectedSlots && explicitDetectedSlots.length > 0) {
-    for (const slot of explicitDetectedSlots) {
-      pushUnique(slot);
-    }
-  }
-  if (slots.length === 0 && fallbackSlot) {
-    pushUnique(fallbackSlot);
-  }
+  collectFallbackSlots(slots, explicitDetectedSlots, fallbackSlot);
   return slots;
 };

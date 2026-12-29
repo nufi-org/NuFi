@@ -100,26 +100,40 @@ export const createOutcome = (
   ...partial,
 });
 
+function collectOutcomeErrors(outcomes: DataOperationOutcome[]): string[] {
+  return outcomes.flatMap((outcome) => outcome.errors ?? []);
+}
+
+function findLastVault(outcomes: DataOperationOutcome[]): VaultReport | undefined {
+  let vault: VaultReport | undefined;
+  for (const outcome of outcomes) {
+    if (outcome.vault) vault = outcome.vault;
+  }
+  return vault;
+}
+
+function sumOutcomeField(
+  outcomes: DataOperationOutcome[],
+  field: "deleted" | "skipped" | "failed",
+): number {
+  return outcomes.reduce((sum, item) => sum + item[field], 0);
+}
+
 export const combineOutcomes = (
   outcomes: DataOperationOutcome[],
 ): DataOperationOutcome => {
-  const errors: string[] = [];
-  let vault: VaultReport | undefined;
-  let undone = false;
-  let restored = 0;
-  for (const outcome of outcomes) {
-    if (outcome.errors?.length) errors.push(...outcome.errors);
-    if (outcome.vault) vault = outcome.vault;
-    if (outcome.undone) undone = true;
-    if (outcome.restored) restored += outcome.restored;
-  }
-  return {
-    deleted: outcomes.reduce((sum, item) => sum + item.deleted, 0),
-    skipped: outcomes.reduce((sum, item) => sum + item.skipped, 0),
-    failed: outcomes.reduce((sum, item) => sum + item.failed, 0),
-    ...(vault ? { vault } : {}),
-    ...(undone ? { undone } : {}),
-    ...(restored ? { restored } : {}),
-    ...(errors.length ? { errors } : {}),
-  };
+  const errors = collectOutcomeErrors(outcomes);
+  const vault = findLastVault(outcomes);
+  const undone = outcomes.some((outcome) => Boolean(outcome.undone));
+  const restored = outcomes.reduce((sum, item) => sum + (item.restored ?? 0), 0);
+  const result = createOutcome({
+    deleted: sumOutcomeField(outcomes, "deleted"),
+    skipped: sumOutcomeField(outcomes, "skipped"),
+    failed: sumOutcomeField(outcomes, "failed"),
+  });
+  if (vault) result.vault = vault;
+  if (undone) result.undone = true;
+  if (restored) result.restored = restored;
+  if (errors.length) result.errors = errors;
+  return result;
 };

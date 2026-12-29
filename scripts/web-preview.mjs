@@ -67,6 +67,26 @@ const COMPRESSIBLE_EXTENSIONS = new Set([
   ".mjs",
 ]);
 
+const buildDistCandidates = (normalized) => {
+  if (!normalized) return ["index.html"];
+  const hasExtension = Boolean(path.extname(normalized));
+  const isAssetPath =
+    normalized.startsWith("_expo/") || normalized.startsWith("assets/");
+  if (hasExtension || isAssetPath) return [normalized];
+  return [
+    normalized,
+    `${normalized}.html`,
+    path.join(normalized, "index.html"),
+    "index.html",
+  ];
+};
+
+const isInsideDist = (abs) =>
+  abs === DIST_DIR || abs.startsWith(DIST_DIR + path.sep);
+
+const isExistingFile = (abs) =>
+  fs.existsSync(abs) && fs.statSync(abs).isFile();
+
 const resolveDistFile = (pathname) => {
   let decoded;
   try {
@@ -74,34 +94,12 @@ const resolveDistFile = (pathname) => {
   } catch {
     return null;
   }
-
   const normalized = decoded.replace(/^\/+/, "");
-  const hasExtension = Boolean(path.extname(normalized));
-  const isAssetPath =
-    normalized.startsWith("_expo/") || normalized.startsWith("assets/");
-  const candidates = [];
-
-  if (!normalized) {
-    candidates.push("index.html");
-  } else {
-    candidates.push(normalized);
-    if (!hasExtension && !isAssetPath) {
-      candidates.push(`${normalized}.html`);
-      candidates.push(path.join(normalized, "index.html"));
-      candidates.push("index.html");
-    }
-  }
-
-  for (const rel of candidates) {
+  for (const rel of buildDistCandidates(normalized)) {
     const abs = path.resolve(DIST_DIR, rel);
-    if (abs !== DIST_DIR && !abs.startsWith(DIST_DIR + path.sep)) {
-      continue;
-    }
-    if (fs.existsSync(abs) && fs.statSync(abs).isFile()) {
-      return abs;
-    }
+    if (!isInsideDist(abs)) continue;
+    if (isExistingFile(abs)) return abs;
   }
-
   return null;
 };
 

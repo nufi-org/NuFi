@@ -153,29 +153,48 @@ const findFirstMatchingThreshold = (
   return hit ? { status: hit.status, guidanceKey: hit.guidanceKey } : null;
 };
 
+const resolveUpperRiskHit = (
+  input: StatusClassificationInput,
+): StatusClassificationResult | null => {
+  const { target } = input;
+  if (target.ul === null || target.ul <= 0) return null;
+  const spec = MICRONUTRIENT_SCIENTIFIC_SPECS[target.id];
+  const ulScope = target.ulScope ?? spec?.ulScope ?? "total";
+  const thresholds = buildUpperRiskThresholds(
+    ulScope,
+    target.ul,
+    target.adjustedTarget,
+  );
+  return findFirstMatchingThreshold(
+    thresholds,
+    selectUpperMetric(ulScope, input),
+  );
+};
+
+const resolveLowerRiskHit = (
+  input: StatusClassificationInput,
+  evaluatedIntake: number,
+): StatusClassificationResult | null => {
+  const { target } = input;
+  const personalized = Math.max(0.01, target.adjustedTarget);
+  const thresholds = buildLowerBoundThresholds(
+    target.id,
+    target.ear ?? null,
+    personalized,
+  );
+  return findFirstMatchingThreshold(thresholds, evaluatedIntake);
+};
+
 export const classifyStatus = (
   input: StatusClassificationInput,
 ): StatusClassificationResult => {
-  const { target, evaluatedIntake, isIodineSparse } = input;
+  const { evaluatedIntake, isIodineSparse } = input;
   if (evaluatedIntake === null || !Number.isFinite(evaluatedIntake)) {
     return { status: "no_data", guidanceKey: null };
   }
 
-  const spec = MICRONUTRIENT_SCIENTIFIC_SPECS[target.id];
-  const ulScope = target.ulScope ?? spec?.ulScope ?? "total";
-
-  if (target.ul !== null && target.ul > 0) {
-    const upperThresholds = buildUpperRiskThresholds(
-      ulScope,
-      target.ul,
-      target.adjustedTarget,
-    );
-    const upperHit = findFirstMatchingThreshold(
-      upperThresholds,
-      selectUpperMetric(ulScope, input),
-    );
-    if (upperHit) return upperHit;
-  }
+  const upperHit = resolveUpperRiskHit(input);
+  if (upperHit) return upperHit;
 
   if (isIodineSparse) {
     return {
@@ -184,11 +203,7 @@ export const classifyStatus = (
     };
   }
 
-  const personalized = Math.max(0.01, target.adjustedTarget);
-  const lowerHit = findFirstMatchingThreshold(
-    buildLowerBoundThresholds(target.id, target.ear ?? null, personalized),
-    evaluatedIntake,
-  );
+  const lowerHit = resolveLowerRiskHit(input, evaluatedIntake);
   if (lowerHit) return lowerHit;
 
   return {

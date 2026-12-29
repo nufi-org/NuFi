@@ -124,6 +124,28 @@ jest.mock("../preferencesManager", () => ({
   PREFERENCES_UNDO_KEY: "undoSnapshot:preferences",
 }));
 
+function seedResetFixtures(): void {
+  Storage.setItem("FAVORITES", JSON.stringify({ version: 1, items: [{ type: "food", itemId: "apple", name: "Apple", energy: 52, protein: 0.3, carbohydrate: 14, fat: 0.2, tags: ["quick"] }] }));
+  Storage.setItem("CUSTOM_RECIPES", JSON.stringify({ version: 1, recipes: [{ id: "custom-meal-1", type: "food", name: "Oats", servings: 1, components: [{ foodId: "local-oats", quantity: 100, unit: "g" }], macroSnapshot: { totals: { energy: 71, protein: 2.5, carbohydrate: 12, fat: 1.5 }, perServing: { energy: 71, protein: 2.5, carbohydrate: 12, fat: 1.5 }, servings: 1, totalVolumeMl: 0, perServingVolumeMl: 0 }, createdAt: 1, updatedAt: 1 }] }));
+  writeVaultBatch({
+    scope: "allEntries",
+    payload: {
+      favorites: [{ key: "food:apple", type: "food", itemId: "apple", source: "catalog", name: "Apple", energy: 52, protein: 0.3, carbohydrate: 14, fat: 0.2, tags: ["quick"], createdAt: 1, updatedAt: 1, usageCount: 0 }],
+    },
+    now: Date.now(),
+  });
+}
+
+function expectResetStorageCleared(): void {
+  expect(Storage.getItem("FAVORITES" as never)).toBeUndefined();
+  expect(Storage.getItem("CUSTOM_RECIPES" as never)).toBeUndefined();
+  expect(Storage.getItem("DATA_LAYOUT_VAULT" as never)).toBeUndefined();
+  expect(readFavorites().items).toEqual([]);
+  expect(readCustomRecipes().recipes).toEqual([]);
+  expect(getVaultSummary(Date.now()).batchCount).toBe(0);
+  expect(getVaultSummary(Date.now()).entryCount).toBe(0);
+}
+
 describe("local factory reset", () => {
   beforeEach(() => {
     mockStorageData.clear();
@@ -209,87 +231,16 @@ describe("local factory reset", () => {
 
 
   it("clears favorites, custom recipes, and vault immediately in the same reset cycle", async () => {
-    Storage.setItem(
-      "FAVORITES",
-      JSON.stringify({
-        version: 1,
-        items: [
-          {
-            type: "food",
-            itemId: "apple",
-            name: "Apple",
-            energy: 52,
-            protein: 0.3,
-            carbohydrate: 14,
-            fat: 0.2,
-            tags: ["quick"],
-          },
-        ],
-      }),
-    );
-    Storage.setItem(
-      "CUSTOM_RECIPES",
-      JSON.stringify({
-        version: 1,
-        recipes: [
-          {
-            id: "custom-meal-1",
-            type: "food",
-            name: "Oats",
-            servings: 1,
-            components: [{ foodId: "local-oats", quantity: 100, unit: "g" }],
-            macroSnapshot: {
-              totals: { energy: 71, protein: 2.5, carbohydrate: 12, fat: 1.5 },
-              perServing: { energy: 71, protein: 2.5, carbohydrate: 12, fat: 1.5 },
-              servings: 1,
-              totalVolumeMl: 0,
-              perServingVolumeMl: 0,
-            },
-            createdAt: 1,
-            updatedAt: 1,
-          },
-        ],
-      }),
-    );
-    writeVaultBatch({
-      scope: "allEntries",
-      payload: {
-        favorites: [
-          {
-            key: "food:apple",
-            type: "food",
-            itemId: "apple",
-            source: "catalog",
-            name: "Apple",
-            energy: 52,
-            protein: 0.3,
-            carbohydrate: 14,
-            fat: 0.2,
-            tags: ["quick"],
-            createdAt: 1,
-            updatedAt: 1,
-            usageCount: 0,
-          },
-        ],
-      },
-      now: Date.now(),
-    });
+    seedResetFixtures();
     expect(readFavorites().items).toHaveLength(1);
     expect(readCustomRecipes().recipes).toHaveLength(1);
     expect(getVaultSummary(Date.now()).batchCount).toBe(1);
     expect(FACTORY_RESET_STORAGE_KEYS).toEqual(
       expect.arrayContaining(["FAVORITES", "CUSTOM_RECIPES", "DATA_LAYOUT_VAULT"]),
     );
-
     const outcome = await performLocalFactoryReset();
     expect(outcome.failed).toBe(0);
-    expect(Storage.getItem("FAVORITES" as never)).toBeUndefined();
-    expect(Storage.getItem("CUSTOM_RECIPES" as never)).toBeUndefined();
-    expect(Storage.getItem("DATA_LAYOUT_VAULT" as never)).toBeUndefined();
-    expect(readFavorites().items).toEqual([]);
-    expect(readCustomRecipes().recipes).toEqual([]);
-    expect(getVaultSummary(Date.now()).batchCount).toBe(0);
-    expect(getVaultSummary(Date.now()).entryCount).toBe(0);
+    expectResetStorageCleared();
   });
 
   it("reports partial storage removal failures instead of silently succeeding", async () => {

@@ -77,40 +77,73 @@ export const rankAndDeduplicateTips = (
   return unique;
 };
 
+const isDiverseTipAllowed = (params: {
+  tip: PersonalizedDailyTip;
+  pickedIds: ReadonlySet<string>;
+  pickedCategories: ReadonlySet<string>;
+  minDiversityScore: number;
+}): boolean => {
+  if (params.pickedIds.has(params.tip.id)) return false;
+  if (params.pickedCategories.has(params.tip.category)) return false;
+  return params.tip.priorityScore >= params.minDiversityScore;
+};
+
+const appendDiverseTips = (params: {
+  uniqueRanked: readonly PersonalizedDailyTip[];
+  result: PersonalizedDailyTip[];
+  pickedIds: Set<string>;
+  pickedCategories: Set<string>;
+  minDiversityScore: number;
+  maxTips: number;
+}): void => {
+  for (const tip of params.uniqueRanked) {
+    if (params.result.length >= params.maxTips) return;
+    const allowed = isDiverseTipAllowed({
+      tip,
+      pickedIds: params.pickedIds,
+      pickedCategories: params.pickedCategories,
+      minDiversityScore: params.minDiversityScore,
+    });
+    if (!allowed) continue;
+    params.pickedIds.add(tip.id);
+    params.pickedCategories.add(tip.category);
+    params.result.push(tip);
+  }
+};
+
+const appendRemainingTips = (params: {
+  uniqueRanked: readonly PersonalizedDailyTip[];
+  result: PersonalizedDailyTip[];
+  pickedIds: Set<string>;
+  maxTips: number;
+}): void => {
+  for (const tip of params.uniqueRanked) {
+    if (params.result.length >= params.maxTips) return;
+    if (params.pickedIds.has(tip.id)) continue;
+    params.pickedIds.add(tip.id);
+    params.result.push(tip);
+  }
+};
+
 export const selectDiverseTips = (
   uniqueRanked: readonly PersonalizedDailyTip[],
   maxTips: number,
 ): PersonalizedDailyTip[] => {
-  if (maxTips > 5 || uniqueRanked.length === 0) {
-    return uniqueRanked.slice(0, maxTips);
-  }
+  if (uniqueRanked.length === 0) return [];
+  if (maxTips > 5) return uniqueRanked.slice(0, maxTips);
 
   const first = uniqueRanked[0];
   const result: PersonalizedDailyTip[] = [first];
   const pickedIds = new Set<string>([first.id]);
   const pickedCategories = new Set<string>([first.category]);
-  const minDiversityScore = first.priorityScore - 34;
-
-  for (const tip of uniqueRanked) {
-    if (result.length >= maxTips) break;
-    if (
-      pickedIds.has(tip.id) ||
-      pickedCategories.has(tip.category) ||
-      tip.priorityScore < minDiversityScore
-    ) {
-      continue;
-    }
-    pickedIds.add(tip.id);
-    pickedCategories.add(tip.category);
-    result.push(tip);
-  }
-
-  for (const tip of uniqueRanked) {
-    if (result.length >= maxTips) break;
-    if (pickedIds.has(tip.id)) continue;
-    pickedIds.add(tip.id);
-    result.push(tip);
-  }
-
+  appendDiverseTips({
+    uniqueRanked,
+    result,
+    pickedIds,
+    pickedCategories,
+    minDiversityScore: first.priorityScore - 34,
+    maxTips,
+  });
+  appendRemainingTips({ uniqueRanked, result, pickedIds, maxTips });
   return result;
 };

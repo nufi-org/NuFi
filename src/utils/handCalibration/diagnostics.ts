@@ -27,6 +27,30 @@ export interface DiagnosticCheckItem {
  * One-tap pure self-diagnostics runner. Emits machine-readable codes and
  * compact numeric value labels only (no prose strings, no PII).
  */
+function checkAspectRatio(screen: HandCalibrationSession["screenCalibration"]): DiagnosticCheckItem {
+  return {
+    code: "aspect_ratio",
+    status: screen.aspectRatioCheck.passed ? "pass" : "warn",
+    valueLabel: `${(screen.aspectRatioCheck.deltaRatio * 100).toFixed(1)}%`,
+  };
+}
+
+function resolveDriftStatusLabel(driftStatus: ReturnType<typeof evaluateDriftStatus>): DiagnosticStatus {
+  if (driftStatus === "ok") return "pass";
+  if (driftStatus === "warning") return "warn";
+  return "fail";
+}
+
+function resolveDecayStatusLabel(ageStatus: string): DiagnosticStatus {
+  if (ageStatus === "fresh") return "pass";
+  if (ageStatus === "aging" || ageStatus === "stale") return "warn";
+  return "fail";
+}
+
+function resolveAllChecksumsValid(checksums: ReturnType<typeof verifyBlockChecksums>): boolean {
+  return checksums.screen && checksums.metrics && checksums.corrections;
+}
+
 export const runCalibrationSelfDiagnostics = (
   session: HandCalibrationSession,
   nowIso: string,
@@ -37,33 +61,14 @@ export const runCalibrationSelfDiagnostics = (
     screen.maxDriftWarningRatio,
     screen.maxDriftLockRatio,
   );
-  const checksums = verifyBlockChecksums(session);
-  const allChecksumsValid =
-    checksums.screen && checksums.metrics && checksums.corrections;
-  const decay = computeConfidenceDecay(
-    screen.confidence,
-    screen.verifiedAt,
-    nowIso,
-  );
-  const cuppedCap = Math.min(
-    handMetrics.palm.confidence,
-    handMetrics.cuppedHand.spreadConfidence,
-  );
-
+  const allChecksumsValid = resolveAllChecksumsValid(verifyBlockChecksums(session));
+  const decay = computeConfidenceDecay(screen.confidence, screen.verifiedAt, nowIso);
+  const cuppedCap = Math.min(handMetrics.palm.confidence, handMetrics.cuppedHand.spreadConfidence);
   return [
-    {
-      code: "aspect_ratio",
-      status: screen.aspectRatioCheck.passed ? "pass" : "warn",
-      valueLabel: `${(screen.aspectRatioCheck.deltaRatio * 100).toFixed(1)}%`,
-    },
+    checkAspectRatio(screen),
     {
       code: "drift_ratio",
-      status:
-        driftStatus === "ok"
-          ? "pass"
-          : driftStatus === "warning"
-            ? "warn"
-            : "fail",
+      status: resolveDriftStatusLabel(driftStatus),
       valueLabel: `${(screen.driftRatio * 100).toFixed(1)}%`,
     },
     {
@@ -88,13 +93,7 @@ export const runCalibrationSelfDiagnostics = (
     },
     {
       code: "confidence_decay",
-      status:
-        decay.calibrationAgeStatus === "fresh"
-          ? "pass"
-          : decay.calibrationAgeStatus === "aging" ||
-              decay.calibrationAgeStatus === "stale"
-            ? "warn"
-            : "fail",
+      status: resolveDecayStatusLabel(decay.calibrationAgeStatus),
       valueLabel: `${Math.round(decay.effectiveConfidence * 100)}%`,
     },
     {

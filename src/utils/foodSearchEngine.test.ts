@@ -16,6 +16,68 @@ import {
   getUsdaCategoriesMap,
 } from "./usdaDatabase";
 
+type BurgerDetails = NonNullable<Awaited<ReturnType<typeof getUsdaFoodDetails>>>;
+
+const assertCompositeBurgerIdentity = (burger: BurgerDetails) => {
+  expect(burger.food_source).toBe("fndds");
+  expect(burger.name_ar?.length).toBeGreaterThan(0);
+  expect(burger.measurements.length).toBeGreaterThanOrEqual(2);
+};
+
+const assertCompositeBurgerNutrients = (burger: BurgerDetails) => {
+  const nutrients: (keyof BurgerDetails)[] = [
+    "energy",
+    "protein",
+    "carbohydrate",
+    "fat",
+  ];
+  for (const field of nutrients) {
+    expect(Number.isFinite(burger[field])).toBe(true);
+  }
+  expect(burger.energy).toBeGreaterThan(0);
+  expect(Array.isArray(detailsOrUndefined(burger)?.additionalNutrients)).toBe(true);
+  expect(burger.additionalNutrients!.every((n) => n.amount > 0)).toBe(true);
+};
+
+const assertCompositeBurgerDetails = (
+  burger: Awaited<ReturnType<typeof getUsdaFoodDetails>>,
+) => {
+  expect(burger).not.toBeNull();
+  if (!burger) return;
+  assertCompositeBurgerIdentity(burger);
+  assertCompositeBurgerNutrients(burger);
+};
+
+const assertSearchSurfacesFndds = async (searchTerm: string) => {
+  const result = await searchAllFoods({ searchTerm, page: 1, pageSize: 10 });
+  expect(result.data.length).toBeGreaterThan(0);
+  expect(result.data.some((d) => d.source === "fndds")).toBe(true);
+};
+
+const chickenVariant = (
+  id: string,
+  nameEn: string,
+  nameAr: string,
+  energy: number,
+): SearchableFoodInput => ({
+  id,
+  categoryId: 5,
+  name_en: nameEn,
+  name_ar: nameAr,
+  aliases: [],
+  energy,
+  protein: 25,
+  carbohydrate: 0,
+  fat: 10,
+});
+
+const habitSignal = (count: number, exactContext: number) => ({
+  totalCount: count,
+  withinTimeWindowCount: count,
+  sameMealOrderCount: count,
+  exactContextCount: exactContext,
+});
+
 describe("Food Search Engine & USDA Dataset", () => {
   test("normalizeArabicText unifies letters and removes tashkeel", () => {
     expect(normalizeArabicText("تُفَّاحَةٌ")).toBe("تفاحه");
@@ -252,36 +314,10 @@ describe("Food Search Engine & USDA Dataset", () => {
   });
 
   test("getUsdaFoodDetails resolves FNDDS composite dishes with finite nutrients, Arabic labels, and >0 micronutrients", async () => {
-    // FNDDS dish: Cheeseburger (McDonalds) (fdcId=2706892)
     const burger = await getUsdaFoodDetails("usda-2706892");
-    expect(burger).not.toBeNull();
-    expect(burger?.food_source).toBe("fndds");
-    expect(Number.isFinite(burger?.energy)).toBe(true);
-    expect(burger?.energy).toBeGreaterThan(0);
-    expect(Number.isFinite(burger?.protein)).toBe(true);
-    expect(Number.isFinite(burger?.carbohydrate)).toBe(true);
-    expect(Number.isFinite(burger?.fat)).toBe(true);
-    expect(burger?.name_ar?.length).toBeGreaterThan(0);
-    expect(burger?.measurements.length).toBeGreaterThanOrEqual(2);
-    expect(Array.isArray(detailsOrUndefined(burger)?.additionalNutrients)).toBe(true);
-    expect(burger!.additionalNutrients!.every((n) => n.amount > 0)).toBe(true);
-
-    // Search surfaces FNDDS composite dishes on meal/dish queries (both EN and AR)
-    const dishEn = await searchAllFoods({
-      searchTerm: "cheeseburger mcdonalds",
-      page: 1,
-      pageSize: 10,
-    });
-    expect(dishEn.data.length).toBeGreaterThan(0);
-    expect(dishEn.data.some((d) => d.source === "fndds")).toBe(true);
-
-    const dishAr = await searchAllFoods({
-      searchTerm: "تشيز برجر",
-      page: 1,
-      pageSize: 10,
-    });
-    expect(dishAr.data.length).toBeGreaterThan(0);
-    expect(dishAr.data.some((d) => d.source === "fndds")).toBe(true);
+    assertCompositeBurgerDetails(burger);
+    await assertSearchSurfacesFndds("cheeseburger mcdonalds");
+    await assertSearchSurfacesFndds("تشيز برجر");
   });
 
   test("ranking prefers Foundation > SR Legacy over FNDDS composite dishes on single-ingredient queries", () => {
@@ -583,100 +619,28 @@ describe("Food Search Engine & USDA Dataset", () => {
 
   test("ranks exact/same-order > any-order > fuzzy, and applies contextual frequency boost among comparable matches", () => {
     const index = buildFoodSearchIndex([
-      {
-        id: "same-order",
-        categoryId: 5,
-        name_en: "Grilled chicken",
-        name_ar: "دجاج مشوي",
-        aliases: [],
-        energy: 165,
-        protein: 31,
-        carbohydrate: 0,
-        fat: 3.6,
-      },
-      {
-        id: "any-order",
-        categoryId: 5,
-        name_en: "Chicken, grilled",
-        name_ar: "مشوي دجاج",
-        aliases: [],
-        energy: 165,
-        protein: 31,
-        carbohydrate: 0,
-        fat: 3.6,
-      },
-      {
-        id: "comparable-a",
-        categoryId: 5,
-        name_en: "Chicken, thigh, cooked",
-        name_ar: "فخذ دجاج مطبوخ",
-        aliases: [],
-        energy: 195,
-        protein: 25,
-        carbohydrate: 0,
-        fat: 10,
-      },
-      {
-        id: "comparable-b",
-        categoryId: 5,
-        name_en: "Chicken, wing, cooked",
-        name_ar: "جناح دجاج مطبوخ",
-        aliases: [],
-        energy: 210,
-        protein: 23,
-        carbohydrate: 0,
-        fat: 13,
-      },
-      {
-        id: "comparable-c",
-        categoryId: 5,
-        name_en: "Chicken, drumstick, cooked",
-        name_ar: "دبوس دجاج مطبوخ",
-        aliases: [],
-        energy: 175,
-        protein: 24,
-        carbohydrate: 0,
-        fat: 8,
-      },
+      chickenVariant("same-order", "Grilled chicken", "دجاج مشوي", 165),
+      chickenVariant("any-order", "Chicken, grilled", "مشوي دجاج", 165),
+      chickenVariant("comparable-a", "Chicken, thigh, cooked", "فخذ دجاج مطبوخ", 195),
+      chickenVariant("comparable-b", "Chicken, wing, cooked", "جناح دجاج مطبوخ", 210),
+      chickenVariant("comparable-c", "Chicken, drumstick, cooked", "دبوس دجاج مطبوخ", 175),
     ]);
-
-    // 1. Even if "any-order" is eaten frequently in context, "same-order" remains ahead of "any-order"
     const orderedRes = queryFoodSearchIndex(index, "grilled chicken", {
-      habitSignals: {
-        "any-order": {
-          totalCount: 10,
-          withinTimeWindowCount: 10,
-          sameMealOrderCount: 10,
-          exactContextCount: 10,
-        },
-      },
+      habitSignals: { "any-order": habitSignal(10, 10) },
     });
     expect(orderedRes.data.map((d) => d.id)).toEqual([
       "same-order",
       "any-order",
     ]);
-
-    // 2. Among comparable text matches ("Chicken, ... cooked"), contextual frequency boost decides order
     const comparableRes = queryFoodSearchIndex(index, "chicken cooked", {
       habitSignals: {
-        "comparable-b": {
-          totalCount: 4,
-          withinTimeWindowCount: 4,
-          sameMealOrderCount: 4,
-          exactContextCount: 4,
-        },
-        "comparable-c": {
-          totalCount: 4,
-          withinTimeWindowCount: 0,
-          sameMealOrderCount: 0,
-          exactContextCount: 0,
-        },
+        "comparable-b": habitSignal(4, 4),
+        "comparable-c": habitSignal(4, 0),
       },
     });
     const comparableIds = comparableRes.data
       .map((d) => d.id)
       .filter((id) => id.startsWith("comparable-"));
-    // comparable-b (in ±3h & mealOrder context) > comparable-c (frequent out of context) > comparable-a (never eaten)
     expect(comparableIds).toEqual([
       "comparable-b",
       "comparable-c",

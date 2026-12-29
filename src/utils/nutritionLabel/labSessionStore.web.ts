@@ -97,6 +97,31 @@ export const getNutritionLabArtifact = async (
   return response ? new Uint8Array(await response.arrayBuffer()) : null;
 };
 
+const clearIndexedDbLabRecords = async (): Promise<number> => {
+  if (typeof indexedDB === "undefined") return 0;
+  const database = await openDatabase();
+  const records = await readAllRecords(database);
+  await new Promise<void>((resolve, reject) => {
+    const tx = database.transaction(RECORD_STORE, "readwrite");
+    const store = tx.objectStore(RECORD_STORE);
+    for (const record of records) store.delete(record.frameId);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Local lab storage delete failed."));
+    tx.onabort = () => reject(tx.error ?? new Error("Local lab storage delete aborted."));
+  });
+  return records.length;
+};
+
+const clearWebLabCaches = async (): Promise<void> => {
+  if (typeof caches !== "undefined") {
+    await caches.delete(CROP_CACHE);
+    await caches.delete(OCR_ASSET_CACHE);
+  }
+};
+
+const toLabErrorMessage = (cause: unknown, fallback: string): string =>
+  cause instanceof Error ? cause.message : fallback;
+
 export const clearAllNutritionLabRecords = async (): Promise<{
   deleted: number;
   failed: number;
@@ -106,33 +131,16 @@ export const clearAllNutritionLabRecords = async (): Promise<{
   let failed = 0;
   let error: string | undefined;
   try {
-    if (typeof indexedDB !== "undefined") {
-      const database = await openDatabase();
-      const records = await readAllRecords(database);
-      deleted = records.length;
-      await new Promise<void>((resolve, reject) => {
-        const tx = database.transaction(RECORD_STORE, "readwrite");
-        const store = tx.objectStore(RECORD_STORE);
-        for (const record of records) store.delete(record.frameId);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () =>
-          reject(tx.error ?? new Error("Local lab storage delete failed."));
-        tx.onabort = () =>
-          reject(tx.error ?? new Error("Local lab storage delete aborted."));
-      });
-    }
+    deleted = await clearIndexedDbLabRecords();
   } catch (cause) {
     failed += 1;
-    error = cause instanceof Error ? cause.message : "lab_records_clear_failed";
+    error = toLabErrorMessage(cause, "lab_records_clear_failed");
   }
   try {
-    if (typeof caches !== "undefined") {
-      await caches.delete(CROP_CACHE);
-      await caches.delete(OCR_ASSET_CACHE);
-    }
+    await clearWebLabCaches();
   } catch (cause) {
     failed += 1;
-    error = error ?? (cause instanceof Error ? cause.message : "lab_cache_clear_failed");
+    error = error ?? toLabErrorMessage(cause, "lab_cache_clear_failed");
   }
   return { deleted, failed, ...(error ? { error } : {}) };
 };

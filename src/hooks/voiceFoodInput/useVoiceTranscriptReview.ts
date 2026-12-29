@@ -13,7 +13,7 @@ import {
   type VoiceParseResult,
 } from "@/src/utils/voiceMealParser";
 import { parseTranscriptWithCatalog } from "./voiceSavePipeline";
-import type { VoiceErrorKind, VoiceFlowState } from "../useVoiceFoodInput";
+import type { VoiceErrorKind, VoiceFlowState } from "./types";
 import {
   createPreviewParsePromise,
   schedulePreviewSettlement,

@@ -45,6 +45,16 @@ const makeItem = (
   ...overrides,
 });
 
+function assertTriageBuckets(
+  byId: Map<string | null, { isLowConfidence: boolean; bucket: string } | undefined>,
+  cases: readonly (readonly [string, boolean, string])[],
+): void {
+  for (const [id, isLowConfidence, bucket] of cases) {
+    assert.equal(byId.get(id)?.isLowConfidence, isLowConfidence);
+    assert.equal(byId.get(id)?.bucket, bucket);
+  }
+}
+
 describe("voiceTriageModel pure logic (node:test)", () => {
   it("normalizes mixed confidence scales, missing values, and bounds safely", () => {
     assert.equal(normalizeVoiceConfidence(undefined), 1);
@@ -72,17 +82,13 @@ describe("voiceTriageModel pure logic (node:test)", () => {
     const session = createVoiceTriageSession(items, "boundary-50");
     const rows = getOrderedVoiceTriageRows(session, items);
     const byId = new Map(rows.map((r) => [r.item.matched_meal_id, r]));
-
-    assert.equal(byId.get("below")?.isLowConfidence, true);
-    assert.equal(byId.get("below")?.bucket, "needs_review");
-    assert.equal(byId.get("belowPct")?.isLowConfidence, true);
-    assert.equal(byId.get("belowPct")?.bucket, "needs_review");
-    assert.equal(byId.get("exact")?.isLowConfidence, false);
-    assert.equal(byId.get("exact")?.bucket, "resolved");
-    assert.equal(byId.get("exactPct")?.isLowConfidence, false);
-    assert.equal(byId.get("exactPct")?.bucket, "resolved");
-    assert.equal(byId.get("missing")?.isLowConfidence, false);
-    assert.equal(byId.get("missing")?.bucket, "resolved");
+    assertTriageBuckets(byId, [
+      ["below", true, "needs_review"],
+      ["belowPct", true, "needs_review"],
+      ["exact", false, "resolved"],
+      ["exactPct", false, "resolved"],
+      ["missing", false, "resolved"],
+    ]);
   });
 
   it("partitions needs-review vs resolved (<50% + flags) and sorts ascending with stable tie-breaking", () => {

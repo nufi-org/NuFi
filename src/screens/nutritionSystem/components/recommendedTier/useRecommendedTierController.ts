@@ -16,28 +16,39 @@ import {
   buildRecommendedOutputRows,
 } from "./recommendedTierViewModel";
 
+const selectRecommendedTierProfile = (s: ReturnType<typeof useNutritionSystemStore.getState>) => ({
+  sex: s.state.profile.sex,
+  age: s.state.profile.age,
+  heightCm: s.state.profile.heightCm,
+  weightKg: s.state.profile.weightKg,
+  goal: s.state.profile.goal,
+  goalPace: s.state.profile.goalPace,
+  physiologicalStatus: s.state.profile.physiologicalStatus,
+  healthConditions: s.state.profile.healthConditions,
+  medications: s.state.profile.medications,
+  healthStatusConfirmed: s.state.profile.healthStatusConfirmed,
+  doesExercise: s.state.profile.doesExercise,
+  exerciseType: s.state.profile.exerciseType,
+  exerciseIntensity: s.state.profile.exerciseIntensity,
+  dailyWorkLevel: s.state.profile.dailyWorkLevel,
+  currentEatingHabit: s.state.profile.currentEatingHabit,
+});
+
+function openMicronutrientsHub(): void {
+  router.push({
+    pathname: "/(auth)/(tabs)/(home)/micronutrients",
+    params: {
+      returnTo: "/(auth)/(tabs)/(profile)/nutritionSystem",
+      focusSection: "items",
+      focusTs: buildFocusNonce(),
+    },
+  } as any);
+}
+
 export function useRecommendedTierController() {
   const { t } = useTranslation();
 
-  const profile = useNutritionSystemStore(
-    useShallow((s) => ({
-      sex: s.state.profile.sex,
-      age: s.state.profile.age,
-      heightCm: s.state.profile.heightCm,
-      weightKg: s.state.profile.weightKg,
-      goal: s.state.profile.goal,
-      goalPace: s.state.profile.goalPace,
-      physiologicalStatus: s.state.profile.physiologicalStatus,
-      healthConditions: s.state.profile.healthConditions,
-      medications: s.state.profile.medications,
-      healthStatusConfirmed: s.state.profile.healthStatusConfirmed,
-      doesExercise: s.state.profile.doesExercise,
-      exerciseType: s.state.profile.exerciseType,
-      exerciseIntensity: s.state.profile.exerciseIntensity,
-      dailyWorkLevel: s.state.profile.dailyWorkLevel,
-      currentEatingHabit: s.state.profile.currentEatingHabit,
-    })),
-  );
+  const profile = useNutritionSystemStore(useShallow(selectRecommendedTierProfile));
   const rawSummary = useNutritionSystemStore((s) => s.plan.recommended);
   const rawBodyComp = useNutritionSystemStore((s) => s.plan.bodyComposition);
   const auditLog = useNutritionSystemStore((s) => s.state.auditLog);
@@ -85,16 +96,7 @@ export function useRecommendedTierController() {
     [summary, bodyComp, t],
   );
 
-  const handleOpenMicrosHub = useCallback(() => {
-    router.push({
-      pathname: "/(auth)/(tabs)/(home)/micronutrients",
-      params: {
-        returnTo: "/(auth)/(tabs)/(profile)/nutritionSystem",
-        focusSection: "items",
-        focusTs: buildFocusNonce(),
-      },
-    } as any);
-  }, []);
+  const handleOpenMicrosHub = useCallback(() => openMicronutrientsHub(), []);
 
   return {
     profile,

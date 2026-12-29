@@ -162,9 +162,21 @@ const QUANTITY_EDGE_CATALOG: FoodItem[] = [
 
 describe("voiceMealParser quantity parsing edge matrix", () => {
   it.each([
-    ["English default piece", "apples", "quantity-apple", "piece", "quantity-apple-medium"],
-    ["default serving", "soup", "quantity-soup", "serving", "quantity-soup-serving"],
-  ])("selects the default portion: %s", (_label, phrase, foodId, unit, portionId) => {
+    {
+      label: "English default piece",
+      phrase: "apples",
+      foodId: "quantity-apple",
+      unit: "piece",
+      portionId: "quantity-apple-medium",
+    },
+    {
+      label: "default serving",
+      phrase: "soup",
+      foodId: "quantity-soup",
+      unit: "serving",
+      portionId: "quantity-soup-serving",
+    },
+  ])("selects the default portion: $label", ({ phrase, foodId, unit, portionId }) => {
     const result = parseVoiceMealTranscript(phrase, QUANTITY_EDGE_CATALOG, "en");
     const item = result.items.find((candidate) => candidate.matched_meal_id === foodId);
     expect(item?.unit).toBe(unit);
@@ -187,6 +199,53 @@ describe("voiceMealParser quantity parsing edge matrix", () => {
       matched_portion: { id: "quantity-soup-cup" },
     });
   });
+});
+
+const createRegressionLocalePack = (): VoiceLocalePack => ({
+  code: "zz-regression",
+  digitMap: {},
+  catalogAliases: {},
+  countableHints: ["nib", "nibs"],
+  weightHints: [],
+  wordQuantities: {},
+  multiplierSuffixes: {},
+  compoundFractions: [],
+  dualForms: {},
+  unitKeywords: {},
+  multiWordUnits: [],
+  sizeModifiers: {},
+  conjunctionWords: [],
+  correctionMarkers: [],
+  negationMarkers: [],
+  wholeNegationPhrases: [],
+  rangeConnectors: [],
+  numberJoiners: [],
+  multiWordFillers: [],
+  singleWordFillers: [],
+  quantityConnectors: [],
+  unitAliasesForPortionMatch: {},
+  sizeAliasesForPortionMatch: {
+    small: [],
+    medium: [],
+    large: [],
+    extra_large: [],
+  },
+  mealTimePhrases: [],
+  repeatMealPhrases: [],
+  preparationCueRules: [],
+  followUpCommands: { addPrefixes: [], removePrefixes: [] },
+  sharedDishRules: [],
+  subPartRules: [
+    {
+      key: "cacao_nib",
+      parentIds: ["usda-990001"],
+      targetId: "usda-990002",
+      tokens: ["nib", "nibs"],
+      explicitPhrases: ["cacao nib", "cacao nibs"],
+      defaultUnit: "piece",
+    },
+  ],
+  timeOfDayPhrases: [{ phrase: "sunbreak", period: "dawn" }],
 });
 
 describe("voiceMealParser hardening — locale-neutral contracts", () => {
@@ -683,60 +742,8 @@ describe("voiceMealParser regression — unseen foods, sub-parts, fractions, plu
   });
 
   it("supports unseen sub-parts via runtime locale pack, respects rawTokens.every guard, and derives parent hints from catalog FoodItem", () => {
-    const testPack: VoiceLocalePack = {
-      code: "zz-regression",
-      digitMap: {},
-      catalogAliases: {},
-      countableHints: ["nib", "nibs"],
-      weightHints: [],
-      wordQuantities: {},
-      multiplierSuffixes: {},
-      compoundFractions: [],
-      dualForms: {},
-      unitKeywords: {},
-      multiWordUnits: [],
-      sizeModifiers: {},
-      conjunctionWords: [],
-      correctionMarkers: [],
-      negationMarkers: [],
-      wholeNegationPhrases: [],
-      rangeConnectors: [],
-      numberJoiners: [],
-      multiWordFillers: [],
-      singleWordFillers: [],
-      quantityConnectors: [],
-      unitAliasesForPortionMatch: {},
-      sizeAliasesForPortionMatch: {
-        small: [],
-        medium: [],
-        large: [],
-        extra_large: [],
-      },
-      mealTimePhrases: [],
-      repeatMealPhrases: [],
-      preparationCueRules: [],
-      followUpCommands: { addPrefixes: [], removePrefixes: [] },
-      sharedDishRules: [],
-      subPartRules: [
-        {
-          key: "cacao_nib",
-          parentIds: ["usda-990001"],
-          targetId: "usda-990002",
-          tokens: ["nib", "nibs"],
-          explicitPhrases: ["cacao nib", "cacao nibs"],
-          defaultUnit: "piece",
-        },
-      ],
-      timeOfDayPhrases: [{ phrase: "sunbreak", period: "dawn" }],
-    };
-    registerVoiceLocalePack(testPack);
-
-    // Dynamic sub-part binding picks up sibling parent on USDA ID (not hardcoded local-egg)
-    const bound = parseVoiceMealTranscript(
-      "1 cacao pod and 2 nibs",
-      UNSEEN_CATALOG,
-      "en",
-    );
+    registerVoiceLocalePack(createRegressionLocalePack());
+    const bound = parseVoiceMealTranscript("1 cacao pod and 2 nibs", UNSEEN_CATALOG, "en");
     expect(bound.items.find((i) => i.matched_meal_id === "usda-990002")).toMatchObject({
       quantity: 2,
       unit: "piece",
@@ -744,8 +751,6 @@ describe("voiceMealParser regression — unseen foods, sub-parts, fractions, plu
       sub_part_key: "cacao_nib",
       resolved_from_context: true,
     });
-
-    // Guard check: bare sub-part token inside another multi-word food does NOT hijack it
     const nonHijacked = parseVoiceMealTranscript(
       "1 cacao pod and 1 nib sauce and 2 white bread",
       UNSEEN_CATALOG,
@@ -754,16 +759,12 @@ describe("voiceMealParser regression — unseen foods, sub-parts, fractions, plu
     expect(nonHijacked.items.some((i) => i.matched_meal_id === "usda-990004")).toBe(true);
     expect(nonHijacked.items.some((i) => i.matched_meal_id === "usda-990003")).toBe(true);
     expect(nonHijacked.items.some((i) => i.matched_meal_id === "usda-990002")).toBe(false);
-
-    // Parent hints come from catalog FoodItem names even for non-local IDs like usda-990001
     const scored = scoreFoodAgainstQuery("cacao", UNSEEN_CATALOG, {
       parentContextId: "usda-990001",
       maxAlternatives: 5,
     });
     expect(scored.best?.food.id).toBe("usda-990001");
     expect(scored.alternatives.some((a) => a.id === "usda-990002")).toBe(true);
-
-    // Dynamic runtime timeOfDayPhrases work without module reload
     expect(extractTimeOfDayFromTranscript("1 pear at sunbreak")?.period).toBe("dawn");
   });
 

@@ -3,56 +3,112 @@ import { safeTranslate } from "@/src/i18n/safeTranslate";
 import type { LocalizedFoodImpact } from "@/src/utils/aiRecommendations";
 import { getFoodImpactStyle, getFoodTierStyle } from "./recommendationStyles";
 
+const resolveRawRecordGrounding = (item: LocalizedFoodImpact) => {
+  if (item.recordGroundingStatus) return item.recordGroundingStatus;
+  if (item.groundingStatus === "verified") return "verified_item";
+  if (item.groundingStatus === "unverified") return "unverified_item";
+  return item.groundingStatus;
+};
+
+const SUPPRESSED_GROUNDING_STATES = new Set([
+  "needs_ingredient_check",
+  "unverified_item",
+  "low_confidence",
+]);
+const MISSING_INGREDIENT_ORIGINS = new Set([
+  "commercial_standard",
+  "unknown_origin",
+]);
+
+const hasHardVerifiedSuppression = (
+  item: LocalizedFoodImpact,
+  rawRecordGrounding: string | undefined,
+): boolean => {
+  if (item.suppressVerifiedBadge === true) return true;
+  if (item.matchConfidence === "low") return true;
+  if (item.lookupStatus === "unverified_lookup") return true;
+  return (
+    typeof rawRecordGrounding === "string" &&
+    SUPPRESSED_GROUNDING_STATES.has(rawRecordGrounding)
+  );
+};
+
+const hasMissingIngredientOriginConflict = (
+  item: LocalizedFoodImpact,
+  effectiveOrigin: LocalizedFoodImpact["preparationOrigin"] | null,
+): boolean => {
+  if (item.ingredientCompleteness !== "missing") return false;
+  return MISSING_INGREDIENT_ORIGINS.has(effectiveOrigin ?? "");
+};
+
+const shouldSuppressVerified = (
+  item: LocalizedFoodImpact,
+  effectiveOrigin: LocalizedFoodImpact["preparationOrigin"] | null,
+  rawRecordGrounding: string | undefined,
+): boolean => {
+  if (hasHardVerifiedSuppression(item, rawRecordGrounding)) return true;
+  return hasMissingIngredientOriginConflict(item, effectiveOrigin);
+};
+
+const resolveDisplayedGrounding = (
+  item: LocalizedFoodImpact,
+  rawRecordGrounding: string | undefined,
+  mustSuppressVerified: boolean,
+) => {
+  if (!mustSuppressVerified || rawRecordGrounding !== "verified_item") {
+    return rawRecordGrounding;
+  }
+  if (item.ingredientCompleteness === "missing") return "needs_ingredient_check";
+  return "unverified_item";
+};
+
+const resolveGroundingClasses = (
+  isVerifiedBadgeAllowed: boolean,
+  isCaution: boolean,
+) => {
+  if (isVerifiedBadgeAllowed) {
+    return {
+      groundingBadgeClasses:
+        "border-emerald-200 bg-emerald-50 dark:border-emerald-800/60 dark:bg-emerald-950/40",
+      groundingTextClasses: "text-emerald-800 dark:text-emerald-200",
+    };
+  }
+  if (isCaution) {
+    return {
+      groundingBadgeClasses:
+        "border-amber-200 bg-amber-50 dark:border-amber-800/60 dark:bg-amber-950/40",
+      groundingTextClasses: "text-amber-900 dark:text-amber-200",
+    };
+  }
+  return {
+    groundingBadgeClasses:
+      "border-slate-200 bg-slate-100 dark:border-zinc-700 dark:bg-zinc-800",
+    groundingTextClasses: "text-slate-700 dark:text-slate-300",
+  };
+};
+
 const resolveGroundingState = (item: LocalizedFoodImpact) => {
   const effectiveOrigin = item.preparationOrigin ?? null;
-  const rawRecordGrounding =
-    item.recordGroundingStatus ??
-    (item.groundingStatus === "verified"
-      ? "verified_item"
-      : item.groundingStatus === "unverified"
-        ? "unverified_item"
-        : item.groundingStatus);
-
-  const mustSuppressVerified =
-    item.suppressVerifiedBadge === true ||
-    item.matchConfidence === "low" ||
-    item.lookupStatus === "unverified_lookup" ||
-    rawRecordGrounding === "needs_ingredient_check" ||
-    rawRecordGrounding === "unverified_item" ||
-    rawRecordGrounding === "low_confidence" ||
-    (item.ingredientCompleteness === "missing" &&
-      (effectiveOrigin === "commercial_standard" ||
-        effectiveOrigin === "unknown_origin"));
-
-  const displayedGrounding =
-    mustSuppressVerified && rawRecordGrounding === "verified_item"
-      ? item.ingredientCompleteness === "missing"
-        ? "needs_ingredient_check"
-        : "unverified_item"
-      : rawRecordGrounding;
-
+  const rawRecordGrounding = resolveRawRecordGrounding(item);
+  const mustSuppressVerified = shouldSuppressVerified(
+    item,
+    effectiveOrigin,
+    rawRecordGrounding,
+  );
+  const displayedGrounding = resolveDisplayedGrounding(
+    item,
+    rawRecordGrounding,
+    mustSuppressVerified,
+  );
   const isVerifiedBadgeAllowed =
     !mustSuppressVerified && displayedGrounding === "verified_item";
   const isCaution =
     displayedGrounding === "needs_ingredient_check" ||
     displayedGrounding === "low_confidence";
-
-  const groundingBadgeClasses = isVerifiedBadgeAllowed
-    ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800/60 dark:bg-emerald-950/40"
-    : isCaution
-      ? "border-amber-200 bg-amber-50 dark:border-amber-800/60 dark:bg-amber-950/40"
-      : "border-slate-200 bg-slate-100 dark:border-zinc-700 dark:bg-zinc-800";
-  const groundingTextClasses = isVerifiedBadgeAllowed
-    ? "text-emerald-800 dark:text-emerald-200"
-    : isCaution
-      ? "text-amber-900 dark:text-amber-200"
-      : "text-slate-700 dark:text-slate-300";
-
   return {
     effectiveOrigin,
     displayedGrounding,
-    groundingBadgeClasses,
-    groundingTextClasses,
+    ...resolveGroundingClasses(isVerifiedBadgeAllowed, isCaution),
   };
 };
 

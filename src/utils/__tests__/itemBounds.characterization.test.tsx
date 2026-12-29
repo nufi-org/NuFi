@@ -86,6 +86,127 @@ const buildMockDom = (
   return el;
 };
 
+const domSpec = (
+  tagName: string,
+  rect: DOMRect,
+  extra?: Partial<MockElementSpec>,
+): MockElementSpec => ({ tagName, rect, ...extra });
+
+const roundedStyle: Partial<CSSStyleDeclaration> = {
+  backgroundColor: "rgb(255, 0, 0)",
+  borderTopLeftRadius: "40px",
+  borderTopRightRadius: "40px",
+  borderBottomRightRadius: "40px",
+  borderBottomLeftRadius: "40px",
+  transform: "matrix(0.7071, 0.7071, -0.7071, 0.7071, 0, 0)",
+};
+
+const buildBoxFixtures = (styleMap: Map<Element, CSSStyleDeclaration>) => ({
+  roundedBox: buildMockDom(
+    domSpec("div", makeDomRect(0, 0, 200, 100), {
+      children: [
+        domSpec("div", makeDomRect(0, 0, 200, 100), {
+          children: [
+            domSpec("div", makeDomRect(10, 8, 80, 80), { style: roundedStyle }),
+          ],
+        }),
+      ],
+    }),
+    styleMap,
+  ),
+  multiChild: buildMockDom(
+    domSpec("div", makeDomRect(0, 0, 200, 100), {
+      children: [
+        domSpec("div", makeDomRect(10, 5, 40, 20)),
+        domSpec("div", makeDomRect(60, 15, 50, 30)),
+      ],
+    }),
+    styleMap,
+  ),
+  scrollBoundary: buildMockDom(
+    domSpec("div", makeDomRect(0, 0, 200, 100), {
+      children: [
+        domSpec("div", makeDomRect(0, 0, 180, 60), {
+          style: { overflowY: "scroll", borderTopLeftRadius: "0px" },
+          children: [
+            domSpec("div", makeDomRect(0, 0, 180, 200), {
+              style: { backgroundColor: "blue" },
+            }),
+          ],
+        }),
+      ],
+    }),
+    styleMap,
+  ),
+});
+
+const buildWrappedFixture = (
+  styleMap: Map<Element, CSSStyleDeclaration>,
+  content: MockElementSpec,
+) =>
+  buildMockDom(
+    domSpec("div", makeDomRect(0, 0, 100, 100), { children: [content] }),
+    styleMap,
+  );
+
+const buildSvgFixture = (
+  styleMap: Map<Element, CSSStyleDeclaration>,
+  svgRect: DOMRect,
+  viewBox: string,
+  child: MockElementSpec,
+) =>
+  buildWrappedFixture(
+    styleMap,
+    domSpec("svg", svgRect, { attrs: { viewBox }, children: [child] }),
+  );
+
+const buildSvgFixtures = (styleMap: Map<Element, CSSStyleDeclaration>) => ({
+  svgCircle: buildSvgFixture(
+    styleMap,
+    makeDomRect(10, 10, 60, 60),
+    "0 0 60 60",
+    domSpec("circle", makeDomRect(15, 15, 50, 50)),
+  ),
+  svgPolygon: buildSvgFixture(
+    styleMap,
+    makeDomRect(0, 0, 80, 80),
+    "0 0 80 80",
+    domSpec("polygon", makeDomRect(0, 0, 80, 80), {
+      attrs: { points: "40,0 80,80 0,80" },
+    }),
+  ),
+  svgPath: buildSvgFixture(
+    styleMap,
+    makeDomRect(0, 0, 80, 80),
+    "0 0 80 80",
+    domSpec("path", makeDomRect(0, 0, 80, 80), { attrs: { d: "M0 0 L80 80" } }),
+  ),
+});
+
+const buildClipFixture = (
+  styleMap: Map<Element, CSSStyleDeclaration>,
+  rect: DOMRect,
+  clipPath: string,
+) =>
+  buildWrappedFixture(
+    styleMap,
+    domSpec("div", rect, { style: { clipPath } }),
+  );
+
+const buildClipFixtures = (styleMap: Map<Element, CSSStyleDeclaration>) => ({
+  clipPoly: buildClipFixture(
+    styleMap,
+    makeDomRect(0, 0, 100, 50),
+    "polygon(50% 0%, 100% 100%, 0% 100%)",
+  ),
+  clipCircle: buildClipFixture(styleMap, makeDomRect(0, 0, 80, 50), "circle(40%)"),
+  clipEllipse: buildClipFixture(
+    styleMap,
+    makeDomRect(0, 0, 80, 50),
+    "ellipse(40% 25%)",
+  ),
+});
+
 describe("itemBounds characterization", () => {
   it("extracts Tailwind directional radii, arbitrary radii, rotations, sizing, and SVG/Fragment nodes", () => {
     const classCases: readonly [string, boolean][] = [
@@ -247,190 +368,24 @@ describe("itemBounds characterization", () => {
     const origOs = Platform.OS;
     const origWindow = (globalThis as { window?: unknown }).window;
     const styleMap = new Map<Element, CSSStyleDeclaration>();
-
     Object.defineProperty(Platform, "OS", { value: "web", configurable: true });
     (globalThis as { window?: unknown }).window = {
       getComputedStyle: (el: Element) => styleMap.get(el),
     };
-
     try {
-      const roundedBox = buildMockDom(
-        {
-          tagName: "div",
-          rect: makeDomRect(0, 0, 200, 100),
-          children: [
-            {
-              tagName: "div",
-              rect: makeDomRect(0, 0, 200, 100),
-              children: [
-                {
-                  tagName: "div",
-                  rect: makeDomRect(10, 8, 80, 80),
-                  style: {
-                    backgroundColor: "rgb(255, 0, 0)",
-                    borderTopLeftRadius: "40px",
-                    borderTopRightRadius: "40px",
-                    borderBottomRightRadius: "40px",
-                    borderBottomLeftRadius: "40px",
-                    transform: "matrix(0.7071, 0.7071, -0.7071, 0.7071, 0, 0)",
-                  },
-                },
-              ],
-            },
-          ],
-        },
-        styleMap,
-      );
-
-      const multiChild = buildMockDom(
-        {
-          tagName: "div",
-          rect: makeDomRect(0, 0, 200, 100),
-          children: [
-            { tagName: "div", rect: makeDomRect(10, 5, 40, 20) },
-            { tagName: "div", rect: makeDomRect(60, 15, 50, 30) },
-          ],
-        },
-        styleMap,
-      );
-
-      const scrollBoundary = buildMockDom(
-        {
-          tagName: "div",
-          rect: makeDomRect(0, 0, 200, 100),
-          children: [
-            {
-              tagName: "div",
-              rect: makeDomRect(0, 0, 180, 60),
-              style: { overflowY: "scroll", borderTopLeftRadius: "0px" },
-              children: [
-                {
-                  tagName: "div",
-                  rect: makeDomRect(0, 0, 180, 200),
-                  style: { backgroundColor: "blue" },
-                },
-              ],
-            },
-          ],
-        },
-        styleMap,
-      );
-
-      const svgCircle = buildMockDom(
-        {
-          tagName: "div",
-          rect: makeDomRect(0, 0, 100, 100),
-          children: [
-            {
-              tagName: "svg",
-              rect: makeDomRect(10, 10, 60, 60),
-              attrs: { viewBox: "0 0 60 60" },
-              children: [{ tagName: "circle", rect: makeDomRect(15, 15, 50, 50) }],
-            },
-          ],
-        },
-        styleMap,
-      );
-
-      const svgPolygon = buildMockDom(
-        {
-          tagName: "div",
-          rect: makeDomRect(0, 0, 100, 100),
-          children: [
-            {
-              tagName: "svg",
-              rect: makeDomRect(0, 0, 80, 80),
-              attrs: { viewBox: "0 0 80 80" },
-              children: [
-                {
-                  tagName: "polygon",
-                  rect: makeDomRect(0, 0, 80, 80),
-                  attrs: { points: "40,0 80,80 0,80" },
-                },
-              ],
-            },
-          ],
-        },
-        styleMap,
-      );
-
-      const svgPath = buildMockDom(
-        {
-          tagName: "div",
-          rect: makeDomRect(0, 0, 100, 100),
-          children: [
-            {
-              tagName: "svg",
-              rect: makeDomRect(0, 0, 80, 80),
-              attrs: { viewBox: "0 0 80 80" },
-              children: [
-                {
-                  tagName: "path",
-                  rect: makeDomRect(0, 0, 80, 80),
-                  attrs: { d: "M0 0 L80 80" },
-                },
-              ],
-            },
-          ],
-        },
-        styleMap,
-      );
-
-      const clipPoly = buildMockDom(
-        {
-          tagName: "div",
-          rect: makeDomRect(0, 0, 100, 100),
-          children: [
-            {
-              tagName: "div",
-              rect: makeDomRect(0, 0, 100, 50),
-              style: { clipPath: "polygon(50% 0%, 100% 100%, 0% 100%)" },
-            },
-          ],
-        },
-        styleMap,
-      );
-
-      const clipCircle = buildMockDom(
-        {
-          tagName: "div",
-          rect: makeDomRect(0, 0, 100, 100),
-          children: [
-            {
-              tagName: "div",
-              rect: makeDomRect(0, 0, 80, 50),
-              style: { clipPath: "circle(40%)" },
-            },
-          ],
-        },
-        styleMap,
-      );
-
-      const clipEllipse = buildMockDom(
-        {
-          tagName: "div",
-          rect: makeDomRect(0, 0, 100, 100),
-          children: [
-            {
-              tagName: "div",
-              rect: makeDomRect(0, 0, 80, 50),
-              style: { clipPath: "ellipse(40% 25%)" },
-            },
-          ],
-        },
-        styleMap,
-      );
-
+      const boxFixtures = buildBoxFixtures(styleMap);
+      const svgFixtures = buildSvgFixtures(styleMap);
+      const clipFixtures = buildClipFixtures(styleMap);
       expect({
-        roundedBox: measureWebElementBounds(roundedBox),
-        multiChild: measureWebElementBounds(multiChild),
-        scrollBoundary: measureWebElementBounds(scrollBoundary),
-        svgCircle: measureWebElementBounds(svgCircle),
-        svgPolygon: measureWebElementBounds(svgPolygon),
-        svgPath: measureWebElementBounds(svgPath),
-        clipPoly: measureWebElementBounds(clipPoly),
-        clipCircle: measureWebElementBounds(clipCircle),
-        clipEllipse: measureWebElementBounds(clipEllipse),
+        roundedBox: measureWebElementBounds(boxFixtures.roundedBox),
+        multiChild: measureWebElementBounds(boxFixtures.multiChild),
+        scrollBoundary: measureWebElementBounds(boxFixtures.scrollBoundary),
+        svgCircle: measureWebElementBounds(svgFixtures.svgCircle),
+        svgPolygon: measureWebElementBounds(svgFixtures.svgPolygon),
+        svgPath: measureWebElementBounds(svgFixtures.svgPath),
+        clipPoly: measureWebElementBounds(clipFixtures.clipPoly),
+        clipCircle: measureWebElementBounds(clipFixtures.clipCircle),
+        clipEllipse: measureWebElementBounds(clipFixtures.clipEllipse),
         emptyEl: measureWebElementBounds(null),
       }).toMatchSnapshot("web_element_bounds");
     } finally {

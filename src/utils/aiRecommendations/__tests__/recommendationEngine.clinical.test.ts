@@ -3,76 +3,38 @@ import { MealTime } from "@/src/screens/home/types";
 import type { NutritionSystemState } from "@/src/types/nutritionSystem";
 import { generateStructuredAIRecommendation } from "@/src/utils/aiRecommendations";
 
+function buildGrapefruitLunchFoods() {
+  return [testHarness.makeRecommendationFood({
+    id: "gf-1", name: "عصير جريب فروت", name_en: "Grapefruit Juice", name_ar: "عصير جريب فروت",
+    category_id: 14, energy: 110, protein: 1, carbohydrate: 26, total_fat: 0,
+    sugars_total: 22, fiber_total: 0, sodium: 5,
+  }), testHarness.makeRecommendationFood({
+    id: "bread-1", name: "خبز قمح", name_en: "Wheat Bread", name_ar: "خبز قمح",
+    category_id: 17, energy: 180, protein: 6, carbohydrate: 34, total_fat: 2,
+    fiber_total: 3, sodium: 280,
+  })];
+}
+
+function buildClinicalAccompanimentFoods() {
+  return [testHarness.makeRecommendationFood({
+    id: "pep-1", name: "ببروني", name_en: "Pepperoni Slices", name_ar: "ببروني",
+    category_id: 5, energy: 210, protein: 10, carbohydrate: 1, total_fat: 18,
+    fatty_acids: 7, sodium: 700,
+  }), testHarness.makeRecommendationFood({
+    id: "spin-1", name: "سبانخ", name_en: "Fresh Spinach", name_ar: "سبانخ",
+    category_id: 11, energy: 25, protein: 3, carbohydrate: 4, total_fat: 0,
+    fiber_total: 2, sodium: 70,
+  }), testHarness.makeRecommendationFood({
+    id: "soda-fl", name: "Sweet Soda", name_ar: "مشروب غازي", category_id: 14,
+    energy: 150, protein: 0, carbohydrate: 39, total_fat: 0, sugars_total: 39,
+    fiber_total: 0,
+  })];
+}
+
 describe("AI Recommendation Engine — Clinical, Drug & Life-Stage Alerts", () => {
   const buildGrapefruitMedicationInput = () => {
     const meals = testHarness.createEmptyTestMeals();
-    meals[MealTime.Lunch] = [
-      testHarness.makeRecommendationFood({
-        id: "gf-1",
-        name: "عصير جريب فروت",
-        name_en: "Grapefruit Juice",
-        name_ar: "عصير جريب فروت",
-        category_id: 14,
-        energy: 110,
-        protein: 1,
-        carbohydrate: 26,
-        total_fat: 0,
-        sugars_total: 22,
-        fiber_total: 0,
-        sodium: 5,
-      }),
-      testHarness.makeRecommendationFood({
-        id: "bread-1",
-        name: "خبز قمح",
-        name_en: "Wheat Bread",
-        name_ar: "خبز قمح",
-        category_id: 17,
-        energy: 180,
-        protein: 6,
-        carbohydrate: 34,
-        total_fat: 2,
-        fiber_total: 3,
-        sodium: 280,
-      }),
-      testHarness.makeRecommendationFood({
-        id: "pep-1",
-        name: "ببروني",
-        name_en: "Pepperoni Slices",
-        name_ar: "ببروني",
-        category_id: 5,
-        energy: 210,
-        protein: 10,
-        carbohydrate: 1,
-        total_fat: 18,
-        fatty_acids: 7,
-        sodium: 700,
-      }),
-      testHarness.makeRecommendationFood({
-        id: "spin-1",
-        name: "سبانخ",
-        name_en: "Fresh Spinach",
-        name_ar: "سبانخ",
-        category_id: 11,
-        energy: 25,
-        protein: 3,
-        carbohydrate: 4,
-        total_fat: 0,
-        fiber_total: 2,
-        sodium: 70,
-      }),
-      testHarness.makeRecommendationFood({
-        id: "soda-fl",
-        name: "Sweet Soda",
-        name_ar: "مشروب غازي",
-        category_id: 14,
-        energy: 150,
-        protein: 0,
-        carbohydrate: 39,
-        total_fat: 0,
-        sugars_total: 39,
-        fiber_total: 0,
-      }),
-    ];
+    meals[MealTime.Lunch] = [...buildGrapefruitLunchFoods(), ...buildClinicalAccompanimentFoods()];
     return testHarness.buildInput(
       (state) => {
         state.profile.healthConditions =
@@ -84,7 +46,7 @@ describe("AI Recommendation Engine — Clinical, Drug & Life-Stage Alerts", () =
       },
       { meals, now: new Date("2026-12-18T15:00:00"), waterMl: 1200 },
     );
-  };
+  };;
 
   const grapefruitFoodImpacts = [
     {

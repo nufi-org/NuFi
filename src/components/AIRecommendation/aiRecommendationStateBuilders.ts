@@ -6,6 +6,7 @@ import type {
   AiDegradationKind,
   AiPillarsModel,
   AiStatusModel,
+  NonMealKey,
   ScoreToneContext,
 } from "./aiRecommendationTypes";
 
@@ -19,9 +20,29 @@ export interface DerivedAiScopeState {
   hasScore: boolean;
   isDayPlan: boolean;
   isEarlyDayFocus: boolean;
-  nonMealScenarioKey: string | null;
+  nonMealScenarioKey: NonMealKey | null;
   hasNonMealState: boolean;
   toneContext: ScoreToneContext;
+}
+
+function resolveEvaluationScope(recommendation: AIRecommendation | undefined): string {
+  if (!recommendation) return "partial_day";
+  if (recommendation.evaluationScope) return recommendation.evaluationScope;
+  const dailyContext = recommendation.dailyContext;
+  if (!dailyContext) return "partial_day";
+  if (dailyContext.evaluationScope) return dailyContext.evaluationScope;
+  return dailyContext.loggedMealsCount === 0 ? "day_plan" : "partial_day";
+}
+
+function buildToneContext(params: {
+  hasScore: boolean;
+  scoreValue: number | null;
+  hasNonMealState: boolean;
+  nonMealScenarioKey: NonMealKey | null;
+  isDayPlan: boolean;
+  isEarlyDayFocus: boolean;
+}): ScoreToneContext {
+  return { ...params };
 }
 
 export function deriveAiScopeState(
@@ -29,20 +50,12 @@ export function deriveAiScopeState(
 ): DerivedAiScopeState {
   const scoreValue = recommendation?.scoreBreakdown.overall ?? null;
   const hasScore = typeof scoreValue === "number";
-  const evaluationScope =
-    recommendation?.evaluationScope ??
-    recommendation?.dailyContext?.evaluationScope ??
-    (recommendation?.dailyContext?.loggedMealsCount === 0
-      ? "day_plan"
-      : "partial_day");
+  const evaluationScope = resolveEvaluationScope(recommendation);
   const isDayPlan = evaluationScope === "day_plan";
-  const isEarlyDayFocus = Boolean(
-    recommendation?.dailyContext?.suppressDayVerdict ||
-      evaluationScope === "partial_day",
-  );
+  const suppressVerdict = Boolean(recommendation?.dailyContext?.suppressDayVerdict);
+  const isEarlyDayFocus = suppressVerdict || evaluationScope === "partial_day";
   const nonMealScenarioKey = resolveNonMealScenarioKey(recommendation);
   const hasNonMealState = !hasScore && nonMealScenarioKey !== null;
-
   return {
     scoreValue,
     hasScore,
@@ -50,14 +63,14 @@ export function deriveAiScopeState(
     isEarlyDayFocus,
     nonMealScenarioKey,
     hasNonMealState,
-    toneContext: {
+    toneContext: buildToneContext({
       hasScore,
       scoreValue,
       hasNonMealState,
       nonMealScenarioKey,
       isDayPlan,
       isEarlyDayFocus,
-    },
+    }),
   };
 }
 

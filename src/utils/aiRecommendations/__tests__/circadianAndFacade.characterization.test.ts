@@ -72,16 +72,16 @@ describe("circadianProfile characterization", () => {
   });
 
   it.each([
-    [undefined, "default_standard", "standard", "07:00", "23:00"],
-    ["UTC", "default_standard", "standard", "07:00", "23:00"],
-    ["Africa/Cairo", "timezone_norm", "very_late", "08:30", "01:00"],
-    ["America/Argentina/Salta", "timezone_norm", "very_late", "08:30", "01:00"],
-    ["Europe/Rome", "timezone_norm", "late", "08:00", "00:15"],
-    ["Australia/Sydney", "timezone_norm", "early", "06:30", "22:30"],
-    ["Africa/Johannesburg", "timezone_norm", "very_early", "05:45", "21:45"],
-  ] as const)(
-    "resolves timezone %p to %s/%s",
-    (timezone, source, tier, wakeLocalTime, bedLocalTime) => {
+    { timezone: undefined, source: "default_standard", tier: "standard", wakeLocalTime: "07:00", bedLocalTime: "23:00" },
+    { timezone: "UTC", source: "default_standard", tier: "standard", wakeLocalTime: "07:00", bedLocalTime: "23:00" },
+    { timezone: "Africa/Cairo", source: "timezone_norm", tier: "very_late", wakeLocalTime: "08:30", bedLocalTime: "01:00" },
+    { timezone: "America/Argentina/Salta", source: "timezone_norm", tier: "very_late", wakeLocalTime: "08:30", bedLocalTime: "01:00" },
+    { timezone: "Europe/Rome", source: "timezone_norm", tier: "late", wakeLocalTime: "08:00", bedLocalTime: "00:15" },
+    { timezone: "Australia/Sydney", source: "timezone_norm", tier: "early", wakeLocalTime: "06:30", bedLocalTime: "22:30" },
+    { timezone: "Africa/Johannesburg", source: "timezone_norm", tier: "very_early", wakeLocalTime: "05:45", bedLocalTime: "21:45" },
+  ])(
+    "resolves timezone $timezone to $source/$tier",
+    ({ timezone, source, tier, wakeLocalTime, bedLocalTime }) => {
       const schedule = resolveCircadianSchedule({ timezone });
       expect(schedule.source).toBe(source);
       expect(schedule.tier).toBe(tier);
@@ -246,7 +246,7 @@ describe("aiRecommendations facade characterization", () => {
     );
   });
 
-  it("localizes EN/AR output, appends sport badge details, and isolates unverified_lookup citations", () => {
+  it("localizes EN/AR output and isolates unverified_lookup citations", () => {
     const structured = generateStructuredAIRecommendation(
       buildTestRecommendationInput({
         now: new Date("2026-12-18T10:00:00"),
@@ -256,17 +256,6 @@ describe("aiRecommendations facade characterization", () => {
       }),
       "en",
     );
-    structured.sportContext = {
-      ...structured.sportContext,
-      discipline: "resistance",
-      sportLabel: "Powerlifting",
-      targetMuscles: "Back & Legs",
-    };
-    structured.activeScenarios.push({
-      id: "sport_resistance",
-      tone: "info",
-      title: { key: "aiRecommendation.scenarios.sportStrength" },
-    });
     structured.foodImpacts.push({
       id: "unv-1",
       name: "Mystery Bar",
@@ -322,6 +311,31 @@ describe("aiRecommendations facade characterization", () => {
     expect(localizedEn.foodImpacts[0].calories).toBe(200);
     expect(localizedEn.foodImpacts[0].fiber).toBe(1.2);
     expect(localizedEn.foodImpacts[0].sugars).toBe(12.7);
+  });
+
+  it("appends sport badge details", () => {
+    const structured = generateStructuredAIRecommendation(
+      buildTestRecommendationInput({
+        now: new Date("2026-12-18T10:00:00"),
+        waterMl: 800,
+        timezone: "Africa/Cairo",
+        timeVerified: true,
+      }),
+      "en",
+    );
+    structured.sportContext = {
+      ...structured.sportContext,
+      discipline: "resistance",
+      sportLabel: "Powerlifting",
+      targetMuscles: "Back & Legs",
+    };
+    structured.activeScenarios.push({
+      id: "sport_resistance",
+      tone: "info",
+      title: { key: "aiRecommendation.scenarios.sportStrength" },
+    });
+
+    const localizedEn = localizeAIRecommendation(structured, makeFixedTranslator("en"), "en");
     expect(
       localizedEn.activeScenarios.find((s) => s.id === "sport_resistance")?.title,
     ).toContain("Powerlifting · Back & Legs");

@@ -58,40 +58,75 @@ export const CALIBRATION_GEOMETRY_LIMITS = Object.freeze({
   rounding: { dimensionScale: 10, ratioScale: 1000 },
 });
 
-const assertFiniteNonNegative = (value: number, unit: string): number => {
-  if (!Number.isFinite(value) || value < 0) {
+interface NumericScalarInput {
+  readonly value: number;
+}
+
+type NumericScalar = number | NumericScalarInput;
+
+const readScalar = (input: NumericScalar): number =>
+  typeof input === "number" ? input : input.value;
+
+const assertNonNegativeScalar = (value: number, unit: string): void => {
+  if (!Number.isFinite(value)) {
     throw new RangeError(`${unit} must be a finite non-negative number`);
   }
-  return value;
+  if (value < 0) {
+    throw new RangeError(`${unit} must be a finite non-negative number`);
+  }
 };
 
-export const px = (value: number): Px =>
-  assertFiniteNonNegative(value, "Px") as Px;
-export const mm = (value: number): Mm =>
-  assertFiniteNonNegative(value, "Mm") as Mm;
-export const normalized01 = (value: number): Normalized01 => {
-  if (!Number.isFinite(value) || value < 0 || value > 1) {
+export const px = (input: NumericScalar): Px => {
+  const value = readScalar(input);
+  assertNonNegativeScalar(value, "Px");
+  return value as Px;
+};
+export const mm = (input: NumericScalar): Mm => {
+  const value = readScalar(input);
+  assertNonNegativeScalar(value, "Mm");
+  return value as Mm;
+};
+export const normalized01 = (input: NumericScalar): Normalized01 => {
+  const value = readScalar(input);
+  if (!Number.isFinite(value)) {
+    throw new RangeError("Normalized01 must be finite and between 0 and 1");
+  }
+  if (value < 0) {
+    throw new RangeError("Normalized01 must be finite and between 0 and 1");
+  }
+  if (value > 1) {
     throw new RangeError("Normalized01 must be finite and between 0 and 1");
   }
   return value as Normalized01;
 };
-export const deg = (value: number): Deg => {
+export const deg = (input: NumericScalar): Deg => {
+  const value = readScalar(input);
   if (!Number.isFinite(value)) throw new RangeError("Deg must be finite");
   return value as Deg;
 };
-export const rad = (value: number): Rad => {
+export const rad = (input: NumericScalar): Rad => {
+  const value = readScalar(input);
   if (!Number.isFinite(value)) throw new RangeError("Rad must be finite");
   return value as Rad;
 };
 
-export const mmToPx = (valueMm: Mm, pxPerMm: number): Px => {
+type RatioInput = number | { readonly pxPerMm: number };
+
+const readRatio = (input: RatioInput): number => {
+  if (typeof input === "number") return input;
+  return input.pxPerMm;
+};
+
+export const mmToPx = (valueMm: Mm, ratioInput: RatioInput): Px => {
+  const pxPerMm = readRatio(ratioInput);
   if (!Number.isFinite(pxPerMm) || pxPerMm <= 0) {
     throw new RangeError("Pixels per millimeter must be finite and positive");
   }
   return px(valueMm * pxPerMm);
 };
 
-export const pxToMm = (valuePx: Px, pxPerMm: number): Mm => {
+export const pxToMm = (valuePx: Px, ratioInput: RatioInput): Mm => {
+  const pxPerMm = readRatio(ratioInput);
   if (!Number.isFinite(pxPerMm) || pxPerMm <= 0) {
     throw new RangeError("Pixels per millimeter must be finite and positive");
   }
@@ -155,43 +190,59 @@ export interface CalibrationFrame {
   readonly stage: CalibrationStageBounds;
 }
 
-const round2 = (value: number): number => Math.round(value * 100) / 100;
-const round3 = (value: number): number => Math.round(value * 1000) / 1000;
+const roundTo = (params: { value: number; factor: number }): number =>
+  Math.round(params.value * params.factor) / params.factor;
+
+interface ClampNumberParams {
+  value: number;
+  min: number;
+  max: number;
+  fallback?: number;
+}
 
 export const clampNumber = (
-  value: number,
-  min: number,
-  max: number,
-  fallback: number = min,
+  input: number | ClampNumberParams,
+  min?: number,
+  max?: number,
+  fallback?: number,
 ): number => {
-  if (!Number.isFinite(value)) return fallback;
-  return Math.min(max, Math.max(min, value));
+  if (typeof input !== "number") {
+    const fallbackValue = input.fallback ?? input.min;
+    if (!Number.isFinite(input.value)) return fallbackValue;
+    return Math.min(input.max, Math.max(input.min, input.value));
+  }
+  const minValue = min ?? 0;
+  const maxValue = max ?? minValue;
+  const fallbackValue = fallback ?? minValue;
+  if (!Number.isFinite(input)) return fallbackValue;
+  return Math.min(maxValue, Math.max(minValue, input));
 };
 
-export const clampAngleDeg = (rawDeg: number): CalibrationOrientationDeg => {
+export const clampAngleDeg = (input: NumericScalar): CalibrationOrientationDeg => {
+  const rawDeg = readScalar(input);
   if (!Number.isFinite(rawDeg)) return 0;
   const normalized = Math.abs(Math.round(rawDeg / 90) * 90) % 180;
   return normalized === 90 ? 90 : 0;
 };
 
 export const clampCropRatio = (
-  value: number,
+  input: NumericScalar,
   min = 0,
   max = 1,
-): number => clampNumber(value, min, max, min);
+): number => clampNumber(readScalar(input), min, max, min);
 
 export const clampStagePoint = (
-  xPx: number,
+  xInput: NumericScalar,
   yPx: number,
   widthPx: number,
   heightPx: number,
 ): { readonly xPx: Px; readonly yPx: Px } => ({
-  xPx: px(clampNumber(xPx, 0, Math.max(0, widthPx), 0)),
+  xPx: px(clampNumber(readScalar(xInput), 0, Math.max(0, widthPx), 0)),
   yPx: px(clampNumber(yPx, 0, Math.max(0, heightPx), 0)),
 });
 
 export const clampCardTargetWidthMm = (
-  targetMm: number,
+  targetInput: NumericScalar,
   baseWidthMm: number,
 ): number => {
   const { cardWidthMm } = CALIBRATION_GEOMETRY_LIMITS;
@@ -203,23 +254,26 @@ export const clampCardTargetWidthMm = (
   );
   const minMm = safeBase * CARD_STAGE_SCALE_BOUNDS.minScale;
   const maxMm = safeBase * CARD_STAGE_SCALE_BOUNDS.maxScale;
-  return clampNumber(targetMm, minMm, maxMm, safeBase);
+  return clampNumber(readScalar(targetInput), minMm, maxMm, safeBase);
 };
 
 export const convertMmToUnit = (
-  valueMm: number,
+  valueInput: NumericScalar,
   unit: MeasurementUnit = "mm",
 ): number => {
+  const valueMm = readScalar(valueInput);
   if (!Number.isFinite(valueMm)) return 0;
-  return unit === "cm" ? round2(valueMm / 10) : round2(valueMm);
+  return unit === "cm"
+    ? roundTo({ value: valueMm / 10, factor: 100 })
+    : roundTo({ value: valueMm, factor: 100 });
 };
 
 export const formatCalibrationDimension = (
-  valueMm: number,
+  valueInput: NumericScalar,
   unit: MeasurementUnit = "mm",
   decimals = 1,
 ): string => {
-  const converted = convertMmToUnit(valueMm, unit);
+  const converted = convertMmToUnit(valueInput, unit);
   return converted.toFixed(Math.max(0, Math.min(3, Math.trunc(decimals))));
 };
 
@@ -244,7 +298,10 @@ export const computeShadowStyleMetrics = (options: {
   const confidenceScale = 0.75 + safeConfidence * 0.25;
 
   return Object.freeze({
-    shadowOpacity: round3(clampNumber(baseOpacity * confidenceScale, 0.04, 0.4, 0.08)),
+    shadowOpacity: roundTo({
+      value: clampNumber(baseOpacity * confidenceScale, 0.04, 0.4, 0.08),
+      factor: 1000,
+    }),
     shadowBlurRadius: spec.blurRadius,
     shadowOffsetX: 0,
     shadowOffsetY: spec.offsetY,
@@ -252,11 +309,12 @@ export const computeShadowStyleMetrics = (options: {
   });
 };
 
-const resolveStageDimensions = (
-  windowHeightPxInput: number,
-  stageWidthPxInput: number,
-  splitMode: boolean,
-) => {
+const resolveStageDimensions = (params: {
+  windowHeightPxInput: number;
+  stageWidthPxInput: number;
+  splitMode: boolean;
+}) => {
+  const { windowHeightPxInput, stageWidthPxInput, splitMode } = params;
   const { windowHeightPx, stageWidthPx, calibrationStageHeightPx } =
     CALIBRATION_GEOMETRY_LIMITS;
   const safeWindowHeight = clampNumber(
@@ -341,7 +399,10 @@ const buildHandRatioGeometry = (session: HandCalibrationSession) => {
   return Object.freeze({
     pxPerMmX,
     pxPerMmY,
-    pixelAspectRatio: round3(pxPerMmX / Math.max(pxPerMmY, 0.001)),
+    pixelAspectRatio: roundTo({
+      value: pxPerMmX / Math.max(pxPerMmY, 0.001),
+      factor: 1000,
+    }),
     palmWidthMm: mm(clampNumber(session.handMetrics.palm.widthMm, 30, 180, 85)),
   });
 };
@@ -358,11 +419,11 @@ export const buildCalibrationFrame = (params: {
   const { session, splitMode, aspectLock } = params;
   const { outerWidthInsetPx, outerHeightInsetPx, scrollTolerancePx } =
     CALIBRATION_GEOMETRY_LIMITS.cardStage;
-  const { safeStageWidth, stageHeightPx } = resolveStageDimensions(
-    params.windowHeightPx,
-    params.stageWidthPx,
+  const { safeStageWidth, stageHeightPx } = resolveStageDimensions({
+    windowHeightPxInput: params.windowHeightPx,
+    stageWidthPxInput: params.stageWidthPx,
     splitMode,
-  );
+  });
   const screen = session.screenCalibration;
   const card = buildCardGeometry({
     orientationDeg: clampAngleDeg(screen.orientationDeg),

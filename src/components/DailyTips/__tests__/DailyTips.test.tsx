@@ -53,10 +53,9 @@ jest.mock("react-i18next", () => {
   const arDict = arMod.default ?? arMod.ar ?? {};
   const lookup = (obj: Record<string, unknown>, path: string): unknown =>
     path.split(".").reduce<unknown>((acc, part) => {
-      if (acc && typeof acc === "object" && part in acc) {
-        return (acc as Record<string, unknown>)[part];
-      }
-      return undefined;
+      if (typeof acc !== "object" || acc === null) return undefined;
+      if (!(part in acc)) return undefined;
+      return (acc as Record<string, unknown>)[part];
     }, obj);
 
   return {

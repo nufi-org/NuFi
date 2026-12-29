@@ -32,20 +32,27 @@ export type GuestUserBuildInput = {
   nutritionalNeed?: NutritionalNeed;
 };
 
+const VALID_ONBOARDING_GOALS = new Set<NutritionGoal>([
+  "cut",
+  "bulk",
+  "maintain",
+]);
+const VALID_ONBOARDING_GOAL_PACES = new Set<GoalPace>([
+  "conservative",
+  "moderate",
+  "aggressive",
+]);
+
 export const normalizeOnboardingGoal = (rawGoal: unknown): NutritionGoal => {
-  if (rawGoal === "cut" || rawGoal === "bulk" || rawGoal === "maintain") {
-    return rawGoal;
+  if (typeof rawGoal === "string" && VALID_ONBOARDING_GOALS.has(rawGoal as NutritionGoal)) {
+    return rawGoal as NutritionGoal;
   }
   return DEFAULT_ONBOARDING_GOAL;
 };
 
 export const normalizeOnboardingGoalPace = (rawPace: unknown): GoalPace => {
-  if (
-    rawPace === "conservative" ||
-    rawPace === "moderate" ||
-    rawPace === "aggressive"
-  ) {
-    return rawPace;
+  if (typeof rawPace === "string" && VALID_ONBOARDING_GOAL_PACES.has(rawPace as GoalPace)) {
+    return rawPace as GoalPace;
   }
   return DEFAULT_ONBOARDING_GOAL_PACE;
 };

@@ -44,13 +44,14 @@ export const canResizeWidget = (
       >
     | undefined,
   item?: LayoutPermissionItem,
-): boolean =>
-  Boolean(widget) &&
-  !widget?.locked &&
-  !item?.locked &&
-  (widget?.supportedSizes.length ?? 0) > 1 &&
-  Boolean(widget?.sizing.resizable) &&
-  !hasDisabledCapability("layout.resize.disabled", widget, item);
+): boolean => {
+  if (!widget) return false;
+  if (widget.locked) return false;
+  if (item?.locked) return false;
+  if (widget.supportedSizes.length <= 1) return false;
+  if (!widget.sizing.resizable) return false;
+  return !hasDisabledCapability("layout.resize.disabled", widget, item);
+};
 
 export const canHideWidget = (
   widget: Pick<CustomizableWidget, "locked" | "capabilities"> | undefined,

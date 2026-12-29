@@ -60,6 +60,42 @@ function createEmptyHistoryInsights(): FoodHistoryInsights {
   };
 }
 
+function addDayEntry(
+  dayEntriesMap: Map<string, FoodLogHistoryEntry[]>,
+  day: string,
+  entry: FoodLogHistoryEntry,
+): void {
+  const list = dayEntriesMap.get(day) ?? [];
+  list.push(entry);
+  dayEntriesMap.set(day, list);
+}
+
+function addPositiveCategory(uniqueCategories: Set<number>, categoryId?: number): void {
+  if (typeof categoryId === "number" && categoryId > 0) uniqueCategories.add(categoryId);
+}
+
+function resolveLocalizedEntryLabel(entry: FoodLogHistoryEntry, isAr: boolean): string {
+  return isAr ? entry.name_ar || entry.name : entry.name_en || entry.name;
+}
+
+function updateFoodFrequency(
+  foodFreq: Map<string, { label: string; count: number }>,
+  entry: FoodLogHistoryEntry,
+  isAr: boolean,
+): void {
+  const label = resolveLocalizedEntryLabel(entry, isAr);
+  const existing = foodFreq.get(entry.foodId);
+  foodFreq.set(entry.foodId, { label, count: (existing?.count ?? 0) + 1 });
+}
+
+function classifyEntryFlags(entry: FoodLogHistoryEntry): { ultra: boolean; fish: boolean } {
+  const combinedName = getCombinedEntryName(entry);
+  return {
+    ultra: isVerifiedUltraProcessedEntry(combinedName, entry.categoryId),
+    fish: entry.categoryId === 15 || FISH_NAME_RE.test(combinedName),
+  };
+}
+
 function aggregateRecentEntries(
   recent: readonly FoodLogHistoryEntry[],
   cleanTarget: string,
@@ -71,43 +107,18 @@ function aggregateRecentEntries(
   const foodFreq = new Map<string, { label: string; count: number }>();
   let ultraCount = 0;
   let hasFishInHistory = false;
-
   for (const entry of recent) {
     const day = getEntryDay(entry, cleanTarget);
-    const list = dayEntriesMap.get(day) ?? [];
-    list.push(entry);
-    dayEntriesMap.set(day, list);
-
+    addDayEntry(dayEntriesMap, day, entry);
     uniqueFoodIds.add(entry.foodId);
-    if (typeof entry.categoryId === "number" && entry.categoryId > 0) {
-      uniqueCategories.add(entry.categoryId);
-    }
-
-    const label = isAr
-      ? entry.name_ar || entry.name
-      : entry.name_en || entry.name;
-    const existing = foodFreq.get(entry.foodId);
-    foodFreq.set(entry.foodId, { label, count: (existing?.count ?? 0) + 1 });
-
-    const combinedName = getCombinedEntryName(entry);
-    if (isVerifiedUltraProcessedEntry(combinedName, entry.categoryId)) {
-      ultraCount += 1;
-    }
-    if (entry.categoryId === 15 || FISH_NAME_RE.test(combinedName)) {
-      hasFishInHistory = true;
-    }
+    addPositiveCategory(uniqueCategories, entry.categoryId);
+    updateFoodFrequency(foodFreq, entry, isAr);
+    const flags = classifyEntryFlags(entry);
+    if (flags.ultra) ultraCount += 1;
+    if (flags.fish) hasFishInHistory = true;
   }
-
-  return {
-    dayEntriesMap,
-    uniqueFoodIds,
-    uniqueCategories,
-    foodFreq,
-    ultraCount,
-    hasFishInHistory,
-  };
+  return { dayEntriesMap, uniqueFoodIds, uniqueCategories, foodFreq, ultraCount, hasFishInHistory };
 }
-
 function isProduceEntry(entry: FoodLogHistoryEntry): boolean {
   return (
     entry.categoryId === 9 ||

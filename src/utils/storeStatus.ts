@@ -79,29 +79,65 @@ export const getPendingOfflineRequests = async (): Promise<
   }
 };
 
-export const enqueuePendingOfflineRequest = (
-  request: OfflinePendingRequest,
-): Promise<OfflinePendingRequest[]> =>
+const updatePendingOfflineRequests = ({
+  transform,
+  persistWhenUnchanged = true,
+}: {
+  transform: (current: OfflinePendingRequest[]) => OfflinePendingRequest[];
+  persistWhenUnchanged?: boolean;
+}): Promise<OfflinePendingRequest[]> =>
   withQueueLock(async () => {
     const current = await getPendingOfflineRequests();
-    const updated = addOfflineRequest(current, request);
+    const updated = transform(current);
+    const changed = updated.length !== current.length;
+    if (!changed && !persistWhenUnchanged) return updated;
     await writeQueueItem(OFFLINE_REQUEST_QUEUE_KEY, JSON.stringify(updated));
     notifyListeners(updated);
     return updated;
   });
 
+export const enqueuePendingOfflineRequest = (
+  request: OfflinePendingRequest,
+): Promise<OfflinePendingRequest[]> =>
+  updatePendingOfflineRequests({
+    transform: (current) => addOfflineRequest(current, request),
+  });
+
 export const removePendingOfflineRequest = (
   id: string,
 ): Promise<OfflinePendingRequest[]> =>
-  withQueueLock(async () => {
-    const current = await getPendingOfflineRequests();
-    const updated = removeOfflineRequest(current, id);
-    if (updated.length !== current.length) {
-      await writeQueueItem(OFFLINE_REQUEST_QUEUE_KEY, JSON.stringify(updated));
-      notifyListeners(updated);
-    }
-    return updated;
+  updatePendingOfflineRequests({
+    transform: (current) => removeOfflineRequest(current, id),
+    persistWhenUnchanged: false,
   });
+
+type NavigatorConnectionHost = Navigator & {
+  connection?: NavigatorNetworkInformation;
+  mozConnection?: NavigatorNetworkInformation;
+  webkitConnection?: NavigatorNetworkInformation;
+};
+
+const readStringOrNull = (value: unknown): string | null =>
+  typeof value === "string" ? value : null;
+
+const readFiniteNumberOrNull = (value: unknown): number | null => {
+  if (typeof value !== "number") return null;
+  if (!Number.isFinite(value)) return null;
+  return value;
+};
+
+const resolveNavigatorConnection = (
+  nav: NavigatorConnectionHost,
+): NavigatorNetworkInformation | null =>
+  nav.connection ?? nav.mozConnection ?? nav.webkitConnection ?? null;
+
+const emptyNavigatorNetworkInfo = () => ({
+  navigatorOnline: null,
+  effectiveType: null,
+  downlinkMbps: null,
+  rttMs: null,
+  connection: null,
+});
 
 export const getNavigatorNetworkInfo = (): {
   navigatorOnline: boolean | null;
@@ -111,42 +147,15 @@ export const getNavigatorNetworkInfo = (): {
   connection: NavigatorNetworkInformation | null;
 } => {
   if (typeof navigator === "undefined") {
-    return {
-      navigatorOnline: null,
-      effectiveType: null,
-      downlinkMbps: null,
-      rttMs: null,
-      connection: null,
-    };
+    return emptyNavigatorNetworkInfo();
   }
-
-  const nav = navigator as Navigator & {
-    connection?: NavigatorNetworkInformation;
-    mozConnection?: NavigatorNetworkInformation;
-    webkitConnection?: NavigatorNetworkInformation;
-  };
-
-  const connection =
-    nav.connection ?? nav.mozConnection ?? nav.webkitConnection ?? null;
-
+  const nav = navigator as NavigatorConnectionHost;
+  const connection = resolveNavigatorConnection(nav);
   return {
     navigatorOnline: typeof nav.onLine === "boolean" ? nav.onLine : null,
-    effectiveType:
-      connection && typeof connection.effectiveType === "string"
-        ? connection.effectiveType
-        : null,
-    downlinkMbps:
-      connection &&
-      typeof connection.downlink === "number" &&
-      Number.isFinite(connection.downlink)
-        ? connection.downlink
-        : null,
-    rttMs:
-      connection &&
-      typeof connection.rtt === "number" &&
-      Number.isFinite(connection.rtt)
-        ? connection.rtt
-        : null,
+    effectiveType: readStringOrNull(connection?.effectiveType),
+    downlinkMbps: readFiniteNumberOrNull(connection?.downlink),
+    rttMs: readFiniteNumberOrNull(connection?.rtt),
     connection,
   };
 };

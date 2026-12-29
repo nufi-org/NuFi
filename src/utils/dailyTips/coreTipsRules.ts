@@ -77,18 +77,22 @@ const buildConflictTip = (
   };
 };
 
-const ironTeaGapMatch = (
+const resolveTeaGapMatch = (
   ctx: CoreTipsContext,
-): { score: number; whyKey: string } => {
-  if (ctx.foods.hasTeaOrCoffee && ctx.foods.hasIronFoodOrSupplement) {
+): { score: number; whyKey: string } | null => {
+  if (!ctx.foods.hasTeaOrCoffee) return null;
+  if (ctx.foods.hasIronFoodOrSupplement) {
     return { score: 98, whyKey: "dailyTips.why.teaWithIronLogged" };
   }
-  if (ctx.isMenstrualOrLowIronRisk && ctx.foods.hasTeaOrCoffee) {
+  if (ctx.isMenstrualOrLowIronRisk) {
     return { score: 96, whyKey: "dailyTips.why.ironRiskWithCoffee" };
   }
-  if (ctx.foods.hasTeaOrCoffee) {
-    return { score: 84, whyKey: "dailyTips.why.teaOrCoffeeLogged" };
-  }
+  return { score: 84, whyKey: "dailyTips.why.teaOrCoffeeLogged" };
+};
+
+const resolveIronProfileMatch = (
+  ctx: CoreTipsContext,
+): { score: number; whyKey: string } => {
   if (ctx.isMenstrualOrLowIronRisk) {
     return { score: 86, whyKey: "dailyTips.why.ironRiskProfile" };
   }
@@ -100,6 +104,11 @@ const ironTeaGapMatch = (
   }
   return { score: 62, whyKey: "dailyTips.why.plantBasedIron" };
 };
+
+const ironTeaGapMatch = (
+  ctx: CoreTipsContext,
+): { score: number; whyKey: string } =>
+  resolveTeaGapMatch(ctx) ?? resolveIronProfileMatch(ctx);
 
 const mealSequencingMatch = (
   ctx: CoreTipsContext,

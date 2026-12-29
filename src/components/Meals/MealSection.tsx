@@ -20,6 +20,32 @@ export type MealSectionFullProps = MealSectionProps & {
   orderedMainSlots: readonly MealTime[];
 };
 
+function resolveNonSupplementValue(isSupplementSection: boolean, value: number): number {
+  return isSupplementSection ? 0 : value;
+}
+
+function resolveMealItemKey(
+  meal: { storedMealId?: string; storedFoodIndex?: number; id: string },
+  idx: number,
+): string {
+  if (!meal.storedMealId) return `${meal.id}-${idx}`;
+  const storedIndex = meal.storedFoodIndex ?? idx;
+  return `${meal.storedMealId}-${storedIndex}`;
+}
+
+function handleMealItemPress(
+  meal: Parameters<NonNullable<MealSectionProps["onEditItem"]>>[0],
+  mealType: MealTime,
+  onEditItem: MealSectionProps["onEditItem"],
+  openDaySummary: () => void,
+): void {
+  if (onEditItem) {
+    onEditItem(meal, mealType);
+    return;
+  }
+  openDaySummary();
+}
+
 // Section component for each meal slot driven by LiveMealSnapshot
 export const MealSection = ({
   mealType,
@@ -69,8 +95,8 @@ export const MealSection = ({
       <MealHeader
         title={sectionTitle}
         calories={loggedCaloriesSum}
-        targetCalories={isSupplementSection ? 0 : energyNeed}
-        deltaCalories={isSupplementSection ? 0 : deltaCalories}
+        targetCalories={resolveNonSupplementValue(isSupplementSection, energyNeed)}
+        deltaCalories={resolveNonSupplementValue(isSupplementSection, deltaCalories)}
         isLocked={isLocked}
         isPastDay={isPastDay}
         mealTime={mealType}
@@ -95,9 +121,7 @@ export const MealSection = ({
             t,
           });
           const isSuppItem = isSupplementSection || localized.isSupplement;
-          const itemKey = meal.storedMealId
-            ? `${meal.storedMealId}-${meal.storedFoodIndex ?? idx}`
-            : `${meal.id}-${idx}`;
+          const itemKey = resolveMealItemKey(meal, idx);
 
           return (
             <MealItem
@@ -109,13 +133,7 @@ export const MealSection = ({
               description={localized.mealsListDescription}
               rightBadgeText={localized.rightBadgeText}
               isSupplementItem={isSuppItem}
-              onPress={() => {
-                if (onEditItem) {
-                  onEditItem(meal, mealType);
-                } else {
-                  handleOpenDaySummary();
-                }
-              }}
+              onPress={() => handleMealItemPress(meal, mealType, onEditItem, handleOpenDaySummary)}
             />
           );
         })

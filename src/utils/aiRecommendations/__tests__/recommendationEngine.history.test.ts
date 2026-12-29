@@ -5,6 +5,140 @@ import { generateStructuredAIRecommendation } from "@/src/utils/aiRecommendation
 import { fetchAiRecommendation } from "@/src/utils/services";
 import type { FoodLogHistoryEntry } from "@/src/utils/foodSearchHistory";
 
+
+function buildHistoryEntries(): FoodLogHistoryEntry[] {
+  return [
+    testHarness.makeHistoryEntry("2026-12-16", 1, {
+      foodId: "p1",
+      name: "Pepperoni Pizza",
+      name_ar: "بيتزا بيبروني",
+      timestamp: "2026-12-16T14:00:00Z",
+    }),
+    testHarness.makeHistoryEntry("2026-12-16", 2, {
+      foodId: "p2",
+      name: "Cola",
+      name_ar: "كولا",
+      categoryId: 14,
+      timestamp: "2026-12-16T14:05:00Z",
+      energy: 150,
+      protein: 0,
+      carbohydrate: 39,
+      fat: 0,
+    }),
+    testHarness.makeHistoryEntry("2026-12-17", 1, {
+      foodId: "p1",
+      name: "Pepperoni Pizza",
+      name_ar: "بيتزا بيبروني",
+      mealTime: MealTime.Dinner,
+      timestamp: "2026-12-17T18:00:00Z",
+    }),
+    testHarness.makeHistoryEntry("2026-12-18", 1, {
+      foodId: "p1",
+      name: "Pepperoni Pizza",
+      name_ar: "بيتزا بيبروني",
+    }),
+  ];
+}
+
+function assertStructuredHistory(structured: ReturnType<typeof generateStructuredAIRecommendation>) {
+  expect(structured.historyInsights.recentDaysCount).toBe(3);
+  expect(structured.historyInsights.ultraProcessedSharePct).toBeGreaterThanOrEqual(75);
+  expect(structured.recommendations.some((r) => r.id === "history_processed_pattern")).toBe(true);
+}
+
+function seedHistoryServiceStorage() {
+  testHarness.Storage.setItem(
+    "MEALS",
+    JSON.stringify([
+      {
+        id: "m-test-1",
+        day: "2026-12-18",
+        createdAt: "2026-12-18T12:00:00Z",
+        mealTime: MealTime.Lunch,
+        food: [
+          testHarness.makeRecommendationFood({
+            id: "chicken-1",
+            name: "Grilled Chicken Breast",
+            name_ar: "صدر دجاج مشوي",
+            category_id: 5,
+            energy: 220,
+            protein: 40,
+            carbohydrate: 0,
+            total_fat: 5,
+            fatty_acids: 1.3,
+            sodium: 90,
+          }),
+        ],
+      },
+    ]),
+  );
+  testHarness.Storage.setItem(
+    "WATER_INTAKES",
+    JSON.stringify([{ createdAt: "2026-12-18T11:00:00Z", day: "2026-12-18", ml: 1500 }]),
+  );
+}
+
+function buildMicronutrientMeals(today: string) {
+  const richSalmon = testHarness.makeRecommendationFood({
+    name: "Fortified Salmon Bowl",
+    energy: 650,
+    protein: 48,
+    carbohydrate: 50,
+    total_fat: 24,
+    vitamin_d: 30,
+    iron: 14,
+    calcium: 900,
+    vitamin_c: 120,
+    potassium: 2800,
+    magnesium: 360,
+    zinc: 12,
+    folate: 350,
+  });
+  return [
+    {
+      id: "p-1",
+      mealTime: MealTime.Lunch,
+      createdAt: "2026-12-16T13:00:00.000Z",
+      consumedAt: "2026-12-16T13:00:00.000Z",
+      day: "2026-12-16",
+      food: [richSalmon],
+    },
+    {
+      id: "p-2",
+      mealTime: MealTime.Dinner,
+      createdAt: "2026-12-17T19:00:00.000Z",
+      consumedAt: "2026-12-17T19:00:00.000Z",
+      day: "2026-12-17",
+      food: [{ ...richSalmon, name: "Fortified Salmon Bowl 2" }],
+    },
+    {
+      id: "t-1",
+      mealTime: MealTime.Lunch,
+      createdAt: "2026-12-18T13:00:00.000Z",
+      consumedAt: "2026-12-18T13:00:00.000Z",
+      day: today,
+      food: [
+        testHarness.makeRecommendationFood({
+          name: "White Rice & Oil",
+          energy: 420,
+          protein: 6,
+          carbohydrate: 82,
+          total_fat: 7,
+          sodium: 300,
+          potassium: 40,
+          calcium: 5,
+          iron: 0.2,
+          magnesium: 10,
+          zinc: 0.4,
+          vitamin_d: 0,
+          vitamin_c: 0,
+          folate: 5,
+        }),
+      ],
+    },
+  ];
+}
+
 describe("AI Recommendation Engine — History, Service Integration & Regression Guards", () => {
   beforeEach(() => {
     testHarness.getMockStorage().clear();
@@ -12,83 +146,16 @@ describe("AI Recommendation Engine — History, Service Integration & Regression
   });
 
   it("analyzes 14-day food history in Arabic and integrates with fetchAiRecommendation", async () => {
-    const history: FoodLogHistoryEntry[] = [
-      testHarness.makeHistoryEntry("2026-12-16", 1, {
-        foodId: "p1",
-        name: "Pepperoni Pizza",
-        name_ar: "بيتزا بيبروني",
-        timestamp: "2026-12-16T14:00:00Z",
-      }),
-      testHarness.makeHistoryEntry("2026-12-16", 2, {
-        foodId: "p2",
-        name: "Cola",
-        name_ar: "كولا",
-        categoryId: 14,
-        timestamp: "2026-12-16T14:05:00Z",
-        energy: 150,
-        protein: 0,
-        carbohydrate: 39,
-        fat: 0,
-      }),
-      testHarness.makeHistoryEntry("2026-12-17", 1, {
-        foodId: "p1",
-        name: "Pepperoni Pizza",
-        name_ar: "بيتزا بيبروني",
-        mealTime: MealTime.Dinner,
-        timestamp: "2026-12-17T18:00:00Z",
-      }),
-      testHarness.makeHistoryEntry("2026-12-18", 1, {
-        foodId: "p1",
-        name: "Pepperoni Pizza",
-        name_ar: "بيتزا بيبروني",
-      }),
-    ];
-
     const structured = generateStructuredAIRecommendation(
-      testHarness.buildInput(undefined, { foodHistory: history }),
+      testHarness.buildInput(undefined, { foodHistory: buildHistoryEntries() }),
       "ar",
     );
-    expect(structured.historyInsights.recentDaysCount).toBe(3);
-    expect(structured.historyInsights.ultraProcessedSharePct).toBeGreaterThanOrEqual(75);
-    expect(structured.recommendations.some((r) => r.id === "history_processed_pattern")).toBe(
-      true,
-    );
-
+    assertStructuredHistory(structured);
     const localizedAr = testHarness.localizeForTest(structured, "ar");
     expect(localizedAr.comments).not.toContain("aiRecommendation.");
     expect(localizedAr.suggestions).not.toContain("aiRecommendation.");
     expect(localizedAr.historySummary).toContain("3");
-
-    testHarness.Storage.setItem(
-      "MEALS",
-      JSON.stringify([
-        {
-          id: "m-test-1",
-          day: "2026-12-18",
-          createdAt: "2026-12-18T12:00:00Z",
-          mealTime: MealTime.Lunch,
-          food: [
-            testHarness.makeRecommendationFood({
-              id: "chicken-1",
-              name: "Grilled Chicken Breast",
-              name_ar: "صدر دجاج مشوي",
-              category_id: 5,
-              energy: 220,
-              protein: 40,
-              carbohydrate: 0,
-              total_fat: 5,
-              fatty_acids: 1.3,
-              sodium: 90,
-            }),
-          ],
-        },
-      ]),
-    );
-    testHarness.Storage.setItem(
-      "WATER_INTAKES",
-      JSON.stringify([{ createdAt: "2026-12-18T11:00:00Z", day: "2026-12-18", ml: 1500 }]),
-    );
-
+    seedHistoryServiceStorage();
     const serviceResult = await fetchAiRecommendation("2026-12-18", {
       language: "ar",
       now: new Date("2026-12-18T13:30:00"),
@@ -247,68 +314,7 @@ describe("AI Recommendation Engine — History, Service Integration & Regression
 
   it("evaluates micronutrients strictly from today in fetchAiRecommendation", async () => {
     const today = "2026-12-18";
-    const richSalmon = testHarness.makeRecommendationFood({
-      name: "Fortified Salmon Bowl",
-      energy: 650,
-      protein: 48,
-      carbohydrate: 50,
-      total_fat: 24,
-      vitamin_d: 30,
-      iron: 14,
-      calcium: 900,
-      vitamin_c: 120,
-      potassium: 2800,
-      magnesium: 360,
-      zinc: 12,
-      folate: 350,
-    });
-    testHarness.Storage.setItem(
-      "MEALS",
-      JSON.stringify([
-        {
-          id: "p-1",
-          mealTime: MealTime.Lunch,
-          createdAt: "2026-12-16T13:00:00.000Z",
-          consumedAt: "2026-12-16T13:00:00.000Z",
-          day: "2026-12-16",
-          food: [richSalmon],
-        },
-        {
-          id: "p-2",
-          mealTime: MealTime.Dinner,
-          createdAt: "2026-12-17T19:00:00.000Z",
-          consumedAt: "2026-12-17T19:00:00.000Z",
-          day: "2026-12-17",
-          food: [{ ...richSalmon, name: "Fortified Salmon Bowl 2" }],
-        },
-        {
-          id: "t-1",
-          mealTime: MealTime.Lunch,
-          createdAt: "2026-12-18T13:00:00.000Z",
-          consumedAt: "2026-12-18T13:00:00.000Z",
-          day: today,
-          food: [
-            testHarness.makeRecommendationFood({
-              name: "White Rice & Oil",
-              energy: 420,
-              protein: 6,
-              carbohydrate: 82,
-              total_fat: 7,
-              sodium: 300,
-              potassium: 40,
-              calcium: 5,
-              iron: 0.2,
-              magnesium: 10,
-              zinc: 0.4,
-              vitamin_d: 0,
-              vitamin_c: 0,
-              folate: 5,
-            }),
-          ],
-        },
-      ]),
-    );
-
+    testHarness.Storage.setItem("MEALS", JSON.stringify(buildMicronutrientMeals(today)));
     const rec = await fetchAiRecommendation(today, {
       now: new Date("2026-12-18T15:00:00"),
       timezone: "Africa/Cairo",

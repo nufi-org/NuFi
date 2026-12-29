@@ -13,6 +13,31 @@ export type DatePickerDayItemProps = {
   onPress: () => void;
 };
 
+function resolveDayItemAppearance(isSelected: boolean, isCurrentToday: boolean) {
+  if (isSelected) {
+    return {
+      containerClass:
+        "border-emerald-600 bg-emerald-600 shadow-md dark:border-emerald-500 dark:bg-emerald-500",
+      weekdayClass: "text-white",
+      dayClass: "text-white",
+    };
+  }
+  if (isCurrentToday) {
+    return {
+      containerClass:
+        "border-emerald-500/60 bg-emerald-100 dark:border-emerald-400/60 dark:bg-emerald-900/60",
+      weekdayClass: "text-emerald-700 dark:text-emerald-300",
+      dayClass: "text-emerald-800 dark:text-emerald-200",
+    };
+  }
+  return {
+    containerClass:
+      "border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900",
+    weekdayClass: "text-gray-500 dark:text-gray-400",
+    dayClass: "text-gray-900 dark:text-white",
+  };
+}
+
 const DatePickerDayItemComponent = ({
   date,
   isSelected,
@@ -22,52 +47,35 @@ const DatePickerDayItemComponent = ({
   itemWidth,
   itemHeight,
   onPress,
-}: DatePickerDayItemProps) => (
-  <Pressable
-    accessibilityRole="button"
-    accessibilityLabel={format(date, "PPPP", { locale })}
-    accessibilityState={{ selected: isSelected }}
-    onPress={onPress}
-    style={{
-      direction: isRTL ? "rtl" : "ltr",
-      height: itemHeight,
-      width: itemWidth,
-      transform: [{ translateY: isSelected ? -4 : 0 }],
-      zIndex: isSelected ? 10 : 1,
-    }}
-    className={`items-center justify-center rounded-2xl border ${
-      isSelected
-        ? "border-emerald-600 bg-emerald-600 shadow-md dark:border-emerald-500 dark:bg-emerald-500"
-        : isCurrentToday
-          ? "border-emerald-500/60 bg-emerald-100 dark:border-emerald-400/60 dark:bg-emerald-900/60"
-          : "border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
-    }`}
-  >
-    <Text
-      className={`text-[11px] font-semibold ${
-        isSelected
-          ? "text-white"
-          : isCurrentToday
-            ? "text-emerald-700 dark:text-emerald-300"
-            : "text-gray-500 dark:text-gray-400"
-      }`}
+}: DatePickerDayItemProps) => {
+  const appearance = resolveDayItemAppearance(isSelected, isCurrentToday);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={format(date, "PPPP", { locale })}
+      accessibilityState={{ selected: isSelected }}
+      onPress={onPress}
+      style={{
+        direction: isRTL ? "rtl" : "ltr",
+        height: itemHeight,
+        width: itemWidth,
+        transform: [{ translateY: isSelected ? -4 : 0 }],
+        zIndex: isSelected ? 10 : 1,
+      }}
+      className={`items-center justify-center rounded-2xl border ${appearance.containerClass}`}
     >
-      {format(date, "EEE", { locale })}
-    </Text>
-    <Text
-      style={{ fontVariant: ["tabular-nums"] }}
-      className={`mt-0.5 text-base font-extrabold ${
-        isSelected
-          ? "text-white"
-          : isCurrentToday
-            ? "text-emerald-800 dark:text-emerald-200"
-            : "text-gray-900 dark:text-white"
-      }`}
-    >
-      {format(date, "dd")}
-    </Text>
-  </Pressable>
-);
+      <Text className={`text-[11px] font-semibold ${appearance.weekdayClass}`}>
+        {format(date, "EEE", { locale })}
+      </Text>
+      <Text
+        style={{ fontVariant: ["tabular-nums"] }}
+        className={`mt-0.5 text-base font-extrabold ${appearance.dayClass}`}
+      >
+        {format(date, "dd")}
+      </Text>
+    </Pressable>
+  );
+};
 
 const areDatePickerDayItemPropsEqual = (
   prev: DatePickerDayItemProps,

@@ -37,10 +37,9 @@ import type {
   VoiceErrorKind,
   VoiceFlowState,
   VoiceUndoState,
-} from "../useVoiceFoodInput";
+} from "./types";
 import type { MealTime } from "@/src/screens/home/types";
 import {
-  inferMealTimeFromDate,
   normalizeFoodMealTime,
   type FoodMealTime,
 } from "@/src/screens/addMeal/selectionUtils";
@@ -563,13 +562,13 @@ export const useVoiceReviewActions = (options: UseVoiceReviewActionsOptions) => 
       if (result.action === "none") return false;
       options.setItems(result.items);
       options.setParseResult((prev) =>
-        buildFollowUpParseResult(
-          prev,
-          options.spokenText || trimmed,
-          result.items,
-          result.hiddenSuggestions,
-          VOICE_PREVIEW_DURATION_MS,
-        ),
+        buildFollowUpParseResult({
+          previous: prev,
+          fallbackTranscript: options.spokenText || trimmed,
+          items: result.items,
+          hiddenSuggestions: result.hiddenSuggestions,
+          previewDurationMs: VOICE_PREVIEW_DURATION_MS,
+        }),
       );
       return true;
     },

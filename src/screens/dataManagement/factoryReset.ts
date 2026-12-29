@@ -116,71 +116,83 @@ const removeStorageKey = (key: StorageKey): { failed: boolean; error?: string } 
   }
 };
 
-export const performLocalFactoryReset = async (): Promise<DataOperationOutcome> => {
-  let deleted = 0;
-  let skipped = 0;
-  let failed = 0;
-  const errors: string[] = [];
+interface ResetCounters {
+  deleted: number;
+  skipped: number;
+  failed: number;
+  errors: string[];
+}
 
-  try {
-    cancelQueuedPersist();
-  } catch {
-    // Best-effort cancellation in isolated environments.
-  }
-  clearLiveMealSnapshotCache();
+const createResetCounters = (): ResetCounters => ({
+  deleted: 0,
+  skipped: 0,
+  failed: 0,
+  errors: [],
+});
 
+const recordResetError = (
+  counters: ResetCounters,
+  fallbackMessage: string,
+  error?: unknown,
+): void => {
+  counters.failed += 1;
+  const message = error instanceof Error ? error.message : fallbackMessage;
+  counters.errors.push(message);
+};
+
+const removeSyncStorageKeys = (counters: ResetCounters): void => {
   const keys = [...FACTORY_RESET_STORAGE_KEYS, ...FACTORY_RESET_UNDO_KEYS];
   for (const key of keys) {
     const result = removeStorageKey(key);
     if (result.failed) {
-      failed += 1;
-      errors.push(result.error ?? "factory_reset_remove_failed");
+      counters.failed += 1;
+      counters.errors.push(result.error ?? "factory_reset_remove_failed");
     } else {
-      deleted += 1;
+      counters.deleted += 1;
     }
   }
+};
 
-  let labDeleted = 0;
+const clearLabData = async (counters: ResetCounters): Promise<void> => {
   try {
     const labOutcome = await clearLabAndCalibrationData();
-    labDeleted = labOutcome.deleted;
-    failed += labOutcome.failed;
-    skipped += labOutcome.skipped;
-    if (labOutcome.errors?.length) errors.push(...labOutcome.errors);
+    counters.deleted += labOutcome.deleted;
+    counters.failed += labOutcome.failed;
+    counters.skipped += labOutcome.skipped;
+    if (labOutcome.errors?.length) counters.errors.push(...labOutcome.errors);
   } catch (error) {
-    failed += 1;
-    errors.push(error instanceof Error ? error.message : "lab_clear_failed");
+    recordResetError(counters, "lab_clear_failed", error);
   }
+};
 
+const matchesAsyncResetTarget = (key: string): boolean =>
+  (FACTORY_RESET_ASYNC_STORAGE_KEYS as readonly string[]).includes(key) ||
+  FACTORY_RESET_ASYNC_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix));
+
+const removeAsyncStorageTarget = async (
+  key: string,
+  counters: ResetCounters,
+): Promise<void> => {
   try {
-    if (typeof AsyncStorage.getAllKeys === "function") {
-      const allKeys = await AsyncStorage.getAllKeys();
-      const targets = allKeys.filter(
-        (key) =>
-          (FACTORY_RESET_ASYNC_STORAGE_KEYS as readonly string[]).includes(key) ||
-          FACTORY_RESET_ASYNC_STORAGE_PREFIXES.some((prefix) =>
-            key.startsWith(prefix),
-          ),
-      );
-      for (const key of targets) {
-        try {
-          await AsyncStorage.removeItem(key);
-          deleted += 1;
-        } catch (error) {
-          failed += 1;
-          errors.push(
-            error instanceof Error ? error.message : "async_storage_remove_failed",
-          );
-        }
-      }
-    }
+    await AsyncStorage.removeItem(key);
+    counters.deleted += 1;
   } catch (error) {
-    failed += 1;
-    errors.push(
-      error instanceof Error ? error.message : "async_storage_list_failed",
-    );
+    recordResetError(counters, "async_storage_remove_failed", error);
   }
+};
 
+const clearAsyncStorageKeys = async (counters: ResetCounters): Promise<void> => {
+  try {
+    if (typeof AsyncStorage.getAllKeys !== "function") return;
+    const allKeys = await AsyncStorage.getAllKeys();
+    const targets = allKeys.filter(matchesAsyncResetTarget);
+    for (const key of targets) await removeAsyncStorageTarget(key, counters);
+  } catch (error) {
+    recordResetError(counters, "async_storage_list_failed", error);
+  }
+};
+
+const resetLayoutStore = (counters: ResetCounters): void => {
   try {
     withLayoutPersistenceLock(() => {
       useCustomizationStore.setState({
@@ -193,66 +205,47 @@ export const performLocalFactoryReset = async (): Promise<DataOperationOutcome> 
       });
     });
   } catch (error) {
-    failed += 1;
-    errors.push(
-      error instanceof Error ? error.message : "layout_store_reset_failed",
-    );
+    recordResetError(counters, "layout_store_reset_failed", error);
   }
+};
 
+const runBestEffortReset = (action: () => void): void => {
   try {
-    reloadAddMealRoutingPreferencesFromStorage();
+    action();
   } catch {
-    // Best-effort in-memory resync.
+    // In-memory reset is best-effort in isolated environments.
   }
-  try {
-    useAuthStore.getState().hydrateToken();
-  } catch {
-    // Auth store may be isolated.
-  }
-  try {
-    _queryClient.clear();
-  } catch {
-    // Query cache may not be available in isolated tests.
-  }
-  try {
-    clearPersistedWriteCache();
-  } catch {
-    // Nutrition persistence cache may be unavailable.
-  }
-  try {
-    useNutritionSystemStore.setState({
-      hydrated: false,
-      usageSignalsRevision:
-        useNutritionSystemStore.getState().usageSignalsRevision + 1,
-    });
-  } catch {
-    // Store may be isolated.
-  }
-  try {
-    resetUsdaDatabaseCache();
-  } catch {
-    // In-memory cache reset is best-effort.
-  }
-  try {
-    syncAddonTranslations({});
-  } catch {
-    // Addon translation cleanup is best-effort.
-  }
-  try {
-    resetFavoritesMemoryState();
-  } catch {
-    // Favorites memory state reset is best-effort.
-  }
-  try {
-    resetCustomRecipesMemoryState();
-  } catch {
-    // Custom recipes memory state reset is best-effort.
-  }
+};
 
+export const performLocalFactoryReset = async (): Promise<DataOperationOutcome> => {
+  const counters = createResetCounters();
+  runBestEffortReset(() => cancelQueuedPersist());
+  clearLiveMealSnapshotCache();
+  removeSyncStorageKeys(counters);
+  await clearLabData(counters);
+  await clearAsyncStorageKeys(counters);
+  resetLayoutStore(counters);
+  const bestEffortActions: (() => void)[] = [
+    () => reloadAddMealRoutingPreferencesFromStorage(),
+    () => useAuthStore.getState().hydrateToken(),
+    () => _queryClient.clear(),
+    () => clearPersistedWriteCache(),
+    () =>
+      useNutritionSystemStore.setState({
+        hydrated: false,
+        usageSignalsRevision:
+          useNutritionSystemStore.getState().usageSignalsRevision + 1,
+      }),
+    () => resetUsdaDatabaseCache(),
+    () => syncAddonTranslations({}),
+    () => resetFavoritesMemoryState(),
+    () => resetCustomRecipesMemoryState(),
+  ];
+  for (const action of bestEffortActions) runBestEffortReset(action);
   return createOutcome({
-    deleted: deleted + labDeleted,
-    skipped,
-    failed,
-    ...(errors.length ? { errors } : {}),
+    deleted: counters.deleted,
+    skipped: counters.skipped,
+    failed: counters.failed,
+    ...(counters.errors.length ? { errors: counters.errors } : {}),
   });
 };

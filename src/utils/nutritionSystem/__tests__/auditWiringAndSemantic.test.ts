@@ -62,6 +62,102 @@ const mockedStorage = Storage as unknown as {
   __clear: () => void;
 };
 
+function createMaleMaintainState() {
+  return createDefaultNutritionSystemState({
+    sex: "male",
+    age: 28,
+    heightCm: 178,
+    weightKg: 78,
+    goal: "maintain",
+  });
+}
+
+function buildOverrideCases(): {
+  name: string;
+  patch: (
+    entry: ReturnType<typeof createDefaultDayScheduleEntry>,
+  ) => ReturnType<typeof createDefaultDayScheduleEntry>;
+}[] {
+  return [
+    {
+      name: "missed+fasting",
+      patch: (e) => ({
+        ...e,
+        dayContextFlags: ["fasting"],
+        executionLog: { ...e.executionLog, adherenceStatus: "missed" },
+      }),
+    },
+    {
+      name: "heavy_training",
+      patch: (e) => ({ ...e, dayContextFlags: ["heavy_training"] }),
+    },
+    {
+      name: "travel",
+      patch: (e) => ({ ...e, dayContextFlags: ["travel"] }),
+    },
+  ];
+}
+
+function assertIsolatedOverrideCases(
+  baselinePlan: ReturnType<typeof computeIntegratedNutritionPlan>,
+) {
+  for (const tc of buildOverrideCases()) {
+    const overriddenState = createMaleMaintainState();
+    overriddenState.weeklySchedule.monday = tc.patch(
+      createDefaultDayScheduleEntry("monday"),
+    );
+    const isolatedPlan = computeIntegratedNutritionPlan(overriddenState);
+    expect(isolatedPlan.macros.rebalanceMode).toBe("isolated");
+    expect(isolatedPlan.macros.days.monday.isIsolatedOverride).toBe(true);
+    // Other 6 days must match planned baseline exactly (zero silent maxCarbIdx dump)
+    for (const day of DAYS_OF_WEEK) {
+      if (day === "monday") continue;
+      expect(isolatedPlan.macros.days[day].carbsGrams).toBe(
+        baselinePlan.macros.days[day].carbsGrams,
+      );
+      expect(isolatedPlan.macros.days[day].targetKcal).toBe(
+        baselinePlan.macros.days[day].targetKcal,
+      );
+      expect(isolatedPlan.macros.days[day].isIsolatedOverride).toBe(false);
+    }
+  }
+}
+
+function assertRebalancedWeeklyCarbs() {
+  const missedFastingState = createMaleMaintainState();
+  const monday = createDefaultDayScheduleEntry("monday");
+  missedFastingState.weeklySchedule.monday = {
+    ...monday,
+    dayContextFlags: ["fasting"],
+    executionLog: { ...monday.executionLog, adherenceStatus: "missed" },
+  };
+  const rebalancedState = {
+    ...missedFastingState,
+    scheduleBaselineMode: "rebalanced" as const,
+  };
+  const rebalancedPlan = computeIntegratedNutritionPlan(rebalancedState);
+  expect(rebalancedPlan.macros.rebalanceMode).toBe("rebalanced");
+  const avgCarbs =
+    DAYS_OF_WEEK.reduce(
+      (sum, d) => sum + rebalancedPlan.macros.days[d].carbsGrams,
+      0,
+    ) / 7;
+  expect(Math.round(avgCarbs)).toBe(rebalancedPlan.macros.weeklyAverageCarbsGrams);
+}
+
+function assertReloadPersistence() {
+  useNutritionSystemStore.getState().updateDaySchedule("monday", {
+    dayContextFlags: ["travel"],
+  });
+  useNutritionSystemStore.getState().setScheduleBaselineMode("isolated");
+  useNutritionSystemStore.getState().flushPersistence();
+  useNutritionSystemStore.setState({ hydrated: false });
+  useNutritionSystemStore.getState().hydrate();
+  const reloaded = useNutritionSystemStore.getState().state;
+  expect(reloaded.scheduleBaselineMode).toBe("isolated");
+  expect(reloaded.weeklySchedule.monday.dayContextFlags).toContain("travel");
+}
+
 describe("Audit Wiring & Semantic Pipeline (T1-T8)", () => {
   beforeEach(() => {
     clearSemanticParserCache();
@@ -71,115 +167,10 @@ describe("Audit Wiring & Semantic Pipeline (T1-T8)", () => {
 
   // T1: 7-day isolation by default + optional rebalance + no maxCarbIdx dump + reload persistence
   it("T1: isolates single-day missed/fasting/heavy_training/travel overrides without distorting the other 6 days and persists across reload", () => {
-    const baselineState = createDefaultNutritionSystemState({
-      sex: "male",
-      age: 28,
-      heightCm: 178,
-      weightKg: 78,
-      goal: "maintain",
-    });
-    const baselinePlan = computeIntegratedNutritionPlan(baselineState);
-
-    // Check missed + fasting, heavy_training, and travel individually
-    const cases: {
-      name: string;
-      patch: (entry: ReturnType<typeof createDefaultDayScheduleEntry>) => ReturnType<typeof createDefaultDayScheduleEntry>;
-    }[] = [
-      {
-        name: "missed+fasting",
-        patch: (e) => ({
-          ...e,
-          dayContextFlags: ["fasting"],
-          executionLog: { ...e.executionLog, adherenceStatus: "missed" },
-        }),
-      },
-      {
-        name: "heavy_training",
-        patch: (e) => ({
-          ...e,
-          dayContextFlags: ["heavy_training"],
-        }),
-      },
-      {
-        name: "travel",
-        patch: (e) => ({
-          ...e,
-          dayContextFlags: ["travel"],
-        }),
-      },
-    ];
-
-    for (const tc of cases) {
-      const overriddenState = createDefaultNutritionSystemState({
-        sex: "male",
-        age: 28,
-        heightCm: 178,
-        weightKg: 78,
-        goal: "maintain",
-      });
-      overriddenState.weeklySchedule.monday = tc.patch(
-        createDefaultDayScheduleEntry("monday"),
-      );
-
-      const isolatedPlan = computeIntegratedNutritionPlan(overriddenState);
-      expect(isolatedPlan.macros.rebalanceMode).toBe("isolated");
-      expect(isolatedPlan.macros.days.monday.isIsolatedOverride).toBe(true);
-
-      // Other 6 days must match planned baseline exactly (zero silent maxCarbIdx dump)
-      for (const day of DAYS_OF_WEEK) {
-        if (day === "monday") continue;
-        expect(isolatedPlan.macros.days[day].carbsGrams).toBe(
-          baselinePlan.macros.days[day].carbsGrams,
-        );
-        expect(isolatedPlan.macros.days[day].targetKcal).toBe(
-          baselinePlan.macros.days[day].targetKcal,
-        );
-        expect(isolatedPlan.macros.days[day].isIsolatedOverride).toBe(false);
-      }
-    }
-
-    // Explicit rebalance redistributes weekly carbs across the 7 days evenly
-    const missedFastingState = createDefaultNutritionSystemState({
-      sex: "male",
-      age: 28,
-      heightCm: 178,
-      weightKg: 78,
-      goal: "maintain",
-    });
-    missedFastingState.weeklySchedule.monday = {
-      ...createDefaultDayScheduleEntry("monday"),
-      dayContextFlags: ["fasting"],
-      executionLog: {
-        ...createDefaultDayScheduleEntry("monday").executionLog,
-        adherenceStatus: "missed",
-      },
-    };
-    const rebalancedState = {
-      ...missedFastingState,
-      scheduleBaselineMode: "rebalanced" as const,
-    };
-    const rebalancedPlan = computeIntegratedNutritionPlan(rebalancedState);
-    expect(rebalancedPlan.macros.rebalanceMode).toBe("rebalanced");
-    const avgCarbs =
-      DAYS_OF_WEEK.reduce(
-        (sum, d) => sum + rebalancedPlan.macros.days[d].carbsGrams,
-        0,
-      ) / 7;
-    expect(Math.round(avgCarbs)).toBe(
-      rebalancedPlan.macros.weeklyAverageCarbsGrams,
-    );
-
-    // Reload persistence through store
-    useNutritionSystemStore.getState().updateDaySchedule("monday", {
-      dayContextFlags: ["travel"],
-    });
-    useNutritionSystemStore.getState().setScheduleBaselineMode("isolated");
-    useNutritionSystemStore.getState().flushPersistence();
-    useNutritionSystemStore.setState({ hydrated: false });
-    useNutritionSystemStore.getState().hydrate();
-    const reloaded = useNutritionSystemStore.getState().state;
-    expect(reloaded.scheduleBaselineMode).toBe("isolated");
-    expect(reloaded.weeklySchedule.monday.dayContextFlags).toContain("travel");
+    const baselinePlan = computeIntegratedNutritionPlan(createMaleMaintainState());
+    assertIsolatedOverrideCases(baselinePlan);
+    assertRebalancedWeeklyCarbs();
+    assertReloadPersistence();
   });
 
   // T2: Double negation, typos, abbreviations, dialects (EN/AR/mixed)
@@ -222,15 +213,15 @@ describe("Audit Wiring & Semantic Pipeline (T1-T8)", () => {
     });
     expect(lateSchedule.tier).toBe("standard");
     expect(
-      detectLateCaffeineFromInputs(
-        {
+      detectLateCaffeineFromInputs({
+        dayEntry: {
           ...createDefaultDayScheduleEntry("monday"),
           executionLog: {
             ...createDefaultDayScheduleEntry("monday").executionLog,
             caffeineTiming: "no coffee at night / ما اشرب قهوة بليل",
           },
         },
-        {
+        meals: {
           breakfast: [],
           lunch: [],
           dinner: [],
@@ -244,10 +235,10 @@ describe("Audit Wiring & Semantic Pipeline (T1-T8)", () => {
           meal_5: [],
           meal_6: [],
         },
-        null,
-        "2026-12-22",
-        false,
-      ),
+        now: null,
+        targetDateIso: "2026-12-22",
+        timeBindingApplied: false,
+      }),
     ).toBe(false);
   });
 

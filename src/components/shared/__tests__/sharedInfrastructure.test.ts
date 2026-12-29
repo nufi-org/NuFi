@@ -119,6 +119,29 @@ describe("shared infrastructure utilities", () => {
     });
   });
 
+  const isStringArray = (value: unknown): value is string[] =>
+    Array.isArray(value) && value.every((s) => typeof s === "string");
+
+  const isTipMap = (value: unknown): value is Record<string, string[]> => {
+    if (!value) return false;
+    if (typeof value !== "object") return false;
+    if (Array.isArray(value)) return false;
+    return Object.values(value as Record<string, unknown>).every(isStringArray);
+  };
+
+  const migrateLegacyTips = (raw: unknown): Record<string, string[]> | null => {
+    if (!raw) return null;
+    if (typeof raw !== "object") return null;
+    if (Array.isArray(raw)) return null;
+    const out: Record<string, string[]> = {};
+    for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+      if (Array.isArray(val)) {
+        out[key] = val.filter((s): s is string => typeof s === "string");
+      }
+    }
+    return out;
+  };
+
   describe("createVersionedStorageAdapter", () => {
     const makeAdapter = (migrationsEnabled = () => true) =>
       createVersionedStorageAdapter<Record<string, string[]>>({
@@ -126,23 +149,8 @@ describe("shared infrastructure utilities", () => {
         quarantineKey: "DAILY_TIPS_DONE_QUARANTINE",
         schemaVersion: 1,
         migrationsEnabled,
-        validate: (v): v is Record<string, string[]> =>
-          Boolean(v) &&
-          typeof v === "object" &&
-          !Array.isArray(v) &&
-          Object.values(v as Record<string, unknown>).every(
-            (arr) => Array.isArray(arr) && arr.every((s) => typeof s === "string"),
-          ),
-        migrateLegacy: (raw) => {
-          if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-          const out: Record<string, string[]> = {};
-          Object.entries(raw as Record<string, unknown>).forEach(([k, val]) => {
-            if (Array.isArray(val)) {
-              out[k] = val.filter((s): s is string => typeof s === "string");
-            }
-          });
-          return out;
-        },
+        validate: isTipMap,
+        migrateLegacy: migrateLegacyTips,
         empty: () => ({}),
       });
 

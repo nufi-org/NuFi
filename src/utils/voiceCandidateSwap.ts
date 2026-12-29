@@ -35,24 +35,35 @@ const mapMeasurementTypeToUnit = (
   return "serving";
 };
 
-const resolveCandidateWithoutMeasurements = (
-  quantity: number,
-  unit: VoiceMealUnit,
-  previousUnit: VoiceMealUnit,
-  hasValidQty: boolean,
-  itemQuantity: number,
-): {
+const resolveCandidateWithoutMeasurements = (params: {
+  quantity: number;
+  unit: VoiceMealUnit;
+  previousUnit: VoiceMealUnit;
+  hasValidQty: boolean;
+  itemQuantity: number;
+}): {
   quantity: number;
   unit: VoiceMealUnit;
   portion: VoiceParsedItem["matched_portion"];
-} => ({
-  quantity:
-    previousUnit === "gram"
-      ? (hasValidQty ? itemQuantity : 100)
-      : quantity,
-  unit,
-  portion: undefined,
-});
+} => {
+  const { quantity, unit, previousUnit, hasValidQty, itemQuantity } = params;
+  if (previousUnit !== "gram") return { quantity, unit, portion: undefined };
+  return {
+    quantity: hasValidQty ? itemQuantity : 100,
+    unit,
+    portion: undefined,
+  };
+};
+
+const adjustCandidateQuantityForUnit = (
+  quantity: number,
+  unit: VoiceMealUnit,
+  previousUnit: VoiceMealUnit,
+): number => {
+  if (unit === "gram" && previousUnit !== "gram") return 100;
+  if (previousUnit === "gram" && unit !== "gram") return 1;
+  return quantity;
+};
 
 const resolveCandidatePortion = (
   resolvedFood: FoodItem,
@@ -69,13 +80,13 @@ const resolveCandidatePortion = (
   let portion = undefined as VoiceParsedItem["matched_portion"];
   const measurements = resolvedFood.measurements ?? [];
   if (measurements.length === 0) {
-    return resolveCandidateWithoutMeasurements(
+    return resolveCandidateWithoutMeasurements({
       quantity,
       unit,
       previousUnit,
       hasValidQty,
-      item.quantity,
-    );
+      itemQuantity: item.quantity,
+    });
   }
   const match = matchFoodPortion(
     resolvedFood,
@@ -101,8 +112,7 @@ const resolveCandidatePortion = (
   if (!fallback) return { quantity, unit, portion };
   portion = fallback;
   unit = mapMeasurementTypeToUnit(fallback.type);
-  if (unit === "gram" && previousUnit !== "gram") quantity = 100;
-  if (previousUnit === "gram" && unit !== "gram") quantity = 1;
+  quantity = adjustCandidateQuantityForUnit(quantity, unit, previousUnit);
   return { quantity, unit, portion };
 };
 

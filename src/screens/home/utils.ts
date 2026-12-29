@@ -26,6 +26,43 @@ const getFoodMultiplier = (food: Partial<Food>): number =>
     ? food.multiplier
     : 1;
 
+const toNumberOrZero = (value: unknown): number => Number(value) || 0;
+
+function readFoodBuckets(food: Partial<Food>, mult: number): MacroBuckets {
+  const fatValue = food.total_fat ?? (food as { fat?: number }).fat;
+  return {
+    energy: toNumberOrZero(food.energy) * mult,
+    carbs: toNumberOrZero(food.carbohydrate) * mult,
+    protein: toNumberOrZero(food.protein) * mult,
+    fat: toNumberOrZero(fatValue) * mult,
+    fiber: toNumberOrZero(food.fiber_total) * mult,
+    saturatedFat: toNumberOrZero(food.fatty_acids) * mult,
+  };
+}
+
+function addBuckets(target: MacroBuckets, source: MacroBuckets): void {
+  target.energy += source.energy;
+  target.carbs += source.carbs;
+  target.protein += source.protein;
+  target.fat += source.fat;
+  target.fiber += source.fiber;
+  target.saturatedFat += source.saturatedFat;
+}
+
+function accumulateFoods(params: {
+  foods: Food[];
+  total: MacroBuckets;
+  mealBucket?: MacroBuckets;
+}): void {
+  const { foods, total, mealBucket } = params;
+  for (const food of foods) {
+    if (!food || isPureMicronutrientSupplement(food)) continue;
+    const values = readFoodBuckets(food, getFoodMultiplier(food));
+    addBuckets(total, values);
+    if (mealBucket) addBuckets(mealBucket, values);
+  }
+}
+
 export const calculateTotalCalories = (
   data: Record<string, Food[] | undefined>,
 ) => {
@@ -33,62 +70,13 @@ export const calculateTotalCalories = (
   const breakfast = emptyBuckets();
   const lunch = emptyBuckets();
   const dinner = emptyBuckets();
-
-  if (!data) {
-    return { total, breakfast, lunch, dinner };
+  if (!data) return { total, breakfast, lunch, dinner };
+  const mealBuckets: Record<string, MacroBuckets> = { breakfast, lunch, dinner };
+  for (const key of Object.keys(data)) {
+    if (key === "supplements") continue;
+    const foods = data[key];
+    if (!Array.isArray(foods)) continue;
+    accumulateFoods({ foods, total, mealBucket: mealBuckets[key] });
   }
-
-  Object.keys(data).forEach((key) => {
-    if (key === "supplements") return;
-    const bucket = data[key];
-    if (!Array.isArray(bucket)) return;
-
-    bucket.forEach((food) => {
-      if (!food || isPureMicronutrientSupplement(food)) return;
-      const mult = getFoodMultiplier(food);
-      const energy = (Number(food.energy) || 0) * mult;
-      const carbs = (Number(food.carbohydrate) || 0) * mult;
-      const protein = (Number(food.protein) || 0) * mult;
-      const fat = (Number(food.total_fat ?? (food as { fat?: number }).fat) || 0) * mult;
-      const fiber = (Number(food.fiber_total) || 0) * mult;
-      const saturatedFat = (Number(food.fatty_acids) || 0) * mult;
-
-      total.energy += energy;
-      total.carbs += carbs;
-      total.protein += protein;
-      total.fat += fat;
-      total.fiber += fiber;
-      total.saturatedFat += saturatedFat;
-
-      if (key === "breakfast") {
-        breakfast.energy += energy;
-        breakfast.carbs += carbs;
-        breakfast.protein += protein;
-        breakfast.fat += fat;
-        breakfast.fiber += fiber;
-        breakfast.saturatedFat += saturatedFat;
-      } else if (key === "lunch") {
-        lunch.energy += energy;
-        lunch.carbs += carbs;
-        lunch.protein += protein;
-        lunch.fat += fat;
-        lunch.fiber += fiber;
-        lunch.saturatedFat += saturatedFat;
-      } else if (key === "dinner") {
-        dinner.energy += energy;
-        dinner.carbs += carbs;
-        dinner.protein += protein;
-        dinner.fat += fat;
-        dinner.fiber += fiber;
-        dinner.saturatedFat += saturatedFat;
-      }
-    });
-  });
-
-  return {
-    total,
-    breakfast,
-    lunch,
-    dinner,
-  };
+  return { total, breakfast, lunch, dinner };
 };

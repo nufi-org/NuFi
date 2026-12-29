@@ -8,6 +8,16 @@ import type {
 } from "../schemas/contracts";
 import { convertDigits, normalizeForMatch } from "./normalizeAndSegment";
 
+type TextArg = string | { readonly text: string };
+type NumberArg = number | { readonly value: number };
+type BooleanArg = boolean | { readonly value: boolean };
+const readText = (input: TextArg): string =>
+  typeof input === "string" ? input : input.text;
+const readNumber = (input: NumberArg): number =>
+  typeof input === "number" ? input : input.value;
+const readBoolean = (input: BooleanArg): boolean =>
+  typeof input === "boolean" ? input : input.value;
+
 export interface NormalizedConfiguredMealSlot {
   readonly id: string;
   readonly index: number; // 0-based live user order
@@ -148,8 +158,8 @@ const ORDINAL_MEAL_REF_REGEX = new RegExp(
   "gi",
 );
 
-const normalizeForClock = (text: string): string =>
-  convertDigits(text)
+const normalizeForClock = (textInput: TextArg): string =>
+  convertDigits(readText(textInput))
     .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]/g, "")
     .replace(/[أإآ]/g, "ا")
     .replaceAll("ة", "ه")
@@ -230,7 +240,8 @@ const CLOCK_PERIOD_RANGES: readonly {
   { startHour: 17, endHour: 21, period: "evening" },
 ];
 
-const inferPeriodFromHour = (hour24: number): VoiceTimeOfDayPeriod => {
+const inferPeriodFromHour = (hour24Input: NumberArg): VoiceTimeOfDayPeriod => {
+  const hour24 = readNumber(hour24Input);
   const matchingRange = CLOCK_PERIOD_RANGES.find(
     ({ startHour, endHour }) => hour24 >= startHour && hour24 < endHour,
   );
@@ -239,16 +250,17 @@ const inferPeriodFromHour = (hour24: number): VoiceTimeOfDayPeriod => {
 };
 
 const resolveClockPeriod = (
-  rawMeridiem: string | undefined,
-  hour24: number,
+  rawMeridiem: TextArg | undefined,
+  hour24Input: NumberArg,
 ): VoiceTimeOfDayPeriod =>
   (rawMeridiem
-    ? ARABIC_MERIDIEM_PERIODS[normalizeForMatch(rawMeridiem)]
-    : undefined) ?? inferPeriodFromHour(hour24);
+    ? ARABIC_MERIDIEM_PERIODS[normalizeForMatch(readText(rawMeridiem))]
+    : undefined) ?? inferPeriodFromHour(hour24Input);
 
-const to24Hour = (hour: number, meridiemRaw?: string): number => {
+const to24Hour = (hourInput: NumberArg, meridiemRaw?: TextArg): number => {
+  const hour = readNumber(hourInput);
   const normalized = meridiemRaw
-    ? normalizeForMatch(meridiemRaw).replaceAll(".", "")
+    ? normalizeForMatch(readText(meridiemRaw)).replaceAll(".", "")
     : "";
   if (!PM_MERIDIEMS.has(normalized)) {
     return AM_MERIDIEMS.has(normalized) && hour === 12 ? 0 : hour;
@@ -264,7 +276,8 @@ interface ClockMatch {
   meridiem?: string;
 }
 
-const findClockMatch = (text: string): ClockMatch | undefined => {
+const findClockMatch = (textInput: TextArg): ClockMatch | undefined => {
+  const text = readText(textInput);
   const minuteMatch = CLOCK_WITH_MINUTES.exec(text);
   if (minuteMatch) {
     return {
@@ -329,9 +342,10 @@ export const normalizeConfiguredMealSlots = (
 };
 
 const findSlotBySemantic = (
-  semantic: string,
+  semanticInput: TextArg,
   slots: readonly NormalizedConfiguredMealSlot[],
 ): string | undefined => {
+  const semantic = readText(semanticInput);
   const bySemantic = slots.find(
     (slot) => slot.semanticType === semantic || slot.id === semantic,
   );
@@ -339,7 +353,9 @@ const findSlotBySemantic = (
   return undefined;
 };
 
-const hasPhraseBoundary = (normText: string, normPhrase: string): boolean => {
+const hasPhraseBoundary = (normTextInput: TextArg, normPhraseInput: TextArg): boolean => {
+  const normText = readText(normTextInput);
+  const normPhrase = readText(normPhraseInput);
   if (!normPhrase) return false;
   const re = new RegExp(
     String.raw`(?:^|\s)${escapeRegexLiteral(normPhrase)}(?:\s|$)`,
@@ -348,15 +364,15 @@ const hasPhraseBoundary = (normText: string, normPhrase: string): boolean => {
 };
 
 const findPhraseMatchIndex = (
-  normText: string,
-  normPhrase: string,
+  normText: TextArg,
+  normPhrase: TextArg,
 ): { start: number; end: number } | null => {
   const match = findAllPhraseMatches(normText, normPhrase)[0];
   return match ? { start: match.startIndex, end: match.endIndex } : null;
 };
 
-const extractOrdinalPosition = (phrase: string): number | null => {
-  const norm = normalizeForMatch(phrase);
+const extractOrdinalPosition = (phraseInput: TextArg): number | null => {
+  const norm = normalizeForMatch(readText(phraseInput));
   const tokens = norm.split(/\s+/).filter(Boolean);
   for (const tok of tokens) {
     if (tok in ORDINAL_TO_POSITION) {
@@ -367,17 +383,20 @@ const extractOrdinalPosition = (phrase: string): number | null => {
 };
 
 const getSlotAtPosition = (
-  position: number,
+  positionInput: NumberArg,
   slots: readonly NormalizedConfiguredMealSlot[],
-): string | undefined =>
-  Number.isInteger(position) && position >= 1 && position <= slots.length
+): string | undefined => {
+  const position = readNumber(positionInput);
+  return Number.isInteger(position) && position >= 1 && position <= slots.length
     ? slots[position - 1].id
     : undefined;
+};
 
 const resolveExplicitMealPosition = (
-  normRef: string,
+  normRefInput: TextArg,
   slots: readonly NormalizedConfiguredMealSlot[],
 ): { matched: boolean; slotId?: string } => {
+  const normRef = readText(normRefInput);
   NUMBERED_MEAL_REF_REGEX.lastIndex = 0;
   const numberedMatch = NUMBERED_MEAL_REF_REGEX.exec(normRef);
   if (numberedMatch?.[1]) {
@@ -403,10 +422,11 @@ const resolveExplicitMealPosition = (
 };
 
 const resolveSemanticMealReference = (
-  normRef: string,
+  normRef: TextArg,
   slots: readonly NormalizedConfiguredMealSlot[],
-  hasExplicitConfiguredList: boolean,
+  hasExplicitConfiguredListInput: BooleanArg,
 ): string | undefined => {
+  const hasExplicitConfiguredList = readBoolean(hasExplicitConfiguredListInput);
   for (const rule of mergeVoiceLocalePacks().mealTimePhrases) {
     if (!hasPhraseBoundary(normRef, normalizeForMatch(rule.phrase))) continue;
     return (
@@ -423,11 +443,11 @@ const resolveSemanticMealReference = (
  * Never hardcodes slot 1 to breakfast and never caps slot count (supports 6+ slots).
  */
 export const resolveMealSlotFromReference = (
-  reference: string,
+  reference: TextArg,
   configuredSlots?: readonly (string | VoiceConfiguredMealSlot)[],
 ): string | undefined => {
   const slots = normalizeConfiguredMealSlots(configuredSlots);
-  const normRef = normalizeForMatch(reference);
+  const normRef = normalizeForMatch(readText(reference));
   if (!normRef) return undefined;
 
   // 1. Direct canonical slot ID match
@@ -464,9 +484,11 @@ const spansOverlap = (
 ): boolean => a.startIndex < b.endIndex && b.startIndex < a.endIndex;
 
 const findAllPhraseMatches = (
-  text: string,
-  phrase: string,
+  textInput: TextArg,
+  phraseInput: TextArg,
 ): { startIndex: number; endIndex: number }[] => {
+  const text = readText(textInput);
+  const phrase = readText(phraseInput);
   if (!phrase) return [];
   const regex = new RegExp(
     String.raw`(?:^|\s)(${escapeRegexLiteral(phrase)})(?=\s|$)`,
@@ -482,9 +504,10 @@ const findAllPhraseMatches = (
 };
 
 const findConfiguredLabelCandidates = (
-  norm: string,
+  normInput: TextArg,
   slots: readonly NormalizedConfiguredMealSlot[],
 ): DetectedMealSlotSpan[] => {
+  const norm = readText(normInput);
   const labelEntries = slots.flatMap((slot) =>
     [slot.label, ...slot.aliases]
       .filter((value): value is string => Boolean(value?.trim()))
@@ -506,11 +529,12 @@ const findConfiguredLabelCandidates = (
 };
 
 const findAllPositionedMealCandidates = (
-  norm: string,
+  normInput: TextArg,
   slots: readonly NormalizedConfiguredMealSlot[],
   regex: RegExp,
   resolvePosition: (match: RegExpExecArray) => number | null,
 ): DetectedMealSlotSpan[] => {
+  const norm = readText(normInput);
   const candidates: DetectedMealSlotSpan[] = [];
   regex.lastIndex = 0;
   let match: RegExpExecArray | null;
@@ -531,7 +555,7 @@ const findAllPositionedMealCandidates = (
 };
 
 const findNumberedMealCandidates = (
-  norm: string,
+  norm: TextArg,
   slots: readonly NormalizedConfiguredMealSlot[],
 ): DetectedMealSlotSpan[] =>
   findAllPositionedMealCandidates(
@@ -542,7 +566,7 @@ const findNumberedMealCandidates = (
   );
 
 const findOrdinalMealCandidates = (
-  norm: string,
+  norm: TextArg,
   slots: readonly NormalizedConfiguredMealSlot[],
 ): DetectedMealSlotSpan[] =>
   findAllPositionedMealCandidates(
@@ -553,10 +577,12 @@ const findOrdinalMealCandidates = (
   );
 
 const findSemanticMealCandidates = (
-  norm: string,
+  normInput: TextArg,
   slots: readonly NormalizedConfiguredMealSlot[],
-  hasExplicitConfiguredList: boolean,
+  hasExplicitConfiguredListInput: BooleanArg,
 ): DetectedMealSlotSpan[] => {
+  const norm = readText(normInput);
+  const hasExplicitConfiguredList = readBoolean(hasExplicitConfiguredListInput);
   const candidates: DetectedMealSlotSpan[] = [];
   for (const rule of mergeVoiceLocalePacks().mealTimePhrases) {
     const normPhrase = normalizeForMatch(rule.phrase);
@@ -599,10 +625,10 @@ const selectNonOverlappingMealCandidates = (
  * arbitrary slot counts (6+), custom labels/aliases, and semantic meal names.
  */
 export const extractAllMealSlotsWithPositions = (
-  rawTranscript: string,
+  rawTranscript: TextArg,
   configuredSlots?: readonly (string | VoiceConfiguredMealSlot)[],
 ): DetectedMealSlotSpan[] => {
-  const norm = normalizeForMatch(rawTranscript);
+  const norm = normalizeForMatch(readText(rawTranscript));
   if (!norm) return [];
 
   const slots = normalizeConfiguredMealSlots(configuredSlots);
@@ -624,19 +650,21 @@ export const extractAllMealSlotsWithPositions = (
  * E.g. "الإفطار 5 بيضات مساءً" -> period: "evening" without touching meal slot.
  */
 export const extractTimeOfDayFromTranscript = (
-  rawTranscript: string,
+  rawTranscript: TextArg,
 ): ExtractedTimeOfDay | undefined => {
-  const norm = normalizeForMatch(convertDigits(rawTranscript));
+  const rawText = readText(rawTranscript);
+  const norm = normalizeForMatch(convertDigits(rawText));
   if (!norm) return undefined;
 
-  const clockDetails = extractClockTime(rawTranscript);
+  const clockDetails = extractClockTime(rawText);
   return resolveTimeOfDayPhrase(norm, clockDetails) ?? clockDetails;
 };
 
 const resolveTimeOfDayPhrase = (
-  norm: string,
+  normInput: TextArg,
   clockDetails: ExtractedClockTime | undefined,
 ): ExtractedTimeOfDay | undefined => {
+  const norm = readText(normInput);
   for (const rule of mergeVoiceLocalePacks().timeOfDayPhrases) {
     const normPhrase = normalizeForMatch(rule.phrase);
     if (hasPhraseBoundary(norm, normPhrase)) {
@@ -656,15 +684,20 @@ interface ExtractedClockTime {
   rawLabel: string;
 }
 
-const isValidClockParts = (hour: number, minute: number): boolean =>
-  Number.isInteger(hour) &&
-  hour >= 0 &&
-  hour <= 23 &&
-  Number.isInteger(minute) &&
-  minute >= 0 &&
-  minute <= 59;
+const isValidClockParts = (hourInput: NumberArg, minuteInput: NumberArg): boolean => {
+  const hour = readNumber(hourInput);
+  const minute = readNumber(minuteInput);
+  return (
+    Number.isInteger(hour) &&
+    hour >= 0 &&
+    hour <= 23 &&
+    Number.isInteger(minute) &&
+    minute >= 0 &&
+    minute <= 59
+  );
+};
 
-const extractClockTime = (rawTranscript: string): ExtractedClockTime | undefined => {
+const extractClockTime = (rawTranscript: TextArg): ExtractedClockTime | undefined => {
   const clockMatch = findClockMatch(normalizeForClock(rawTranscript));
   if (!clockMatch) return undefined;
 
@@ -682,10 +715,10 @@ const extractClockTime = (rawTranscript: string): ExtractedClockTime | undefined
   };
 };
 
-const stripClockTokens = (input: string): string =>
+const stripClockTokens = (input: TextArg): string =>
   CLOCK_TOKEN_PATTERNS.reduce(
     (text, pattern) => text.replace(pattern, " "),
-    input,
+    readText(input),
   );
 
 const collectCatalogFoodNames = (
@@ -703,10 +736,12 @@ const collectCatalogFoodNames = (
 };
 
 const stripConfiguredSlotLabel = (
-  input: string,
-  label: string,
+  inputArg: TextArg,
+  labelArg: TextArg,
   foodNames: ReadonlySet<string>,
 ): string => {
+  const input = readText(inputArg);
+  const label = readText(labelArg);
   const matches = new RegExp(
     String.raw`(?:^|\s)${escapeRegexLiteral(label)}(?=\s|$)`,
     "g",
@@ -719,10 +754,11 @@ const stripConfiguredSlotLabel = (
 };
 
 const stripConfiguredSlotLabels = (
-  input: string,
+  inputArg: TextArg,
   configuredSlots: readonly (string | VoiceConfiguredMealSlot)[],
   catalogFoods: readonly FoodItem[] | undefined,
 ): string => {
+  const input = readText(inputArg);
   const foodNames = collectCatalogFoodNames(catalogFoods);
   const normalizedLabels = normalizeConfiguredMealSlots(configuredSlots)
     .flatMap((slot) => [slot.label, ...slot.aliases])
@@ -741,7 +777,7 @@ const stripConfiguredSlotLabels = (
  * and clock tokens ("8:30 pm", "الساعة 8") from a segment before food matching.
  */
 export const stripMealReferenceAndClockTokens = (
-  segment: string,
+  segment: TextArg,
   configuredSlots?: readonly (string | VoiceConfiguredMealSlot)[],
   catalogFoods?: readonly FoodItem[],
 ): string => {
@@ -854,10 +890,11 @@ export const resolveTimeOverrideUpdate = (
 };
 
 export const mapSemanticFallbackMealTime = (
-  slotId: string | undefined,
+  slotIdInput: TextArg | undefined,
   configuredSlots?: readonly (string | VoiceConfiguredMealSlot)[],
 ): VoiceDetectedMealSlot | undefined => {
-  if (!slotId) return undefined;
+  if (!slotIdInput) return undefined;
+  const slotId = readText(slotIdInput);
   if (KNOWN_SEMANTIC_IDS.has(slotId)) {
     return slotId as VoiceDetectedMealSlot;
   }

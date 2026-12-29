@@ -139,24 +139,38 @@ const restorePlacementSize = (
   return Object.keys(dimensions).length > 0 ? dimensions : undefined;
 };
 
+const resolveArchivedScreenId = (params: { raw: unknown }): string | undefined => {
+  if (typeof params.raw !== "string") return undefined;
+  if (!isValidAddonScreen(params.raw)) return undefined;
+  return normalizeAddonScreenId(params.raw);
+};
+
+const resolveArchivedInstanceId = (params: {
+  raw: unknown;
+  addonId: string;
+}): string => {
+  if (typeof params.raw === "string" && params.raw) return params.raw;
+  return createAddonInstanceId(params.addonId);
+};
+
 const parseArchivedPlacement = (
   addonId: string,
   addedAt: number,
   archived: unknown,
 ): AddonScreenPlacement | undefined => {
   if (!isRecord(archived)) return undefined;
-  if (typeof archived.s !== "string") return undefined;
-  if (!isValidAddonScreen(archived.s)) return undefined;
-  if (typeof archived.o !== "number" || !Number.isFinite(archived.o))
+  const screenId = resolveArchivedScreenId({ raw: archived.s });
+  if (!screenId) return undefined;
+  if (typeof archived.o !== "number" || !Number.isFinite(archived.o)) {
     return undefined;
+  }
 
-  const screenId = normalizeAddonScreenId(archived.s);
   const typedArchived = archived as unknown as ArchivedAddonPlacement;
   const size = restorePlacementSize(typedArchived);
-  const instanceId =
-    typeof archived.i === "string" && archived.i
-      ? archived.i
-      : createAddonInstanceId(addonId);
+  const instanceId = resolveArchivedInstanceId({
+    raw: archived.i,
+    addonId,
+  });
 
   return {
     instanceId,
@@ -204,15 +218,19 @@ const getPlacementDuplicateInfo = (
   };
 };
 
-const getRequestedPlacementInstanceId = (
-  addonId: string,
-  options: AddStandaloneAddonPlacementOptions,
-): string => options.instanceId ?? createAddonInstanceId(addonId);
+const getRequestedPlacementInstanceId = (params: {
+  addonId: string;
+  options: AddStandaloneAddonPlacementOptions;
+}): string =>
+  params.options.instanceId ?? createAddonInstanceId(params.addonId);
 
-const placementInstanceExists = (
-  placements: AddonScreenPlacement[],
-  instanceId: string,
-): boolean => placements.some((placement) => placement.instanceId === instanceId);
+const placementInstanceExists = (params: {
+  placements: AddonScreenPlacement[];
+  instanceId: string;
+}): boolean =>
+  params.placements.some(
+    (placement) => placement.instanceId === params.instanceId,
+  );
 
 interface BuildScreenPlacementEntryOptions {
   targetScreen: string;
@@ -222,15 +240,22 @@ interface BuildScreenPlacementEntryOptions {
   placementOptions: AddStandaloneAddonPlacementOptions;
 }
 
-const resolvePlacementOrder = (
-  order: number | undefined,
-  defaultOrder: number,
-): number => (typeof order === "number" && Number.isInteger(order) && order >= 0 ? order : defaultOrder);
+const resolvePlacementOrder = (params: {
+  order: number | undefined;
+  defaultOrder: number;
+}): number => {
+  const { order, defaultOrder } = params;
+  if (typeof order !== "number") return defaultOrder;
+  if (!Number.isInteger(order)) return defaultOrder;
+  if (order < 0) return defaultOrder;
+  return order;
+};
 
-const resolvePlacementSize = (
-  size: unknown,
-  widget: InstalledStandaloneWidget,
-): unknown | undefined => {
+const resolvePlacementSize = (params: {
+  size: unknown;
+  widget: InstalledStandaloneWidget;
+}): unknown | undefined => {
+  const { size, widget } = params;
   if (size !== undefined) return size;
   if (widget.size !== undefined) return widget.size;
   return widget.defaultSize;
@@ -246,11 +271,14 @@ const buildScreenPlacementEntry = ({
   const screenWidgets = Object.values(widgets).flatMap((candidate) =>
     getAddonScreenPlacements(candidate, targetScreen),
   );
-  const order = resolvePlacementOrder(
-    placementOptions.order,
-    screenWidgets.length,
-  );
-  const size = resolvePlacementSize(placementOptions.size, widget);
+  const order = resolvePlacementOrder({
+    order: placementOptions.order,
+    defaultOrder: screenWidgets.length,
+  });
+  const size = resolvePlacementSize({
+    size: placementOptions.size,
+    widget,
+  });
   return {
     instanceId,
     screenId: targetScreen,
@@ -337,11 +365,16 @@ export const addStandaloneAddonToScreen = async (
       addonId,
     );
     const currentPlacements = existingPlacements[targetScreen] ?? [];
-    const requestedInstanceId = getRequestedPlacementInstanceId(
+    const requestedInstanceId = getRequestedPlacementInstanceId({
       addonId,
       options,
-    );
-    if (placementInstanceExists(currentPlacements, requestedInstanceId)) {
+    });
+    if (
+      placementInstanceExists({
+        placements: currentPlacements,
+        instanceId: requestedInstanceId,
+      })
+    ) {
       return {
         screenId: targetScreen,
         instanceId: requestedInstanceId,

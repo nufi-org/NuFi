@@ -84,13 +84,17 @@ const makeFood = (
   ...overrides,
 });
 
-const getByPath = (dict: Record<string, unknown>, key: string): unknown =>
-  key.split(".").reduce<unknown>((acc, seg) => {
-    if (acc && typeof acc === "object" && seg in (acc as Record<string, unknown>)) {
-      return (acc as Record<string, unknown>)[seg];
-    }
-    return undefined;
-  }, dict);
+const getByPath = (dict: Record<string, unknown>, key: string): unknown => {
+  let cursor: unknown = dict;
+  for (const seg of key.split(".")) {
+    if (!cursor) return undefined;
+    if (typeof cursor !== "object") return undefined;
+    const record = cursor as Record<string, unknown>;
+    if (!(seg in record)) return undefined;
+    cursor = record[seg];
+  }
+  return cursor;
+};
 
 const makeTranslator = (lang: "en" | "ar") => {
   const dict = (lang === "ar" ? ar : en) as unknown as Record<string, unknown>;
@@ -104,7 +108,7 @@ const makeTranslator = (lang: "en" | "ar") => {
   };
 };
 
-const buildEngineInput = (options?: {
+type EngineInputOptions = {
   date?: string;
   now?: Date | null;
   timezone?: string | null;
@@ -116,10 +120,24 @@ const buildEngineInput = (options?: {
   referenceLookup?: Parameters<
     typeof generateStructuredAIRecommendation
   >[0]["referenceLookup"];
-}) => {
-  const date = options?.date ?? "2026-12-20";
+};
+
+const buildEngineState = (options: EngineInputOptions | undefined, date: string) => {
   const state = createDefaultNutritionSystemState({}, date, "advanced");
   options?.mutateState?.(state);
+  return state;
+};
+
+const buildEngineTiming = (options: EngineInputOptions | undefined, date: string) => ({
+  date,
+  now: options?.now === undefined ? new Date(`${date}T09:00:00Z`) : options.now,
+  timezone: options?.timezone === undefined ? "UTC" : options.timezone,
+  timeVerified: options?.timeVerified,
+});
+
+const buildEngineInput = (options?: EngineInputOptions) => {
+  const date = options?.date ?? "2026-12-20";
+  const state = buildEngineState(options, date);
   const plan: IntegratedNutritionPlan = computeIntegratedNutritionPlan(state);
   const waterMl = options?.waterMl ?? 600;
   const micro = analyzeMicronutrients({
@@ -132,10 +150,7 @@ const buildEngineInput = (options?: {
     ...(options?.meals ?? {}),
   };
   return {
-    date,
-    now: options?.now === undefined ? new Date(`${date}T09:00:00Z`) : options.now,
-    timezone: options?.timezone === undefined ? "UTC" : options.timezone,
-    timeVerified: options?.timeVerified,
+    ...buildEngineTiming(options, date),
     meals,
     mealTimestamps: options?.mealTimestamps,
     waterMl,

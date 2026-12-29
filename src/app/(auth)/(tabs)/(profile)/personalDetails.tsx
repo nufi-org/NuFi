@@ -81,13 +81,9 @@ const Section = ({
   );
 };
 
-const PersonalDetailsScreen = () => {
-  const { me } = useMe();
-  const { t, i18n } = useTranslation();
-  const chevronIcon =
-    i18n.dir() === "rtl" ? "chevron-back" : "chevron-forward";
-  const isGuest = Storage.getItem("IS_GUEST") === "true";
-  const profile: User = me ?? {
+function resolveProfile(me: User | null | undefined): User {
+  if (me) return me;
+  return {
     email: "",
     height: Number(Storage.getItem("USER_HEIGHT") ?? 0),
     weight: Number(Storage.getItem("USER_WEIGHT") ?? 0),
@@ -98,7 +94,43 @@ const PersonalDetailsScreen = () => {
     nutritionalNeed: { calories: 0, carbs: 0, protein: 0, fat: 0 },
     weightHistory: [],
   };
+}
 
+function resolveGenderText(
+  gender: string,
+  t: (key: string) => string,
+): string {
+  if (!gender) return t("profile.GENDER.OTHER");
+  const normalized = gender.toLowerCase();
+  const supported = normalized === "male" || normalized === "female";
+  if (!supported) return t("profile.GENDER.OTHER");
+  return t(`profile.GENDER.${gender.toUpperCase()}`);
+}
+
+function resolveEmailText(
+  profile: User,
+  isGuest: boolean,
+  t: (key: string) => string,
+): string {
+  if (profile.email) return profile.email;
+  return isGuest ? t("profile.GUEST_MODE") : t("profile.NOT_PROVIDED");
+}
+
+function resolveBmiText(
+  bmi: string | number,
+  bmiCategoryKey: string | undefined,
+  t: (key: string) => string,
+): string {
+  if (!bmiCategoryKey) return t("profile.BMI_UNAVAILABLE");
+  return `${t("profile.BMI")}: ${bmi} - ${t(`profile.BMI_CATEGORIES.${bmiCategoryKey}`)}`;
+}
+
+const PersonalDetailsScreen = () => {
+  const { me } = useMe();
+  const { t, i18n } = useTranslation();
+  const chevronIcon = i18n.dir() === "rtl" ? "chevron-back" : "chevron-forward";
+  const isGuest = Storage.getItem("IS_GUEST") === "true";
+  const profile: User = resolveProfile(me);
   const bmi = calculateBMI(profile);
   const bmiCategoryKey = BMI_CATEGORY_KEYS[getBmiCategory(Number(bmi))];
 
@@ -117,10 +149,7 @@ const PersonalDetailsScreen = () => {
             <Separator />
             <Section
               leftIcon="mail-outline"
-              text={
-                profile.email ||
-                (isGuest ? t("profile.GUEST_MODE") : t("profile.NOT_PROVIDED"))
-              }
+              text={resolveEmailText(profile, isGuest, t)}
             />
             <Separator />
             <Section
@@ -130,12 +159,7 @@ const PersonalDetailsScreen = () => {
             <Separator />
             <Section
               leftIcon="person-outline"
-              text={
-                profile.gender &&
-                ["male", "female"].includes(profile.gender.toLowerCase())
-                  ? t(`profile.GENDER.${profile.gender.toUpperCase()}`)
-                  : t("profile.GENDER.OTHER")
-              }
+              text={resolveGenderText(profile.gender, t)}
             />
             <Separator />
             <Section
@@ -150,11 +174,7 @@ const PersonalDetailsScreen = () => {
             <Separator />
             <Section
               leftIcon="man-outline"
-              text={
-                bmiCategoryKey
-                  ? `${t("profile.BMI")}: ${bmi} - ${t(`profile.BMI_CATEGORIES.${bmiCategoryKey}`)}`
-                  : t("profile.BMI_UNAVAILABLE")
-              }
+              text={resolveBmiText(bmi, bmiCategoryKey, t)}
             />
             <Separator />
             <Section

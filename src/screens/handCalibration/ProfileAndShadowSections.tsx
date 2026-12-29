@@ -120,16 +120,36 @@ const ProfileLabelSection: React.FC<{ ctrl: ProfileAndShadowController }> = ({
   );
 };
 
+function resolveHandLabelKey(hand: "left" | "right"): string {
+  return hand === "left"
+    ? "handCalibration.profile.handLeft"
+    : "handCalibration.profile.handRight";
+}
+
+function resolveDominantHandClasses(active: boolean) {
+  return {
+    containerClass: active
+      ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
+      : "border-neutral-300 dark:border-neutral-700",
+    textClass: active
+      ? "text-emerald-700 dark:text-emerald-300"
+      : "text-neutral-700 dark:text-neutral-300",
+  };
+}
+
+function resolveSecondaryToggleLabelKey(hasSecondary: boolean): string {
+  return hasSecondary
+    ? "handCalibration.profile.secondaryRemove"
+    : "handCalibration.profile.secondaryAddCopy";
+}
+
 const ProfileDominantHandSection: React.FC<{
   ctrl: ProfileAndShadowController;
 }> = ({ ctrl }) => {
   const { t } = useTranslation();
   const { session, pendingDominantHand } = ctrl;
   const secondaryPalm = session.handMetrics.secondaryHandMetrics?.palm;
-  const handLabelKey = (hand: "left" | "right") =>
-    hand === "left"
-      ? "handCalibration.profile.handLeft"
-      : "handCalibration.profile.handRight";
+  const handLabelKey = resolveHandLabelKey;
 
   return (
     <View className="gap-2.5 border-t border-neutral-200 pt-4 dark:border-neutral-800">
@@ -139,26 +159,18 @@ const ProfileDominantHandSection: React.FC<{
       <View className="flex-row gap-2">
         {(["left", "right"] as const).map((hand) => {
           const active = session.handMetrics.dominantHand === hand;
+          const classes = resolveDominantHandClasses(active);
+          const handlePress = () => {
+            if (!active) ctrl.setPendingDominantHand(hand);
+          };
           return (
             <Pressable
               key={hand}
               accessibilityRole="button"
-              onPress={() => {
-                if (!active) ctrl.setPendingDominantHand(hand);
-              }}
-              className={`min-h-[44px] flex-1 items-center justify-center rounded-xl border px-3 ${
-                active
-                  ? "border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40"
-                  : "border-neutral-300 dark:border-neutral-700"
-              }`}
+              onPress={handlePress}
+              className={`min-h-[44px] flex-1 items-center justify-center rounded-xl border px-3 ${classes.containerClass}`}
             >
-              <Text
-                className={`text-xs font-semibold ${
-                  active
-                    ? "text-emerald-700 dark:text-emerald-300"
-                    : "text-neutral-700 dark:text-neutral-300"
-                }`}
-              >
+              <Text className={`text-xs font-semibold ${classes.textClass}`}>
                 {t(handLabelKey(hand))}
               </Text>
             </Pressable>
@@ -201,9 +213,7 @@ const ProfileDominantHandSection: React.FC<{
           accessibilityRole="button"
           onPress={() => ctrl.onToggleSecondaryHand(!secondaryPalm)}
           className={`min-h-[44px] items-center justify-center rounded-xl border px-3 ${
-            secondaryPalm
-              ? "border-neutral-300 dark:border-neutral-700"
-              : "border-emerald-600"
+            secondaryPalm ? "border-neutral-300 dark:border-neutral-700" : "border-emerald-600"
           }`}
         >
           <Text
@@ -213,11 +223,7 @@ const ProfileDominantHandSection: React.FC<{
                 : "font-semibold text-emerald-700 dark:text-emerald-400"
             }`}
           >
-            {t(
-              secondaryPalm
-                ? "handCalibration.profile.secondaryRemove"
-                : "handCalibration.profile.secondaryAddCopy",
-            )}
+            {t(resolveSecondaryToggleLabelKey(Boolean(secondaryPalm)))}
           </Text>
         </Pressable>
       </View>

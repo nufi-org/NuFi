@@ -11,57 +11,62 @@ import {
 } from "./useDailyTipsActions";
 import { useDailyTipsSyncLifecycle } from "./useDailyTipsSyncLifecycle";
 
+function useDailyTipsLocalState(effectiveDate: string, tipsLength: number) {
+  const [activeIndex, setActiveIndex] = useState<number>(
+    () => resolveColdEntryForSession({ date: effectiveDate, totalTips: tipsLength }).index,
+  );
+  const [showStudy, setShowStudy] = useState(false);
+  const [doneIds, setDoneIds] = useState<string[]>(() => readDoneIds({ date: effectiveDate }));
+  const [storageWarning, setStorageWarning] = useState(false);
+  const [undoSnapshot, setUndoSnapshot] = useState<UndoDoneSnapshot | null>(null);
+  const doneVersionRef = useRef(0);
+  const rotationVersionRef = useRef(0);
+  return {
+    activeIndex,
+    setActiveIndex,
+    showStudy,
+    setShowStudy,
+    doneIds,
+    setDoneIds,
+    storageWarning,
+    setStorageWarning,
+    undoSnapshot,
+    setUndoSnapshot,
+    doneVersionRef,
+    rotationVersionRef,
+  };
+}
+
 export function useDailyTipsController(
   effectiveDate: string,
   tips: PersonalizedDailyTip[],
 ) {
   const systemTier = useNutritionSystemStore((s) => s.state.systemTier);
-
-  const [activeIndex, setActiveIndex] = useState<number>(
-    () => resolveColdEntryForSession(effectiveDate, tips.length).index,
-  );
-  const [showStudy, setShowStudy] = useState(false);
-  const [doneIds, setDoneIds] = useState<string[]>(() =>
-    readDoneIds(effectiveDate),
-  );
-  const [storageWarning, setStorageWarning] = useState(false);
-  const [undoSnapshot, setUndoSnapshot] = useState<UndoDoneSnapshot | null>(
-    null,
-  );
-
-  const doneVersionRef = useRef(0);
-  const rotationVersionRef = useRef(0);
+  const local = useDailyTipsLocalState(effectiveDate, tips.length);
 
   const handleAdvanceTip = useCallback((index: number) => {
-    setActiveIndex(index);
-    setShowStudy(false);
-  }, []);
-
-  const handleStorageError = useCallback(() => {
-    setStorageWarning(true);
+    local.setActiveIndex(index);
+    local.setShowStudy(false);
   }, []);
 
   useDailyTipsSyncLifecycle({
     effectiveDate,
     tipsLength: tips.length,
-    doneVersionRef,
-    rotationVersionRef,
+    doneVersionRef: local.doneVersionRef,
+    rotationVersionRef: local.rotationVersionRef,
     onAdvanceTip: handleAdvanceTip,
-    onRemoteDoneSync: setDoneIds,
-    onRemoteRotationSync: setActiveIndex,
-    onStorageError: handleStorageError,
+    onRemoteDoneSync: local.setDoneIds,
+    onRemoteRotationSync: local.setActiveIndex,
+    onStorageError: () => local.setStorageWarning(true),
   });
 
   const safeIndex = useMemo(
-    () => (tips.length === 0 ? 0 : Math.min(Math.max(activeIndex, 0), tips.length - 1)),
-    [activeIndex, tips.length],
+    () => (tips.length === 0 ? 0 : Math.min(Math.max(local.activeIndex, 0), tips.length - 1)),
+    [local.activeIndex, tips.length],
   );
-
   const currentTip = tips[safeIndex];
-  const allDone =
-    tips.length > 0 && tips.every((tip) => doneIds.includes(tip.id));
-  const isCurrentDone = currentTip ? doneIds.includes(currentTip.id) : false;
-
+  const allDone = tips.length > 0 && tips.every((tip) => local.doneIds.includes(tip.id));
+  const isCurrentDone = currentTip ? local.doneIds.includes(currentTip.id) : false;
   const actionSpec = useMemo(
     () =>
       currentTip
@@ -76,16 +81,16 @@ export function useDailyTipsController(
     safeIndex,
     currentTip,
     actionSpec,
-    doneIds,
+    doneIds: local.doneIds,
     isCurrentDone,
-    undoSnapshot,
-    doneVersionRef,
-    rotationVersionRef,
-    setDoneIds,
-    setActiveIndex,
-    setShowStudy,
-    setStorageWarning,
-    setUndoSnapshot,
+    undoSnapshot: local.undoSnapshot,
+    doneVersionRef: local.doneVersionRef,
+    rotationVersionRef: local.rotationVersionRef,
+    setDoneIds: local.setDoneIds,
+    setActiveIndex: local.setActiveIndex,
+    setShowStudy: local.setShowStudy,
+    setStorageWarning: local.setStorageWarning,
+    setUndoSnapshot: local.setUndoSnapshot,
   });
 
   return {
@@ -94,9 +99,9 @@ export function useDailyTipsController(
     actionSpec,
     allDone,
     isCurrentDone,
-    showStudy,
-    storageWarning,
-    canUndoDone: Boolean(undoSnapshot),
+    showStudy: local.showStudy,
+    storageWarning: local.storageWarning,
+    canUndoDone: Boolean(local.undoSnapshot),
     ...actions,
   };
 }

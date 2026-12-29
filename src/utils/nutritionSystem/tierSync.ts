@@ -176,15 +176,9 @@ export const normalizePhysiologicalStatusForSex = (
   sex: CorePhysiologyProfile["sex"],
   status: CorePhysiologyProfile["physiologicalStatus"],
 ): CorePhysiologyProfile["physiologicalStatus"] => {
-  if (
-    sex === "male" &&
-    (status === "pregnant" ||
-      status === "lactating" ||
-      status === "postpartum")
-  ) {
-    return "standard";
-  }
-  return status;
+  if (sex !== "male") return status;
+  if (!["pregnant", "lactating", "postpartum"].includes(status)) return status;
+  return "standard";
 };
 
 type KeyDiffResolver<T extends object> = (

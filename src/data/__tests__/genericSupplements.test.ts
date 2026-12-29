@@ -16,12 +16,27 @@ import {
 
 const resolveKey = (root: Record<string, unknown>, path: string): unknown => {
   return path.split(".").reduce<unknown>((acc, seg) => {
-    if (acc && typeof acc === "object" && seg in acc) {
-      return (acc as Record<string, unknown>)[seg];
-    }
-    return undefined;
+    if (typeof acc !== "object" || acc === null) return undefined;
+    if (!(seg in acc)) return undefined;
+    return (acc as Record<string, unknown>)[seg];
   }, root);
 };
+
+function expectKeyInBothLocales(key: string): void {
+  expect(typeof resolveKey(en, key)).toBe("string");
+  expect(typeof resolveKey(ar, key)).toBe("string");
+}
+
+function assertSupplementKeysInBothLocales(
+  item: (typeof GENERIC_SUPPLEMENTS_CATALOG)[number],
+): void {
+  expectKeyInBothLocales(item.nameKey);
+  if (item.elementalGuidanceKey) expectKeyInBothLocales(item.elementalGuidanceKey);
+  for (const form of item.forms) {
+    expectKeyInBothLocales(form.labelKey);
+    if (form.absorptionNoteKey) expectKeyInBothLocales(form.absorptionNoteKey);
+  }
+}
 
 describe("Generic NIH ODS Supplements Catalog & Pure Conversions", () => {
   it("covers all 22 app micronutrient IDs with matching i18n keys in EN and AR and zero brand strings", () => {
@@ -32,29 +47,12 @@ describe("Generic NIH ODS Supplements Catalog & Pure Conversions", () => {
 
     expect(GENERIC_SUPPLEMENTS_CATALOG).toHaveLength(22);
     expect(catalogIds).toEqual(modelIds);
-
     for (const item of GENERIC_SUPPLEMENTS_CATALOG) {
       expect(item.referenceSource).toBe("NIH ODS");
       expect(item.usdaNutrientId).toBeGreaterThan(1000);
       expect(findGenericSupplementById(item.id)).toBe(item);
       expect(findGenericSupplementByNutrientId(item.nutrientId)).toBe(item);
-
-      expect(typeof resolveKey(en, item.nameKey)).toBe("string");
-      expect(typeof resolveKey(ar, item.nameKey)).toBe("string");
-
-      if (item.elementalGuidanceKey) {
-        expect(typeof resolveKey(en, item.elementalGuidanceKey)).toBe("string");
-        expect(typeof resolveKey(ar, item.elementalGuidanceKey)).toBe("string");
-      }
-
-      for (const form of item.forms) {
-        expect(typeof resolveKey(en, form.labelKey)).toBe("string");
-        expect(typeof resolveKey(ar, form.labelKey)).toBe("string");
-        if (form.absorptionNoteKey) {
-          expect(typeof resolveKey(en, form.absorptionNoteKey)).toBe("string");
-          expect(typeof resolveKey(ar, form.absorptionNoteKey)).toBe("string");
-        }
-      }
+      assertSupplementKeysInBothLocales(item);
     }
   });
 

@@ -1,17 +1,16 @@
 import { useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 import {
-  resolveTipIndexOnAppEntry,
-  shouldAdvanceOnForeground,
-  type DailyTipRotationState,
-} from "@/src/utils/dailyTips";
-import {
-  getColdEntryForDate,
-  readRotationState,
-  setColdEntryForDate,
-  subscribeTipsSync,
-  writeRotationState,
-} from "./tipsStorage";
+  createAppStateListener,
+  createTipsSyncHandlers,
+  createVisibilityListener,
+  applyForegroundRotation,
+  applyResolvedColdEntry,
+  type ColdEntryEffectParams,
+  type ForegroundAdvanceParams,
+  type RemoteSyncEffectParams,
+} from "./dailyTipsSyncHelpers";
+import { subscribeTipsSync } from "./tipsStorage";
 
 export interface UseDailyTipsSyncLifecycleParams {
   effectiveDate: string;
@@ -24,7 +23,112 @@ export interface UseDailyTipsSyncLifecycleParams {
   onStorageError: () => void;
 }
 
-const SIMULTANEOUS_EVENT_COALESCE_MS = 250;
+function useColdEntryEffect({
+  effectiveDate,
+  rotationVersionRef,
+  onStorageError,
+}: ColdEntryEffectParams) {
+  useEffect(() => {
+    let cancelled = false;
+    const outcome = applyResolvedColdEntry({
+      effectiveDate,
+      rotationVersionRef,
+    });
+    if (outcome === "failed") {
+      queueMicrotask(() => {
+        if (!cancelled) onStorageError();
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveDate, onStorageError, rotationVersionRef]);
+}
+
+function useForegroundRotationEffect(params: ForegroundAdvanceParams) {
+  const {
+    effectiveDate,
+    backgroundAtRef,
+    lastAdvanceAtRef,
+    tipsLengthRef,
+    rotationVersionRef,
+    onAdvanceTip,
+    onStorageError,
+  } = params;
+  useEffect(() => {
+    const applyAdvance = () =>
+      applyForegroundRotation({
+        effectiveDate,
+        backgroundAtRef,
+        lastAdvanceAtRef,
+        tipsLengthRef,
+        rotationVersionRef,
+        onAdvanceTip,
+        onStorageError,
+      });
+    const appStateSub = AppState.addEventListener(
+      "change",
+      createAppStateListener({ backgroundAtRef, applyAdvance }),
+    );
+    const handleVisibilityChange = createVisibilityListener({
+      backgroundAtRef,
+      applyAdvance,
+    });
+    const webDoc =
+      Platform.OS === "web" && typeof document !== "undefined" ? document : null;
+    if (webDoc) {
+      webDoc.addEventListener("visibilitychange", handleVisibilityChange);
+    }
+    return () => {
+      appStateSub.remove();
+      if (webDoc) {
+        webDoc.removeEventListener("visibilitychange", handleVisibilityChange);
+      }
+    };
+  }, [
+    backgroundAtRef,
+    effectiveDate,
+    lastAdvanceAtRef,
+    onAdvanceTip,
+    onStorageError,
+    rotationVersionRef,
+    tipsLengthRef,
+  ]);
+}
+
+function useRemoteTipsSyncEffect(params: RemoteSyncEffectParams) {
+  const {
+    effectiveDate,
+    doneVersionRef,
+    rotationVersionRef,
+    lastAdvanceAtRef,
+    onRemoteDoneSync,
+    onRemoteRotationSync,
+  } = params;
+  useEffect(() => {
+    const unsubSync = subscribeTipsSync({
+      date: effectiveDate,
+      callbacks: createTipsSyncHandlers({
+        effectiveDate,
+        doneVersionRef,
+        rotationVersionRef,
+        lastAdvanceAtRef,
+        onRemoteDoneSync,
+        onRemoteRotationSync,
+      }),
+    });
+    return () => {
+      unsubSync();
+    };
+  }, [
+    doneVersionRef,
+    effectiveDate,
+    lastAdvanceAtRef,
+    onRemoteDoneSync,
+    onRemoteRotationSync,
+    rotationVersionRef,
+  ]);
+}
 
 export function useDailyTipsSyncLifecycle({
   effectiveDate,
@@ -44,99 +148,26 @@ export function useDailyTipsSyncLifecycle({
     tipsLengthRef.current = tipsLength;
   }, [tipsLength]);
 
-  useEffect(() => {
-    let cancelled = false;
-    const resolved = getColdEntryForDate(effectiveDate);
-    if (resolved) {
-      const result = writeRotationState(effectiveDate, resolved);
-      if (result.ok) {
-        rotationVersionRef.current = result.envelope.version;
-      } else {
-        queueMicrotask(() => {
-          if (!cancelled) onStorageError();
-        });
-      }
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [effectiveDate, onStorageError, rotationVersionRef]);
-
-  useEffect(() => {
-    const applyRotationAdvance = () => {
-      const hiddenAt = backgroundAtRef.current;
-      backgroundAtRef.current = null;
-      if (hiddenAt === null) return;
-      const now = Date.now();
-      if (!shouldAdvanceOnForeground(now - hiddenAt)) return;
-      // Coalesce simultaneous AppState + visibilitychange / storage events
-      if (now - lastAdvanceAtRef.current < SIMULTANEOUS_EVENT_COALESCE_MS) return;
-      const total = tipsLengthRef.current;
-      if (total <= 1) return;
-      const { index, nextState } = resolveTipIndexOnAppEntry(
-        readRotationState(effectiveDate),
-        total,
-      );
-      lastAdvanceAtRef.current = now;
-      setColdEntryForDate(effectiveDate, nextState);
-      const res = writeRotationState(effectiveDate, nextState);
-      if (!res.ok) onStorageError();
-      else rotationVersionRef.current = res.envelope.version;
-      onAdvanceTip(index);
-    };
-
-    const appStateSub = AppState.addEventListener("change", (nextState) => {
-      if (nextState === "background" || nextState === "inactive") {
-        if (backgroundAtRef.current === null) backgroundAtRef.current = Date.now();
-        return;
-      }
-      if (nextState === "active") applyRotationAdvance();
-    });
-
-    const handleVisibilityChange = () => {
-      if (typeof document === "undefined") return;
-      if (document.hidden) {
-        if (backgroundAtRef.current === null) backgroundAtRef.current = Date.now();
-      } else {
-        applyRotationAdvance();
-      }
-    };
-
-    const webDoc =
-      Platform.OS === "web" && typeof document !== "undefined" ? document : null;
-    if (webDoc) {
-      webDoc.addEventListener("visibilitychange", handleVisibilityChange);
-    }
-
-    const unsubSync = subscribeTipsSync(effectiveDate, {
-      onDoneSync: (remoteIds, version) => {
-        if (version <= doneVersionRef.current) return;
-        doneVersionRef.current = version;
-        onRemoteDoneSync(remoteIds);
-      },
-      onRotationSync: (remoteState: DailyTipRotationState, version) => {
-        if (version <= rotationVersionRef.current) return;
-        const now = Date.now();
-        rotationVersionRef.current = version;
-        setColdEntryForDate(effectiveDate, remoteState);
-        // Adopt version without double-flash jump if we just advanced on foreground
-        if (now - lastAdvanceAtRef.current < SIMULTANEOUS_EVENT_COALESCE_MS) return;
-        onRemoteRotationSync(remoteState.index);
-      },
-    });
-
-    return () => {
-      appStateSub.remove();
-      if (webDoc) webDoc.removeEventListener("visibilitychange", handleVisibilityChange);
-      unsubSync();
-    };
-  }, [
-    doneVersionRef,
+  useColdEntryEffect({
     effectiveDate,
+    rotationVersionRef,
+    onStorageError,
+  });
+  useForegroundRotationEffect({
+    effectiveDate,
+    backgroundAtRef,
+    lastAdvanceAtRef,
+    tipsLengthRef,
+    rotationVersionRef,
     onAdvanceTip,
+    onStorageError,
+  });
+  useRemoteTipsSyncEffect({
+    effectiveDate,
+    doneVersionRef,
+    rotationVersionRef,
+    lastAdvanceAtRef,
     onRemoteDoneSync,
     onRemoteRotationSync,
-    onStorageError,
-    rotationVersionRef,
-  ]);
+  });
 }

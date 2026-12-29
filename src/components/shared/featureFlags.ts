@@ -23,6 +23,14 @@ const readGlobalOverrides = (): FeatureFlagOverrides => {
   return {};
 };
 
+const readNutritionLabelEnvFlag = (): boolean | undefined => {
+  if (typeof process === "undefined") return undefined;
+  if (!process.env) return undefined;
+  const raw = process.env.EXPO_PUBLIC_NUTRITION_LABEL_LAB_ENABLED;
+  if (typeof raw !== "string") return undefined;
+  return raw.toLowerCase() === "true";
+};
+
 export const getFeatureFlag = (name: FeatureFlagName): boolean => {
   if (typeof runtimeOverrides[name] === "boolean") {
     return runtimeOverrides[name] as boolean;
@@ -31,10 +39,9 @@ export const getFeatureFlag = (name: FeatureFlagName): boolean => {
   if (typeof globals[name] === "boolean") {
     return globals[name] as boolean;
   }
-  if (name === "nutritionLabelLabEnabled" &&
-      typeof process !== "undefined" &&
-      typeof process.env?.EXPO_PUBLIC_NUTRITION_LABEL_LAB_ENABLED === "string") {
-    return process.env.EXPO_PUBLIC_NUTRITION_LABEL_LAB_ENABLED.toLowerCase() === "true";
+  if (name === "nutritionLabelLabEnabled") {
+    const envFlag = readNutritionLabelEnvFlag();
+    if (envFlag !== undefined) return envFlag;
   }
   return DEFAULT_FLAGS[name];
 };

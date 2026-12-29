@@ -9,6 +9,10 @@ import { prepareForDataMutation } from "./raceGuard";
 
 export const NUTRITION_LAB_RECORDS_KEY = "@nufi/nutrition-label-lab/v1";
 
+function errorMessageOr(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
+
 export const clearLabAndCalibrationData =
   async (): Promise<DataOperationOutcome> => {
     prepareForDataMutation();
@@ -24,7 +28,7 @@ export const clearLabAndCalibrationData =
       if (labResult.error) errors.push(labResult.error);
     } catch (error) {
       failed += 1;
-      errors.push(error instanceof Error ? error.message : "lab_clear_failed");
+      errors.push(errorMessageOr(error, "lab_clear_failed"));
     }
 
     let hadCalibration = false;
@@ -33,9 +37,7 @@ export const clearLabAndCalibrationData =
     } catch (error) {
       failed += 1;
       errors.push(
-        error instanceof Error
-          ? error.message
-          : "hand_calibration_read_failed",
+        errorMessageOr(error, "hand_calibration_read_failed"),
       );
     }
     try {
@@ -45,9 +47,7 @@ export const clearLabAndCalibrationData =
     } catch (error) {
       failed += 1;
       errors.push(
-        error instanceof Error
-          ? error.message
-          : "hand_calibration_clear_failed",
+        errorMessageOr(error, "hand_calibration_clear_failed"),
       );
     }
 

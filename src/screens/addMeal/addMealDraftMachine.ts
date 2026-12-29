@@ -263,59 +263,87 @@ export const computePaginationState = (params: {
   return { nextCount: null, shouldFetchNext: false };
 };
 
-const buildFallbackPreSearchRows = (params: {
+function buildDrinkFallbackRows(params: {
+  isDrinkMode: boolean;
+  drinkFallbackPicks: Datum[];
+  excludedCategoryIds: number[];
+  mealMeta: MealTimeMeta;
+  t: TFunction;
+}): FoodsListRow[] | null {
+  const { isDrinkMode, drinkFallbackPicks, excludedCategoryIds, mealMeta, t } = params;
+  if (!isDrinkMode || drinkFallbackPicks.length === 0) return null;
+  const excludedSet = new Set(excludedCategoryIds);
+  const filteredDrinks = drinkFallbackPicks.filter(
+    (food) => food.categoryId === undefined || !excludedSet.has(food.categoryId),
+  );
+  if (filteredDrinks.length === 0) return null;
+  const rows: FoodsListRow[] = [{
+    type: "section",
+    id: "section-drink-popular",
+    title: t(mealMeta.preSearchTitleKey),
+    subtitle: t(mealMeta.preSearchSubtitleKey),
+    variant: "contextual",
+  }];
+  for (const food of filteredDrinks) {
+    rows.push({ type: "food", id: `drink-popular-${food.id}`, food });
+  }
+  return rows;
+}
+
+function buildFallbackPopularRows(params: {
+  groups: PreSearchFoodGroups;
+  t: TFunction;
+}): FoodsListRow[] {
+  const { groups, t } = params;
+  if (groups.fallback.length === 0) return [];
+  const rows: FoodsListRow[] = [{
+    type: "section",
+    id: "section-popular",
+    title: t("foods.preSearch.popularTitle"),
+    subtitle: t("foods.preSearch.popularSubtitle"),
+    variant: "popular",
+  }];
+  for (const food of groups.fallback) {
+    rows.push({ type: "food", id: `popular-${food.id}`, food });
+  }
+  return rows;
+}
+
+function buildFallbackPreSearchRows(params: {
   groups: PreSearchFoodGroups;
   isDrinkMode: boolean;
   drinkFallbackPicks: Datum[];
   excludedCategoryIds: number[];
   mealMeta: MealTimeMeta;
   t: TFunction;
-}): FoodsListRow[] => {
-  const {
-    groups,
-    isDrinkMode,
-    drinkFallbackPicks,
-    excludedCategoryIds,
-    mealMeta,
-    t,
-  } = params;
-  const rows: FoodsListRow[] = [];
+}): FoodsListRow[] {
+  const drinkRows = buildDrinkFallbackRows(params);
+  if (drinkRows) return drinkRows;
+  return buildFallbackPopularRows({ groups: params.groups, t: params.t });
+}
 
-  if (isDrinkMode && drinkFallbackPicks.length > 0) {
-    const excludedSet = new Set(excludedCategoryIds);
-    const filteredDrinks = drinkFallbackPicks.filter(
-      (food) =>
-        food.categoryId === undefined || !excludedSet.has(food.categoryId),
-    );
-    if (filteredDrinks.length > 0) {
-      rows.push({
-        type: "section",
-        id: "section-drink-popular",
-        title: t(mealMeta.preSearchTitleKey),
-        subtitle: t(mealMeta.preSearchSubtitleKey),
-        variant: "contextual",
-      });
-      for (const food of filteredDrinks) {
-        rows.push({ type: "food", id: `drink-popular-${food.id}`, food });
-      }
-      return rows;
-    }
-  }
-
-  if (groups.fallback.length > 0) {
+function buildGroupedHistoryRows(params: {
+  items: PreSearchFoodGroups["group1"];
+  id: string;
+  title: string;
+  subtitle: string;
+  variant: "contextual" | "history";
+  idPrefix: string;
+  t: TFunction;
+}): FoodsListRow[] {
+  const { items, id, title, subtitle, variant, idPrefix, t } = params;
+  if (items.length === 0) return [];
+  const rows: FoodsListRow[] = [{ type: "section", id, title, subtitle, variant }];
+  for (const item of items) {
     rows.push({
-      type: "section",
-      id: "section-popular",
-      title: t("foods.preSearch.popularTitle"),
-      subtitle: t("foods.preSearch.popularSubtitle"),
-      variant: "popular",
+      type: "food",
+      id: `${idPrefix}-${item.food.id}`,
+      food: item.food,
+      frequency: item.frequency,
     });
-    for (const food of groups.fallback) {
-      rows.push({ type: "food", id: `popular-${food.id}`, food });
-    }
   }
   return rows;
-};
+}
 
 export const buildPreSearchRows = (params: {
   groups: PreSearchFoodGroups;
@@ -326,48 +354,27 @@ export const buildPreSearchRows = (params: {
   t: TFunction;
 }): FoodsListRow[] => {
   const { groups, mealMeta, t } = params;
-  if (groups.mode === "fallback") {
-    return buildFallbackPreSearchRows(params);
-  }
-
-  const rows: FoodsListRow[] = [];
-  if (groups.group1.length > 0) {
-    rows.push({
-      type: "section",
+  if (groups.mode === "fallback") return buildFallbackPreSearchRows(params);
+  return [
+    ...buildGroupedHistoryRows({
+      items: groups.group1,
       id: `section-contextual-${mealMeta.mealTime}`,
       title: t(mealMeta.preSearchTitleKey),
       subtitle: t(mealMeta.preSearchSubtitleKey),
       variant: "contextual",
-    });
-    for (const item of groups.group1) {
-      rows.push({
-        type: "food",
-        id: `group1-${item.food.id}`,
-        food: item.food,
-        frequency: item.frequency,
-      });
-    }
-  }
-
-  if (groups.group2.length > 0) {
-    rows.push({
-      type: "section",
+      idPrefix: "group1",
+      t,
+    }),
+    ...buildGroupedHistoryRows({
+      items: groups.group2,
       id: "section-other-history",
       title: t("foods.preSearch.otherHistoryTitle"),
       subtitle: t("foods.preSearch.otherHistorySubtitle"),
       variant: "history",
-    });
-    for (const item of groups.group2) {
-      rows.push({
-        type: "food",
-        id: `group2-${item.food.id}`,
-        food: item.food,
-        frequency: item.frequency,
-      });
-    }
-  }
-
-  return rows;
+      idPrefix: "group2",
+      t,
+    }),
+  ];
 };
 
 export const buildDisplayedSearchRows = (params: {

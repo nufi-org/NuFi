@@ -32,6 +32,32 @@ type LooseTranslate = (
 const makeTranslator = (t: TFunction): LooseTranslate =>
   t as unknown as LooseTranslate;
 
+function resolvePrimaryLabel(params: {
+  tr: LooseTranslate;
+  actionSpec: DailyTipActionSpec;
+  isCurrentDone: boolean;
+}): string {
+  const { tr, actionSpec, isCurrentDone } = params;
+  if (actionSpec.mode === "setup_confirm") {
+    return tr(`dailyTips.cta.${actionSpec.primaryCta}`);
+  }
+  if (isCurrentDone) return tr("dailyTips.completed");
+  if (actionSpec.mode === "habit_with_location") {
+    return tr(`dailyTips.cta.${actionSpec.primaryCta}`);
+  }
+  return tr("dailyTips.markDone");
+}
+
+function resolveLocationLabel(params: {
+  tr: LooseTranslate;
+  actionSpec: DailyTipActionSpec;
+}): string | null {
+  const { tr, actionSpec } = params;
+  if (actionSpec.mode !== "habit_with_location") return null;
+  if (!actionSpec.locationCta) return null;
+  return tr(`dailyTips.cta.${actionSpec.locationCta}`);
+}
+
 export const buildTipViewModel = (params: {
   t: TFunction;
   tip: PersonalizedDailyTip;
@@ -56,20 +82,8 @@ export const buildTipViewModel = (params: {
 
   const categoryText = tr(`dailyTips.categories.${tip.category}`);
   const actionText = tr(tip.actionTagRef.key, tip.actionTagRef.params);
-
-  const primaryLabel =
-    actionSpec.mode === "setup_confirm"
-      ? tr(`dailyTips.cta.${actionSpec.primaryCta}`)
-      : isCurrentDone
-        ? t("dailyTips.completed")
-        : actionSpec.mode === "habit_with_location"
-          ? tr(`dailyTips.cta.${actionSpec.primaryCta}`)
-          : t("dailyTips.markDone");
-
-  const locationLabel =
-    actionSpec.mode === "habit_with_location" && actionSpec.locationCta
-      ? tr(`dailyTips.cta.${actionSpec.locationCta}`)
-      : null;
+  const primaryLabel = resolvePrimaryLabel({ tr, actionSpec, isCurrentDone });
+  const locationLabel = resolveLocationLabel({ tr, actionSpec });
 
   return {
     metaLine: `${categoryText} · ${actionText}`,

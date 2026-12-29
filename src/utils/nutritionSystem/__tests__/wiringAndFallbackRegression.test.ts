@@ -43,6 +43,62 @@ const findMicro = (
   return found;
 };
 
+function makeCustomSlotFood(id: string, name: string): Food {
+  return {
+    id,
+    foodName: name,
+    energy: 300,
+    protein: 20,
+    carbohydrate: 30,
+    total_fat: 10,
+    fiber_total: 4,
+    multiplier: 1,
+    category_description: "",
+    main_food_description: "",
+    lowResImage: "",
+  } as unknown as Food;
+}
+
+function createCustomOrderState() {
+  return createDefaultNutritionSystemState(
+    { mealsPerDay: 4, mainMealOrder: ["meal_4", "breakfast", "lunch", "dinner"] },
+    "2026-12-01",
+    "advanced",
+  );
+}
+
+function buildCustomSlotInput(
+  state: ReturnType<typeof createCustomOrderState>,
+  plan: ReturnType<typeof computeIntegratedNutritionPlan>,
+  microAnalysis: ReturnType<typeof analyzeMicronutrients>,
+) {
+  return normalizeInput({
+    date: "2026-12-10",
+    now: new Date("2026-12-10T18:00:00Z"),
+    timezone: "UTC",
+    timeVerified: true,
+    meals: {
+      [MealTime.Breakfast]: [makeCustomSlotFood("f-b", "Eggs")],
+      [MealTime.Lunch]: [],
+      [MealTime.Dinner]: [],
+      [MealTime.Meal4]: [makeCustomSlotFood("f-m4", "Oats")],
+      [MealTime.Meal5]: [],
+      [MealTime.Meal6]: [],
+      [MealTime.Snack]: [],
+      [MealTime.QuickMeal]: [],
+      [MealTime.PreWorkout]: [],
+      [MealTime.PostWorkout]: [],
+      [MealTime.Drink]: [],
+      [MealTime.Supplements]: [],
+    },
+    waterMl: 1500,
+    foodHistory: [],
+    nutritionState: state,
+    nutritionPlan: plan,
+    micronutrientAnalysis: microAnalysis,
+  });
+}
+
 describe("Integrated Nutrition wiring, dual-channel fallback & advisor regression", () => {
   describe("Free-text dual-channel fallback", () => {
     it("preserves verbatim text, strips control chars, bounds length, and emits explicit unmapped cues", () => {
@@ -406,14 +462,7 @@ describe("Integrated Nutrition wiring, dual-channel fallback & advisor regressio
       expect(slices.map((s) => s.slotId)).toEqual(customOrder);
       expect(slices.reduce((sum, s) => sum + s.proteinGrams, 0)).toBe(175);
 
-      const state = createDefaultNutritionSystemState(
-        {
-          mealsPerDay: 4,
-          mainMealOrder: ["meal_4", "breakfast", "lunch", "dinner"],
-        },
-        "2026-12-01",
-        "advanced",
-      );
+      const state = createCustomOrderState();
       const plan = computeIntegratedNutritionPlan(state, "2026-12-10");
       const microAnalysis = analyzeMicronutrients({
         state,
@@ -421,45 +470,7 @@ describe("Integrated Nutrition wiring, dual-channel fallback & advisor regressio
         isoDate: "2026-12-10",
         referenceTodayIso: "2026-12-10",
       });
-      const makeFood = (id: string, name: string): Food =>
-        ({
-          id,
-          foodName: name,
-          energy: 300,
-          protein: 20,
-          carbohydrate: 30,
-          total_fat: 10,
-          fiber_total: 4,
-          multiplier: 1,
-          category_description: "",
-          main_food_description: "",
-          lowResImage: "",
-        }) as unknown as Food;
-      const input = normalizeInput({
-        date: "2026-12-10",
-        now: new Date("2026-12-10T18:00:00Z"),
-        timezone: "UTC",
-        timeVerified: true,
-        meals: {
-          [MealTime.Breakfast]: [makeFood("f-b", "Eggs")],
-          [MealTime.Lunch]: [],
-          [MealTime.Dinner]: [],
-          [MealTime.Meal4]: [makeFood("f-m4", "Oats")],
-          [MealTime.Meal5]: [],
-          [MealTime.Meal6]: [],
-          [MealTime.Snack]: [],
-          [MealTime.QuickMeal]: [],
-          [MealTime.PreWorkout]: [],
-          [MealTime.PostWorkout]: [],
-          [MealTime.Drink]: [],
-          [MealTime.Supplements]: [],
-        },
-        waterMl: 1500,
-        foodHistory: [],
-        nutritionState: state,
-        nutritionPlan: plan,
-        micronutrientAnalysis: microAnalysis,
-      });
+      const input = buildCustomSlotInput(state, plan, microAnalysis);
       const stage = runMealAnalysisStage(input);
       expect(stage.configuredMainSlots[0]).toBe(MealTime.Meal4);
       expect(stage.foodImpacts[0].mealTime).toBe(MealTime.Meal4);

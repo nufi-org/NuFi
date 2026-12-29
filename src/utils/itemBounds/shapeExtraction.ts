@@ -339,15 +339,11 @@ const resolveSvgElementViewBox = (
   const parsed = parseSvgViewBox(props.viewBox);
   if (parsed) return parsed;
   const { width, height } = props;
-  if (
-    typeof width === "number" &&
-    typeof height === "number" &&
-    width > 0 &&
-    height > 0
-  ) {
-    return { x: 0, y: 0, width, height };
-  }
-  return undefined;
+  if (typeof width !== "number") return undefined;
+  if (typeof height !== "number") return undefined;
+  if (width <= 0) return undefined;
+  if (height <= 0) return undefined;
+  return { x: 0, y: 0, width, height };
 };
 
 const extractSvgPrimitiveShape = (

@@ -74,6 +74,30 @@ const unionRects = (left: ImageRect, right: ImageRect): ImageRect => {
   return { x, y, width: rightEdge - x, height: bottomEdge - y };
 };
 
+const NUTRIENT_CUE_REGEX =
+  /(?:calories|energy|protein|carbohydrates?|carbs|total fat|saturated fat|fiber|fibre|sugars?|sodium|salt|السعرات|طاقة|بروتين|كربوهيدرات|دهون|ألياف|سكر|صوديوم|ملح)/iu;
+
+const findFirstNutrientIndex = (rows: TextRow[], headerIndex: number): number =>
+  rows.findIndex((row, index) => {
+    if (index <= headerIndex) return false;
+    if (!NUTRIENT_CUE_REGEX.test(row.text)) return false;
+    return /[0-9٠-٩]/.test(row.text);
+  });
+
+const resolveFirstBodyIndex = (
+  firstNutrientIndex: number,
+  headerIndex: number,
+): number => {
+  if (firstNutrientIndex >= 0) return firstNutrientIndex;
+  if (headerIndex >= 0) return headerIndex + 1;
+  return 0;
+};
+
+const rowHasBodyCue = (row: TextRow): boolean => {
+  if (!/[0-9٠-٩]/.test(row.text)) return false;
+  return /%|٪|\b(?:g|mg|kcal)\b|غرام|ملغ/i.test(row.text);
+};
+
 export const segmentNutritionTable = (
   lines: OcrLine[],
   locale = "en",
@@ -90,28 +114,15 @@ export const segmentNutritionTable = (
     if (index <= Math.max(headerIndex, 0)) return false;
     return FOOTER_CUES.some((cue) => text.includes(normalizeLabelText(cue)));
   });
-  const firstNutrientIndex = rows.findIndex(
-    (row, index) =>
-      index > headerIndex &&
-      /(?:calories|energy|protein|carbohydrates?|carbs|total fat|saturated fat|fiber|fibre|sugars?|sodium|salt|السعرات|طاقة|بروتين|كربوهيدرات|دهون|ألياف|سكر|صوديوم|ملح)/iu.test(
-        row.text,
-      ) &&
-      /[0-9٠-٩]/.test(row.text),
+  const firstBodyIndex = resolveFirstBodyIndex(
+    findFirstNutrientIndex(rows, headerIndex),
+    headerIndex,
   );
-  const firstBodyIndex =
-    firstNutrientIndex >= 0
-      ? firstNutrientIndex
-      : headerIndex >= 0
-        ? headerIndex + 1
-        : 0;
   const endBodyIndex = footerIndex >= 0 ? footerIndex : rows.length;
   const header = rows.slice(0, firstBodyIndex);
   const body = rows.slice(firstBodyIndex, endBodyIndex);
   const footer = rows.slice(endBodyIndex);
-  const hasBodyCue = body.some((row) =>
-    /[0-9٠-٩]/.test(row.text) &&
-    /%|٪|\b(?:g|mg|kcal)\b|غرام|ملغ/i.test(row.text),
-  );
+  const hasBodyCue = body.some(rowHasBodyCue);
   return {
     header,
     body,

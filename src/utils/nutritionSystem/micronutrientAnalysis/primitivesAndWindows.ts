@@ -4,27 +4,42 @@ import type { DailyTrackedNutritionTotals } from "../capabilities";
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export const roundTo = (value: number, decimals = 1): number => {
+type TextArg = string | { readonly text: string };
+type NumberArg = number | { readonly value: number };
+const readText = (input: TextArg): string =>
+  typeof input === "string" ? input : input.text;
+const readNumber = (input: NumberArg): number =>
+  typeof input === "number" ? input : input.value;
+
+export const roundTo = (valueInput: NumberArg, decimalsInput: NumberArg = 1): number => {
+  const value = readNumber(valueInput);
   if (!Number.isFinite(value)) return 0;
-  const factor = 10 ** decimals;
+  const factor = 10 ** readNumber(decimalsInput);
   return Math.round(value * factor) / factor;
 };
 
 export const safeNonNegative = (value: unknown): number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
 
-export const isValidIsoDate = (value: string | undefined): value is string =>
+export const isValidIsoDate = (
+  value: TextArg | undefined,
+): value is string =>
   typeof value === "string" && ISO_DATE_PATTERN.test(value);
 
-export const resolveIsoDateOrToday = (isoDate: string | undefined): string =>
-  isValidIsoDate(isoDate) ? isoDate : formatLocalDateKey(new Date());
+export const resolveIsoDateOrToday = (
+  isoDateInput: TextArg | undefined,
+): string => {
+  const isoDate = typeof isoDateInput === "string" ? isoDateInput : isoDateInput?.text;
+  return isValidIsoDate(isoDate) ? isoDate : formatLocalDateKey(new Date());
+};
 
 export const buildRollingWindowDates = (
-  selectedIso: string,
-  days = 7,
+  selectedIsoInput: TextArg,
+  daysInput: NumberArg = 7,
 ): string[] => {
-  const clean = resolveIsoDateOrToday(selectedIso);
+  const clean = resolveIsoDateOrToday(selectedIsoInput);
   const [y, m, d] = clean.split("-").map(Number);
+  const days = readNumber(daysInput);
   const dates: string[] = [];
   for (let offset = days - 1; offset >= 0; offset -= 1) {
     dates.push(formatLocalDateKey(new Date(y, m - 1, d - offset)));
@@ -33,8 +48,9 @@ export const buildRollingWindowDates = (
 };
 
 export const computeMinPlausibleDayCalories = (
-  dailyTargetKcal: number,
+  dailyTargetKcalInput: NumberArg,
 ): number => {
+  const dailyTargetKcal = readNumber(dailyTargetKcalInput);
   if (!Number.isFinite(dailyTargetKcal) || dailyTargetKcal <= 0) {
     return 700;
   }
@@ -78,8 +94,9 @@ const isSupplementOnlyLog = (dayLog: DailyTrackedNutritionTotals): boolean =>
 
 export const didSupplementNutrientOnDay = (
   dayLog: DailyTrackedNutritionTotals | undefined,
-  nutrientId: string,
+  nutrientIdInput: TextArg,
 ): boolean => {
+  const nutrientId = readText(nutrientIdInput);
   if (!dayLog) return false;
   if (dayLog.supplementedNutrientIds?.includes(nutrientId)) return true;
   if (safeNonNegative(dayLog.supplementMicronutrientTotals?.[nutrientId]) > 0) {
@@ -93,8 +110,9 @@ export const didSupplementNutrientOnDay = (
 
 export const getFoodNutrientValue = (
   dayLog: DailyTrackedNutritionTotals | undefined,
-  nutrientId: string,
+  nutrientIdInput: TextArg,
 ): number => {
+  const nutrientId = readText(nutrientIdInput);
   if (!dayLog) return 0;
   if (dayLog.foodMicronutrientTotals !== undefined) {
     return safeNonNegative(dayLog.foodMicronutrientTotals[nutrientId]);
@@ -106,30 +124,33 @@ export const getFoodNutrientValue = (
 
 export const getSupplementalNutrientValue = (
   dayLog: DailyTrackedNutritionTotals | undefined,
-  nutrientId: string,
+  nutrientIdInput: TextArg,
 ): number =>
   safeNonNegative(
-    dayLog?.addedOrSupplementTotals?.[nutrientId] ??
-      dayLog?.supplementMicronutrientTotals?.[nutrientId],
+    dayLog?.addedOrSupplementTotals?.[readText(nutrientIdInput)] ??
+      dayLog?.supplementMicronutrientTotals?.[readText(nutrientIdInput)],
   );
+
+const average = (values: readonly number[]): number =>
+  values.reduce((sum, value) => sum + value, 0) / values.length;
+
+const classifyTrendChange = (
+  earlier: number,
+  recent: number,
+): MicronutrientTrendDirection => {
+  if (earlier === 0) return recent === 0 ? "stable" : "rising";
+  const relativeChange = (recent - earlier) / Math.max(0.001, earlier);
+  if (relativeChange >= 0.12) return "rising";
+  if (relativeChange <= -0.12) return "falling";
+  return "stable";
+};
 
 export const computeWeeklyTrend = (
   values: readonly number[],
 ): MicronutrientTrendDirection => {
   if (values.length < 3) return "insufficient_data";
   const split = Math.floor(values.length / 2);
-  if (split <= 0) return "insufficient_data";
-
   const earlier = values.slice(0, split);
   const recent = values.slice(values.length - split);
-  const avgEarlier = earlier.reduce((sum, v) => sum + v, 0) / earlier.length;
-  const avgRecent = recent.reduce((sum, v) => sum + v, 0) / recent.length;
-
-  if (avgEarlier === 0 && avgRecent === 0) return "stable";
-  if (avgEarlier === 0 && avgRecent > 0) return "rising";
-
-  const relativeChange = (avgRecent - avgEarlier) / Math.max(0.001, avgEarlier);
-  if (relativeChange >= 0.12) return "rising";
-  if (relativeChange <= -0.12) return "falling";
-  return "stable";
+  return classifyTrendChange(average(earlier), average(recent));
 };

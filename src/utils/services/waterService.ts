@@ -19,50 +19,59 @@ export type WaterIntake = {
 const MAX_SINGLE_WATER_ENTRY_ML = 5000;
 const MAX_DAILY_WATER_SUM_ML = 12000;
 
+function resolveAcceptedWaterMl(intake: WaterIntake): number {
+  if (typeof intake.ml !== "number" || !Number.isFinite(intake.ml)) return 0;
+  if (intake.ml <= 0 || intake.ml > MAX_SINGLE_WATER_ENTRY_ML) return 0;
+  return intake.ml;
+}
+
+function resolveWaterDedupeKey(intake: WaterIntake, targetDay: string, ml: number): string | null {
+  if (typeof intake.id === "string" && intake.id.trim().length > 0) {
+    return `id:${intake.id.trim()}`;
+  }
+  if (!intake.consumedAt) return null;
+  return `ts:${targetDay}|${intake.consumedAt}|${ml}`;
+}
+
+function isDuplicateWaterIntake(seenKeys: Set<string>, dedupeKey: string | null): boolean {
+  if (!dedupeKey) return false;
+  if (seenKeys.has(dedupeKey)) return true;
+  seenKeys.add(dedupeKey);
+  return false;
+}
+
+function resolveWaterIntakeView(intake: WaterIntake) {
+  const effectiveIso = resolveRecordConsumedAtIso(intake) ?? intake.createdAt;
+  return {
+    id: intake.id,
+    createdAt: new Date(intake.createdAt),
+    consumedAt: effectiveIso,
+    timezone: intake.timezone,
+    utcOffsetMinutes: intake.utcOffsetMinutes,
+    ml: intake.ml,
+  };
+}
+
 export const fetchWater = async (date: string) => {
   const targetDay = dateKey(date);
   const seenKeys = new Set<string>();
   const dailyIntakes: WaterIntake[] = [];
   let dailyTotal = 0;
-
   for (const intake of readWaterIntakes()) {
     if (resolveRecordConsumedDay(intake) !== targetDay) continue;
-    const ml =
-      typeof intake.ml === "number" && Number.isFinite(intake.ml) ? intake.ml : 0;
-    if (ml <= 0 || ml > MAX_SINGLE_WATER_ENTRY_ML) continue;
-
-    const dedupeKey =
-      typeof intake.id === "string" && intake.id.trim().length > 0
-        ? `id:${intake.id.trim()}`
-        : intake.consumedAt
-          ? `ts:${targetDay}|${intake.consumedAt}|${ml}`
-          : null;
-    if (dedupeKey) {
-      if (seenKeys.has(dedupeKey)) continue;
-      seenKeys.add(dedupeKey);
-    }
+    const ml = resolveAcceptedWaterMl(intake);
+    if (ml <= 0) continue;
+    const dedupeKey = resolveWaterDedupeKey(intake, targetDay, ml);
+    if (isDuplicateWaterIntake(seenKeys, dedupeKey)) continue;
     dailyIntakes.push(intake);
     dailyTotal = Math.min(MAX_DAILY_WATER_SUM_ML, dailyTotal + ml);
   }
-
   return {
     date: targetDay,
-    daily_intakes: dailyIntakes.map((intake) => {
-      const effectiveIso =
-        resolveRecordConsumedAtIso(intake) ?? intake.createdAt;
-      return {
-        id: intake.id,
-        createdAt: new Date(intake.createdAt),
-        consumedAt: effectiveIso,
-        timezone: intake.timezone,
-        utcOffsetMinutes: intake.utcOffsetMinutes,
-        ml: intake.ml,
-      };
-    }),
+    daily_intakes: dailyIntakes.map(resolveWaterIntakeView),
     daily_total: dailyTotal,
   };
 };
-
 export const addWater = async ({
   amount,
   date,

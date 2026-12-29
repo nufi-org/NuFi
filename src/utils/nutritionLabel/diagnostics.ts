@@ -20,7 +20,13 @@ export interface NutritionScanDiagnostics {
 export const serializeNutritionDiagnostics = (
   diagnostics: NutritionScanDiagnostics,
 ): string => {
-  if (!diagnostics.cropUri || !diagnostics.ocrEngineVersion || !diagnostics.rulesetVersion) {
+  if (!diagnostics.cropUri) {
+    throw new Error("Diagnostic export is missing required scan provenance.");
+  }
+  if (!diagnostics.ocrEngineVersion) {
+    throw new Error("Diagnostic export is missing required scan provenance.");
+  }
+  if (!diagnostics.rulesetVersion) {
     throw new Error("Diagnostic export is missing required scan provenance.");
   }
   return JSON.stringify(diagnostics);

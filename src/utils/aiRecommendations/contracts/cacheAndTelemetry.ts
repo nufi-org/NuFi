@@ -222,32 +222,46 @@ const formatMealSnapshotItemToken = (food: Food, slotTs: string): string => {
   return `${id}:${kcal}:${p}:${c}:${fat}:${mult}:${loggedAt}`;
 };
 
+function collectMealSnapshotTokens(params: {
+  meals: Partial<Record<MealTime | string, Food[]>> | null | undefined;
+  mealTimestamps?: Partial<Record<MealTime | string, string>>;
+}): string[] {
+  const { meals, mealTimestamps } = params;
+  const tokens: string[] = [];
+  if (!meals || typeof meals !== "object") return tokens;
+  for (const slot of Object.keys(meals).sort((left, right) => left.localeCompare(right))) {
+    const items = meals[slot];
+    if (!Array.isArray(items) || items.length === 0) continue;
+    const slotTs = (mealTimestamps?.[slot] ?? "").trim();
+    const itemTokens = items
+      .filter((f): f is Food => Boolean(f))
+      .map((f) => formatMealSnapshotItemToken(f, slotTs))
+      .sort((left, right) => left.localeCompare(right));
+    tokens.push(`${slot}[${slotTs}]=${itemTokens.join(",")}`);
+  }
+  return tokens;
+}
+
+function resolveSafeWaterMl(waterMl: number): number {
+  if (!Number.isFinite(waterMl)) return 0;
+  return Math.round(Math.max(0, waterMl));
+}
+
+function buildTargetSignatureToken(targetSignature?: string | null): string[] {
+  return targetSignature ? [`t:${targetSignature}`] : [];
+}
+
 export const computeMealSnapshotHash = (
   meals: Partial<Record<MealTime | string, Food[]>> | null | undefined,
   waterMl = 0,
   mealTimestamps?: Partial<Record<MealTime | string, string>>,
   targetSignature?: string | null,
 ): string => {
-  const tokens: string[] = [];
-  if (meals && typeof meals === "object") {
-    for (const slot of Object.keys(meals).sort((left, right) => left.localeCompare(right))) {
-      const items = meals[slot];
-      if (!Array.isArray(items) || items.length === 0) continue;
-      const slotTs = (mealTimestamps?.[slot] ?? "").trim();
-      const itemTokens = items
-        .filter((f): f is Food => Boolean(f))
-        .map((f) => formatMealSnapshotItemToken(f, slotTs))
-        .sort((left, right) => left.localeCompare(right));
-      tokens.push(`${slot}[${slotTs}]=${itemTokens.join(",")}`);
-    }
-  }
-  const safeWater = Number.isFinite(waterMl)
-    ? Math.round(Math.max(0, waterMl))
-    : 0;
+  const tokens = collectMealSnapshotTokens({ meals, mealTimestamps });
   const sig = [
     tokens.join(";"),
-    `w:${safeWater}`,
-    ...(targetSignature ? [`t:${targetSignature}`] : []),
+    `w:${resolveSafeWaterMl(waterMl)}`,
+    ...buildTargetSignatureToken(targetSignature),
   ].join("|");
   return fnv1aHex(sig);
 };

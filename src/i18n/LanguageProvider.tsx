@@ -33,56 +33,60 @@ function LanguageDirection({ children }: LanguageProviderProps) {
   );
 }
 
+const LANGUAGE_STORAGE_KEY = "LANGUAGE_CODE";
+
+const getWebWindow = (): Window | null => {
+  if (Platform.OS !== "web") return null;
+  if (typeof window === "undefined") return null;
+  return window;
+};
+
+const syncLanguageFromDeviceWhenUnset = (): void => {
+  if (Storage.getItem(LANGUAGE_STORAGE_KEY)) return;
+  void changeLanguage(detectDeviceLanguage(), false);
+};
+
+const initializeLanguage = async (
+  onInitialized: () => void,
+): Promise<void> => {
+  try {
+    const savedLanguage = resolveLanguageCode(Storage.getItem(LANGUAGE_STORAGE_KEY));
+    const languageToUse = savedLanguage ?? detectDeviceLanguage();
+    await changeLanguage(languageToUse, false);
+  } catch (error) {
+    console.error("Error initializing language:", error);
+    await changeLanguage("en", false);
+  }
+  onInitialized();
+};
+
 export function LanguageProvider({ children }: LanguageProviderProps) {
   const [isInitialized, setIsInitialized] = useState(false);
 
   useEffect(() => {
-    const syncWithDeviceLanguage = async () => {
-      try {
-        const savedLanguage = resolveLanguageCode(
-          Storage.getItem("LANGUAGE_CODE"),
-        );
-        const languageToUse = savedLanguage ?? detectDeviceLanguage();
-
-        await changeLanguage(languageToUse, false);
-        setIsInitialized(true);
-      } catch (error) {
-        console.error("Error initializing language:", error);
-        await changeLanguage("en", false);
-        setIsInitialized(true);
-      }
-    };
-
-    void syncWithDeviceLanguage();
-
+    void initializeLanguage(() => setIsInitialized(true));
     const appStateSubscription = AppState.addEventListener("change", (state) => {
-      if (state === "active" && !Storage.getItem("LANGUAGE_CODE")) {
-        void changeLanguage(detectDeviceLanguage(), false);
-      }
+      if (state === "active") syncLanguageFromDeviceWhenUnset();
     });
 
-    const handleWebLanguageChange = () => {
-      if (!Storage.getItem("LANGUAGE_CODE")) {
-        void changeLanguage(detectDeviceLanguage(), false);
-      }
-    };
-
-    if (
-      Platform.OS === "web" &&
-      typeof window !== "undefined" &&
-      typeof window.addEventListener === "function"
-    ) {
-      window.addEventListener("languagechange", handleWebLanguageChange);
+    const webWindow = getWebWindow();
+    const canListen =
+      webWindow !== null &&
+      typeof webWindow.addEventListener === "function";
+    if (canListen) {
+      webWindow.addEventListener("languagechange", syncLanguageFromDeviceWhenUnset);
     }
 
     return () => {
       appStateSubscription.remove();
-      if (
-        Platform.OS === "web" &&
-        typeof window !== "undefined" &&
-        typeof window.removeEventListener === "function"
-      ) {
-        window.removeEventListener("languagechange", handleWebLanguageChange);
+      const canUnlisten =
+        webWindow !== null &&
+        typeof webWindow.removeEventListener === "function";
+      if (canUnlisten) {
+        webWindow.removeEventListener(
+          "languagechange",
+          syncLanguageFromDeviceWhenUnset,
+        );
       }
     };
   }, []);

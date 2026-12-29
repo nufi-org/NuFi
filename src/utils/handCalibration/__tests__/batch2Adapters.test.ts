@@ -31,6 +31,110 @@ import {
 const T0 = "2026-12-20T10:00:00.000Z";
 const T1 = "2026-12-21T10:00:00.000Z";
 
+const cardTouch = (
+  pointerId: number,
+  xPx: number,
+  yPx: number,
+  nowMs: number,
+) => ({ pointerId, xPx, yPx, surfaceWidthPx: 320, surfaceHeightPx: 220, nowMs });
+
+const cardTouch200 = (
+  pointerId: number,
+  xPx: number,
+  yPx: number,
+  nowMs: number,
+) => ({ ...cardTouch(pointerId, xPx, yPx, nowMs), surfaceHeightPx: 200 });
+
+const initializeCornerPointer = () => {
+  expect(INTERACTION_DEFAULTS.dwellMs).toBe(450);
+  expect(INTERACTION_DEFAULTS.cooldownMs).toBe(600);
+  const state = handleCardPointerDown(createCardTouchSession(), {
+    ...cardTouch200(1, 20, 20, 1000),
+    coalescedCount: extractCoalescedSampleCount({
+      getCoalescedEvents: () => [{}, {}, {}],
+    }),
+  });
+  expect(state.activePointerId).toBe(1);
+  expect(state.pendingClassification).toBe("corner_tl");
+  expect(state.coalescedSampleCount).toBe(3);
+  return state;
+};
+
+const assertMultiPointerCooldownAndEarlyRelease = (
+  initialState: ReturnType<typeof createCardTouchSession>,
+) => {
+  let state = handleCardPointerDown(
+    initialState,
+    cardTouch200(2, 300, 20, 1100),
+  );
+  expect(state.cancelReason).toBe("multi_pointer");
+  expect(state.activePointerId).toBeNull();
+  expect(state.cooldownUntilMs).toBe(1700);
+  state = handleCardPointerDown(state, cardTouch200(3, 20, 20, 1400));
+  expect(state.cancelReason).toBe("cooldown_active");
+  state = handleCardPointerDown(state, cardTouch200(4, 20, 20, 2000));
+  state = handleCardPointerUp(state, cardTouch200(4, 20, 20, 2200));
+  expect(state.cancelReason).toBe("dwell_incomplete");
+  expect(state.classifiedPoints.corner_tl).toBeUndefined();
+  return state;
+};
+
+const captureFourCorners = (initialState: ReturnType<typeof createCardTouchSession>) => {
+  let state = initialState;
+  const corners = [
+    { xPx: 30, yPx: 30, t: 3000 },
+    { xPx: 286.8, yPx: 30, t: 4500 },
+    { xPx: 286.8, yPx: 191.94, t: 6000 },
+    { xPx: 30, yPx: 191.94, t: 7500 },
+  ];
+  corners.forEach((c, idx) => {
+    const pointerId = 10 + idx;
+    state = handleCardPointerDown(state, cardTouch(pointerId, c.xPx, c.yPx, c.t));
+    state = handleCardPointerMove(
+      state,
+      cardTouch(pointerId, c.xPx, c.yPx, c.t + 250),
+    );
+    expect(state.dwellProgress).toBeGreaterThan(0.5);
+    state = handleCardPointerUp(
+      state,
+      cardTouch(pointerId, c.xPx, c.yPx, c.t + 460),
+    );
+  });
+  return state;
+};
+
+const assertEstimatedAndEdgeBow = (state: ReturnType<typeof createCardTouchSession>) => {
+  const estimated = estimatePxPerMmFromCardPoints(state.classifiedPoints, 0);
+  expect(estimated).not.toBeNull();
+  expect(estimated?.pxPerMmX).toBeCloseTo(3.0, 2);
+  expect(estimated?.pxPerMmY).toBeCloseTo(3.0, 2);
+  let next = handleCardPointerDown(state, cardTouch(20, 160, 18, 9000));
+  next = handleCardPointerUp(next, cardTouch(20, 160, 18, 9500));
+  expect(next.edgeBowFlag).toBe(true);
+  expect(next.cancelReason).toBe("edge_bow");
+  next = handleCardPointerCancel(next, "pointer_leave", 10500);
+  expect(next.cancelReason).toBe("pointer_leave");
+  expect(next.activePointerId).toBeNull();
+};
+
+const assertDynamicTolerance = () => {
+  const tightTol = computeCardFitToleranceMm({
+    pxPerMmX: 6,
+    pxPerMmY: 6,
+    orientationDeg: 0,
+    pivotLock: true,
+    edgeBowFlag: false,
+  });
+  const wideTol = computeCardFitToleranceMm({
+    pxPerMmX: 6,
+    pxPerMmY: 6,
+    orientationDeg: 90,
+    pivotLock: false,
+    edgeBowFlag: true,
+  });
+  expect(wideTol).toBeGreaterThan(tightTol);
+};
+
 const createMemoryDriver = (): HandCalibrationStorageDriver & {
   raw: string | null;
 } => {
@@ -136,151 +240,11 @@ describe("Hand Calibration Batch 2 — Adapters, Touch, Measurements & Diagnosti
 
   describe("Single-pointer card_touch session (dwellMs=450, cooldown=600, edgeBowFlag)", () => {
     it("enforces defaults, single pointerId, dwellMs, cooldown, and cancelReason", () => {
-      expect(INTERACTION_DEFAULTS.dwellMs).toBe(450);
-      expect(INTERACTION_DEFAULTS.cooldownMs).toBe(600);
-
-      let state = createCardTouchSession();
-      // Start TL corner with pointer 1
-      state = handleCardPointerDown(state, {
-        pointerId: 1,
-        xPx: 20,
-        yPx: 20,
-        surfaceWidthPx: 320,
-        surfaceHeightPx: 200,
-        nowMs: 1000,
-        coalescedCount: extractCoalescedSampleCount({
-          getCoalescedEvents: () => [{}, {}, {}],
-        }),
-      });
-      expect(state.activePointerId).toBe(1);
-      expect(state.pendingClassification).toBe("corner_tl");
-      expect(state.coalescedSampleCount).toBe(3);
-
-      // Second concurrent pointer cancels with multi_pointer and starts cooldown
-      state = handleCardPointerDown(state, {
-        pointerId: 2,
-        xPx: 300,
-        yPx: 20,
-        surfaceWidthPx: 320,
-        surfaceHeightPx: 200,
-        nowMs: 1100,
-      });
-      expect(state.cancelReason).toBe("multi_pointer");
-      expect(state.activePointerId).toBeNull();
-      expect(state.cooldownUntilMs).toBe(1100 + 600);
-
-      // During cooldown, new pointer is rejected with cooldown_active
-      state = handleCardPointerDown(state, {
-        pointerId: 3,
-        xPx: 20,
-        yPx: 20,
-        surfaceWidthPx: 320,
-        surfaceHeightPx: 200,
-        nowMs: 1400,
-      });
-      expect(state.cancelReason).toBe("cooldown_active");
-
-      // After cooldown, early release triggers dwell_incomplete
-      state = handleCardPointerDown(state, {
-        pointerId: 4,
-        xPx: 20,
-        yPx: 20,
-        surfaceWidthPx: 320,
-        surfaceHeightPx: 200,
-        nowMs: 2000,
-      });
-      state = handleCardPointerUp(state, {
-        pointerId: 4,
-        xPx: 20,
-        yPx: 20,
-        surfaceWidthPx: 320,
-        surfaceHeightPx: 200,
-        nowMs: 2200,
-      });
-      expect(state.cancelReason).toBe("dwell_incomplete");
-      expect(state.classifiedPoints.corner_tl).toBeUndefined();
-
-      // Proper hold >= 450 ms captures all 4 corners and detects pxPerMm
-      const corners = [
-        { xPx: 30, yPx: 30, t: 3000 },
-        { xPx: 286.8, yPx: 30, t: 4500 },
-        { xPx: 286.8, yPx: 191.94, t: 6000 },
-        { xPx: 30, yPx: 191.94, t: 7500 },
-      ];
-      corners.forEach((c, idx) => {
-        state = handleCardPointerDown(state, {
-          pointerId: 10 + idx,
-          xPx: c.xPx,
-          yPx: c.yPx,
-          surfaceWidthPx: 320,
-          surfaceHeightPx: 220,
-          nowMs: c.t,
-        });
-        state = handleCardPointerMove(state, {
-          pointerId: 10 + idx,
-          xPx: c.xPx,
-          yPx: c.yPx,
-          surfaceWidthPx: 320,
-          surfaceHeightPx: 220,
-          nowMs: c.t + 250,
-        });
-        expect(state.dwellProgress).toBeGreaterThan(0.5);
-        state = handleCardPointerUp(state, {
-          pointerId: 10 + idx,
-          xPx: c.xPx,
-          yPx: c.yPx,
-          surfaceWidthPx: 320,
-          surfaceHeightPx: 220,
-          nowMs: c.t + 460,
-        });
-      });
-
-      const estimated = estimatePxPerMmFromCardPoints(state.classifiedPoints, 0);
-      expect(estimated).not.toBeNull();
-      expect(estimated?.pxPerMmX).toBeCloseTo(3.0, 2);
-      expect(estimated?.pxPerMmY).toBeCloseTo(3.0, 2);
-
-      // Edge probe deviating sharply sets edgeBowFlag
-      state = handleCardPointerDown(state, {
-        pointerId: 20,
-        xPx: 160,
-        yPx: 18,
-        surfaceWidthPx: 320,
-        surfaceHeightPx: 220,
-        nowMs: 9000,
-      });
-      state = handleCardPointerUp(state, {
-        pointerId: 20,
-        xPx: 160,
-        yPx: 18,
-        surfaceWidthPx: 320,
-        surfaceHeightPx: 220,
-        nowMs: 9500,
-      });
-      expect(state.edgeBowFlag).toBe(true);
-      expect(state.cancelReason).toBe("edge_bow");
-
-      // pointer_cancel resets active pointer
-      state = handleCardPointerCancel(state, "pointer_leave", 10500);
-      expect(state.cancelReason).toBe("pointer_leave");
-      expect(state.activePointerId).toBeNull();
-
-      // Dynamic tolerance increases with edgeBowFlag and unlocked pivot
-      const tightTol = computeCardFitToleranceMm({
-        pxPerMmX: 6,
-        pxPerMmY: 6,
-        orientationDeg: 0,
-        pivotLock: true,
-        edgeBowFlag: false,
-      });
-      const wideTol = computeCardFitToleranceMm({
-        pxPerMmX: 6,
-        pxPerMmY: 6,
-        orientationDeg: 90,
-        pivotLock: false,
-        edgeBowFlag: true,
-      });
-      expect(wideTol).toBeGreaterThan(tightTol);
+      const initial = initializeCornerPointer();
+      const afterEarlyRelease = assertMultiPointerCooldownAndEarlyRelease(initial);
+      const captured = captureFourCorners(afterEarlyRelease);
+      assertEstimatedAndEdgeBow(captured);
+      assertDynamicTolerance();
     });
   });
 

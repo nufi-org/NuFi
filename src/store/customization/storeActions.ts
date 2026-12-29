@@ -18,8 +18,10 @@ const stepDraftHistory = (
 ): Partial<CustomizationState> | CustomizationState => {
   if (!state.isEditing) return state;
   const history = state.draftHistory[screenId];
-  const sourceStack = direction === "undo" ? history?.past : history?.future;
-  if (!history || !sourceStack || sourceStack.length === 0) return state;
+  if (!history) return state;
+  const sourceStack = direction === "undo" ? history.past : history.future;
+  if (!sourceStack) return state;
+  if (sourceStack.length === 0) return state;
 
   const previousLayouts = state.draftLayouts ?? state.layouts;
   const currentItems = previousLayouts[screenId] ?? [];

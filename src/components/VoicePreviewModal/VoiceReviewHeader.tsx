@@ -22,6 +22,36 @@ interface VoiceReviewHeaderProps {
   onChangeMealTime?: (mealTime: FoodMealTime) => void;
 }
 
+function MealSlotOption({
+  slot,
+  isSelected,
+  onSelect,
+  t,
+}: {
+  slot: (typeof VOICE_SELECTABLE_MEAL_SLOTS)[number];
+  isSelected: boolean;
+  onSelect: (slot: FoodMealTime) => void;
+  t: (key: string) => string;
+}) {
+  const meta = getMealTimeMeta(slot);
+  const containerClass = isSelected
+    ? "border-emerald-600 bg-emerald-600"
+    : "border-slate-200 bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800";
+  const textClass = isSelected ? "text-white" : "text-slate-700 dark:text-zinc-200";
+  return (
+    <TouchableOpacity
+      testID={`voice-meal-slot-${slot}`}
+      accessibilityRole="button"
+      accessibilityState={{ selected: isSelected }}
+      onPress={() => onSelect(slot)}
+      className={`flex-row items-center gap-1 rounded-xl border px-2.5 py-1 ${containerClass}`}
+    >
+      <Ionicons name={meta.iconName} size={13} color={isSelected ? "#ffffff" : meta.accentColor} />
+      <Text className={`text-xs font-semibold ${textClass}`}>{t(meta.shortNameKey)}</Text>
+    </TouchableOpacity>
+  );
+}
+
 export const VoiceReviewHeader = ({
   targetMealLabel,
   selectedMealTime,
@@ -92,39 +122,15 @@ export const VoiceReviewHeader = ({
           style={{ flexGrow: 0, flexShrink: 0 }}
           contentContainerStyle={{ gap: 6, alignItems: "center", paddingVertical: 2 }}
         >
-          {VOICE_SELECTABLE_MEAL_SLOTS.map((slot) => {
-            const meta = getMealTimeMeta(slot);
-            const isSelected = selectedMealTime === slot;
-            return (
-              <TouchableOpacity
-                key={slot}
-                testID={`voice-meal-slot-${slot}`}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isSelected }}
-                onPress={() => onChangeMealTime(slot)}
-                className={`flex-row items-center gap-1 rounded-xl border px-2.5 py-1 ${
-                  isSelected
-                    ? "border-emerald-600 bg-emerald-600"
-                    : "border-slate-200 bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800"
-                }`}
-              >
-                <Ionicons
-                  name={meta.iconName}
-                  size={13}
-                  color={isSelected ? "#ffffff" : meta.accentColor}
-                />
-                <Text
-                  className={`text-xs font-semibold ${
-                    isSelected
-                      ? "text-white"
-                      : "text-slate-700 dark:text-zinc-200"
-                  }`}
-                >
-                  {t(meta.shortNameKey)}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+          {VOICE_SELECTABLE_MEAL_SLOTS.map((slot) => (
+            <MealSlotOption
+              key={slot}
+              slot={slot}
+              isSelected={selectedMealTime === slot}
+              onSelect={onChangeMealTime}
+              t={t}
+            />
+          ))}
         </ScrollView>
       ) : null}
 
