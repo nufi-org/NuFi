@@ -332,12 +332,12 @@ const loadInstalledDefinitions = async (): Promise<
         error,
       );
     }
-    return definitions;
-  }
-  try {
-    await loadEmbeddedDefinitions(definitions, false);
-  } catch {
-    // Installed addon definitions are already available.
+  } else {
+    try {
+      await loadEmbeddedDefinitions(definitions, false);
+    } catch {
+      // Installed addon definitions are already available.
+    }
   }
   return definitions;
 };

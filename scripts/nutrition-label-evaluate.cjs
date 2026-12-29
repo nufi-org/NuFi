@@ -117,7 +117,7 @@ const readManifests = (directory) => {
   if (!existsSync(directory)) return [];
   return readdirSync(directory)
     .filter((name) => name.endsWith(".nutrition.json"))
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .map((name) => {
       const file = join(directory, name);
       const manifest = JSON.parse(readFileSync(file, "utf8"));

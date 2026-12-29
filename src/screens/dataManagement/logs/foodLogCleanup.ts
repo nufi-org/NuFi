@@ -45,7 +45,7 @@ export const previewFoodLogCleanup = (
   );
   const days = Array.from(
     new Set(matching.map((meal) => resolveRecordConsumedDay(meal))),
-  ).sort();
+  ).sort((a, b) => a.localeCompare(b));
   return {
     entryCount: matching.length,
     mealCount: matching.length,

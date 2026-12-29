@@ -116,7 +116,7 @@ export const previewHistoryCleanup = (
       ...matches.meals.map((meal) => resolveRecordConsumedDay(meal)),
       ...matches.history.map(historyDay),
     ]),
-  ).sort();
+  ).sort((a, b) => a.localeCompare(b));
   return {
     entryCount: matches.meals.length + matches.history.length,
     mealCount: matches.meals.length,

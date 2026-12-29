@@ -107,7 +107,7 @@ export const previewWeightLogCleanup = (
   }
   const days = Array.from(
     new Set(Array.from(entries.values()).map(weightEntryDay)),
-  ).sort();
+  ).sort((a, b) => a.localeCompare(b));
   return {
     entryCount: entries.size,
     dayCount: days.length,
