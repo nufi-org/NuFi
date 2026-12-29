@@ -2,7 +2,6 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
-  type MutableRefObject,
   type ReactNode,
 } from "react";
 import { Platform, type LayoutChangeEvent } from "react-native";
@@ -181,7 +180,7 @@ export const useGridItemMeasurementEffects = ({
     isDraggingRef,
     lastReportedInfoRef,
     measuredShapeRef,
-    previousPosition,
+    previousPositionRef,
   } = state;
   useEffect(() => {
     if (isDraggingRef.current) return;
@@ -191,11 +190,11 @@ export const useGridItemMeasurementEffects = ({
     directChildBoundsRef.current = null;
     containerLayoutWidthRef.current = 0;
     lastReportedInfoRef.current = null;
-    previousPosition.current = {
+    previousPositionRef.current = {
       row: latestPropsRef.current.item.row ?? 0,
       col: latestPropsRef.current.item.col ?? 0,
     };
-  }, [activeDragSnapshotRef, containerLayoutWidthRef, contentBoundsRef, directChildBoundsRef, isDraggingRef, itemCacheKey, lastReportedInfoRef, latestPropsRef, measuredShapeRef, previousPosition]);
+  }, [activeDragSnapshotRef, containerLayoutWidthRef, contentBoundsRef, directChildBoundsRef, isDraggingRef, itemCacheKey, lastReportedInfoRef, latestPropsRef, measuredShapeRef, previousPositionRef]);
 
   useEffect(() => {
     if (!editMode) {

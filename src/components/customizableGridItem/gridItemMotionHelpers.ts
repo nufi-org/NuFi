@@ -256,13 +256,13 @@ export const isSameGridSlot = ({
 };
 
 export const resetReleasedDrag = ({
-  dragDelta,
+  dragDeltaRef,
   dragOffset,
 }: {
-  dragDelta: GridItemMotionState["dragDelta"];
+  dragDeltaRef: GridItemMotionState["dragDeltaRef"];
   dragOffset: GridItemMotionState["dragOffset"];
 }): void => {
-  dragDelta.current = { x: 0, y: 0 };
+  dragDeltaRef.current = { x: 0, y: 0 };
   animateToOrigin(dragOffset);
 };
 

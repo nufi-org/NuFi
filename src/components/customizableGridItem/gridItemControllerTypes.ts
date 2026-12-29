@@ -79,20 +79,20 @@ export interface GridItemLatestProps extends CustomizableGridItemProps {
 
 export interface GridItemMotionState {
   dragOffset: Animated.ValueXY;
-  dragDelta: MutableRefObject<{ x: number; y: number }>;
-  autoScrollFrame: MutableRefObject<number | null>;
-  autoScrollDirection: MutableRefObject<-1 | 0 | 1>;
-  autoScrollSpeed: MutableRefObject<number>;
-  autoScrollOffset: MutableRefObject<number>;
-  latestGesture: MutableRefObject<PanResponderGestureState | null>;
+  dragDeltaRef: MutableRefObject<{ x: number; y: number }>;
+  autoScrollFrameRef: MutableRefObject<number | null>;
+  autoScrollDirectionRef: MutableRefObject<-1 | 0 | 1>;
+  autoScrollSpeedRef: MutableRefObject<number>;
+  autoScrollOffsetRef: MutableRefObject<number>;
+  latestGestureRef: MutableRefObject<PanResponderGestureState | null>;
   isDraggingRef: MutableRefObject<boolean>;
-  hasMovedDuringDrag: MutableRefObject<boolean>;
-  lastSnappedDelta: MutableRefObject<{ row: number; col: number }>;
+  hasMovedDuringDragRef: MutableRefObject<boolean>;
+  lastSnappedDeltaRef: MutableRefObject<{ row: number; col: number }>;
   contentRef: MutableRefObject<React.ComponentRef<typeof View> | null>;
   containerLayoutWidthRef: MutableRefObject<number>;
   directChildBoundsRef: MutableRefObject<RenderedBounds | null>;
   lastReportedInfoRef: MutableRefObject<MeasuredElementInfo | null>;
-  previousPosition: MutableRefObject<{ row: number; col: number }>;
+  previousPositionRef: MutableRefObject<{ row: number; col: number }>;
   contentBoundsRef: MutableRefObject<RenderedBounds | null>;
   measuredShapeRef: MutableRefObject<RenderedShape | null>;
   activeDragSnapshotRef: MutableRefObject<DragBoundsSnapshot | null>;

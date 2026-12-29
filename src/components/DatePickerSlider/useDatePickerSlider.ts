@@ -188,22 +188,39 @@ const useDatePickerRangeReset = ({
   runtimeRefs: DatePickerRuntimeRefs;
 }) => {
   const prevDaysAgoRef = useRef(daysAgo);
+  const {
+    isExtendingPast: isExtendingPastRef,
+    isExtendingFuture: isExtendingFutureRef,
+    hasInitiallyCentered: hasInitiallyCenteredRef,
+    lastCenteredViewportWidth: lastCenteredViewportWidthRef,
+    pendingResetDates: pendingResetDatesRef,
+    pendingPrependOffset: pendingPrependOffsetRef,
+    prependRafId: prependRafIdRef,
+  } = runtimeRefs;
 
   useEffect(() => {
     if (prevDaysAgoRef.current === daysAgo) return;
     prevDaysAgoRef.current = daysAgo;
-    cancelPendingPrepend(runtimeRefs);
-    runtimeRefs.isExtendingPast.current = false;
-    runtimeRefs.isExtendingFuture.current = false;
-    runtimeRefs.hasInitiallyCentered.current = false;
-    runtimeRefs.lastCenteredViewportWidth.current = 0;
+    cancelPendingPrepend({
+      pendingPrependOffset: pendingPrependOffsetRef,
+      prependRafId: prependRafIdRef,
+    });
+    isExtendingPastRef.current = false;
+    isExtendingFutureRef.current = false;
+    hasInitiallyCenteredRef.current = false;
+    lastCenteredViewportWidthRef.current = 0;
     setSelectedDate(today);
     selectedDateRef.current = today;
     const nextRange = buildDateRange(today, daysAgo);
-    runtimeRefs.pendingResetDates.current = nextRange;
+    pendingResetDatesRef.current = nextRange;
     datesRef.current = nextRange;
     setDates(nextRange);
-  }, [daysAgo, today, setSelectedDate, setDates, selectedDateRef, datesRef, runtimeRefs]);
+  }, [
+    daysAgo, today, setSelectedDate, setDates, selectedDateRef, datesRef,
+    isExtendingPastRef, isExtendingFutureRef, hasInitiallyCenteredRef,
+    lastCenteredViewportWidthRef, pendingResetDatesRef, pendingPrependOffsetRef,
+    prependRafIdRef,
+  ]);
 };
 
 const resolveTargetDate = ({
@@ -483,28 +500,37 @@ const useDatePickerChunkEffects = ({
   dates: Date[];
   runtimeRefs: DatePickerRuntimeRefs;
 }) => {
-  useEffect(() => {
-    if (runtimeRefs.pendingPrependOffset.current === null) return;
-    if (runtimeRefs.prependRafId.current !== null) {
-      cancelAnimationFrame(runtimeRefs.prependRafId.current);
-      runtimeRefs.prependRafId.current = null;
-    }
-    const offset = runtimeRefs.pendingPrependOffset.current;
-    runtimeRefs.pendingPrependOffset.current = null;
-    runtimeRefs.prependRafId.current = requestAnimationFrame(() => {
-      runtimeRefs.prependRafId.current = null;
-      if (!runtimeRefs.isMountedRef.current) {
-        runtimeRefs.isExtendingPast.current = false;
-        return;
-      }
-      runtimeRefs.flatListRef.current?.scrollToOffset({ offset, animated: false });
-      runtimeRefs.isExtendingPast.current = false;
-    });
-  }, [dates, runtimeRefs]);
+  const {
+    pendingPrependOffset: pendingPrependOffsetRef,
+    prependRafId: prependRafIdRef,
+    isMountedRef,
+    flatListRef,
+    isExtendingPast: isExtendingPastRef,
+    isExtendingFuture: isExtendingFutureRef,
+  } = runtimeRefs;
 
   useEffect(() => {
-    runtimeRefs.isExtendingFuture.current = false;
-  }, [dates, runtimeRefs]);
+    if (pendingPrependOffsetRef.current === null) return;
+    if (prependRafIdRef.current !== null) {
+      cancelAnimationFrame(prependRafIdRef.current);
+      prependRafIdRef.current = null;
+    }
+    const offset = pendingPrependOffsetRef.current;
+    pendingPrependOffsetRef.current = null;
+    prependRafIdRef.current = requestAnimationFrame(() => {
+      prependRafIdRef.current = null;
+      if (!isMountedRef.current) {
+        isExtendingPastRef.current = false;
+        return;
+      }
+      flatListRef.current?.scrollToOffset({ offset, animated: false });
+      isExtendingPastRef.current = false;
+    });
+  }, [dates, pendingPrependOffsetRef, prependRafIdRef, isMountedRef, flatListRef, isExtendingPastRef]);
+
+  useEffect(() => {
+    isExtendingFutureRef.current = false;
+  }, [dates, isExtendingFutureRef]);
 };
 
 const isPrependInFlight = ({

@@ -146,54 +146,63 @@ interface PreviewRunnerArgs {
 
 const useTranscriptPreviewRunner = (args: PreviewRunnerArgs) => {
   const {
-    refs, runParse, settleIntoReview, isMounted, enterErrorFallback,
+    runParse, settleIntoReview, isMounted, enterErrorFallback,
     setSpokenText, setErrorKind, setErrorMessage, setEditingTranscript, setFlowState,
   } = args;
+  const {
+    clearPreviewTimer,
+    spokenTextRef,
+    pendingParsedRef,
+    parseRequestIdRef,
+    previewTimerRef,
+    beginPreviewRef,
+  } = args.refs;
   const beginTranscriptPreview = useCallback(
     (rawText: string) => {
       const trimmed = rawText.trim();
-      refs.clearPreviewTimer();
+      clearPreviewTimer();
       if (!trimmed) {
-        refs.spokenTextRef.current = "";
+        spokenTextRef.current = "";
         setSpokenText("");
         enterErrorFallback("no_speech");
         return;
       }
-      refs.spokenTextRef.current = trimmed;
+      spokenTextRef.current = trimmed;
       setSpokenText(trimmed);
       setErrorKind(null);
       setErrorMessage(null);
       setEditingTranscript(false);
-      refs.pendingParsedRef.current = null;
+      pendingParsedRef.current = null;
       setFlowState("transcript_preview");
-      const reqId = ++refs.parseRequestIdRef.current;
+      const reqId = ++parseRequestIdRef.current;
       const parsePromise = createPreviewParsePromise({
         trimmed, reqId, runParse, isMounted,
-        getRequestId: () => refs.parseRequestIdRef.current,
-        pendingParsedRef: refs.pendingParsedRef,
+        getRequestId: () => parseRequestIdRef.current,
+        pendingParsedRef,
       });
       schedulePreviewSettlement({
         delayMs: VOICE_PREVIEW_DURATION_MS,
         parsePromise,
         reqId,
         isMounted,
-        getRequestId: () => refs.parseRequestIdRef.current,
+        getRequestId: () => parseRequestIdRef.current,
         enterErrorFallback,
         settleIntoReview,
         setPreviewTimer: (timer) => {
-          refs.previewTimerRef.current = timer;
+          previewTimerRef.current = timer;
         },
       });
     },
     [
-      enterErrorFallback, isMounted, refs, runParse, setEditingTranscript,
-      setErrorKind, setErrorMessage, setFlowState, setSpokenText, settleIntoReview,
+      clearPreviewTimer, enterErrorFallback, isMounted, parseRequestIdRef, pendingParsedRef,
+      previewTimerRef, runParse, setEditingTranscript, setErrorKind, setErrorMessage,
+      setFlowState, setSpokenText, settleIntoReview, spokenTextRef,
     ],
   );
 
   useEffect(() => {
-    refs.beginPreviewRef.current = beginTranscriptPreview;
-  }, [beginTranscriptPreview, refs.beginPreviewRef]);
+    beginPreviewRef.current = beginTranscriptPreview;
+  }, [beginPreviewRef, beginTranscriptPreview]);
 
   return beginTranscriptPreview;
 };
@@ -210,24 +219,26 @@ const useExecuteParseForReview = ({
   settleIntoReview,
   isMounted,
   enterErrorFallback,
-}: Pick<ParseActionsArgs, "refs" | "runParse" | "settleIntoReview" | "isMounted" | "enterErrorFallback">) =>
-  useCallback(
+}: Pick<ParseActionsArgs, "refs" | "runParse" | "settleIntoReview" | "isMounted" | "enterErrorFallback">) => {
+  const { parseRequestIdRef } = refs;
+  return useCallback(
     (trimmed: string, openEditor: boolean) => {
-      const reqId = ++refs.parseRequestIdRef.current;
+      const reqId = ++parseRequestIdRef.current;
       return runParse(trimmed)
         .then((result) => {
-          if (isMounted() && refs.parseRequestIdRef.current === reqId) {
+          if (isMounted() && parseRequestIdRef.current === reqId) {
             settleIntoReview(result, openEditor);
           }
         })
         .catch(() => {
-          if (isMounted() && refs.parseRequestIdRef.current === reqId) {
+          if (isMounted() && parseRequestIdRef.current === reqId) {
             enterErrorFallback("recording_error");
           }
         });
     },
-    [enterErrorFallback, isMounted, refs, runParse, settleIntoReview],
+    [enterErrorFallback, isMounted, parseRequestIdRef, runParse, settleIntoReview],
   );
+};
 
 const useSkipPreview = ({
   flowState,
@@ -236,20 +247,22 @@ const useSkipPreview = ({
   executeParseForReview,
 }: Pick<ParseActionsArgs, "flowState" | "refs" | "settleIntoReview"> & {
   executeParseForReview: ReturnType<typeof useExecuteParseForReview>;
-}) =>
-  useCallback(
+}) => {
+  const { clearPreviewTimer, pendingParsedRef, spokenTextRef } = refs;
+  return useCallback(
     (openEditor = false) => {
       if (flowState !== "transcript_preview") return;
-      refs.clearPreviewTimer();
-      const cached = refs.pendingParsedRef.current;
+      clearPreviewTimer();
+      const cached = pendingParsedRef.current;
       if (cached) {
         settleIntoReview(cached, openEditor);
         return;
       }
-      void executeParseForReview(refs.spokenTextRef.current.trim(), openEditor);
+      void executeParseForReview(spokenTextRef.current.trim(), openEditor);
     },
-    [executeParseForReview, flowState, refs, settleIntoReview],
+    [clearPreviewTimer, executeParseForReview, flowState, pendingParsedRef, settleIntoReview, spokenTextRef],
   );
+};
 
 const useReparseTranscript = ({
   refs,
@@ -258,11 +271,12 @@ const useReparseTranscript = ({
   executeParseForReview,
 }: Pick<ParseActionsArgs, "refs" | "setSpokenText" | "enterErrorFallback"> & {
   executeParseForReview: ReturnType<typeof useExecuteParseForReview>;
-}) =>
-  useCallback(
+}) => {
+  const { spokenTextRef } = refs;
+  return useCallback(
     async (nextTranscript: string) => {
       const trimmed = nextTranscript.trim();
-      refs.spokenTextRef.current = trimmed;
+      spokenTextRef.current = trimmed;
       setSpokenText(trimmed);
       if (!trimmed) {
         enterErrorFallback("no_speech");
@@ -270,8 +284,9 @@ const useReparseTranscript = ({
       }
       await executeParseForReview(trimmed, false);
     },
-    [enterErrorFallback, executeParseForReview, refs, setSpokenText],
+    [enterErrorFallback, executeParseForReview, setSpokenText, spokenTextRef],
   );
+};
 
 const useTranscriptParseActions = (args: ParseActionsArgs) => {
   const executeParseForReview = useExecuteParseForReview(args);

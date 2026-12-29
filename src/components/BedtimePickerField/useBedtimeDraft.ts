@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   resolveBedtimeDraftCommit,
   resolveCompleteClockInput,
@@ -17,10 +17,6 @@ export const useBedtimeDraft = ({
 }: UseBedtimeDraftParams) => {
   const [draftText, setDraftText] = useState(displayedHHMM);
   const [isEditing, setIsEditing] = useState(false);
-
-  useEffect(() => {
-    if (!isEditing) setDraftText(displayedHHMM);
-  }, [displayedHHMM, isEditing]);
 
   const commitDraft = useCallback(
     (raw: string) => {

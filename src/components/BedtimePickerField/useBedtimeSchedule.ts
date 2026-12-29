@@ -11,7 +11,7 @@ export const useBedtimeSchedule = ({
   value,
   fallbackValue,
 }: UseBedtimeScheduleParams) => {
-  const deviceTimezone = useMemo(getDeviceTimezone, []);
+  const deviceTimezone = useMemo(() => getDeviceTimezone(), []);
   const effectiveCandidate = value ?? fallbackValue ?? null;
   const resolvedSchedule = useMemo(
     () =>

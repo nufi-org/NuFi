@@ -31,39 +31,39 @@ import type {
 
 const useGridItemMotionRefs = (item: LayoutItem) => {
   const [dragOffset] = useState(() => new Animated.ValueXY());
-  const dragDelta = useRef({ x: 0, y: 0 });
-  const autoScrollFrame = useRef<number | null>(null);
-  const autoScrollDirection = useRef<-1 | 0 | 1>(0);
-  const autoScrollSpeed = useRef(0);
-  const autoScrollOffset = useRef(0);
-  const latestGesture = useRef<PanResponderGestureState | null>(null);
+  const dragDeltaRef = useRef({ x: 0, y: 0 });
+  const autoScrollFrameRef = useRef<number | null>(null);
+  const autoScrollDirectionRef = useRef<-1 | 0 | 1>(0);
+  const autoScrollSpeedRef = useRef(0);
+  const autoScrollOffsetRef = useRef(0);
+  const latestGestureRef = useRef<PanResponderGestureState | null>(null);
   const isDraggingRef = useRef(false);
-  const hasMovedDuringDrag = useRef(false);
-  const lastSnappedDelta = useRef({ row: 0, col: 0 });
+  const hasMovedDuringDragRef = useRef(false);
+  const lastSnappedDeltaRef = useRef({ row: 0, col: 0 });
   const contentRef = useRef<ComponentRef<typeof View>>(null);
   const containerLayoutWidthRef = useRef(0);
   const directChildBoundsRef = useRef<RenderedBounds | null>(null);
   const lastReportedInfoRef = useRef<MeasuredElementInfo | null>(null);
-  const previousPosition = useRef({ row: item.row ?? 0, col: item.col ?? 0 });
+  const previousPositionRef = useRef({ row: item.row ?? 0, col: item.col ?? 0 });
   const contentBoundsRef = useRef<RenderedBounds | null>(null);
   const measuredShapeRef = useRef<RenderedShape | null>(null);
   const activeDragSnapshotRef = useRef<DragBoundsSnapshot | null>(null);
   return {
     dragOffset,
-    dragDelta,
-    autoScrollFrame,
-    autoScrollDirection,
-    autoScrollSpeed,
-    autoScrollOffset,
-    latestGesture,
+    dragDeltaRef,
+    autoScrollFrameRef,
+    autoScrollDirectionRef,
+    autoScrollSpeedRef,
+    autoScrollOffsetRef,
+    latestGestureRef,
     isDraggingRef,
-    hasMovedDuringDrag,
-    lastSnappedDelta,
+    hasMovedDuringDragRef,
+    lastSnappedDeltaRef,
     contentRef,
     containerLayoutWidthRef,
     directChildBoundsRef,
     lastReportedInfoRef,
-    previousPosition,
+    previousPositionRef,
     contentBoundsRef,
     measuredShapeRef,
     activeDragSnapshotRef,
@@ -172,22 +172,22 @@ export const useGridItemPositionSync = ({
   rowHeight: number;
   isRTL: boolean;
 }) => {
-  const { dragOffset, dragDelta, previousPosition } = state;
+  const { dragOffset, dragDeltaRef, previousPositionRef } = state;
   useLayoutEffect(() => {
-    const previous = previousPosition.current;
+    const previous = previousPositionRef.current;
     const next = { row: item.row ?? 0, col: item.col ?? 0 };
     if (previous.row === next.row && previous.col === next.col) return;
     dragOffset.stopAnimation();
     dragOffset.setValue({
       x:
-        dragDelta.current.x -
+        dragDeltaRef.current.x -
         getGridColumnOffset(next.col - previous.col, cellWidth, isRTL),
-      y: dragDelta.current.y - (next.row - previous.row) * rowHeight,
+      y: dragDeltaRef.current.y - (next.row - previous.row) * rowHeight,
     });
-    dragDelta.current = { x: 0, y: 0 };
-    previousPosition.current = next;
+    dragDeltaRef.current = { x: 0, y: 0 };
+    previousPositionRef.current = next;
     animateToOrigin(dragOffset);
-  }, [cellWidth, dragDelta, dragOffset, isRTL, item.col, item.row, previousPosition, rowHeight]);
+  }, [cellWidth, dragDeltaRef, dragOffset, isRTL, item.col, item.row, previousPositionRef, rowHeight]);
 };
 
 export const useGridItemVisualModel = ({

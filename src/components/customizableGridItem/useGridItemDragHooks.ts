@@ -54,7 +54,7 @@ export const useGridItemTargetCoordinates = ({
   state: GridItemMotionState;
   latestPropsRef: React.MutableRefObject<GridItemLatestProps>;
 }) => {
-  const { lastSnappedDelta } = state;
+  const { lastSnappedDeltaRef, activeDragSnapshotRef, contentBoundsRef } = state;
   return useCallback(
     (
       gesture: PanResponderGestureState,
@@ -70,9 +70,9 @@ export const useGridItemTargetCoordinates = ({
         engineBounds: currentEngineBounds,
       } = latestPropsRef.current;
       const effectiveWidth =
-        state.activeDragSnapshotRef.current?.geometry.bounds.width ??
+        activeDragSnapshotRef.current?.geometry.bounds.width ??
         currentEngineBounds?.width ??
-        state.contentBoundsRef.current?.width ??
+        contentBoundsRef.current?.width ??
         currentSpan.colSpan * currentCellWidth;
       const maxCol = getMaxGridColForPixelWidth(
         effectiveWidth,
@@ -83,26 +83,26 @@ export const useGridItemTargetCoordinates = ({
       const rowDelta = getStabilizedGridDeltaFromDrag(
         gesture.dy,
         currentRowHeight,
-        lastSnappedDelta.current.row,
+        lastSnappedDeltaRef.current.row,
         false,
         hysteresis,
       );
       const colDelta = getStabilizedGridDeltaFromDrag(
         gesture.dx,
         currentCellWidth,
-        lastSnappedDelta.current.col,
+        lastSnappedDeltaRef.current.col,
         currentRTL,
         hysteresis,
       );
       const row = Math.max(0, (currentItem.row ?? 0) + rowDelta);
       const col = Math.max(0, Math.min(maxCol, (currentItem.col ?? 0) + colDelta));
-      lastSnappedDelta.current = {
+      lastSnappedDeltaRef.current = {
         row: row - (currentItem.row ?? 0),
         col: col - (currentItem.col ?? 0),
       };
       return { row, col, maxCol };
     },
-    [lastSnappedDelta, latestPropsRef, state.activeDragSnapshotRef, state.contentBoundsRef],
+    [activeDragSnapshotRef, contentBoundsRef, lastSnappedDeltaRef, latestPropsRef],
   );
 };
 
@@ -115,7 +115,7 @@ export const useGridItemDragPosition = ({
   latestPropsRef: React.MutableRefObject<GridItemLatestProps>;
   computeTargetCoordinates: ComputeTargetCoordinates;
 }) => {
-  const { activeDragSnapshotRef, autoScrollOffset, dragDelta, dragOffset } =
+  const { activeDragSnapshotRef, autoScrollOffsetRef, dragDeltaRef, dragOffset } =
     state;
   return useCallback(
     (gesture: PanResponderGestureState) => {
@@ -127,7 +127,7 @@ export const useGridItemDragPosition = ({
         onDragPreview: notifyPreview,
         onDragMove: notifyMove,
       } = latestPropsRef.current;
-      const adjustedDy = gesture.dy + autoScrollOffset.current;
+      const adjustedDy = gesture.dy + autoScrollOffsetRef.current;
       const { row, col, maxCol } = computeTargetCoordinates(
         { ...gesture, dy: adjustedDy },
         true,
@@ -142,7 +142,7 @@ export const useGridItemDragPosition = ({
         rowHeight: currentRowHeight,
         isRTL: currentRTL,
       });
-      dragDelta.current = clamped;
+      dragDeltaRef.current = clamped;
       dragOffset.setValue(clamped);
       const snapshot = activeDragSnapshotRef.current ?? undefined;
       notifyPreview?.(currentItem, row, col, snapshot);
@@ -150,9 +150,9 @@ export const useGridItemDragPosition = ({
     },
     [
       activeDragSnapshotRef,
-      autoScrollOffset,
+      autoScrollOffsetRef,
       computeTargetCoordinates,
-      dragDelta,
+      dragDeltaRef,
       dragOffset,
       latestPropsRef,
     ],
@@ -160,26 +160,26 @@ export const useGridItemDragPosition = ({
 };
 
 const runAutoScrollFrame = ({
-  autoScrollFrame,
-  autoScrollDirection,
-  autoScrollSpeed,
-  autoScrollOffset,
-  latestGesture,
+  autoScrollFrameRef,
+  autoScrollDirectionRef,
+  autoScrollSpeedRef,
+  autoScrollOffsetRef,
+  latestGestureRef,
   latestPropsRef,
   stopAutoScroll,
   updateDragPosition,
 }: {
-  autoScrollFrame: GridItemMotionState["autoScrollFrame"];
-  autoScrollDirection: GridItemMotionState["autoScrollDirection"];
-  autoScrollSpeed: GridItemMotionState["autoScrollSpeed"];
-  autoScrollOffset: GridItemMotionState["autoScrollOffset"];
-  latestGesture: GridItemMotionState["latestGesture"];
+  autoScrollFrameRef: GridItemMotionState["autoScrollFrameRef"];
+  autoScrollDirectionRef: GridItemMotionState["autoScrollDirectionRef"];
+  autoScrollSpeedRef: GridItemMotionState["autoScrollSpeedRef"];
+  autoScrollOffsetRef: GridItemMotionState["autoScrollOffsetRef"];
+  latestGestureRef: GridItemMotionState["latestGestureRef"];
   latestPropsRef: React.MutableRefObject<GridItemLatestProps>;
   stopAutoScroll: () => void;
   updateDragPosition: UpdateDragPosition;
 }): void => {
-  autoScrollFrame.current = null;
-  const direction = autoScrollDirection.current;
+  autoScrollFrameRef.current = null;
+  const direction = autoScrollDirectionRef.current;
   const activeScrollBy = latestPropsRef.current.scrollBy;
   if (direction === 0) {
     stopAutoScroll();
@@ -189,23 +189,23 @@ const runAutoScrollFrame = ({
     stopAutoScroll();
     return;
   }
-  const delta = activeScrollBy(direction * autoScrollSpeed.current);
+  const delta = activeScrollBy(direction * autoScrollSpeedRef.current);
   if (delta === 0) {
     stopAutoScroll();
     return;
   }
-  autoScrollOffset.current += delta;
-  if (latestGesture.current) {
-    updateDragPosition(latestGesture.current);
+  autoScrollOffsetRef.current += delta;
+  if (latestGestureRef.current) {
+    updateDragPosition(latestGestureRef.current);
   }
-  if (autoScrollDirection.current === 0) return;
-  autoScrollFrame.current = requestAnimationFrame(() => {
+  if (autoScrollDirectionRef.current === 0) return;
+  autoScrollFrameRef.current = requestAnimationFrame(() => {
     runAutoScrollFrame({
-      autoScrollFrame,
-      autoScrollDirection,
-      autoScrollSpeed,
-      autoScrollOffset,
-      latestGesture,
+      autoScrollFrameRef,
+      autoScrollDirectionRef,
+      autoScrollSpeedRef,
+      autoScrollOffsetRef,
+      latestGestureRef,
       latestPropsRef,
       stopAutoScroll,
       updateDragPosition,
@@ -223,36 +223,36 @@ export const useGridItemAutoScroll = ({
   updateDragPosition: UpdateDragPosition;
 }) => {
   const {
-    autoScrollDirection,
-    autoScrollFrame,
-    autoScrollOffset,
-    autoScrollSpeed,
-    latestGesture,
+    autoScrollDirectionRef,
+    autoScrollFrameRef,
+    autoScrollOffsetRef,
+    autoScrollSpeedRef,
+    latestGestureRef,
   } = state;
   const stopAutoScroll = useCallback(() => {
-    autoScrollDirection.current = 0;
-    autoScrollSpeed.current = 0;
-    if (autoScrollFrame.current !== null) {
-      cancelAnimationFrame(autoScrollFrame.current);
-      autoScrollFrame.current = null;
+    autoScrollDirectionRef.current = 0;
+    autoScrollSpeedRef.current = 0;
+    if (autoScrollFrameRef.current !== null) {
+      cancelAnimationFrame(autoScrollFrameRef.current);
+      autoScrollFrameRef.current = null;
     }
-  }, [autoScrollDirection, autoScrollFrame, autoScrollSpeed]);
+  }, [autoScrollDirectionRef, autoScrollFrameRef, autoScrollSpeedRef]);
   const startAutoScroll = useCallback(() => {
-    if (autoScrollFrame.current !== null) return;
+    if (autoScrollFrameRef.current !== null) return;
     if (!latestPropsRef.current.scrollBy) return;
-    autoScrollFrame.current = requestAnimationFrame(() => {
+    autoScrollFrameRef.current = requestAnimationFrame(() => {
       runAutoScrollFrame({
-        autoScrollFrame,
-        autoScrollDirection,
-        autoScrollSpeed,
-        autoScrollOffset,
-        latestGesture,
+        autoScrollFrameRef,
+        autoScrollDirectionRef,
+        autoScrollSpeedRef,
+        autoScrollOffsetRef,
+        latestGestureRef,
         latestPropsRef,
         stopAutoScroll,
         updateDragPosition,
       });
     });
-  }, [autoScrollDirection, autoScrollFrame, autoScrollOffset, autoScrollSpeed, latestGesture, latestPropsRef, stopAutoScroll, updateDragPosition]);
+  }, [autoScrollDirectionRef, autoScrollFrameRef, autoScrollOffsetRef, autoScrollSpeedRef, latestGestureRef, latestPropsRef, stopAutoScroll, updateDragPosition]);
   const updateAutoScroll = useCallback(
     (moveY: number) => {
       const { scrollBy: currentScrollBy, windowHeight: currentWindowHeight } =
@@ -266,11 +266,11 @@ export const useGridItemAutoScroll = ({
         stopAutoScroll();
         return;
       }
-      autoScrollDirection.current = next.direction;
-      autoScrollSpeed.current = next.speed;
+      autoScrollDirectionRef.current = next.direction;
+      autoScrollSpeedRef.current = next.speed;
       startAutoScroll();
     },
-    [autoScrollDirection, autoScrollSpeed, latestPropsRef, startAutoScroll, stopAutoScroll],
+    [autoScrollDirectionRef, autoScrollSpeedRef, latestPropsRef, startAutoScroll, stopAutoScroll],
   );
   return { stopAutoScroll, updateAutoScroll };
 };
@@ -286,33 +286,33 @@ export const useGridItemDragReset = ({
 }) => {
   const {
     activeDragSnapshotRef,
-    autoScrollOffset,
-    dragDelta,
+    autoScrollOffsetRef,
+    dragDeltaRef,
     dragOffset,
-    hasMovedDuringDrag,
+    hasMovedDuringDragRef,
     isDraggingRef,
-    lastSnappedDelta,
-    latestGesture,
+    lastSnappedDeltaRef,
+    latestGestureRef,
     setActiveDragSnapshot,
     setIsDragging,
   } = state;
   const resetDragState = useCallback(() => {
     stopAutoScroll();
-    autoScrollOffset.current = 0;
-    latestGesture.current = null;
-    hasMovedDuringDrag.current = false;
-    lastSnappedDelta.current = { row: 0, col: 0 };
+    autoScrollOffsetRef.current = 0;
+    latestGestureRef.current = null;
+    hasMovedDuringDragRef.current = false;
+    lastSnappedDeltaRef.current = { row: 0, col: 0 };
     isDraggingRef.current = false;
     activeDragSnapshotRef.current = null;
     setActiveDragSnapshot(null);
     setIsDragging(false);
-  }, [activeDragSnapshotRef, autoScrollOffset, hasMovedDuringDrag, isDraggingRef, lastSnappedDelta, latestGesture, setActiveDragSnapshot, setIsDragging, stopAutoScroll]);
+  }, [activeDragSnapshotRef, autoScrollOffsetRef, hasMovedDuringDragRef, isDraggingRef, lastSnappedDeltaRef, latestGestureRef, setActiveDragSnapshot, setIsDragging, stopAutoScroll]);
   const resetDrag = useCallback(() => {
     resetDragState();
-    dragDelta.current = { x: 0, y: 0 };
+    dragDeltaRef.current = { x: 0, y: 0 };
     latestPropsRef.current.onDragEnd?.(latestPropsRef.current.item);
     animateToOrigin(dragOffset);
-  }, [dragDelta, dragOffset, latestPropsRef, resetDragState]);
+  }, [dragDeltaRef, dragOffset, latestPropsRef, resetDragState]);
   return { resetDragState, resetDrag };
 };
 
@@ -329,15 +329,15 @@ export const useGridItemGrantHandler = ({
 }) => {
   const {
     activeDragSnapshotRef,
-    autoScrollOffset,
+    autoScrollOffsetRef,
     contentBoundsRef,
     contentRef,
-    dragDelta,
+    dragDeltaRef,
     dragOffset,
-    hasMovedDuringDrag,
+    hasMovedDuringDragRef,
     isDraggingRef,
-    lastSnappedDelta,
-    latestGesture,
+    lastSnappedDeltaRef,
+    latestGestureRef,
     measuredShapeRef,
     setActiveDragSnapshot,
     setIsDragging,
@@ -345,11 +345,11 @@ export const useGridItemGrantHandler = ({
   return useCallback(() => {
     stopAutoScroll();
     dragOffset.stopAnimation();
-    autoScrollOffset.current = 0;
-    latestGesture.current = null;
-    hasMovedDuringDrag.current = false;
-    lastSnappedDelta.current = { row: 0, col: 0 };
-    dragDelta.current = { x: 0, y: 0 };
+    autoScrollOffsetRef.current = 0;
+    latestGestureRef.current = null;
+    hasMovedDuringDragRef.current = false;
+    lastSnappedDeltaRef.current = { row: 0, col: 0 };
+    dragDeltaRef.current = { x: 0, y: 0 };
     dragOffset.setValue({ x: 0, y: 0 });
     const current = latestPropsRef.current;
     const freshWebInfo =
@@ -372,7 +372,7 @@ export const useGridItemGrantHandler = ({
       current.item.col ?? 0,
       snapshot,
     );
-  }, [activeDragSnapshotRef, applyMeasurement, autoScrollOffset, contentBoundsRef, contentRef, dragDelta, dragOffset, hasMovedDuringDrag, isDraggingRef, lastSnappedDelta, latestGesture, latestPropsRef, measuredShapeRef, setActiveDragSnapshot, setIsDragging, stopAutoScroll]);
+  }, [activeDragSnapshotRef, applyMeasurement, autoScrollOffsetRef, contentBoundsRef, contentRef, dragDeltaRef, dragOffset, hasMovedDuringDragRef, isDraggingRef, lastSnappedDeltaRef, latestGestureRef, latestPropsRef, measuredShapeRef, setActiveDragSnapshot, setIsDragging, stopAutoScroll]);
 };
 
 export const useGridItemMoveHandlers = ({
@@ -386,7 +386,7 @@ export const useGridItemMoveHandlers = ({
   updateDragPosition: UpdateDragPosition;
   updateAutoScroll: (moveY: number) => void;
 }) => {
-  const { hasMovedDuringDrag, latestGesture } = state;
+  const { hasMovedDuringDragRef, latestGestureRef } = state;
   const handleShouldMove = useCallback(
     (_event: GestureResponderEvent, gesture: PanResponderGestureState) => {
       const current = latestPropsRef.current;
@@ -403,18 +403,18 @@ export const useGridItemMoveHandlers = ({
   );
   const handleMove = useCallback(
     (_event: GestureResponderEvent, gesture: PanResponderGestureState) => {
-      hasMovedDuringDrag.current = true;
-      latestGesture.current = gesture;
+      hasMovedDuringDragRef.current = true;
+      latestGestureRef.current = gesture;
       updateDragPosition(gesture);
       updateAutoScroll(gesture.moveY);
     },
-    [hasMovedDuringDrag, latestGesture, updateAutoScroll, updateDragPosition],
+    [hasMovedDuringDragRef, latestGestureRef, updateAutoScroll, updateDragPosition],
   );
   return { handleShouldMove, handleMove };
 };
 
 const completeDragRelease = ({
-  dragDelta,
+  dragDeltaRef,
   dragOffset,
   latestPropsRef,
   computeTargetCoordinates,
@@ -422,7 +422,7 @@ const completeDragRelease = ({
   hadMoved,
   scrollDelta,
 }: {
-  dragDelta: GridItemMotionState["dragDelta"];
+  dragDeltaRef: GridItemMotionState["dragDeltaRef"];
   dragOffset: GridItemMotionState["dragOffset"];
   latestPropsRef: React.MutableRefObject<GridItemLatestProps>;
   computeTargetCoordinates: ComputeTargetCoordinates;
@@ -438,15 +438,15 @@ const completeDragRelease = ({
   );
   const resolved = buildReleaseResolver({ current, resolved: { row, col } });
   if (!current.onMove) {
-    resetReleasedDrag({ dragDelta, dragOffset });
+    resetReleasedDrag({ dragDeltaRef, dragOffset });
     return;
   }
   if (isSameGridSlot({ item: current.item, resolved })) {
-    resetReleasedDrag({ dragDelta, dragOffset });
+    resetReleasedDrag({ dragDeltaRef, dragOffset });
     return;
   }
   const moved = current.onMove(current.item, resolved.row, resolved.col);
-  if (!moved) resetReleasedDrag({ dragDelta, dragOffset });
+  if (!moved) resetReleasedDrag({ dragDeltaRef, dragOffset });
 };
 
 export const useGridItemReleaseHandler = ({
@@ -460,14 +460,14 @@ export const useGridItemReleaseHandler = ({
   computeTargetCoordinates: ComputeTargetCoordinates;
   resetDragState: () => void;
 }) => {
-  const { autoScrollOffset, dragDelta, dragOffset, hasMovedDuringDrag } = state;
+  const { autoScrollOffsetRef, dragDeltaRef, dragOffset, hasMovedDuringDragRef } = state;
   return useCallback(
     (_event: GestureResponderEvent, gesture: PanResponderGestureState) => {
-      const hadMoved = hasMovedDuringDrag.current;
-      const scrollDelta = autoScrollOffset.current;
+      const hadMoved = hasMovedDuringDragRef.current;
+      const scrollDelta = autoScrollOffsetRef.current;
       resetDragState();
       completeDragRelease({
-        dragDelta,
+        dragDeltaRef,
         dragOffset,
         latestPropsRef,
         computeTargetCoordinates,
@@ -476,7 +476,7 @@ export const useGridItemReleaseHandler = ({
         scrollDelta,
       });
     },
-    [autoScrollOffset, computeTargetCoordinates, dragDelta, dragOffset, hasMovedDuringDrag, latestPropsRef, resetDragState],
+    [autoScrollOffsetRef, computeTargetCoordinates, dragDeltaRef, dragOffset, hasMovedDuringDragRef, latestPropsRef, resetDragState],
   );
 };
 
