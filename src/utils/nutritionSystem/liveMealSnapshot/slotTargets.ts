@@ -1031,8 +1031,8 @@ const buildWeightingContext = ({
 
 function createTargetSlotContext(params: Parameters<typeof resolveTargetSlot>[0]) {
   const {
-    food, liveSlots, slotBudgets, learnedPreferences = {},
-    explicitOverrideSlotId, lastMainMealTimestampMs, lastMainMealSlotId,
+    food, liveSlots, slotBudgets,
+    lastMainMealTimestampMs, lastMainMealSlotId,
     now = new Date(), offDayMode = false, strictNoOverflow = false,
   } = params;
   const itemKey = normalizeItemKey(food);

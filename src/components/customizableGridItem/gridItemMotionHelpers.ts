@@ -7,7 +7,6 @@ import {
   type DragBoundsSnapshot,
   type MeasuredElementInfo,
   type RenderedBounds,
-  type RenderedShape,
 } from "@/src/utils/itemBounds";
 import {
   AUTO_SCROLL_EDGE_SIZE,

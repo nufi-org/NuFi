@@ -200,7 +200,6 @@ export const SearchBarField = (props: SearchBarFieldProps) => {
     excludedCount, showVoiceButton, isListening, inputRef, barMinHeight,
     actionSize, iconSize, fontSize, responsiveSize,
   } = props;
-  const pxSize = responsiveSize(18, { min: 16, max: 21 });
   return (
     <View
       testID="foods-search-bar-container"

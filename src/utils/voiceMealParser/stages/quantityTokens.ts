@@ -47,12 +47,6 @@ interface TokenContext {
   index: number;
 }
 
-interface ExpandedTokenContext {
-  state: MutableExtractionState;
-  tokens: readonly string[];
-  expanded: ExpandedNumber;
-}
-
 export const createMutableExtractionState = (): MutableExtractionState => ({
   quantity: null,
   unit: null,

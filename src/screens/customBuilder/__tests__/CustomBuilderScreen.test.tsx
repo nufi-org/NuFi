@@ -1,5 +1,6 @@
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
+import { Alert } from "react-native";
 import CustomBuilderScreen from "../CustomBuilderScreen";
 import { router } from "expo-router";
 import Storage from "@/src/storage";
@@ -301,7 +302,7 @@ describe("CustomBuilderScreen", () => {
     expect(mockInsertMealAsync).toHaveBeenCalledTimes(1);
     const variables = mockInsertMealAsync.mock.calls[0]?.[0] as {
       mealTime?: string;
-      foods?: Array<{ id?: string; energy?: number }>;
+      foods?: { id?: string; energy?: number }[];
     };
     expect(variables.mealTime).toBe("breakfast");
     expect(variables.foods?.[0]?.id).toBe(saved[0]!.id);
@@ -353,7 +354,7 @@ describe("CustomBuilderScreen", () => {
     const recipeId = created.recipe.id;
     const raw = JSON.parse(
       Storage.getItem("CUSTOM_RECIPES" as never)!,
-    ) as { version: 1; recipes: Array<Record<string, any>> };
+    ) as { version: 1; recipes: Record<string, any>[] };
     raw.recipes[0].componentSnapshots[0].energy = 999;
     Storage.setItem("CUSTOM_RECIPES" as never, JSON.stringify(raw));
     resetCustomRecipesMemoryState();
@@ -381,7 +382,7 @@ describe("CustomBuilderScreen", () => {
 
     const rawMissing = JSON.parse(
       Storage.getItem("CUSTOM_RECIPES" as never)!,
-    ) as { version: 1; recipes: Array<Record<string, any>> };
+    ) as { version: 1; recipes: Record<string, any>[] };
     rawMissing.recipes[0].components[0].foodId = "missing-food";
     Storage.setItem("CUSTOM_RECIPES" as never, JSON.stringify(rawMissing));
     resetCustomRecipesMemoryState();
@@ -423,7 +424,7 @@ describe("CustomBuilderScreen", () => {
     if (!created.ok) return;
     mockRouterState.params = { type: "meal", recipeId: created.recipe.id };
     const alertSpy = jest
-      .spyOn(require("react-native").Alert, "alert")
+      .spyOn(Alert, "alert")
       .mockImplementation(() => undefined);
     let tree!: TestRenderer.ReactTestRenderer;
     await act(async () => {
@@ -433,10 +434,10 @@ describe("CustomBuilderScreen", () => {
     await flush();
     await press({ root: tree.root, testID: "builder-delete" });
     expect(alertSpy).toHaveBeenCalled();
-    const buttons = alertSpy.mock.calls[0]?.[2] as Array<{
+    const buttons = alertSpy.mock.calls[0]?.[2] as {
       text: string;
       onPress?: () => void;
-    }>;
+    }[];
     const destructive = buttons.find((button) => button.onPress);
     await act(async () => {
       destructive?.onPress?.();

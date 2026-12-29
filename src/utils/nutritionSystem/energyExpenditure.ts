@@ -247,7 +247,6 @@ export const resolveSafeCalorieBounds = (params: {
     manualCalorieAdjustmentKcal: params.manualCalorieAdjustmentKcal,
   });
   const status = params.profile.physiologicalStatus;
-  const isMinor = params.safeAge < 18;
   const isNoDeficitStatus = isNoDeficitPhysiology({
     status,
     safeAge: params.safeAge,

@@ -1,7 +1,5 @@
 import type {
   AdvisorTimeBasis,
-  CompactSignalCounts,
-  DataGapSummary,
   EvaluationScope,
   GroundingStatus,
   IngredientCompleteness,

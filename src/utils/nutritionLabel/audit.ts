@@ -64,7 +64,7 @@ const isPresentNumber = (
 };
 
 const arePresentNumbers = (
-  values: Array<number | null | undefined>,
+  values: (number | null | undefined)[],
 ): values is number[] => values.every(isPresentNumber);
 
 const hasMacroConsistencyMismatch = (

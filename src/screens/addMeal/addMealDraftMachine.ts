@@ -331,7 +331,7 @@ function buildGroupedHistoryRows(params: {
   idPrefix: string;
   t: TFunction;
 }): FoodsListRow[] {
-  const { items, id, title, subtitle, variant, idPrefix, t } = params;
+  const { items, id, title, subtitle, variant, idPrefix } = params;
   if (items.length === 0) return [];
   const rows: FoodsListRow[] = [{ type: "section", id, title, subtitle, variant }];
   for (const item of items) {

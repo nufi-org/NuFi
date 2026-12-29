@@ -235,10 +235,10 @@ const isGoalOrCoreScenario = (ctx: AdvisorNavContext) =>
 const isClinicalOrPhysiologyScenario = (ctx: AdvisorNavContext) =>
   ctx.badgeId.startsWith("physiological_") || ctx.badgeId.startsWith("clinical_");
 
-const SCENARIO_HANDLERS: Array<{
+const SCENARIO_HANDLERS: {
   matches: (ctx: AdvisorNavContext) => boolean;
   resolve: (ctx: AdvisorNavContext, builders: AdvisorNavBuilders) => AdvisorContextNavigationTarget;
-}> = [
+}[] = [
   { matches: (ctx) => WATER_SCENARIO_IDS.has(ctx.badgeId), resolve: (_, b) => b.toAddWater() },
   { matches: (ctx) => FOOD_OR_MEAL_SCENARIO_IDS.has(ctx.badgeId), resolve: (_, b) => b.toMealHistory() },
   { matches: (ctx) => CIRCADIAN_BEDTIME_SCENARIO_IDS.has(ctx.badgeId), resolve: resolveTiered(SLEEP_BEDTIME_CONFIG) },

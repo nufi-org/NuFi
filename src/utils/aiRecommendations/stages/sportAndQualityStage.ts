@@ -13,7 +13,7 @@ import {
 type StageRefs = { ctx: StageContext };
 
 const isMorningPreWorkout = ({ ctx }: StageRefs): boolean => {
-  const { sportContext, timeOfDayPhase } = ctx.input;
+  const { timeOfDayPhase } = ctx.input;
   if (timeOfDayPhase !== "morning") return false;
   return ctx.breakfastCalories < 150;
 };
@@ -60,7 +60,7 @@ const buildResistanceDisciplineRec = ({
   ctx,
   preWorkout,
 }: StageRefs & { preWorkout: boolean }): RecommendationActionItem => {
-  const { sportContext, nutritionState } = ctx.input;
+  const { nutritionState } = ctx.input;
   const perMeal = Math.max(
     22,
     Math.round(nutritionState.profile.weightKg * 0.32),

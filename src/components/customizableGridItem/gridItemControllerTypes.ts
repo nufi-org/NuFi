@@ -1,13 +1,11 @@
 import type { Dispatch, MutableRefObject, ReactNode, SetStateAction } from "react";
 import type React from "react";
 import type {
+  Animated,
   View,
   PanResponderGestureState,
   StyleProp,
   ViewStyle,
-} from "react-native";
-import type {
-  Animated,
 } from "react-native";
 import type { LayoutItem } from "@/src/store/customizationStore";
 import type {

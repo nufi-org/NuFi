@@ -44,10 +44,11 @@ export function useDailyTipsController(
   const systemTier = useNutritionSystemStore((s) => s.state.systemTier);
   const local = useDailyTipsLocalState(effectiveDate, tips.length);
 
+  const { setActiveIndex, setShowStudy } = local;
   const handleAdvanceTip = useCallback((index: number) => {
-    local.setActiveIndex(index);
-    local.setShowStudy(false);
-  }, []);
+    setActiveIndex(index);
+    setShowStudy(false);
+  }, [setActiveIndex, setShowStudy]);
 
   useDailyTipsSyncLifecycle({
     effectiveDate,

@@ -119,7 +119,7 @@ export function useBufferedField<T>({
   const flushPending = useCallback(() => {
     clearTimer();
     commitPendingValue({ pendingRef, revisionRef, onCommitRef });
-  }, [clearTimer]);
+  }, [clearTimer, onCommitRef]);
   useEffect(() => () => flushPending(), [flushPending]);
   const scheduleCommit = useCallback(
     (nextValue: T) => {
@@ -139,7 +139,7 @@ export function useBufferedField<T>({
       clearTimer();
       startDebounceTimer({ timerRef, pendingRef, revisionRef, onCommitRef, debounceMs });
     },
-    [clearTimer, commitOnBlurOrSubmit, debounceMs],
+    [clearTimer, commitOnBlurOrSubmit, debounceMs, onCommitRef],
   );
   const cancelPending = useCallback(() => {
     clearTimer();

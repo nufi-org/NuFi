@@ -2,7 +2,6 @@ import type {
   AIRecommendation,
   AdvisorDiagnostics,
   AdvisorTimeBasis,
-  BudgetState,
   CompactSignalCounts,
   DataGapSummary,
   EvaluationScope,

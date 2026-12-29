@@ -39,6 +39,12 @@ import {
   locateStoredMealItem,
   type LoggedMealItemRef,
 } from "./mealMutations";
+import {
+  createEmptyMealBuckets,
+  filterMealsByRange,
+  loadFetchCatalogs,
+  normalizeMealIntoBuckets,
+} from "./mealFetchNormalization";
 
 export type { LoggedMealItemRef };
 
@@ -145,13 +151,6 @@ export const dateKey = (date: string | Date) => {
   return `${year}-${month}-${day}`;
 };
 
-
-import {
-  createEmptyMealBuckets,
-  filterMealsByRange,
-  loadFetchCatalogs,
-  normalizeMealIntoBuckets,
-} from "./mealFetchNormalization";
 
 export const fetchMeals = async ({
   startDate,
