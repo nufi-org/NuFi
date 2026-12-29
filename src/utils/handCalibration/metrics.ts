@@ -31,11 +31,18 @@ import {
 } from "./constants";
 import { computeCalibrationFingerprint } from "./checksums";
 
-const clamp = (value: number, min: number, max: number): number =>
-  Math.min(max, Math.max(min, value));
+const clamp = ({
+  value,
+  min,
+  max,
+}: {
+  value: number;
+  min: number;
+  max: number;
+}): number => Math.min(max, Math.max(min, value));
 
-const round4 = (value: number): number => Math.round(value * 10_000) / 10_000;
-const round2 = (value: number): number => Math.round(value * 100) / 100;
+const roundTo = ({ value, precision }: { value: number; precision: number }): number =>
+  Math.round(value * precision) / precision;
 
 export const evaluateDriftStatus = (
   driftRatio: number,
@@ -48,20 +55,52 @@ export const evaluateDriftStatus = (
   return "ok";
 };
 
-export const computeAspectRatioCheck = (
-  measuredWidthPx: number,
-  measuredHeightPx: number,
-  expectedRatio: number = STANDARD_CARD_ASPECT_RATIO,
-  tolerance: number = ASPECT_RATIO_TOLERANCE,
-): AspectRatioCheck => {
+const resolveScreenDriftStatus = (screen: ScreenCalibration): DriftStatus =>
+  evaluateDriftStatus(
+    screen.driftRatio,
+    screen.maxDriftWarningRatio,
+    screen.maxDriftLockRatio,
+  );
+
+interface CorrectionsForScreenParams {
+  corrections: OptionalCorrections;
+  screen: ScreenCalibration;
+  definitionVersion: string;
+  driftStatus: DriftStatus;
+}
+
+const resolveCorrectionsForScreen = ({
+  corrections,
+  screen,
+  definitionVersion,
+  driftStatus,
+}: CorrectionsForScreenParams): OptionalCorrections =>
+  evaluateOptionalCorrections(
+    corrections,
+    screen.calibrationFingerprint,
+    definitionVersion,
+    driftStatus,
+  );
+
+export const computeAspectRatioCheck = ({
+  measuredWidthPx,
+  measuredHeightPx,
+  expectedRatio = STANDARD_CARD_ASPECT_RATIO,
+  tolerance = ASPECT_RATIO_TOLERANCE,
+}: {
+  measuredWidthPx: number;
+  measuredHeightPx: number;
+  expectedRatio?: number;
+  tolerance?: number;
+}): AspectRatioCheck => {
   const safeW = Math.max(measuredWidthPx, 1e-6);
   const safeH = Math.max(measuredHeightPx, 1e-6);
   const measuredRatio = safeW / safeH;
   const deltaRatio = Math.abs(measuredRatio - expectedRatio) / expectedRatio;
   return {
-    expectedRatio: round4(expectedRatio),
-    measuredRatio: round4(measuredRatio),
-    deltaRatio: round4(deltaRatio),
+    expectedRatio: roundTo({ value: expectedRatio, precision: 10_000 }),
+    measuredRatio: roundTo({ value: measuredRatio, precision: 10_000 }),
+    deltaRatio: roundTo({ value: deltaRatio, precision: 10_000 }),
     passed: deltaRatio <= tolerance,
   };
 };
@@ -72,13 +111,13 @@ export const clampBiasFactor = (
   if (!Number.isFinite(rawBiasFactor)) {
     return { biasFactor: BIAS_FACTOR_BOUNDS.neutral, wasClamped: true };
   }
-  const clamped = clamp(
-    rawBiasFactor,
-    BIAS_FACTOR_BOUNDS.min,
-    BIAS_FACTOR_BOUNDS.max,
-  );
+  const clamped = clamp({
+    value: rawBiasFactor,
+    min: BIAS_FACTOR_BOUNDS.min,
+    max: BIAS_FACTOR_BOUNDS.max,
+  });
   return {
-    biasFactor: round4(clamped),
+    biasFactor: roundTo({ value: clamped, precision: 10_000 }),
     wasClamped: Math.abs(clamped - rawBiasFactor) > 1e-9,
   };
 };
@@ -176,6 +215,34 @@ export const resolveByPriority = <T>(
   return { value: inputs.biasFactorValue, source: "bias_factor" };
 };
 
+const CARD_SCREEN_METHODS = new Set<ScreenCalibration["method"]>([
+  "card_template",
+  "card_touch",
+  "non_standard_card",
+]);
+
+const isCardCalibrationSource = ({
+  metric,
+  screen,
+}: {
+  metric: { manualLockOnMetric: boolean; source: MeasurementSource };
+  screen: Pick<ScreenCalibration, "method">;
+}): boolean => {
+  if (CARD_SCREEN_METHODS.has(screen.method)) return true;
+  return metric.source === "card_calibration";
+};
+
+const isDeviceEstimateSource = ({
+  metric,
+  screen,
+}: {
+  metric: { manualLockOnMetric: boolean; source: MeasurementSource };
+  screen: Pick<ScreenCalibration, "method">;
+}): boolean => {
+  if (screen.method === "device") return true;
+  return metric.source === "device_estimate";
+};
+
 export const resolveMetricSource = (
   metric: { manualLockOnMetric: boolean; source: MeasurementSource },
   screen: Pick<ScreenCalibration, "method">,
@@ -183,43 +250,39 @@ export const resolveMetricSource = (
   if (metric.manualLockOnMetric) {
     return "manual_lock";
   }
-  if (
-    screen.method === "card_template" ||
-    screen.method === "card_touch" ||
-    screen.method === "non_standard_card" ||
-    metric.source === "card_calibration"
-  ) {
+  if (isCardCalibrationSource({ metric, screen })) {
     return "card_calibration";
   }
-  if (screen.method === "device" || metric.source === "device_estimate") {
+  if (isDeviceEstimateSource({ metric, screen })) {
     return "device_estimate";
   }
   return "bias_factor";
 };
 
-export const resolveEffectiveBiasForMetric = (
-  metric: { manualLockOnMetric: boolean; source: MeasurementSource },
-  screen: ScreenCalibration,
-  corrections: OptionalCorrections,
-  currentDefinitionVersion: string,
-): {
+export const resolveEffectiveBiasForMetric = ({
+  metric,
+  screen,
+  corrections,
+  currentDefinitionVersion,
+}: {
+  metric: { manualLockOnMetric: boolean; source: MeasurementSource };
+  screen: ScreenCalibration;
+  corrections: OptionalCorrections;
+  currentDefinitionVersion: string;
+}): {
   effectiveBiasFactor: number;
   biasApplied: boolean;
   disabledReason: BiasDisabledReason;
   source: ResolutionPrioritySource;
 } => {
   const source = resolveMetricSource(metric, screen);
-  const driftStatus = evaluateDriftStatus(
-    screen.driftRatio,
-    screen.maxDriftWarningRatio,
-    screen.maxDriftLockRatio,
-  );
-  const evaluated = evaluateOptionalCorrections(
+  const driftStatus = resolveScreenDriftStatus(screen);
+  const evaluated = resolveCorrectionsForScreen({
     corrections,
-    screen.calibrationFingerprint,
-    currentDefinitionVersion,
+    screen,
+    definitionVersion: currentDefinitionVersion,
     driftStatus,
-  );
+  });
 
   if (metric.manualLockOnMetric) {
     return {
@@ -247,6 +310,77 @@ export const resolveEffectiveBiasForMetric = (
   };
 };
 
+interface PivotSafeAreaParams {
+  insets: ScreenCalibration["safeAreaInsets"];
+  nextOrientationDeg: CalibrationOrientationDeg;
+}
+
+const resolvePivotSafeArea = ({
+  insets,
+  nextOrientationDeg,
+}: PivotSafeAreaParams): ScreenCalibration["safeAreaInsets"] => {
+  if (nextOrientationDeg === 90) {
+    return {
+      top: insets.right,
+      right: insets.bottom,
+      bottom: insets.left,
+      left: insets.top,
+    };
+  }
+  return {
+    top: insets.left,
+    right: insets.top,
+    bottom: insets.right,
+    left: insets.bottom,
+  };
+};
+
+interface BrowserZoomLockReasonParams {
+  screen: ScreenCalibration;
+  driftStatus: DriftStatus;
+  drifted: boolean;
+}
+
+const resolveBrowserZoomLockReason = ({
+  screen,
+  driftStatus,
+  drifted,
+}: BrowserZoomLockReasonParams): ScreenCalibration["lockReason"] => {
+  if (driftStatus === "locked") return "drift_locked";
+  if (drifted && screen.lockReason === "none") return "browser_zoom_drift";
+  if (!drifted && screen.lockReason === "browser_zoom_drift") return "none";
+  return screen.lockReason;
+};
+
+interface ScreenDecayParams {
+  screen: ScreenCalibration;
+  nowIso: string;
+}
+
+const resolveScreenDecay = ({
+  screen,
+  nowIso,
+}: ScreenDecayParams): ConfidenceDecayResult =>
+  computeConfidenceDecay(screen.confidence, screen.verifiedAt, nowIso);
+
+interface EffectiveMappingConfidenceParams {
+  decay: ConfidenceDecayResult;
+  handMetrics: HandMetrics;
+}
+
+const resolveEffectiveMappingConfidence = ({
+  decay,
+  handMetrics,
+}: EffectiveMappingConfidenceParams): number =>
+  roundTo({
+    value: clamp({
+      value: Math.min(decay.effectiveConfidence, handMetrics.palm.confidence),
+      min: 0,
+      max: 1,
+    }),
+    precision: 10_000,
+  });
+
 /**
  * Rotates screen calibration between 0° and 90°.
  * - When `pivotLock` is true: swaps pxPerMmX/Y, offsetBiasMm X/Y, and rotates safeAreaInsets;
@@ -263,20 +397,10 @@ export const applyOrientationWithPivotLock = (
   }
 
   if (screen.pivotLock) {
-    const nextSafeArea =
-      nextOrientationDeg === 90
-        ? {
-            top: screen.safeAreaInsets.right,
-            right: screen.safeAreaInsets.bottom,
-            bottom: screen.safeAreaInsets.left,
-            left: screen.safeAreaInsets.top,
-          }
-        : {
-            top: screen.safeAreaInsets.left,
-            right: screen.safeAreaInsets.top,
-            bottom: screen.safeAreaInsets.right,
-            left: screen.safeAreaInsets.bottom,
-          };
+    const nextSafeArea = resolvePivotSafeArea({
+      insets: screen.safeAreaInsets,
+      nextOrientationDeg,
+    });
 
     const rotated: ScreenCalibration = {
       ...screen,
@@ -302,7 +426,7 @@ export const applyOrientationWithPivotLock = (
     generationId: screen.generationId + 1,
     viewportLocked: false,
     lockReason: "orientation_mismatch",
-    confidence: round4(Math.max(0.2, screen.confidence * 0.85)),
+    confidence: roundTo({ value: Math.max(0.2, screen.confidence * 0.85), precision: 10_000 }),
   };
 
   return {
@@ -315,48 +439,43 @@ export const applyOrientationWithPivotLock = (
  * Isolates browser zoom from physical calibration (`pxPerMmX`, `pxPerMmY`, `cardScale`,
  * `offsetBiasMm`, and `calibrationFingerprint` are NEVER mutated by browser zoom).
  */
-export const applyBrowserZoomIsolated = (
-  screen: ScreenCalibration,
-  nextBrowserZoom: number,
-): {
+export const applyBrowserZoomIsolated = ({
+  screen,
+  nextBrowserZoom,
+}: {
+  screen: ScreenCalibration;
+  nextBrowserZoom: number;
+}): {
   screen: ScreenCalibration;
   zoomIsolated: boolean;
   zoomDelta: number;
   physicalMmScalePreserved: true;
   isolatedDisplayScale: number;
 } => {
-  const safeZoom = clamp(
-    Number.isFinite(nextBrowserZoom) ? nextBrowserZoom : 1,
-    0.25,
-    5,
-  );
-  const zoomDelta = round4(Math.abs(safeZoom - 1));
+  const safeZoom = clamp({
+    value: Number.isFinite(nextBrowserZoom) ? nextBrowserZoom : 1,
+    min: 0.25,
+    max: 5,
+  });
+  const zoomDelta = roundTo({ value: Math.abs(safeZoom - 1), precision: 10_000 });
   const drifted = zoomDelta > BROWSER_ZOOM_TOLERANCE;
-  const driftStatus = evaluateDriftStatus(
-    screen.driftRatio,
-    screen.maxDriftWarningRatio,
-    screen.maxDriftLockRatio,
-  );
-
-  let nextLockReason = screen.lockReason;
-  if (driftStatus === "locked") {
-    nextLockReason = "drift_locked";
-  } else if (drifted && screen.lockReason === "none") {
-    nextLockReason = "browser_zoom_drift";
-  } else if (!drifted && screen.lockReason === "browser_zoom_drift") {
-    nextLockReason = "none";
-  }
+  const driftStatus = resolveScreenDriftStatus(screen);
+  const nextLockReason = resolveBrowserZoomLockReason({
+    screen,
+    driftStatus,
+    drifted,
+  });
 
   return {
     screen: {
       ...screen,
-      browserZoom: round4(safeZoom),
+      browserZoom: roundTo({ value: safeZoom, precision: 10_000 }),
       lockReason: nextLockReason,
     },
     zoomIsolated: drifted,
     zoomDelta,
     physicalMmScalePreserved: true,
-    isolatedDisplayScale: round4(1 / safeZoom),
+    isolatedDisplayScale: roundTo({ value: 1 / safeZoom, precision: 10_000 }),
   };
 };
 
@@ -365,15 +484,20 @@ export const applyBrowserZoomIsolated = (
  * When `applyZoomCompensation` is true, divides out browser zoom so a visually zoomed
  * pointer measurement maps back to the true unzoomed physical mm dimension.
  */
-export const pxToMmIsolated = (
-  px: number,
-  axis: "x" | "y",
-  screen: Pick<ScreenCalibration, "pxPerMmX" | "pxPerMmY" | "browserZoom">,
+export const pxToMmIsolated = ({
+  px,
+  axis,
+  screen,
   applyZoomCompensation = true,
-): number => {
+}: {
+  px: number;
+  axis: "x" | "y";
+  screen: Pick<ScreenCalibration, "pxPerMmX" | "pxPerMmY" | "browserZoom">;
+  applyZoomCompensation?: boolean;
+}): number => {
   const pxPerMm = axis === "x" ? screen.pxPerMmX : screen.pxPerMmY;
   const zoomFactor = applyZoomCompensation ? screen.browserZoom : 1;
-  return round4(px / Math.max(pxPerMm * zoomFactor, 1e-6));
+  return roundTo({ value: px / Math.max(pxPerMm * zoomFactor, 1e-6), precision: 10_000 });
 };
 
 /**
@@ -381,33 +505,42 @@ export const pxToMmIsolated = (
  * no food densities or states). Confidence is strictly capped at:
  * `Math.min(palm.confidence, spreadConfidence)`.
  */
-export const deriveCuppedHandMetric = (
-  palm: PalmMetric,
-  spreadConfidence: number,
-  options: {
+export const deriveCuppedHandMetric = ({
+  palm,
+  spreadConfidence,
+  options = {},
+}: {
+  palm: PalmMetric;
+  spreadConfidence: number;
+  options?: {
     spreadRatio?: number;
     measuredAt?: string | null;
     manualLockOnMetric?: boolean;
     palmChangedSinceLastCapture?: boolean;
     definitionVersion?: string;
-  } = {},
-): CuppedHandMetric => {
-  const safeSpreadConfidence = clamp(
-    Number.isFinite(spreadConfidence) ? spreadConfidence : 0,
-    0,
-    1,
-  );
-  const spreadRatio = clamp(options.spreadRatio ?? 0.14, 0.05, 0.35);
+  };
+}): CuppedHandMetric => {
+  const safeSpreadConfidence = clamp({
+    value: Number.isFinite(spreadConfidence) ? spreadConfidence : 0,
+    min: 0,
+    max: 1,
+  });
+  const spreadRatio = clamp({
+    value: options.spreadRatio ?? 0.14,
+    min: 0.05,
+    max: 0.35,
+  });
 
   // Geometric equivalent span proxy derived purely from 2D palm dimensions (mm)
-  const medianMm = round2(palm.widthMm * 0.72 + palm.lengthMm * 0.16);
+  const medianMm = roundTo({ value: palm.widthMm * 0.72 + palm.lengthMm * 0.16, precision: 100 });
   const halfSpread = medianMm * spreadRatio;
-  const lowerMm = round2(Math.max(10, medianMm - halfSpread));
-  const upperMm = round2(medianMm + halfSpread);
+  const lowerMm = roundTo({ value: Math.max(10, medianMm - halfSpread), precision: 100 });
+  const upperMm = roundTo({ value: medianMm + halfSpread, precision: 100 });
 
-  const cappedConfidence = round4(
-    Math.min(palm.confidence, safeSpreadConfidence),
-  );
+  const cappedConfidence = roundTo({
+    value: Math.min(palm.confidence, safeSpreadConfidence),
+    precision: 10_000,
+  });
 
   const basisNotes: CuppedHandBasisNoteCode[] = [
     "derived_from_palm_2d",
@@ -428,7 +561,7 @@ export const deriveCuppedHandMetric = (
     upperMm,
     basisNotes,
     softDependency: "palm",
-    spreadConfidence: round4(safeSpreadConfidence),
+    spreadConfidence: roundTo({ value: safeSpreadConfidence, precision: 10_000 }),
     confidence: cappedConfidence,
     source: options.manualLockOnMetric ? "manual_lock" : palm.source,
     manualLockOnMetric: options.manualLockOnMetric ?? false,
@@ -437,102 +570,160 @@ export const deriveCuppedHandMetric = (
   };
 };
 
-const relativeDelta = (a: number, b: number): number => {
+const relativeDelta = ({ a, b }: { a: number; b: number }): number => {
   const base = Math.max(Math.abs(a), Math.abs(b), 1e-6);
   return Math.abs(a - b) / base;
 };
 
-/**
- * Computes consistencyWarning between dominantHand and secondaryHandMetrics
- * (plus intra-hand anatomical sanity checks).
- */
-export const evaluateConsistencyWarning = (
-  handMetrics: Pick<
-    HandMetrics,
-    "palm" | "fist" | "thumb" | "cuppedHand" | "secondaryHandMetrics"
-  >,
-): ConsistencyWarning | undefined => {
+type ConsistencyCheck = {
+  code: ConsistencyWarning["code"];
+  metric: HandMetricKey;
+  delta: number;
+};
+
+type PairedConsistencyMetricKey = "palm" | "fist" | "thumb";
+type ConsistencyHandMetrics = Pick<
+  HandMetrics,
+  "palm" | "fist" | "thumb" | "cuppedHand" | "secondaryHandMetrics"
+>;
+
+const SECONDARY_PAIR_SPECS: readonly {
+  key: PairedConsistencyMetricKey;
+  code: ConsistencyWarning["code"];
+  metric: HandMetricKey;
+}[] = [
+  {
+    key: "palm",
+    code: "dominant_secondary_palm_mismatch",
+    metric: "palm",
+  },
+  {
+    key: "fist",
+    code: "dominant_secondary_fist_mismatch",
+    metric: "fist",
+  },
+  {
+    key: "thumb",
+    code: "dominant_secondary_thumb_mismatch",
+    metric: "thumb",
+  },
+];
+
+const computePairDelta = ({
+  primary,
+  secondary,
+}: {
+  primary: { widthMm: number; lengthMm: number };
+  secondary: { widthMm: number; lengthMm: number };
+}): number =>
+  Math.max(
+    relativeDelta({ a: primary.widthMm, b: secondary.widthMm }),
+    relativeDelta({ a: primary.lengthMm, b: secondary.lengthMm }),
+  );
+
+const buildSecondaryPairCheck = ({
+  handMetrics,
+  secondary,
+  spec,
+}: {
+  handMetrics: ConsistencyHandMetrics;
+  secondary: NonNullable<HandMetrics["secondaryHandMetrics"]>;
+  spec: (typeof SECONDARY_PAIR_SPECS)[number];
+}): ConsistencyCheck | null => {
+  const secondaryMetric = secondary[spec.key];
+  if (!secondaryMetric) return null;
+  return {
+    code: spec.code,
+    metric: spec.metric,
+    delta: computePairDelta({
+      primary: handMetrics[spec.key],
+      secondary: secondaryMetric,
+    }),
+  };
+};
+
+const collectSecondaryChecks = (
+  handMetrics: ConsistencyHandMetrics,
+): ConsistencyCheck[] => {
   const secondary = handMetrics.secondaryHandMetrics;
-  if (secondary) {
-    const checks: {
-      code: ConsistencyWarning["code"];
-      metric: HandMetricKey;
-      delta: number;
-    }[] = [];
-
-    if (secondary.palm) {
-      checks.push({
-        code: "dominant_secondary_palm_mismatch",
-        metric: "palm",
-        delta: Math.max(
-          relativeDelta(handMetrics.palm.widthMm, secondary.palm.widthMm),
-          relativeDelta(handMetrics.palm.lengthMm, secondary.palm.lengthMm),
-        ),
-      });
-    }
-    if (secondary.fist) {
-      checks.push({
-        code: "dominant_secondary_fist_mismatch",
-        metric: "fist",
-        delta: Math.max(
-          relativeDelta(handMetrics.fist.widthMm, secondary.fist.widthMm),
-          relativeDelta(handMetrics.fist.lengthMm, secondary.fist.lengthMm),
-        ),
-      });
-    }
-    if (secondary.thumb) {
-      checks.push({
-        code: "dominant_secondary_thumb_mismatch",
-        metric: "thumb",
-        delta: Math.max(
-          relativeDelta(handMetrics.thumb.widthMm, secondary.thumb.widthMm),
-          relativeDelta(handMetrics.thumb.lengthMm, secondary.thumb.lengthMm),
-        ),
-      });
-    }
-    if (secondary.cuppedHand) {
-      checks.push({
-        code: "dominant_secondary_cupped_mismatch",
-        metric: "cuppedHand",
-        delta: relativeDelta(
-          handMetrics.cuppedHand.medianMm,
-          secondary.cuppedHand.medianMm,
-        ),
-      });
-    }
-
-    checks.sort((a, b) => b.delta - a.delta);
-    const worst = checks[0];
-    if (worst && worst.delta >= CONSISTENCY_THRESHOLDS.handDeltaInfo) {
-      const affected = checks
-        .filter((c) => c.delta >= CONSISTENCY_THRESHOLDS.handDeltaInfo)
-        .map((c) => c.metric);
-      const severity =
-        worst.delta >= CONSISTENCY_THRESHOLDS.handDeltaHigh
-          ? "high"
-          : worst.delta >= CONSISTENCY_THRESHOLDS.handDeltaWarning
-            ? "warning"
-            : "info";
-      return {
-        code: worst.code,
-        severity,
-        deltaRatio: round4(worst.delta),
-        affectedMetrics: affected,
-      };
-    }
+  if (!secondary) return [];
+  const checks: ConsistencyCheck[] = [];
+  for (const spec of SECONDARY_PAIR_SPECS) {
+    const check = buildSecondaryPairCheck({ handMetrics, secondary, spec });
+    if (check) checks.push(check);
   }
+  if (secondary.cuppedHand) {
+    checks.push({
+      code: "dominant_secondary_cupped_mismatch",
+      metric: "cuppedHand",
+      delta: relativeDelta({
+        a: handMetrics.cuppedHand.medianMm,
+        b: secondary.cuppedHand.medianMm,
+      }),
+    });
+  }
+  return checks;
+};
 
-  // Intra-hand anatomical ratio checks
+interface ConsistencySeverityParams {
+  delta: number;
+}
+
+const resolveConsistencySeverity = ({
+  delta,
+}: ConsistencySeverityParams): ConsistencyWarning["severity"] => {
+  if (delta >= CONSISTENCY_THRESHOLDS.handDeltaHigh) return "high";
+  if (delta >= CONSISTENCY_THRESHOLDS.handDeltaWarning) return "warning";
+  return "info";
+};
+
+const resolveSecondaryConsistencyWarning = (
+  checks: ConsistencyCheck[],
+): ConsistencyWarning | undefined => {
+  if (checks.length === 0) return undefined;
+  checks.sort((a, b) => b.delta - a.delta);
+  const worst = checks[0];
+  if (worst.delta < CONSISTENCY_THRESHOLDS.handDeltaInfo) return undefined;
+  const affected = checks
+    .filter((c) => c.delta >= CONSISTENCY_THRESHOLDS.handDeltaInfo)
+    .map((c) => c.metric);
+  return {
+    code: worst.code,
+    severity: resolveConsistencySeverity({ delta: worst.delta }),
+    deltaRatio: roundTo({ value: worst.delta, precision: 10_000 }),
+    affectedMetrics: affected,
+  };
+};
+
+const isRatioOutsideBounds = ({
+  value,
+  min,
+  max,
+}: {
+  value: number;
+  min: number;
+  max: number;
+}): boolean => {
+  if (value < min) return true;
+  return value > max;
+};
+
+const resolveIntraHandWarning = (
+  handMetrics: ConsistencyHandMetrics,
+): ConsistencyWarning | undefined => {
   const palmToFist =
     handMetrics.palm.widthMm / Math.max(handMetrics.fist.widthMm, 1e-6);
   if (
-    palmToFist < CONSISTENCY_THRESHOLDS.palmToFistMinRatio ||
-    palmToFist > CONSISTENCY_THRESHOLDS.palmToFistMaxRatio
+    isRatioOutsideBounds({
+      value: palmToFist,
+      min: CONSISTENCY_THRESHOLDS.palmToFistMinRatio,
+      max: CONSISTENCY_THRESHOLDS.palmToFistMaxRatio,
+    })
   ) {
     return {
       code: "palm_fist_ratio_outlier",
       severity: "warning",
-      deltaRatio: round4(Math.abs(palmToFist - 1)),
+      deltaRatio: roundTo({ value: Math.abs(palmToFist - 1), precision: 10_000 }),
       affectedMetrics: ["palm", "fist"],
     };
   }
@@ -540,18 +731,33 @@ export const evaluateConsistencyWarning = (
   const thumbToPalm =
     handMetrics.thumb.widthMm / Math.max(handMetrics.palm.widthMm, 1e-6);
   if (
-    thumbToPalm < CONSISTENCY_THRESHOLDS.thumbToPalmMinRatio ||
-    thumbToPalm > CONSISTENCY_THRESHOLDS.thumbToPalmMaxRatio
+    isRatioOutsideBounds({
+      value: thumbToPalm,
+      min: CONSISTENCY_THRESHOLDS.thumbToPalmMinRatio,
+      max: CONSISTENCY_THRESHOLDS.thumbToPalmMaxRatio,
+    })
   ) {
     return {
       code: "palm_thumb_ratio_outlier",
       severity: "info",
-      deltaRatio: round4(Math.abs(thumbToPalm - 0.3)),
+      deltaRatio: roundTo({ value: Math.abs(thumbToPalm - 0.3), precision: 10_000 }),
       affectedMetrics: ["palm", "thumb"],
     };
   }
-
   return undefined;
+};
+
+/**
+ * Computes consistencyWarning between dominantHand and secondaryHandMetrics
+ * (plus intra-hand anatomical sanity checks).
+ */
+export const evaluateConsistencyWarning = (
+  handMetrics: ConsistencyHandMetrics,
+): ConsistencyWarning | undefined => {
+  const checks = collectSecondaryChecks(handMetrics);
+  const secondaryWarning = resolveSecondaryConsistencyWarning(checks);
+  if (secondaryWarning) return secondaryWarning;
+  return resolveIntraHandWarning(handMetrics);
 };
 
 export interface ConfidenceDecayResult {
@@ -569,10 +775,14 @@ export const computeConfidenceDecay = (
   verifiedAtIso: string | null,
   nowIso: string,
 ): ConfidenceDecayResult => {
-  const safeBase = clamp(Number.isFinite(baseConfidence) ? baseConfidence : 0, 0, 1);
+  const safeBase = clamp({
+    value: Number.isFinite(baseConfidence) ? baseConfidence : 0,
+    min: 0,
+    max: 1,
+  });
   if (!verifiedAtIso) {
     return {
-      effectiveConfidence: round4(Math.min(safeBase, CONFIDENCE_DECAY_POLICY.floor)),
+      effectiveConfidence: roundTo({ value: Math.min(safeBase, CONFIDENCE_DECAY_POLICY.floor), precision: 10_000 }),
       ageDays: Infinity,
       calibrationAgeStatus: "expired",
       decayFactor: CONFIDENCE_DECAY_POLICY.floor,
@@ -583,7 +793,7 @@ export const computeConfidenceDecay = (
   const nowMs = Date.parse(nowIso);
   if (!Number.isFinite(verifiedMs) || !Number.isFinite(nowMs)) {
     return {
-      effectiveConfidence: round4(safeBase * CONFIDENCE_DECAY_POLICY.floor),
+      effectiveConfidence: roundTo({ value: safeBase * CONFIDENCE_DECAY_POLICY.floor, precision: 10_000 }),
       ageDays: Infinity,
       calibrationAgeStatus: "expired",
       decayFactor: CONFIDENCE_DECAY_POLICY.floor,
@@ -592,10 +802,15 @@ export const computeConfidenceDecay = (
 
   const ageDays = Math.max(0, (nowMs - verifiedMs) / (1000 * 60 * 60 * 24));
   const rawDecay = Math.pow(0.5, ageDays / CONFIDENCE_DECAY_POLICY.halfLifeDays);
-  const decayFactor = clamp(rawDecay, CONFIDENCE_DECAY_POLICY.floor, 1);
-  const effectiveConfidence = round4(
-    clamp(safeBase * decayFactor, 0, safeBase),
-  );
+  const decayFactor = clamp({
+    value: rawDecay,
+    min: CONFIDENCE_DECAY_POLICY.floor,
+    max: 1,
+  });
+  const effectiveConfidence = roundTo({
+    value: clamp({ value: safeBase * decayFactor, min: 0, max: safeBase }),
+    precision: 10_000,
+  });
 
   let calibrationAgeStatus: CalibrationAgeStatus = "expired";
   if (ageDays <= CONFIDENCE_DECAY_POLICY.freshMaxDays) {
@@ -608,11 +823,178 @@ export const computeConfidenceDecay = (
 
   return {
     effectiveConfidence,
-    ageDays: round2(ageDays),
+    ageDays: roundTo({ value: ageDays, precision: 100 }),
     calibrationAgeStatus,
-    decayFactor: round4(decayFactor),
+    decayFactor: roundTo({ value: decayFactor, precision: 10_000 }),
   };
 };
+
+const METHOD_UNCERTAINTY: Record<ScreenCalibration["method"], number> = {
+  card_template: 0.03,
+  card_touch: 0.04,
+  manual: 0.05,
+  non_standard_card: 0.07,
+  device: 0.09,
+};
+
+const computeUncertaintyBudget = ({
+  screen,
+  handMetrics,
+  evaluatedCorrections,
+  decay,
+}: {
+  screen: ScreenCalibration;
+  handMetrics: HandMetrics;
+  evaluatedCorrections: OptionalCorrections;
+  decay: ConfidenceDecayResult;
+}): UncertaintyBudget => {
+  const calibrationComponent = roundTo({ value: 1 - screen.confidence, precision: 10_000 });
+  const driftComponent = roundTo({ value: Math.min(screen.driftRatio, 0.5), precision: 10_000 });
+  const ageComponent = roundTo({ value: 1 - decay.decayFactor, precision: 10_000 });
+  const methodComponent = METHOD_UNCERTAINTY[screen.method];
+  const spreadComponent = roundTo({
+    value:
+      (handMetrics.cuppedHand.upperMm - handMetrics.cuppedHand.lowerMm) /
+      Math.max(2 * handMetrics.cuppedHand.medianMm, 1e-6),
+    precision: 10_000,
+  });
+  const biasComponent = evaluatedCorrections.enabled
+    ? roundTo({ value: Math.abs(evaluatedCorrections.biasFactor - 1) * 0.5, precision: 10_000 })
+    : 0;
+  const totalRatio = roundTo({
+    value: clamp({
+      value: Math.sqrt(
+        calibrationComponent * calibrationComponent +
+          driftComponent * driftComponent +
+          ageComponent * ageComponent +
+          methodComponent * methodComponent +
+          spreadComponent * spreadComponent +
+          biasComponent * biasComponent,
+      ),
+      min: 0,
+      max: 1,
+    }),
+    precision: 10_000,
+  });
+  return {
+    totalRatio,
+    calibrationComponent,
+    driftComponent,
+    ageComponent,
+    methodComponent,
+    spreadComponent,
+    biasComponent,
+  };
+};
+
+const RECHECK_SESSION_STATES = new Set<HandCalibrationSession["state"]>([
+  "needs_recheck",
+  "partial_recovery",
+]);
+
+const qualifiesRecheckTier = ({
+  driftStatus,
+  decay,
+  session,
+}: {
+  driftStatus: DriftStatus;
+  decay: ConfidenceDecayResult;
+  session: HandCalibrationSession;
+}): boolean => {
+  if (driftStatus === "locked") return true;
+  if (decay.calibrationAgeStatus === "expired") return true;
+  return RECHECK_SESSION_STATES.has(session.state);
+};
+
+const qualifiesReducedConfidenceTier = ({
+  driftStatus,
+  decay,
+  effectiveConfidence,
+}: {
+  driftStatus: DriftStatus;
+  decay: ConfidenceDecayResult;
+  effectiveConfidence: number;
+}): boolean => {
+  if (driftStatus === "warning") return true;
+  if (decay.calibrationAgeStatus === "stale") return true;
+  return effectiveConfidence < 0.65;
+};
+
+const resolveDisclaimerTier = ({
+  driftStatus,
+  decay,
+  session,
+  effectiveConfidence,
+}: {
+  driftStatus: DriftStatus;
+  decay: ConfidenceDecayResult;
+  session: HandCalibrationSession;
+  effectiveConfidence: number;
+}): DisclaimerTier => {
+  if (qualifiesRecheckTier({ driftStatus, decay, session })) {
+    return "recheck_required";
+  }
+  if (qualifiesReducedConfidenceTier({ driftStatus, decay, effectiveConfidence })) {
+    return "reduced_confidence";
+  }
+  return "standard";
+};
+
+const resolveBiasApplied = ({
+  evaluatedCorrections,
+  handMetrics,
+}: {
+  evaluatedCorrections: OptionalCorrections;
+  handMetrics: HandMetrics;
+}): boolean => {
+  if (!evaluatedCorrections.enabled) return false;
+  if (handMetrics.palm.manualLockOnMetric) return false;
+  return Math.abs(evaluatedCorrections.biasFactor - 1) > 1e-6;
+};
+
+const buildDimensionsMm = (
+  handMetrics: HandMetrics,
+): ServingMappingInput["dimensionsMm"] => ({
+  palmWidthMm: handMetrics.palm.widthMm,
+  palmLengthMm: handMetrics.palm.lengthMm,
+  palmAreaMm2: handMetrics.palm.areaMm2,
+  fistWidthMm: handMetrics.fist.widthMm,
+  fistLengthMm: handMetrics.fist.lengthMm,
+  fistAreaMm2: handMetrics.fist.areaMm2,
+  thumbWidthMm: handMetrics.thumb.widthMm,
+  thumbLengthMm: handMetrics.thumb.lengthMm,
+  thumbAreaMm2: handMetrics.thumb.areaMm2,
+});
+
+const buildDerivedRangesMm = ({
+  handMetrics,
+  palmConfidenceCap,
+}: {
+  handMetrics: HandMetrics;
+  palmConfidenceCap: number;
+}): ServingMappingInput["derivedRangesMm"] => ({
+  cuppedHand: {
+    lowerMm: handMetrics.cuppedHand.lowerMm,
+    medianMm: handMetrics.cuppedHand.medianMm,
+    upperMm: handMetrics.cuppedHand.upperMm,
+    softDependency: "palm",
+    basisNotes: [...handMetrics.cuppedHand.basisNotes],
+    confidence: roundTo({
+      value: Math.min(handMetrics.cuppedHand.confidence, palmConfidenceCap),
+      precision: 10_000,
+    }),
+  },
+});
+
+const buildResolutionSources = (
+  handMetrics: HandMetrics,
+  screen: ScreenCalibration,
+): ServingMappingInput["resolutionSources"] => ({
+  palm: resolveMetricSource(handMetrics.palm, screen),
+  fist: resolveMetricSource(handMetrics.fist, screen),
+  thumb: resolveMetricSource(handMetrics.thumb, screen),
+  cuppedHand: resolveMetricSource(handMetrics.cuppedHand, screen),
+});
 
 /**
  * Builds the future-ready `ServingMappingInput` contract, strictly keeping
@@ -623,98 +1005,35 @@ export const buildServingMappingInput = (
   nowIso: string = session.updatedAt,
 ): ServingMappingInput => {
   const { screenCalibration: screen, handMetrics, optionalCorrections } = session;
-  const driftStatus = evaluateDriftStatus(
-    screen.driftRatio,
-    screen.maxDriftWarningRatio,
-    screen.maxDriftLockRatio,
-  );
-  const decay = computeConfidenceDecay(
-    screen.confidence,
-    screen.verifiedAt,
-    nowIso,
-  );
-  const evaluatedCorrections = evaluateOptionalCorrections(
-    optionalCorrections,
-    screen.calibrationFingerprint,
-    session.definitionVersion,
+  const driftStatus = resolveScreenDriftStatus(screen);
+  const decay = resolveScreenDecay({ screen, nowIso });
+  const evaluatedCorrections = resolveCorrectionsForScreen({
+    corrections: optionalCorrections,
+    screen,
+    definitionVersion: session.definitionVersion,
     driftStatus,
-  );
-
-  const methodUncertainty: Record<ScreenCalibration["method"], number> = {
-    card_template: 0.03,
-    card_touch: 0.04,
-    manual: 0.05,
-    non_standard_card: 0.07,
-    device: 0.09,
-  };
-
-  const calibrationComponent = round4(1 - screen.confidence);
-  const driftComponent = round4(Math.min(screen.driftRatio, 0.5));
-  const ageComponent = round4(1 - decay.decayFactor);
-  const methodComponent = methodUncertainty[screen.method];
-  const spreadComponent = round4(
-    (handMetrics.cuppedHand.upperMm - handMetrics.cuppedHand.lowerMm) /
-      Math.max(2 * handMetrics.cuppedHand.medianMm, 1e-6),
-  );
-  const biasComponent = evaluatedCorrections.enabled
-    ? round4(Math.abs(evaluatedCorrections.biasFactor - 1) * 0.5)
-    : 0;
-
-  const totalRatio = round4(
-    clamp(
-      Math.sqrt(
-        calibrationComponent * calibrationComponent +
-          driftComponent * driftComponent +
-          ageComponent * ageComponent +
-          methodComponent * methodComponent +
-          spreadComponent * spreadComponent +
-          biasComponent * biasComponent,
-      ),
-      0,
-      1,
-    ),
-  );
-
-  const uncertaintyBudget: UncertaintyBudget = {
-    totalRatio,
-    calibrationComponent,
-    driftComponent,
-    ageComponent,
-    methodComponent,
-    spreadComponent,
-    biasComponent,
-  };
-
+  });
+  const uncertaintyBudget = computeUncertaintyBudget({
+    screen,
+    handMetrics,
+    evaluatedCorrections,
+    decay,
+  });
   const palmConfidenceCap = Math.min(
     handMetrics.palm.confidence,
     handMetrics.cuppedHand.spreadConfidence,
   );
-  const effectiveConfidence = round4(
-    clamp(Math.min(decay.effectiveConfidence, handMetrics.palm.confidence), 0, 1),
-  );
-
-  let disclaimerTier: DisclaimerTier = "standard";
-  if (
-    driftStatus === "locked" ||
-    decay.calibrationAgeStatus === "expired" ||
-    session.state === "needs_recheck" ||
-    session.state === "partial_recovery"
-  ) {
-    disclaimerTier = "recheck_required";
-  } else if (
-    driftStatus === "warning" ||
-    decay.calibrationAgeStatus === "stale" ||
-    effectiveConfidence < 0.65
-  ) {
-    disclaimerTier = "reduced_confidence";
-  } else if (handMetrics.cuppedHand.mode === "derived_range") {
-    disclaimerTier = "standard";
-  }
-
-  const biasApplied =
-    evaluatedCorrections.enabled &&
-    !handMetrics.palm.manualLockOnMetric &&
-    Math.abs(evaluatedCorrections.biasFactor - 1) > 1e-6;
+  const effectiveConfidence = resolveEffectiveMappingConfidence({
+    decay,
+    handMetrics,
+  });
+  const disclaimerTier = resolveDisclaimerTier({
+    driftStatus,
+    decay,
+    session,
+    effectiveConfidence,
+  });
+  const biasApplied = resolveBiasApplied({ evaluatedCorrections, handMetrics });
 
   return {
     mappingVersion: HAND_CALIBRATION_VERSIONS.mappingVersion,
@@ -732,34 +1051,8 @@ export const buildServingMappingInput = (
     effectiveBiasFactor: biasApplied ? evaluatedCorrections.biasFactor : 1,
     biasApplied,
     driftStatus,
-    dimensionsMm: {
-      palmWidthMm: handMetrics.palm.widthMm,
-      palmLengthMm: handMetrics.palm.lengthMm,
-      palmAreaMm2: handMetrics.palm.areaMm2,
-      fistWidthMm: handMetrics.fist.widthMm,
-      fistLengthMm: handMetrics.fist.lengthMm,
-      fistAreaMm2: handMetrics.fist.areaMm2,
-      thumbWidthMm: handMetrics.thumb.widthMm,
-      thumbLengthMm: handMetrics.thumb.lengthMm,
-      thumbAreaMm2: handMetrics.thumb.areaMm2,
-    },
-    derivedRangesMm: {
-      cuppedHand: {
-        lowerMm: handMetrics.cuppedHand.lowerMm,
-        medianMm: handMetrics.cuppedHand.medianMm,
-        upperMm: handMetrics.cuppedHand.upperMm,
-        softDependency: "palm",
-        basisNotes: [...handMetrics.cuppedHand.basisNotes],
-        confidence: round4(
-          Math.min(handMetrics.cuppedHand.confidence, palmConfidenceCap),
-        ),
-      },
-    },
-    resolutionSources: {
-      palm: resolveMetricSource(handMetrics.palm, screen),
-      fist: resolveMetricSource(handMetrics.fist, screen),
-      thumb: resolveMetricSource(handMetrics.thumb, screen),
-      cuppedHand: resolveMetricSource(handMetrics.cuppedHand, screen),
-    },
+    dimensionsMm: buildDimensionsMm(handMetrics),
+    derivedRangesMm: buildDerivedRangesMm({ handMetrics, palmConfidenceCap }),
+    resolutionSources: buildResolutionSources(handMetrics, screen),
   };
 };

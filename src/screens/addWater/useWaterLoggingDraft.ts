@@ -148,92 +148,221 @@ const cloneOverridesSnapshot = (
   ) as Partial<Record<WaterVesselId, VesselShapeConfig>>,
 });
 
-export const useWaterLoggingDraft = ({
-  isRTL,
-  initialUnit = "ml",
-  cooldownDurationMs = OVERFLOW_COOLDOWN_MS,
-  restoreFeedbackDurationMs = RESTORE_FEEDBACK_MS,
-}: UseWaterLoggingDraftOptions): UseWaterLoggingDraftResult => {
-  const initialSetup = useMemo(() => {
-    const prefs = loadWaterVesselPreferences();
-    const startVessels = buildVesselsList(prefs.customVessels);
-    const resolution = resolveStartingHeroVessel({
-      vessels: startVessels,
-      preferences: prefs,
-      sessionVesselId: getSessionLastLoggedVessel(),
-    });
-    const startOrder = buildInitialCarouselOrder(
-      startVessels,
-      resolution.vesselId,
-    );
-    return {
-      prefs,
-      startVessels,
-      startHeroId: resolution.vesselId,
-      heroSelectionSource: resolution.source,
-      startOrder,
-    };
-  }, []);
+const buildInitialDraftSetup = () => {
+  const prefs = loadWaterVesselPreferences();
+  const startVessels = buildVesselsList(prefs.customVessels);
+  const resolution = resolveStartingHeroVessel({
+    vessels: startVessels,
+    preferences: prefs,
+    sessionVesselId: getSessionLastLoggedVessel(),
+  });
+  const startOrder = buildInitialCarouselOrder(startVessels, resolution.vesselId);
+  return {
+    prefs,
+    startVessels,
+    startHeroId: resolution.vesselId,
+    heroSelectionSource: resolution.source,
+    startOrder,
+  };
+};
 
-  const [capacityOverrides, setCapacityOverrides] = useState<
-    Partial<Record<WaterVesselId, number>>
-  >(initialSetup.prefs.capacityOverrides);
-  const [shapeOverrides, setShapeOverrides] = useState<
-    Partial<Record<WaterVesselId, VesselShapeConfig>>
-  >(initialSetup.prefs.shapeOverrides);
-  const [customVessels, setCustomVessels] = useState<CustomWaterVessel[]>(
-    initialSetup.prefs.customVessels,
-  );
-  const [pinnedVesselId, setPinnedVesselId] = useState<WaterVesselId | null>(
-    initialSetup.prefs.pinnedVesselId,
-  );
-  const [vessels, setVessels] = useState<WaterVesselPreset[]>(
-    initialSetup.startVessels,
-  );
+type InitialDraftSetup = ReturnType<typeof buildInitialDraftSetup>;
+type CustomVesselPatch = Parameters<
+  UseWaterLoggingDraftResult["updateCustomVessel"]
+>[1];
+
+type TimeoutHandle = ReturnType<typeof setTimeout>;
+type IntervalHandle = ReturnType<typeof setInterval>;
+
+interface CurrentRef<T> {
+  current: T;
+}
+
+const clearTimerRef = (ref: CurrentRef<TimeoutHandle | null>) => {
+  if (ref.current === null) return;
+  clearTimeout(ref.current);
+  ref.current = null;
+};
+
+const clearIntervalRef = (ref: CurrentRef<IntervalHandle | null>) => {
+  if (ref.current === null) return;
+  clearInterval(ref.current);
+  ref.current = null;
+};
+
+const buildCreatedCustomVessel = (
+  input: CreateCustomVesselInput,
+): CustomWaterVessel => {
+  const basePreset = getVesselById(DEFAULT_WATER_VESSELS, input.baseTemplateId);
+  return {
+    id: createCustomVesselId(),
+    baseTemplateId: input.baseTemplateId,
+    name: input.name?.trim().slice(0, 28) || undefined,
+    capacityMl: clampCustomVesselCapacity(
+      input.capacityMl,
+      basePreset.defaultCapacityMl,
+    ),
+    shape: clampVesselShape(input.shape, input.baseTemplateId),
+  };
+};
+
+const resolvePatchedName = ({
+  name,
+  existingName,
+}: {
+  name: string | undefined;
+  existingName: string | undefined;
+}): string | undefined => {
+  if (name === undefined) return existingName;
+  return name.trim().slice(0, 28) || undefined;
+};
+
+const resolvePatchedCapacity = ({
+  capacityMl,
+  existingCapacityMl,
+  basePreset,
+}: {
+  capacityMl: number | undefined;
+  existingCapacityMl: number;
+  basePreset: WaterVesselPreset;
+}): number => {
+  if (capacityMl === undefined) return existingCapacityMl;
+  return clampCustomVesselCapacity(capacityMl, basePreset.defaultCapacityMl);
+};
+
+const buildUpdatedCustomVessel = ({
+  existing,
+  patch,
+}: {
+  existing: CustomWaterVessel;
+  patch: CustomVesselPatch;
+}): CustomWaterVessel => {
+  const nextBaseId = patch.baseTemplateId ?? existing.baseTemplateId;
+  const basePreset = getVesselById(DEFAULT_WATER_VESSELS, nextBaseId);
+  const shape =
+    patch.shape === undefined
+      ? existing.shape
+      : clampVesselShape(patch.shape, nextBaseId);
+  return {
+    ...existing,
+    baseTemplateId: nextBaseId,
+    name: resolvePatchedName({ name: patch.name, existingName: existing.name }),
+    capacityMl: resolvePatchedCapacity({
+      capacityMl: patch.capacityMl,
+      existingCapacityMl: existing.capacityMl,
+      basePreset,
+    }),
+    shape,
+  };
+};
+
+const resolveCanSave = ({
+  volumeMl,
+  validationError,
+  cooldownActive,
+}: {
+  volumeMl: number;
+  validationError: WaterValidationError;
+  cooldownActive: boolean;
+}): boolean => {
+  if (volumeMl <= 0) return false;
+  if (validationError !== null) return false;
+  return !cooldownActive;
+};
+
+const useWaterDraftState = ({
+  initialSetup,
+  initialUnit,
+}: {
+  initialSetup: InitialDraftSetup;
+  initialUnit: WaterDisplayUnit;
+}) => {
+  const [capacityOverrides, setCapacityOverrides] = useState<Partial<Record<WaterVesselId, number>>>(initialSetup.prefs.capacityOverrides);
+  const [shapeOverrides, setShapeOverrides] = useState<Partial<Record<WaterVesselId, VesselShapeConfig>>>(initialSetup.prefs.shapeOverrides);
+  const [customVessels, setCustomVessels] = useState<CustomWaterVessel[]>(initialSetup.prefs.customVessels);
+  const [pinnedVesselId, setPinnedVesselId] = useState<WaterVesselId | null>(initialSetup.prefs.pinnedVesselId);
+  const [vessels, setVessels] = useState<WaterVesselPreset[]>(initialSetup.startVessels);
   const [unit, setUnitState] = useState<WaterDisplayUnit>(initialUnit);
   const [volumeMl, setVolumeMl] = useState<number>(0);
   const [manualInputText, setManualInputText] = useState<string>("");
-  const [validationError, setValidationError] =
-    useState<WaterValidationError>(null);
-  const [carouselOrder, setCarouselOrder] = useState<VesselCarouselOrder>(
-    initialSetup.startOrder,
-  );
+  const [validationError, setValidationError] = useState<WaterValidationError>(null);
+  const [carouselOrder, setCarouselOrder] = useState<VesselCarouselOrder>(initialSetup.startOrder);
   const [autoSwap, setAutoSwap] = useState<AutoSwapInfo | null>(null);
-  const [lastValidSnapshot, setLastValidSnapshot] =
-    useState<WaterDraftSnapshot>(() => ({
-      volumeMl: 0,
-      heroVesselId: initialSetup.startHeroId,
-      carouselOrder: initialSetup.startOrder,
-      autoSwap: null,
-    }));
-  const [cooldownActive, setCooldownActive] = useState<boolean>(false);
-  const [cooldownRemainingMs, setCooldownRemainingMs] = useState<number>(0);
-  const [restoreFeedbackVisible, setRestoreFeedbackVisible] =
-    useState<boolean>(false);
+  const [lastValidSnapshot, setLastValidSnapshot] = useState<WaterDraftSnapshot>(() => ({
+    volumeMl: 0,
+    heroVesselId: initialSetup.startHeroId,
+    carouselOrder: initialSetup.startOrder,
+    autoSwap: null,
+  }));
+  const values = {
+    capacityOverrides,
+    shapeOverrides,
+    customVessels,
+    pinnedVesselId,
+    vessels,
+    unit,
+    volumeMl,
+    manualInputText,
+    validationError,
+    carouselOrder,
+    autoSwap,
+    lastValidSnapshot,
+  };
+  const setters = {
+    setCapacityOverrides,
+    setShapeOverrides,
+    setCustomVessels,
+    setPinnedVesselId,
+    setVessels,
+    setUnitState,
+    setVolumeMl,
+    setManualInputText,
+    setValidationError,
+    setCarouselOrder,
+    setAutoSwap,
+    setLastValidSnapshot,
+  };
+  return { values, setters };
+};
 
-  const cooldownTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cooldownTickRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const feedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const cooldownEndAtRef = useRef<number | null>(null);
+type WaterDraftValues = ReturnType<typeof useWaterDraftState>["values"];
+type WaterDraftSetters = ReturnType<typeof useWaterDraftState>["setters"];
 
-  const volumeMlRef = useRef<number>(volumeMl);
-  const carouselOrderRef = useRef<VesselCarouselOrder>(carouselOrder);
-  const autoSwapRef = useRef<AutoSwapInfo | null>(autoSwap);
-  const vesselsRef = useRef<WaterVesselPreset[]>(vessels);
-  const unitRef = useRef<WaterDisplayUnit>(unit);
-  const lastValidSnapshotRef = useRef<WaterDraftSnapshot>(lastValidSnapshot);
-  const prefsRef = useRef<WaterVesselPreferences>(initialSetup.prefs);
-  const capacityOverridesRef = useRef(capacityOverrides);
-  const shapeOverridesRef = useRef(shapeOverrides);
-  const customVesselsRef = useRef<CustomWaterVessel[]>(customVessels);
+const useWaterDraftRefs = ({
+  values,
+  initialPrefs,
+}: {
+  values: WaterDraftValues;
+  initialPrefs: WaterVesselPreferences;
+}) => {
+  const volumeMlRef = useRef<number>(values.volumeMl);
+  const carouselOrderRef = useRef<VesselCarouselOrder>(values.carouselOrder);
+  const autoSwapRef = useRef<AutoSwapInfo | null>(values.autoSwap);
+  const vesselsRef = useRef<WaterVesselPreset[]>(values.vessels);
+  const unitRef = useRef<WaterDisplayUnit>(values.unit);
+  const lastValidSnapshotRef = useRef<WaterDraftSnapshot>(values.lastValidSnapshot);
+  const prefsRef = useRef<WaterVesselPreferences>(initialPrefs);
+  const capacityOverridesRef = useRef(values.capacityOverrides);
+  const shapeOverridesRef = useRef(values.shapeOverrides);
+  const customVesselsRef = useRef<CustomWaterVessel[]>(values.customVessels);
   const lastValidOverridesRef = useRef<DraftOverridesSnapshot>({
-    capacityOverrides: { ...initialSetup.prefs.capacityOverrides },
+    capacityOverrides: { ...initialPrefs.capacityOverrides },
     shapeOverrides: cloneOverridesSnapshot({
       capacityOverrides: {},
-      shapeOverrides: initialSetup.prefs.shapeOverrides,
+      shapeOverrides: initialPrefs.shapeOverrides,
     }).shapeOverrides,
   });
-
+  const {
+    volumeMl,
+    carouselOrder,
+    autoSwap,
+    vessels,
+    unit,
+    lastValidSnapshot,
+    capacityOverrides,
+    shapeOverrides,
+    customVessels,
+  } = values;
   useEffect(() => {
     volumeMlRef.current = volumeMl;
     carouselOrderRef.current = carouselOrder;
@@ -244,80 +373,43 @@ export const useWaterLoggingDraft = ({
     capacityOverridesRef.current = capacityOverrides;
     shapeOverridesRef.current = shapeOverrides;
     customVesselsRef.current = customVessels;
-  }, [
-    autoSwap,
-    capacityOverrides,
-    carouselOrder,
-    customVessels,
-    lastValidSnapshot,
-    shapeOverrides,
-    unit,
-    vessels,
-    volumeMl,
-  ]);
+  }, [autoSwap, capacityOverrides, carouselOrder, customVessels, lastValidSnapshot, shapeOverrides, unit, vessels, volumeMl]);
+  return {
+    volumeMlRef,
+    carouselOrderRef,
+    autoSwapRef,
+    vesselsRef,
+    unitRef,
+    lastValidSnapshotRef,
+    prefsRef,
+    capacityOverridesRef,
+    shapeOverridesRef,
+    customVesselsRef,
+    lastValidOverridesRef,
+  };
+};
 
-  const persistPrefsPatch = useCallback(
-    (patch: Partial<WaterVesselPreferences>) => {
-      const next: WaterVesselPreferences = {
-        ...prefsRef.current,
-        ...patch,
-      };
-      prefsRef.current = next;
-      saveWaterVesselPreferences(next);
-    },
-    [],
-  );
+type WaterDraftRefs = ReturnType<typeof useWaterDraftRefs>;
 
-  const clearCooldownTimers = useCallback(() => {
-    if (cooldownTimeoutRef.current !== null) {
-      clearTimeout(cooldownTimeoutRef.current);
-      cooldownTimeoutRef.current = null;
-    }
-    if (cooldownTickRef.current !== null) {
-      clearInterval(cooldownTickRef.current);
-      cooldownTickRef.current = null;
-    }
-    cooldownEndAtRef.current = null;
-    setCooldownActive(false);
-    setCooldownRemainingMs(0);
-  }, []);
-
-  const clearFeedbackTimer = useCallback(() => {
-    if (feedbackTimeoutRef.current !== null) {
-      clearTimeout(feedbackTimeoutRef.current);
-      feedbackTimeoutRef.current = null;
-    }
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      clearCooldownTimers();
-      clearFeedbackTimer();
-    };
-  }, [clearCooldownTimers, clearFeedbackTimer]);
-
-  const startOverflowCooldown = useCallback(() => {
-    clearCooldownTimers();
-    const endAt = Date.now() + cooldownDurationMs;
-    cooldownEndAtRef.current = endAt;
-    setCooldownActive(true);
-    setCooldownRemainingMs(cooldownDurationMs);
-
-    cooldownTickRef.current = setInterval(() => {
-      if (cooldownEndAtRef.current === null) return;
-      const remaining = Math.max(0, cooldownEndAtRef.current - Date.now());
-      setCooldownRemainingMs(remaining);
-      if (remaining <= 0 && cooldownTickRef.current !== null) {
-        clearInterval(cooldownTickRef.current);
-        cooldownTickRef.current = null;
-      }
-    }, 250);
-
-    cooldownTimeoutRef.current = setTimeout(() => {
-      clearCooldownTimers();
-    }, cooldownDurationMs);
-  }, [clearCooldownTimers, cooldownDurationMs]);
-
+const useWaterDraftPersistence = ({
+  refs,
+  setLastValidSnapshot,
+}: {
+  refs: WaterDraftRefs;
+  setLastValidSnapshot: WaterDraftSetters["setLastValidSnapshot"];
+}) => {
+  const {
+    prefsRef,
+    lastValidSnapshotRef,
+    lastValidOverridesRef,
+    capacityOverridesRef,
+    shapeOverridesRef,
+  } = refs;
+  const persistPrefsPatch = useCallback((patch: Partial<WaterVesselPreferences>) => {
+    const next: WaterVesselPreferences = { ...prefsRef.current, ...patch };
+    prefsRef.current = next;
+    saveWaterVesselPreferences(next);
+  }, [prefsRef]);
   const saveSnapshotIfValid = useCallback((candidate: WaterDraftSnapshot) => {
     if (!shouldUpdateLastValidSnapshot(candidate.volumeMl)) return;
     const cloned = cloneSnapshot(candidate);
@@ -327,405 +419,497 @@ export const useWaterLoggingDraft = ({
       shapeOverrides: shapeOverridesRef.current,
     });
     setLastValidSnapshot(cloned);
-  }, []);
+  }, [capacityOverridesRef, lastValidOverridesRef, lastValidSnapshotRef, setLastValidSnapshot, shapeOverridesRef]);
+  return { persistPrefsPatch, saveSnapshotIfValid };
+};
 
+type WaterDraftPersistence = ReturnType<typeof useWaterDraftPersistence>;
+
+const startCooldownTick = ({
+  endAtRef,
+  tickRef,
+  setRemaining,
+}: {
+  endAtRef: CurrentRef<number | null>;
+  tickRef: CurrentRef<IntervalHandle | null>;
+  setRemaining: (remaining: number) => void;
+}) => {
+  tickRef.current = setInterval(() => {
+    if (endAtRef.current === null) return;
+    const remaining = Math.max(0, endAtRef.current - Date.now());
+    setRemaining(remaining);
+    if (remaining > 0) return;
+    if (tickRef.current === null) return;
+    clearInterval(tickRef.current);
+    tickRef.current = null;
+  }, 250);
+};
+
+const useOverflowCooldown = ({
+  cooldownDurationMs,
+}: {
+  cooldownDurationMs: number;
+}) => {
+  const [cooldownActive, setCooldownActive] = useState<boolean>(false);
+  const [cooldownRemainingMs, setCooldownRemainingMs] = useState<number>(0);
+  const timeoutRef = useRef<TimeoutHandle | null>(null);
+  const tickRef = useRef<IntervalHandle | null>(null);
+  const endAtRef = useRef<number | null>(null);
+  const clearCooldownTimers = useCallback(() => {
+    clearTimerRef(timeoutRef);
+    clearIntervalRef(tickRef);
+    endAtRef.current = null;
+    setCooldownActive(false);
+    setCooldownRemainingMs(0);
+  }, []);
+  const startOverflowCooldown = useCallback(() => {
+    clearCooldownTimers();
+    endAtRef.current = Date.now() + cooldownDurationMs;
+    setCooldownActive(true);
+    setCooldownRemainingMs(cooldownDurationMs);
+    startCooldownTick({ endAtRef, tickRef, setRemaining: setCooldownRemainingMs });
+    timeoutRef.current = setTimeout(() => {
+      clearCooldownTimers();
+    }, cooldownDurationMs);
+  }, [clearCooldownTimers, cooldownDurationMs]);
+  useEffect(() => clearCooldownTimers, [clearCooldownTimers]);
+  return {
+    values: { cooldownActive, cooldownRemainingMs },
+    endAtRef,
+    clearCooldownTimers,
+    startOverflowCooldown,
+  };
+};
+
+type OverflowCooldownController = ReturnType<typeof useOverflowCooldown>;
+
+const useRestoreFeedback = ({
+  restoreFeedbackDurationMs,
+}: {
+  restoreFeedbackDurationMs: number;
+}) => {
+  const [restoreFeedbackVisible, setRestoreFeedbackVisible] = useState<boolean>(false);
+  const timeoutRef = useRef<TimeoutHandle | null>(null);
+  const clearFeedbackTimer = useCallback(() => {
+    clearTimerRef(timeoutRef);
+  }, []);
+  const showRestoreFeedback = useCallback(() => {
+    clearFeedbackTimer();
+    setRestoreFeedbackVisible(true);
+    timeoutRef.current = setTimeout(() => {
+      setRestoreFeedbackVisible(false);
+      timeoutRef.current = null;
+    }, restoreFeedbackDurationMs);
+  }, [clearFeedbackTimer, restoreFeedbackDurationMs]);
+  const dismissRestoreFeedback = useCallback(() => {
+    clearFeedbackTimer();
+    setRestoreFeedbackVisible(false);
+  }, [clearFeedbackTimer]);
+  useEffect(() => clearFeedbackTimer, [clearFeedbackTimer]);
+  return {
+    values: { restoreFeedbackVisible },
+    clearFeedbackTimer,
+    showRestoreFeedback,
+    dismissRestoreFeedback,
+  };
+};
+
+type RestoreFeedbackController = ReturnType<typeof useRestoreFeedback>;
+
+interface WaterDraftContext {
+  refs: WaterDraftRefs;
+  setters: WaterDraftSetters;
+  persistence: WaterDraftPersistence;
+  cooldown: OverflowCooldownController;
+  feedback: RestoreFeedbackController;
+}
+
+interface AutoSwapUpdate {
+  nextOrder: VesselCarouselOrder;
+  nextAutoSwap: AutoSwapInfo | null;
+  changed: boolean;
+}
+
+const computeAutoSwapUpdate = ({
+  volumeMl,
+  prevOrder,
+  autoSwap,
+  vessels,
+  source,
+  isStrongDownDrag = false,
+}: {
+  volumeMl: number;
+  prevOrder: VesselCarouselOrder;
+  autoSwap: AutoSwapInfo | null;
+  vessels: WaterVesselPreset[];
+  source: "manual" | "drag";
+  isStrongDownDrag?: boolean;
+}): AutoSwapUpdate => {
+  const swapResult = resolveAutoSwapForVolume({
+    volumeMl,
+    currentVesselId: prevOrder.heroId,
+    vessels,
+    source,
+    isStrongDownDrag,
+  });
+  if (!swapResult.reason) {
+    return { nextOrder: prevOrder, nextAutoSwap: autoSwap, changed: false };
+  }
+  if (swapResult.nextVesselId === prevOrder.heroId) {
+    return { nextOrder: prevOrder, nextAutoSwap: autoSwap, changed: false };
+  }
+  const nextOrder = swapSideVesselWithHero(prevOrder, swapResult.nextVesselId);
+  const nextAutoSwap: AutoSwapInfo = {
+    fromVesselId: prevOrder.heroId,
+    toVesselId: swapResult.nextVesselId,
+    reason: swapResult.reason,
+    previousOrder: prevOrder,
+  };
+  return { nextOrder, nextAutoSwap, changed: true };
+};
+
+const applyAutoSwapChange = ({
+  update,
+  carouselOrderRef,
+  autoSwapRef,
+  setCarouselOrder,
+  setAutoSwap,
+}: {
+  update: AutoSwapUpdate;
+  carouselOrderRef: WaterDraftRefs["carouselOrderRef"];
+  autoSwapRef: WaterDraftRefs["autoSwapRef"];
+  setCarouselOrder: WaterDraftSetters["setCarouselOrder"];
+  setAutoSwap: WaterDraftSetters["setAutoSwap"];
+}) => {
+  if (!update.changed) return;
+  carouselOrderRef.current = update.nextOrder;
+  autoSwapRef.current = update.nextAutoSwap;
+  setCarouselOrder(update.nextOrder);
+  setAutoSwap(update.nextAutoSwap);
+};
+
+const useWaterUnitAction = (ctx: WaterDraftContext) => {
+  const { unitRef, volumeMlRef } = ctx.refs;
+  const { setUnitState, setManualInputText } = ctx.setters;
   const setUnit = useCallback((nextUnit: WaterDisplayUnit) => {
     if (nextUnit === unitRef.current) return;
     unitRef.current = nextUnit;
     setUnitState(nextUnit);
     const currentMl = volumeMlRef.current;
-    if (currentMl > 0) {
-      setManualInputText(formatVolumeNumber(currentMl, nextUnit));
+    if (currentMl <= 0) return;
+    setManualInputText(formatVolumeNumber(currentMl, nextUnit));
+  }, [setManualInputText, setUnitState, unitRef, volumeMlRef]);
+  return { setUnit };
+};
+
+const useVesselSelectionActions = (ctx: WaterDraftContext) => {
+  const { carouselOrderRef, autoSwapRef, volumeMlRef } = ctx.refs;
+  const { setCarouselOrder, setAutoSwap } = ctx.setters;
+  const { saveSnapshotIfValid } = ctx.persistence;
+  const selectSideVessel = useCallback((vesselId: WaterVesselId) => {
+    const prevOrder = carouselOrderRef.current;
+    if (vesselId === prevOrder.heroId) return;
+    const nextOrder = swapSideVesselWithHero(prevOrder, vesselId);
+    carouselOrderRef.current = nextOrder;
+    autoSwapRef.current = null;
+    setCarouselOrder(nextOrder);
+    setAutoSwap(null);
+    saveSnapshotIfValid({
+      volumeMl: volumeMlRef.current,
+      heroVesselId: nextOrder.heroId,
+      carouselOrder: nextOrder,
+      autoSwap: null,
+    });
+  }, [autoSwapRef, carouselOrderRef, saveSnapshotIfValid, setAutoSwap, setCarouselOrder, volumeMlRef]);
+  const selectBaseTemplate = useCallback((templateId: WaterVesselId) => {
+    selectSideVessel(templateId);
+  }, [selectSideVessel]);
+  return { selectSideVessel, selectBaseTemplate };
+};
+
+const useCreateCustomVesselAction = (ctx: WaterDraftContext) => {
+  const { customVesselsRef, vesselsRef, carouselOrderRef, autoSwapRef, volumeMlRef } = ctx.refs;
+  const { setCustomVessels, setVessels, setCarouselOrder, setAutoSwap } = ctx.setters;
+  const { persistPrefsPatch, saveSnapshotIfValid } = ctx.persistence;
+  const createCustomVessel = useCallback((input: CreateCustomVesselInput): CustomWaterVessel => {
+    const nextCustom = buildCreatedCustomVessel(input);
+    const nextCustomList = [...customVesselsRef.current, nextCustom];
+    const nextVessels = buildVesselsList(nextCustomList);
+    customVesselsRef.current = nextCustomList;
+    vesselsRef.current = nextVessels;
+    setCustomVessels(nextCustomList);
+    setVessels(nextVessels);
+    if (input.persist !== false) {
+      persistPrefsPatch({ customVessels: nextCustomList });
     }
-  }, []);
+    const prevHeroId = carouselOrderRef.current.heroId;
+    const targetHeroId = input.selectAsHero !== false ? nextCustom.id : prevHeroId;
+    const nextOrder = buildInitialCarouselOrder(nextVessels, targetHeroId);
+    carouselOrderRef.current = nextOrder;
+    autoSwapRef.current = null;
+    setCarouselOrder(nextOrder);
+    setAutoSwap(null);
+    saveSnapshotIfValid({
+      volumeMl: volumeMlRef.current,
+      heroVesselId: nextOrder.heroId,
+      carouselOrder: nextOrder,
+      autoSwap: null,
+    });
+    return nextCustom;
+  }, [autoSwapRef, carouselOrderRef, customVesselsRef, persistPrefsPatch, saveSnapshotIfValid, setAutoSwap, setCarouselOrder, setCustomVessels, setVessels, vesselsRef, volumeMlRef]);
+  return { createCustomVessel };
+};
 
-  const selectSideVessel = useCallback(
-    (vesselId: WaterVesselId) => {
-      const prevOrder = carouselOrderRef.current;
-      if (vesselId === prevOrder.heroId) return;
-      const nextOrder = swapSideVesselWithHero(prevOrder, vesselId);
-      carouselOrderRef.current = nextOrder;
-      autoSwapRef.current = null;
-      setCarouselOrder(nextOrder);
-      setAutoSwap(null);
+const useUpdateCustomVesselAction = (ctx: WaterDraftContext) => {
+  const { customVesselsRef, vesselsRef } = ctx.refs;
+  const { setCustomVessels, setVessels } = ctx.setters;
+  const { persistPrefsPatch } = ctx.persistence;
+  const updateCustomVessel = useCallback((vesselId: WaterVesselId, patch: CustomVesselPatch) => {
+    const idx = customVesselsRef.current.findIndex((v) => v.id === vesselId);
+    if (idx === -1) return;
+    const updated = buildUpdatedCustomVessel({
+      existing: customVesselsRef.current[idx],
+      patch,
+    });
+    const nextCustomList = [...customVesselsRef.current];
+    nextCustomList[idx] = updated;
+    const nextVessels = buildVesselsList(nextCustomList);
+    customVesselsRef.current = nextCustomList;
+    vesselsRef.current = nextVessels;
+    setCustomVessels(nextCustomList);
+    setVessels(nextVessels);
+    if (patch.persist === false) return;
+    persistPrefsPatch({ customVessels: nextCustomList });
+  }, [customVesselsRef, persistPrefsPatch, setCustomVessels, setVessels, vesselsRef]);
+  return { updateCustomVessel };
+};
 
-      saveSnapshotIfValid({
-        volumeMl: volumeMlRef.current,
-        heroVesselId: nextOrder.heroId,
-        carouselOrder: nextOrder,
-        autoSwap: null,
-      });
-    },
-    [saveSnapshotIfValid],
-  );
+const useDeleteCustomVesselAction = (ctx: WaterDraftContext) => {
+  const { customVesselsRef, vesselsRef, prefsRef, carouselOrderRef, autoSwapRef, lastValidSnapshotRef } = ctx.refs;
+  const { setCustomVessels, setVessels, setPinnedVesselId, setCarouselOrder, setAutoSwap, setLastValidSnapshot } = ctx.setters;
+  const { persistPrefsPatch } = ctx.persistence;
+  const deleteCustomVessel = useCallback((vesselId: WaterVesselId) => {
+    const nextCustomList = customVesselsRef.current.filter((v) => v.id !== vesselId);
+    if (nextCustomList.length === customVesselsRef.current.length) return;
+    const nextVessels = buildVesselsList(nextCustomList);
+    customVesselsRef.current = nextCustomList;
+    vesselsRef.current = nextVessels;
+    setCustomVessels(nextCustomList);
+    setVessels(nextVessels);
+    const nextPinned = prefsRef.current.pinnedVesselId === vesselId ? null : prefsRef.current.pinnedVesselId;
+    if (nextPinned !== prefsRef.current.pinnedVesselId) {
+      setPinnedVesselId(nextPinned);
+    }
+    persistPrefsPatch({ customVessels: nextCustomList, pinnedVesselId: nextPinned });
+    const currentHeroId = carouselOrderRef.current.heroId;
+    const nextHeroId = currentHeroId === vesselId ? "standard_glass" : currentHeroId;
+    const nextOrder = buildInitialCarouselOrder(nextVessels, nextHeroId);
+    carouselOrderRef.current = nextOrder;
+    autoSwapRef.current = null;
+    setCarouselOrder(nextOrder);
+    setAutoSwap(null);
+    if (lastValidSnapshotRef.current.heroVesselId !== vesselId) return;
+    const nextSnap: WaterDraftSnapshot = {
+      ...lastValidSnapshotRef.current,
+      heroVesselId: nextHeroId,
+      carouselOrder: nextOrder,
+      autoSwap: null,
+    };
+    lastValidSnapshotRef.current = nextSnap;
+    setLastValidSnapshot(nextSnap);
+  }, [autoSwapRef, carouselOrderRef, customVesselsRef, lastValidSnapshotRef, persistPrefsPatch, prefsRef, setAutoSwap, setCarouselOrder, setCustomVessels, setLastValidSnapshot, setPinnedVesselId, setVessels, vesselsRef]);
+  return { deleteCustomVessel };
+};
 
-  const selectBaseTemplate = useCallback(
-    (templateId: WaterVesselId) => {
-      selectSideVessel(templateId);
-    },
-    [selectSideVessel],
-  );
-
-  const createCustomVessel = useCallback(
-    (input: CreateCustomVesselInput): CustomWaterVessel => {
-      const basePreset = getVesselById(
-        DEFAULT_WATER_VESSELS,
-        input.baseTemplateId,
-      );
-      const nextCustom: CustomWaterVessel = {
-        id: createCustomVesselId(),
-        baseTemplateId: input.baseTemplateId,
-        name: input.name?.trim().slice(0, 28) || undefined,
-        capacityMl: clampCustomVesselCapacity(
-          input.capacityMl,
-          basePreset.defaultCapacityMl,
-        ),
-        shape: clampVesselShape(input.shape, input.baseTemplateId),
-      };
-      const nextCustomList = [...customVesselsRef.current, nextCustom];
-      const nextVessels = buildVesselsList(nextCustomList);
-
-      customVesselsRef.current = nextCustomList;
-      vesselsRef.current = nextVessels;
-      setCustomVessels(nextCustomList);
-      setVessels(nextVessels);
-
-      if (input.persist !== false) {
-        persistPrefsPatch({ customVessels: nextCustomList });
-      }
-
-      const prevHeroId = carouselOrderRef.current.heroId;
-      const targetHeroId =
-        input.selectAsHero !== false ? nextCustom.id : prevHeroId;
-      const nextOrder = buildInitialCarouselOrder(nextVessels, targetHeroId);
-      carouselOrderRef.current = nextOrder;
-      autoSwapRef.current = null;
-      setCarouselOrder(nextOrder);
-      setAutoSwap(null);
-
-      saveSnapshotIfValid({
-        volumeMl: volumeMlRef.current,
-        heroVesselId: nextOrder.heroId,
-        carouselOrder: nextOrder,
-        autoSwap: null,
-      });
-
-      return nextCustom;
-    },
-    [persistPrefsPatch, saveSnapshotIfValid],
-  );
-
-  const updateCustomVessel = useCallback(
-    (
-      vesselId: WaterVesselId,
-      patch: {
-        baseTemplateId?: WaterVesselPreset["silhouette"];
-        name?: string;
-        capacityMl?: number;
-        shape?: VesselShapeConfig;
-        persist?: boolean;
-      },
-    ) => {
-      const idx = customVesselsRef.current.findIndex((v) => v.id === vesselId);
-      if (idx === -1) return;
-      const existing = customVesselsRef.current[idx];
-      const nextBaseId = patch.baseTemplateId ?? existing.baseTemplateId;
-      const basePreset = getVesselById(DEFAULT_WATER_VESSELS, nextBaseId);
-      const updated: CustomWaterVessel = {
-        ...existing,
-        baseTemplateId: nextBaseId,
-        name:
-          patch.name !== undefined
-            ? patch.name.trim().slice(0, 28) || undefined
-            : existing.name,
-        capacityMl:
-          patch.capacityMl !== undefined
-            ? clampCustomVesselCapacity(
-                patch.capacityMl,
-                basePreset.defaultCapacityMl,
-              )
-            : existing.capacityMl,
-        shape:
-          patch.shape !== undefined
-            ? clampVesselShape(patch.shape, nextBaseId)
-            : existing.shape,
-      };
-      const nextCustomList = [...customVesselsRef.current];
-      nextCustomList[idx] = updated;
-      const nextVessels = buildVesselsList(nextCustomList);
-
-      customVesselsRef.current = nextCustomList;
-      vesselsRef.current = nextVessels;
-      setCustomVessels(nextCustomList);
-      setVessels(nextVessels);
-
-      if (patch.persist !== false) {
-        persistPrefsPatch({ customVessels: nextCustomList });
-      }
-    },
-    [persistPrefsPatch],
-  );
-
-  const deleteCustomVessel = useCallback(
-    (vesselId: WaterVesselId) => {
-      const nextCustomList = customVesselsRef.current.filter(
-        (v) => v.id !== vesselId,
-      );
-      if (nextCustomList.length === customVesselsRef.current.length) return;
-      const nextVessels = buildVesselsList(nextCustomList);
-
-      customVesselsRef.current = nextCustomList;
-      vesselsRef.current = nextVessels;
-      setCustomVessels(nextCustomList);
-      setVessels(nextVessels);
-
-      const nextPinned =
-        prefsRef.current.pinnedVesselId === vesselId
-          ? null
-          : prefsRef.current.pinnedVesselId;
-      if (nextPinned !== prefsRef.current.pinnedVesselId) {
-        setPinnedVesselId(nextPinned);
-      }
-      persistPrefsPatch({
-        customVessels: nextCustomList,
-        pinnedVesselId: nextPinned,
-      });
-
-      const currentHeroId = carouselOrderRef.current.heroId;
-      const nextHeroId =
-        currentHeroId === vesselId ? "standard_glass" : currentHeroId;
-      const nextOrder = buildInitialCarouselOrder(nextVessels, nextHeroId);
-      carouselOrderRef.current = nextOrder;
-      autoSwapRef.current = null;
-      setCarouselOrder(nextOrder);
-      setAutoSwap(null);
-
-      if (lastValidSnapshotRef.current.heroVesselId === vesselId) {
-        const nextSnap: WaterDraftSnapshot = {
-          ...lastValidSnapshotRef.current,
-          heroVesselId: nextHeroId,
-          carouselOrder: nextOrder,
-          autoSwap: null,
-        };
-        lastValidSnapshotRef.current = nextSnap;
-        setLastValidSnapshot(nextSnap);
-      }
-    },
-    [persistPrefsPatch],
-  );
-
-  const updateVesselCapacity = useCallback(
-    (
-      vesselId: WaterVesselId,
-      nextCapacityMl: number,
-      options?: { persist?: boolean },
-    ) => {
-      if (customVesselsRef.current.some((v) => v.id === vesselId)) {
-        updateCustomVessel(vesselId, {
-          capacityMl: nextCapacityMl,
-          persist: options?.persist,
-        });
-      }
-    },
-    [updateCustomVessel],
-  );
-
-  const resetVesselCapacity = useCallback(
-    (vesselId: WaterVesselId) => {
-      const custom = customVesselsRef.current.find((v) => v.id === vesselId);
-      if (!custom) return;
-      const basePreset = getVesselById(
-        DEFAULT_WATER_VESSELS,
-        custom.baseTemplateId,
-      );
-      updateCustomVessel(vesselId, { capacityMl: basePreset.defaultCapacityMl });
-    },
-    [updateCustomVessel],
-  );
-
-  const updateVesselShape = useCallback(
-    (
-      vesselId: WaterVesselId,
-      patch: Partial<VesselShapeConfig>,
-      options?: { persist?: boolean },
-    ) => {
-      const custom = customVesselsRef.current.find((v) => v.id === vesselId);
-      if (!custom) return;
-      const nextShape = clampVesselShape(
-        { ...custom.shape, ...patch },
-        custom.baseTemplateId,
-      );
+const useVesselCapacityActions = (ctx: WaterDraftContext) => {
+  const { customVesselsRef } = ctx.refs;
+  const { updateCustomVessel } = useUpdateCustomVesselAction(ctx);
+  const updateVesselCapacity = useCallback((vesselId: WaterVesselId, nextCapacityMl: number, options?: { persist?: boolean }) => {
+    if (customVesselsRef.current.some((v) => v.id === vesselId)) {
       updateCustomVessel(vesselId, {
-        shape: nextShape,
+        capacityMl: nextCapacityMl,
         persist: options?.persist,
       });
-    },
-    [updateCustomVessel],
-  );
-
-  const resetVesselShape = useCallback(
-    (vesselId: WaterVesselId) => {
-      const custom = customVesselsRef.current.find((v) => v.id === vesselId);
-      if (!custom) return;
-      updateCustomVessel(vesselId, {
-        shape: getDefaultVesselShape(custom.baseTemplateId),
-      });
-    },
-    [updateCustomVessel],
-  );
-
-  const togglePinPreferredVessel = useCallback(
-    (vesselId: WaterVesselId) => {
-      const nextPinned =
-        prefsRef.current.pinnedVesselId === vesselId ? null : vesselId;
-      setPinnedVesselId(nextPinned);
-      persistPrefsPatch({ pinnedVesselId: nextPinned });
-    },
-    [persistPrefsPatch],
-  );
-
-  const handleManualInputChange = useCallback(
-    (text: string) => {
-      setManualInputText(text);
-      const activeUnit = unitRef.current;
-      const parsed = parseManualWaterInput(text, activeUnit);
-
-      if (!parsed.ok) {
-        if (parsed.error === "empty") {
-          setValidationError("nonPositive");
-          clearCooldownTimers();
-        } else {
-          setValidationError(parsed.error);
-        }
-        return;
-      }
-
-      setValidationError(null);
-      const nextMl = parsed.ml;
-      volumeMlRef.current = nextMl;
-      setVolumeMl(nextMl);
-
-      if (isExtremeOverflow(nextMl)) {
-        if (!cooldownEndAtRef.current) {
-          startOverflowCooldown();
-        }
-        return;
-      }
-
-      if (cooldownEndAtRef.current !== null) {
-        clearCooldownTimers();
-      }
-
-      const prevOrder = carouselOrderRef.current;
-      const currentVessels = vesselsRef.current;
-      const swapResult = resolveAutoSwapForVolume({
-        volumeMl: nextMl,
-        currentVesselId: prevOrder.heroId,
-        vessels: currentVessels,
-        source: "manual",
-      });
-
-      let nextOrder = prevOrder;
-      let nextAutoSwap = autoSwapRef.current;
-
-      if (swapResult.reason && swapResult.nextVesselId !== prevOrder.heroId) {
-        nextOrder = swapSideVesselWithHero(prevOrder, swapResult.nextVesselId);
-        nextAutoSwap = {
-          fromVesselId: prevOrder.heroId,
-          toVesselId: swapResult.nextVesselId,
-          reason: swapResult.reason,
-          previousOrder: prevOrder,
-        };
-        carouselOrderRef.current = nextOrder;
-        autoSwapRef.current = nextAutoSwap;
-        setCarouselOrder(nextOrder);
-        setAutoSwap(nextAutoSwap);
-      }
-
-      saveSnapshotIfValid({
-        volumeMl: nextMl,
-        heroVesselId: nextOrder.heroId,
-        carouselOrder: nextOrder,
-        autoSwap: nextAutoSwap,
-      });
-    },
-    [clearCooldownTimers, saveSnapshotIfValid, startOverflowCooldown],
-  );
-
-  const handleDragVolumeMl = useCallback(
-    (nextMl: number, options?: { isStrongDownDrag?: boolean }) => {
-      if (!Number.isFinite(nextMl)) return;
-      const maxPreset = getMaxPresetCapacityMl(vesselsRef.current);
-      const clampedMl = Math.min(maxPreset, Math.max(0, Math.round(nextMl)));
-
-      if (cooldownEndAtRef.current !== null) {
-        clearCooldownTimers();
-      }
-
-      setValidationError(null);
-      volumeMlRef.current = clampedMl;
-      setVolumeMl(clampedMl);
-      setManualInputText(
-        clampedMl > 0 ? formatVolumeNumber(clampedMl, unitRef.current) : "",
-      );
-
-      const prevOrder = carouselOrderRef.current;
-      const swapResult = resolveAutoSwapForVolume({
-        volumeMl: clampedMl,
-        currentVesselId: prevOrder.heroId,
-        vessels: vesselsRef.current,
-        source: "drag",
-        isStrongDownDrag: options?.isStrongDownDrag ?? false,
-      });
-
-      let nextOrder = prevOrder;
-      let nextAutoSwap = autoSwapRef.current;
-
-      if (swapResult.reason && swapResult.nextVesselId !== prevOrder.heroId) {
-        nextOrder = swapSideVesselWithHero(prevOrder, swapResult.nextVesselId);
-        nextAutoSwap = {
-          fromVesselId: prevOrder.heroId,
-          toVesselId: swapResult.nextVesselId,
-          reason: swapResult.reason,
-          previousOrder: prevOrder,
-        };
-        carouselOrderRef.current = nextOrder;
-        autoSwapRef.current = nextAutoSwap;
-        setCarouselOrder(nextOrder);
-        setAutoSwap(nextAutoSwap);
-      }
-
-      saveSnapshotIfValid({
-        volumeMl: clampedMl,
-        heroVesselId: nextOrder.heroId,
-        carouselOrder: nextOrder,
-        autoSwap: nextAutoSwap,
-      });
-    },
-    [clearCooldownTimers, saveSnapshotIfValid],
-  );
-
-  const fillHeroCup = useCallback(() => {
-    const hero = getVesselById(
-      vesselsRef.current,
-      carouselOrderRef.current.heroId,
-    );
-    if (cooldownEndAtRef.current !== null) {
-      clearCooldownTimers();
     }
+  }, [customVesselsRef, updateCustomVessel]);
+  const resetVesselCapacity = useCallback((vesselId: WaterVesselId) => {
+    const custom = customVesselsRef.current.find((v) => v.id === vesselId);
+    if (!custom) return;
+    const basePreset = getVesselById(DEFAULT_WATER_VESSELS, custom.baseTemplateId);
+    updateCustomVessel(vesselId, { capacityMl: basePreset.defaultCapacityMl });
+  }, [customVesselsRef, updateCustomVessel]);
+  return { updateVesselCapacity, resetVesselCapacity };
+};
+
+const useVesselShapeActions = (ctx: WaterDraftContext) => {
+  const { customVesselsRef } = ctx.refs;
+  const { updateCustomVessel } = useUpdateCustomVesselAction(ctx);
+  const updateVesselShape = useCallback((vesselId: WaterVesselId, patch: Partial<VesselShapeConfig>, options?: { persist?: boolean }) => {
+    const custom = customVesselsRef.current.find((v) => v.id === vesselId);
+    if (!custom) return;
+    const nextShape = clampVesselShape({ ...custom.shape, ...patch }, custom.baseTemplateId);
+    updateCustomVessel(vesselId, {
+      shape: nextShape,
+      persist: options?.persist,
+    });
+  }, [customVesselsRef, updateCustomVessel]);
+  const resetVesselShape = useCallback((vesselId: WaterVesselId) => {
+    const custom = customVesselsRef.current.find((v) => v.id === vesselId);
+    if (!custom) return;
+    updateCustomVessel(vesselId, {
+      shape: getDefaultVesselShape(custom.baseTemplateId),
+    });
+  }, [customVesselsRef, updateCustomVessel]);
+  return { updateVesselShape, resetVesselShape };
+};
+
+const useVesselPinAction = (ctx: WaterDraftContext) => {
+  const { prefsRef } = ctx.refs;
+  const { setPinnedVesselId } = ctx.setters;
+  const { persistPrefsPatch } = ctx.persistence;
+  const togglePinPreferredVessel = useCallback((vesselId: WaterVesselId) => {
+    const nextPinned = prefsRef.current.pinnedVesselId === vesselId ? null : vesselId;
+    setPinnedVesselId(nextPinned);
+    persistPrefsPatch({ pinnedVesselId: nextPinned });
+  }, [persistPrefsPatch, prefsRef, setPinnedVesselId]);
+  return { togglePinPreferredVessel };
+};
+
+type ManualParseFailureError = Extract<
+  ReturnType<typeof parseManualWaterInput>,
+  { ok: false }
+>["error"];
+
+const applyManualParseFailure = ({
+  error,
+  setValidationError,
+  clearCooldownTimers,
+}: {
+  error: ManualParseFailureError;
+  setValidationError: WaterDraftSetters["setValidationError"];
+  clearCooldownTimers: () => void;
+}) => {
+  if (error === "empty") {
+    setValidationError("nonPositive");
+    clearCooldownTimers();
+    return;
+  }
+  setValidationError(error);
+};
+
+const startOverflowCooldownIfIdle = ({
+  endAtRef,
+  startOverflowCooldown,
+}: {
+  endAtRef: CurrentRef<number | null>;
+  startOverflowCooldown: () => void;
+}) => {
+  if (endAtRef.current !== null) return;
+  startOverflowCooldown();
+};
+
+const useManualWaterInputAction = (ctx: WaterDraftContext) => {
+  const { unitRef, volumeMlRef, carouselOrderRef, autoSwapRef, vesselsRef } = ctx.refs;
+  const { setManualInputText, setValidationError, setVolumeMl, setCarouselOrder, setAutoSwap } = ctx.setters;
+  const { saveSnapshotIfValid } = ctx.persistence;
+  const { endAtRef, clearCooldownTimers, startOverflowCooldown } = ctx.cooldown;
+  const handleManualInputChange = useCallback((text: string) => {
+    setManualInputText(text);
+    const parsed = parseManualWaterInput(text, unitRef.current);
+    if (!parsed.ok) {
+      applyManualParseFailure({
+        error: parsed.error,
+        setValidationError,
+        clearCooldownTimers,
+      });
+      return;
+    }
+    setValidationError(null);
+    const nextMl = parsed.ml;
+    volumeMlRef.current = nextMl;
+    setVolumeMl(nextMl);
+    if (isExtremeOverflow(nextMl)) {
+      startOverflowCooldownIfIdle({ endAtRef, startOverflowCooldown });
+      return;
+    }
+    if (endAtRef.current !== null) clearCooldownTimers();
+    const update = computeAutoSwapUpdate({
+      volumeMl: nextMl,
+      prevOrder: carouselOrderRef.current,
+      autoSwap: autoSwapRef.current,
+      vessels: vesselsRef.current,
+      source: "manual",
+    });
+    applyAutoSwapChange({ update, carouselOrderRef, autoSwapRef, setCarouselOrder, setAutoSwap });
+    saveSnapshotIfValid({
+      volumeMl: nextMl,
+      heroVesselId: update.nextOrder.heroId,
+      carouselOrder: update.nextOrder,
+      autoSwap: update.nextAutoSwap,
+    });
+  }, [autoSwapRef, carouselOrderRef, clearCooldownTimers, endAtRef, saveSnapshotIfValid, setAutoSwap, setCarouselOrder, setManualInputText, setValidationError, setVolumeMl, startOverflowCooldown, unitRef, vesselsRef, volumeMlRef]);
+  return { handleManualInputChange };
+};
+
+const useDragVolumeAction = (ctx: WaterDraftContext) => {
+  const { unitRef, volumeMlRef, carouselOrderRef, autoSwapRef, vesselsRef } = ctx.refs;
+  const { setManualInputText, setValidationError, setVolumeMl, setCarouselOrder, setAutoSwap } = ctx.setters;
+  const { saveSnapshotIfValid } = ctx.persistence;
+  const { endAtRef, clearCooldownTimers } = ctx.cooldown;
+  const handleDragVolumeMl = useCallback((nextMl: number, options?: { isStrongDownDrag?: boolean }) => {
+    if (!Number.isFinite(nextMl)) return;
+    const maxPreset = getMaxPresetCapacityMl(vesselsRef.current);
+    const clampedMl = Math.min(maxPreset, Math.max(0, Math.round(nextMl)));
+    if (endAtRef.current !== null) clearCooldownTimers();
+    setValidationError(null);
+    volumeMlRef.current = clampedMl;
+    setVolumeMl(clampedMl);
+    setManualInputText(clampedMl > 0 ? formatVolumeNumber(clampedMl, unitRef.current) : "");
+    const update = computeAutoSwapUpdate({
+      volumeMl: clampedMl,
+      prevOrder: carouselOrderRef.current,
+      autoSwap: autoSwapRef.current,
+      vessels: vesselsRef.current,
+      source: "drag",
+      isStrongDownDrag: options?.isStrongDownDrag ?? false,
+    });
+    applyAutoSwapChange({ update, carouselOrderRef, autoSwapRef, setCarouselOrder, setAutoSwap });
+    saveSnapshotIfValid({
+      volumeMl: clampedMl,
+      heroVesselId: update.nextOrder.heroId,
+      carouselOrder: update.nextOrder,
+      autoSwap: update.nextAutoSwap,
+    });
+  }, [autoSwapRef, carouselOrderRef, clearCooldownTimers, endAtRef, saveSnapshotIfValid, setAutoSwap, setCarouselOrder, setManualInputText, setValidationError, setVolumeMl, unitRef, vesselsRef, volumeMlRef]);
+  return { handleDragVolumeMl };
+};
+
+const useFillHeroCupAction = (ctx: WaterDraftContext) => {
+  const { unitRef, volumeMlRef, carouselOrderRef, autoSwapRef, vesselsRef } = ctx.refs;
+  const { setManualInputText, setValidationError, setVolumeMl } = ctx.setters;
+  const { saveSnapshotIfValid } = ctx.persistence;
+  const { endAtRef, clearCooldownTimers } = ctx.cooldown;
+  const fillHeroCup = useCallback(() => {
+    const hero = getVesselById(vesselsRef.current, carouselOrderRef.current.heroId);
+    if (endAtRef.current !== null) clearCooldownTimers();
     setValidationError(null);
     volumeMlRef.current = hero.capacityMl;
     setVolumeMl(hero.capacityMl);
     setManualInputText(formatVolumeNumber(hero.capacityMl, unitRef.current));
-
     saveSnapshotIfValid({
       volumeMl: hero.capacityMl,
       heroVesselId: hero.id,
       carouselOrder: carouselOrderRef.current,
       autoSwap: autoSwapRef.current,
     });
-  }, [clearCooldownTimers, saveSnapshotIfValid]);
+  }, [autoSwapRef, carouselOrderRef, clearCooldownTimers, endAtRef, saveSnapshotIfValid, setManualInputText, setValidationError, setVolumeMl, unitRef, vesselsRef, volumeMlRef]);
+  return { fillHeroCup };
+};
 
+const useRevertAutoSwapAction = (ctx: WaterDraftContext) => {
+  const { volumeMlRef, carouselOrderRef, autoSwapRef } = ctx.refs;
+  const { setCarouselOrder, setAutoSwap } = ctx.setters;
+  const { saveSnapshotIfValid } = ctx.persistence;
   const revertAutoSwap = useCallback(() => {
     const swap = autoSwapRef.current;
     if (!swap) return;
@@ -733,35 +917,52 @@ export const useWaterLoggingDraft = ({
     autoSwapRef.current = null;
     setCarouselOrder(swap.previousOrder);
     setAutoSwap(null);
-
     saveSnapshotIfValid({
       volumeMl: volumeMlRef.current,
       heroVesselId: swap.previousOrder.heroId,
       carouselOrder: swap.previousOrder,
       autoSwap: null,
     });
-  }, [saveSnapshotIfValid]);
+  }, [autoSwapRef, carouselOrderRef, saveSnapshotIfValid, setAutoSwap, setCarouselOrder, volumeMlRef]);
+  return { revertAutoSwap };
+};
 
-  const dismissRestoreFeedback = useCallback(() => {
-    clearFeedbackTimer();
-    setRestoreFeedbackVisible(false);
-  }, [clearFeedbackTimer]);
-
+const useUndoRestoreAction = (ctx: WaterDraftContext) => {
+  const {
+    unitRef,
+    volumeMlRef,
+    carouselOrderRef,
+    autoSwapRef,
+    capacityOverridesRef,
+    shapeOverridesRef,
+    vesselsRef,
+    lastValidSnapshotRef,
+    lastValidOverridesRef,
+    customVesselsRef,
+  } = ctx.refs;
+  const {
+    setValidationError,
+    setVolumeMl,
+    setCarouselOrder,
+    setAutoSwap,
+    setCapacityOverrides,
+    setShapeOverrides,
+    setVessels,
+    setManualInputText,
+  } = ctx.setters;
+  const { clearCooldownTimers } = ctx.cooldown;
+  const { showRestoreFeedback } = ctx.feedback;
   const undoOrCancelRestore = useCallback(() => {
     clearCooldownTimers();
     const restored = cloneSnapshot(lastValidSnapshotRef.current);
-    const restoredOverrides = cloneOverridesSnapshot(
-      lastValidOverridesRef.current,
-    );
+    const restoredOverrides = cloneOverridesSnapshot(lastValidOverridesRef.current);
     const restoredVessels = buildVesselsList(customVesselsRef.current);
-
     volumeMlRef.current = restored.volumeMl;
     carouselOrderRef.current = restored.carouselOrder;
     autoSwapRef.current = restored.autoSwap;
     capacityOverridesRef.current = restoredOverrides.capacityOverrides;
     shapeOverridesRef.current = restoredOverrides.shapeOverrides;
     vesselsRef.current = restoredVessels;
-
     setValidationError(null);
     setVolumeMl(restored.volumeMl);
     setCarouselOrder(restored.carouselOrder);
@@ -774,41 +975,77 @@ export const useWaterLoggingDraft = ({
         ? formatVolumeNumber(restored.volumeMl, unitRef.current)
         : "",
     );
+    showRestoreFeedback();
+  }, [autoSwapRef, capacityOverridesRef, carouselOrderRef, clearCooldownTimers, customVesselsRef, lastValidOverridesRef, lastValidSnapshotRef, setAutoSwap, setCapacityOverrides, setCarouselOrder, setManualInputText, setShapeOverrides, setValidationError, setVessels, setVolumeMl, shapeOverridesRef, showRestoreFeedback, unitRef, vesselsRef, volumeMlRef]);
+  return { undoOrCancelRestore };
+};
 
-    clearFeedbackTimer();
-    setRestoreFeedbackVisible(true);
-    feedbackTimeoutRef.current = setTimeout(() => {
-      setRestoreFeedbackVisible(false);
-      feedbackTimeoutRef.current = null;
-    }, restoreFeedbackDurationMs);
-  }, [clearCooldownTimers, clearFeedbackTimer, restoreFeedbackDurationMs]);
+const useWaterLogActions = (ctx: WaterDraftContext) => {
+  const { volumeMlRef, carouselOrderRef, prefsRef } = ctx.refs;
+  const markLogSucceeded = useCallback((vesselId?: WaterVesselId, committedMl?: number) => {
+    const targetVessel = vesselId ?? carouselOrderRef.current.heroId;
+    const finalMl = committedMl ?? volumeMlRef.current;
+    recordSessionLoggedVessel(targetVessel);
+    prefsRef.current = recordValidCommittedVesselLog(targetVessel, finalMl);
+  }, [carouselOrderRef, prefsRef, volumeMlRef]);
+  return { markLogSucceeded };
+};
 
-  const markLogSucceeded = useCallback(
-    (vesselId?: WaterVesselId, committedMl?: number) => {
-      const targetVessel = vesselId ?? carouselOrderRef.current.heroId;
-      const finalMl = committedMl ?? volumeMlRef.current;
-      recordSessionLoggedVessel(targetVessel);
-      const updatedPrefs = recordValidCommittedVesselLog(targetVessel, finalMl);
-      prefsRef.current = updatedPrefs;
-    },
-    [],
-  );
+const useWaterDraftActions = (ctx: WaterDraftContext) => {
+  const unitActions = useWaterUnitAction(ctx);
+  const selectionActions = useVesselSelectionActions(ctx);
+  const createActions = useCreateCustomVesselAction(ctx);
+  const updateActions = useUpdateCustomVesselAction(ctx);
+  const deleteActions = useDeleteCustomVesselAction(ctx);
+  const capacityActions = useVesselCapacityActions(ctx);
+  const shapeActions = useVesselShapeActions(ctx);
+  const pinActions = useVesselPinAction(ctx);
+  const manualInputActions = useManualWaterInputAction(ctx);
+  const dragActions = useDragVolumeAction(ctx);
+  const fillActions = useFillHeroCupAction(ctx);
+  const revertActions = useRevertAutoSwapAction(ctx);
+  const undoActions = useUndoRestoreAction(ctx);
+  const logActions = useWaterLogActions(ctx);
+  return {
+    ...unitActions,
+    ...selectionActions,
+    ...createActions,
+    ...updateActions,
+    ...deleteActions,
+    ...capacityActions,
+    ...shapeActions,
+    ...pinActions,
+    ...manualInputActions,
+    ...dragActions,
+    ...fillActions,
+    ...revertActions,
+    ...undoActions,
+    ...logActions,
+  };
+};
 
-  const getVesselShape = useCallback(
-    (vesselId: WaterVesselId): VesselShapeConfig => {
-      const custom = customVessels.find((v) => v.id === vesselId);
-      if (custom) return custom.shape;
-      const preset = getVesselById(DEFAULT_WATER_VESSELS, vesselId);
-      return getDefaultVesselShape(preset.silhouette);
-    },
-    [customVessels],
-  );
-
+const useWaterDraftComputed = ({
+  values,
+  initialSetup,
+  isRTL,
+  cooldownActive,
+}: {
+  values: WaterDraftValues;
+  initialSetup: InitialDraftSetup;
+  isRTL: boolean;
+  cooldownActive: boolean;
+}) => {
+  const { vessels, customVessels, carouselOrder, volumeMl, validationError } = values;
+  const getVesselShape = useCallback((vesselId: WaterVesselId): VesselShapeConfig => {
+    const custom = customVessels.find((v) => v.id === vesselId);
+    if (custom) return custom.shape;
+    const preset = getVesselById(DEFAULT_WATER_VESSELS, vesselId);
+    return getDefaultVesselShape(preset.silhouette);
+  }, [customVessels]);
   const orderedLayout = useMemo(
     () => resolveOrderedVesselLayout(vessels, carouselOrder, isRTL),
     [carouselOrder, isRTL, vessels],
   );
-
   const heroVessel = orderedLayout.hero;
   const heroShape = getVesselShape(heroVessel.id);
   const isOverflowActive = isExtremeOverflow(volumeMl);
@@ -817,51 +1054,47 @@ export const useWaterLoggingDraft = ({
     () => getHysteresisBoundaryState(volumeMl, heroVessel, vessels),
     [heroVessel, vessels, volumeMl],
   );
-  const canSave = volumeMl > 0 && validationError === null && !cooldownActive;
-
+  const canSave = resolveCanSave({ volumeMl, validationError, cooldownActive });
   return {
-    vessels,
-    customVessels,
     orderedLayout,
     heroVessel,
     heroShape,
-    shapeOverrides,
-    capacityOverrides,
-    pinnedVesselId,
-    heroSelectionSource: initialSetup.heroSelectionSource,
-    carouselOrder,
-    unit,
-    volumeMl,
-    fillRatio,
-    manualInputText,
-    validationError,
-    autoSwap,
-    boundaryState,
     isOverflowActive,
-    cooldownActive,
-    cooldownRemainingMs,
+    fillRatio,
+    boundaryState,
     canSave,
-    restoreFeedbackVisible,
-    usedSessionHero: initialSetup.heroSelectionSource === "session",
-    lastValidSnapshot,
     getVesselShape,
-    setUnit,
-    selectSideVessel,
-    selectBaseTemplate,
-    createCustomVessel,
-    updateCustomVessel,
-    deleteCustomVessel,
-    updateVesselCapacity,
-    resetVesselCapacity,
-    updateVesselShape,
-    resetVesselShape,
-    togglePinPreferredVessel,
-    handleManualInputChange,
-    handleDragVolumeMl,
-    fillHeroCup,
-    revertAutoSwap,
-    undoOrCancelRestore,
-    dismissRestoreFeedback,
-    markLogSucceeded,
+    heroSelectionSource: initialSetup.heroSelectionSource,
+    usedSessionHero: initialSetup.heroSelectionSource === "session",
+  };
+};
+
+export const useWaterLoggingDraft = ({
+  isRTL,
+  initialUnit = "ml",
+  cooldownDurationMs = OVERFLOW_COOLDOWN_MS,
+  restoreFeedbackDurationMs = RESTORE_FEEDBACK_MS,
+}: UseWaterLoggingDraftOptions): UseWaterLoggingDraftResult => {
+  const initialSetup = useMemo(buildInitialDraftSetup, []);
+  const state = useWaterDraftState({ initialSetup, initialUnit });
+  const refs = useWaterDraftRefs({ values: state.values, initialPrefs: initialSetup.prefs });
+  const persistence = useWaterDraftPersistence({ refs, setLastValidSnapshot: state.setters.setLastValidSnapshot });
+  const cooldown = useOverflowCooldown({ cooldownDurationMs });
+  const feedback = useRestoreFeedback({ restoreFeedbackDurationMs });
+  const ctx: WaterDraftContext = { refs, setters: state.setters, persistence, cooldown, feedback };
+  const actions = useWaterDraftActions(ctx);
+  const computed = useWaterDraftComputed({
+    values: state.values,
+    initialSetup,
+    isRTL,
+    cooldownActive: cooldown.values.cooldownActive,
+  });
+  return {
+    ...state.values,
+    ...cooldown.values,
+    ...feedback.values,
+    ...computed,
+    ...actions,
+    dismissRestoreFeedback: feedback.dismissRestoreFeedback,
   };
 };

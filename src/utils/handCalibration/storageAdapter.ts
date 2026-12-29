@@ -87,7 +87,7 @@ export const loadHandCalibrationSession = (
       session: {
         ...fallback,
         storageErrorCode: "READ_FAILED",
-        errorRing: appendErrorEvent(fallback.errorRing, "READ_FAILED", tsMs),
+        errorRing: appendErrorEvent({ ring: fallback.errorRing, code: "READ_FAILED", tsMs }),
       },
       history: [],
       status: "fallback",

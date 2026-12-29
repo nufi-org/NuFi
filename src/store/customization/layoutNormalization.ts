@@ -99,6 +99,48 @@ export const sanitizeLayoutsForGrid = (
   );
 };
 
+const resolveFiniteNumberOr = ({
+  value,
+  fallback,
+}: {
+  value: unknown;
+  fallback: number;
+}): number => {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  return fallback;
+};
+
+const rescaleOptionalSpan = ({
+  value,
+  ratio,
+}: {
+  value: number | undefined;
+  ratio: number;
+}): number | undefined => {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return Math.round(value * ratio);
+  }
+  return value;
+};
+
+const rescaleLayoutItem = ({
+  item,
+  ratio,
+}: {
+  item: LayoutItem;
+  ratio: number;
+}): LayoutItem => ({
+  ...item,
+  row: Math.round(
+    resolveFiniteNumberOr({ value: item.row, fallback: 0 }) * ratio,
+  ),
+  col: Math.round(
+    resolveFiniteNumberOr({ value: item.col, fallback: 0 }) * ratio,
+  ),
+  colSpan: rescaleOptionalSpan({ value: item.colSpan, ratio }),
+  rowSpan: rescaleOptionalSpan({ value: item.rowSpan, ratio }),
+});
+
 export const rescaleLayouts = (
   layouts: Record<string, LayoutItem[]>,
   ratio: number,
@@ -108,34 +150,11 @@ export const rescaleLayouts = (
     Object.fromEntries(
       Object.entries(layouts).map(([screenId, items]) => [
         screenId,
-        items.map((item) => {
-          const safeRow =
-            typeof item.row === "number" && Number.isFinite(item.row)
-              ? item.row
-              : 0;
-          const safeCol =
-            typeof item.col === "number" && Number.isFinite(item.col)
-              ? item.col
-              : 0;
-          return {
-            ...item,
-            row: Math.round(safeRow * ratio),
-            col: Math.round(safeCol * ratio),
-            colSpan:
-              typeof item.colSpan === "number" && Number.isFinite(item.colSpan)
-                ? Math.round(item.colSpan * ratio)
-                : item.colSpan,
-            rowSpan:
-              typeof item.rowSpan === "number" && Number.isFinite(item.rowSpan)
-                ? Math.round(item.rowSpan * ratio)
-                : item.rowSpan,
-          };
-        }),
+        items.map((item) => rescaleLayoutItem({ item, ratio })),
       ]),
     ),
     resolution,
   );
-
 const isWidgetSizeValue = (value: unknown): value is WidgetSize =>
   value === "compact" || value === "half" || value === "full";
 
@@ -167,47 +186,111 @@ const normalizeSavedTargetScreens = (rawTargetScreens: unknown): string[] | unde
         .map(normalizeCustomizationScreen)
     : undefined;
 
-const normalizeSavedSizing = (
-  rawSizing: unknown,
-  fallbackSize: WidgetSize,
-  grid: GridDimensions,
-): WidgetSizing | undefined => {
-  if (!isRecord(rawSizing)) return undefined;
-
-  const rawSupportedSizes = Array.isArray(rawSizing.supportedSizes)
-    ? rawSizing.supportedSizes.filter(isWidgetSizeValue)
-    : undefined;
-  const rawColumns = isRecord(rawSizing.columns)
-    ? Object.fromEntries(
-        Object.entries(rawSizing.columns).filter(
-          ([key, value]) =>
-            isWidgetSizeValue(key) &&
-            typeof value === "number" &&
-            Number.isInteger(value) &&
-            value >= 1 &&
-            value <= grid.columns,
-        ),
-      )
-    : undefined;
-
-  return {
-    defaultSize: isWidgetSizeValue(rawSizing.defaultSize)
-      ? rawSizing.defaultSize
-      : fallbackSize,
-    supportedSizes: rawSupportedSizes?.length ? rawSupportedSizes : [fallbackSize],
-    resizable:
-      typeof rawSizing.resizable === "boolean"
-        ? rawSizing.resizable
-        : (rawSupportedSizes?.length ?? 0) > 1,
-    ...(rawColumns ? { columns: rawColumns } : {}),
-    ...(typeof rawSizing.minHeight === "number" &&
-    Number.isFinite(rawSizing.minHeight) &&
-    rawSizing.minHeight >= 0
-      ? { minHeight: rawSizing.minHeight }
-      : {}),
-  };
+const normalizeSavedSupportedSizes = ({
+  rawSupportedSizes,
+}: {
+  rawSupportedSizes: unknown;
+}): WidgetSize[] | undefined => {
+  if (!Array.isArray(rawSupportedSizes)) return undefined;
+  return rawSupportedSizes.filter(isWidgetSizeValue);
 };
 
+const isValidSavedColumnEntry = ({
+  key,
+  value,
+  columns,
+}: {
+  key: string;
+  value: unknown;
+  columns: number;
+}): boolean => {
+  if (!isWidgetSizeValue(key)) return false;
+  if (typeof value !== "number") return false;
+  if (!Number.isInteger(value)) return false;
+  if (value < 1) return false;
+  return value <= columns;
+};
+
+const normalizeSavedColumns = ({
+  rawColumns,
+  columns,
+}: {
+  rawColumns: unknown;
+  columns: number;
+}): Record<string, unknown> | undefined => {
+  if (!isRecord(rawColumns)) return undefined;
+  return Object.fromEntries(
+    Object.entries(rawColumns).filter(([key, value]) =>
+      isValidSavedColumnEntry({ key, value, columns }),
+    ),
+  );
+};
+
+const resolveWidgetSizeValue = ({
+  value,
+  fallback,
+}: {
+  value: unknown;
+  fallback: WidgetSize;
+}): WidgetSize => (isWidgetSizeValue(value) ? value : fallback);
+
+const resolveSavedResizable = ({
+  value,
+  supportedSizes,
+}: {
+  value: unknown;
+  supportedSizes: WidgetSize[] | undefined;
+}): boolean => {
+  if (typeof value === "boolean") return value;
+  return (supportedSizes?.length ?? 0) > 1;
+};
+
+const resolveSavedMinHeight = ({
+  value,
+}: {
+  value: unknown;
+}): number | undefined => {
+  if (typeof value !== "number") return undefined;
+  if (!Number.isFinite(value)) return undefined;
+  if (value < 0) return undefined;
+  return value;
+};
+
+const normalizeSavedSizing = ({
+  rawSizing,
+  fallbackSize,
+  grid,
+}: {
+  rawSizing: unknown;
+  fallbackSize: WidgetSize;
+  grid: GridDimensions;
+}): WidgetSizing | undefined => {
+  if (!isRecord(rawSizing)) return undefined;
+  const rawSupportedSizes = normalizeSavedSupportedSizes({
+    rawSupportedSizes: rawSizing.supportedSizes,
+  });
+  const rawColumns = normalizeSavedColumns({
+    rawColumns: rawSizing.columns,
+    columns: grid.columns,
+  });
+  const minHeight = resolveSavedMinHeight({ value: rawSizing.minHeight });
+
+  return {
+    defaultSize: resolveWidgetSizeValue({
+      value: rawSizing.defaultSize,
+      fallback: fallbackSize,
+    }),
+    supportedSizes: rawSupportedSizes?.length
+      ? rawSupportedSizes
+      : [fallbackSize],
+    resizable: resolveSavedResizable({
+      value: rawSizing.resizable,
+      supportedSizes: rawSupportedSizes,
+    }),
+    ...(rawColumns ? { columns: rawColumns } : {}),
+    ...(minHeight !== undefined ? { minHeight } : {}),
+  };
+};
 const normalizeSavedIntegration = (
   rawIntegration: unknown,
 ): WidgetIntegration | undefined => {
@@ -231,95 +314,284 @@ const normalizeSavedRenderKind = (
     ? rawRenderKind
     : undefined;
 
-const normalizePersistedItem = (
-  rawItem: unknown,
-  index: number,
-  screenId: string,
-  widgets: CustomizableWidget[],
-  grid: GridDimensions,
-): LayoutItem | null => {
-  if (
-    !isRecord(rawItem) ||
-    typeof rawItem.widgetId !== "string" ||
-    !rawItem.widgetId.trim()
-  ) {
-    return null;
-  }
+const resolveRawWidgetId = ({
+  rawItem,
+}: {
+  rawItem: Record<string, unknown>;
+}): string | null => {
+  if (typeof rawItem.widgetId !== "string") return null;
+  if (!rawItem.widgetId.trim()) return null;
+  return rawItem.widgetId;
+};
 
-  const rawWidgetId = rawItem.widgetId;
+const resolvePersistedWidgetIdentity = ({
+  rawItem,
+  rawWidgetId,
+  widgets,
+}: {
+  rawItem: Record<string, unknown>;
+  rawWidgetId: string;
+  widgets: CustomizableWidget[];
+}): { widgetId: string; widget: CustomizableWidget | undefined } | null => {
   const widgetId =
     rawItem.source === "builtin"
       ? canonicalizeBuiltinWidgetId(rawWidgetId)
       : rawWidgetId;
   const widget = widgets.find((entry) => entry.id === widgetId);
-  if (rawItem.source !== "addon" && !widget) {
-    return null;
-  }
+  if (rawItem.source !== "addon" && !widget) return null;
+  return { widgetId, widget };
+};
 
+const resolvePersistedTargetScreens = ({
+  rawItem,
+  widget,
+  screenId,
+}: {
+  rawItem: Record<string, unknown>;
+  widget: CustomizableWidget | undefined;
+  screenId: string;
+}): { targetScreens: string[] | undefined } | null => {
   const savedTargetScreens = normalizeSavedTargetScreens(rawItem.targetScreens);
   const targetScreens =
     widget?.targetScreens?.map(normalizeCustomizationScreen) ??
     savedTargetScreens;
-  if (targetScreens?.length && !targetScreens.includes(screenId)) {
-    return null;
+  if (targetScreens?.length && !targetScreens.includes(screenId)) return null;
+  return { targetScreens };
+};
+
+const resolvePersistedSize = ({
+  widget,
+  rawSize,
+}: {
+  widget: CustomizableWidget | undefined;
+  rawSize: unknown;
+}): WidgetSize => {
+  if (widget) return resolveSupportedSize(widget, rawSize);
+  if (isWidgetSizeValue(rawSize)) return rawSize;
+  return "full";
+};
+
+const resolvePersistedColSpan = ({
+  rawColSpan,
+  size,
+  grid,
+}: {
+  rawColSpan: unknown;
+  size: WidgetSize;
+  grid: GridDimensions;
+}): number | undefined => {
+  if (typeof rawColSpan !== "number") return undefined;
+  if (!Number.isInteger(rawColSpan)) return undefined;
+  if (rawColSpan <= 0) return undefined;
+  if (rawColSpan > grid.columns) return undefined;
+  if (isLegacySpanForSize(rawColSpan, size)) return undefined;
+  return rawColSpan;
+};
+
+const resolvePersistedRowSpan = ({
+  rawRowSpan,
+}: {
+  rawRowSpan: unknown;
+}): number | undefined => {
+  if (typeof rawRowSpan !== "number") return undefined;
+  if (!Number.isInteger(rawRowSpan)) return undefined;
+  if (rawRowSpan <= 0) return undefined;
+  return rawRowSpan;
+};
+
+const resolveSavedInstanceId = ({
+  rawItem,
+  widgetId,
+}: {
+  rawItem: Record<string, unknown>;
+  widgetId: string;
+}): string => {
+  if (typeof rawItem.instanceId === "string" && rawItem.instanceId.trim()) {
+    return rawItem.instanceId;
   }
+  return createInstanceId(widgetId);
+};
 
-  const source =
-    widget?.source ?? (rawItem.source === "addon" ? "addon" : "builtin");
-  const size: WidgetSize = widget
-    ? resolveSupportedSize(widget, rawItem.size)
-    : isWidgetSizeValue(rawItem.size)
-      ? rawItem.size
-      : "full";
+const resolveSavedCapabilityPrefix = ({
+  rawItem,
+  widget,
+  widgetId,
+}: {
+  rawItem: Record<string, unknown>;
+  widget: CustomizableWidget | undefined;
+  widgetId: string;
+}): string => {
+  const widgetPrefix = widget?.capabilityPrefix;
+  if (widgetPrefix !== undefined) return widgetPrefix;
+  if (typeof rawItem.capabilityPrefix === "string") {
+    return rawItem.capabilityPrefix;
+  }
+  return widgetId;
+};
 
-  const colSpan =
-    typeof rawItem.colSpan === "number" &&
-    Number.isInteger(rawItem.colSpan) &&
-    rawItem.colSpan > 0 &&
-    rawItem.colSpan <= grid.columns &&
-    !isLegacySpanForSize(rawItem.colSpan, size)
-      ? rawItem.colSpan
-      : undefined;
+const resolveSavedVisibility = ({
+  rawItem,
+  widget,
+}: {
+  rawItem: Record<string, unknown>;
+  widget: CustomizableWidget | undefined;
+}): boolean => {
+  if (widget?.locked) return true;
+  if (typeof rawItem.visible !== "boolean") return true;
+  return rawItem.visible;
+};
 
-  const rowSpan =
-    typeof rawItem.rowSpan === "number" &&
-    Number.isInteger(rawItem.rowSpan) &&
-    rawItem.rowSpan > 0
-      ? rawItem.rowSpan
-      : undefined;
+const resolvePersistedSource = ({
+  rawItem,
+  widget,
+}: {
+  rawItem: Record<string, unknown>;
+  widget: CustomizableWidget | undefined;
+}): LayoutItem["source"] => {
+  if (widget?.source !== undefined) return widget.source;
+  if (rawItem.source === "addon") return "addon";
+  return "builtin";
+};
 
+const resolvePersistedOrder = ({
+  rawItem,
+  index,
+}: {
+  rawItem: Record<string, unknown>;
+  index: number;
+}): number => toNonNegativeInt(rawItem.order) ?? index;
+
+const resolvePersistedSizing = ({
+  rawItem,
+  widget,
+  size,
+  grid,
+}: {
+  rawItem: Record<string, unknown>;
+  widget: CustomizableWidget | undefined;
+  size: WidgetSize;
+  grid: GridDimensions;
+}): WidgetSizing | undefined => {
+  if (widget?.sizing !== undefined) return widget.sizing;
+  return normalizeSavedSizing({ rawSizing: rawItem.sizing, fallbackSize: size, grid });
+};
+
+const resolveWithWidgetOverride = <T>({
+  widgetValue,
+  fallback,
+}: {
+  widgetValue: T | undefined;
+  fallback: () => T;
+}): T => {
+  if (widgetValue !== undefined) return widgetValue;
+  return fallback();
+};
+
+const resolvePersistedItemContext = ({
+  rawItem,
+  screenId,
+  widgets,
+}: {
+  rawItem: unknown;
+  screenId: string;
+  widgets: CustomizableWidget[];
+}): {
+  rawItem: Record<string, unknown>;
+  widgetId: string;
+  widget: CustomizableWidget | undefined;
+  targetScreens: string[] | undefined;
+} | null => {
+  if (!isRecord(rawItem)) return null;
+  const rawWidgetId = resolveRawWidgetId({ rawItem });
+  if (!rawWidgetId) return null;
+  const identity = resolvePersistedWidgetIdentity({
+    rawItem,
+    rawWidgetId,
+    widgets,
+  });
+  if (!identity) return null;
+  const targetState = resolvePersistedTargetScreens({
+    rawItem,
+    widget: identity.widget,
+    screenId,
+  });
+  if (!targetState) return null;
   return {
-    instanceId:
-      typeof rawItem.instanceId === "string" && rawItem.instanceId.trim()
-        ? rawItem.instanceId
-        : createInstanceId(widgetId),
-    widgetId,
-    capabilityPrefix:
-      widget?.capabilityPrefix ??
-      (typeof rawItem.capabilityPrefix === "string"
-        ? rawItem.capabilityPrefix
-        : widgetId),
-    source,
-    size,
-    visible:
-      widget?.locked || typeof rawItem.visible !== "boolean"
-        ? true
-        : rawItem.visible,
-    order: toNonNegativeInt(rawItem.order) ?? index,
-    locked: widget?.locked ?? false,
-    row: toNonNegativeInt(rawItem.row),
-    col: toNonNegativeInt(rawItem.col),
-    colSpan,
-    rowSpan,
-    sizing: widget?.sizing ?? normalizeSavedSizing(rawItem.sizing, size, grid),
-    renderKind: widget?.renderKind ?? normalizeSavedRenderKind(rawItem.renderKind),
-    capabilities: widget?.capabilities ?? toStringArray(rawItem.capabilities) ?? [],
-    dataSources: widget?.dataSources ?? toStringArray(rawItem.dataSources) ?? [],
-    targetScreens: targetScreens ?? [screenId],
-    integration: widget?.integration ?? normalizeSavedIntegration(rawItem.integration),
+    rawItem,
+    widgetId: identity.widgetId,
+    widget: identity.widget,
+    targetScreens: targetState.targetScreens,
   };
 };
 
+const normalizePersistedItem = ({
+  rawItem,
+  index,
+  screenId,
+  widgets,
+  grid,
+}: {
+  rawItem: unknown;
+  index: number;
+  screenId: string;
+  widgets: CustomizableWidget[];
+  grid: GridDimensions;
+}): LayoutItem | null => {
+  const context = resolvePersistedItemContext({
+    rawItem,
+    screenId,
+    widgets,
+  });
+  if (!context) return null;
+  const savedItem = context.rawItem;
+  const { widgetId, widget, targetScreens } = context;
+
+  const source = resolvePersistedSource({ rawItem: savedItem, widget });
+  const size = resolvePersistedSize({ widget, rawSize: savedItem.size });
+  const colSpan = resolvePersistedColSpan({
+    rawColSpan: savedItem.colSpan,
+    size,
+    grid,
+  });
+  const rowSpan = resolvePersistedRowSpan({ rawRowSpan: savedItem.rowSpan });
+
+  return {
+    instanceId: resolveSavedInstanceId({ rawItem: savedItem, widgetId }),
+    widgetId,
+    capabilityPrefix: resolveSavedCapabilityPrefix({
+      rawItem: savedItem,
+      widget,
+      widgetId,
+    }),
+    source,
+    size,
+    visible: resolveSavedVisibility({ rawItem: savedItem, widget }),
+    order: resolvePersistedOrder({ rawItem: savedItem, index }),
+    locked: widget?.locked ?? false,
+    row: toNonNegativeInt(savedItem.row),
+    col: toNonNegativeInt(savedItem.col),
+    colSpan,
+    rowSpan,
+    sizing: resolvePersistedSizing({ rawItem: savedItem, widget, size, grid }),
+    renderKind: resolveWithWidgetOverride({
+      widgetValue: widget?.renderKind,
+      fallback: () => normalizeSavedRenderKind(savedItem.renderKind),
+    }),
+    capabilities: resolveWithWidgetOverride({
+      widgetValue: widget?.capabilities,
+      fallback: () => toStringArray(savedItem.capabilities) ?? [],
+    }),
+    dataSources: resolveWithWidgetOverride({
+      widgetValue: widget?.dataSources,
+      fallback: () => toStringArray(savedItem.dataSources) ?? [],
+    }),
+    targetScreens: targetScreens ?? [screenId],
+    integration: resolveWithWidgetOverride({
+      widgetValue: widget?.integration,
+      fallback: () => normalizeSavedIntegration(savedItem.integration),
+    }),
+  };
+};
 const mergeScreenItems = (
   existing: LayoutItem[],
   restored: LayoutItem[],
@@ -378,7 +650,13 @@ export const normalizePersistedLayouts = (
     const widgets = getBuiltInWidgets(screenId);
     const nextItems = rawItems
       .map((rawItem, index) =>
-        normalizePersistedItem(rawItem, index, screenId, widgets, grid),
+        normalizePersistedItem({
+          rawItem,
+          index,
+          screenId,
+          widgets,
+          grid,
+        }),
       )
       .filter((item): item is LayoutItem => item !== null);
 
@@ -409,59 +687,101 @@ export const normalizePersistedLayouts = (
   return layouts;
 };
 
-const migrateHomeShortcutsV2 = (
-  nextHome: unknown[],
-  homeWidgets: CustomizableWidget[],
-  grid: GridDimensions,
-): unknown[] => {
+const collectExistingHomeWidgetIds = ({
+  nextHome,
+}: {
+  nextHome: unknown[];
+}): Set<string> => {
+  const existingIds = new Set<string>();
+  for (const entry of nextHome) {
+    if (!isRecord(entry)) continue;
+    if (typeof entry.widgetId !== "string") continue;
+    const id = canonicalizeBuiltinWidgetId(entry.widgetId);
+    if (id) existingIds.add(id);
+  }
+  return existingIds;
+};
+
+const resolveMissingHomeShortcuts = ({
+  homeWidgets,
+  existingIds,
+}: {
+  homeWidgets: CustomizableWidget[];
+  existingIds: ReadonlySet<string>;
+}): CustomizableWidget[] => {
   const mealHistoryWidget = homeWidgets.find(
     (widget) => widget.id === "navigation.meal_history",
   );
   const addonStoreWidget = homeWidgets.find(
     (widget) => widget.id === "addons_store.shortcut",
   );
-  const existingIds = new Set(
-    nextHome
-      .map((entry) =>
-        isRecord(entry) && typeof entry.widgetId === "string"
-          ? canonicalizeBuiltinWidgetId(entry.widgetId)
-          : null,
-      )
-      .filter((id): id is string => Boolean(id)),
-  );
-  const missingShortcuts = [mealHistoryWidget, addonStoreWidget].filter(
-    (widget): widget is CustomizableWidget =>
-      Boolean(widget) && !existingIds.has(widget!.id),
-  );
-  if (missingShortcuts.length === 0) {
-    return nextHome;
+  const missing: CustomizableWidget[] = [];
+  for (const widget of [mealHistoryWidget, addonStoreWidget]) {
+    if (!widget) continue;
+    if (existingIds.has(widget.id)) continue;
+    missing.push(widget);
   }
+  return missing;
+};
 
-  const rowShift = 2 * getGridScale(grid);
-  const hasRowZeroConflict = nextHome.some(
-    (entry) =>
-      isRecord(entry) &&
-      entry.visible !== false &&
-      (typeof entry.row !== "number" ||
-        !Number.isFinite(entry.row) ||
-        entry.row < rowShift),
-  );
-  const shiftedHome = nextHome.map((entry, index) =>
-    isRecord(entry)
-      ? {
-          ...entry,
-          row:
-            (typeof entry.row === "number" && Number.isFinite(entry.row)
-              ? entry.row
-              : index) + (hasRowZeroConflict ? rowShift : 0),
-          order:
-            (typeof entry.order === "number" && Number.isFinite(entry.order)
-              ? entry.order
-              : index) + missingShortcuts.length,
-        }
-      : entry,
-  );
-  const prepended = missingShortcuts.map((widget, index) => {
+const isHomeEntryRowZeroConflict = ({
+  entry,
+  rowShift,
+}: {
+  entry: unknown;
+  rowShift: number;
+}): boolean => {
+  if (!isRecord(entry)) return false;
+  if (entry.visible === false) return false;
+  if (typeof entry.row !== "number") return true;
+  if (!Number.isFinite(entry.row)) return true;
+  return entry.row < rowShift;
+};
+
+const shiftHomeEntries = ({
+  nextHome,
+  missingCount,
+  rowShift,
+  hasConflict,
+}: {
+  nextHome: unknown[];
+  missingCount: number;
+  rowShift: number;
+  hasConflict: boolean;
+}): unknown[] =>
+  nextHome.map((entry, index) => {
+    if (!isRecord(entry)) return entry;
+    return {
+      ...entry,
+      row:
+        resolveFiniteNumberOr({ value: entry.row, fallback: index }) +
+        (hasConflict ? rowShift : 0),
+      order:
+        resolveFiniteNumberOr({ value: entry.order, fallback: index }) + missingCount,
+    };
+  });
+
+const resolveTrailingShortcutCol = ({
+  isTrailing,
+  baseColSpan,
+  gridColumns,
+}: {
+  isTrailing: boolean;
+  baseColSpan: number | undefined;
+  gridColumns: number;
+}): number => {
+  if (!isTrailing) return 0;
+  return Math.max(0, gridColumns - (baseColSpan ?? 2));
+};
+
+const buildPrependedHomeShortcuts = ({
+  missingShortcuts,
+  grid,
+}: {
+  missingShortcuts: CustomizableWidget[];
+  grid: GridDimensions;
+}): unknown[] =>
+  missingShortcuts.map((widget, index) => {
     const base = createLayoutItem({
       widget,
       order: index,
@@ -473,12 +793,66 @@ const migrateHomeShortcutsV2 = (
     return {
       ...base,
       row: 0,
-      col: isTrailing
-        ? Math.max(0, grid.columns - (base.colSpan ?? 2))
-        : 0,
+      col: resolveTrailingShortcutCol({
+        isTrailing,
+        baseColSpan: base.colSpan,
+        gridColumns: grid.columns,
+      }),
     };
   });
+
+const migrateHomeShortcutsV2 = (
+  nextHome: unknown[],
+  homeWidgets: CustomizableWidget[],
+  grid: GridDimensions,
+): unknown[] => {
+  const existingIds = collectExistingHomeWidgetIds({ nextHome });
+  const missingShortcuts = resolveMissingHomeShortcuts({
+    homeWidgets,
+    existingIds,
+  });
+  if (missingShortcuts.length === 0) {
+    return nextHome;
+  }
+
+  const rowShift = 2 * getGridScale(grid);
+  const hasRowZeroConflict = nextHome.some((entry) =>
+    isHomeEntryRowZeroConflict({ entry, rowShift }),
+  );
+  const shiftedHome = shiftHomeEntries({
+    nextHome,
+    missingCount: missingShortcuts.length,
+    rowShift,
+    hasConflict: hasRowZeroConflict,
+  });
+  const prepended = buildPrependedHomeShortcuts({ missingShortcuts, grid });
   return [...prepended, ...shiftedHome];
+};
+
+const resolveVoiceMicEntry = ({
+  entry,
+  micSpan,
+  grid,
+}: {
+  entry: unknown;
+  micSpan: { rowSpan: number; colSpan: number };
+  grid: GridDimensions;
+}): unknown => {
+  if (!isRecord(entry)) return entry;
+  if (
+    canonicalizeBuiltinWidgetId(String(entry.widgetId ?? "")) !==
+    "voice_input.floating_mic"
+  ) {
+    return entry;
+  }
+  const wasSingleRow = entry.rowSpan === undefined || entry.rowSpan === 1;
+  return {
+    ...entry,
+    ...(wasSingleRow ? { rowSpan: micSpan.rowSpan } : null),
+    ...(wasSingleRow && entry.col === 0
+      ? { col: Math.max(0, grid.columns - micSpan.colSpan) }
+      : null),
+  };
 };
 
 const migrateVoiceMicV3 = (
@@ -496,25 +870,10 @@ const migrateVoiceMicV3 = (
     return nextHome;
   }
 
-  return nextHome.map((entry) => {
-    if (
-      !isRecord(entry) ||
-      canonicalizeBuiltinWidgetId(String(entry.widgetId ?? "")) !==
-        "voice_input.floating_mic"
-    ) {
-      return entry;
-    }
-    const wasSingleRow = entry.rowSpan === undefined || entry.rowSpan === 1;
-    return {
-      ...entry,
-      ...(wasSingleRow ? { rowSpan: micSpan.rowSpan } : null),
-      ...(wasSingleRow && entry.col === 0
-        ? { col: Math.max(0, grid.columns - micSpan.colSpan) }
-        : null),
-    };
-  });
+  return nextHome.map((entry) =>
+    resolveVoiceMicEntry({ entry, micSpan, grid }),
+  );
 };
-
 export const migratePersistedCustomizationState = (
   persistedState: unknown,
   version: number,

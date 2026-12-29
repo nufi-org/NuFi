@@ -138,6 +138,28 @@ export const computeFiberTarget = (
   };
 };
 
+const resolveNormalizedWeightShares = (weights: readonly number[]) => {
+  const safeWeights = weights.map((w) => (Number.isFinite(w) && w > 0 ? w : 0));
+  const weightSum = safeWeights.reduce((acc, w) => acc + w, 0);
+  if (weightSum > 0) return { weights: safeWeights, sum: weightSum };
+  return { weights: safeWeights.map(() => 1), sum: weights.length };
+};
+
+const applyRemainderDistribution = (
+  exactShares: readonly number[],
+  allocated: number[],
+  targetTotal: number,
+): void => {
+  const remainder = targetTotal - allocated.reduce((acc, v) => acc + v, 0);
+  if (remainder <= 0) return;
+  const rankedIndices = exactShares
+    .map((share, index) => ({ index, fraction: share - allocated[index] }))
+    .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+  for (let i = 0; i < remainder; i++) {
+    allocated[rankedIndices[i].index] += 1;
+  }
+};
+
 export const allocateWeightedIntegers = (
   total: number,
   weights: readonly number[],
@@ -145,33 +167,12 @@ export const allocateWeightedIntegers = (
   const count = weights.length;
   if (count === 0) return [];
   const targetTotal = Number.isFinite(total) ? Math.max(0, Math.round(total)) : 0;
-  const safeWeights = weights.map((w) =>
-    Number.isFinite(w) && w > 0 ? w : 0,
-  );
-  const weightSum = safeWeights.reduce((acc, w) => acc + w, 0);
-  const normalizedWeights =
-    weightSum > 0 ? safeWeights : safeWeights.map(() => 1);
-  const normalizedSum =
-    weightSum > 0 ? weightSum : count;
-
-  const exactShares = normalizedWeights.map(
-    (w) => (targetTotal * w) / normalizedSum,
-  );
+  const normalized = resolveNormalizedWeightShares(weights);
+  const exactShares = normalized.weights.map((w) => (targetTotal * w) / normalized.sum);
   const allocated = exactShares.map((share) => Math.floor(share));
-  const remainder = targetTotal - allocated.reduce((acc, v) => acc + v, 0);
-
-  if (remainder > 0) {
-    const rankedIndices = exactShares
-      .map((share, index) => ({ index, fraction: share - allocated[index] }))
-      .sort((a, b) => b.fraction - a.fraction || a.index - b.index);
-    for (let i = 0; i < remainder; i++) {
-      allocated[rankedIndices[i].index] += 1;
-    }
-  }
-
+  applyRemainderDistribution(exactShares, allocated, targetTotal);
   return allocated;
 };
-
 const resolveWorkoutMealIndex = (
   count: number,
   workoutTiming: DayScheduleEntry["workoutTiming"],
@@ -182,51 +183,94 @@ const resolveWorkoutMealIndex = (
   return count - 1;
 };
 
-export const distributeAcrossMeals = (
-  input: MealDistributionInput,
-): MealMacroSlice[] => {
-  const customSlots =
-    Array.isArray(input.orderedSlotIds) && input.orderedSlotIds.length > 0
-      ? input.orderedSlotIds.filter(
-          (slot): slot is string =>
-            typeof slot === "string" && slot.trim().length > 0,
-        )
-      : null;
-  const count =
-    customSlots && customSlots.length > 0
-      ? customSlots.length
-      : Math.max(1, Math.round(input.mealsPerDay || 3));
-  const equalWeights = Array.from({ length: count }, () => 1);
-  const carbWeights = [...equalWeights];
+const resolveCustomMealSlots = (
+  orderedSlotIds: readonly string[] | undefined,
+): string[] | null => {
+  if (!Array.isArray(orderedSlotIds) || orderedSlotIds.length === 0) return null;
+  return orderedSlotIds.filter(
+    (slot): slot is string =>
+      typeof slot === "string" && slot.trim().length > 0,
+  );
+};
 
-  if (input.hasTraining && input.workoutTiming !== "none") {
-    const workoutIdx = resolveWorkoutMealIndex(count, input.workoutTiming);
-    carbWeights[workoutIdx] += 0.6;
-    if (workoutIdx > 0) carbWeights[workoutIdx - 1] += 0.35;
-  }
+const resolveMealSlotCount = (
+  customSlots: string[] | null,
+  mealsPerDay: number,
+): number => {
+  if (customSlots && customSlots.length > 0) return customSlots.length;
+  return Math.max(1, Math.round(mealsPerDay || 3));
+};
 
-  const proteinSlices = allocateWeightedIntegers(input.proteinGrams, equalWeights);
-  const fatSlices = allocateWeightedIntegers(input.fatGrams, equalWeights);
-  const carbSlices = allocateWeightedIntegers(input.carbsGrams, carbWeights);
-  const fiberSlices = allocateWeightedIntegers(input.fiberGrams, equalWeights);
+const buildCarbWeights = ({
+  count,
+  hasTraining,
+  workoutTiming,
+}: {
+  count: number;
+  hasTraining: boolean;
+  workoutTiming: MealDistributionInput["workoutTiming"];
+}): number[] => {
+  const weights = Array.from({ length: count }, () => 1);
+  if (!hasTraining || workoutTiming === "none") return weights;
+  const workoutIdx = resolveWorkoutMealIndex(count, workoutTiming);
+  weights[workoutIdx] += 0.6;
+  if (workoutIdx > 0) weights[workoutIdx - 1] += 0.35;
+  return weights;
+};
 
-  return Array.from({ length: count }, (_, i) => {
-    const p = proteinSlices[i];
-    const f = fatSlices[i];
-    const c = carbSlices[i];
+interface MealSliceBuildArgs {
+  count: number;
+  customSlots: string[] | null;
+  proteinSlices: readonly number[];
+  fatSlices: readonly number[];
+  carbSlices: readonly number[];
+  fiberSlices: readonly number[];
+}
+
+const buildMealSlices = ({
+  count,
+  customSlots,
+  proteinSlices,
+  fatSlices,
+  carbSlices,
+  fiberSlices,
+}: MealSliceBuildArgs): MealMacroSlice[] =>
+  Array.from({ length: count }, (_, i) => {
+    const proteinGrams = proteinSlices[i];
+    const fatGrams = fatSlices[i];
+    const carbsGrams = carbSlices[i];
     return {
       mealIndex: i + 1,
       labelKey: "nutritionSystem.macros.mealLabel",
       ...(customSlots ? { slotId: customSlots[i] } : {}),
-      proteinGrams: p,
-      fatGrams: f,
-      carbsGrams: c,
+      proteinGrams,
+      fatGrams,
+      carbsGrams,
       fiberGrams: fiberSlices[i],
-      kcal: p * 4 + c * 4 + f * 9,
+      kcal: proteinGrams * 4 + carbsGrams * 4 + fatGrams * 9,
     };
   });
-};
 
+export const distributeAcrossMeals = (
+  input: MealDistributionInput,
+): MealMacroSlice[] => {
+  const customSlots = resolveCustomMealSlots(input.orderedSlotIds);
+  const count = resolveMealSlotCount(customSlots, input.mealsPerDay);
+  const equalWeights = Array.from({ length: count }, () => 1);
+  const carbWeights = buildCarbWeights({
+    count,
+    hasTraining: input.hasTraining,
+    workoutTiming: input.workoutTiming,
+  });
+  return buildMealSlices({
+    count,
+    customSlots,
+    proteinSlices: allocateWeightedIntegers(input.proteinGrams, equalWeights),
+    fatSlices: allocateWeightedIntegers(input.fatGrams, equalWeights),
+    carbSlices: allocateWeightedIntegers(input.carbsGrams, carbWeights),
+    fiberSlices: allocateWeightedIntegers(input.fiberGrams, equalWeights),
+  });
+};
 const computeDemandWeight = (
   relWeight: number,
   effectiveTier: DayExertionTier,
@@ -256,29 +300,40 @@ const reconcileWeeklyCarbSums = (
   return reconciled;
 };
 
-const resolveDailyProteinGrams = (
-  profile: CorePhysiologyProfile,
-  proteinReferenceMassKg: number,
-  weeklyAverageTargetKcal: number,
-): number => {
-  const isPlantOnlyProtein =
-    profile.foodSources?.dietaryPattern === "vegan" ||
-    (Array.isArray(profile.foodSources?.proteinSources) &&
-      profile.foodSources.proteinSources.length > 0 &&
-      profile.foodSources.proteinSources.every(
-        (s) => s === "legumes" || s === "tofu",
-      ));
+const isPlantOnlyProteinDiet = (profile: CorePhysiologyProfile): boolean => {
+  const foodSources = profile.foodSources;
+  if (foodSources?.dietaryPattern === "vegan") return true;
+  if (!Array.isArray(foodSources?.proteinSources)) return false;
+  if (foodSources.proteinSources.length === 0) return false;
+  return foodSources.proteinSources.every(
+    (source) => source === "legumes" || source === "tofu",
+  );
+};
 
-  const baseGPerKg =
-    profile.goal === "cut" ? 2.0 : profile.goal === "bulk" ? 1.9 : 1.8;
-  const targetGPerKg = baseGPerKg + (isPlantOnlyProtein ? 0.1 : 0);
+const resolveBaseProteinPerKg = (
+  goal: CorePhysiologyProfile["goal"],
+): number => {
+  if (goal === "cut") return 2.0;
+  if (goal === "bulk") return 1.9;
+  return 1.8;
+};
+
+const resolveDailyProteinGrams = ({
+  profile,
+  proteinReferenceMassKg,
+  weeklyAverageTargetKcal,
+}: {
+  profile: CorePhysiologyProfile;
+  proteinReferenceMassKg: number;
+  weeklyAverageTargetKcal: number;
+}): number => {
+  const targetGPerKg =
+    resolveBaseProteinPerKg(profile.goal) + (isPlantOnlyProteinDiet(profile) ? 0.1 : 0);
   const maxProteinByCalories = Math.round((weeklyAverageTargetKcal * 0.4) / 4);
   const rawProtein = Math.round(proteinReferenceMassKg * targetGPerKg);
   const minProtein = Math.round(proteinReferenceMassKg * 1.6);
-
   return Math.min(maxProteinByCalories, Math.max(minProtein, rawProtein));
 };
-
 const resolveIsolatedOverrideDay = (params: {
   entry: DayScheduleEntry;
   dayEnergyTotalKcal: number;
@@ -326,21 +381,39 @@ const resolveIsolatedOverrideDay = (params: {
   };
 };
 
-const computeMacrosAndFiberInternal = (
-  input: MacroTargetInput,
-): MacrosAndFiberResult => {
-  const { profile, bodyComp, energy, weeklySchedule, calibration } = input;
-  const safeAge =
-    Number.isFinite(profile.age) && profile.age > 0 ? profile.age : 28;
-  const safeWeightKg =
-    Number.isFinite(profile.weightKg) && profile.weightKg > 0
-      ? profile.weightKg
-      : 70;
-  const rebalanceWeek = input.options?.rebalanceWeek === true;
-  const rebalanceMode: "isolated" | "rebalanced" = rebalanceWeek
-    ? "rebalanced"
-    : "isolated";
+type PlannedDayBreakdown = ReturnType<typeof calculatePlannedDayEnergy>;
+type CalorieBounds = ReturnType<typeof resolveSafeCalorieBounds>;
 
+const resolveSafeAge = (age: number): number =>
+  Number.isFinite(age) && age > 0 ? age : 28;
+
+const resolveSafeWeightKg = (weightKg: number): number =>
+  Number.isFinite(weightKg) && weightKg > 0 ? weightKg : 70;
+
+const resolveCalorieBounds = ({
+  profile,
+  safeAge,
+  tdeeKcal,
+  manualCalorieAdjustmentKcal,
+}: {
+  profile: CorePhysiologyProfile;
+  safeAge: number;
+  tdeeKcal: number;
+  manualCalorieAdjustmentKcal: number;
+}): CalorieBounds =>
+  resolveSafeCalorieBounds({
+    profile,
+    safeAge,
+    tdeeKcal,
+    rawDelta: getGoalCalorieDelta(profile.goal, profile.goalPace, tdeeKcal),
+    manualCalorieAdjustmentKcal,
+  });
+
+const resolveMacroBaseline = (input: MacroTargetInput) => {
+  const { profile, energy, weeklySchedule, calibration } = input;
+  const safeAge = resolveSafeAge(profile.age);
+  const safeWeightKg = resolveSafeWeightKg(profile.weightKg);
+  const rebalanceWeek = input.options?.rebalanceWeek === true;
   const plannedDayBreakdowns = DAYS_OF_WEEK.map((day) =>
     calculatePlannedDayEnergy(
       weeklySchedule[day],
@@ -357,44 +430,67 @@ const computeMacrosAndFiberInternal = (
   const effectiveBaseTdee = rebalanceWeek
     ? energy.weeklyAverageTdeeKcal
     : plannedWeeklyAvgTdee;
-
-  const bounds = resolveSafeCalorieBounds({
+  const bounds = resolveCalorieBounds({
     profile,
     safeAge,
     tdeeKcal: effectiveBaseTdee,
-    rawDelta: getGoalCalorieDelta(profile.goal, profile.goalPace, effectiveBaseTdee),
     manualCalorieAdjustmentKcal: calibration.manualCalorieAdjustmentKcal,
   });
-  const plannedBounds = resolveSafeCalorieBounds({
+  const plannedBounds = resolveCalorieBounds({
     profile,
     safeAge,
     tdeeKcal: plannedWeeklyAvgTdee,
-    rawDelta: getGoalCalorieDelta(
-      profile.goal,
-      profile.goalPace,
-      plannedWeeklyAvgTdee,
-    ),
     manualCalorieAdjustmentKcal: calibration.manualCalorieAdjustmentKcal,
   });
+  return {
+    rebalanceWeek,
+    rebalanceMode: rebalanceWeek ? ("rebalanced" as const) : ("isolated" as const),
+    plannedDayBreakdowns,
+    plannedWeeklyAvgTdee,
+    bounds,
+    plannedBounds,
+  };
+};
 
-  const weeklyAverageTargetKcal = bounds.targetCalories;
+const resolveProteinTargets = ({
+  profile,
+  bodyComp,
+  weeklyAverageTargetKcal,
+}: {
+  profile: CorePhysiologyProfile;
+  bodyComp: BodyCompositionResult;
+  weeklyAverageTargetKcal: number;
+}) => {
   const { massKg: proteinReferenceMassKg, basis: proteinBasis } =
     computeProteinReferenceMass(profile, bodyComp);
-  const proteinGramsPerDay = resolveDailyProteinGrams(
+  const proteinGramsPerDay = resolveDailyProteinGrams({
     profile,
     proteinReferenceMassKg,
     weeklyAverageTargetKcal,
-  );
+  });
   const proteinGramsPerKgBasis = roundTo(
     proteinGramsPerDay / Math.max(1, proteinReferenceMassKg),
     2,
   );
-
-  const fatBreakdown = computeFatBreakdown(
-    weeklyAverageTargetKcal,
+  return {
     proteinReferenceMassKg,
-    profile.goal,
-  );
+    proteinBasis,
+    proteinGramsPerDay,
+    proteinGramsPerKgBasis,
+  };
+};
+
+const resolveCarbAndFiberTargets = ({
+  profile,
+  weeklyAverageTargetKcal,
+  proteinGramsPerDay,
+  fatBreakdown,
+}: {
+  profile: CorePhysiologyProfile;
+  weeklyAverageTargetKcal: number;
+  proteinGramsPerDay: number;
+  fatBreakdown: FatBreakdown;
+}) => {
   const remainingCarbKcal = Math.max(
     200,
     weeklyAverageTargetKcal - proteinGramsPerDay * 4 - fatBreakdown.totalKcal,
@@ -402,7 +498,18 @@ const computeMacrosAndFiberInternal = (
   const weeklyAverageCarbsGrams = Math.round(remainingCarbKcal / 4);
   const { targetGrams: fiberTargetGrams, range: fiberRange } =
     computeFiberTarget(profile.sex, weeklyAverageTargetKcal);
+  return { weeklyAverageCarbsGrams, fiberTargetGrams, fiberRange };
+};
 
+const resolvePlannedCarbAllocation = ({
+  plannedDayBreakdowns,
+  plannedWeeklyAvgTdee,
+  weeklyAverageCarbsGrams,
+}: {
+  plannedDayBreakdowns: PlannedDayBreakdown[];
+  plannedWeeklyAvgTdee: number;
+  weeklyAverageCarbsGrams: number;
+}) => {
   const plannedWeights = plannedDayBreakdowns.map((planned) =>
     computeDemandWeight(
       planned.totalDayTdeeKcal / plannedWeeklyAvgTdee,
@@ -416,7 +523,20 @@ const computeMacrosAndFiberInternal = (
   const plannedDayCarbs = plannedMultipliers.map((mult) =>
     Math.max(40, Math.round(weeklyAverageCarbsGrams * mult)),
   );
+  return { plannedMultipliers, plannedDayCarbs };
+};
 
+const resolveActualCarbAllocation = ({
+  energy,
+  weeklySchedule,
+  weeklyAverageCarbsGrams,
+  rebalanceWeek,
+}: {
+  energy: EnergyExpenditureResult;
+  weeklySchedule: Record<DayOfWeek, DayScheduleEntry>;
+  weeklyAverageCarbsGrams: number;
+  rebalanceWeek: boolean;
+}) => {
   const actualWeights = DAYS_OF_WEEK.map((day) => {
     const dayEnergy = energy.days[day];
     const effectiveTier =
@@ -431,110 +551,238 @@ const computeMacrosAndFiberInternal = (
   const rebalancedDayCarbs = rebalanceWeek
     ? reconcileWeeklyCarbSums(rawRebalancedDayCarbs, weeklyAverageCarbsGrams)
     : rawRebalancedDayCarbs;
+  return { actualMultipliers, rebalancedDayCarbs };
+};
 
-  const days = {} as Record<DayOfWeek, DayMacroAllocation>;
-  DAYS_OF_WEEK.forEach((day, idx) => {
-    const entry = weeklySchedule[day];
-    const dayEnergy = energy.days[day];
-    const adherenceStatus = entry.executionLog?.adherenceStatus ?? "as_planned";
-    const hasOverride =
-      adherenceStatus !== "as_planned" || (entry.dayContextFlags?.length ?? 0) > 0;
+interface DayMacroBuildContext {
+  day: DayOfWeek;
+  profile: CorePhysiologyProfile;
+  entry: DayScheduleEntry;
+  dayEnergy: EnergyExpenditureResult["days"][DayOfWeek];
+  plannedBreakdown: PlannedDayBreakdown;
+  plannedCarbsGrams: number;
+  weeklyAverageCarbsGrams: number;
+  proteinGrams: number;
+  fatGrams: number;
+  fiberGrams: number;
+  minSafeCalories: number;
+  rebalanceWeek: boolean;
+  rebalancedCarbsGrams: number;
+  actualMultiplier: number;
+  plannedMultiplier: number;
+}
 
-    const allocation =
-      !rebalanceWeek && hasOverride
-        ? resolveIsolatedOverrideDay({
-            entry,
-            dayEnergyTotalKcal: dayEnergy.totalDayTdeeKcal,
-            plannedEnergyTotalKcal: plannedDayBreakdowns[idx].totalDayTdeeKcal,
-            plannedCarbsGrams: plannedDayCarbs[idx],
-            weeklyAverageCarbsGrams,
-            proteinGrams: proteinGramsPerDay,
-            fatGrams: fatBreakdown.totalGrams,
-            minSafeCalories: bounds.minSafeCalories,
-          })
-        : {
-            carbsGrams: rebalanceWeek ? rebalancedDayCarbs[idx] : plannedDayCarbs[idx],
-            carbBiasMultiplier: rebalanceWeek
-              ? actualMultipliers[idx]
-              : plannedMultipliers[idx],
-            isIsolatedOverride: false,
-            overrideDeltaKcal: 0,
-            overrideReason: null,
-          };
-
-    const dayHasTraining =
-      dayEnergy.demandTier === "moderate" || dayEnergy.demandTier === "high";
-    const targetKcal =
-      proteinGramsPerDay * 4 +
-      fatBreakdown.totalGrams * 9 +
-      allocation.carbsGrams * 4;
-
-    days[day] = {
-      day,
-      targetKcal,
-      proteinGrams: proteinGramsPerDay,
-      fatGrams: fatBreakdown.totalGrams,
-      carbsGrams: allocation.carbsGrams,
-      fiberGrams: fiberTargetGrams,
-      carbBiasMultiplier: roundTo(allocation.carbBiasMultiplier, 2),
-      workoutCarbFocusGrams: dayHasTraining
-        ? Math.round(allocation.carbsGrams * 0.45)
-        : 0,
-      isIsolatedOverride: allocation.isIsolatedOverride,
-      overrideDeltaKcal: allocation.overrideDeltaKcal,
-      overrideReason: allocation.overrideReason,
-      meals: distributeAcrossMeals({
-        mealsPerDay: profile.mealsPerDay,
-        ...(Array.isArray(profile.mainMealOrder) &&
-        profile.mainMealOrder.length > 0
-          ? { orderedSlotIds: profile.mainMealOrder }
-          : {}),
-        proteinGrams: proteinGramsPerDay,
-        fatGrams: fatBreakdown.totalGrams,
-        carbsGrams: allocation.carbsGrams,
-        fiberGrams: fiberTargetGrams,
-        hasTraining: dayHasTraining,
-        workoutTiming: entry.workoutTiming,
-      }),
-    };
-  });
-
-  const dayList = DAYS_OF_WEEK.map((day) => days[day]);
+const resolveDayCarbAllocation = (context: DayMacroBuildContext) => {
+  const { entry, dayEnergy, plannedBreakdown, plannedCarbsGrams } = context;
+  const adherenceStatus = entry.executionLog?.adherenceStatus ?? "as_planned";
+  const hasOverride =
+    adherenceStatus !== "as_planned" ||
+    (entry.dayContextFlags?.length ?? 0) > 0;
+  if (!context.rebalanceWeek && hasOverride) {
+    return resolveIsolatedOverrideDay({
+      entry,
+      dayEnergyTotalKcal: dayEnergy.totalDayTdeeKcal,
+      plannedEnergyTotalKcal: plannedBreakdown.totalDayTdeeKcal,
+      plannedCarbsGrams,
+      weeklyAverageCarbsGrams: context.weeklyAverageCarbsGrams,
+      proteinGrams: context.proteinGrams,
+      fatGrams: context.fatGrams,
+      minSafeCalories: context.minSafeCalories,
+    });
+  }
   return {
-    weeklyAverageTargetKcal,
-    goalDeltaKcal: bounds.protectedDelta + bounds.effectiveManualAdj,
-    safetyBoundsApplied: bounds.safetyBoundsApplied,
-    safetyGuardOverrodeManualAdjustment: bounds.safetyGuardOverrodeManualAdjustment,
-    rebalanceMode,
-    weeklyPlannedBaselineKcal: plannedBounds.targetCalories,
-    minSafeCalories: bounds.minSafeCalories,
-    proteinGramsPerDay,
-    proteinReferenceMassKg,
-    proteinBasis,
-    proteinGramsPerKgBasis,
-    fatBreakdown,
-    weeklyAverageCarbsGrams,
-    fiberTargetGrams,
-    fiberRange,
-    days,
-    weeklyAverageVerification: {
-      avgKcal: Math.round(dayList.reduce((s, d) => s + d.targetKcal, 0) / 7),
-      avgProtein: Math.round(dayList.reduce((s, d) => s + d.proteinGrams, 0) / 7),
-      avgFat: Math.round(dayList.reduce((s, d) => s + d.fatGrams, 0) / 7),
-      avgCarbs: Math.round(dayList.reduce((s, d) => s + d.carbsGrams, 0) / 7),
-    },
+    carbsGrams: context.rebalanceWeek
+      ? context.rebalancedCarbsGrams
+      : context.plannedCarbsGrams,
+    carbBiasMultiplier: context.rebalanceWeek
+      ? context.actualMultiplier
+      : context.plannedMultiplier,
+    isIsolatedOverride: false,
+    overrideDeltaKcal: 0,
+    overrideReason: null,
   };
 };
 
-export const computeMacrosAndFiber = (
+const buildDayMacroAllocation = (
+  context: DayMacroBuildContext,
+): DayMacroAllocation => {
+  const { day, profile, entry, dayEnergy, proteinGrams, fatGrams, fiberGrams } =
+    context;
+  const allocation = resolveDayCarbAllocation(context);
+  const dayHasTraining =
+    dayEnergy.demandTier === "moderate" || dayEnergy.demandTier === "high";
+  const targetKcal =
+    proteinGrams * 4 + fatGrams * 9 + allocation.carbsGrams * 4;
+  const orderedSlotIds =
+    Array.isArray(profile.mainMealOrder) && profile.mainMealOrder.length > 0
+      ? profile.mainMealOrder
+      : undefined;
+  return {
+    day,
+    targetKcal,
+    proteinGrams,
+    fatGrams,
+    carbsGrams: allocation.carbsGrams,
+    fiberGrams,
+    carbBiasMultiplier: roundTo(allocation.carbBiasMultiplier, 2),
+    workoutCarbFocusGrams: dayHasTraining
+      ? Math.round(allocation.carbsGrams * 0.45)
+      : 0,
+    isIsolatedOverride: allocation.isIsolatedOverride,
+    overrideDeltaKcal: allocation.overrideDeltaKcal,
+    overrideReason: allocation.overrideReason,
+    meals: distributeAcrossMeals({
+      mealsPerDay: profile.mealsPerDay,
+      ...(orderedSlotIds ? { orderedSlotIds } : {}),
+      proteinGrams,
+      fatGrams,
+      carbsGrams: allocation.carbsGrams,
+      fiberGrams,
+      hasTraining: dayHasTraining,
+      workoutTiming: entry.workoutTiming,
+    }),
+  };
+};
+
+const buildWeeklyMacroDays = ({
+  profile,
+  energy,
+  weeklySchedule,
+  baseline,
+  proteinGramsPerDay,
+  fatBreakdown,
+  fiberTargetGrams,
+  carbTargets,
+  planned,
+  actual,
+}: {
+  profile: CorePhysiologyProfile;
+  energy: EnergyExpenditureResult;
+  weeklySchedule: Record<DayOfWeek, DayScheduleEntry>;
+  baseline: ReturnType<typeof resolveMacroBaseline>;
+  proteinGramsPerDay: number;
+  fatBreakdown: FatBreakdown;
+  fiberTargetGrams: number;
+  carbTargets: ReturnType<typeof resolveCarbAndFiberTargets>;
+  planned: ReturnType<typeof resolvePlannedCarbAllocation>;
+  actual: ReturnType<typeof resolveActualCarbAllocation>;
+}): Record<DayOfWeek, DayMacroAllocation> => {
+  const days = {} as Record<DayOfWeek, DayMacroAllocation>;
+  DAYS_OF_WEEK.forEach((day, idx) => {
+    days[day] = buildDayMacroAllocation({
+      day,
+      profile,
+      entry: weeklySchedule[day],
+      dayEnergy: energy.days[day],
+      plannedBreakdown: baseline.plannedDayBreakdowns[idx],
+      plannedCarbsGrams: planned.plannedDayCarbs[idx],
+      weeklyAverageCarbsGrams: carbTargets.weeklyAverageCarbsGrams,
+      proteinGrams: proteinGramsPerDay,
+      fatGrams: fatBreakdown.totalGrams,
+      fiberGrams: fiberTargetGrams,
+      minSafeCalories: baseline.bounds.minSafeCalories,
+      rebalanceWeek: baseline.rebalanceWeek,
+      rebalancedCarbsGrams: actual.rebalancedDayCarbs[idx],
+      actualMultiplier: actual.actualMultipliers[idx],
+      plannedMultiplier: planned.plannedMultipliers[idx],
+    });
+  });
+  return days;
+};
+
+const buildWeeklyVerification = (
+  days: Record<DayOfWeek, DayMacroAllocation>,
+) => {
+  const dayList = DAYS_OF_WEEK.map((day) => days[day]);
+  return {
+    avgKcal: Math.round(dayList.reduce((s, d) => s + d.targetKcal, 0) / 7),
+    avgProtein: Math.round(dayList.reduce((s, d) => s + d.proteinGrams, 0) / 7),
+    avgFat: Math.round(dayList.reduce((s, d) => s + d.fatGrams, 0) / 7),
+    avgCarbs: Math.round(dayList.reduce((s, d) => s + d.carbsGrams, 0) / 7),
+  };
+};
+
+const computeMacrosAndFiberInternal = (
+  input: MacroTargetInput,
+): MacrosAndFiberResult => {
+  const { profile, bodyComp, energy, weeklySchedule } = input;
+  const baseline = resolveMacroBaseline(input);
+  const weeklyAverageTargetKcal = baseline.bounds.targetCalories;
+  const protein = resolveProteinTargets({
+    profile,
+    bodyComp,
+    weeklyAverageTargetKcal,
+  });
+  const fatBreakdown = computeFatBreakdown(
+    weeklyAverageTargetKcal,
+    protein.proteinReferenceMassKg,
+    profile.goal,
+  );
+  const carbTargets = resolveCarbAndFiberTargets({
+    profile,
+    weeklyAverageTargetKcal,
+    proteinGramsPerDay: protein.proteinGramsPerDay,
+    fatBreakdown,
+  });
+  const planned = resolvePlannedCarbAllocation({
+    plannedDayBreakdowns: baseline.plannedDayBreakdowns,
+    plannedWeeklyAvgTdee: baseline.plannedWeeklyAvgTdee,
+    weeklyAverageCarbsGrams: carbTargets.weeklyAverageCarbsGrams,
+  });
+  const actual = resolveActualCarbAllocation({
+    energy,
+    weeklySchedule,
+    weeklyAverageCarbsGrams: carbTargets.weeklyAverageCarbsGrams,
+    rebalanceWeek: baseline.rebalanceWeek,
+  });
+  const days = buildWeeklyMacroDays({
+    profile,
+    energy,
+    weeklySchedule,
+    baseline,
+    proteinGramsPerDay: protein.proteinGramsPerDay,
+    fatBreakdown,
+    fiberTargetGrams: carbTargets.fiberTargetGrams,
+    carbTargets,
+    planned,
+    actual,
+  });
+  return {
+    weeklyAverageTargetKcal,
+    goalDeltaKcal: baseline.bounds.protectedDelta + baseline.bounds.effectiveManualAdj,
+    safetyBoundsApplied: baseline.bounds.safetyBoundsApplied,
+    safetyGuardOverrodeManualAdjustment:
+      baseline.bounds.safetyGuardOverrodeManualAdjustment,
+    rebalanceMode: baseline.rebalanceMode,
+    weeklyPlannedBaselineKcal: baseline.plannedBounds.targetCalories,
+    minSafeCalories: baseline.bounds.minSafeCalories,
+    proteinGramsPerDay: protein.proteinGramsPerDay,
+    proteinReferenceMassKg: protein.proteinReferenceMassKg,
+    proteinBasis: protein.proteinBasis,
+    proteinGramsPerKgBasis: protein.proteinGramsPerKgBasis,
+    fatBreakdown,
+    weeklyAverageCarbsGrams: carbTargets.weeklyAverageCarbsGrams,
+    fiberTargetGrams: carbTargets.fiberTargetGrams,
+    fiberRange: carbTargets.fiberRange,
+    days,
+    weeklyAverageVerification: buildWeeklyVerification(days),
+  };
+};
+type ComputeMacrosAndFiberArgs = [
   profile: CorePhysiologyProfile,
   bodyComp: BodyCompositionResult,
   energy: EnergyExpenditureResult,
   weeklySchedule: Record<DayOfWeek, DayScheduleEntry>,
   calibration: CalibrationSettings,
-  options: { rebalanceWeek?: boolean } = {},
-): MacrosAndFiberResult =>
-  computeMacrosAndFiberInternal({
+  options?: { rebalanceWeek?: boolean },
+];
+
+export const computeMacrosAndFiber = (
+  ...args: ComputeMacrosAndFiberArgs
+): MacrosAndFiberResult => {
+  const [profile, bodyComp, energy, weeklySchedule, calibration, options = {}] =
+    args;
+  return computeMacrosAndFiberInternal({
     profile,
     bodyComp,
     energy,
@@ -542,3 +790,4 @@ export const computeMacrosAndFiber = (
     calibration,
     options,
   });
+};

@@ -149,78 +149,125 @@ const normalizeTags = (value: unknown): FavoriteTag[] => {
   return Array.from(tags);
 };
 
+interface FavoriteIdentityFields {
+  name_en?: string;
+  name_ar?: string;
+  aliases?: string[];
+  category?: string;
+  category_ar?: string;
+  image?: string;
+}
+
+interface FavoriteMetaFields {
+  categoryId?: number;
+  lastUsedAt?: number;
+  recipeId?: string;
+}
+
+const resolveFavoriteItemId = (value: Record<string, unknown>): string => {
+  if (typeof value.itemId === "string") return value.itemId.trim();
+  if (typeof value.id === "string") return value.id.trim();
+  return "";
+};
+
+const resolveFavoriteName = (value: Record<string, unknown>): string | undefined => {
+  const directName = optionalText(value.name);
+  if (directName) return directName;
+  const englishName = optionalText(value.name_en);
+  if (englishName) return englishName;
+  return optionalText(value.name_ar);
+};
+
+const normalizeAliases = (value: unknown): string[] | undefined => {
+  if (!Array.isArray(value)) return undefined;
+  const cleaned = value
+    .filter((alias): alias is string => typeof alias === "string")
+    .map((alias) => alias.trim())
+    .filter(Boolean);
+  if (cleaned.length === 0) return undefined;
+  return cleaned;
+};
+
+const normalizeCategoryId = (value: Record<string, unknown>): number | undefined => {
+  if (typeof value.categoryId !== "number") return undefined;
+  if (!Number.isFinite(value.categoryId)) return undefined;
+  return value.categoryId;
+};
+
+const resolveFavoriteSource = ({
+  sourceValue,
+  itemId,
+}: {
+  sourceValue: unknown;
+  itemId: string;
+}): "catalog" | "custom" => {
+  if (sourceValue === "custom") return "custom";
+  if (itemId.startsWith("custom-")) return "custom";
+  return "catalog";
+};
+
+const buildFavoriteIdentityFields = (
+  value: Record<string, unknown>,
+): FavoriteIdentityFields => {
+  const fields: FavoriteIdentityFields = {};
+  const nameEn = optionalText(value.name_en);
+  if (nameEn) fields.name_en = nameEn;
+  const nameAr = optionalText(value.name_ar);
+  if (nameAr) fields.name_ar = nameAr;
+  const aliases = normalizeAliases(value.aliases);
+  if (aliases) fields.aliases = aliases;
+  const category = optionalText(value.category);
+  if (category) fields.category = category;
+  const categoryAr = optionalText(value.category_ar);
+  if (categoryAr) fields.category_ar = categoryAr;
+  const image = optionalText(value.image);
+  if (image) fields.image = image;
+  return fields;
+};
+
+const buildFavoriteMetaFields = (
+  value: Record<string, unknown>,
+): FavoriteMetaFields => {
+  const fields: FavoriteMetaFields = {};
+  const categoryId = normalizeCategoryId(value);
+  if (categoryId !== undefined) fields.categoryId = categoryId;
+  const lastUsedAt = finiteNonNegative(value.lastUsedAt);
+  if (lastUsedAt > 0) fields.lastUsedAt = lastUsedAt;
+  const recipeId = optionalText(value.recipeId);
+  if (recipeId) fields.recipeId = recipeId;
+  return fields;
+};
+
 const normalizeFavoriteRecord = (value: unknown): FavoriteRecord | null => {
   if (!isRecord(value)) return null;
-  const itemId =
-    typeof value.itemId === "string"
-      ? value.itemId.trim()
-      : typeof value.id === "string"
-        ? value.id.trim()
-        : "";
+  const itemId = resolveFavoriteItemId(value);
   if (!itemId) return null;
   const type = normalizeFavoriteType(value.type ?? value.itemType, itemId);
   if (!type) return null;
-  const rawName =
-    optionalText(value.name) ??
-    optionalText(value.name_en) ??
-    optionalText(value.name_ar);
+  const rawName = resolveFavoriteName(value);
   if (!rawName) return null;
 
   const now = Date.now();
   const createdAt = finiteNonNegative(value.createdAt) || now;
   const updatedAt = finiteNonNegative(value.updatedAt) || createdAt;
-  const aliases = Array.isArray(value.aliases)
-    ? value.aliases
-        .filter((alias): alias is string => typeof alias === "string")
-        .map((alias) => alias.trim())
-        .filter(Boolean)
-    : undefined;
-  const categoryId =
-    typeof value.categoryId === "number" && Number.isFinite(value.categoryId)
-      ? value.categoryId
-      : undefined;
-  const source =
-    value.source === "custom" || itemId.startsWith("custom-")
-      ? "custom"
-      : "catalog";
-  const recipeId = optionalText(value.recipeId);
-
   return {
     key: favoriteCompositeKey(type, itemId),
     type,
     itemId,
-    source,
+    source: resolveFavoriteSource({ sourceValue: value.source, itemId }),
     name: rawName,
-    ...(optionalText(value.name_en)
-      ? { name_en: optionalText(value.name_en) }
-      : {}),
-    ...(optionalText(value.name_ar)
-      ? { name_ar: optionalText(value.name_ar) }
-      : {}),
-    ...(aliases && aliases.length > 0 ? { aliases } : {}),
+    ...buildFavoriteIdentityFields(value),
     energy: finiteNonNegative(value.energy),
     protein: finiteNonNegative(value.protein),
     carbohydrate: finiteNonNegative(value.carbohydrate),
     fat: finiteNonNegative(value.fat),
-    ...(categoryId !== undefined ? { categoryId } : {}),
-    ...(optionalText(value.category)
-      ? { category: optionalText(value.category) }
-      : {}),
-    ...(optionalText(value.category_ar)
-      ? { category_ar: optionalText(value.category_ar) }
-      : {}),
-    ...(optionalText(value.image) ? { image: optionalText(value.image) } : {}),
+    ...buildFavoriteMetaFields(value),
     tags: normalizeTags(value.tags),
     createdAt,
     updatedAt,
-    ...(finiteNonNegative(value.lastUsedAt) > 0
-      ? { lastUsedAt: finiteNonNegative(value.lastUsedAt) }
-      : {}),
     usageCount: finiteNonNegative(value.usageCount),
-    ...(recipeId ? { recipeId } : {}),
   };
 };
-
 const normalizeFavoritesList = (value: unknown): FavoriteRecord[] => {
   const rawItems = Array.isArray(value)
     ? value
@@ -305,305 +352,307 @@ export interface FavoriteMutationOutcome {
   error?: string;
 }
 
+interface FavoriteMutationOptions {
+  source?: "catalog" | "custom";
+  tags?: FavoriteTag[];
+  recipeId?: string;
+  now?: number;
+}
+
+interface FavoriteRecipeField {
+  recipeId?: string;
+}
+
+const normalizeFoodAliases = (aliases?: string[]): string[] | undefined => {
+  if (!aliases) return undefined;
+  const filtered = aliases.filter(Boolean);
+  if (filtered.length === 0) return undefined;
+  return filtered;
+};
+
+type FavoriteFoodIdentityFields = FavoriteIdentityFields &
+  Pick<FavoriteMetaFields, "categoryId">;
+
+const buildFavoriteFoodIdentityFields = (
+  food: FavoriteFoodInput,
+): FavoriteFoodIdentityFields => {
+  const fields: FavoriteFoodIdentityFields = {};
+  if (food.name_en) fields.name_en = food.name_en;
+  if (food.name_ar) fields.name_ar = food.name_ar;
+  const aliases = normalizeFoodAliases(food.aliases);
+  if (aliases) fields.aliases = aliases;
+  if (food.categoryId !== undefined) fields.categoryId = food.categoryId;
+  if (food.category) fields.category = food.category;
+  if (food.category_ar) fields.category_ar = food.category_ar;
+  if (food.image) fields.image = food.image;
+  return fields;
+};
+
+const resolveNewFavoriteSource = ({
+  source,
+  itemId,
+}: {
+  source?: "catalog" | "custom";
+  itemId: string;
+}): "catalog" | "custom" => {
+  if (source) return source;
+  if (itemId.startsWith("custom-")) return "custom";
+  return "catalog";
+};
+
+const buildRecipeIdField = (recipeId?: string): FavoriteRecipeField => {
+  if (recipeId) return { recipeId };
+  return {};
+};
+
 const buildFavoriteRecord = (
   type: FavoriteItemType,
   food: FavoriteFoodInput,
-  options: {
-    source?: "catalog" | "custom";
-    tags?: FavoriteTag[];
-    recipeId?: string;
-    now?: number;
-  },
+  options: FavoriteMutationOptions,
 ): FavoriteRecord => {
   const now = options.now ?? Date.now();
-  const aliases = food.aliases?.filter(Boolean);
   const key = favoriteCompositeKey(type, food.id);
   return {
     key,
     type,
     itemId: food.id,
-    source:
-      options.source ??
-      (food.id.startsWith("custom-") ? "custom" : "catalog"),
+    source: resolveNewFavoriteSource({ source: options.source, itemId: food.id }),
     name: food.name,
-    ...(food.name_en ? { name_en: food.name_en } : {}),
-    ...(food.name_ar ? { name_ar: food.name_ar } : {}),
-    ...(aliases && aliases.length > 0 ? { aliases } : {}),
+    ...buildFavoriteFoodIdentityFields(food),
     energy: finiteNonNegative(food.energy),
     protein: finiteNonNegative(food.protein),
     carbohydrate: finiteNonNegative(food.carbohydrate),
     fat: finiteNonNegative(food.fat),
-    ...(food.categoryId !== undefined ? { categoryId: food.categoryId } : {}),
-    ...(food.category ? { category: food.category } : {}),
-    ...(food.category_ar ? { category_ar: food.category_ar } : {}),
-    ...(food.image ? { image: food.image } : {}),
-    tags: normalizeTags(options.tags ?? []),
+    tags: normalizeTags(options.tags),
     createdAt: now,
     updatedAt: now,
     usageCount: 0,
-    ...(options.recipeId ? { recipeId: options.recipeId } : {}),
+    ...buildRecipeIdField(options.recipeId),
   };
+};
+
+const buildAddFavoriteRecord = ({
+  type,
+  food,
+  options,
+  existing,
+}: {
+  type: FavoriteItemType;
+  food: FavoriteFoodInput;
+  options: FavoriteMutationOptions;
+  existing?: FavoriteRecord;
+}): FavoriteRecord => {
+  if (!existing) {
+    return buildFavoriteRecord(type, food, {
+      ...options,
+      now: options.now ?? Date.now(),
+    });
+  }
+  const now = options.now ?? Date.now();
+  const baseRecord = buildFavoriteRecord(type, food, {
+    ...options,
+    now: existing.createdAt,
+  });
+  const record: FavoriteRecord = {
+    ...existing,
+    ...baseRecord,
+    createdAt: existing.createdAt,
+    updatedAt: now,
+    usageCount: existing.usageCount,
+    tags:
+      options.tags !== undefined ? normalizeTags(options.tags) : existing.tags,
+  };
+  if (existing.lastUsedAt) record.lastUsedAt = existing.lastUsedAt;
+  return record;
+};
+
+const lockedFavoriteFailure = (): FavoriteMutationOutcome => ({
+  ok: false,
+  skipped: 1,
+  failed: 0,
+  locked: true,
+});
+
+const readFailureOutcome = (
+  read: FavoritesReadResult,
+): FavoriteMutationOutcome => ({
+  ok: false,
+  skipped: 0,
+  failed: read.failed,
+  error: read.error,
+});
+
+const writeFailureOutcome = (write: {
+  failed: number;
+  error?: string;
+}): FavoriteMutationOutcome => ({
+  ok: false,
+  skipped: 0,
+  failed: write.failed,
+  error: write.error,
+});
+
+const runLockedFavoriteMutation = ({
+  type,
+  itemId,
+  run,
+}: {
+  type: FavoriteItemType;
+  itemId: string;
+  run: () => FavoriteMutationOutcome;
+}): FavoriteMutationOutcome => {
+  if (!tryBeginFavoriteLock(type, itemId)) return lockedFavoriteFailure();
+  try {
+    return run();
+  } finally {
+    endFavoriteLock(type, itemId);
+  }
 };
 
 export const addFavorite = (
   type: FavoriteItemType,
   food: FavoriteFoodInput,
-  options: {
-    source?: "catalog" | "custom";
-    tags?: FavoriteTag[];
-    recipeId?: string;
-    now?: number;
-  } = {},
-): FavoriteMutationOutcome => {
-  if (!tryBeginFavoriteLock(type, food.id)) {
-    return { ok: false, skipped: 1, failed: 0, locked: true };
-  }
-  try {
-    const read = readFavorites();
-    if (read.failed > 0) {
-      return {
-        ok: false,
-        skipped: 0,
-        failed: read.failed,
-        error: read.error,
-      };
-    }
-    const existing = read.items.find(
-      (item) => item.key === favoriteCompositeKey(type, food.id),
-    );
-    const now = options.now ?? Date.now();
-    const nextRecord = existing
-      ? {
-          ...existing,
-          ...buildFavoriteRecord(type, food, {
-            ...options,
-            now: existing.createdAt,
-          }),
-          createdAt: existing.createdAt,
-          updatedAt: now,
-          usageCount: existing.usageCount,
-          ...(existing.lastUsedAt ? { lastUsedAt: existing.lastUsedAt } : {}),
-          tags:
-            options.tags !== undefined ? normalizeTags(options.tags) : existing.tags,
-        }
-      : buildFavoriteRecord(type, food, { ...options, now });
-    const nextItems = [
-      nextRecord,
-      ...read.items.filter((item) => item.key !== nextRecord.key),
-    ];
-    const write = writeFavorites(nextItems);
-    if (!write.ok) {
-      return {
-        ok: false,
-        skipped: 0,
-        failed: write.failed,
-        error: write.error,
-      };
-    }
-    return { ok: true, favorite: nextRecord, skipped: 0, failed: 0 };
-  } finally {
-    endFavoriteLock(type, food.id);
-  }
-};
+  options: FavoriteMutationOptions = {},
+): FavoriteMutationOutcome =>
+  runLockedFavoriteMutation({
+    type,
+    itemId: food.id,
+    run: () => {
+      const read = readFavorites();
+      if (read.failed > 0) return readFailureOutcome(read);
+      const existing = read.items.find(
+        (item) => item.key === favoriteCompositeKey(type, food.id),
+      );
+      const nextRecord = buildAddFavoriteRecord({
+        type,
+        food,
+        options,
+        existing,
+      });
+      const nextItems = [
+        nextRecord,
+        ...read.items.filter((item) => item.key !== nextRecord.key),
+      ];
+      const write = writeFavorites(nextItems);
+      if (!write.ok) return writeFailureOutcome(write);
+      return { ok: true, favorite: nextRecord, skipped: 0, failed: 0 };
+    },
+  });
 
 export const removeFavorite = (
   type: FavoriteItemType,
   itemId: string,
-): FavoriteMutationOutcome => {
-  if (!tryBeginFavoriteLock(type, itemId)) {
-    return { ok: false, skipped: 1, failed: 0, locked: true };
-  }
-  try {
-    const read = readFavorites();
-    if (read.failed > 0) {
-      return {
-        ok: false,
-        skipped: 0,
-        failed: read.failed,
-        error: read.error,
-      };
-    }
-    const removed = read.items.find(
-      (item) => item.key === favoriteCompositeKey(type, itemId),
-    );
-    if (!removed) {
-      return { ok: true, skipped: 1, failed: 0 };
-    }
-    const write = writeFavorites(
-      read.items.filter((item) => item.key !== removed.key),
-    );
-    if (!write.ok) {
-      return {
-        ok: false,
-        skipped: 0,
-        failed: write.failed,
-        error: write.error,
-      };
-    }
-    return { ok: true, removed, skipped: 0, failed: 0 };
-  } finally {
-    endFavoriteLock(type, itemId);
-  }
-};
+): FavoriteMutationOutcome =>
+  runLockedFavoriteMutation({
+    type,
+    itemId,
+    run: () => {
+      const read = readFavorites();
+      if (read.failed > 0) return readFailureOutcome(read);
+      const removed = read.items.find(
+        (item) => item.key === favoriteCompositeKey(type, itemId),
+      );
+      if (!removed) {
+        return { ok: true, skipped: 1, failed: 0 };
+      }
+      const write = writeFavorites(
+        read.items.filter((item) => item.key !== removed.key),
+      );
+      if (!write.ok) return writeFailureOutcome(write);
+      return { ok: true, removed, skipped: 0, failed: 0 };
+    },
+  });
 
 export const restoreFavorite = (
   record: FavoriteRecord,
-): FavoriteMutationOutcome => {
-  if (!tryBeginFavoriteLock(record.type, record.itemId)) {
-    return { ok: false, skipped: 1, failed: 0, locked: true };
-  }
-  try {
-    const read = readFavorites();
-    if (read.failed > 0) {
-      return {
-        ok: false,
-        skipped: 0,
-        failed: read.failed,
-        error: read.error,
-      };
-    }
-    const normalized = normalizeFavoriteRecord({
-      ...record,
-      updatedAt: Date.now(),
-    });
-    if (!normalized) {
-      return {
-        ok: false,
-        skipped: 1,
-        failed: 0,
-        error: "invalid_favorite_record",
-      };
-    }
-    const write = writeFavorites([
-      normalized,
-      ...read.items.filter((item) => item.key !== normalized.key),
-    ]);
-    if (!write.ok) {
-      return {
-        ok: false,
-        skipped: 0,
-        failed: write.failed,
-        error: write.error,
-      };
-    }
-    return { ok: true, favorite: normalized, skipped: 0, failed: 0 };
-  } finally {
-    endFavoriteLock(record.type, record.itemId);
-  }
-};
+): FavoriteMutationOutcome =>
+  runLockedFavoriteMutation({
+    type: record.type,
+    itemId: record.itemId,
+    run: () => {
+      const read = readFavorites();
+      if (read.failed > 0) return readFailureOutcome(read);
+      const normalized = normalizeFavoriteRecord({
+        ...record,
+        updatedAt: Date.now(),
+      });
+      if (!normalized) {
+        return {
+          ok: false,
+          skipped: 1,
+          failed: 0,
+          error: "invalid_favorite_record",
+        };
+      }
+      const write = writeFavorites([
+        normalized,
+        ...read.items.filter((item) => item.key !== normalized.key),
+      ]);
+      if (!write.ok) return writeFailureOutcome(write);
+      return { ok: true, favorite: normalized, skipped: 0, failed: 0 };
+    },
+  });
 
 export const toggleFavorite = (
   type: FavoriteItemType,
   food: FavoriteFoodInput,
-  options: {
-    source?: "catalog" | "custom";
-    tags?: FavoriteTag[];
-    recipeId?: string;
-    now?: number;
-  } = {},
-): FavoriteMutationOutcome => {
-  if (!tryBeginFavoriteLock(type, food.id)) {
-    return { ok: false, skipped: 1, failed: 0, locked: true };
-  }
-  try {
-    const existing = getFavorite(type, food.id);
-    if (existing) {
+  options: FavoriteMutationOptions = {},
+): FavoriteMutationOutcome =>
+  runLockedFavoriteMutation({
+    type,
+    itemId: food.id,
+    run: () => {
+      const existing = getFavorite(type, food.id);
+      if (existing) {
+        const read = readFavorites();
+        if (read.failed > 0) return readFailureOutcome(read);
+        const write = writeFavorites(
+          read.items.filter((item) => item.key !== existing.key),
+        );
+        if (!write.ok) return writeFailureOutcome(write);
+        return { ok: true, removed: existing, skipped: 0, failed: 0 };
+      }
+      const record = buildFavoriteRecord(type, food, {
+        ...options,
+        now: options.now ?? Date.now(),
+      });
       const read = readFavorites();
-      if (read.failed > 0) {
-        return {
-          ok: false,
-          skipped: 0,
-          failed: read.failed,
-          error: read.error,
-        };
-      }
-      const write = writeFavorites(
-        read.items.filter((item) => item.key !== existing.key),
-      );
-      if (!write.ok) {
-        return {
-          ok: false,
-          skipped: 0,
-          failed: write.failed,
-          error: write.error,
-        };
-      }
-      return { ok: true, removed: existing, skipped: 0, failed: 0 };
-    }
-    const record = buildFavoriteRecord(type, food, {
-      ...options,
-      now: options.now ?? Date.now(),
-    });
-    const read = readFavorites();
-    if (read.failed > 0) {
-      return {
-        ok: false,
-        skipped: 0,
-        failed: read.failed,
-        error: read.error,
-      };
-    }
-    const write = writeFavorites([record, ...read.items]);
-    if (!write.ok) {
-      return {
-        ok: false,
-        skipped: 0,
-        failed: write.failed,
-        error: write.error,
-      };
-    }
-    return { ok: true, favorite: record, skipped: 0, failed: 0 };
-  } finally {
-    endFavoriteLock(type, food.id);
-  }
-};
+      if (read.failed > 0) return readFailureOutcome(read);
+      const write = writeFavorites([record, ...read.items]);
+      if (!write.ok) return writeFailureOutcome(write);
+      return { ok: true, favorite: record, skipped: 0, failed: 0 };
+    },
+  });
 
 export const setFavoriteTags = (
   type: FavoriteItemType,
   itemId: string,
   tags: FavoriteTag[],
-): FavoriteMutationOutcome => {
-  if (!tryBeginFavoriteLock(type, itemId)) {
-    return { ok: false, skipped: 1, failed: 0, locked: true };
-  }
-  try {
-    const read = readFavorites();
-    if (read.failed > 0) {
-      return {
-        ok: false,
-        skipped: 0,
-        failed: read.failed,
-        error: read.error,
+): FavoriteMutationOutcome =>
+  runLockedFavoriteMutation({
+    type,
+    itemId,
+    run: () => {
+      const read = readFavorites();
+      if (read.failed > 0) return readFailureOutcome(read);
+      const existing = read.items.find(
+        (item) => item.key === favoriteCompositeKey(type, itemId),
+      );
+      if (!existing) {
+        return { ok: false, skipped: 1, failed: 0 };
+      }
+      const updated: FavoriteRecord = {
+        ...existing,
+        tags: normalizeTags(tags),
+        updatedAt: Date.now(),
       };
-    }
-    const existing = read.items.find(
-      (item) => item.key === favoriteCompositeKey(type, itemId),
-    );
-    if (!existing) {
-      return { ok: false, skipped: 1, failed: 0 };
-    }
-    const updated: FavoriteRecord = {
-      ...existing,
-      tags: normalizeTags(tags),
-      updatedAt: Date.now(),
-    };
-    const write = writeFavorites(
-      read.items.map((item) => (item.key === updated.key ? updated : item)),
-    );
-    if (!write.ok) {
-      return {
-        ok: false,
-        skipped: 0,
-        failed: write.failed,
-        error: write.error,
-      };
-    }
-    return { ok: true, favorite: updated, skipped: 0, failed: 0 };
-  } finally {
-    endFavoriteLock(type, itemId);
-  }
-};
-
+      const write = writeFavorites(
+        read.items.map((item) => (item.key === updated.key ? updated : item)),
+      );
+      if (!write.ok) return writeFailureOutcome(write);
+      return { ok: true, favorite: updated, skipped: 0, failed: 0 };
+    },
+  });
 export const recordFavoriteUsage = (
   type: FavoriteItemType,
   itemId: string,
@@ -648,6 +697,31 @@ export const clearFavorites = (): void => {
   clearFavoritesDetailed();
 };
 
+const mergeRestoreFavorites = ({
+  incoming,
+  existingKeys,
+}: {
+  incoming: FavoriteRecord[];
+  existingKeys: Set<string>;
+}): { additions: FavoriteRecord[]; skipped: number } => {
+  const additions: FavoriteRecord[] = [];
+  let skipped = 0;
+  for (const raw of incoming) {
+    const normalized = normalizeFavoriteRecord(raw);
+    if (!normalized) {
+      skipped += 1;
+      continue;
+    }
+    if (existingKeys.has(normalized.key)) {
+      skipped += 1;
+      continue;
+    }
+    existingKeys.add(normalized.key);
+    additions.push(normalized);
+  }
+  return { additions, skipped };
+};
+
 export const replaceFavoritesForRestore = (
   incoming: FavoriteRecord[],
 ): { restored: number; skipped: number; failed: number; error?: string } => {
@@ -657,21 +731,10 @@ export const replaceFavoritesForRestore = (
       return { restored: 0, skipped: 0, failed: read.failed, error: read.error };
     }
     const existingKeys = new Set(read.items.map((item) => item.key));
-    const additions: FavoriteRecord[] = [];
-    let skipped = 0;
-    for (const raw of incoming) {
-      const normalized = normalizeFavoriteRecord(raw);
-      if (!normalized) {
-        skipped += 1;
-        continue;
-      }
-      if (existingKeys.has(normalized.key)) {
-        skipped += 1;
-        continue;
-      }
-      existingKeys.add(normalized.key);
-      additions.push(normalized);
-    }
+    const { additions, skipped } = mergeRestoreFavorites({
+      incoming,
+      existingKeys,
+    });
     if (additions.length === 0) {
       return { restored: 0, skipped, failed: 0 };
     }

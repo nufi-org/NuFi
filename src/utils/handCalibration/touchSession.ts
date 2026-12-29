@@ -70,39 +70,92 @@ export const createCardTouchSession = (
   edgeProbeDeviationRatio: 0,
 });
 
+interface PointInSurface {
+  xPx: number;
+  yPx: number;
+  surfaceWidthPx: number;
+  surfaceHeightPx: number;
+}
+
+const hasInvalidSurface = ({
+  surfaceWidthPx,
+  surfaceHeightPx,
+}: Pick<PointInSurface, "surfaceWidthPx" | "surfaceHeightPx">): boolean => {
+  if (surfaceWidthPx <= 0) return true;
+  return surfaceHeightPx <= 0;
+};
+
+const isOutsideSurface = ({
+  xPx,
+  yPx,
+  surfaceWidthPx,
+  surfaceHeightPx,
+}: PointInSurface): boolean => {
+  if (xPx < 0) return true;
+  if (yPx < 0) return true;
+  if (xPx > surfaceWidthPx) return true;
+  return yPx > surfaceHeightPx;
+};
+
+interface NormalizedPoint {
+  nx: number;
+  ny: number;
+}
+
+const CORNER_RULES: Array<{
+  classification: Exclude<TouchPointClassification, "edge_probe" | "unclassified">;
+  matches: (point: NormalizedPoint) => boolean;
+}> = [
+  {
+    classification: "corner_tl",
+    matches: ({ nx, ny }) => nx < 0.35 && ny < 0.35,
+  },
+  {
+    classification: "corner_tr",
+    matches: ({ nx, ny }) => nx > 0.65 && ny < 0.35,
+  },
+  {
+    classification: "corner_br",
+    matches: ({ nx, ny }) => nx > 0.65 && ny > 0.65,
+  },
+  {
+    classification: "corner_bl",
+    matches: ({ nx, ny }) => nx < 0.35 && ny > 0.65,
+  },
+];
+
+const getCornerClassification = (
+  point: NormalizedPoint,
+): TouchPointClassification | null => {
+  const rule = CORNER_RULES.find(({ matches }) => matches(point));
+  return rule ? rule.classification : null;
+};
+
+const isNearEdge = ({ nx, ny }: { nx: number; ny: number }): boolean => {
+  if (nx < 0.14) return true;
+  if (nx > 0.86) return true;
+  if (ny < 0.14) return true;
+  return ny > 0.86;
+};
+
 export const classifyCardPoint = (
   xPx: number,
   yPx: number,
   surfaceWidthPx: number,
   surfaceHeightPx: number,
 ): TouchPointClassification => {
-  if (
-    surfaceWidthPx <= 0 ||
-    surfaceHeightPx <= 0 ||
-    xPx < 0 ||
-    yPx < 0 ||
-    xPx > surfaceWidthPx ||
-    yPx > surfaceHeightPx
-  ) {
+  if (hasInvalidSurface({ surfaceWidthPx, surfaceHeightPx })) {
+    return "unclassified";
+  }
+  if (isOutsideSurface({ xPx, yPx, surfaceWidthPx, surfaceHeightPx })) {
     return "unclassified";
   }
 
   const nx = xPx / surfaceWidthPx;
   const ny = yPx / surfaceHeightPx;
-
-  const isLeft = nx < 0.35;
-  const isRight = nx > 0.65;
-  const isTop = ny < 0.35;
-  const isBottom = ny > 0.65;
-
-  if (isLeft && isTop) return "corner_tl";
-  if (isRight && isTop) return "corner_tr";
-  if (isRight && isBottom) return "corner_br";
-  if (isLeft && isBottom) return "corner_bl";
-
-  const nearEdge = nx < 0.14 || nx > 0.86 || ny < 0.14 || ny > 0.86;
-  if (nearEdge) return "edge_probe";
-
+  const corner = getCornerClassification({ nx, ny });
+  if (corner !== null) return corner;
+  if (isNearEdge({ nx, ny })) return "edge_probe";
   return "unclassified";
 };
 
@@ -234,39 +287,68 @@ export const handleCardPointerDown = (
   };
 };
 
+interface CardPointerInput extends PointInSurface {
+  pointerId: number;
+  nowMs: number;
+  coalescedCount?: number;
+}
+
+const resolveActivePointerDownAt = ({
+  state,
+  pointerId,
+}: {
+  state: CardTouchSessionState;
+  pointerId: number;
+}): number | null => {
+  if (state.activePointerId !== pointerId) return null;
+  return state.pointerDownAtMs;
+};
+
+interface ReleasePointerArgs {
+  state: CardTouchSessionState;
+  nowMs: number;
+  dwellProgress: number;
+  cancelReason: TouchCancelReason;
+  extra?: Partial<CardTouchSessionState>;
+}
+
+const releasePointerSession = ({
+  state,
+  nowMs,
+  dwellProgress,
+  cancelReason,
+  extra,
+}: ReleasePointerArgs): CardTouchSessionState => ({
+  ...state,
+  activePointerId: null,
+  pointerDownAtMs: null,
+  pendingClassification: null,
+  dwellProgress,
+  cancelReason,
+  cooldownUntilMs: nowMs + state.cooldownMs,
+  ...extra,
+});
+
 export const handleCardPointerMove = (
   state: CardTouchSessionState,
-  input: {
-    pointerId: number;
-    xPx: number;
-    yPx: number;
-    surfaceWidthPx: number;
-    surfaceHeightPx: number;
-    nowMs: number;
-    coalescedCount?: number;
-  },
+  input: CardPointerInput,
 ): CardTouchSessionState => {
-  if (state.activePointerId !== input.pointerId || state.pointerDownAtMs === null) {
-    return state;
-  }
-  const elapsed = Math.max(0, input.nowMs - state.pointerDownAtMs);
+  const pointerDownAtMs = resolveActivePointerDownAt({
+    state,
+    pointerId: input.pointerId,
+  });
+  if (pointerDownAtMs === null) return state;
+
+  const elapsed = Math.max(0, input.nowMs - pointerDownAtMs);
   const dwellProgress = Math.min(1, elapsed / Math.max(state.dwellMs, 1));
 
-  if (
-    input.xPx < 0 ||
-    input.yPx < 0 ||
-    input.xPx > input.surfaceWidthPx ||
-    input.yPx > input.surfaceHeightPx
-  ) {
-    return {
-      ...state,
-      activePointerId: null,
-      pointerDownAtMs: null,
-      pendingClassification: null,
+  if (isOutsideSurface(input)) {
+    return releasePointerSession({
+      state,
+      nowMs: input.nowMs,
       dwellProgress: 0,
       cancelReason: "out_of_bounds",
-      cooldownUntilMs: input.nowMs + state.cooldownMs,
-    };
+    });
   }
 
   return {
@@ -279,88 +361,95 @@ export const handleCardPointerMove = (
   };
 };
 
-export const handleCardPointerUp = (
-  state: CardTouchSessionState,
-  input: {
-    pointerId: number;
-    xPx: number;
-    yPx: number;
-    surfaceWidthPx: number;
-    surfaceHeightPx: number;
-    nowMs: number;
-  },
-): CardTouchSessionState => {
-  if (state.activePointerId !== input.pointerId || state.pointerDownAtMs === null) {
-    return state;
-  }
-  const elapsed = Math.max(0, input.nowMs - state.pointerDownAtMs);
-  if (elapsed < state.dwellMs) {
-    return {
-      ...state,
-      activePointerId: null,
-      pointerDownAtMs: null,
-      pendingClassification: null,
-      dwellProgress: 0,
-      cancelReason: "dwell_incomplete",
-      cooldownUntilMs: input.nowMs + state.cooldownMs,
-    };
-  }
-
-  const classification = state.pendingClassification ?? "unclassified";
-  if (classification === "edge_probe") {
-    const bow = computeEdgeBowDeviation(
-      state.classifiedPoints,
-      input.xPx,
-      input.yPx,
-      input.surfaceWidthPx,
-      input.surfaceHeightPx,
-    );
-    return {
-      ...state,
-      activePointerId: null,
-      pointerDownAtMs: null,
-      pendingClassification: null,
-      dwellProgress: 1,
+const finishEdgeProbe = ({
+  state,
+  input,
+}: {
+  state: CardTouchSessionState;
+  input: CardPointerInput;
+}): CardTouchSessionState => {
+  const bow = computeEdgeBowDeviation(
+    state.classifiedPoints,
+    input.xPx,
+    input.yPx,
+    input.surfaceWidthPx,
+    input.surfaceHeightPx,
+  );
+  return releasePointerSession({
+    state,
+    nowMs: input.nowMs,
+    dwellProgress: 1,
+    cancelReason: bow.edgeBowFlag ? "edge_bow" : "none",
+    extra: {
       edgeBowFlag: bow.edgeBowFlag || state.edgeBowFlag,
       edgeProbeDeviationRatio: Math.max(
         state.edgeProbeDeviationRatio,
         bow.deviationRatio,
       ),
-      cancelReason: bow.edgeBowFlag ? "edge_bow" : "none",
-      cooldownUntilMs: input.nowMs + state.cooldownMs,
-    };
-  }
+    },
+  });
+};
 
-  if (classification === "unclassified") {
-    return {
-      ...state,
-      activePointerId: null,
-      pointerDownAtMs: null,
-      pendingClassification: null,
-      dwellProgress: 0,
-      cancelReason: "out_of_bounds",
-      cooldownUntilMs: input.nowMs + state.cooldownMs,
-    };
-  }
-
-  return {
-    ...state,
-    activePointerId: null,
-    pointerDownAtMs: null,
-    pendingClassification: null,
+const finishClassifiedCorner = ({
+  state,
+  input,
+  classification,
+}: {
+  state: CardTouchSessionState;
+  input: CardPointerInput;
+  classification: Exclude<TouchPointClassification, "unclassified" | "edge_probe">;
+}): CardTouchSessionState =>
+  releasePointerSession({
+    state,
+    nowMs: input.nowMs,
     dwellProgress: 1,
     cancelReason: "none",
-    cooldownUntilMs: input.nowMs + state.cooldownMs,
-    classifiedPoints: {
-      ...state.classifiedPoints,
-      [classification]: {
-        classification,
-        xPx: round2(input.xPx),
-        yPx: round2(input.yPx),
-        acceptedAtMs: input.nowMs,
+    extra: {
+      classifiedPoints: {
+        ...state.classifiedPoints,
+        [classification]: {
+          classification,
+          xPx: round2(input.xPx),
+          yPx: round2(input.yPx),
+          acceptedAtMs: input.nowMs,
+        },
       },
     },
-  };
+  });
+
+export const handleCardPointerUp = (
+  state: CardTouchSessionState,
+  input: CardPointerInput,
+): CardTouchSessionState => {
+  const pointerDownAtMs = resolveActivePointerDownAt({
+    state,
+    pointerId: input.pointerId,
+  });
+  if (pointerDownAtMs === null) return state;
+
+  const elapsed = Math.max(0, input.nowMs - pointerDownAtMs);
+  if (elapsed < state.dwellMs) {
+    return releasePointerSession({
+      state,
+      nowMs: input.nowMs,
+      dwellProgress: 0,
+      cancelReason: "dwell_incomplete",
+    });
+  }
+
+  const classification = state.pendingClassification ?? "unclassified";
+  if (classification === "edge_probe") {
+    return finishEdgeProbe({ state, input });
+  }
+  if (classification === "unclassified") {
+    return releasePointerSession({
+      state,
+      nowMs: input.nowMs,
+      dwellProgress: 0,
+      cancelReason: "out_of_bounds",
+    });
+  }
+  return finishClassifiedCorner({ state, input, classification });
 };
 
 export const handleCardPointerCancel = (

@@ -149,34 +149,42 @@ const buildFailureResult = (
   supplementUl,
 });
 
+const resolveExplicitElementalAmount = (
+  input: ConvertSupplementDoseInput,
+): number | null => {
+  const explicit = input.explicitElementalAmount;
+  if (typeof explicit !== "number") return null;
+  if (!Number.isFinite(explicit) || explicit <= 0) return null;
+  return explicit;
+};
+
+const resolveExplicitElementalRatio = (
+  input: ConvertSupplementDoseInput,
+  form: GenericSupplementForm | undefined,
+): number => {
+  const ratio = input.explicitElementalRatio;
+  const hasExplicitRatio =
+    typeof ratio === "number" && Number.isFinite(ratio) && ratio > 0 && ratio <= 1;
+  if (hasExplicitRatio) return ratio as number;
+  return form?.compoundElementalRatio ?? 1;
+};
+
 const resolveMineralElementalDose = (
   input: ConvertSupplementDoseInput,
   safeAmount: number,
   metricSpec: UnitConversionSpec,
   form: GenericSupplementForm | undefined,
 ): { effectiveAmount: number; elementalAmount: number; isCompoundAdjusted: boolean } => {
-  if (
-    typeof input.explicitElementalAmount === "number" &&
-    Number.isFinite(input.explicitElementalAmount) &&
-    input.explicitElementalAmount > 0
-  ) {
-    const effective = input.explicitElementalAmount;
+  const explicitElemental = resolveExplicitElementalAmount(input);
+  if (explicitElemental !== null) {
     return {
-      effectiveAmount: effective,
-      elementalAmount: roundPrecision(effective * metricSpec.factor),
+      effectiveAmount: explicitElemental,
+      elementalAmount: roundPrecision(explicitElemental * metricSpec.factor),
       isCompoundAdjusted: true,
     };
   }
-
   if (input.isCompoundWeight) {
-    const hasExplicitRatio =
-      typeof input.explicitElementalRatio === "number" &&
-      Number.isFinite(input.explicitElementalRatio) &&
-      input.explicitElementalRatio > 0 &&
-      input.explicitElementalRatio <= 1;
-    const ratio = hasExplicitRatio
-      ? (input.explicitElementalRatio as number)
-      : (form?.compoundElementalRatio ?? 1);
+    const ratio = resolveExplicitElementalRatio(input, form);
     const effective = safeAmount * ratio;
     return {
       effectiveAmount: effective,
@@ -184,19 +192,58 @@ const resolveMineralElementalDose = (
       isCompoundAdjusted: ratio < 1,
     };
   }
-
   return {
     effectiveAmount: safeAmount,
     elementalAmount: roundPrecision(safeAmount * metricSpec.factor),
     isCompoundAdjusted: false,
   };
 };
-
 interface SpecialVitaminAdjustments {
   canonicalAmount: number;
   preformedRetinolMcg: number;
   syntheticFolicAcidMcg: number;
 }
+
+const buildVitaminAAdjustments = (
+  input: ConvertSupplementDoseInput,
+  baseConverted: number,
+  form: GenericSupplementForm | undefined,
+): SpecialVitaminAdjustments => {
+  const isBetaCarotene =
+    input.vitaminAVariant === "beta_carotene" ||
+    form?.isPreformedRetinol === false;
+  const raeMcg =
+    input.unit !== "IU" && isBetaCarotene ? baseConverted / 2 : baseConverted;
+  return {
+    canonicalAmount: raeMcg,
+    preformedRetinolMcg: isBetaCarotene ? 0 : roundPrecision(raeMcg),
+    syntheticFolicAcidMcg: 0,
+  };
+};
+
+const isFolicAcidForm = (form: GenericSupplementForm | undefined): boolean =>
+  form?.id === "folic_acid" ||
+  form?.conversionVariant === "folic_acid_with_food";
+
+const buildFolateAdjustments = (
+  input: ConvertSupplementDoseInput,
+  baseConverted: number,
+  form: GenericSupplementForm | undefined,
+): SpecialVitaminAdjustments => {
+  if (!isFolicAcidForm(form)) {
+    return {
+      canonicalAmount: baseConverted,
+      preformedRetinolMcg: 0,
+      syntheticFolicAcidMcg: 0,
+    };
+  }
+  const dfeFactor = input.folateTakenWithFood === false ? 2.0 : 1 / 0.6;
+  return {
+    canonicalAmount: baseConverted * dfeFactor,
+    preformedRetinolMcg: 0,
+    syntheticFolicAcidMcg: roundPrecision(baseConverted),
+  };
+};
 
 const applySpecialNutrientRules = (
   input: ConvertSupplementDoseInput,
@@ -204,37 +251,11 @@ const applySpecialNutrientRules = (
   form: GenericSupplementForm | undefined,
 ): SpecialVitaminAdjustments => {
   if (input.nutrientId === "vitamin_a") {
-    const isBetaCarotene =
-      input.vitaminAVariant === "beta_carotene" ||
-      form?.isPreformedRetinol === false;
-    const raeMcg =
-      input.unit !== "IU" && isBetaCarotene ? baseConverted / 2 : baseConverted;
-    return {
-      canonicalAmount: raeMcg,
-      preformedRetinolMcg: isBetaCarotene ? 0 : roundPrecision(raeMcg),
-      syntheticFolicAcidMcg: 0,
-    };
+    return buildVitaminAAdjustments(input, baseConverted, form);
   }
-
   if (input.nutrientId === "folate") {
-    const isFolicAcid =
-      form?.id === "folic_acid" ||
-      form?.conversionVariant === "folic_acid_with_food";
-    if (!isFolicAcid) {
-      return {
-        canonicalAmount: baseConverted,
-        preformedRetinolMcg: 0,
-        syntheticFolicAcidMcg: 0,
-      };
-    }
-    const dfeFactor = input.folateTakenWithFood === false ? 2.0 : 1 / 0.6;
-    return {
-      canonicalAmount: baseConverted * dfeFactor,
-      preformedRetinolMcg: 0,
-      syntheticFolicAcidMcg: roundPrecision(baseConverted),
-    };
+    return buildFolateAdjustments(input, baseConverted, form);
   }
-
   return {
     canonicalAmount: baseConverted,
     preformedRetinolMcg: 0,
@@ -242,6 +263,65 @@ const applySpecialNutrientRules = (
   };
 };
 
+const isSyntheticVitaminE = (
+  input: ConvertSupplementDoseInput,
+  form: GenericSupplementForm | undefined,
+): boolean =>
+  input.vitaminEVariant === "synthetic" ||
+  form?.conversionVariant === "vit_e_synthetic";
+
+const isAmountInRange = (
+  amount: unknown,
+  spec: UnitConversionSpec,
+): amount is number => {
+  if (typeof amount !== "number" || !Number.isFinite(amount)) return false;
+  return amount >= spec.minAmount && amount <= spec.maxAmount;
+};
+
+const resolveMineralAdjustment = ({
+  catalogItem,
+  input,
+  safeAmount,
+  spec,
+  form,
+}: {
+  catalogItem: GenericSupplementCatalogItem | undefined;
+  input: ConvertSupplementDoseInput;
+  safeAmount: number;
+  spec: UnitConversionSpec;
+  form: GenericSupplementForm | undefined;
+}) => {
+  if (catalogItem?.kind !== "mineral") {
+    return {
+      effectiveAmount: safeAmount,
+      elementalAmount: null,
+      isCompoundAdjusted: false,
+    };
+  }
+  return resolveMineralElementalDose(input, safeAmount, spec, form);
+};
+
+const resolveUlAssessmentAmount = (
+  nutrientId: string,
+  special: SpecialVitaminAdjustments,
+  canonicalAmount: number,
+): number => {
+  if (nutrientId === "vitamin_a") return special.preformedRetinolMcg;
+  if (nutrientId === "folate") return special.syntheticFolicAcidMcg;
+  return canonicalAmount;
+};
+
+const evaluateSupplementUl = (
+  supplementUl: number | null,
+  ulAssessmentAmount: number,
+): { ulExceeded: boolean; ulApproaching: boolean } => {
+  if (supplementUl === null || supplementUl <= 0) {
+    return { ulExceeded: false, ulApproaching: false };
+  }
+  const ulExceeded = ulAssessmentAmount > supplementUl;
+  const ulApproaching = !ulExceeded && ulAssessmentAmount >= supplementUl * 0.8;
+  return { ulExceeded, ulApproaching };
+};
 export const convertSupplementDoseToCanonical = (
   input: ConvertSupplementDoseInput,
 ): ConvertedSupplementDoseResult => {
@@ -249,58 +329,38 @@ export const convertSupplementDoseToCanonical = (
   const canonicalUnit: CanonicalSupplementUnit = catalogItem?.canonicalUnit ?? "mg";
   const supplementUl = catalogItem?.supplementUl.amount ?? null;
   const form = resolveForm(catalogItem, input.formId);
-
-  const isSyntheticVitE =
-    input.vitaminEVariant === "synthetic" ||
-    form?.conversionVariant === "vit_e_synthetic";
   const spec = resolveUnitConversionSpec(
     input.nutrientId,
     input.unit,
     canonicalUnit,
-    isSyntheticVitE,
+    isSyntheticVitaminE(input, form),
   );
   if (!spec) {
     return buildFailureResult(input, canonicalUnit, supplementUl, "invalid_unit");
   }
-
-  if (
-    typeof input.amount !== "number" ||
-    !Number.isFinite(input.amount) ||
-    input.amount < spec.minAmount ||
-    input.amount > spec.maxAmount
-  ) {
+  if (!isAmountInRange(input.amount, spec)) {
     return buildFailureResult(input, canonicalUnit, supplementUl, "out_of_range");
   }
-
   const safeAmount = input.amount;
-  const mineral =
-    catalogItem?.kind === "mineral"
-      ? resolveMineralElementalDose(input, safeAmount, spec, form)
-      : {
-          effectiveAmount: safeAmount,
-          elementalAmount: null,
-          isCompoundAdjusted: false,
-        };
-
+  const mineral = resolveMineralAdjustment({
+    catalogItem,
+    input,
+    safeAmount,
+    spec,
+    form,
+  });
   const baseConverted = mineral.effectiveAmount * spec.factor;
   const special = applySpecialNutrientRules(input, baseConverted, form);
   const canonicalAmount = roundPrecision(special.canonicalAmount);
-
-  const ulAssessmentAmount =
-    input.nutrientId === "vitamin_a"
-      ? special.preformedRetinolMcg
-      : input.nutrientId === "folate"
-        ? special.syntheticFolicAcidMcg
-        : canonicalAmount;
-
-  const ulExceeded =
-    supplementUl !== null && supplementUl > 0 && ulAssessmentAmount > supplementUl;
-  const ulApproaching =
-    supplementUl !== null &&
-    supplementUl > 0 &&
-    !ulExceeded &&
-    ulAssessmentAmount >= supplementUl * 0.8;
-
+  const ulAssessmentAmount = resolveUlAssessmentAmount(
+    input.nutrientId,
+    special,
+    canonicalAmount,
+  );
+  const { ulExceeded, ulApproaching } = evaluateSupplementUl(
+    supplementUl,
+    ulAssessmentAmount,
+  );
   return {
     nutrientId: input.nutrientId,
     enteredAmount: safeAmount,
@@ -318,7 +378,6 @@ export const convertSupplementDoseToCanonical = (
     supplementUl,
   };
 };
-
 export const normalizeMealItemSource = (
   food?: Partial<MealFood> | (Partial<MealFood> & Record<string, unknown>),
   meal?: { mealTime?: string; source?: string },
@@ -397,6 +456,93 @@ const buildSupplementMeta = (
     input.nutrientId === "folate" ? converted.syntheticFolicAcidMcg : undefined,
 });
 
+const buildSupplementItemId = (input: BuildSupplementFoodInput): string =>
+  input.id ??
+  `supp-entry-${input.nutrientId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+const resolveSupplementCatalogItem = (
+  input: BuildSupplementFoodInput,
+): GenericSupplementCatalogItem | undefined =>
+  (input.catalogId ? findGenericSupplementById(input.catalogId) : undefined) ??
+  findGenericSupplementByNutrientId(input.nutrientId);
+
+const buildSupplementAdditionalNutrients = (
+  input: BuildSupplementFoodInput,
+  catalogItem: GenericSupplementCatalogItem | undefined,
+  converted: ConvertedSupplementDoseResult,
+) => {
+  if (!catalogItem) return [];
+  return [
+    {
+      id: catalogItem.usdaNutrientId,
+      name_en: input.nameEn ?? input.name,
+      amount:
+        input.nutrientId === "copper"
+          ? converted.canonicalAmount / 1000
+          : converted.canonicalAmount,
+    },
+  ];
+};
+
+const buildSupplementMealFoodBase = ({
+  input,
+  itemId,
+  converted,
+  meta,
+  additionalNutrients,
+}: {
+  input: BuildSupplementFoodInput;
+  itemId: string;
+  converted: ConvertedSupplementDoseResult;
+  meta: SupplementEntryMeta;
+  additionalNutrients: ReturnType<typeof buildSupplementAdditionalNutrients>;
+}): MealFood & Record<string, unknown> => ({
+  id: itemId,
+  source: "supplement",
+  multiplier: 1,
+  alcohol: 0,
+  caffeine: 0,
+  calcium: 0,
+  carbohydrate: 0,
+  category_description: input.formLabel || "NIH ODS Generic Supplement",
+  category_ar: input.formLabel || "مكمل غذائي عام (NIH ODS)",
+  cholesterol: 0,
+  energy: 0,
+  fatty_acids: 0,
+  fiber_total: 0,
+  foodName: input.name,
+  name: input.name,
+  name_en: input.nameEn ?? input.name,
+  name_ar: input.nameAr ?? input.name,
+  food_code: itemId,
+  highResImage: "",
+  imageName: "",
+  image: "",
+  iron: 0,
+  lowResImage: "",
+  magnesium: 0,
+  main_food_description: `${converted.enteredAmount} ${converted.enteredUnit}`,
+  phosphorus: 0,
+  potassium: 0,
+  protein: 0,
+  selenium: 0,
+  sodium: 0,
+  sugars_total: 0,
+  total_fat: 0,
+  fat: 0,
+  vitamin_a: 0,
+  vitamin_b_12: 0,
+  vitamin_c: 0,
+  vitamin_d: 0,
+  vitamin_e: 0,
+  vitamin_k: 0,
+  water: 0,
+  wweia_category_number: 0,
+  zinc: 0,
+  supplementMeta: meta,
+  additionalNutrients,
+});
+
 export const buildSupplementMealFoodItem = (
   input: BuildSupplementFoodInput,
 ): MealFood & Record<string, unknown> => {
@@ -412,79 +558,25 @@ export const buildSupplementMealFoodItem = (
     vitaminEVariant: input.vitaminEVariant,
     vitaminAVariant: input.vitaminAVariant,
   });
-
-  const catalogItem =
-    (input.catalogId ? findGenericSupplementById(input.catalogId) : undefined) ??
-    findGenericSupplementByNutrientId(input.nutrientId);
+  const catalogItem = resolveSupplementCatalogItem(input);
   const form = catalogItem?.forms.find((f) => f.id === input.formId);
   const meta = buildSupplementMeta(input, converted, catalogItem, form);
-
-  const itemId =
-    input.id ??
-    `supp-entry-${input.nutrientId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-
-  const item: MealFood & Record<string, unknown> = {
-    id: itemId,
-    source: "supplement",
-    multiplier: 1,
-    alcohol: 0,
-    caffeine: 0,
-    calcium: 0,
-    carbohydrate: 0,
-    category_description: input.formLabel || "NIH ODS Generic Supplement",
-    category_ar: input.formLabel || "مكمل غذائي عام (NIH ODS)",
-    cholesterol: 0,
-    energy: 0,
-    fatty_acids: 0,
-    fiber_total: 0,
-    foodName: input.name,
-    name: input.name,
-    name_en: input.nameEn ?? input.name,
-    name_ar: input.nameAr ?? input.name,
-    food_code: itemId,
-    highResImage: "",
-    imageName: "",
-    image: "",
-    iron: 0,
-    lowResImage: "",
-    magnesium: 0,
-    main_food_description: `${converted.enteredAmount} ${converted.enteredUnit}`,
-    phosphorus: 0,
-    potassium: 0,
-    protein: 0,
-    selenium: 0,
-    sodium: 0,
-    sugars_total: 0,
-    total_fat: 0,
-    fat: 0,
-    vitamin_a: 0,
-    vitamin_b_12: 0,
-    vitamin_c: 0,
-    vitamin_d: 0,
-    vitamin_e: 0,
-    vitamin_k: 0,
-    water: 0,
-    wweia_category_number: 0,
-    zinc: 0,
-    supplementMeta: meta,
-    additionalNutrients: catalogItem
-      ? [
-          {
-            id: catalogItem.usdaNutrientId,
-            name_en: input.nameEn ?? input.name,
-            amount:
-              input.nutrientId === "copper"
-                ? converted.canonicalAmount / 1000
-                : converted.canonicalAmount,
-          },
-        ]
-      : [],
-  };
-
+  const itemId = buildSupplementItemId(input);
+  const additionalNutrients = buildSupplementAdditionalNutrients(
+    input,
+    catalogItem,
+    converted,
+  );
+  const item = buildSupplementMealFoodBase({
+    input,
+    itemId,
+    converted,
+    meta,
+    additionalNutrients,
+  });
   const scalarField = CANONICAL_NUTRIENT_SCALAR_FIELDS[input.nutrientId];
   if (scalarField) {
     item[scalarField] = converted.canonicalAmount;
   }
-
   return item;
 };

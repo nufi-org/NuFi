@@ -82,38 +82,69 @@ export const isSameLocalDay = (a: Date, b: Date): boolean =>
   a.getMonth() === b.getMonth() &&
   a.getDate() === b.getDate();
 
+const isNonEmptyString = (value: unknown): value is string => {
+  if (typeof value !== "string") return false;
+  return value.trim().length > 0;
+};
+
+const isFiniteNumberValue = (value: unknown): value is number => {
+  if (typeof value !== "number") return false;
+  return Number.isFinite(value);
+};
+
+const tryFormatDayKeyWithTimezone = ({
+  date,
+  timezone,
+}: {
+  date: Date;
+  timezone: string;
+}): string | undefined => {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone.trim(),
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(date);
+    const partValues = new Map(parts.map((part) => [part.type, part.value]));
+    const year = partValues.get("year");
+    const month = partValues.get("month");
+    const day = partValues.get("day");
+    if (!year) return undefined;
+    if (!month) return undefined;
+    if (!day) return undefined;
+    return `${year}-${month}-${day}`;
+  } catch {
+    return undefined;
+  }
+};
+
+const formatDayKeyWithOffset = ({
+  date,
+  offsetMinutes,
+}: {
+  date: Date;
+  offsetMinutes: number;
+}): string => {
+  const shifted = new Date(date.getTime() + offsetMinutes * 60_000);
+  const year = shifted.getUTCFullYear();
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(shifted.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 export const formatDayKeyInTimezone = (
   date: Date,
   timezone?: string | null,
   utcOffsetMinutes?: number | null,
 ): string => {
-  if (typeof timezone === "string" && timezone.trim().length > 0) {
-    try {
-      const parts = new Intl.DateTimeFormat("en-CA", {
-        timeZone: timezone.trim(),
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      }).formatToParts(date);
-      const year = parts.find((p) => p.type === "year")?.value;
-      const month = parts.find((p) => p.type === "month")?.value;
-      const day = parts.find((p) => p.type === "day")?.value;
-      if (year && month && day) {
-        return `${year}-${month}-${day}`;
-      }
-    } catch {
-      // fall through to offset / local fallback
-    }
+  if (isNonEmptyString(timezone)) {
+    const formatted = tryFormatDayKeyWithTimezone({ date, timezone });
+    if (formatted) return formatted;
   }
-
-  if (typeof utcOffsetMinutes === "number" && Number.isFinite(utcOffsetMinutes)) {
-    const shifted = new Date(date.getTime() + utcOffsetMinutes * 60_000);
-    const year = shifted.getUTCFullYear();
-    const month = String(shifted.getUTCMonth() + 1).padStart(2, "0");
-    const day = String(shifted.getUTCDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
+  if (isFiniteNumberValue(utcOffsetMinutes)) {
+    return formatDayKeyWithOffset({ date, offsetMinutes: utcOffsetMinutes });
   }
-
   return formatLocalDayKey(date);
 };
 
@@ -136,19 +167,29 @@ export const parseValidDate = (value: string | Date | null | undefined): Date | 
   return null;
 };
 
+const matchesIsoDayParts = ({
+  check,
+  year,
+  month,
+  day,
+}: {
+  check: Date;
+  year: number;
+  month: number;
+  day: number;
+}): boolean => {
+  if (check.getFullYear() !== year) return false;
+  if (check.getMonth() !== month - 1) return false;
+  return check.getDate() === day;
+};
+
 export const parseIsoDayString = (value?: string | null): { year: number; month: number; day: number } | null => {
   if (typeof value !== "string") return null;
   const match = value.trim().match(ISO_DATE_START_REGEX);
   if (!match) return null;
   const [year, month, day] = match[1].split("-").map(Number);
   const check = new Date(year, month - 1, day);
-  if (
-    check.getFullYear() !== year ||
-    check.getMonth() !== month - 1 ||
-    check.getDate() !== day
-  ) {
-    return null;
-  }
+  if (!matchesIsoDayParts({ check, year, month, day })) return null;
   return { year, month, day };
 };
 
@@ -229,12 +270,73 @@ export const formatTimeInputForFormat = (
   return formatTimeHHMM(date);
 };
 
+interface FlexibleTimeOptions {
+  timeFormat?: TimeFormatPreference;
+  period?: MeridiemPeriod;
+}
+
+const isTwelveHourWithPeriod = (
+  options?: FlexibleTimeOptions,
+): options is FlexibleTimeOptions & { period: MeridiemPeriod } => {
+  if (!options) return false;
+  if (options.timeFormat !== "12h") return false;
+  return Boolean(options.period);
+};
+
+const isValidClockParts = ({
+  rawHour,
+  minute,
+}: {
+  rawHour: number;
+  minute: number;
+}): boolean => {
+  if (!Number.isInteger(rawHour)) return false;
+  if (!Number.isInteger(minute)) return false;
+  if (minute < 0) return false;
+  return minute <= 59;
+};
+
+const isPmSuffix = (suffixToken: string): boolean => {
+  if (suffixToken === "pm") return true;
+  if (suffixToken === "p.m.") return true;
+  return suffixToken === "م";
+};
+
+const parseSuffixTime = ({
+  rawHour,
+  minute,
+  suffixToken,
+}: {
+  rawHour: number;
+  minute: number;
+  suffixToken: string;
+}): { hour: number; minute: number } | null => {
+  if (rawHour < 1) return null;
+  if (rawHour > 12) return null;
+  const period: MeridiemPeriod = isPmSuffix(suffixToken) ? "PM" : "AM";
+  return { hour: to24Hour(rawHour, period), minute };
+};
+
+const resolveTwelveHourTime = ({
+  rawHour,
+  minute,
+  period,
+}: {
+  rawHour: number;
+  minute: number;
+  period: MeridiemPeriod;
+}): { hour: number; minute: number } | null => {
+  if (rawHour >= 1 && rawHour <= 12) {
+    return { hour: to24Hour(rawHour, period), minute };
+  }
+  if (rawHour === 0) return { hour: rawHour, minute };
+  if (rawHour >= 13 && rawHour <= 23) return { hour: rawHour, minute };
+  return null;
+};
+
 export const parseFlexibleTimeInput = (
   raw: string,
-  options?: {
-    timeFormat?: TimeFormatPreference;
-    period?: MeridiemPeriod;
-  },
+  options?: FlexibleTimeOptions,
 ): { hour: number; minute: number } | null => {
   const cleaned = normalizeDigits(raw).trim();
   if (!cleaned) return null;
@@ -246,35 +348,19 @@ export const parseFlexibleTimeInput = (
 
   const rawHour = Number(match[1]);
   const minute = Number(match[2]);
-  if (
-    !Number.isInteger(rawHour) ||
-    !Number.isInteger(minute) ||
-    minute < 0 ||
-    minute > 59
-  ) {
-    return null;
-  }
+  if (!isValidClockParts({ rawHour, minute })) return null;
 
-  const suffixToken = match[3]?.toLowerCase();
-  if (suffixToken) {
-    if (rawHour < 1 || rawHour > 12) return null;
-    const isPm =
-      suffixToken === "pm" || suffixToken === "p.m." || suffixToken === "م";
-    return {
-      hour: to24Hour(rawHour, isPm ? "PM" : "AM"),
+  const rawSuffix = match[3];
+  if (rawSuffix) {
+    return parseSuffixTime({
+      rawHour,
       minute,
-    };
+      suffixToken: rawSuffix.toLowerCase(),
+    });
   }
 
-  if (options?.timeFormat === "12h" && options.period) {
-    if (rawHour >= 1 && rawHour <= 12) {
-      return { hour: to24Hour(rawHour, options.period), minute };
-    }
-    // Still allow explicit 24h typing (e.g. 00:30 or 14:30) while in 12h mode
-    if (rawHour === 0 || (rawHour >= 13 && rawHour <= 23)) {
-      return { hour: rawHour, minute };
-    }
-    return null;
+  if (isTwelveHourWithPeriod(options)) {
+    return resolveTwelveHourTime({ rawHour, minute, period: options.period });
   }
 
   if (rawHour < 0 || rawHour > 23) return null;
@@ -313,26 +399,63 @@ export const clampNotInFuture = (date: Date, now: Date = new Date()): Date => {
 /**
  * Single normalized contract used when persisting consumedAt across meals, drinks, water, and supplements.
  */
+interface NormalizeConsumedAtOptions {
+  timezone?: string | null;
+  utcOffsetMinutes?: number | null;
+  now?: Date;
+  allowFuture?: boolean;
+}
+
+const resolveNormalizeNow = (options?: NormalizeConsumedAtOptions): Date => {
+  if (!options) return new Date();
+  if (options.now) return options.now;
+  return new Date();
+};
+
+const resolveEffectiveConsumedAt = ({
+  input,
+  options,
+  now,
+}: {
+  input: Date | string;
+  options?: NormalizeConsumedAtOptions;
+  now: Date;
+}): Date => {
+  const parsed = parseValidDate(input) ?? new Date(now.getTime());
+  if (options?.allowFuture) return parsed;
+  return clampNotInFuture(parsed, now);
+};
+
+const resolvePayloadTimezone = (
+  timezone?: string | null,
+): string | undefined => {
+  if (isNonEmptyString(timezone)) return timezone.trim();
+  return getDeviceTimezone();
+};
+
+const resolvePayloadUtcOffset = ({
+  options,
+  date,
+}: {
+  options?: NormalizeConsumedAtOptions;
+  date: Date;
+}): number => {
+  const offset = options?.utcOffsetMinutes;
+  if (isFiniteNumberValue(offset)) return offset;
+  return getUtcOffsetMinutes(date);
+};
+
 export const normalizeConsumedAtPayload = (
   input: Date | string,
-  options?: {
-    timezone?: string | null;
-    utcOffsetMinutes?: number | null;
-    now?: Date;
-    allowFuture?: boolean;
-  },
+  options?: NormalizeConsumedAtOptions,
 ): NormalizedConsumedAt => {
-  const now = options?.now ?? new Date();
-  const parsed = parseValidDate(input) ?? new Date(now.getTime());
-  const effectiveDate = options?.allowFuture ? parsed : clampNotInFuture(parsed, now);
-  const timezone =
-    (typeof options?.timezone === "string" && options.timezone.trim().length > 0
-      ? options.timezone.trim()
-      : undefined) ?? getDeviceTimezone();
-  const utcOffsetMinutes =
-    typeof options?.utcOffsetMinutes === "number" && Number.isFinite(options.utcOffsetMinutes)
-      ? options.utcOffsetMinutes
-      : getUtcOffsetMinutes(effectiveDate);
+  const now = resolveNormalizeNow(options);
+  const effectiveDate = resolveEffectiveConsumedAt({ input, options, now });
+  const timezone = resolvePayloadTimezone(options?.timezone);
+  const utcOffsetMinutes = resolvePayloadUtcOffset({
+    options,
+    date: effectiveDate,
+  });
 
   return {
     consumedAt: effectiveDate.toISOString(),
@@ -428,29 +551,54 @@ export const applyConsumedAtPreset = (
  * Detects which quick preset best describes a given consumedAt date for chip label display.
  * Never returns `"now"` or today-relative offsets (`-15m`/`-30m`/`-1h`) when `value` is not today.
  */
+const isInNumericRange = ({
+  value,
+  min,
+  max,
+}: {
+  value: number;
+  min: number;
+  max: number;
+}): boolean => {
+  if (value < min) return false;
+  return value <= max;
+};
+
+const detectTodayRelativePreset = ({
+  value,
+  now,
+}: {
+  value: Date;
+  now: Date;
+}): ConsumedAtPresetId | null => {
+  if (!isSameLocalDay(value, now)) return null;
+  const diffMs = now.getTime() - value.getTime();
+  if (isInNumericRange({ value: diffMs, min: -60_000, max: 2 * 60_000 })) {
+    return "now";
+  }
+  if (Math.abs(diffMs - 15 * 60_000) <= 2 * 60_000) return "minus_15m";
+  if (Math.abs(diffMs - 30 * 60_000) <= 2 * 60_000) return "minus_30m";
+  if (Math.abs(diffMs - 60 * 60_000) <= 3 * 60_000) return "minus_1h";
+  return null;
+};
+
+const detectPresetHour = ({ value }: { value: Date }): ConsumedAtPresetId => {
+  const minutes = value.getMinutes();
+  if (minutes !== 0) return "custom";
+  const hours = value.getHours();
+  if (hours === PRESET_HOURS.morning.hour) return "morning";
+  if (hours === PRESET_HOURS.midday.hour) return "midday";
+  if (hours === PRESET_HOURS.evening.hour) return "evening";
+  return "custom";
+};
+
 export const detectConsumedAtPreset = (
   value: Date,
   now: Date = new Date(),
 ): ConsumedAtPresetId => {
-  const isToday = isSameLocalDay(value, now);
-
-  if (isToday) {
-    const diffMs = now.getTime() - value.getTime();
-    if (diffMs >= -60_000 && diffMs <= 2 * 60_000) {
-      return "now";
-    }
-    if (Math.abs(diffMs - 15 * 60_000) <= 2 * 60_000) return "minus_15m";
-    if (Math.abs(diffMs - 30 * 60_000) <= 2 * 60_000) return "minus_30m";
-    if (Math.abs(diffMs - 60 * 60_000) <= 3 * 60_000) return "minus_1h";
-  }
-
-  if (value.getMinutes() === 0) {
-    if (value.getHours() === PRESET_HOURS.morning.hour) return "morning";
-    if (value.getHours() === PRESET_HOURS.midday.hour) return "midday";
-    if (value.getHours() === PRESET_HOURS.evening.hour) return "evening";
-  }
-
-  return "custom";
+  const relativePreset = detectTodayRelativePreset({ value, now });
+  if (relativePreset) return relativePreset;
+  return detectPresetHour({ value });
 };
 
 /**

@@ -46,17 +46,29 @@ export function parseLocalDateKey(value?: string): Date {
   if (value && ISO_DATE_PREFIX_RE.test(value)) {
     const [y, m, d] = value.slice(0, 10).split("-").map(Number);
     const candidate = new Date(y, m - 1, d, 12, 0, 0, 0);
-    if (
-      candidate.getFullYear() === y &&
-      candidate.getMonth() === m - 1 &&
-      candidate.getDate() === d
-    ) {
+    if (matchesDateParts({ candidate, y, m, d })) {
       return candidate;
     }
   }
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0, 0);
 }
+
+const matchesDateParts = ({
+  candidate,
+  y,
+  m,
+  d,
+}: {
+  candidate: Date;
+  y: number;
+  m: number;
+  d: number;
+}): boolean => {
+  if (candidate.getFullYear() !== y) return false;
+  if (candidate.getMonth() !== m - 1) return false;
+  return candidate.getDate() === d;
+};
 
 export function buildItemRef(
   item: EditableMealItem,
@@ -158,29 +170,57 @@ export interface DaySummaryHeaderModel {
   onAddPrimaryMeal: () => void;
 }
 
+interface SlotInclusionParams {
+  visibleSlots: ReturnType<typeof resolveVisibleMealSlots>;
+  meals: Record<string, Food[]> | undefined;
+  type: MealTime;
+}
+
+const hasMealsForType = ({
+  meals,
+  type,
+}: {
+  meals: Record<string, Food[]> | undefined;
+  type: MealTime;
+}): boolean => (meals?.[type]?.length ?? 0) > 0;
+
+const shouldIncludeWorkoutSlot = ({
+  visibleSlots,
+  meals,
+  type,
+}: SlotInclusionParams): boolean => {
+  if (visibleSlots.showWorkoutButtons) return true;
+  return hasMealsForType({ meals, type });
+};
+
+const shouldIncludeOptionalSlot = ({
+  visibleSlots,
+  meals,
+  type,
+}: SlotInclusionParams): boolean => {
+  if (visibleSlots.showDrinkButton) return true;
+  return hasMealsForType({ meals, type });
+};
+
 function resolveDaySummarySections(
   visibleSlots: ReturnType<typeof resolveVisibleMealSlots>,
   meals: Record<string, Food[]> | undefined,
 ): MealTime[] {
-  return [
-    ...visibleSlots.mainSlots,
-    MealTime.Snack,
-    ...(visibleSlots.showWorkoutButtons ||
-    (meals?.[MealTime.PreWorkout]?.length ?? 0) > 0
-      ? [MealTime.PreWorkout]
-      : []),
-    ...(visibleSlots.showWorkoutButtons ||
-    (meals?.[MealTime.PostWorkout]?.length ?? 0) > 0
-      ? [MealTime.PostWorkout]
-      : []),
-    ...(visibleSlots.showDrinkButton || (meals?.[MealTime.Drink]?.length ?? 0) > 0
-      ? [MealTime.Drink]
-      : []),
-    ...((meals?.[MealTime.QuickMeal]?.length ?? 0) > 0
-      ? [MealTime.QuickMeal]
-      : []),
-    ...(visibleSlots.showSupplements ? [MealTime.Supplements] : []),
-  ];
+  const sections: MealTime[] = [...visibleSlots.mainSlots, MealTime.Snack];
+  if (shouldIncludeWorkoutSlot({ visibleSlots, meals, type: MealTime.PreWorkout })) {
+    sections.push(MealTime.PreWorkout);
+  }
+  if (shouldIncludeWorkoutSlot({ visibleSlots, meals, type: MealTime.PostWorkout })) {
+    sections.push(MealTime.PostWorkout);
+  }
+  if (shouldIncludeOptionalSlot({ visibleSlots, meals, type: MealTime.Drink })) {
+    sections.push(MealTime.Drink);
+  }
+  if (hasMealsForType({ meals, type: MealTime.QuickMeal })) {
+    sections.push(MealTime.QuickMeal);
+  }
+  if (visibleSlots.showSupplements) sections.push(MealTime.Supplements);
+  return sections;
 }
 
 function resolveSectionEnergy(
@@ -201,6 +241,56 @@ function resolveSectionEnergy(
     return sum + (Number(item.energy) || 0) * mult;
   }, 0);
 }
+
+const resolveConsumedTimeBadge = ({
+  meal,
+  timeFormat,
+  t,
+}: {
+  meal: Food;
+  timeFormat: "12h" | "24h";
+  t: TFunction;
+}): string | null => {
+  const consumedDateObj = parseValidDate(meal.consumedAt ?? meal.loggedAt);
+  if (!consumedDateObj) return null;
+  return formatTimeForDisplay(consumedDateObj, timeFormat, {
+    am: t("consumedAt.am"),
+    pm: t("consumedAt.pm"),
+  });
+};
+
+const buildMealMacrosOrDescription = ({
+  meal,
+  localized,
+  t,
+}: {
+  meal: Food;
+  localized: ReturnType<typeof resolveLocalizedMealFood>;
+  t: TFunction;
+}): string => {
+  if (localized.isSupplement) return localized.mainDescription;
+  const scaledProtein = Math.round((meal.protein || 0) * localized.multiplier);
+  const scaledCarbs = Math.round((meal.carbohydrate || 0) * localized.multiplier);
+  const scaledFat = Math.round((meal.total_fat || 0) * localized.multiplier);
+  return t("daySummary.macrosLine", {
+    protein: scaledProtein,
+    carbs: scaledCarbs,
+    fat: scaledFat,
+  });
+};
+
+const buildMealItemKey = ({
+  meal,
+  mealIdx,
+}: {
+  meal: Food;
+  mealIdx: number;
+}): string => {
+  if (meal.storedMealId) {
+    return `${meal.storedMealId}-${meal.storedFoodIndex ?? mealIdx}`;
+  }
+  return `${meal.id}-${mealIdx}`;
+};
 
 function buildMealItemViewModel(params: {
   meal: Food;
@@ -229,22 +319,11 @@ function buildMealItemViewModel(params: {
     onOpenEdit,
   } = params;
   const localized = resolveLocalizedMealFood(meal, { language, t });
-  const scaledProtein = Math.round((meal.protein || 0) * localized.multiplier);
-  const scaledCarbs = Math.round((meal.carbohydrate || 0) * localized.multiplier);
-  const scaledFat = Math.round((meal.total_fat || 0) * localized.multiplier);
-  const consumedDateObj = parseValidDate(meal.consumedAt ?? meal.loggedAt);
-  const consumedTimeBadge = consumedDateObj
-    ? formatTimeForDisplay(consumedDateObj, timeFormat, {
-        am: t("consumedAt.am"),
-        pm: t("consumedAt.pm"),
-      })
-    : null;
+  const consumedTimeBadge = resolveConsumedTimeBadge({ meal, timeFormat, t });
   const editablePayload: EditableMealItem = { ...meal, mealTime };
 
   return {
-    key: meal.storedMealId
-      ? `${meal.storedMealId}-${meal.storedFoodIndex ?? mealIdx}`
-      : `${meal.id}-${mealIdx}`,
+    key: buildMealItemKey({ meal, mealIdx }),
     id: meal.id,
     title: localized.title,
     category: localized.category,
@@ -254,13 +333,11 @@ function buildMealItemViewModel(params: {
     quantityBadge: t("daySummary.quantityBadge", {
       multiplier: localized.multiplier,
     }),
-    macrosOrDescription: localized.isSupplement
-      ? localized.mainDescription
-      : t("daySummary.macrosLine", {
-          protein: scaledProtein,
-          carbs: scaledCarbs,
-          fat: scaledFat,
-        }),
+    macrosOrDescription: buildMealMacrosOrDescription({
+      meal,
+      localized,
+      t,
+    }),
     consumedTimeBadge,
     timeBadgeA11y: consumedTimeBadge
       ? t("consumedAt.timeBadgeA11y", { time: consumedTimeBadge })
@@ -278,6 +355,78 @@ function buildMealItemViewModel(params: {
     onDelete: () => onOpenEdit(editablePayload, true),
   };
 }
+
+const resolveCurrentMultiplier = (item: EditableMealItem): number => {
+  if (typeof item.multiplier !== "number") return 1;
+  if (item.multiplier <= 0) return 1;
+  return item.multiplier;
+};
+
+const isMultiplierChanged = ({
+  current,
+  next,
+}: {
+  current: number;
+  next: number;
+}): boolean => Math.abs(next - current) > 0.001;
+
+const resolveConsumedAtPrevMs = (item: EditableMealItem): number => {
+  const raw = item.consumedAt ?? item.loggedAt;
+  if (!raw) return Number.NaN;
+  return Date.parse(raw);
+};
+
+const hasConsumedAtChanged = ({
+  item,
+  next,
+}: {
+  item: EditableMealItem;
+  next: Date;
+}): boolean => {
+  const prevMs = resolveConsumedAtPrevMs(item);
+  if (!Number.isFinite(prevMs)) return true;
+  return Math.abs(next.getTime() - prevMs) > 30_000;
+};
+
+const buildUpdatedMealRef = ({
+  ref,
+  updated,
+}: {
+  ref: LoggedMealItemRef;
+  updated?: { targetMealId?: string | null; nextDay?: string | null } | null;
+}): LoggedMealItemRef => {
+  let nextRef = ref;
+  const targetMealId = updated?.targetMealId;
+  if (targetMealId && targetMealId !== ref.storedMealId) {
+    nextRef = { ...nextRef, storedMealId: targetMealId, storedFoodIndex: 0 };
+  }
+  if (updated?.nextDay) {
+    nextRef = { ...nextRef, day: updated.nextDay };
+  }
+  return nextRef;
+};
+
+const buildCommittedRouting = ({
+  selectedItem,
+  mealTime,
+  consumedAt,
+  multiplier,
+}: {
+  selectedItem: EditableMealItem;
+  mealTime: MealTime;
+  consumedAt: Date;
+  multiplier: number;
+}): Parameters<typeof recordCommittedMealRouting>[0] | null => {
+  const key = normalizeItemKey(selectedItem);
+  if (!key) return null;
+  return {
+    itemKey: key,
+    slotId: mealTime,
+    timestampMs: consumedAt.getTime(),
+    servingBucket: inferServingBucket(multiplier, selectedItem.energy),
+    isPostSaveEdit: true,
+  };
+};
 
 export function useDaySummaryController({
   startDate,
@@ -421,53 +570,38 @@ export function useDaySummaryController({
     if (validated.status === "invalid" || !selectedItem) return;
 
     let ref = buildItemRef(selectedItem, effectiveStartDate);
-    const currentMultiplier =
-      typeof selectedItem.multiplier === "number" &&
-      selectedItem.multiplier > 0
-        ? selectedItem.multiplier
-        : 1;
-
-    if (Math.abs(validated.multiplier - currentMultiplier) > 0.001) {
+    const currentMultiplier = resolveCurrentMultiplier(selectedItem);
+    if (
+      isMultiplierChanged({
+        current: currentMultiplier,
+        next: validated.multiplier,
+      })
+    ) {
       await updateQuantity({ ref, multiplier: validated.multiplier });
     }
 
-    const prevTsRaw = selectedItem.consumedAt ?? selectedItem.loggedAt;
-    const prevMs = prevTsRaw ? Date.parse(prevTsRaw) : Number.NaN;
     if (
-      !Number.isFinite(prevMs) ||
-      Math.abs(validated.consumedAt.getTime() - prevMs) > 30_000
+      hasConsumedAtChanged({
+        item: selectedItem,
+        next: validated.consumedAt,
+      })
     ) {
       const updated = await updateConsumedAt({
         ref,
         consumedAt: validated.consumedAt,
       });
-      if (updated?.targetMealId && updated.targetMealId !== ref.storedMealId) {
-        ref = {
-          ...ref,
-          storedMealId: updated.targetMealId,
-          storedFoodIndex: 0,
-        };
-      }
-      if (updated?.nextDay) {
-        ref = { ...ref, day: updated.nextDay };
-      }
+      ref = buildUpdatedMealRef({ ref, updated });
     }
 
     if (validated.mealTime !== selectedItem.mealTime) {
       await moveMealType({ ref, targetMealTime: validated.mealTime });
-      const key = normalizeItemKey(selectedItem);
-      if (key) {
-        recordCommittedMealRouting({
-          itemKey: key,
-          slotId: validated.mealTime,
-          timestampMs: validated.consumedAt.getTime(),
-          servingBucket: inferServingBucket(
-            validated.multiplier,
-            selectedItem.energy,
-          ),
-          isPostSaveEdit: true,
-        });
-      }
+      const routing = buildCommittedRouting({
+        selectedItem,
+        mealTime: validated.mealTime,
+        consumedAt: validated.consumedAt,
+        multiplier: validated.multiplier,
+      });
+      if (routing) recordCommittedMealRouting(routing);
       incrementPostSaveMovesCount();
     }
     closeModal();

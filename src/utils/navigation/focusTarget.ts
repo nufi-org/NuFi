@@ -287,6 +287,106 @@ export const normalizeNutritionIntent = (
     : undefined;
 };
 
+interface IntentDestination {
+  tab?: NutritionSystemTab;
+  section?: NutritionFocusSectionId;
+  expand?: NutritionExpandKey;
+}
+
+interface TierDestinationRule {
+  standard: IntentDestination;
+  recommended: IntentDestination;
+  advanced: IntentDestination;
+}
+
+const INTENT_DESTINATION_RULES: Record<NutritionFocusIntent, TierDestinationRule> = {
+  daily_targets: {
+    standard: { section: "standard-targets" },
+    recommended: { section: "recommended-outputs" },
+    advanced: { tab: "schedule", section: "schedule-day" },
+  },
+  day_schedule: {
+    standard: { section: "standard-targets" },
+    recommended: { section: "recommended-outputs" },
+    advanced: { tab: "schedule", section: "schedule-day" },
+  },
+  day_inputs: {
+    standard: { section: "standard-activity" },
+    recommended: { section: "recommended-activity" },
+    advanced: { tab: "schedule", section: "schedule-day" },
+  },
+  activity_details: {
+    standard: { section: "standard-activity" },
+    recommended: { section: "recommended-activity" },
+    advanced: {
+      tab: "schedule",
+      section: "schedule-workout-details",
+      expand: "workout_details",
+    },
+  },
+  adherence_and_capabilities: {
+    standard: { section: "capabilities" },
+    recommended: { section: "capabilities" },
+    advanced: { tab: "calibration", section: "calibration-weekly-review" },
+  },
+  meal_preferences: {
+    standard: { section: "meal-preferences" },
+    recommended: { section: "meal-preferences" },
+    advanced: { tab: "physiology", section: "meal-preferences" },
+  },
+  hydration: {
+    standard: { section: "standard-targets" },
+    recommended: { section: "recommended-outputs" },
+    advanced: {
+      tab: "physiology",
+      section: "physiology-food-sources",
+      expand: "food_sources",
+    },
+  },
+};
+
+const resolveTierDestination = ({
+  tier,
+  rule,
+}: {
+  tier: NutritionSystemMode;
+  rule: TierDestinationRule;
+}): IntentDestination => {
+  if (tier === "standard") return rule.standard;
+  if (tier === "recommended") return rule.recommended;
+  return rule.advanced;
+};
+
+const resolveIntentDestination = ({
+  intent,
+  tier,
+}: {
+  intent: NutritionFocusIntent | undefined;
+  tier: NutritionSystemMode;
+}): IntentDestination => {
+  if (!intent) return {};
+  return resolveTierDestination({ tier, rule: INTENT_DESTINATION_RULES[intent] });
+};
+const hasExplicitFocusParams = ({
+  intent,
+  explicitTab,
+  explicitSection,
+  explicitDay,
+  explicitExpand,
+}: {
+  intent: NutritionFocusIntent | undefined;
+  explicitTab: NutritionSystemTab | undefined;
+  explicitSection: NutritionFocusSectionId | undefined;
+  explicitDay: DayOfWeek | undefined;
+  explicitExpand: NutritionExpandKey | undefined;
+}): boolean => {
+  if (intent) return true;
+  if (explicitTab) return true;
+  if (explicitSection) return true;
+  if (explicitDay) return true;
+  return Boolean(explicitExpand);
+};
+
 export const resolveNutritionFocusDestination = (
   params: NutritionFocusRouteParams,
   tier: NutritionSystemMode,
@@ -298,100 +398,38 @@ export const resolveNutritionFocusDestination = (
   const intent = normalizeNutritionIntent(params.focusIntent);
   const nonce = getFirstParam(params.focusTs) ?? null;
 
-  if (!intent && !explicitTab && !explicitSection && !explicitDay && !explicitExpand) {
-    return { nonce: null };
-  }
+  const hasFocusExplicit = hasExplicitFocusParams({
+    intent,
+    explicitTab,
+    explicitSection,
+    explicitDay,
+    explicitExpand,
+  });
+  if (!hasFocusExplicit) return { nonce: null };
 
-  let resolvedTab: NutritionSystemTab | undefined;
-  let resolvedSection: NutritionFocusSectionId | undefined;
-  let resolvedExpand: NutritionExpandKey | undefined;
-  let resolvedDay: DayOfWeek | undefined = explicitDay;
-
-  switch (intent) {
-    case "daily_targets":
-      if (tier === "standard") {
-        resolvedSection = "standard-targets";
-      } else if (tier === "recommended") {
-        resolvedSection = "recommended-outputs";
-      } else {
-        resolvedTab = "schedule";
-        resolvedSection = "schedule-day";
-      }
-      break;
-
-    case "day_schedule":
-      if (tier === "advanced") {
-        resolvedTab = "schedule";
-        resolvedSection = "schedule-day";
-      } else if (tier === "recommended") {
-        resolvedSection = "recommended-outputs";
-      } else {
-        resolvedSection = "standard-targets";
-      }
-      break;
-
-    case "day_inputs":
-      if (tier === "standard") {
-        resolvedSection = "standard-activity";
-      } else if (tier === "recommended") {
-        resolvedSection = "recommended-activity";
-      } else {
-        resolvedTab = "schedule";
-        resolvedSection = "schedule-day";
-      }
-      break;
-
-    case "activity_details":
-      if (tier === "standard") {
-        resolvedSection = "standard-activity";
-      } else if (tier === "recommended") {
-        resolvedSection = "recommended-activity";
-      } else {
-        resolvedTab = "schedule";
-        resolvedSection = "schedule-workout-details";
-        resolvedExpand = "workout_details";
-      }
-      break;
-
-    case "adherence_and_capabilities":
-      if (tier === "advanced") {
-        resolvedTab = "calibration";
-        resolvedSection = "calibration-weekly-review";
-      } else {
-        resolvedSection = "capabilities";
-      }
-      break;
-
-    case "meal_preferences":
-      if (tier === "advanced") {
-        resolvedTab = "physiology";
-      }
-      resolvedSection = "meal-preferences";
-      break;
-
-    case "hydration":
-      if (tier === "standard") {
-        resolvedSection = "standard-targets";
-      } else if (tier === "recommended") {
-        resolvedSection = "recommended-outputs";
-      } else {
-        resolvedTab = "physiology";
-        resolvedSection = "physiology-food-sources";
-        resolvedExpand = "food_sources";
-      }
-      break;
-
-    default:
-      break;
-  }
-
+  const destination = resolveIntentDestination({ intent, tier });
   return {
-    tab: explicitTab ?? resolvedTab,
-    section: explicitSection ?? resolvedSection,
-    day: resolvedDay,
-    expand: explicitExpand ?? resolvedExpand,
+    tab: explicitTab ?? destination.tab,
+    section: explicitSection ?? destination.section,
+    day: explicitDay,
+    expand: explicitExpand ?? destination.expand,
     nonce,
   };
+};
+const resolveMicronutrientsSectionFallback = ({
+  section,
+  options,
+}: {
+  section: MicronutrientsFocusSectionId;
+  options?: { hasMicroData?: boolean; hasInteractions?: boolean };
+}): MicronutrientsFocusSectionId => {
+  if (section === "status_summary") {
+    if (options?.hasMicroData === false) return "items";
+  }
+  if (section === "interactions") {
+    if (options?.hasInteractions === false) return "items";
+  }
+  return section;
 };
 
 export const resolveMicronutrientsFocusSection = (
@@ -399,17 +437,12 @@ export const resolveMicronutrientsFocusSection = (
   options?: { hasMicroData?: boolean; hasInteractions?: boolean },
 ): MicronutrientsFocusSectionId | undefined => {
   const candidate = getFirstParam(raw);
-  if (!candidate || !VALID_MICRO_SECTIONS.has(candidate)) {
-    return undefined;
-  }
-  const section = candidate as MicronutrientsFocusSectionId;
-  if (section === "status_summary" && options?.hasMicroData === false) {
-    return "items";
-  }
-  if (section === "interactions" && options?.hasInteractions === false) {
-    return "items";
-  }
-  return section;
+  if (!candidate) return undefined;
+  if (!VALID_MICRO_SECTIONS.has(candidate)) return undefined;
+  return resolveMicronutrientsSectionFallback({
+    section: candidate as MicronutrientsFocusSectionId,
+    options,
+  });
 };
 
 export const resolveMealHistoryFocusSection = (
@@ -475,23 +508,50 @@ export const resolveHandCalibrationFocusSection = (
     : undefined;
 };
 
+const ISO_DATE_PARAM_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const areFiniteNumberParts = (parts: number[]): boolean =>
+  parts.every((part) => Number.isFinite(part));
+
+const areValidMonthDayDigits = ({
+  m,
+  d,
+}: {
+  m: number;
+  d: number;
+}): boolean => {
+  if (m < 1) return false;
+  if (m > 12) return false;
+  if (d < 1) return false;
+  return d <= 31;
+};
+
+const matchesIsoDate = ({
+  parsed,
+  y,
+  m,
+  d,
+}: {
+  parsed: Date;
+  y: number;
+  m: number;
+  d: number;
+}): boolean => {
+  if (parsed.getFullYear() !== y) return false;
+  if (parsed.getMonth() !== m - 1) return false;
+  return parsed.getDate() === d;
+};
+
 export const isValidIsoDateParam = (
   raw: string | string[] | undefined,
 ): string | undefined => {
   const candidate = getFirstParam(raw);
-  if (!candidate || !/^\d{4}-\d{2}-\d{2}$/.test(candidate)) return undefined;
+  if (!candidate) return undefined;
+  if (!ISO_DATE_PARAM_RE.test(candidate)) return undefined;
   const [y, m, d] = candidate.split("-").map(Number);
-  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) {
-    return undefined;
-  }
-  if (m < 1 || m > 12 || d < 1 || d > 31) return undefined;
+  if (!areFiniteNumberParts([y, m, d])) return undefined;
+  if (!areValidMonthDayDigits({ m, d })) return undefined;
   const parsed = new Date(y, m - 1, d);
-  if (
-    parsed.getFullYear() !== y ||
-    parsed.getMonth() !== m - 1 ||
-    parsed.getDate() !== d
-  ) {
-    return undefined;
-  }
+  if (!matchesIsoDate({ parsed, y, m, d })) return undefined;
   return candidate;
 };

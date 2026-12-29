@@ -69,7 +69,7 @@ const buildCardCalibratedFixture = (): HandCalibrationSession => {
       lockReason: "none",
       confidence: 0.94,
       verifiedAt: BASE_TIME,
-      aspectRatioCheck: computeAspectRatioCheck(85.6 * 6.25, 53.98 * 6.0),
+      aspectRatioCheck: computeAspectRatioCheck({ measuredWidthPx: 85.6 * 6.25, measuredHeightPx: 53.98 * 6.0 }),
     },
     BASE_TIME,
   );
@@ -136,7 +136,7 @@ describe("Hand Calibration Batch 1 — Golden Fixture Set", () => {
       });
 
       for (let i = 0; i < 12; i += 1) {
-        session = updateSessionBrowserZoom(session, 1 + i * 0.01, LATER_TIME);
+        session = updateSessionBrowserZoom({ session, nextBrowserZoom: 1 + i * 0.01, nowIso: LATER_TIME });
       }
 
       expect(session.auditTrail).toHaveLength(
@@ -256,10 +256,10 @@ describe("Hand Calibration Batch 1 — Golden Fixture Set", () => {
       const physicalCardWidthMm = 85.6;
       const unzoomedPx = physicalCardWidthMm * base.screenCalibration.pxPerMmX;
 
-      const zoomedResult = applyBrowserZoomIsolated(
-        base.screenCalibration,
-        1.25,
-      );
+      const zoomedResult = applyBrowserZoomIsolated({
+        screen: base.screenCalibration,
+        nextBrowserZoom: 1.25,
+      });
       expect(zoomedResult.zoomIsolated).toBe(true);
       expect(zoomedResult.zoomDelta).toBeCloseTo(0.25, 4);
       expect(zoomedResult.physicalMmScalePreserved).toBe(true);
@@ -282,13 +282,15 @@ describe("Hand Calibration Batch 1 — Golden Fixture Set", () => {
 
       // Zoomed visual pointer spans 1.25x CSS px, yet isolated mm equals true card width
       const zoomedPointerPx = unzoomedPx * 1.25;
-      expect(pxToMmIsolated(zoomedPointerPx, "x", zoomedResult.screen)).toBeCloseTo(
+      expect(
+        pxToMmIsolated({ px: zoomedPointerPx, axis: "x", screen: zoomedResult.screen }),
+      ).toBeCloseTo(
         physicalCardWidthMm,
         3,
       );
 
       // Returning to 1.0 clears browser_zoom_drift cleanly
-      const restored = applyBrowserZoomIsolated(zoomedResult.screen, 1.0);
+      const restored = applyBrowserZoomIsolated({ screen: zoomedResult.screen, nextBrowserZoom: 1.0 });
       expect(restored.zoomIsolated).toBe(false);
       expect(restored.screen.lockReason).toBe("none");
       expect(restored.screen.pxPerMmX).toBe(base.screenCalibration.pxPerMmX);
@@ -508,12 +510,12 @@ describe("Hand Calibration Batch 1 — Golden Fixture Set", () => {
         ...session.handMetrics.palm,
         manualLockOnMetric: true,
       };
-      const resolvedBias = resolveEffectiveBiasForMetric(
-        lockedPalm,
-        session.screenCalibration,
-        session.optionalCorrections,
-        session.definitionVersion,
-      );
+      const resolvedBias = resolveEffectiveBiasForMetric({
+        metric: lockedPalm,
+        screen: session.screenCalibration,
+        corrections: session.optionalCorrections,
+        currentDefinitionVersion: session.definitionVersion,
+      });
       expect(resolvedBias.effectiveBiasFactor).toBe(1);
       expect(resolvedBias.biasApplied).toBe(false);
       expect(resolvedBias.source).toBe("manual_lock");
@@ -531,11 +533,11 @@ describe("Hand Calibration Batch 1 — Golden Fixture Set", () => {
       });
 
       const session = buildCardCalibratedFixture();
-      const upgraded = upgradeSessionDefinitionVersion(
+      const upgraded = upgradeSessionDefinitionVersion({
         session,
-        "2.0.0",
-        LATER_TIME,
-      );
+        nextDefinitionVersion: "2.0.0",
+        nowIso: LATER_TIME,
+      });
       expect(upgraded.optionalCorrections.enabled).toBe(false);
       expect(upgraded.optionalCorrections.disabledReason).toBe(
         "definition_version_changed",
@@ -582,7 +584,7 @@ describe("Hand Calibration Batch 1 — Golden Fixture Set", () => {
   describe("cuppedHand cap, consistencyWarning, confidence decay, Undo, and ServingMappingInput", () => {
     it("caps cuppedHand.confidence strictly at min(palm.confidence, spreadConfidence)", () => {
       const session = buildCardCalibratedFixture();
-      const derived = deriveCuppedHandMetric(session.handMetrics.palm, 0.55);
+      const derived = deriveCuppedHandMetric({ palm: session.handMetrics.palm, spreadConfidence: 0.55 });
       expect(derived.mode).toBe("derived_range");
       expect(derived.softDependency).toBe("palm");
       expect(derived.confidence).toBe(0.55);
@@ -590,10 +592,10 @@ describe("Hand Calibration Batch 1 — Golden Fixture Set", () => {
       expect(derived.lowerMm).toBeLessThanOrEqual(derived.medianMm);
       expect(derived.medianMm).toBeLessThanOrEqual(derived.upperMm);
 
-      const palmLimited = deriveCuppedHandMetric(
-        { ...session.handMetrics.palm, confidence: 0.42 },
-        0.95,
-      );
+      const palmLimited = deriveCuppedHandMetric({
+        palm: { ...session.handMetrics.palm, confidence: 0.42 },
+        spreadConfidence: 0.95,
+      });
       expect(palmLimited.confidence).toBe(0.42);
 
       // Schema rejects forged confidence above cap
@@ -664,7 +666,7 @@ describe("Hand Calibration Batch 1 — Golden Fixture Set", () => {
       session = updateSessionPalmMetric(session, { widthMm: 95 }, LATER_TIME);
       expect(session.handMetrics.palm.widthMm).toBe(95);
 
-      const undone = applyUndoStep(session, undoStack, LATER_TIME);
+      const undone = applyUndoStep({ session, stack: undoStack, nowIso: LATER_TIME });
       expect(undone.applied).toBe(true);
       expect(undone.session.handMetrics.palm.widthMm).toBe(originalWidth);
       expect(undone.undoStack).toHaveLength(0);

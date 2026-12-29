@@ -170,22 +170,55 @@ interface BlockingTransition {
   includePreviousScale: boolean;
 }
 
-const resolveSampleBlockingTransition = (params: {
+const isFreezeBlocked = ({
+  bucket,
+  driftFrozen,
+}: {
+  bucket: HandScaleBiasBucket;
+  driftFrozen: boolean;
+}): boolean => {
+  if (bucket.freezeReviewRequired) return true;
+  if (bucket.lifecycleState === "frozen_drift") return true;
+  return driftFrozen;
+};
+
+const hasBoundContextMismatch = ({
+  session,
+  bucket,
+}: {
+  session: HandCalibrationSession;
+  bucket: HandScaleBiasBucket;
+}): boolean => {
+  if (bucket.sampleCount <= 0) return false;
+  if (
+    bucket.boundCalibrationFingerprint !== null &&
+    bucket.boundCalibrationFingerprint !==
+      session.screenCalibration.calibrationFingerprint
+  ) {
+    return true;
+  }
+  return (
+    bucket.boundDefinitionVersion !== null &&
+    bucket.boundDefinitionVersion !== session.definitionVersion
+  );
+};
+
+const resolveFreezeTransition = ({
+  session,
+  bucket,
+  input,
+  nowIso,
+}: {
   session: HandCalibrationSession;
   bucket: HandScaleBiasBucket;
   input: ScaleCalibrationSampleInput;
   nowIso: string;
 }): BlockingTransition | null => {
-  const { session, bucket, input, nowIso } = params;
   const freezeCheck = isSessionDriftOrConsistencyFrozen(
     session,
     input.previousScalePxPerMm,
   );
-  if (
-    bucket.freezeReviewRequired ||
-    bucket.lifecycleState === "frozen_drift" ||
-    freezeCheck.frozen
-  ) {
+  if (isFreezeBlocked({ bucket, driftFrozen: freezeCheck.frozen })) {
     return {
       nextBucket: {
         ...bucket,
@@ -199,36 +232,126 @@ const resolveSampleBlockingTransition = (params: {
       includePreviousScale: true,
     };
   }
-
-  const boundFpChanged =
-    bucket.sampleCount > 0 &&
-    bucket.boundCalibrationFingerprint !== null &&
-    bucket.boundCalibrationFingerprint !==
-      session.screenCalibration.calibrationFingerprint;
-  const boundDefChanged =
-    bucket.sampleCount > 0 &&
-    bucket.boundDefinitionVersion !== null &&
-    bucket.boundDefinitionVersion !== session.definitionVersion;
-
-  if (
-    boundFpChanged ||
-    boundDefChanged ||
-    bucket.lifecycleState === "paused_fingerprint_mismatch"
-  ) {
-    return {
-      nextBucket: {
-        ...bucket,
-        lifecycleState: "paused_fingerprint_mismatch",
-        lastUpdatedAt: nowIso,
-      },
-      transitionReason: "sample_paused",
-      auditCode: NUMERIC_AUDIT_CODES.BIAS_PAUSED_FINGERPRINT,
-      auditValue: bucket.acceptedCount,
-      includePreviousScale: false,
-    };
-  }
-
   return null;
+};
+
+const resolvePauseTransition = ({
+  session,
+  bucket,
+  nowIso,
+}: {
+  session: HandCalibrationSession;
+  bucket: HandScaleBiasBucket;
+  nowIso: string;
+}): BlockingTransition | null => {
+  const shouldPause =
+    bucket.lifecycleState === "paused_fingerprint_mismatch" ||
+    hasBoundContextMismatch({ session, bucket });
+  if (!shouldPause) return null;
+  return {
+    nextBucket: {
+      ...bucket,
+      lifecycleState: "paused_fingerprint_mismatch",
+      lastUpdatedAt: nowIso,
+    },
+    transitionReason: "sample_paused",
+    auditCode: NUMERIC_AUDIT_CODES.BIAS_PAUSED_FINGERPRINT,
+    auditValue: bucket.acceptedCount,
+    includePreviousScale: false,
+  };
+};
+
+const resolveSampleBlockingTransition = (params: {
+  session: HandCalibrationSession;
+  bucket: HandScaleBiasBucket;
+  input: ScaleCalibrationSampleInput;
+  nowIso: string;
+}): BlockingTransition | null => {
+  const freeze = resolveFreezeTransition(params);
+  if (freeze) return freeze;
+  return resolvePauseTransition(params);
+};
+
+const resolveSampleUnitConfidence = ({
+  input,
+  handMetrics,
+  validUnit,
+}: {
+  input: ScaleCalibrationSampleInput;
+  handMetrics: ReturnType<typeof getHandMetricsForSide>;
+  validUnit: ScaleSampleUnit;
+}): number => {
+  if (typeof input.confidence === "number" && Number.isFinite(input.confidence)) {
+    return input.confidence;
+  }
+  return handMetrics[validUnit].confidence;
+};
+
+const resolveDefinitionMatched = (
+  input: ScaleCalibrationSampleInput,
+): boolean => {
+  if (!input.definitionId) return true;
+  if (!input.expectedDefinitionId) return true;
+  return input.definitionId === input.expectedDefinitionId;
+};
+
+const computeAcceptedBiasParams = ({
+  existingBiasFactor,
+  rawRatio,
+  sampleWeight,
+}: {
+  existingBiasFactor: number;
+  rawRatio: number;
+  sampleWeight: number;
+}): {
+  effectiveAlpha: number;
+  clampedBias: number;
+  wasClamped: boolean;
+} => {
+  const effectiveAlpha = clamp(
+    CALIBRATION_THRESHOLDS.emaAlpha * sampleWeight,
+    CALIBRATION_THRESHOLDS.minEffectiveAlpha,
+    CALIBRATION_THRESHOLDS.maxEffectiveAlpha,
+  );
+  const boundedDelta = clamp(
+    effectiveAlpha * (rawRatio - existingBiasFactor),
+    -CALIBRATION_THRESHOLDS.maxStepDelta,
+    CALIBRATION_THRESHOLDS.maxStepDelta,
+  );
+  const { biasFactor: clampedBias, wasClamped } = clampBiasFactor(
+    existingBiasFactor + boundedDelta,
+  );
+  return { effectiveAlpha, clampedBias, wasClamped };
+};
+
+const computeNextEmaResidual = ({
+  existingResidual,
+  rawRatio,
+  effectiveAlpha,
+}: {
+  existingResidual: number;
+  rawRatio: number;
+  effectiveAlpha: number;
+}): number =>
+  round4(
+    clamp(
+      existingResidual * (1 - effectiveAlpha) + (rawRatio - 1) * effectiveAlpha,
+      -1,
+      1,
+    ),
+  );
+
+const resolveNextLifecycle = ({
+  existingBucket,
+  nextAcceptedCount,
+  minSamplesRequired,
+}: {
+  existingBucket: HandScaleBiasBucket;
+  nextAcceptedCount: number;
+  minSamplesRequired: number;
+}): BiasLifecycleState => {
+  if (existingBucket.lifecycleState === "disabled") return "collecting";
+  return resolveRestoredLifecycle(nextAcceptedCount, minSamplesRequired);
 };
 
 const computeAcceptedSampleBucket = (params: {
@@ -245,48 +368,28 @@ const computeAcceptedSampleBucket = (params: {
   const validUnit = input.unit as ScaleSampleUnit;
   const prepState: ScaleSamplePrepState = input.prepState ?? "cooked";
   const handMetrics = getHandMetricsForSide(session, handSide);
-  const unitConfidence =
-    typeof input.confidence === "number" && Number.isFinite(input.confidence)
-      ? input.confidence
-      : handMetrics[validUnit].confidence;
-  const definitionMatched = input.definitionId
-    ? !input.expectedDefinitionId || input.definitionId === input.expectedDefinitionId
-    : true;
-
+  const unitConfidence = resolveSampleUnitConfidence({
+    input,
+    handMetrics,
+    validUnit,
+  });
   const sampleWeight = computeScaleSampleWeight({
     unit: validUnit,
     confidence: unitConfidence,
     prepState,
-    definitionMatched,
+    definitionMatched: resolveDefinitionMatched(input),
   });
-  const effectiveAlpha = clamp(
-    CALIBRATION_THRESHOLDS.emaAlpha * sampleWeight,
-    CALIBRATION_THRESHOLDS.minEffectiveAlpha,
-    CALIBRATION_THRESHOLDS.maxEffectiveAlpha,
-  );
-  const boundedDelta = clamp(
-    effectiveAlpha * (rawRatio - existingBucket.biasFactor),
-    -CALIBRATION_THRESHOLDS.maxStepDelta,
-    CALIBRATION_THRESHOLDS.maxStepDelta,
-  );
-  const { biasFactor: clampedBias, wasClamped } = clampBiasFactor(
-    existingBucket.biasFactor + boundedDelta,
-  );
-
+  const { effectiveAlpha, clampedBias, wasClamped } = computeAcceptedBiasParams({
+    existingBiasFactor: existingBucket.biasFactor,
+    rawRatio,
+    sampleWeight,
+  });
   const nextAcceptedCount = existingBucket.acceptedCount + 1;
-  const nextLifecycle: BiasLifecycleState =
-    existingBucket.lifecycleState === "disabled"
-      ? "collecting"
-      : resolveRestoredLifecycle(nextAcceptedCount, minSamplesRequired);
-
-  const nextEmaResidual = round4(
-    clamp(
-      existingBucket.emaResidual * (1 - effectiveAlpha) +
-        (rawRatio - 1) * effectiveAlpha,
-      -1,
-      1,
-    ),
-  );
+  const nextLifecycle = resolveNextLifecycle({
+    existingBucket,
+    nextAcceptedCount,
+    minSamplesRequired,
+  });
 
   return {
     sampleWeight,
@@ -296,7 +399,11 @@ const computeAcceptedSampleBucket = (params: {
       sampleCount: existingBucket.sampleCount + 1,
       acceptedCount: nextAcceptedCount,
       rejectedOutlierCount: existingBucket.rejectedOutlierCount,
-      emaResidual: nextEmaResidual,
+      emaResidual: computeNextEmaResidual({
+        existingResidual: existingBucket.emaResidual,
+        rawRatio,
+        effectiveAlpha,
+      }),
       lastUpdatedAt: nowIso,
       boundCalibrationFingerprint: session.screenCalibration.calibrationFingerprint,
       boundDefinitionVersion: session.definitionVersion,
@@ -571,11 +678,14 @@ export const rebindPausedScaleBias = (
     CALIBRATION_THRESHOLDS.minSamplesRequired;
   const existingBucket = existingScaleBias?.[handSide];
 
+  if (!existingBucket) {
+    return session;
+  }
   if (
-    !existingBucket ||
-    existingBucket.freezeReviewRequired ||
-    existingBucket.lifecycleState === "frozen_drift" ||
-    isSessionDriftOrConsistencyFrozen(session).frozen
+    isFreezeBlocked({
+      bucket: existingBucket,
+      driftFrozen: isSessionDriftOrConsistencyFrozen(session).frozen,
+    })
   ) {
     return session;
   }

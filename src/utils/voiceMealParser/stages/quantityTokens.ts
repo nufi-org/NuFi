@@ -41,6 +41,18 @@ interface ExpandedNumber {
   nextIndex: number;
 }
 
+interface TokenContext {
+  state: MutableExtractionState;
+  tokens: readonly string[];
+  index: number;
+}
+
+interface ExpandedTokenContext {
+  state: MutableExtractionState;
+  tokens: readonly string[];
+  expanded: ExpandedNumber;
+}
+
 export const createMutableExtractionState = (): MutableExtractionState => ({
   quantity: null,
   unit: null,
@@ -54,39 +66,100 @@ export const createMutableExtractionState = (): MutableExtractionState => ({
   hadTrailingQuantity: false,
 });
 
-const applyMultiplierAndRange = (
-  state: MutableExtractionState,
-  tokens: readonly string[],
-  index: number,
-  initialValue: number,
-): ExpandedNumber => {
+const resolveMultiplierFactor = ({
+  suffix,
+}: {
+  suffix: string | undefined;
+}): number | null => {
+  if (!suffix) return null;
+  if (!(suffix in MULTIPLIER_SUFFIXES)) return null;
+  return MULTIPLIER_SUFFIXES[suffix];
+};
+
+const parseRangeUpperValue = ({
+  connector,
+  upperToken,
+}: {
+  connector: string | undefined;
+  upperToken: string | undefined;
+}): number | null => {
+  if (!connector) return null;
+  if (!upperToken) return null;
+  if (!RANGE_CONNECTORS.has(connector)) return null;
+  return parseNumericTokenNormalized(upperToken);
+};
+
+const applyMultiplierAndRange = ({
+  state,
+  tokens,
+  index,
+  initialValue,
+}: {
+  state: MutableExtractionState;
+  tokens: readonly string[];
+  index: number;
+  initialValue: number;
+}): ExpandedNumber => {
   let nextIndex = index;
   let value = initialValue;
-  const suffix = tokens[nextIndex + 1];
-  if (suffix && suffix in MULTIPLIER_SUFFIXES) {
-    value *= MULTIPLIER_SUFFIXES[suffix];
+  const factor = resolveMultiplierFactor({ suffix: tokens[nextIndex + 1] });
+  if (factor !== null) {
+    value *= factor;
     nextIndex++;
   }
 
-  const connector = tokens[nextIndex + 1];
-  const upperToken = tokens[nextIndex + 2];
-  if (connector && upperToken && RANGE_CONNECTORS.has(connector)) {
-    const upper = parseNumericTokenNormalized(upperToken);
-    if (upper !== null) {
-      state.rangeMin = Math.min(value, upper);
-      state.rangeMax = Math.max(value, upper);
-      value = Number(((state.rangeMin + state.rangeMax) / 2).toFixed(2));
-      nextIndex += 2;
-    }
+  const upper = parseRangeUpperValue({
+    connector: tokens[nextIndex + 1],
+    upperToken: tokens[nextIndex + 2],
+  });
+  if (upper !== null) {
+    state.rangeMin = Math.min(value, upper);
+    state.rangeMax = Math.max(value, upper);
+    value = Number(((state.rangeMin + state.rangeMax) / 2).toFixed(2));
+    nextIndex += 2;
   }
   return { value, nextIndex };
 };
 
-const applyFractionOrCompoundNumber = (
-  state: MutableExtractionState,
-  tokens: readonly string[],
-  initial: ExpandedNumber,
-): ExpandedNumber => {
+const combineFractionValue = ({
+  base,
+  delta,
+  mode,
+}: {
+  base: number;
+  delta: number;
+  mode: "add" | "subtract";
+}): number =>
+  mode === "subtract"
+    ? Math.max(0.1, Number((base - delta).toFixed(3)))
+    : Number((base + delta).toFixed(3));
+
+const isCompoundWordNumberPair = ({
+  initialValue,
+  nextWordValue,
+}: {
+  initialValue: number;
+  nextWordValue: number | null;
+}): boolean => {
+  if (nextWordValue === null) return false;
+  if (initialValue >= 20 && initialValue < 100) {
+    if (nextWordValue <= 0) return false;
+    return nextWordValue < 10;
+  }
+  if (initialValue < 100) return false;
+  if (nextWordValue <= 0) return false;
+  return nextWordValue < 100;
+};
+
+const applyFractionOrCompoundNumber = ({
+  state,
+  tokens,
+  initial,
+}: {
+  state: MutableExtractionState;
+  tokens: readonly string[];
+  initial: ExpandedNumber;
+}): ExpandedNumber => {
   const nextToken = tokens[initial.nextIndex + 1];
   if (!nextToken) return initial;
 
@@ -94,7 +167,11 @@ const applyFractionOrCompoundNumber = (
   if (slashFraction !== null) {
     state.hasFraction = true;
     return {
-      value: Number((initial.value + slashFraction).toFixed(3)),
+      value: combineFractionValue({
+        base: initial.value,
+        delta: slashFraction,
+        mode: "add",
+      }),
       nextIndex: initial.nextIndex + 1,
     };
   }
@@ -103,46 +180,58 @@ const applyFractionOrCompoundNumber = (
   if (compoundFraction) {
     state.hasFraction = true;
     return {
-      value:
-        compoundFraction.mode === "subtract"
-          ? Math.max(0.1, Number((initial.value - compoundFraction.delta).toFixed(3)))
-          : Number((initial.value + compoundFraction.delta).toFixed(3)),
+      value: combineFractionValue({
+        base: initial.value,
+        delta: compoundFraction.delta,
+        mode: compoundFraction.mode,
+      }),
       nextIndex: initial.nextIndex + compoundFraction.length,
     };
   }
 
   const nextWordValue = parseNumericTokenNormalized(nextToken);
   if (
-    nextWordValue !== null &&
-    ((initial.value >= 20 &&
-      initial.value < 100 &&
-      nextWordValue > 0 &&
-      nextWordValue < 10) ||
-      (initial.value >= 100 && nextWordValue > 0 && nextWordValue < 100))
+    isCompoundWordNumberPair({
+      initialValue: initial.value,
+      nextWordValue,
+    })
   ) {
     return {
-      value: initial.value + nextWordValue,
+      value: initial.value + nextWordValue!,
       nextIndex: initial.nextIndex + 1,
     };
   }
   return initial;
 };
+const applyMultiWordUnitMetadata = ({
+  state,
+  multiWordUnit,
+}: {
+  state: MutableExtractionState;
+  multiWordUnit: NonNullable<ReturnType<typeof matchMultiWordUnitAt>>;
+}): void => {
+  state.unit = multiWordUnit.unit;
+  state.hasExplicitUnit = true;
+  state.rawUnitToken = multiWordUnit.rawPhrase;
+  if (multiWordUnit.portionHint) state.portionHint = multiWordUnit.portionHint;
+};
 
-const applyQuantityUnit = (
-  state: MutableExtractionState,
-  tokens: readonly string[],
-  expanded: ExpandedNumber,
-): number | null => {
+const applyQuantityUnit = ({
+  state,
+  tokens,
+  expanded,
+}: {
+  state: MutableExtractionState;
+  tokens: readonly string[];
+  expanded: ExpandedNumber;
+}): number | null => {
   const unitIndex = expanded.nextIndex + 1;
   if (unitIndex >= tokens.length) return null;
 
   const multiWordUnit = matchMultiWordUnitAt(tokens, unitIndex);
   if (multiWordUnit) {
     const nextIndex = expanded.nextIndex + multiWordUnit.length;
-    state.unit = multiWordUnit.unit;
-    state.hasExplicitUnit = true;
-    state.rawUnitToken = multiWordUnit.rawPhrase;
-    if (multiWordUnit.portionHint) state.portionHint = multiWordUnit.portionHint;
+    applyMultiWordUnitMetadata({ state, multiWordUnit });
     state.quantity = expanded.value * (multiWordUnit.factor ?? 1);
     return nextIndex;
   }
@@ -157,18 +246,32 @@ const applyQuantityUnit = (
   return unitIndex;
 };
 
-const applyNumericQuantity = (
-  state: MutableExtractionState,
-  tokens: readonly string[],
-  index: number,
-  parsedNumber: number,
-): number => {
+const applyNumericQuantity = ({
+  state,
+  tokens,
+  index,
+  parsedNumber,
+}: {
+  state: MutableExtractionState;
+  tokens: readonly string[];
+  index: number;
+  parsedNumber: number;
+}): number => {
   if (index === 0) state.hadLeadingQuantity = true;
   if (index === tokens.length - 1) state.hadTrailingQuantity = true;
 
-  const withRange = applyMultiplierAndRange(state, tokens, index, parsedNumber);
-  const expanded = applyFractionOrCompoundNumber(state, tokens, withRange);
-  const unitEnd = applyQuantityUnit(state, tokens, expanded);
+  const withRange = applyMultiplierAndRange({
+    state,
+    tokens,
+    index,
+    initialValue: parsedNumber,
+  });
+  const expanded = applyFractionOrCompoundNumber({
+    state,
+    tokens,
+    initial: withRange,
+  });
+  const unitEnd = applyQuantityUnit({ state, tokens, expanded });
   if (unitEnd !== null) {
     if (unitEnd === tokens.length - 1) state.hadTrailingQuantity = true;
     return unitEnd;
@@ -178,37 +281,41 @@ const applyNumericQuantity = (
   return expanded.nextIndex;
 };
 
-const applyLeadingConnector = (
-  state: MutableExtractionState,
-  tokens: readonly string[],
-  index: number,
-): number | null => {
-  if (
-    state.quantity !== null &&
-    state.foodTokens.length === 0 &&
-    (QUANTITY_CONNECTORS.has(tokens[index]) ||
-      tokens[index] === "a" ||
-      tokens[index] === "an")
-  ) {
-    return index;
-  }
-  return null;
+const isConnectorArticleToken = ({
+  token,
+}: {
+  token: string;
+}): boolean => {
+  if (QUANTITY_CONNECTORS.has(token)) return true;
+  if (token === "a") return true;
+  return token === "an";
 };
 
-const applyTrailingFraction = (
-  state: MutableExtractionState,
-  tokens: readonly string[],
-  index: number,
-): number | null => {
+const applyLeadingConnector = ({
+  state,
+  tokens,
+  index,
+}: TokenContext): number | null => {
+  if (state.quantity === null) return null;
+  if (state.foodTokens.length !== 0) return null;
+  if (!isConnectorArticleToken({ token: tokens[index] })) return null;
+  return index;
+};
+const applyTrailingFraction = ({
+  state,
+  tokens,
+  index,
+}: TokenContext): number | null => {
   const fraction = matchCompoundFractionAt(tokens, index);
   if (!fraction) return null;
 
   if (state.quantity !== null) {
     state.hasFraction = true;
-    state.quantity =
-      fraction.mode === "subtract"
-        ? Math.max(0.1, Number((state.quantity - fraction.delta).toFixed(3)))
-        : Number((state.quantity + fraction.delta).toFixed(3));
+    state.quantity = combineFractionValue({
+      base: state.quantity,
+      delta: fraction.delta,
+      mode: fraction.mode,
+    });
     return index + fraction.length - 1;
   }
   if (state.foodTokens.length === 0 || fraction.mode !== "add") return null;
@@ -221,17 +328,22 @@ const applyTrailingFraction = (
   return index + fraction.length - 1;
 };
 
-const applyCompactQuantity = (
-  state: MutableExtractionState,
-  tokens: readonly string[],
-  index: number,
-): number | null => {
+const applyCompactQuantity = ({
+  state,
+  tokens,
+  index,
+}: TokenContext): number | null => {
   const token = tokens[index];
   const range = parseCompactRange(token);
   if (range) {
     state.rangeMin = range.min;
     state.rangeMax = range.max;
-    return applyNumericQuantity(state, tokens, index, range.mid);
+    return applyNumericQuantity({
+      state,
+      tokens,
+      index,
+      parsedNumber: range.mid,
+    });
   }
 
   const compact = parseCompactUnitNormalized(token);
@@ -245,42 +357,50 @@ const applyCompactQuantity = (
   return index;
 };
 
-const applyStandaloneUnitOrFraction = (
-  state: MutableExtractionState,
-  tokens: readonly string[],
-  index: number,
-): number | null => {
+const assignStandaloneMultiWordQuantity = ({
+  state,
+  multiWordUnit,
+}: {
+  state: MutableExtractionState;
+  multiWordUnit: NonNullable<ReturnType<typeof matchMultiWordUnitAt>>;
+}): void => {
+  if (state.quantity !== null) return;
+  if (multiWordUnit.unit !== "gram") {
+    state.quantity = multiWordUnit.factor ?? 1;
+    return;
+  }
+  if (multiWordUnit.factor) state.quantity = multiWordUnit.factor;
+};
+
+const applyStandaloneUnitOrFraction = ({
+  state,
+  tokens,
+  index,
+}: TokenContext): number | null => {
   const multiWordUnit = matchMultiWordUnitAt(tokens, index);
   if (multiWordUnit) {
-    if (state.quantity === null && multiWordUnit.unit !== "gram") {
-      state.quantity = multiWordUnit.factor ?? 1;
-    } else if (state.quantity === null && multiWordUnit.factor) {
-      state.quantity = multiWordUnit.factor;
-    }
-    state.unit = multiWordUnit.unit;
-    state.hasExplicitUnit = true;
-    state.rawUnitToken = multiWordUnit.rawPhrase;
-    if (multiWordUnit.portionHint) state.portionHint = multiWordUnit.portionHint;
+    assignStandaloneMultiWordQuantity({ state, multiWordUnit });
+    applyMultiWordUnitMetadata({ state, multiWordUnit });
     return index + multiWordUnit.length - 1;
   }
 
   if (state.quantity !== null) return null;
   const fraction = matchCompoundFractionAt(tokens, index);
-  if (!fraction || fraction.mode !== "add") return null;
+  if (!fraction) return null;
+  if (fraction.mode !== "add") return null;
   state.hasFraction = true;
-  return applyNumericQuantity(
+  return applyNumericQuantity({
     state,
     tokens,
-    index + fraction.length - 1,
-    fraction.delta,
-  );
+    index: index + fraction.length - 1,
+    parsedNumber: fraction.delta,
+  });
 };
-
-const applyDualForm = (
-  state: MutableExtractionState,
-  tokens: readonly string[],
-  index: number,
-): number | null => {
+const applyDualForm = ({
+  state,
+  tokens,
+  index,
+}: TokenContext): number | null => {
   const token = tokens[index];
   const dual = DUAL_FORMS[token];
   if (!dual) return null;
@@ -293,11 +413,11 @@ const applyDualForm = (
   return index;
 };
 
-const applySizeModifier = (
-  state: MutableExtractionState,
-  tokens: readonly string[],
-  index: number,
-): number | null => {
+const applySizeModifier = ({
+  state,
+  tokens,
+  index,
+}: TokenContext): number | null => {
   const size = SIZE_MODIFIERS[tokens[index]];
   if (!size) return null;
   state.sizeTag = size.sizeTag;
@@ -311,42 +431,91 @@ const applySizeModifier = (
   return index;
 };
 
-const applyNumberOrUnit = (
-  state: MutableExtractionState,
-  tokens: readonly string[],
-  index: number,
-): number => {
+const applyParsedNumberToken = ({
+  state,
+  tokens,
+  index,
+  token,
+  parsedNumber,
+}: TokenContext & { token: string; parsedNumber: number }): number => {
+  if (parseSlashFraction(token) !== null) state.hasFraction = true;
+  if (token in WORD_QUANTITIES) {
+    state.usedNumberWord = true;
+    if (WORD_QUANTITIES[token] < 1) state.hasFraction = true;
+  }
+  return applyNumericQuantity({ state, tokens, index, parsedNumber });
+};
+
+const applyExplicitUnitQuantity = ({
+  state,
+  unitInfo,
+}: {
+  state: MutableExtractionState;
+  unitInfo: NonNullable<(typeof UNIT_KEYWORDS)[string]>;
+}): void => {
+  if (state.quantity !== null) return;
+  if (unitInfo.unit !== "gram") {
+    state.quantity = 1;
+    return;
+  }
+  if (unitInfo.factor) state.quantity = unitInfo.factor;
+};
+
+const applyUnitKeywordToken = ({
+  state,
+  index,
+  token,
+  unitInfo,
+}: TokenContext & {
+  token: string;
+  unitInfo: NonNullable<(typeof UNIT_KEYWORDS)[string]>;
+}): number => {
+  if (state.hasExplicitUnit) {
+    state.foodTokens.push(token);
+    if (isPluralCountableNormalizedToken(token)) state.hasPluralToken = true;
+    return index;
+  }
+  applyExplicitUnitQuantity({ state, unitInfo });
+  state.unit = unitInfo.unit;
+  state.hasExplicitUnit = true;
+  state.rawUnitToken = token;
+  return index;
+};
+
+const applyFoodToken = ({
+  state,
+  token,
+}: {
+  state: MutableExtractionState;
+  token: string;
+}): void => {
+  state.foodTokens.push(token);
+  if (isPluralCountableNormalizedToken(token)) state.hasPluralToken = true;
+};
+
+const applyNumberOrUnit = ({
+  state,
+  tokens,
+  index,
+}: TokenContext): number => {
   const token = tokens[index];
   const parsedNumber = parseNumericTokenNormalized(token);
   if (parsedNumber !== null) {
-    if (parseSlashFraction(token) !== null) state.hasFraction = true;
-    if (token in WORD_QUANTITIES) {
-      state.usedNumberWord = true;
-      if (WORD_QUANTITIES[token] < 1) state.hasFraction = true;
-    }
-    return applyNumericQuantity(state, tokens, index, parsedNumber);
+    return applyParsedNumberToken({
+      state,
+      tokens,
+      index,
+      token,
+      parsedNumber,
+    });
   }
 
   const unitInfo = UNIT_KEYWORDS[token];
   if (unitInfo) {
-    if (state.hasExplicitUnit) {
-      state.foodTokens.push(token);
-      if (isPluralCountableNormalizedToken(token)) state.hasPluralToken = true;
-      return index;
-    }
-    if (state.quantity === null && unitInfo.unit !== "gram") {
-      state.quantity = 1;
-    } else if (state.quantity === null && unitInfo.factor) {
-      state.quantity = unitInfo.factor;
-    }
-    state.unit = unitInfo.unit;
-    state.hasExplicitUnit = true;
-    state.rawUnitToken = token;
-    return index;
+    return applyUnitKeywordToken({ state, tokens, index, token, unitInfo });
   }
 
-  state.foodTokens.push(token);
-  if (isPluralCountableNormalizedToken(token)) state.hasPluralToken = true;
+  applyFoodToken({ state, token });
   return index;
 };
 
@@ -360,13 +529,17 @@ const TOKEN_HANDLERS = [
 ] as const;
 
 export const classifyAndApplyToken = (
-  state: MutableExtractionState,
-  tokens: readonly string[],
-  index: number,
+  ...args: [
+    state: MutableExtractionState,
+    tokens: readonly string[],
+    index: number,
+  ]
 ): number => {
+  const [state, tokens, index] = args;
+  const context: TokenContext = { state, tokens, index };
   for (const handler of TOKEN_HANDLERS) {
-    const nextIndex = handler(state, tokens, index);
+    const nextIndex = handler(context);
     if (nextIndex !== null) return nextIndex;
   }
-  return applyNumberOrUnit(state, tokens, index);
+  return applyNumberOrUnit(context);
 };

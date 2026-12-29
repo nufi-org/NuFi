@@ -413,7 +413,7 @@ const applyTouchCalibrationWithTolerance = (
       cardFitToleranceMm: tolerance,
       confidence: edgeBowFlag ? 0.72 : 0.92,
       verifiedAt: nowIso,
-      aspectRatioCheck: computeAspectRatioCheck(85.6 * pxPerMmX, 53.98 * pxPerMmY),
+      aspectRatioCheck: computeAspectRatioCheck({ measuredWidthPx: 85.6 * pxPerMmX, measuredHeightPx: 53.98 * pxPerMmY }),
     },
     nowIso,
   );

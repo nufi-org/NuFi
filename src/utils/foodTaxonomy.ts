@@ -200,26 +200,32 @@ const CRITICAL_QUALIFIER_PRIORITY: readonly {
   { test: /\b(low[\s-]?fat|قليل الدسم)\b/i, labelEn: "low-fat", labelAr: "قليل الدسم" },
 ];
 
+const USDA_DATA_TYPE_ALIASES: Readonly<Record<string, UsdaDataType>> = {
+  foundation: "foundation",
+  sr_legacy: "sr_legacy",
+  "sr legacy": "sr_legacy",
+  fndds: "fndds",
+  survey: "fndds",
+  "survey (fndds)": "fndds",
+  branded: "branded",
+  "branded food products": "branded",
+  local_catalog: "local_catalog",
+  local: "local_catalog",
+  addon: "local_catalog",
+  addon_food: "local_catalog",
+  extensions: "local_catalog",
+  custom_user: "custom_user",
+  custom: "custom_user",
+};
+
 export const normalizeUsdaDataType = (
   rawSource?: string | null,
   foodCategoryId?: number,
 ): UsdaDataType => {
   if (foodCategoryId === BRANDED_CAT) return "branded";
   const normalized = (rawSource ?? "").trim().toLowerCase();
-  if (normalized === "foundation") return "foundation";
-  if (normalized === "sr_legacy" || normalized === "sr legacy") return "sr_legacy";
-  if (normalized === "fndds" || normalized === "survey" || normalized === "survey (fndds)") {
-    return "fndds";
-  }
-  if (normalized === "branded" || normalized === "branded food products") return "branded";
-  if (normalized === "local_catalog" || normalized === "local") return "local_catalog";
-  if (normalized === "addon" || normalized === "addon_food" || normalized === "extensions") {
-    return "local_catalog";
-  }
-  if (normalized === "custom_user" || normalized === "custom") return "custom_user";
-  return "unknown";
+  return USDA_DATA_TYPE_ALIASES[normalized] ?? "unknown";
 };
-
 export const extractUpfAdditiveFlags = (
   ingredientsText?: string | null,
 ): UpfAdditiveFlag[] => {
@@ -255,18 +261,25 @@ export const detectBrandOwnerFromDescription = (
 const hasNegativeSweetenedContext = (text: string): boolean =>
   EXPLICIT_UNSWEETENED_REGEX.test(text);
 
+const isUnsweetenedFruitOrJuice = ({
+  description,
+  categoryId,
+}: {
+  description: string;
+  categoryId?: number;
+}): boolean => {
+  if (!hasNegativeSweetenedContext(description)) return false;
+  if (PURE_JUICE_OR_APPLESAUCE_REGEX.test(description)) return true;
+  return categoryId === 9;
+};
+
 const isPlainOrMinimallyProcessedFruitVegOrJuice = (
   description: string,
   categoryId?: number,
 ): boolean => {
-  const isUnsweetened = hasNegativeSweetenedContext(description);
-  if (isUnsweetened && (PURE_JUICE_OR_APPLESAUCE_REGEX.test(description) || categoryId === 9)) {
-    return true;
-  }
-  if (isUnsweetened && UNSWEETENED_PLANT_MILK_REGEX.test(description)) {
-    return true;
-  }
-  return false;
+  if (isUnsweetenedFruitOrJuice({ description, categoryId })) return true;
+  if (!hasNegativeSweetenedContext(description)) return false;
+  return UNSWEETENED_PLANT_MILK_REGEX.test(description);
 };
 
 /**
@@ -278,6 +291,433 @@ const isPlainOrMinimallyProcessedFruitVegOrJuice = (
  * - `branded` / commercial: inspect `ingredients` for UPF markers. If missing/empty,
  *   return `needs_ingredient_check` and suppress verified badges — NEVER default to NOVA 4.
  */
+interface IntentDecision {
+  novaGroup: 1 | 2 | 3 | 4 | null;
+  preparationOrigin: PreparationOrigin;
+  groundingStatus: RecordGroundingStatus;
+  suppressVerifiedBadge: boolean;
+  reasonCode: string;
+  referenceCitation: string | null;
+  upfAdditiveFlags?: UpfAdditiveFlag[];
+}
+
+interface IntentEvaluationContext {
+  dataType: UsdaDataType;
+  description: string;
+  categoryId?: number;
+  detectedBrand: string | null;
+  upfAdditiveFlags: UpfAdditiveFlag[];
+  hasIngredients: boolean;
+  isLoqOrIncomplete: boolean;
+  isHomemade: boolean;
+  isCommercial: boolean;
+}
+
+const buildIntentResult = ({
+  dataType,
+  isLoqOrIncomplete,
+  decision,
+}: {
+  dataType: UsdaDataType;
+  isLoqOrIncomplete: boolean;
+  decision: IntentDecision;
+}): FoodRecordIntentResult => ({
+  dataType,
+  novaGroup: decision.novaGroup,
+  preparationOrigin: decision.preparationOrigin,
+  groundingStatus: decision.groundingStatus,
+  suppressVerifiedBadge: decision.suppressVerifiedBadge,
+  upfAdditiveFlags: decision.upfAdditiveFlags ?? [],
+  isLoqOrIncomplete,
+  reasonCode: decision.reasonCode,
+  referenceCitation: decision.referenceCitation,
+  taxonomyVersion: TAXONOMY_VERSION,
+});
+
+const resolveUnknownOrHomemadeOrigin = ({
+  isHomemade,
+  isCommercial,
+}: {
+  isHomemade: boolean;
+  isCommercial: boolean;
+}): PreparationOrigin => {
+  if (isHomemade) return "homemade";
+  if (isCommercial) return "commercial_standard";
+  return "unknown_origin";
+};
+
+const isCommercialContext = ({
+  dataType,
+  detectedBrand,
+  categoryId,
+  description,
+}: {
+  dataType: UsdaDataType;
+  detectedBrand: string | null;
+  categoryId?: number;
+  description: string;
+}): boolean => {
+  if (dataType === "branded") return true;
+  if (Boolean(detectedBrand)) return true;
+  if (categoryId === BRANDED_CAT) return true;
+  if (categoryId === RESTAURANT_CAT) return true;
+  if (categoryId === FAST_FOODS_CAT) return true;
+  return COMMERCIAL_FROZEN_OR_RESTAURANT_REGEX.test(description);
+};
+
+const isBrandedMissingIngredients = ({
+  dataType,
+  detectedBrand,
+  hasIngredients,
+}: {
+  dataType: UsdaDataType;
+  detectedBrand: string | null;
+  hasIngredients: boolean;
+}): boolean => {
+  if (dataType === "branded") return true;
+  if (!detectedBrand) return false;
+  return !hasIngredients;
+};
+
+const evaluateCottageCheese = ({
+  description,
+}: {
+  description: string;
+}): IntentDecision | undefined => {
+  if (!PLAIN_COTTAGE_CHEESE_REGEX.test(description)) return undefined;
+  if (COTTAGE_WITH_DESSERT_REGEX.test(description)) {
+    return {
+      novaGroup: null,
+      preparationOrigin: "commercial_standard",
+      groundingStatus: "needs_ingredient_check",
+      suppressVerifiedBadge: true,
+      reasonCode: "fndds_cottage_cheese_with_dessert_needs_check",
+      referenceCitation: REF_FAO_NOVA_2019,
+    };
+  }
+  return {
+    novaGroup: 3,
+    preparationOrigin: "commercial_standard",
+    groundingStatus: "ambiguous",
+    suppressVerifiedBadge: false,
+    reasonCode: "plain_cottage_cheese_nova_3_context",
+    referenceCitation: REF_FAO_NOVA_2019,
+  };
+};
+
+const evaluatePotatoFries = ({
+  isHomemade,
+  isCommercial,
+}: {
+  isHomemade: boolean;
+  isCommercial: boolean;
+}): IntentDecision => {
+  if (isHomemade && !isCommercial) {
+    return {
+      novaGroup: 1,
+      preparationOrigin: "homemade",
+      groundingStatus: "verified_item",
+      suppressVerifiedBadge: false,
+      reasonCode: "homemade_fried_potatoes",
+      referenceCitation: REF_FAO_WHO_FRAMEWORK,
+    };
+  }
+  if (isCommercial) {
+    return {
+      novaGroup: null,
+      preparationOrigin: "commercial_standard",
+      groundingStatus: "needs_ingredient_check",
+      suppressVerifiedBadge: true,
+      reasonCode: "commercial_fries_missing_ingredients",
+      referenceCitation: REF_FAO_WHO_FRAMEWORK,
+    };
+  }
+  return {
+    novaGroup: null,
+    preparationOrigin: "unknown_origin",
+    groundingStatus: "ambiguous",
+    suppressVerifiedBadge: true,
+    reasonCode: "unspecified_fries_origin_ambiguous",
+    referenceCitation: REF_FAO_NOVA_2019,
+  };
+};
+
+const COMMODITY_PROCESSED_CATEGORIES = new Set([
+  CURED_OR_PROCESSED_MEAT_CAT,
+  SWEETS_CAT,
+  FAST_FOODS_CAT,
+  BAKED_CAT,
+  SNACKS_CAT,
+  RESTAURANT_CAT,
+]);
+
+const PROCESSED_COMMODITY_REGEX =
+  /\b(bologna|frankfurter|sausage|salami|pepperoni|lunchmeat|luncheon|bacon|cookie|cookies|candy|soda|cola|sweetened\s+condensed|deli\s+meat)\b/i;
+
+const FNDDS_PROCESSED_REGEX =
+  /\b(nfs|not\s+specified|pizza|burger|sandwich|chips|cookie|cake|donut|soda|cola|sweetened)\b/i;
+
+const isLikelyProcessedCommodity = ({
+  categoryId,
+  description,
+}: {
+  categoryId?: number;
+  description: string;
+}): boolean => {
+  if (categoryId === undefined) return PROCESSED_COMMODITY_REGEX.test(description);
+  if (COMMODITY_PROCESSED_CATEGORIES.has(categoryId)) return true;
+  return PROCESSED_COMMODITY_REGEX.test(description);
+};
+
+const isWholeCommodityContext = ({
+  categoryId,
+  isCommercial,
+}: {
+  categoryId?: number;
+  isCommercial: boolean;
+}): boolean => {
+  if (categoryId === undefined) return false;
+  if (isCommercial) return false;
+  return WHOLE_COMMODITY_CATS.has(categoryId);
+};
+
+const isFnddsComposite = ({
+  categoryId,
+  description,
+}: {
+  categoryId?: number;
+  description: string;
+}): boolean => {
+  if (categoryId === BEVERAGE_CAT) return true;
+  if (isLikelyProcessedCommodity({ categoryId, description })) return true;
+  return FNDDS_PROCESSED_REGEX.test(description);
+};
+
+const evaluateCommodityContext = ({
+  ctx,
+}: {
+  ctx: IntentEvaluationContext;
+}): IntentDecision => {
+  if (
+    isLikelyProcessedCommodity({
+      categoryId: ctx.categoryId,
+      description: ctx.description,
+    })
+  ) {
+    return {
+      novaGroup: null,
+      preparationOrigin: "commercial_standard",
+      groundingStatus: "needs_ingredient_check",
+      suppressVerifiedBadge: true,
+      reasonCode: "commodity_processed_missing_ingredients_no_auto_nova4",
+      referenceCitation: REF_FAO_NOVA_2019,
+    };
+  }
+  if (
+    isWholeCommodityContext({
+      categoryId: ctx.categoryId,
+      isCommercial: ctx.isCommercial,
+    })
+  ) {
+    return {
+      novaGroup: 1,
+      preparationOrigin: "whole_or_minimal",
+      groundingStatus: ctx.isLoqOrIncomplete
+        ? "low_confidence"
+        : "verified_item",
+      suppressVerifiedBadge: false,
+      reasonCode: "commodity_whole_food_nova_1",
+      referenceCitation: REF_FAO_USDA_FRAMEWORK,
+    };
+  }
+  return {
+    novaGroup: null,
+    preparationOrigin: resolveUnknownOrHomemadeOrigin({
+      isHomemade: ctx.isHomemade,
+      isCommercial: ctx.isCommercial,
+    }),
+    groundingStatus: ctx.isCommercial
+      ? "needs_ingredient_check"
+      : "ambiguous",
+    suppressVerifiedBadge: ctx.isCommercial,
+    reasonCode: "commodity_context_dependent",
+    referenceCitation: REF_FAO_NOVA_2019,
+  };
+};
+
+const evaluateFnddsContext = ({
+  ctx,
+}: {
+  ctx: IntentEvaluationContext;
+}): IntentDecision => {
+  const isComposite = isFnddsComposite({
+    categoryId: ctx.categoryId,
+    description: ctx.description,
+  });
+  if (isComposite && !hasNegativeSweetenedContext(ctx.description)) {
+    return {
+      novaGroup: null,
+      preparationOrigin: resolveUnknownOrHomemadeOrigin({
+        isHomemade: ctx.isHomemade,
+        isCommercial: ctx.isCommercial,
+      }),
+      groundingStatus: "needs_ingredient_check",
+      suppressVerifiedBadge: true,
+      reasonCode: "fndds_composite_missing_ingredients",
+      referenceCitation: REF_FAO_NOVA_2019,
+    };
+  }
+  const isMinimalWhole =
+    isWholeCommodityContext({
+      categoryId: ctx.categoryId,
+      isCommercial: ctx.isCommercial,
+    }) && RAW_OR_MINIMAL_QUALIFIER_REGEX.test(ctx.description);
+  if (isMinimalWhole) {
+    return {
+      novaGroup: 1,
+      preparationOrigin: resolveUnknownOrHomemadeOrigin({
+        isHomemade: ctx.isHomemade,
+        isCommercial: false,
+      }),
+      groundingStatus: ctx.isLoqOrIncomplete
+        ? "low_confidence"
+        : "verified_item",
+      suppressVerifiedBadge: false,
+      reasonCode: "fndds_minimally_processed_item",
+      referenceCitation: REF_FAO_USDA_FRAMEWORK,
+    };
+  }
+  return {
+    novaGroup: null,
+    preparationOrigin: ctx.isHomemade ? "homemade" : "unknown_origin",
+    groundingStatus: "ambiguous",
+    suppressVerifiedBadge: true,
+    reasonCode: "fndds_survey_prep_ambiguous",
+    referenceCitation: REF_FAO_NOVA_2019,
+  };
+};
+
+const isCommodityDataType = ({
+  dataType,
+}: {
+  dataType: UsdaDataType;
+}): boolean => {
+  if (dataType === "foundation") return true;
+  if (dataType === "sr_legacy") return true;
+  return dataType === "local_catalog";
+};
+
+const isCulinaryIngredient = ({
+  ctx,
+}: {
+  ctx: IntentEvaluationContext;
+}): boolean => {
+  if (ctx.isCommercial) return false;
+  return CULINARY_INGREDIENT_REGEX.test(ctx.description);
+};
+
+const resolveIngredientDecision = ({
+  ctx,
+}: {
+  ctx: IntentEvaluationContext;
+}): IntentDecision | undefined => {
+  if (ctx.upfAdditiveFlags.length > 0) {
+    return {
+      novaGroup: 4,
+      preparationOrigin: "commercial_ultra_processed",
+      groundingStatus: "verified_item",
+      suppressVerifiedBadge: false,
+      upfAdditiveFlags: ctx.upfAdditiveFlags,
+      reasonCode: "verified_upf_additives_in_ingredients",
+      referenceCitation: REF_FAO_WHO_FRAMEWORK,
+    };
+  }
+  if (isBrandedMissingIngredients(ctx)) {
+    return {
+      novaGroup: null,
+      preparationOrigin: ctx.detectedBrand
+        ? "commercial_standard"
+        : "unknown_origin",
+      groundingStatus: "needs_ingredient_check",
+      suppressVerifiedBadge: true,
+      reasonCode: "branded_or_chain_missing_ingredients",
+      referenceCitation: REF_FAO_NOVA_2019,
+    };
+  }
+  if (isCulinaryIngredient({ ctx })) {
+    return {
+      novaGroup: 2,
+      preparationOrigin: "whole_or_minimal",
+      groundingStatus: "verified_item",
+      suppressVerifiedBadge: false,
+      reasonCode: "culinary_ingredient_nova_2",
+      referenceCitation: REF_FAO_USDA_FRAMEWORK,
+    };
+  }
+  return evaluateCottageCheese({ description: ctx.description });
+};
+
+const resolveSpecialFoodDecision = ({
+  ctx,
+}: {
+  ctx: IntentEvaluationContext;
+}): IntentDecision | undefined => {
+  if (
+    isPlainOrMinimallyProcessedFruitVegOrJuice(
+      ctx.description,
+      ctx.categoryId,
+    )
+  ) {
+    return {
+      novaGroup: 1,
+      preparationOrigin: "whole_or_minimal",
+      groundingStatus: "verified_item",
+      suppressVerifiedBadge: false,
+      reasonCode: "unsweetened_minimally_processed_item",
+      referenceCitation: REF_FAO_WHO_FRAMEWORK,
+    };
+  }
+  if (POTATO_FRIES_REGEX.test(ctx.description)) {
+    return evaluatePotatoFries({
+      isHomemade: ctx.isHomemade,
+      isCommercial: ctx.isCommercial,
+    });
+  }
+  return undefined;
+};
+
+const resolveSourceTypeDecision = ({
+  ctx,
+}: {
+  ctx: IntentEvaluationContext;
+}): IntentDecision => {
+  if (isCommodityDataType({ dataType: ctx.dataType })) {
+    return evaluateCommodityContext({ ctx });
+  }
+  if (ctx.dataType === "fndds") {
+    return evaluateFnddsContext({ ctx });
+  }
+  return {
+    novaGroup: null,
+    preparationOrigin: ctx.isHomemade ? "homemade" : "unknown_origin",
+    groundingStatus: "unverified_item",
+    suppressVerifiedBadge: true,
+    reasonCode: "unverified_missing_source_metadata",
+    referenceCitation: null,
+  };
+};
+
+const resolveIntentDecision = ({
+  ctx,
+}: {
+  ctx: IntentEvaluationContext;
+}): IntentDecision => {
+  const ingredientDecision = resolveIngredientDecision({ ctx });
+  if (ingredientDecision) return ingredientDecision;
+  const specialDecision = resolveSpecialFoodDecision({ ctx });
+  if (specialDecision) return specialDecision;
+  return resolveSourceTypeDecision({ ctx });
+};
 export const evaluateFoodRecordIntent = (
   input: FoodRecordIntentInput,
 ): FoodRecordIntentResult => {
@@ -286,301 +726,34 @@ export const evaluateFoodRecordIntent = (
   const combined = `${description} ${ingredients}`.trim();
   const dataType = normalizeUsdaDataType(input.dataType, input.foodCategoryId);
   const categoryId = input.foodCategoryId;
-  const detectedBrand = input.brandOwner?.trim() || detectBrandOwnerFromDescription(description);
+  const detectedBrand =
+    input.brandOwner?.trim() || detectBrandOwnerFromDescription(description);
   const upfAdditiveFlags = extractUpfAdditiveFlags(ingredients);
   const hasIngredients = ingredients.length > 0;
-  const hasVerifiedUpfAdditives = upfAdditiveFlags.length > 0;
   const isLoqOrIncomplete =
     typeof input.nutrientCompletenessCount === "number" &&
     input.nutrientCompletenessCount < 5;
-
   const isHomemade = HOMEMADE_REGEX.test(combined);
-  const isCommercial =
-    dataType === "branded" ||
-    Boolean(detectedBrand) ||
-    categoryId === BRANDED_CAT ||
-    categoryId === RESTAURANT_CAT ||
-    categoryId === FAST_FOODS_CAT ||
-    COMMERCIAL_FROZEN_OR_RESTAURANT_REGEX.test(description);
-
-  // Explicit UPF additive evidence from user/local ingredients list
-  if (hasVerifiedUpfAdditives) {
-    return {
-      dataType,
-      novaGroup: 4,
-      preparationOrigin: "commercial_ultra_processed",
-      groundingStatus: "verified_item",
-      suppressVerifiedBadge: false,
-      upfAdditiveFlags,
-      isLoqOrIncomplete,
-      reasonCode: "verified_upf_additives_in_ingredients",
-      referenceCitation: REF_FAO_WHO_FRAMEWORK,
-      taxonomyVersion: TAXONOMY_VERSION,
-    };
-  }
-
-  // Branded / commercial items without ingredients MUST be marked needs_ingredient_check
-  // and NEVER forced into NOVA 4 or "verified"
-  if (dataType === "branded" || (Boolean(detectedBrand) && !hasIngredients)) {
-    return {
-      dataType,
-      novaGroup: null,
-      preparationOrigin: detectedBrand ? "commercial_standard" : "unknown_origin",
-      groundingStatus: "needs_ingredient_check",
-      suppressVerifiedBadge: true,
-      upfAdditiveFlags: [],
-      isLoqOrIncomplete,
-      reasonCode: "branded_or_chain_missing_ingredients",
-      referenceCitation: REF_FAO_NOVA_2019,
-      taxonomyVersion: TAXONOMY_VERSION,
-    };
-  }
-
-  // Culinary ingredients (NOVA 2): granulated sugar, plain flour, oils, honey, salt, unsweetened cocoa
-  if (CULINARY_INGREDIENT_REGEX.test(description) && !isCommercial) {
-    return {
-      dataType,
-      novaGroup: 2,
-      preparationOrigin: "whole_or_minimal",
-      groundingStatus: "verified_item",
-      suppressVerifiedBadge: false,
-      upfAdditiveFlags: [],
-      isLoqOrIncomplete,
-      reasonCode: "culinary_ingredient_nova_2",
-      referenceCitation: REF_FAO_USDA_FRAMEWORK,
-      taxonomyVersion: TAXONOMY_VERSION,
-    };
-  }
-
-  // Cottage cheese intent check (distinguish plain cottage cheese vs gelatin dessert / fruit variants)
-  if (PLAIN_COTTAGE_CHEESE_REGEX.test(description)) {
-    if (COTTAGE_WITH_DESSERT_REGEX.test(description)) {
-      return {
-        dataType,
-        novaGroup: null,
-        preparationOrigin: "commercial_standard",
-        groundingStatus: "needs_ingredient_check",
-        suppressVerifiedBadge: true,
-        upfAdditiveFlags: [],
-        isLoqOrIncomplete,
-        reasonCode: "fndds_cottage_cheese_with_dessert_needs_check",
-        referenceCitation: REF_FAO_NOVA_2019,
-        taxonomyVersion: TAXONOMY_VERSION,
-      };
-    }
-    return {
-      dataType,
-      novaGroup: 3,
-      preparationOrigin: "commercial_standard",
-      groundingStatus: "ambiguous",
-      suppressVerifiedBadge: false,
-      upfAdditiveFlags: [],
-      isLoqOrIncomplete,
-      reasonCode: "plain_cottage_cheese_nova_3_context",
-      referenceCitation: REF_FAO_NOVA_2019,
-      taxonomyVersion: TAXONOMY_VERSION,
-    };
-  }
-
-  // Unsweetened 100% fruit juices, unsweetened applesauce, unsweetened frozen fruit, unsweetened plant milk
-  if (isPlainOrMinimallyProcessedFruitVegOrJuice(description, categoryId)) {
-    return {
-      dataType,
-      novaGroup: 1,
-      preparationOrigin: "whole_or_minimal",
-      groundingStatus: "verified_item",
-      suppressVerifiedBadge: false,
-      upfAdditiveFlags: [],
-      isLoqOrIncomplete,
-      reasonCode: "unsweetened_minimally_processed_item",
-      referenceCitation: REF_FAO_WHO_FRAMEWORK,
-      taxonomyVersion: TAXONOMY_VERSION,
-    };
-  }
-
-  // Fried potatoes / french fries (decouple homemade vs unspecified vs commercial)
-  if (POTATO_FRIES_REGEX.test(description)) {
-    if (isHomemade && !isCommercial) {
-      return {
-        dataType,
-        novaGroup: 1,
-        preparationOrigin: "homemade",
-        groundingStatus: "verified_item",
-        suppressVerifiedBadge: false,
-        upfAdditiveFlags: [],
-        isLoqOrIncomplete,
-        reasonCode: "homemade_fried_potatoes",
-        referenceCitation: REF_FAO_WHO_FRAMEWORK,
-        taxonomyVersion: TAXONOMY_VERSION,
-      };
-    }
-    if (isCommercial) {
-      return {
-        dataType,
-        novaGroup: null,
-        preparationOrigin: "commercial_standard",
-        groundingStatus: "needs_ingredient_check",
-        suppressVerifiedBadge: true,
-        upfAdditiveFlags: [],
-        isLoqOrIncomplete,
-        reasonCode: "commercial_fries_missing_ingredients",
-        referenceCitation: REF_FAO_WHO_FRAMEWORK,
-        taxonomyVersion: TAXONOMY_VERSION,
-      };
-    }
-    return {
-      dataType,
-      novaGroup: null,
-      preparationOrigin: "unknown_origin",
-      groundingStatus: "ambiguous",
-      suppressVerifiedBadge: true,
-      upfAdditiveFlags: [],
-      isLoqOrIncomplete,
-      reasonCode: "unspecified_fries_origin_ambiguous",
-      referenceCitation: REF_FAO_NOVA_2019,
-      taxonomyVersion: TAXONOMY_VERSION,
-    };
-  }
-
-  // Foundation / SR Legacy / Local Catalog commodity basis: NEVER auto-label NOVA 4
-  if (dataType === "foundation" || dataType === "sr_legacy" || dataType === "local_catalog") {
-    const isLikelyProcessedCommodity =
-      categoryId === CURED_OR_PROCESSED_MEAT_CAT ||
-      categoryId === SWEETS_CAT ||
-      categoryId === FAST_FOODS_CAT ||
-      categoryId === BAKED_CAT ||
-      categoryId === SNACKS_CAT ||
-      categoryId === RESTAURANT_CAT ||
-      /\b(bologna|frankfurter|sausage|salami|pepperoni|lunchmeat|luncheon|bacon|cookie|cookies|candy|soda|cola|sweetened\s+condensed|deli\s+meat)\b/i.test(
-        description,
-      );
-
-    if (isLikelyProcessedCommodity) {
-      return {
-        dataType,
-        novaGroup: null,
-        preparationOrigin: "commercial_standard",
-        groundingStatus: "needs_ingredient_check",
-        suppressVerifiedBadge: true,
-        upfAdditiveFlags: [],
-        isLoqOrIncomplete,
-        reasonCode: "commodity_processed_missing_ingredients_no_auto_nova4",
-        referenceCitation: REF_FAO_NOVA_2019,
-        taxonomyVersion: TAXONOMY_VERSION,
-      };
-    }
-
-    if (
-      categoryId !== undefined &&
-      WHOLE_COMMODITY_CATS.has(categoryId) &&
-      !isCommercial
-    ) {
-      return {
-        dataType,
-        novaGroup: 1,
-        preparationOrigin: "whole_or_minimal",
-        groundingStatus: isLoqOrIncomplete ? "low_confidence" : "verified_item",
-        suppressVerifiedBadge: false,
-        upfAdditiveFlags: [],
-        isLoqOrIncomplete,
-        reasonCode: "commodity_whole_food_nova_1",
-        referenceCitation: REF_FAO_USDA_FRAMEWORK,
-        taxonomyVersion: TAXONOMY_VERSION,
-      };
-    }
-
-    return {
-      dataType,
-      novaGroup: null,
-      preparationOrigin: isHomemade ? "homemade" : isCommercial ? "commercial_standard" : "unknown_origin",
-      groundingStatus: isCommercial ? "needs_ingredient_check" : "ambiguous",
-      suppressVerifiedBadge: isCommercial,
-      upfAdditiveFlags: [],
-      isLoqOrIncomplete,
-      reasonCode: "commodity_context_dependent",
-      referenceCitation: REF_FAO_NOVA_2019,
-      taxonomyVersion: TAXONOMY_VERSION,
-    };
-  }
-
-  // Survey (FNDDS): composite/survey basis — check prep assumptions instead of auto-NOVA 4
-  if (dataType === "fndds") {
-    const isCompositeOrProcessed =
-      categoryId === CURED_OR_PROCESSED_MEAT_CAT ||
-      categoryId === SWEETS_CAT ||
-      categoryId === FAST_FOODS_CAT ||
-      categoryId === BAKED_CAT ||
-      categoryId === SNACKS_CAT ||
-      categoryId === RESTAURANT_CAT ||
-      categoryId === BEVERAGE_CAT ||
-      /\b(nfs|not\s+specified|pizza|burger|sandwich|chips|cookie|cake|donut|soda|cola|sweetened)\b/i.test(
-        description,
-      );
-
-    if (isCompositeOrProcessed && !hasNegativeSweetenedContext(description)) {
-      return {
-        dataType,
-        novaGroup: null,
-        preparationOrigin: isHomemade ? "homemade" : isCommercial ? "commercial_standard" : "unknown_origin",
-        groundingStatus: "needs_ingredient_check",
-        suppressVerifiedBadge: true,
-        upfAdditiveFlags: [],
-        isLoqOrIncomplete,
-        reasonCode: "fndds_composite_missing_ingredients",
-        referenceCitation: REF_FAO_NOVA_2019,
-        taxonomyVersion: TAXONOMY_VERSION,
-      };
-    }
-
-    if (
-      categoryId !== undefined &&
-      WHOLE_COMMODITY_CATS.has(categoryId) &&
-      RAW_OR_MINIMAL_QUALIFIER_REGEX.test(description) &&
-      !isCommercial
-    ) {
-      return {
-        dataType,
-        novaGroup: 1,
-        preparationOrigin: isHomemade ? "homemade" : "whole_or_minimal",
-        groundingStatus: isLoqOrIncomplete ? "low_confidence" : "verified_item",
-        suppressVerifiedBadge: false,
-        upfAdditiveFlags: [],
-        isLoqOrIncomplete,
-        reasonCode: "fndds_minimally_processed_item",
-        referenceCitation: REF_FAO_USDA_FRAMEWORK,
-        taxonomyVersion: TAXONOMY_VERSION,
-      };
-    }
-
-    return {
-      dataType,
-      novaGroup: null,
-      preparationOrigin: isHomemade ? "homemade" : "unknown_origin",
-      groundingStatus: "ambiguous",
-      suppressVerifiedBadge: true,
-      upfAdditiveFlags: [],
-      isLoqOrIncomplete,
-      reasonCode: "fndds_survey_prep_ambiguous",
-      referenceCitation: REF_FAO_NOVA_2019,
-      taxonomyVersion: TAXONOMY_VERSION,
-    };
-  }
-
-  // Fallback for unknown / custom_user without verified metadata
-  return {
+  const isCommercial = isCommercialContext({
     dataType,
-    novaGroup: null,
-    preparationOrigin: isHomemade ? "homemade" : "unknown_origin",
-    groundingStatus: "unverified_item",
-    suppressVerifiedBadge: true,
-    upfAdditiveFlags: [],
+    detectedBrand,
+    categoryId,
+    description,
+  });
+  const ctx: IntentEvaluationContext = {
+    dataType,
+    description,
+    categoryId,
+    detectedBrand,
+    upfAdditiveFlags,
+    hasIngredients,
     isLoqOrIncomplete,
-    reasonCode: "unverified_missing_source_metadata",
-    referenceCitation: null,
-    taxonomyVersion: TAXONOMY_VERSION,
+    isHomemade,
+    isCommercial,
   };
+  const decision = resolveIntentDecision({ ctx });
+  return buildIntentResult({ dataType, isLoqOrIncomplete, decision });
 };
-
 /**
  * Builds a minimal, normalized record for commercial/branded items strictly
  * from local or user-provided data (NO raw USDA blobs, NO external server).
@@ -633,19 +806,12 @@ export const normalizeBrandedFoodRecord = (input: {
  * `plain`, `raw`) + optional `brandOwner` when disambiguating.
  * Strips: lab/program noise and marketing/health-halo adjectives.
  */
-export const formatConciseDisplayName = (input: {
+const normalizeDisplayNoise = ({
+  rawName,
+}: {
   rawName: string;
-  dataType?: UsdaDataType | string | null;
-  brandOwner?: string | null;
-  language?: "en" | "ar" | string;
 }): string => {
-  const original = (input.rawName ?? "").trim();
-  if (!original) return "";
-
-  const isAr = (input.language ?? "en").toLowerCase().startsWith("ar");
-  const detectedBrand = input.brandOwner?.trim() || detectBrandOwnerFromDescription(original);
-
-  let cleaned = original;
+  let cleaned = rawName;
   for (const pattern of COMMERCIAL_NOISE_PATTERNS) {
     cleaned = cleaned.replace(pattern, "");
   }
@@ -656,65 +822,112 @@ export const formatConciseDisplayName = (input: {
     .trim();
   while (cleaned.startsWith(",")) cleaned = cleaned.slice(1).trimStart();
   while (cleaned.endsWith(",")) cleaned = cleaned.slice(0, -1).trimEnd();
+  return cleaned;
+};
 
+const extractBrandPrefix = ({
+  cleaned,
+  detectedBrand,
+  brandOwner,
+}: {
+  cleaned: string;
+  detectedBrand: string | null;
+  brandOwner?: string | null;
+}): { body: string; brandPrefix: string | null } => {
+  if (!detectedBrand) return { body: cleaned, brandPrefix: null };
+  const brandEsc = detectedBrand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const prefixRe = new RegExp(`^${brandEsc},?\\s+`, "i");
+  if (prefixRe.test(cleaned)) {
+    return {
+      body: cleaned.replace(prefixRe, "").trim(),
+      brandPrefix: detectedBrand,
+    };
+  }
+  const trimmedOwner = brandOwner?.trim();
+  if (trimmedOwner) {
+    return { body: cleaned, brandPrefix: trimmedOwner };
+  }
+  return { body: cleaned, brandPrefix: null };
+};
+
+const COMPOUND_CORE_SECOND_PART_REGEX =
+  /^(french\s+fried|french\s+fries|breast|thigh|wing|drumstick|ground|fillet|juice|white|dark|sweet)$/i;
+
+const resolveCorePart = ({
+  parts,
+}: {
+  parts: string[];
+}): { core: string; qualifierStartIndex: number } => {
+  if (parts.length < 2) {
+    return { core: parts[0], qualifierStartIndex: 1 };
+  }
+  if (!COMPOUND_CORE_SECOND_PART_REGEX.test(parts[1])) {
+    return { core: parts[0], qualifierStartIndex: 1 };
+  }
+  return {
+    core: `${parts[0]}, ${parts[1]}`,
+    qualifierStartIndex: 2,
+  };
+};
+
+const pickCriticalQualifier = ({
+  restJoined,
+  core,
+  isAr,
+}: {
+  restJoined: string;
+  core: string;
+  isAr: boolean;
+}): string | null => {
+  if (!restJoined) return null;
+  for (const q of CRITICAL_QUALIFIER_PRIORITY) {
+    const matchesRest = q.test.test(restJoined);
+    if (!matchesRest) continue;
+    if (q.test.test(core)) continue;
+    return isAr ? q.labelAr : q.labelEn;
+  }
+  return null;
+};
+
+export const formatConciseDisplayName = (input: {
+  rawName: string;
+  dataType?: UsdaDataType | string | null;
+  brandOwner?: string | null;
+  language?: "en" | "ar" | string;
+}): string => {
+  const original = (input.rawName ?? "").trim();
+  if (!original) return "";
+
+  const isAr = (input.language ?? "en").toLowerCase().startsWith("ar");
+  const detectedBrand =
+    input.brandOwner?.trim() || detectBrandOwnerFromDescription(original);
+  const cleaned = normalizeDisplayNoise({ rawName: original });
   if (!cleaned) return original;
 
-  // If brand prefix is at the front, extract core item part after comma
-  let body = cleaned;
-  let brandPrefix: string | null = null;
-  if (detectedBrand) {
-    const brandEsc = detectedBrand.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const prefixRe = new RegExp(`^${brandEsc},?\\s+`, "i");
-    if (prefixRe.test(body)) {
-      brandPrefix = detectedBrand;
-      body = body.replace(prefixRe, "").trim();
-    } else if (input.brandOwner?.trim()) {
-      brandPrefix = input.brandOwner.trim();
-    }
-  }
-
-  // Split comma-separated USDA descriptor into head + qualifier candidates
+  const { body, brandPrefix } = extractBrandPrefix({
+    cleaned,
+    detectedBrand,
+    brandOwner: input.brandOwner,
+  });
   const parts = body
     .split(",")
     .map((p) => p.trim())
     .filter(Boolean);
-
   if (parts.length === 0) return original;
 
-  let core = parts[0];
-  let qualifierStartIndex = 1;
-  if (
-    parts.length >= 2 &&
-    /^(french\s+fried|french\s+fries|breast|thigh|wing|drumstick|ground|fillet|juice|white|dark|sweet)$/i.test(
-      parts[1],
-    )
-  ) {
-    core = `${parts[0]}, ${parts[1]}`;
-    qualifierStartIndex = 2;
-  }
-  let chosenQualifier: string | null = null;
-
-  // Pick at most 1 critical qualifier from remaining segments (deterministic priority)
+  const { core, qualifierStartIndex } = resolveCorePart({ parts });
   const restJoined = parts.slice(qualifierStartIndex).join(", ");
-  if (restJoined) {
-    for (const q of CRITICAL_QUALIFIER_PRIORITY) {
-      if (q.test.test(restJoined) && !q.test.test(core)) {
-        chosenQualifier = isAr ? q.labelAr : q.labelEn;
-        break;
-      }
-    }
-  }
-
-  const base = chosenQualifier
-    ? `${core} (${chosenQualifier})`
-    : core;
-
+  const chosenQualifier = pickCriticalQualifier({
+    restJoined,
+    core,
+    isAr,
+  });
+  const base = chosenQualifier ? `${core} (${chosenQualifier})` : core;
   if (brandPrefix) {
     return `${base} — ${brandPrefix}`;
   }
   return base;
 };
-
 /**
  * Idempotent cache invalidation helper for versioned food lookup/evaluation caches.
  * Running it repeatedly after eviction performs 0 mutations and returns 0.

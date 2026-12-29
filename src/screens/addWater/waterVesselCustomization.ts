@@ -215,6 +215,15 @@ export const clampVesselShape = (
   };
 };
 
+const SHAPE_NUMERIC_KEYS = [
+  "topWidthPct",
+  "waistWidthPct",
+  "baseWidthPct",
+  "heightPct",
+] as const;
+
+const SHAPE_FLAG_KEYS = ["hasLid", "hasStraw", "hasSpout"] as const;
+
 export const isShapeCustomized = (
   shape: VesselShapeConfig | undefined,
   baseTemplateId: WaterVesselSilhouette,
@@ -223,16 +232,177 @@ export const isShapeCustomized = (
   const base =
     DEFAULT_VESSEL_SHAPES[baseTemplateId] ??
     DEFAULT_VESSEL_SHAPES.standard_glass;
-  return (
-    shape.topWidthPct !== base.topWidthPct ||
-    shape.waistWidthPct !== base.waistWidthPct ||
-    shape.baseWidthPct !== base.baseWidthPct ||
-    shape.heightPct !== base.heightPct ||
-    shape.handleSide !== base.handleSide ||
-    shape.hasLid !== base.hasLid ||
-    shape.hasStraw !== base.hasStraw ||
-    shape.hasSpout !== base.hasSpout
+  const numericChanged = SHAPE_NUMERIC_KEYS.some(
+    (key) => shape[key] !== base[key],
   );
+  if (numericChanged) return true;
+  if (shape.handleSide !== base.handleSide) return true;
+  return SHAPE_FLAG_KEYS.some((key) => shape[key] !== base[key]);
+};
+
+const roundSvg = (value: number): number => Math.round(value * 10) / 10;
+
+interface VesselGeometryMetrics {
+  height: number;
+  topY: number;
+  waistY: number;
+  tlX: number;
+  trX: number;
+  wlX: number;
+  wrX: number;
+  blX: number;
+  brX: number;
+  radius: number;
+}
+
+const computeVesselGeometryMetrics = (
+  shape: VesselShapeConfig,
+): VesselGeometryMetrics => {
+  const height = (shape.heightPct / 100) * VESSEL_SVG_MAX_HEIGHT;
+  const topY = roundSvg(VESSEL_SVG_BOTTOM_Y - height);
+  const waistY = roundSvg(topY + height * 0.48);
+  const topHalf = ((shape.topWidthPct / 100) * VESSEL_SVG_MAX_WIDTH) / 2;
+  const waistHalf = ((shape.waistWidthPct / 100) * VESSEL_SVG_MAX_WIDTH) / 2;
+  const baseHalf = ((shape.baseWidthPct / 100) * VESSEL_SVG_MAX_WIDTH) / 2;
+  return {
+    height,
+    topY,
+    waistY,
+    tlX: VESSEL_SVG_CENTER_X - topHalf,
+    trX: VESSEL_SVG_CENTER_X + topHalf,
+    wlX: VESSEL_SVG_CENTER_X - waistHalf,
+    wrX: VESSEL_SVG_CENTER_X + waistHalf,
+    blX: VESSEL_SVG_CENTER_X - baseHalf,
+    brX: VESSEL_SVG_CENTER_X + baseHalf,
+    radius: Math.min(7, baseHalf * 0.4),
+  };
+};
+
+const buildVesselBodyPath = (metrics: VesselGeometryMetrics): string => {
+  const { topY, waistY, tlX, trX, wlX, wrX, blX, brX, radius } = metrics;
+  const bottomY = VESSEL_SVG_BOTTOM_Y;
+  return [
+    `M ${roundSvg(tlX)} ${roundSvg(topY)}`,
+    `L ${roundSvg(trX)} ${roundSvg(topY)}`,
+    `Q ${roundSvg(wrX)} ${roundSvg(waistY)} ${roundSvg(brX)} ${roundSvg(bottomY - radius)}`,
+    `Q ${roundSvg(brX)} ${roundSvg(bottomY)} ${roundSvg(brX - radius)} ${roundSvg(bottomY)}`,
+    `L ${roundSvg(blX + radius)} ${roundSvg(bottomY)}`,
+    `Q ${roundSvg(blX)} ${roundSvg(bottomY)} ${roundSvg(blX)} ${roundSvg(bottomY - radius)}`,
+    `Q ${roundSvg(wlX)} ${roundSvg(waistY)} ${roundSvg(tlX)} ${roundSvg(topY)}`,
+    "Z",
+  ].join(" ");
+};
+
+const resolveVisualSide = ({
+  side,
+  isRTL,
+}: {
+  side: "start" | "end";
+  isRTL: boolean;
+}): "left" | "right" => {
+  if (isRTL) {
+    return side === "start" ? "right" : "left";
+  }
+  return side === "start" ? "left" : "right";
+};
+
+const buildVesselHandlePath = ({
+  metrics,
+  visualSide,
+}: {
+  metrics: VesselGeometryMetrics;
+  visualSide: "left" | "right";
+}): string => {
+  const { topY, height, tlX, trX, wlX, wrX } = metrics;
+  const hTopY = roundSvg(topY + height * 0.22);
+  const hBotY = roundSvg(topY + height * 0.68);
+  const midY = roundSvg((hTopY + hBotY) / 2);
+  if (visualSide === "right") {
+    const attachX = roundSvg(Math.max(trX, wrX) - 2);
+    const outerX = roundSvg(Math.min(94, attachX + 12));
+    return `M ${attachX} ${hTopY} Q ${outerX} ${hTopY} ${outerX} ${midY} Q ${outerX} ${hBotY} ${attachX} ${hBotY}`;
+  }
+  const attachX = roundSvg(Math.min(tlX, wlX) + 2);
+  const outerX = roundSvg(Math.max(6, attachX - 12));
+  return `M ${attachX} ${hTopY} Q ${outerX} ${hTopY} ${outerX} ${midY} Q ${outerX} ${hBotY} ${attachX} ${hBotY}`;
+};
+
+const resolveSpoutVisualSide = ({
+  handleSide,
+  isRTL,
+}: {
+  handleSide: VesselHandleSide;
+  isRTL: boolean;
+}): "left" | "right" => {
+  const side: "start" | "end" = handleSide === "start" ? "end" : "start";
+  return resolveVisualSide({ side, isRTL });
+};
+
+const buildVesselSpoutPath = ({
+  metrics,
+  side,
+}: {
+  metrics: VesselGeometryMetrics;
+  side: "left" | "right";
+}): string => {
+  const { tlX, trX, topY } = metrics;
+  if (side === "left") {
+    const tipX = roundSvg(Math.max(6, tlX - 9));
+    return `M ${roundSvg(tlX)} ${roundSvg(topY)} L ${tipX} ${roundSvg(topY + 4)} L ${roundSvg(tlX)} ${roundSvg(topY + 12)}`;
+  }
+  const tipX = roundSvg(Math.min(94, trX + 9));
+  return `M ${roundSvg(trX)} ${roundSvg(topY)} L ${tipX} ${roundSvg(topY + 4)} L ${roundSvg(trX)} ${roundSvg(topY + 12)}`;
+};
+
+const buildVesselLidPath = (metrics: VesselGeometryMetrics): string => {
+  const { tlX, trX, topY } = metrics;
+  const lidL = roundSvg(Math.max(12, tlX - 3));
+  const lidR = roundSvg(Math.min(88, trX + 3));
+  const lidTopY = roundSvg(Math.max(9, topY - 7));
+  return `M ${lidL} ${roundSvg(topY)} L ${roundSvg(lidL + 2)} ${lidTopY} L ${roundSvg(lidR - 2)} ${lidTopY} L ${lidR} ${roundSvg(topY)} Z`;
+};
+
+const buildVesselStrawPath = ({
+  metrics,
+  hasLid,
+  isRTL,
+}: {
+  metrics: VesselGeometryMetrics;
+  hasLid: boolean;
+  isRTL: boolean;
+}): string => {
+  const strawBaseY = roundSvg(Math.max(9, hasLid ? metrics.topY - 7 : metrics.topY));
+  const strawTipY = roundSvg(Math.max(3, strawBaseY - 10));
+  const strawX = roundSvg(VESSEL_SVG_CENTER_X + (isRTL ? -4 : 4));
+  const strawTipX = roundSvg(strawX + (isRTL ? -6 : 6));
+  return `M ${strawX} ${strawBaseY} L ${strawTipX} ${strawTipY}`;
+};
+
+const buildVesselDetailPaths = ({
+  shape,
+  metrics,
+  isRTL,
+}: {
+  shape: VesselShapeConfig;
+  metrics: VesselGeometryMetrics;
+  isRTL: boolean;
+}): string[] => {
+  const paths: string[] = [];
+  if (shape.handleSide !== "none") {
+    const visualSide = resolveVisualSide({ side: shape.handleSide, isRTL });
+    paths.push(buildVesselHandlePath({ metrics, visualSide }));
+  }
+  if (shape.hasSpout) {
+    const side = resolveSpoutVisualSide({ handleSide: shape.handleSide, isRTL });
+    paths.push(buildVesselSpoutPath({ metrics, side }));
+  }
+  if (shape.hasLid) {
+    paths.push(buildVesselLidPath(metrics));
+  }
+  if (shape.hasStraw) {
+    paths.push(buildVesselStrawPath({ metrics, hasLid: shape.hasLid, isRTL }));
+  }
+  return paths;
 };
 
 /**
@@ -244,109 +414,12 @@ export const buildVesselSvgGeometry = (
   isRTL = false,
 ): VesselSvgGeometry => {
   const shape = clampVesselShape(rawShape, rawShape.baseTemplateId);
-
-  // Safe inner canvas leaving room for handles/spouts (x: 16..84) and lid/straw (y: 16..91)
-  const centerX = 50;
-  const maxInnerWidth = 62;
-  const bottomY = 91;
-  const maxInnerHeight = 72;
-
-  const height = (shape.heightPct / 100) * maxInnerHeight;
-  const topY = Math.round((bottomY - height) * 10) / 10;
-  const waistY = Math.round((topY + height * 0.48) * 10) / 10;
-
-  const topHalf = ((shape.topWidthPct / 100) * maxInnerWidth) / 2;
-  const waistHalf = ((shape.waistWidthPct / 100) * maxInnerWidth) / 2;
-  const baseHalf = ((shape.baseWidthPct / 100) * maxInnerWidth) / 2;
-
-  const tlX = centerX - topHalf;
-  const trX = centerX + topHalf;
-  const wlX = centerX - waistHalf;
-  const wrX = centerX + waistHalf;
-  const blX = centerX - baseHalf;
-  const brX = centerX + baseHalf;
-  const radius = Math.min(7, baseHalf * 0.4);
-
-  const fmt = (n: number) => Math.round(n * 10) / 10;
-
-  const body = [
-    `M ${fmt(tlX)} ${fmt(topY)}`,
-    `L ${fmt(trX)} ${fmt(topY)}`,
-    `Q ${fmt(wrX)} ${fmt(waistY)} ${fmt(brX)} ${fmt(bottomY - radius)}`,
-    `Q ${fmt(brX)} ${fmt(bottomY)} ${fmt(brX - radius)} ${fmt(bottomY)}`,
-    `L ${fmt(blX + radius)} ${fmt(bottomY)}`,
-    `Q ${fmt(blX)} ${fmt(bottomY)} ${fmt(blX)} ${fmt(bottomY - radius)}`,
-    `Q ${fmt(wlX)} ${fmt(waistY)} ${fmt(tlX)} ${fmt(topY)}`,
-    "Z",
-  ].join(" ");
-
-  const details: string[] = [];
-
-  // Resolve visual handle/spout side respecting RTL mirroring
-  const resolveSide = (side: "start" | "end"): "left" | "right" => {
-    if (isRTL) {
-      return side === "start" ? "right" : "left";
-    }
-    return side === "start" ? "left" : "right";
-  };
-
-  if (shape.handleSide !== "none") {
-    const visualSide = resolveSide(shape.handleSide);
-    const hTopY = fmt(topY + height * 0.22);
-    const hBotY = fmt(topY + height * 0.68);
-    if (visualSide === "right") {
-      const attachX = fmt(Math.max(trX, wrX) - 2);
-      const outerX = fmt(Math.min(94, attachX + 12));
-      details.push(
-        `M ${attachX} ${hTopY} Q ${outerX} ${hTopY} ${outerX} ${fmt((hTopY + hBotY) / 2)} Q ${outerX} ${hBotY} ${attachX} ${hBotY}`,
-      );
-    } else {
-      const attachX = fmt(Math.min(tlX, wlX) + 2);
-      const outerX = fmt(Math.max(6, attachX - 12));
-      details.push(
-        `M ${attachX} ${hTopY} Q ${outerX} ${hTopY} ${outerX} ${fmt((hTopY + hBotY) / 2)} Q ${outerX} ${hBotY} ${attachX} ${hBotY}`,
-      );
-    }
-  }
-
-  if (shape.hasSpout) {
-    const spoutSide: "left" | "right" =
-      shape.handleSide === "end"
-        ? resolveSide("start")
-        : shape.handleSide === "start"
-          ? resolveSide("end")
-          : resolveSide("start");
-    if (spoutSide === "left") {
-      const tipX = fmt(Math.max(6, tlX - 9));
-      details.push(`M ${fmt(tlX)} ${fmt(topY)} L ${tipX} ${fmt(topY + 4)} L ${fmt(tlX)} ${fmt(topY + 12)}`);
-    } else {
-      const tipX = fmt(Math.min(94, trX + 9));
-      details.push(`M ${fmt(trX)} ${fmt(topY)} L ${tipX} ${fmt(topY + 4)} L ${fmt(trX)} ${fmt(topY + 12)}`);
-    }
-  }
-
-  if (shape.hasLid) {
-    const lidL = fmt(Math.max(12, tlX - 3));
-    const lidR = fmt(Math.min(88, trX + 3));
-    const lidTopY = fmt(Math.max(9, topY - 7));
-    details.push(
-      `M ${lidL} ${fmt(topY)} L ${fmt(lidL + 2)} ${lidTopY} L ${fmt(lidR - 2)} ${lidTopY} L ${lidR} ${fmt(topY)} Z`,
-    );
-  }
-
-  if (shape.hasStraw) {
-    const strawBaseY = fmt(Math.max(9, shape.hasLid ? topY - 7 : topY));
-    const strawTipY = fmt(Math.max(3, strawBaseY - 10));
-    const strawX = fmt(centerX + (isRTL ? -4 : 4));
-    const strawTipX = fmt(strawX + (isRTL ? -6 : 6));
-    details.push(`M ${strawX} ${strawBaseY} L ${strawTipX} ${strawTipY}`);
-  }
-
+  const metrics = computeVesselGeometryMetrics(shape);
   return {
-    body,
-    detail: details.join(" "),
-    fillTopY: topY,
-    fillBottomY: bottomY,
+    body: buildVesselBodyPath(metrics),
+    detail: buildVesselDetailPaths({ shape, metrics, isRTL }).join(" "),
+    fillTopY: metrics.topY,
+    fillBottomY: VESSEL_SVG_BOTTOM_Y,
   };
 };
 
@@ -559,112 +632,154 @@ export const toCustomVesselPreset = (
   };
 };
 
+const isObjectRecord = (value: unknown): value is Record<string, unknown> => {
+  if (!value) return false;
+  return typeof value === "object";
+};
+
+const isFiniteNumberValue = (value: unknown): value is number => {
+  if (typeof value !== "number") return false;
+  return Number.isFinite(value);
+};
+
+const isPositiveFiniteNumber = (value: unknown): value is number => {
+  if (!isFiniteNumberValue(value)) return false;
+  return value > 0;
+};
+
+const sanitizeCapacityOverrides = (
+  raw: unknown,
+): Partial<Record<WaterVesselId, number>> => {
+  const result: Partial<Record<WaterVesselId, number>> = {};
+  if (!isObjectRecord(raw)) return result;
+  for (const [key, val] of Object.entries(raw)) {
+    if (!isBaseVesselId(key)) continue;
+    if (!isPositiveFiniteNumber(val)) continue;
+    result[key] = clampCustomVesselCapacity(val, val);
+  }
+  return result;
+};
+
+const sanitizeShapeOverrides = (
+  raw: unknown,
+): Partial<Record<WaterVesselId, VesselShapeConfig>> => {
+  const result: Partial<Record<WaterVesselId, VesselShapeConfig>> = {};
+  if (!isObjectRecord(raw)) return result;
+  for (const [key, val] of Object.entries(raw)) {
+    if (!isBaseVesselId(key)) continue;
+    if (!isObjectRecord(val)) continue;
+    result[key] = clampVesselShape(
+      val as Partial<VesselShapeConfig>,
+      key,
+    );
+  }
+  return result;
+};
+
+const sanitizeCustomVesselName = (name: unknown): string | undefined => {
+  if (typeof name !== "string") return undefined;
+  const trimmed = name.trim();
+  if (trimmed.length === 0) return undefined;
+  return trimmed.slice(0, 28);
+};
+
+const resolveCustomBaseTemplateId = (
+  value: unknown,
+): WaterVesselSilhouette =>
+  isBaseVesselId(value) ? value : "standard_glass";
+
+const findBaseVesselPreset = (vesselId: WaterVesselId): WaterVesselPreset =>
+  DEFAULT_WATER_VESSELS.find((v) => v.id === vesselId) ??
+  DEFAULT_WATER_VESSELS[1];
+
+const sanitizeCustomVesselEntry = (entry: unknown): CustomWaterVessel | null => {
+  if (!isObjectRecord(entry)) return null;
+  const candidate = entry as Partial<CustomWaterVessel>;
+  if (!isCustomVesselId(candidate.id)) return null;
+  const baseTemplateId = resolveCustomBaseTemplateId(candidate.baseTemplateId);
+  const basePreset = findBaseVesselPreset(baseTemplateId);
+  const capacitySource =
+    typeof candidate.capacityMl === "number"
+      ? candidate.capacityMl
+      : basePreset.defaultCapacityMl;
+  const shapeSource = isObjectRecord(candidate.shape) ? candidate.shape : {};
+  return {
+    id: candidate.id,
+    baseTemplateId,
+    name: sanitizeCustomVesselName(candidate.name),
+    capacityMl: clampCustomVesselCapacity(
+      capacitySource,
+      basePreset.defaultCapacityMl,
+    ),
+    shape: clampVesselShape(
+      shapeSource as Partial<VesselShapeConfig>,
+      baseTemplateId,
+    ),
+  };
+};
+
+const sanitizeCustomVessels = (raw: unknown): CustomWaterVessel[] => {
+  if (!Array.isArray(raw)) return [];
+  const seenIds = new Set<string>();
+  const vessels: CustomWaterVessel[] = [];
+  for (const entry of raw) {
+    const vessel = sanitizeCustomVesselEntry(entry);
+    if (!vessel) continue;
+    if (seenIds.has(vessel.id)) continue;
+    seenIds.add(vessel.id);
+    vessels.push(vessel);
+  }
+  return vessels;
+};
+
+const isKnownVesselId = (
+  id: unknown,
+  customIds: ReadonlySet<string>,
+): id is WaterVesselId => {
+  if (isBaseVesselId(id)) return true;
+  if (typeof id !== "string") return false;
+  return customIds.has(id);
+};
+
+const sanitizeValidLogCounts = (
+  raw: unknown,
+  customIds: ReadonlySet<string>,
+): Partial<Record<WaterVesselId, number>> => {
+  const result: Partial<Record<WaterVesselId, number>> = {};
+  if (!isObjectRecord(raw)) return result;
+  for (const [key, val] of Object.entries(raw)) {
+    if (!isKnownVesselId(key, customIds)) continue;
+    if (!isPositiveFiniteNumber(val)) continue;
+    result[key] = Math.floor(val);
+  }
+  return result;
+};
+
+const resolvePinnedVesselId = (
+  value: unknown,
+  customIds: ReadonlySet<string>,
+): WaterVesselId | null =>
+  isKnownVesselId(value, customIds) ? value : null;
+
 export const loadWaterVesselPreferences = (): WaterVesselPreferences => {
   const empty = createEmptyVesselPreferences();
   try {
     const raw = Storage.getItem("WATER_VESSEL_PREFERENCES");
     if (!raw) return empty;
     const parsed = JSON.parse(raw) as Partial<WaterVesselPreferences>;
-    if (!parsed || typeof parsed !== "object") return empty;
+    if (!isObjectRecord(parsed)) return empty;
 
-    const capacityOverrides: Partial<Record<WaterVesselId, number>> = {};
-    if (parsed.capacityOverrides && typeof parsed.capacityOverrides === "object") {
-      for (const [key, val] of Object.entries(parsed.capacityOverrides)) {
-        if (
-          isBaseVesselId(key) &&
-          typeof val === "number" &&
-          Number.isFinite(val) &&
-          val > 0
-        ) {
-          capacityOverrides[key] = clampCustomVesselCapacity(val, val);
-        }
-      }
-    }
-
-    const shapeOverrides: Partial<Record<WaterVesselId, VesselShapeConfig>> = {};
-    if (parsed.shapeOverrides && typeof parsed.shapeOverrides === "object") {
-      for (const [key, val] of Object.entries(parsed.shapeOverrides)) {
-        if (isBaseVesselId(key) && val && typeof val === "object") {
-          shapeOverrides[key] = clampVesselShape(
-            val as Partial<VesselShapeConfig>,
-            key,
-          );
-        }
-      }
-    }
-
-    const customVessels: CustomWaterVessel[] = [];
-    if (Array.isArray(parsed.customVessels)) {
-      const seenIds = new Set<string>();
-      for (const entry of parsed.customVessels) {
-        if (!entry || typeof entry !== "object") continue;
-        const candidate = entry as Partial<CustomWaterVessel>;
-        if (!isCustomVesselId(candidate.id) || seenIds.has(candidate.id)) {
-          continue;
-        }
-        const baseTemplateId: WaterVesselSilhouette = isBaseVesselId(
-          candidate.baseTemplateId,
-        )
-          ? candidate.baseTemplateId
-          : "standard_glass";
-        const basePreset =
-          DEFAULT_WATER_VESSELS.find((v) => v.id === baseTemplateId) ??
-          DEFAULT_WATER_VESSELS[1];
-        const capacityMl = clampCustomVesselCapacity(
-          typeof candidate.capacityMl === "number"
-            ? candidate.capacityMl
-            : basePreset.defaultCapacityMl,
-          basePreset.defaultCapacityMl,
-        );
-        const shape = clampVesselShape(
-          candidate.shape && typeof candidate.shape === "object"
-            ? candidate.shape
-            : {},
-          baseTemplateId,
-        );
-        const name =
-          typeof candidate.name === "string" && candidate.name.trim().length > 0
-            ? candidate.name.trim().slice(0, 28)
-            : undefined;
-        seenIds.add(candidate.id);
-        customVessels.push({
-          id: candidate.id,
-          baseTemplateId,
-          name,
-          capacityMl,
-          shape,
-        });
-      }
-    }
-
-    const validCustomIdSet = new Set(customVessels.map((v) => v.id));
-    const isKnownId = (id: unknown): id is WaterVesselId =>
-      isBaseVesselId(id) || (typeof id === "string" && validCustomIdSet.has(id));
-
-    const validLogCounts: Partial<Record<WaterVesselId, number>> = {};
-    if (parsed.validLogCounts && typeof parsed.validLogCounts === "object") {
-      for (const [key, val] of Object.entries(parsed.validLogCounts)) {
-        if (
-          isKnownId(key) &&
-          typeof val === "number" &&
-          Number.isFinite(val) &&
-          val > 0
-        ) {
-          validLogCounts[key] = Math.floor(val);
-        }
-      }
-    }
-
-    const pinnedVesselId = isKnownId(parsed.pinnedVesselId)
-      ? parsed.pinnedVesselId
-      : null;
-
+    const customVessels = sanitizeCustomVessels(parsed.customVessels);
+    const customIds = new Set<string>(customVessels.map((v) => v.id));
     return {
-      capacityOverrides,
-      shapeOverrides,
+      capacityOverrides: sanitizeCapacityOverrides(parsed.capacityOverrides),
+      shapeOverrides: sanitizeShapeOverrides(parsed.shapeOverrides),
       customVessels,
-      pinnedVesselId,
-      validLogCounts,
+      pinnedVesselId: resolvePinnedVesselId(parsed.pinnedVesselId, customIds),
+      validLogCounts: sanitizeValidLogCounts(
+        parsed.validLogCounts,
+        customIds,
+      ),
     };
   } catch {
     return empty;
@@ -693,16 +808,22 @@ export const clearWaterVesselPreferences = (): void => {
  * Tracks valid committed logs only. Strictly ignores NaN, zero, negative,
  * and extreme overflow (> 2500 ml) entries so auto-selection never skews.
  */
+const isValidCommittedVesselLog = ({
+  canonicalMl,
+}: {
+  canonicalMl: number;
+}): boolean => {
+  if (!Number.isFinite(canonicalMl)) return false;
+  if (canonicalMl <= 0) return false;
+  return canonicalMl <= EXTREME_OVERFLOW_THRESHOLD_ML;
+};
+
 export const recordValidCommittedVesselLog = (
   vesselId: WaterVesselId,
   canonicalMl: number,
 ): WaterVesselPreferences => {
   const prefs = loadWaterVesselPreferences();
-  if (
-    !Number.isFinite(canonicalMl) ||
-    canonicalMl <= 0 ||
-    canonicalMl > EXTREME_OVERFLOW_THRESHOLD_ML
-  ) {
+  if (!isValidCommittedVesselLog({ canonicalMl })) {
     return prefs;
   }
 

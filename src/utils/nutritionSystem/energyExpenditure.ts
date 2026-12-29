@@ -108,6 +108,42 @@ export const resolveEffectiveExertionTier = (
   return dayEntry.hasTraining ? "moderate" : "rest";
 };
 
+const resolveSafeMetric = ({
+  value,
+  fallback,
+}: {
+  value: number;
+  fallback: number;
+}): number => {
+  if (!Number.isFinite(value)) return fallback;
+  if (value <= 0) return fallback;
+  return value;
+};
+
+const resolveNonNegativeMetric = ({
+  value,
+  fallback,
+}: {
+  value: unknown;
+  fallback: number;
+}): number => {
+  if (typeof value !== "number") return fallback;
+  if (value >= 0) return value;
+  return fallback;
+};
+
+const resolvePositiveMetric = ({
+  value,
+  fallback,
+}: {
+  value: unknown;
+  fallback: number;
+}): number => {
+  if (typeof value !== "number") return fallback;
+  if (value > 0) return value;
+  return fallback;
+};
+
 export interface SafeCalorieBoundsResult {
   clampedManualAdj: number;
   isNoDeficitStatus: boolean;
@@ -128,29 +164,94 @@ export interface SafeCalorieBoundsResult {
  *   or negative manualCalorieAdjustmentKcal.
  * - Minors (age < 18) use their own TDEE floor and never leak adult 1200/1500 kcal floors.
  */
+type CalorieBoundsProfile = Pick<
+  CorePhysiologyProfile,
+  "sex" | "physiologicalStatus"
+>;
+
+const resolveSafeTdee = ({ tdeeKcal }: { tdeeKcal: number }): number => {
+  if (!Number.isFinite(tdeeKcal)) return 1;
+  if (tdeeKcal <= 0) return 1;
+  return Math.round(tdeeKcal);
+};
+
+const resolveClampedManualAdjustment = ({
+  manualCalorieAdjustmentKcal,
+}: {
+  manualCalorieAdjustmentKcal: number;
+}): number => {
+  if (!Number.isFinite(manualCalorieAdjustmentKcal)) return 0;
+  return Math.max(
+    -300,
+    Math.min(300, Math.round(manualCalorieAdjustmentKcal)),
+  );
+};
+
+const isNoDeficitPhysiology = ({
+  status,
+  safeAge,
+}: {
+  status: CorePhysiologyProfile["physiologicalStatus"];
+  safeAge: number;
+}): boolean => {
+  if (status === "pregnant") return true;
+  if (status === "lactating") return true;
+  if (status === "postpartum") return true;
+  return safeAge < 18;
+};
+
+const resolveMinSafeCalories = ({
+  profile,
+  safeTdee,
+  safeAge,
+  status,
+}: {
+  profile: CalorieBoundsProfile;
+  safeTdee: number;
+  safeAge: number;
+  status: CorePhysiologyProfile["physiologicalStatus"];
+}): number => {
+  if (safeAge < 18) return safeTdee;
+  if (status === "lactating") return Math.max(1800, safeTdee);
+  if (status === "pregnant") return Math.max(1600, safeTdee);
+  if (status === "postpartum") return Math.max(1600, safeTdee);
+  if (profile.sex === "female") return 1200;
+  return 1500;
+};
+
+const isBoundsExceeded = ({
+  rawTarget,
+  minSafeCalories,
+  maxSafeCalories,
+  safetyGuardOverrodeManualAdjustment,
+}: {
+  rawTarget: number;
+  minSafeCalories: number;
+  maxSafeCalories: number;
+  safetyGuardOverrodeManualAdjustment: boolean;
+}): boolean => {
+  if (rawTarget < minSafeCalories) return true;
+  if (rawTarget > maxSafeCalories) return true;
+  return safetyGuardOverrodeManualAdjustment;
+};
+
 export const resolveSafeCalorieBounds = (params: {
-  profile: Pick<CorePhysiologyProfile, "sex" | "physiologicalStatus">;
+  profile: CalorieBoundsProfile;
   safeAge: number;
   tdeeKcal: number;
   rawDelta: number;
   manualCalorieAdjustmentKcal: number;
 }): SafeCalorieBoundsResult => {
-  const safeTdee =
-    Number.isFinite(params.tdeeKcal) && params.tdeeKcal > 0
-      ? Math.round(params.tdeeKcal)
-      : 1;
-  const clampedManualAdj = Number.isFinite(params.manualCalorieAdjustmentKcal)
-    ? Math.max(-300, Math.min(300, Math.round(params.manualCalorieAdjustmentKcal)))
-    : 0;
-
+  const safeTdee = resolveSafeTdee({ tdeeKcal: params.tdeeKcal });
+  const clampedManualAdj = resolveClampedManualAdjustment({
+    manualCalorieAdjustmentKcal: params.manualCalorieAdjustmentKcal,
+  });
   const status = params.profile.physiologicalStatus;
   const isMinor = params.safeAge < 18;
-  const isNoDeficitStatus =
-    status === "pregnant" ||
-    status === "lactating" ||
-    status === "postpartum" ||
-    isMinor;
-
+  const isNoDeficitStatus = isNoDeficitPhysiology({
+    status,
+    safeAge: params.safeAge,
+  });
   const protectedDelta = isNoDeficitStatus
     ? Math.max(0, params.rawDelta)
     : params.rawDelta;
@@ -159,26 +260,23 @@ export const resolveSafeCalorieBounds = (params: {
     : clampedManualAdj;
   const safetyGuardOverrodeManualAdjustment =
     isNoDeficitStatus && clampedManualAdj < 0;
-
-  const minSafeCalories = isMinor
-    ? safeTdee
-    : status === "lactating"
-      ? Math.max(1800, safeTdee)
-      : status === "pregnant" || status === "postpartum"
-        ? Math.max(1600, safeTdee)
-        : params.profile.sex === "female"
-          ? 1200
-          : 1500;
+  const minSafeCalories = resolveMinSafeCalories({
+    profile: params.profile,
+    safeTdee,
+    safeAge: params.safeAge,
+    status,
+  });
   const maxSafeCalories = safeTdee + 700;
   const rawTarget = safeTdee + protectedDelta + effectiveManualAdj;
   const targetCalories = Math.round(
     Math.min(maxSafeCalories, Math.max(minSafeCalories, rawTarget)),
   );
-  const safetyBoundsApplied =
-    rawTarget < minSafeCalories ||
-    rawTarget > maxSafeCalories ||
-    safetyGuardOverrodeManualAdjustment;
-
+  const safetyBoundsApplied = isBoundsExceeded({
+    rawTarget,
+    minSafeCalories,
+    maxSafeCalories,
+    safetyGuardOverrodeManualAdjustment,
+  });
   return {
     clampedManualAdj,
     isNoDeficitStatus,
@@ -192,115 +290,224 @@ export const resolveSafeCalorieBounds = (params: {
     safetyBoundsApplied,
   };
 };
+const resolveAdherenceStatus = (
+  dayEntry: DayScheduleEntry,
+): AdherenceStatus => {
+  const executionLog = dayEntry.executionLog;
+  if (!executionLog) return "as_planned";
+  return executionLog.adherenceStatus ?? "as_planned";
+};
+
+const resolveAdherenceMultiplier = ({
+  status,
+}: {
+  status: AdherenceStatus;
+}): number => ADHERENCE_MULTIPLIERS[status] ?? 1.0;
+
+const resolveWorkNeatFactor = ({
+  dayEntry,
+}: {
+  dayEntry: DayScheduleEntry;
+}): number => WORK_NEAT_FACTORS[dayEntry.workMovement] ?? 0.14;
+
+const resolveTierNeatBoost = ({
+  status,
+  tierDefaults,
+}: {
+  status: AdherenceStatus;
+  tierDefaults: (typeof EXERTION_TIER_DEFAULTS)[DayExertionTier];
+}): number => {
+  if (status === "missed") return 0;
+  return tierDefaults.tierNeatBoost;
+};
+
+const computeWorkNeatKcal = ({
+  dayEntry,
+  adherenceStatus,
+  tierDefaults,
+  safeWeightKg,
+  safeBmrKcal,
+}: {
+  dayEntry: DayScheduleEntry;
+  adherenceStatus: AdherenceStatus;
+  tierDefaults: (typeof EXERTION_TIER_DEFAULTS)[DayExertionTier];
+  safeWeightKg: number;
+  safeBmrKcal: number;
+}): number => {
+  const workFactor =
+    resolveWorkNeatFactor({ dayEntry }) +
+    resolveTierNeatBoost({ status: adherenceStatus, tierDefaults });
+  const steps = resolveNonNegativeMetric({
+    value: dayEntry.nonExerciseSteps,
+    fallback: tierDefaults.defaultSteps,
+  });
+  const effectiveSteps =
+    adherenceStatus === "missed" ? Math.round(steps * 0.75) : steps;
+  const stepsKcal = effectiveSteps * (0.04 * (safeWeightKg / 70));
+  return Math.round(safeBmrKcal * workFactor + stepsKcal);
+};
+
+const resolveWalkAdherenceFactor = ({
+  status,
+}: {
+  status: AdherenceStatus;
+}): number => {
+  if (status === "missed") return 0.5;
+  if (status === "adjusted") return 0.85;
+  return 1.0;
+};
+
+const computeWalkingKcal = ({
+  dayEntry,
+  adherenceStatus,
+  safeWeightKg,
+  tierDefaults,
+}: {
+  dayEntry: DayScheduleEntry;
+  adherenceStatus: AdherenceStatus;
+  safeWeightKg: number;
+  tierDefaults: (typeof EXERTION_TIER_DEFAULTS)[DayExertionTier];
+}): number => {
+  const rawWalkingMin = resolveNonNegativeMetric({
+    value: dayEntry.mandatoryWalkingMinutes,
+    fallback: tierDefaults.defaultWalkMin,
+  });
+  const walkAdherenceFactor = resolveWalkAdherenceFactor({
+    status: adherenceStatus,
+  });
+  const walkMet = WALKING_MET_VALUES[dayEntry.walkingPace] ?? 3.2;
+  return Math.round(
+    Math.max(
+      0,
+      (walkMet - 1) *
+        safeWeightKg *
+        ((rawWalkingMin * walkAdherenceFactor) / 60),
+    ),
+  );
+};
+
+const isTrainingTier = ({ tier }: { tier: DayExertionTier }): boolean => {
+  if (tier === "moderate") return true;
+  return tier === "high";
+};
+
+const resolveEffortMet = ({
+  effortMethod,
+}: {
+  effortMethod: DayScheduleEntry["effortMethod"];
+}): number => {
+  if (effortMethod === "explosive") return 6.5;
+  if (effortMethod === "near_failure") return 6.0;
+  return 5.2;
+};
+
+const resolveSetEpocPerSet = ({
+  effortMethod,
+}: {
+  effortMethod: DayScheduleEntry["effortMethod"];
+}): number => {
+  if (effortMethod === "near_failure") return 4.5;
+  if (effortMethod === "explosive") return 4.0;
+  return 3.0;
+};
+
+const resolveContextTrainMultiplier = ({
+  contextFlags,
+}: {
+  contextFlags: string[];
+}): number => {
+  if (contextFlags.includes("heavy_training")) return 1.15;
+  if (contextFlags.includes("deload")) return 0.85;
+  return 1.0;
+};
+
+const computeTrainingKcal = ({
+  dayEntry,
+  plannedTier,
+  tierDefaults,
+  safeWeightKg,
+  adherenceMultiplier,
+}: {
+  dayEntry: DayScheduleEntry;
+  plannedTier: DayExertionTier;
+  tierDefaults: (typeof EXERTION_TIER_DEFAULTS)[DayExertionTier];
+  safeWeightKg: number;
+  adherenceMultiplier: number;
+}): number => {
+  if (!isTrainingTier({ tier: plannedTier })) return 0;
+  if (adherenceMultiplier <= 0) return 0;
+  const durationMin = resolvePositiveMetric({
+    value: dayEntry.trainingDurationMinutes,
+    fallback: tierDefaults.defaultTrainMin,
+  });
+  const setsCount = resolvePositiveMetric({
+    value: dayEntry.setsCount,
+    fallback: tierDefaults.defaultSets,
+  });
+  const effortMet = resolveEffortMet({ effortMethod: dayEntry.effortMethod });
+  const baseMet = plannedTier === "high"
+    ? Math.max(tierDefaults.defaultMet, effortMet)
+    : effortMet;
+  const setEpocPerSet = resolveSetEpocPerSet({
+    effortMethod: dayEntry.effortMethod,
+  });
+  const durationBurn = (baseMet - 1) * safeWeightKg * (durationMin / 60);
+  const setsRecoveryBurn = setsCount * setEpocPerSet * (safeWeightKg / 70);
+  const contextTrainMultiplier = resolveContextTrainMultiplier({
+    contextFlags: dayEntry.dayContextFlags ?? [],
+  });
+  return Math.round(
+    Math.max(
+      0,
+      (durationBurn + setsRecoveryBurn) *
+        adherenceMultiplier *
+        contextTrainMultiplier,
+    ),
+  );
+};
 
 export const calculateDayEnergy = (
   dayEntry: DayScheduleEntry,
   combinedBmrKcal: number,
   weightKg: number,
 ): Omit<DayEnergyBreakdown, "relativeWeight"> => {
-  const safeWeightKg =
-    Number.isFinite(weightKg) && weightKg > 0 ? weightKg : 70;
-  const safeBmrKcal =
-    Number.isFinite(combinedBmrKcal) && combinedBmrKcal > 0
-      ? combinedBmrKcal
-      : 1500;
+  const safeWeightKg = resolveSafeMetric({ value: weightKg, fallback: 70 });
+  const safeBmrKcal = resolveSafeMetric({
+    value: combinedBmrKcal,
+    fallback: 1500,
+  });
   const plannedTier = resolveEffectiveExertionTier(dayEntry);
   const tierDefaults = EXERTION_TIER_DEFAULTS[plannedTier];
-  const adherenceStatus = dayEntry.executionLog?.adherenceStatus ?? "as_planned";
-  const adherenceMultiplier = ADHERENCE_MULTIPLIERS[adherenceStatus] ?? 1.0;
-
-  const workFactor =
-    (WORK_NEAT_FACTORS[dayEntry.workMovement] ?? 0.14) +
-    (adherenceStatus === "missed" ? 0 : tierDefaults.tierNeatBoost);
-
-  const steps =
-    typeof dayEntry.nonExerciseSteps === "number" &&
-    dayEntry.nonExerciseSteps >= 0
-      ? dayEntry.nonExerciseSteps
-      : tierDefaults.defaultSteps;
-  const effectiveSteps =
-    adherenceStatus === "missed" ? Math.round(steps * 0.75) : steps;
-  const stepsKcal = effectiveSteps * (0.04 * (safeWeightKg / 70));
-  const workNeatKcal = Math.round(safeBmrKcal * workFactor + stepsKcal);
-
-  const rawWalkingMin =
-    typeof dayEntry.mandatoryWalkingMinutes === "number" &&
-    dayEntry.mandatoryWalkingMinutes >= 0
-      ? dayEntry.mandatoryWalkingMinutes
-      : tierDefaults.defaultWalkMin;
-  const walkAdherenceFactor =
-    adherenceStatus === "missed"
-      ? 0.5
-      : adherenceStatus === "adjusted"
-        ? 0.85
-        : 1.0;
-  const walkMet = WALKING_MET_VALUES[dayEntry.walkingPace] ?? 3.2;
-  const walkingKcal = Math.round(
-    Math.max(
-      0,
-      (walkMet - 1) * safeWeightKg * ((rawWalkingMin * walkAdherenceFactor) / 60),
-    ),
-  );
-
-  const tierHasTraining =
-    plannedTier === "moderate" || plannedTier === "high";
-  let trainingKcal = 0;
-
-  if (tierHasTraining && adherenceMultiplier > 0) {
-    const durationMin =
-      typeof dayEntry.trainingDurationMinutes === "number" &&
-      dayEntry.trainingDurationMinutes > 0
-        ? dayEntry.trainingDurationMinutes
-        : tierDefaults.defaultTrainMin;
-
-    const setsCount =
-      typeof dayEntry.setsCount === "number" && dayEntry.setsCount > 0
-        ? dayEntry.setsCount
-        : tierDefaults.defaultSets;
-
-    const effortMet =
-      dayEntry.effortMethod === "explosive"
-        ? 6.5
-        : dayEntry.effortMethod === "near_failure"
-          ? 6.0
-          : 5.2;
-    const baseMet =
-      plannedTier === "high"
-        ? Math.max(tierDefaults.defaultMet, effortMet)
-        : effortMet;
-
-    const setEpocPerSet =
-      dayEntry.effortMethod === "near_failure"
-        ? 4.5
-        : dayEntry.effortMethod === "explosive"
-          ? 4.0
-          : 3.0;
-
-    const durationBurn = (baseMet - 1) * safeWeightKg * (durationMin / 60);
-    const setsRecoveryBurn = setsCount * setEpocPerSet * (safeWeightKg / 70);
-    const contextFlags = dayEntry.dayContextFlags ?? [];
-    const contextTrainMultiplier = contextFlags.includes("heavy_training")
-      ? 1.15
-      : contextFlags.includes("deload")
-        ? 0.85
-        : 1.0;
-    trainingKcal = Math.round(
-      Math.max(
-        0,
-        (durationBurn + setsRecoveryBurn) *
-          adherenceMultiplier *
-          contextTrainMultiplier,
-      ),
-    );
-  }
-
+  const adherenceStatus = resolveAdherenceStatus(dayEntry);
+  const adherenceMultiplier = resolveAdherenceMultiplier({
+    status: adherenceStatus,
+  });
+  const workNeatKcal = computeWorkNeatKcal({
+    dayEntry,
+    adherenceStatus,
+    tierDefaults,
+    safeWeightKg,
+    safeBmrKcal,
+  });
+  const walkingKcal = computeWalkingKcal({
+    dayEntry,
+    adherenceStatus,
+    safeWeightKg,
+    tierDefaults,
+  });
+  const trainingKcal = computeTrainingKcal({
+    dayEntry,
+    plannedTier,
+    tierDefaults,
+    safeWeightKg,
+    adherenceMultiplier,
+  });
   const totalDayTdeeKcal = Math.round(
     safeBmrKcal + workNeatKcal + walkingKcal + trainingKcal,
   );
-
+  const tierHasTraining = isTrainingTier({ tier: plannedTier });
   const demandTier: DayExertionTier =
     adherenceStatus === "missed" && tierHasTraining ? "rest" : plannedTier;
-
   return {
     day: dayEntry.day,
     bmrKcal: Math.round(safeBmrKcal),
@@ -312,7 +519,6 @@ export const calculateDayEnergy = (
     demandTier,
   };
 };
-
 /**
  * Computes the planned baseline energy for a day ignoring single-day execution
  * overrides (missed/adjusted adherence and temporary dayContextFlags) so single-day
@@ -334,33 +540,43 @@ export const calculatePlannedDayEnergy = (
   return calculateDayEnergy(baselineEntry, combinedBmrKcal, weightKg);
 };
 
+const resolveLbmEquation = ({
+  highMuscleMassDetected,
+}: {
+  highMuscleMassDetected: boolean;
+}): "cunningham" | "katch_mcardle" =>
+  highMuscleMassDetected ? "cunningham" : "katch_mcardle";
+
+const resolveLbmBmrKcal = ({
+  equation,
+  lbmKg,
+}: {
+  equation: "cunningham" | "katch_mcardle";
+  lbmKg: number;
+}): number => {
+  if (equation === "cunningham") return calculateCunninghamBmr(lbmKg);
+  return calculateKatchMcArdleBmr(lbmKg);
+};
+
 export const computeEnergyExpenditure = (
   profile: CorePhysiologyProfile,
   bodyComp: BodyCompositionResult,
   weeklySchedule: Record<DayOfWeek, DayScheduleEntry>,
 ): EnergyExpenditureResult => {
-  const safeWeightKg =
-    Number.isFinite(profile.weightKg) && profile.weightKg > 0
-      ? profile.weightKg
-      : 70;
-  const safeHeightCm =
-    Number.isFinite(profile.heightCm) && profile.heightCm > 0
-      ? profile.heightCm
-      : 170;
-  const safeAge =
-    Number.isFinite(profile.age) && profile.age > 0 ? profile.age : 28;
-
+  const safeWeightKg = resolveSafeMetric({ value: profile.weightKg, fallback: 70 });
+  const safeHeightCm = resolveSafeMetric({ value: profile.heightCm, fallback: 170 });
+  const safeAge = resolveSafeMetric({ value: profile.age, fallback: 28 });
   const mifflinBmrKcal = Math.round(
     calculateMifflinBmr(profile.sex, safeWeightKg, safeHeightCm, safeAge),
   );
-
-  const lbmEquationUsed = bodyComp.highMuscleMassDetected
-    ? "cunningham"
-    : "katch_mcardle";
+  const lbmEquationUsed = resolveLbmEquation({
+    highMuscleMassDetected: bodyComp.highMuscleMassDetected,
+  });
   const lbmBmrKcal = Math.round(
-    lbmEquationUsed === "cunningham"
-      ? calculateCunninghamBmr(bodyComp.lbmKg)
-      : calculateKatchMcArdleBmr(bodyComp.lbmKg),
+    resolveLbmBmrKcal({
+      equation: lbmEquationUsed,
+      lbmKg: bodyComp.lbmKg,
+    }),
   );
 
   const combinedBmrKcal = Math.round((mifflinBmrKcal + lbmBmrKcal) / 2);

@@ -53,10 +53,44 @@ const CANONICAL_SLOT_ORDER: Readonly<Record<string, number>> = {
 
 const MS_PER_HOUR = 1000 * 60 * 60;
 
+const orDefault = <T,>(value: T | null | undefined, fallback: T): T =>
+  value ?? fallback;
+
 const parseValidMs = (raw: string | undefined): number | null => {
   if (!raw) return null;
   const parsed = Date.parse(raw);
   return Number.isFinite(parsed) ? parsed : null;
+};
+
+const isCollectibleMealSlot = ({
+  slot,
+  items,
+}: {
+  slot: MealTime;
+  items: Food[];
+}): boolean => {
+  if (slot === "supplements") return false;
+  if (!Array.isArray(items)) return false;
+  return items.length > 0;
+};
+
+const appendSlotTimestamps = ({
+  slot,
+  items,
+  mealTimestamps,
+  timestamps,
+}: {
+  slot: MealTime;
+  items: Food[];
+  mealTimestamps?: Partial<Record<MealTime, string>>;
+  timestamps: number[];
+}): void => {
+  const slotMs = parseValidMs(mealTimestamps?.[slot]);
+  if (slotMs !== null) timestamps.push(slotMs);
+  for (const item of items) {
+    const itemMs = parseValidMs(item.consumedAt ?? item.loggedAt);
+    if (itemMs !== null) timestamps.push(itemMs);
+  }
 };
 
 const collectMealTimestampsMs = (
@@ -65,15 +99,8 @@ const collectMealTimestampsMs = (
 ): number[] => {
   const result: number[] = [];
   for (const [slot, items] of Object.entries(meals) as [MealTime, Food[]][]) {
-    if (slot === "supplements" || !Array.isArray(items) || items.length === 0) {
-      continue;
-    }
-    const slotMs = parseValidMs(mealTimestamps?.[slot]);
-    if (slotMs !== null) result.push(slotMs);
-    for (const item of items) {
-      const itemMs = parseValidMs(item.consumedAt ?? item.loggedAt);
-      if (itemMs !== null) result.push(itemMs);
-    }
+    if (!isCollectibleMealSlot({ slot, items })) continue;
+    appendSlotTimestamps({ slot, items, mealTimestamps, timestamps: result });
   }
   return result;
 };
@@ -139,31 +166,56 @@ export const deriveBudgetState = (
   return { remainingBudgetRatio: ratio, budgetState: "within_budget" };
 };
 
-const hasFiniteTimestamp = (slot: RawTimelineSlotInput): boolean =>
-  slot.timestampMs !== null && Number.isFinite(slot.timestampMs);
+const hasFiniteTimestamp = (slot: RawTimelineSlotInput): boolean => {
+  if (slot.timestampMs === null) return false;
+  return Number.isFinite(slot.timestampMs);
+};
+
+const compareFiniteTimestampOrder = ({
+  a,
+  b,
+}: {
+  a: RawTimelineSlotInput;
+  b: RawTimelineSlotInput;
+}): number | null => {
+  const aHas = hasFiniteTimestamp(a);
+  const bHas = hasFiniteTimestamp(b);
+  if (aHas !== bHas) return aHas ? -1 : 1;
+  if (!aHas) return null;
+  const diff = (a.timestampMs as number) - (b.timestampMs as number);
+  if (diff !== 0) return diff;
+  return null;
+};
+
+const compareOptionalStrings = (a: string, b: string): number | null => {
+  if (!a || !b) return null;
+  if (a === b) return null;
+  return a.localeCompare(b);
+};
+
+const resolveSlotIsoKey = (slot: RawTimelineSlotInput): string =>
+  orDefault(slot.timestampIso, orDefault(slot.loggedAt, ""));
+
+const resolveSlotOrder = (mealTime: MealTime): number =>
+  orDefault(CANONICAL_SLOT_ORDER[mealTime], 99);
 
 const compareTimelineSlots = (
   a: RawTimelineSlotInput,
   b: RawTimelineSlotInput,
 ): number => {
-  const aHas = hasFiniteTimestamp(a);
-  const bHas = hasFiniteTimestamp(b);
-  if (aHas && bHas && a.timestampMs !== b.timestampMs) {
-    return (a.timestampMs as number) - (b.timestampMs as number);
-  }
-  if (aHas !== bHas) return aHas ? -1 : 1;
-
-  const aIso = a.timestampIso ?? a.loggedAt ?? "";
-  const bIso = b.timestampIso ?? b.loggedAt ?? "";
-  if (aIso && bIso && aIso !== bIso) return aIso.localeCompare(bIso);
-
-  const aId = a.mealId ?? "";
-  const bId = b.mealId ?? "";
-  if (aId && bId && aId !== bId) return aId.localeCompare(bId);
-
-  const slotDiff =
-    (CANONICAL_SLOT_ORDER[a.mealTime] ?? 99) -
-    (CANONICAL_SLOT_ORDER[b.mealTime] ?? 99);
+  const timestampCompare = compareFiniteTimestampOrder({ a, b });
+  if (timestampCompare !== null) return timestampCompare;
+  const isoCompare = compareOptionalStrings(
+    resolveSlotIsoKey(a),
+    resolveSlotIsoKey(b),
+  );
+  if (isoCompare !== null) return isoCompare;
+  const idCompare = compareOptionalStrings(
+    orDefault(a.mealId, ""),
+    orDefault(b.mealId, ""),
+  );
+  if (idCompare !== null) return idCompare;
+  const slotDiff = resolveSlotOrder(a.mealTime) - resolveSlotOrder(b.mealTime);
   if (slotDiff !== 0) return slotDiff;
   return Math.round(a.calories) - Math.round(b.calories);
 };
@@ -180,16 +232,25 @@ interface BuiltTimelineEntries {
   };
 }
 
-const computeGapHours = (
-  tsVerified: boolean,
-  slotTimestampMs: number | null,
-  prevMs: number | null,
-): number | null => {
-  if (!tsVerified || prevMs === null || slotTimestampMs === null) return null;
+const isValidGapHours = (rawGap: number): boolean => {
+  if (rawGap < 0) return false;
+  return rawGap <= TIMING_AND_PACING_THRESHOLDS.maxValidSpacingHours;
+};
+
+const computeGapHours = ({
+  tsVerified,
+  slotTimestampMs,
+  prevMs,
+}: {
+  tsVerified: boolean;
+  slotTimestampMs: number | null;
+  prevMs: number | null;
+}): number | null => {
+  if (!tsVerified) return null;
+  if (prevMs === null) return null;
+  if (slotTimestampMs === null) return null;
   const rawGap = (slotTimestampMs - prevMs) / MS_PER_HOUR;
-  if (rawGap < 0 || rawGap > TIMING_AND_PACING_THRESHOLDS.maxValidSpacingHours) {
-    return null;
-  }
+  if (!isValidGapHours(rawGap)) return null;
   return Math.round(rawGap * 10) / 10;
 };
 
@@ -218,11 +279,11 @@ const buildTimelineEntry = (params: {
   const timestampLocal = tsVerified
     ? getClockPartsInTimezone(new Date(slot.timestampMs as number), timezone).hhmm
     : null;
-  const gapFromPreviousHours = computeGapHours(
+  const gapFromPreviousHours = computeGapHours({
     tsVerified,
-    slot.timestampMs,
+    slotTimestampMs: slot.timestampMs,
     prevMs,
-  );
+  });
   const nextPrevMs = tsVerified ? (slot.timestampMs as number) : null;
 
   const calories = Math.round(slot.calories);
@@ -298,6 +359,22 @@ const buildTimelineEntries = (
   };
 };
 
+const isAtMostThreshold = (
+  value: number | null,
+  threshold: number,
+): boolean => {
+  if (value === null) return false;
+  return value <= threshold;
+};
+
+const isAtLeastThreshold = (
+  value: number | null,
+  threshold: number,
+): boolean => {
+  if (value === null) return false;
+  return value >= threshold;
+};
+
 const classifySpacingPattern = (params: {
   entryCount: number;
   hasVerifiedMealTimestamps: boolean;
@@ -310,43 +387,61 @@ const classifySpacingPattern = (params: {
   }
   if (!params.hasVerifiedMealTimestamps && !params.hasAnyGap) return "unverified";
   if (
-    params.minGapHours !== null &&
-    params.minGapHours <= TIMING_AND_PACING_THRESHOLDS.clusteredGapHours
+    isAtMostThreshold(
+      params.minGapHours,
+      TIMING_AND_PACING_THRESHOLDS.clusteredGapHours,
+    )
   ) {
     return "clustered";
   }
   if (
-    params.maxGapHours !== null &&
-    params.maxGapHours >= TIMING_AND_PACING_THRESHOLDS.longGapHours
+    isAtLeastThreshold(
+      params.maxGapHours,
+      TIMING_AND_PACING_THRESHOLDS.longGapHours,
+    )
   ) {
     return "long_gap";
   }
   return "balanced";
 };
 
-const isFrontLoadedWindow = (
-  nightShift: boolean,
-  remainingDayFraction: number | null,
-  consumedBudgetPct: number | null,
-): boolean =>
-  !nightShift &&
-  remainingDayFraction !== null &&
-  consumedBudgetPct !== null &&
-  remainingDayFraction >= TIMING_AND_PACING_THRESHOLDS.frontLoadedRemainingDayFraction &&
-  consumedBudgetPct >= TIMING_AND_PACING_THRESHOLDS.frontLoadedConsumedBudgetPct;
+const isFrontLoadedWindow = ({
+  nightShift,
+  remainingDayFraction,
+  consumedBudgetPct,
+}: {
+  nightShift: boolean;
+  remainingDayFraction: number | null;
+  consumedBudgetPct: number | null;
+}): boolean => {
+  if (nightShift) return false;
+  if (remainingDayFraction === null) return false;
+  if (consumedBudgetPct === null) return false;
+  if (
+    remainingDayFraction <
+    TIMING_AND_PACING_THRESHOLDS.frontLoadedRemainingDayFraction
+  ) {
+    return false;
+  }
+  return (
+    consumedBudgetPct >=
+    TIMING_AND_PACING_THRESHOLDS.frontLoadedConsumedBudgetPct
+  );
+};
 
-const isLastMealHeavy = (
-  lastEntry: MealTimelineEntry,
-  caloriesTarget: number,
-): boolean => {
+const isLastMealHeavy = ({
+  lastEntry,
+  caloriesTarget,
+}: {
+  lastEntry: MealTimelineEntry;
+  caloriesTarget: number;
+}): boolean => {
   const kcalFloor = Math.max(
     TIMING_AND_PACING_THRESHOLDS.lateMealHeavyKcalFloor,
     (caloriesTarget || 2000) * TIMING_AND_PACING_THRESHOLDS.lateMealHeavyPctOfTarget,
   );
-  return (
-    lastEntry.calories >= kcalFloor ||
-    lastEntry.fat >= TIMING_AND_PACING_THRESHOLDS.lateMealHeavyFatGrams
-  );
+  if (lastEntry.calories >= kcalFloor) return true;
+  return lastEntry.fat >= TIMING_AND_PACING_THRESHOLDS.lateMealHeavyFatGrams;
 };
 
 interface PacingStatusParams {
@@ -364,69 +459,278 @@ interface PacingStatusParams {
   caloriesTarget: number;
 }
 
+const isEveningOrLatePhase = (phase: TimeOfDayPhase): boolean => {
+  if (phase === "evening") return true;
+  return phase === "night";
+};
+
+const isEveningOrLateConsumption = ({
+  phase,
+  consumedBudgetPct,
+}: {
+  phase: TimeOfDayPhase;
+  consumedBudgetPct: number | null;
+}): boolean => {
+  if (!isEveningOrLatePhase(phase)) return false;
+  if (consumedBudgetPct === null) return false;
+  return consumedBudgetPct >= TIMING_AND_PACING_THRESHOLDS.lateLowBudgetConsumedPct;
+};
+
+const isLowRemainingRatio = (remainingBudgetRatio: number | null): boolean => {
+  if (remainingBudgetRatio === null) return false;
+  return (
+    remainingBudgetRatio <=
+    TIMING_AND_PACING_THRESHOLDS.lateLowBudgetRemainingRatio
+  );
+};
+
+const isLateEveningHeavyMeal = (params: PacingStatusParams): boolean => {
+  if (!isEveningOrLatePhase(params.timeOfDayPhase)) return false;
+  return isLastMealHeavy({
+    lastEntry: params.lastEntry,
+    caloriesTarget: params.caloriesTarget,
+  });
+};
+
 const isLateLowBudgetWindow = (params: PacingStatusParams): boolean => {
-  if (params.nightShift || params.consumedBudgetPct === null) return false;
-  const isEveningOrLate =
-    params.timeOfDayPhase === "evening" || params.timeOfDayPhase === "night";
+  if (params.nightShift) return false;
   if (
-    isEveningOrLate &&
-    params.consumedBudgetPct >= TIMING_AND_PACING_THRESHOLDS.lateLowBudgetConsumedPct
+    isEveningOrLateConsumption({
+      phase: params.timeOfDayPhase,
+      consumedBudgetPct: params.consumedBudgetPct,
+    })
   ) {
     return true;
   }
-  const lowRatio =
-    params.remainingBudgetRatio !== null &&
-    params.remainingBudgetRatio <= TIMING_AND_PACING_THRESHOLDS.lateLowBudgetRemainingRatio;
-  if (!lowRatio) return false;
+  if (!isLowRemainingRatio(params.remainingBudgetRatio)) return false;
   if (params.lateNightCaveatActive) return true;
-  return isEveningOrLate && isLastMealHeavy(params.lastEntry, params.caloriesTarget);
+  return isLateEveningHeavyMeal(params);
 };
 
-const isEarlyLightWindow = (
-  entryCount: number,
-  remainingDayFraction: number,
-  consumedBudgetPct: number,
-): boolean => {
+const isEarlyLightWindow = ({
+  entryCount,
+  remainingDayFraction,
+  consumedBudgetPct,
+}: {
+  entryCount: number;
+  remainingDayFraction: number;
+  consumedBudgetPct: number;
+}): boolean => {
   const isEarlyWindow =
     entryCount === 1 ||
-    remainingDayFraction >= TIMING_AND_PACING_THRESHOLDS.earlyLightRemainingDayFraction;
-  return (
-    isEarlyWindow &&
-    consumedBudgetPct <= TIMING_AND_PACING_THRESHOLDS.earlyLightConsumedBudgetPct
-  );
+    remainingDayFraction >=
+      TIMING_AND_PACING_THRESHOLDS.earlyLightRemainingDayFraction;
+  if (!isEarlyWindow) return false;
+  return consumedBudgetPct <= TIMING_AND_PACING_THRESHOLDS.earlyLightConsumedBudgetPct;
+};
+
+const hasVerifiedTimeWindow = ({
+  timeBindingApplied,
+  remainingDayFraction,
+}: {
+  timeBindingApplied: boolean;
+  remainingDayFraction: number | null;
+}): boolean => {
+  if (!timeBindingApplied) return false;
+  return remainingDayFraction !== null;
+};
+
+const hasConfiguredBudget = ({
+  targetsConfigured,
+  consumedBudgetPct,
+}: {
+  targetsConfigured: boolean;
+  consumedBudgetPct: number | null;
+}): boolean => {
+  if (!targetsConfigured) return false;
+  return consumedBudgetPct !== null;
+};
+
+const resolveUnconfiguredBudgetPacing = ({
+  entryCount,
+  remainingDayFraction,
+}: {
+  entryCount: number;
+  remainingDayFraction: number;
+}): MealPacingStatus => {
+  const isSingleEarly =
+    entryCount === 1 &&
+    remainingDayFraction >=
+      TIMING_AND_PACING_THRESHOLDS.earlyLightRemainingDayFraction;
+  return isSingleEarly ? "early_light" : "on_pace";
 };
 
 const classifyPacingStatus = (params: PacingStatusParams): MealPacingStatus => {
   if (params.budgetState === "over_budget") return "over_budget";
-  if (!params.timeBindingApplied || params.remainingDayFraction === null) {
+  if (
+    !hasVerifiedTimeWindow({
+      timeBindingApplied: params.timeBindingApplied,
+      remainingDayFraction: params.remainingDayFraction,
+    })
+  ) {
     return "unverified";
   }
-  if (!params.targetsConfigured || params.consumedBudgetPct === null) {
-    const isSingleEarly =
-      params.entryCount === 1 &&
-      params.remainingDayFraction >= TIMING_AND_PACING_THRESHOLDS.earlyLightRemainingDayFraction;
-    return isSingleEarly ? "early_light" : "on_pace";
+  const remainingDayFraction = params.remainingDayFraction as number;
+  if (
+    !hasConfiguredBudget({
+      targetsConfigured: params.targetsConfigured,
+      consumedBudgetPct: params.consumedBudgetPct,
+    })
+  ) {
+    return resolveUnconfiguredBudgetPacing({
+      entryCount: params.entryCount,
+      remainingDayFraction,
+    });
   }
+  const consumedBudgetPct = params.consumedBudgetPct as number;
   if (isLateLowBudgetWindow(params)) return "late_low_budget";
   if (
-    isFrontLoadedWindow(
-      params.nightShift,
-      params.remainingDayFraction,
-      params.consumedBudgetPct,
-    )
+    isFrontLoadedWindow({
+      nightShift: params.nightShift,
+      remainingDayFraction,
+      consumedBudgetPct,
+    })
   ) {
     return "front_loaded";
   }
   if (
-    isEarlyLightWindow(
-      params.entryCount,
-      params.remainingDayFraction,
-      params.consumedBudgetPct,
-    )
+    isEarlyLightWindow({
+      entryCount: params.entryCount,
+      remainingDayFraction,
+      consumedBudgetPct,
+    })
   ) {
     return "early_light";
   }
   return "on_pace";
+};
+
+const buildUnverifiedSequenceRef = (count: number): LocalizedTextRef => ({
+  key: "aiRecommendation.sequence.unverifiedTimestamps",
+  params: { count },
+});
+
+const resolveRemainingPct = (
+  remainingDayFraction: number | null,
+): number | null => {
+  if (remainingDayFraction === null) return null;
+  return Math.round(remainingDayFraction * 100);
+};
+
+const hasVerifiedSequenceTimestamp = (params: {
+  hasVerifiedMealTimestamps: boolean;
+  timeBindingApplied: boolean;
+  lastEntry: MealTimelineEntry;
+}): boolean => {
+  if (!params.hasVerifiedMealTimestamps) return false;
+  if (!params.timeBindingApplied) return false;
+  return Boolean(params.lastEntry.timestampLocal);
+};
+
+const buildSingleMealSequenceRef = ({
+  timestamp,
+  targetsConfigured,
+  consumedBudgetPct,
+  remainingPct,
+}: {
+  timestamp: string;
+  targetsConfigured: boolean;
+  consumedBudgetPct: number | null;
+  remainingPct: number | null;
+}): LocalizedTextRef => {
+  const hasBudgetPct =
+    targetsConfigured &&
+    consumedBudgetPct !== null &&
+    remainingPct !== null;
+  if (hasBudgetPct) {
+    return {
+      key: "aiRecommendation.sequence.singleMealVerified",
+      params: {
+        timestamp,
+        consumedPct: consumedBudgetPct as number,
+        remainingPct: remainingPct as number,
+      },
+    };
+  }
+  return {
+    key: "aiRecommendation.sequence.singleMealQualitative",
+    params: { timestamp, remainingPct: remainingPct ?? 0 },
+  };
+};
+
+const buildFrontLoadedSequenceRef = ({
+  lastEntry,
+  count,
+  consumedBudgetPct,
+  hoursUntilBed,
+  schedule,
+}: {
+  lastEntry: MealTimelineEntry;
+  count: number;
+  consumedBudgetPct: number;
+  hoursUntilBed: number | null;
+  schedule: CircadianSchedule;
+}): LocalizedTextRef => ({
+  key: "aiRecommendation.sequence.multiMealFrontLoaded",
+  params: {
+    index: lastEntry.mealSequenceIndex,
+    count,
+    timestamp: lastEntry.timestampLocal as string,
+    gap: lastEntry.gapFromPreviousHours as number,
+    consumedPct: consumedBudgetPct,
+    hoursUntilBed: hoursUntilBed ?? 0,
+    bedtime: schedule.bedLocalTime,
+    eveningStart: schedule.eveningStartLocalTime,
+  },
+});
+
+const buildMultiMealVerifiedRef = ({
+  lastEntry,
+  count,
+  consumedBudgetPct,
+}: {
+  lastEntry: MealTimelineEntry;
+  count: number;
+  consumedBudgetPct: number;
+}): LocalizedTextRef => ({
+  key: "aiRecommendation.sequence.multiMealVerified",
+  params: {
+    index: lastEntry.mealSequenceIndex,
+    count,
+    timestamp: lastEntry.timestampLocal as string,
+    gap: lastEntry.gapFromPreviousHours as number,
+    consumedPct: consumedBudgetPct,
+  },
+});
+
+const buildMultiMealQualitativeRef = ({
+  lastEntry,
+  count,
+}: {
+  lastEntry: MealTimelineEntry;
+  count: number;
+}): LocalizedTextRef => ({
+  key: "aiRecommendation.sequence.multiMealQualitative",
+  params: {
+    index: lastEntry.mealSequenceIndex,
+    count,
+    timestamp: lastEntry.timestampLocal as string,
+    gap: lastEntry.gapFromPreviousHours as number,
+  },
+});
+
+const isFrontLoadedMultiMealSequence = (params: {
+  targetsConfigured: boolean;
+  nightShift: boolean;
+  remainingDayFraction: number | null;
+  consumedBudgetPct: number | null;
+}): boolean => {
+  if (!params.targetsConfigured) return false;
+  return isFrontLoadedWindow({
+    nightShift: params.nightShift,
+    remainingDayFraction: params.remainingDayFraction,
+    consumedBudgetPct: params.consumedBudgetPct,
+  });
 };
 
 const buildSequenceFactRef = (params: {
@@ -441,68 +745,47 @@ const buildSequenceFactRef = (params: {
   hoursUntilBed: number | null;
   schedule: CircadianSchedule;
 }): LocalizedTextRef => {
-  const { entriesCount: count, lastEntry, targetsConfigured, consumedBudgetPct } = params;
-  const remainingPct =
-    params.remainingDayFraction !== null
-      ? Math.round(params.remainingDayFraction * 100)
-      : null;
-
-  if (!params.hasVerifiedMealTimestamps || !params.timeBindingApplied || !lastEntry.timestampLocal) {
-    return { key: "aiRecommendation.sequence.unverifiedTimestamps", params: { count } };
+  const { entriesCount: count, lastEntry, consumedBudgetPct } = params;
+  const remainingPct = resolveRemainingPct(params.remainingDayFraction);
+  if (!hasVerifiedSequenceTimestamp(params)) {
+    return buildUnverifiedSequenceRef(count);
   }
+  const timestampLocal = lastEntry.timestampLocal as string;
   if (count === 1) {
-    return targetsConfigured && consumedBudgetPct !== null && remainingPct !== null
-      ? {
-          key: "aiRecommendation.sequence.singleMealVerified",
-          params: { timestamp: lastEntry.timestampLocal, consumedPct: consumedBudgetPct, remainingPct },
-        }
-      : {
-          key: "aiRecommendation.sequence.singleMealQualitative",
-          params: { timestamp: lastEntry.timestampLocal, remainingPct: remainingPct ?? 0 },
-        };
+    return buildSingleMealSequenceRef({
+      timestamp: timestampLocal,
+      targetsConfigured: params.targetsConfigured,
+      consumedBudgetPct,
+      remainingPct,
+    });
   }
   if (lastEntry.gapFromPreviousHours === null) {
-    return { key: "aiRecommendation.sequence.unverifiedTimestamps", params: { count } };
+    return buildUnverifiedSequenceRef(count);
   }
   if (
-    targetsConfigured &&
-    isFrontLoadedWindow(params.nightShift, params.remainingDayFraction, consumedBudgetPct)
+    isFrontLoadedMultiMealSequence({
+      targetsConfigured: params.targetsConfigured,
+      nightShift: params.nightShift,
+      remainingDayFraction: params.remainingDayFraction,
+      consumedBudgetPct,
+    })
   ) {
-    return {
-      key: "aiRecommendation.sequence.multiMealFrontLoaded",
-      params: {
-        index: lastEntry.mealSequenceIndex,
-        count,
-        timestamp: lastEntry.timestampLocal,
-        gap: lastEntry.gapFromPreviousHours,
-        consumedPct: consumedBudgetPct as number,
-        hoursUntilBed: params.hoursUntilBed ?? 0,
-        bedtime: params.schedule.bedLocalTime,
-        eveningStart: params.schedule.eveningStartLocalTime,
-      },
-    };
-  }
-  if (targetsConfigured && consumedBudgetPct !== null) {
-    return {
-      key: "aiRecommendation.sequence.multiMealVerified",
-      params: {
-        index: lastEntry.mealSequenceIndex,
-        count,
-        timestamp: lastEntry.timestampLocal,
-        gap: lastEntry.gapFromPreviousHours,
-        consumedPct: consumedBudgetPct,
-      },
-    };
-  }
-  return {
-    key: "aiRecommendation.sequence.multiMealQualitative",
-    params: {
-      index: lastEntry.mealSequenceIndex,
+    return buildFrontLoadedSequenceRef({
+      lastEntry,
       count,
-      timestamp: lastEntry.timestampLocal,
-      gap: lastEntry.gapFromPreviousHours,
-    },
-  };
+      consumedBudgetPct: consumedBudgetPct as number,
+      hoursUntilBed: params.hoursUntilBed,
+      schedule: params.schedule,
+    });
+  }
+  if (params.targetsConfigured && consumedBudgetPct !== null) {
+    return buildMultiMealVerifiedRef({
+      lastEntry,
+      count,
+      consumedBudgetPct,
+    });
+  }
+  return buildMultiMealQualitativeRef({ lastEntry, count });
 };
 
 const collectAllRawTimestamps = (
@@ -515,6 +798,42 @@ const collectAllRawTimestamps = (
     if (Array.isArray(slot.rawTimestamps)) all.push(...slot.rawTimestamps);
   }
   return all;
+};
+
+const buildEmptySequenceFactRef = ({
+  timeBindingApplied,
+  localTime,
+  remainingPct,
+}: {
+  timeBindingApplied: boolean;
+  localTime: string | null;
+  remainingPct: number | null;
+}): LocalizedTextRef => {
+  if (!timeBindingApplied) {
+    return { key: "aiRecommendation.sequence.noMealsUnverified" };
+  }
+  if (!localTime) {
+    return { key: "aiRecommendation.sequence.noMealsUnverified" };
+  }
+  if (remainingPct === null) {
+    return { key: "aiRecommendation.sequence.noMealsUnverified" };
+  }
+  return {
+    key: "aiRecommendation.sequence.noMealsTime",
+    params: { localTime, remainingPct },
+  };
+};
+
+const resolveEmptyConsumedBudgetPct = ({
+  targetsConfigured,
+  caloriesTarget,
+}: {
+  targetsConfigured: boolean;
+  caloriesTarget: number;
+}): number | null => {
+  if (!targetsConfigured) return null;
+  if (caloriesTarget <= 0) return null;
+  return 0;
 };
 
 const buildEmptyTimelineSummary = (params: {
@@ -531,13 +850,7 @@ const buildEmptyTimelineSummary = (params: {
     targetsConfigured,
     caloriesTarget,
   } = params;
-  const remainingPct =
-    remainingDayFraction !== null ? Math.round(remainingDayFraction * 100) : null;
-  const sequenceFactRef: LocalizedTextRef =
-    timeBindingApplied && localTime && remainingPct !== null
-      ? { key: "aiRecommendation.sequence.noMealsTime", params: { localTime, remainingPct } }
-      : { key: "aiRecommendation.sequence.noMealsUnverified" };
-
+  const remainingPct = resolveRemainingPct(remainingDayFraction);
   return {
     entries: [],
     mealTimestampsLocal: [],
@@ -550,13 +863,20 @@ const buildEmptyTimelineSummary = (params: {
     cumulativeCaloriesSoFar: 0,
     cumulativeMacrosSoFar: { calories: 0, protein: 0, carbs: 0, fat: 0 },
     remainingDayFraction,
-    consumedBudgetPct: targetsConfigured && caloriesTarget > 0 ? 0 : null,
+    consumedBudgetPct: resolveEmptyConsumedBudgetPct({
+      targetsConfigured,
+      caloriesTarget,
+    }),
     hasVerifiedMealTimestamps: false,
     timezoneShiftDetected: false,
     detectedTimezoneOffsets: [],
     dayFitAdjusted: false,
     dayFitDelta: 0,
-    sequenceFactRef,
+    sequenceFactRef: buildEmptySequenceFactRef({
+      timeBindingApplied,
+      localTime,
+      remainingPct,
+    }),
   };
 };
 
@@ -593,6 +913,68 @@ export interface BuildMealTimelineParams {
   verifiedTime?: VerifiedTimeResolution;
 }
 
+const resolveTimelineContext = (params: BuildMealTimelineParams) => {
+  const nightShift = params.nightShift ?? false;
+  const timeBindingApplied = orDefault(
+    params.verifiedTime?.timeBindingApplied,
+    params.timeBindingApplied,
+  );
+  const timeOfDayPhase = orDefault(
+    params.verifiedTime?.timeOfDayPhase,
+    params.timeOfDayPhase,
+  );
+  const localTime = orDefault(params.verifiedTime?.localTime, params.localTime);
+  const timezone = orDefault(params.verifiedTime?.timezone, params.timezone);
+  const effectiveSchedule = orDefault(
+    orDefault(
+      params.circadianSchedule,
+      params.verifiedTime?.circadianSchedule,
+    ),
+    resolveCircadianSchedule({ timezone, nightShift }),
+  );
+  return {
+    nightShift,
+    timeBindingApplied,
+    timeOfDayPhase,
+    localTime,
+    timezone,
+    effectiveSchedule,
+  };
+};
+
+const resolveConsumedBudgetPct = ({
+  targetsConfigured,
+  caloriesTarget,
+  cumulativeCalories,
+}: {
+  targetsConfigured: boolean;
+  caloriesTarget: number;
+  cumulativeCalories: number;
+}): number | null => {
+  if (!targetsConfigured) return null;
+  if (caloriesTarget <= 0) return null;
+  return Math.round((cumulativeCalories / caloriesTarget) * 100);
+};
+
+const resolveHoursUntilBed = ({
+  timeBindingApplied,
+  localTime,
+  nightShift,
+  schedule,
+}: {
+  timeBindingApplied: boolean;
+  localTime: string | null;
+  nightShift: boolean;
+  schedule: CircadianSchedule;
+}): number | null => {
+  if (!timeBindingApplied) return null;
+  if (!localTime) return null;
+  if (nightShift) return null;
+  const localDecimalHour = parseHHMMToDecimalHour(localTime);
+  if (localDecimalHour === null) return null;
+  return evaluateRelativeDayPosition(localDecimalHour, schedule).hoursUntilBedtime;
+};
+
 export const buildMealTimeline = (
   params: BuildMealTimelineParams,
 ): MealTimelineSummary => {
@@ -603,19 +985,9 @@ export const buildMealTimeline = (
     budgetState,
     remainingBudgetRatio,
     lateNightCaveatActive,
-    nightShift = false,
   } = params;
-  const timeBindingApplied =
-    params.verifiedTime?.timeBindingApplied ?? params.timeBindingApplied;
-  const timeOfDayPhase =
-    params.verifiedTime?.timeOfDayPhase ?? params.timeOfDayPhase;
-  const localTime = params.verifiedTime?.localTime ?? params.localTime;
-  const timezone = params.verifiedTime?.timezone ?? params.timezone;
-  const effectiveSchedule =
-    params.circadianSchedule ??
-    params.verifiedTime?.circadianSchedule ??
-    resolveCircadianSchedule({ timezone, nightShift });
-
+  const context = resolveTimelineContext(params);
+  const { nightShift, timeBindingApplied, timeOfDayPhase, localTime, timezone, effectiveSchedule } = context;
   const remainingDayFraction = computeRemainingDayFraction({
     timeBindingApplied,
     timeOfDayPhase,
@@ -623,7 +995,6 @@ export const buildMealTimeline = (
     timezone,
     circadianSchedule: effectiveSchedule,
   });
-
   if (slots.length === 0) {
     return buildEmptyTimelineSummary({
       timeBindingApplied,
@@ -633,7 +1004,6 @@ export const buildMealTimeline = (
       caloriesTarget,
     });
   }
-
   const { timezoneShiftDetected, detectedTimezoneOffsets } = detectTimezoneShifts(
     collectAllRawTimestamps(slots),
   );
@@ -642,7 +1012,6 @@ export const buildMealTimeline = (
   const sorted = [...slots].sort(compareTimelineSlots);
   const built = buildTimelineEntries(sorted, timeBindingApplied, timezone);
   const { entries, mealSpacingHours, cumulativeMacros } = built;
-
   const { lastMealSpacingHours, maxGapHours, minGapHours } =
     computeSpacingBounds(mealSpacingHours);
   const spacingPattern = classifySpacingPattern({
@@ -652,19 +1021,18 @@ export const buildMealTimeline = (
     maxGapHours,
     hasAnyGap: mealSpacingHours.length > 0,
   });
-  const consumedBudgetPct =
-    targetsConfigured && caloriesTarget > 0
-      ? Math.round((cumulativeMacros.calories / caloriesTarget) * 100)
-      : null;
-
+  const consumedBudgetPct = resolveConsumedBudgetPct({
+    targetsConfigured,
+    caloriesTarget,
+    cumulativeCalories: cumulativeMacros.calories,
+  });
   const lastEntry = entries[entries.length - 1];
-  const localDecimalHour = localTime ? parseHHMMToDecimalHour(localTime) : null;
-  const hoursUntilBed =
-    timeBindingApplied && localDecimalHour !== null && !nightShift
-      ? evaluateRelativeDayPosition(localDecimalHour, effectiveSchedule)
-          .hoursUntilBedtime
-      : null;
-
+  const hoursUntilBed = resolveHoursUntilBed({
+    timeBindingApplied,
+    localTime,
+    nightShift,
+    schedule: effectiveSchedule,
+  });
   const pacingStatus = classifyPacingStatus({
     budgetState,
     timeBindingApplied,
@@ -691,7 +1059,6 @@ export const buildMealTimeline = (
     hoursUntilBed,
     schedule: effectiveSchedule,
   });
-
   return {
     entries,
     mealTimestampsLocal: built.mealTimestampsLocal,

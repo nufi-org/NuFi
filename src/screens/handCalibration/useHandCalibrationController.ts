@@ -66,7 +66,7 @@ const useCalibrationScaleWatcher = (
         const nowIso = new Date().toISOString();
         setSession((prev) => {
           let next = snap.zoomChanged
-            ? updateSessionBrowserZoom(prev, snap.browserZoom, nowIso)
+            ? updateSessionBrowserZoom({ session: prev, nextBrowserZoom: snap.browserZoom, nowIso })
             : prev;
           if (snap.generationId !== next.screenCalibration.generationId) {
             next = applyScreenCalibrationUpdate(
@@ -139,7 +139,7 @@ const useCalibrationMutations = (params: {
     setFeedbackKey(null);
     const nowIso = new Date().toISOString();
     setUndoStack((prevStack) => {
-      const result = applyUndoStep(sessionRef.current, prevStack, nowIso);
+      const result = applyUndoStep({ session: sessionRef.current, stack: prevStack, nowIso });
       if (result.applied) setSession(result.session);
       return result.undoStack;
     });

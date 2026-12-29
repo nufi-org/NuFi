@@ -60,78 +60,112 @@ const loadEncryptionKey = (): Promise<string> => {
   return encryptionKeyPromise;
 };
 
+type VaultInstance = NonNullable<typeof vault>;
+
+const verifyVaultIntegrity = ({
+  readyVault,
+  existingKeys,
+  storedIntegrity,
+}: {
+  readyVault: VaultInstance;
+  existingKeys: string[];
+  storedIntegrity: string | undefined;
+}): void => {
+  if (existingKeys.includes(INTEGRITY_KEY)) {
+    if (storedIntegrity !== INTEGRITY_VALUE) {
+      throw new Error("SECURE_VAULT_KEY_MISMATCH");
+    }
+  }
+  if (storedIntegrity !== undefined) return;
+  const hasExistingVaultFields = VAULT_FIELDS.some((field) =>
+    existingKeys.includes(field),
+  );
+  if (!hasExistingVaultFields) return;
+  const hasReadableVaultFields = VAULT_FIELDS.some(
+    (field) => readyVault.getString(field) !== undefined,
+  );
+  if (!hasReadableVaultFields) {
+    throw new Error("SECURE_VAULT_KEY_MISMATCH");
+  }
+};
+
+const migrateLegacyVaultFields = ({
+  readyVault,
+  legacyStorage,
+}: {
+  readyVault: VaultInstance;
+  legacyStorage?: LegacyVaultStorage;
+}): void => {
+  for (const field of VAULT_FIELDS) {
+    const encryptedValue = readyVault.getString(field);
+    if (encryptedValue !== undefined) cache[field] = encryptedValue;
+    if (!legacyStorage) continue;
+    migrateLegacyField({ readyVault, legacyStorage, field, encryptedValue });
+  }
+};
+
+const migrateLegacyField = ({
+  readyVault,
+  legacyStorage,
+  field,
+  encryptedValue,
+}: {
+  readyVault: VaultInstance;
+  legacyStorage: LegacyVaultStorage;
+  field: VaultField;
+  encryptedValue: string | undefined;
+}): void => {
+  const legacyValue = legacyStorage.getItem(field);
+  if (legacyValue === undefined) return;
+  if (encryptedValue === undefined) {
+    readyVault.set(field, legacyValue);
+    if (readyVault.getString(field) !== legacyValue) {
+      throw new Error("SECURE_VAULT_MIGRATION_FAILED");
+    }
+    cache[field] = legacyValue;
+  }
+  legacyStorage.removeItem(field);
+};
+
+const queueVaultIntegrityFlush = (): Promise<void> => {
+  pendingWrites = pendingWrites.then(async () => {
+    const readyVault = assertVaultReady();
+    for (const field of VAULT_FIELDS) {
+      if (cache[field] !== undefined) readyVault.set(field, cache[field]!);
+    }
+    readyVault.set(INTEGRITY_KEY, INTEGRITY_VALUE);
+    if (readyVault.getString(INTEGRITY_KEY) !== INTEGRITY_VALUE) {
+      throw new Error("SECURE_VAULT_WRITE_FAILED");
+    }
+  });
+  return pendingWrites;
+};
+
+const bootstrapVault = async (
+  legacyStorage?: LegacyVaultStorage,
+): Promise<void> => {
+  const encryptionKey = await loadEncryptionKey();
+  vault = createMMKV({
+    id: VAULT_ID,
+    encryptionKey,
+    encryptionType: "AES-256",
+  });
+  const existingKeys = vault.getAllKeys();
+  const storedIntegrity = vault.getString(INTEGRITY_KEY);
+  verifyVaultIntegrity({ readyVault: vault, existingKeys, storedIntegrity });
+  migrateLegacyVaultFields({ readyVault: vault, legacyStorage });
+  await queueVaultIntegrityFlush();
+};
+
 export const initializeSecureUserVault = (
   legacyStorage?: LegacyVaultStorage,
 ): Promise<void> => {
   if (initialization) return initialization;
-
-  initialization = (async () => {
-    try {
-      const encryptionKey = await loadEncryptionKey();
-      vault = createMMKV({
-        id: VAULT_ID,
-        encryptionKey,
-        encryptionType: "AES-256",
-      });
-
-      const existingKeys = vault.getAllKeys();
-      const storedIntegrity = vault.getString(INTEGRITY_KEY);
-      if (
-        existingKeys.includes(INTEGRITY_KEY) &&
-        storedIntegrity !== INTEGRITY_VALUE
-      ) {
-        throw new Error("SECURE_VAULT_KEY_MISMATCH");
-      }
-
-      const hasExistingVaultFields = VAULT_FIELDS.some((field) =>
-        existingKeys.includes(field),
-      );
-      const hasReadableVaultFields = VAULT_FIELDS.some(
-        (field) => vault?.getString(field) !== undefined,
-      );
-      if (
-        storedIntegrity === undefined &&
-        hasExistingVaultFields &&
-        !hasReadableVaultFields
-      ) {
-        throw new Error("SECURE_VAULT_KEY_MISMATCH");
-      }
-
-      for (const field of VAULT_FIELDS) {
-        const encryptedValue = vault.getString(field);
-        if (encryptedValue !== undefined) cache[field] = encryptedValue;
-
-        const legacyValue = legacyStorage?.getItem(field);
-        if (legacyValue === undefined || !legacyStorage) continue;
-
-        if (encryptedValue === undefined) {
-          vault.set(field, legacyValue);
-          if (vault.getString(field) !== legacyValue) {
-            throw new Error("SECURE_VAULT_MIGRATION_FAILED");
-          }
-          cache[field] = legacyValue;
-        }
-        legacyStorage.removeItem(field);
-      }
-
-      pendingWrites = pendingWrites.then(async () => {
-        const readyVault = assertVaultReady();
-        for (const field of VAULT_FIELDS) {
-          if (cache[field] !== undefined) readyVault.set(field, cache[field]!);
-        }
-        readyVault.set(INTEGRITY_KEY, INTEGRITY_VALUE);
-        if (readyVault.getString(INTEGRITY_KEY) !== INTEGRITY_VALUE) {
-          throw new Error("SECURE_VAULT_WRITE_FAILED");
-        }
-      });
-      await pendingWrites;
-    } catch {
-      initialization = undefined;
-      vault = undefined;
-      throw new Error("SECURE_VAULT_INITIALIZATION_FAILED");
-    }
-  })();
-
+  initialization = bootstrapVault(legacyStorage).catch(() => {
+    initialization = undefined;
+    vault = undefined;
+    throw new Error("SECURE_VAULT_INITIALIZATION_FAILED");
+  });
   return initialization;
 };
 
@@ -167,16 +201,30 @@ export const writeVaultFields = async (fields: VaultFields): Promise<void> => {
 
 export const getCachedVaultField = (field: VaultField) => cache[field];
 
+const queueVaultMutation = ({
+  operation,
+  logMessage,
+}: {
+  operation: () => void | Promise<void>;
+  logMessage: string;
+}) => {
+  pendingWrites = pendingWrites
+    .then(async () => {
+      await operation();
+    })
+    .catch(() => {
+      lastVaultError = "SECURE_VAULT_WRITE_FAILED";
+      console.error(logMessage);
+    });
+};
+
 export const setCachedVaultField = (field: VaultField, value: string) => {
   cache[field] = value;
   if (!vault) return;
-
-  pendingWrites = pendingWrites
-    .then(() => writeVaultFields({ [field]: value }))
-    .catch(() => {
-      lastVaultError = "SECURE_VAULT_WRITE_FAILED";
-      console.error("Secure user vault write failed.");
-    });
+  queueVaultMutation({
+    operation: () => writeVaultFields({ [field]: value }),
+    logMessage: "Secure user vault write failed.",
+  });
 };
 
 export const removeVaultField = async (field: VaultField): Promise<void> => {
@@ -189,15 +237,12 @@ export const removeVaultField = async (field: VaultField): Promise<void> => {
 export const removeCachedVaultField = (field: VaultField) => {
   delete cache[field];
   if (!vault) return;
-
-  pendingWrites = pendingWrites
-    .then(async () => {
+  queueVaultMutation({
+    operation: () => {
       assertVaultReady().remove(field);
-    })
-    .catch(() => {
-      lastVaultError = "SECURE_VAULT_WRITE_FAILED";
-      console.error("Secure user vault deletion failed.");
-    });
+    },
+    logMessage: "Secure user vault deletion failed.",
+  });
 };
 
 export const clearVault = async (): Promise<void> => {
@@ -217,6 +262,56 @@ export const clearVault = async (): Promise<void> => {
 
 export const getSecureVaultError = () => lastVaultError;
 
+type NumericAnalysisField = "USER_AGE" | "USER_HEIGHT" | "USER_WEIGHT";
+
+const isNumericAnalysisField = (
+  field: AnalysisField,
+): field is NumericAnalysisField => {
+  if (field === "USER_AGE") return true;
+  if (field === "USER_HEIGHT") return true;
+  return field === "USER_WEIGHT";
+};
+
+const parsePositiveAnalysisNumber = (value: string): number | null => {
+  const numberValue = Number(value);
+  if (!Number.isFinite(numberValue)) return null;
+  if (numberValue <= 0) return null;
+  return numberValue;
+};
+
+const applyNumericAnalysisField = ({
+  payload,
+  field,
+  value,
+}: {
+  payload: AnalysisPayload;
+  field: NumericAnalysisField;
+  value: string;
+}): void => {
+  const numberValue = parsePositiveAnalysisNumber(value);
+  if (numberValue === null) return;
+  if (field === "USER_AGE") payload.age = numberValue;
+  else if (field === "USER_HEIGHT") payload.heightCm = numberValue;
+  else payload.weightKg = numberValue;
+};
+
+const applyAnalysisField = ({
+  payload,
+  field,
+  value,
+}: {
+  payload: AnalysisPayload;
+  field: AnalysisField;
+  value: string;
+}): void => {
+  if (isNumericAnalysisField(field)) {
+    applyNumericAnalysisField({ payload, field, value });
+    return;
+  }
+  if (field === "USER_GENDER") payload.gender = value;
+  if (field === "USER_TARGET_GOAL") payload.goal = value;
+};
+
 export const prepareAnalysisPayload = async (
   include: readonly AnalysisField[] = [
     "USER_AGE",
@@ -231,20 +326,7 @@ export const prepareAnalysisPayload = async (
     for (const field of include) {
       const value = stored[field];
       if (value === undefined) continue;
-      if (
-        field === "USER_AGE" ||
-        field === "USER_HEIGHT" ||
-        field === "USER_WEIGHT"
-      ) {
-        const numberValue = Number(value);
-        if (!Number.isFinite(numberValue) || numberValue <= 0) continue;
-        if (field === "USER_AGE") payload.age = numberValue;
-        if (field === "USER_HEIGHT") payload.heightCm = numberValue;
-        if (field === "USER_WEIGHT") payload.weightKg = numberValue;
-        continue;
-      }
-      if (field === "USER_GENDER") payload.gender = value;
-      if (field === "USER_TARGET_GOAL") payload.goal = value;
+      applyAnalysisField({ payload, field, value });
     }
   } finally {
     for (const field of include) delete stored[field];
@@ -252,43 +334,53 @@ export const prepareAnalysisPayload = async (
   return payload;
 };
 
+const resolveAnalysisEndpoint = (endpoint: string): URL | null => {
+  try {
+    const url = new URL(endpoint);
+    if (url.protocol !== "https:") return null;
+    return url;
+  } catch {
+    return null;
+  }
+};
+
+const clearPayloadFields = (payload: object): void => {
+  for (const field of Object.keys(payload)) {
+    Reflect.deleteProperty(payload, field);
+  }
+};
+
+const isFinitePayloadNumber = (value: unknown): value is number => {
+  if (typeof value !== "number") return false;
+  return Number.isFinite(value);
+};
+
+const buildSafeAnalysisPayload = (
+  payload: AnalysisPayload,
+): AnalysisPayload => {
+  const safePayload: AnalysisPayload = {};
+  if (isFinitePayloadNumber(payload.age)) safePayload.age = payload.age;
+  if (typeof payload.gender === "string") safePayload.gender = payload.gender;
+  if (isFinitePayloadNumber(payload.heightCm)) {
+    safePayload.heightCm = payload.heightCm;
+  }
+  if (isFinitePayloadNumber(payload.weightKg)) {
+    safePayload.weightKg = payload.weightKg;
+  }
+  if (typeof payload.goal === "string") safePayload.goal = payload.goal;
+  return safePayload;
+};
+
 export const sendAnalysisPayload = async (
   endpoint: string,
   payload: AnalysisPayload,
 ): Promise<Response> => {
-  const clearPayload = () => {
-    for (const key of Object.keys(payload)) Reflect.deleteProperty(payload, key);
-  };
-  let url: URL;
-  try {
-    url = new URL(endpoint);
-  } catch {
-    clearPayload();
+  const url = resolveAnalysisEndpoint(endpoint);
+  if (!url) {
+    clearPayloadFields(payload);
     throw new Error("ANALYSIS_ENDPOINT_MUST_USE_HTTPS");
   }
-  if (url.protocol !== "https:") {
-    clearPayload();
-    throw new Error("ANALYSIS_ENDPOINT_MUST_USE_HTTPS");
-  }
-  const safePayload: AnalysisPayload = {};
-  if (typeof payload.age === "number" && Number.isFinite(payload.age)) {
-    safePayload.age = payload.age;
-  }
-  if (typeof payload.gender === "string") safePayload.gender = payload.gender;
-  if (
-    typeof payload.heightCm === "number" &&
-    Number.isFinite(payload.heightCm)
-  ) {
-    safePayload.heightCm = payload.heightCm;
-  }
-  if (
-    typeof payload.weightKg === "number" &&
-    Number.isFinite(payload.weightKg)
-  ) {
-    safePayload.weightKg = payload.weightKg;
-  }
-  if (typeof payload.goal === "string") safePayload.goal = payload.goal;
-
+  const safePayload = buildSafeAnalysisPayload(payload);
   try {
     return await fetch(url.toString(), {
       method: "POST",
@@ -299,9 +391,7 @@ export const sendAnalysisPayload = async (
   } catch {
     throw new Error("ANALYSIS_REQUEST_FAILED");
   } finally {
-    for (const field of Object.keys(safePayload) as (keyof AnalysisPayload)[]) {
-      delete safePayload[field];
-    }
-    clearPayload();
+    clearPayloadFields(safePayload);
+    clearPayloadFields(payload);
   }
 };

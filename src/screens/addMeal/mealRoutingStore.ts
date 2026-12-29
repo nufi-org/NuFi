@@ -38,7 +38,8 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 const isFiniteNonNegative = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0;
 
-const sanitizeNumberMap = (raw: unknown): Record<string, number> => {
+const sanitizeNumberMap = (...args: [raw: unknown]): Record<string, number> => {
+  const [raw] = args;
   if (!isPlainObject(raw)) return {};
   const out: Record<string, number> = {};
   for (const [key, val] of Object.entries(raw)) {
@@ -49,143 +50,282 @@ const sanitizeNumberMap = (raw: unknown): Record<string, number> => {
   return out;
 };
 
-const sanitizeStringMap = (raw: unknown): Record<string, string> => {
+const sanitizeStringMapEntry = ({
+  key,
+  val,
+}: {
+  key: string;
+  val: unknown;
+}): string | null => {
+  if (!key.trim()) return null;
+  if (typeof val !== "string") return null;
+  if (!val.trim()) return null;
+  return val;
+};
+
+const sanitizeStringMap = (...args: [raw: unknown]): Record<string, string> => {
+  const [raw] = args;
   if (!isPlainObject(raw)) return {};
   const out: Record<string, string> = {};
   const entries = Object.entries(raw).slice(-MAX_STRING_MAP_KEYS);
   for (const [key, val] of entries) {
-    if (key.trim() && typeof val === "string" && val.trim()) {
-      out[key] = val;
-    }
+    const clean = sanitizeStringMapEntry({ key, val });
+    if (clean !== null) out[key] = clean;
   }
   return out;
 };
 
-const sanitizeLearnedEntry = (
-  key: string,
-  raw: unknown,
-): LearnedPreferenceEntry | null => {
-  if (!isPlainObject(raw)) return null;
-  if (typeof raw.slotId !== "string" || !raw.slotId.trim()) return null;
+const sanitizeNonEmptyString = ({
+  value,
+}: {
+  value: unknown;
+}): string | null => {
+  if (typeof value !== "string") return null;
+  if (!value.trim()) return null;
+  return value;
+};
 
-  const slotCounts = sanitizeNumberMap(raw.slotCounts);
-  const servingBucketCounts: LearnedPreferenceEntry["servingBucketCounts"] = {};
-  if (isPlainObject(raw.servingBucketCounts)) {
-    for (const bucket of ["light", "standard", "large"] as const) {
-      const sanitized = sanitizeNumberMap(raw.servingBucketCounts[bucket]);
-      if (Object.keys(sanitized).length > 0) {
-        servingBucketCounts[bucket] = sanitized;
-      }
-    }
-  }
+const sanitizeServingBucket = ({
+  value,
+}: {
+  value: unknown;
+}): ServingBucket => {
+  if (value === "light") return "light";
+  if (value === "large") return "large";
+  return "standard";
+};
 
-  const recentEvents: NonNullable<LearnedPreferenceEntry["recentEvents"]> = [];
-  if (Array.isArray(raw.recentEvents)) {
-    for (const ev of raw.recentEvents.slice(-MAX_HISTORY_EVAL_LOGS)) {
-      if (!isPlainObject(ev)) continue;
-      if (typeof ev.slotId !== "string" || !ev.slotId.trim()) continue;
-      if (typeof ev.tsMs !== "number" || !Number.isFinite(ev.tsMs) || ev.tsMs <= 0) {
-        continue;
-      }
-      const bucket: ServingBucket =
-        ev.servingBucket === "light" || ev.servingBucket === "large"
-          ? ev.servingBucket
-          : "standard";
-      const hour =
-        typeof ev.hour === "number" && Number.isFinite(ev.hour)
-          ? Math.min(24, Math.max(0, ev.hour))
-          : 12;
-      recentEvents.push({
-        slotId: ev.slotId,
-        tsMs: ev.tsMs,
-        isWeekend: Boolean(ev.isWeekend),
-        servingBucket: bucket,
-        hour,
-      });
-    }
-  }
+const sanitizeRecentEventHour = ({
+  value,
+}: {
+  value: unknown;
+}): number => {
+  if (typeof value !== "number") return 12;
+  if (!Number.isFinite(value)) return 12;
+  return Math.min(24, Math.max(0, value));
+};
 
-  let pendingSwitch: LearnedPreferenceEntry["pendingSwitch"] = null;
-  if (
-    isPlainObject(raw.pendingSwitch) &&
-    typeof raw.pendingSwitch.candidateSlotId === "string" &&
-    raw.pendingSwitch.candidateSlotId.trim() &&
-    isFiniteNonNegative(raw.pendingSwitch.consecutiveCount)
-  ) {
-    pendingSwitch = {
-      candidateSlotId: raw.pendingSwitch.candidateSlotId,
-      consecutiveCount: Math.max(1, Math.floor(raw.pendingSwitch.consecutiveCount)),
-      lastAtMs: isFiniteNonNegative(raw.pendingSwitch.lastAtMs)
-        ? raw.pendingSwitch.lastAtMs
-        : Date.now(),
-    };
-  }
-
+const sanitizeRecentEvent = ({
+  rawEvent,
+}: {
+  rawEvent: unknown;
+}): NonNullable<LearnedPreferenceEntry["recentEvents"]>[number] | null => {
+  if (!isPlainObject(rawEvent)) return null;
+  const slotId = sanitizeNonEmptyString({ value: rawEvent.slotId });
+  if (!slotId) return null;
+  if (typeof rawEvent.tsMs !== "number") return null;
+  if (!Number.isFinite(rawEvent.tsMs) || rawEvent.tsMs <= 0) return null;
   return {
-    itemKey: typeof raw.itemKey === "string" && raw.itemKey.trim() ? raw.itemKey : key,
-    slotId: raw.slotId,
+    slotId,
+    tsMs: rawEvent.tsMs,
+    isWeekend: Boolean(rawEvent.isWeekend),
+    servingBucket: sanitizeServingBucket({ value: rawEvent.servingBucket }),
+    hour: sanitizeRecentEventHour({ value: rawEvent.hour }),
+  };
+};
+
+const sanitizeRecentEvents = ({
+  raw,
+}: {
+  raw: unknown;
+}): NonNullable<LearnedPreferenceEntry["recentEvents"]> => {
+  const recentEvents: NonNullable<LearnedPreferenceEntry["recentEvents"]> = [];
+  if (!Array.isArray(raw)) return recentEvents;
+  for (const ev of raw.slice(-MAX_HISTORY_EVAL_LOGS)) {
+    const sanitized = sanitizeRecentEvent({ rawEvent: ev });
+    if (sanitized) recentEvents.push(sanitized);
+  }
+  return recentEvents;
+};
+
+const sanitizeServingBucketCounts = ({
+  raw,
+}: {
+  raw: unknown;
+}): LearnedPreferenceEntry["servingBucketCounts"] => {
+  const servingBucketCounts: LearnedPreferenceEntry["servingBucketCounts"] = {};
+  if (!isPlainObject(raw)) return servingBucketCounts;
+  for (const bucket of ["light", "standard", "large"] as const) {
+    const sanitized = sanitizeNumberMap(raw[bucket]);
+    if (Object.keys(sanitized).length > 0) {
+      servingBucketCounts[bucket] = sanitized;
+    }
+  }
+  return servingBucketCounts;
+};
+
+const sanitizePendingSwitch = ({
+  raw,
+}: {
+  raw: unknown;
+}): LearnedPreferenceEntry["pendingSwitch"] => {
+  if (!isPlainObject(raw)) return null;
+  const candidateSlotId = sanitizeNonEmptyString({
+    value: raw.candidateSlotId,
+  });
+  if (!candidateSlotId) return null;
+  const consecutiveCount = raw.consecutiveCount;
+  if (!isFiniteNonNegative(consecutiveCount)) return null;
+  return {
+    candidateSlotId,
+    consecutiveCount: Math.max(1, Math.floor(consecutiveCount)),
+    lastAtMs: isFiniteNonNegative(raw.lastAtMs)
+      ? raw.lastAtMs
+      : Date.now(),
+  };
+};
+
+const sanitizeOptionalFiniteNumber = ({
+  value,
+}: {
+  value: unknown;
+}): number | null => {
+  if (typeof value !== "number") return null;
+  if (!Number.isFinite(value)) return null;
+  return value;
+};
+
+const sanitizeFiniteFloor = ({ value }: { value: unknown }): number => {
+  if (!isFiniteNonNegative(value)) return 0;
+  return Math.floor(value);
+};
+
+const sanitizeFiniteValueOrZero = ({ value }: { value: unknown }): number => {
+  if (!isFiniteNonNegative(value)) return 0;
+  return value;
+};
+
+const sanitizeLearnedEntry = ({
+  key,
+  raw,
+}: {
+  key: string;
+  raw: unknown;
+}): LearnedPreferenceEntry | null => {
+  if (!isPlainObject(raw)) return null;
+  const slotId = sanitizeNonEmptyString({ value: raw.slotId });
+  if (!slotId) return null;
+  return {
+    itemKey: sanitizeNonEmptyString({ value: raw.itemKey }) ?? key,
+    slotId,
     slotLabelSnapshot:
-      typeof raw.slotLabelSnapshot === "string" ? raw.slotLabelSnapshot : undefined,
-    totalCount: isFiniteNonNegative(raw.totalCount) ? Math.floor(raw.totalCount) : 0,
-    weekdayCount: isFiniteNonNegative(raw.weekdayCount)
-      ? Math.floor(raw.weekdayCount)
-      : 0,
-    weekendCount: isFiniteNonNegative(raw.weekendCount)
-      ? Math.floor(raw.weekendCount)
-      : 0,
-    lastTimestampMs: isFiniteNonNegative(raw.lastTimestampMs)
-      ? raw.lastTimestampMs
-      : 0,
-    typicalHour:
-      typeof raw.typicalHour === "number" && Number.isFinite(raw.typicalHour)
-        ? raw.typicalHour
-        : null,
-    typicalWeekendHour:
-      typeof raw.typicalWeekendHour === "number" &&
-      Number.isFinite(raw.typicalWeekendHour)
-        ? raw.typicalWeekendHour
-        : null,
-    servingBucketCounts,
-    slotCounts,
-    pendingSwitch,
-    recentEvents,
+      typeof raw.slotLabelSnapshot === "string"
+        ? raw.slotLabelSnapshot
+        : undefined,
+    totalCount: sanitizeFiniteFloor({ value: raw.totalCount }),
+    weekdayCount: sanitizeFiniteFloor({ value: raw.weekdayCount }),
+    weekendCount: sanitizeFiniteFloor({ value: raw.weekendCount }),
+    lastTimestampMs: sanitizeFiniteValueOrZero({ value: raw.lastTimestampMs }),
+    typicalHour: sanitizeOptionalFiniteNumber({ value: raw.typicalHour }),
+    typicalWeekendHour: sanitizeOptionalFiniteNumber({
+      value: raw.typicalWeekendHour,
+    }),
+    servingBucketCounts: sanitizeServingBucketCounts({
+      raw: raw.servingBucketCounts,
+    }),
+    slotCounts: sanitizeNumberMap(raw.slotCounts),
+    pendingSwitch: sanitizePendingSwitch({ raw: raw.pendingSwitch }),
+    recentEvents: sanitizeRecentEvents({ raw: raw.recentEvents }),
     pinned: Boolean(raw.pinned),
   };
 };
 
+const sanitizeHistoricalSnapshotEntry = ({
+  dateKey,
+  val,
+}: {
+  dateKey: string;
+  val: unknown;
+}): [string, HistoricalTargetSnapshot] | null => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return null;
+  if (!isPlainObject(val)) return null;
+  if (!isFiniteNonNegative(val.dailyGoalKcal)) return null;
+  const slotTargets = sanitizeNumberMap(val.slotTargets);
+  if (Object.keys(slotTargets).length === 0) return null;
+  return [
+    dateKey,
+    {
+      date: dateKey,
+      dailyGoalKcal: Math.round(val.dailyGoalKcal),
+      slotTargets,
+      snapshotVersion:
+        typeof val.snapshotVersion === "string"
+          ? val.snapshotVersion
+          : "legacy",
+      capturedAt:
+        typeof val.capturedAt === "string"
+          ? val.capturedAt
+          : new Date().toISOString(),
+      isLocked: Boolean(val.isLocked),
+    },
+  ];
+};
+
 const sanitizeHistoricalSnapshots = (
-  raw: unknown,
+  ...args: [raw: unknown]
 ): Record<string, HistoricalTargetSnapshot> => {
+  const [raw] = args;
   if (!isPlainObject(raw)) return {};
   const entries: [string, HistoricalTargetSnapshot][] = [];
   for (const [dateKey, val] of Object.entries(raw)) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !isPlainObject(val)) continue;
-    if (!isFiniteNonNegative(val.dailyGoalKcal)) continue;
-    const slotTargets = sanitizeNumberMap(val.slotTargets);
-    if (Object.keys(slotTargets).length === 0) continue;
-    entries.push([
-      dateKey,
-      {
-        date: dateKey,
-        dailyGoalKcal: Math.round(val.dailyGoalKcal),
-        slotTargets,
-        snapshotVersion:
-          typeof val.snapshotVersion === "string" ? val.snapshotVersion : "legacy",
-        capturedAt:
-          typeof val.capturedAt === "string"
-            ? val.capturedAt
-            : new Date().toISOString(),
-        isLocked: Boolean(val.isLocked),
-      },
-    ]);
+    const entry = sanitizeHistoricalSnapshotEntry({ dateKey, val });
+    if (entry) entries.push(entry);
   }
   entries.sort((a, b) => a[0].localeCompare(b[0]));
-  const bounded = entries.slice(-MAX_TARGET_SNAPSHOT_DAYS);
   const out: Record<string, HistoricalTargetSnapshot> = {};
-  for (const [k, v] of bounded) {
+  for (const [k, v] of entries.slice(-MAX_TARGET_SNAPSHOT_DAYS)) {
     out[k] = v;
   }
   return out;
+};
+
+const sanitizeLearnedPreferencesMap = ({
+  raw,
+}: {
+  raw: unknown;
+}): Record<string, LearnedPreferenceEntry> => {
+  const learnedPreferences: Record<string, LearnedPreferenceEntry> = {};
+  if (!isPlainObject(raw)) return learnedPreferences;
+  for (const [key, entry] of Object.entries(raw)) {
+    const cleanKey = key.trim();
+    if (!cleanKey) continue;
+    const sanitized = sanitizeLearnedEntry({ key: cleanKey, raw: entry });
+    if (sanitized) learnedPreferences[cleanKey] = sanitized;
+  }
+  return learnedPreferences;
+};
+
+const sanitizeLockedSlots = ({ raw }: { raw: unknown }): string[] => {
+  if (!Array.isArray(raw)) return [];
+  const ids = new Set<string>();
+  for (const id of raw) {
+    if (typeof id !== "string") continue;
+    if (!id.trim()) continue;
+    ids.add(id);
+  }
+  return Array.from(ids);
+};
+
+const sanitizeOffDayDates = ({ raw }: { raw: unknown }): string[] => {
+  if (!Array.isArray(raw)) return [];
+  const dates = new Set<string>();
+  for (const date of raw) {
+    if (typeof date !== "string") continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    dates.add(date);
+  }
+  return Array.from(dates).slice(-60);
+};
+
+const sanitizeFlexMarginKcal = ({
+  value,
+  fallback,
+}: {
+  value: unknown;
+  fallback: number;
+}): number => {
+  if (!isFiniteNonNegative(value)) return fallback;
+  return Math.min(MAX_FLEXIBILITY_MARGIN_KCAL, Math.round(value));
 };
 
 /**
@@ -193,66 +333,45 @@ const sanitizeHistoricalSnapshots = (
  * Safely recovers defaults on corrupt JSON, wrong types, or schemaVersion mismatch.
  */
 export const sanitizeAddMealRoutingPreferences = (
-  raw: unknown,
+  ...args: [raw: unknown]
 ): { prefs: AddMealRoutingPreferences; recoveredFromCorrupt: boolean } => {
+  const [raw] = args;
   const defaults = createDefaultAddMealRoutingPreferences();
   if (!isPlainObject(raw)) {
-    return { prefs: defaults, recoveredFromCorrupt: raw !== null && raw !== undefined };
+    return {
+      prefs: defaults,
+      recoveredFromCorrupt: raw !== null && raw !== undefined,
+    };
   }
   if (raw.schemaVersion !== ADD_MEAL_ROUTING_SCHEMA_VERSION) {
     return { prefs: defaults, recoveredFromCorrupt: true };
   }
 
-  const learnedPreferences: Record<string, LearnedPreferenceEntry> = {};
-  if (isPlainObject(raw.learnedPreferences)) {
-    for (const [key, entry] of Object.entries(raw.learnedPreferences)) {
-      const cleanKey = key.trim();
-      if (!cleanKey) continue;
-      const sanitized = sanitizeLearnedEntry(cleanKey, entry);
-      if (sanitized) learnedPreferences[cleanKey] = sanitized;
-    }
-  }
-
-  const lockedSlots = Array.isArray(raw.lockedSlots)
-    ? Array.from(
-        new Set(
-          raw.lockedSlots.filter(
-            (id): id is string => typeof id === "string" && id.trim().length > 0,
-          ),
-        ),
-      )
-    : [];
-
-  const offDayDates = Array.isArray(raw.offDayDates)
-    ? Array.from(
-        new Set(
-          raw.offDayDates.filter(
-            (d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d),
-          ),
-        ),
-      ).slice(-60)
-    : [];
-
-  const flexMargin = isFiniteNonNegative(raw.flexibilityMarginKcal)
-    ? Math.min(MAX_FLEXIBILITY_MARGIN_KCAL, Math.round(raw.flexibilityMarginKcal))
-    : defaults.flexibilityMarginKcal;
-
   return {
     recoveredFromCorrupt: false,
     prefs: {
       schemaVersion: ADD_MEAL_ROUTING_SCHEMA_VERSION,
-      learnedPreferences,
+      learnedPreferences: sanitizeLearnedPreferencesMap({
+        raw: raw.learnedPreferences,
+      }),
       slotTargetOverrides: sanitizeNumberMap(raw.slotTargetOverrides),
-      lockedSlots,
+      lockedSlots: sanitizeLockedSlots({ raw: raw.lockedSlots }),
       strictNoOverflow: Boolean(raw.strictNoOverflow),
-      flexibilityMarginKcal: flexMargin,
+      flexibilityMarginKcal: sanitizeFlexMarginKcal({
+        value: raw.flexibilityMarginKcal,
+        fallback: defaults.flexibilityMarginKcal,
+      }),
       weeklySmoothingEnabled:
         typeof raw.weeklySmoothingEnabled === "boolean"
           ? raw.weeklySmoothingEnabled
           : defaults.weeklySmoothingEnabled,
-      offDayDates,
-      targetSnapshotsByDate: sanitizeHistoricalSnapshots(raw.targetSnapshotsByDate),
-      lastNudgeSnapshotBySurface: sanitizeStringMap(raw.lastNudgeSnapshotBySurface),
+      offDayDates: sanitizeOffDayDates({ raw: raw.offDayDates }),
+      targetSnapshotsByDate: sanitizeHistoricalSnapshots(
+        raw.targetSnapshotsByDate,
+      ),
+      lastNudgeSnapshotBySurface: sanitizeStringMap(
+        raw.lastNudgeSnapshotBySurface,
+      ),
     },
   };
 };
@@ -356,7 +475,8 @@ export const resetAddMealRoutingStoreForTests = (): void => {
   emit();
 };
 
-export const toggleOffDayMode = (date: string): boolean => {
+export const toggleOffDayMode = (...args: [date: string]): boolean => {
+  const [date] = args;
   const iso = date.slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
   const current = storeState.prefs.offDayDates;
@@ -371,14 +491,18 @@ export const toggleOffDayMode = (date: string): boolean => {
   return !exists;
 };
 
-export const setStrictNoOverflow = (enabled: boolean): void => {
+export const setStrictNoOverflow = (
+  ...args: [enabled: boolean]
+): void => {
+  const [enabled] = args;
   persistPrefs({
     ...storeState.prefs,
     strictNoOverflow: Boolean(enabled),
   });
 };
 
-export const setFlexibilityMarginKcal = (kcal: number): void => {
+export const setFlexibilityMarginKcal = (...args: [kcal: number]): void => {
+  const [kcal] = args;
   const safe = isFiniteNonNegative(kcal)
     ? Math.min(MAX_FLEXIBILITY_MARGIN_KCAL, Math.round(kcal))
     : 0;
@@ -388,7 +512,10 @@ export const setFlexibilityMarginKcal = (kcal: number): void => {
   });
 };
 
-export const setWeeklySmoothingEnabled = (enabled: boolean): void => {
+export const setWeeklySmoothingEnabled = (
+  ...args: [enabled: boolean]
+): void => {
+  const [enabled] = args;
   persistPrefs({
     ...storeState.prefs,
     weeklySmoothingEnabled: Boolean(enabled),
@@ -396,9 +523,9 @@ export const setWeeklySmoothingEnabled = (enabled: boolean): void => {
 };
 
 export const setSlotTargetOverride = (
-  slotId: string,
-  targetKcal: number,
+  ...args: [slotId: string, targetKcal: number]
 ): void => {
+  const [slotId, targetKcal] = args;
   if (!slotId.trim() || !isFiniteNonNegative(targetKcal)) return;
   persistPrefs({
     ...storeState.prefs,
@@ -409,7 +536,8 @@ export const setSlotTargetOverride = (
   });
 };
 
-export const clearSlotTargetOverride = (slotId: string): void => {
+export const clearSlotTargetOverride = (...args: [slotId: string]): void => {
+  const [slotId] = args;
   if (!slotId.trim() || !(slotId in storeState.prefs.slotTargetOverrides)) return;
   const nextOverrides = { ...storeState.prefs.slotTargetOverrides };
   delete nextOverrides[slotId];
@@ -419,7 +547,8 @@ export const clearSlotTargetOverride = (slotId: string): void => {
   });
 };
 
-export const toggleLockSlot = (slotId: string): boolean => {
+export const toggleLockSlot = (...args: [slotId: string]): boolean => {
+  const [slotId] = args;
   if (!slotId.trim()) return false;
   const exists = storeState.prefs.lockedSlots.includes(slotId);
   const nextLocked = exists
@@ -462,9 +591,9 @@ export const absorbDeltaFromSlot = (params: {
  * strictly immutable and are never overwritten.
  */
 export const saveHistoricalTargetSnapshot = (
-  snapshot: HistoricalTargetSnapshot,
-  todayDate: string,
+  ...args: [snapshot: HistoricalTargetSnapshot, todayDate: string]
 ): boolean => {
+  const [snapshot, todayDate] = args;
   const iso = snapshot.date.slice(0, 10);
   const todayIso = todayDate.slice(0, 10);
   const existing = storeState.prefs.targetSnapshotsByDate[iso];
@@ -545,7 +674,10 @@ export const resetCalorieDistribution = (): void => {
  * Granular reset 2: Clears ONLY a single item's learned preference.
  * Leaves all other learned items, overrides, and locks intact.
  */
-export const resetItemLearnedPreference = (itemKeyOrName: string): void => {
+export const resetItemLearnedPreference = (
+  ...args: [itemKeyOrName: string]
+): void => {
+  const [itemKeyOrName] = args;
   const key = itemKeyOrName.includes(":")
     ? itemKeyOrName
     : normalizeItemKey(itemKeyOrName);
@@ -573,9 +705,9 @@ export const resetAllLearnedPreferences = (): void => {
 };
 
 export const markNudgeEmitted = (
-  surface: string,
-  snapshotVersion: string,
+  ...args: [surface: string, snapshotVersion: string]
 ): void => {
+  const [surface, snapshotVersion] = args;
   if (!surface.trim() || !snapshotVersion.trim()) return;
   if (storeState.prefs.lastNudgeSnapshotBySurface[surface] === snapshotVersion) {
     return;
@@ -589,7 +721,10 @@ export const markNudgeEmitted = (
   });
 };
 
-export const dismissNoticeForSession = (noticeId: string): void => {
+export const dismissNoticeForSession = (
+  ...args: [noticeId: string]
+): void => {
+  const [noticeId] = args;
   if (!noticeId || storeState.dismissedNoticeIds.includes(noticeId)) return;
   storeState = {
     ...storeState,

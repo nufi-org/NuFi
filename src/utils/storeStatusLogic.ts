@@ -40,6 +40,41 @@ export interface OfflinePendingRequest {
 const isFinitePositiveOrZero = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0;
 
+interface SignalMetrics {
+  effectiveType: string;
+  latencyMs?: number;
+  downlinkMbps?: number;
+}
+
+const isWeakSignalType = (effectiveType: string): boolean =>
+  effectiveType === "slow-2g" || effectiveType === "2g";
+
+const isBelow = (value: number | undefined, threshold: number): boolean =>
+  value !== undefined && value < threshold;
+
+const isAtLeast = (value: number | undefined, threshold: number): boolean =>
+  value !== undefined && value >= threshold;
+
+const isWeakMetrics = (metrics: SignalMetrics): boolean =>
+  isWeakSignalType(metrics.effectiveType) ||
+  isBelow(metrics.downlinkMbps, 1) ||
+  isAtLeast(metrics.latencyMs, 1200);
+
+const isGoodMetrics = (metrics: SignalMetrics): boolean =>
+  metrics.effectiveType === "3g" ||
+  isBelow(metrics.downlinkMbps, 5) ||
+  isAtLeast(metrics.latencyMs, 350);
+
+const readSignalMetrics = (input: NetworkSignalInput): SignalMetrics => ({
+  effectiveType: input.effectiveType?.trim().toLowerCase() ?? "",
+  latencyMs: isFinitePositiveOrZero(input.latencyMs)
+    ? input.latencyMs
+    : undefined,
+  downlinkMbps: isFinitePositiveOrZero(input.downlinkMbps)
+    ? input.downlinkMbps
+    : undefined,
+});
+
 export const classifySignalQuality = (
   input: NetworkSignalInput,
 ): SignalStatus => {
@@ -51,39 +86,21 @@ export const classifySignalQuality = (
     };
   }
 
-  const effectiveType = input.effectiveType?.trim().toLowerCase() ?? "";
-  const latencyMs = isFinitePositiveOrZero(input.latencyMs)
-    ? input.latencyMs
-    : undefined;
-  const downlinkMbps = isFinitePositiveOrZero(input.downlinkMbps)
-    ? input.downlinkMbps
-    : undefined;
-
-  if (
-    effectiveType === "slow-2g" ||
-    effectiveType === "2g" ||
-    (downlinkMbps !== undefined && downlinkMbps < 1) ||
-    (latencyMs !== undefined && latencyMs >= 1200)
-  ) {
+  const metrics = readSignalMetrics(input);
+  if (isWeakMetrics(metrics)) {
     return {
       quality: "weak",
       bars: 1,
       color: "#EF4444",
     };
   }
-
-  if (
-    effectiveType === "3g" ||
-    (downlinkMbps !== undefined && downlinkMbps < 5) ||
-    (latencyMs !== undefined && latencyMs >= 350)
-  ) {
+  if (isGoodMetrics(metrics)) {
     return {
       quality: "good",
       bars: 2,
       color: "#22C55E",
     };
   }
-
   return {
     quality: "optimal",
     bars: 3,
@@ -115,6 +132,18 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 const isOfflineRequestType = (value: unknown): value is OfflineRequestType =>
   value === "meal_lookup" || value === "addon_download";
 
+const isOfflinePendingRequest = (
+  entry: unknown,
+): entry is OfflinePendingRequest => {
+  if (!isPlainObject(entry)) return false;
+  if (typeof entry.id !== "string") return false;
+  if (entry.id.length <= 0) return false;
+  if (!isOfflineRequestType(entry.type)) return false;
+  if (typeof entry.createdAt !== "number") return false;
+  if (!Number.isFinite(entry.createdAt)) return false;
+  return isPlainObject(entry.payload);
+};
+
 export const parseOfflineRequests = (
   raw: string | null | undefined,
 ): OfflinePendingRequest[] => {
@@ -122,16 +151,7 @@ export const parseOfflineRequests = (
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (entry): entry is OfflinePendingRequest =>
-        isPlainObject(entry) &&
-        typeof entry.id === "string" &&
-        entry.id.length > 0 &&
-        isOfflineRequestType(entry.type) &&
-        typeof entry.createdAt === "number" &&
-        Number.isFinite(entry.createdAt) &&
-        isPlainObject(entry.payload),
-    );
+    return parsed.filter(isOfflinePendingRequest);
   } catch {
     return [];
   }

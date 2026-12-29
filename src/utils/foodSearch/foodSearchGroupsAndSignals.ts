@@ -124,6 +124,38 @@ const cleanAliases = (value: unknown): string[] | undefined => {
   return aliases.length > 0 ? aliases : undefined;
 };
 
+const numericOrZero = (field: unknown): number =>
+  typeof field === "number" && Number.isFinite(field) ? field : 0;
+
+const optionalTrimmedString = (field: unknown): string | undefined =>
+  typeof field === "string" && field.trim() ? field.trim() : undefined;
+
+const isValidHistoryEntryCore = ({
+  foodId,
+  name,
+  timestamp,
+}: {
+  foodId: string;
+  name: string;
+  timestamp: string;
+}): boolean => {
+  if (!foodId) return false;
+  if (!name) return false;
+  if (!timestamp) return false;
+  return Number.isFinite(Date.parse(timestamp));
+};
+
+const normalizeOptionalCategoryId = (value: unknown): number | undefined => {
+  if (typeof value !== "number") return undefined;
+  if (!Number.isFinite(value)) return undefined;
+  return value;
+};
+
+const normalizeHistoryMealOrder = (mealOrder: number): number => {
+  if (mealOrder > 0) return mealOrder;
+  return 1;
+};
+
 const normalizeStoredHistoryEntry = (
   value: unknown,
 ): FoodLogHistoryEntry | null => {
@@ -132,37 +164,26 @@ const normalizeStoredHistoryEntry = (
   const name = typeof value.name === "string" ? value.name.trim() : "";
   const timestamp =
     typeof value.timestamp === "string" ? value.timestamp.trim() : "";
-  if (!foodId || !name || !timestamp || !Number.isFinite(Date.parse(timestamp))) {
-    return null;
-  }
-  const numeric = (field: unknown): number =>
-    typeof field === "number" && Number.isFinite(field) ? field : 0;
-  const optionalString = (field: unknown): string | undefined =>
-    typeof field === "string" && field.trim() ? field.trim() : undefined;
-  const mealOrder = numeric(value.mealOrder);
-  const categoryId =
-    typeof value.categoryId === "number" && Number.isFinite(value.categoryId)
-      ? value.categoryId
-      : undefined;
+  if (!isValidHistoryEntryCore({ foodId, name, timestamp })) return null;
+  const mealOrder = numericOrZero(value.mealOrder);
   return {
     foodId,
     name,
-    name_en: optionalString(value.name_en) ?? name,
-    name_ar: optionalString(value.name_ar) ?? name,
+    name_en: optionalTrimmedString(value.name_en) ?? name,
+    name_ar: optionalTrimmedString(value.name_ar) ?? name,
     aliases: cleanAliases(value.aliases),
-    energy: numeric(value.energy),
-    protein: numeric(value.protein),
-    carbohydrate: numeric(value.carbohydrate),
-    fat: numeric(value.fat),
-    image: optionalString(value.image),
-    categoryId,
+    energy: numericOrZero(value.energy),
+    protein: numericOrZero(value.protein),
+    carbohydrate: numericOrZero(value.carbohydrate),
+    fat: numericOrZero(value.fat),
+    image: optionalTrimmedString(value.image),
+    categoryId: normalizeOptionalCategoryId(value.categoryId),
     timestamp,
-    day: optionalString(value.day) ?? timestamp.slice(0, 10),
-    mealOrder: mealOrder > 0 ? mealOrder : 1,
-    mealTime: optionalString(value.mealTime),
+    day: optionalTrimmedString(value.day) ?? timestamp.slice(0, 10),
+    mealOrder: normalizeHistoryMealOrder(mealOrder),
+    mealTime: optionalTrimmedString(value.mealTime),
   };
 };
-
 function readStoredHistoryEntries(): FoodLogHistoryEntry[] | null {
   try {
     const raw = Storage.getItem(FOOD_LOG_HISTORY_STORAGE_KEY);
@@ -178,6 +199,29 @@ function readStoredHistoryEntries(): FoodLogHistoryEntry[] | null {
   }
 }
 
+const resolveRawFoodCategoryId = (
+  food: Record<string, unknown>,
+): number | undefined => {
+  if (typeof food.category_id === "number") return food.category_id;
+  if (typeof food.wweia_category_number === "number") {
+    return food.wweia_category_number;
+  }
+  return undefined;
+};
+
+const resolveRawFoodString = ({
+  value,
+  fallback,
+}: {
+  value: unknown;
+  fallback: string;
+}): string => {
+  if (typeof value === "string") return value;
+  return fallback;
+};
+
+const toNumericField = (value: unknown): number => Number(value) || 0;
+
 function mapRawMealFoodToHistoryEntry(
   rawFood: Record<string, unknown> | object,
   context: { day: string; timestamp: string; mealOrder: number; mealTime?: string },
@@ -186,24 +230,18 @@ function mapRawMealFoodToHistoryEntry(
   const food = rawFood as Record<string, unknown>;
   if (!food.id) return null;
   const name = String(food.name ?? food.foodName ?? "");
-  const categoryId =
-    typeof food.category_id === "number"
-      ? food.category_id
-      : typeof food.wweia_category_number === "number"
-        ? food.wweia_category_number
-        : undefined;
   return {
     foodId: String(food.id),
     name,
-    name_en: typeof food.name_en === "string" ? food.name_en : name,
-    name_ar: typeof food.name_ar === "string" ? food.name_ar : name,
+    name_en: resolveRawFoodString({ value: food.name_en, fallback: name }),
+    name_ar: resolveRawFoodString({ value: food.name_ar, fallback: name }),
     aliases: cleanAliases(food.aliases),
-    energy: Number(food.energy) || 0,
-    protein: Number(food.protein) || 0,
-    carbohydrate: Number(food.carbohydrate) || 0,
-    fat: Number(food.fat ?? food.total_fat) || 0,
-    image: typeof food.image === "string" ? food.image : "",
-    categoryId,
+    energy: toNumericField(food.energy),
+    protein: toNumericField(food.protein),
+    carbohydrate: toNumericField(food.carbohydrate),
+    fat: toNumericField(food.fat ?? food.total_fat),
+    image: resolveRawFoodString({ value: food.image, fallback: "" }),
+    categoryId: resolveRawFoodCategoryId(food),
     timestamp: context.timestamp,
     day: context.day,
     mealOrder: context.mealOrder,
@@ -211,34 +249,201 @@ function mapRawMealFoodToHistoryEntry(
   };
 }
 
+const buildFallbackHistoryContext = (meal: FallbackMealInput) => ({
+  day: resolveRecordConsumedDay(meal),
+  timestamp: resolveRecordConsumedAtIso(meal) ?? new Date().toISOString(),
+  mealOrder: meal.mealOrder ?? 1,
+  mealTime: meal.mealTime,
+});
+
+const mapMealFoodsToHistoryEntries = ({
+  meal,
+  context,
+}: {
+  meal: FallbackMealInput;
+  context: ReturnType<typeof buildFallbackHistoryContext>;
+}): FoodLogHistoryEntry[] => {
+  const entries: FoodLogHistoryEntry[] = [];
+  for (const rawFood of meal.food ?? []) {
+    const mapped = mapRawMealFoodToHistoryEntry(rawFood, context);
+    if (mapped) entries.push(mapped);
+  }
+  return entries;
+};
+
 export const getEffectiveFoodLogHistory = (
   mealsFallback?: FallbackMealInput[],
 ): FoodLogHistoryEntry[] => {
   const stored = readStoredHistoryEntries();
   if (stored) return stored;
-  if (!Array.isArray(mealsFallback) || mealsFallback.length === 0) return [];
+  if (!Array.isArray(mealsFallback)) return [];
+  if (mealsFallback.length === 0) return [];
 
   const derived: FoodLogHistoryEntry[] = [];
   for (const meal of mealsFallback) {
     if (meal.mealTime === "supplements") continue;
-    const context = {
-      day: resolveRecordConsumedDay(meal),
-      timestamp: resolveRecordConsumedAtIso(meal) ?? new Date().toISOString(),
-      mealOrder: meal.mealOrder ?? 1,
-      mealTime: meal.mealTime,
-    };
-    for (const rawFood of meal.food ?? []) {
-      const mapped = mapRawMealFoodToHistoryEntry(rawFood, context);
-      if (mapped) derived.push(mapped);
-    }
+    const context = buildFallbackHistoryContext(meal);
+    derived.push(...mapMealFoodsToHistoryEntries({ meal, context }));
   }
   return derived;
 };
-
 export const writeFoodLogHistory = (entries: FoodLogHistoryEntry[]): void => {
   const trimmed = entries.slice(-MAX_FOOD_LOG_HISTORY_ENTRIES);
   Storage.setItem(FOOD_LOG_HISTORY_STORAGE_KEY, JSON.stringify(trimmed));
   historySubscribers.forEach((listener) => listener());
+};
+
+const readFieldValue = ({
+  source,
+  key,
+}: {
+  source: unknown;
+  key: string;
+}): unknown => {
+  if (!source) return undefined;
+  if (typeof source !== "object") return undefined;
+  return (source as Record<string, unknown>)[key];
+};
+
+const findDefinedField = ({
+  sources,
+  key,
+}: {
+  sources: unknown[];
+  key: string;
+}): unknown => {
+  for (const source of sources) {
+    const value = readFieldValue({ source, key });
+    if (value === undefined) continue;
+    if (value === null) continue;
+    return value;
+  }
+  return undefined;
+};
+
+const pickTextField = ({
+  sources,
+  key,
+  fallback,
+}: {
+  sources: unknown[];
+  key: string;
+  fallback: string;
+}): string => {
+  const value = findDefinedField({ sources, key });
+  if (typeof value === "string") return value;
+  return fallback;
+};
+
+const pickNumberField = ({
+  sources,
+  key,
+  fallback,
+}: {
+  sources: unknown[];
+  key: string;
+  fallback: number;
+}): number => {
+  const value = findDefinedField({ sources, key });
+  if (typeof value === "number") return value;
+  return fallback;
+};
+
+const resolveDatumIndexedEntry = ({
+  entry,
+  catalogIndex,
+}: {
+  entry: FoodLogHistoryEntry;
+  catalogIndex?: FoodSearchIndex;
+}) => {
+  if (catalogIndex) {
+    const raw = catalogIndex.idToEntry.get(entry.foodId)?.raw;
+    if (raw !== undefined && raw !== null) return raw;
+  }
+  const usdaEntry = getCachedUsdaSearchEntry(entry.foodId);
+  if (usdaEntry !== undefined && usdaEntry !== null) return usdaEntry;
+  return getCachedAddonFoodSearchEntry(entry.foodId);
+};
+
+const resolveLocalCatalogEntry = ({
+  entry,
+  addonDetails,
+}: {
+  entry: FoodLogHistoryEntry;
+  addonDetails: ReturnType<typeof getCachedAddonFoodDetails>;
+}) => {
+  const localFood = findFood(entry.foodId);
+  if (localFood !== undefined && localFood !== null) return localFood;
+  return addonDetails ?? undefined;
+};
+
+const resolveDatumName = ({
+  indexed,
+  localCatalog,
+  entry,
+  language,
+}: {
+  indexed: ReturnType<typeof resolveDatumIndexedEntry>;
+  localCatalog: ReturnType<typeof resolveLocalCatalogEntry>;
+  entry: FoodLogHistoryEntry;
+  language?: string;
+}): string => {
+  if (indexed) return localizeFoodDisplayName(indexed, language);
+  if (localCatalog) return localizeFoodDisplayName(localCatalog, language);
+  return localizeFoodDisplayName(entry, language);
+};
+
+const resolveDatumCategoryId = ({
+  entry,
+  indexed,
+  localCatalog,
+}: {
+  entry: FoodLogHistoryEntry;
+  indexed: ReturnType<typeof resolveDatumIndexedEntry>;
+  localCatalog: ReturnType<typeof resolveLocalCatalogEntry>;
+}): number | undefined => {
+  if (entry.categoryId !== undefined) return entry.categoryId;
+  const indexedCategoryId = readFieldValue({ source: indexed, key: "categoryId" });
+  if (typeof indexedCategoryId === "number") return indexedCategoryId;
+  const localCategoryId = readFieldValue({
+    source: localCatalog,
+    key: "category_id",
+  });
+  if (typeof localCategoryId === "number") return localCategoryId;
+  return undefined;
+};
+
+const appendAliasValues = ({
+  target,
+  value,
+}: {
+  target: string[];
+  value: unknown;
+}): void => {
+  if (!Array.isArray(value)) return;
+  target.push(...value);
+};
+
+const collectDatumAliases = ({
+  indexed,
+  localCatalog,
+  entry,
+}: {
+  indexed: ReturnType<typeof resolveDatumIndexedEntry>;
+  localCatalog: ReturnType<typeof resolveLocalCatalogEntry>;
+  entry: FoodLogHistoryEntry;
+}): string[] => {
+  const aliases: string[] = [];
+  appendAliasValues({
+    target: aliases,
+    value: readFieldValue({ source: indexed, key: "aliases" }),
+  });
+  appendAliasValues({
+    target: aliases,
+    value: readFieldValue({ source: localCatalog, key: "aliases" }),
+  });
+  appendAliasValues({ target: aliases, value: entry.aliases });
+  return Array.from(new Set(aliases));
 };
 
 export function toFoodDatum({
@@ -248,46 +453,34 @@ export function toFoodDatum({
   frequency,
   tier,
 }: FoodDatumMappingContext): Datum {
-  const indexed =
-    catalogIndex?.idToEntry.get(entry.foodId)?.raw ??
-    getCachedUsdaSearchEntry(entry.foodId) ??
-    getCachedAddonFoodSearchEntry(entry.foodId);
+  const indexed = resolveDatumIndexedEntry({ entry, catalogIndex });
   const addonDetails = getCachedAddonFoodDetails(entry.foodId);
-  const localCatalog = findFood(entry.foodId) ?? addonDetails ?? undefined;
-  const catId =
-    entry.categoryId ?? indexed?.categoryId ?? localCatalog?.category_id;
+  const localCatalog = resolveLocalCatalogEntry({ entry, addonDetails });
+  const catId = resolveDatumCategoryId({ entry, indexed, localCatalog });
   const catInfo = getUsdaCategoryInfo(catId, language);
-  const name = indexed
-    ? localizeFoodDisplayName(indexed, language)
-    : localCatalog
-      ? localizeFoodDisplayName(localCatalog, language)
-      : localizeFoodDisplayName(entry, language);
+  const name = resolveDatumName({ indexed, localCatalog, entry, language });
+  const sources = [indexed, localCatalog, entry];
 
   return {
     id: entry.foodId,
     name,
-    name_en:
-      indexed?.name_en ?? localCatalog?.name_en ?? entry.name_en ?? entry.name,
-    name_ar:
-      indexed?.name_ar ?? localCatalog?.name_ar ?? entry.name_ar ?? entry.name,
-    aliases: Array.from(
-      new Set([
-        ...(indexed?.aliases ?? []),
-        ...(localCatalog?.aliases ?? []),
-        ...(entry.aliases ?? []),
-      ]),
-    ),
+    name_en: pickTextField({ sources, key: "name_en", fallback: entry.name }),
+    name_ar: pickTextField({ sources, key: "name_ar", fallback: entry.name }),
+    aliases: collectDatumAliases({ indexed, localCatalog, entry }),
     searchMetadata: {
       fromHistory: true,
       historyTier: tier,
       historyFrequency: frequency,
     },
-    energy: indexed?.energy ?? localCatalog?.energy ?? entry.energy,
-    protein: indexed?.protein ?? localCatalog?.protein ?? entry.protein,
-    carbohydrate:
-      indexed?.carbohydrate ?? localCatalog?.carbohydrate ?? entry.carbohydrate,
-    fat: indexed?.fat ?? localCatalog?.fat ?? entry.fat,
-    image: indexed?.image ?? localCatalog?.image ?? entry.image ?? "",
+    energy: pickNumberField({ sources, key: "energy", fallback: entry.energy }),
+    protein: pickNumberField({ sources, key: "protein", fallback: entry.protein }),
+    carbohydrate: pickNumberField({
+      sources,
+      key: "carbohydrate",
+      fallback: entry.carbohydrate,
+    }),
+    fat: pickNumberField({ sources, key: "fat", fallback: entry.fat }),
+    image: pickTextField({ sources, key: "image", fallback: "" }),
     categoryId: catId,
     category: catInfo.name,
     category_ar: catInfo.name_ar,
@@ -297,6 +490,65 @@ export function toFoodDatum({
   };
 }
 
+const isExactHabitContext = ({
+  withinWindow,
+  sameMeal,
+}: {
+  withinWindow: boolean;
+  sameMeal: boolean;
+}): boolean => {
+  if (!withinWindow) return false;
+  return sameMeal;
+};
+
+const createHabitSignal = ({
+  flags,
+  exact,
+  validMs,
+}: {
+  flags: { withinWindow: boolean; sameMeal: boolean };
+  exact: boolean;
+  validMs: number | undefined;
+}) => ({
+  totalCount: 1,
+  withinTimeWindowCount: flags.withinWindow ? 1 : 0,
+  sameMealOrderCount: flags.sameMeal ? 1 : 0,
+  exactContextCount: exact ? 1 : 0,
+  lastLoggedAtMs: validMs,
+});
+
+const incrementHabitSignal = ({
+  existing,
+  flags,
+  exact,
+}: {
+  existing: FoodHabitSignal;
+  flags: { withinWindow: boolean; sameMeal: boolean };
+  exact: boolean;
+}): void => {
+  existing.totalCount += 1;
+  if (flags.withinWindow) existing.withinTimeWindowCount += 1;
+  if (flags.sameMeal) existing.sameMealOrderCount += 1;
+  if (exact) existing.exactContextCount += 1;
+};
+
+const updateHabitLastLoggedAt = ({
+  existing,
+  validMs,
+}: {
+  existing: FoodHabitSignal;
+  validMs: number | undefined;
+}): void => {
+  if (validMs === undefined) return;
+  if (existing.lastLoggedAtMs === undefined) {
+    existing.lastLoggedAtMs = validMs;
+    return;
+  }
+  if (validMs > existing.lastLoggedAtMs) {
+    existing.lastLoggedAtMs = validMs;
+  }
+};
+
 function accumulateHabitSignal(
   signals: Map<string, FoodHabitSignal>,
   entry: FoodLogHistoryEntry,
@@ -304,32 +556,18 @@ function accumulateHabitSignal(
 ): void {
   const parsedMs = Date.parse(entry.timestamp);
   const validMs = Number.isFinite(parsedMs) ? parsedMs : undefined;
-  const exact = flags.withinWindow && flags.sameMeal;
+  const exact = isExactHabitContext(flags);
   const existing = signals.get(entry.foodId);
-
   if (!existing) {
-    signals.set(entry.foodId, {
-      totalCount: 1,
-      withinTimeWindowCount: flags.withinWindow ? 1 : 0,
-      sameMealOrderCount: flags.sameMeal ? 1 : 0,
-      exactContextCount: exact ? 1 : 0,
-      lastLoggedAtMs: validMs,
-    });
+    signals.set(
+      entry.foodId,
+      createHabitSignal({ flags, exact, validMs }),
+    );
     return;
   }
-
-  existing.totalCount += 1;
-  if (flags.withinWindow) existing.withinTimeWindowCount += 1;
-  if (flags.sameMeal) existing.sameMealOrderCount += 1;
-  if (exact) existing.exactContextCount += 1;
-  if (
-    validMs !== undefined &&
-    (existing.lastLoggedAtMs === undefined || validMs > existing.lastLoggedAtMs)
-  ) {
-    existing.lastLoggedAtMs = validMs;
-  }
+  incrementHabitSignal({ existing, flags, exact });
+  updateHabitLastLoggedAt({ existing, validMs });
 }
-
 export const buildFoodHabitSignals = ({
   now = new Date(),
   mealTime,
@@ -455,71 +693,218 @@ export const searchFoodHistory = ({
   }));
 };
 
+const pickFirstText = ({ values }: { values: (string | undefined)[] }): string => {
+  for (const value of values) {
+    if (value) return value;
+  }
+  return "";
+};
+
+const isCategoryExcluded = ({
+  categoryId,
+  excludedSet,
+}: {
+  categoryId?: number;
+  excludedSet: Set<number>;
+}): boolean => {
+  if (categoryId === undefined) return false;
+  return excludedSet.has(categoryId);
+};
+
+const shouldIncludeCuratedFood = ({
+  item,
+  excludedSet,
+  isDrinkMode,
+}: {
+  item: (typeof CURATED_POPULAR_FOODS)[number];
+  excludedSet: Set<number>;
+  isDrinkMode: boolean;
+}): boolean => {
+  if (isCategoryExcluded({ categoryId: item.category_id, excludedSet })) {
+    return false;
+  }
+  if (!isDrinkMode) return true;
+  return isFoodAllowedForDrinkSearch(item);
+};
+
+const resolveCuratedCategory = ({
+  item,
+  isAr,
+  catInfo,
+}: {
+  item: (typeof CURATED_POPULAR_FOODS)[number];
+  isAr: boolean;
+  catInfo: ReturnType<typeof getUsdaCategoryInfo>;
+}): string => {
+  if (isAr) {
+    return pickFirstText({
+      values: [item.category_ar, catInfo.name, item.category_description],
+    });
+  }
+  return pickFirstText({
+    values: [item.category_description, catInfo.name, item.category_ar],
+  });
+};
+
+const buildCuratedFallbackDatum = ({
+  item,
+  language,
+  isAr,
+}: {
+  item: (typeof CURATED_POPULAR_FOODS)[number];
+  language?: string;
+  isAr: boolean;
+}) => {
+  const catInfo = getUsdaCategoryInfo(item.category_id, language);
+  return {
+    id: item.id,
+    name: localizeFoodDisplayName(item, language),
+    name_en: item.name_en ?? item.name,
+    name_ar: item.name_ar ?? item.name,
+    energy: item.energy,
+    protein: item.protein,
+    carbohydrate: item.carbohydrate,
+    fat: item.fat,
+    image: item.image ?? "",
+    categoryId: item.category_id,
+    category: resolveCuratedCategory({ item, isAr, catInfo }),
+    category_ar: item.category_ar || catInfo.name_ar,
+  };
+};
+
+const isAddonDrinkAllowed = ({
+  entry,
+}: {
+  entry: ReturnType<typeof getCachedAddonFoodEntries>[number];
+}): boolean =>
+  isFoodAllowedForDrinkSearch({
+    ...entry.searchInput,
+    id: entry.record.id,
+    name: entry.record.name_en,
+    name_en: entry.record.name_en,
+    name_ar: entry.record.name_ar,
+  });
+
+const shouldIncludeAddonFood = ({
+  entry,
+  excludedSet,
+  isDrinkMode,
+}: {
+  entry: ReturnType<typeof getCachedAddonFoodEntries>[number];
+  excludedSet: Set<number>;
+  isDrinkMode: boolean;
+}): boolean => {
+  if (excludedSet.has(entry.record.categoryId)) return false;
+  if (!isDrinkMode) return true;
+  return isAddonDrinkAllowed({ entry });
+};
+
+const resolveAddonCategory = ({
+  details,
+  isAr,
+  catInfo,
+}: {
+  details: ReturnType<typeof getCachedAddonFoodEntries>[number]["details"];
+  isAr: boolean;
+  catInfo: ReturnType<typeof getUsdaCategoryInfo>;
+}): string => {
+  if (isAr) {
+    return pickFirstText({
+      values: [details.category_ar, details.category_description, catInfo.name],
+    });
+  }
+  return pickFirstText({ values: [details.category_description, catInfo.name] });
+};
+
+const buildAddonFallbackDatum = ({
+  entry,
+  language,
+  isAr,
+}: {
+  entry: ReturnType<typeof getCachedAddonFoodEntries>[number];
+  language?: string;
+  isAr: boolean;
+}) => {
+  const { details } = entry;
+  const catInfo = getUsdaCategoryInfo(details.category_id, language);
+  return {
+    id: entry.record.id,
+    name: localizeFoodDisplayName(details, language),
+    name_en: entry.record.name_en,
+    name_ar: entry.record.name_ar,
+    energy: entry.record.energy,
+    protein: entry.record.protein,
+    carbohydrate: entry.record.carbohydrate,
+    fat: entry.record.fat,
+    image: entry.record.image ?? "",
+    categoryId: details.category_id,
+    category: resolveAddonCategory({ details, isAr, catInfo }),
+    category_ar: details.category_ar || catInfo.name_ar,
+  };
+};
+
 function buildFallbackCuratedFoods(
   excludedSet: Set<number>,
   isDrinkMode: boolean,
   language?: string,
 ): Datum[] {
-  const isAr = language?.startsWith("ar");
-  const curated = CURATED_POPULAR_FOODS.filter(
-    (item) =>
-      (item.category_id === undefined || !excludedSet.has(item.category_id)) &&
-      (!isDrinkMode || isFoodAllowedForDrinkSearch(item)),
-  ).map((item) => {
-    const catInfo = getUsdaCategoryInfo(item.category_id, language);
-    return {
-      id: item.id,
-      name: localizeFoodDisplayName(item, language),
-      name_en: item.name_en ?? item.name,
-      name_ar: item.name_ar ?? item.name,
-      energy: item.energy,
-      protein: item.protein,
-      carbohydrate: item.carbohydrate,
-      fat: item.fat,
-      image: item.image ?? "",
-      categoryId: item.category_id,
-      category: isAr
-        ? item.category_ar || catInfo.name || item.category_description
-        : item.category_description || catInfo.name || item.category_ar,
-      category_ar: item.category_ar || catInfo.name_ar,
-    };
-  });
+  const isAr = Boolean(language?.startsWith("ar"));
+  const curated = CURATED_POPULAR_FOODS.filter((item) =>
+    shouldIncludeCuratedFood({ item, excludedSet, isDrinkMode }),
+  ).map((item) => buildCuratedFallbackDatum({ item, language, isAr }));
   const addonItems = getCachedAddonFoodEntries()
-    .filter(
-      (entry) =>
-        !excludedSet.has(entry.record.categoryId) &&
-        (!isDrinkMode ||
-          isFoodAllowedForDrinkSearch({
-            ...entry.searchInput,
-            id: entry.record.id,
-            name: entry.record.name_en,
-            name_en: entry.record.name_en,
-            name_ar: entry.record.name_ar,
-          })),
-    )
+    .filter((entry) => shouldIncludeAddonFood({ entry, excludedSet, isDrinkMode }))
     .slice(0, 12)
-    .map((entry) => {
-      const details = entry.details;
-      const catInfo = getUsdaCategoryInfo(details.category_id, language);
-      return {
-        id: entry.record.id,
-        name: localizeFoodDisplayName(details, language),
-        name_en: entry.record.name_en,
-        name_ar: entry.record.name_ar,
-        energy: entry.record.energy,
-        protein: entry.record.protein,
-        carbohydrate: entry.record.carbohydrate,
-        fat: entry.record.fat,
-        image: entry.record.image ?? "",
-        categoryId: details.category_id,
-        category: isAr
-          ? details.category_ar || details.category_description || catInfo.name
-          : details.category_description || catInfo.name,
-        category_ar: details.category_ar || catInfo.name_ar,
-      };
-    });
+    .map((entry) => buildAddonFallbackDatum({ entry, language, isAr }));
   return [...curated, ...addonItems];
 }
+
+interface PreSearchHistoryGroup {
+  latest: FoodLogHistoryEntry;
+  totalFrequency: number;
+  inContextFrequency: number;
+}
+
+const isPreSearchEntryInContext = ({
+  entry,
+  withinWindow,
+  sameMeal,
+  explicitMealTime,
+}: {
+  entry: FoodLogHistoryEntry;
+  withinWindow: boolean;
+  sameMeal: boolean;
+  explicitMealTime: string | undefined;
+}): boolean => {
+  if (!explicitMealTime) return withinWindow && sameMeal;
+  if (withinWindow && sameMeal) return true;
+  return entry.mealTime === explicitMealTime;
+};
+
+const addPreSearchGroupedEntry = ({
+  grouped,
+  entry,
+  inContext,
+}: {
+  grouped: Map<string, PreSearchHistoryGroup>;
+  entry: FoodLogHistoryEntry;
+  inContext: boolean;
+}): void => {
+  const existing = grouped.get(entry.foodId);
+  if (!existing) {
+    grouped.set(entry.foodId, {
+      latest: entry,
+      totalFrequency: 1,
+      inContextFrequency: inContext ? 1 : 0,
+    });
+    return;
+  }
+  existing.totalFrequency += 1;
+  if (inContext) existing.inContextFrequency += 1;
+  if (entry.timestamp > existing.latest.timestamp) {
+    existing.latest = entry;
+  }
+};
 
 function groupPreSearchHistoryEntries(
   entries: FoodLogHistoryEntry[],
@@ -527,11 +912,7 @@ function groupPreSearchHistoryEntries(
   explicitMealTime: string | undefined,
   currentMealOrder: number,
 ) {
-  const grouped = new Map<
-    string,
-    { latest: FoodLogHistoryEntry; totalFrequency: number; inContextFrequency: number }
-  >();
-
+  const grouped = new Map<string, PreSearchHistoryGroup>();
   for (const entry of entries) {
     const withinWindow = isWithinLocalTimeWindow(entry.timestamp, now, 3);
     const sameMeal = matchesMealContext({
@@ -539,28 +920,16 @@ function groupPreSearchHistoryEntries(
       explicitMealTime,
       currentMealOrder,
     });
-    const inContext = explicitMealTime
-      ? (withinWindow && sameMeal) || entry.mealTime === explicitMealTime
-      : withinWindow && sameMeal;
-
-    const existing = grouped.get(entry.foodId);
-    if (!existing) {
-      grouped.set(entry.foodId, {
-        latest: entry,
-        totalFrequency: 1,
-        inContextFrequency: inContext ? 1 : 0,
-      });
-    } else {
-      existing.totalFrequency += 1;
-      if (inContext) existing.inContextFrequency += 1;
-      if (entry.timestamp > existing.latest.timestamp) {
-        existing.latest = entry;
-      }
-    }
+    const inContext = isPreSearchEntryInContext({
+      entry,
+      withinWindow,
+      sameMeal,
+      explicitMealTime,
+    });
+    addPreSearchGroupedEntry({ grouped, entry, inContext });
   }
   return grouped;
 }
-
 export const getPreSearchFoodGroups = ({
   now,
   language,

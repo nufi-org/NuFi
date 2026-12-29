@@ -191,6 +191,41 @@ export const createInitialDraftState = (
   };
 };
 
+const isValid12Hour = (num: number): boolean =>
+  Number.isInteger(num) && num >= 1 && num <= 12;
+
+const isValid24Hour = (num: number): boolean =>
+  Number.isInteger(num) && num >= 0 && num <= 23;
+
+const isValidMinute = (num: number): boolean =>
+  Number.isInteger(num) && num >= 0 && num <= 59;
+
+const resolveTypedHour24 = (
+  num: number,
+  timeFormat: TimeFormatPreference,
+  period: MeridiemPeriod,
+): number | null => {
+  if (timeFormat === "12h") {
+    return isValid12Hour(num) ? to24Hour(num, period) : null;
+  }
+  return isValid24Hour(num) ? num : null;
+};
+
+const resolveBlurredHour24 = (
+  num: number,
+  timeFormat: TimeFormatPreference,
+  period: MeridiemPeriod,
+  fallbackHour: number,
+): number => {
+  if (timeFormat === "12h" && isValid12Hour(num)) {
+    return to24Hour(num, period);
+  }
+  if (timeFormat === "24h" && isValid24Hour(num)) {
+    return num;
+  }
+  return fallbackHour;
+};
+
 const reduceChangeHourInput = (
   state: TimeDraftState,
   text: string,
@@ -208,15 +243,7 @@ const reduceChangeHourInput = (
   if (!Number.isInteger(num)) return nextBase;
 
   const period = to12HourParts(state.draftHour24).period;
-  const nextHour24 =
-    timeFormat === "12h"
-      ? num >= 1 && num <= 12
-        ? to24Hour(num, period)
-        : null
-      : num >= 0 && num <= 23
-        ? num
-        : null;
-
+  const nextHour24 = resolveTypedHour24(num, timeFormat, period);
   if (nextHour24 === null) return nextBase;
   return {
     ...nextBase,
@@ -232,17 +259,12 @@ const reduceBlurHourInput = (
 ): TimeDraftState => {
   const num = Number(normalizeDigits(state.draftHourInput));
   const period = to12HourParts(state.draftHour24).period;
-  let resolvedHour = state.draftHour24;
-  if (timeFormat === "12h" && Number.isInteger(num) && num >= 1 && num <= 12) {
-    resolvedHour = to24Hour(num, period);
-  } else if (
-    timeFormat === "24h" &&
-    Number.isInteger(num) &&
-    num >= 0 &&
-    num <= 23
-  ) {
-    resolvedHour = num;
-  }
+  const resolvedHour = resolveBlurredHour24(
+    num,
+    timeFormat,
+    period,
+    state.draftHour24,
+  );
   return syncDraftPartsState({
     state,
     nextHour24: resolvedHour,
@@ -265,7 +287,7 @@ const reduceChangeMinuteInput = (
   };
   if (!digitsOnly) return nextBase;
   const num = Number(digitsOnly);
-  if (!Number.isInteger(num) || num < 0 || num > 59) return nextBase;
+  if (!isValidMinute(num)) return nextBase;
   return {
     ...nextBase,
     draftMinute: num,
@@ -371,10 +393,10 @@ const reduceApplyNativeSelection = ({
   });
 };
 
-export const applyDraftAction = (
+const applyDraftMetaAction = (
   state: TimeDraftState,
   action: TimeDraftAction,
-): TimeDraftState => {
+): TimeDraftState | null => {
   switch (action.type) {
     case "RESET_FROM_DATE":
       return createInitialDraftState(
@@ -404,6 +426,16 @@ export const applyDraftAction = (
       return { ...state, draftDay: action.day, errorText: null };
     case "SET_YESTERDAY":
       return reduceSetYesterday(state, action.now);
+    default:
+      return null;
+  }
+};
+
+const applyDraftTimedAction = (
+  state: TimeDraftState,
+  action: TimeDraftAction,
+): TimeDraftState | null => {
+  switch (action.type) {
     case "STEP_HOUR":
       return syncDraftPartsState({
         state,
@@ -435,6 +467,16 @@ export const applyDraftAction = (
       return reduceChangeHourInput(state, action.text, action.timeFormat);
     case "BLUR_HOUR_INPUT":
       return reduceBlurHourInput(state, action.timeFormat, action.now);
+    default:
+      return null;
+  }
+};
+
+const applyDraftMinuteAction = (
+  state: TimeDraftState,
+  action: TimeDraftAction,
+): TimeDraftState | null => {
+  switch (action.type) {
     case "CHANGE_MINUTE_INPUT":
       return reduceChangeMinuteInput(state, action.text, action.timeFormat);
     case "BLUR_MINUTE_INPUT":
@@ -449,7 +491,21 @@ export const applyDraftAction = (
         timeFormat: action.timeFormat,
         now: action.now,
       });
+    default:
+      return null;
   }
+};
+
+export const applyDraftAction = (
+  state: TimeDraftState,
+  action: TimeDraftAction,
+): TimeDraftState => {
+  return (
+    applyDraftMetaAction(state, action) ??
+    applyDraftTimedAction(state, action) ??
+    applyDraftMinuteAction(state, action) ??
+    state
+  );
 };
 
 export const normalizeCommittedValue = (
@@ -555,6 +611,86 @@ export const formatDraftDateLabel = ({
   return formatShortDate(parsed, draftDay, language);
 };
 
+const CLOCK_PRESET_IDS = new Set<ConsumedAtPresetId>([
+  "morning",
+  "midday",
+  "evening",
+]);
+
+const RELATIVE_PRESET_IDS = new Set<ConsumedAtPresetId>([
+  "minus_15m",
+  "minus_30m",
+  "minus_1h",
+]);
+
+const isClockPreset = (preset: ConsumedAtPresetId): preset is NonCustomPresetId =>
+  CLOCK_PRESET_IDS.has(preset);
+
+const isRelativePreset = (preset: ConsumedAtPresetId): preset is NonCustomPresetId =>
+  RELATIVE_PRESET_IDS.has(preset);
+
+const formatTodayChipLabel = (
+  activePreset: ConsumedAtPresetId,
+  displayTime: string,
+  t: TranslationFn,
+): string => {
+  if (activePreset === "now") return t("consumedAt.now");
+  if (isRelativePreset(activePreset)) return t(PRESET_LABEL_KEYS[activePreset]);
+  if (isClockPreset(activePreset)) {
+    return t("consumedAt.presetAt", {
+      preset: t(PRESET_LABEL_KEYS[activePreset]),
+      time: displayTime,
+    });
+  }
+  return t("consumedAt.todayAt", { time: displayTime });
+};
+
+const resolveChipDateLabel = ({
+  currentDate,
+  dayKey,
+  yesterdayKey,
+  language,
+  t,
+}: {
+  currentDate: Date;
+  dayKey: string;
+  yesterdayKey: string;
+  language: string;
+  t: TranslationFn;
+}): string => {
+  if (dayKey === yesterdayKey) return t("consumedAt.yesterday");
+  return formatShortDate(currentDate, dayKey, language);
+};
+
+const formatOtherDayChipLabel = ({
+  currentDate,
+  activePreset,
+  displayTime,
+  language,
+  t,
+  now,
+}: {
+  currentDate: Date;
+  activePreset: ConsumedAtPresetId;
+  displayTime: string;
+  language: string;
+  t: TranslationFn;
+  now: Date;
+}): string => {
+  const dayKey = formatLocalDayKey(currentDate);
+  const yesterdayKey = formatLocalDayKey(subDays(now, 1));
+  const dateLabel = resolveChipDateLabel({ currentDate, dayKey, yesterdayKey, language, t });
+  if (isClockPreset(activePreset)) {
+    return t("consumedAt.datePresetAt", {
+      date: dateLabel,
+      preset: t(PRESET_LABEL_KEYS[activePreset]),
+      time: displayTime,
+    });
+  }
+  if (dayKey === yesterdayKey) return t("consumedAt.yesterdayAt", { time: displayTime });
+  return `${dateLabel} · ${displayTime}`;
+};
+
 export const buildChipLabel = ({
   currentDate,
   activePreset,
@@ -570,46 +706,15 @@ export const buildChipLabel = ({
   t: TranslationFn;
   now?: Date;
 }): string => {
-  const isToday = isSameLocalDay(currentDate, now);
-  const isClockPreset =
-    activePreset === "morning" ||
-    activePreset === "midday" ||
-    activePreset === "evening";
-
-  if (isToday) {
-    if (activePreset === "now") return t("consumedAt.now");
-    if (
-      activePreset === "minus_15m" ||
-      activePreset === "minus_30m" ||
-      activePreset === "minus_1h"
-    ) {
-      return t(PRESET_LABEL_KEYS[activePreset]);
-    }
-    if (isClockPreset) {
-      return t("consumedAt.presetAt", {
-        preset: t(PRESET_LABEL_KEYS[activePreset]),
-        time: displayTime,
-      });
-    }
-    return t("consumedAt.todayAt", { time: displayTime });
+  if (isSameLocalDay(currentDate, now)) {
+    return formatTodayChipLabel(activePreset, displayTime, t);
   }
-
-  const dayKey = formatLocalDayKey(currentDate);
-  const yesterdayKey = formatLocalDayKey(subDays(now, 1));
-  const dateLabel =
-    dayKey === yesterdayKey
-      ? t("consumedAt.yesterday")
-      : formatShortDate(currentDate, dayKey, language);
-
-  if (isClockPreset) {
-    return t("consumedAt.datePresetAt", {
-      date: dateLabel,
-      preset: t(PRESET_LABEL_KEYS[activePreset]),
-      time: displayTime,
-    });
-  }
-  if (dayKey === yesterdayKey) {
-    return t("consumedAt.yesterdayAt", { time: displayTime });
-  }
-  return `${dateLabel} · ${displayTime}`;
+  return formatOtherDayChipLabel({
+    currentDate,
+    activePreset,
+    displayTime,
+    language,
+    t,
+    now,
+  });
 };

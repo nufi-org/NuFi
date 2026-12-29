@@ -134,20 +134,49 @@ function translatePortionDescription(desc) {
   return translateClauseToArabic(desc);
 }
 
+function appendGramSuffix(description, grams, unit) {
+  const hasGramsMarker = description.includes("(") && description.includes(unit);
+  if (hasGramsMarker || grams <= 0) return description;
+  return `${description} (${grams} ${unit})`;
+}
+
 export function translateFnddsPortion(portionDescription, gramWeight) {
   const desc = String(portionDescription || "1 serving").trim();
-  const gw = roundNum(gramWeight, 1);
+  const grams = roundNum(gramWeight, 1);
   const arDesc = translatePortionDescription(desc);
-  const enLabel =
-    desc.includes("(") && desc.includes("g)")
-      ? desc
-      : `${desc}${gw > 0 ? ` (${gw} g)` : ""}`;
-  const arLabel =
-    arDesc.includes("(") && arDesc.includes("غ)")
-      ? arDesc
-      : `${arDesc}${gw > 0 ? ` (${gw} غ)` : ""}`;
+  return {
+    amount: resolvePortionAmount(desc),
+    enLabel: appendGramSuffix(desc, grams, "g)"),
+    arLabel: appendGramSuffix(arDesc, grams, "غ)"),
+  };
+}
 
-  return { amount: resolvePortionAmount(desc), enLabel, arLabel };
+function isBabyFoodDescription(desc, wweiaDesc) {
+  return desc.includes("baby food") || wweiaDesc.includes("baby food");
+}
+
+function isSoupDescription(desc, wweiaDesc) {
+  return desc.startsWith("soup") || wweiaDesc.includes("soup");
+}
+
+function isSauceDescription(desc, wweiaDesc) {
+  const isSauce = desc.includes("gravy") || desc.includes("sauce") || desc.includes("dip");
+  return isSauce || wweiaDesc.includes("sauce");
+}
+
+function resolveFnddsDescriptionCategory(desc, wweiaDesc) {
+  if (isBabyFoodDescription(desc, wweiaDesc)) return 3;
+  if (isSoupDescription(desc, wweiaDesc)) return 6;
+  if (isSauceDescription(desc, wweiaDesc)) return 6;
+  return null;
+}
+
+function resolveFnddsCodeCategory(code, desc) {
+  const d2 = code.slice(0, 2);
+  if (d2 === "54") return /cereal|granola/.test(desc) ? 8 : 23;
+  const d1 = code.slice(0, 1);
+  if (d1 === "1" || d1 === "3") return D1_CATEGORY_MAP.get(d1);
+  return D2_CATEGORY_MAP.get(d2) ?? D1_CATEGORY_MAP.get(d1) ?? 22;
 }
 
 export function resolveFnddsCategoryId(food) {
@@ -157,43 +186,41 @@ export function resolveFnddsCategoryId(food) {
     food.wweiaFoodCategory?.wweiaFoodCategoryDescription || ""
   ).toLowerCase();
 
-  const descriptionRules = [
-    { matches: () => desc.includes("baby food") || wweiaDesc.includes("baby food"), categoryId: 3 },
-    { matches: () => desc.startsWith("soup") || wweiaDesc.includes("soup"), categoryId: 6 },
-    {
-      matches: () =>
-        desc.includes("gravy") ||
-        desc.includes("sauce") ||
-        desc.includes("dip") ||
-        wweiaDesc.includes("sauce"),
-      categoryId: 6,
-    },
-  ];
-  const descriptionMatch = descriptionRules.find((rule) => rule.matches());
-  if (descriptionMatch) return descriptionMatch.categoryId;
-
-  const d2 = code.slice(0, 2);
-  if (d2 === "54") return /cereal|granola/.test(desc) ? 8 : 23;
-  const d1 = code.slice(0, 1);
-  if (d1 === "1" || d1 === "3") return D1_CATEGORY_MAP.get(d1);
-  return D2_CATEGORY_MAP.get(d2) ?? D1_CATEGORY_MAP.get(d1) ?? 22;
+  const descriptionCategory = resolveFnddsDescriptionCategory(desc, wweiaDesc);
+  if (descriptionCategory !== null) return descriptionCategory;
+  return resolveFnddsCodeCategory(code, desc);
 }
 
 export { loadNutrientRanks };
 
-function normalizeFnddsNutrient(foodNutrient, nutrientRanks) {
+function requireFnddsNutrient(foodNutrient) {
   const nutrient = foodNutrient?.nutrient;
   if (!nutrient || !Number.isFinite(nutrient.id)) {
     throw new Error("FNDDS nutrient row requires a numeric nutrient id.");
   }
+  return nutrient;
+}
+
+function requireNumericAmount(foodNutrient, nutrientId) {
   const amount = Number(foodNutrient.amount);
   if (!Number.isFinite(amount)) {
-    throw new Error(`FNDDS nutrient ${nutrient.id} has a non-numeric amount.`);
+    throw new Error(`FNDDS nutrient ${nutrientId} has a non-numeric amount.`);
   }
-  if (amount <= 0) return null;
-  if (Number.isFinite(nutrient.rank) && !nutrientRanks.has(nutrient.id)) {
+  return amount;
+}
+
+function registerNutrientRank(nutrient, nutrientRanks) {
+  const hasNewRank = Number.isFinite(nutrient.rank) && !nutrientRanks.has(nutrient.id);
+  if (hasNewRank) {
     nutrientRanks.set(nutrient.id, nutrient.rank);
   }
+}
+
+function normalizeFnddsNutrient(foodNutrient, nutrientRanks) {
+  const nutrient = requireFnddsNutrient(foodNutrient);
+  const amount = requireNumericAmount(foodNutrient, nutrient.id);
+  if (amount <= 0) return null;
+  registerNutrientRank(nutrient, nutrientRanks);
   const targetUnit =
     USDA_NUTRIENTS[nutrient.id]?.unitEn ?? normalizeUnit(nutrient.unitName);
   const normalizedAmount = convertAmountToTargetUnit(
@@ -213,6 +240,19 @@ function collectRawNutrientMap(foodNutrients, nutrientRanks) {
   return rawById;
 }
 
+function setPositiveNutrient(map, id, amount) {
+  if (amount > 0) map.set(id, amount);
+}
+
+function canonicalizeNutrientEntries(canonicalMap, nutrientRanks) {
+  return [...canonicalMap.entries()]
+    .map(([nid, amt]) => [nid, roundNum(amt, 4)])
+    .sort(
+      (a, b) =>
+        (nutrientRanks.get(a[0]) ?? 99999) - (nutrientRanks.get(b[0]) ?? 99999),
+    );
+}
+
 function buildCanonicalNutrientsList(rawById, energyKcal, macros, nutrientRanks) {
   const canonicalMap = new Map();
   for (const [nid, amt] of rawById.entries()) {
@@ -220,18 +260,12 @@ function buildCanonicalNutrientsList(rawById, energyKcal, macros, nutrientRanks)
       canonicalMap.set(nid, amt);
     }
   }
-  if (energyKcal > 0) canonicalMap.set(1008, energyKcal);
-  if (macros.fat > 0) canonicalMap.set(1004, macros.fat);
-  if (macros.carbohydrate > 0) canonicalMap.set(1005, macros.carbohydrate);
-  if (macros.fiber > 0) canonicalMap.set(1079, macros.fiber);
-  if (macros.sugars > 0) canonicalMap.set(2000, macros.sugars);
-
-  return [...canonicalMap.entries()]
-    .map(([nid, amt]) => [nid, roundNum(amt, 4)])
-    .sort(
-      (a, b) =>
-        (nutrientRanks.get(a[0]) ?? 99999) - (nutrientRanks.get(b[0]) ?? 99999),
-    );
+  setPositiveNutrient(canonicalMap, 1008, energyKcal);
+  setPositiveNutrient(canonicalMap, 1004, macros.fat);
+  setPositiveNutrient(canonicalMap, 1005, macros.carbohydrate);
+  setPositiveNutrient(canonicalMap, 1079, macros.fiber);
+  setPositiveNutrient(canonicalMap, 2000, macros.sugars);
+  return canonicalizeNutrientEntries(canonicalMap, nutrientRanks);
 }
 
 function normalizeFnddsPortion(portion) {
@@ -252,64 +286,81 @@ function normalizeFnddsPortion(portion) {
   ];
 }
 
-function buildDeduplicatedPortions(foodPortions) {
+function validateFoodPortions(foodPortions) {
   const sourcePortions = foodPortions || [];
   if (!Array.isArray(sourcePortions)) {
     throw new Error("FNDDS foodPortions must be an array.");
   }
-  if (
-    sourcePortions.some(
-      (portion) =>
-        !portion || !Number.isFinite(Number(portion.gramWeight)),
-    )
-  ) {
+  const hasInvalidPortion = sourcePortions.some(
+    (portion) => !portion || !Number.isFinite(Number(portion.gramWeight)),
+  );
+  if (hasInvalidPortion) {
     throw new Error("FNDDS portion row requires a numeric gramWeight.");
   }
-  const sortedPortions = [...sourcePortions]
+  return sourcePortions;
+}
+
+function sortPortionsBySequence(sourcePortions) {
+  return sourcePortions
     .filter((portion) => Number(portion.gramWeight) > 0)
     .sort(
       (a, b) =>
         (Number(a.sequenceNumber) || 999) - (Number(b.sequenceNumber) || 999),
     );
+}
 
+function appendUniquePortions(sortedPortions) {
   const portions = [];
-  for (const p of sortedPortions) {
-    const candidate = normalizeFnddsPortion(p);
+  for (const portion of sortedPortions) {
+    const candidate = normalizeFnddsPortion(portion);
     if (!candidate) continue;
-    if (portions.some((existing) => areDuplicatePortions(candidate, existing))) {
-      continue;
-    }
-    portions.push(candidate);
+    const duplicate = portions.some((existing) => areDuplicatePortions(candidate, existing));
+    if (!duplicate) portions.push(candidate);
   }
   return portions;
 }
 
-export function parseFnddsFood(f, nutrientRanks) {
-  const fdcId = Number(f?.fdcId);
-  const nameEn = String(f?.description || "").trim();
+function buildDeduplicatedPortions(foodPortions) {
+  const sourcePortions = validateFoodPortions(foodPortions);
+  return appendUniquePortions(sortPortionsBySequence(sourcePortions));
+}
+
+function requireFoodIdentity(food) {
+  const fdcId = Number(food?.fdcId);
+  const nameEn = String(food?.description || "").trim();
   if (!Number.isFinite(fdcId) || !nameEn) {
     throw new Error("FNDDS food requires a numeric fdcId and non-empty description.");
   }
+  return { fdcId, nameEn };
+}
+
+function readMacroValues(rawById) {
+  return {
+    protein: rawById.get(1003) ?? 0,
+    fat: rawById.get(1004) ?? rawById.get(1085) ?? 0,
+    carbohydrate: rawById.get(1005) ?? rawById.get(1050) ?? 0,
+    fiber: rawById.get(1079) ?? rawById.get(2033) ?? 0,
+    sugars: rawById.get(2000) ?? rawById.get(1063) ?? 0,
+    starch: rawById.get(1009) ?? 0,
+  };
+}
+
+function resolveEnergyKcal(rawById, macros) {
+  const direct = [1008, 2047, 2048]
+    .map((id) => rawById.get(id) ?? 0)
+    .find((value) => value > 0);
+  if (direct) return direct;
+  const effectiveCarb = macros.carbohydrate > 0 ? macros.carbohydrate : macros.starch + macros.sugars;
+  const estimated = macros.protein * 4 + effectiveCarb * 4 + macros.fat * 9;
+  if (estimated > 0) rawById.set(1008, estimated);
+  return estimated;
+}
+
+export function parseFnddsFood(f, nutrientRanks) {
+  const { fdcId, nameEn } = requireFoodIdentity(f);
   const rawById = collectRawNutrientMap(f.foodNutrients, nutrientRanks);
-
-  let energyKcal =
-    [1008, 2047, 2048].map((id) => rawById.get(id) ?? 0).find((v) => v > 0) ?? 0;
-
-  const protein = rawById.get(1003) ?? 0;
-  const fat = rawById.get(1004) ?? rawById.get(1085) ?? 0;
-  const carbohydrate = rawById.get(1005) ?? rawById.get(1050) ?? 0;
-  const fiber = rawById.get(1079) ?? rawById.get(2033) ?? 0;
-  const sugars = rawById.get(2000) ?? rawById.get(1063) ?? 0;
-  const starch = rawById.get(1009) ?? 0;
-
-  if (energyKcal <= 0) {
-    const effectiveCarb = carbohydrate > 0 ? carbohydrate : starch + sugars;
-    const estimated = protein * 4 + effectiveCarb * 4 + fat * 9;
-    if (estimated > 0) {
-      energyKcal = estimated;
-      rawById.set(1008, energyKcal);
-    }
-  }
+  const macros = readMacroValues(rawById);
+  const energyKcal = resolveEnergyKcal(rawById, macros);
 
   return {
     fdcId,
@@ -317,13 +368,13 @@ export function parseFnddsFood(f, nutrientRanks) {
     nameEn,
     categoryId: resolveFnddsCategoryId(f),
     energyKcal: roundNum(energyKcal, 1),
-    protein: roundNum(protein, 2),
-    carbohydrate: roundNum(carbohydrate, 2),
-    fat: roundNum(fat, 2),
+    protein: roundNum(macros.protein, 2),
+    carbohydrate: roundNum(macros.carbohydrate, 2),
+    fat: roundNum(macros.fat, 2),
     nutrients: buildCanonicalNutrientsList(
       rawById,
       energyKcal,
-      { fat, carbohydrate, fiber, sugars },
+      { fat: macros.fat, carbohydrate: macros.carbohydrate, fiber: macros.fiber, sugars: macros.sugars },
       nutrientRanks,
     ),
     portions: buildDeduplicatedPortions(f.foodPortions),
@@ -340,26 +391,28 @@ function extractFoodsArray(parsed) {
   return foods;
 }
 
-export function loadFnddsFiles(dirPath) {
+function compareFnddsFileNames(a, b) {
+  const numA = Number.parseInt(a, 10);
+  const numB = Number.parseInt(b, 10);
+  const bothNumeric = !Number.isNaN(numA) && !Number.isNaN(numB);
+  return bothNumeric ? numA - numB : a.localeCompare(b);
+}
+
+function listFnddsFiles(dirPath) {
   const files = fs
     .readdirSync(dirPath)
-    .filter((f) => f.endsWith(".json"))
-    .sort((a, b) => {
-      const numA = Number.parseInt(a, 10);
-      const numB = Number.parseInt(b, 10);
-      return !Number.isNaN(numA) && !Number.isNaN(numB)
-        ? numA - numB
-        : a.localeCompare(b);
-    });
-
+    .filter((fileName) => fileName.endsWith(".json"))
+    .sort(compareFnddsFileNames);
   if (files.length === 0) {
     throw new Error(`No JSON files found in ${dirPath}`);
   }
+  return files;
+}
 
+function parseFoodFileContents(dirPath, files) {
   const allFoods = [];
-  let concatenatedStr = "";
   const parseErrors = [];
-
+  let concatenatedStr = "";
   for (const file of files) {
     const content = fs.readFileSync(path.join(dirPath, file), "utf8");
     concatenatedStr += content;
@@ -372,24 +425,38 @@ export function loadFnddsFiles(dirPath) {
       });
     }
   }
+  return { allFoods, parseErrors, concatenatedStr };
+}
 
-  if (parseErrors.length === 0 && allFoods.length > 0) {
-    return { filesCount: files.length, foods: allFoods };
-  }
+function buildFnddsDiagnostics(files, parseErrors, error) {
+  return [
+    ...parseErrors,
+    {
+      file: files.join(", "),
+      reason: error instanceof Error ? error.message : String(error),
+    },
+  ];
+}
+
+function parseConcatenatedOrThrow(files, concatenatedStr, parseErrors) {
   try {
     const foods = extractFoodsArray(JSON.parse(concatenatedStr));
     return { filesCount: files.length, foods };
   } catch (error) {
-    const diagnostics = [
-      ...parseErrors,
-      {
-        file: files.join(", "),
-        reason: error instanceof Error ? error.message : String(error),
-      },
-    ];
+    const diagnostics = buildFnddsDiagnostics(files, parseErrors, error);
     throw new IngestDataError(
       `Unable to parse FNDDS input files: ${files.join(", ")}.`,
       diagnostics,
     );
   }
+}
+
+export function loadFnddsFiles(dirPath) {
+  const files = listFnddsFiles(dirPath);
+  const { allFoods, parseErrors, concatenatedStr } = parseFoodFileContents(dirPath, files);
+  const canUseParsedFoods = parseErrors.length === 0 && allFoods.length > 0;
+  if (canUseParsedFoods) {
+    return { filesCount: files.length, foods: allFoods };
+  }
+  return parseConcatenatedOrThrow(files, concatenatedStr, parseErrors);
 }

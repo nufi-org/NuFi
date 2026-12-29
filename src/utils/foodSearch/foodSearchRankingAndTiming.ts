@@ -47,25 +47,51 @@ const EXPLICIT_MEAL_ORDER_MAP: Readonly<Record<string, number>> = {
   meal_6: 6,
 };
 
+const hasDateParts = ({
+  year,
+  month,
+  day,
+}: {
+  year: string | undefined;
+  month: string | undefined;
+  day: string | undefined;
+}): boolean => {
+  if (!year) return false;
+  if (!month) return false;
+  return Boolean(day);
+};
+
+const formatTimeZoneDateKey = ({
+  date,
+  timeZoneKey,
+}: {
+  date: Date;
+  timeZoneKey: string;
+}): string | undefined => {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timeZoneKey,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(date);
+    const year = parts.find((p) => p.type === "year")?.value;
+    const month = parts.find((p) => p.type === "month")?.value;
+    const day = parts.find((p) => p.type === "day")?.value;
+    if (!hasDateParts({ year, month, day })) return undefined;
+    return `${year}-${month}-${day}`;
+  } catch {
+    return undefined;
+  }
+};
+
 export const localDateKey = (
   date: Date,
   timeZoneKey?: string,
 ): string => {
   if (timeZoneKey) {
-    try {
-      const parts = new Intl.DateTimeFormat("en-CA", {
-        timeZone: timeZoneKey,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      }).formatToParts(date);
-      const y = parts.find((p) => p.type === "year")?.value;
-      const m = parts.find((p) => p.type === "month")?.value;
-      const d = parts.find((p) => p.type === "day")?.value;
-      if (y && m && d) return `${y}-${m}-${d}`;
-    } catch {
-      // Fallback to local clock formatting
-    }
+    const formatted = formatTimeZoneDateKey({ date, timeZoneKey });
+    if (formatted) return formatted;
   }
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -90,22 +116,32 @@ export const isWithinLocalTimeWindow = (
   return circularDiff <= Math.round(windowHours * 60);
 };
 
+const isValidDate = (value: Date | undefined): value is Date => {
+  if (!(value instanceof Date)) return false;
+  return Number.isFinite(value.getTime());
+};
+
+const isLocalMidnight = ({ date }: { date: Date }): boolean => {
+  if (date.getHours() !== 0) return false;
+  if (date.getMinutes() !== 0) return false;
+  if (date.getSeconds() !== 0) return false;
+  return date.getMilliseconds() === 0;
+};
+
+const isUtcMidnight = ({ date }: { date: Date }): boolean => {
+  if (date.getUTCHours() !== 0) return false;
+  if (date.getUTCMinutes() !== 0) return false;
+  if (date.getUTCSeconds() !== 0) return false;
+  return date.getUTCMilliseconds() === 0;
+};
+
 export const resolveLogTimestamp = (date: Date, loggedAt?: Date): Date => {
-  if (loggedAt instanceof Date && Number.isFinite(loggedAt.getTime())) {
+  if (isValidDate(loggedAt)) {
     return loggedAt;
   }
-  const isLocalMidnight =
-    date.getHours() === 0 &&
-    date.getMinutes() === 0 &&
-    date.getSeconds() === 0 &&
-    date.getMilliseconds() === 0;
-  const isUtcMidnight =
-    date.getUTCHours() === 0 &&
-    date.getUTCMinutes() === 0 &&
-    date.getUTCSeconds() === 0 &&
-    date.getUTCMilliseconds() === 0;
-
-  if (!isLocalMidnight && !isUtcMidnight) {
+  const localMidnight = isLocalMidnight({ date });
+  const utcMidnight = isUtcMidnight({ date });
+  if (!localMidnight && !utcMidnight) {
     return date;
   }
 
@@ -202,29 +238,73 @@ export const isOrderedSubsequence = (
   return ni === needle.length;
 };
 
-function tokenMatchesTarget(
-  qToken: string,
-  qFold: string,
-  targetTokens: readonly string[],
-  foldedTargets: readonly string[],
-): boolean {
+const matchesTokenDirectional = ({
+  queryPart,
+  targetPart,
+}: {
+  queryPart: string;
+  targetPart: string;
+}): boolean => {
+  if (targetPart.includes(queryPart)) return true;
+  if (targetPart.length < 3) return false;
+  return queryPart.includes(targetPart);
+};
+
+const isWithinEditDistance = ({
+  qFold,
+  tFold,
+}: {
+  qFold: string;
+  tFold: string;
+}): boolean => {
+  const maxLen = Math.max(qFold.length, tFold.length);
+  const maxDist = qFold.length <= 4 ? 1 : maxLen <= 7 ? 2 : 3;
+  return damerauLevenshtein(qFold, tFold, maxDist) <= maxDist;
+};
+
+const tokenPairMatches = ({
+  qToken,
+  qFold,
+  tNorm,
+  tFold,
+}: {
+  qToken: string;
+  qFold: string;
+  tNorm: string;
+  tFold: string;
+}): boolean => {
+  if (matchesTokenDirectional({ queryPart: qToken, targetPart: tNorm })) {
+    return true;
+  }
+  if (matchesTokenDirectional({ queryPart: qFold, targetPart: tFold })) {
+    return true;
+  }
+  if (qFold.length >= 3 && isOrderedSubsequence(qFold, tFold)) {
+    return true;
+  }
+  return isWithinEditDistance({ qFold, tFold });
+};
+
+function tokenMatchesTarget({
+  qToken,
+  qFold,
+  targetTokens,
+  foldedTargets,
+}: {
+  qToken: string;
+  qFold: string;
+  targetTokens: readonly string[];
+  foldedTargets: readonly string[];
+}): boolean {
   for (let i = 0; i < targetTokens.length; i++) {
-    const tNorm = targetTokens[i];
-    const tFold = foldedTargets[i];
     if (
-      tNorm.includes(qToken) ||
-      (tNorm.length >= 3 && qToken.includes(tNorm)) ||
-      tFold.includes(qFold) ||
-      (tFold.length >= 3 && qFold.includes(tFold))
+      tokenPairMatches({
+        qToken,
+        qFold,
+        tNorm: targetTokens[i],
+        tFold: foldedTargets[i],
+      })
     ) {
-      return true;
-    }
-    if (qFold.length >= 3 && isOrderedSubsequence(qFold, tFold)) {
-      return true;
-    }
-    const maxLen = Math.max(qFold.length, tFold.length);
-    const maxDist = qFold.length <= 4 ? 1 : maxLen <= 7 ? 2 : 3;
-    if (damerauLevenshtein(qFold, tFold, maxDist) <= maxDist) {
       return true;
     }
   }
@@ -248,7 +328,12 @@ export const matchesHistoryQuery = (
   const foldedTargets = targetTokens.map((tok) => foldSimilarLetters(tok));
   return queryTokens.every((qToken) => {
     const qFold = foldSimilarLetters(qToken);
-    return Boolean(qFold) && tokenMatchesTarget(qToken, qFold, targetTokens, foldedTargets);
+    return tokenMatchesTarget({
+      qToken,
+      qFold,
+      targetTokens,
+      foldedTargets,
+    });
   });
 };
 

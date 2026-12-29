@@ -170,20 +170,51 @@ function createFilterConfig(options: SearchQueryOptions): FilterConfig {
   };
 }
 
-function matchesEntryFilters(entry: PreparedEntry, filter: FilterConfig): boolean {
+const matchesItemTypeFilter = ({
+  entry,
+  filter,
+}: {
+  entry: PreparedEntry;
+  filter: FilterConfig;
+}): boolean => {
+  if (filter.itemType === undefined) return true;
+  return inferSearchItemType(entry.raw) === filter.itemType;
+};
+
+const matchesCategoryFilter = ({
+  entry,
+  filter,
+}: {
+  entry: PreparedEntry;
+  filter: FilterConfig;
+}): boolean => {
+  if (filter.categoryId === undefined) return true;
+  return entry.raw.categoryId === filter.categoryId;
+};
+
+const matchesPredicateFilter = ({
+  entry,
+  filter,
+}: {
+  entry: PreparedEntry;
+  filter: FilterConfig;
+}): boolean => {
+  if (!filter.filterPredicate) return true;
+  return filter.filterPredicate(entry.raw);
+};
+
+function matchesEntryFilters({
+  entry,
+  filter,
+}: {
+  entry: PreparedEntry;
+  filter: FilterConfig;
+}): boolean {
   if (filter.excludedFoodIds?.has(entry.raw.id)) return false;
-  if (
-    filter.itemType !== undefined &&
-    inferSearchItemType(entry.raw) !== filter.itemType
-  ) {
-    return false;
-  }
-  if (filter.categoryId !== undefined && entry.raw.categoryId !== filter.categoryId) {
-    return false;
-  }
+  if (!matchesItemTypeFilter({ entry, filter })) return false;
+  if (!matchesCategoryFilter({ entry, filter })) return false;
   if (filter.excludedCategories?.has(entry.raw.categoryId)) return false;
-  if (filter.filterPredicate && !filter.filterPredicate(entry.raw)) return false;
-  return true;
+  return matchesPredicateFilter({ entry, filter });
 }
 
 function paginateResults<T>(
@@ -215,7 +246,9 @@ function browseEmptyQuery(
   favoriteContext: FavoriteRankingContext,
 ): SearchPaginatedResponse {
   const filtered = filter.hasAnyFilter
-    ? index.entries.filter((entry) => matchesEntryFilters(entry, filter))
+    ? index.entries.filter((entry) =>
+        matchesEntryFilters({ entry, filter }),
+      )
     : index.entries;
   const hasFavoriteBoost =
     favoriteContext.keys !== null &&
@@ -247,12 +280,17 @@ function browseEmptyQuery(
   }));
 }
 
-function markTokenCandidate(
-  tracker: CandidateTokenTracker,
-  entryIdx: number,
-  weight: number,
-  tier: TokenMatchTier,
-): void {
+function markTokenCandidate({
+  tracker,
+  entryIdx,
+  weight,
+  tier,
+}: {
+  tracker: CandidateTokenTracker;
+  entryIdx: number;
+  weight: number;
+  tier: TokenMatchTier;
+}): void {
   const existingWeight = tracker.bestWeight.get(entryIdx);
   if (existingWeight === undefined || weight > existingWeight) {
     tracker.bestWeight.set(entryIdx, weight);
@@ -264,113 +302,206 @@ function markTokenCandidate(
   }
 }
 
-function markEntriesForVocabToken(
-  index: FoodSearchIndex,
-  tracker: CandidateTokenTracker,
-  vocabToken: string,
-  weight: number,
-  tier: TokenMatchTier,
-): void {
+function markEntriesForVocabToken({
+  index,
+  tracker,
+  vocabToken,
+  weight,
+  tier,
+}: {
+  index: FoodSearchIndex;
+  tracker: CandidateTokenTracker;
+  vocabToken: string;
+  weight: number;
+  tier: TokenMatchTier;
+}): void {
   const entries = index.tokenToEntries.get(vocabToken);
   if (!entries) return;
   for (const idx of entries) {
-    markTokenCandidate(tracker, idx, weight, tier);
+    markTokenCandidate({ tracker, entryIdx: idx, weight, tier });
   }
 }
 
-function collectDirectCandidates(
-  index: FoodSearchIndex,
-  tracker: CandidateTokenTracker,
-  qTok: string,
-  meta: QueryTokenMeta,
-): void {
-  const w = SCORING_WEIGHTS.candidate;
-  markEntriesForVocabToken(index, tracker, qTok, w.exact, "exact");
+interface CandidateCollectionArgs {
+  index: FoodSearchIndex;
+  tracker: CandidateTokenTracker;
+  qTok: string;
+  meta: QueryTokenMeta;
+}
 
-  if (!meta.isArabic && qTok.length >= 3) {
-    markEntriesForVocabToken(index, tracker, `${qTok}s`, w.pluralSingular, "exact");
-    if (qTok.endsWith("s") && qTok.length >= 4) {
-      markEntriesForVocabToken(
+function collectPluralCandidates({
+  index,
+  tracker,
+  qTok,
+  meta,
+}: CandidateCollectionArgs): void {
+  if (meta.isArabic) return;
+  if (qTok.length < 3) return;
+  const weight = SCORING_WEIGHTS.candidate.pluralSingular;
+  markEntriesForVocabToken({
+    index,
+    tracker,
+    vocabToken: `${qTok}s`,
+    weight,
+    tier: "exact",
+  });
+  if (!qTok.endsWith("s")) return;
+  if (qTok.length < 4) return;
+  markEntriesForVocabToken({
+    index,
+    tracker,
+    vocabToken: qTok.slice(0, -1),
+    weight,
+    tier: "exact",
+  });
+}
+
+function collectArabicStrippedCandidates({
+  index,
+  tracker,
+  qTok,
+  meta,
+}: CandidateCollectionArgs): void {
+  if (!meta.isArabic) return;
+  const alMatches = index.alStrippedToTokens.get(meta.qStripped);
+  if (!alMatches) return;
+  const weight = SCORING_WEIGHTS.candidate.alStripped;
+  for (const vocabToken of alMatches) {
+    if (vocabToken === qTok) continue;
+    markEntriesForVocabToken({
+      index,
+      tracker,
+      vocabToken,
+      weight,
+      tier: "normalized",
+    });
+  }
+}
+
+function collectDirectCandidates(args: CandidateCollectionArgs): void {
+  markEntriesForVocabToken({
+    index: args.index,
+    tracker: args.tracker,
+    vocabToken: args.qTok,
+    weight: SCORING_WEIGHTS.candidate.exact,
+    tier: "exact",
+  });
+  collectPluralCandidates(args);
+  collectArabicStrippedCandidates(args);
+}
+
+function collectPrefixCandidates({
+  index,
+  tracker,
+  qTok,
+}: Pick<CandidateCollectionArgs, "index" | "tracker" | "qTok">): void {
+  if (qTok.length < 2) return;
+  const w = SCORING_WEIGHTS.candidate;
+  for (const vocabMeta of index.tokenMeta) {
+    const vocabToken = vocabMeta.token;
+    if (vocabToken === qTok) continue;
+    if (vocabToken.startsWith(qTok)) {
+      markEntriesForVocabToken({
         index,
         tracker,
-        qTok.slice(0, -1),
-        w.pluralSingular,
-        "exact",
-      );
+        vocabToken,
+        weight: w.prefix,
+        tier: "normalized",
+      });
+      continue;
     }
-  }
-
-  if (meta.isArabic) {
-    const alMatches = index.alStrippedToTokens.get(meta.qStripped);
-    if (alMatches) {
-      for (const vocabToken of alMatches) {
-        if (vocabToken === qTok) continue;
-        markEntriesForVocabToken(index, tracker, vocabToken, w.alStripped, "normalized");
-      }
-    }
+    if (qTok.length < 3) continue;
+    if (!vocabToken.includes(qTok)) continue;
+    markEntriesForVocabToken({
+      index,
+      tracker,
+      vocabToken,
+      weight: w.substring,
+      tier: "fuzzy",
+    });
   }
 }
 
 function collectPatternAndPhoneticCandidates(
-  index: FoodSearchIndex,
-  tracker: CandidateTokenTracker,
-  qTok: string,
-  meta: QueryTokenMeta,
+  args: CandidateCollectionArgs,
 ): void {
-  const w = SCORING_WEIGHTS.candidate;
-
-  if (qTok.length >= 2) {
-    for (const vocabMeta of index.tokenMeta) {
-      const vocabToken = vocabMeta.token;
-      if (vocabToken === qTok) continue;
-      if (vocabToken.startsWith(qTok)) {
-        markEntriesForVocabToken(index, tracker, vocabToken, w.prefix, "normalized");
-      } else if (qTok.length >= 3 && vocabToken.includes(qTok)) {
-        markEntriesForVocabToken(index, tracker, vocabToken, w.substring, "fuzzy");
-      }
-    }
-  }
-
-  const foldedMatches = index.foldedToTokens.get(meta.qFolded);
+  collectPrefixCandidates(args);
+  const foldedMatches = args.index.foldedToTokens.get(args.meta.qFolded);
   if (!foldedMatches) return;
+  const weight = SCORING_WEIGHTS.candidate.foldedExact;
   for (const vocabToken of foldedMatches) {
-    if (vocabToken === qTok) continue;
-    markEntriesForVocabToken(index, tracker, vocabToken, w.foldedExact, "fuzzy");
+    if (vocabToken === args.qTok) continue;
+    markEntriesForVocabToken({
+      index: args.index,
+      tracker: args.tracker,
+      vocabToken,
+      weight,
+      tier: "fuzzy",
+    });
   }
 }
 
-function collectFuzzyDistanceCandidates(
-  index: FoodSearchIndex,
-  tracker: CandidateTokenTracker,
-  qTok: string,
-  meta: QueryTokenMeta,
-): void {
-  if (meta.qStripped.length < 3) return;
-  const w = SCORING_WEIGHTS.candidate;
-  const maxDist = computeQueryMaxDistance(meta.qStripped.length);
+const markFoldedEditIfNear = ({
+  index,
+  tracker,
+  qTok,
+  meta,
+  vocabMeta,
+}: CandidateCollectionArgs & {
+  vocabMeta: FoodSearchIndex["tokenMeta"][number];
+}): void => {
+  const canCheckFolded =
+    vocabMeta.alStripped.length >= meta.qStripped.length &&
+    meta.qFolded.length >= 3;
+  if (!canCheckFolded) return;
+  const distFolded = damerauLevenshtein(meta.qFolded, vocabMeta.folded, 1);
+  if (distFolded <= 1) {
+    markEntriesForVocabToken({
+      index,
+      tracker,
+      vocabToken: vocabMeta.token,
+      weight: SCORING_WEIGHTS.candidate.foldedEdit,
+      tier: "fuzzy",
+    });
+  }
+};
 
-  for (const vocabMeta of index.tokenMeta) {
-    if (vocabMeta.token === qTok) continue;
-    if (meta.isArabic !== vocabMeta.isArabic) continue;
+const markFuzzyVocabToken = ({
+  index,
+  tracker,
+  qTok,
+  meta,
+  vocabMeta,
+  maxDist,
+}: CandidateCollectionArgs & {
+  vocabMeta: FoodSearchIndex["tokenMeta"][number];
+  maxDist: number;
+}): void => {
+  if (vocabMeta.token === qTok) return;
+  if (meta.isArabic !== vocabMeta.isArabic) return;
+  const targetTok = vocabMeta.alStripped;
+  if (Math.abs(targetTok.length - meta.qStripped.length) > maxDist) return;
+  const dist = damerauLevenshtein(meta.qStripped, targetTok, maxDist);
+  if (dist <= maxDist) {
+    const w = SCORING_WEIGHTS.candidate;
+    const weight = Math.max(w.editFloor, w.editBase - dist * w.editPerDist);
+    markEntriesForVocabToken({
+      index,
+      tracker,
+      vocabToken: vocabMeta.token,
+      weight,
+      tier: "fuzzy",
+    });
+    return;
+  }
+  markFoldedEditIfNear({ index, tracker, qTok, meta, vocabMeta });
+};
 
-    const targetTok = vocabMeta.alStripped;
-    if (Math.abs(targetTok.length - meta.qStripped.length) > maxDist) continue;
-
-    const dist = damerauLevenshtein(meta.qStripped, targetTok, maxDist);
-    if (dist <= maxDist) {
-      const weight = Math.max(w.editFloor, w.editBase - dist * w.editPerDist);
-      markEntriesForVocabToken(index, tracker, vocabMeta.token, weight, "fuzzy");
-      continue;
-    }
-
-    const canCheckFolded =
-      targetTok.length >= meta.qStripped.length && meta.qFolded.length >= 3;
-    if (!canCheckFolded) continue;
-
-    const distFolded = damerauLevenshtein(meta.qFolded, vocabMeta.folded, 1);
-    if (distFolded <= 1) {
-      markEntriesForVocabToken(index, tracker, vocabMeta.token, w.foldedEdit, "fuzzy");
-    }
+function collectFuzzyDistanceCandidates(args: CandidateCollectionArgs): void {
+  if (args.meta.qStripped.length < 3) return;
+  const maxDist = computeQueryMaxDistance(args.meta.qStripped.length);
+  for (const vocabMeta of args.index.tokenMeta) {
+    markFuzzyVocabToken({ ...args, vocabMeta, maxDist });
   }
 }
 
@@ -391,9 +522,10 @@ function aggregateCandidates(
       bestTier: new Map<number, number>(),
     };
 
-    collectDirectCandidates(index, tracker, qTok, meta);
-    collectPatternAndPhoneticCandidates(index, tracker, qTok, meta);
-    collectFuzzyDistanceCandidates(index, tracker, qTok, meta);
+    const args: CandidateCollectionArgs = { index, tracker, qTok, meta };
+    collectDirectCandidates(args);
+    collectPatternAndPhoneticCandidates(args);
+    collectFuzzyDistanceCandidates(args);
 
     for (const [entryIdx, weight] of tracker.bestWeight.entries()) {
       scoreByEntry.set(entryIdx, (scoreByEntry.get(entryIdx) ?? 0) + weight);
@@ -409,7 +541,6 @@ function aggregateCandidates(
 
   return { scoreByEntry, matchedTokenCount, minTokenTierByEntry };
 }
-
 function computeSingleTokenTierScore(minTier: number): number {
   if (minTier === TIER_RANK.exact) return SCORING_WEIGHTS.tier.exactSameOrder;
   if (minTier === TIER_RANK.normalized) return SCORING_WEIGHTS.tier.normalized;
@@ -428,38 +559,68 @@ function hasSameOrderInPrimaryFields(
   );
 }
 
-function computeTierAndOrderScore(
-  entry: PreparedEntry,
-  queryTokens: readonly string[],
-  queryMeta: readonly QueryTokenMeta[],
-  minTier: number,
-): number {
-  if (queryTokens.length === 1) {
-    return computeSingleTokenTierScore(minTier);
-  }
-
-  const tw = SCORING_WEIGHTS.tier;
-  const ob = SCORING_WEIGHTS.orderBonus;
+const computeSamePrimaryFieldBonus = ({
+  entry,
+  queryTokens,
+  queryMeta,
+}: {
+  entry: PreparedEntry;
+  queryTokens: readonly string[];
+  queryMeta: readonly QueryTokenMeta[];
+}): number => {
   const samePrimaryField =
     doesFieldContainAllTokens(entry.tokensEn, queryTokens, queryMeta, "fuzzy") ||
     doesFieldContainAllTokens(entry.tokensAr, queryTokens, queryMeta, "fuzzy");
-  const primaryFieldBonus = samePrimaryField ? ob.samePrimaryField : 0;
+  if (!samePrimaryField) return 0;
+  return SCORING_WEIGHTS.orderBonus.samePrimaryField;
+};
 
-  if (minTier === TIER_RANK.exact) {
-    const primaryExact = hasSameOrderInPrimaryFields(
-      entry,
-      queryTokens,
-      queryMeta,
-      "exact",
-    );
-    if (primaryExact) return tw.exactSameOrder + ob.exactPrimary + primaryFieldBonus;
-    const aliasExact = entry.tokensAliases.some((aToks) =>
-      doesTokensMatchInOrder(aToks, queryTokens, queryMeta, "exact"),
-    );
-    if (aliasExact) return tw.exactSameOrder + ob.exactAlias + primaryFieldBonus;
-    return tw.exactAnyOrder + primaryFieldBonus;
+const computeExactTierScore = ({
+  entry,
+  queryTokens,
+  queryMeta,
+  primaryFieldBonus,
+}: {
+  entry: PreparedEntry;
+  queryTokens: readonly string[];
+  queryMeta: readonly QueryTokenMeta[];
+  primaryFieldBonus: number;
+}): number => {
+  const tw = SCORING_WEIGHTS.tier;
+  const ob = SCORING_WEIGHTS.orderBonus;
+  const primaryExact = hasSameOrderInPrimaryFields(
+    entry,
+    queryTokens,
+    queryMeta,
+    "exact",
+  );
+  if (primaryExact) {
+    return tw.exactSameOrder + ob.exactPrimary + primaryFieldBonus;
   }
+  const aliasExact = entry.tokensAliases.some((aToks) =>
+    doesTokensMatchInOrder(aToks, queryTokens, queryMeta, "exact"),
+  );
+  if (aliasExact) {
+    return tw.exactSameOrder + ob.exactAlias + primaryFieldBonus;
+  }
+  return tw.exactAnyOrder + primaryFieldBonus;
+};
 
+const computeOrderedTierScore = ({
+  entry,
+  queryTokens,
+  queryMeta,
+  minTier,
+  primaryFieldBonus,
+}: {
+  entry: PreparedEntry;
+  queryTokens: readonly string[];
+  queryMeta: readonly QueryTokenMeta[];
+  minTier: number;
+  primaryFieldBonus: number;
+}): number => {
+  const tw = SCORING_WEIGHTS.tier;
+  const ob = SCORING_WEIGHTS.orderBonus;
   if (minTier === TIER_RANK.normalized) {
     const bonus = hasSameOrderInPrimaryFields(
       entry,
@@ -471,7 +632,6 @@ function computeTierAndOrderScore(
       : 0;
     return tw.normalized + bonus + primaryFieldBonus;
   }
-
   const fuzzyBonus = hasSameOrderInPrimaryFields(
     entry,
     queryTokens,
@@ -481,43 +641,182 @@ function computeTierAndOrderScore(
     ? ob.fuzzySameOrder
     : 0;
   return tw.fuzzy + fuzzyBonus + primaryFieldBonus;
-}
+};
 
-function computeFieldAffinityBoost(
+function computeTierAndOrderScore(
   entry: PreparedEntry,
-  normQuery: string,
   queryTokens: readonly string[],
+  queryMeta: readonly QueryTokenMeta[],
+  minTier: number,
 ): number {
-  const w = SCORING_WEIGHTS.fieldAffinity;
-  let boost = 0;
-
-  if (entry.normEn === normQuery || entry.normAr === normQuery) {
-    boost += w.primaryExact;
-  } else if (entry.normEn.startsWith(normQuery) || entry.normAr.startsWith(normQuery)) {
-    boost += w.primaryPrefix;
-  } else if (entry.normEn.includes(normQuery) || entry.normAr.includes(normQuery)) {
-    boost += w.primarySubstring;
-  } else if (entry.normAliases.some((alias) => alias === normQuery)) {
-    boost += w.aliasExact;
-  } else if (entry.normAliases.some((alias) => alias.includes(normQuery))) {
-    boost += w.aliasSubstring;
+  if (queryTokens.length === 1) {
+    return computeSingleTokenTierScore(minTier);
   }
+  const primaryFieldBonus = computeSamePrimaryFieldBonus({
+    entry,
+    queryTokens,
+    queryMeta,
+  });
+  if (minTier === TIER_RANK.exact) {
+    return computeExactTierScore({
+      entry,
+      queryTokens,
+      queryMeta,
+      primaryFieldBonus,
+    });
+  }
+  return computeOrderedTierScore({
+    entry,
+    queryTokens,
+    queryMeta,
+    minTier,
+    primaryFieldBonus,
+  });
+}
+const computePrimaryAffinityBoost = ({
+  entry,
+  normQuery,
+}: {
+  entry: PreparedEntry;
+  normQuery: string;
+}): number => {
+  const w = SCORING_WEIGHTS.fieldAffinity;
+  if (entry.normEn === normQuery || entry.normAr === normQuery) {
+    return w.primaryExact;
+  }
+  if (
+    entry.normEn.startsWith(normQuery) ||
+    entry.normAr.startsWith(normQuery)
+  ) {
+    return w.primaryPrefix;
+  }
+  if (entry.normEn.includes(normQuery) || entry.normAr.includes(normQuery)) {
+    return w.primarySubstring;
+  }
+  return 0;
+};
 
+const computeAliasAffinityBoost = ({
+  entry,
+  normQuery,
+}: {
+  entry: PreparedEntry;
+  normQuery: string;
+}): number => {
+  const w = SCORING_WEIGHTS.fieldAffinity;
+  if (entry.normAliases.some((alias) => alias === normQuery)) {
+    return w.aliasExact;
+  }
+  if (entry.normAliases.some((alias) => alias.includes(normQuery))) {
+    return w.aliasSubstring;
+  }
+  return 0;
+};
+
+const matchesHeadWord = ({
+  entry,
+  queryTokens,
+}: {
+  entry: PreparedEntry;
+  queryTokens: readonly string[];
+}): boolean => {
   const firstWordEn = entry.tokensEn[0] ?? "";
   const firstWordAr = entry.tokensAr[0] ?? "";
-  const matchesHeadWord = queryTokens.some(
+  return queryTokens.some(
     (q) =>
       firstWordEn === q ||
       firstWordAr === q ||
       firstWordEn.startsWith(q) ||
       firstWordAr.startsWith(q),
   );
-  if (matchesHeadWord) {
-    boost += w.headWord;
-  }
+};
 
-  return boost;
+function computeFieldAffinityBoost(
+  entry: PreparedEntry,
+  normQuery: string,
+  queryTokens: readonly string[],
+): number {
+  const primary = computePrimaryAffinityBoost({ entry, normQuery });
+  const alias =
+    primary > 0 ? 0 : computeAliasAffinityBoost({ entry, normQuery });
+  const head =
+    matchesHeadWord({ entry, queryTokens })
+      ? SCORING_WEIGHTS.fieldAffinity.headWord
+      : 0;
+  return primary + alias + head;
 }
+
+const resolveSourceBoostFlags = ({
+  entry,
+  normQuery,
+}: {
+  entry: PreparedEntry;
+  normQuery: string;
+}): {
+  isExactMatch: boolean;
+  isExactOrPrefix: boolean;
+  isRawFood: boolean;
+} => {
+  const isExactMatch = entry.normEn === normQuery || entry.normAr === normQuery;
+  const isExactOrPrefix =
+    isExactMatch ||
+    entry.normEn.startsWith(normQuery) ||
+    entry.normAr.startsWith(normQuery);
+  const isRawFood = entry.allTokens.has("raw") || entry.allTokens.has("نيء");
+  return { isExactMatch, isExactOrPrefix, isRawFood };
+};
+
+const computeFoundationSourceBoost = ({
+  isExactOrPrefix,
+  isRawFood,
+}: {
+  isExactOrPrefix: boolean;
+  isRawFood: boolean;
+}): number => {
+  const w = SCORING_WEIGHTS.source;
+  if (isExactOrPrefix && isRawFood) return w.foundationExactRaw;
+  if (isExactOrPrefix || isRawFood) return w.foundationPartialOrRaw;
+  return w.foundationOther;
+};
+
+const computeSrLegacySourceBoost = ({
+  isExactOrPrefix,
+  isRawFood,
+  totalQueryTokens,
+}: {
+  isExactOrPrefix: boolean;
+  isRawFood: boolean;
+  totalQueryTokens: number;
+}): number => {
+  const w = SCORING_WEIGHTS.source;
+  if (isExactOrPrefix && isRawFood) return w.srLegacyExactRaw;
+  if (isRawFood) return w.srLegacyPartialOrRaw;
+  if (totalQueryTokens !== 1) return w.srLegacyOther;
+  if (isExactOrPrefix) return w.srLegacyPartialOrRaw;
+  return w.srLegacyOther;
+};
+
+const computeAddonSourceBoost = ({
+  isExactOrPrefix,
+}: {
+  isExactOrPrefix: boolean;
+}): number => {
+  const w = SCORING_WEIGHTS.source;
+  if (isExactOrPrefix) return w.addonExact;
+  return w.addonPartial;
+};
+
+const computeDefaultSourceBoost = ({
+  isExactMatch,
+  totalQueryTokens,
+}: {
+  isExactMatch: boolean;
+  totalQueryTokens: number;
+}): number => {
+  if (totalQueryTokens !== 1) return 0;
+  if (isExactMatch) return 0;
+  return SCORING_WEIGHTS.source.fnddsSingleNonExact;
+};
 
 function computeSourceBoost(
   entry: PreparedEntry,
@@ -526,37 +825,21 @@ function computeSourceBoost(
 ): number {
   const source = entry.raw.source;
   if (!source) return 0;
-
-  const w = SCORING_WEIGHTS.source;
-  const isExactMatch = entry.normEn === normQuery || entry.normAr === normQuery;
-  const isExactOrPrefix =
-    isExactMatch ||
-    entry.normEn.startsWith(normQuery) ||
-    entry.normAr.startsWith(normQuery);
-  const isRawFood = entry.allTokens.has("raw") || entry.allTokens.has("نيء");
-
+  const flags = resolveSourceBoostFlags({ entry, normQuery });
   if (source === "foundation") {
-    if (isExactOrPrefix && isRawFood) return w.foundationExactRaw;
-    if (isExactOrPrefix || isRawFood) return w.foundationPartialOrRaw;
-    return w.foundationOther;
+    return computeFoundationSourceBoost(flags);
   }
-
   if (source === "sr_legacy") {
-    if (isExactOrPrefix && isRawFood) return w.srLegacyExactRaw;
-    if (isRawFood || (totalQueryTokens === 1 && isExactOrPrefix)) {
-      return w.srLegacyPartialOrRaw;
-    }
-    return w.srLegacyOther;
+    return computeSrLegacySourceBoost({ ...flags, totalQueryTokens });
   }
-
   if (source === "addon") {
-    if (isExactOrPrefix) return w.addonExact;
-    return w.addonPartial;
+    return computeAddonSourceBoost(flags);
   }
-
-  return totalQueryTokens === 1 && !isExactMatch ? w.fnddsSingleNonExact : 0;
+  return computeDefaultSourceBoost({
+    isExactMatch: flags.isExactMatch,
+    totalQueryTokens,
+  });
 }
-
 const resolveFavoriteKeySet = (
   input?: string[] | Set<string>,
 ): Set<string> | null => {
@@ -581,44 +864,101 @@ interface FavoriteRankingContext {
   maxRecencyByType: Record<SearchItemType, number>;
 }
 
+const readPositiveFavoriteMetric = ({
+  value,
+}: {
+  value: unknown;
+}): number => {
+  if (typeof value !== "number") return 0;
+  if (!Number.isFinite(value)) return 0;
+  if (value <= 0) return 0;
+  return value;
+};
+
+const readFavoriteMetrics = ({
+  signal,
+}: {
+  signal: FavoriteRankSignal | undefined;
+}): { usage: number; recency: number } => {
+  if (!signal) return { usage: 0, recency: 0 };
+  return {
+    usage: readPositiveFavoriteMetric({ value: signal.usageCount }),
+    recency: readPositiveFavoriteMetric({ value: signal.lastUsedAtMs }),
+  };
+};
+
+const updateFavoriteMaxima = ({
+  itemType,
+  metrics,
+  maxUsageByType,
+  maxRecencyByType,
+}: {
+  itemType: SearchItemType;
+  metrics: { usage: number; recency: number };
+  maxUsageByType: Record<SearchItemType, number>;
+  maxRecencyByType: Record<SearchItemType, number>;
+}): void => {
+  if (metrics.usage > maxUsageByType[itemType]) {
+    maxUsageByType[itemType] = metrics.usage;
+  }
+  if (metrics.recency > maxRecencyByType[itemType]) {
+    maxRecencyByType[itemType] = metrics.recency;
+  }
+};
+
+const buildFavoriteMaxima = ({
+  index,
+  keys,
+  signals,
+  itemTypeFilter,
+}: {
+  index: FoodSearchIndex;
+  keys: Set<string>;
+  signals: SearchQueryOptions["favoriteSignals"];
+  itemTypeFilter?: SearchItemType;
+}): {
+  maxUsageByType: Record<SearchItemType, number>;
+  maxRecencyByType: Record<SearchItemType, number>;
+} => {
+  const maxUsageByType: Record<SearchItemType, number> = { food: 0, drink: 0 };
+  const maxRecencyByType: Record<SearchItemType, number> = { food: 0, drink: 0 };
+  for (const entry of index.entries) {
+    const itemType = inferSearchItemType(entry.raw);
+    if (itemTypeFilter && itemType !== itemTypeFilter) continue;
+    const key = `${itemType}:${entry.raw.id}`;
+    if (!keys.has(key)) continue;
+    const signal = readFavoriteSignal(signals, key);
+    updateFavoriteMaxima({
+      itemType,
+      metrics: readFavoriteMetrics({ signal }),
+      maxUsageByType,
+      maxRecencyByType,
+    });
+  }
+  return { maxUsageByType, maxRecencyByType };
+};
+
 function buildFavoriteRankingContext(
   index: FoodSearchIndex,
   options: SearchQueryOptions,
 ): FavoriteRankingContext {
   const keys = resolveFavoriteKeySet(options.favoriteKeys);
-  const maxUsageByType: Record<SearchItemType, number> = {
-    food: 0,
-    drink: 0,
+  const maxima = keys
+    ? buildFavoriteMaxima({
+        index,
+        keys,
+        signals: options.favoriteSignals,
+        itemTypeFilter: options.itemType,
+      })
+    : {
+        maxUsageByType: { food: 0, drink: 0 },
+        maxRecencyByType: { food: 0, drink: 0 },
+      };
+  return {
+    keys,
+    signals: options.favoriteSignals,
+    ...maxima,
   };
-  const maxRecencyByType: Record<SearchItemType, number> = {
-    food: 0,
-    drink: 0,
-  };
-  if (keys) {
-    for (const entry of index.entries) {
-      const itemType = inferSearchItemType(entry.raw);
-      if (options.itemType && itemType !== options.itemType) continue;
-      const key = `${itemType}:${entry.raw.id}`;
-      if (!keys.has(key)) continue;
-      const signal = readFavoriteSignal(options.favoriteSignals, key);
-      if (!signal) continue;
-      const usage =
-        typeof signal.usageCount === "number" &&
-        Number.isFinite(signal.usageCount) &&
-        signal.usageCount > 0
-          ? signal.usageCount
-          : 0;
-      const recency =
-        typeof signal.lastUsedAtMs === "number" &&
-        Number.isFinite(signal.lastUsedAtMs) &&
-        signal.lastUsedAtMs > 0
-          ? signal.lastUsedAtMs
-          : 0;
-      if (usage > maxUsageByType[itemType]) maxUsageByType[itemType] = usage;
-      if (recency > maxRecencyByType[itemType]) maxRecencyByType[itemType] = recency;
-    }
-  }
-  return { keys, signals: options.favoriteSignals, maxUsageByType, maxRecencyByType };
 }
 
 function computeFavoriteBoost(
@@ -631,32 +971,19 @@ function computeFavoriteBoost(
   const itemType = inferSearchItemType(entry.raw);
   const key = `${itemType}:${entry.raw.id}`;
   if (!ctx.keys.has(key)) return 0;
-  const signal = readFavoriteSignal(ctx.signals, key);
+  const metrics = readFavoriteMetrics({
+    signal: readFavoriteSignal(ctx.signals, key),
+  });
   const maxUsage = ctx.maxUsageByType[itemType];
   const maxRecency = ctx.maxRecencyByType[itemType];
-  const usage =
-    signal &&
-    typeof signal.usageCount === "number" &&
-    Number.isFinite(signal.usageCount) &&
-    signal.usageCount > 0
-      ? signal.usageCount
-      : 0;
-  const recency =
-    signal &&
-    typeof signal.lastUsedAtMs === "number" &&
-    Number.isFinite(signal.lastUsedAtMs) &&
-    signal.lastUsedAtMs > 0
-      ? signal.lastUsedAtMs
-      : 0;
-  const usageRatio = maxUsage > 0 ? usage / maxUsage : 0;
-  const recencyRatio = maxRecency > 0 ? recency / maxRecency : 0;
+  const usageRatio = maxUsage > 0 ? metrics.usage / maxUsage : 0;
+  const recencyRatio = maxRecency > 0 ? metrics.recency / maxRecency : 0;
   return (
     FAVORITE_BOOST.base +
     usageRatio * FAVORITE_BOOST.usage +
     recencyRatio * FAVORITE_BOOST.recency
   );
 }
-
 function scoreCandidateEntry(
   entry: PreparedEntry,
   baseScore: number,
@@ -712,7 +1039,7 @@ export function queryFoodSearchIndex(
     if (hits < queryTokens.length) continue;
 
     const entry = index.entries[entryIdx];
-    if (!matchesEntryFilters(entry, filter)) continue;
+    if (!matchesEntryFilters({ entry, filter })) continue;
 
     const minTier = aggregation.minTokenTierByEntry.get(entryIdx) ?? TIER_RANK.fuzzy;
     const relevanceScore = scoreCandidateEntry(entry, baseScore, minTier, ctx);

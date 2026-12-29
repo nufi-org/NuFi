@@ -67,12 +67,15 @@ export const classifyNonMealKind = (flags: {
   hasSupplements: boolean;
   hasRecovery: boolean;
 }): NonMealKind => {
-  const { hasWater, hasSupplements, hasRecovery } = flags;
-  if (hasWater && !hasSupplements && !hasRecovery) return "water_only";
-  if (hasSupplements && !hasWater && !hasRecovery) return "supplements_only";
-  if (hasRecovery && !hasWater && !hasSupplements) return "recovery_only";
-  if (hasWater || hasSupplements || hasRecovery) return "non_meal_partial";
-  return "empty";
+  const activeCount =
+    Number(flags.hasWater) +
+    Number(flags.hasSupplements) +
+    Number(flags.hasRecovery);
+  if (activeCount === 0) return "empty";
+  if (activeCount > 1) return "non_meal_partial";
+  if (flags.hasWater) return "water_only";
+  if (flags.hasSupplements) return "supplements_only";
+  return "recovery_only";
 };
 
 const isLoqGapImpact = (impact: AnalyzedFoodImpact): boolean =>
@@ -80,6 +83,98 @@ const isLoqGapImpact = (impact: AnalyzedFoodImpact): boolean =>
   impact.nutrients.fiber === 0 &&
   impact.nutrients.sodiumMg === 0 &&
   impact.nutrients.potassiumMg === 0;
+
+const isMissingIngredientImpact = (impact: AnalyzedFoodImpact): boolean => {
+  if (impact.ingredientCompleteness === "missing") return true;
+  return impact.ingredientsInspected === false;
+};
+
+interface FoodImpactScan {
+  sourceTypeCounts: Map<UsdaSourceDataType, number>;
+  missingIngredientCount: number;
+  loqGapCount: number;
+  lookupFailureCount: number;
+}
+
+const scanFoodImpacts = ({
+  foodImpacts,
+}: {
+  foodImpacts: readonly AnalyzedFoodImpact[];
+}): FoodImpactScan => {
+  const sourceTypeCounts = new Map<UsdaSourceDataType, number>();
+  let missingIngredientCount = 0;
+  let loqGapCount = 0;
+  let lookupFailureCount = 0;
+  for (const impact of foodImpacts) {
+    if (impact.qualityTier === "supplement") continue;
+    const dt: UsdaSourceDataType = impact.dataType ?? "unknown";
+    sourceTypeCounts.set(dt, (sourceTypeCounts.get(dt) ?? 0) + 1);
+    if (isMissingIngredientImpact(impact)) missingIngredientCount += 1;
+    if (isLoqGapImpact(impact)) loqGapCount += 1;
+    if (impact.lookupErrorReason != null) lookupFailureCount += 1;
+  }
+  return {
+    sourceTypeCounts,
+    missingIngredientCount,
+    loqGapCount,
+    lookupFailureCount,
+  };
+};
+
+const buildSourceBasisCaveats = ({
+  sourceTypeCounts,
+}: {
+  sourceTypeCounts: ReadonlyMap<UsdaSourceDataType, number>;
+}): SourceBasisCaveat[] => {
+  const caveats: SourceBasisCaveat[] = [];
+  for (const [dt, count] of sourceTypeCounts.entries()) {
+    if (count <= 0) continue;
+    const meta = SOURCE_CAVEAT_META[dt];
+    caveats.push({
+      dataType: dt,
+      count,
+      noteKey: meta.noteKey,
+      affectsPrecision: meta.affectsPrecision,
+    });
+  }
+  return caveats;
+};
+
+const countMissingTimestamps = ({
+  mealTimeline,
+}: {
+  mealTimeline: MealTimelineSummary;
+}): number => {
+  let count = 0;
+  for (const entry of mealTimeline.entries) {
+    if (!entry.timestampVerified) count += 1;
+  }
+  return count;
+};
+
+const hasPositiveGapCounts = (gaps: DataGapSummary): boolean => {
+  if (gaps.lookupFailureCount > 0) return true;
+  if (gaps.unverifiedItemsCount > 0) return true;
+  if (gaps.lowConfidenceCount > 0) return true;
+  return gaps.missingTimestampCount > 0;
+};
+
+const hasAnyDataGap = ({
+  gaps,
+  mealTimeline,
+  targetsConfigured,
+  timeBindingApplied,
+}: {
+  gaps: DataGapSummary;
+  mealTimeline: MealTimelineSummary;
+  targetsConfigured: boolean;
+  timeBindingApplied: boolean;
+}): boolean => {
+  if (hasPositiveGapCounts(gaps)) return true;
+  if (mealTimeline.timezoneShiftDetected) return true;
+  if (!targetsConfigured) return true;
+  return !timeBindingApplied;
+};
 
 export const buildSourceBasisAndDataGaps = (params: {
   foodImpacts: readonly AnalyzedFoodImpact[];
@@ -98,63 +193,32 @@ export const buildSourceBasisAndDataGaps = (params: {
     targetsConfigured,
     timeBindingApplied,
   } = params;
-  const sourceTypeCounts = new Map<UsdaSourceDataType, number>();
-  let missingIngredientCount = 0;
-  let loqGapCount = 0;
-
-  for (const impact of foodImpacts) {
-    if (impact.qualityTier === "supplement") continue;
-    const dt: UsdaSourceDataType = impact.dataType ?? "unknown";
-    sourceTypeCounts.set(dt, (sourceTypeCounts.get(dt) ?? 0) + 1);
-    if (
-      impact.ingredientCompleteness === "missing" ||
-      impact.ingredientsInspected === false
-    ) {
-      missingIngredientCount += 1;
-    }
-    if (isLoqGapImpact(impact)) loqGapCount += 1;
-  }
-
-  const sourceBasisCaveats: SourceBasisCaveat[] = [];
-  for (const [dt, count] of sourceTypeCounts.entries()) {
-    if (count <= 0) continue;
-    const meta = SOURCE_CAVEAT_META[dt];
-    sourceBasisCaveats.push({
-      dataType: dt,
-      count,
-      noteKey: meta.noteKey,
-      affectsPrecision: meta.affectsPrecision,
-    });
-  }
-
-  const lookupFailureCount = foodImpacts.filter(
-    (item) => item.lookupErrorReason != null,
-  ).length;
-  const missingTimestampCount = mealTimeline.entries.filter(
-    (entry) => !entry.timestampVerified,
-  ).length;
-
-  return {
-    sourceBasisCaveats,
-    dataGapsSummary: {
-      lookupFailureCount,
-      unverifiedItemsCount: foodQualitySummary.unverifiedCount,
-      lowConfidenceCount: foodQualitySummary.lowConfidenceCount,
-      missingTimestampCount,
-      missingIngredientCount,
-      loqGapCount,
-      timezoneShiftDetected: mealTimeline.timezoneShiftDetected,
-      targetsConfigured,
-      hasAnyGap:
-        lookupFailureCount > 0 ||
-        foodQualitySummary.unverifiedCount > 0 ||
-        foodQualitySummary.lowConfidenceCount > 0 ||
-        missingTimestampCount > 0 ||
-        mealTimeline.timezoneShiftDetected ||
-        !targetsConfigured ||
-        !timeBindingApplied,
-    },
+  const scan = scanFoodImpacts({ foodImpacts });
+  const sourceBasisCaveats = buildSourceBasisCaveats({
+    sourceTypeCounts: scan.sourceTypeCounts,
+  });
+  const missingTimestampCount = countMissingTimestamps({ mealTimeline });
+  const gapsBase: DataGapSummary = {
+    lookupFailureCount: scan.lookupFailureCount,
+    unverifiedItemsCount: foodQualitySummary.unverifiedCount,
+    lowConfidenceCount: foodQualitySummary.lowConfidenceCount,
+    missingTimestampCount,
+    missingIngredientCount: scan.missingIngredientCount,
+    loqGapCount: scan.loqGapCount,
+    timezoneShiftDetected: mealTimeline.timezoneShiftDetected,
+    targetsConfigured,
+    hasAnyGap: false,
   };
+  const dataGapsSummary: DataGapSummary = {
+    ...gapsBase,
+    hasAnyGap: hasAnyDataGap({
+      gaps: gapsBase,
+      mealTimeline,
+      targetsConfigured,
+      timeBindingApplied,
+    }),
+  };
+  return { sourceBasisCaveats, dataGapsSummary };
 };
 
 export interface ConflictPrecedenceResult {
@@ -163,7 +227,7 @@ export interface ConflictPrecedenceResult {
   suppressedCaveats: SuppressedCaveat[];
 }
 
-export const resolveConflictPrecedence = (params: {
+type ConflictPrecedenceParams = {
   hasUnresolvedConflicts: boolean;
   hasClinicalAlert: boolean;
   isOverCalories: boolean;
@@ -172,74 +236,169 @@ export const resolveConflictPrecedence = (params: {
   ramadanFasting: boolean;
   nightShift: boolean;
   advisorTimeOfDay: NormalizedRecommendationInput["advisorTimeOfDay"];
-}): ConflictPrecedenceResult => {
-  const appliedConflictPrecedence: string[] = [];
-  const appliedPrecedenceOrder: string[] = [];
-  const suppressedCaveats: SuppressedCaveat[] = [];
+};
 
-  if (params.hasUnresolvedConflicts) {
-    appliedPrecedenceOrder.push("p1_p2_needs_confirmation");
-    appliedConflictPrecedence.push("p1_p2_needs_confirmation > lower_tiers");
+const buildPrecedenceOrder = (
+  params: ConflictPrecedenceParams,
+): string[] => {
+  const order: string[] = [];
+  if (params.hasUnresolvedConflicts) order.push("p1_p2_needs_confirmation");
+  if (params.hasClinicalAlert) order.push("clinical_guardrails");
+  if (params.isOverCalories) order.push("over_budget_goal_guardrails");
+  if (params.lateNightCaveatActive) order.push("late_night_caveat");
+  if (params.wouldApplyFirstMealLeniency) {
+    order.push("first_meal_partial_day_framing");
   }
-  if (params.hasClinicalAlert) appliedPrecedenceOrder.push("clinical_guardrails");
+  return order;
+};
+
+const hasLowerTierActive = (params: ConflictPrecedenceParams): boolean => {
+  if (params.isOverCalories) return true;
+  if (params.lateNightCaveatActive) return true;
+  return params.wouldApplyFirstMealLeniency;
+};
+
+const resolveFirstMealLeniencyConflict = (
+  params: ConflictPrecedenceParams,
+): { conflict: string | null; suppressed: SuppressedCaveat | null } => {
+  if (!params.wouldApplyFirstMealLeniency) {
+    return { conflict: null, suppressed: null };
+  }
   if (params.isOverCalories) {
-    appliedPrecedenceOrder.push("over_budget_goal_guardrails");
+    return {
+      conflict: "over_budget > first_meal_leniency",
+      suppressed: {
+        id: "first_meal_leniency",
+        reason: "Daily calorie budget exceeded on logged meals",
+        supersededBy: "over_budget_goal_guardrails",
+      },
+    };
   }
   if (params.lateNightCaveatActive) {
-    appliedPrecedenceOrder.push("late_night_caveat");
+    return {
+      conflict: "late_night_caveat > first_meal_leniency",
+      suppressed: {
+        id: "first_meal_leniency_for_late_meal",
+        reason: "Late-night meal caveat overrides first-meal leniency",
+        supersededBy: "late_night_caveat",
+      },
+    };
   }
-  if (params.wouldApplyFirstMealLeniency) {
-    appliedPrecedenceOrder.push("first_meal_partial_day_framing");
-  }
+  return { conflict: null, suppressed: null };
+};
 
-  const hasLowerTier =
-    params.isOverCalories ||
-    params.lateNightCaveatActive ||
-    params.wouldApplyFirstMealLeniency;
-  if (params.hasClinicalAlert && hasLowerTier) {
-    appliedConflictPrecedence.push("clinical_guardrails > lower_tiers");
+const collectLowerTierConflicts = (
+  params: ConflictPrecedenceParams,
+): { conflicts: string[]; suppressed: SuppressedCaveat[] } => {
+  const conflicts: string[] = [];
+  const suppressed: SuppressedCaveat[] = [];
+  if (params.hasClinicalAlert && hasLowerTierActive(params)) {
+    conflicts.push("clinical_guardrails > lower_tiers");
   }
   if (params.isOverCalories && params.lateNightCaveatActive) {
-    appliedConflictPrecedence.push("over_budget > late_night_caveat");
+    conflicts.push("over_budget > late_night_caveat");
   }
-  if (params.isOverCalories && params.wouldApplyFirstMealLeniency) {
-    appliedConflictPrecedence.push("over_budget > first_meal_leniency");
-    suppressedCaveats.push({
-      id: "first_meal_leniency",
-      reason: "Daily calorie budget exceeded on logged meals",
-      supersededBy: "over_budget_goal_guardrails",
-    });
-  } else if (
-    params.lateNightCaveatActive &&
-    params.wouldApplyFirstMealLeniency
-  ) {
-    appliedConflictPrecedence.push("late_night_caveat > first_meal_leniency");
-    suppressedCaveats.push({
-      id: "first_meal_leniency_for_late_meal",
-      reason: "Late-night meal caveat overrides first-meal leniency",
-      supersededBy: "late_night_caveat",
-    });
-  }
+  const leniency = resolveFirstMealLeniencyConflict(params);
+  if (leniency.conflict) conflicts.push(leniency.conflict);
+  if (leniency.suppressed) suppressed.push(leniency.suppressed);
+  return { conflicts, suppressed };
+};
 
-  const isEveningOrLate =
-    params.advisorTimeOfDay === "late_night" ||
-    params.advisorTimeOfDay === "evening";
-  if (params.ramadanFasting && isEveningOrLate) {
-    suppressedCaveats.push({
+const isEveningOrLate = ({
+  advisorTimeOfDay,
+}: ConflictPrecedenceParams): boolean => {
+  if (advisorTimeOfDay === "late_night") return true;
+  return advisorTimeOfDay === "evening";
+};
+
+const buildCircadianSuppressedCaveats = (
+  params: ConflictPrecedenceParams,
+): SuppressedCaveat[] => {
+  if (!isEveningOrLate(params)) return [];
+  const caveats: SuppressedCaveat[] = [];
+  if (params.ramadanFasting) {
+    caveats.push({
       id: "late_night_circadian",
       reason: "Ramadan fasting schedule active",
       supersededBy: "ramadan_fasting_context",
     });
   }
-  if (params.nightShift && isEveningOrLate) {
-    suppressedCaveats.push({
+  if (params.nightShift) {
+    caveats.push({
       id: "late_night_circadian",
       reason: "Night-shift chronotype schedule active",
       supersededBy: "night_shift_context",
     });
   }
+  return caveats;
+};
 
+export const resolveConflictPrecedence = (
+  params: ConflictPrecedenceParams,
+): ConflictPrecedenceResult => {
+  const appliedPrecedenceOrder = buildPrecedenceOrder(params);
+  const appliedConflictPrecedence: string[] = [];
+  if (params.hasUnresolvedConflicts) {
+    appliedConflictPrecedence.push("p1_p2_needs_confirmation > lower_tiers");
+  }
+  const lowerTier = collectLowerTierConflicts(params);
+  appliedConflictPrecedence.push(...lowerTier.conflicts);
+  const suppressedCaveats = [
+    ...lowerTier.suppressed,
+    ...buildCircadianSuppressedCaveats(params),
+  ];
   return { appliedConflictPrecedence, appliedPrecedenceOrder, suppressedCaveats };
+};
+
+const isLateNightContextBlocked = ({
+  input,
+  totalFoodItems,
+}: {
+  input: NormalizedRecommendationInput;
+  totalFoodItems: number;
+}): boolean => {
+  if (!input.timeBindingApplied) return true;
+  if (input.lifestyleFlags.ramadanFasting) return true;
+  if (input.lifestyleFlags.nightShift) return true;
+  return totalFoodItems === 0;
+};
+
+const isLateWindowActive = ({
+  input,
+  lateMealCalories,
+  eveningThreshold,
+}: {
+  input: NormalizedRecommendationInput;
+  lateMealCalories: number;
+  eveningThreshold: number;
+}): boolean => {
+  if (input.advisorTimeOfDay === "late_night") return true;
+  if (input.lifestyleFlags.heavyLateDinnerNote) return true;
+  if (input.advisorTimeOfDay !== "evening") return false;
+  return lateMealCalories >= eveningThreshold;
+};
+
+const isLateMealHeavy = ({
+  input,
+  lateMealCalories,
+  lateMealFat,
+  caloriesTarget,
+}: {
+  input: NormalizedRecommendationInput;
+  lateMealCalories: number;
+  lateMealFat: number;
+  caloriesTarget: number;
+}): boolean => {
+  const heavyMealThreshold = Math.max(
+    TIMING_AND_PACING_THRESHOLDS.lateMealHeavyKcalFloor,
+    caloriesTarget * TIMING_AND_PACING_THRESHOLDS.lateMealHeavyPctOfTarget,
+  );
+  if (lateMealCalories >= heavyMealThreshold) return true;
+  if (lateMealFat >= TIMING_AND_PACING_THRESHOLDS.lateMealHeavyFatGrams) {
+    return true;
+  }
+  if (input.clinicalFlags.giRefluxOrIbs) return true;
+  return input.lifestyleFlags.poorSleep;
 };
 
 export const isLateNightCaveatTriggered = (params: {
@@ -256,39 +415,37 @@ export const isLateNightCaveatTriggered = (params: {
     lateMealFat,
     caloriesTarget,
   } = params;
-  if (
-    !input.timeBindingApplied ||
-    input.lifestyleFlags.ramadanFasting ||
-    input.lifestyleFlags.nightShift ||
-    totalFoodItems === 0
-  ) {
-    return false;
-  }
-
+  if (isLateNightContextBlocked({ input, totalFoodItems })) return false;
   const eveningThreshold = Math.max(
     TIMING_AND_PACING_THRESHOLDS.eveningHeavyKcalFloor,
     caloriesTarget * TIMING_AND_PACING_THRESHOLDS.eveningHeavyPctOfTarget,
   );
-  const lateWindow =
-    input.advisorTimeOfDay === "late_night" ||
-    (input.advisorTimeOfDay === "evening" &&
-      lateMealCalories >= eveningThreshold) ||
-    input.lifestyleFlags.heavyLateDinnerNote;
-  if (!lateWindow) return false;
-
-  const heavyMealThreshold = Math.max(
-    TIMING_AND_PACING_THRESHOLDS.lateMealHeavyKcalFloor,
-    caloriesTarget * TIMING_AND_PACING_THRESHOLDS.lateMealHeavyPctOfTarget,
-  );
-  return (
-    lateMealCalories >= heavyMealThreshold ||
-    lateMealFat >= TIMING_AND_PACING_THRESHOLDS.lateMealHeavyFatGrams ||
-    input.clinicalFlags.giRefluxOrIbs ||
-    input.lifestyleFlags.poorSleep
-  );
+  if (!isLateWindowActive({ input, lateMealCalories, eveningThreshold })) {
+    return false;
+  }
+  return isLateMealHeavy({
+    input,
+    lateMealCalories,
+    lateMealFat,
+    caloriesTarget,
+  });
 };
 
-export const buildTargetsAndMicroBuckets = (params: {
+interface TargetSnapshotBuild {
+  waterTargetMl: number;
+  caffeineLimitMg: number;
+  targetsSnapshot: TargetsSnapshot;
+}
+
+const buildTargetSnapshotBundle = ({
+  input,
+  caloriesConsumed,
+  proteinConsumed,
+  carbsConsumed,
+  fatConsumed,
+  fiberConsumed,
+  foodQualitySummary,
+}: {
   input: NormalizedRecommendationInput;
   caloriesConsumed: number;
   proteinConsumed: number;
@@ -296,18 +453,7 @@ export const buildTargetsAndMicroBuckets = (params: {
   fatConsumed: number;
   fiberConsumed: number;
   foodQualitySummary: FoodQualitySummary;
-}): {
-  waterTargetMl: number;
-  caffeineLimitMg: number;
-  targetsSnapshot: TargetsSnapshot;
-  evaluatedMicrosCount: number;
-  microOptimalCount: number;
-  microCriticalLow: MicronutrientAnalyzedItem[];
-  microAttentionLow: MicronutrientAnalyzedItem[];
-  microCriticalHighCount: number;
-  microHigh: MicronutrientAnalyzedItem[];
-} => {
-  const { input, foodQualitySummary } = params;
+}): TargetSnapshotBuild => {
   const fiberTarget = Math.max(
     input.activeTargets.fiberGrams,
     Math.round((input.activeTargets.targetCalories / 1000) * 14),
@@ -324,131 +470,267 @@ export const buildTargetsAndMicroBuckets = (params: {
   );
   const targetsSnapshot: TargetsSnapshot = {
     caloriesTarget: Math.round(input.activeTargets.targetCalories),
-    caloriesConsumed: Math.round(params.caloriesConsumed),
+    caloriesConsumed: Math.round(caloriesConsumed),
     proteinTarget: Math.round(input.activeTargets.proteinGrams),
-    proteinConsumed: Math.round(params.proteinConsumed),
+    proteinConsumed: Math.round(proteinConsumed),
     carbsTarget: Math.round(input.activeTargets.carbsGrams),
-    carbsConsumed: Math.round(params.carbsConsumed),
+    carbsConsumed: Math.round(carbsConsumed),
     fatTarget: Math.round(input.activeTargets.fatGrams),
-    fatConsumed: Math.round(params.fatConsumed),
+    fatConsumed: Math.round(fatConsumed),
     fiberTarget: Math.round(fiberTarget),
-    fiberConsumed: Math.round(params.fiberConsumed),
+    fiberConsumed: Math.round(fiberConsumed),
     waterTargetMl,
     waterConsumedMl: Math.round(input.waterMl),
     caffeineMg: foodQualitySummary.caffeineMg,
     caffeineLimitMg,
   };
-  const microCriticalLow: MicronutrientAnalyzedItem[] = [];
-  const microAttentionLow: MicronutrientAnalyzedItem[] = [];
-  const microHigh: MicronutrientAnalyzedItem[] = [];
-  let evaluatedMicrosCount = 0;
-  let microOptimalCount = 0;
-  let microCriticalHighCount = 0;
-  for (const item of input.micronutrientAnalysis.items) {
-    if (item.status === "no_data") continue;
-
-    evaluatedMicrosCount += 1;
-    if (item.status === "optimal") microOptimalCount += 1;
-    if (item.status === "critical_low") microCriticalLow.push(item);
-    if (item.status === "attention_low") microAttentionLow.push(item);
-    if (item.status === "critical_high") microCriticalHighCount += 1;
-    if (item.status === "critical_high" || item.status === "attention_high") {
-      microHigh.push(item);
-    }
-  }
-
-  return {
-    waterTargetMl,
-    caffeineLimitMg,
-    targetsSnapshot,
-    evaluatedMicrosCount,
-    microOptimalCount,
-    microCriticalLow,
-    microAttentionLow,
-    microCriticalHighCount,
-    microHigh,
-  };
+  return { waterTargetMl, caffeineLimitMg, targetsSnapshot };
 };
 
-export const evaluateDailyThresholdFlags = (params: {
+interface MicroBuckets {
+  evaluatedMicrosCount: number;
+  microOptimalCount: number;
+  microCriticalLow: MicronutrientAnalyzedItem[];
+  microAttentionLow: MicronutrientAnalyzedItem[];
+  microCriticalHighCount: number;
+  microHigh: MicronutrientAnalyzedItem[];
+}
+
+const applyMicroStatus = ({
+  buckets,
+  item,
+}: {
+  buckets: MicroBuckets;
+  item: MicronutrientAnalyzedItem;
+}): void => {
+  switch (item.status) {
+    case "optimal":
+      buckets.microOptimalCount += 1;
+      return;
+    case "critical_low":
+      buckets.microCriticalLow.push(item);
+      return;
+    case "attention_low":
+      buckets.microAttentionLow.push(item);
+      return;
+    case "critical_high":
+      buckets.microCriticalHighCount += 1;
+      buckets.microHigh.push(item);
+      return;
+    case "attention_high":
+      buckets.microHigh.push(item);
+      return;
+    default:
+      return;
+  }
+};
+
+const bucketMicronutrients = ({
+  items,
+}: {
+  items: readonly MicronutrientAnalyzedItem[];
+}): MicroBuckets => {
+  const buckets: MicroBuckets = {
+    evaluatedMicrosCount: 0,
+    microOptimalCount: 0,
+    microCriticalLow: [],
+    microAttentionLow: [],
+    microCriticalHighCount: 0,
+    microHigh: [],
+  };
+  for (const item of items) {
+    if (item.status === "no_data") continue;
+    buckets.evaluatedMicrosCount += 1;
+    applyMicroStatus({ buckets, item });
+  }
+  return buckets;
+};
+
+export const buildTargetsAndMicroBuckets = (params: {
+  input: NormalizedRecommendationInput;
+  caloriesConsumed: number;
+  proteinConsumed: number;
+  carbsConsumed: number;
+  fatConsumed: number;
+  fiberConsumed: number;
+  foodQualitySummary: FoodQualitySummary;
+}): TargetSnapshotBuild & MicroBuckets => {
+  const targetBundle = buildTargetSnapshotBundle(params);
+  const buckets = bucketMicronutrients({
+    items: params.input.micronutrientAnalysis.items,
+  });
+  return { ...targetBundle, ...buckets };
+};
+
+interface DailyThresholdParams {
   input: NormalizedRecommendationInput;
   targetsSnapshot: TargetsSnapshot;
   foodQualitySummary: FoodQualitySummary;
   targetsConfigured: boolean;
   budgetState: BudgetState;
   waterTargetMl: number;
-}) => {
-  const {
-    input,
-    targetsSnapshot,
-    foodQualitySummary,
-    targetsConfigured,
-    budgetState,
-    waterTargetMl,
-  } = params;
-  const hasFood = foodQualitySummary.totalFoodItems > 0;
+}
+
+const resolveCalorieThresholdFlags = (
+  params: DailyThresholdParams,
+): { caloriesOver: number; isOverCalories: boolean } => {
+  const { input, targetsSnapshot, budgetState, targetsConfigured } = params;
   const caloriesOver = targetsConfigured
     ? targetsSnapshot.caloriesConsumed - targetsSnapshot.caloriesTarget
     : 0;
+  if (!targetsConfigured) return { caloriesOver, isOverCalories: false };
+  if (params.foodQualitySummary.totalFoodItems <= 0) {
+    return { caloriesOver, isOverCalories: false };
+  }
+  const hasBudgetStateSignal = budgetState === "over_budget";
+  const hasLargeOver = caloriesOver >= 150;
+  const isNonBulkOverGoal =
+    input.nutritionState.profile.goal !== "bulk" && caloriesOver > 0;
   const isOverCalories =
-    targetsConfigured &&
-    hasFood &&
-    (budgetState === "over_budget" ||
-      caloriesOver >= 150 ||
-      (input.nutritionState.profile.goal !== "bulk" && caloriesOver > 0));
+    hasBudgetStateSignal || hasLargeOver || isNonBulkOverGoal;
+  return { caloriesOver, isOverCalories };
+};
+
+const exceedsKidneyProteinLimit = ({
+  input,
+  targetsSnapshot,
+  proteinOver,
+}: {
+  input: NormalizedRecommendationInput;
+  targetsSnapshot: TargetsSnapshot;
+  proteinOver: number;
+}): boolean => {
+  if (!input.clinicalFlags.kidneyCaution) return false;
+  if (proteinOver < 15) return false;
+  return targetsSnapshot.proteinConsumed > targetsSnapshot.proteinTarget * 1.15;
+};
+
+const exceedsHighProteinLimit = ({
+  targetsSnapshot,
+  proteinOver,
+}: {
+  targetsSnapshot: TargetsSnapshot;
+  proteinOver: number;
+}): boolean => {
+  if (proteinOver < 25) return false;
+  return targetsSnapshot.proteinConsumed > targetsSnapshot.proteinTarget * 1.35;
+};
+
+const resolveProteinThresholdFlags = (
+  params: DailyThresholdParams,
+): { proteinOver: number; isOverProtein: boolean } => {
+  const { input, targetsSnapshot, foodQualitySummary } = params;
   const proteinOver =
     targetsSnapshot.proteinConsumed - targetsSnapshot.proteinTarget;
-  const isOverProtein =
-    hasFood &&
-    ((input.clinicalFlags.kidneyCaution &&
-      proteinOver >= 15 &&
-      targetsSnapshot.proteinConsumed > targetsSnapshot.proteinTarget * 1.15) ||
-      (proteinOver >= 25 &&
-        targetsSnapshot.proteinConsumed > targetsSnapshot.proteinTarget * 1.35));
+  if (foodQualitySummary.totalFoodItems <= 0) {
+    return { proteinOver, isOverProtein: false };
+  }
+  const kidneyOver = exceedsKidneyProteinLimit({
+    input,
+    targetsSnapshot,
+    proteinOver,
+  });
+  const highOver = exceedsHighProteinLimit({ targetsSnapshot, proteinOver });
+  return { proteinOver, isOverProtein: kidneyOver || highOver };
+};
+
+const isAboveDynamicWaterLimit = ({
+  input,
+  waterTargetMl,
+}: {
+  input: NormalizedRecommendationInput;
+  waterTargetMl: number;
+}): boolean => {
+  if (input.waterMl <= waterTargetMl * 1.45) return false;
+  return input.waterMl >= 3800;
+};
+
+const resolveWaterAndSodiumThresholdFlags = (
+  params: DailyThresholdParams,
+): { isOverWater: boolean; sodiumLimit: number; isOverSodium: boolean } => {
+  const { input, foodQualitySummary, waterTargetMl } = params;
   const isOverWater =
     input.waterMl >= 4500 ||
-    (input.waterMl > waterTargetMl * 1.45 && input.waterMl >= 3800);
-  const sodiumLimit =
-    input.clinicalFlags.hypertension || input.clinicalFlags.heartFailure
-      ? 1500
-      : 2300;
+    isAboveDynamicWaterLimit({ input, waterTargetMl });
+  const isSensitiveSodium =
+    input.clinicalFlags.hypertension || input.clinicalFlags.heartFailure;
+  const sodiumLimit = isSensitiveSodium ? 1500 : 2300;
   const isOverSodium = foodQualitySummary.sodiumMg > sodiumLimit;
-  const isPastDay = input.timeOfDayPhase === "past_day";
-  const isLatePhase =
-    input.timeOfDayPhase === "evening" ||
-    input.timeOfDayPhase === "night" ||
-    isPastDay;
-  const severeUndereating =
-    input.timeBindingApplied &&
-    hasFood &&
-    isLatePhase &&
-    targetsSnapshot.caloriesConsumed > 0 &&
-    targetsSnapshot.caloriesConsumed <
-      Math.min(1100, targetsSnapshot.caloriesTarget * 0.45);
-  const alcoholLogged = foodQualitySummary.alcoholG > 0;
-  const hasClinicalAlert =
-    input.clinicalFlags.hasAnyClinicalNote ||
-    input.nutritionState.profile.physiologicalStatus !== "standard" ||
-    input.userAge < 18 ||
-    alcoholLogged ||
-    isOverWater;
+  return { isOverWater, sodiumLimit, isOverSodium };
+};
 
+const isLatePhaseOfDay = ({
+  input,
+}: {
+  input: NormalizedRecommendationInput;
+}): boolean => {
+  if (input.timeOfDayPhase === "evening") return true;
+  if (input.timeOfDayPhase === "night") return true;
+  return input.timeOfDayPhase === "past_day";
+};
+
+const resolveSevereUndereatingFlag = ({
+  input,
+  targetsSnapshot,
+  hasFood,
+}: {
+  input: NormalizedRecommendationInput;
+  targetsSnapshot: TargetsSnapshot;
+  hasFood: boolean;
+}): boolean => {
+  if (!input.timeBindingApplied) return false;
+  if (!hasFood) return false;
+  if (!isLatePhaseOfDay({ input })) return false;
+  const consumed = targetsSnapshot.caloriesConsumed;
+  if (consumed <= 0) return false;
+  const threshold = Math.min(1100, targetsSnapshot.caloriesTarget * 0.45);
+  return consumed < threshold;
+};
+
+const resolveClinicalAlertFlag = ({
+  input,
+  alcoholLogged,
+  isOverWater,
+}: {
+  input: NormalizedRecommendationInput;
+  alcoholLogged: boolean;
+  isOverWater: boolean;
+}): boolean => {
+  if (input.clinicalFlags.hasAnyClinicalNote) return true;
+  if (input.nutritionState.profile.physiologicalStatus !== "standard") return true;
+  if (input.userAge < 18) return true;
+  if (alcoholLogged) return true;
+  return isOverWater;
+};
+
+export const evaluateDailyThresholdFlags = (params: DailyThresholdParams) => {
+  const { input, targetsSnapshot, foodQualitySummary } = params;
+  const hasFood = foodQualitySummary.totalFoodItems > 0;
+  const calorieFlags = resolveCalorieThresholdFlags(params);
+  const proteinFlags = resolveProteinThresholdFlags(params);
+  const waterSodiumFlags = resolveWaterAndSodiumThresholdFlags(params);
+  const alcoholLogged = foodQualitySummary.alcoholG > 0;
+  const hasClinicalAlert = resolveClinicalAlertFlag({
+    input,
+    alcoholLogged,
+    isOverWater: waterSodiumFlags.isOverWater,
+  });
   return {
-    caloriesOver,
-    isOverCalories,
-    proteinOver,
-    isOverProtein,
-    isOverWater,
-    sodiumLimit,
-    isOverSodium,
-    isPastDay,
-    severeUndereating,
+    ...calorieFlags,
+    ...proteinFlags,
+    ...waterSodiumFlags,
+    isPastDay: input.timeOfDayPhase === "past_day",
+    severeUndereating: resolveSevereUndereatingFlag({
+      input,
+      targetsSnapshot,
+      hasFood,
+    }),
     alcoholLogged,
     hasClinicalAlert,
   };
 };
 
-export const assembleDailyAdvisorContext = (params: {
+interface DailyContextAssemblyParams {
   input: NormalizedRecommendationInput;
   evaluationScope: EvaluationScope;
   verdictMode: VerdictMode;
@@ -471,35 +753,79 @@ export const assembleDailyAdvisorContext = (params: {
   dataGapsSummary: DataGapSummary;
   sourceBasisCaveats: SourceBasisCaveat[];
   lateNightCaveatActive: boolean;
-}): DailyAdvisorContext => {
-  const { input, mealTimeline, targetsConfigured } = params;
-  const latestEntry =
-    mealTimeline.entries.length > 0
-      ? mealTimeline.entries[mealTimeline.entries.length - 1]
-      : null;
-  const stateFlags: AdvisorStateFlags = {
-    lateCaffeineFlag: input.lateCaffeine,
-    ramadanFasting: input.lifestyleFlags.ramadanFasting,
-    nightShift: input.lifestyleFlags.nightShift,
-    giRefluxOrIbs: input.clinicalFlags.giRefluxOrIbs,
-    poorSleep: input.lifestyleFlags.poorSleep,
-    lateNightCaveatActive: params.lateNightCaveatActive,
-    isFastingPattern: input.lifestyleFlags.isFastingPattern,
-  };
-  const placeholderSignalCounts: CompactSignalCounts = {
-    critical: 0,
-    caution: 0,
-    info: 0,
-    dataGaps: 0,
-    unverified: params.dataGapsSummary.unverifiedItemsCount,
-  };
-  const hasAllRemaining =
-    targetsConfigured &&
-    params.remainingCalories !== null &&
-    params.remainingProtein !== null &&
-    params.remainingCarbs !== null &&
-    params.remainingFat !== null;
+}
 
+const resolveLatestMealEntry = ({
+  mealTimeline,
+}: {
+  mealTimeline: MealTimelineSummary;
+}) => {
+  if (mealTimeline.entries.length === 0) return null;
+  return mealTimeline.entries[mealTimeline.entries.length - 1];
+};
+
+const buildAdvisorStateFlags = ({
+  input,
+  lateNightCaveatActive,
+}: {
+  input: NormalizedRecommendationInput;
+  lateNightCaveatActive: boolean;
+}): AdvisorStateFlags => ({
+  lateCaffeineFlag: input.lateCaffeine,
+  ramadanFasting: input.lifestyleFlags.ramadanFasting,
+  nightShift: input.lifestyleFlags.nightShift,
+  giRefluxOrIbs: input.clinicalFlags.giRefluxOrIbs,
+  poorSleep: input.lifestyleFlags.poorSleep,
+  lateNightCaveatActive,
+  isFastingPattern: input.lifestyleFlags.isFastingPattern,
+});
+
+const buildPlaceholderSignalCounts = ({
+  unverifiedItemsCount,
+}: {
+  unverifiedItemsCount: number;
+}): CompactSignalCounts => ({
+  critical: 0,
+  caution: 0,
+  info: 0,
+  dataGaps: 0,
+  unverified: unverifiedItemsCount,
+});
+
+const hasAllRemainingMacros = ({
+  targetsConfigured,
+  remainingCalories,
+  remainingProtein,
+  remainingCarbs,
+  remainingFat,
+}: DailyContextAssemblyParams): boolean => {
+  if (!targetsConfigured) return false;
+  if (remainingCalories === null) return false;
+  if (remainingProtein === null) return false;
+  if (remainingCarbs === null) return false;
+  return remainingFat !== null;
+};
+
+const resolveRemainingMacros = (
+  params: DailyContextAssemblyParams,
+): DailyAdvisorContext["remainingMacros"] => {
+  if (!hasAllRemainingMacros(params)) return null;
+  return {
+    calories: params.remainingCalories as number,
+    protein: params.remainingProtein as number,
+    carbs: params.remainingCarbs as number,
+    fat: params.remainingFat as number,
+  };
+};
+
+const buildDailyTimingFields = ({
+  params,
+  latestEntry,
+}: {
+  params: DailyContextAssemblyParams;
+  latestEntry: ReturnType<typeof resolveLatestMealEntry>;
+}) => {
+  const { input, mealTimeline } = params;
   return {
     evaluationScope: params.evaluationScope,
     verdictMode: params.verdictMode,
@@ -521,22 +847,32 @@ export const assembleDailyAdvisorContext = (params: {
     isFirstMealOfDay: params.isFirstMealOfDay,
     isEarlyInDay: params.isEarlyInDay,
     suppressDayVerdict: params.suppressDayVerdict,
-    targetsConfigured,
-    remainingCalories: params.remainingCalories,
-    remainingMacros: hasAllRemaining
-      ? {
-          calories: params.remainingCalories as number,
-          protein: params.remainingProtein as number,
-          carbs: params.remainingCarbs as number,
-          fat: params.remainingFat as number,
-        }
-      : null,
-    remainingProtein: params.remainingProtein,
-    remainingCarbs: params.remainingCarbs,
-    remainingFat: params.remainingFat,
-    remainingBudgetRatio: params.remainingBudgetRatio,
-    budgetState: params.budgetState,
-    expectedRemainingMeals: params.expectedRemainingMeals,
+  };
+};
+
+const buildDailyBudgetFields = ({
+  params,
+}: {
+  params: DailyContextAssemblyParams;
+}) => ({
+  targetsConfigured: params.targetsConfigured,
+  remainingCalories: params.remainingCalories,
+  remainingMacros: resolveRemainingMacros(params),
+  remainingProtein: params.remainingProtein,
+  remainingCarbs: params.remainingCarbs,
+  remainingFat: params.remainingFat,
+  remainingBudgetRatio: params.remainingBudgetRatio,
+  budgetState: params.budgetState,
+  expectedRemainingMeals: params.expectedRemainingMeals,
+});
+
+const buildDailyDiagnosticsFields = ({
+  params,
+}: {
+  params: DailyContextAssemblyParams;
+}) => {
+  const { mealTimeline } = params;
+  return {
     timezoneShiftDetected: mealTimeline.timezoneShiftDetected,
     detectedTimezoneOffsets: mealTimeline.detectedTimezoneOffsets,
     appliedConflictPrecedence: params.precedence.appliedConflictPrecedence,
@@ -544,17 +880,58 @@ export const assembleDailyAdvisorContext = (params: {
     suppressedCaveats: params.precedence.suppressedCaveats,
     dataGapsSummary: params.dataGapsSummary,
     sourceBasisCaveats: params.sourceBasisCaveats,
-    signalCounts: placeholderSignalCounts,
+  };
+};
+
+const resolveCircadianSchedule = ({
+  input,
+}: {
+  input: NormalizedRecommendationInput;
+}): DailyAdvisorContext["circadianSchedule"] => {
+  if (!input.timeBindingApplied) return null;
+  return input.circadianSchedule;
+};
+
+const resolveHoursUntilBedtime = ({
+  input,
+}: {
+  input: NormalizedRecommendationInput;
+}): number | null => {
+  if (!input.timeBindingApplied) return null;
+  if (input.lifestyleFlags.nightShift) return null;
+  return input.hoursUntilBedtime;
+};
+
+export const assembleDailyAdvisorContext = (
+  params: DailyContextAssemblyParams,
+): DailyAdvisorContext => {
+  const latestEntry = resolveLatestMealEntry({
+    mealTimeline: params.mealTimeline,
+  });
+  const timingFields = buildDailyTimingFields({ params, latestEntry });
+  const budgetFields = buildDailyBudgetFields({ params });
+  const diagnosticsFields = buildDailyDiagnosticsFields({ params });
+  const stateFlags = buildAdvisorStateFlags({
+    input: params.input,
+    lateNightCaveatActive: params.lateNightCaveatActive,
+  });
+  const signalCounts = buildPlaceholderSignalCounts({
+    unverifiedItemsCount: params.dataGapsSummary.unverifiedItemsCount,
+  });
+  const liveMealContextField =
+    params.input.liveMealContext !== undefined
+      ? { liveMealContext: params.input.liveMealContext }
+      : {};
+  return {
+    ...timingFields,
+    ...budgetFields,
+    ...diagnosticsFields,
+    signalCounts,
     stateFlags,
-    circadianSchedule: input.timeBindingApplied ? input.circadianSchedule : null,
-    hoursUntilBedtime:
-      input.timeBindingApplied && !input.lifestyleFlags.nightShift
-        ? input.hoursUntilBedtime
-        : null,
-    unmappedInputs: input.unmappedInputs,
-    ...(input.liveMealContext !== undefined
-      ? { liveMealContext: input.liveMealContext }
-      : {}),
+    circadianSchedule: resolveCircadianSchedule({ input: params.input }),
+    hoursUntilBedtime: resolveHoursUntilBedtime({ input: params.input }),
+    unmappedInputs: params.input.unmappedInputs,
+    ...liveMealContextField,
   };
 };
 

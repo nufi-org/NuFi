@@ -105,60 +105,75 @@ interface ClassificationContext {
   detectedBrand?: string;
 }
 
-const buildResult = (
-  overrides: Partial<FoodReferenceLookupResult> &
-    Pick<
-      FoodReferenceLookupResult,
-      | "lookupStatus"
-      | "novaGroup"
-      | "sourceName"
-      | "sourceNoteKey"
-      | "isContextDependent"
-      | "sourceType"
-      | "matchConfidence"
-    >,
-): FoodReferenceLookupResult => ({
+type VersionedResultOverrides = Partial<FoodReferenceLookupResult> &
+  Pick<
+    FoodReferenceLookupResult,
+    | "lookupStatus"
+    | "novaGroup"
+    | "sourceName"
+    | "sourceNoteKey"
+    | "isContextDependent"
+    | "sourceType"
+    | "matchConfidence"
+  >;
+
+const buildResult = (overrides: VersionedResultOverrides): FoodReferenceLookupResult => ({
   lookupErrorReason: null,
   ...overrides,
 });
 
-const buildVersionedResult = (
-  overrides: Partial<FoodReferenceLookupResult> &
-    Pick<
-      FoodReferenceLookupResult,
-      | "lookupStatus"
-      | "novaGroup"
-      | "sourceName"
-      | "sourceNoteKey"
-      | "isContextDependent"
-      | "sourceType"
-      | "matchConfidence"
-    >,
-): FoodReferenceLookupResult =>
-  buildResult({
-    referenceCitation: overrides.sourceName,
-    taxonomyVersion: TAXONOMY_VERSION,
-    ...overrides,
-  });
+const addVersioningMetadata = (
+  overrides: VersionedResultOverrides,
+): VersionedResultOverrides => ({
+  referenceCitation: overrides.sourceName,
+  taxonomyVersion: TAXONOMY_VERSION,
+  ...overrides,
+});
 
-const resolveCookingMethodFlag = (
-  name: string,
-  isFried: boolean,
-): FoodReferenceLookupResult["cookingMethodFlag"] => {
-  if (DEEP_FRY_REGEX.test(name)) return "deep_fried";
-  if (!isFried) return null;
-  return CREAMY_BUTTER_REGEX.test(name) ? "creamy_butter" : "fried";
+const buildVersionedResult = (
+  overrides: VersionedResultOverrides,
+): FoodReferenceLookupResult => {
+  const versioned = addVersioningMetadata(overrides);
+  return buildResult(versioned);
 };
 
-const buildClassificationContext = (
-  query: FoodReferenceLookupQuery,
-): ClassificationContext => {
+const resolveCookingMethodFlag = ({
+  name,
+  isFried,
+}: {
+  name: string;
+  isFried: boolean;
+}): FoodReferenceLookupResult["cookingMethodFlag"] => {
+  if (DEEP_FRY_REGEX.test(name)) return "deep_fried";
+  if (!isFried) return null;
+  if (CREAMY_BUTTER_REGEX.test(name)) return "creamy_butter";
+  return "fried";
+};
+
+const resolveDetectedBrand = ({
+  query,
+  name,
+}: {
+  query: FoodReferenceLookupQuery;
+  name: string;
+}): string | undefined => {
+  const explicit = query.brandOwner?.trim();
+  if (explicit) return explicit;
+  const detected = detectBrandOwnerFromDescription(name);
+  if (detected) return detected;
+  return undefined;
+};
+
+const buildClassificationContext = ({
+  query,
+}: {
+  query: FoodReferenceLookupQuery;
+}): ClassificationContext => {
   const name = (query.name ?? "").trim();
   const ingredients = (query.ingredientsText ?? "").trim();
   const combined = `${name} ${ingredients}`.trim();
   const isFried = FRIED_OR_HEAVY_NAME_REGEX.test(name);
   const isExplicitlyUnsweetened = UNSWEETENED_GUARD_REGEX.test(name);
-
   return {
     name,
     ingredients,
@@ -166,7 +181,7 @@ const buildClassificationContext = (
     categoryId: query.categoryId,
     nutrients: query.nutrients,
     isFried,
-    cookingMethodFlag: resolveCookingMethodFlag(name, isFried),
+    cookingMethodFlag: resolveCookingMethodFlag({ name, isFried }),
     hasIndustrialAdditives: INDUSTRIAL_ADDITIVE_REGEX.test(ingredients),
     upfAdditiveFlags: extractUpfAdditiveFlags(ingredients),
     isHomemade: HOMEMADE_INDICATOR_REGEX.test(combined),
@@ -175,14 +190,11 @@ const buildClassificationContext = (
     isPureJuiceOrPlantMilk:
       isExplicitlyUnsweetened && PURE_JUICE_OR_PLANT_MILK_REGEX.test(name),
     isCulinaryIngredient: CULINARY_INGREDIENT_REGEX.test(name),
-    detectedBrand:
-      query.brandOwner?.trim() ||
-      detectBrandOwnerFromDescription(name) ||
-      undefined,
+    detectedBrand: resolveDetectedBrand({ query, name }),
   };
 };
 
-const resolveWholeFoodNoteKey = (ctx: ClassificationContext): string => {
+const resolveWholeFoodNoteKey = ({ ctx }: { ctx: ClassificationContext }): string => {
   if (ctx.isPureJuiceOrPlantMilk) return "aiRecommendation.lookup.unsweetenedJuiceNote";
   if (POTATO_FRIES_REGEX.test(ctx.name) && ctx.isHomemade) {
     return "aiRecommendation.lookup.homemadeFriedPotatoesNote";
@@ -193,10 +205,236 @@ const resolveWholeFoodNoteKey = (ctx: ClassificationContext): string => {
   return "aiRecommendation.lookup.wholeFoodNote";
 };
 
-const classifyByUsdaIntent = (
-  query: FoodReferenceLookupQuery,
-  ctx: ClassificationContext,
-): FoodReferenceLookupResult => {
+const isCottageDessertName = ({ ctx }: { ctx: ClassificationContext }): boolean => {
+  if (!COTTAGE_CHEESE_REGEX.test(ctx.name)) return false;
+  return COTTAGE_DESSERT_REGEX.test(ctx.name);
+};
+
+const isFriedNotHomemade = ({ ctx }: { ctx: ClassificationContext }): boolean => {
+  if (!ctx.isFried) return false;
+  return !ctx.isHomemade;
+};
+
+type UsdaIntent = ReturnType<typeof evaluateFoodRecordIntent>;
+
+const buildIntentSharedFields = ({ intent }: { intent: UsdaIntent }) => ({
+  sourceName: intent.referenceCitation,
+  preparationOrigin: intent.preparationOrigin,
+  recordGroundingStatus: intent.groundingStatus,
+  referenceCitation: intent.referenceCitation,
+  taxonomyVersion: TAXONOMY_VERSION,
+});
+
+type IntentSharedFields = ReturnType<typeof buildIntentSharedFields>;
+
+const buildIntentBranchResult = ({
+  ctx,
+  intent,
+  shared,
+  lookupStatus,
+  novaGroup,
+  sourceNoteKey,
+  isContextDependent,
+  isHomemadePrepared = intent
+    ? intent.preparationOrigin === "homemade"
+    : false,
+  cookingMethodFlag = ctx ? ctx.cookingMethodFlag : null,
+  sourceType,
+  matchConfidence,
+  groundingStatus,
+  upfAdditiveFlags = [],
+  suppressVerifiedBadge = false,
+}: {
+  ctx?: ClassificationContext;
+  intent?: UsdaIntent;
+  shared: IntentSharedFields;
+  lookupStatus: FoodReferenceLookupResult["lookupStatus"];
+  novaGroup: FoodReferenceLookupResult["novaGroup"];
+  sourceNoteKey: string;
+  isContextDependent: boolean;
+  isHomemadePrepared?: boolean;
+  cookingMethodFlag?: FoodReferenceLookupResult["cookingMethodFlag"];
+  sourceType: FoodReferenceLookupResult["sourceType"];
+  matchConfidence: FoodReferenceLookupResult["matchConfidence"];
+  groundingStatus: FoodReferenceLookupResult["groundingStatus"];
+  upfAdditiveFlags?: string[];
+  suppressVerifiedBadge?: boolean;
+}): FoodReferenceLookupResult =>
+  buildVersionedResult({
+    ...shared,
+    lookupStatus,
+    novaGroup,
+    sourceNoteKey,
+    isContextDependent,
+    isHomemadePrepared,
+    cookingMethodFlag,
+    sourceType,
+    matchConfidence,
+    groundingStatus,
+    upfAdditiveFlags,
+    suppressVerifiedBadge,
+  });
+
+const classifyNeedsIngredientCheckIntent = ({
+  ctx,
+  intent,
+  shared,
+}: {
+  ctx: ClassificationContext;
+  intent: UsdaIntent;
+  shared: IntentSharedFields;
+}): FoodReferenceLookupResult =>
+  buildIntentBranchResult({
+    ctx,
+    intent,
+    shared,
+    lookupStatus: "context_dependent",
+    novaGroup: null,
+    sourceNoteKey: isCottageDessertName({ ctx })
+      ? "aiRecommendation.lookup.cottageCheeseDessertNote"
+      : "aiRecommendation.lookup.needsIngredientCheckNote",
+    isContextDependent: true,
+    sourceType: "fao_nova_reference",
+    matchConfidence: "low",
+    groundingStatus: "ambiguous",
+    upfAdditiveFlags: intent.upfAdditiveFlags,
+    suppressVerifiedBadge: true,
+  });
+
+const classifyNova4Intent = ({
+  ctx,
+  intent,
+  shared,
+}: {
+  ctx: ClassificationContext;
+  intent: UsdaIntent;
+  shared: IntentSharedFields;
+}): FoodReferenceLookupResult =>
+  buildIntentBranchResult({
+    ctx,
+    intent,
+    shared,
+    lookupStatus: "verified",
+    novaGroup: 4,
+    sourceNoteKey: COTTAGE_CHEESE_REGEX.test(ctx.combined)
+      ? "aiRecommendation.lookup.commercialCottageAdditivesNote"
+      : "aiRecommendation.lookup.industrialUpfNote",
+    isContextDependent: false,
+    isHomemadePrepared: false,
+    sourceType: "off_nova_additive",
+    matchConfidence: "high",
+    groundingStatus: "verified",
+    upfAdditiveFlags: intent.upfAdditiveFlags,
+  });
+
+const classifyNova2Intent = ({
+  ctx,
+  shared,
+}: {
+  ctx: ClassificationContext;
+  shared: IntentSharedFields;
+}): FoodReferenceLookupResult =>
+  buildIntentBranchResult({
+    ctx,
+    shared,
+    lookupStatus: "verified",
+    novaGroup: 2,
+    sourceNoteKey: "aiRecommendation.lookup.culinaryIngredientNote",
+    isContextDependent: false,
+    isHomemadePrepared: ctx.isHomemade,
+    cookingMethodFlag: null,
+    sourceType: "fao_nova_reference",
+    matchConfidence: "high",
+    groundingStatus: "verified",
+  });
+
+const classifyNova3Intent = ({
+  shared,
+}: {
+  shared: IntentSharedFields;
+}): FoodReferenceLookupResult =>
+  buildIntentBranchResult({
+    shared,
+    lookupStatus: "context_dependent",
+    novaGroup: 3,
+    sourceNoteKey: "aiRecommendation.lookup.cottageCheeseNuanceNote",
+    isContextDependent: true,
+    isHomemadePrepared: false,
+    sourceType: "fao_nova_reference",
+    matchConfidence: "medium",
+    groundingStatus: "ambiguous",
+  });
+
+const classifyNova1Intent = ({
+  ctx,
+  intent,
+  shared,
+}: {
+  ctx: ClassificationContext;
+  intent: UsdaIntent;
+  shared: IntentSharedFields;
+}): FoodReferenceLookupResult => {
+  const friedAmbiguous = isFriedNotHomemade({ ctx });
+  return buildIntentBranchResult({
+    ctx,
+    intent,
+    shared,
+    lookupStatus: friedAmbiguous ? "context_dependent" : "verified",
+    novaGroup: 1,
+    sourceNoteKey: resolveWholeFoodNoteKey({ ctx }),
+    isContextDependent: friedAmbiguous,
+    sourceType: "fao_nova_reference",
+    matchConfidence: friedAmbiguous ? "medium" : "high",
+    groundingStatus: friedAmbiguous ? "ambiguous" : "verified",
+  });
+};
+
+const resolveUnverifiedIntentNoteKey = ({
+  ctx,
+  isUnverified,
+}: {
+  ctx: ClassificationContext;
+  isUnverified: boolean;
+}): string => {
+  if (isUnverified) return "aiRecommendation.lookup.unverifiedLimitNote";
+  if (POTATO_FRIES_REGEX.test(ctx.name)) {
+    return "aiRecommendation.lookup.friedPotatoesNuanceNote";
+  }
+  return "aiRecommendation.lookup.culinaryDishNuanceNote";
+};
+
+const classifyUnverifiedOrCulinaryIntent = ({
+  ctx,
+  intent,
+  shared,
+}: {
+  ctx: ClassificationContext;
+  intent: UsdaIntent;
+  shared: IntentSharedFields;
+}): FoodReferenceLookupResult => {
+  const isUnverified = intent.groundingStatus === "unverified_item";
+  return buildIntentBranchResult({
+    ctx,
+    intent,
+    shared,
+    lookupStatus: isUnverified ? "unverified_lookup" : "context_dependent",
+    novaGroup: null,
+    sourceNoteKey: resolveUnverifiedIntentNoteKey({ ctx, isUnverified }),
+    isContextDependent: !isUnverified,
+    sourceType: isUnverified ? "unverified" : "fao_nova_reference",
+    matchConfidence: isUnverified ? "low" : "medium",
+    groundingStatus: isUnverified ? "unverified" : "ambiguous",
+    suppressVerifiedBadge: intent.suppressVerifiedBadge,
+  });
+};
+
+const classifyByUsdaIntent = ({
+  query,
+  ctx,
+}: {
+  query: FoodReferenceLookupQuery;
+  ctx: ClassificationContext;
+}): FoodReferenceLookupResult => {
   const intent = evaluateFoodRecordIntent({
     fdcId: query.fdcId,
     dataType: query.dataType as UsdaDataType | string,
@@ -206,133 +444,105 @@ const classifyByUsdaIntent = (
     ingredients: ctx.ingredients,
     hasNutrientData: ctx.nutrients !== undefined,
   });
-
-  const shared = {
-    sourceName: intent.referenceCitation,
-    preparationOrigin: intent.preparationOrigin,
-    recordGroundingStatus: intent.groundingStatus,
-    referenceCitation: intent.referenceCitation,
-    taxonomyVersion: TAXONOMY_VERSION,
-  };
-
+  const shared = buildIntentSharedFields({ intent });
   if (intent.groundingStatus === "needs_ingredient_check") {
-    const isCottageDessert =
-      COTTAGE_CHEESE_REGEX.test(ctx.name) && COTTAGE_DESSERT_REGEX.test(ctx.name);
-    return buildVersionedResult({
-      ...shared,
-      lookupStatus: "context_dependent",
-      novaGroup: null,
-      sourceNoteKey: isCottageDessert
-        ? "aiRecommendation.lookup.cottageCheeseDessertNote"
-        : "aiRecommendation.lookup.needsIngredientCheckNote",
-      isContextDependent: true,
-      isHomemadePrepared: intent.preparationOrigin === "homemade",
-      cookingMethodFlag: ctx.cookingMethodFlag,
-      sourceType: "fao_nova_reference",
-      matchConfidence: "low",
-      groundingStatus: "ambiguous",
-      upfAdditiveFlags: intent.upfAdditiveFlags,
-      suppressVerifiedBadge: true,
-    });
+    return classifyNeedsIngredientCheckIntent({ ctx, intent, shared });
   }
-
-  if (intent.novaGroup === 4) {
-    return buildVersionedResult({
-      ...shared,
-      lookupStatus: "verified",
-      novaGroup: 4,
-      sourceNoteKey: COTTAGE_CHEESE_REGEX.test(ctx.combined)
-        ? "aiRecommendation.lookup.commercialCottageAdditivesNote"
-        : "aiRecommendation.lookup.industrialUpfNote",
-      isContextDependent: false,
-      isHomemadePrepared: false,
-      cookingMethodFlag: ctx.cookingMethodFlag,
-      sourceType: "off_nova_additive",
-      matchConfidence: "high",
-      groundingStatus: "verified",
-      upfAdditiveFlags: intent.upfAdditiveFlags,
-      suppressVerifiedBadge: false,
-    });
-  }
-
-  if (intent.novaGroup === 2) {
-    return buildVersionedResult({
-      ...shared,
-      lookupStatus: "verified",
-      novaGroup: 2,
-      sourceNoteKey: "aiRecommendation.lookup.culinaryIngredientNote",
-      isContextDependent: false,
-      isHomemadePrepared: ctx.isHomemade,
-      cookingMethodFlag: null,
-      sourceType: "fao_nova_reference",
-      matchConfidence: "high",
-      groundingStatus: "verified",
-      upfAdditiveFlags: [],
-      suppressVerifiedBadge: false,
-    });
-  }
-
-  if (intent.novaGroup === 3) {
-    return buildVersionedResult({
-      ...shared,
-      lookupStatus: "context_dependent",
-      novaGroup: 3,
-      sourceNoteKey: "aiRecommendation.lookup.cottageCheeseNuanceNote",
-      isContextDependent: true,
-      isHomemadePrepared: false,
-      cookingMethodFlag: null,
-      sourceType: "fao_nova_reference",
-      matchConfidence: "medium",
-      groundingStatus: "ambiguous",
-      upfAdditiveFlags: [],
-      suppressVerifiedBadge: false,
-    });
-  }
-
-  if (intent.novaGroup === 1) {
-    const friedAmbiguous = ctx.isFried && !ctx.isHomemade;
-    return buildVersionedResult({
-      ...shared,
-      lookupStatus: friedAmbiguous ? "context_dependent" : "verified",
-      novaGroup: 1,
-      sourceNoteKey: resolveWholeFoodNoteKey(ctx),
-      isContextDependent: friedAmbiguous,
-      isHomemadePrepared: intent.preparationOrigin === "homemade",
-      cookingMethodFlag: ctx.cookingMethodFlag,
-      sourceType: "fao_nova_reference",
-      matchConfidence: friedAmbiguous ? "medium" : "high",
-      groundingStatus: friedAmbiguous ? "ambiguous" : "verified",
-      upfAdditiveFlags: [],
-      suppressVerifiedBadge: false,
-    });
-  }
-
-  const isUnverified = intent.groundingStatus === "unverified_item";
-  return buildVersionedResult({
-    ...shared,
-    lookupStatus: isUnverified ? "unverified_lookup" : "context_dependent",
-    novaGroup: null,
-    sourceNoteKey: isUnverified
-      ? "aiRecommendation.lookup.unverifiedLimitNote"
-      : POTATO_FRIES_REGEX.test(ctx.name)
-        ? "aiRecommendation.lookup.friedPotatoesNuanceNote"
-        : "aiRecommendation.lookup.culinaryDishNuanceNote",
-    isContextDependent: !isUnverified,
-    isHomemadePrepared: intent.preparationOrigin === "homemade",
-    cookingMethodFlag: ctx.cookingMethodFlag,
-    sourceType: isUnverified ? "unverified" : "fao_nova_reference",
-    matchConfidence: isUnverified ? "low" : "medium",
-    groundingStatus: isUnverified ? "unverified" : "ambiguous",
-    upfAdditiveFlags: [],
-    suppressVerifiedBadge: intent.suppressVerifiedBadge,
-  });
+  if (intent.novaGroup === 4) return classifyNova4Intent({ ctx, intent, shared });
+  if (intent.novaGroup === 2) return classifyNova2Intent({ ctx, shared });
+  if (intent.novaGroup === 3) return classifyNova3Intent({ shared });
+  if (intent.novaGroup === 1) return classifyNova1Intent({ ctx, intent, shared });
+  return classifyUnverifiedOrCulinaryIntent({ ctx, intent, shared });
 };
 
-const classifyCottageCheese = (
-  ctx: ClassificationContext,
-): FoodReferenceLookupResult => {
+const buildHeuristicResult = ({
+  ctx,
+  lookupStatus,
+  novaGroup,
+  sourceName,
+  sourceNoteKey,
+  isContextDependent,
+  isHomemadePrepared,
+  cookingMethodFlag = ctx.cookingMethodFlag,
+  sourceType,
+  matchConfidence,
+  preparationOrigin,
+  recordGroundingStatus,
+  upfAdditiveFlags = [],
+  suppressVerifiedBadge = false,
+}: {
+  ctx: ClassificationContext;
+  lookupStatus: FoodReferenceLookupResult["lookupStatus"];
+  novaGroup: FoodReferenceLookupResult["novaGroup"];
+  sourceName: string | null;
+  sourceNoteKey: string;
+  isContextDependent: boolean;
+  isHomemadePrepared?: boolean;
+  cookingMethodFlag?: FoodReferenceLookupResult["cookingMethodFlag"];
+  sourceType: FoodReferenceLookupResult["sourceType"];
+  matchConfidence: FoodReferenceLookupResult["matchConfidence"];
+  preparationOrigin?: FoodReferenceLookupResult["preparationOrigin"];
+  recordGroundingStatus?: FoodReferenceLookupResult["recordGroundingStatus"];
+  upfAdditiveFlags?: string[];
+  suppressVerifiedBadge?: boolean;
+}): FoodReferenceLookupResult =>
+  buildVersionedResult({
+    lookupStatus,
+    novaGroup,
+    sourceName,
+    sourceNoteKey,
+    isContextDependent,
+    ...(isHomemadePrepared !== undefined ? { isHomemadePrepared } : {}),
+    cookingMethodFlag,
+    sourceType,
+    matchConfidence,
+    ...(preparationOrigin !== undefined ? { preparationOrigin } : {}),
+    ...(recordGroundingStatus !== undefined ? { recordGroundingStatus } : {}),
+    upfAdditiveFlags,
+    suppressVerifiedBadge,
+  });
+
+const buildPlainHeuristicResult = ({
+  ctx,
+  lookupStatus,
+  novaGroup,
+  sourceName,
+  sourceNoteKey,
+  isContextDependent,
+  isHomemadePrepared,
+  sourceType,
+  matchConfidence,
+}: {
+  ctx: ClassificationContext;
+  lookupStatus: FoodReferenceLookupResult["lookupStatus"];
+  novaGroup: FoodReferenceLookupResult["novaGroup"];
+  sourceName: string | null;
+  sourceNoteKey: string;
+  isContextDependent: boolean;
+  isHomemadePrepared?: boolean;
+  sourceType: FoodReferenceLookupResult["sourceType"];
+  matchConfidence: FoodReferenceLookupResult["matchConfidence"];
+}): FoodReferenceLookupResult =>
+  buildResult({
+    lookupStatus,
+    novaGroup,
+    sourceName,
+    sourceNoteKey,
+    isContextDependent,
+    ...(isHomemadePrepared !== undefined ? { isHomemadePrepared } : {}),
+    cookingMethodFlag: ctx.cookingMethodFlag,
+    sourceType,
+    matchConfidence,
+  });
+
+const classifyCottageCheese = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): FoodReferenceLookupResult => {
   if (ctx.hasIndustrialAdditives) {
-    return buildVersionedResult({
+    return buildHeuristicResult({
+      ctx,
       lookupStatus: "verified",
       novaGroup: 4,
       sourceName: REF_FAO_NOVA_2019,
@@ -344,11 +554,11 @@ const classifyCottageCheese = (
       preparationOrigin: "commercial_ultra_processed",
       recordGroundingStatus: "verified_item",
       upfAdditiveFlags: ctx.upfAdditiveFlags,
-      suppressVerifiedBadge: false,
     });
   }
   if (COTTAGE_DESSERT_REGEX.test(ctx.name)) {
-    return buildVersionedResult({
+    return buildHeuristicResult({
+      ctx,
       lookupStatus: "context_dependent",
       novaGroup: null,
       sourceName: REF_FAO_NOVA_2019,
@@ -359,11 +569,11 @@ const classifyCottageCheese = (
       matchConfidence: "low",
       preparationOrigin: "commercial_standard",
       recordGroundingStatus: "needs_ingredient_check",
-      upfAdditiveFlags: [],
       suppressVerifiedBadge: true,
     });
   }
-  return buildVersionedResult({
+  return buildHeuristicResult({
+    ctx,
     lookupStatus: "context_dependent",
     novaGroup: 3,
     sourceName: REF_FAO_NOVA_2019,
@@ -374,16 +584,37 @@ const classifyCottageCheese = (
     matchConfidence: "medium",
     preparationOrigin: "commercial_standard",
     recordGroundingStatus: "ambiguous",
-    upfAdditiveFlags: [],
-    suppressVerifiedBadge: false,
   });
 };
 
-const classifyPotatoFries = (
-  ctx: ClassificationContext,
-): FoodReferenceLookupResult => {
-  if (ctx.isHomemade && !ctx.isIndustrialFry && ctx.categoryId !== 21) {
-    return buildVersionedResult({
+const isHomemadePotatoFries = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): boolean => {
+  if (!ctx.isHomemade) return false;
+  if (ctx.isIndustrialFry) return false;
+  return ctx.categoryId !== 21;
+};
+
+const isIndustrialPotatoFries = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): boolean => {
+  if (ctx.isIndustrialFry) return true;
+  if (ctx.categoryId === 21) return true;
+  return ctx.hasIndustrialAdditives;
+};
+
+const classifyPotatoFries = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): FoodReferenceLookupResult => {
+  if (isHomemadePotatoFries({ ctx })) {
+    return buildHeuristicResult({
+      ctx,
       lookupStatus: "verified",
       novaGroup: 1,
       sourceName: REF_FAO_WHO,
@@ -395,12 +626,11 @@ const classifyPotatoFries = (
       matchConfidence: "high",
       preparationOrigin: "homemade",
       recordGroundingStatus: "verified_item",
-      upfAdditiveFlags: [],
-      suppressVerifiedBadge: false,
     });
   }
-  if (ctx.isIndustrialFry || ctx.categoryId === 21 || ctx.hasIndustrialAdditives) {
-    return buildVersionedResult({
+  if (isIndustrialPotatoFries({ ctx })) {
+    return buildHeuristicResult({
+      ctx,
       lookupStatus: "verified",
       novaGroup: 4,
       sourceName: REF_FAO_WHO,
@@ -415,10 +645,10 @@ const classifyPotatoFries = (
       preparationOrigin: "commercial_ultra_processed",
       recordGroundingStatus: "verified_item",
       upfAdditiveFlags: ctx.upfAdditiveFlags,
-      suppressVerifiedBadge: false,
     });
   }
-  return buildVersionedResult({
+  return buildHeuristicResult({
+    ctx,
     lookupStatus: "context_dependent",
     novaGroup: null,
     sourceName: REF_FAO_NOVA_2019,
@@ -429,197 +659,360 @@ const classifyPotatoFries = (
     matchConfidence: "medium",
     preparationOrigin: "unknown_origin",
     recordGroundingStatus: "ambiguous",
-    upfAdditiveFlags: [],
     suppressVerifiedBadge: true,
   });
 };
 
-const isUltraProcessedHeuristicMatch = (ctx: ClassificationContext): boolean => {
-  const isSugaryDrink =
-    SUGARY_BEVERAGE_OR_JUICE_REGEX.test(ctx.name) &&
-    !ctx.isExplicitlyUnsweetened &&
-    ctx.nutrients !== undefined &&
-    ctx.nutrients.sugars >= 12 &&
-    ctx.nutrients.fiber < 1.5;
-
-  const isSweetenedFalsePositive =
-    ctx.isExplicitlyUnsweetened &&
-    /\bsweetened\b/i.test(ctx.name) &&
-    !CORE_UPF_NAME_REGEX.test(ctx.name);
-
-  const matchesIndustrialName =
-    !PICKLE_RELISH_REGEX.test(ctx.name) &&
-    INDUSTRIAL_UPF_NAME_REGEX.test(ctx.name) &&
-    !isSweetenedFalsePositive;
-
-  if (ctx.categoryId !== undefined && ULTRA_PROCESSED_CATEGORY_IDS.has(ctx.categoryId)) {
-    return true;
-  }
-  if (matchesIndustrialName || ctx.hasIndustrialAdditives || isSugaryDrink) {
-    return true;
-  }
-  return Boolean(
-    ctx.nutrients !== undefined &&
-      (ctx.nutrients.transFat >= 0.5 || ctx.nutrients.alcoholG >= 5),
-  );
+const resolveDairyNutrients = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): NonNullable<ClassificationContext["nutrients"]> | null => {
+  if (ctx.categoryId !== 1) return null;
+  const nutrients = ctx.nutrients;
+  if (!nutrients) return null;
+  if (nutrients.calories <= 0) return null;
+  return nutrients;
 };
 
-const isHighSugarDairy = (ctx: ClassificationContext): boolean => {
-  if (ctx.categoryId !== 1 || !ctx.nutrients || ctx.nutrients.calories <= 0) {
-    return false;
-  }
+const isHighSugarDairy = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): boolean => {
+  const nutrients = resolveDairyNutrients({ ctx });
+  if (!nutrients) return false;
   const sugarPct =
-    ((ctx.nutrients.sugars * 4) / Math.max(1, ctx.nutrients.calories)) * 100;
-  return sugarPct >= 30 && ctx.nutrients.sugars >= 12;
+    ((nutrients.sugars * 4) / Math.max(1, nutrients.calories)) * 100;
+  if (nutrients.sugars < 12) return false;
+  return sugarPct >= 30;
 };
 
-const classifyByHeuristics = (
-  ctx: ClassificationContext,
-): FoodReferenceLookupResult => {
-  if (COTTAGE_CHEESE_REGEX.test(ctx.combined)) {
-    return classifyCottageCheese(ctx);
-  }
-  if (ctx.isCulinaryIngredient && !ctx.hasIndustrialAdditives) {
-    return buildVersionedResult({
-      lookupStatus: "verified",
-      novaGroup: 2,
-      sourceName: REF_FAO_USDA,
-      sourceNoteKey: "aiRecommendation.lookup.culinaryIngredientNote",
-      isContextDependent: false,
-      isHomemadePrepared: ctx.isHomemade,
-      cookingMethodFlag: null,
-      sourceType: "fao_nova_reference",
-      matchConfidence: "high",
-      preparationOrigin: "whole_or_minimal",
-      recordGroundingStatus: "verified_item",
-      upfAdditiveFlags: [],
-      suppressVerifiedBadge: false,
-    });
-  }
-  if (ctx.isPureJuiceOrPlantMilk && !ctx.hasIndustrialAdditives) {
-    return buildVersionedResult({
-      lookupStatus: "verified",
-      novaGroup: 1,
-      sourceName: REF_FAO_WHO,
-      sourceNoteKey: "aiRecommendation.lookup.unsweetenedJuiceNote",
-      isContextDependent: false,
-      isHomemadePrepared: ctx.isHomemade,
-      cookingMethodFlag: null,
-      sourceType: "fao_nova_reference",
-      matchConfidence: "high",
-      preparationOrigin: "whole_or_minimal",
-      recordGroundingStatus: "verified_item",
-      upfAdditiveFlags: [],
-      suppressVerifiedBadge: false,
-    });
-  }
-  if (POTATO_FRIES_REGEX.test(ctx.combined)) {
-    return classifyPotatoFries(ctx);
-  }
-  if (isUltraProcessedHeuristicMatch(ctx)) {
-    return buildVersionedResult({
-      lookupStatus: "verified",
-      novaGroup: 4,
-      sourceName: REF_FAO_WHO,
-      sourceNoteKey: "aiRecommendation.lookup.industrialUpfNote",
-      isContextDependent: false,
-      cookingMethodFlag: ctx.cookingMethodFlag,
-      sourceType: ctx.hasIndustrialAdditives
-        ? "off_nova_additive"
-        : "fao_nova_reference",
-      matchConfidence: "high",
-      preparationOrigin: "commercial_ultra_processed",
-      recordGroundingStatus: "verified_item",
-      upfAdditiveFlags: ctx.upfAdditiveFlags,
-      suppressVerifiedBadge: false,
-    });
-  }
-
+const resolveWholeFoodScope = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): { isWholeName: boolean; matches: boolean } => {
   const isWholeName = WHOLE_FOOD_NAME_REGEX.test(ctx.name);
-  const isWholeCategory =
-    ctx.categoryId !== undefined && WHOLE_FOOD_CATEGORY_IDS.has(ctx.categoryId);
-  if (
-    (isWholeName || isWholeCategory) &&
-    !SUGARY_BEVERAGE_OR_JUICE_REGEX.test(ctx.name) &&
-    !isHighSugarDairy(ctx) &&
-    !ctx.isIndustrialFry
-  ) {
-    if (ctx.isFried && !ctx.isHomemade) {
-      return buildResult({
-        lookupStatus: "context_dependent",
-        novaGroup: 1,
-        sourceName: REF_FAO_WHO,
-        sourceNoteKey: "aiRecommendation.lookup.friedWholeFoodNuanceNote",
-        isContextDependent: true,
-        cookingMethodFlag: ctx.cookingMethodFlag,
-        sourceType: "fao_nova_reference",
-        matchConfidence: "medium",
-      });
-    }
-    return buildResult({
-      lookupStatus: "verified",
-      novaGroup: 1,
-      sourceName: REF_FAO_USDA,
-      sourceNoteKey: "aiRecommendation.lookup.wholeFoodNote",
-      isContextDependent: false,
-      isHomemadePrepared: ctx.isHomemade,
-      cookingMethodFlag: ctx.cookingMethodFlag,
-      sourceType: isWholeName ? "fao_nova_reference" : "usda_category_rule",
-      matchConfidence: isWholeName ? "high" : "medium",
-    });
-  }
+  if (isWholeName) return { isWholeName: true, matches: true };
+  const categoryId = ctx.categoryId;
+  if (categoryId === undefined) return { isWholeName: false, matches: false };
+  return {
+    isWholeName: false,
+    matches: WHOLE_FOOD_CATEGORY_IDS.has(categoryId),
+  };
+};
 
-  const isTraditionalName = TRADITIONAL_MODERATE_NAME_REGEX.test(ctx.name);
-  const isModerateCategory =
-    ctx.categoryId !== undefined && MODERATE_CATEGORY_IDS.has(ctx.categoryId);
-  if (isTraditionalName || isModerateCategory) {
-    return buildResult({
+const isEligibleWholeFoodMatch = ({
+  ctx,
+  scope,
+}: {
+  ctx: ClassificationContext;
+  scope: { isWholeName: boolean; matches: boolean };
+}): boolean => {
+  if (!scope.matches) return false;
+  if (SUGARY_BEVERAGE_OR_JUICE_REGEX.test(ctx.name)) return false;
+  if (isHighSugarDairy({ ctx })) return false;
+  return !ctx.isIndustrialFry;
+};
+
+const buildWholeFoodResult = ({
+  ctx,
+  isWholeName,
+}: {
+  ctx: ClassificationContext;
+  isWholeName: boolean;
+}): FoodReferenceLookupResult => {
+  if (isFriedNotHomemade({ ctx })) {
+    return buildPlainHeuristicResult({
+      ctx,
       lookupStatus: "context_dependent",
-      novaGroup: null,
-      sourceName: REF_FAO_NOVA_2019,
-      sourceNoteKey: "aiRecommendation.lookup.culinaryDishNuanceNote",
+      novaGroup: 1,
+      sourceName: REF_FAO_WHO,
+      sourceNoteKey: "aiRecommendation.lookup.friedWholeFoodNuanceNote",
       isContextDependent: true,
-      isHomemadePrepared: ctx.isHomemade,
-      cookingMethodFlag: ctx.cookingMethodFlag,
       sourceType: "fao_nova_reference",
       matchConfidence: "medium",
     });
   }
+  return buildPlainHeuristicResult({
+    ctx,
+    lookupStatus: "verified",
+    novaGroup: 1,
+    sourceName: REF_FAO_USDA,
+    sourceNoteKey: "aiRecommendation.lookup.wholeFoodNote",
+    isContextDependent: false,
+    isHomemadePrepared: ctx.isHomemade,
+    sourceType: isWholeName ? "fao_nova_reference" : "usda_category_rule",
+    matchConfidence: isWholeName ? "high" : "medium",
+  });
+};
 
-  if (
-    ctx.categoryId !== undefined &&
-    PROCESSED_CAUTION_CATEGORY_IDS.has(ctx.categoryId)
-  ) {
-    return buildResult({
-      lookupStatus: "context_dependent",
-      novaGroup: null,
-      sourceName: REF_FAO_NOVA_2019,
-      sourceNoteKey: "aiRecommendation.lookup.brandedOrRestaurantNuanceNote",
-      isContextDependent: true,
-      cookingMethodFlag: ctx.cookingMethodFlag,
-      sourceType: "usda_category_rule",
-      matchConfidence: "low",
-    });
-  }
+const classifyWholeFoodMatch = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): FoodReferenceLookupResult | null => {
+  const scope = resolveWholeFoodScope({ ctx });
+  if (!isEligibleWholeFoodMatch({ ctx, scope })) return null;
+  return buildWholeFoodResult({ ctx, isWholeName: scope.isWholeName });
+};
 
-  return buildResult({
+const isTraditionalOrModerate = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): boolean => {
+  if (TRADITIONAL_MODERATE_NAME_REGEX.test(ctx.name)) return true;
+  const categoryId = ctx.categoryId;
+  if (categoryId === undefined) return false;
+  return MODERATE_CATEGORY_IDS.has(categoryId);
+};
+
+const classifyTraditionalMatch = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): FoodReferenceLookupResult | null => {
+  if (!isTraditionalOrModerate({ ctx })) return null;
+  return buildPlainHeuristicResult({
+    ctx,
+    lookupStatus: "context_dependent",
+    novaGroup: null,
+    sourceName: REF_FAO_NOVA_2019,
+    sourceNoteKey: "aiRecommendation.lookup.culinaryDishNuanceNote",
+    isContextDependent: true,
+    isHomemadePrepared: ctx.isHomemade,
+    sourceType: "fao_nova_reference",
+    matchConfidence: "medium",
+  });
+};
+
+const classifyProcessedCautionMatch = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): FoodReferenceLookupResult | null => {
+  if (ctx.categoryId === undefined) return null;
+  if (!PROCESSED_CAUTION_CATEGORY_IDS.has(ctx.categoryId)) return null;
+  return buildPlainHeuristicResult({
+    ctx,
+    lookupStatus: "context_dependent",
+    novaGroup: null,
+    sourceName: REF_FAO_NOVA_2019,
+    sourceNoteKey: "aiRecommendation.lookup.brandedOrRestaurantNuanceNote",
+    isContextDependent: true,
+    sourceType: "usda_category_rule",
+    matchConfidence: "low",
+  });
+};
+
+const classifyCottageMatch = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): FoodReferenceLookupResult | null => {
+  if (!COTTAGE_CHEESE_REGEX.test(ctx.combined)) return null;
+  return classifyCottageCheese({ ctx });
+};
+
+const classifyCulinaryIngredientMatch = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): FoodReferenceLookupResult | null => {
+  if (!ctx.isCulinaryIngredient) return null;
+  if (ctx.hasIndustrialAdditives) return null;
+  return buildHeuristicResult({
+    ctx,
+    lookupStatus: "verified",
+    novaGroup: 2,
+    sourceName: REF_FAO_USDA,
+    sourceNoteKey: "aiRecommendation.lookup.culinaryIngredientNote",
+    isContextDependent: false,
+    isHomemadePrepared: ctx.isHomemade,
+    cookingMethodFlag: null,
+    sourceType: "fao_nova_reference",
+    matchConfidence: "high",
+    preparationOrigin: "whole_or_minimal",
+    recordGroundingStatus: "verified_item",
+  });
+};
+
+const classifyPureJuiceMatch = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): FoodReferenceLookupResult | null => {
+  if (!ctx.isPureJuiceOrPlantMilk) return null;
+  if (ctx.hasIndustrialAdditives) return null;
+  return buildHeuristicResult({
+    ctx,
+    lookupStatus: "verified",
+    novaGroup: 1,
+    sourceName: REF_FAO_WHO,
+    sourceNoteKey: "aiRecommendation.lookup.unsweetenedJuiceNote",
+    isContextDependent: false,
+    isHomemadePrepared: ctx.isHomemade,
+    cookingMethodFlag: null,
+    sourceType: "fao_nova_reference",
+    matchConfidence: "high",
+    preparationOrigin: "whole_or_minimal",
+    recordGroundingStatus: "verified_item",
+  });
+};
+
+const classifyPotatoFriesMatch = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): FoodReferenceLookupResult | null => {
+  if (!POTATO_FRIES_REGEX.test(ctx.combined)) return null;
+  return classifyPotatoFries({ ctx });
+};
+
+const classifyIndustrialUpfMatch = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): FoodReferenceLookupResult | null => {
+  if (!isUltraProcessedHeuristicMatch({ ctx })) return null;
+  return buildHeuristicResult({
+    ctx,
+    lookupStatus: "verified",
+    novaGroup: 4,
+    sourceName: REF_FAO_WHO,
+    sourceNoteKey: "aiRecommendation.lookup.industrialUpfNote",
+    isContextDependent: false,
+    sourceType: ctx.hasIndustrialAdditives
+      ? "off_nova_additive"
+      : "fao_nova_reference",
+    matchConfidence: "high",
+    preparationOrigin: "commercial_ultra_processed",
+    recordGroundingStatus: "verified_item",
+    upfAdditiveFlags: ctx.upfAdditiveFlags,
+  });
+};
+
+const isSugaryDrinkHeuristic = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): boolean => {
+  if (!SUGARY_BEVERAGE_OR_JUICE_REGEX.test(ctx.name)) return false;
+  if (ctx.isExplicitlyUnsweetened) return false;
+  const nutrients = ctx.nutrients;
+  if (!nutrients) return false;
+  if (nutrients.sugars < 12) return false;
+  return nutrients.fiber < 1.5;
+};
+
+const isSweetenedFalsePositive = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): boolean => {
+  if (!ctx.isExplicitlyUnsweetened) return false;
+  if (!/\bsweetened\b/i.test(ctx.name)) return false;
+  return !CORE_UPF_NAME_REGEX.test(ctx.name);
+};
+
+const matchesIndustrialUpfName = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): boolean => {
+  if (PICKLE_RELISH_REGEX.test(ctx.name)) return false;
+  if (!INDUSTRIAL_UPF_NAME_REGEX.test(ctx.name)) return false;
+  return !isSweetenedFalsePositive({ ctx });
+};
+
+const hasUltraProcessedCategory = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): boolean => {
+  if (ctx.categoryId === undefined) return false;
+  return ULTRA_PROCESSED_CATEGORY_IDS.has(ctx.categoryId);
+};
+
+const hasUltraNutrientMarkers = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): boolean => {
+  const nutrients = ctx.nutrients;
+  if (!nutrients) return false;
+  if (nutrients.transFat >= 0.5) return true;
+  return nutrients.alcoholG >= 5;
+};
+
+const isUltraProcessedHeuristicMatch = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): boolean => {
+  if (hasUltraProcessedCategory({ ctx })) return true;
+  if (matchesIndustrialUpfName({ ctx })) return true;
+  if (ctx.hasIndustrialAdditives) return true;
+  if (isSugaryDrinkHeuristic({ ctx })) return true;
+  return hasUltraNutrientMarkers({ ctx });
+};
+
+type HeuristicClassifier = (args: {
+  ctx: ClassificationContext;
+}) => FoodReferenceLookupResult | null;
+
+const HEURISTIC_CLASSIFIERS: readonly HeuristicClassifier[] = [
+  classifyCottageMatch,
+  classifyCulinaryIngredientMatch,
+  classifyPureJuiceMatch,
+  classifyPotatoFriesMatch,
+  classifyIndustrialUpfMatch,
+  classifyWholeFoodMatch,
+  classifyTraditionalMatch,
+  classifyProcessedCautionMatch,
+];
+
+const buildFallbackHeuristicResult = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): FoodReferenceLookupResult =>
+  buildPlainHeuristicResult({
+    ctx,
     lookupStatus: "unverified_lookup",
     novaGroup: null,
     sourceName: null,
     sourceNoteKey: "aiRecommendation.lookup.unverifiedLimitNote",
     isContextDependent: false,
-    cookingMethodFlag: ctx.cookingMethodFlag,
     sourceType: "unverified",
     matchConfidence: "low",
   });
+
+const classifyByHeuristics = ({
+  ctx,
+}: {
+  ctx: ClassificationContext;
+}): FoodReferenceLookupResult => {
+  for (const classifier of HEURISTIC_CLASSIFIERS) {
+    const result = classifier({ ctx });
+    if (result) return result;
+  }
+  return buildFallbackHeuristicResult({ ctx });
+};
+
+const hasQueryDataType = ({ query }: { query: FoodReferenceLookupQuery }): boolean => {
+  if (query.dataType === undefined) return false;
+  return query.dataType !== null;
 };
 
 export const classifyFoodReference = (
   query: FoodReferenceLookupQuery,
 ): FoodReferenceLookupResult => {
-  const ctx = buildClassificationContext(query);
-  if (query.dataType !== undefined && query.dataType !== null) {
-    return classifyByUsdaIntent(query, ctx);
+  const ctx = buildClassificationContext({ query });
+  if (hasQueryDataType({ query })) {
+    return classifyByUsdaIntent({ query, ctx });
   }
-  return classifyByHeuristics(ctx);
+  return classifyByHeuristics({ ctx });
 };

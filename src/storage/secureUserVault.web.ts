@@ -51,43 +51,58 @@ const openDatabase = (): Promise<IDBDatabase> => {
   return database;
 };
 
+const assertWebCryptoAvailable = (): void => {
+  if (typeof window === "undefined") {
+    throw new Error("SECURE_VAULT_UNAVAILABLE");
+  }
+  if (!window.crypto?.subtle) {
+    throw new Error("SECURE_VAULT_UNAVAILABLE");
+  }
+  if (!window.crypto.getRandomValues) {
+    throw new Error("SECURE_VAULT_UNAVAILABLE");
+  }
+};
+
+const readExistingCryptoKey = (
+  database: IDBDatabase,
+): Promise<CryptoKey | undefined> =>
+  new Promise<CryptoKey | undefined>((resolve, reject) => {
+    const request = database
+      .transaction(KEY_STORE, "readonly")
+      .objectStore(KEY_STORE)
+      .get(KEY_ID);
+    request.onsuccess = () => resolve(request.result as CryptoKey | undefined);
+    request.onerror = () => reject(new Error("SECURE_VAULT_UNAVAILABLE"));
+  });
+
+const generateAndStoreCryptoKey = async (
+  database: IDBDatabase,
+): Promise<CryptoKey> => {
+  const key = await window.crypto.subtle.generateKey(
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+  await new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(KEY_STORE, "readwrite");
+    transaction.objectStore(KEY_STORE).put(key, KEY_ID);
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(new Error("SECURE_VAULT_UNAVAILABLE"));
+  });
+  return key;
+};
+
+const loadOrCreateCryptoKey = async (): Promise<CryptoKey> => {
+  assertWebCryptoAvailable();
+  const database = await openDatabase();
+  const existingKey = await readExistingCryptoKey(database);
+  if (existingKey) return existingKey;
+  return generateAndStoreCryptoKey(database);
+};
+
 const getCryptoKey = (): Promise<CryptoKey> => {
   if (cryptoKeyPromise) return cryptoKeyPromise;
-  cryptoKeyPromise = (async () => {
-    if (
-      typeof window === "undefined" ||
-      !window.crypto?.subtle ||
-      !window.crypto.getRandomValues
-    ) {
-      throw new Error("SECURE_VAULT_UNAVAILABLE");
-    }
-
-    const database = await openDatabase();
-    const existingKey = await new Promise<CryptoKey | undefined>(
-      (resolve, reject) => {
-        const request = database
-          .transaction(KEY_STORE, "readonly")
-          .objectStore(KEY_STORE)
-          .get(KEY_ID);
-        request.onsuccess = () => resolve(request.result as CryptoKey | undefined);
-        request.onerror = () => reject(new Error("SECURE_VAULT_UNAVAILABLE"));
-      },
-    );
-    if (existingKey) return existingKey;
-
-    const key = await window.crypto.subtle.generateKey(
-      { name: "AES-GCM", length: 256 },
-      false,
-      ["encrypt", "decrypt"],
-    );
-    await new Promise<void>((resolve, reject) => {
-      const transaction = database.transaction(KEY_STORE, "readwrite");
-      transaction.objectStore(KEY_STORE).put(key, KEY_ID);
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(new Error("SECURE_VAULT_UNAVAILABLE"));
-    });
-    return key;
-  })().catch((error: unknown) => {
+  cryptoKeyPromise = loadOrCreateCryptoKey().catch((error: unknown) => {
     cryptoKeyPromise = undefined;
     throw error;
   });
@@ -146,54 +161,98 @@ const persistEncryptedField = async (field: VaultField, value: string) => {
   }
 };
 
+const hydrateVaultField = async ({
+  field,
+  legacyStorage,
+}: {
+  field: VaultField;
+  legacyStorage?: LegacyVaultStorage;
+}): Promise<void> => {
+  const encrypted = window.localStorage.getItem(getEncryptedStorageKey(field));
+  if (encrypted !== null) cache[field] = await decryptField(encrypted);
+  if (!legacyStorage) return;
+  const legacyValue = legacyStorage.getItem(field);
+  if (legacyValue === undefined) return;
+  if (encrypted === null) {
+    await persistEncryptedField(field, legacyValue);
+    cache[field] = legacyValue;
+  }
+  legacyStorage.removeItem(field);
+};
+
+const hydrateVaultFields = async (
+  legacyStorage?: LegacyVaultStorage,
+): Promise<void> => {
+  for (const field of VAULT_FIELDS) {
+    await hydrateVaultField({ field, legacyStorage });
+  }
+};
+
+const queueWebVaultFlush = (): Promise<void> => {
+  pendingWrites = pendingWrites.then(async () => {
+    for (const field of VAULT_FIELDS) {
+      const value = cache[field];
+      if (value !== undefined) await persistEncryptedField(field, value);
+    }
+  });
+  return pendingWrites;
+};
+
+const readLocalStorageRawValue = (
+  field: VaultField,
+): string | null | undefined => {
+  if (typeof window === "undefined") return undefined;
+  if (!window.localStorage) return undefined;
+  return window.localStorage.getItem(field);
+};
+
+const readFallbackRawValue = ({
+  field,
+  legacyStorage,
+}: {
+  field: VaultField;
+  legacyStorage?: LegacyVaultStorage;
+}): string | null | undefined => {
+  const localRaw = readLocalStorageRawValue(field);
+  if (localRaw) return localRaw;
+  return legacyStorage?.getItem(field);
+};
+
+const loadRestrictedFallbackCache = (
+  legacyStorage?: LegacyVaultStorage,
+): void => {
+  for (const field of VAULT_FIELDS) {
+    try {
+      const raw = readFallbackRawValue({ field, legacyStorage });
+      if (raw === undefined) continue;
+      if (raw === null) continue;
+      cache[field] = raw;
+    } catch {
+      // ignore
+    }
+  }
+};
+
+const bootstrapWebVault = async (
+  legacyStorage?: LegacyVaultStorage,
+): Promise<void> => {
+  try {
+    await getCryptoKey();
+    await hydrateVaultFields(legacyStorage);
+    initialized = true;
+    await queueWebVaultFlush();
+  } catch {
+    // Graceful fallback for restricted web/iframe environments where IndexedDB or subtle crypto is blocked
+    loadRestrictedFallbackCache(legacyStorage);
+    initialized = true;
+  }
+};
+
 export const initializeSecureUserVault = async (
   legacyStorage?: LegacyVaultStorage,
 ): Promise<void> => {
   if (initialization) return initialization;
-  initialization = (async () => {
-    try {
-      await getCryptoKey();
-      for (const field of VAULT_FIELDS) {
-        const encrypted = window.localStorage.getItem(
-          getEncryptedStorageKey(field),
-        );
-        if (encrypted !== null) cache[field] = await decryptField(encrypted);
-
-        const legacyValue = legacyStorage?.getItem(field);
-        if (legacyValue === undefined || !legacyStorage) continue;
-        if (encrypted === null) {
-          await persistEncryptedField(field, legacyValue);
-          cache[field] = legacyValue;
-        }
-        legacyStorage.removeItem(field);
-      }
-
-      initialized = true;
-      pendingWrites = pendingWrites.then(async () => {
-        for (const field of VAULT_FIELDS) {
-          const value = cache[field];
-          if (value !== undefined) await persistEncryptedField(field, value);
-        }
-      });
-      await pendingWrites;
-    } catch {
-      // Graceful fallback for restricted web/iframe environments where IndexedDB or subtle crypto is blocked
-      for (const field of VAULT_FIELDS) {
-        try {
-          const raw =
-            (typeof window !== "undefined" &&
-              window.localStorage?.getItem(field)) ||
-            legacyStorage?.getItem(field);
-          if (raw !== undefined && raw !== null) {
-            cache[field] = raw;
-          }
-        } catch {
-          // ignore
-        }
-      }
-      initialized = true;
-    }
-  })();
+  initialization = bootstrapWebVault(legacyStorage);
   return initialization;
 };
 
@@ -280,6 +339,56 @@ export const clearVault = async () => {
 };
 export const getSecureVaultError = () => lastVaultError;
 
+type NumericAnalysisField = "USER_AGE" | "USER_HEIGHT" | "USER_WEIGHT";
+
+const isNumericAnalysisField = (
+  field: AnalysisField,
+): field is NumericAnalysisField => {
+  if (field === "USER_AGE") return true;
+  if (field === "USER_HEIGHT") return true;
+  return field === "USER_WEIGHT";
+};
+
+const parsePositiveAnalysisNumber = (value: string): number | null => {
+  const numberValue = Number(value);
+  if (!Number.isFinite(numberValue)) return null;
+  if (numberValue <= 0) return null;
+  return numberValue;
+};
+
+const applyNumericAnalysisField = ({
+  payload,
+  field,
+  value,
+}: {
+  payload: AnalysisPayload;
+  field: NumericAnalysisField;
+  value: string;
+}): void => {
+  const numberValue = parsePositiveAnalysisNumber(value);
+  if (numberValue === null) return;
+  if (field === "USER_AGE") payload.age = numberValue;
+  else if (field === "USER_HEIGHT") payload.heightCm = numberValue;
+  else payload.weightKg = numberValue;
+};
+
+const applyAnalysisField = ({
+  payload,
+  field,
+  value,
+}: {
+  payload: AnalysisPayload;
+  field: AnalysisField;
+  value: string;
+}): void => {
+  if (isNumericAnalysisField(field)) {
+    applyNumericAnalysisField({ payload, field, value });
+    return;
+  }
+  if (field === "USER_GENDER") payload.gender = value;
+  if (field === "USER_TARGET_GOAL") payload.goal = value;
+};
+
 export const prepareAnalysisPayload = async (
   include: readonly AnalysisField[] = [
     "USER_AGE",
@@ -294,20 +403,7 @@ export const prepareAnalysisPayload = async (
     for (const field of include) {
       const value = stored[field];
       if (value === undefined) continue;
-      if (
-        field === "USER_AGE" ||
-        field === "USER_HEIGHT" ||
-        field === "USER_WEIGHT"
-      ) {
-        const numberValue = Number(value);
-        if (!Number.isFinite(numberValue) || numberValue <= 0) continue;
-        if (field === "USER_AGE") payload.age = numberValue;
-        if (field === "USER_HEIGHT") payload.heightCm = numberValue;
-        if (field === "USER_WEIGHT") payload.weightKg = numberValue;
-        continue;
-      }
-      if (field === "USER_GENDER") payload.gender = value;
-      if (field === "USER_TARGET_GOAL") payload.goal = value;
+      applyAnalysisField({ payload, field, value });
     }
   } finally {
     for (const field of include) delete stored[field];
@@ -315,42 +411,53 @@ export const prepareAnalysisPayload = async (
   return payload;
 };
 
+const resolveAnalysisEndpoint = (endpoint: string): URL | null => {
+  try {
+    const url = new URL(endpoint);
+    if (url.protocol !== "https:") return null;
+    return url;
+  } catch {
+    return null;
+  }
+};
+
+const clearPayloadFields = (payload: object): void => {
+  for (const field of Object.keys(payload)) {
+    Reflect.deleteProperty(payload, field);
+  }
+};
+
+const isFinitePayloadNumber = (value: unknown): value is number => {
+  if (typeof value !== "number") return false;
+  return Number.isFinite(value);
+};
+
+const buildSafeAnalysisPayload = (
+  payload: AnalysisPayload,
+): AnalysisPayload => {
+  const safePayload: AnalysisPayload = {};
+  if (isFinitePayloadNumber(payload.age)) safePayload.age = payload.age;
+  if (typeof payload.gender === "string") safePayload.gender = payload.gender;
+  if (isFinitePayloadNumber(payload.heightCm)) {
+    safePayload.heightCm = payload.heightCm;
+  }
+  if (isFinitePayloadNumber(payload.weightKg)) {
+    safePayload.weightKg = payload.weightKg;
+  }
+  if (typeof payload.goal === "string") safePayload.goal = payload.goal;
+  return safePayload;
+};
+
 export const sendAnalysisPayload = async (
   endpoint: string,
   payload: AnalysisPayload,
 ): Promise<Response> => {
-  const clearPayload = () => {
-    for (const key of Object.keys(payload)) Reflect.deleteProperty(payload, key);
-  };
-  let url: URL;
-  try {
-    url = new URL(endpoint);
-  } catch {
-    clearPayload();
+  const url = resolveAnalysisEndpoint(endpoint);
+  if (!url) {
+    clearPayloadFields(payload);
     throw new Error("ANALYSIS_ENDPOINT_MUST_USE_HTTPS");
   }
-  if (url.protocol !== "https:") {
-    clearPayload();
-    throw new Error("ANALYSIS_ENDPOINT_MUST_USE_HTTPS");
-  }
-  const safePayload: AnalysisPayload = {};
-  if (typeof payload.age === "number" && Number.isFinite(payload.age)) {
-    safePayload.age = payload.age;
-  }
-  if (typeof payload.gender === "string") safePayload.gender = payload.gender;
-  if (
-    typeof payload.heightCm === "number" &&
-    Number.isFinite(payload.heightCm)
-  ) {
-    safePayload.heightCm = payload.heightCm;
-  }
-  if (
-    typeof payload.weightKg === "number" &&
-    Number.isFinite(payload.weightKg)
-  ) {
-    safePayload.weightKg = payload.weightKg;
-  }
-  if (typeof payload.goal === "string") safePayload.goal = payload.goal;
+  const safePayload = buildSafeAnalysisPayload(payload);
   try {
     return await fetch(url.toString(), {
       method: "POST",
@@ -361,9 +468,7 @@ export const sendAnalysisPayload = async (
   } catch {
     throw new Error("ANALYSIS_REQUEST_FAILED");
   } finally {
-    for (const field of Object.keys(safePayload) as (keyof AnalysisPayload)[]) {
-      delete safePayload[field];
-    }
-    clearPayload();
+    clearPayloadFields(safePayload);
+    clearPayloadFields(payload);
   }
 };

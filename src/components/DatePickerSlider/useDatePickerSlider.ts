@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type MutableRefObject,
+  type SetStateAction,
+} from "react";
 import {
   addDays,
   eachDayOfInterval,
@@ -29,38 +38,111 @@ const buildDateRange = (anchorDay: Date, daysAgo: number): Date[] => {
   });
 };
 
+const buildPreviousChunk = (firstDate: Date): Date[] =>
+  Array.from({ length: EXTEND_CHUNK_DAYS }, (_, index) =>
+    subDays(firstDate, EXTEND_CHUNK_DAYS - index),
+  );
+
+const buildNextChunk = (lastDate: Date): Date[] =>
+  Array.from({ length: EXTEND_CHUNK_DAYS }, (_, index) =>
+    addDays(lastDate, index + 1),
+  );
+
 export type UseDatePickerSliderParams = {
   daysAgo: number;
   onDateChange?: (date: Date) => void;
 };
 
-export const useDatePickerSlider = ({
-  daysAgo,
-  onDateChange,
-}: UseDatePickerSliderParams) => {
+type DatePickerMetrics = ReturnType<typeof getDatePickerLayoutMetrics>;
+
+interface DatePickerRuntimeRefs {
+  flatListRef: MutableRefObject<FlatList<Date> | null>;
+  isMountedRef: MutableRefObject<boolean>;
+  isExtendingPast: MutableRefObject<boolean>;
+  isExtendingFuture: MutableRefObject<boolean>;
+  pendingPrependOffset: MutableRefObject<number | null>;
+  prependRafId: MutableRefObject<number | null>;
+  hasInitiallyCentered: MutableRefObject<boolean>;
+  lastCenteredViewportWidth: MutableRefObject<number>;
+}
+
+const cancelPendingPrepend = ({
+  pendingPrependOffset,
+  prependRafId,
+}: Pick<DatePickerRuntimeRefs, "pendingPrependOffset" | "prependRafId">): void => {
+  if (prependRafId.current !== null) {
+    cancelAnimationFrame(prependRafId.current);
+    prependRafId.current = null;
+  }
+  pendingPrependOffset.current = null;
+};
+
+const useDatePickerRuntimeRefs = (): DatePickerRuntimeRefs => {
   const flatListRef = useRef<FlatList<Date>>(null);
-  const hasInitiallyCentered = useRef(false);
-  const lastCenteredViewportWidth = useRef(0);
-  const pendingPrependOffset = useRef<number | null>(null);
-  const prependRafId = useRef<number | null>(null);
+  const isMountedRef = useRef(true);
   const isExtendingPast = useRef(false);
   const isExtendingFuture = useRef(false);
-  const isMountedRef = useRef(true);
-  const prevDaysAgoRef = useRef(daysAgo);
+  const pendingPrependOffset = useRef<number | null>(null);
+  const prependRafId = useRef<number | null>(null);
+  const hasInitiallyCentered = useRef(false);
+  const lastCenteredViewportWidth = useRef(0);
 
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      cancelPendingPrepend({ pendingPrependOffset, prependRafId });
+      isExtendingPast.current = false;
+      isExtendingFuture.current = false;
+    };
+  }, []);
+
+  return {
+    flatListRef,
+    isMountedRef,
+    isExtendingPast,
+    isExtendingFuture,
+    pendingPrependOffset,
+    prependRafId,
+    hasInitiallyCentered,
+    lastCenteredViewportWidth,
+  };
+};
+
+const useDatePickerState = (daysAgo: number) => {
   const [viewportWidth, setViewportWidth] = useState(0);
   const today = useMemo(() => startOfDay(new Date()), []);
   const [selectedDate, setSelectedDate] = useState<Date>(today);
   const [dates, setDates] = useState<Date[]>(() =>
     buildDateRange(today, daysAgo),
   );
-
   const metrics = useMemo(
     () => getDatePickerLayoutMetrics(viewportWidth),
     [viewportWidth],
   );
+  return {
+    viewportWidth,
+    setViewportWidth,
+    today,
+    selectedDate,
+    setSelectedDate,
+    dates,
+    setDates,
+    metrics,
+  };
+};
 
-  // Mirror frequently read values in refs so callbacks stay stable without stale closures
+const useDatePickerMirrors = ({
+  selectedDate,
+  dates,
+  onDateChange,
+  metrics,
+}: {
+  selectedDate: Date;
+  dates: Date[];
+  onDateChange?: (date: Date) => void;
+  metrics: DatePickerMetrics;
+}) => {
   const selectedDateRef = useRef(selectedDate);
   const datesRef = useRef(dates);
   const onDateChangeRef = useRef(onDateChange);
@@ -82,253 +164,534 @@ export const useDatePickerSlider = ({
     metricsRef.current = metrics;
   }, [metrics]);
 
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-      if (prependRafId.current !== null) {
-        cancelAnimationFrame(prependRafId.current);
-        prependRafId.current = null;
-      }
-      pendingPrependOffset.current = null;
-      isExtendingPast.current = false;
-      isExtendingFuture.current = false;
-    };
-  }, []);
+  return { selectedDateRef, datesRef, onDateChangeRef, metricsRef };
+};
 
-  // Reset range and centering flag if external `daysAgo` prop changes
+const useDatePickerRangeReset = ({
+  daysAgo,
+  today,
+  setSelectedDate,
+  setDates,
+  selectedDateRef,
+  datesRef,
+  runtimeRefs,
+}: {
+  daysAgo: number;
+  today: Date;
+  setSelectedDate: Dispatch<SetStateAction<Date>>;
+  setDates: Dispatch<SetStateAction<Date[]>>;
+  selectedDateRef: MutableRefObject<Date>;
+  datesRef: MutableRefObject<Date[]>;
+  runtimeRefs: DatePickerRuntimeRefs;
+}) => {
+  const prevDaysAgoRef = useRef(daysAgo);
+
   useEffect(() => {
-    if (prevDaysAgoRef.current === daysAgo) {
-      return;
-    }
+    if (prevDaysAgoRef.current === daysAgo) return;
     prevDaysAgoRef.current = daysAgo;
-
-    if (prependRafId.current !== null) {
-      cancelAnimationFrame(prependRafId.current);
-      prependRafId.current = null;
-    }
-    pendingPrependOffset.current = null;
-    isExtendingPast.current = false;
-    isExtendingFuture.current = false;
-    hasInitiallyCentered.current = false;
-    lastCenteredViewportWidth.current = 0;
-
+    cancelPendingPrepend(runtimeRefs);
+    runtimeRefs.isExtendingPast.current = false;
+    runtimeRefs.isExtendingFuture.current = false;
+    runtimeRefs.hasInitiallyCentered.current = false;
+    runtimeRefs.lastCenteredViewportWidth.current = 0;
     setSelectedDate(today);
     selectedDateRef.current = today;
     const nextRange = buildDateRange(today, daysAgo);
     datesRef.current = nextRange;
     setDates(nextRange);
-  }, [daysAgo, today]);
+  }, [daysAgo, today, setSelectedDate, setDates, selectedDateRef, datesRef, runtimeRefs]);
+};
 
-  const handleLayout = useCallback((event: LayoutChangeEvent) => {
-    const nextWidth = event.nativeEvent.layout.width;
-    setViewportWidth((currentWidth) =>
-      Math.abs(currentWidth - nextWidth) < 1 ? currentWidth : nextWidth,
-    );
-  }, []);
+const resolveTargetDate = ({
+  date,
+  currentSelected,
+  today,
+}: {
+  date: Date;
+  currentSelected: Date;
+  today: Date;
+}): Date => {
+  if (!isSameDay(date, currentSelected)) return date;
+  if (isSameDay(date, today)) return date;
+  return today;
+};
+
+const scrollToSelectedDate = ({
+  flatListRef,
+  index,
+  metrics,
+}: {
+  flatListRef: DatePickerRuntimeRefs["flatListRef"];
+  index: number;
+  metrics: DatePickerMetrics;
+}): void => {
+  if (index < 0) return;
+  try {
+    flatListRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.5 });
+  } catch {
+    flatListRef.current?.scrollToOffset({
+      offset: getPressedCenteredOffset(index, metrics),
+      animated: true,
+    });
+  }
+};
+
+const useDatePickerSelectionHandlers = ({
+  today,
+  setViewportWidth,
+  setSelectedDate,
+  selectedDateRef,
+  datesRef,
+  metricsRef,
+  onDateChangeRef,
+  runtimeRefs,
+}: {
+  today: Date;
+  setViewportWidth: Dispatch<SetStateAction<number>>;
+  setSelectedDate: Dispatch<SetStateAction<Date>>;
+  selectedDateRef: MutableRefObject<Date>;
+  datesRef: MutableRefObject<Date[]>;
+  metricsRef: MutableRefObject<DatePickerMetrics>;
+  onDateChangeRef: MutableRefObject<((date: Date) => void) | undefined>;
+  runtimeRefs: DatePickerRuntimeRefs;
+}) => {
+  const handleLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const nextWidth = event.nativeEvent.layout.width;
+      setViewportWidth((currentWidth) =>
+        Math.abs(currentWidth - nextWidth) < 1 ? currentWidth : nextWidth,
+      );
+    },
+    [setViewportWidth],
+  );
 
   const handleSelectDate = useCallback(
     (date: Date) => {
       const currentSelected = selectedDateRef.current;
       const currentDates = datesRef.current;
       const currentMetrics = metricsRef.current;
-
-      const targetDate =
-        isSameDay(date, currentSelected) && !isSameDay(date, today)
-          ? today
-          : date;
-      const index = currentDates.findIndex((entry) =>
-        isSameDay(entry, targetDate),
-      );
-
+      const targetDate = resolveTargetDate({ date, currentSelected, today });
+      const index = currentDates.findIndex((entry) => isSameDay(entry, targetDate));
       selectedDateRef.current = targetDate;
       setSelectedDate(targetDate);
       onDateChangeRef.current?.(targetDate);
-
-      if (index >= 0) {
-        try {
-          flatListRef.current?.scrollToIndex({
-            index,
-            animated: true,
-            viewPosition: 0.5,
-          });
-        } catch {
-          flatListRef.current?.scrollToOffset({
-            offset: getPressedCenteredOffset(index, currentMetrics),
-            animated: true,
-          });
-        }
-      }
+      scrollToSelectedDate({ flatListRef: runtimeRefs.flatListRef, index, metrics: currentMetrics });
     },
-    [today],
+    [today, onDateChangeRef, runtimeRefs, selectedDateRef, datesRef, metricsRef, setSelectedDate],
   );
 
   const handleScrollToIndexFailed = useCallback(
     ({ index }: { index: number }) => {
-      flatListRef.current?.scrollToOffset({
+      runtimeRefs.flatListRef.current?.scrollToOffset({
         offset: getPressedCenteredOffset(index, metricsRef.current),
         animated: true,
       });
     },
-    [],
+    [metricsRef, runtimeRefs.flatListRef],
   );
 
+  return { handleLayout, handleSelectDate, handleScrollToIndexFailed };
+};
+
+const hasInvalidScrollMetrics = ({
+  contentOffsetX,
+  layoutWidth,
+  contentWidth,
+}: {
+  contentOffsetX: number;
+  layoutWidth: number;
+  contentWidth: number;
+}): boolean => {
+  if (!Number.isFinite(contentOffsetX)) return true;
+  if (!Number.isFinite(layoutWidth)) return true;
+  return !Number.isFinite(contentWidth);
+};
+
+const canStartPastExtension = ({
+  contentOffsetX,
+  threshold,
+  firstDate,
+  isExtendingPast,
+  pendingPrependOffset,
+  prependRafId,
+}: {
+  contentOffsetX: number;
+  threshold: number;
+  firstDate: Date | undefined;
+  isExtendingPast: boolean;
+  pendingPrependOffset: number | null;
+  prependRafId: number | null;
+}): boolean => {
+  if (contentOffsetX > threshold) return false;
+  if (!firstDate) return false;
+  if (isExtendingPast) return false;
+  if (pendingPrependOffset !== null) return false;
+  return prependRafId === null;
+};
+
+const hasInvalidContentWidth = ({
+  layoutWidth,
+  contentWidth,
+}: {
+  layoutWidth: number;
+  contentWidth: number;
+}): boolean => {
+  if (layoutWidth <= 0) return true;
+  return contentWidth <= 0;
+};
+
+const canStartFutureExtension = ({
+  remainingScroll,
+  threshold,
+  isExtendingFuture,
+}: {
+  remainingScroll: number;
+  threshold: number;
+  isExtendingFuture: boolean;
+}): boolean => {
+  if (remainingScroll > threshold) return false;
+  return !isExtendingFuture;
+};
+
+const prependPastChunk = ({
+  currentDates,
+  runtimeRefs,
+}: {
+  currentDates: Date[];
+  runtimeRefs: DatePickerRuntimeRefs;
+}): Date[] => {
+  const firstDate = currentDates[0];
+  if (!firstDate) {
+    runtimeRefs.isExtendingPast.current = false;
+    runtimeRefs.pendingPrependOffset.current = null;
+    return currentDates;
+  }
+  return [...buildPreviousChunk(firstDate), ...currentDates];
+};
+
+const appendFutureChunk = ({
+  currentDates,
+  runtimeRefs,
+}: {
+  currentDates: Date[];
+  runtimeRefs: DatePickerRuntimeRefs;
+}): Date[] => {
+  const lastDate = currentDates[currentDates.length - 1];
+  if (!lastDate) {
+    runtimeRefs.isExtendingFuture.current = false;
+    return currentDates;
+  }
+  return [...currentDates, ...buildNextChunk(lastDate)];
+};
+
+const handleDatePickerScroll = ({
+  event,
+  datesRef,
+  metricsRef,
+  setDates,
+  runtimeRefs,
+}: {
+  event: NativeSyntheticEvent<NativeScrollEvent>;
+  datesRef: MutableRefObject<Date[]>;
+  metricsRef: MutableRefObject<DatePickerMetrics>;
+  setDates: Dispatch<SetStateAction<Date[]>>;
+  runtimeRefs: DatePickerRuntimeRefs;
+}): void => {
+  const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+  if (
+    hasInvalidScrollMetrics({
+      contentOffsetX: contentOffset.x,
+      layoutWidth: layoutMeasurement.width,
+      contentWidth: contentSize.width,
+    })
+  ) {
+    return;
+  }
+  const snapshot = datesRef.current;
+  if (snapshot.length < MIN_DATES_TO_EXTEND) return;
+  const currentStep = metricsRef.current.step;
+  const threshold = Math.max(currentStep * 2, layoutMeasurement.width * 0.15);
+  if (
+    canStartPastExtension({
+      contentOffsetX: contentOffset.x,
+      threshold,
+      firstDate: snapshot[0],
+      isExtendingPast: runtimeRefs.isExtendingPast.current,
+      pendingPrependOffset: runtimeRefs.pendingPrependOffset.current,
+      prependRafId: runtimeRefs.prependRafId.current,
+    })
+  ) {
+    runtimeRefs.isExtendingPast.current = true;
+    runtimeRefs.pendingPrependOffset.current =
+      Math.max(0, contentOffset.x) + currentStep * EXTEND_CHUNK_DAYS;
+    setDates((currentDates) => prependPastChunk({ currentDates, runtimeRefs }));
+    return;
+  }
+  if (
+    hasInvalidContentWidth({
+      layoutWidth: layoutMeasurement.width,
+      contentWidth: contentSize.width,
+    })
+  ) {
+    return;
+  }
+  const remainingScroll =
+    contentSize.width - (contentOffset.x + layoutMeasurement.width);
+  const lastDate = snapshot[snapshot.length - 1];
+  if (!lastDate) return;
+  if (
+    !canStartFutureExtension({
+      remainingScroll,
+      threshold,
+      isExtendingFuture: runtimeRefs.isExtendingFuture.current,
+    })
+  ) {
+    return;
+  }
+  runtimeRefs.isExtendingFuture.current = true;
+  setDates((currentDates) => appendFutureChunk({ currentDates, runtimeRefs }));
+};
+
+const useDatePickerScrollHandler = ({
+  datesRef,
+  metricsRef,
+  setDates,
+  runtimeRefs,
+}: {
+  datesRef: MutableRefObject<Date[]>;
+  metricsRef: MutableRefObject<DatePickerMetrics>;
+  setDates: Dispatch<SetStateAction<Date[]>>;
+  runtimeRefs: DatePickerRuntimeRefs;
+}) => {
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const { contentOffset, contentSize, layoutMeasurement } =
-        event.nativeEvent;
-      if (
-        !Number.isFinite(contentOffset.x) ||
-        !Number.isFinite(layoutMeasurement.width) ||
-        !Number.isFinite(contentSize.width)
-      ) {
-        return;
-      }
-
-      const currentDatesSnapshot = datesRef.current;
-      if (currentDatesSnapshot.length < MIN_DATES_TO_EXTEND) {
-        return;
-      }
-
-      const currentStep = metricsRef.current.step;
-      const threshold = Math.max(currentStep * 2, layoutMeasurement.width * 0.15);
-
-      if (
-        contentOffset.x <= threshold &&
-        Boolean(currentDatesSnapshot[0]) &&
-        !isExtendingPast.current &&
-        pendingPrependOffset.current === null &&
-        prependRafId.current === null
-      ) {
-        isExtendingPast.current = true;
-        pendingPrependOffset.current =
-          Math.max(0, contentOffset.x) + currentStep * EXTEND_CHUNK_DAYS;
-        setDates((currentDates) => {
-          const firstDate = currentDates[0];
-          if (!firstDate) {
-            isExtendingPast.current = false;
-            pendingPrependOffset.current = null;
-            return currentDates;
-          }
-          const previousDates = Array.from(
-            { length: EXTEND_CHUNK_DAYS },
-            (_, index) => subDays(firstDate, EXTEND_CHUNK_DAYS - index),
-          );
-          return [...previousDates, ...currentDates];
-        });
-        return;
-      }
-
-      if (layoutMeasurement.width <= 0 || contentSize.width <= 0) {
-        return;
-      }
-
-      const remainingScroll =
-        contentSize.width - (contentOffset.x + layoutMeasurement.width);
-      if (
-        remainingScroll <= threshold &&
-        Boolean(currentDatesSnapshot[currentDatesSnapshot.length - 1]) &&
-        !isExtendingFuture.current
-      ) {
-        isExtendingFuture.current = true;
-        setDates((currentDates) => {
-          const lastDate = currentDates[currentDates.length - 1];
-          if (!lastDate) {
-            isExtendingFuture.current = false;
-            return currentDates;
-          }
-          const nextDates = Array.from(
-            { length: EXTEND_CHUNK_DAYS },
-            (_, index) => addDays(lastDate, index + 1),
-          );
-          return [...currentDates, ...nextDates];
-        });
-      }
+      handleDatePickerScroll({ event, datesRef, metricsRef, setDates, runtimeRefs });
     },
-    [],
+    [datesRef, metricsRef, runtimeRefs, setDates],
   );
+  return { handleScroll };
+};
 
+const useDatePickerChunkEffects = ({
+  dates,
+  runtimeRefs,
+}: {
+  dates: Date[];
+  runtimeRefs: DatePickerRuntimeRefs;
+}) => {
   useEffect(() => {
-    if (pendingPrependOffset.current === null) {
-      return;
+    if (runtimeRefs.pendingPrependOffset.current === null) return;
+    if (runtimeRefs.prependRafId.current !== null) {
+      cancelAnimationFrame(runtimeRefs.prependRafId.current);
+      runtimeRefs.prependRafId.current = null;
     }
-    if (prependRafId.current !== null) {
-      cancelAnimationFrame(prependRafId.current);
-      prependRafId.current = null;
-    }
-
-    const offset = pendingPrependOffset.current;
-    pendingPrependOffset.current = null;
-
-    prependRafId.current = requestAnimationFrame(() => {
-      prependRafId.current = null;
-      if (!isMountedRef.current) {
-        isExtendingPast.current = false;
+    const offset = runtimeRefs.pendingPrependOffset.current;
+    runtimeRefs.pendingPrependOffset.current = null;
+    runtimeRefs.prependRafId.current = requestAnimationFrame(() => {
+      runtimeRefs.prependRafId.current = null;
+      if (!runtimeRefs.isMountedRef.current) {
+        runtimeRefs.isExtendingPast.current = false;
         return;
       }
-      flatListRef.current?.scrollToOffset({
-        offset,
-        animated: false,
-      });
-      isExtendingPast.current = false;
+      runtimeRefs.flatListRef.current?.scrollToOffset({ offset, animated: false });
+      runtimeRefs.isExtendingPast.current = false;
     });
-  }, [dates]);
+  }, [dates, runtimeRefs]);
 
   useEffect(() => {
-    isExtendingFuture.current = false;
-  }, [dates]);
+    runtimeRefs.isExtendingFuture.current = false;
+  }, [dates, runtimeRefs]);
+};
 
+const isPrependInFlight = ({
+  pendingPrependOffset,
+  prependRafId,
+}: Pick<DatePickerRuntimeRefs, "pendingPrependOffset" | "prependRafId">): boolean => {
+  if (pendingPrependOffset.current !== null) return true;
+  return prependRafId.current !== null;
+};
+
+const hasCenteredForViewport = ({
+  hasInitiallyCentered,
+  lastCenteredViewportWidth,
+  viewportWidth,
+}: {
+  hasInitiallyCentered: boolean;
+  lastCenteredViewportWidth: number;
+  viewportWidth: number;
+}): boolean => {
+  if (!hasInitiallyCentered) return false;
+  return lastCenteredViewportWidth === viewportWidth;
+};
+
+const centerInitialDate = ({
+  dates,
+  today,
+  metrics,
+  flatListRef,
+}: {
+  dates: Date[];
+  today: Date;
+  metrics: DatePickerMetrics;
+  flatListRef: DatePickerRuntimeRefs["flatListRef"];
+}): boolean => {
+  const todayIndex = dates.findIndex((date) => isSameDay(date, today));
+  if (todayIndex < 0) return false;
+  flatListRef.current?.scrollToOffset({
+    offset: getInitialCenteredOffset(todayIndex, metrics),
+    animated: false,
+  });
+  return true;
+};
+
+const centerSelectedDate = ({
+  dates,
+  selectedDate,
+  metrics,
+  flatListRef,
+}: {
+  dates: Date[];
+  selectedDate: Date;
+  metrics: DatePickerMetrics;
+  flatListRef: DatePickerRuntimeRefs["flatListRef"];
+}): boolean => {
+  const selectedIndex = dates.findIndex((date) => isSameDay(date, selectedDate));
+  if (selectedIndex < 0) return false;
+  flatListRef.current?.scrollToOffset({
+    offset: getPressedCenteredOffset(selectedIndex, metrics),
+    animated: false,
+  });
+  return true;
+};
+
+const runDatePickerCentering = ({
+  viewportWidth,
+  dates,
+  metrics,
+  selectedDate,
+  today,
+  runtimeRefs,
+}: {
+  viewportWidth: number;
+  dates: Date[];
+  metrics: DatePickerMetrics;
+  selectedDate: Date;
+  today: Date;
+  runtimeRefs: DatePickerRuntimeRefs;
+}): void => {
+  if (viewportWidth <= 0) return;
+  if (isPrependInFlight(runtimeRefs)) return;
+  if (
+    hasCenteredForViewport({
+      hasInitiallyCentered: runtimeRefs.hasInitiallyCentered.current,
+      lastCenteredViewportWidth: runtimeRefs.lastCenteredViewportWidth.current,
+      viewportWidth,
+    })
+  ) {
+    return;
+  }
+  const isInitial = !runtimeRefs.hasInitiallyCentered.current;
+  const centered = isInitial
+    ? centerInitialDate({
+        dates,
+        today,
+        metrics,
+        flatListRef: runtimeRefs.flatListRef,
+      })
+    : centerSelectedDate({
+        dates,
+        selectedDate,
+        metrics,
+        flatListRef: runtimeRefs.flatListRef,
+      });
+  if (!centered) return;
+  if (isInitial) runtimeRefs.hasInitiallyCentered.current = true;
+  runtimeRefs.lastCenteredViewportWidth.current = viewportWidth;
+};
+
+const useDatePickerCenteringEffect = ({
+  viewportWidth,
+  dates,
+  metrics,
+  selectedDate,
+  today,
+  runtimeRefs,
+}: {
+  viewportWidth: number;
+  dates: Date[];
+  metrics: DatePickerMetrics;
+  selectedDate: Date;
+  today: Date;
+  runtimeRefs: DatePickerRuntimeRefs;
+}) => {
   useEffect(() => {
-    if (viewportWidth <= 0) {
-      return;
-    }
-    if (pendingPrependOffset.current !== null || prependRafId.current !== null) {
-      return;
-    }
-    if (
-      hasInitiallyCentered.current &&
-      lastCenteredViewportWidth.current === viewportWidth
-    ) {
-      return;
-    }
+    runDatePickerCentering({
+      viewportWidth,
+      dates,
+      metrics,
+      selectedDate,
+      today,
+      runtimeRefs,
+    });
+  }, [dates, metrics, selectedDate, today, viewportWidth, runtimeRefs]);
+};
 
-    if (!hasInitiallyCentered.current) {
-      const todayIndex = dates.findIndex((date) => isSameDay(date, today));
-      if (todayIndex < 0) {
-        return;
-      }
-
-      flatListRef.current?.scrollToOffset({
-        offset: getInitialCenteredOffset(todayIndex, metrics),
-        animated: false,
-      });
-      hasInitiallyCentered.current = true;
-    } else {
-      const selectedIndex = dates.findIndex((date) =>
-        isSameDay(date, selectedDate),
-      );
-      if (selectedIndex < 0) {
-        return;
-      }
-
-      flatListRef.current?.scrollToOffset({
-        offset: getPressedCenteredOffset(selectedIndex, metrics),
-        animated: false,
-      });
-    }
-
-    lastCenteredViewportWidth.current = viewportWidth;
-  }, [dates, metrics, selectedDate, today, viewportWidth]);
+export const useDatePickerSlider = ({
+  daysAgo,
+  onDateChange,
+}: UseDatePickerSliderParams) => {
+  const state = useDatePickerState(daysAgo);
+  const runtimeRefs = useDatePickerRuntimeRefs();
+  const mirrors = useDatePickerMirrors({
+    selectedDate: state.selectedDate,
+    dates: state.dates,
+    onDateChange,
+    metrics: state.metrics,
+  });
+  useDatePickerRangeReset({
+    daysAgo,
+    today: state.today,
+    setSelectedDate: state.setSelectedDate,
+    setDates: state.setDates,
+    selectedDateRef: mirrors.selectedDateRef,
+    datesRef: mirrors.datesRef,
+    runtimeRefs,
+  });
+  const selectionHandlers = useDatePickerSelectionHandlers({
+    today: state.today,
+    setViewportWidth: state.setViewportWidth,
+    setSelectedDate: state.setSelectedDate,
+    selectedDateRef: mirrors.selectedDateRef,
+    datesRef: mirrors.datesRef,
+    metricsRef: mirrors.metricsRef,
+    onDateChangeRef: mirrors.onDateChangeRef,
+    runtimeRefs,
+  });
+  const { handleScroll } = useDatePickerScrollHandler({
+    datesRef: mirrors.datesRef,
+    metricsRef: mirrors.metricsRef,
+    setDates: state.setDates,
+    runtimeRefs,
+  });
+  useDatePickerChunkEffects({ dates: state.dates, runtimeRefs });
+  useDatePickerCenteringEffect({
+    viewportWidth: state.viewportWidth,
+    dates: state.dates,
+    metrics: state.metrics,
+    selectedDate: state.selectedDate,
+    today: state.today,
+    runtimeRefs,
+  });
 
   return {
-    flatListRef,
-    today,
-    selectedDate,
-    dates,
-    metrics,
-    handleLayout,
+    flatListRef: runtimeRefs.flatListRef,
+    today: state.today,
+    selectedDate: state.selectedDate,
+    dates: state.dates,
+    metrics: state.metrics,
+    handleLayout: selectionHandlers.handleLayout,
     handleScroll,
-    handleSelectDate,
-    handleScrollToIndexFailed,
+    handleSelectDate: selectionHandlers.handleSelectDate,
+    handleScrollToIndexFailed: selectionHandlers.handleScrollToIndexFailed,
   };
 };

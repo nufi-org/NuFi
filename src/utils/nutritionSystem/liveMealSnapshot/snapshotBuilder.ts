@@ -69,6 +69,27 @@ interface ConsumptionAggregation {
 const snapshotMemoCache = new Map<string, LiveMealSnapshot>();
 const MAX_MEMO_ENTRIES = 24;
 
+const orDefault = <T,>(value: T | null | undefined, fallback: T): T =>
+  value ?? fallback;
+
+const pickValue = <T,>({
+  condition,
+  truthy,
+  falsy,
+}: {
+  condition: boolean;
+  truthy: T;
+  falsy: T;
+}): T => (condition ? truthy : falsy);
+
+const emptySlotBucket = (): SlotAggregationBucket => ({
+  kcal: 0,
+  protein: 0,
+  carbs: 0,
+  fat: 0,
+  count: 0,
+});
+
 export const clearLiveMealSnapshotCache = (): void => {
   snapshotMemoCache.clear();
 };
@@ -92,34 +113,185 @@ export const coalesceRoutingNotices = (
 ): RoutingNotice[] => {
   const byKey = new Map<string, RoutingNotice>();
   for (const notice of notices) {
-    const key = `${notice.kind}:${notice.slotId ?? ""}:${notice.suggestedSlotId ?? ""}`;
+    const key = `${notice.kind}:${orDefault(notice.slotId, "")}:${orDefault(notice.suggestedSlotId, "")}`;
     const existing = byKey.get(key);
     if (existing) {
-      existing.count = (existing.count ?? 1) + 1;
+      existing.count = orDefault(existing.count, 1) + 1;
     } else {
-      byKey.set(key, { ...notice, count: notice.count ?? 1 });
+      byKey.set(key, { ...notice, count: orDefault(notice.count, 1) });
     }
   }
   return Array.from(byKey.values());
 };
 
-function parseValidMealMultiplier(rawMult: unknown): number {
+function parseValidMealMultiplier({ rawMult }: { rawMult: unknown }): number {
   if (rawMult === undefined) return 1;
-  if (typeof rawMult === "number" && Number.isFinite(rawMult) && rawMult > 0) {
-    return rawMult;
-  }
-  return -1;
+  if (typeof rawMult !== "number") return -1;
+  if (!Number.isFinite(rawMult)) return -1;
+  if (rawMult <= 0) return -1;
+  return rawMult;
 }
+
+const resolveRawEnergy = ({
+  rawEnergy,
+}: {
+  rawEnergy: unknown;
+}): number | null => {
+  if (typeof rawEnergy !== "number") return null;
+  if (!Number.isFinite(rawEnergy)) return null;
+  if (rawEnergy < 0) return null;
+  return rawEnergy;
+};
+
+interface ResolvedMealItemValues {
+  mult: number;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+const resolveMealItemValues = (
+  item: Food,
+): ResolvedMealItemValues | null => {
+  const mult = parseValidMealMultiplier({ rawMult: item.multiplier });
+  if (mult <= 0) return null;
+  const rawEnergy = resolveRawEnergy({ rawEnergy: item.energy });
+  if (rawEnergy === null) return null;
+  const fatValue =
+    item.total_fat ?? (item as { fat?: number }).fat;
+  return {
+    mult,
+    kcal: rawEnergy * mult,
+    protein: finiteNonNegative(item.protein, Number.NaN),
+    carbs: finiteNonNegative(item.carbohydrate, Number.NaN),
+    fat: finiteNonNegative(fatValue, Number.NaN),
+  };
+};
+
+const hasMissingMacros = (values: ResolvedMealItemValues): boolean => {
+  if (Number.isNaN(values.protein)) return true;
+  if (Number.isNaN(values.carbs)) return true;
+  return Number.isNaN(values.fat);
+};
+
+const scaleSafeMacro = ({
+  value,
+  mult,
+}: {
+  value: number;
+  mult: number;
+}): number => {
+  if (Number.isNaN(value)) return 0;
+  return value * mult;
+};
+
+const isBeverageCalorieItem = ({
+  item,
+  slotId,
+}: {
+  item: Food;
+  slotId: string;
+}): boolean => {
+  if (slotId === MealTime.Drink) return true;
+  return classifySemanticTag(item, { slotId }) === "beverage";
+};
+
+const isValidMealItem = (item: Food | null | undefined): item is Food => {
+  if (!item) return false;
+  return typeof item === "object";
+};
+
+const resolveSlotItems = ({
+  slotId,
+  items,
+}: {
+  slotId: string;
+  items: readonly Food[] | undefined;
+}): readonly Food[] | null => {
+  if (slotId === MealTime.Supplements) return null;
+  if (!Array.isArray(items)) return null;
+  return items;
+};
+
+const addItemToConsumption = ({
+  acc,
+  slotAgg,
+  slotId,
+  item,
+}: {
+  acc: ConsumptionAggregation;
+  slotAgg: Map<string, SlotAggregationBucket>;
+  slotId: string;
+  item: Food;
+}): void => {
+  const values = resolveMealItemValues(item);
+  if (!values) {
+    acc.invalidLogsIgnored += 1;
+    return;
+  }
+  if (hasMissingMacros(values)) acc.missingMacros = true;
+  const safeP = scaleSafeMacro({ value: values.protein, mult: values.mult });
+  const safeC = scaleSafeMacro({ value: values.carbs, mult: values.mult });
+  const safeF = scaleSafeMacro({ value: values.fat, mult: values.mult });
+  acc.totalConsumedKcal += values.kcal;
+  acc.totalProtein += safeP;
+  acc.totalCarbs += safeC;
+  acc.totalFat += safeF;
+  if (isBeverageCalorieItem({ item, slotId })) {
+    acc.beverageCalories += values.kcal;
+  }
+  const bucket = orDefault(slotAgg.get(slotId), emptySlotBucket());
+  bucket.kcal += values.kcal;
+  bucket.protein += safeP;
+  bucket.carbs += safeC;
+  bucket.fat += safeF;
+  bucket.count += 1;
+  slotAgg.set(slotId, bucket);
+};
+
+const isConsumableItem = ({
+  item,
+  slotId,
+}: {
+  item: Food;
+  slotId: string;
+}): boolean => {
+  if (!isValidMealItem(item)) return false;
+  const candidate = item as unknown as Record<string, unknown>;
+  return !isPureMicronutrientSupplement(candidate, { mealTime: slotId });
+};
+
+const processSlotItems = ({
+  acc,
+  slotAgg,
+  slotId,
+  items,
+}: {
+  acc: ConsumptionAggregation;
+  slotAgg: Map<string, SlotAggregationBucket>;
+  slotId: string;
+  items: readonly Food[] | undefined;
+}): void => {
+  const slotItems = resolveSlotItems({ slotId, items });
+  if (!slotItems) return;
+  for (const item of slotItems) {
+    if (!isValidMealItem(item)) {
+      acc.invalidLogsIgnored += 1;
+      continue;
+    }
+    if (!isConsumableItem({ item, slotId })) continue;
+    addItemToConsumption({ acc, slotAgg, slotId, item });
+  }
+};
 
 function aggregateMealsBySlot(
   orderedSlots: readonly LiveSlotDescriptor[],
   mealsBySlot?: Partial<Record<string, readonly Food[]>>,
 ): ConsumptionAggregation {
-  const slotAgg = new Map<string, SlotAggregationBucket>();
-  for (const slot of orderedSlots) {
-    slotAgg.set(slot.id, { kcal: 0, protein: 0, carbs: 0, fat: 0, count: 0 });
-  }
-
+  const slotAgg = new Map<string, SlotAggregationBucket>(
+    orderedSlots.map((slot) => [slot.id, emptySlotBucket()]),
+  );
   const acc: ConsumptionAggregation = {
     slotAgg,
     totalConsumedKcal: 0,
@@ -132,69 +304,7 @@ function aggregateMealsBySlot(
   };
 
   for (const [slotId, items] of Object.entries(mealsBySlot ?? {})) {
-    if (!Array.isArray(items) || slotId === MealTime.Supplements) continue;
-    for (const item of items) {
-      if (!item || typeof item !== "object") {
-        acc.invalidLogsIgnored += 1;
-        continue;
-      }
-      if (
-        isPureMicronutrientSupplement(item as unknown as Record<string, unknown>, {
-          mealTime: slotId,
-        })
-      ) {
-        continue;
-      }
-      const mult = parseValidMealMultiplier(item.multiplier);
-      const rawEnergy = item.energy;
-      if (
-        mult <= 0 ||
-        typeof rawEnergy !== "number" ||
-        !Number.isFinite(rawEnergy) ||
-        rawEnergy < 0
-      ) {
-        acc.invalidLogsIgnored += 1;
-        continue;
-      }
-
-      const kcal = rawEnergy * mult;
-      const p = finiteNonNegative(item.protein, Number.NaN);
-      const c = finiteNonNegative(item.carbohydrate, Number.NaN);
-      const f = finiteNonNegative(
-        item.total_fat ?? (item as { fat?: number }).fat,
-        Number.NaN,
-      );
-      if (Number.isNaN(p) || Number.isNaN(c) || Number.isNaN(f)) {
-        acc.missingMacros = true;
-      }
-
-      const safeP = Number.isNaN(p) ? 0 : p * mult;
-      const safeC = Number.isNaN(c) ? 0 : c * mult;
-      const safeF = Number.isNaN(f) ? 0 : f * mult;
-
-      acc.totalConsumedKcal += kcal;
-      acc.totalProtein += safeP;
-      acc.totalCarbs += safeC;
-      acc.totalFat += safeF;
-
-      if (classifySemanticTag(item, { slotId }) === "beverage" || slotId === MealTime.Drink) {
-        acc.beverageCalories += kcal;
-      }
-
-      const bucket = slotAgg.get(slotId) ?? {
-        kcal: 0,
-        protein: 0,
-        carbs: 0,
-        fat: 0,
-        count: 0,
-      };
-      bucket.kcal += kcal;
-      bucket.protein += safeP;
-      bucket.carbs += safeC;
-      bucket.fat += safeF;
-      bucket.count += 1;
-      slotAgg.set(slotId, bucket);
-    }
+    processSlotItems({ acc, slotAgg, slotId, items });
   }
 
   return acc;
@@ -256,16 +366,96 @@ function resolveSnapshotTargets(params: {
   };
 }
 
-function resolveSlotStatus(
-  isLocked: boolean,
-  isOverCap: boolean,
-  isReached: boolean,
-): SlotBudgetSnapshot["status"] {
+function resolveSlotStatus({
+  isLocked,
+  isOverCap,
+  isReached,
+}: {
+  isLocked: boolean;
+  isOverCap: boolean;
+  isReached: boolean;
+}): SlotBudgetSnapshot["status"] {
   if (isLocked && isOverCap) return "locked_over";
   if (isOverCap) return "over";
   if (isReached) return "on_target";
   return "under";
 }
+
+const isOverCapValue = ({
+  target,
+  consumed,
+}: {
+  target: number;
+  consumed: number;
+}): boolean => {
+  if (target > 0) return consumed > target;
+  return consumed > 0;
+};
+
+const isReachedValue = ({
+  target,
+  consumed,
+}: {
+  target: number;
+  consumed: number;
+}): boolean => {
+  if (target > 0) return consumed >= target;
+  return consumed > 0;
+};
+
+const buildLabelPatch = ({
+  label,
+}: {
+  label: string | undefined;
+}): { label?: string } => {
+  if (!label) return {};
+  return { label };
+};
+
+const buildSlotBudget = ({
+  slot,
+  idx,
+  slotAgg,
+  referenceTargets,
+  rebalancedTargets,
+  lockedSet,
+}: {
+  slot: LiveSlotDescriptor;
+  idx: number;
+  slotAgg: ReadonlyMap<string, SlotAggregationBucket>;
+  referenceTargets: Readonly<Record<string, number>>;
+  rebalancedTargets: Readonly<Record<string, number>>;
+  lockedSet: ReadonlySet<string>;
+}): SlotBudgetSnapshot => {
+  const agg = orDefault(slotAgg.get(slot.id), emptySlotBucket());
+  const target = safeRound(orDefault(rebalancedTargets[slot.id], 0));
+  const refTarget = safeRound(orDefault(referenceTargets[slot.id], target));
+  const consumed = Math.round(agg.kcal);
+  const isLocked = lockedSet.has(slot.id);
+  const isOverCap = isOverCapValue({ target, consumed });
+  const isReached = isReachedValue({ target, consumed });
+  return {
+    slotId: slot.id,
+    ...buildLabelPatch({ label: slot.label }),
+    role: slot.role,
+    orderIndex: idx,
+    referenceTarget: refTarget,
+    target,
+    consumed,
+    delta: consumed - target,
+    remaining: Math.max(0, target - consumed),
+    isLocked,
+    isOverCap,
+    isReached,
+    status: resolveSlotStatus({ isLocked, isOverCap, isReached }),
+    macros: {
+      protein: round1(agg.protein),
+      carbs: round1(agg.carbs),
+      fat: round1(agg.fat),
+    },
+    itemCount: agg.count,
+  };
+};
 
 function buildSlotBudgets(params: {
   orderedSlots: readonly LiveSlotDescriptor[];
@@ -275,44 +465,40 @@ function buildSlotBudgets(params: {
   lockedSlots: readonly string[];
 }): SlotBudgetSnapshot[] {
   const lockedSet = new Set(params.lockedSlots);
-  return params.orderedSlots.map((slot, idx) => {
-    const agg = params.slotAgg.get(slot.id) ?? {
-      kcal: 0,
-      protein: 0,
-      carbs: 0,
-      fat: 0,
-      count: 0,
-    };
-    const target = safeRound(params.rebalancedTargets[slot.id] ?? 0);
-    const refTarget = safeRound(params.referenceTargets[slot.id] ?? target);
-    const consumed = Math.round(agg.kcal);
-    const isLocked = lockedSet.has(slot.id);
-    const isOverCap = target > 0 ? consumed > target : consumed > 0;
-    const isReached = target > 0 ? consumed >= target : consumed > 0;
-
-    return {
-      slotId: slot.id,
-      ...(slot.label ? { label: slot.label } : {}),
-      role: slot.role,
-      orderIndex: idx,
-      referenceTarget: refTarget,
-      target,
-      consumed,
-      delta: consumed - target,
-      remaining: Math.max(0, target - consumed),
-      isLocked,
-      isOverCap,
-      isReached,
-      status: resolveSlotStatus(isLocked, isOverCap, isReached),
-      macros: {
-        protein: round1(agg.protein),
-        carbs: round1(agg.carbs),
-        fat: round1(agg.fat),
-      },
-      itemCount: agg.count,
-    };
-  });
+  return params.orderedSlots.map((slot, idx) =>
+    buildSlotBudget({
+      slot,
+      idx,
+      slotAgg: params.slotAgg,
+      referenceTargets: params.referenceTargets,
+      rebalancedTargets: params.rebalancedTargets,
+      lockedSet,
+    }),
+  );
 }
+
+const pushNoticeIf = ({
+  notices,
+  condition,
+  notice,
+}: {
+  notices: RoutingNotice[];
+  condition: boolean;
+  notice: RoutingNotice;
+}): void => {
+  if (condition) notices.push(notice);
+};
+
+const isRealOverageNotice = ({
+  isOverDailyGoal,
+  offDayMode,
+}: {
+  isOverDailyGoal: boolean;
+  offDayMode: boolean;
+}): boolean => {
+  if (!isOverDailyGoal) return false;
+  return !offDayMode;
+};
 
 function buildSnapshotNotices(params: {
   offDayMode: boolean;
@@ -321,42 +507,41 @@ function buildSnapshotNotices(params: {
   realOverageKcal: number;
   routingPreview?: RoutedItemDecision | null;
 }): RoutingNotice[] {
-  const rawNotices: RoutingNotice[] = [];
-  if (params.offDayMode) {
-    rawNotices.push({
-      id: "snapshot-off-day",
-      kind: "off_day_active",
-      severity: "info",
-    });
-  }
-  if (params.rebalanced.hasLockedOverflow) {
-    rawNotices.push({
-      id: "snapshot-locked-overflow",
-      kind: "locked_overflow_warning",
-      severity: "warning",
-      deltaKcal: params.rebalanced.lockedOverflowKcal,
-    });
-  }
-  if (params.isOverDailyGoal && !params.offDayMode) {
-    rawNotices.push({
+  const notices: RoutingNotice[] = [];
+  pushNoticeIf({ notices, condition: params.offDayMode, notice: {
+    id: "snapshot-off-day",
+    kind: "off_day_active",
+    severity: "info",
+  } });
+  pushNoticeIf({ notices, condition: params.rebalanced.hasLockedOverflow, notice: {
+    id: "snapshot-locked-overflow",
+    kind: "locked_overflow_warning",
+    severity: "warning",
+    deltaKcal: params.rebalanced.lockedOverflowKcal,
+  } });
+  pushNoticeIf({
+    notices,
+    condition: isRealOverageNotice({ isOverDailyGoal: params.isOverDailyGoal, offDayMode: params.offDayMode }),
+    notice: {
       id: "snapshot-real-overage",
       kind: "real_daily_overage",
       severity: "warning",
       deltaKcal: params.realOverageKcal,
-    });
-  }
-  if (params.routingPreview?.notices?.length) {
-    rawNotices.push(...params.routingPreview.notices);
-  }
-  return coalesceRoutingNotices(rawNotices);
+    },
+  });
+  notices.push(...orDefault(params.routingPreview?.notices, []));
+  return coalesceRoutingNotices(notices);
 }
 
-function buildHydrationSummary(
-  waterMl?: number,
-  waterTargetMl?: number,
-): ReadOnlyHydrationSummary {
-  const totalMl = safeRound(waterMl ?? 0);
-  const targetMl = Math.max(1, safeRound(waterTargetMl ?? 2200));
+function buildHydrationSummary({
+  waterMl,
+  waterTargetMl,
+}: {
+  waterMl?: number;
+  waterTargetMl?: number;
+}): ReadOnlyHydrationSummary {
+  const totalMl = safeRound(orDefault(waterMl, 0));
+  const targetMl = Math.max(1, safeRound(orDefault(waterTargetMl, 2200)));
   return {
     totalMl,
     targetMl,
@@ -364,6 +549,16 @@ function buildHydrationSummary(
     isOverflow: totalMl > HYDRATION_OVERFLOW_ML_THRESHOLD,
   };
 }
+
+const formatSlotBudgetSignature = (budget: SlotBudgetSnapshot): string =>
+  `${budget.slotId}:${budget.target}:${budget.consumed}:${pickValue({ condition: budget.isLocked, truthy: 1, falsy: 0 })}`;
+
+const formatRoutingPreviewSignature = (
+  preview?: RoutedItemDecision | null,
+): string => {
+  if (!preview) return "";
+  return `${preview.destinationSlot}:${preview.routingSource}`;
+};
 
 function computeSnapshotVersionHash(params: {
   date: string;
@@ -385,28 +580,30 @@ function computeSnapshotVersionHash(params: {
   const sig = [
     params.date,
     params.todayDate,
-    params.isDraft ? "d" : "s",
+    pickValue({ condition: params.isDraft, truthy: "d", falsy: "s" }),
     params.slotListVersion,
     params.referenceGoalKcal,
     params.roundedTotalConsumed,
     params.roundedBeverageCalories,
     params.waterMl,
-    params.offDayMode ? "off" : "on",
-    params.strictNoOverflow ? "strict" : "flex",
-    params.historicalSnapshotUsed ? "hist" : "live",
+    pickValue({ condition: params.offDayMode, truthy: "off", falsy: "on" }),
+    pickValue({ condition: params.strictNoOverflow, truthy: "strict", falsy: "flex" }),
+    pickValue({ condition: params.historicalSnapshotUsed, truthy: "hist", falsy: "live" }),
     params.flexibilityMarginKcal,
     params.trendStatus,
-    params.slotBudgets
-      .map((b) => `${b.slotId}:${b.target}:${b.consumed}:${b.isLocked ? 1 : 0}`)
-      .join(","),
-    params.routingPreview
-      ? `${params.routingPreview.destinationSlot}:${params.routingPreview.routingSource}`
-      : "",
+    params.slotBudgets.map(formatSlotBudgetSignature).join(","),
+    formatRoutingPreviewSignature(params.routingPreview),
   ].join("|");
   return computeDeterministicHash(sig);
 }
 
-function storeInMemoCache(memoKey: string, snapshot: LiveMealSnapshot): void {
+function storeInMemoCache({
+  memoKey,
+  snapshot,
+}: {
+  memoKey: string;
+  snapshot: LiveMealSnapshot;
+}): void {
   if (snapshotMemoCache.size >= MAX_MEMO_ENTRIES) {
     const oldestKey = snapshotMemoCache.keys().next().value;
     if (oldestKey !== undefined) snapshotMemoCache.delete(oldestKey);
@@ -466,7 +663,7 @@ export const buildLiveMealSnapshot = (
     roundedTotalConsumed > 0
       ? Math.min(100, Math.round((roundedBeverageCalories / roundedTotalConsumed) * 100))
       : 0;
-  const hydrationSummary = buildHydrationSummary(input.waterMl, input.waterTargetMl);
+  const hydrationSummary = buildHydrationSummary({ waterMl: input.waterMl, waterTargetMl: input.waterTargetMl });
   const weeklySmoothing = computeWeeklySmoothingSummary({
     dailyLogs: input.dailyLogs,
     targetDate: date,
@@ -551,9 +748,60 @@ export const buildLiveMealSnapshot = (
     },
   };
 
-  storeInMemoCache(memoKey, snapshot);
+  storeInMemoCache({ memoKey, snapshot });
   return snapshot;
 };
+
+const buildAdvisorNudgeSignature = (snapshot: LiveMealSnapshot): string =>
+  computeDeterministicHash(
+    [
+      snapshot.snapshotVersion,
+      pickValue({ condition: snapshot.offDayMode, truthy: "off", falsy: "on" }),
+      pickValue({ condition: snapshot.isDraft, truthy: "d", falsy: "s" }),
+      snapshot.realOverageKcal,
+      snapshot.weeklySmoothing.trendStatus,
+      snapshot.repeatedGapSlots.join(","),
+    ].join("|"),
+  );
+
+const buildAdvisorSlotEntry = (
+  budget: SlotBudgetSnapshot,
+): AdvisorLiveMealContext["slots"][number] => ({
+  slotId: budget.slotId,
+  ...buildLabelPatch({ label: budget.label }),
+  role: budget.role,
+  orderIndex: budget.orderIndex,
+  referenceTarget: budget.referenceTarget,
+  target: budget.target,
+  consumed: budget.consumed,
+  delta: budget.delta,
+  isLocked: budget.isLocked,
+  status: budget.status,
+});
+
+const buildAdvisorTimingPattern = ({
+  now,
+}: {
+  now: Date | null;
+}): AdvisorLiveMealContext["timingPattern"] => {
+  if (!now) return { isWeekend: false, localHour: null };
+  return { isWeekend: isWeekendDate(now), localHour: now.getHours() };
+};
+
+const buildAdvisorRoutingMeta = (
+  snapshot: LiveMealSnapshot,
+  extras?: {
+    wasOverridden?: boolean;
+    postSaveMovesCount?: number;
+  },
+): AdvisorLiveMealContext["routingMeta"] => ({
+  destinationSlot: orDefault(snapshot.routingPreview?.destinationSlot, null),
+  semanticTag: orDefault(snapshot.routingPreview?.semanticTag, null),
+  source: orDefault(snapshot.routingPreview?.routingSource, null),
+  intent: orDefault(snapshot.routingPreview?.intent, null),
+  wasOverridden: Boolean(extras?.wasOverridden),
+  postSaveMovesCount: safeRound(orDefault(extras?.postSaveMovesCount, 0)),
+});
 
 export const buildAdvisorContextFromSnapshot = (
   snapshot: LiveMealSnapshot,
@@ -563,18 +811,7 @@ export const buildAdvisorContextFromSnapshot = (
     postSaveMovesCount?: number;
   },
 ): AdvisorLiveMealContext => {
-  const now = extras?.now ?? null;
-  const nudgeSignature = computeDeterministicHash(
-    [
-      snapshot.snapshotVersion,
-      snapshot.offDayMode ? "off" : "on",
-      snapshot.isDraft ? "d" : "s",
-      snapshot.realOverageKcal,
-      snapshot.weeklySmoothing.trendStatus,
-      snapshot.repeatedGapSlots.join(","),
-    ].join("|"),
-  );
-
+  const now = orDefault(extras?.now, null);
   return {
     schemaVersion: snapshot.schemaVersion,
     snapshotVersion: snapshot.snapshotVersion,
@@ -582,18 +819,7 @@ export const buildAdvisorContextFromSnapshot = (
     generatedAt: snapshot.generatedAt,
     date: snapshot.date,
     slotListVersion: snapshot.slotListVersion,
-    slots: snapshot.slotBudgets.map((b) => ({
-      slotId: b.slotId,
-      ...(b.label ? { label: b.label } : {}),
-      role: b.role,
-      orderIndex: b.orderIndex,
-      referenceTarget: b.referenceTarget,
-      target: b.target,
-      consumed: b.consumed,
-      delta: b.delta,
-      isLocked: b.isLocked,
-      status: b.status,
-    })),
+    slots: snapshot.slotBudgets.map(buildAdvisorSlotEntry),
     dailyGoalKcal: snapshot.dailyGoalKcal,
     referenceGoalKcal: snapshot.referenceGoalKcal,
     totalConsumedKcal: snapshot.totalConsumedKcal,
@@ -605,19 +831,9 @@ export const buildAdvisorContextFromSnapshot = (
     repeatedGapSlots: [...snapshot.repeatedGapSlots],
     offDayMode: snapshot.offDayMode,
     weeklySmoothing: { ...snapshot.weeklySmoothing },
-    timingPattern: {
-      isWeekend: now ? isWeekendDate(now) : false,
-      localHour: now ? now.getHours() : null,
-    },
-    routingMeta: {
-      destinationSlot: snapshot.routingPreview?.destinationSlot ?? null,
-      semanticTag: snapshot.routingPreview?.semanticTag ?? null,
-      source: snapshot.routingPreview?.routingSource ?? null,
-      intent: snapshot.routingPreview?.intent ?? null,
-      wasOverridden: Boolean(extras?.wasOverridden),
-      postSaveMovesCount: safeRound(extras?.postSaveMovesCount ?? 0),
-    },
-    nudgeSignature,
+    timingPattern: buildAdvisorTimingPattern({ now }),
+    routingMeta: buildAdvisorRoutingMeta(snapshot, extras),
+    nudgeSignature: buildAdvisorNudgeSignature(snapshot),
     historicalSnapshotUsed: snapshot.historicalSnapshotUsed,
     isOverDailyGoal: snapshot.isOverDailyGoal,
   };

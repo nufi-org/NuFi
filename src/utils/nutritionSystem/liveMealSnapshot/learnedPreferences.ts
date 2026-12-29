@@ -34,6 +34,9 @@ export interface AffinityWeightingContext {
   servingBucket: ServingBucket;
 }
 
+type PreferenceEvents = NonNullable<LearnedPreferenceEntry["recentEvents"]>;
+type PreferenceEvent = PreferenceEvents[number];
+
 const EMPTY_AFFINITY_SCORE: LearnedAffinityScore = {
   bestSlotId: null,
   confidence: 0,
@@ -45,6 +48,16 @@ const EMPTY_AFFINITY_SCORE: LearnedAffinityScore = {
   totalDecayedWeight: 0,
 };
 
+const orDefault = <T,>(value: T | null | undefined, fallback: T): T =>
+  value ?? fallback;
+
+const createEmptyAffinityScore = (
+  overrides?: Partial<LearnedAffinityScore>,
+): LearnedAffinityScore => ({
+  ...EMPTY_AFFINITY_SCORE,
+  ...overrides,
+});
+
 function computeEventTimeBoost(eventHour: number, currentHour: number): number {
   const rawDiff = Math.abs(eventHour - currentHour);
   const circularDiff = Math.min(rawDiff, 24 - rawDiff);
@@ -53,31 +66,78 @@ function computeEventTimeBoost(eventHour: number, currentHour: number): number {
   return 0.75;
 }
 
+const pickBoost = (
+  matches: boolean,
+  matched: number,
+  unmatched: number,
+): number => (matches ? matched : unmatched);
+
+const isValidAffinityEvent = (
+  event: PreferenceEvent | null | undefined,
+): event is PreferenceEvent => {
+  if (!event) return false;
+  if (typeof event.slotId !== "string") return false;
+  return isValidPositiveTimestamp(event.tsMs);
+};
+
+const resolveEventWeight = (
+  event: PreferenceEvent,
+  weightCtx: AffinityWeightingContext,
+): number => {
+  const baseDecay = decayWeight(event.tsMs, weightCtx.nowMs);
+  if (baseDecay <= 0) return 0;
+  const dayBoost = pickBoost(
+    event.isWeekend === weightCtx.isWeekend,
+    1.25,
+    0.8,
+  );
+  const servingBoost = pickBoost(
+    event.servingBucket === weightCtx.servingBucket,
+    1.3,
+    0.85,
+  );
+  const timeBoost = computeEventTimeBoost(event.hour, weightCtx.currentHour);
+  return baseDecay * dayBoost * servingBoost * timeBoost;
+};
+
 function accumulateScoresFromEvents(
-  events: NonNullable<LearnedPreferenceEntry["recentEvents"]>,
+  events: PreferenceEvents,
   weightCtx: AffinityWeightingContext,
 ): { scores: Map<string, number>; totalWeight: number } {
   const scores = new Map<string, number>();
   let totalWeight = 0;
 
-  for (const ev of events) {
-    if (!ev || typeof ev.slotId !== "string" || !isValidPositiveTimestamp(ev.tsMs)) {
-      continue;
-    }
-    const baseDecay = decayWeight(ev.tsMs, weightCtx.nowMs);
-    if (baseDecay <= 0) continue;
-
-    const dayBoost = ev.isWeekend === weightCtx.isWeekend ? 1.25 : 0.8;
-    const servingBoost = ev.servingBucket === weightCtx.servingBucket ? 1.3 : 0.85;
-    const timeBoost = computeEventTimeBoost(ev.hour, weightCtx.currentHour);
-    const weighted = baseDecay * dayBoost * servingBoost * timeBoost;
-
-    scores.set(ev.slotId, (scores.get(ev.slotId) ?? 0) + weighted);
+  for (const event of events) {
+    if (!isValidAffinityEvent(event)) continue;
+    const weighted = resolveEventWeight(event, weightCtx);
+    if (weighted <= 0) continue;
+    scores.set(
+      event.slotId,
+      orDefault(scores.get(event.slotId), 0) + weighted,
+    );
     totalWeight += weighted;
   }
 
   return { scores, totalWeight };
 }
+
+const resolveCounterSourceMap = (
+  entry: LearnedPreferenceEntry,
+  weightCtx: AffinityWeightingContext,
+): Record<string, number | undefined> => {
+  const bucketCounts = entry.servingBucketCounts?.[weightCtx.servingBucket];
+  return bucketCounts && Object.keys(bucketCounts).length > 0
+    ? bucketCounts
+    : orDefault(entry.slotCounts, {});
+};
+
+const resolveCounterBaseDecay = (
+  entry: LearnedPreferenceEntry,
+  weightCtx: AffinityWeightingContext,
+): number => {
+  if (!isValidPositiveTimestamp(entry.lastTimestampMs)) return 0.5;
+  return Math.max(0.25, decayWeight(entry.lastTimestampMs, weightCtx.nowMs));
+};
 
 function accumulateScoresFromCounters(
   entry: LearnedPreferenceEntry,
@@ -85,16 +145,10 @@ function accumulateScoresFromCounters(
 ): { scores: Map<string, number>; totalWeight: number } {
   const scores = new Map<string, number>();
   let totalWeight = 0;
-  const bucketCounts = entry.servingBucketCounts?.[weightCtx.servingBucket];
-  const sourceMap =
-    bucketCounts && Object.keys(bucketCounts).length > 0
-      ? bucketCounts
-      : entry.slotCounts;
-  const baseDecay = isValidPositiveTimestamp(entry.lastTimestampMs)
-    ? Math.max(0.25, decayWeight(entry.lastTimestampMs, weightCtx.nowMs))
-    : 0.5;
+  const sourceMap = resolveCounterSourceMap(entry, weightCtx);
+  const baseDecay = resolveCounterBaseDecay(entry, weightCtx);
 
-  for (const [slotId, count] of Object.entries(sourceMap ?? {})) {
+  for (const [slotId, count] of Object.entries(sourceMap)) {
     const safeCount = finiteNonNegative(count, 0);
     if (safeCount <= 0) continue;
     const weighted = safeCount * baseDecay;
@@ -105,18 +159,116 @@ function accumulateScoresFromCounters(
   return { scores, totalWeight };
 }
 
+const resolveSlotRank = (
+  slotId: string,
+  liveSlotMap: ReadonlyMap<string, number>,
+): number => orDefault(liveSlotMap.get(slotId), 9999);
+
+const compareRankedSlots = (
+  a: [string, number],
+  b: [string, number],
+  liveSlotMap: ReadonlyMap<string, number>,
+): number => {
+  const scoreDelta = b[1] - a[1];
+  if (Math.abs(scoreDelta) > 0.0001) return scoreDelta;
+  const aIdx = resolveSlotRank(a[0], liveSlotMap);
+  const bIdx = resolveSlotRank(b[0], liveSlotMap);
+  if (aIdx !== bIdx) return aIdx - bIdx;
+  return a[0].localeCompare(b[0]);
+};
+
 function rankSlotScores(
   scores: ReadonlyMap<string, number>,
   liveSlotMap: ReadonlyMap<string, number>,
 ): [string, number][] {
-  return Array.from(scores.entries()).sort((a, b) => {
-    if (Math.abs(b[1] - a[1]) > 0.0001) return b[1] - a[1];
-    const aIdx = liveSlotMap.get(a[0]) ?? 9999;
-    const bIdx = liveSlotMap.get(b[0]) ?? 9999;
-    if (aIdx !== bIdx) return aIdx - bIdx;
-    return a[0].localeCompare(b[0]);
-  });
+  return Array.from(scores.entries()).sort((a, b) =>
+    compareRankedSlots(a, b, liveSlotMap),
+  );
 }
+
+const isLiveSlot = (
+  slotId: string | null | undefined,
+  liveSlotMap: ReadonlyMap<string, number>,
+): boolean => {
+  if (!slotId) return false;
+  return liveSlotMap.has(slotId);
+};
+
+const shouldApplySwitchCostGuard = ({
+  currentSlotId,
+  liveSlotMap,
+  bestId,
+}: {
+  currentSlotId?: string | null;
+  liveSlotMap: ReadonlyMap<string, number>;
+  bestId: string;
+}): boolean => {
+  if (!isLiveSlot(currentSlotId, liveSlotMap)) return false;
+  return currentSlotId !== bestId;
+};
+
+const isPendingSwitchBelowMinEdits = (
+  pendingSwitch: LearnedPreferenceEntry["pendingSwitch"],
+  bestId: string,
+): boolean => {
+  if (!pendingSwitch) return false;
+  if (pendingSwitch.candidateSlotId !== bestId) return false;
+  return pendingSwitch.consecutiveCount < LEARNED_ANTI_THRASH_MIN_EDITS;
+};
+
+const shouldHoldAntiThrash = ({
+  entry,
+  liveSlotMap,
+  bestId,
+}: {
+  entry: LearnedPreferenceEntry;
+  liveSlotMap: ReadonlyMap<string, number>;
+  bestId: string;
+}): boolean => {
+  if (!isLiveSlot(entry.slotId, liveSlotMap)) return false;
+  if (entry.slotId === bestId) return false;
+  return isPendingSwitchBelowMinEdits(entry.pendingSwitch, bestId);
+};
+
+const buildGuardResult = (
+  resolvedBestId: string,
+  switchCostHeld: boolean,
+  antiThrashHeld: boolean,
+): { resolvedBestId: string; switchCostHeld: boolean; antiThrashHeld: boolean } => ({
+  resolvedBestId,
+  switchCostHeld,
+  antiThrashHeld,
+});
+
+const resolveSwitchCostOverride = (params: {
+  bestId: string;
+  rawConfidence: number;
+  scores: ReadonlyMap<string, number>;
+  totalWeight: number;
+  liveSlotMap: ReadonlyMap<string, number>;
+  currentSlotId?: string | null;
+}): { resolvedBestId: string } | null => {
+  const {
+    bestId,
+    rawConfidence,
+    scores,
+    totalWeight,
+    liveSlotMap,
+    currentSlotId,
+  } = params;
+  if (
+    !shouldApplySwitchCostGuard({
+      currentSlotId,
+      liveSlotMap,
+      bestId,
+    })
+  ) {
+    return null;
+  }
+  const currentShare = orDefault(scores.get(currentSlotId!), 0) / totalWeight;
+  if (rawConfidence - currentShare >= LEARNED_SWITCH_COST_PENALTY) return null;
+  return { resolvedBestId: currentSlotId! };
+};
 
 function applyStabilityGuards(params: {
   entry: LearnedPreferenceEntry;
@@ -127,48 +279,101 @@ function applyStabilityGuards(params: {
   liveSlotMap: ReadonlyMap<string, number>;
   currentSlotId?: string | null;
 }): { resolvedBestId: string; switchCostHeld: boolean; antiThrashHeld: boolean } {
-  const {
-    entry,
-    bestId,
-    rawConfidence,
-    scores,
-    totalWeight,
-    liveSlotMap,
-    currentSlotId,
-  } = params;
+  const { entry, bestId, liveSlotMap } = params;
 
   if (entry.pinned) {
-    return { resolvedBestId: bestId, switchCostHeld: false, antiThrashHeld: false };
+    return buildGuardResult(bestId, false, false);
   }
 
-  if (currentSlotId && liveSlotMap.has(currentSlotId) && currentSlotId !== bestId) {
-    const currentShare = (scores.get(currentSlotId) ?? 0) / totalWeight;
-    if (rawConfidence - currentShare < LEARNED_SWITCH_COST_PENALTY) {
-      return {
-        resolvedBestId: currentSlotId,
-        switchCostHeld: true,
-        antiThrashHeld: false,
-      };
-    }
+  const switchOverride = resolveSwitchCostOverride(params);
+  if (switchOverride) {
+    return buildGuardResult(switchOverride.resolvedBestId, true, false);
   }
 
-  const shouldHoldAntiThrash =
-    Boolean(entry.slotId) &&
-    liveSlotMap.has(entry.slotId) &&
-    entry.slotId !== bestId &&
-    entry.pendingSwitch?.candidateSlotId === bestId &&
-    entry.pendingSwitch.consecutiveCount < LEARNED_ANTI_THRASH_MIN_EDITS;
-
-  if (shouldHoldAntiThrash) {
-    return {
-      resolvedBestId: entry.slotId,
-      switchCostHeld: false,
-      antiThrashHeld: true,
-    };
+  if (shouldHoldAntiThrash({ entry, liveSlotMap, bestId })) {
+    return buildGuardResult(entry.slotId, false, true);
   }
 
-  return { resolvedBestId: bestId, switchCostHeld: false, antiThrashHeld: false };
+  return buildGuardResult(bestId, false, false);
 }
+
+const resolveWeightingContext = ({
+  weightingContext,
+  now,
+  servingBucket,
+}: {
+  weightingContext?: AffinityWeightingContext;
+  now: Date;
+  servingBucket: ServingBucket;
+}): AffinityWeightingContext => {
+  if (weightingContext) return weightingContext;
+  return {
+    nowMs: now.getTime(),
+    isWeekend: isWeekendDate(now),
+    currentHour: now.getHours() + now.getMinutes() / 60,
+    servingBucket,
+  };
+};
+
+const resolveRecentEvents = (
+  entry: LearnedPreferenceEntry,
+): PreferenceEvents => {
+  if (!Array.isArray(entry.recentEvents)) return [];
+  return entry.recentEvents.slice(-MAX_HISTORY_EVAL_LOGS);
+};
+
+const collectAffinityWeights = ({
+  entry,
+  events,
+  weightCtx,
+}: {
+  entry: LearnedPreferenceEntry;
+  events: PreferenceEvents;
+  weightCtx: AffinityWeightingContext;
+}): { scores: Map<string, number>; totalWeight: number } => {
+  if (events.length > 0) return accumulateScoresFromEvents(events, weightCtx);
+  return accumulateScoresFromCounters(entry, weightCtx);
+};
+
+const resolveRankedLiveSlots = ({
+  scores,
+  liveSlotMap,
+}: {
+  scores: ReadonlyMap<string, number>;
+  liveSlotMap: ReadonlyMap<string, number>;
+}): {
+  rankedLive: [string, number][];
+  topSlotMissing: boolean;
+} => {
+  const rankedAll = rankSlotScores(scores, liveSlotMap);
+  const topSlotMissing = !liveSlotMap.has(rankedAll[0][0]);
+  const rankedLive = rankedAll.filter(([slotId]) => liveSlotMap.has(slotId));
+  return { rankedLive, topSlotMissing };
+};
+
+const isEmptyAffinityWeights = (
+  totalWeight: number,
+  scores: ReadonlyMap<string, number>,
+): boolean => {
+  if (totalWeight <= 0) return true;
+  return scores.size === 0;
+};
+
+const resolveRawConfidence = (
+  entry: LearnedPreferenceEntry,
+  bestScore: number,
+  totalWeight: number,
+): number => {
+  if (entry.pinned) return 0.99;
+  return clamp(bestScore / totalWeight, 0, 1);
+};
+
+const pickRunnerUp = (
+  rankedLive: [string, number][],
+): [string | null, number] => {
+  if (rankedLive.length > 1) return rankedLive[1];
+  return [null, 0];
+};
 
 export const evaluateLearnedAffinity = (params: {
   entry: LearnedPreferenceEntry | null | undefined;
@@ -179,44 +384,40 @@ export const evaluateLearnedAffinity = (params: {
   weightingContext?: AffinityWeightingContext;
 }): LearnedAffinityScore => {
   const { entry, liveSlots, now, servingBucket, currentSlotId } = params;
-  if (!entry || liveSlots.length === 0) {
-    return { ...EMPTY_AFFINITY_SCORE };
-  }
+  if (!entry) return createEmptyAffinityScore();
+  if (liveSlots.length === 0) return createEmptyAffinityScore();
 
   const liveSlotMap = new Map(liveSlots.map((s, idx) => [s.id, idx]));
-  const weightCtx: AffinityWeightingContext = params.weightingContext ?? {
-    nowMs: now.getTime(),
-    isWeekend: isWeekendDate(now),
-    currentHour: now.getHours() + now.getMinutes() / 60,
+  const weightCtx = resolveWeightingContext({
+    weightingContext: params.weightingContext,
+    now,
     servingBucket,
-  };
+  });
+  const events = resolveRecentEvents(entry);
+  const { scores, totalWeight } = collectAffinityWeights({
+    entry,
+    events,
+    weightCtx,
+  });
 
-  const events = Array.isArray(entry.recentEvents)
-    ? entry.recentEvents.slice(-MAX_HISTORY_EVAL_LOGS)
-    : [];
-  const { scores, totalWeight } =
-    events.length > 0
-      ? accumulateScoresFromEvents(events, weightCtx)
-      : accumulateScoresFromCounters(entry, weightCtx);
-
-  if (totalWeight <= 0 || scores.size === 0) {
-    return { ...EMPTY_AFFINITY_SCORE };
+  if (isEmptyAffinityWeights(totalWeight, scores)) {
+    return createEmptyAffinityScore();
   }
 
-  const rankedAll = rankSlotScores(scores, liveSlotMap);
-  const topSlotMissing = !liveSlotMap.has(rankedAll[0][0]);
-  const rankedLive = rankedAll.filter(([slotId]) => liveSlotMap.has(slotId));
+  const { rankedLive, topSlotMissing } = resolveRankedLiveSlots({
+    scores,
+    liveSlotMap,
+  });
   if (rankedLive.length === 0) {
-    return {
-      ...EMPTY_AFFINITY_SCORE,
+    return createEmptyAffinityScore({
       usedFallbackForMissingSlot: topSlotMissing,
       totalDecayedWeight: round1(totalWeight),
-    };
+    });
   }
 
   const [bestId, bestScore] = rankedLive[0];
-  const [runnerId, runnerScore] = rankedLive[1] ?? [null, 0];
-  const rawConfidence = entry.pinned ? 0.99 : clamp(bestScore / totalWeight, 0, 1);
+  const [runnerId, runnerScore] = pickRunnerUp(rankedLive);
+  const rawConfidence = resolveRawConfidence(entry, bestScore, totalWeight);
   const stability = applyStabilityGuards({
     entry,
     bestId,
@@ -239,6 +440,29 @@ export const evaluateLearnedAffinity = (params: {
   };
 };
 
+const resolveCandidateStreak = ({
+  pendingSwitch,
+  targetSlotId,
+}: {
+  pendingSwitch: LearnedPreferenceEntry["pendingSwitch"];
+  targetSlotId: string;
+}): number => {
+  if (!pendingSwitch) return 1;
+  if (pendingSwitch.candidateSlotId !== targetSlotId) return 1;
+  return pendingSwitch.consecutiveCount + 1;
+};
+
+const shouldSwitchWithoutPending = (
+  existing: LearnedPreferenceEntry | null | undefined,
+  targetSlotId: string,
+  isPostSaveEdit: boolean,
+): boolean => {
+  if (!existing) return true;
+  if (existing.slotId === targetSlotId) return true;
+  if (isPostSaveEdit) return false;
+  return existing.totalCount < 2;
+};
+
 function resolveNextPreferredSlot(params: {
   existing: LearnedPreferenceEntry | null | undefined;
   targetSlotId: string;
@@ -252,24 +476,20 @@ function resolveNextPreferredSlot(params: {
   if (existing?.pinned) {
     return { nextSlotId: existing.slotId, pendingSwitch: null };
   }
-  if (!existing || existing.slotId === targetSlotId) {
-    return { nextSlotId: targetSlotId, pendingSwitch: null };
-  }
-  if (!isPostSaveEdit && existing.totalCount < 2) {
+  if (shouldSwitchWithoutPending(existing, targetSlotId, isPostSaveEdit)) {
     return { nextSlotId: targetSlotId, pendingSwitch: null };
   }
 
-  const prevPending = existing.pendingSwitch;
-  const nextCount =
-    prevPending && prevPending.candidateSlotId === targetSlotId
-      ? prevPending.consecutiveCount + 1
-      : 1;
+  const nextCount = resolveCandidateStreak({
+    pendingSwitch: existing?.pendingSwitch,
+    targetSlotId,
+  });
   if (nextCount >= LEARNED_ANTI_THRASH_MIN_EDITS) {
     return { nextSlotId: targetSlotId, pendingSwitch: null };
   }
 
   return {
-    nextSlotId: existing.slotId,
+    nextSlotId: existing?.slotId ?? targetSlotId,
     pendingSwitch: {
       candidateSlotId: targetSlotId,
       consecutiveCount: nextCount,
@@ -277,6 +497,104 @@ function resolveNextPreferredSlot(params: {
     },
   };
 }
+
+const buildServingBucketCounts = ({
+  existing,
+  servingBucket,
+  targetSlotId,
+}: {
+  existing?: LearnedPreferenceEntry | null;
+  servingBucket: ServingBucket;
+  targetSlotId: string;
+}): LearnedPreferenceEntry["servingBucketCounts"] => {
+  const servingBucketCounts: LearnedPreferenceEntry["servingBucketCounts"] = {
+    ...orDefault(existing?.servingBucketCounts, {}),
+  };
+  const bucketMap = {
+    ...orDefault(servingBucketCounts[servingBucket], {}),
+  };
+  bucketMap[targetSlotId] = orDefault(bucketMap[targetSlotId], 0) + 1;
+  servingBucketCounts[servingBucket] = bucketMap;
+  return servingBucketCounts;
+};
+
+const isValidRecentPreferenceEvent = (
+  event: PreferenceEvent | null | undefined,
+): event is PreferenceEvent =>
+  Boolean(event) && isValidPositiveTimestamp(event!.tsMs);
+
+const buildRecentPreferenceEvents = ({
+  existing,
+  event,
+}: {
+  existing?: LearnedPreferenceEntry | null;
+  event: PreferenceEvent;
+}): PreferenceEvents => {
+  const existingEvents = orDefault(existing?.recentEvents, []);
+  const validEvents = existingEvents.filter(isValidRecentPreferenceEvent);
+  return [...validEvents, event].slice(-MAX_HISTORY_EVAL_LOGS);
+};
+
+const resolveTypicalHourValue = ({
+  existingHour,
+  hour,
+  update,
+}: {
+  existingHour: number | null | undefined;
+  hour: number;
+  update: boolean;
+}): number | null => {
+  if (!update) return orDefault(existingHour, null);
+  const prevHour = orDefault(existingHour, hour);
+  return round1((prevHour * 2 + hour) / 3);
+};
+
+const resolveTypicalHours = ({
+  existing,
+  weekend,
+  hour,
+}: {
+  existing?: LearnedPreferenceEntry | null;
+  weekend: boolean;
+  hour: number;
+}): {
+  typicalHour: number | null;
+  typicalWeekendHour: number | null;
+} => ({
+  typicalHour: resolveTypicalHourValue({
+    existingHour: existing?.typicalHour,
+    hour,
+    update: !weekend,
+  }),
+  typicalWeekendHour: resolveTypicalHourValue({
+    existingHour: existing?.typicalWeekendHour,
+    hour,
+    update: weekend,
+  }),
+});
+
+const buildPreferenceCountSummary = ({
+  existing,
+  weekend,
+  timestampMs,
+}: {
+  existing?: LearnedPreferenceEntry | null;
+  weekend: boolean;
+  timestampMs: number;
+}): {
+  totalCount: number;
+  weekdayCount: number;
+  weekendCount: number;
+  lastTimestampMs: number;
+} => ({
+  totalCount: orDefault(existing?.totalCount, 0) + 1,
+  weekdayCount: orDefault(existing?.weekdayCount, 0) + Number(!weekend),
+  weekendCount: orDefault(existing?.weekendCount, 0) + Number(weekend),
+  lastTimestampMs: Math.max(
+    orDefault(existing?.lastTimestampMs, 0),
+    timestampMs,
+  ),
+});
 
 export const updateLearnedPreferenceRecord = (params: {
   existing?: LearnedPreferenceEntry | null;
@@ -287,73 +605,89 @@ export const updateLearnedPreferenceRecord = (params: {
   servingBucket: ServingBucket;
   isPostSaveEdit?: boolean;
 }): LearnedPreferenceEntry => {
-  const {
-    existing,
-    itemKey,
-    targetSlotId,
-    slotLabelSnapshot,
-    timestampMs,
-    servingBucket,
-    isPostSaveEdit = false,
-  } = params;
-
+  const { existing, itemKey, targetSlotId, slotLabelSnapshot, timestampMs, servingBucket, isPostSaveEdit = false } = params;
   const dateObj = new Date(timestampMs);
   const weekend = isWeekendDate(dateObj);
   const hour = dateObj.getHours() + dateObj.getMinutes() / 60;
 
-  const slotCounts: Record<string, number> = { ...(existing?.slotCounts ?? {}) };
-  slotCounts[targetSlotId] = (slotCounts[targetSlotId] ?? 0) + 1;
-
-  const servingBucketCounts: LearnedPreferenceEntry["servingBucketCounts"] = {
-    ...(existing?.servingBucketCounts ?? {}),
-  };
-  const bucketMap = { ...(servingBucketCounts[servingBucket] ?? {}) };
-  bucketMap[targetSlotId] = (bucketMap[targetSlotId] ?? 0) + 1;
-  servingBucketCounts[servingBucket] = bucketMap;
-
-  const recentEvents = [
-    ...(existing?.recentEvents ?? []).filter(
-      (ev) => ev && isValidPositiveTimestamp(ev.tsMs),
-    ),
-    {
-      slotId: targetSlotId,
-      tsMs: timestampMs,
-      isWeekend: weekend,
-      servingBucket,
-      hour,
-    },
-  ].slice(-MAX_HISTORY_EVAL_LOGS);
-
-  const { nextSlotId, pendingSwitch } = resolveNextPreferredSlot({
+  const slotCounts: Record<string, number> = { ...orDefault(existing?.slotCounts, {}) };
+  slotCounts[targetSlotId] = orDefault(slotCounts[targetSlotId], 0) + 1;
+  const servingBucketCounts = buildServingBucketCounts({ existing, servingBucket, targetSlotId });
+  const recentEvents = buildRecentPreferenceEvents({
     existing,
-    targetSlotId,
-    timestampMs,
-    isPostSaveEdit,
+    event: { slotId: targetSlotId, tsMs: timestampMs, isWeekend: weekend, servingBucket, hour },
   });
-
-  const prevHour = existing?.typicalHour ?? hour;
-  const prevWeekendHour = existing?.typicalWeekendHour ?? hour;
+  const { nextSlotId, pendingSwitch } = resolveNextPreferredSlot({ existing, targetSlotId, timestampMs, isPostSaveEdit });
+  const { typicalHour, typicalWeekendHour } = resolveTypicalHours({ existing, weekend, hour });
+  const counts = buildPreferenceCountSummary({ existing, weekend, timestampMs });
 
   return {
     itemKey,
     slotId: nextSlotId,
-    slotLabelSnapshot: slotLabelSnapshot ?? existing?.slotLabelSnapshot,
-    totalCount: (existing?.totalCount ?? 0) + 1,
-    weekdayCount: (existing?.weekdayCount ?? 0) + (weekend ? 0 : 1),
-    weekendCount: (existing?.weekendCount ?? 0) + (weekend ? 1 : 0),
-    lastTimestampMs: Math.max(existing?.lastTimestampMs ?? 0, timestampMs),
-    typicalHour: weekend
-      ? existing?.typicalHour ?? null
-      : round1((prevHour * 2 + hour) / 3),
-    typicalWeekendHour: weekend
-      ? round1((prevWeekendHour * 2 + hour) / 3)
-      : existing?.typicalWeekendHour ?? null,
+    slotLabelSnapshot: orDefault(slotLabelSnapshot, existing?.slotLabelSnapshot),
+    ...counts,
+    typicalHour,
+    typicalWeekendHour,
     servingBucketCounts,
     slotCounts,
     pendingSwitch,
     recentEvents,
-    pinned: existing?.pinned ?? false,
+    pinned: orDefault(existing?.pinned, false),
   };
+};
+
+const isValidCollectibleDate = (
+  date: unknown,
+  targetDate: string,
+): boolean => {
+  if (typeof date !== "string") return false;
+  return date <= targetDate;
+};
+
+const isValidCollectibleCalorie = (calories: number): boolean => {
+  if (!Number.isFinite(calories)) return false;
+  return calories > 0;
+};
+
+const isCollectibleDailyLog = ({
+  log,
+  targetDate,
+}: {
+  log: WeeklyLogInput;
+  targetDate: string;
+}): boolean => {
+  if (!log) return false;
+  if (!isValidCollectibleDate(log.date, targetDate)) return false;
+  return isValidCollectibleCalorie(log.calories);
+};
+
+const resolveAppendableTodayKcal = ({
+  todayConsumedKcal,
+  boundedLogs,
+  targetDate,
+}: {
+  todayConsumedKcal?: number;
+  boundedLogs: readonly WeeklyLogInput[];
+  targetDate: string;
+}): number | null => {
+  const todayKcal = finiteNonNegative(todayConsumedKcal, 0);
+  if (todayKcal <= 0) return null;
+  if (boundedLogs.some((log) => log.date === targetDate)) return null;
+  return todayKcal;
+};
+
+const resolveBoundedDailyLogs = ({
+  dailyLogs,
+  targetDate,
+}: {
+  dailyLogs?: readonly WeeklyLogInput[];
+  targetDate: string;
+}): WeeklyLogInput[] => {
+  if (!Array.isArray(dailyLogs)) return [];
+  return dailyLogs
+    .filter((log) => isCollectibleDailyLog({ log, targetDate }))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-7);
 };
 
 function collectRecentDailyTotals(params: {
@@ -361,29 +695,14 @@ function collectRecentDailyTotals(params: {
   targetDate: string;
   todayConsumedKcal?: number;
 }): number[] {
-  const boundedLogs = Array.isArray(params.dailyLogs)
-    ? params.dailyLogs
-        .filter(
-          (log) =>
-            log &&
-            typeof log.date === "string" &&
-            log.date <= params.targetDate &&
-            typeof log.calories === "number" &&
-            Number.isFinite(log.calories) &&
-            log.calories > 0,
-        )
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .slice(-7)
-    : [];
-
+  const boundedLogs = resolveBoundedDailyLogs(params);
   const totals = boundedLogs.map((log) => log.calories);
-  const todayKcal = params.todayConsumedKcal;
-  const shouldAppendToday =
-    typeof todayKcal === "number" &&
-    Number.isFinite(todayKcal) &&
-    todayKcal > 0 &&
-    !boundedLogs.some((log) => log.date === params.targetDate);
-  if (shouldAppendToday) {
+  const todayKcal = resolveAppendableTodayKcal({
+    todayConsumedKcal: params.todayConsumedKcal,
+    boundedLogs,
+    targetDate: params.targetDate,
+  });
+  if (todayKcal !== null) {
     totals.push(todayKcal);
   }
   return totals.slice(-7);

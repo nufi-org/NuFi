@@ -15,6 +15,10 @@ import {
 import { parseTranscriptWithCatalog } from "./voiceSavePipeline";
 import type { VoiceErrorKind, VoiceFlowState } from "../useVoiceFoodInput";
 import {
+  createPreviewParsePromise,
+  schedulePreviewSettlement,
+} from "./voiceTranscriptModel";
+import {
   createWebSpeechSession,
   startNativeSpeechSession,
   stopNativeSpeechSession,
@@ -48,19 +52,7 @@ type TranscriptParsingOptions = Omit<
   "enabled"
 >;
 
-const useVoiceTranscriptParsing = ({
-  language,
-  flowState,
-  setSpokenText,
-  setParseResult,
-  setItems,
-  setErrorKind,
-  setErrorMessage,
-  setEditingTranscript,
-  setFlowState,
-  isMounted,
-  enterErrorFallback,
-}: TranscriptParsingOptions) => {
+const useTranscriptParseRefs = () => {
   const spokenTextRef = useRef("");
   const previewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const parseRequestIdRef = useRef(0);
@@ -68,12 +60,46 @@ const useVoiceTranscriptParsing = ({
   const beginPreviewRef = useRef<(rawText: string) => void>(() => undefined);
 
   const clearPreviewTimer = useCallback(() => {
-    if (previewTimerRef.current) {
-      clearTimeout(previewTimerRef.current);
-      previewTimerRef.current = null;
-    }
+    if (!previewTimerRef.current) return;
+    clearTimeout(previewTimerRef.current);
+    previewTimerRef.current = null;
   }, []);
 
+  const invalidatePendingParse = useCallback(() => {
+    clearPreviewTimer();
+    parseRequestIdRef.current += 1;
+    pendingParsedRef.current = null;
+  }, [clearPreviewTimer]);
+
+  return {
+    spokenTextRef,
+    previewTimerRef,
+    parseRequestIdRef,
+    pendingParsedRef,
+    beginPreviewRef,
+    clearPreviewTimer,
+    invalidatePendingParse,
+  };
+};
+
+const useVoiceParseSettlement = ({
+  language,
+  setParseResult,
+  setItems,
+  setEditingTranscript,
+  setErrorKind,
+  setErrorMessage,
+  setFlowState,
+}: Pick<
+  TranscriptParsingOptions,
+  | "language"
+  | "setParseResult"
+  | "setItems"
+  | "setEditingTranscript"
+  | "setErrorKind"
+  | "setErrorMessage"
+  | "setFlowState"
+>) => {
   const runParse = useCallback(
     (rawText: string) => parseTranscriptWithCatalog(rawText, language),
     [language],
@@ -97,115 +123,146 @@ const useVoiceTranscriptParsing = ({
       setFlowState("error_fallback");
     },
     [
-      setEditingTranscript,
-      setErrorKind,
-      setErrorMessage,
-      setFlowState,
-      setItems,
-      setParseResult,
+      setEditingTranscript, setErrorKind, setErrorMessage, setFlowState,
+      setItems, setParseResult,
     ],
   );
 
+  return { runParse, settleIntoReview };
+};
+
+interface PreviewRunnerArgs {
+  refs: ReturnType<typeof useTranscriptParseRefs>;
+  runParse: (rawText: string) => Promise<VoiceParseResult>;
+  settleIntoReview: (result: VoiceParseResult) => void;
+  isMounted: () => boolean;
+  enterErrorFallback: TranscriptParsingOptions["enterErrorFallback"];
+  setSpokenText: TranscriptParsingOptions["setSpokenText"];
+  setErrorKind: TranscriptParsingOptions["setErrorKind"];
+  setErrorMessage: TranscriptParsingOptions["setErrorMessage"];
+  setEditingTranscript: TranscriptParsingOptions["setEditingTranscript"];
+  setFlowState: TranscriptParsingOptions["setFlowState"];
+}
+
+const useTranscriptPreviewRunner = (args: PreviewRunnerArgs) => {
+  const {
+    refs, runParse, settleIntoReview, isMounted, enterErrorFallback,
+    setSpokenText, setErrorKind, setErrorMessage, setEditingTranscript, setFlowState,
+  } = args;
   const beginTranscriptPreview = useCallback(
     (rawText: string) => {
       const trimmed = rawText.trim();
-      clearPreviewTimer();
+      refs.clearPreviewTimer();
       if (!trimmed) {
-        spokenTextRef.current = "";
+        refs.spokenTextRef.current = "";
         setSpokenText("");
         enterErrorFallback("no_speech");
         return;
       }
-
-      spokenTextRef.current = trimmed;
+      refs.spokenTextRef.current = trimmed;
       setSpokenText(trimmed);
       setErrorKind(null);
       setErrorMessage(null);
       setEditingTranscript(false);
-      pendingParsedRef.current = null;
+      refs.pendingParsedRef.current = null;
       setFlowState("transcript_preview");
-
-      const reqId = ++parseRequestIdRef.current;
-      const parsePromise = runParse(trimmed)
-        .then((result) => {
-          if (isMounted() && parseRequestIdRef.current === reqId) {
-            pendingParsedRef.current = result;
-          }
-          return result;
-        })
-        .catch(() => null);
-
-      previewTimerRef.current = setTimeout(() => {
-        previewTimerRef.current = null;
-        void parsePromise.then((result) => {
-          if (!isMounted() || parseRequestIdRef.current !== reqId) return;
-          if (!result) {
-            enterErrorFallback("recording_error");
-            return;
-          }
-          settleIntoReview(result);
-        });
-      }, VOICE_PREVIEW_DURATION_MS);
+      const reqId = ++refs.parseRequestIdRef.current;
+      const parsePromise = createPreviewParsePromise({
+        trimmed, reqId, runParse, isMounted,
+        getRequestId: () => refs.parseRequestIdRef.current,
+        pendingParsedRef: refs.pendingParsedRef,
+      });
+      schedulePreviewSettlement({
+        delayMs: VOICE_PREVIEW_DURATION_MS,
+        parsePromise,
+        reqId,
+        isMounted,
+        getRequestId: () => refs.parseRequestIdRef.current,
+        enterErrorFallback,
+        settleIntoReview,
+        setPreviewTimer: (timer) => {
+          refs.previewTimerRef.current = timer;
+        },
+      });
     },
     [
-      clearPreviewTimer,
-      enterErrorFallback,
-      isMounted,
-      runParse,
-      setEditingTranscript,
-      setErrorKind,
-      setErrorMessage,
-      setFlowState,
-      setSpokenText,
-      settleIntoReview,
+      enterErrorFallback, isMounted, refs, runParse, setEditingTranscript,
+      setErrorKind, setErrorMessage, setFlowState, setSpokenText, settleIntoReview,
     ],
   );
 
   useEffect(() => {
-    beginPreviewRef.current = beginTranscriptPreview;
-  }, [beginTranscriptPreview]);
+    refs.beginPreviewRef.current = beginTranscriptPreview;
+  }, [beginTranscriptPreview, refs.beginPreviewRef]);
 
-  const executeParseForReview = useCallback(
+  return beginTranscriptPreview;
+};
+
+interface ParseActionsArgs extends Omit<PreviewRunnerArgs, "settleIntoReview"> {
+  settleIntoReview: (result: VoiceParseResult, openEditor?: boolean) => void;
+  flowState: VoiceFlowState;
+  beginTranscriptPreview: (rawText: string) => void;
+}
+
+const useExecuteParseForReview = ({
+  refs,
+  runParse,
+  settleIntoReview,
+  isMounted,
+  enterErrorFallback,
+}: Pick<ParseActionsArgs, "refs" | "runParse" | "settleIntoReview" | "isMounted" | "enterErrorFallback">) =>
+  useCallback(
     (trimmed: string, openEditor: boolean) => {
-      const reqId = ++parseRequestIdRef.current;
+      const reqId = ++refs.parseRequestIdRef.current;
       return runParse(trimmed)
         .then((result) => {
-          if (isMounted() && parseRequestIdRef.current === reqId) {
+          if (isMounted() && refs.parseRequestIdRef.current === reqId) {
             settleIntoReview(result, openEditor);
           }
         })
         .catch(() => {
-          if (isMounted() && parseRequestIdRef.current === reqId) {
+          if (isMounted() && refs.parseRequestIdRef.current === reqId) {
             enterErrorFallback("recording_error");
           }
         });
     },
-    [enterErrorFallback, isMounted, runParse, settleIntoReview],
+    [enterErrorFallback, isMounted, refs, runParse, settleIntoReview],
   );
 
-  const skipPreview = useCallback(
+const useSkipPreview = ({
+  flowState,
+  refs,
+  settleIntoReview,
+  executeParseForReview,
+}: Pick<ParseActionsArgs, "flowState" | "refs" | "settleIntoReview"> & {
+  executeParseForReview: ReturnType<typeof useExecuteParseForReview>;
+}) =>
+  useCallback(
     (openEditor = false) => {
       if (flowState !== "transcript_preview") return;
-      clearPreviewTimer();
-      const cached = pendingParsedRef.current;
+      refs.clearPreviewTimer();
+      const cached = refs.pendingParsedRef.current;
       if (cached) {
         settleIntoReview(cached, openEditor);
         return;
       }
-      void executeParseForReview(spokenTextRef.current.trim(), openEditor);
+      void executeParseForReview(refs.spokenTextRef.current.trim(), openEditor);
     },
-    [
-      clearPreviewTimer,
-      executeParseForReview,
-      flowState,
-      settleIntoReview,
-    ],
+    [executeParseForReview, flowState, refs, settleIntoReview],
   );
 
-  const reparseTranscript = useCallback(
+const useReparseTranscript = ({
+  refs,
+  setSpokenText,
+  enterErrorFallback,
+  executeParseForReview,
+}: Pick<ParseActionsArgs, "refs" | "setSpokenText" | "enterErrorFallback"> & {
+  executeParseForReview: ReturnType<typeof useExecuteParseForReview>;
+}) =>
+  useCallback(
     async (nextTranscript: string) => {
       const trimmed = nextTranscript.trim();
-      spokenTextRef.current = trimmed;
+      refs.spokenTextRef.current = trimmed;
       setSpokenText(trimmed);
       if (!trimmed) {
         enterErrorFallback("no_speech");
@@ -213,23 +270,47 @@ const useVoiceTranscriptParsing = ({
       }
       await executeParseForReview(trimmed, false);
     },
-    [enterErrorFallback, executeParseForReview, setSpokenText],
+    [enterErrorFallback, executeParseForReview, refs, setSpokenText],
   );
 
-  const invalidatePendingParse = useCallback(() => {
-    clearPreviewTimer();
-    parseRequestIdRef.current += 1;
-    pendingParsedRef.current = null;
-  }, [clearPreviewTimer]);
-
-  return {
-    spokenTextRef,
-    beginPreviewRef,
-    clearPreviewTimer,
+const useTranscriptParseActions = (args: ParseActionsArgs) => {
+  const executeParseForReview = useExecuteParseForReview(args);
+  const skipPreview = useSkipPreview({ ...args, executeParseForReview });
+  const reparseTranscript = useReparseTranscript({
+    ...args,
+    executeParseForReview,
+  });
+  return { skipPreview, reparseTranscript };
+};
+const useVoiceTranscriptParsing = (options: TranscriptParsingOptions) => {
+  const refs = useTranscriptParseRefs();
+  const settlement = useVoiceParseSettlement(options);
+  const previewArgs: PreviewRunnerArgs = {
+    refs,
+    runParse: settlement.runParse,
+    settleIntoReview: settlement.settleIntoReview,
+    isMounted: options.isMounted,
+    enterErrorFallback: options.enterErrorFallback,
+    setSpokenText: options.setSpokenText,
+    setErrorKind: options.setErrorKind,
+    setErrorMessage: options.setErrorMessage,
+    setEditingTranscript: options.setEditingTranscript,
+    setFlowState: options.setFlowState,
+  };
+  const beginTranscriptPreview = useTranscriptPreviewRunner(previewArgs);
+  const actions = useTranscriptParseActions({
+    ...previewArgs,
+    flowState: options.flowState,
     beginTranscriptPreview,
-    skipPreview,
-    reparseTranscript,
-    invalidatePendingParse,
+  });
+  return {
+    spokenTextRef: refs.spokenTextRef,
+    beginPreviewRef: refs.beginPreviewRef,
+    clearPreviewTimer: refs.clearPreviewTimer,
+    beginTranscriptPreview,
+    skipPreview: actions.skipPreview,
+    reparseTranscript: actions.reparseTranscript,
+    invalidatePendingParse: refs.invalidatePendingParse,
   };
 };
 
@@ -250,59 +331,78 @@ interface UseVoiceCaptureSessionOptions
     | "isMounted"
     | "enterErrorFallback"
   > {
-  spokenTextRef: ReturnType<typeof useVoiceTranscriptParsing>["spokenTextRef"];
-  beginPreviewRef: ReturnType<typeof useVoiceTranscriptParsing>["beginPreviewRef"];
-  clearPreviewTimer: ReturnType<
-    typeof useVoiceTranscriptParsing
-  >["clearPreviewTimer"];
-  beginTranscriptPreview: ReturnType<
-    typeof useVoiceTranscriptParsing
-  >["beginTranscriptPreview"];
-  invalidatePendingParse: ReturnType<
-    typeof useVoiceTranscriptParsing
-  >["invalidatePendingParse"];
+  spokenTextRef: { current: string };
+  beginPreviewRef: { current: (rawText: string) => void };
+  clearPreviewTimer: () => void;
+  beginTranscriptPreview: (rawText: string) => void;
+  invalidatePendingParse: () => void;
 }
 
-const useVoiceCaptureSession = ({
-  enabled,
-  language,
-  flowState,
-  setSpokenText,
-  setErrorKind,
-  setErrorMessage,
-  setPermissionCanAskAgain,
-  setEditingTranscript,
-  setFlowState,
-  setItems,
-  setParseResult,
+const useWebSpeechSessionRef = ({
+  isListeningRef,
   isMounted,
-  enterErrorFallback,
+  setFlowState,
+  setSpokenText,
   spokenTextRef,
   beginPreviewRef,
-  clearPreviewTimer,
-  beginTranscriptPreview,
-  invalidatePendingParse,
-}: UseVoiceCaptureSessionOptions) => {
-  const isListeningRef = useRef(false);
-  const permissionRequestIdRef = useRef(0);
+  enterErrorFallback,
+}: Pick<
+  UseVoiceCaptureSessionOptions,
+  "isMounted" | "setFlowState" | "setSpokenText" | "enterErrorFallback"
+> & {
+  isListeningRef: { current: boolean };
+  spokenTextRef: { current: string };
+  beginPreviewRef: { current: (rawText: string) => void };
+}) => {
   const webSessionRef = useRef<WebSpeechSession | null>(null);
   const enterErrorRef = useRef<
     (kind: VoiceErrorKind, message?: string, canAskAgain?: boolean) => void
   >(() => undefined);
-
   useEffect(() => {
     enterErrorRef.current = enterErrorFallback;
   }, [enterErrorFallback]);
+  const getWebSession = useCallback((): WebSpeechSession => {
+    if (!webSessionRef.current) {
+      webSessionRef.current = createWebSpeechSession({
+        isMounted,
+        onStateChange: (nextState) => {
+          isListeningRef.current = nextState === "listening";
+          if (nextState === "requesting_mic") setFlowState("requesting_permission");
+          else if (nextState === "listening") setFlowState("listening");
+        },
+        onTranscript: (text) => {
+          spokenTextRef.current = text;
+          setSpokenText(text);
+        },
+        onSilenceStop: (transcript) => beginPreviewRef.current(transcript),
+        onError: (kind) => enterErrorRef.current(kind),
+      });
+    }
+    return webSessionRef.current;
+  }, [beginPreviewRef, isListeningRef, isMounted, setFlowState, setSpokenText, spokenTextRef]);
+  return { webSessionRef, getWebSession };
+};
 
+const useNativeSpeechDispatcher = ({
+  enabled,
+  isMounted,
+  setSpokenText,
+  spokenTextRef,
+  beginTranscriptPreview,
+  enterErrorFallback,
+  isListeningRef,
+}: Pick<
+  UseVoiceCaptureSessionOptions,
+  "enabled" | "isMounted" | "setSpokenText" | "beginTranscriptPreview" | "enterErrorFallback"
+> & {
+  spokenTextRef: { current: string };
+  isListeningRef: { current: boolean };
+}) => {
   const dispatchNativeSpeechEvent = useCallback(
     (event: NativeSpeechEvent) => {
       if (!isMounted()) return;
       const transition = transitionNativeSpeechEvent(
-        {
-          enabled,
-          isListening: isListeningRef.current,
-          spokenText: spokenTextRef.current,
-        },
+        { enabled, isListening: isListeningRef.current, spokenText: spokenTextRef.current },
         event,
       );
       if (transition.type === "ignore") return;
@@ -318,45 +418,8 @@ const useVoiceCaptureSession = ({
         enterErrorFallback(transition.kind);
       }
     },
-    [
-      beginTranscriptPreview,
-      enabled,
-      enterErrorFallback,
-      isMounted,
-      setSpokenText,
-      spokenTextRef,
-    ],
+    [beginTranscriptPreview, enabled, enterErrorFallback, isListeningRef, isMounted, setSpokenText, spokenTextRef],
   );
-
-  const getWebSession = useCallback((): WebSpeechSession => {
-    if (!webSessionRef.current) {
-      webSessionRef.current = createWebSpeechSession({
-        isMounted,
-        onStateChange: (nextState) => {
-          isListeningRef.current = nextState === "listening";
-          if (nextState === "requesting_mic") {
-            setFlowState("requesting_permission");
-          } else if (nextState === "listening") {
-            setFlowState("listening");
-          }
-        },
-        onTranscript: (text) => {
-          spokenTextRef.current = text;
-          setSpokenText(text);
-        },
-        onSilenceStop: (transcript) => beginPreviewRef.current(transcript),
-        onError: (kind) => enterErrorRef.current(kind),
-      });
-    }
-    return webSessionRef.current;
-  }, [
-    beginPreviewRef,
-    isMounted,
-    setFlowState,
-    setSpokenText,
-    spokenTextRef,
-  ]);
-
   useSpeechRecognitionEvent("result", (event) => {
     dispatchNativeSpeechEvent({
       type: "result",
@@ -369,8 +432,44 @@ const useVoiceCaptureSession = ({
   useSpeechRecognitionEvent("error", (event) => {
     dispatchNativeSpeechEvent({ type: "error", error: event?.error });
   });
+};
 
-  const startListening = useCallback(() => {
+interface CaptureControlsArgs
+  extends Pick<
+    UseVoiceCaptureSessionOptions,
+    | "enabled"
+    | "language"
+    | "flowState"
+    | "setSpokenText"
+    | "setErrorKind"
+    | "setErrorMessage"
+    | "setPermissionCanAskAgain"
+    | "setEditingTranscript"
+    | "setFlowState"
+    | "setItems"
+    | "setParseResult"
+    | "isMounted"
+    | "enterErrorFallback"
+    | "spokenTextRef"
+    | "beginPreviewRef"
+    | "clearPreviewTimer"
+    | "beginTranscriptPreview"
+    | "invalidatePendingParse"
+  > {
+  isListeningRef: { current: boolean };
+  permissionRequestIdRef: { current: number };
+  webSessionRef: { current: WebSpeechSession | null };
+  getWebSession: () => WebSpeechSession;
+}
+
+const useVoiceStartListening = (args: CaptureControlsArgs) => {
+  const {
+    enabled, language, clearPreviewTimer, enterErrorFallback, getWebSession,
+    isListeningRef, isMounted, permissionRequestIdRef, setErrorKind,
+    setErrorMessage, setPermissionCanAskAgain, setFlowState, setSpokenText,
+    spokenTextRef,
+  } = args;
+  return useCallback(() => {
     if (!enabled) return;
     clearPreviewTimer();
     setErrorKind(null);
@@ -394,21 +493,23 @@ const useVoiceCaptureSession = ({
       setFlowState("listening");
     });
   }, [
-    clearPreviewTimer,
-    enabled,
-    enterErrorFallback,
-    getWebSession,
-    isMounted,
-    language,
-    setErrorKind,
-    setErrorMessage,
-    setPermissionCanAskAgain,
-    setFlowState,
-    setSpokenText,
-    spokenTextRef,
+    clearPreviewTimer, enabled, enterErrorFallback, getWebSession, isListeningRef,
+    isMounted, language, permissionRequestIdRef, setErrorKind, setErrorMessage,
+    setFlowState, setPermissionCanAskAgain, setSpokenText, spokenTextRef,
   ]);
+};
 
-  const stopListening = useCallback(() => {
+const useVoiceStopListening = ({
+  beginTranscriptPreview,
+  isListeningRef,
+  spokenTextRef,
+  webSessionRef,
+}: Pick<CaptureControlsArgs, "beginTranscriptPreview"> & {
+  isListeningRef: { current: boolean };
+  spokenTextRef: { current: string };
+  webSessionRef: { current: WebSpeechSession | null };
+}) =>
+  useCallback(() => {
     if (Platform.OS === "web") {
       const captured = webSessionRef.current?.stop() ?? spokenTextRef.current;
       isListeningRef.current = false;
@@ -418,25 +519,34 @@ const useVoiceCaptureSession = ({
     stopNativeSpeechSession();
     isListeningRef.current = false;
     beginTranscriptPreview(spokenTextRef.current);
-  }, [beginTranscriptPreview, spokenTextRef]);
+  }, [beginTranscriptPreview, isListeningRef, spokenTextRef, webSessionRef]);
 
-  const onMicPress = useCallback(() => {
+const useVoiceMicPress = ({
+  enabled,
+  flowState,
+  startListening,
+  stopListening,
+}: Pick<CaptureControlsArgs, "enabled" | "flowState"> & {
+  startListening: () => void;
+  stopListening: () => void;
+}) =>
+  useCallback(() => {
     if (!enabled || flowState === "requesting_permission") return;
-    if (flowState === "listening") {
-      stopListening();
-    } else {
-      startListening();
-    }
+    if (flowState === "listening") stopListening();
+    else startListening();
   }, [enabled, flowState, startListening, stopListening]);
 
-  const cancelFlow = useCallback(() => {
+const useVoiceCancelCapture = (args: CaptureControlsArgs) => {
+  const {
+    invalidatePendingParse, isListeningRef, permissionRequestIdRef,
+    setEditingTranscript, setErrorKind, setErrorMessage, setPermissionCanAskAgain,
+    setFlowState, webSessionRef,
+  } = args;
+  return useCallback(() => {
     permissionRequestIdRef.current += 1;
     invalidatePendingParse();
-    if (Platform.OS === "web") {
-      webSessionRef.current?.cancel();
-    } else if (isListeningRef.current) {
-      stopNativeSpeechSession();
-    }
+    if (Platform.OS === "web") webSessionRef.current?.cancel();
+    else if (isListeningRef.current) stopNativeSpeechSession();
     isListeningRef.current = false;
     setEditingTranscript(false);
     setErrorKind(null);
@@ -444,23 +554,25 @@ const useVoiceCaptureSession = ({
     setPermissionCanAskAgain?.(true);
     setFlowState("idle");
   }, [
-    invalidatePendingParse,
-    setEditingTranscript,
-    setErrorKind,
-    setErrorMessage,
-    setPermissionCanAskAgain,
-    setFlowState,
+    invalidatePendingParse, isListeningRef, permissionRequestIdRef,
+    setEditingTranscript, setErrorKind, setErrorMessage, setPermissionCanAskAgain,
+    setFlowState, webSessionRef,
   ]);
+};
 
-  const openTextInput = useCallback(() => {
+const useVoiceOpenTextInput = (args: CaptureControlsArgs) => {
+  const {
+    enabled, flowState, invalidatePendingParse, isListeningRef,
+    permissionRequestIdRef, setEditingTranscript, setErrorKind, setErrorMessage,
+    setFlowState, setItems, setParseResult, setPermissionCanAskAgain, setSpokenText,
+    spokenTextRef, webSessionRef,
+  } = args;
+  return useCallback(() => {
     if (!enabled) return;
     permissionRequestIdRef.current += 1;
     invalidatePendingParse();
-    if (Platform.OS === "web") {
-      webSessionRef.current?.cancel();
-    } else if (isListeningRef.current) {
-      stopNativeSpeechSession();
-    }
+    if (Platform.OS === "web") webSessionRef.current?.cancel();
+    else if (isListeningRef.current) stopNativeSpeechSession();
     isListeningRef.current = false;
     setErrorKind(null);
     setErrorMessage(null);
@@ -474,37 +586,74 @@ const useVoiceCaptureSession = ({
     setEditingTranscript(true);
     setFlowState("review_cards");
   }, [
-    enabled,
-    flowState,
-    invalidatePendingParse,
-    setEditingTranscript,
-    setErrorKind,
-    setErrorMessage,
-    setFlowState,
-    setItems,
-    setParseResult,
-    setPermissionCanAskAgain,
-    setSpokenText,
-    spokenTextRef,
+    enabled, flowState, invalidatePendingParse, isListeningRef,
+    permissionRequestIdRef, setEditingTranscript, setErrorKind, setErrorMessage,
+    setFlowState, setItems, setParseResult, setPermissionCanAskAgain, setSpokenText,
+    spokenTextRef, webSessionRef,
   ]);
+};
 
+const useCaptureCleanup = ({
+  isListeningRef,
+  webSessionRef,
+}: {
+  isListeningRef: { current: boolean };
+  webSessionRef: { current: WebSpeechSession | null };
+}) => {
   useEffect(
     () => () => {
       isListeningRef.current = false;
-      if (Platform.OS === "web") {
-        webSessionRef.current?.cleanup();
-      }
+      if (Platform.OS === "web") webSessionRef.current?.cleanup();
     },
-    [],
+    [isListeningRef, webSessionRef],
   );
+};
 
-  return {
+const useVoiceCaptureSession = (options: UseVoiceCaptureSessionOptions) => {
+  const isListeningRef = useRef(false);
+  const permissionRequestIdRef = useRef(0);
+  const web = useWebSpeechSessionRef({
+    isListeningRef,
+    isMounted: options.isMounted,
+    setFlowState: options.setFlowState,
+    setSpokenText: options.setSpokenText,
+    spokenTextRef: options.spokenTextRef,
+    beginPreviewRef: options.beginPreviewRef,
+    enterErrorFallback: options.enterErrorFallback,
+  });
+  useNativeSpeechDispatcher({
+    enabled: options.enabled,
+    isMounted: options.isMounted,
+    setSpokenText: options.setSpokenText,
+    spokenTextRef: options.spokenTextRef,
+    beginTranscriptPreview: options.beginTranscriptPreview,
+    enterErrorFallback: options.enterErrorFallback,
+    isListeningRef,
+  });
+  const controls: CaptureControlsArgs = {
+    ...options,
+    isListeningRef,
+    permissionRequestIdRef,
+    webSessionRef: web.webSessionRef,
+    getWebSession: web.getWebSession,
+  };
+  const startListening = useVoiceStartListening(controls);
+  const stopListening = useVoiceStopListening({
+    beginTranscriptPreview: options.beginTranscriptPreview,
+    isListeningRef,
+    spokenTextRef: options.spokenTextRef,
+    webSessionRef: web.webSessionRef,
+  });
+  const onMicPress = useVoiceMicPress({
+    enabled: options.enabled,
+    flowState: options.flowState,
     startListening,
     stopListening,
-    onMicPress,
-    cancelFlow,
-    openTextInput,
-  };
+  });
+  const cancelFlow = useVoiceCancelCapture(controls);
+  const openTextInput = useVoiceOpenTextInput(controls);
+  useCaptureCleanup({ isListeningRef, webSessionRef: web.webSessionRef });
+  return { startListening, stopListening, onMicPress, cancelFlow, openTextInput };
 };
 
 export const useVoiceTranscriptReview = (
@@ -518,9 +667,6 @@ export const useVoiceTranscriptReview = (
     clearPreviewTimer: transcript.clearPreviewTimer,
     beginTranscriptPreview: transcript.beginTranscriptPreview,
     invalidatePendingParse: transcript.invalidatePendingParse,
-    setItems: options.setItems,
-    setParseResult: options.setParseResult,
   });
-
   return { ...transcript, ...capture };
 };

@@ -1,27 +1,35 @@
 const crops = new Map();
 
+const resolveWorkerErrorCode = ({ error, message }) => {
+  if (error instanceof RangeError) return "worker_oom";
+  return /out of memory|allocation failed/i.test(message)
+    ? "worker_oom"
+    : "ocr_unavailable";
+};
+
+const handleWorkerRequest = async (data) => {
+  if (data.type === "crop") {
+    await cropImage(data);
+    return;
+  }
+  if (data.type === "variants") {
+    await createVariants(data);
+    return;
+  }
+  if (data.type === "release") {
+    crops.delete(data.imageId);
+    self.postMessage({ requestId: data.requestId, ok: true });
+    return;
+  }
+  throw new Error("Unknown nutrition image worker request.");
+};
+
 self.onmessage = async ({ data }) => {
   try {
-    if (data.type === "crop") {
-      await cropImage(data);
-      return;
-    }
-    if (data.type === "variants") {
-      await createVariants(data);
-      return;
-    }
-    if (data.type === "release") {
-      crops.delete(data.imageId);
-      self.postMessage({ requestId: data.requestId, ok: true });
-      return;
-    }
-    throw new Error("Unknown nutrition image worker request.");
+    await handleWorkerRequest(data);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const workerCode =
-      error instanceof RangeError || /out of memory|allocation failed/i.test(message)
-        ? "worker_oom"
-        : "ocr_unavailable";
+    const workerCode = resolveWorkerErrorCode({ error, message });
     self.postMessage({
       requestId: data.requestId,
       error: { code: workerCode, message },
@@ -29,21 +37,39 @@ self.onmessage = async ({ data }) => {
   }
 };
 
-const cropImage = async ({
-  requestId,
-  imageId,
+const clamp = (value, minimum, maximum) =>
+  Math.min(maximum, Math.max(minimum, value));
+
+const computeCropBounds = ({
   bitmap,
+  region,
   originalWidth,
   originalHeight,
-  region,
 }) => {
-  if (crops.size >= 3) crops.delete(crops.keys().next().value);
   const scaleX = bitmap.width / originalWidth;
   const scaleY = bitmap.height / originalHeight;
   const left = clamp(Math.floor(region.x * scaleX), 0, bitmap.width);
   const top = clamp(Math.floor(region.y * scaleY), 0, bitmap.height);
-  const right = clamp(Math.ceil((region.x + region.width) * scaleX), 0, bitmap.width);
-  const bottom = clamp(Math.ceil((region.y + region.height) * scaleY), 0, bitmap.height);
+  const right = clamp(
+    Math.ceil((region.x + region.width) * scaleX),
+    0,
+    bitmap.width,
+  );
+  const bottom = clamp(
+    Math.ceil((region.y + region.height) * scaleY),
+    0,
+    bitmap.height,
+  );
+  return { scaleX, scaleY, left, top, right, bottom };
+};
+
+const createCropSurface = ({
+  bitmap,
+  left,
+  top,
+  right,
+  bottom,
+}) => {
   if (right <= left || bottom <= top) {
     bitmap.close();
     throw new Error("The nutrition label ROI does not intersect the image.");
@@ -54,16 +80,41 @@ const cropImage = async ({
     bitmap.close();
     throw new Error("OffscreenCanvas 2D context is unavailable.");
   }
-  context.drawImage(bitmap, left, top, right - left, bottom - top, 0, 0, canvas.width, canvas.height);
+  return { canvas, context };
+};
+
+const extractCropPixels = ({ bitmap, bounds }) => {
+  const { canvas, context } = createCropSurface({ bitmap, ...bounds });
+  context.drawImage(
+    bitmap,
+    bounds.left,
+    bounds.top,
+    bounds.right - bounds.left,
+    bounds.bottom - bounds.top,
+    0,
+    0,
+    canvas.width,
+    canvas.height,
+  );
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
   bitmap.close();
+  return { canvas, pixels };
+};
+
+const resolveCropSourceBounds = ({ bounds }) => ({
+  x: bounds.left / bounds.scaleX,
+  y: bounds.top / bounds.scaleY,
+  width: (bounds.right - bounds.left) / bounds.scaleX,
+  height: (bounds.bottom - bounds.top) / bounds.scaleY,
+});
+
+const computeCropQuality = ({
+  pixels,
+  sourceBounds,
+  originalWidth,
+  originalHeight,
+}) => {
   const glare = detectGlare(pixels);
-  const sourceBounds = {
-    x: left / scaleX,
-    y: top / scaleY,
-    width: (right - left) / scaleX,
-    height: (bottom - top) / scaleY,
-  };
   const qualityMetrics = {
     blurScore: calculateBlurScore(pixels),
     glareRatio: glare.ratio,
@@ -71,6 +122,54 @@ const cropImage = async ({
       (sourceBounds.width * sourceBounds.height) /
       Math.max(originalWidth * originalHeight, 1),
   };
+  return { glare, qualityMetrics };
+};
+
+const isPartialCrop = ({ region, originalWidth, originalHeight }) => {
+  if (region.x < 0) return true;
+  if (region.y < 0) return true;
+  if (region.x + region.width > originalWidth) return true;
+  return region.y + region.height > originalHeight;
+};
+
+const buildOccludedBounds = ({ glare, sourceBounds }) =>
+  glare.mask.flatMap((isGlare, index) => {
+    if (!isGlare) return [];
+    const x = index % glare.columns;
+    const y = Math.floor(index / glare.columns);
+    return [
+      {
+        x: sourceBounds.x + (x / glare.columns) * sourceBounds.width,
+        y: sourceBounds.y + (y / glare.rows) * sourceBounds.height,
+        width: sourceBounds.width / glare.columns,
+        height: sourceBounds.height / glare.rows,
+      },
+    ];
+  });
+
+const cropImage = async ({
+  requestId,
+  imageId,
+  bitmap,
+  originalWidth,
+  originalHeight,
+  region,
+}) => {
+  if (crops.size >= 3) crops.delete(crops.keys().next().value);
+  const bounds = computeCropBounds({
+    bitmap,
+    region,
+    originalWidth,
+    originalHeight,
+  });
+  const { canvas, pixels } = extractCropPixels({ bitmap, bounds });
+  const sourceBounds = resolveCropSourceBounds({ bounds });
+  const { glare, qualityMetrics } = computeCropQuality({
+    pixels,
+    sourceBounds,
+    originalWidth,
+    originalHeight,
+  });
   const blob = await canvas.convertToBlob({ type: "image/png" });
   crops.set(imageId, { pixels, qualityMetrics, glare, sourceBounds });
   self.postMessage({
@@ -83,23 +182,13 @@ const cropImage = async ({
     sourceBounds,
     qualityMetrics,
     glareOccluded: glare.occluded,
-    partialCrop:
-      region.x < 0 ||
-      region.y < 0 ||
-      region.x + region.width > originalWidth ||
-      region.y + region.height > originalHeight,
-    glareMask: { width: glare.columns, height: glare.rows, values: glare.mask },
-    occludedBounds: glare.mask.flatMap((isGlare, index) => {
-      if (!isGlare) return [];
-      const x = index % glare.columns;
-      const y = Math.floor(index / glare.columns);
-      return [{
-        x: sourceBounds.x + (x / glare.columns) * sourceBounds.width,
-        y: sourceBounds.y + (y / glare.rows) * sourceBounds.height,
-        width: sourceBounds.width / glare.columns,
-        height: sourceBounds.height / glare.rows,
-      }];
-    }),
+    partialCrop: isPartialCrop({ region, originalWidth, originalHeight }),
+    glareMask: {
+      width: glare.columns,
+      height: glare.rows,
+      values: glare.mask,
+    },
+    occludedBounds: buildOccludedBounds({ glare, sourceBounds }),
   });
 };
 
@@ -132,6 +221,71 @@ const createVariants = async ({ requestId, imageId, variantLimit }) => {
   self.postMessage({ requestId, ok: true, variants: outputs });
 };
 
+const buildWorkerTileHistogram = ({
+  data,
+  width,
+  left,
+  top,
+  right,
+  bottom,
+}) => {
+  const histogram = new Uint32Array(256);
+  let count = 0;
+  for (let y = top; y < bottom; y += 1) {
+    for (let x = left; x < right; x += 1) {
+      histogram[grayAt(data, (y * width + x) * 4)] += 1;
+      count += 1;
+    }
+  }
+  return { histogram, count };
+};
+
+const clipWorkerHistogram = ({ histogram, count }) => {
+  const clipLimit = Math.max(1, Math.floor((count / 256) * 2));
+  let excess = 0;
+  for (let index = 0; index < histogram.length; index += 1) {
+    if (histogram[index] > clipLimit) {
+      excess += histogram[index] - clipLimit;
+      histogram[index] = clipLimit;
+    }
+  }
+  for (let index = 0; index < histogram.length; index += 1) {
+    histogram[index] += Math.floor(excess / 256);
+  }
+  return histogram;
+};
+
+const buildWorkerLookupMap = ({ histogram, count }) => {
+  const map = new Uint8Array(256);
+  let cumulative = 0;
+  for (let index = 0; index < map.length; index += 1) {
+    cumulative += histogram[index];
+    map[index] = Math.round((cumulative * 255) / Math.max(count, 1));
+  }
+  return map;
+};
+
+const applyWorkerTileMap = ({
+  data,
+  output,
+  width,
+  left,
+  top,
+  right,
+  bottom,
+  map,
+}) => {
+  for (let y = top; y < bottom; y += 1) {
+    for (let x = left; x < right; x += 1) {
+      const offset = (y * width + x) * 4;
+      const value = map[grayAt(data, offset)];
+      output[offset] = value;
+      output[offset + 1] = value;
+      output[offset + 2] = value;
+    }
+  }
+};
+
 const localContrast = ({ width, height, data }) => {
   const output = new Uint8ClampedArray(data);
   const tileSize = 32;
@@ -139,40 +293,14 @@ const localContrast = ({ width, height, data }) => {
     for (let left = 0; left < width; left += tileSize) {
       const right = Math.min(left + tileSize, width);
       const bottom = Math.min(top + tileSize, height);
-      const histogram = new Uint32Array(256);
-      let count = 0;
-      for (let y = top; y < bottom; y += 1) {
-        for (let x = left; x < right; x += 1) {
-          histogram[grayAt(data, (y * width + x) * 4)] += 1;
-          count += 1;
-        }
-      }
-      const clipLimit = Math.max(1, Math.floor((count / 256) * 2));
-      let excess = 0;
-      for (let index = 0; index < histogram.length; index += 1) {
-        if (histogram[index] > clipLimit) {
-          excess += histogram[index] - clipLimit;
-          histogram[index] = clipLimit;
-        }
-      }
-      for (let index = 0; index < histogram.length; index += 1) {
-        histogram[index] += Math.floor(excess / 256);
-      }
-      const map = new Uint8Array(256);
-      let cumulative = 0;
-      for (let index = 0; index < map.length; index += 1) {
-        cumulative += histogram[index];
-        map[index] = Math.round((cumulative * 255) / Math.max(count, 1));
-      }
-      for (let y = top; y < bottom; y += 1) {
-        for (let x = left; x < right; x += 1) {
-          const offset = (y * width + x) * 4;
-          const value = map[grayAt(data, offset)];
-          output[offset] = value;
-          output[offset + 1] = value;
-          output[offset + 2] = value;
-        }
-      }
+      const tile = { data, width, left, top, right, bottom };
+      const histogram = buildWorkerTileHistogram(tile);
+      const clipped = clipWorkerHistogram(histogram);
+      const map = buildWorkerLookupMap({
+        histogram: clipped,
+        count: histogram.count,
+      });
+      applyWorkerTileMap({ ...tile, output, map });
     }
   }
   return new ImageData(output, width, height);
@@ -203,22 +331,25 @@ const upscale = ({ width, height, data }) => {
   return new ImageData(output, nextWidth, nextHeight);
 };
 
+const collectBorderSampleOffsets = ({ width, height }) => {
+  const offsets = [];
+  const stepX = Math.max(1, Math.floor(width / 64));
+  const stepY = Math.max(1, Math.floor(height / 64));
+  for (let x = 0; x < width; x += stepX) {
+    offsets.push(x * 4);
+    offsets.push(((height - 1) * width + x) * 4);
+  }
+  for (let y = 0; y < height; y += stepY) {
+    offsets.push(y * width * 4);
+    offsets.push((y * width + width - 1) * 4);
+  }
+  return offsets;
+};
+
 const hasDarkBackground = ({ width, height, data }) => {
-  let dark = 0;
-  let samples = 0;
-  for (let x = 0; x < width; x += Math.max(1, Math.floor(width / 64))) {
-    for (const y of [0, height - 1]) {
-      if (grayAt(data, (y * width + x) * 4) < 100) dark += 1;
-      samples += 1;
-    }
-  }
-  for (let y = 0; y < height; y += Math.max(1, Math.floor(height / 64))) {
-    for (const x of [0, width - 1]) {
-      if (grayAt(data, (y * width + x) * 4) < 100) dark += 1;
-      samples += 1;
-    }
-  }
-  return samples > 0 && dark / samples >= 0.6;
+  const offsets = collectBorderSampleOffsets({ width, height });
+  const dark = offsets.filter((offset) => grayAt(data, offset) < 100).length;
+  return offsets.length > 0 && dark / offsets.length >= 0.6;
 };
 
 const estimateDarkInkRatio = ({ width, height, data }) => {
@@ -300,6 +431,3 @@ const grayAt = (data, offset) =>
     (data[offset] * 299 + data[offset + 1] * 587 + data[offset + 2] * 114) /
       1000,
   );
-
-const clamp = (value, minimum, maximum) =>
-  Math.min(maximum, Math.max(minimum, value));

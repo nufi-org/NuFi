@@ -20,12 +20,18 @@ import type { FoodMeasurement } from "@/src/utils/voiceMatcher";
 import {
   VOICE_PREVIEW_DURATION_MS,
   resolveMealSlotOverrideUpdate,
-  resolveTimeOverrideUpdate,
   type VoiceHiddenCalorieSuggestion,
   type VoiceParsedAlternative,
   type VoiceParsedItem,
   type VoiceParseResult,
 } from "@/src/utils/voiceMealParser";
+import {
+  buildFollowUpParseResult,
+  hasMatchedVoiceItems,
+  resolveExplicitSelectedMealTime,
+  resolveSelectedMealSlotState,
+  resolveTimeOverrideState,
+} from "./voiceReviewModel";
 import { swapVoiceItemCandidate } from "@/src/utils/voiceCandidateSwap";
 import type {
   VoiceErrorKind,
@@ -83,31 +89,24 @@ type VoiceItemActionOptions = Pick<
   | "setParseResult"
 >;
 
-const useVoiceItemActions = ({
-  items,
+const patchVoiceItem = (
+  items: VoiceParsedItem[],
+  index: number,
+  patch: Partial<VoiceParsedItem>,
+): VoiceParsedItem[] =>
+  items.map((item, idx) => (idx === index ? { ...item, ...patch } : item));
+
+const useVoiceItemPatchActions = ({
   setItems,
-  parseResult,
-  spokenText,
-  language,
-  isMounted,
-  setFlowState,
-  setErrorKind,
-  setErrorMessage,
-  setParseResult,
-}: VoiceItemActionOptions) => {
+}: Pick<VoiceItemActionOptions, "setItems">) => {
   const updateItemQuantity = useCallback(
     (index: number, quantity: number) => {
       setItems((prev) =>
-        prev.map((item, idx) =>
-          idx === index
-            ? {
-                ...item,
-                quantity,
-                is_default_quantity: false,
-                needs_verification: false,
-              }
-            : item,
-        ),
+        patchVoiceItem(prev, index, {
+          quantity,
+          is_default_quantity: false,
+          needs_verification: false,
+        }),
       );
     },
     [setItems],
@@ -124,6 +123,40 @@ const useVoiceItemActions = ({
     [setItems],
   );
 
+  const updateItemMealSlot = useCallback(
+    (index: number, mealSlot: FoodMealTime) => {
+      const normalized = normalizeFoodMealTime(mealSlot);
+      setItems((prev) =>
+        patchVoiceItem(prev, index, {
+          meal_slot: normalized,
+          is_meal_slot_manual: true,
+        }),
+      );
+    },
+    [setItems],
+  );
+
+  const removeItem = useCallback(
+    (index: number) => {
+      setItems((prev) => prev.filter((_, idx) => idx !== index));
+    },
+    [setItems],
+  );
+
+  return { updateItemQuantity, switchItemPortion, updateItemMealSlot, removeItem };
+};
+
+const useVoiceItemSelectionActions = ({
+  language,
+  setItems,
+  setParseResult,
+  setFlowState,
+  setErrorKind,
+  setErrorMessage,
+}: Pick<
+  VoiceItemActionOptions,
+  "language" | "setItems" | "setParseResult" | "setFlowState" | "setErrorKind" | "setErrorMessage"
+>) => {
   const selectAlternative = useCallback(
     (index: number, alternative: VoiceParsedAlternative) => {
       const resolvedFood = resolveAlternativeFoodItem(alternative, language);
@@ -137,24 +170,6 @@ const useVoiceItemActions = ({
       setFlowState("review_cards");
     },
     [language, setErrorKind, setErrorMessage, setFlowState, setItems],
-  );
-
-  const updateItemMealSlot = useCallback(
-    (index: number, mealSlot: FoodMealTime) => {
-      const normalized = normalizeFoodMealTime(mealSlot);
-      setItems((prev) =>
-        prev.map((item, idx) =>
-          idx === index
-            ? {
-                ...item,
-                meal_slot: normalized,
-                is_meal_slot_manual: true,
-              }
-            : item,
-        ),
-      );
-    },
-    [setItems],
   );
 
   const addCompanionSuggestion = useCallback(
@@ -174,20 +189,22 @@ const useVoiceItemActions = ({
     [setItems, setParseResult],
   );
 
-  const removeItem = useCallback(
-    (index: number) => {
-      setItems((prev) => prev.filter((_, idx) => idx !== index));
-    },
-    [setItems],
-  );
+  return { selectAlternative, addCompanionSuggestion };
+};
 
+const useVoiceItemActions = ({
+  items,
+  parseResult,
+  spokenText,
+  language,
+  isMounted,
+  ...setters
+}: VoiceItemActionOptions) => {
+  const patchActions = useVoiceItemPatchActions(setters);
+  const selectionActions = useVoiceItemSelectionActions({ language, ...setters });
   return {
-    updateItemQuantity,
-    switchItemPortion,
-    selectAlternative,
-    updateItemMealSlot,
-    addCompanionSuggestion,
-    removeItem,
+    ...patchActions,
+    ...selectionActions,
     items,
     parseResult,
     spokenText,
@@ -195,99 +212,40 @@ const useVoiceItemActions = ({
     isMounted,
   };
 };
-
 type VoiceSaveActionOptions = Omit<
   UseVoiceReviewActionsOptions,
   "language" | "setErrorKind" | "setErrorMessage"
 >;
 
-const useVoiceSaveActions = ({
-  items,
-  setItems,
-  parseResult,
-  spokenText,
+const useVoiceMealSlotOverride = ({
   flowState,
   targetMealTime,
-  preserveTimestampOnExit,
-  onSaved,
-  isMounted,
+  detectedMealTime,
   getSubmitPayload,
-  resetToNow,
-  t,
-  setFlowState,
-  setParseResult,
-  setEditingTranscript,
-  enterErrorFallback,
-}: VoiceSaveActionOptions) => {
-  const [isSaving, setIsSaving] = useState(false);
-  const [undoState, setUndoState] = useState<VoiceUndoState | null>(null);
+}: {
+  flowState: VoiceFlowState;
+  targetMealTime?: MealTime;
+  detectedMealTime?: string;
+  getSubmitPayload: UseVoiceReviewActionsOptions["getSubmitPayload"];
+}) => {
   const [overrideMealState, setOverrideMealState] = useState<{
     slot: FoodMealTime;
     sourceDetected?: string;
   } | null>(null);
-  const [overrideTimeState, setOverrideTimeState] = useState<{
-    time: string;
-    sourceDetected?: string;
-  } | null>(null);
-  const saveLockRef = useRef(false);
-  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const detectedMealTime = parseResult?.detected_meal_time;
-  const effectiveOverrideMeal =
-    flowState === "idle" ? null : overrideMealState;
-  const effectiveOverrideTime =
-    flowState === "idle" ? null : overrideTimeState;
-
-  const resolvedMealSlotState = useMemo(() => {
-    const baseSlot = effectiveOverrideMeal
-      ? effectiveOverrideMeal.slot
-      : targetMealTime && targetMealTime !== "supplements"
-        ? normalizeFoodMealTime(targetMealTime)
-        : detectedMealTime
-          ? normalizeFoodMealTime(detectedMealTime)
-          : inferMealTimeFromDate(getSubmitPayload().date);
-    const hasNewDetectedSlot = Boolean(
-      effectiveOverrideMeal &&
-        detectedMealTime &&
-        detectedMealTime !== effectiveOverrideMeal.sourceDetected,
-    );
-    return resolveMealSlotOverrideUpdate({
-      currentSlotId: baseSlot,
-      isManuallyOverridden: Boolean(effectiveOverrideMeal),
-      nextDetectedSlotId:
-        effectiveOverrideMeal && !hasNewDetectedSlot
-          ? undefined
-          : detectedMealTime,
-    });
-  }, [
-    detectedMealTime,
-    effectiveOverrideMeal,
-    getSubmitPayload,
-    targetMealTime,
-  ]);
-
+  const effectiveOverrideMeal = flowState === "idle" ? null : overrideMealState;
+  const resolvedMealSlotState = useMemo(
+    () =>
+      resolveSelectedMealSlotState({
+        effectiveOverrideMeal,
+        targetMealTime,
+        detectedMealTime,
+        submitDate: getSubmitPayload().date,
+      }),
+    [detectedMealTime, effectiveOverrideMeal, getSubmitPayload, targetMealTime],
+  );
   const selectedMealTime = normalizeFoodMealTime(
     resolvedMealSlotState.slotId,
   ) as FoodMealTime;
-
-  const detectedTimeLabel =
-    parseResult?.detected_time_label ?? parseResult?.detected_time_of_day;
-  const resolvedTimeState = useMemo(() => {
-    const hasNewDetectedTime = Boolean(
-      effectiveOverrideTime &&
-        detectedTimeLabel &&
-        detectedTimeLabel !== effectiveOverrideTime.sourceDetected,
-    );
-    return resolveTimeOverrideUpdate({
-      currentTime: effectiveOverrideTime?.time,
-      isManuallyOverridden: Boolean(effectiveOverrideTime),
-      nextTime:
-        effectiveOverrideTime && !hasNewDetectedTime
-          ? undefined
-          : detectedTimeLabel,
-    });
-  }, [detectedTimeLabel, effectiveOverrideTime]);
-
   const setSelectedMealTime = useCallback(
     (mealTime: FoodMealTime) => {
       setOverrideMealState({
@@ -297,33 +255,61 @@ const useVoiceSaveActions = ({
     },
     [detectedMealTime],
   );
+  const explicitSelectedMealTime = useMemo<FoodMealTime | undefined>(
+    () =>
+      resolveExplicitSelectedMealTime({
+        effectiveOverrideMeal,
+        selectedMealTime,
+        targetMealTime,
+        detectedMealTime,
+      }),
+    [detectedMealTime, effectiveOverrideMeal, selectedMealTime, targetMealTime],
+  );
+  return {
+    selectedMealTime,
+    explicitSelectedMealTime,
+    setSelectedMealTime,
+    setOverrideMealState,
+  };
+};
 
+const useVoiceTimeOverride = ({
+  flowState,
+  detectedTimeLabel,
+}: {
+  flowState: VoiceFlowState;
+  detectedTimeLabel?: string;
+}) => {
+  const [overrideTimeState, setOverrideTimeState] = useState<{
+    time: string;
+    sourceDetected?: string;
+  } | null>(null);
+  const effectiveOverrideTime = flowState === "idle" ? null : overrideTimeState;
+  const resolvedTimeState = useMemo(
+    () => resolveTimeOverrideState({ effectiveOverrideTime, detectedTimeLabel }),
+    [detectedTimeLabel, effectiveOverrideTime],
+  );
   const setManualTimeOverride = useCallback(
     (timeLabel: string | undefined) => {
       setOverrideTimeState(
-        timeLabel
-          ? { time: timeLabel, sourceDetected: detectedTimeLabel }
-          : null,
+        timeLabel ? { time: timeLabel, sourceDetected: detectedTimeLabel } : null,
       );
     },
     [detectedTimeLabel],
   );
+  return { resolvedTimeState, setOverrideTimeState, setManualTimeOverride };
+};
 
-  const explicitSelectedMealTime = useMemo<FoodMealTime | undefined>(() => {
-    if (effectiveOverrideMeal) return selectedMealTime;
-    if (!targetMealTime && detectedMealTime) {
-      return normalizeFoodMealTime(detectedMealTime);
-    }
-    return undefined;
-  }, [detectedMealTime, effectiveOverrideMeal, selectedMealTime, targetMealTime]);
-
+const useVoiceUndoNotification = ({
+  isMounted,
+}: Pick<UseVoiceReviewActionsOptions, "isMounted">) => {
+  const [undoState, setUndoState] = useState<VoiceUndoState | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearUndoTimer = useCallback(() => {
-    if (undoTimerRef.current) {
-      clearTimeout(undoTimerRef.current);
-      undoTimerRef.current = null;
-    }
+    if (!undoTimerRef.current) return;
+    clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = null;
   }, []);
-
   const scheduleUndoDismiss = useCallback(
     (delayMs: number) => {
       clearUndoTimer();
@@ -333,40 +319,117 @@ const useVoiceSaveActions = ({
     },
     [clearUndoTimer, isMounted],
   );
+  useEffect(() => () => clearUndoTimer(), [clearUndoTimer]);
+  return { undoState, setUndoState, clearUndoTimer, scheduleUndoDismiss };
+};
+
+type ConfirmSaveOutcome =
+  | { status: "busy" }
+  | { status: "no_matches" }
+  | {
+      status: "done";
+      result: Awaited<ReturnType<typeof confirmAndSaveVoiceMeal>>;
+    };
+
+const executeVoiceMealSave = async ({
+  saveLockRef,
+  items,
+  targetMealTime,
+  selectedMealTime,
+  getSubmitPayload,
+  setIsSaving,
+  isMounted,
+  t,
+}: {
+  saveLockRef: React.MutableRefObject<boolean>;
+  items: VoiceParsedItem[];
+  targetMealTime?: MealTime;
+  selectedMealTime?: FoodMealTime;
+  getSubmitPayload: UseVoiceReviewActionsOptions["getSubmitPayload"];
+  setIsSaving: (saving: boolean) => void;
+  isMounted: () => boolean;
+  t: TFunction;
+}): Promise<ConfirmSaveOutcome> => {
+  if (saveLockRef.current) return { status: "busy" };
+  if (!hasMatchedVoiceItems(items)) return { status: "no_matches" };
+  saveLockRef.current = true;
+  setIsSaving(true);
+  try {
+    const result = await confirmAndSaveVoiceMeal({
+      items,
+      targetMealTime,
+      selectedMealTime,
+      payload: getSubmitPayload(),
+      fallbackErrorMessage: t("voice.saveError"),
+    });
+    return { status: "done", result };
+  } finally {
+    saveLockRef.current = false;
+    if (isMounted()) setIsSaving(false);
+  }
+};
+
+interface VoiceConfirmSaveOptions {
+  items: VoiceParsedItem[];
+  targetMealTime?: MealTime;
+  selectedMealTime?: FoodMealTime;
+  getSubmitPayload: UseVoiceReviewActionsOptions["getSubmitPayload"];
+  t: TFunction;
+  isMounted: () => boolean;
+  enterErrorFallback: UseVoiceReviewActionsOptions["enterErrorFallback"];
+  preserveTimestampOnExit: boolean;
+  resetToNow: () => void;
+  onSaved?: () => void;
+  setUndoState: Dispatch<SetStateAction<VoiceUndoState | null>>;
+  scheduleUndoDismiss: (delayMs: number) => void;
+  setOverrideMealState: Dispatch<
+    SetStateAction<{ slot: FoodMealTime; sourceDetected?: string } | null>
+  >;
+  setOverrideTimeState: Dispatch<
+    SetStateAction<{ time: string; sourceDetected?: string } | null>
+  >;
+  setFlowState: Dispatch<SetStateAction<VoiceFlowState>>;
+  setParseResult: Dispatch<SetStateAction<VoiceParseResult | null>>;
+  setItems: Dispatch<SetStateAction<VoiceParsedItem[]>>;
+  setEditingTranscript: Dispatch<SetStateAction<boolean>>;
+}
+
+const useVoiceConfirmSave = (options: VoiceConfirmSaveOptions) => {
+  const {
+    items, targetMealTime, selectedMealTime, getSubmitPayload, t, isMounted,
+    enterErrorFallback, preserveTimestampOnExit, resetToNow, onSaved,
+    setUndoState, scheduleUndoDismiss, setOverrideMealState,
+    setOverrideTimeState, setFlowState, setParseResult, setItems,
+    setEditingTranscript,
+  } = options;
+  const [isSaving, setIsSaving] = useState(false);
+  const saveLockRef = useRef(false);
+
+  useEffect(
+    () => () => {
+      saveLockRef.current = false;
+    },
+    [],
+  );
 
   const handleConfirmSave = useCallback(async () => {
-    if (saveLockRef.current) return;
-    const hasMatches = items.some(
-      (item) => Boolean(item.matched_meal_id && item.matched_food),
-    );
-    if (!hasMatches) {
+    const outcome = await executeVoiceMealSave({
+      saveLockRef, items, targetMealTime, selectedMealTime, getSubmitPayload,
+      setIsSaving, isMounted, t,
+    });
+    if (outcome.status === "busy") return;
+    if (outcome.status === "no_matches") {
       enterErrorFallback("no_matches");
       return;
     }
-
-    saveLockRef.current = true;
-    setIsSaving(true);
-    let result: Awaited<ReturnType<typeof confirmAndSaveVoiceMeal>>;
-    try {
-      result = await confirmAndSaveVoiceMeal({
-        items,
-        targetMealTime,
-        selectedMealTime: explicitSelectedMealTime,
-        payload: getSubmitPayload(),
-        fallbackErrorMessage: t("voice.saveError"),
-      });
-    } finally {
-      saveLockRef.current = false;
-      if (isMounted()) setIsSaving(false);
-    }
     if (!isMounted()) return;
+    const { result } = outcome;
     if (!result.ok) {
       enterErrorFallback(result.kind, result.message);
       return;
     }
     if (!preserveTimestampOnExit) resetToNow();
     onSaved?.();
-
     if (result.insertedId) {
       setUndoState({
         mealId: result.insertedId,
@@ -382,23 +445,28 @@ const useVoiceSaveActions = ({
     setItems([]);
     setEditingTranscript(false);
   }, [
-    enterErrorFallback,
-    explicitSelectedMealTime,
-    getSubmitPayload,
-    isMounted,
-    items,
-    onSaved,
-    preserveTimestampOnExit,
-    resetToNow,
-    scheduleUndoDismiss,
-    setEditingTranscript,
-    setFlowState,
-    setItems,
-    setParseResult,
-    t,
-    targetMealTime,
+    enterErrorFallback, getSubmitPayload, isMounted, items, onSaved,
+    preserveTimestampOnExit, resetToNow, scheduleUndoDismiss,
+    selectedMealTime, setEditingTranscript, setFlowState, setItems,
+    setOverrideMealState, setOverrideTimeState, setParseResult, setUndoState,
+    t, targetMealTime,
   ]);
+  return { isSaving, handleConfirmSave };
+};
 
+const useVoiceUndoActions = ({
+  undoState,
+  setUndoState,
+  clearUndoTimer,
+  scheduleUndoDismiss,
+  isMounted,
+}: {
+  undoState: VoiceUndoState | null;
+  setUndoState: Dispatch<SetStateAction<VoiceUndoState | null>>;
+  clearUndoTimer: () => void;
+  scheduleUndoDismiss: (delayMs: number) => void;
+  isMounted: () => boolean;
+}) => {
   const handleUndoSave = useCallback(async () => {
     if (!undoState || undoState.status !== "saved") return;
     clearUndoTimer();
@@ -414,35 +482,60 @@ const useVoiceSaveActions = ({
       status: "undone",
     });
     scheduleUndoDismiss(UNDONE_TOAST_MS);
-  }, [clearUndoTimer, isMounted, scheduleUndoDismiss, undoState]);
+  }, [clearUndoTimer, isMounted, scheduleUndoDismiss, undoState, setUndoState]);
 
   const dismissUndo = useCallback(() => {
     clearUndoTimer();
     setUndoState(null);
-  }, [clearUndoTimer]);
+  }, [clearUndoTimer, setUndoState]);
 
-  useEffect(
-    () => () => {
-      saveLockRef.current = false;
-      clearUndoTimer();
-    },
-    [clearUndoTimer],
-  );
+  return { handleUndoSave, dismissUndo };
+};
 
+const useVoiceSaveActions = (options: VoiceSaveActionOptions) => {
+  const {
+    items, setItems, parseResult, spokenText, flowState, targetMealTime,
+    preserveTimestampOnExit, onSaved, isMounted, getSubmitPayload, resetToNow,
+    t, setFlowState, setParseResult, setEditingTranscript, enterErrorFallback,
+  } = options;
+  const detectedMealTime = parseResult?.detected_meal_time;
+  const detectedTimeLabel =
+    parseResult?.detected_time_label ?? parseResult?.detected_time_of_day;
+  const mealSlot = useVoiceMealSlotOverride({
+    flowState, targetMealTime, detectedMealTime, getSubmitPayload,
+  });
+  const timeOverride = useVoiceTimeOverride({ flowState, detectedTimeLabel });
+  const undo = useVoiceUndoNotification({ isMounted });
+  const save = useVoiceConfirmSave({
+    items, targetMealTime, selectedMealTime: mealSlot.explicitSelectedMealTime,
+    getSubmitPayload, t, isMounted, enterErrorFallback,
+    preserveTimestampOnExit, resetToNow, onSaved,
+    setUndoState: undo.setUndoState,
+    scheduleUndoDismiss: undo.scheduleUndoDismiss,
+    setOverrideMealState: mealSlot.setOverrideMealState,
+    setOverrideTimeState: timeOverride.setOverrideTimeState,
+    setFlowState, setParseResult, setItems, setEditingTranscript,
+  });
+  const undoActions = useVoiceUndoActions({
+    undoState: undo.undoState,
+    setUndoState: undo.setUndoState,
+    clearUndoTimer: undo.clearUndoTimer,
+    scheduleUndoDismiss: undo.scheduleUndoDismiss,
+    isMounted,
+  });
   return {
-    isSaving,
-    undoState,
-    selectedMealTime,
-    setSelectedMealTime,
-    detectedTimeLabel: resolvedTimeState.time,
-    setManualTimeOverride,
-    handleConfirmSave,
-    handleUndoSave,
-    dismissUndo,
+    isSaving: save.isSaving,
+    undoState: undo.undoState,
+    selectedMealTime: mealSlot.selectedMealTime,
+    setSelectedMealTime: mealSlot.setSelectedMealTime,
+    detectedTimeLabel: timeOverride.resolvedTimeState.time,
+    setManualTimeOverride: timeOverride.setManualTimeOverride,
+    handleConfirmSave: save.handleConfirmSave,
+    handleUndoSave: undoActions.handleUndoSave,
+    dismissUndo: undoActions.dismissUndo,
     spokenText,
   };
 };
-
 export const useVoiceReviewActions = (options: UseVoiceReviewActionsOptions) => {
   const itemActions = useVoiceItemActions(options);
   const saveActions = useVoiceSaveActions(options);
@@ -469,23 +562,15 @@ export const useVoiceReviewActions = (options: UseVoiceReviewActionsOptions) => 
       }
       if (result.action === "none") return false;
       options.setItems(result.items);
-      options.setParseResult((prev) => {
-        const base: VoiceParseResult = prev ?? {
-          transcript: options.spokenText || trimmed,
-          preview_duration_ms: VOICE_PREVIEW_DURATION_MS,
-          items: result.items,
-          unmatched_segments: [],
-          status: "ready_for_review",
-        };
-        return {
-          ...base,
-          items: result.items,
-          unmatched_segments: result.items
-            .filter((it) => it.matched_meal_id === null)
-            .map((it) => it.raw_name),
-          hidden_suggestions: result.hiddenSuggestions,
-        };
-      });
+      options.setParseResult((prev) =>
+        buildFollowUpParseResult(
+          prev,
+          options.spokenText || trimmed,
+          result.items,
+          result.hiddenSuggestions,
+          VOICE_PREVIEW_DURATION_MS,
+        ),
+      );
       return true;
     },
     [options, saveActions],

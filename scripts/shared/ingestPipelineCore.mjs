@@ -75,114 +75,158 @@ export function collectRecordResults(items, transform, { reasonCode, getDetails 
   return { records, diagnostics };
 }
 
-export function parseCsv(text) {
-  const source = String(text).replace(/^\uFEFF/, "");
-  const records = [];
-  const errors = [];
-  let row = [];
-  let field = "";
-  let state = "field";
-  let recordLine = 1;
-  let line = 1;
-  let rawRecord = "";
-  let malformedReason = "";
-
-  const recordError = (reason) => {
-    if (!malformedReason) malformedReason = reason;
+function createCsvParserState() {
+  return {
+    records: [],
+    errors: [],
+    row: [],
+    field: "",
+    mode: "field",
+    recordLine: 1,
+    line: 1,
+    rawRecord: "",
+    malformedReason: "",
   };
-  const pushRecord = () => {
-    if (row.length === 0 && field === "") {
-      rawRecord = "";
-      recordLine = line;
-      state = "field";
-      return;
-    }
-    row.push(field);
-    records.push({ fields: row, line: recordLine, raw: rawRecord, error: malformedReason });
-    row = [];
-    field = "";
-    rawRecord = "";
-    malformedReason = "";
-    recordLine = line;
-    state = "field";
-  };
+}
 
-  for (let i = 0; i < source.length; i++) {
-    const char = source[i];
-    rawRecord += char;
+function reportCsvRecordError(state, reason) {
+  if (!state.malformedReason) state.malformedReason = reason;
+}
 
-    if (state === "quoted") {
-      if (char === '"') {
-        if (source[i + 1] === '"') {
-          field += '"';
-          rawRecord += source[++i];
-        } else {
-          state = "closed";
-        }
-      } else {
-        field += char;
-        if (char === "\n") line++;
-        if (char === "\r" && source[i + 1] === "\n") {
-          field += source[++i];
-          rawRecord += source[i];
-          line++;
-        }
-      }
-      continue;
-    }
+function resetCsvRecordState(state) {
+  state.row = [];
+  state.field = "";
+  state.rawRecord = "";
+  state.malformedReason = "";
+  state.recordLine = state.line;
+  state.mode = "field";
+}
 
-    if (state === "closed") {
-      if (char === ",") {
-        row.push(field);
-        field = "";
-        state = "field";
-      } else if (char === "\n" || char === "\r") {
-        if (char === "\r" && source[i + 1] === "\n") {
-          rawRecord += source[++i];
-        }
-        line++;
-        pushRecord();
-      } else {
-        recordError("Unexpected character after a closing quote.");
-        field += char;
-        state = "field";
-      }
-      continue;
-    }
-
-    if (char === '"') {
-      if (field.length === 0) state = "quoted";
-      else {
-        recordError("Quote found inside an unquoted field.");
-        field += char;
-      }
-    } else if (char === ",") {
-      row.push(field);
-      field = "";
-    } else if (char === "\n" || char === "\r") {
-      if (char === "\r" && source[i + 1] === "\n") {
-        rawRecord += source[++i];
-      }
-      line++;
-      pushRecord();
-    } else {
-      field += char;
-    }
+function pushCsvRecord(state) {
+  const isEmptyRecord = state.row.length === 0 && state.field === "";
+  if (isEmptyRecord) {
+    state.rawRecord = "";
+    state.recordLine = state.line;
+    state.mode = "field";
+    return;
   }
+  state.row.push(state.field);
+  state.records.push({
+    fields: state.row,
+    line: state.recordLine,
+    raw: state.rawRecord,
+    error: state.malformedReason,
+  });
+  resetCsvRecordState(state);
+}
 
-  if (state === "quoted") {
-    recordError("Unterminated quoted field.");
-  }
-  if (rawRecord || row.length > 0 || field.length > 0) {
-    row.push(field);
-    records.push({ fields: row, line: recordLine, raw: rawRecord, error: malformedReason });
-  }
+function consumeEscapedQuote(state, source, index) {
+  state.field += '"';
+  state.rawRecord += source[++index];
+  return index;
+}
 
-  if (records.length === 0) return { rows: [], errors };
-  const headerRecord = records.shift();
+function consumeQuotedContent(state, source, index, char) {
+  state.field += char;
+  if (char === "\n") state.line++;
+  const isCrLf = char === "\r" && source[index + 1] === "\n";
+  if (isCrLf) {
+    state.field += source[++index];
+    state.rawRecord += source[index];
+    state.line++;
+  }
+  return index;
+}
+
+function processQuotedChar(state, source, index, char) {
+  if (char !== '"') return consumeQuotedContent(state, source, index, char);
+  const isEscapedQuote = source[index + 1] === '"';
+  if (isEscapedQuote) return consumeEscapedQuote(state, source, index);
+  state.mode = "closed";
+  return index;
+}
+
+function consumeCsvLineBreak(state, source, index, char) {
+  const isCrLf = char === "\r" && source[index + 1] === "\n";
+  if (isCrLf) state.rawRecord += source[++index];
+  state.line++;
+  pushCsvRecord(state);
+  return index;
+}
+
+function processClosedChar(state, source, index, char) {
+  if (char === ",") {
+    state.row.push(state.field);
+    state.field = "";
+    state.mode = "field";
+    return index;
+  }
+  const isLineBreak = char === "\n" || char === "\r";
+  if (isLineBreak) return consumeCsvLineBreak(state, source, index, char);
+  reportCsvRecordError(state, "Unexpected character after a closing quote.");
+  state.field += char;
+  state.mode = "field";
+  return index;
+}
+
+function processUnquotedQuote(state, char) {
+  if (state.field.length === 0) {
+    state.mode = "quoted";
+    return;
+  }
+  reportCsvRecordError(state, "Quote found inside an unquoted field.");
+  state.field += char;
+}
+
+function processFieldChar(state, source, index, char) {
+  if (char === '"') {
+    processUnquotedQuote(state, char);
+    return index;
+  }
+  if (char === ",") {
+    state.row.push(state.field);
+    state.field = "";
+    return index;
+  }
+  const isLineBreak = char === "\n" || char === "\r";
+  if (isLineBreak) return consumeCsvLineBreak(state, source, index, char);
+  state.field += char;
+  return index;
+}
+
+function processCsvChar(state, source, index) {
+  const char = source[index];
+  state.rawRecord += char;
+  if (state.mode === "quoted") return processQuotedChar(state, source, index, char);
+  if (state.mode === "closed") return processClosedChar(state, source, index, char);
+  return processFieldChar(state, source, index, char);
+}
+
+function finalizeCsvParsing(state) {
+  if (state.mode === "quoted") reportCsvRecordError(state, "Unterminated quoted field.");
+  const hasPendingRecord = state.rawRecord || state.row.length > 0 || state.field.length > 0;
+  if (hasPendingRecord) {
+    state.row.push(state.field);
+    state.records.push({
+      fields: state.row,
+      line: state.recordLine,
+      raw: state.rawRecord,
+      error: state.malformedReason,
+    });
+  }
+}
+
+function hasInvalidCsvHeader(headerRecord, hasEmptyHeader, duplicateHeader) {
+  if (headerRecord.error) return true;
+  if (hasEmptyHeader) return true;
+  return Boolean(duplicateHeader);
+}
+
+function validateCsvHeader(headerRecord, errors) {
   const headers = headerRecord.fields;
   const duplicateHeader = headers.find((header, index) => headers.indexOf(header) !== index);
-  if (headerRecord.error || headers.some((header) => !hasText(header)) || duplicateHeader) {
+  const hasEmptyHeader = headers.some((header) => !hasText(header));
+  if (hasInvalidCsvHeader(headerRecord, hasEmptyHeader, duplicateHeader)) {
     errors.push(createDiagnostic(
       "CSV_HEADER_INVALID",
       headerRecord.line,
@@ -190,30 +234,56 @@ export function parseCsv(text) {
       { line: headerRecord.line, raw: headerRecord.raw },
     ));
   }
+}
 
+function appendCsvRecordError(errors, record) {
+  if (record.error) {
+    errors.push(createDiagnostic(
+      "CSV_RECORD_MALFORMED",
+      record.line,
+      record.error,
+      { line: record.line, raw: record.raw },
+    ));
+    return true;
+  }
+  return false;
+}
+
+function appendCsvColumnMismatch(errors, record, expectedCount) {
+  if (record.fields.length !== expectedCount) {
+    errors.push(createDiagnostic(
+      "CSV_COLUMN_COUNT_MISMATCH",
+      record.line,
+      `Expected ${expectedCount} columns, received ${record.fields.length}.`,
+      { line: record.line, raw: record.raw },
+    ));
+    return true;
+  }
+  return false;
+}
+
+function buildCsvRows(records, headers, errors) {
   const rows = [];
   for (const record of records) {
-    if (record.error) {
-      errors.push(createDiagnostic(
-        "CSV_RECORD_MALFORMED",
-        record.line,
-        record.error,
-        { line: record.line, raw: record.raw },
-      ));
-      continue;
-    }
-    if (record.fields.length !== headers.length) {
-      errors.push(createDiagnostic(
-        "CSV_COLUMN_COUNT_MISMATCH",
-        record.line,
-        `Expected ${headers.length} columns, received ${record.fields.length}.`,
-        { line: record.line, raw: record.raw },
-      ));
-      continue;
-    }
+    if (appendCsvRecordError(errors, record)) continue;
+    if (appendCsvColumnMismatch(errors, record, headers.length)) continue;
     rows.push(Object.fromEntries(headers.map((header, index) => [header, record.fields[index]])));
   }
-  return { rows, errors };
+  return rows;
+}
+
+export function parseCsv(text) {
+  const source = String(text).replace(/^\uFEFF/, "");
+  const state = createCsvParserState();
+  for (let i = 0; i < source.length; i++) {
+    i = processCsvChar(state, source, i);
+  }
+  finalizeCsvParsing(state);
+  if (state.records.length === 0) return { rows: [], errors: state.errors };
+  const headerRecord = state.records.shift();
+  validateCsvHeader(headerRecord, state.errors);
+  const rows = buildCsvRows(state.records, headerRecord.fields, state.errors);
+  return { rows, errors: state.errors };
 }
 
 export function parseCsvFile(filePath) {
@@ -224,20 +294,20 @@ export function parseCsvFile(filePath) {
   };
 }
 
-export function loadNutrientRanks(csvDirOrRows) {
-  let rows = csvDirOrRows;
-  if (!Array.isArray(rows)) {
-    const filePath = path.join(csvDirOrRows, "nutrient_466ab9d0.csv");
-    if (!fs.existsSync(filePath)) return new Map();
-    const parsed = parseCsvFile(filePath);
-    if (parsed.errors.length > 0) {
-      throw new IngestDataError(
-        "Nutrient-rank CSV contains malformed rows.",
-        parsed.errors,
-      );
-    }
-    rows = parsed.rows;
+function readNutrientRanksFromCsv(csvDir) {
+  const filePath = path.join(csvDir, "nutrient_466ab9d0.csv");
+  if (!fs.existsSync(filePath)) return null;
+  const parsed = parseCsvFile(filePath);
+  if (parsed.errors.length > 0) {
+    throw new IngestDataError(
+      "Nutrient-rank CSV contains malformed rows.",
+      parsed.errors,
+    );
   }
+  return parsed.rows;
+}
+
+function collectNutrientRanks(rows) {
   const ranks = new Map();
   for (const row of rows) {
     if (isFiniteNumeric(row.id) && isFiniteNumeric(row.rank)) {
@@ -247,8 +317,20 @@ export function loadNutrientRanks(csvDirOrRows) {
   return ranks;
 }
 
+export function loadNutrientRanks(csvDirOrRows) {
+  if (Array.isArray(csvDirOrRows)) return collectNutrientRanks(csvDirOrRows);
+  const rows = readNutrientRanksFromCsv(csvDirOrRows);
+  return rows ? collectNutrientRanks(rows) : new Map();
+}
+
+function isPositiveNumericValue(value) {
+  if (typeof value !== "number") return false;
+  if (!isFiniteNumeric(value)) return false;
+  return value > 0;
+}
+
 export function roundNum(value, decimals = 2) {
-  if (typeof value !== "number" || !isFiniteNumeric(value) || value <= 0) return 0;
+  if (!isPositiveNumericValue(value)) return 0;
   const factor = 10 ** decimals;
   const rounded = Math.round(value * factor) / factor;
   if (rounded > 0) return rounded;
@@ -261,27 +343,38 @@ export function normalizeUnit(unitName) {
   return UNIT_ALIASES.get(raw.toLowerCase()) ?? raw;
 }
 
+function findUnitConversion(source, target) {
+  if (!target) return undefined;
+  if (source === target) return undefined;
+  return UNIT_CONVERSIONS.get(`${source}->${target}`);
+}
+
 export function convertAmountToTargetUnit(amount, fromUnit, toUnit) {
-  if (typeof amount !== "number" || !isFiniteNumeric(amount) || amount <= 0) return 0;
+  if (!isPositiveNumericValue(amount)) return 0;
   const source = normalizeUnit(fromUnit);
   const target = normalizeUnit(toUnit);
-  if (!target || source === target) return amount;
-  const factor = UNIT_CONVERSIONS.get(`${source}->${target}`);
-  return factor === undefined ? amount : amount * factor;
+  const factor = findUnitConversion(source, target);
+  if (factor === undefined) return amount;
+  return amount * factor;
+}
+
+function isIesPlural(word) {
+  return word.endsWith("ies") && word.length > 4;
+}
+
+function isEsPlural(word) {
+  if (!word.endsWith("es") || word.length <= 3) return false;
+  return ES_SINGULAR_ENDINGS.some((ending) => word.endsWith(ending));
+}
+
+function isSimplePlural(word) {
+  return word.endsWith("s") && !word.endsWith("ss") && word.length > 3;
 }
 
 export function singularize(word) {
-  if (word.endsWith("ies") && word.length > 4) return `${word.slice(0, -3)}y`;
-  if (
-    word.endsWith("es") &&
-    word.length > 3 &&
-    ES_SINGULAR_ENDINGS.some((ending) => word.endsWith(ending))
-  ) {
-    return word.slice(0, -2);
-  }
-  if (word.endsWith("s") && !word.endsWith("ss") && word.length > 3) {
-    return word.slice(0, -1);
-  }
+  if (isIesPlural(word)) return `${word.slice(0, -3)}y`;
+  if (isEsPlural(word)) return word.slice(0, -2);
+  if (isSimplePlural(word)) return word.slice(0, -1);
   return word;
 }
 

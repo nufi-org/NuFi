@@ -28,6 +28,19 @@ import {
   inferServingBucket,
 } from "./slotClassification";
 
+const orDefault = <T,>(value: T | null | undefined, fallback: T): T =>
+  value ?? fallback;
+
+const pickValue = <T,>({
+  condition,
+  truthy,
+  falsy,
+}: {
+  condition: boolean;
+  truthy: T;
+  falsy: T;
+}): T => (condition ? truthy : falsy);
+
 const ROLE_WEIGHT: Readonly<Record<LiveSlotDescriptor["role"], number>> = {
   main: 0.28,
   snack: 0.11,
@@ -65,12 +78,17 @@ function isValidOverride(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
-function distributeDefaultRemainder(
-  allocs: number[],
-  initialDiff: number,
-  effectiveFloor: number,
-  slotCount: number,
-): number {
+function distributeDefaultRemainder({
+  allocs,
+  initialDiff,
+  effectiveFloor,
+  slotCount,
+}: {
+  allocs: number[];
+  initialDiff: number;
+  effectiveFloor: number;
+  slotCount: number;
+}): number {
   let diff = initialDiff;
   let guard = 0;
 
@@ -119,12 +137,12 @@ export const computeRealisticDefaultSlotTargets = (
     Math.max(effectiveFloor, Math.round((safeGoal * w) / weightSum)),
   );
   const initialDiff = safeGoal - allocs.reduce((acc, v) => acc + v, 0);
-  const remainingDiff = distributeDefaultRemainder(
+  const remainingDiff = distributeDefaultRemainder({
     allocs,
     initialDiff,
     effectiveFloor,
-    slots.length,
-  );
+    slotCount: slots.length,
+  });
 
   if (remainingDiff !== 0 && allocs.length > 0) {
     allocs[allocs.length - 1] = Math.max(0, allocs[allocs.length - 1] + remainingDiff);
@@ -248,6 +266,115 @@ function allocateProportionally(params: {
   });
 }
 
+const buildEmptyRebalanceResult = (
+  slots: readonly LiveSlotDescriptor[],
+): RebalanceResult => {
+  const empty: Record<string, number> = {};
+  for (const slot of slots) empty[slot.id] = 0;
+  return {
+    targets: empty,
+    sum: 0,
+    hasLockedOverflow: false,
+    lockedOverflowKcal: 0,
+    minFloorApplied: 0,
+  };
+};
+
+const resolveRebalanceBaseTargets = ({
+  baseTargets,
+  safeGoal,
+  slots,
+  minFloor,
+}: {
+  baseTargets?: Readonly<Record<string, number>>;
+  safeGoal: number;
+  slots: readonly LiveSlotDescriptor[];
+  minFloor?: number;
+}): Readonly<Record<string, number>> => {
+  if (baseTargets && Object.keys(baseTargets).length > 0) return baseTargets;
+  return computeRealisticDefaultSlotTargets(safeGoal, slots, minFloor);
+};
+
+const resolveRequestedFloor = (minFloor: number | undefined): number => {
+  if (isValidOverride(minFloor)) return Math.floor(minFloor);
+  return DEFAULT_MIN_SLOT_CALORIE_FLOOR;
+};
+
+const resolveEffectiveFloor = ({
+  minFloor,
+  hasLockedOverflow,
+  remainingGoal,
+  unlockedCount,
+}: {
+  minFloor: number | undefined;
+  hasLockedOverflow: boolean;
+  remainingGoal: number;
+  unlockedCount: number;
+}): number => {
+  if (hasLockedOverflow) return 0;
+  const requestedFloor = resolveRequestedFloor(minFloor);
+  return Math.min(requestedFloor, Math.floor(remainingGoal / unlockedCount));
+};
+
+const allocateUnlockedTargets = (params: {
+  targets: Record<string, number>;
+  unlockedSlots: readonly LiveSlotDescriptor[];
+  base: Readonly<Record<string, number>>;
+  overrides: Readonly<Record<string, number>>;
+  remainingGoal: number;
+  effectiveFloor: number;
+}): void => {
+  const { unlockedSlots, overrides } = params;
+  const unlockedWithOverride = unlockedSlots.filter((s) =>
+    isValidOverride(overrides[s.id]),
+  );
+  const overrideIdSet = new Set(unlockedWithOverride.map((s) => s.id));
+  const flexibleSlots = unlockedSlots.filter((s) => !overrideIdSet.has(s.id));
+  if (flexibleSlots.length > 0 && unlockedWithOverride.length > 0) {
+    allocateOverridesAndFlexibleSlots({
+      targets: params.targets,
+      unlockedWithOverride,
+      flexibleSlots,
+      base: params.base,
+      overrides: params.overrides,
+      remainingGoal: params.remainingGoal,
+      effectiveFloor: params.effectiveFloor,
+    });
+    return;
+  }
+  allocateProportionally({
+    targets: params.targets,
+    unlockedSlots,
+    base: params.base,
+    overrides: params.overrides,
+    remainingGoal: params.remainingGoal,
+    effectiveFloor: params.effectiveFloor,
+  });
+};
+
+const applyUnlockedRemainderDiff = ({
+  targets,
+  unlockedSlots,
+  remainingGoal,
+}: {
+  targets: Record<string, number>;
+  unlockedSlots: readonly LiveSlotDescriptor[];
+  remainingGoal: number;
+}): void => {
+  const lastUnlocked = unlockedSlots[unlockedSlots.length - 1];
+  const currentUnlockedSum = unlockedSlots.reduce(
+    (acc, s) => acc + safeRound(orDefault(targets[s.id], 0)),
+    0,
+  );
+  const diff = remainingGoal - currentUnlockedSum;
+  if (diff === 0) return;
+  if (!lastUnlocked) return;
+  targets[lastUnlocked.id] = Math.max(
+    0,
+    orDefault(targets[lastUnlocked.id], 0) + diff,
+  );
+};
+
 export const rebalanceSlotTargets = (params: {
   dailyGoalKcal: number;
   slots: readonly LiveSlotDescriptor[];
@@ -259,26 +386,18 @@ export const rebalanceSlotTargets = (params: {
   const safeGoal = safeRound(params.dailyGoalKcal);
   const { slots, overrides = {}, lockedSlotIds = [] } = params;
   if (slots.length === 0 || safeGoal <= 0) {
-    const empty: Record<string, number> = {};
-    for (const slot of slots) empty[slot.id] = 0;
-    return {
-      targets: empty,
-      sum: 0,
-      hasLockedOverflow: false,
-      lockedOverflowKcal: 0,
-      minFloorApplied: 0,
-    };
+    return buildEmptyRebalanceResult(slots);
   }
 
-  const base =
-    params.baseTargets && Object.keys(params.baseTargets).length > 0
-      ? params.baseTargets
-      : computeRealisticDefaultSlotTargets(safeGoal, slots, params.minFloor);
-
+  const base = resolveRebalanceBaseTargets({
+    baseTargets: params.baseTargets,
+    safeGoal,
+    slots,
+    minFloor: params.minFloor,
+  });
   const liveIdSet = new Set(slots.map((s) => s.id));
   const lockedSet = new Set(lockedSlotIds.filter((id) => liveIdSet.has(id)));
   const { targets, lockedSum } = applyLockedSlots(slots, lockedSet, base, overrides);
-
   const unlockedSlots = slots.filter((s) => !lockedSet.has(s.id));
   const lockedOverflowKcal = Math.max(0, lockedSum - safeGoal);
   const hasLockedOverflow = lockedOverflowKcal > 0;
@@ -293,51 +412,25 @@ export const rebalanceSlotTargets = (params: {
   }
 
   const remainingGoal = Math.max(0, safeGoal - lockedSum);
-  const requestedFloor = isValidOverride(params.minFloor)
-    ? Math.floor(params.minFloor)
-    : DEFAULT_MIN_SLOT_CALORIE_FLOOR;
-  const effectiveFloor = hasLockedOverflow
-    ? 0
-    : Math.min(requestedFloor, Math.floor(remainingGoal / unlockedSlots.length));
-
-  const unlockedWithOverride = unlockedSlots.filter((s) =>
-    isValidOverride(overrides[s.id]),
-  );
-  const overrideIdSet = new Set(unlockedWithOverride.map((s) => s.id));
-  const flexibleSlots = unlockedSlots.filter((s) => !overrideIdSet.has(s.id));
-
-  if (flexibleSlots.length > 0 && unlockedWithOverride.length > 0) {
-    allocateOverridesAndFlexibleSlots({
-      targets,
-      unlockedWithOverride,
-      flexibleSlots,
-      base,
-      overrides,
-      remainingGoal,
-      effectiveFloor,
-    });
-  } else {
-    allocateProportionally({
-      targets,
-      unlockedSlots,
-      base,
-      overrides,
-      remainingGoal,
-      effectiveFloor,
-    });
-  }
-
-  const lastUnlocked = unlockedSlots[unlockedSlots.length - 1];
-  const currentUnlockedSum = unlockedSlots.reduce(
-    (acc, s) => acc + safeRound(targets[s.id] ?? 0),
+  const effectiveFloor = resolveEffectiveFloor({
+    minFloor: params.minFloor,
+    hasLockedOverflow,
+    remainingGoal,
+    unlockedCount: unlockedSlots.length,
+  });
+  allocateUnlockedTargets({
+    targets,
+    unlockedSlots,
+    base,
+    overrides,
+    remainingGoal,
+    effectiveFloor,
+  });
+  applyUnlockedRemainderDiff({ targets, unlockedSlots, remainingGoal });
+  const finalSum = slots.reduce(
+    (acc, s) => acc + orDefault(targets[s.id], 0),
     0,
   );
-  const diff = remainingGoal - currentUnlockedSum;
-  if (diff !== 0 && lastUnlocked) {
-    targets[lastUnlocked.id] = Math.max(0, (targets[lastUnlocked.id] ?? 0) + diff);
-  }
-
-  const finalSum = slots.reduce((acc, s) => acc + (targets[s.id] ?? 0), 0);
   return {
     targets,
     sum: finalSum,
@@ -394,10 +487,13 @@ interface RoutingState {
   slotDeletedOrRenamedFallback: boolean;
 }
 
-function findNextOpenSlot(
-  state: RoutingState,
-  preferredExclude?: string,
-): string | null {
+function findNextOpenSlot({
+  state,
+  preferredExclude,
+}: {
+  state: RoutingState;
+  preferredExclude?: string;
+}): string | null {
   for (const slot of state.liveSlots) {
     if (preferredExclude && slot.id === preferredExclude) continue;
     if (slot.role === "supplement") continue;
@@ -457,7 +553,10 @@ function resolvePreferredSlotWithCapPolicy(
   const isFull = Boolean(budget && budget.isReached);
 
   if (isFull && state.strictNoOverflow) {
-    const rerouted = findNextOpenSlot(state, config.preferredSlotId);
+    const rerouted = findNextOpenSlot({
+      state,
+      preferredExclude: config.preferredSlotId,
+    });
     if (rerouted) {
       state.notices.push({
         id: config.strictNoticeId,
@@ -492,18 +591,26 @@ function resolvePreferredSlotWithCapPolicy(
     destinationSlot: config.preferredSlotId,
     routingSource: config.routingSource,
     confidence: config.confidence,
-    reasonCode: isFull ? config.keptReasonCode : config.routingSource,
+    reasonCode: pickValue({
+      condition: isFull,
+      truthy: config.keptReasonCode,
+      falsy: config.routingSource,
+    }),
     isSoftSuggestion: false,
     fallbackUsed: false,
     overCapWarning: isFull,
   });
 }
 
-function appendAffinityNotices(
-  state: RoutingState,
-  affinity: LearnedAffinityScore,
-  prefSlotId?: string,
-): void {
+function appendAffinityNotices({
+  state,
+  affinity,
+  prefSlotId,
+}: {
+  state: RoutingState;
+  affinity: LearnedAffinityScore;
+  prefSlotId?: string;
+}): void {
   if (affinity.usedFallbackForMissingSlot) {
     state.slotDeletedOrRenamedFallback = true;
     state.notices.push({
@@ -557,44 +664,102 @@ function resolveSemanticMatch(state: RoutingState): RoutedItemDecision | null {
   return null;
 }
 
-function resolveSequentialOrFallback(
-  state: RoutingState,
-  affinity: LearnedAffinityScore,
-): RoutedItemDecision {
-  const openSlot = findNextOpenSlot(state);
-  if (openSlot) {
-    const isLowConfidenceSuggestion =
-      affinity.bestSlotId !== null &&
-      affinity.confidence > 0 &&
-      affinity.confidence < LEARNED_HIGH_CONFIDENCE_THRESHOLD;
-    if (isLowConfidenceSuggestion) {
-      state.notices.push({
-        id: `notice-lowconf-${state.itemKey}`,
-        kind: "low_confidence_suggestion",
-        severity: "info",
-        suggestedSlotId: affinity.bestSlotId ?? undefined,
-      });
-    }
-    return buildDecision(state, {
-      destinationSlot: openSlot,
-      routingSource: "sequential_live_scan",
-      confidence: isLowConfidenceSuggestion ? affinity.confidence : 0.65,
-      reasonCode: isLowConfidenceSuggestion
-        ? "low_confidence_suggestion"
-        : "sequential_live_scan",
-      isSoftSuggestion: isLowConfidenceSuggestion,
-      suggestedAlternateSlot: isLowConfidenceSuggestion
-        ? (affinity.bestSlotId ?? undefined)
-        : undefined,
-      fallbackUsed: false,
-      overCapWarning: false,
-    });
-  }
+const isLowConfidenceSuggestion = (affinity: LearnedAffinityScore): boolean => {
+  if (affinity.bestSlotId === null) return false;
+  if (affinity.confidence <= 0) return false;
+  return affinity.confidence < LEARNED_HIGH_CONFIDENCE_THRESHOLD;
+};
 
-  const fallbackSlot =
-    affinity.bestSlotId && state.liveIds.has(affinity.bestSlotId)
-      ? affinity.bestSlotId
-      : state.firstLiveSlot;
+const appendLowConfidenceNoticeIfNeeded = ({
+  state,
+  affinity,
+  isLowConfidence,
+}: {
+  state: RoutingState;
+  affinity: LearnedAffinityScore;
+  isLowConfidence: boolean;
+}): void => {
+  if (!isLowConfidence) return;
+  state.notices.push({
+    id: `notice-lowconf-${state.itemKey}`,
+    kind: "low_confidence_suggestion",
+    severity: "info",
+    suggestedSlotId: affinity.bestSlotId ?? undefined,
+  });
+};
+
+const buildOpenSlotDecision = ({
+  state,
+  openSlot,
+  affinity,
+  isLowConfidence,
+}: {
+  state: RoutingState;
+  openSlot: string;
+  affinity: LearnedAffinityScore;
+  isLowConfidence: boolean;
+}): RoutedItemDecision => {
+  appendLowConfidenceNoticeIfNeeded({ state, affinity, isLowConfidence });
+  return buildDecision(state, {
+    destinationSlot: openSlot,
+    routingSource: pickValue({
+      condition: isLowConfidence,
+      truthy: "low_confidence_suggestion",
+      falsy: "sequential_live_scan",
+    }) as RoutingResolutionSource,
+    confidence: pickValue({
+      condition: isLowConfidence,
+      truthy: affinity.confidence,
+      falsy: 0.65,
+    }),
+    reasonCode: pickValue({
+      condition: isLowConfidence,
+      truthy: "low_confidence_suggestion",
+      falsy: "sequential_live_scan",
+    }) as RoutingNoticeKind | RoutingResolutionSource,
+    isSoftSuggestion: isLowConfidence,
+    suggestedAlternateSlot: pickValue({
+      condition: isLowConfidence,
+      truthy: affinity.bestSlotId ?? undefined,
+      falsy: undefined,
+    }),
+    fallbackUsed: false,
+    overCapWarning: false,
+  });
+};
+
+const isLiveAffinitySlot = ({
+  affinity,
+  liveIds,
+}: {
+  affinity: LearnedAffinityScore;
+  liveIds: ReadonlySet<string>;
+}): boolean => {
+  if (!affinity.bestSlotId) return false;
+  return liveIds.has(affinity.bestSlotId);
+};
+
+const resolveAllFullFallbackSlot = ({
+  state,
+  affinity,
+}: {
+  state: RoutingState;
+  affinity: LearnedAffinityScore;
+}): string => {
+  if (isLiveAffinitySlot({ affinity, liveIds: state.liveIds })) {
+    return affinity.bestSlotId!;
+  }
+  return state.firstLiveSlot;
+};
+
+const buildAllFullFallbackDecision = ({
+  state,
+  affinity,
+}: {
+  state: RoutingState;
+  affinity: LearnedAffinityScore;
+}): RoutedItemDecision => {
+  const fallbackSlot = resolveAllFullFallbackSlot({ state, affinity });
   state.notices.push({
     id: `notice-all-full-${fallbackSlot}`,
     kind: "all_slots_full_fallback",
@@ -610,7 +775,259 @@ function resolveSequentialOrFallback(
     fallbackUsed: true,
     overCapWarning: true,
   });
+};
+
+function resolveSequentialOrFallback(
+  state: RoutingState,
+  affinity: LearnedAffinityScore,
+): RoutedItemDecision {
+  const openSlot = findNextOpenSlot({ state });
+  if (openSlot) {
+    const isLowConfidence = isLowConfidenceSuggestion(affinity);
+    return buildOpenSlotDecision({
+      state,
+      openSlot,
+      affinity,
+      isLowConfidence,
+    });
+  }
+  return buildAllFullFallbackDecision({ state, affinity });
 }
+
+const createRoutingState = ({
+  itemKey,
+  actualTimeIso,
+  semanticTag,
+  intent,
+  servingBucket,
+  liveSlots,
+  slotBudgets,
+  offDayMode,
+  strictNoOverflow,
+  lastMainMealSlotId,
+  now,
+}: {
+  itemKey: string;
+  actualTimeIso?: string;
+  semanticTag: SemanticMealTag;
+  intent: RoutingIntent;
+  servingBucket: ServingBucket;
+  liveSlots: readonly LiveSlotDescriptor[];
+  slotBudgets: readonly SlotBudgetSnapshot[];
+  offDayMode: boolean;
+  strictNoOverflow: boolean;
+  lastMainMealSlotId?: string | null;
+  now: Date;
+}): RoutingState => ({
+  itemKey,
+  actualTime: orDefault(actualTimeIso, now.toISOString()),
+  semanticTag,
+  intent,
+  servingBucket,
+  liveSlots,
+  liveIds: new Set(liveSlots.map((s) => s.id)),
+  budgetById: new Map(slotBudgets.map((b) => [b.slotId, b])),
+  firstLiveSlot: orDefault(liveSlots[0]?.id, MealTime.Breakfast),
+  beverageSlot: orDefault(
+    liveSlots.find((s) => s.role === "beverage")?.id,
+    null,
+  ),
+  snackSlot: orDefault(liveSlots.find((s) => s.role === "snack")?.id, null),
+  offDayMode,
+  strictNoOverflow,
+  lastMainMealSlotId,
+  notices: [],
+  slotDeletedOrRenamedFallback: false,
+});
+
+const isFollowUpHintApplicable = ({
+  intent,
+  lastMainMealSlotId,
+  liveIds,
+}: {
+  intent: RoutingIntent;
+  lastMainMealSlotId?: string | null;
+  liveIds: ReadonlySet<string>;
+}): boolean => {
+  if (intent !== "follow_up_addon") return false;
+  if (!lastMainMealSlotId) return false;
+  return liveIds.has(lastMainMealSlotId);
+};
+
+const appendInitialRoutingNotices = ({
+  state,
+  intent,
+  lastMainMealSlotId,
+  offDayMode,
+}: {
+  state: RoutingState;
+  intent: RoutingIntent;
+  lastMainMealSlotId?: string | null;
+  offDayMode: boolean;
+}): void => {
+  if (offDayMode) {
+    state.notices.push({
+      id: "notice-off-day",
+      kind: "off_day_active",
+      severity: "info",
+    });
+  }
+  if (
+    isFollowUpHintApplicable({
+      intent,
+      lastMainMealSlotId,
+      liveIds: state.liveIds,
+    })
+  ) {
+    state.notices.push({
+      id: `notice-followup-${state.itemKey}`,
+      kind: "follow_up_addon_hint",
+      severity: "info",
+      suggestedSlotId: lastMainMealSlotId!,
+    });
+  }
+};
+
+const resolveManualOverrideDecision = ({
+  state,
+  explicitOverrideSlotId,
+  offDayMode,
+}: {
+  state: RoutingState;
+  explicitOverrideSlotId?: string | null;
+  offDayMode: boolean;
+}): RoutedItemDecision | null => {
+  if (!explicitOverrideSlotId) return null;
+  if (!state.liveIds.has(explicitOverrideSlotId)) return null;
+  const budget = state.budgetById.get(explicitOverrideSlotId);
+  const overCapWarning = Boolean(
+    !offDayMode && budget && budget.isReached,
+  );
+  return buildDecision(state, {
+    destinationSlot: explicitOverrideSlotId,
+    routingSource: "manual_override",
+    confidence: 1,
+    reasonCode: "manual_override",
+    isSoftSuggestion: false,
+    fallbackUsed: false,
+    overCapWarning,
+  });
+};
+
+const appendMissingOverrideNotice = ({
+  state,
+  explicitOverrideSlotId,
+}: {
+  state: RoutingState;
+  explicitOverrideSlotId?: string | null;
+}): void => {
+  if (!explicitOverrideSlotId) return;
+  if (state.liveIds.has(explicitOverrideSlotId)) return;
+  state.slotDeletedOrRenamedFallback = true;
+  state.notices.push({
+    id: `notice-missing-slot-${explicitOverrideSlotId}`,
+    kind: "slot_missing_fallback",
+    severity: "warning",
+    slotId: explicitOverrideSlotId,
+  });
+};
+
+const resolveOffDayTarget = ({
+  state,
+  semanticTag,
+  lastMainMealSlotId,
+}: {
+  state: RoutingState;
+  semanticTag: SemanticMealTag;
+  lastMainMealSlotId?: string | null;
+}): string => {
+  if (semanticTag === "beverage" && state.beverageSlot) {
+    return state.beverageSlot;
+  }
+  if (semanticTag === "fruit_snack" && state.snackSlot) {
+    return state.snackSlot;
+  }
+  if (lastMainMealSlotId && state.liveIds.has(lastMainMealSlotId)) {
+    return lastMainMealSlotId;
+  }
+  return state.firstLiveSlot;
+};
+
+const buildOffDayDecision = ({
+  state,
+  semanticTag,
+  lastMainMealSlotId,
+}: {
+  state: RoutingState;
+  semanticTag: SemanticMealTag;
+  lastMainMealSlotId?: string | null;
+}): RoutedItemDecision => {
+  const target = resolveOffDayTarget({
+    state,
+    semanticTag,
+    lastMainMealSlotId,
+  });
+  return buildDecision(state, {
+    destinationSlot: target,
+    routingSource: "off_day_logged",
+    confidence: 1,
+    reasonCode: "off_day_active",
+    isSoftSuggestion: false,
+    fallbackUsed: false,
+    overCapWarning: false,
+  });
+};
+
+const isHighConfidenceLiveAffinity = ({
+  affinity,
+  liveIds,
+}: {
+  affinity: LearnedAffinityScore;
+  liveIds: ReadonlySet<string>;
+}): boolean => {
+  if (!affinity.bestSlotId) return false;
+  if (affinity.confidence < LEARNED_HIGH_CONFIDENCE_THRESHOLD) return false;
+  return liveIds.has(affinity.bestSlotId);
+};
+
+const resolveHighConfidenceAffinityDecision = ({
+  state,
+  affinity,
+  itemKey,
+}: {
+  state: RoutingState;
+  affinity: LearnedAffinityScore;
+  itemKey: string;
+}): RoutedItemDecision | null => {
+  if (
+    !isHighConfidenceLiveAffinity({ affinity, liveIds: state.liveIds })
+  ) {
+    return null;
+  }
+  const bestSlotId = affinity.bestSlotId!;
+  return resolvePreferredSlotWithCapPolicy(state, {
+    preferredSlotId: bestSlotId,
+    routingSource: "learned_preference",
+    confidence: affinity.confidence,
+    rerouteConfidence: affinity.confidence,
+    strictNoticeId: `notice-strict-reroute-${itemKey}`,
+    overCapNoticeId: `notice-overcap-kept-${bestSlotId}`,
+    keptReasonCode: "over_cap_learned_kept",
+  });
+};
+
+const buildWeightingContext = ({
+  now,
+  servingBucket,
+}: {
+  now: Date;
+  servingBucket: ServingBucket;
+}): AffinityWeightingContext => ({
+  nowMs: now.getTime(),
+  isWeekend: isWeekendDate(now),
+  currentHour: now.getHours() + now.getMinutes() / 60,
+  servingBucket,
+});
 
 export const resolveTargetSlot = (params: {
   food: LiveFoodCandidate;
@@ -626,143 +1043,67 @@ export const resolveTargetSlot = (params: {
   strictNoOverflow?: boolean;
 }): RoutedItemDecision => {
   const {
-    food,
-    liveSlots,
-    slotBudgets,
-    learnedPreferences = {},
-    explicitOverrideSlotId,
-    lastMainMealTimestampMs,
-    lastMainMealSlotId,
-    now = new Date(),
-    offDayMode = false,
-    strictNoOverflow = false,
+    food, liveSlots, slotBudgets, learnedPreferences = {},
+    explicitOverrideSlotId, lastMainMealTimestampMs, lastMainMealSlotId,
+    now = new Date(), offDayMode = false, strictNoOverflow = false,
   } = params;
-
   const itemKey = normalizeItemKey(food);
-  const servingBucket = inferServingBucket(
-    food.multiplier ?? food.quantity,
-    food.energy,
-  );
+  const servingBucket = inferServingBucket(food.multiplier ?? food.quantity, food.energy);
   const semanticTag = classifySemanticTag(food);
   const intent = detectRapidFollowUpIntent({
     semanticTag,
     nowMs: now.getTime(),
     lastMainMealTimestampMs,
   });
-
-  const state: RoutingState = {
+  const state = createRoutingState({
     itemKey,
-    actualTime: params.actualTimeIso ?? now.toISOString(),
+    actualTimeIso: params.actualTimeIso,
     semanticTag,
     intent,
     servingBucket,
     liveSlots,
-    liveIds: new Set(liveSlots.map((s) => s.id)),
-    budgetById: new Map(slotBudgets.map((b) => [b.slotId, b])),
-    firstLiveSlot: liveSlots[0]?.id ?? MealTime.Breakfast,
-    beverageSlot: liveSlots.find((s) => s.role === "beverage")?.id ?? null,
-    snackSlot: liveSlots.find((s) => s.role === "snack")?.id ?? null,
+    slotBudgets,
     offDayMode,
     strictNoOverflow,
     lastMainMealSlotId,
-    notices: [],
-    slotDeletedOrRenamedFallback: false,
-  };
-
+    now,
+  });
+  appendInitialRoutingNotices({
+    state,
+    intent,
+    lastMainMealSlotId,
+    offDayMode,
+  });
+  const manualDecision = resolveManualOverrideDecision({
+    state,
+    explicitOverrideSlotId,
+    offDayMode,
+  });
+  if (manualDecision) return manualDecision;
+  appendMissingOverrideNotice({ state, explicitOverrideSlotId });
   if (offDayMode) {
-    state.notices.push({
-      id: "notice-off-day",
-      kind: "off_day_active",
-      severity: "info",
-    });
+    return buildOffDayDecision({ state, semanticTag, lastMainMealSlotId });
   }
-  if (
-    intent === "follow_up_addon" &&
-    lastMainMealSlotId &&
-    state.liveIds.has(lastMainMealSlotId)
-  ) {
-    state.notices.push({
-      id: `notice-followup-${itemKey}`,
-      kind: "follow_up_addon_hint",
-      severity: "info",
-      suggestedSlotId: lastMainMealSlotId,
-    });
-  }
-
-  if (explicitOverrideSlotId && state.liveIds.has(explicitOverrideSlotId)) {
-    const budget = state.budgetById.get(explicitOverrideSlotId);
-    return buildDecision(state, {
-      destinationSlot: explicitOverrideSlotId,
-      routingSource: "manual_override",
-      confidence: 1,
-      reasonCode: "manual_override",
-      isSoftSuggestion: false,
-      fallbackUsed: false,
-      overCapWarning: Boolean(!offDayMode && budget && budget.isReached),
-    });
-  }
-
-  if (explicitOverrideSlotId && !state.liveIds.has(explicitOverrideSlotId)) {
-    state.slotDeletedOrRenamedFallback = true;
-    state.notices.push({
-      id: `notice-missing-slot-${explicitOverrideSlotId}`,
-      kind: "slot_missing_fallback",
-      severity: "warning",
-      slotId: explicitOverrideSlotId,
-    });
-  }
-
-  if (offDayMode) {
-    const target =
-      (semanticTag === "beverage" && state.beverageSlot) ||
-      (semanticTag === "fruit_snack" && state.snackSlot) ||
-      (lastMainMealSlotId && state.liveIds.has(lastMainMealSlotId)
-        ? lastMainMealSlotId
-        : state.firstLiveSlot);
-    return buildDecision(state, {
-      destinationSlot: target,
-      routingSource: "off_day_logged",
-      confidence: 1,
-      reasonCode: "off_day_active",
-      isSoftSuggestion: false,
-      fallbackUsed: false,
-      overCapWarning: false,
-    });
-  }
-
   const prefEntry = itemKey ? learnedPreferences[itemKey] : undefined;
-  const weightingContext: AffinityWeightingContext = {
-    nowMs: now.getTime(),
-    isWeekend: isWeekendDate(now),
-    currentHour: now.getHours() + now.getMinutes() / 60,
-    servingBucket,
-  };
   const affinity = evaluateLearnedAffinity({
     entry: prefEntry,
     liveSlots,
     now,
     servingBucket,
     currentSlotId: prefEntry?.slotId ?? null,
-    weightingContext,
+    weightingContext: buildWeightingContext({ now, servingBucket }),
   });
-  appendAffinityNotices(state, affinity, prefEntry?.slotId);
-
-  if (
-    affinity.bestSlotId &&
-    affinity.confidence >= LEARNED_HIGH_CONFIDENCE_THRESHOLD &&
-    state.liveIds.has(affinity.bestSlotId)
-  ) {
-    return resolvePreferredSlotWithCapPolicy(state, {
-      preferredSlotId: affinity.bestSlotId,
-      routingSource: "learned_preference",
-      confidence: affinity.confidence,
-      rerouteConfidence: affinity.confidence,
-      strictNoticeId: `notice-strict-reroute-${itemKey}`,
-      overCapNoticeId: `notice-overcap-kept-${affinity.bestSlotId}`,
-      keptReasonCode: "over_cap_learned_kept",
-    });
-  }
-
+  appendAffinityNotices({
+    state,
+    affinity,
+    prefSlotId: prefEntry?.slotId,
+  });
+  const highConfidenceDecision = resolveHighConfidenceAffinityDecision({
+    state,
+    affinity,
+    itemKey,
+  });
+  if (highConfidenceDecision) return highConfidenceDecision;
   return (
     resolveSemanticMatch(state) ?? resolveSequentialOrFallback(state, affinity)
   );

@@ -18,130 +18,201 @@ import {
   type StagePatch,
 } from "./mealAnalysisStage";
 
-export const buildMicroAndHistoryPatch = (ctx: StageContext): StagePatch => {
-  const recommendations: RecommendationActionItem[] = [];
+const buildMicroGapRecommendation = ({
+  ctx,
+}: {
+  ctx: StageContext;
+}): RecommendationActionItem | null => {
   const priorityGap = ctx.microCriticalLow[0] ?? ctx.microAttentionLow[0];
-
-  if (priorityGap && !ctx.isMeaningfullyOverCalories) {
-    recommendations.push({
-      id: `micro_gap_${priorityGap.id}`,
-      priority: priorityGap.status === "critical_low" ? "high" : "medium",
-      category: "micronutrients",
-      title: {
-        key: "aiRecommendation.recs.microGapTitle",
-        params: { nutrientKey: priorityGap.nameKey },
+  if (!priorityGap) return null;
+  if (ctx.isMeaningfullyOverCalories) return null;
+  return {
+    id: `micro_gap_${priorityGap.id}`,
+    priority: priorityGap.status === "critical_low" ? "high" : "medium",
+    category: "micronutrients",
+    title: {
+      key: "aiRecommendation.recs.microGapTitle",
+      params: { nutrientKey: priorityGap.nameKey },
+    },
+    body: {
+      key: "aiRecommendation.recs.microGapBody",
+      params: {
+        nutrientKey: priorityGap.nameKey,
+        intake: priorityGap.evaluatedIntake ?? 0,
+        target: priorityGap.personalizedTarget,
+        unit: priorityGap.unit,
       },
-      body: {
-        key: "aiRecommendation.recs.microGapBody",
-        params: {
-          nutrientKey: priorityGap.nameKey,
-          intake: priorityGap.evaluatedIntake ?? 0,
-          target: priorityGap.personalizedTarget,
-          unit: priorityGap.unit,
-        },
-      },
-      actionTip: { key: priorityGap.foodSourcesKey },
-      evidenceSource: "IOM / DRI",
-    });
-  }
+    },
+    actionTip: { key: priorityGap.foodSourcesKey },
+    evidenceSource: "IOM / DRI",
+  };
+};
 
-  const actionableMicroHigh = ctx.isOverSodium
-    ? ctx.microHigh.filter((item) => item.id !== "sodium")
-    : ctx.microHigh;
-  if (actionableMicroHigh.length > 0) {
-    const firstHigh = actionableMicroHigh[0];
-    recommendations.push({
-      id: `micro_high_${firstHigh.id}`,
-      priority: firstHigh.status === "critical_high" ? "high" : "medium",
-      category: "micronutrients",
-      title: {
-        key: "aiRecommendation.recs.microHighTitle",
-        params: { nutrientKey: firstHigh.nameKey },
-      },
-      body: {
-        key: "aiRecommendation.recs.microHighBody",
-        params: {
-          nutrientKey: firstHigh.nameKey,
-          intake: firstHigh.evaluatedIntake ?? 0,
-          ul: firstHigh.ul ?? firstHigh.personalizedTarget,
-          unit: firstHigh.unit,
-        },
-      },
-      actionTip: { key: "aiRecommendation.recs.microHighAction" },
-      evidenceSource: "IOM / NASEM UL",
-    });
-  }
+const resolveActionableMicroHigh = ({
+  ctx,
+}: {
+  ctx: StageContext;
+}): StageContext["microHigh"] => {
+  if (!ctx.isOverSodium) return ctx.microHigh;
+  return ctx.microHigh.filter((item) => item.id !== "sodium");
+};
 
-  if (ctx.input.micronutrientAnalysis.interactions.length > 0) {
-    const firstInteraction = ctx.input.micronutrientAnalysis.interactions[0];
-    recommendations.push({
-      id: `micro_interaction_${firstInteraction.id}`,
-      priority: firstInteraction.severity === "warning" ? "medium" : "info",
-      category: "micronutrients",
-      title: { key: firstInteraction.titleKey },
-      body: { key: firstInteraction.bodyKey },
-      actionTip: { key: "aiRecommendation.recs.microInteractionAction" },
-      evidenceSource: "NIH / ODS",
-    });
-  }
+const buildMicroHighRecommendation = ({
+  ctx,
+}: {
+  ctx: StageContext;
+}): RecommendationActionItem | null => {
+  const actionableMicroHigh = resolveActionableMicroHigh({ ctx });
+  const firstHigh = actionableMicroHigh[0];
+  if (!firstHigh) return null;
+  return {
+    id: `micro_high_${firstHigh.id}`,
+    priority: firstHigh.status === "critical_high" ? "high" : "medium",
+    category: "micronutrients",
+    title: {
+      key: "aiRecommendation.recs.microHighTitle",
+      params: { nutrientKey: firstHigh.nameKey },
+    },
+    body: {
+      key: "aiRecommendation.recs.microHighBody",
+      params: {
+        nutrientKey: firstHigh.nameKey,
+        intake: firstHigh.evaluatedIntake ?? 0,
+        ul: firstHigh.ul ?? firstHigh.personalizedTarget,
+        unit: firstHigh.unit,
+      },
+    },
+    actionTip: { key: "aiRecommendation.recs.microHighAction" },
+    evidenceSource: "IOM / NASEM UL",
+  };
+};
 
+const buildMicroInteractionRecommendation = ({
+  ctx,
+}: {
+  ctx: StageContext;
+}): RecommendationActionItem | null => {
+  const interactions = ctx.input.micronutrientAnalysis.interactions;
+  if (interactions.length === 0) return null;
+  const firstInteraction = interactions[0];
+  return {
+    id: `micro_interaction_${firstInteraction.id}`,
+    priority: firstInteraction.severity === "warning" ? "medium" : "info",
+    category: "micronutrients",
+    title: { key: firstInteraction.titleKey },
+    body: { key: firstInteraction.bodyKey },
+    actionTip: { key: "aiRecommendation.recs.microInteractionAction" },
+    evidenceSource: "NIH / ODS",
+  };
+};
+
+const buildHistoryPatternRecommendation = ({
+  id,
+  keySuffix,
+  bodyParams,
+  evidenceSource,
+}: {
+  id: string;
+  keySuffix: string;
+  bodyParams: Record<string, number>;
+  evidenceSource: string;
+}): RecommendationActionItem => ({
+  id,
+  priority: "medium",
+  category: "history",
+  title: { key: `aiRecommendation.recs.history${keySuffix}Title` },
+  body: { key: `aiRecommendation.recs.history${keySuffix}Body`, params: bodyParams },
+  actionTip: { key: `aiRecommendation.recs.history${keySuffix}Action` },
+  evidenceSource,
+});
+
+const buildProcessedHistoryRecommendation = ({
+  ctx,
+}: {
+  ctx: StageContext;
+}): RecommendationActionItem | null => {
   const { historyInsights } = ctx;
-  if (historyInsights.recentDaysCount >= 2) {
-    if (historyInsights.ultraProcessedSharePct >= 35) {
-      recommendations.push({
-        id: "history_processed_pattern",
-        priority: "medium",
-        category: "history",
-        title: { key: "aiRecommendation.recs.historyProcessedTitle" },
-        body: {
-          key: "aiRecommendation.recs.historyProcessedBody",
-          params: {
-            pct: historyInsights.ultraProcessedSharePct,
-            days: historyInsights.recentDaysCount,
-          },
-        },
-        actionTip: { key: "aiRecommendation.recs.historyProcessedAction" },
-        evidenceSource: "NIH / WHO",
-      });
-    } else if (
-      !historyInsights.hasFishInHistory &&
-      historyInsights.recentEntriesCount >= 6
-    ) {
-      recommendations.push({
-        id: "history_omega3_pattern",
-        priority: "info",
-        category: "history",
-        title: { key: "aiRecommendation.recs.historyOmega3Title" },
-        body: {
-          key: "aiRecommendation.recs.historyOmega3Body",
-          params: { days: historyInsights.recentDaysCount },
-        },
-        actionTip: {
-          key: ctx.input.isPlantBased
-            ? "aiRecommendation.recs.historyOmega3PlantAction"
-            : "aiRecommendation.recs.historyOmega3Action",
-        },
-        evidenceSource: "AHA",
-      });
-    } else if (historyInsights.lowProduceDaysCount >= 2) {
-      recommendations.push({
-        id: "history_low_produce_pattern",
-        priority: "medium",
-        category: "history",
-        title: { key: "aiRecommendation.recs.historyProduceTitle" },
-        body: {
-          key: "aiRecommendation.recs.historyProduceBody",
-          params: {
-            lowDays: historyInsights.lowProduceDaysCount,
-            days: historyInsights.recentDaysCount,
-          },
-        },
-        actionTip: { key: "aiRecommendation.recs.historyProduceAction" },
-        evidenceSource: "WHO",
-      });
-    }
-  }
+  if (historyInsights.ultraProcessedSharePct < 35) return null;
+  return buildHistoryPatternRecommendation({
+    id: "history_processed_pattern",
+    keySuffix: "Processed",
+    bodyParams: {
+      pct: historyInsights.ultraProcessedSharePct,
+      days: historyInsights.recentDaysCount,
+    },
+    evidenceSource: "NIH / WHO",
+  });
+};
 
+const buildOmega3HistoryRecommendation = ({
+  ctx,
+}: {
+  ctx: StageContext;
+}): RecommendationActionItem | null => {
+  const { historyInsights } = ctx;
+  if (historyInsights.hasFishInHistory) return null;
+  if (historyInsights.recentEntriesCount < 6) return null;
+  return {
+    id: "history_omega3_pattern",
+    priority: "info",
+    category: "history",
+    title: { key: "aiRecommendation.recs.historyOmega3Title" },
+    body: {
+      key: "aiRecommendation.recs.historyOmega3Body",
+      params: { days: historyInsights.recentDaysCount },
+    },
+    actionTip: {
+      key: ctx.input.isPlantBased
+        ? "aiRecommendation.recs.historyOmega3PlantAction"
+        : "aiRecommendation.recs.historyOmega3Action",
+    },
+    evidenceSource: "AHA",
+  };
+};
+
+const buildLowProduceHistoryRecommendation = ({
+  ctx,
+}: {
+  ctx: StageContext;
+}): RecommendationActionItem | null => {
+  const { historyInsights } = ctx;
+  if (historyInsights.lowProduceDaysCount < 2) return null;
+  return buildHistoryPatternRecommendation({
+    id: "history_low_produce_pattern",
+    keySuffix: "Produce",
+    bodyParams: {
+      lowDays: historyInsights.lowProduceDaysCount,
+      days: historyInsights.recentDaysCount,
+    },
+    evidenceSource: "WHO",
+  });
+};
+
+const buildHistoryRecommendations = ({
+  ctx,
+}: {
+  ctx: StageContext;
+}): RecommendationActionItem[] => {
+  if (ctx.historyInsights.recentDaysCount < 2) return [];
+  const processed = buildProcessedHistoryRecommendation({ ctx });
+  if (processed) return [processed];
+  const omega3 = buildOmega3HistoryRecommendation({ ctx });
+  if (omega3) return [omega3];
+  const lowProduce = buildLowProduceHistoryRecommendation({ ctx });
+  if (lowProduce) return [lowProduce];
+  return [];
+};
+
+export const buildMicroAndHistoryPatch = (ctx: StageContext): StagePatch => {
+  const candidates = [
+    buildMicroGapRecommendation({ ctx }),
+    buildMicroHighRecommendation({ ctx }),
+    buildMicroInteractionRecommendation({ ctx }),
+    ...buildHistoryRecommendations({ ctx }),
+  ];
+  const recommendations = candidates.filter(
+    (item): item is RecommendationActionItem => item !== null,
+  );
   return { activeScenarios: [], recommendations, suppressedCaveats: [] };
 };
 
@@ -257,19 +328,34 @@ const buildNoMealsCommentsRef = (ctx: StageContext): LocalizedTextRef => {
   };
 };
 
-const buildSuppressedVerdictCommentsRef = (ctx: StageContext): LocalizedTextRef => {
-  const { dailyContext, targetsSnapshot, input } = ctx;
-  const hasRemaining =
-    ctx.targetsConfigured &&
-    dailyContext.remainingCalories !== null &&
-    dailyContext.remainingProtein !== null;
+const hasRemainingBudgetForSummary = ({
+  ctx,
+}: {
+  ctx: StageContext;
+}): boolean => {
+  if (!ctx.targetsConfigured) return false;
+  if (ctx.dailyContext.remainingCalories === null) return false;
+  return ctx.dailyContext.remainingProtein !== null;
+};
 
-  if (input.timeBindingApplied && dailyContext.localTime !== null) {
+const hasVerifiedLocalTimeForSummary = ({
+  ctx,
+}: {
+  ctx: StageContext;
+}): boolean => {
+  if (!ctx.input.timeBindingApplied) return false;
+  return ctx.dailyContext.localTime !== null;
+};
+
+const buildSuppressedVerdictCommentsRef = (ctx: StageContext): LocalizedTextRef => {
+  const { dailyContext, targetsSnapshot } = ctx;
+  const hasRemaining = hasRemainingBudgetForSummary({ ctx });
+  if (hasVerifiedLocalTimeForSummary({ ctx })) {
     return hasRemaining
       ? {
           key: "aiRecommendation.summary.earlyDayMealFocus",
           params: {
-            localTime: dailyContext.localTime,
+            localTime: dailyContext.localTime as string,
             mealsCount: dailyContext.loggedMealsCount,
             calories: targetsSnapshot.caloriesConsumed,
             targetCalories: targetsSnapshot.caloriesTarget,
@@ -281,14 +367,13 @@ const buildSuppressedVerdictCommentsRef = (ctx: StageContext): LocalizedTextRef 
       : {
           key: "aiRecommendation.summary.earlyDayMealFocusQualitative",
           params: {
-            localTime: dailyContext.localTime,
+            localTime: dailyContext.localTime as string,
             mealsCount: dailyContext.loggedMealsCount,
             calories: targetsSnapshot.caloriesConsumed,
             protein: targetsSnapshot.proteinConsumed,
           },
         };
   }
-
   return hasRemaining
     ? {
         key: "aiRecommendation.summary.timeUnverifiedMealFocus",
@@ -310,6 +395,72 @@ const buildSuppressedVerdictCommentsRef = (ctx: StageContext): LocalizedTextRef 
       };
 };
 
+const buildOverCaloriesCommentsRef = ({
+  ctx,
+}: {
+  ctx: StageContext;
+}): LocalizedTextRef => {
+  const { targetsSnapshot } = ctx;
+  return {
+    key: "aiRecommendation.summary.loggedOverCalories",
+    params: {
+      over: Math.round(ctx.caloriesOver),
+      calories: targetsSnapshot.caloriesConsumed,
+      targetCalories: targetsSnapshot.caloriesTarget,
+      protein: targetsSnapshot.proteinConsumed,
+      proteinTarget: targetsSnapshot.proteinTarget,
+    },
+  };
+};
+
+const buildOverviewCommentsRef = ({
+  ctx,
+  hasUnverified,
+  includeTargets,
+}: {
+  ctx: StageContext;
+  hasUnverified: boolean;
+  includeTargets: boolean;
+}): LocalizedTextRef => {
+  const { targetsSnapshot, foodQualitySummary } = ctx;
+  const baseKey = includeTargets
+    ? "aiRecommendation.summary.loggedOverview"
+    : "aiRecommendation.summary.loggedOverviewQualitative";
+  const params: Record<string, number> = {
+    calories: targetsSnapshot.caloriesConsumed,
+    protein: targetsSnapshot.proteinConsumed,
+    wholePct: foodQualitySummary.wholeCaloriesPct,
+    moderatePct: foodQualitySummary.moderateCaloriesPct,
+    processedPct: foodQualitySummary.processedCaloriesPct,
+    unverifiedPct: foodQualitySummary.unverifiedCaloriesPct,
+  };
+  if (includeTargets) {
+    params.targetCalories = targetsSnapshot.caloriesTarget;
+    params.proteinTarget = targetsSnapshot.proteinTarget;
+  }
+  return {
+    key: hasUnverified ? `${baseKey}WithUnverified` : baseKey,
+    params,
+  };
+};
+
+const buildSummaryCommentsRef = ({
+  ctx,
+  hasUnverified,
+}: {
+  ctx: StageContext;
+  hasUnverified: boolean;
+}): LocalizedTextRef => {
+  if (ctx.hasNoMealsYet) return buildNoMealsCommentsRef(ctx);
+  if (ctx.isOverCalories) return buildOverCaloriesCommentsRef({ ctx });
+  if (ctx.suppressDayVerdict) return buildSuppressedVerdictCommentsRef(ctx);
+  return buildOverviewCommentsRef({
+    ctx,
+    hasUnverified,
+    includeTargets: ctx.targetsConfigured,
+  });
+};
+
 export const buildSummaryRefs = (
   ctx: StageContext,
   finalRecommendations: readonly RecommendationActionItem[],
@@ -318,57 +469,8 @@ export const buildSummaryRefs = (
   suggestionsRef: LocalizedTextRef;
   extraCommentRefs: LocalizedTextRef[];
 } => {
-  const { targetsSnapshot, foodQualitySummary } = ctx;
-  const hasUnverified = foodQualitySummary.unverifiedCaloriesPct > 0;
-
-  let commentsRef: LocalizedTextRef;
-  if (ctx.hasNoMealsYet) {
-    commentsRef = buildNoMealsCommentsRef(ctx);
-  } else if (ctx.isOverCalories) {
-    commentsRef = {
-      key: "aiRecommendation.summary.loggedOverCalories",
-      params: {
-        over: Math.round(ctx.caloriesOver),
-        calories: targetsSnapshot.caloriesConsumed,
-        targetCalories: targetsSnapshot.caloriesTarget,
-        protein: targetsSnapshot.proteinConsumed,
-        proteinTarget: targetsSnapshot.proteinTarget,
-      },
-    };
-  } else if (ctx.suppressDayVerdict) {
-    commentsRef = buildSuppressedVerdictCommentsRef(ctx);
-  } else if (ctx.targetsConfigured) {
-    commentsRef = {
-      key: hasUnverified
-        ? "aiRecommendation.summary.loggedOverviewWithUnverified"
-        : "aiRecommendation.summary.loggedOverview",
-      params: {
-        calories: targetsSnapshot.caloriesConsumed,
-        targetCalories: targetsSnapshot.caloriesTarget,
-        protein: targetsSnapshot.proteinConsumed,
-        proteinTarget: targetsSnapshot.proteinTarget,
-        wholePct: foodQualitySummary.wholeCaloriesPct,
-        moderatePct: foodQualitySummary.moderateCaloriesPct,
-        processedPct: foodQualitySummary.processedCaloriesPct,
-        unverifiedPct: foodQualitySummary.unverifiedCaloriesPct,
-      },
-    };
-  } else {
-    commentsRef = {
-      key: hasUnverified
-        ? "aiRecommendation.summary.loggedOverviewQualitativeWithUnverified"
-        : "aiRecommendation.summary.loggedOverviewQualitative",
-      params: {
-        calories: targetsSnapshot.caloriesConsumed,
-        protein: targetsSnapshot.proteinConsumed,
-        wholePct: foodQualitySummary.wholeCaloriesPct,
-        moderatePct: foodQualitySummary.moderateCaloriesPct,
-        processedPct: foodQualitySummary.processedCaloriesPct,
-        unverifiedPct: foodQualitySummary.unverifiedCaloriesPct,
-      },
-    };
-  }
-
+  const hasUnverified = ctx.foodQualitySummary.unverifiedCaloriesPct > 0;
+  const commentsRef = buildSummaryCommentsRef({ ctx, hasUnverified });
   const topRec = finalRecommendations[0];
   const suggestionsRef: LocalizedTextRef = topRec
     ? topRec.actionTip
@@ -376,7 +478,6 @@ export const buildSummaryRefs = (
   const overviewExtraRecs = ctx.isOverCalories
     ? finalRecommendations.filter((r) => r.id !== "calorie_surplus_alert")
     : finalRecommendations;
-
   return {
     commentsRef,
     suggestionsRef,

@@ -12,62 +12,78 @@ import {
 } from "../tables/quantityRegistry";
 import { normalizeForMatch } from "./normalizeAndSegment";
 
-export const isPluralCountableNormalizedToken = (token: string): boolean => {
-  if (!token || token.length < 3) return false;
-  if (
-    WEIGHT_HINT_TOKENS.has(token) ||
-    token in UNIT_KEYWORDS ||
-    token in SIZE_MODIFIERS ||
-    MASS_PLURAL_AR_EXCEPTIONS.has(token) ||
-    MASS_PLURAL_EN_EXCEPTIONS.has(token)
-  ) {
-    return false;
-  }
+interface TokenParams {
+  token: string;
+}
 
-  if (COUNTABLE_HINT_TOKENS.has(token) && (token.endsWith("ات") || token.endsWith("s"))) {
-    return true;
-  }
+const ARABIC_PLURAL_SUFFIX = "ات";
 
-  if (/[\u0600-\u06FF]/.test(token)) {
-    if (token.length >= 5 && token.endsWith("ات")) {
-      const bareStem = token.slice(0, -2);
-      const femStem = `${bareStem}ه`;
-      const femStemTa = `${bareStem}ة`;
-      if (WEIGHT_HINT_TOKENS.has(bareStem) || WEIGHT_HINT_TOKENS.has(femStem)) {
-        return false;
-      }
-      if (
-        COUNTABLE_HINT_TOKENS.has(bareStem) ||
-        COUNTABLE_HINT_TOKENS.has(femStem) ||
-        COUNTABLE_HINT_TOKENS.has(femStemTa)
-      ) {
-        return true;
-      }
-      return true;
-    }
-    return false;
-  }
+const isExcludedPluralToken = ({ token }: TokenParams): boolean => {
+  if (WEIGHT_HINT_TOKENS.has(token)) return true;
+  if (token in UNIT_KEYWORDS) return true;
+  if (token in SIZE_MODIFIERS) return true;
+  if (MASS_PLURAL_AR_EXCEPTIONS.has(token)) return true;
+  return MASS_PLURAL_EN_EXCEPTIONS.has(token);
+};
 
-  if (token.length >= 4 && token.endsWith("ies")) {
-    const singular = `${token.slice(0, -3)}y`;
-    return !WEIGHT_HINT_TOKENS.has(singular);
+const hasPluralSuffix = ({ token }: TokenParams): boolean =>
+  token.endsWith(ARABIC_PLURAL_SUFFIX) || token.endsWith("s");
+
+const isCountableHintPlural = ({ token }: TokenParams): boolean =>
+  COUNTABLE_HINT_TOKENS.has(token) && hasPluralSuffix({ token });
+
+const hasArabicScript = ({ token }: TokenParams): boolean =>
+  /[\u0600-\u06FF]/.test(token);
+
+const isArabicPluralToken = ({ token }: TokenParams): boolean => {
+  if (token.length < 5) return false;
+  if (!token.endsWith(ARABIC_PLURAL_SUFFIX)) return false;
+  const bareStem = token.slice(0, -2);
+  if (WEIGHT_HINT_TOKENS.has(bareStem)) return false;
+  return !WEIGHT_HINT_TOKENS.has(`${bareStem}ه`);
+};
+
+const isDoubleS = ({ token }: TokenParams): boolean => token.endsWith("ss");
+
+const isEsPlural = ({ token }: TokenParams): boolean => {
+  if (token.length < 4) return false;
+  if (!token.endsWith("es")) return false;
+  return !isDoubleS({ token });
+};
+
+const isSimpleSPlural = ({ token }: TokenParams): boolean => {
+  if (token.length < 4) return false;
+  if (!token.endsWith("s")) return false;
+  if (isDoubleS({ token })) return false;
+  if (token.endsWith("us")) return false;
+  return !token.endsWith("is");
+};
+
+const hasWeightSingularForEs = ({ token }: TokenParams): boolean => {
+  if (WEIGHT_HINT_TOKENS.has(token.slice(0, -2))) return true;
+  return WEIGHT_HINT_TOKENS.has(token.slice(0, -1));
+};
+
+const isEnglishPluralCountable = ({ token }: TokenParams): boolean => {
+  if (token.endsWith("ies")) {
+    return !WEIGHT_HINT_TOKENS.has(`${token.slice(0, -3)}y`);
   }
-  if (token.length >= 4 && token.endsWith("es") && !token.endsWith("ss")) {
-    const singularEs = token.slice(0, -2);
-    const singularS = token.slice(0, -1);
-    return !WEIGHT_HINT_TOKENS.has(singularEs) && !WEIGHT_HINT_TOKENS.has(singularS);
+  if (isEsPlural({ token })) {
+    return !hasWeightSingularForEs({ token });
   }
-  if (
-    token.length >= 4 &&
-    token.endsWith("s") &&
-    !token.endsWith("ss") &&
-    !token.endsWith("us") &&
-    !token.endsWith("is")
-  ) {
-    const singular = token.slice(0, -1);
-    return !WEIGHT_HINT_TOKENS.has(singular);
+  if (isSimpleSPlural({ token })) {
+    return !WEIGHT_HINT_TOKENS.has(token.slice(0, -1));
   }
   return false;
+};
+
+export const isPluralCountableNormalizedToken = (token: string): boolean => {
+  if (!token || token.length < 3) return false;
+  if (isExcludedPluralToken({ token })) return false;
+  if (isCountableHintPlural({ token })) return true;
+  if (hasArabicScript({ token })) return isArabicPluralToken({ token });
+  if (token.length < 4) return false;
+  return isEnglishPluralCountable({ token });
 };
 
 export const isPluralCountableToken = (rawToken: string): boolean =>

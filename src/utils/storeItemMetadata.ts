@@ -30,6 +30,14 @@ export interface FormattedStoreItemSize {
   value: string;
 }
 
+const UNSAFE_IMAGE_SCHEMES = [
+  "data:",
+  "javascript:",
+  "vbscript:",
+  "file:",
+  "blob:",
+];
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -57,6 +65,72 @@ const extractImageCandidates = (item: StoreItemMetadataInput): unknown[] => {
   ];
 };
 
+const hasUnsafeImageScheme = ({ lower }: { lower: string }): boolean =>
+  UNSAFE_IMAGE_SCHEMES.some((scheme) => lower.startsWith(scheme));
+
+const tryParseUrl = ({
+  value,
+  base,
+}: {
+  value: string;
+  base?: URL;
+}): URL | null => {
+  try {
+    return base ? new URL(value, base) : new URL(value);
+  } catch {
+    return null;
+  }
+};
+
+const isSafeHttpCandidate = ({
+  baseUrl,
+  parsed,
+}: {
+  baseUrl: URL;
+  parsed: URL;
+}): boolean => {
+  if (baseUrl.protocol !== "http:") return false;
+  return parsed.origin === baseUrl.origin;
+};
+
+const hasUnsafeRelativePath = ({ value }: { value: string }): boolean => {
+  if (value.startsWith("//")) return true;
+  return value.includes("..");
+};
+
+const resolveHttpsCandidate = (value: string): string | undefined => {
+  const parsed = tryParseUrl({ value });
+  if (!parsed) return undefined;
+  return parsed.toString();
+};
+
+const resolveHttpCandidate = ({
+  value,
+  baseUrl,
+}: {
+  value: string;
+  baseUrl: URL;
+}): string | undefined => {
+  const parsed = tryParseUrl({ value });
+  if (!parsed) return undefined;
+  if (!isSafeHttpCandidate({ baseUrl, parsed })) return undefined;
+  return parsed.toString();
+};
+
+const resolveRelativeImageUrl = ({
+  value,
+  baseUrl,
+}: {
+  value: string;
+  baseUrl: URL;
+}): string | undefined => {
+  if (hasUnsafeRelativePath({ value })) return undefined;
+  const resolved = tryParseUrl({ value, base: baseUrl });
+  if (!resolved) return undefined;
+  if (resolved.origin !== baseUrl.origin) return undefined;
+  return resolved.toString();
+};
+
 const normalizeSafeImageUrl = (
   rawCandidate: string,
   catalogBaseUrl: string,
@@ -65,55 +139,16 @@ const normalizeSafeImageUrl = (
   if (!trimmed) return undefined;
 
   const lower = trimmed.toLowerCase();
-  if (
-    lower.startsWith("data:") ||
-    lower.startsWith("javascript:") ||
-    lower.startsWith("vbscript:") ||
-    lower.startsWith("file:") ||
-    lower.startsWith("blob:")
-  ) {
-    return undefined;
-  }
+  if (hasUnsafeImageScheme({ lower })) return undefined;
 
-  let baseUrl: URL;
-  try {
-    baseUrl = new URL(catalogBaseUrl);
-  } catch {
-    return undefined;
-  }
+  const baseUrl = tryParseUrl({ value: catalogBaseUrl });
+  if (!baseUrl) return undefined;
 
-  if (lower.startsWith("https://")) {
-    try {
-      return new URL(trimmed).toString();
-    } catch {
-      return undefined;
-    }
-  }
-
+  if (lower.startsWith("https://")) return resolveHttpsCandidate(trimmed);
   if (lower.startsWith("http://")) {
-    try {
-      const parsed = new URL(trimmed);
-      return baseUrl.protocol === "http:" && parsed.origin === baseUrl.origin
-        ? parsed.toString()
-        : undefined;
-    } catch {
-      return undefined;
-    }
+    return resolveHttpCandidate({ value: trimmed, baseUrl });
   }
-
-  if (trimmed.startsWith("//") || trimmed.includes("..")) {
-    return undefined;
-  }
-
-  try {
-    const resolved = new URL(trimmed, baseUrl);
-    if (resolved.origin !== baseUrl.origin) {
-      return undefined;
-    }
-    return resolved.toString();
-  } catch {
-    return undefined;
-  }
+  return resolveRelativeImageUrl({ value: trimmed, baseUrl });
 };
 
 export const resolveLiveStoreImageUrl = (
@@ -128,54 +163,64 @@ export const resolveLiveStoreImageUrl = (
   return undefined;
 };
 
-export const resolveStoreItemSizeBytes = (
-  item: StoreItemMetadataInput,
-  fallbackPayload?: unknown,
+const isPositiveFiniteNumber = (value: unknown): value is number => {
+  if (typeof value !== "number") return false;
+  if (!Number.isFinite(value)) return false;
+  return value > 0;
+};
+
+const findFirstPositiveSize = ({
+  candidates,
+}: {
+  candidates: (number | undefined)[];
+}): number | undefined => {
+  for (const candidate of candidates) {
+    if (isPositiveFiniteNumber(candidate)) return candidate;
+  }
+  return undefined;
+};
+
+const resolveFallbackPayloadBytes = (
+  fallbackPayload: unknown,
 ): number | undefined => {
-  const byteCandidates = [
-    item.sizeBytes,
-    item.fileSizeBytes,
-    item.payloadBytes,
-  ];
-  for (const candidate of byteCandidates) {
-    if (
-      typeof candidate === "number" &&
-      Number.isFinite(candidate) &&
-      candidate > 0
-    ) {
-      return Math.round(candidate);
-    }
-  }
-
-  const kbCandidates = [item.sizeKb, item.sizeKB];
-  for (const candidate of kbCandidates) {
-    if (
-      typeof candidate === "number" &&
-      Number.isFinite(candidate) &&
-      candidate > 0
-    ) {
-      return Math.round(candidate * 1000);
-    }
-  }
-
-  if (typeof fallbackPayload === "string" && fallbackPayload.length > 0) {
-    return getUtf8ByteLength(fallbackPayload);
+  if (typeof fallbackPayload === "string") {
+    return fallbackPayload.length > 0
+      ? getUtf8ByteLength(fallbackPayload)
+      : undefined;
   }
   if (isRecord(fallbackPayload)) {
     return getUtf8ByteLength(JSON.stringify(fallbackPayload));
   }
-
   return undefined;
+};
+
+export const resolveStoreItemSizeBytes = (
+  item: StoreItemMetadataInput,
+  fallbackPayload?: unknown,
+): number | undefined => {
+  const byteSize = findFirstPositiveSize({
+    candidates: [item.sizeBytes, item.fileSizeBytes, item.payloadBytes],
+  });
+  if (byteSize !== undefined) return Math.round(byteSize);
+
+  const kbSize = findFirstPositiveSize({
+    candidates: [item.sizeKb, item.sizeKB],
+  });
+  if (kbSize !== undefined) return Math.round(kbSize * 1000);
+
+  return resolveFallbackPayloadBytes(fallbackPayload);
+};
+
+const isValidStoreSize = (sizeBytes?: number | null): sizeBytes is number => {
+  if (typeof sizeBytes !== "number") return false;
+  if (!Number.isFinite(sizeBytes)) return false;
+  return sizeBytes > 0;
 };
 
 export const formatStoreItemSize = (
   sizeBytes?: number | null,
 ): FormattedStoreItemSize => {
-  if (
-    typeof sizeBytes !== "number" ||
-    !Number.isFinite(sizeBytes) ||
-    sizeBytes <= 0
-  ) {
+  if (!isValidStoreSize(sizeBytes)) {
     return { unit: "unknown", value: "" };
   }
 
@@ -198,6 +243,70 @@ export const formatStoreItemSize = (
   };
 };
 
+const mentionsAnyKeyword = ({
+  normalizedType,
+  capabilities,
+  keywords,
+}: {
+  normalizedType: string;
+  capabilities: string[];
+  keywords: string[];
+}): boolean => {
+  if (keywords.some((keyword) => normalizedType.includes(keyword))) return true;
+  return capabilities.some((cap) =>
+    keywords.some((keyword) => cap.includes(keyword)),
+  );
+};
+
+const isShapeOnlyTheme = ({
+  mentionsShape,
+  mentionsTheme,
+}: {
+  mentionsShape: boolean;
+  mentionsTheme: boolean;
+}): boolean => {
+  if (!mentionsShape) return false;
+  return !mentionsTheme;
+};
+
+const isActionButtonType = ({
+  normalizedRenderKind,
+  normalizedType,
+}: {
+  normalizedRenderKind: string;
+  normalizedType: string;
+}): boolean => {
+  if (normalizedRenderKind === "action_button") return true;
+  if (normalizedType === "button") return true;
+  return normalizedType === "action_button";
+};
+
+const isInteractiveScreenType = ({
+  normalizedRenderKind,
+  normalizedType,
+}: {
+  normalizedRenderKind: string;
+  normalizedType: string;
+}): boolean => {
+  if (normalizedRenderKind === "interactive_screen") return true;
+  if (normalizedType === "screen") return true;
+  return normalizedType === "interactive_screen";
+};
+
+const isDataPackType = ({
+  storeCategory,
+  deliveryTarget,
+  normalizedType,
+}: {
+  storeCategory: StoreCategoryId;
+  deliveryTarget?: AddonDeliveryTarget;
+  normalizedType: string;
+}): boolean => {
+  if (storeCategory === "data_packs") return true;
+  if (deliveryTarget === "embedded_data") return true;
+  return normalizedType === "data_pack";
+};
+
 export const resolveStoreItemTypeKey = (
   item: StoreItemMetadataInput,
   storeCategory: StoreCategoryId,
@@ -214,40 +323,31 @@ export const resolveStoreItemTypeKey = (
   }
 
   if (storeCategory === "themes") {
-    const mentionsShape =
-      normalizedType.includes("shape") ||
-      capabilities.some((cap) => cap.includes("shape"));
-    const mentionsTheme =
-      normalizedType.includes("theme") ||
-      normalizedType.includes("color") ||
-      capabilities.some((cap) => cap.includes("theme") || cap.includes("color"));
-    if (mentionsShape && !mentionsTheme) {
+    const mentionsShape = mentionsAnyKeyword({
+      normalizedType,
+      capabilities,
+      keywords: ["shape"],
+    });
+    const mentionsTheme = mentionsAnyKeyword({
+      normalizedType,
+      capabilities,
+      keywords: ["theme", "color"],
+    });
+    if (isShapeOnlyTheme({ mentionsShape, mentionsTheme })) {
       return "addonsStore.item_type_shape";
     }
     return "addonsStore.item_type_theme";
   }
 
-  if (
-    normalizedRenderKind === "action_button" ||
-    normalizedType === "button" ||
-    normalizedType === "action_button"
-  ) {
+  if (isActionButtonType({ normalizedRenderKind, normalizedType })) {
     return "addonsStore.item_type_button";
   }
 
-  if (
-    normalizedRenderKind === "interactive_screen" ||
-    normalizedType === "screen" ||
-    normalizedType === "interactive_screen"
-  ) {
+  if (isInteractiveScreenType({ normalizedRenderKind, normalizedType })) {
     return "addonsStore.item_type_screen";
   }
 
-  if (
-    storeCategory === "data_packs" ||
-    deliveryTarget === "embedded_data" ||
-    normalizedType === "data_pack"
-  ) {
+  if (isDataPackType({ storeCategory, deliveryTarget, normalizedType })) {
     return "addonsStore.item_type_data_pack";
   }
 

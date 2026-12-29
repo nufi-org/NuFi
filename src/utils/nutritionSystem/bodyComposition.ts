@@ -98,75 +98,112 @@ export const estimateFallbackBodyFatPct = (
   return roundTo(clamp(raw, sex === "male" ? 5 : 10, 60), 1);
 };
 
-export const evaluateMedicalRiskContext = (
-  profile: Pick<
-    CorePhysiologyProfile,
-    | "age"
-    | "heightCm"
-    | "weightKg"
-    | "goal"
-    | "goalPace"
-    | "physiologicalStatus"
-    | "healthConditions"
-    | "medications"
-    | "labResults"
-  >,
-): {
-  medicalConsultationRequired: boolean;
-  medicalConsultationReasons: string[];
-} => {
-  const safeWeightKg =
-    Number.isFinite(profile.weightKg) && profile.weightKg > 0
-      ? profile.weightKg
-      : 70;
-  const safeHeightCm =
-    Number.isFinite(profile.heightCm) && profile.heightCm > 0
-      ? profile.heightCm
-      : 170;
-  const safeAge =
-    Number.isFinite(profile.age) && profile.age > 0 ? profile.age : 28;
-  const heightM = safeHeightCm / 100;
+const isPositiveFiniteNumber = (value: number): boolean =>
+  Number.isFinite(value) && value > 0;
 
-  const medicalConsultationReasons: string[] = [];
+const resolvePositiveMetric = ({
+  value,
+  fallback,
+}: {
+  value: number;
+  fallback: number;
+}): number => {
+  if (!isPositiveFiniteNumber(value)) return fallback;
+  return value;
+};
+
+const sanitizeMedicalText = (value?: string | null): string =>
+  (value ?? "").trim();
+
+const hasNonEmptyMedicalText = (value?: string | null): boolean =>
+  sanitizeMedicalText(value).length > 0;
+
+type MedicalProfile = Pick<
+  CorePhysiologyProfile,
+  | "age"
+  | "heightCm"
+  | "weightKg"
+  | "goal"
+  | "goalPace"
+  | "physiologicalStatus"
+  | "healthConditions"
+  | "medications"
+  | "labResults"
+>;
+
+const buildBaseMedicalReasons = ({
+  profile,
+  safeAge,
+  bmi,
+}: {
+  profile: MedicalProfile;
+  safeAge: number;
+  bmi: number;
+}): string[] => {
+  const reasons: string[] = [];
   if (profile.physiologicalStatus !== "standard") {
-    medicalConsultationReasons.push("physiological_status");
+    reasons.push("physiological_status");
   }
-  if ((profile.healthConditions ?? "").trim().length > 0) {
-    medicalConsultationReasons.push("health_conditions");
+  if (hasNonEmptyMedicalText(profile.healthConditions)) {
+    reasons.push("health_conditions");
   }
-  const hasMedications = (profile.medications ?? "").trim().length > 0;
-  if (hasMedications) {
-    medicalConsultationReasons.push("medications");
-  }
-  if ((profile.labResults ?? "").trim().length > 0) {
-    medicalConsultationReasons.push("lab_results");
-  }
-  const bmi = safeWeightKg / (heightM * heightM);
-  if (bmi < 16 || bmi >= 35) {
-    medicalConsultationReasons.push("extreme_bmi");
-  }
-  if (safeAge < 18) {
-    medicalConsultationReasons.push("under_18");
-  }
+  if (hasNonEmptyMedicalText(profile.medications)) reasons.push("medications");
+  if (hasNonEmptyMedicalText(profile.labResults)) reasons.push("lab_results");
+  if (bmi < 16 || bmi >= 35) reasons.push("extreme_bmi");
+  if (safeAge < 18) reasons.push("under_18");
+  return reasons;
+};
 
-  const hasSpecialMedicalCondition =
-    profile.physiologicalStatus === "medical_condition";
-  const isCut = profile.goal === "cut";
-  const isAggressiveCut = isCut && profile.goalPace === "aggressive";
-  if (isAggressiveCut) {
-    medicalConsultationReasons.push("aggressive_cut");
-  }
+const isHighRiskPhysiology = ({
+  profile,
+  safeAge,
+  bmi,
+}: {
+  profile: MedicalProfile;
+  safeAge: number;
+  bmi: number;
+}): boolean => {
+  if (safeAge < 18) return true;
+  if (bmi < 16) return true;
+  if (bmi >= 35) return true;
+  if (profile.physiologicalStatus === "pregnant") return true;
+  if (profile.physiologicalStatus === "lactating") return true;
+  return profile.physiologicalStatus === "postpartum";
+};
 
-  const isHighRiskPhysiology =
-    safeAge < 18 ||
-    profile.physiologicalStatus === "pregnant" ||
-    profile.physiologicalStatus === "lactating" ||
-    profile.physiologicalStatus === "postpartum" ||
-    bmi < 16 ||
-    bmi >= 35;
+const isParsedMedicalTextAmbiguous = ({
+  parsed,
+}: {
+  parsed: ReturnType<typeof parseNutritionText>;
+}): boolean => {
+  if (parsed.fallbackUsed) return true;
+  if (parsed.hasAmbiguousCues) return true;
+  if (parsed.conflicts.some((c) => c.precedence === "P1")) return true;
+  return parsed.signals.some((s) => s.code === "unmapped_medical_context");
+};
 
+const hasRecognizedMedicalSignal = ({
+  parsed,
+}: {
+  parsed: ReturnType<typeof parseNutritionText>;
+}): boolean =>
+  parsed.signals.some(
+    (s) =>
+      s.category !== "unclassified_context" &&
+      s.active &&
+      s.polarity !== "uncertain",
+  );
+
+const scanMedicalTextSignals = ({
+  profile,
+}: {
+  profile: MedicalProfile;
+}): {
+  hasUnmappedOrAmbiguousMedicalText: boolean;
+  hasRecognizedMedicalSignal: boolean;
+} => {
   let hasUnmappedOrAmbiguousMedicalText = false;
-  let hasRecognizedMedicalSignal = false;
+  let hasRecognizedSignal = false;
   const medicalEntries: readonly [
     "healthConditions" | "medications" | "labResults",
     string | undefined,
@@ -176,38 +213,96 @@ export const evaluateMedicalRiskContext = (
     ["labResults", profile.labResults],
   ];
   for (const [field, rawText] of medicalEntries) {
-    if (!rawText || !rawText.trim()) continue;
-    const parsed = parseNutritionText(rawText, { field });
-    if (
-      parsed.fallbackUsed ||
-      parsed.hasAmbiguousCues ||
-      parsed.conflicts.some((c) => c.precedence === "P1") ||
-      parsed.signals.some((s) => s.code === "unmapped_medical_context")
-    ) {
+    if (!hasNonEmptyMedicalText(rawText)) continue;
+    const parsed = parseNutritionText(rawText as string, { field });
+    if (isParsedMedicalTextAmbiguous({ parsed })) {
       hasUnmappedOrAmbiguousMedicalText = true;
     }
-    if (
-      parsed.signals.some(
-        (s) =>
-          s.category !== "unclassified_context" &&
-          s.active &&
-          s.polarity !== "uncertain",
-      )
-    ) {
-      hasRecognizedMedicalSignal = true;
+    if (hasRecognizedMedicalSignal({ parsed })) {
+      hasRecognizedSignal = true;
     }
   }
-  if (hasUnmappedOrAmbiguousMedicalText) {
+  return {
+    hasUnmappedOrAmbiguousMedicalText,
+    hasRecognizedMedicalSignal: hasRecognizedSignal,
+  };
+};
+
+const isAggressiveCutGoal = ({ profile }: { profile: MedicalProfile }): boolean => {
+  if (profile.goal !== "cut") return false;
+  return profile.goalPace === "aggressive";
+};
+
+const requiresMedicalConsultation = ({
+  highRisk,
+  hasSpecialMedicalCondition,
+  isAggressiveCut,
+  hasMedications,
+  hasUnmappedOrAmbiguousMedicalText,
+  isCut,
+  reasonsCount,
+  hasRecognizedMedicalSignal,
+}: {
+  highRisk: boolean;
+  hasSpecialMedicalCondition: boolean;
+  isAggressiveCut: boolean;
+  hasMedications: boolean;
+  hasUnmappedOrAmbiguousMedicalText: boolean;
+  isCut: boolean;
+  reasonsCount: number;
+  hasRecognizedMedicalSignal: boolean;
+}): boolean => {
+  if (highRisk) return true;
+  if (hasSpecialMedicalCondition) return true;
+  if (isAggressiveCut) return true;
+  if (hasMedications) return true;
+  if (hasUnmappedOrAmbiguousMedicalText) return true;
+  if (!isCut) return false;
+  if (reasonsCount > 0) return true;
+  return hasRecognizedMedicalSignal;
+};
+
+export const evaluateMedicalRiskContext = (
+  profile: MedicalProfile,
+): {
+  medicalConsultationRequired: boolean;
+  medicalConsultationReasons: string[];
+} => {
+  const safeWeightKg = resolvePositiveMetric({ value: profile.weightKg, fallback: 70 });
+  const safeHeightCm = resolvePositiveMetric({ value: profile.heightCm, fallback: 170 });
+  const safeAge = resolvePositiveMetric({ value: profile.age, fallback: 28 });
+  const heightM = safeHeightCm / 100;
+  const bmi = safeWeightKg / (heightM * heightM);
+  const medicalConsultationReasons = buildBaseMedicalReasons({
+    profile,
+    safeAge,
+    bmi,
+  });
+
+  const hasSpecialMedicalCondition =
+    profile.physiologicalStatus === "medical_condition";
+  const isCut = profile.goal === "cut";
+  const isAggressiveCut = isAggressiveCutGoal({ profile });
+  if (isAggressiveCut) {
+    medicalConsultationReasons.push("aggressive_cut");
+  }
+
+  const signals = scanMedicalTextSignals({ profile });
+  if (signals.hasUnmappedOrAmbiguousMedicalText) {
     medicalConsultationReasons.push("unmapped_medical_context");
   }
 
-  const hasRelevantRiskContext =
-    isHighRiskPhysiology ||
-    hasSpecialMedicalCondition ||
-    isAggressiveCut ||
-    hasMedications ||
-    hasUnmappedOrAmbiguousMedicalText ||
-    (isCut && (medicalConsultationReasons.length > 0 || hasRecognizedMedicalSignal));
+  const highRisk = isHighRiskPhysiology({ profile, safeAge, bmi });
+  const hasRelevantRiskContext = requiresMedicalConsultation({
+    highRisk,
+    hasSpecialMedicalCondition,
+    isAggressiveCut,
+    hasMedications: hasNonEmptyMedicalText(profile.medications),
+    hasUnmappedOrAmbiguousMedicalText: signals.hasUnmappedOrAmbiguousMedicalText,
+    isCut,
+    reasonsCount: medicalConsultationReasons.length,
+    hasRecognizedMedicalSignal: signals.hasRecognizedMedicalSignal,
+  });
 
   return {
     medicalConsultationRequired: hasRelevantRiskContext,
@@ -216,71 +311,110 @@ export const evaluateMedicalRiskContext = (
       : [],
   };
 };
+const getValidDirectBodyFat = ({
+  profile,
+}: {
+  profile: CorePhysiologyProfile;
+}): number | null => {
+  if (profile.bodyFatMethod !== "direct") return null;
+  if (typeof profile.directBodyFatPct !== "number") return null;
+  if (!Number.isFinite(profile.directBodyFatPct)) return null;
+  if (profile.directBodyFatPct < 3) return null;
+  if (profile.directBodyFatPct > 65) return null;
+  return profile.directBodyFatPct;
+};
+
+const resolveBodyFatComposition = ({
+  profile,
+  navyBodyFatPct,
+  safeAge,
+  safeHeightCm,
+  safeWeightKg,
+}: {
+  profile: CorePhysiologyProfile;
+  navyBodyFatPct: number | null;
+  safeAge: number;
+  safeHeightCm: number;
+  safeWeightKg: number;
+}): {
+  effectiveBodyFatPct: number;
+  bodyFatSource: BodyCompositionResult["bodyFatSource"];
+} => {
+  const directBodyFatPct = getValidDirectBodyFat({ profile });
+  if (directBodyFatPct !== null) {
+    return {
+      effectiveBodyFatPct: roundTo(directBodyFatPct, 1),
+      bodyFatSource: "direct",
+    };
+  }
+  if (navyBodyFatPct !== null) {
+    return {
+      effectiveBodyFatPct: navyBodyFatPct,
+      bodyFatSource: "navy_circumference",
+    };
+  }
+  return {
+    effectiveBodyFatPct: estimateFallbackBodyFatPct(
+      profile.sex,
+      safeAge,
+      safeHeightCm,
+      safeWeightKg,
+    ),
+    bodyFatSource: "estimated_fallback",
+  };
+};
+
+const isHighMuscleMassDetected = ({
+  profile,
+  ffmi,
+}: {
+  profile: CorePhysiologyProfile;
+  ffmi: number;
+}): boolean => {
+  if (profile.highMuscleMassAthlete) return true;
+  if (profile.sex === "male") return ffmi >= 22.5;
+  return ffmi >= 19.5;
+};
+
+const isHighBodyFatDetected = ({
+  profile,
+  effectiveBodyFatPct,
+}: {
+  profile: CorePhysiologyProfile;
+  effectiveBodyFatPct: number;
+}): boolean => {
+  if (profile.sex === "male") return effectiveBodyFatPct >= 25;
+  return effectiveBodyFatPct >= 32;
+};
 
 export const computeBodyComposition = (
   profile: CorePhysiologyProfile,
 ): BodyCompositionResult => {
-  const safeWeightKg =
-    Number.isFinite(profile.weightKg) && profile.weightKg > 0
-      ? profile.weightKg
-      : 70;
-  const safeHeightCm =
-    Number.isFinite(profile.heightCm) && profile.heightCm > 0
-      ? profile.heightCm
-      : 170;
-  const safeAge =
-    Number.isFinite(profile.age) && profile.age > 0 ? profile.age : 28;
-
+  const safeWeightKg = resolvePositiveMetric({ value: profile.weightKg, fallback: 70 });
+  const safeHeightCm = resolvePositiveMetric({ value: profile.heightCm, fallback: 170 });
+  const safeAge = resolvePositiveMetric({ value: profile.age, fallback: 28 });
   const circumferenceAverages = computeCircumferenceAverages(profile);
   const navyBodyFatPct = calculateNavyBodyFatPct(
     profile.sex,
     safeHeightCm,
     circumferenceAverages,
   );
-
-  let effectiveBodyFatPct: number;
-  let bodyFatSource: BodyCompositionResult["bodyFatSource"];
-
-  if (
-    profile.bodyFatMethod === "direct" &&
-    typeof profile.directBodyFatPct === "number" &&
-    Number.isFinite(profile.directBodyFatPct) &&
-    profile.directBodyFatPct >= 3 &&
-    profile.directBodyFatPct <= 65
-  ) {
-    effectiveBodyFatPct = roundTo(profile.directBodyFatPct, 1);
-    bodyFatSource = "direct";
-  } else if (navyBodyFatPct !== null) {
-    effectiveBodyFatPct = navyBodyFatPct;
-    bodyFatSource = "navy_circumference";
-  } else {
-    effectiveBodyFatPct = estimateFallbackBodyFatPct(
-      profile.sex,
-      safeAge,
-      safeHeightCm,
-      safeWeightKg,
-    );
-    bodyFatSource = "estimated_fallback";
-  }
+  const { effectiveBodyFatPct, bodyFatSource } = resolveBodyFatComposition({
+    profile,
+    navyBodyFatPct,
+    safeAge,
+    safeHeightCm,
+    safeWeightKg,
+  });
 
   const fmKg = roundTo(safeWeightKg * (effectiveBodyFatPct / 100), 1);
   const lbmKg = roundTo(Math.max(20, safeWeightKg - fmKg), 1);
-  const waistToHeightRatio =
-    circumferenceAverages.waistCm !== null
-      ? roundTo(circumferenceAverages.waistCm / safeHeightCm, 2)
-      : null;
+  const waistToHeightRatio = circumferenceAverages.waistCm !== null
+    ? roundTo(circumferenceAverages.waistCm / safeHeightCm, 2)
+    : null;
 
   const heightM = safeHeightCm / 100;
   const ffmi = lbmKg / (heightM * heightM);
-  const highMuscleMassDetected =
-    profile.highMuscleMassAthlete ||
-    (profile.sex === "male" ? ffmi >= 22.5 : ffmi >= 19.5);
-
-  const highBodyFatDetected =
-    profile.sex === "male"
-      ? effectiveBodyFatPct >= 25
-      : effectiveBodyFatPct >= 32;
-
   const { medicalConsultationRequired, medicalConsultationReasons } =
     evaluateMedicalRiskContext(profile);
 
@@ -292,8 +426,11 @@ export const computeBodyComposition = (
     lbmKg,
     fmKg,
     waistToHeightRatio,
-    highMuscleMassDetected,
-    highBodyFatDetected,
+    highMuscleMassDetected: isHighMuscleMassDetected({ profile, ffmi }),
+    highBodyFatDetected: isHighBodyFatDetected({
+      profile,
+      effectiveBodyFatPct,
+    }),
     medicalConsultationRequired,
     medicalConsultationReasons,
     accuracyLimitNoticeKey: "nutritionSystem.body.accuracyNotice",

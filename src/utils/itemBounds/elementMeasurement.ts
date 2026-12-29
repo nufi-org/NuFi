@@ -62,6 +62,48 @@ const computeCornerRadii = (
   };
 };
 
+const toSafeCoordinate = (value: number): number =>
+  Number.isFinite(value) ? value : 0;
+
+const areCornerRadiiUniform = (radii: WidgetCornerRadii): boolean => {
+  if (radii.topLeft !== radii.topRight) return false;
+  if (radii.topRight !== radii.bottomRight) return false;
+  return radii.bottomRight === radii.bottomLeft;
+};
+
+const resolveUniformRadius = ({
+  finalized,
+  radii,
+}: {
+  finalized: RenderedShape;
+  radii: WidgetCornerRadii;
+}): number | undefined => {
+  if (isSvgGeometricShape(finalized)) return undefined;
+  if (!areCornerRadiiUniform(radii)) return undefined;
+  if (radii.topLeft <= 0) return undefined;
+  return radii.topLeft;
+};
+
+const buildGeometryExtras = ({
+  finalized,
+  uniformRadius,
+  meta,
+}: {
+  finalized: RenderedShape;
+  uniformRadius: number | undefined;
+  meta?: {
+    overflow?: "visible" | "hidden" | "clip";
+    hasShadow?: boolean;
+  };
+}): Partial<WidgetGeometry> => ({
+  ...(uniformRadius !== undefined ? { uniformRadius } : null),
+  ...(finalized.rotationDeg !== undefined
+    ? { rotationDeg: finalized.rotationDeg }
+    : null),
+  ...(meta?.overflow !== undefined ? { overflow: meta.overflow } : null),
+  ...(meta?.hasShadow !== undefined ? { hasShadow: meta.hasShadow } : null),
+});
+
 export const deriveWidgetGeometry = (
   bounds: RenderedBounds,
   shape: RenderedShape,
@@ -73,23 +115,15 @@ export const deriveWidgetGeometry = (
   const safeWidth = toSafeDimension(bounds.width);
   const safeHeight = toSafeDimension(bounds.height);
   const safeBounds: RenderedBounds = {
-    x: Number.isFinite(bounds.x) ? bounds.x : 0,
-    y: Number.isFinite(bounds.y) ? bounds.y : 0,
+    x: toSafeCoordinate(bounds.x),
+    y: toSafeCoordinate(bounds.y),
     width: safeWidth,
     height: safeHeight,
   };
   const finalized = finalizeRenderedShape(cloneRenderedShape(shape), safeBounds);
   const halfMin = Math.min(safeWidth, safeHeight) / 2;
   const radii = computeCornerRadii(finalized, halfMin);
-  const isUniform =
-    radii.topLeft === radii.topRight &&
-    radii.topRight === radii.bottomRight &&
-    radii.bottomRight === radii.bottomLeft;
-  const uniformRadius =
-    !isSvgGeometricShape(finalized) && isUniform && radii.topLeft > 0
-      ? radii.topLeft
-      : undefined;
-
+  const uniformRadius = resolveUniformRadius({ finalized, radii });
   return {
     bounds: safeBounds,
     center: {
@@ -98,12 +132,7 @@ export const deriveWidgetGeometry = (
     },
     shapeKind: finalized.kind,
     radii,
-    ...(uniformRadius !== undefined ? { uniformRadius } : null),
-    ...(finalized.rotationDeg !== undefined
-      ? { rotationDeg: finalized.rotationDeg }
-      : null),
-    ...(meta?.overflow !== undefined ? { overflow: meta.overflow } : null),
-    ...(meta?.hasShadow !== undefined ? { hasShadow: meta.hasShadow } : null),
+    ...buildGeometryExtras({ finalized, uniformRadius, meta }),
     shape: finalized,
   };
 };
@@ -243,64 +272,160 @@ const toRelativeBounds = (rect: DOMRect, rootRect: DOMRect): RenderedBounds => (
   height: round2(rect.height),
 });
 
-const extractWebSvgMeasurement = (
-  targetEl: Element,
-  rootRect: DOMRect,
-  bounds: RenderedBounds,
-  marginH: number,
-  isIntrinsicWidth: boolean,
-  rotationDeg: number | undefined,
+interface WebSvgMeasurementArgs {
+  prim: Element;
+  bounds: RenderedBounds;
+  shapeBounds: RenderedBounds;
+  viewBox: RenderedShape["viewBox"];
+  rotationDeg: number | undefined;
+  isIntrinsicWidth: boolean;
+  rootRect: DOMRect;
+  marginH: number;
+}
+
+type SvgShapeResolver = (
+  args: WebSvgMeasurementArgs,
+) => RenderedShape | null;
+
+interface SvgShapeDescriptor {
+  resolveShape: SvgShapeResolver;
+  boundsSource: "shape" | "element";
+  intrinsicFromShape: boolean;
+}
+
+const resolveCircleSvgShape = ({
+  shapeBounds,
+  rotationDeg,
+}: WebSvgMeasurementArgs): RenderedShape =>
+  finalizeRenderedShape({ kind: "circle", rotationDeg }, shapeBounds);
+
+const resolveEllipseSvgShape = ({
+  rotationDeg,
+}: WebSvgMeasurementArgs): RenderedShape => ({
+  kind: "ellipse",
+  rotationDeg,
+});
+
+const resolvePolygonSvgShape = ({
+  prim,
+  viewBox,
+  rotationDeg,
+}: WebSvgMeasurementArgs): RenderedShape | null => {
+  const points = parseSvgPoints(prim.getAttribute("points"));
+  if (points.length < 3) return null;
+  return { kind: "polygon", points, viewBox, rotationDeg };
+};
+
+const resolvePathSvgShape = ({
+  prim,
+  viewBox,
+  rotationDeg,
+}: WebSvgMeasurementArgs): RenderedShape | null => {
+  const d = prim.getAttribute("d");
+  if (!d) return null;
+  return { kind: "path", svgPath: d, viewBox, rotationDeg };
+};
+
+const SVG_SHAPE_DESCRIPTORS: Readonly<Record<string, SvgShapeDescriptor>> = {
+  circle: {
+    resolveShape: resolveCircleSvgShape,
+    boundsSource: "shape",
+    intrinsicFromShape: true,
+  },
+  ellipse: {
+    resolveShape: resolveEllipseSvgShape,
+    boundsSource: "shape",
+    intrinsicFromShape: true,
+  },
+  polygon: {
+    resolveShape: resolvePolygonSvgShape,
+    boundsSource: "element",
+    intrinsicFromShape: false,
+  },
+  path: {
+    resolveShape: resolvePathSvgShape,
+    boundsSource: "element",
+    intrinsicFromShape: false,
+  },
+};
+
+const buildSvgMeasurement = (
+  args: WebSvgMeasurementArgs,
+  descriptor: SvgShapeDescriptor,
 ): MeasuredElementInfo | null => {
-  if (targetEl.tagName.toLowerCase() !== "svg") return null;
+  const shape = descriptor.resolveShape(args);
+  if (!shape) return null;
+  const bounds =
+    descriptor.boundsSource === "shape" ? args.shapeBounds : args.bounds;
+  const isIntrinsicWidth = descriptor.intrinsicFromShape
+    ? args.shapeBounds.width + args.marginH < args.rootRect.width - 2
+    : args.isIntrinsicWidth;
+  return { bounds, shape, isIntrinsicWidth };
+};
+
+interface WebSvgTargetArgs {
+  targetEl: Element;
+  rootRect: DOMRect;
+  bounds: RenderedBounds;
+  marginH: number;
+  isIntrinsicWidth: boolean;
+  rotationDeg: number | undefined;
+}
+
+const findSingleSvgShape = (targetEl: Element): Element | null => {
   const svgShapes = Array.from(targetEl.children).filter((child) =>
     SVG_SHAPE_TAGS.has(child.tagName.toLowerCase()),
   );
   if (svgShapes.length !== 1) return null;
+  return svgShapes[0];
+};
 
-  const prim = svgShapes[0];
-  const primTag = prim.tagName.toLowerCase();
-  const primRect = prim.getBoundingClientRect();
-  const shapeBounds =
-    primRect.width > 0 && primRect.height > 0
-      ? toRelativeBounds(primRect, rootRect)
-      : bounds;
-  const viewBox = parseSvgViewBox(targetEl.getAttribute("viewBox"));
+const resolveSvgShapeBounds = ({
+  primRect,
+  rootRect,
+  bounds,
+}: {
+  primRect: DOMRect;
+  rootRect: DOMRect;
+  bounds: RenderedBounds;
+}): RenderedBounds => {
+  if (primRect.width > 0 && primRect.height > 0) {
+    return toRelativeBounds(primRect, rootRect);
+  }
+  return bounds;
+};
 
-  if (primTag === "circle") {
-    return {
-      bounds: shapeBounds,
-      shape: finalizeRenderedShape({ kind: "circle", rotationDeg }, shapeBounds),
-      isIntrinsicWidth: shapeBounds.width + marginH < rootRect.width - 2,
-    };
-  }
-  if (primTag === "ellipse") {
-    return {
-      bounds: shapeBounds,
-      shape: { kind: "ellipse", rotationDeg },
-      isIntrinsicWidth: shapeBounds.width + marginH < rootRect.width - 2,
-    };
-  }
-  if (primTag === "polygon") {
-    const points = parseSvgPoints(prim.getAttribute("points"));
-    if (points.length >= 3) {
-      return {
-        bounds,
-        shape: { kind: "polygon", points, viewBox, rotationDeg },
-        isIntrinsicWidth,
-      };
-    }
-  }
-  if (primTag === "path") {
-    const d = prim.getAttribute("d");
-    if (d) {
-      return {
-        bounds,
-        shape: { kind: "path", svgPath: d, viewBox, rotationDeg },
-        isIntrinsicWidth,
-      };
-    }
-  }
-  return null;
+const extractWebSvgMeasurement = ({
+  targetEl,
+  rootRect,
+  bounds,
+  marginH,
+  isIntrinsicWidth,
+  rotationDeg,
+}: WebSvgTargetArgs): MeasuredElementInfo | null => {
+  if (targetEl.tagName.toLowerCase() !== "svg") return null;
+  const prim = findSingleSvgShape(targetEl);
+  if (!prim) return null;
+  const descriptor = SVG_SHAPE_DESCRIPTORS[prim.tagName.toLowerCase()];
+  if (!descriptor) return null;
+  const shapeBounds = resolveSvgShapeBounds({
+    primRect: prim.getBoundingClientRect(),
+    rootRect,
+    bounds,
+  });
+  return buildSvgMeasurement(
+    {
+      prim,
+      bounds,
+      shapeBounds,
+      viewBox: parseSvgViewBox(targetEl.getAttribute("viewBox")),
+      rotationDeg,
+      isIntrinsicWidth,
+      rootRect,
+      marginH,
+    },
+    descriptor,
+  );
 };
 
 const extractWebClipMeasurement = (
@@ -342,39 +467,63 @@ const extractWebClipMeasurement = (
   };
 };
 
+const applyRoundedCorners = ({
+  shape,
+  rTL,
+  rTR,
+  rBR,
+  rBL,
+}: {
+  shape: RenderedShape;
+  rTL: number;
+  rTR: number;
+  rBR: number;
+  rBL: number;
+}): RenderedShape => {
+  if (rTL > 0) shape.borderTopLeftRadius = rTL;
+  if (rTR > 0) shape.borderTopRightRadius = rTR;
+  if (rBR > 0) shape.borderBottomRightRadius = rBR;
+  if (rBL > 0) shape.borderBottomLeftRadius = rBL;
+  return shape;
+};
+
 const extractWebRoundedShape = (
   cs: CSSStyleDeclaration,
   bounds: RenderedBounds,
   rotationDeg: number | undefined,
 ): RenderedShape => {
-  const rTL = parseCssPixelValue(cs.borderTopLeftRadius);
-  const rTR = parseCssPixelValue(cs.borderTopRightRadius);
-  const rBR = parseCssPixelValue(cs.borderBottomRightRadius);
-  const rBL = parseCssPixelValue(cs.borderBottomLeftRadius);
+  const radii = {
+    rTL: parseCssPixelValue(cs.borderTopLeftRadius),
+    rTR: parseCssPixelValue(cs.borderTopRightRadius),
+    rBR: parseCssPixelValue(cs.borderBottomRightRadius),
+    rBL: parseCssPixelValue(cs.borderBottomLeftRadius),
+  };
+  const hasRadius = [radii.rTL, radii.rTR, radii.rBR, radii.rBL].some(
+    (radius) => radius > 0,
+  );
   const rawShape: RenderedShape = {
-    kind: rTL > 0 || rTR > 0 || rBR > 0 || rBL > 0 ? "rounded" : "rect",
-    ...(rTL > 0 ? { borderTopLeftRadius: rTL } : {}),
-    ...(rTR > 0 ? { borderTopRightRadius: rTR } : {}),
-    ...(rBR > 0 ? { borderBottomRightRadius: rBR } : {}),
-    ...(rBL > 0 ? { borderBottomLeftRadius: rBL } : {}),
+    kind: hasRadius ? "rounded" : "rect",
     ...(rotationDeg !== undefined ? { rotationDeg } : {}),
   };
+  applyRoundedCorners({ shape: rawShape, ...radii });
   return finalizeRenderedShape(rawShape, bounds);
+};
+
+const isWebDomContainer = (containerEl: unknown): containerEl is HTMLElement => {
+  if (Platform.OS !== "web") return false;
+  if (typeof window === "undefined") return false;
+  if (!containerEl) return false;
+  return typeof (containerEl as HTMLElement).getBoundingClientRect === "function";
 };
 
 export const measureWebElementBounds = (
   containerEl: unknown,
 ): MeasuredElementInfo | null => {
-  if (
-    Platform.OS !== "web" ||
-    typeof window === "undefined" ||
-    !containerEl ||
-    typeof (containerEl as HTMLElement).getBoundingClientRect !== "function"
-  ) {
+  if (!isWebDomContainer(containerEl)) {
     return null;
   }
 
-  const root = containerEl as HTMLElement;
+  const root = containerEl;
   const rootRect = root.getBoundingClientRect();
   if (rootRect.width <= 0 || rootRect.height <= 0) return null;
 
@@ -396,14 +545,14 @@ export const measureWebElementBounds = (
   const rotationDeg = parseCssMatrixRotationDeg(cs.transform);
 
   return (
-    extractWebSvgMeasurement(
-      target.el,
+    extractWebSvgMeasurement({
+      targetEl: target.el,
       rootRect,
       bounds,
       marginH,
       isIntrinsicWidth,
       rotationDeg,
-    ) ??
+    }) ??
     extractWebClipMeasurement(cs, bounds, isIntrinsicWidth, rotationDeg) ?? {
       bounds,
       shape: extractWebRoundedShape(cs, bounds, rotationDeg),

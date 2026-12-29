@@ -28,8 +28,9 @@ import {
   WHITESPACE_RUN_REGEX,
 } from "../tables/normalizationRules";
 
-export const convertDigits = (text: string): string =>
-  text
+export const convertDigits = (...args: [text: string]): string => {
+  const [text] = args;
+  return text
     .replace(TATWEEL_REGEX, "")
     .replace(
       EASTERN_ARABIC_DIGIT_REGEX,
@@ -37,12 +38,16 @@ export const convertDigits = (text: string): string =>
     )
     .replace(UNICODE_FRACTION_REGEX, (ch) => UNICODE_FRACTIONS[ch] ?? ch)
     .replace(DECIMAL_COMMA_REGEX, "$1.$2");
+};
 
-const collapseElongatedChars = (text: string): string =>
+const collapseElongatedChars = ({ text }: { text: string }): string =>
   text.replace(/([\p{L}])\1{3,}/gu, "$1$1");
 
-export const normalizeForMatch = (text: string): string =>
-  normalizeArabicText(convertDigits(collapseElongatedChars(text)))
+export const normalizeForMatch = (...args: [text: string]): string => {
+  const [text] = args;
+  return normalizeArabicText(
+    convertDigits(collapseElongatedChars({ text })),
+  )
     .toLocaleLowerCase()
     .normalize("NFKD")
     .replace(/(\d)\s*([/-])\s*(\d)/g, "$1$2$3")
@@ -51,6 +56,7 @@ export const normalizeForMatch = (text: string): string =>
     .replace(/(?<!\d)[/-]|[/-](?!\d)/g, " ")
     .replace(WHITESPACE_RUN_REGEX, " ")
     .trim();
+};
 
 export const normalizeIdentityKey = (item: VoiceParsedItem): string =>
   item.matched_meal_id ?? normalizeForMatch(item.raw_name);
@@ -66,7 +72,8 @@ const WHOLE_NEGATION_NORMALIZED: ReadonlySet<string> = new Set(
   WHOLE_NEGATION_PHRASES.map((phrase) => normalizeForMatch(phrase)).filter(Boolean),
 );
 
-export const isWholeNegationTranscript = (text: string): boolean => {
+export const isWholeNegationTranscript = (...args: [text: string]): boolean => {
+  const [text] = args;
   const norm = normalizeForMatch(text);
   if (!norm) return true;
   if (WHOLE_NEGATION_NORMALIZED.has(norm)) return true;
@@ -94,36 +101,68 @@ const FRACTIONAL_EXCEPTION_TAIL_REGEX =
  * Separates inline negation clauses like "coffee without sugar" or
  * "شاورما بدون مايونيز" so negated ingredients are never logged as consumed.
  */
+const buildExcludedModifiers = ({
+  excludedRaw,
+}: {
+  excludedRaw: string;
+}): string[] => (excludedRaw ? [excludedRaw] : []);
+
+const isFractionalSubtraction = ({
+  marker,
+  excludedRaw,
+}: {
+  marker: string;
+  excludedRaw: string;
+}): boolean => {
+  if (marker !== "الا") return false;
+  return FRACTIONAL_EXCEPTION_TAIL_REGEX.test(excludedRaw);
+};
+
+type ExtractNegationResult = { cleaned: string; excludedModifiers: string[] };
+
 export const extractNegationModifiers = (
-  segment: string,
-): { cleaned: string; excludedModifiers: string[] } => {
+  ...args: [segment: string]
+): ExtractNegationResult => {
+  const [segment] = args;
   const norm = normalizeForMatch(segment);
-  if (!norm || !NEGATION_PATTERN_SOURCE) {
+  if (!norm) {
+    return { cleaned: segment, excludedModifiers: [] };
+  }
+  if (!NEGATION_PATTERN_SOURCE) {
     return { cleaned: segment, excludedModifiers: [] };
   }
 
   const match = norm.match(NEGATION_SPLIT_REGEX);
-  if (!match || match.index === undefined) {
+  if (!match) {
+    return { cleaned: segment, excludedModifiers: [] };
+  }
+  if (match.index === undefined) {
     return { cleaned: segment, excludedModifiers: [] };
   }
 
   const marker = (match[1] ?? "").trim();
   const excludedRaw = (match[2] ?? "").trim();
   // Keep Arabic fractional subtraction ("تلاتة إلا ربع", "كوبين إلا تلت")
-  if (marker === "الا" && FRACTIONAL_EXCEPTION_TAIL_REGEX.test(excludedRaw)) {
+  if (isFractionalSubtraction({ marker, excludedRaw })) {
     return { cleaned: segment, excludedModifiers: [] };
   }
 
   const before = norm.slice(0, match.index).trim();
   // If the entire clause is only a negation (e.g. "ما أكلت شي"), drop it cleanly.
   if (!before) {
-    return { cleaned: "", excludedModifiers: excludedRaw ? [excludedRaw] : [] };
+    return {
+      cleaned: "",
+      excludedModifiers: buildExcludedModifiers({ excludedRaw }),
+    };
   }
-  const excludedModifiers = excludedRaw ? [excludedRaw] : [];
-  return { cleaned: before, excludedModifiers };
+  return {
+    cleaned: before,
+    excludedModifiers: buildExcludedModifiers({ excludedRaw }),
+  };
 };
 
-export const stripFillers = (segment: string): string => {
+export const stripFillers = (...args: [segment: string]): string => {
+  const [segment] = args;
   let cleaned = ` ${normalizeForMatch(segment)} `;
   for (const fillerRegex of NORMALIZED_FILLER_REGEXES) {
     fillerRegex.lastIndex = 0;
@@ -138,28 +177,50 @@ export const stripFillers = (segment: string): string => {
     .trim();
 };
 
-const isKnownAttachedWawSuffix = (
-  normRest: string,
-  knownFirstTokens: ReadonlySet<string>,
-): boolean => {
-  if (
-    /^\d/.test(normRest) ||
-    knownFirstTokens.has(normRest) ||
-    normRest in WORD_QUANTITIES ||
-    normRest in UNIT_KEYWORDS ||
-    normRest in DUAL_FORMS
-  ) {
-    return true;
+const isKnownWawHeadToken = ({
+  normRest,
+  knownFirstTokens,
+}: {
+  normRest: string;
+  knownFirstTokens: ReadonlySet<string>;
+}): boolean => {
+  if (/^\d/.test(normRest)) return true;
+  if (knownFirstTokens.has(normRest)) return true;
+  if (normRest in WORD_QUANTITIES) return true;
+  if (normRest in UNIT_KEYWORDS) return true;
+  return normRest in DUAL_FORMS;
+};
+
+const stripArabicAl = ({ normRest }: { normRest: string }): string => {
+  if (!normRest.startsWith("ال")) return normRest;
+  if (normRest.length < 4) return normRest;
+  return normRest.slice(2);
+};
+
+const hasKnownFeminineBase = ({
+  normRest,
+  knownFirstTokens,
+}: {
+  normRest: string;
+  knownFirstTokens: ReadonlySet<string>;
+}): boolean => {
+  if (!normRest.endsWith("ه")) {
+    if (!normRest.endsWith("ة")) return false;
   }
-  const withoutAl =
-    normRest.startsWith("ال") && normRest.length >= 4
-      ? normRest.slice(2)
-      : normRest;
-  if (knownFirstTokens.has(withoutAl)) {
-    return true;
-  }
-  const hasFeminineEnding = normRest.endsWith("ه") || normRest.endsWith("ة");
-  return hasFeminineEnding && knownFirstTokens.has(normRest.slice(0, -1));
+  return knownFirstTokens.has(normRest.slice(0, -1));
+};
+
+const isKnownAttachedWawSuffix = ({
+  normRest,
+  knownFirstTokens,
+}: {
+  normRest: string;
+  knownFirstTokens: ReadonlySet<string>;
+}): boolean => {
+  if (isKnownWawHeadToken({ normRest, knownFirstTokens })) return true;
+  const withoutAl = stripArabicAl({ normRest });
+  if (knownFirstTokens.has(withoutAl)) return true;
+  return hasKnownFeminineBase({ normRest, knownFirstTokens });
 };
 
 const ARABIC_MIXED_FRACTION_TOKENS = new Set([
@@ -172,47 +233,93 @@ const ARABIC_MIXED_FRACTION_TOKENS = new Set([
   "وثلاث",
 ]);
 
+const isFoodLikeToken = ({ norm }: { norm: string }): boolean => {
+  if (norm in WORD_QUANTITIES) return false;
+  if (norm in UNIT_KEYWORDS) return false;
+  if (norm in DUAL_FORMS) return false;
+  return !/^\d/.test(norm);
+};
+
+const isUnitOrQuantityToken = ({ norm }: { norm: string }): boolean => {
+  if (norm in UNIT_KEYWORDS) return true;
+  return norm in WORD_QUANTITIES;
+};
+
+const resolveMixedFractionToken = ({
+  tokens,
+  index,
+  token,
+  normTok,
+}: {
+  tokens: readonly string[];
+  index: number;
+  token: string;
+  normTok: string;
+}): string[] => {
+  const prevNorm = normalizeForMatch(tokens[index - 1]);
+  const nextToken = index + 1 < tokens.length ? tokens[index + 1] : "";
+  const nextNorm = nextToken ? normalizeForMatch(nextToken) : "";
+  const prevIsFood = isFoodLikeToken({ norm: prevNorm });
+  const nextIsUnit = isUnitOrQuantityToken({ norm: nextNorm });
+  if (prevIsFood && nextIsUnit) return ["|", token.slice(1)];
+  if (ARABIC_MIXED_FRACTION_TOKENS.has(normTok)) return [token];
+  return [token];
+};
+
+const isAttachedWawToken = ({
+  index,
+  token,
+}: {
+  index: number;
+  token: string;
+}): boolean => {
+  if (index <= 0) return false;
+  if (!token.startsWith("و")) return false;
+  return token.length >= 3;
+};
+
+const resolveAttachedWawToken = ({
+  tokens,
+  index,
+  token,
+  knownFirstTokens,
+}: {
+  tokens: readonly string[];
+  index: number;
+  token: string;
+  knownFirstTokens: ReadonlySet<string>;
+}): string[] => {
+  const normTok = normalizeForMatch(token);
+  if (index > 0 && ARABIC_MIXED_FRACTION_TOKENS.has(normTok)) {
+    return resolveMixedFractionToken({ tokens, index, token, normTok });
+  }
+  if (!isAttachedWawToken({ index, token })) return [token];
+  const rest = token.slice(1);
+  if (
+    isKnownAttachedWawSuffix({
+      normRest: normalizeForMatch(rest),
+      knownFirstTokens,
+    })
+  ) {
+    return ["|", rest];
+  }
+  return [token];
+};
+
 export const splitAttachedArabicWaw = (
-  segment: string,
-  knownFirstTokens: ReadonlySet<string>,
+  ...args: [segment: string, knownFirstTokens: ReadonlySet<string>]
 ): string => {
+  const [segment, knownFirstTokens] = args;
   const tokens = segment.split(/\s+/).filter(Boolean);
   if (tokens.length <= 1) return segment;
 
   const out: string[] = [];
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
-    const normTok = normalizeForMatch(token);
-    // Keep attached fraction suffixes like "كوبين ونص أرز", "كيلو وربع لحمة"
-    // unless preceded by a food word and followed by a new unit (e.g. "تفاح ونص كيلو دجاج").
-    if (i > 0 && ARABIC_MIXED_FRACTION_TOKENS.has(normTok)) {
-      const prevNorm = normalizeForMatch(tokens[i - 1]);
-      const nextNorm = i + 1 < tokens.length ? normalizeForMatch(tokens[i + 1]) : "";
-      const prevIsFood =
-        !(prevNorm in WORD_QUANTITIES) &&
-        !(prevNorm in UNIT_KEYWORDS) &&
-        !(prevNorm in DUAL_FORMS) &&
-        !/^\d/.test(prevNorm);
-      const nextIsUnit = nextNorm in UNIT_KEYWORDS || nextNorm in WORD_QUANTITIES;
-      if (prevIsFood && nextIsUnit) {
-        out.push("|", token.slice(1));
-        continue;
-      }
-      out.push(token);
-      continue;
-    }
-    if (i > 0 && token.startsWith("و") && token.length >= 3) {
-      const rest = token.slice(1);
-      if (isKnownAttachedWawSuffix(normalizeForMatch(rest), knownFirstTokens)) {
-        out.push("|", rest);
-        continue;
-      }
-    }
-    out.push(token);
+    out.push(...resolveAttachedWawToken({ tokens, index: i, token, knownFirstTokens }));
   }
   return out.join(" ");
 };
-
 const MIXED_ENGLISH_AND_FRACTION_REGEX =
   /(\d+(?:\.\d+)?)\s+and\s+(a\s+)?(half|quarter|third|three\s+quarters?|two\s+thirds?)\b/gi;
 
@@ -228,9 +335,11 @@ const TRAILING_ARABIC_FOOD_WAW_FRACTION_REGEX =
 const RANGE_PRESERVE_REGEX =
   /(\d+(?:\.\d+)?)\s+(?:to|or|until|through|إلى|الى|أو|او|لحد)\s+(\d+(?:\.\d+)?)/gi;
 
-const protectPhrases = (
-  input: string,
-): { text: string; restore: (s: string) => string } => {
+const protectPhrases = ({
+  input,
+}: {
+  input: string;
+}): { text: string; restore: (s: string) => string } => {
   const replacements: [string, string][] = [];
   let text = input;
 
@@ -292,11 +401,11 @@ const protectPhrases = (
 };
 
 export const splitByConjunctions = (
-  text: string,
-  knownFirstTokens: ReadonlySet<string>,
+  ...args: [text: string, knownFirstTokens: ReadonlySet<string>]
 ): string[] => {
+  const [text, knownFirstTokens] = args;
   const converted = convertDigits(text);
-  const { text: protectedText, restore } = protectPhrases(converted);
+  const { text: protectedText, restore } = protectPhrases({ input: converted });
 
   const normalized = protectedText
     .replace(CONJUNCTION_PUNCTUATION_REGEX, " | ")
@@ -332,50 +441,110 @@ const ARABIC_FRACTION_TAIL_WORDS = new Set([
   "ثلاث",
 ]);
 
-const shouldSplitInlineAt = (
-  tokens: readonly string[],
-  index: number,
-  cursor: number,
-  isQtyOrCompact: InlineSplitNumberCheck,
-  isNumeric: InlineSplitNumberCheck,
-): boolean => {
-  if (!isQtyOrCompact(tokens[index])) return false;
+const ENGLISH_ARTICLE_WORDS = new Set(["a", "an"]);
+const ENGLISH_MIXED_FRACTION_HEADS = new Set(["a", "an", "three", "two"]);
 
-  const prev = tokens[index - 1];
-  const curr = tokens[index];
-  const next = tokens[index + 1];
-  const prevIsNum = isNumeric(prev);
-  const nextIsUnit = next in UNIT_KEYWORDS;
-  const nextIsNum = isNumeric(next);
-
-  // Don't split inside fractions like "1 1/2", ranges like "150 to 200g" / "2 الي 3",
-  // Arabic fractional subtraction ("تلاته الا ربع"), spaced Arabic mixed fractions ("خمسة و نص"),
-  // or mixed English fractions ("1 and a half")
-  if (prevIsNum) return false;
-  if (RANGE_CONNECTORS.has(prev) || prev === "الا") return false;
-  if (prev === "و" && ARABIC_FRACTION_TAIL_WORDS.has(curr)) {
-    return false;
+const isMixedFractionBlockedContext = ({
+  prev,
+  curr,
+  next,
+}: {
+  prev: string;
+  curr: string;
+  next: string;
+}): boolean => {
+  if (prev === "و") return ARABIC_FRACTION_TAIL_WORDS.has(curr);
+  if (prev === "and") {
+    if (ENGLISH_ARTICLE_WORDS.has(curr)) return true;
+    return MIXED_FRACTION_TAIL_WORDS.has(curr);
   }
-  if (prev === "and" && (curr === "a" || curr === "an" || MIXED_FRACTION_TAIL_WORDS.has(curr))) {
-    return false;
+  if (ENGLISH_ARTICLE_WORDS.has(prev)) {
+    return MIXED_FRACTION_TAIL_WORDS.has(curr);
   }
-  if ((prev === "a" || prev === "an") && MIXED_FRACTION_TAIL_WORDS.has(curr)) {
-    return false;
-  }
-  if (next && MIXED_FRACTION_TAIL_WORDS.has(next) && (curr === "a" || curr === "an" || curr === "three" || curr === "two")) {
-    return false;
-  }
-  if (!nextIsUnit && !nextIsNum && prev in SIZE_MODIFIERS) {
-    return true;
-  }
-  return !(prev in UNIT_KEYWORDS) && !nextIsUnit && !nextIsNum && index - cursor >= 2;
+  if (!next) return false;
+  if (!MIXED_FRACTION_TAIL_WORDS.has(next)) return false;
+  return ENGLISH_MIXED_FRACTION_HEADS.has(curr);
+};
+const isInlineSplitBlocked = ({
+  prev,
+  curr,
+  next,
+  isNumeric,
+}: {
+  prev: string;
+  curr: string;
+  next: string;
+  isNumeric: InlineSplitNumberCheck;
+}): boolean => {
+  if (isNumeric(prev)) return true;
+  if (RANGE_CONNECTORS.has(prev)) return true;
+  if (prev === "الا") return true;
+  if (isMixedFractionBlockedContext({ prev, curr, next })) return true;
+  return false;
 };
 
+const shouldSplitSizeModifier = ({
+  prev,
+  next,
+  isNumeric,
+}: {
+  prev: string;
+  next: string;
+  isNumeric: InlineSplitNumberCheck;
+}): boolean => {
+  if (next in UNIT_KEYWORDS) return false;
+  if (isNumeric(next)) return false;
+  return prev in SIZE_MODIFIERS;
+};
+
+const shouldSplitInlineFallback = ({
+  prev,
+  next,
+  index,
+  cursor,
+  isNumeric,
+}: {
+  prev: string;
+  next: string;
+  index: number;
+  cursor: number;
+  isNumeric: InlineSplitNumberCheck;
+}): boolean => {
+  if (shouldSplitSizeModifier({ prev, next, isNumeric })) return true;
+  if (prev in UNIT_KEYWORDS) return false;
+  if (next in UNIT_KEYWORDS) return false;
+  if (isNumeric(next)) return false;
+  return index - cursor >= 2;
+};
+
+const shouldSplitInlineAt = ({
+  tokens,
+  index,
+  cursor,
+  isQtyOrCompact,
+  isNumeric,
+}: {
+  tokens: readonly string[];
+  index: number;
+  cursor: number;
+  isQtyOrCompact: InlineSplitNumberCheck;
+  isNumeric: InlineSplitNumberCheck;
+}): boolean => {
+  const curr = tokens[index];
+  if (!isQtyOrCompact(curr)) return false;
+  const prev = tokens[index - 1];
+  const next = tokens[index + 1];
+  if (isInlineSplitBlocked({ prev, curr, next, isNumeric })) return false;
+  return shouldSplitInlineFallback({ prev, next, index, cursor, isNumeric });
+};
 export const splitInlineMultiFoodWithNumber = (
-  segment: string,
-  isQtyOrCompact: InlineSplitNumberCheck,
-  isNumeric: InlineSplitNumberCheck,
+  ...args: [
+    segment: string,
+    isQtyOrCompact: InlineSplitNumberCheck,
+    isNumeric: InlineSplitNumberCheck,
+  ]
 ): { parts: string[]; wasAmbiguous: boolean } => {
+  const [segment, isQtyOrCompact, isNumeric] = args;
   const tokens = segment.split(/\s+/).filter(Boolean);
   if (tokens.length < 3) {
     return { parts: [segment], wasAmbiguous: false };
@@ -386,7 +555,15 @@ export const splitInlineMultiFoodWithNumber = (
   let wasAmbiguous = false;
 
   for (let i = 1; i < tokens.length - 1; i++) {
-    if (shouldSplitInlineAt(tokens, i, cursor, isQtyOrCompact, isNumeric)) {
+    if (
+      shouldSplitInlineAt({
+        tokens,
+        index: i,
+        cursor,
+        isQtyOrCompact,
+        isNumeric,
+      })
+    ) {
       parts.push(tokens.slice(cursor, i).join(" "));
       cursor = i;
       wasAmbiguous = true;

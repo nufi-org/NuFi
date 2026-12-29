@@ -43,15 +43,7 @@ export interface PageResponse {
   hasNextPage: boolean;
 }
 
-export const fetchFoodSearch = async ({
-  searchTerm,
-  page,
-  pageSize = 15,
-  language,
-  excludedCategoryIds,
-  now,
-  mealTime,
-}: {
+interface FoodSearchPageArgs {
   searchTerm: string;
   page: number;
   pageSize?: number;
@@ -59,89 +51,98 @@ export const fetchFoodSearch = async ({
   excludedCategoryIds?: number[];
   now?: Date;
   mealTime?: string;
-}): Promise<PageResponse> => {
-  const effectiveNow = now ?? new Date();
+}
+
+const resolveSearchPaging = (page: number, pageSize: number) => {
   const effectivePage = Math.max(1, Math.floor(page));
   const effectivePageSize = Math.max(1, Math.min(100, Math.floor(pageSize)));
-  const start = (effectivePage - 1) * effectivePageSize;
+  return {
+    effectivePage,
+    effectivePageSize,
+    start: (effectivePage - 1) * effectivePageSize,
+  };
+};
 
+const buildHistoryFoodItem = (
+  item: ReturnType<typeof searchFoodHistory>[number],
+  rank: number,
+): Food => ({
+  id: item.food.id,
+  name: item.food.name,
+  name_en: item.food.name_en,
+  name_ar: item.food.name_ar,
+  aliases: item.food.aliases,
+  searchMetadata: {
+    rank,
+    fromHistory: true,
+    historyTier: item.tier,
+    historyFrequency: item.frequency,
+  },
+  carbohydrate: item.food.carbohydrate,
+  protein: item.food.protein,
+  fat: item.food.fat,
+  energy: item.food.energy,
+  image: item.food.image || "",
+  categoryId: item.food.categoryId,
+  category: item.food.category,
+  category_ar: item.food.category_ar,
+  fromHistory: true,
+  historyTier: item.tier,
+  historyFrequency: item.frequency,
+});
+
+const buildHistoryFoodSlice = (
+  historyMatches: ReturnType<typeof searchFoodHistory>,
+  start: number,
+  pageSize: number,
+): Food[] => {
+  if (start >= historyMatches.length) return [];
+  return historyMatches
+    .slice(start, start + pageSize)
+    .map((item, index) => buildHistoryFoodItem(item, start + index));
+};
+
+const loadSearchHistoryPage = async ({
+  searchTerm,
+  language,
+  excludedCategoryIds,
+  now,
+  mealTime,
+}: {
+  searchTerm: string;
+  language?: string;
+  excludedCategoryIds?: number[];
+  now: Date;
+  mealTime?: string;
+}) => {
   const index = await loadUsdaSearchIndex();
   const historyMatches = searchTerm.trim()
     ? searchFoodHistory({
         searchTerm,
-        now: effectiveNow,
+        now,
         mealTime,
         language,
         excludedCategoryIds,
         catalogIndex: index,
       })
     : [];
-
   const historyTotal = historyMatches.length;
-  const historySlice: Food[] =
-    start < historyTotal
-      ? historyMatches
-          .slice(start, start + effectivePageSize)
-          .map((item, index) => ({
-          id: item.food.id,
-          name: item.food.name,
-          name_en: item.food.name_en,
-          name_ar: item.food.name_ar,
-          aliases: item.food.aliases,
-          searchMetadata: {
-            rank: start + index,
-            fromHistory: true,
-            historyTier: item.tier,
-            historyFrequency: item.frequency,
-          },
-          carbohydrate: item.food.carbohydrate,
-          protein: item.food.protein,
-          fat: item.food.fat,
-          energy: item.food.energy,
-          image: item.food.image || "",
-          categoryId: item.food.categoryId,
-          category: item.food.category,
-          category_ar: item.food.category_ar,
-          fromHistory: true,
-          historyTier: item.tier,
-          historyFrequency: item.frequency,
-          }))
-      : [];
-
   const excludedFoodIds =
     historyTotal > 0
       ? new Set(historyMatches.map((item) => item.food.id))
       : undefined;
-  const catalogOffset = Math.max(0, start - historyTotal);
-  const catalogLimit = effectivePageSize - historySlice.length;
+  return { index, historyMatches, historyTotal, excludedFoodIds };
+};
 
-  const isDrinkMode = mealTime === MealTime.Drink;
-
-  const favorites = getFavorites();
-  const favoriteKeys = favorites.map((favorite) => favorite.key);
-  const favoriteSignals = new Map(
-    favorites.map((favorite) => [
-      favorite.key,
-      {
-        usageCount: favorite.usageCount,
-        lastUsedAtMs: favorite.lastUsedAt,
-      },
-    ]),
-  );
-
-  const catalogResult = queryFoodSearchIndex(index, searchTerm, {
-    page: 1,
-    pageSize: catalogLimit,
-    offset: catalogOffset,
+const buildCatalogFoodSlice = (
+  data: ReturnType<typeof queryFoodSearchIndex>["data"],
+  {
+    historyTotal,
+    catalogOffset,
     language,
-    excludedCategoryIds,
-    excludedFoodIds,
-    filterPredicate: isDrinkMode ? isFoodAllowedForDrinkSearch : undefined,
-    favoriteKeys,
-    favoriteSignals,
-  });
-
-  const catalogSlice: Food[] = catalogResult.data.map((item, index) => {
+  }: { historyTotal: number; catalogOffset: number; language?: string },
+): Food[] =>
+  data.map((item, index) => {
     const catInfo = getUsdaCategoryInfo(item.categoryId, language);
     return {
       id: item.id,
@@ -165,16 +166,69 @@ export const fetchFoodSearch = async ({
     };
   });
 
-  const data = [...historySlice, ...catalogSlice];
-  const total = historyTotal + catalogResult.total;
-
+const buildFavoriteSearchSignals = () => {
+  const favorites = getFavorites();
   return {
-    data,
-    page: effectivePage,
-    hasNextPage: start + data.length < total,
+    favoriteKeys: favorites.map((favorite) => favorite.key),
+    favoriteSignals: new Map(
+      favorites.map((favorite) => [
+        favorite.key,
+        { usageCount: favorite.usageCount, lastUsedAtMs: favorite.lastUsedAt },
+      ]),
+    ),
   };
 };
 
+export const fetchFoodSearch = async ({
+  searchTerm,
+  page,
+  pageSize = 15,
+  language,
+  excludedCategoryIds,
+  now,
+  mealTime,
+}: FoodSearchPageArgs): Promise<PageResponse> => {
+  const effectiveNow = now ?? new Date();
+  const { effectivePage, effectivePageSize, start } = resolveSearchPaging(
+    page,
+    pageSize,
+  );
+  const history = await loadSearchHistoryPage({
+    searchTerm,
+    language,
+    excludedCategoryIds,
+    now: effectiveNow,
+    mealTime,
+  });
+  const historySlice = buildHistoryFoodSlice(
+    history.historyMatches,
+    start,
+    effectivePageSize,
+  );
+  const catalogOffset = Math.max(0, start - history.historyTotal);
+  const catalogLimit = effectivePageSize - historySlice.length;
+  const { favoriteKeys, favoriteSignals } = buildFavoriteSearchSignals();
+  const catalogResult = queryFoodSearchIndex(history.index, searchTerm, {
+    page: 1,
+    pageSize: catalogLimit,
+    offset: catalogOffset,
+    language,
+    excludedCategoryIds,
+    excludedFoodIds: history.excludedFoodIds,
+    filterPredicate:
+      mealTime === MealTime.Drink ? isFoodAllowedForDrinkSearch : undefined,
+    favoriteKeys,
+    favoriteSignals,
+  });
+  const catalogSlice = buildCatalogFoodSlice(catalogResult.data, {
+    historyTotal: history.historyTotal,
+    catalogOffset,
+    language,
+  });
+  const data = [...historySlice, ...catalogSlice];
+  const total = history.historyTotal + catalogResult.total;
+  return { data, page: effectivePage, hasNextPage: start + data.length < total };
+};
 export const fetchFoodDetails = async (
   foodId: string,
 ): Promise<LocalFoodDetails> => {
@@ -203,40 +257,41 @@ const parseSearchResponse = (body: string): unknown => {
   }
 };
 
-const isValidSearchPayload = (payload: unknown): payload is { data: any[] } =>
-  typeof payload === "object" &&
-  payload !== null &&
-  "data" in payload &&
-  Array.isArray(payload.data);
+const isValidSearchPayload = (payload: unknown): payload is { data: any[] } => {
+  if (typeof payload !== "object" || payload === null) return false;
+  return "data" in payload && Array.isArray(payload.data);
+};
 
 const carbohydrateOf = (food: Record<string, unknown>): number =>
   (food.carbohydrate ?? food.carbonhydrate) as number;
 
+const isFoodRecord = (item: unknown): item is Record<string, unknown> => {
+  if (typeof item !== "object" || item === null) return false;
+  return "id" in item && "name" in item;
+};
+
+const REQUIRED_FOOD_STRING_FIELDS = ["id", "name", "image"] as const;
+const REQUIRED_FOOD_NUMBER_FIELDS = ["protein", "fat", "energy"] as const;
+
+const hasValidFoodFieldTypes = (food: Record<string, unknown>): boolean => {
+  const stringsValid = REQUIRED_FOOD_STRING_FIELDS.every(
+    (field) => typeof food[field] === "string",
+  );
+  const numbersValid = REQUIRED_FOOD_NUMBER_FIELDS.every(
+    (field) => typeof food[field] === "number",
+  );
+  return stringsValid && numbersValid;
+};
+
 export const validateSearchFoodItem = (item: any): Food => {
-  if (
-    typeof item !== "object" ||
-    item === null ||
-    !("id" in item) ||
-    !("name" in item)
-  ) {
+  if (!isFoodRecord(item)) {
     throw new Error("Food analysis returned an invalid food item.");
   }
-
-  const food = item as Record<string, unknown>;
+  const food = item;
   const carbohydrate = carbohydrateOf(food);
-
-  if (
-    typeof food.id !== "string" ||
-    typeof food.name !== "string" ||
-    typeof carbohydrate !== "number" ||
-    typeof food.protein !== "number" ||
-    typeof food.fat !== "number" ||
-    typeof food.energy !== "number" ||
-    typeof food.image !== "string"
-  ) {
+  if (typeof carbohydrate !== "number" || !hasValidFoodFieldTypes(food)) {
     throw new Error("Food analysis returned an incomplete food item.");
   }
-
   return {
     id: food.id as string,
     name: food.name as string,
@@ -247,7 +302,6 @@ export const validateSearchFoodItem = (item: any): Food => {
     image: food.image as string,
   } as Food;
 };
-
 const mapSearchFoodItems = (data: any[]): Food[] =>
   data.map(validateSearchFoodItem);
 

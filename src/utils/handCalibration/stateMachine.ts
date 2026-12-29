@@ -76,10 +76,13 @@ const parseTsMs = (iso: string): number => {
   return Number.isFinite(parsed) ? Math.trunc(parsed) : 0;
 };
 
-export const canTransitionState = (
-  from: HandCalibrationState,
-  to: HandCalibrationState,
-): boolean => ALLOWED_TRANSITIONS[from].includes(to);
+export const canTransitionState = ({
+  from,
+  to,
+}: {
+  from: HandCalibrationState;
+  to: HandCalibrationState;
+}): boolean => ALLOWED_TRANSITIONS[from].includes(to);
 
 export const appendAuditEvent = (
   trail: readonly AuditTrailEntry[],
@@ -99,11 +102,15 @@ export const appendAuditEvent = (
   ].slice(-HISTORY_LIMITS.maxAuditTrailEntries);
 };
 
-export const appendErrorEvent = (
-  ring: readonly ErrorRingEntry[],
-  code: StorageErrorCode,
-  tsMs: number,
-): ErrorRingEntry[] => {
+export const appendErrorEvent = ({
+  ring,
+  code,
+  tsMs,
+}: {
+  ring: readonly ErrorRingEntry[];
+  code: StorageErrorCode;
+  tsMs: number;
+}): ErrorRingEntry[] => {
   const nextSeq = ring.length > 0 ? ring[ring.length - 1].seq + 1 : 1;
   return [
     ...ring,
@@ -126,18 +133,42 @@ const finalizeSession = (
   }),
 });
 
-export interface CreateDefaultSessionOptions {
-  calibrationId: string;
-  profileLabel: string;
-  nowIso: string;
-  dominantHand?: HandMetrics["dominantHand"];
-  importedFromId?: string;
-}
+const cloneScreenCalibrationForSnapshot = (
+  screen: ScreenCalibration,
+): ScreenCalibration => ({
+  ...screen,
+  offsetBiasMm: { ...screen.offsetBiasMm },
+  aspectRatioCheck: { ...screen.aspectRatioCheck },
+  safeAreaInsets: { ...screen.safeAreaInsets },
+});
 
-export const createDefaultHandCalibrationSession = (
-  options: CreateDefaultSessionOptions,
-): HandCalibrationSession => {
-  const tsMs = parseTsMs(options.nowIso);
+const cloneHandMetricsForSnapshot = (metrics: HandMetrics): HandMetrics => ({
+  ...metrics,
+  palm: { ...metrics.palm },
+  fist: { ...metrics.fist },
+  thumb: { ...metrics.thumb },
+  cuppedHand: {
+    ...metrics.cuppedHand,
+    basisNotes: [...metrics.cuppedHand.basisNotes],
+  },
+  ...(metrics.secondaryHandMetrics
+    ? { secondaryHandMetrics: { ...metrics.secondaryHandMetrics } }
+    : {}),
+  ...(metrics.consistencyWarning
+    ? {
+        consistencyWarning: {
+          ...metrics.consistencyWarning,
+          affectedMetrics: [...metrics.consistencyWarning.affectedMetrics],
+        },
+      }
+    : {}),
+});
+
+const createDefaultScreenCalibration = ({
+  nowIso,
+}: {
+  nowIso: string;
+}): ScreenCalibration => {
   const baseScreen: Omit<ScreenCalibration, "calibrationFingerprint"> = {
     method: "device",
     orientationDeg: 0,
@@ -165,55 +196,170 @@ export const createDefaultHandCalibrationSession = (
     viewportLocked: false,
     lockReason: "none",
     confidence: 0.72,
-    verifiedAt: options.nowIso,
+    verifiedAt: nowIso,
   };
-
-  const screenCalibration: ScreenCalibration = {
+  return {
     ...baseScreen,
     calibrationFingerprint: computeCalibrationFingerprint(baseScreen),
   };
+};
 
-  const palm: PalmMetric = {
+const createDefaultPlanarMetric = <TMode extends PalmMetric["mode"] | "projected_proxy">({
+  mode,
+  widthMm,
+  lengthMm,
+  areaMm2,
+  confidence,
+  nowIso,
+}: {
+  mode: TMode;
+  widthMm: number;
+  lengthMm: number;
+  areaMm2: number;
+  confidence: number;
+  nowIso: string;
+}): Omit<PalmMetric, "mode"> & { mode: TMode } => ({
+  mode,
+  widthMm,
+  lengthMm,
+  areaMm2,
+  confidence,
+  source: "device_estimate",
+  manualLockOnMetric: false,
+  measuredAt: nowIso,
+  definitionVersion: HAND_CALIBRATION_VERSIONS.definitionVersion,
+});
+
+interface FingerprintAutoDisableAuditParams {
+  auditTrail: AuditTrailEntry[];
+  wasEnabled: boolean;
+  nextCorrections: OptionalCorrections;
+  tsMs: number;
+}
+
+const appendFingerprintAutoDisableAudit = ({
+  auditTrail,
+  wasEnabled,
+  nextCorrections,
+  tsMs,
+}: FingerprintAutoDisableAuditParams): AuditTrailEntry[] => {
+  if (!wasEnabled) return auditTrail;
+  if (nextCorrections.enabled) return auditTrail;
+  if (nextCorrections.disabledReason !== "fingerprint_changed") {
+    return auditTrail;
+  }
+  return appendAuditEvent(
+    auditTrail,
+    NUMERIC_AUDIT_CODES.BIAS_AUTO_DISABLED_FINGERPRINT,
+    0,
+    tsMs,
+  );
+};
+
+interface ScreenDriftAuditParams {
+  driftStatus: ReturnType<typeof evaluateDriftStatus>;
+  driftRatio: number;
+  generationId: number;
+  mergedLockReason: ScreenCalibration["lockReason"];
+  sessionState: HandCalibrationSession["state"];
+  auditTrail: AuditTrailEntry[];
+  tsMs: number;
+}
+
+interface ScreenDriftAuditResult {
+  lockReason: ScreenCalibration["lockReason"];
+  nextState: HandCalibrationState;
+  auditTrail: AuditTrailEntry[];
+}
+
+const applyScreenDriftAudit = ({
+  driftStatus,
+  driftRatio,
+  generationId,
+  mergedLockReason,
+  sessionState,
+  auditTrail,
+  tsMs,
+}: ScreenDriftAuditParams): ScreenDriftAuditResult => {
+  let lockReason = mergedLockReason;
+  let nextState = sessionState;
+  let nextAuditTrail = auditTrail;
+  if (driftStatus === "locked") {
+    lockReason = "drift_locked";
+    if (sessionState !== "needs_recheck") {
+      nextState = "needs_recheck";
+    }
+    nextAuditTrail = appendAuditEvent(
+      nextAuditTrail,
+      NUMERIC_AUDIT_CODES.DRIFT_LOCKED,
+      driftRatio,
+      tsMs,
+    );
+  } else if (driftStatus === "warning") {
+    nextAuditTrail = appendAuditEvent(
+      nextAuditTrail,
+      NUMERIC_AUDIT_CODES.DRIFT_WARNING,
+      driftRatio,
+      tsMs,
+    );
+  } else {
+    nextAuditTrail = appendAuditEvent(
+      nextAuditTrail,
+      NUMERIC_AUDIT_CODES.SCREEN_CALIBRATED,
+      generationId,
+      tsMs,
+    );
+  }
+  return { lockReason, nextState, auditTrail: nextAuditTrail };
+};
+
+export interface CreateDefaultSessionOptions {
+  calibrationId: string;
+  profileLabel: string;
+  nowIso: string;
+  dominantHand?: HandMetrics["dominantHand"];
+  importedFromId?: string;
+}
+
+export const createDefaultHandCalibrationSession = (
+  options: CreateDefaultSessionOptions,
+): HandCalibrationSession => {
+  const tsMs = parseTsMs(options.nowIso);
+  const screenCalibration = createDefaultScreenCalibration({
+    nowIso: options.nowIso,
+  });
+  const palm: PalmMetric = createDefaultPlanarMetric({
     mode: "2d_contact",
     widthMm: 82,
     lengthMm: 102,
     areaMm2: 8364,
     confidence: 0.72,
-    source: "device_estimate",
-    manualLockOnMetric: false,
-    measuredAt: options.nowIso,
-    definitionVersion: HAND_CALIBRATION_VERSIONS.definitionVersion,
-  };
-
-  const fist = {
-    mode: "projected_proxy" as const,
+    nowIso: options.nowIso,
+  });
+  const fist = createDefaultPlanarMetric({
+    mode: "projected_proxy",
     widthMm: 86,
     lengthMm: 88,
     areaMm2: 7568,
     confidence: 0.68,
-    source: "device_estimate" as const,
-    manualLockOnMetric: false,
-    measuredAt: options.nowIso,
-    definitionVersion: HAND_CALIBRATION_VERSIONS.definitionVersion,
-  };
-
-  const thumb = {
-    mode: "2d_contact" as const,
+    nowIso: options.nowIso,
+  });
+  const thumb = createDefaultPlanarMetric({
+    mode: "2d_contact",
     widthMm: 22,
     lengthMm: 58,
     areaMm2: 1276,
     confidence: 0.7,
-    source: "device_estimate" as const,
-    manualLockOnMetric: false,
-    measuredAt: options.nowIso,
-    definitionVersion: HAND_CALIBRATION_VERSIONS.definitionVersion,
-  };
-
-  const cuppedHand = deriveCuppedHandMetric(palm, 0.65, {
-    measuredAt: options.nowIso,
-    definitionVersion: HAND_CALIBRATION_VERSIONS.definitionVersion,
+    nowIso: options.nowIso,
   });
-
+  const cuppedHand = deriveCuppedHandMetric({
+    palm,
+    spreadConfidence: 0.65,
+    options: {
+      measuredAt: options.nowIso,
+      definitionVersion: HAND_CALIBRATION_VERSIONS.definitionVersion,
+    },
+  });
   const handMetrics: HandMetrics = {
     dominantHand: options.dominantHand ?? "right",
     palm,
@@ -225,7 +371,6 @@ export const createDefaultHandCalibrationSession = (
   if (consistencyWarning) {
     handMetrics.consistencyWarning = consistencyWarning;
   }
-
   const optionalCorrections: OptionalCorrections = {
     biasFactor: BIAS_FACTOR_BOUNDS.neutral,
     enabled: false,
@@ -270,7 +415,7 @@ export const transitionSessionState = (
   targetState: HandCalibrationState,
   nowIso: string,
 ): StateTransitionResult => {
-  if (!canTransitionState(session.state, targetState)) {
+  if (!canTransitionState({ from: session.state, to: targetState })) {
     return {
       session,
       transitioned: false,
@@ -340,39 +485,8 @@ export const createUndoSnapshot = (
   session: HandCalibrationSession,
 ): UndoSnapshot => ({
   state: session.state,
-  screenCalibration: {
-    ...session.screenCalibration,
-    offsetBiasMm: { ...session.screenCalibration.offsetBiasMm },
-    aspectRatioCheck: { ...session.screenCalibration.aspectRatioCheck },
-    safeAreaInsets: { ...session.screenCalibration.safeAreaInsets },
-  },
-  handMetrics: {
-    ...session.handMetrics,
-    palm: { ...session.handMetrics.palm },
-    fist: { ...session.handMetrics.fist },
-    thumb: { ...session.handMetrics.thumb },
-    cuppedHand: {
-      ...session.handMetrics.cuppedHand,
-      basisNotes: [...session.handMetrics.cuppedHand.basisNotes],
-    },
-    ...(session.handMetrics.secondaryHandMetrics
-      ? {
-          secondaryHandMetrics: {
-            ...session.handMetrics.secondaryHandMetrics,
-          },
-        }
-      : {}),
-    ...(session.handMetrics.consistencyWarning
-      ? {
-          consistencyWarning: {
-            ...session.handMetrics.consistencyWarning,
-            affectedMetrics: [
-              ...session.handMetrics.consistencyWarning.affectedMetrics,
-            ],
-          },
-        }
-      : {}),
-  },
+  screenCalibration: cloneScreenCalibrationForSnapshot(session.screenCalibration),
+  handMetrics: cloneHandMetricsForSnapshot(session.handMetrics),
   optionalCorrections: { ...session.optionalCorrections },
   blockChecksums: { ...session.blockChecksums },
 });
@@ -383,11 +497,15 @@ export const pushUndoSnapshot = (
 ): UndoSnapshot[] =>
   [...stack, createUndoSnapshot(session)].slice(-HISTORY_LIMITS.maxUndoSteps);
 
-export const applyUndoStep = (
-  session: HandCalibrationSession,
-  stack: readonly UndoSnapshot[],
-  nowIso: string,
-): {
+export const applyUndoStep = ({
+  session,
+  stack,
+  nowIso,
+}: {
+  session: HandCalibrationSession;
+  stack: readonly UndoSnapshot[];
+  nowIso: string;
+}): {
   session: HandCalibrationSession;
   undoStack: UndoSnapshot[];
   applied: boolean;
@@ -433,71 +551,40 @@ export const applyScreenCalibrationUpdate = (
     merged.maxDriftWarningRatio,
     merged.maxDriftLockRatio,
   );
-
-  const fingerprintChanged =
-    nextFingerprint !== session.screenCalibration.calibrationFingerprint;
-
-  let lockReason = merged.lockReason;
-  let nextState = session.state;
-  let auditTrail = session.auditTrail;
-
-  if (driftStatus === "locked") {
-    lockReason = "drift_locked";
-    if (session.state !== "needs_recheck") {
-      nextState = "needs_recheck";
-    }
-    auditTrail = appendAuditEvent(
-      auditTrail,
-      NUMERIC_AUDIT_CODES.DRIFT_LOCKED,
-      merged.driftRatio,
-      tsMs,
-    );
-  } else if (driftStatus === "warning") {
-    auditTrail = appendAuditEvent(
-      auditTrail,
-      NUMERIC_AUDIT_CODES.DRIFT_WARNING,
-      merged.driftRatio,
-      tsMs,
-    );
-  } else {
-    auditTrail = appendAuditEvent(
-      auditTrail,
-      NUMERIC_AUDIT_CODES.SCREEN_CALIBRATED,
-      merged.generationId,
-      tsMs,
-    );
-  }
-
+  const driftAudit = applyScreenDriftAudit({
+    driftStatus,
+    driftRatio: merged.driftRatio,
+    generationId: merged.generationId,
+    mergedLockReason: merged.lockReason,
+    sessionState: session.state,
+    auditTrail: session.auditTrail,
+    tsMs,
+  });
   const nextScreen: ScreenCalibration = {
     ...merged,
-    lockReason,
+    lockReason: driftAudit.lockReason,
     calibrationFingerprint: nextFingerprint,
   };
-
   const nextCorrections = evaluateOptionalCorrections(
     session.optionalCorrections,
     nextFingerprint,
     session.definitionVersion,
     driftStatus,
   );
-
-  if (
-    fingerprintChanged &&
-    session.optionalCorrections.enabled &&
-    !nextCorrections.enabled &&
-    nextCorrections.disabledReason === "fingerprint_changed"
-  ) {
-    auditTrail = appendAuditEvent(
-      auditTrail,
-      NUMERIC_AUDIT_CODES.BIAS_AUTO_DISABLED_FINGERPRINT,
-      0,
-      tsMs,
-    );
-  }
+  const fingerprintChanged =
+    nextFingerprint !== session.screenCalibration.calibrationFingerprint;
+  const auditTrail = fingerprintChanged
+    ? appendFingerprintAutoDisableAudit({
+        auditTrail: driftAudit.auditTrail,
+        wasEnabled: session.optionalCorrections.enabled,
+        nextCorrections,
+        tsMs,
+      })
+    : driftAudit.auditTrail;
 
   return finalizeSession({
     ...session,
-    state: nextState,
+    state: driftAudit.nextState,
     screenCalibration: nextScreen,
     optionalCorrections: nextCorrections,
     auditTrail,
@@ -527,30 +614,23 @@ export const rotateSessionOrientation = (
     driftStatus,
   );
 
-  let auditTrail = appendAuditEvent(
+  const orientationAudit = appendAuditEvent(
     session.auditTrail,
     NUMERIC_AUDIT_CODES.ORIENTATION_CHANGED,
     nextOrientationDeg,
     tsMs,
   );
-
   const fingerprintChanged =
     rotatedScreen.calibrationFingerprint !==
     session.screenCalibration.calibrationFingerprint;
-
-  if (
-    fingerprintChanged &&
-    session.optionalCorrections.enabled &&
-    !nextCorrections.enabled &&
-    nextCorrections.disabledReason === "fingerprint_changed"
-  ) {
-    auditTrail = appendAuditEvent(
-      auditTrail,
-      NUMERIC_AUDIT_CODES.BIAS_AUTO_DISABLED_FINGERPRINT,
-      0,
-      tsMs,
-    );
-  }
+  const auditTrail = fingerprintChanged
+    ? appendFingerprintAutoDisableAudit({
+        auditTrail: orientationAudit,
+        wasEnabled: session.optionalCorrections.enabled,
+        nextCorrections,
+        tsMs,
+      })
+    : orientationAudit;
 
   return finalizeSession({
     ...session,
@@ -565,16 +645,20 @@ export const rotateSessionOrientation = (
   });
 };
 
-export const updateSessionBrowserZoom = (
-  session: HandCalibrationSession,
-  nextBrowserZoom: number,
-  nowIso: string,
-): HandCalibrationSession => {
+export const updateSessionBrowserZoom = ({
+  session,
+  nextBrowserZoom,
+  nowIso,
+}: {
+  session: HandCalibrationSession;
+  nextBrowserZoom: number;
+  nowIso: string;
+}): HandCalibrationSession => {
   const tsMs = parseTsMs(nowIso);
-  const { screen, zoomDelta } = applyBrowserZoomIsolated(
-    session.screenCalibration,
+  const { screen, zoomDelta } = applyBrowserZoomIsolated({
+    screen: session.screenCalibration,
     nextBrowserZoom,
-  );
+  });
   return finalizeSession({
     ...session,
     screenCalibration: screen,
@@ -602,16 +686,17 @@ export const updateSessionPalmMetric = (
     measuredAt: nowIso,
   };
 
-  const nextCupped = deriveCuppedHandMetric(
-    nextPalm,
-    options.spreadConfidence ?? session.handMetrics.cuppedHand.spreadConfidence,
-    {
+  const nextCupped = deriveCuppedHandMetric({
+    palm: nextPalm,
+    spreadConfidence:
+      options.spreadConfidence ?? session.handMetrics.cuppedHand.spreadConfidence,
+    options: {
       measuredAt: nowIso,
       manualLockOnMetric: session.handMetrics.cuppedHand.manualLockOnMetric,
       palmChangedSinceLastCapture: true,
       definitionVersion: session.definitionVersion,
     },
-  );
+  });
 
   const nextHandMetrics: HandMetrics = {
     ...session.handMetrics,
@@ -747,11 +832,15 @@ export const setSessionBiasFactor = (
   });
 };
 
-export const upgradeSessionDefinitionVersion = (
-  session: HandCalibrationSession,
-  nextDefinitionVersion: string,
-  nowIso: string,
-): HandCalibrationSession => {
+export const upgradeSessionDefinitionVersion = ({
+  session,
+  nextDefinitionVersion,
+  nowIso,
+}: {
+  session: HandCalibrationSession;
+  nextDefinitionVersion: string;
+  nowIso: string;
+}): HandCalibrationSession => {
   const tsMs = parseTsMs(nowIso);
   const driftStatus = evaluateDriftStatus(
     session.screenCalibration.driftRatio,
@@ -808,13 +897,10 @@ export const importAsProfile = (
     source.screenCalibration.maxDriftLockRatio,
   );
 
-  const screenCalibration: ScreenCalibration = {
+  const screenCalibration = cloneScreenCalibrationForSnapshot({
     ...source.screenCalibration,
     generationId: source.screenCalibration.generationId + 1,
-    offsetBiasMm: { ...source.screenCalibration.offsetBiasMm },
-    aspectRatioCheck: { ...source.screenCalibration.aspectRatioCheck },
-    safeAreaInsets: { ...source.screenCalibration.safeAreaInsets },
-  };
+  });
   screenCalibration.calibrationFingerprint =
     computeCalibrationFingerprint(screenCalibration);
 
@@ -827,53 +913,25 @@ export const importAsProfile = (
     driftStatus,
   );
 
-  const handMetrics: HandMetrics = {
-    ...source.handMetrics,
-    palm: { ...source.handMetrics.palm },
-    fist: { ...source.handMetrics.fist },
-    thumb: { ...source.handMetrics.thumb },
-    cuppedHand: {
-      ...source.handMetrics.cuppedHand,
-      basisNotes: [...source.handMetrics.cuppedHand.basisNotes],
-    },
-    ...(source.handMetrics.secondaryHandMetrics
-      ? { secondaryHandMetrics: { ...source.handMetrics.secondaryHandMetrics } }
-      : {}),
-    ...(source.handMetrics.consistencyWarning
-      ? {
-          consistencyWarning: {
-            ...source.handMetrics.consistencyWarning,
-            affectedMetrics: [
-              ...source.handMetrics.consistencyWarning.affectedMetrics,
-            ],
-          },
-        }
-      : {}),
-  };
+  const handMetrics = cloneHandMetricsForSnapshot(source.handMetrics);
 
   const nextState: HandCalibrationState =
     driftStatus === "locked" || source.state === "partial_recovery"
       ? "needs_recheck"
       : "review";
 
-  let auditTrail = appendAuditEvent(
+  const importAudit = appendAuditEvent(
     [],
     NUMERIC_AUDIT_CODES.PROFILE_IMPORTED,
     screenCalibration.generationId,
     tsMs,
   );
-  if (
-    source.optionalCorrections.enabled &&
-    !optionalCorrections.enabled &&
-    optionalCorrections.disabledReason === "fingerprint_changed"
-  ) {
-    auditTrail = appendAuditEvent(
-      auditTrail,
-      NUMERIC_AUDIT_CODES.BIAS_AUTO_DISABLED_FINGERPRINT,
-      0,
-      tsMs,
-    );
-  }
+  const auditTrail = appendFingerprintAutoDisableAudit({
+    auditTrail: importAudit,
+    wasEnabled: source.optionalCorrections.enabled,
+    nextCorrections: optionalCorrections,
+    tsMs,
+  });
 
   return finalizeSession({
     schemaVersion: source.schemaVersion,

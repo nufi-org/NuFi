@@ -23,8 +23,12 @@ export type LayoutUndoKey =
   | `undoSnapshot:screen:${string}`
   | "undoSnapshot:globalLayout";
 
-export const getScreenLayoutUndoKey = (screenId: string): LayoutUndoKey =>
-  `undoSnapshot:screen:${screenId}`;
+export const getScreenLayoutUndoKey = (
+  ...args: [screenId: string]
+): LayoutUndoKey => {
+  const [screenId] = args;
+  return `undoSnapshot:screen:${screenId}`;
+};
 
 export const GLOBAL_LAYOUT_UNDO_KEY = "undoSnapshot:globalLayout" as const;
 
@@ -66,10 +70,13 @@ const cloneLayoutsMap = (
     ]),
   );
 
-const buildDefaultScreenItems = (
-  screenId: string,
-  gridResolution: CustomizationState["gridResolution"],
-): LayoutItem[] => {
+const buildDefaultScreenItems = ({
+  screenId,
+  gridResolution,
+}: {
+  screenId: string;
+  gridResolution: CustomizationState["gridResolution"];
+}): LayoutItem[] => {
   const grid = getGridDimensions(gridResolution);
   const widgetMap = new Map(
     getBuiltInWidgets(screenId).map((widget) => [widget.id, widget]),
@@ -95,15 +102,20 @@ const persistCurrentCustomization = (): { failed: number; error?: string } => {
 };
 
 export const isScreenLayoutCustomized = (
-  screenId: string,
-  state: Pick<CustomizationState, "layouts" | "gridResolution"> =
-    useCustomizationStore.getState(),
+  ...args: [
+    screenId: string,
+    state?: Pick<CustomizationState, "layouts" | "gridResolution">,
+  ]
 ): boolean => {
+  const [screenId, state = useCustomizationStore.getState()] = args;
   if (!CUSTOMIZATION_SCREENS.some((screen) => screen.id === screenId)) {
     return false;
   }
   const current = state.layouts[screenId] ?? [];
-  const defaults = buildDefaultScreenItems(screenId, state.gridResolution);
+  const defaults = buildDefaultScreenItems({
+    screenId,
+    gridResolution: state.gridResolution,
+  });
   return JSON.stringify(current) !== JSON.stringify(defaults);
 };
 
@@ -120,12 +132,17 @@ export const getLayoutScreenOptions = (
     ),
   }));
 
-const writeUndoSnapshot = (
-  key: LayoutUndoKey,
-  layouts: Record<string, LayoutItem[]>,
-  scope: LayoutUndoSnapshot["scope"],
-  screenId?: string,
-): { failed: number; error?: string } => {
+const writeUndoSnapshot = ({
+  key,
+  layouts,
+  scope,
+  screenId,
+}: {
+  key: LayoutUndoKey;
+  layouts: Record<string, LayoutItem[]>;
+  scope: LayoutUndoSnapshot["scope"];
+  screenId?: string;
+}): { failed: number; error?: string } => {
   const snapshot: LayoutUndoSnapshot = {
     version: 1,
     scope,
@@ -144,9 +161,52 @@ const writeUndoSnapshot = (
   }
 };
 
-const readUndoSnapshot = (
-  key: LayoutUndoKey,
-): {
+const parseUndoLayouts = (
+  rawLayouts: Record<string, unknown>,
+):
+  | { layouts: Record<string, LayoutItem[]> }
+  | { error: string } => {
+  const layouts: Record<string, LayoutItem[]> = {};
+  for (const [screenId, items] of Object.entries(rawLayouts)) {
+    if (!isValidLayoutList(items)) {
+      return { error: "invalid_undo_layouts" };
+    }
+    layouts[screenId] = items;
+  }
+  return { layouts };
+};
+
+const parseUndoSnapshot = (
+  parsed: unknown,
+):
+  | { snapshot: LayoutUndoSnapshot }
+  | { error: string } => {
+  if (!isRecord(parsed)) return { error: "invalid_undo_snapshot" };
+  if (!isRecord(parsed.layouts)) return { error: "invalid_undo_snapshot" };
+  const layoutsResult = parseUndoLayouts(parsed.layouts);
+  if ("error" in layoutsResult) return layoutsResult;
+  const scope: LayoutUndoSnapshot["scope"] =
+    parsed.scope === "globalLayout" ? "globalLayout" : "screen";
+  const screenId =
+    typeof parsed.screenId === "string" ? parsed.screenId : undefined;
+  const createdAt =
+    typeof parsed.createdAt === "string" ? parsed.createdAt : "";
+  return {
+    snapshot: {
+      version: 1,
+      scope,
+      screenId,
+      createdAt,
+      layouts: layoutsResult.layouts,
+    },
+  };
+};
+
+const readUndoSnapshot = ({
+  key,
+}: {
+  key: LayoutUndoKey;
+}): {
   snapshot?: LayoutUndoSnapshot;
   skipped: number;
   failed: number;
@@ -165,29 +225,11 @@ const readUndoSnapshot = (
   if (!raw) return { skipped: 1, failed: 0 };
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed) || !isRecord(parsed.layouts)) {
-      return { skipped: 0, failed: 1, error: "invalid_undo_snapshot" };
+    const result = parseUndoSnapshot(parsed);
+    if ("error" in result) {
+      return { skipped: 0, failed: 1, error: result.error };
     }
-    const layouts: Record<string, LayoutItem[]> = {};
-    for (const [screenId, items] of Object.entries(parsed.layouts)) {
-      if (!isValidLayoutList(items)) {
-        return { skipped: 0, failed: 1, error: "invalid_undo_layouts" };
-      }
-      layouts[screenId] = items;
-    }
-    return {
-      snapshot: {
-        version: 1,
-        scope: parsed.scope === "globalLayout" ? "globalLayout" : "screen",
-        screenId:
-          typeof parsed.screenId === "string" ? parsed.screenId : undefined,
-        createdAt:
-          typeof parsed.createdAt === "string" ? parsed.createdAt : "",
-        layouts,
-      },
-      skipped: 0,
-      failed: 0,
-    };
+    return { snapshot: result.snapshot, skipped: 0, failed: 0 };
   } catch (error) {
     return {
       skipped: 0,
@@ -197,13 +239,50 @@ const readUndoSnapshot = (
   }
 };
 
-const clearUndoSnapshot = (key: LayoutUndoKey): { failed: number } => {
+const clearUndoSnapshot = ({
+  key,
+}: {
+  key: LayoutUndoKey;
+}): { failed: number } => {
   try {
     Storage.removeItem(key);
     return { failed: 0 };
   } catch {
     return { failed: 1 };
   }
+};
+
+const outcomeFromFailure = ({
+  failed,
+  error,
+}: {
+  failed: number;
+  error?: string;
+}): DataOperationOutcome =>
+  createOutcome({
+    failed,
+    errors: error ? [error] : undefined,
+  });
+
+const createUndoClearedOutcome = (
+  cleared: { failed: number },
+): DataOperationOutcome =>
+  createOutcome({
+    undone: true,
+    failed: cleared.failed,
+    ...(cleared.failed > 0 ? { errors: ["undo_snapshot_clear_failed"] } : {}),
+  });
+
+const finalizeUndoRestore = ({
+  restoredLayouts,
+  undoKey,
+}: {
+  restoredLayouts: Record<string, LayoutItem[]>;
+  undoKey: LayoutUndoKey;
+}): DataOperationOutcome => {
+  const applied = applyLayoutsAndPersist(restoredLayouts, {});
+  if (applied.failed > 0) return outcomeFromFailure(applied);
+  return createUndoClearedOutcome(clearUndoSnapshot({ key: undoKey }));
 };
 
 const applyLayoutsAndPersist = (
@@ -230,8 +309,9 @@ const applyLayoutsAndPersist = (
 };
 
 export const resetScreenLayoutToDefault = (
-  screenId: string,
+  ...args: [screenId: string]
 ): DataOperationOutcome => {
+  const [screenId] = args;
   prepareForDataMutation();
   const screenExists = CUSTOMIZATION_SCREENS.some(
     (screen) => screen.id === screenId,
@@ -243,20 +323,20 @@ export const resetScreenLayoutToDefault = (
   const currentScreenLayout = cloneLayoutItems(
     state.layouts[screenId] ?? [],
   );
-  const undoWrite = writeUndoSnapshot(
-    getScreenLayoutUndoKey(screenId),
-    { [screenId]: currentScreenLayout },
-    "screen",
+  const undoWrite = writeUndoSnapshot({
+    key: getScreenLayoutUndoKey(screenId),
+    layouts: { [screenId]: currentScreenLayout },
+    scope: "screen",
     screenId,
-  );
+  });
   if (undoWrite.failed > 0) {
-    return createOutcome({
-      failed: undoWrite.failed,
-      errors: undoWrite.error ? [undoWrite.error] : undefined,
-    });
+    return outcomeFromFailure(undoWrite);
   }
 
-  const defaultItems = buildDefaultScreenItems(screenId, state.gridResolution);
+  const defaultItems = buildDefaultScreenItems({
+    screenId,
+    gridResolution: state.gridResolution,
+  });
   const nextLayouts = {
     ...cloneLayoutsMap(state.layouts),
     [screenId]: defaultItems,
@@ -273,16 +353,13 @@ export const resetScreenLayoutToDefault = (
 export const resetAllLayoutsWithUndo = (): DataOperationOutcome => {
   prepareForDataMutation();
   const state = useCustomizationStore.getState();
-  const undoWrite = writeUndoSnapshot(
-    GLOBAL_LAYOUT_UNDO_KEY,
-    state.layouts,
-    "globalLayout",
-  );
+  const undoWrite = writeUndoSnapshot({
+    key: GLOBAL_LAYOUT_UNDO_KEY,
+    layouts: state.layouts,
+    scope: "globalLayout",
+  });
   if (undoWrite.failed > 0) {
-    return createOutcome({
-      failed: undoWrite.failed,
-      errors: undoWrite.error ? [undoWrite.error] : undefined,
-    });
+    return outcomeFromFailure(undoWrite);
   }
   const nextLayouts = defaultLayouts(state.gridResolution);
   const applied = applyLayoutsAndPersist(nextLayouts, {});
@@ -292,64 +369,60 @@ export const resetAllLayoutsWithUndo = (): DataOperationOutcome => {
   });
 };
 
+const readGlobalUndoSnapshot = ():
+  | { outcome: DataOperationOutcome }
+  | { snapshot: LayoutUndoSnapshot } => {
+  const read = readUndoSnapshot({ key: GLOBAL_LAYOUT_UNDO_KEY });
+  if (read.failed > 0) return { outcome: outcomeFromFailure(read) };
+  if (read.skipped > 0) return { outcome: createOutcome({ skipped: 1 }) };
+  if (!read.snapshot) return { outcome: createOutcome({ skipped: 1 }) };
+  if (read.snapshot.scope !== "globalLayout") {
+    return { outcome: createOutcome({ skipped: 1 }) };
+  }
+  return { snapshot: read.snapshot };
+};
+
 export const undoGlobalLayoutReset = (): DataOperationOutcome => {
   prepareForDataMutation();
-  const read = readUndoSnapshot(GLOBAL_LAYOUT_UNDO_KEY);
-  if (read.failed > 0) {
-    return createOutcome({
-      failed: read.failed,
-      errors: read.error ? [read.error] : undefined,
-    });
-  }
-  if (!read.snapshot || read.skipped > 0) {
-    return createOutcome({ skipped: 1 });
-  }
-  if (read.snapshot.scope !== "globalLayout") {
-    return createOutcome({ skipped: 1 });
-  }
-  const restoredLayouts = cloneLayoutsMap(read.snapshot.layouts);
-  const applied = applyLayoutsAndPersist(restoredLayouts, {});
-  if (applied.failed > 0) {
-    return createOutcome({
-      failed: applied.failed,
-      errors: applied.error ? [applied.error] : undefined,
-    });
-  }
-  const cleared = clearUndoSnapshot(GLOBAL_LAYOUT_UNDO_KEY);
-  return createOutcome({
-    undone: true,
-    failed: cleared.failed,
-    ...(cleared.failed > 0 ? { errors: ["undo_snapshot_clear_failed"] } : {}),
+  const restored = readGlobalUndoSnapshot();
+  if ("outcome" in restored) return restored.outcome;
+  return finalizeUndoRestore({
+    restoredLayouts: cloneLayoutsMap(restored.snapshot.layouts),
+    undoKey: GLOBAL_LAYOUT_UNDO_KEY,
   });
 };
 
+const readScreenUndoSnapshot = (
+  ...args: [screenId: string]
+):
+  | { outcome: DataOperationOutcome }
+  | { snapshot: LayoutUndoSnapshot } => {
+  const [screenId] = args;
+  const read = readUndoSnapshot({ key: getScreenLayoutUndoKey(screenId) });
+  if (read.failed > 0) return { outcome: outcomeFromFailure(read) };
+  if (read.skipped > 0) return { outcome: createOutcome({ skipped: 1 }) };
+  if (!read.snapshot) return { outcome: createOutcome({ skipped: 1 }) };
+  if (read.snapshot.scope !== "screen") {
+    return { outcome: createOutcome({ skipped: 1 }) };
+  }
+  if (read.snapshot.screenId !== screenId) {
+    return { outcome: createOutcome({ skipped: 1 }) };
+  }
+  return { snapshot: read.snapshot };
+};
+
 export const undoLayoutAction = (
-  screenId?: string,
+  ...args: [screenId?: string]
 ): DataOperationOutcome => {
+  const [screenId] = args;
   prepareForDataMutation();
   if (!screenId) return undoGlobalLayoutReset();
-  const key = getScreenLayoutUndoKey(screenId);
-  const read = readUndoSnapshot(key);
-  if (read.failed > 0) {
-    return createOutcome({
-      failed: read.failed,
-      errors: read.error ? [read.error] : undefined,
-    });
-  }
-  if (!read.snapshot || read.skipped > 0) {
-    return createOutcome({ skipped: 1 });
-  }
-  if (
-    read.snapshot.scope !== "screen" ||
-    read.snapshot.screenId !== screenId
-  ) {
-    return createOutcome({ skipped: 1 });
-  }
-  const restoredItems = read.snapshot.layouts[screenId];
+  const restored = readScreenUndoSnapshot(screenId);
+  if ("outcome" in restored) return restored.outcome;
+  const restoredItems = restored.snapshot.layouts[screenId];
   if (!Array.isArray(restoredItems)) {
     return createOutcome({ skipped: 1 });
   }
-
   const state = useCustomizationStore.getState();
   const nextLayouts = {
     ...cloneLayoutsMap(state.layouts),
@@ -358,36 +431,64 @@ export const undoLayoutAction = (
   const nextMeasured = { ...state.measuredSpans };
   delete nextMeasured[screenId];
   const applied = applyLayoutsAndPersist(nextLayouts, nextMeasured);
-  if (applied.failed > 0) {
-    return createOutcome({
-      failed: applied.failed,
-      errors: applied.error ? [applied.error] : undefined,
-    });
-  }
-  const cleared = clearUndoSnapshot(key);
-  return createOutcome({
-    undone: true,
-    failed: cleared.failed,
-    ...(cleared.failed > 0 ? { errors: ["undo_snapshot_clear_failed"] } : {}),
+  if (applied.failed > 0) return outcomeFromFailure(applied);
+  const cleared = clearUndoSnapshot({
+    key: getScreenLayoutUndoKey(screenId),
   });
+  return createUndoClearedOutcome(cleared);
 };
 
-export const hasUndoSnapshot = (screenId?: string): boolean => {
+export const hasUndoSnapshot = (
+  ...args: [screenId?: string]
+): boolean => {
+  const [screenId] = args;
   const key = screenId ? getScreenLayoutUndoKey(screenId) : GLOBAL_LAYOUT_UNDO_KEY;
   try {
     const raw = Storage.getItem(key);
     if (!raw) return false;
     const parsed: unknown = JSON.parse(raw);
-    return (
-      isRecord(parsed) &&
-      isRecord(parsed.layouts) &&
-      (screenId
-        ? parsed.scope === "screen" && parsed.screenId === screenId
-        : parsed.scope === "globalLayout")
-    );
+    return matchesUndoSnapshotScope({ parsed, screenId });
   } catch {
     return false;
   }
+};
+
+const matchesUndoSnapshotScope = ({
+  parsed,
+  screenId,
+}: {
+  parsed: unknown;
+  screenId?: string;
+}): boolean => {
+  if (!isRecord(parsed)) return false;
+  if (!isRecord(parsed.layouts)) return false;
+  if (!screenId) return parsed.scope === "globalLayout";
+  if (parsed.scope !== "screen") return false;
+  return parsed.screenId === screenId;
+};
+
+const parsePersonalLayoutEntry = (
+  entry: unknown,
+): { savedAt: string; items: LayoutItem[] } | null => {
+  if (!isRecord(entry)) return null;
+  if (typeof entry.savedAt !== "string") return null;
+  if (!isValidLayoutList(entry.items)) return null;
+  return { savedAt: entry.savedAt, items: entry.items };
+};
+
+const parsePersonalLayoutSnapshots = (
+  parsed: unknown,
+): PersonalLayoutSnapshots | null => {
+  if (!isRecord(parsed)) return null;
+  if (!isRecord(parsed.screens)) return null;
+  if (parsed.version !== 1) return null;
+  const screens: PersonalLayoutSnapshots["screens"] = {};
+  for (const [screenId, entry] of Object.entries(parsed.screens)) {
+    const parsedEntry = parsePersonalLayoutEntry(entry);
+    if (!parsedEntry) continue;
+    screens[screenId] = parsedEntry;
+  }
+  return { version: 1, screens };
 };
 
 const readPersonalLayoutSnapshots = (): {
@@ -399,28 +500,9 @@ const readPersonalLayoutSnapshots = (): {
     const raw = Storage.getItem(PERSONAL_LAYOUT_SNAPSHOTS_KEY);
     if (!raw) return { store: empty, failed: 0 };
     const parsed: unknown = JSON.parse(raw);
-    if (
-      !isRecord(parsed) ||
-      !isRecord(parsed.screens) ||
-      parsed.version !== 1
-    ) {
-      return { store: empty, failed: 1 };
-    }
-    const screens: PersonalLayoutSnapshots["screens"] = {};
-    for (const [screenId, entry] of Object.entries(parsed.screens)) {
-      if (
-        !isRecord(entry) ||
-        typeof entry.savedAt !== "string" ||
-        !isValidLayoutList(entry.items)
-      ) {
-        continue;
-      }
-      screens[screenId] = {
-        savedAt: entry.savedAt,
-        items: entry.items,
-      };
-    }
-    return { store: { version: 1, screens }, failed: 0 };
+    const store = parsePersonalLayoutSnapshots(parsed);
+    if (!store) return { store: empty, failed: 1 };
+    return { store, failed: 0 };
   } catch {
     return { store: empty, failed: 1 };
   }
@@ -444,8 +526,9 @@ const writePersonalLayoutSnapshots = (
 };
 
 export const savePersonalLayoutSnapshot = (
-  screenId: string,
+  ...args: [screenId: string]
 ): DataOperationOutcome => {
+  const [screenId] = args;
   if (!CUSTOMIZATION_SCREENS.some((screen) => screen.id === screenId)) {
     return createOutcome({ skipped: 1 });
   }
@@ -473,8 +556,9 @@ export const savePersonalLayoutSnapshot = (
 };
 
 export const restorePersonalLayoutSnapshot = (
-  screenId: string,
+  ...args: [screenId: string]
 ): DataOperationOutcome => {
+  const [screenId] = args;
   prepareForDataMutation();
   const { store, failed: readFailed } = readPersonalLayoutSnapshots();
   if (readFailed > 0) {
@@ -498,8 +582,9 @@ export const restorePersonalLayoutSnapshot = (
 };
 
 export const getPersonalLayoutSnapshotInfo = (
-  screenId: string,
+  ...args: [screenId: string]
 ): { savedAt: string } | null => {
+  const [screenId] = args;
   const { store } = readPersonalLayoutSnapshots();
   return store.screens[screenId] ?? null;
 };

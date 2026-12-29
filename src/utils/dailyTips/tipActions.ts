@@ -105,428 +105,660 @@ export const ONE_TIME_DAILY_TIP_IDS: ReadonlySet<string> = new Set([
 export const isOneTimeDailyTip = (tipId: string): boolean =>
   ONE_TIME_DAILY_TIP_IDS.has(tipId);
 
+interface NavigationBuildArgs {
+  effectiveDate: string;
+  systemTier: NutritionSystemMode;
+  resolvedDay: DayOfWeek;
+  nonce: string;
+}
+
+interface NavigationBuildContext extends NavigationBuildArgs {
+  tipId: string;
+}
+
+type NavigationTargetBuilder = (
+  args: NavigationBuildContext,
+) => DailyTipNavigationTarget | undefined;
+
+const buildNutritionTarget = ({
+  params,
+  nonce,
+}: {
+  params: Record<string, string>;
+  nonce: string;
+}): DailyTipNavigationTarget => ({
+  pathname: "/(auth)/(tabs)/(profile)/nutritionSystem",
+  params: {
+    ...params,
+    focusTs: nonce,
+    returnTo: RETURN_TO_HOME,
+  },
+});
+
+const buildAddWaterTarget = ({
+  effectiveDate,
+  nonce,
+}: {
+  effectiveDate: string;
+  nonce: string;
+}): DailyTipNavigationTarget => ({
+  pathname: "/(auth)/(tabs)/(home)/addWater",
+  params: {
+    date: effectiveDate,
+    focusSection: "water_intake",
+    focusTs: nonce,
+    returnTo: RETURN_TO_HOME,
+  },
+});
+
+const buildAddMealTarget = ({
+  effectiveDate,
+  nonce,
+  mealTime,
+  focusSection,
+}: {
+  effectiveDate: string;
+  nonce: string;
+  mealTime: "breakfast" | "dinner" | "drink";
+  focusSection: "consumed_at" | "voice_camera";
+}): DailyTipNavigationTarget => ({
+  pathname: "/(auth)/(tabs)/(home)/addMeal",
+  params: {
+    mealTime,
+    startDate: effectiveDate,
+    endDate: effectiveDate,
+    focusSection,
+    focusTs: nonce,
+    returnTo: RETURN_TO_HOME,
+  },
+});
+
+const buildHomeFocusTarget = ({
+  nonce,
+  focusSection,
+  includeReturnTo,
+}: {
+  nonce: string;
+  focusSection: string;
+  includeReturnTo: boolean;
+}): DailyTipNavigationTarget => {
+  const params: Record<string, string> = {
+    focusSection,
+    focusTs: nonce,
+  };
+  if (includeReturnTo) params.returnTo = RETURN_TO_HOME;
+  return {
+    pathname: "/(auth)/(tabs)/(home)",
+    params,
+  };
+};
+
+const buildDateRouteTarget = ({
+  pathname,
+  effectiveDate,
+  focusSection,
+  nonce,
+}: {
+  pathname:
+    | "/(auth)/(tabs)/(home)/aiRecommendation"
+    | "/(auth)/(tabs)/(home)/mealHistory";
+  effectiveDate: string;
+  focusSection: string;
+  nonce: string;
+}): DailyTipNavigationTarget => ({
+  pathname,
+  params: {
+    date: effectiveDate,
+    focusSection,
+    focusTs: nonce,
+    returnTo: RETURN_TO_HOME,
+  },
+});
+
+const buildCalendarDateRouteTarget = ({
+  effectiveDate,
+  focusSection,
+  nonce,
+}: {
+  effectiveDate: string;
+  focusSection: string;
+  nonce: string;
+}): DailyTipNavigationTarget => ({
+  pathname: "/(auth)/(tabs)/(home)/aiRecommendation",
+  params: {
+    startDate: effectiveDate,
+    endDate: effectiveDate,
+    focusSection,
+    focusTs: nonce,
+    returnTo: RETURN_TO_HOME,
+  },
+});
+
+interface TieredNavigationSectionConfig {
+  advancedTab: string;
+  advancedSection: string;
+  advancedExpand?: string;
+  advancedUsesDay?: boolean;
+  recommendedSection: string;
+  recommendedExpand?: string;
+  standardSection: string;
+  standardExpand?: string;
+}
+
+const TIERED_NAVIGATION_SECTIONS: Readonly<
+  Record<string, TieredNavigationSectionConfig>
+> = {
+  completeCoreTargetsSetup: {
+    advancedTab: "physiology",
+    advancedSection: "physiology-core",
+    recommendedSection: "recommended-core",
+    standardSection: "standard-core",
+  },
+  setPersonalBedtimeOverride: {
+    advancedTab: "schedule",
+    advancedSection: "schedule-bedtime",
+    advancedExpand: "sleep_bedtime",
+    advancedUsesDay: true,
+    recommendedSection: "recommended-bedtime",
+    recommendedExpand: "sleep_bedtime",
+    standardSection: "standard-bedtime",
+    standardExpand: "sleep_bedtime",
+  },
+  confirmHealthSafetyProfile: {
+    advancedTab: "physiology",
+    advancedSection: "physiology-status",
+    advancedExpand: "physiology_status",
+    recommendedSection: "recommended-health",
+    standardSection: "standard-health",
+  },
+  safety_conflict_needs_confirmation: {
+    advancedTab: "physiology",
+    advancedSection: "physiology-status",
+    advancedExpand: "physiology_status",
+    recommendedSection: "recommended-health",
+    standardSection: "standard-health",
+  },
+  addWaistOrBodyFatEstimate: {
+    advancedTab: "physiology",
+    advancedSection: "physiology-body-fat",
+    recommendedSection: "recommended-body-fat",
+    standardSection: "tier-switcher",
+  },
+  fillTodayStateEnergyTags: {
+    advancedTab: "schedule",
+    advancedSection: "schedule-state-tags",
+    advancedExpand: "detailed_state",
+    advancedUsesDay: true,
+    recommendedSection: "recommended-health",
+    standardSection: "standard-health",
+  },
+  logWeeklyCalibrationCheckIn: {
+    advancedTab: "calibration",
+    advancedSection: "calibration-checkin",
+    recommendedSection: "recommended-core",
+    standardSection: "standard-core",
+  },
+};
+
+const buildSectionParams = ({
+  section,
+  expand,
+}: {
+  section: string;
+  expand?: string;
+}): Record<string, string> => {
+  const params: Record<string, string> = { focusSection: section };
+  if (expand) params.focusExpand = expand;
+  return params;
+};
+
+const buildTieredNutritionTarget: NavigationTargetBuilder = ({
+  tipId,
+  systemTier,
+  nonce,
+  resolvedDay,
+}) => {
+  const config = TIERED_NAVIGATION_SECTIONS[tipId];
+  if (!config) return undefined;
+  if (systemTier === "advanced") {
+    const params: Record<string, string> = {
+      focusTab: config.advancedTab,
+      focusSection: config.advancedSection,
+    };
+    if (config.advancedExpand) params.focusExpand = config.advancedExpand;
+    if (config.advancedUsesDay) params.focusDay = resolvedDay;
+    return buildNutritionTarget({ nonce, params });
+  }
+  if (systemTier === "recommended") {
+    return buildNutritionTarget({
+      nonce,
+      params: buildSectionParams({
+        section: config.recommendedSection,
+        expand: config.recommendedExpand,
+      }),
+    });
+  }
+  return buildNutritionTarget({
+    nonce,
+    params: buildSectionParams({
+      section: config.standardSection,
+      expand: config.standardExpand,
+    }),
+  });
+};
+
+const buildDietaryPatternTarget: NavigationTargetBuilder = ({
+  systemTier,
+  nonce,
+}) => {
+  if (systemTier === "advanced") {
+    return buildNutritionTarget({
+      nonce,
+      params: {
+        focusTab: "physiology",
+        focusSection: "physiology-food-sources",
+        focusExpand: "food_sources",
+      },
+    });
+  }
+  if (systemTier === "recommended") {
+    return buildNutritionTarget({
+      nonce,
+      params: { focusSection: "recommended-diet" },
+    });
+  }
+  return buildNutritionTarget({
+    nonce,
+    params: { focusSection: "meal-preferences", focusExpand: "meal_prefs" },
+  });
+};
+
+const buildDrinkShortcutTarget: NavigationTargetBuilder = ({ nonce }) =>
+  buildHomeFocusTarget({
+    nonce,
+    focusSection: "home-drink-shortcut",
+    includeReturnTo: false,
+  });
+
+interface MealTargetConfig {
+  mealTime: "breakfast" | "dinner" | "drink";
+  focusSection: "consumed_at" | "voice_camera";
+}
+
+const MEAL_TARGET_CONFIGS: Readonly<Record<string, MealTargetConfig>> = {
+  discoverConsumedAtTimePicker: {
+    mealTime: "breakfast",
+    focusSection: "consumed_at",
+  },
+  waterOnlyDayAnchorMeal: {
+    mealTime: "breakfast",
+    focusSection: "voice_camera",
+  },
+  middayEmptyLogQuickStart: {
+    mealTime: "breakfast",
+    focusSection: "voice_camera",
+  },
+  supplementOnlyNeedsRealMeal: {
+    mealTime: "breakfast",
+    focusSection: "voice_camera",
+  },
+  drinksSilentCaloriesCapture: {
+    mealTime: "drink",
+    focusSection: "voice_camera",
+  },
+  forgottenYesterdayBackdateTip: {
+    mealTime: "dinner",
+    focusSection: "consumed_at",
+  },
+};
+
+const buildConfiguredMealTarget: NavigationTargetBuilder = ({
+  tipId,
+  effectiveDate,
+  nonce,
+}) => {
+  const config = MEAL_TARGET_CONFIGS[tipId];
+  if (!config) return undefined;
+  return buildAddMealTarget({
+    effectiveDate,
+    nonce,
+    mealTime: config.mealTime,
+    focusSection: config.focusSection,
+  });
+};
+
+const buildCustomMealCountOrderTarget: NavigationTargetBuilder = ({
+  systemTier,
+  nonce,
+}) => {
+  const params: Record<string, string> = {
+    focusSection: "meal-preferences",
+    focusExpand: "meal_prefs",
+  };
+  if (systemTier === "advanced") params.focusTab = "physiology";
+  return buildNutritionTarget({ nonce, params });
+};
+
+const buildCoachContextTarget: NavigationTargetBuilder = ({
+  effectiveDate,
+  nonce,
+}) =>
+  buildCalendarDateRouteTarget({
+    effectiveDate,
+    nonce,
+    focusSection: "context_badges",
+  });
+
+const buildMicronutrientsTarget: NavigationTargetBuilder = ({ nonce }) => ({
+  pathname: "/(auth)/(tabs)/(home)/micronutrients",
+  params: {
+    focusSection: "status_summary",
+    focusTs: nonce,
+    returnTo: RETURN_TO_HOME,
+  },
+});
+
+const buildCustomizationTarget: NavigationTargetBuilder = ({ nonce }) => ({
+  pathname: "/customization",
+  params: {
+    focusSection: "customize-home",
+    focusTs: nonce,
+    returnTo: RETURN_TO_HOME,
+  },
+});
+
+const buildVoiceLoggingTarget: NavigationTargetBuilder = ({ nonce }) =>
+  buildHomeFocusTarget({
+    nonce,
+    focusSection: "home-voice-input",
+    includeReturnTo: false,
+  });
+
+const buildHandPortionTarget: NavigationTargetBuilder = ({ nonce }) => ({
+  pathname: "/(auth)/(tabs)/(profile)/handCalibration",
+  params: {
+    focusSection: "hand-portion-stage",
+    focusTs: nonce,
+    returnTo: RETURN_TO_HOME,
+  },
+});
+
+const buildTierSwitcherTarget: NavigationTargetBuilder = ({ nonce }) =>
+  buildNutritionTarget({
+    nonce,
+    params: { focusSection: "tier-switcher" },
+  });
+
+const buildWaterTarget: NavigationTargetBuilder = ({
+  effectiveDate,
+  nonce,
+}) => buildAddWaterTarget({ effectiveDate, nonce });
+
+const buildDietBreakTarget: NavigationTargetBuilder = ({
+  systemTier,
+  nonce,
+}) => {
+  if (systemTier === "advanced") {
+    return buildNutritionTarget({
+      nonce,
+      params: {
+        focusTab: "calibration",
+        focusSection: "calibration-adjustment",
+      },
+    });
+  }
+  return buildNutritionTarget({
+    nonce,
+    params: { focusSection: "capabilities" },
+  });
+};
+
+const buildBackfillHistoryTarget: NavigationTargetBuilder = ({
+  effectiveDate,
+  nonce,
+}) =>
+  buildDateRouteTarget({
+    pathname: "/(auth)/(tabs)/(home)/mealHistory",
+    effectiveDate,
+    focusSection: "edit_meals",
+    nonce,
+  });
+
+const buildCoachWeakestTarget: NavigationTargetBuilder = ({
+  effectiveDate,
+  nonce,
+}) =>
+  buildCalendarDateRouteTarget({
+    effectiveDate,
+    nonce,
+    focusSection: "score_breakdown",
+  });
+
+const NAVIGATION_TARGET_BUILDERS: Readonly<
+  Record<string, NavigationTargetBuilder>
+> = {
+  completeCoreTargetsSetup: buildTieredNutritionTarget,
+  setPersonalBedtimeOverride: buildTieredNutritionTarget,
+  confirmHealthSafetyProfile: buildTieredNutritionTarget,
+  safety_conflict_needs_confirmation: buildTieredNutritionTarget,
+  addWaistOrBodyFatEstimate: buildTieredNutritionTarget,
+  chooseDietaryPatternPreferences: buildDietaryPatternTarget,
+  fillTodayStateEnergyTags: buildTieredNutritionTarget,
+  discoverDrinkShortcutHome: buildDrinkShortcutTarget,
+  discoverConsumedAtTimePicker: buildConfiguredMealTarget,
+  discoverCustomMealCountOrder: buildCustomMealCountOrderTarget,
+  discoverCoachContextTapEdit: buildCoachContextTarget,
+  discoverMicronutrientsHubVsToday: buildMicronutrientsTarget,
+  discoverCustomizeScreenLayouts: buildCustomizationTarget,
+  discoverVoiceAndCameraLogging: buildVoiceLoggingTarget,
+  discoverHandPortionEstimator: buildHandPortionTarget,
+  discoverNutritionTiersAndSchedule: buildTierSwitcherTarget,
+  neglectedZeroWaterReminder: buildWaterTarget,
+  buildThreeDayWaterStreak: buildWaterTarget,
+  morningWaterFrontLoad: buildWaterTarget,
+  spreadWaterEvenly: buildWaterTarget,
+  overhydrationSodiumGuard: buildWaterTarget,
+  logWeeklyCalibrationCheckIn: buildTieredNutritionTarget,
+  matadorStructuredDietBreak: buildDietBreakTarget,
+  waterOnlyDayAnchorMeal: buildConfiguredMealTarget,
+  middayEmptyLogQuickStart: buildConfiguredMealTarget,
+  supplementOnlyNeedsRealMeal: buildConfiguredMealTarget,
+  drinksSilentCaloriesCapture: buildConfiguredMealTarget,
+  forgottenYesterdayBackdateTip: buildConfiguredMealTarget,
+  eveningUnderloggedBackfillCheck: buildBackfillHistoryTarget,
+  coachFocusWeakest: buildCoachWeakestTarget,
+};
+
 export const resolveDailyTipNavigationTarget = (
   tipId: string,
   context: ResolveDailyTipActionContext,
 ): DailyTipNavigationTarget | undefined => {
-  const { effectiveDate, systemTier } = context;
-  const nonce = context.focusNonce ?? buildFocusNonce();
-  const resolvedDay = context.dayOfWeek ?? resolveDayFromIso(effectiveDate);
-
-  const toNutritionSystem = (
-    params: Record<string, string>,
-  ): DailyTipNavigationTarget => ({
-    pathname: "/(auth)/(tabs)/(profile)/nutritionSystem",
-    params: {
-      ...params,
-      focusTs: nonce,
-      returnTo: RETURN_TO_HOME,
-    },
+  const builder = NAVIGATION_TARGET_BUILDERS[tipId];
+  if (!builder) return undefined;
+  return builder({
+    tipId,
+    effectiveDate: context.effectiveDate,
+    systemTier: context.systemTier,
+    resolvedDay: context.dayOfWeek ?? resolveDayFromIso(context.effectiveDate),
+    nonce: context.focusNonce ?? buildFocusNonce(),
   });
+};
 
-  const toAddWater = (): DailyTipNavigationTarget => ({
-    pathname: "/(auth)/(tabs)/(home)/addWater",
-    params: {
-      date: effectiveDate,
-      focusSection: "water_intake",
-      focusTs: nonce,
-      returnTo: RETURN_TO_HOME,
-    },
-  });
+interface ActionDescriptor {
+  mode: DailyTipActionMode;
+  oneTime: boolean | "member";
+  primaryCta: DailyTipPrimaryCtaKind;
+  locationCta?: DailyTipLocationCtaKind;
+}
 
-  const toAddMeal = (
-    mealTime: "breakfast" | "dinner" | "drink",
-    focusSection: "consumed_at" | "voice_camera" = "consumed_at",
-  ): DailyTipNavigationTarget => ({
-    pathname: "/(auth)/(tabs)/(home)/addMeal",
-    params: {
-      mealTime,
-      startDate: effectiveDate,
-      endDate: effectiveDate,
-      focusSection,
-      focusTs: nonce,
-      returnTo: RETURN_TO_HOME,
-    },
-  });
-
-  switch (tipId) {
-    // ── Detail completion & profile confirmation ────────────────────────────
-    case "completeCoreTargetsSetup":
-      if (systemTier === "advanced") {
-        return toNutritionSystem({
-          focusTab: "physiology",
-          focusSection: "physiology-core",
-        });
-      }
-      return toNutritionSystem({
-        focusSection:
-          systemTier === "recommended" ? "recommended-core" : "standard-core",
-      });
-
-    case "setPersonalBedtimeOverride":
-      if (systemTier === "advanced") {
-        return toNutritionSystem({
-          focusTab: "schedule",
-          focusSection: "schedule-bedtime",
-          focusDay: resolvedDay,
-          focusExpand: "sleep_bedtime",
-        });
-      }
-      return toNutritionSystem({
-        focusSection:
-          systemTier === "recommended"
-            ? "recommended-bedtime"
-            : "standard-bedtime",
-        focusExpand: "sleep_bedtime",
-      });
-
-    case "confirmHealthSafetyProfile":
-    case "safety_conflict_needs_confirmation":
-      if (systemTier === "advanced") {
-        return toNutritionSystem({
-          focusTab: "physiology",
-          focusSection: "physiology-status",
-          focusExpand: "physiology_status",
-        });
-      }
-      return toNutritionSystem({
-        focusSection:
-          systemTier === "recommended"
-            ? "recommended-health"
-            : "standard-health",
-      });
-
-    case "addWaistOrBodyFatEstimate":
-      if (systemTier === "advanced") {
-        return toNutritionSystem({
-          focusTab: "physiology",
-          focusSection: "physiology-body-fat",
-        });
-      }
-      if (systemTier === "recommended") {
-        return toNutritionSystem({
-          focusSection: "recommended-body-fat",
-        });
-      }
-      return toNutritionSystem({
-        focusSection: "tier-switcher",
-      });
-
-    case "chooseDietaryPatternPreferences":
-      if (systemTier === "advanced") {
-        return toNutritionSystem({
-          focusTab: "physiology",
-          focusSection: "physiology-food-sources",
-          focusExpand: "food_sources",
-        });
-      }
-      if (systemTier === "recommended") {
-        return toNutritionSystem({
-          focusSection: "recommended-diet",
-        });
-      }
-      return toNutritionSystem({
-        focusSection: "meal-preferences",
-        focusExpand: "meal_prefs",
-      });
-
-    case "fillTodayStateEnergyTags":
-      if (systemTier === "advanced") {
-        return toNutritionSystem({
-          focusTab: "schedule",
-          focusSection: "schedule-state-tags",
-          focusDay: resolvedDay,
-          focusExpand: "detailed_state",
-        });
-      }
-      return toNutritionSystem({
-        focusSection:
-          systemTier === "recommended"
-            ? "recommended-health"
-            : "standard-health",
-      });
-
-    // ── Feature discovery (location-showing) ────────────────────────────────
-    case "discoverDrinkShortcutHome":
-      return {
-        pathname: "/(auth)/(tabs)/(home)",
-        params: {
-          focusSection: "home-drink-shortcut",
-          focusTs: nonce,
+const ACTION_DESCRIPTORS_BY_TIP_ID: Readonly<
+  Record<string, ActionDescriptor>
+> = Object.fromEntries(
+  (
+    [
+      [
+        [
+          "completeCoreTargetsSetup",
+          "setPersonalBedtimeOverride",
+          "confirmHealthSafetyProfile",
+          "addWaistOrBodyFatEstimate",
+          "chooseDietaryPatternPreferences",
+          "fillTodayStateEnergyTags",
+        ],
+        {
+          mode: "setup_confirm",
+          oneTime: "member",
+          primaryCta: "confirm_now",
         },
-      };
-
-    case "discoverConsumedAtTimePicker":
-      return toAddMeal("breakfast", "consumed_at");
-
-    case "discoverCustomMealCountOrder":
-      return toNutritionSystem({
-        ...(systemTier === "advanced" ? { focusTab: "physiology" } : {}),
-        focusSection: "meal-preferences",
-        focusExpand: "meal_prefs",
-      });
-
-    case "discoverCoachContextTapEdit":
-      return {
-        pathname: "/(auth)/(tabs)/(home)/aiRecommendation",
-        params: {
-          startDate: effectiveDate,
-          endDate: effectiveDate,
-          focusSection: "context_badges",
-          focusTs: nonce,
-          returnTo: RETURN_TO_HOME,
+      ],
+      [
+        ["safety_conflict_needs_confirmation"],
+        {
+          mode: "setup_confirm",
+          oneTime: false,
+          primaryCta: "review_now",
         },
-      };
-
-    case "discoverMicronutrientsHubVsToday":
-      return {
-        pathname: "/(auth)/(tabs)/(home)/micronutrients",
-        params: {
-          focusSection: "status_summary",
-          focusTs: nonce,
-          returnTo: RETURN_TO_HOME,
+      ],
+      [
+        [
+          "discoverDrinkShortcutHome",
+          "discoverConsumedAtTimePicker",
+          "discoverCustomMealCountOrder",
+          "discoverCoachContextTapEdit",
+          "discoverMicronutrientsHubVsToday",
+          "discoverCustomizeScreenLayouts",
+          "discoverVoiceAndCameraLogging",
+          "discoverHandPortionEstimator",
+          "discoverNutritionTiersAndSchedule",
+        ],
+        {
+          mode: "habit_with_location",
+          oneTime: true,
+          primaryCta: "got_it",
+          locationCta: "show_location",
         },
-      };
-
-    case "discoverCustomizeScreenLayouts":
-      return {
-        pathname: "/customization",
-        params: {
-          focusSection: "customize-home",
-          focusTs: nonce,
-          returnTo: RETURN_TO_HOME,
+      ],
+      [
+        [
+          "neglectedZeroWaterReminder",
+          "buildThreeDayWaterStreak",
+          "morningWaterFrontLoad",
+          "spreadWaterEvenly",
+        ],
+        {
+          mode: "habit_with_location",
+          oneTime: false,
+          primaryCta: "hydrated_done",
+          locationCta: "open_water",
         },
-      };
-
-    case "discoverVoiceAndCameraLogging":
-      return {
-        pathname: "/(auth)/(tabs)/(home)",
-        params: {
-          focusSection: "home-voice-input",
-          focusTs: nonce,
+      ],
+      [
+        ["overhydrationSodiumGuard"],
+        {
+          mode: "habit_with_location",
+          oneTime: false,
+          primaryCta: "reviewed_done",
+          locationCta: "open_water",
         },
-      };
-
-    case "discoverHandPortionEstimator":
-      return {
-        pathname: "/(auth)/(tabs)/(profile)/handCalibration",
-        params: {
-          focusSection: "hand-portion-stage",
-          focusTs: nonce,
-          returnTo: RETURN_TO_HOME,
+      ],
+      [
+        ["logWeeklyCalibrationCheckIn"],
+        {
+          mode: "habit_with_location",
+          oneTime: false,
+          primaryCta: "weighed_in_done",
+          locationCta: "show_location",
         },
-      };
-
-    case "discoverNutritionTiersAndSchedule":
-      return toNutritionSystem({
-        focusSection: "tier-switcher",
-      });
-
-    // ── Recurring location-linked tips ──────────────────────────────────────
-    case "neglectedZeroWaterReminder":
-    case "buildThreeDayWaterStreak":
-    case "morningWaterFrontLoad":
-    case "spreadWaterEvenly":
-    case "overhydrationSodiumGuard":
-      return toAddWater();
-
-    case "logWeeklyCalibrationCheckIn":
-      if (systemTier === "advanced") {
-        return toNutritionSystem({
-          focusTab: "calibration",
-          focusSection: "calibration-checkin",
-        });
-      }
-      return toNutritionSystem({
-        focusSection:
-          systemTier === "recommended" ? "recommended-core" : "standard-core",
-      });
-
-    case "matadorStructuredDietBreak":
-      if (systemTier === "advanced") {
-        return toNutritionSystem({
-          focusTab: "calibration",
-          focusSection: "calibration-adjustment",
-        });
-      }
-      return toNutritionSystem({
-        focusSection: "capabilities",
-      });
-
-    case "waterOnlyDayAnchorMeal":
-    case "middayEmptyLogQuickStart":
-    case "supplementOnlyNeedsRealMeal":
-      return toAddMeal("breakfast", "voice_camera");
-
-    case "drinksSilentCaloriesCapture":
-      return toAddMeal("drink", "voice_camera");
-
-    case "forgottenYesterdayBackdateTip":
-      return toAddMeal("dinner", "consumed_at");
-
-    case "eveningUnderloggedBackfillCheck":
-      return {
-        pathname: "/(auth)/(tabs)/(home)/mealHistory",
-        params: {
-          date: effectiveDate,
-          focusSection: "edit_meals",
-          focusTs: nonce,
-          returnTo: RETURN_TO_HOME,
+      ],
+      [
+        ["matadorStructuredDietBreak"],
+        {
+          mode: "habit_with_location",
+          oneTime: false,
+          primaryCta: "planned_done",
+          locationCta: "show_location",
         },
-      };
-
-    case "coachFocusWeakest":
-      return {
-        pathname: "/(auth)/(tabs)/(home)/aiRecommendation",
-        params: {
-          startDate: effectiveDate,
-          endDate: effectiveDate,
-          focusSection: "score_breakdown",
-          focusTs: nonce,
-          returnTo: RETURN_TO_HOME,
+      ],
+      [
+        [
+          "waterOnlyDayAnchorMeal",
+          "middayEmptyLogQuickStart",
+          "supplementOnlyNeedsRealMeal",
+          "drinksSilentCaloriesCapture",
+        ],
+        {
+          mode: "habit_with_location",
+          oneTime: false,
+          primaryCta: "logged_done",
+          locationCta: "log_now",
         },
-      };
+      ],
+      [
+        ["forgottenYesterdayBackdateTip"],
+        {
+          mode: "habit_with_location",
+          oneTime: false,
+          primaryCta: "logged_done",
+          locationCta: "show_location",
+        },
+      ],
+      [
+        ["eveningUnderloggedBackfillCheck"],
+        {
+          mode: "habit_with_location",
+          oneTime: false,
+          primaryCta: "reviewed_done",
+          locationCta: "open_log",
+        },
+      ],
+      [
+        ["coachFocusWeakest"],
+        {
+          mode: "habit_with_location",
+          oneTime: false,
+          primaryCta: "reviewed_done",
+          locationCta: "open_coach",
+        },
+      ],
+    ] as readonly [readonly string[], ActionDescriptor][]
+  ).flatMap(([ids, descriptor]) =>
+    ids.map((id) => [id, descriptor] as const),
+  ),
+);
 
-    default:
-      return undefined;
-  }
+const resolveDescriptorOneTime = ({
+  descriptor,
+  tipId,
+}: {
+  descriptor: ActionDescriptor;
+  tipId: string;
+}): boolean => {
+  if (descriptor.oneTime === "member") return isOneTimeDailyTip(tipId);
+  return descriptor.oneTime;
 };
 
 export const resolveDailyTipActionSpec = (
   tipId: string,
   context: ResolveDailyTipActionContext,
 ): DailyTipActionSpec => {
-  const target = resolveDailyTipNavigationTarget(tipId, context);
-  const oneTime = isOneTimeDailyTip(tipId);
-
-  switch (tipId) {
-    // Detail-completion / confirmation tips (replace "Mark done" with "Confirm now" + direct jump)
-    case "completeCoreTargetsSetup":
-    case "setPersonalBedtimeOverride":
-    case "confirmHealthSafetyProfile":
-    case "addWaistOrBodyFatEstimate":
-    case "chooseDietaryPatternPreferences":
-    case "fillTodayStateEnergyTags":
-      return {
-        mode: "setup_confirm",
-        oneTime,
-        primaryCta: "confirm_now",
-        target,
-      };
-
-    case "safety_conflict_needs_confirmation":
-      return {
-        mode: "setup_confirm",
-        oneTime: false,
-        primaryCta: "review_now",
-        target,
-      };
-
-    // One-time feature discovery tips (replace "Mark done" with "Got it" + companion "Show me")
-    case "discoverDrinkShortcutHome":
-    case "discoverConsumedAtTimePicker":
-    case "discoverCustomMealCountOrder":
-    case "discoverCoachContextTapEdit":
-    case "discoverMicronutrientsHubVsToday":
-    case "discoverCustomizeScreenLayouts":
-    case "discoverVoiceAndCameraLogging":
-    case "discoverHandPortionEstimator":
-    case "discoverNutritionTiersAndSchedule":
-      return {
-        mode: "habit_with_location",
-        oneTime: true,
-        primaryCta: "got_it",
-        locationCta: "show_location",
-        target,
-      };
-
-    // Recurring hydration location tips
-    case "neglectedZeroWaterReminder":
-    case "buildThreeDayWaterStreak":
-    case "morningWaterFrontLoad":
-    case "spreadWaterEvenly":
-      return {
-        mode: "habit_with_location",
-        oneTime: false,
-        primaryCta: "hydrated_done",
-        locationCta: "open_water",
-        target,
-      };
-
-    case "overhydrationSodiumGuard":
-      return {
-        mode: "habit_with_location",
-        oneTime: false,
-        primaryCta: "reviewed_done",
-        locationCta: "open_water",
-        target,
-      };
-
-    // Recurring check-in & diet break location tips
-    case "logWeeklyCalibrationCheckIn":
-      return {
-        mode: "habit_with_location",
-        oneTime: false,
-        primaryCta: "weighed_in_done",
-        locationCta: "show_location",
-        target,
-      };
-
-    case "matadorStructuredDietBreak":
-      return {
-        mode: "habit_with_location",
-        oneTime: false,
-        primaryCta: "planned_done",
-        locationCta: "show_location",
-        target,
-      };
-
-    // Recurring logging-gap location tips
-    case "waterOnlyDayAnchorMeal":
-    case "middayEmptyLogQuickStart":
-    case "supplementOnlyNeedsRealMeal":
-    case "drinksSilentCaloriesCapture":
-      return {
-        mode: "habit_with_location",
-        oneTime: false,
-        primaryCta: "logged_done",
-        locationCta: "log_now",
-        target,
-      };
-
-    case "forgottenYesterdayBackdateTip":
-      return {
-        mode: "habit_with_location",
-        oneTime: false,
-        primaryCta: "logged_done",
-        locationCta: "show_location",
-        target,
-      };
-
-    case "eveningUnderloggedBackfillCheck":
-      return {
-        mode: "habit_with_location",
-        oneTime: false,
-        primaryCta: "reviewed_done",
-        locationCta: "open_log",
-        target,
-      };
-
-    case "coachFocusWeakest":
-      return {
-        mode: "habit_with_location",
-        oneTime: false,
-        primaryCta: "reviewed_done",
-        locationCta: "open_coach",
-        target,
-      };
-
-    // All other regular tips keep standard "Mark done" behavior untouched
-    default:
-      return {
-        mode: "standard_habit",
-        oneTime: false,
-        primaryCta: "mark_done",
-      };
+  const descriptor = ACTION_DESCRIPTORS_BY_TIP_ID[tipId];
+  if (!descriptor) {
+    return {
+      mode: "standard_habit",
+      oneTime: false,
+      primaryCta: "mark_done",
+    };
   }
+  const oneTime = resolveDescriptorOneTime({ descriptor, tipId });
+  const spec: DailyTipActionSpec = {
+    mode: descriptor.mode,
+    oneTime,
+    primaryCta: descriptor.primaryCta,
+  };
+  if (descriptor.locationCta !== undefined) {
+    spec.locationCta = descriptor.locationCta;
+  }
+  const target = resolveDailyTipNavigationTarget(tipId, context);
+  if (target !== undefined) spec.target = target;
+  return spec;
 };

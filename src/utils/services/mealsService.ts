@@ -4,15 +4,11 @@ import {
 } from "@/src/mocks/foodCatalog";
 import type { User } from "@/src/query/hooks/useMe";
 import { Food as MealFood, MealTime } from "@/src/screens/home/types";
-import {
-  getAddonFoodDetails,
-  loadAddonFoodCatalog,
-} from "@/src/utils/addonManager/foodAddonAdapter";
+import { getAddonFoodDetails } from "@/src/utils/addonManager/foodAddonAdapter";
 import Storage from "@/src/storage";
 import {
   collectAffectedDays,
   normalizeConsumedAtPayload,
-  resolveRecordConsumedAtIso,
   resolveRecordConsumedDay,
 } from "@/src/utils/consumedAt";
 import {
@@ -31,10 +27,8 @@ import {
   normalizeMealItemSource,
 } from "@/src/utils/nutritionSystem/supplementUtils";
 import {
-  getUsdaCategoryInfo,
   getUsdaFoodDetails,
   hydrateLocalFoodDetails,
-  loadUsdaSearchIndex,
 } from "@/src/utils/usdaDatabase";
 import {
   applyDeleteMealItem,
@@ -152,6 +146,13 @@ export const dateKey = (date: string | Date) => {
 };
 
 
+import {
+  createEmptyMealBuckets,
+  filterMealsByRange,
+  loadFetchCatalogs,
+  normalizeMealIntoBuckets,
+} from "./mealFetchNormalization";
+
 export const fetchMeals = async ({
   startDate,
   endDate,
@@ -159,165 +160,25 @@ export const fetchMeals = async ({
   startDate: string;
   endDate: string;
 }): Promise<Record<MealTime, MealFood[]>> => {
-  const mealsByTime: Record<MealTime, MealFood[]> = {
-    [MealTime.Breakfast]: [],
-    [MealTime.Lunch]: [],
-    [MealTime.Dinner]: [],
-    [MealTime.Meal4]: [],
-    [MealTime.Meal5]: [],
-    [MealTime.Meal6]: [],
-    [MealTime.Snack]: [],
-    [MealTime.QuickMeal]: [],
-    [MealTime.PreWorkout]: [],
-    [MealTime.PostWorkout]: [],
-    [MealTime.Drink]: [],
-    [MealTime.Supplements]: [],
-  };
+  const mealsByTime = createEmptyMealBuckets();
   const start = dateKey(startDate);
   const end = dateKey(endDate);
-
-  const matchingMeals = readMeals().filter((meal) => {
-    const mealDate = resolveRecordConsumedDay(meal);
-    return mealDate >= start && mealDate <= end;
+  const matchingMeals = filterMealsByRange({
+    meals: readMeals(),
+    start,
+    end,
   });
-
-  const needsUsdaIndex = matchingMeals.some(
-    (meal) =>
-      Array.isArray(meal.food) &&
-      meal.food.some(
-        (item) =>
-          typeof item?.id === "string" &&
-          item.id.startsWith("usda-") &&
-          (!item.name_ar || !item.name_en),
-      ),
-  );
-  const usdaSearchIndex = needsUsdaIndex
-    ? await loadUsdaSearchIndex().catch(() => null)
-    : null;
-  const needsAddonCatalog = matchingMeals.some(
-    (meal) =>
-      Array.isArray(meal.food) &&
-      meal.food.some((item) => {
-        const raw = item as MealFood & Record<string, unknown>;
-        if (
-          raw.food_source === "addon" ||
-          typeof raw.addon_id === "string" ||
-          typeof raw.addonId === "string"
-        ) {
-          return true;
-        }
-        if (typeof item?.id !== "string") return false;
-        return !(
-          item.id.startsWith("local-") ||
-          item.id.startsWith("usda-") ||
-          item.id.startsWith("custom-")
-        );
-      }),
-  );
-  const addonCatalog = needsAddonCatalog
-    ? await loadAddonFoodCatalog().catch(() => null)
-    : null;
-
-  matchingMeals.forEach((meal) => {
-    const targetBucket = mealsByTime[meal.mealTime];
-    if (!targetBucket || !Array.isArray(meal.food)) return;
-    const loggedDay = resolveRecordConsumedDay(meal);
-    const effectiveConsumedAt = resolveRecordConsumedAtIso(meal);
-    const normalizedFoods = meal.food.map((item, foodIndex) => {
-      const provenance = {
-        storedMealId: meal.id,
-        storedFoodIndex: foodIndex,
-        loggedDay,
-        loggedAt: effectiveConsumedAt,
-        consumedAt: effectiveConsumedAt,
-        timezone: meal.timezone,
-        utcOffsetMinutes: meal.utcOffsetMinutes,
-      };
-      const source = normalizeMealItemSource(
-        item as Partial<MealFood> & Record<string, unknown>,
-        meal,
-      );
-      if (source === "supplement") return { ...item, ...provenance, source };
-      const localCatalog =
-        typeof item.id === "string" ? findFood(item.id) : undefined;
-      const usdaEntry =
-        typeof item.id === "string"
-          ? usdaSearchIndex?.idToEntry.get(item.id)?.raw
-          : undefined;
-      const addonDetails =
-        typeof item.id === "string"
-          ? addonCatalog?.byId.get(item.id)?.details ?? null
-          : null;
-      const catId =
-        item.category_id ??
-        (item.wweia_category_number > 0
-          ? item.wweia_category_number
-          : undefined) ??
-        usdaEntry?.categoryId ??
-        localCatalog?.category_id ??
-        (addonDetails?.category_id && addonDetails.category_id > 0
-          ? addonDetails.category_id
-          : undefined);
-      const catInfo =
-        typeof catId === "number" && catId > 0
-          ? getUsdaCategoryInfo(catId, "en")
-          : undefined;
-      const mergedBase = addonDetails
-        ? {
-            ...addonDetails,
-            ...item,
-            additionalNutrients:
-              Array.isArray(item.additionalNutrients) &&
-              item.additionalNutrients.length > 0
-                ? item.additionalNutrients
-                : addonDetails.additionalNutrients,
-            measurements:
-              Array.isArray(item.measurements) && item.measurements.length > 0
-                ? item.measurements
-                : addonDetails.measurements,
-            aliases:
-              Array.isArray(item.aliases) && item.aliases.length > 0
-                ? item.aliases
-                : addonDetails.aliases,
-          }
-        : item;
-      return {
-        ...mergedBase,
-        ...provenance,
-        source,
-        name_en:
-          item.name_en ??
-          localCatalog?.name_en ??
-          addonDetails?.name_en ??
-          usdaEntry?.name_en ??
-          item.name ??
-          item.foodName,
-        name_ar:
-          item.name_ar ??
-          localCatalog?.name_ar ??
-          addonDetails?.name_ar ??
-          usdaEntry?.name_ar,
-        category_id: item.category_id ?? catId,
-        category_description:
-          item.category_description ||
-          catInfo?.name_en ||
-          localCatalog?.category_description ||
-          addonDetails?.category_description ||
-          "",
-        category_ar:
-          item.category_ar ??
-          catInfo?.name_ar ??
-          localCatalog?.category_ar ??
-          addonDetails?.category_ar,
-        main_food_description_ar:
-          item.main_food_description_ar ??
-          localCatalog?.main_food_description_ar ??
-          addonDetails?.main_food_description_ar,
-      };
+  const { usdaSearchIndex, addonCatalog } = await loadFetchCatalogs({
+    matchingMeals,
+  });
+  for (const meal of matchingMeals) {
+    normalizeMealIntoBuckets({
+      meal,
+      mealsByTime,
+      usdaSearchIndex,
+      addonCatalog,
     });
-    targetBucket.push(...normalizedFoods);
-  });
-
+  }
   return mealsByTime;
 };
 
@@ -337,12 +198,17 @@ type BuildCustomMealFoodInput = {
 
 const hasCompleteCustomNutrients = (
   customFood: FoodToInsert | undefined,
-): boolean =>
-  customFood?.name != null &&
-  customFood.protein != null &&
-  customFood.carbohydrate != null &&
-  customFood.fat != null &&
-  customFood.energy != null;
+): boolean => {
+  if (!customFood) return false;
+  const requiredValues = [
+    customFood.name,
+    customFood.protein,
+    customFood.carbohydrate,
+    customFood.fat,
+    customFood.energy,
+  ];
+  return requiredValues.every((value) => value != null);
+};
 
 export const buildCustomMealFood = ({
   customFood,
@@ -373,6 +239,74 @@ export const buildCustomMealFood = ({
   };
 };
 
+const attachResolvedFoodSource = <T extends object>({
+  food,
+  multiplier,
+  item,
+}: {
+  food: T;
+  multiplier: number;
+  item?: FoodToInsert;
+}) => ({
+  ...food,
+  multiplier,
+  source: item?.source ?? ("food" as const),
+});
+
+const resolveCatalogMealFood = async ({
+  id,
+  multiplier,
+  item,
+}: ResolveMealFoodOptions & { item?: FoodToInsert }) => {
+  const catalogFood = findFood(id);
+  if (!catalogFood) return null;
+  const hydrated = await hydrateLocalFoodDetails(catalogFood);
+  return attachResolvedFoodSource({ food: hydrated, multiplier, item });
+};
+
+const resolveUsdaMealFood = async ({
+  id,
+  multiplier,
+  item,
+}: ResolveMealFoodOptions & { item?: FoodToInsert }) => {
+  const usdaFood = await getUsdaFoodDetails(id);
+  if (!usdaFood) return null;
+  return attachResolvedFoodSource({ food: usdaFood, multiplier, item });
+};
+
+const resolveAddonMealFood = async ({
+  id,
+  multiplier,
+  item,
+}: ResolveMealFoodOptions & { item?: FoodToInsert }) => {
+  let addonFood = null;
+  try {
+    addonFood = await getAddonFoodDetails(id);
+  } catch {
+    addonFood = null;
+  }
+  if (!addonFood) return null;
+  return attachResolvedFoodSource({ food: addonFood, multiplier, item });
+};
+
+const resolveCustomMealFoodOrThrow = ({
+  id,
+  multiplier,
+  candidateFoods,
+  item,
+}: ResolveMealFoodOptions & { item?: FoodToInsert }) => {
+  const customFood = candidateFoods.find((candidate) => candidate.id === id);
+  if (hasCompleteCustomNutrients(customFood)) {
+    const built = buildCustomMealFood({
+      customFood: customFood as FoodToInsert,
+      id,
+      multiplier,
+    });
+    return attachResolvedFoodSource({ food: built, multiplier, item });
+  }
+  throw new Error(`Food "${id}" is not available in the local catalog.`);
+};
+
 export const resolveMealFood = async ({
   id,
   multiplier,
@@ -383,47 +317,33 @@ export const resolveMealFood = async ({
     const built = buildSupplementMealFoodItem(item.supplementInput);
     return { ...built, id: item.id || built.id, multiplier };
   }
-
-  const catalogFood = findFood(id);
-  if (catalogFood) {
-    const hydrated = await hydrateLocalFoodDetails(catalogFood);
-    return {
-      ...hydrated,
-      multiplier,
-      source: item?.source ?? ("food" as const),
-    };
-  }
-
-  const usdaFood = await getUsdaFoodDetails(id);
-  if (usdaFood) {
-    return {
-      ...usdaFood,
-      multiplier,
-      source: item?.source ?? ("food" as const),
-    };
-  }
-
-  const addonFood = await getAddonFoodDetails(id).catch(() => null);
-  if (addonFood) {
-    return {
-      ...addonFood,
-      multiplier,
-      source: item?.source ?? ("food" as const),
-    };
-  }
-
-  const customFood = candidateFoods.find((candidate) => candidate.id === id);
-  if (hasCompleteCustomNutrients(customFood)) {
-    return {
-      ...buildCustomMealFood({
-        customFood: customFood as FoodToInsert,
-        id,
-        multiplier,
-      }),
-      source: item?.source ?? ("food" as const),
-    };
-  }
-  throw new Error(`Food "${id}" is not available in the local catalog.`);
+  const catalogFood = await resolveCatalogMealFood({
+    id,
+    multiplier,
+    candidateFoods,
+    item,
+  });
+  if (catalogFood) return catalogFood;
+  const usdaFood = await resolveUsdaMealFood({
+    id,
+    multiplier,
+    candidateFoods,
+    item,
+  });
+  if (usdaFood) return usdaFood;
+  const addonFood = await resolveAddonMealFood({
+    id,
+    multiplier,
+    candidateFoods,
+    item,
+  });
+  if (addonFood) return addonFood;
+  return resolveCustomMealFoodOrThrow({
+    id,
+    multiplier,
+    candidateFoods,
+    item,
+  });
 };
 
 export const buildMealFoods = async (foods: FoodToInsert[]) =>
@@ -437,6 +357,73 @@ export const buildMealFoods = async (foods: FoodToInsert[]) =>
       }),
     ),
   );
+
+const resolveInsertedMealHistory = ({
+  meals,
+}: {
+  meals: StoredMeal[];
+}): FoodLogHistoryEntry[] => {
+  const hasStoredHistory =
+    Storage.getItem(FOOD_LOG_HISTORY_STORAGE_KEY) !== undefined;
+  if (!hasStoredHistory && meals.length > 0) {
+    return getEffectiveFoodLogHistory(meals);
+  }
+  return getEffectiveFoodLogHistory();
+};
+
+const buildStoredMeal = ({
+  id,
+  mealTime,
+  auditCreatedAtIso,
+  consumedAtIso,
+  normalizedConsumed,
+  mealDay,
+  mealOrder,
+  finalizedMealFoods,
+}: {
+  id: string;
+  mealTime: string;
+  auditCreatedAtIso: string;
+  consumedAtIso: string;
+  normalizedConsumed: ReturnType<typeof normalizeConsumedAtPayload>;
+  mealDay: string;
+  mealOrder: number;
+  finalizedMealFoods: MealFood[];
+}): StoredMeal => ({
+  id,
+  mealTime: mealTime as MealTime,
+  createdAt: auditCreatedAtIso,
+  loggedAt: consumedAtIso,
+  consumedAt: consumedAtIso,
+  timezone: normalizedConsumed.timezone,
+  utcOffsetMinutes: normalizedConsumed.utcOffsetMinutes,
+  day: mealDay,
+  mealOrder,
+  food: finalizedMealFoods,
+});
+
+const resolveInsertedMealConsumedAt = ({
+  date,
+  loggedAt,
+  consumedAt,
+  timezone,
+  utcOffsetMinutes,
+}: {
+  date: Date;
+  loggedAt?: Date;
+  consumedAt?: Date | string;
+  timezone?: string;
+  utcOffsetMinutes?: number;
+}) => {
+  const rawConsumedSource =
+    consumedAt !== undefined
+      ? consumedAt
+      : resolveLogTimestamp(date, loggedAt);
+  return normalizeConsumedAtPayload(rawConsumedSource, {
+    timezone,
+    utcOffsetMinutes,
+  });
+};
 
 export const insertMeal = async ({
   mealTime,
@@ -460,44 +447,39 @@ export const insertMeal = async ({
   const auditCreatedAtIso = new Date().toISOString();
   const id = `meal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const meals = readMeals();
-  const rawConsumedSource =
-    consumedAt !== undefined
-      ? consumedAt
-      : resolveLogTimestamp(date, loggedAt);
-  const normalizedConsumed = normalizeConsumedAtPayload(rawConsumedSource, {
+  const normalizedConsumed = resolveInsertedMealConsumedAt({
+    date,
+    loggedAt,
+    consumedAt,
     timezone,
     utcOffsetMinutes,
   });
   const mealDay = normalizedConsumed.day;
   const mealOrder = computeMealOrderForDay(meals, mealDay);
   const consumedAtIso = normalizedConsumed.consumedAt;
-  const existingHistory =
-    Storage.getItem(FOOD_LOG_HISTORY_STORAGE_KEY) === undefined &&
-    meals.length > 0
-      ? getEffectiveFoodLogHistory(meals)
-      : getEffectiveFoodLogHistory();
+  const existingHistory = resolveInsertedMealHistory({ meals });
   const finalizedMealFoods = finalizeInsertedMealFoods(mealFoods, mealTime);
-  meals.push({
-    id,
-    mealTime: mealTime as MealTime,
-    createdAt: auditCreatedAtIso,
-    loggedAt: consumedAtIso,
-    consumedAt: consumedAtIso,
-    timezone: normalizedConsumed.timezone,
-    utcOffsetMinutes: normalizedConsumed.utcOffsetMinutes,
-    day: mealDay,
-    mealOrder,
-    food: finalizedMealFoods,
-  });
+  meals.push(
+    buildStoredMeal({
+      id,
+      mealTime,
+      auditCreatedAtIso,
+      consumedAtIso,
+      normalizedConsumed,
+      mealDay,
+      mealOrder,
+      finalizedMealFoods,
+    }),
+  );
   Storage.setItem("MEALS", JSON.stringify(meals));
-  appendInsertedMealHistory(
+  appendInsertedMealHistory({
     mealTime,
     finalizedMealFoods,
     consumedAtIso,
     mealDay,
     mealOrder,
     existingHistory,
-  );
+  });
   return {
     status: true,
     payload: {
@@ -536,54 +518,128 @@ const finalizeInsertedMealFoods = (
     ),
   })) as MealFood[];
 
-const appendInsertedMealHistory = (
-  mealTime: string,
-  finalizedMealFoods: MealFood[],
-  consumedAtIso: string,
-  mealDay: string,
-  mealOrder: number,
-  existingHistory: FoodLogHistoryEntry[],
-): void => {
-  if (mealTime === MealTime.Supplements) {
-    return;
+const resolveHistoryCategoryId = ({
+  raw,
+}: {
+  raw: MealFood & Record<string, unknown>;
+}): number | undefined => {
+  if (typeof raw.category_id === "number") return raw.category_id;
+  if (typeof raw.wweia_category_number === "number") {
+    return raw.wweia_category_number;
   }
+  return undefined;
+};
 
+const resolveHistoryAliases = ({
+  raw,
+}: {
+  raw: MealFood & Record<string, unknown>;
+}): string[] | undefined => {
+  if (!Array.isArray(raw.aliases)) return undefined;
+  return raw.aliases.filter(
+    (alias): alias is string => typeof alias === "string",
+  );
+};
+
+const resolveAliasField = ({
+  aliases,
+}: {
+  aliases: string[] | undefined;
+}): { aliases?: string[] } => {
+  if (!aliases) return {};
+  if (aliases.length === 0) return {};
+  return { aliases };
+};
+
+const readRawStringValue = ({
+  value,
+  fallback,
+}: {
+  value: unknown;
+  fallback: string;
+}): string => {
+  if (typeof value === "string") return value;
+  return fallback;
+};
+
+const resolveHistoryEntryName = ({
+  raw,
+}: {
+  raw: MealFood & Record<string, unknown>;
+}): string => {
+  if (raw.name != null) return String(raw.name);
+  if (raw.foodName != null) return String(raw.foodName);
+  return "";
+};
+
+const toSafeNumber = ({ value }: { value: unknown }): number => {
+  return Number(value) || 0;
+};
+
+const buildInsertedHistoryEntry = ({
+  raw,
+  consumedAtIso,
+  mealDay,
+  mealOrder,
+  mealTime,
+}: {
+  raw: MealFood & Record<string, unknown>;
+  consumedAtIso: string;
+  mealDay: string;
+  mealOrder: number;
+  mealTime: string;
+}): FoodLogHistoryEntry => {
+  const name = resolveHistoryEntryName({ raw });
+  const aliases = resolveHistoryAliases({ raw });
+  return {
+    foodId: String(raw.id),
+    name,
+    name_en: readRawStringValue({ value: raw.name_en, fallback: name }),
+    name_ar: readRawStringValue({ value: raw.name_ar, fallback: name }),
+    ...resolveAliasField({ aliases }),
+    energy: toSafeNumber({ value: raw.energy }),
+    protein: toSafeNumber({ value: raw.protein }),
+    carbohydrate: toSafeNumber({ value: raw.carbohydrate }),
+    fat: toSafeNumber({ value: raw.fat ?? raw.total_fat }),
+    image: readRawStringValue({ value: raw.image, fallback: "" }),
+    categoryId: resolveHistoryCategoryId({ raw }),
+    timestamp: consumedAtIso,
+    day: mealDay,
+    mealOrder,
+    mealTime,
+  };
+};
+
+const appendInsertedMealHistory = ({
+  mealTime,
+  finalizedMealFoods,
+  consumedAtIso,
+  mealDay,
+  mealOrder,
+  existingHistory,
+}: {
+  mealTime: string;
+  finalizedMealFoods: MealFood[];
+  consumedAtIso: string;
+  mealDay: string;
+  mealOrder: number;
+  existingHistory: FoodLogHistoryEntry[];
+}): void => {
+  if (mealTime === MealTime.Supplements) return;
   const newEntries: FoodLogHistoryEntry[] = [];
   for (const food of finalizedMealFoods) {
     const raw = food as MealFood & Record<string, unknown>;
-    if (isSupplementFoodEntry(raw, { mealTime })) {
-      continue;
-    }
-    const name = String(raw.name ?? raw.foodName ?? "");
-    const categoryId =
-      typeof raw.category_id === "number"
-        ? raw.category_id
-        : typeof raw.wweia_category_number === "number"
-          ? raw.wweia_category_number
-          : undefined;
-    const aliases = Array.isArray(raw.aliases)
-      ? raw.aliases.filter((alias): alias is string => typeof alias === "string")
-      : undefined;
-
-    newEntries.push({
-      foodId: String(raw.id),
-      name,
-      name_en: typeof raw.name_en === "string" ? raw.name_en : name,
-      name_ar: typeof raw.name_ar === "string" ? raw.name_ar : name,
-      ...(aliases && aliases.length > 0 ? { aliases } : {}),
-      energy: Number(raw.energy) || 0,
-      protein: Number(raw.protein) || 0,
-      carbohydrate: Number(raw.carbohydrate) || 0,
-      fat: Number(raw.fat ?? raw.total_fat) || 0,
-      image: typeof raw.image === "string" ? raw.image : "",
-      categoryId,
-      timestamp: consumedAtIso,
-      day: mealDay,
-      mealOrder,
-      mealTime,
-    });
+    if (isSupplementFoodEntry(raw, { mealTime })) continue;
+    newEntries.push(
+      buildInsertedHistoryEntry({
+        raw,
+        consumedAtIso,
+        mealDay,
+        mealOrder,
+        mealTime,
+      }),
+    );
   }
-
   if (newEntries.length > 0) {
     writeFoodLogHistory([...existingHistory, ...newEntries]);
   }
@@ -690,6 +746,56 @@ export const replaceLoggedMealItem = async ({
   return { status: true };
 };
 
+const matchesHistoryEntryForUpdate = ({
+  entry,
+  alreadyUpdated,
+  ref,
+  previousDay,
+}: {
+  entry: FoodLogHistoryEntry;
+  alreadyUpdated: boolean;
+  ref: LoggedMealItemRef;
+  previousDay: string;
+}): boolean => {
+  if (alreadyUpdated) return false;
+  if (entry.foodId !== ref.foodId) return false;
+  if (entry.day !== previousDay) return false;
+  if (!ref.mealTime) return true;
+  return entry.mealTime === ref.mealTime;
+};
+
+const syncHistoryConsumedAt = ({
+  ref,
+  previousDay,
+  nextDay,
+  consumedAt,
+}: {
+  ref: LoggedMealItemRef;
+  previousDay: string;
+  nextDay: string;
+  consumedAt: string;
+}): void => {
+  const existingHistory = getEffectiveFoodLogHistory();
+  if (existingHistory.length === 0) return;
+  let updated = false;
+  const nextHistory = existingHistory.map((entry) => {
+    const matches = matchesHistoryEntryForUpdate({
+      entry,
+      alreadyUpdated: updated,
+      ref,
+      previousDay,
+    });
+    if (!matches) return entry;
+    updated = true;
+    return {
+      ...entry,
+      timestamp: consumedAt,
+      day: nextDay,
+    };
+  });
+  if (updated) writeFoodLogHistory(nextHistory);
+};
+
 export const updateLoggedMealConsumedAt = async ({
   ref,
   consumedAt,
@@ -713,31 +819,12 @@ export const updateLoggedMealConsumedAt = async ({
     day: normalized.day,
   });
   Storage.setItem("MEALS", JSON.stringify(result.meals));
-
-  // Best-effort sync of FOOD_LOG_HISTORY entry timestamp/day for ranking parity
-  const existingHistory = getEffectiveFoodLogHistory();
-  if (existingHistory.length > 0) {
-    let updated = false;
-    const nextHistory = existingHistory.map((entry) => {
-      if (
-        !updated &&
-        entry.foodId === ref.foodId &&
-        entry.day === result.previousDay &&
-        (!ref.mealTime || entry.mealTime === ref.mealTime)
-      ) {
-        updated = true;
-        return {
-          ...entry,
-          timestamp: normalized.consumedAt,
-          day: normalized.day,
-        };
-      }
-      return entry;
-    });
-    if (updated) {
-      writeFoodLogHistory(nextHistory);
-    }
-  }
+  syncHistoryConsumedAt({
+    ref,
+    previousDay: result.previousDay,
+    nextDay: normalized.day,
+    consumedAt: normalized.consumedAt,
+  });
 
   return {
     status: true,

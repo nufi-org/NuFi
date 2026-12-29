@@ -205,15 +205,22 @@ export const applyVitaminDAdditional = (
   }
 };
 
+const shouldApplyFolateEntry = (
+  acc: AdditionalNutrientAccumulator,
+  isDfe: boolean,
+): boolean => {
+  if (acc.perFoodMicros.folate === undefined) return true;
+  return isDfe && !acc.folateDfeFound;
+};
+
 const applyFolateAdditional = (
   acc: AdditionalNutrientAccumulator,
   entry: NutrientMergeEntry,
 ): void => {
   const isDfe = entry.mode === "folate_dfe";
-  if (acc.perFoodMicros.folate === undefined || (isDfe && !acc.folateDfeFound)) {
-    acc.perFoodMicros.folate = entry.scaledAmount;
-    if (isDfe) acc.folateDfeFound = true;
-  }
+  if (!shouldApplyFolateEntry(acc, isDfe)) return;
+  acc.perFoodMicros.folate = entry.scaledAmount;
+  if (isDfe) acc.folateDfeFound = true;
 };
 
 const applyCopperAdditional = (
@@ -333,53 +340,138 @@ const resolveAdditionalNameSpec = (
   return undefined;
 };
 
+const resolveExtraIdInfo = (extra: RawAdditionalNutrient) => {
+  const rawNid = extra.id;
+  const rawNidHasSpec =
+    rawNid !== undefined && Boolean(NutrientSpecTable[rawNid]);
+  const nameFallback = rawNidHasSpec
+    ? undefined
+    : resolveAdditionalNameSpec(extra);
+  const nid = rawNidHasSpec ? rawNid : (nameFallback?.usdaId ?? rawNid);
+  return { nid, nameFallback };
+};
+
+const applyExtraCaffeineAndRetinol = ({
+  acc,
+  nid,
+  scaled,
+}: {
+  acc: AdditionalNutrientAccumulator;
+  nid: number | undefined;
+  scaled: number;
+}): void => {
+  if (nid === 1057 && acc.foodCaffeine === 0) acc.foodCaffeine = scaled;
+  if (nid === 1105) acc.retinolFromUsda1105 += scaled;
+};
+
+const recordFortifiedExtra = ({
+  context,
+  nid,
+  scaled,
+}: {
+  context: AdditionalNutrientContext;
+  nid: number | undefined;
+  scaled: number;
+}): void => {
+  if (context.isExplicitSupplement || nid === undefined) return;
+  const targetId = ADDED_FORTIFIED_USDA_IDS[nid];
+  if (!targetId) return;
+  addRecordValue(
+    ensureRecord(context.dayLog, "addedOrSupplementTotals"),
+    targetId,
+    scaled,
+  );
+};
+
+const applyResolvedExtraSpec = ({
+  acc,
+  extra,
+  nid,
+  nameFallback,
+  scaled,
+}: {
+  acc: AdditionalNutrientAccumulator;
+  extra: RawAdditionalNutrient;
+  nid: number | undefined;
+  nameFallback: { factor?: number } | undefined;
+  scaled: number;
+}): void => {
+  const spec = nid !== undefined ? NutrientSpecTable[nid] : undefined;
+  if (spec) {
+    const factor = nameFallback?.factor ?? spec.factor ?? 1;
+    applySpecAdditionalNutrient(acc, spec, scaled * factor);
+    return;
+  }
+  if (acc.perFoodMicros.folate !== undefined) return;
+  if (!extra.name_en?.toLowerCase().includes("folate")) return;
+  acc.perFoodMicros.folate = scaled;
+};
+
 export const applyAdditionalNutrients = (
   context: AdditionalNutrientContext,
 ): { foodCaffeine: number; retinolFromUsda1105: number } => {
   const acc = createAdditionalAccumulator(context);
-
   for (const extra of context.extras) {
     if (!extra) continue;
     const rawAmount = Number(extra.amount ?? extra.value) || 0;
     if (rawAmount <= 0) continue;
-
     const scaled = rawAmount * context.multiplier;
-    const rawNid = extra.id;
-    const rawNidHasSpec = rawNid !== undefined && Boolean(NutrientSpecTable[rawNid]);
-    const nameFallback = rawNidHasSpec ? undefined : resolveAdditionalNameSpec(extra);
-    const nid = rawNidHasSpec ? rawNid : (nameFallback?.usdaId ?? rawNid);
-    if (nid === 1057 && acc.foodCaffeine === 0) acc.foodCaffeine = scaled;
-    if (nid === 1105) acc.retinolFromUsda1105 += scaled;
-    if (
-      !context.isExplicitSupplement &&
-      nid !== undefined &&
-      ADDED_FORTIFIED_USDA_IDS[nid]
-    ) {
-      addRecordValue(
-        ensureRecord(context.dayLog, "addedOrSupplementTotals"),
-        ADDED_FORTIFIED_USDA_IDS[nid],
-        scaled,
-      );
-    }
-
-    const spec = nid !== undefined ? NutrientSpecTable[nid] : undefined;
-    if (spec) {
-      const factor = nameFallback?.factor ?? spec.factor ?? 1;
-      applySpecAdditionalNutrient(acc, spec, scaled * factor);
-    } else if (
-      acc.perFoodMicros.folate === undefined &&
-      extra.name_en?.toLowerCase().includes("folate")
-    ) {
-      acc.perFoodMicros.folate = scaled;
-    }
+    const { nid, nameFallback } = resolveExtraIdInfo(extra);
+    applyExtraCaffeineAndRetinol({ acc, nid, scaled });
+    recordFortifiedExtra({ context, nid, scaled });
+    applyResolvedExtraSpec({
+      acc,
+      extra,
+      nid,
+      nameFallback,
+      scaled,
+    });
   }
-
   finalizeVitaminD(acc);
   return {
     foodCaffeine: acc.foodCaffeine,
     retinolFromUsda1105: acc.retinolFromUsda1105,
   };
 };
+const resolveHasExplicitRetinolSource = ({
+  isExplicitSupplement,
+  rawRetinol,
+  perFoodMicros,
+  supplementMeta,
+}: {
+  isExplicitSupplement: boolean;
+  rawRetinol: number;
+  perFoodMicros: Record<string, number>;
+  supplementMeta: SupplementEntryMeta | undefined;
+}): boolean => {
+  if (!isExplicitSupplement) return Number.isFinite(rawRetinol) && rawRetinol >= 0;
+  return (
+    perFoodMicros.vitamin_a !== undefined ||
+    typeof supplementMeta?.preformedRetinolMcg === "number"
+  );
+};
+
+const resolveSupplementPreformedRetinol = (
+  supplementMeta: SupplementEntryMeta | undefined,
+  multiplier: number,
+): number | undefined => {
+  if (typeof supplementMeta?.preformedRetinolMcg !== "number") return undefined;
+  return supplementMeta.preformedRetinolMcg * multiplier;
+};
+
+const resolveFoodRetinol = (
+  rawRetinol: number,
+  multiplier: number,
+): number | undefined => {
+  if (!Number.isFinite(rawRetinol) || rawRetinol <= 0) return undefined;
+  return rawRetinol * multiplier;
+};
+
+const resolveSupplementVitaminARetinol = (
+  supplementMeta: SupplementEntryMeta | undefined,
+  perFoodMicros: Record<string, number>,
+): number =>
+  supplementMeta?.isPreformedRetinol === false ? 0 : perFoodMicros.vitamin_a;
 
 export const resolveInitialRetinol = ({
   food,
@@ -392,38 +484,34 @@ export const resolveInitialRetinol = ({
   hasExplicitRetinolSource: boolean;
 } => {
   const rawRetinol = Number(food.retinol);
-  const hasExplicitRetinolSource = isExplicitSupplement
-    ? perFoodMicros.vitamin_a !== undefined ||
-      typeof supplementMeta?.preformedRetinolMcg === "number"
-    : Number.isFinite(rawRetinol) && rawRetinol >= 0;
-
-  if (
-    isExplicitSupplement &&
-    typeof supplementMeta?.preformedRetinolMcg === "number"
-  ) {
-    return {
-      foodRetinolMcg: supplementMeta.preformedRetinolMcg * multiplier,
-      hasExplicitRetinolSource,
-    };
+  const hasExplicitRetinolSource = resolveHasExplicitRetinolSource({
+    isExplicitSupplement,
+    rawRetinol,
+    perFoodMicros,
+    supplementMeta,
+  });
+  const preformedRetinol = resolveSupplementPreformedRetinol(
+    supplementMeta,
+    multiplier,
+  );
+  if (preformedRetinol !== undefined) {
+    return { foodRetinolMcg: preformedRetinol, hasExplicitRetinolSource };
   }
-  if (Number.isFinite(rawRetinol) && rawRetinol > 0) {
-    return {
-      foodRetinolMcg: rawRetinol * multiplier,
-      hasExplicitRetinolSource,
-    };
+  const foodRetinol = resolveFoodRetinol(rawRetinol, multiplier);
+  if (foodRetinol !== undefined) {
+    return { foodRetinolMcg: foodRetinol, hasExplicitRetinolSource };
   }
   if (isExplicitSupplement && perFoodMicros.vitamin_a !== undefined) {
     return {
-      foodRetinolMcg:
-        supplementMeta?.isPreformedRetinol === false
-          ? 0
-          : perFoodMicros.vitamin_a,
+      foodRetinolMcg: resolveSupplementVitaminARetinol(
+        supplementMeta,
+        perFoodMicros,
+      ),
       hasExplicitRetinolSource,
     };
   }
   return { foodRetinolMcg: 0, hasExplicitRetinolSource };
 };
-
 export const extractScalarMicros = (
   food: Record<string, unknown>,
   multiplier: number,
@@ -438,28 +526,51 @@ export const extractScalarMicros = (
   return perFoodMicros;
 };
 
-const recordSupplementMicro = (
-  dayLog: DailyTrackedNutritionTotals,
-  targetId: string,
-  val: number,
-  supplementMeta: SupplementEntryMeta | undefined,
-  multiplier: number,
-): void => {
+interface RecordSupplementMicroArgs {
+  dayLog: DailyTrackedNutritionTotals;
+  targetId: string;
+  val: number;
+  supplementMeta: SupplementEntryMeta | undefined;
+  multiplier: number;
+}
+
+const resolveSupplementUlPortion = ({
+  targetId,
+  supplementMeta,
+  multiplier,
+  fallbackVal,
+}: {
+  targetId: string;
+  supplementMeta: SupplementEntryMeta | undefined;
+  multiplier: number;
+  fallbackVal: number;
+}): number => {
+  if (targetId !== "folate") return fallbackVal;
+  const synthetic = supplementMeta?.syntheticFolicAcidMcg;
+  if (typeof synthetic !== "number") return fallbackVal;
+  return synthetic * multiplier;
+};
+
+const recordSupplementMicro = ({
+  dayLog,
+  targetId,
+  val,
+  supplementMeta,
+  multiplier,
+}: RecordSupplementMicroArgs): void => {
   addRecordValue(ensureRecord(dayLog, "supplementMicronutrientTotals"), targetId, val);
-  if (!dayLog.supplementedNutrientIds) {
-    dayLog.supplementedNutrientIds = [];
-  }
+  if (!dayLog.supplementedNutrientIds) dayLog.supplementedNutrientIds = [];
   if (!dayLog.supplementedNutrientIds.includes(targetId)) {
     dayLog.supplementedNutrientIds.push(targetId);
   }
-  const ulPortion =
-    targetId === "folate" &&
-    typeof supplementMeta?.syntheticFolicAcidMcg === "number"
-      ? supplementMeta.syntheticFolicAcidMcg * multiplier
-      : val;
+  const ulPortion = resolveSupplementUlPortion({
+    targetId,
+    supplementMeta,
+    multiplier,
+    fallbackVal: val,
+  });
   addRecordValue(ensureRecord(dayLog, "addedOrSupplementTotals"), targetId, ulPortion);
 };
-
 export const recordExtractedMicros = ({
   dayLog,
   extractedEntries,
@@ -492,6 +603,12 @@ export const recordExtractedMicros = ({
       addRecordValue(ensureRecord(dayLog, "foodMicronutrientTotals"), targetId, val);
       continue;
     }
-    recordSupplementMicro(dayLog, targetId, val, supplementMeta, multiplier);
+    recordSupplementMicro({
+      dayLog,
+      targetId,
+      val,
+      supplementMeta,
+      multiplier,
+    });
   }
 };

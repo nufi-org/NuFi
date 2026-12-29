@@ -144,8 +144,8 @@ describe("Hand Silhouette & Shape scaling helpers", () => {
 
   it("keeps cuppedHand derived from silhouette palm with capped confidence", () => {
     const scaled = computeHandSilhouetteMetrics(1.1);
-    const cupped = deriveCuppedHandMetric(
-      {
+    const cupped = deriveCuppedHandMetric({
+      palm: {
         mode: "2d_contact",
         widthMm: scaled.palm.widthMm,
         lengthMm: scaled.palm.lengthMm,
@@ -156,8 +156,8 @@ describe("Hand Silhouette & Shape scaling helpers", () => {
         measuredAt: "2026-12-22T00:00:00.000Z",
         definitionVersion: "1.0.0",
       },
-      0.75,
-    );
+      spreadConfidence: 0.75,
+    });
     expect(cupped.mode).toBe("derived_range");
     expect(cupped.softDependency).toBe("palm");
     expect(cupped.confidence).toBeLessThanOrEqual(0.75);

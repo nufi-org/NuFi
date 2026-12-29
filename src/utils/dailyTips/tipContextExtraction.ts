@@ -13,6 +13,7 @@ import {
 } from "@/src/utils/aiRecommendations/contextExtractors";
 import { selectUnifiedAdvisorState } from "@/src/utils/aiRecommendations/contracts";
 import type {
+  AdvisorTimeOfDay,
   AIRecommendation,
   TimeOfDayPhase,
 } from "@/src/utils/aiRecommendations/types";
@@ -53,40 +54,83 @@ export const isMiddayOrLaterPhase = (phase: TimeOfDayPhase): boolean =>
   phase === "evening" ||
   phase === "night";
 
+const readDailyContext = ({
+  aiRecommendation,
+}: {
+  aiRecommendation: DailyTipsCoachSnapshot | null;
+}) => {
+  if (!aiRecommendation) return undefined;
+  return aiRecommendation.dailyContext;
+};
+
+const isUnifiedTimeVerified = ({
+  unifiedState,
+}: {
+  unifiedState: ReturnType<typeof selectUnifiedAdvisorState>;
+}): boolean => {
+  if (!unifiedState.isUnifiedContractValid) return true;
+  if (!unifiedState.timeBindingApplied) return false;
+  return unifiedState.timeBasis !== "time_unverified";
+};
+
+const resolvePhaseFromUnified = ({
+  unifiedState,
+  providedTimeOfDay,
+  cleanDate,
+  now,
+}: {
+  unifiedState: ReturnType<typeof selectUnifiedAdvisorState>;
+  providedTimeOfDay?: AdvisorTimeOfDay;
+  cleanDate: string;
+  now: Date;
+}): TimeOfDayPhase => {
+  if (unifiedState.isUnifiedContractValid && providedTimeOfDay) {
+    if (providedTimeOfDay === "late_night") return "night";
+    return providedTimeOfDay;
+  }
+  return resolveTimeOfDayPhase(cleanDate, now);
+};
+
 export const resolvePhaseAndPastDay = (
   cleanDate: string,
   now: Date,
   aiRecommendation: DailyTipsCoachSnapshot | null,
   unifiedState: ReturnType<typeof selectUnifiedAdvisorState>,
 ): { phase: TimeOfDayPhase; isPastDay: boolean } => {
-  const unifiedTimeVerified =
-    !unifiedState.isUnifiedContractValid ||
-    (unifiedState.timeBindingApplied &&
-      unifiedState.timeBasis !== "time_unverified");
-  const rawUnifiedTimeOfDay = aiRecommendation?.dailyContext?.timeOfDay;
-  const phase: TimeOfDayPhase =
-    unifiedState.isUnifiedContractValid && rawUnifiedTimeOfDay
-      ? rawUnifiedTimeOfDay === "late_night"
-        ? "night"
-        : rawUnifiedTimeOfDay
-      : resolveTimeOfDayPhase(cleanDate, now);
-  const isPastDay =
-    phase === "past_day" ||
-    (unifiedState.isUnifiedContractValid && !unifiedTimeVerified);
-  return { phase, isPastDay };
+  const unifiedTimeVerified = isUnifiedTimeVerified({ unifiedState });
+  const dailyContext = readDailyContext({ aiRecommendation });
+  const rawUnifiedTimeOfDay = dailyContext
+    ? dailyContext.timeOfDay
+    : undefined;
+  const phase = resolvePhaseFromUnified({
+    unifiedState,
+    providedTimeOfDay: rawUnifiedTimeOfDay,
+    cleanDate,
+    now,
+  });
+  const unverifiedPastDay =
+    unifiedState.isUnifiedContractValid && !unifiedTimeVerified;
+  return { phase, isPastDay: phase === "past_day" || unverifiedPastDay };
+};
+
+const resolveDayTrainingMinutes = ({
+  dayEntry,
+}: {
+  dayEntry: DayScheduleEntry | undefined;
+}): number | null => {
+  if (!dayEntry) return null;
+  if (!dayEntry.hasTraining) return null;
+  if (typeof dayEntry.trainingDurationMinutes !== "number") return null;
+  if (dayEntry.trainingDurationMinutes <= 0) return null;
+  return Math.round(dayEntry.trainingDurationMinutes);
 };
 
 export const resolveEstimatedSweatMinutes = (
   dayEntry: DayScheduleEntry | undefined,
   doesExercise: boolean,
 ): number => {
-  if (
-    dayEntry?.hasTraining &&
-    typeof dayEntry.trainingDurationMinutes === "number" &&
-    dayEntry.trainingDurationMinutes > 0
-  ) {
-    return Math.round(dayEntry.trainingDurationMinutes);
-  }
+  const trainingMinutes = resolveDayTrainingMinutes({ dayEntry });
+  if (trainingMinutes !== null) return trainingMinutes;
   return doesExercise ? 45 : 0;
 };
 
@@ -135,6 +179,159 @@ const resolveSleepAndEnergySignals = (
   };
 };
 
+const hasTrimmedText = (value?: string | null): boolean =>
+  Boolean(value && value.trim());
+
+const resolveExecutionBedtime = ({
+  executionLog,
+}: {
+  executionLog: DayScheduleEntry["executionLog"] | undefined;
+}): string | undefined => {
+  if (!executionLog) return undefined;
+  return executionLog.usualBedtime ?? undefined;
+};
+
+const resolveHasCustomBedtime = ({
+  executionLog,
+  profile,
+}: {
+  executionLog: DayScheduleEntry["executionLog"] | undefined;
+  profile: DailyTipsEngineInput["nutritionState"]["profile"];
+}): boolean => {
+  const execBedtime = resolveExecutionBedtime({ executionLog });
+  if (hasTrimmedText(execBedtime)) return true;
+  return hasTrimmedText(profile.usualBedtime);
+};
+
+const resolveProvidedCircadianSchedule = ({
+  aiRecommendation,
+}: {
+  aiRecommendation: DailyTipsCoachSnapshot | null;
+}) => {
+  const dailyContext = readDailyContext({ aiRecommendation });
+  if (!dailyContext) return undefined;
+  return dailyContext.circadianSchedule;
+};
+
+const resolveScheduleTimezone = ({
+  aiRecommendation,
+}: {
+  aiRecommendation: DailyTipsCoachSnapshot | null;
+}): string | null => {
+  const dailyContext = readDailyContext({ aiRecommendation });
+  if (!dailyContext) return null;
+  return dailyContext.timezone ?? null;
+};
+
+const resolveScheduleBedtime = ({
+  executionLog,
+  profile,
+}: {
+  executionLog: DayScheduleEntry["executionLog"] | undefined;
+  profile: DailyTipsEngineInput["nutritionState"]["profile"];
+}): string | null => {
+  const execBedtime = resolveExecutionBedtime({ executionLog });
+  if (execBedtime !== undefined && execBedtime !== null) return execBedtime;
+  return profile.usualBedtime ?? null;
+};
+
+const resolveCircadianScheduleFor = ({
+  aiRecommendation,
+  profile,
+  executionLog,
+  notes,
+}: {
+  aiRecommendation: DailyTipsCoachSnapshot | null;
+  profile: DailyTipsEngineInput["nutritionState"]["profile"];
+  executionLog: DayScheduleEntry["executionLog"] | undefined;
+  notes: ParsedNotesContext;
+}) => {
+  const provided = resolveProvidedCircadianSchedule({ aiRecommendation });
+  if (provided) return provided;
+  return resolveCircadianSchedule({
+    timezone: resolveScheduleTimezone({ aiRecommendation }),
+    usualWakeTime: profile.usualWakeTime ?? null,
+    usualBedtime: resolveScheduleBedtime({ executionLog, profile }),
+    scheduleNotesText: [
+      notes.mealTimingRaw,
+      notes.adjustmentNotesRaw,
+      notes.profileNotesRaw,
+    ].join(" "),
+    nightShift: notes.isNightShift,
+  });
+};
+
+const resolveLocalTimeDecimalHour = ({
+  aiRecommendation,
+  now,
+}: {
+  aiRecommendation: DailyTipsCoachSnapshot | null;
+  now: Date;
+}): number => {
+  const dailyContext = readDailyContext({ aiRecommendation });
+  const localTime = dailyContext ? dailyContext.localTime : undefined;
+  const parsed = parseHHMMToDecimalHour(localTime);
+  if (parsed !== null) return parsed;
+  return now.getHours() + now.getMinutes() / 60;
+};
+
+const resolveProvidedHoursUntilBed = ({
+  aiRecommendation,
+}: {
+  aiRecommendation: DailyTipsCoachSnapshot | null;
+}): number | undefined => {
+  const dailyContext = readDailyContext({ aiRecommendation });
+  if (!dailyContext) return undefined;
+  if (typeof dailyContext.hoursUntilBedtime !== "number") return undefined;
+  return dailyContext.hoursUntilBedtime;
+};
+
+const resolveHoursUntilBed = ({
+  aiRecommendation,
+  isPastDay,
+  relativeHours,
+}: {
+  aiRecommendation: DailyTipsCoachSnapshot | null;
+  isPastDay: boolean;
+  relativeHours: number;
+}): number | null => {
+  const provided = resolveProvidedHoursUntilBed({ aiRecommendation });
+  if (typeof provided === "number") return provided;
+  if (isPastDay) return null;
+  return relativeHours;
+};
+
+const isNearBedtimeCutoff = ({
+  isPastDay,
+  hoursUntilBed,
+  isDinnerBufferOrLater,
+}: {
+  isPastDay: boolean;
+  hoursUntilBed: number | null;
+  isDinnerBufferOrLater: boolean;
+}): boolean => {
+  if (isPastDay) return false;
+  if (isDinnerBufferOrLater) return true;
+  if (hoursUntilBed === null) return false;
+  return hoursUntilBed <= 3.5;
+};
+
+const isTimezoneShiftDetected = ({
+  aiRecommendation,
+}: {
+  aiRecommendation: DailyTipsCoachSnapshot | null;
+}): boolean => {
+  const dailyContext = readDailyContext({ aiRecommendation });
+  const dailyShift = dailyContext
+    ? dailyContext.timezoneShiftDetected
+    : undefined;
+  const diagnostics = aiRecommendation ? aiRecommendation.diagnostics : undefined;
+  const diagnosticShift = diagnostics
+    ? diagnostics.timezoneShiftDetected
+    : undefined;
+  return Boolean(dailyShift || diagnosticShift);
+};
+
 const resolveCircadianSignals = (params: {
   aiRecommendation: DailyTipsCoachSnapshot | null;
   profile: DailyTipsEngineInput["nutritionState"]["profile"];
@@ -145,37 +342,27 @@ const resolveCircadianSignals = (params: {
 }) => {
   const { aiRecommendation, profile, executionLog, notes, isPastDay, now } =
     params;
-  const hasCustomBedtime = Boolean(
-    (executionLog?.usualBedtime && executionLog.usualBedtime.trim()) ||
-      (profile.usualBedtime && profile.usualBedtime.trim()),
-  );
-  const schedule =
-    aiRecommendation?.dailyContext?.circadianSchedule ??
-    resolveCircadianSchedule({
-      timezone: aiRecommendation?.dailyContext?.timezone ?? null,
-      usualWakeTime: profile.usualWakeTime ?? null,
-      usualBedtime: executionLog?.usualBedtime ?? profile.usualBedtime ?? null,
-      scheduleNotesText: [
-        notes.mealTimingRaw,
-        notes.adjustmentNotesRaw,
-        notes.profileNotesRaw,
-      ].join(" "),
-      nightShift: notes.isNightShift,
-    });
-
-  const localTimeParsed = parseHHMMToDecimalHour(
-    aiRecommendation?.dailyContext?.localTime,
-  );
-  const nowDecimalHour =
-    localTimeParsed ?? now.getHours() + now.getMinutes() / 60;
+  const hasCustomBedtime = resolveHasCustomBedtime({
+    executionLog,
+    profile,
+  });
+  const schedule = resolveCircadianScheduleFor({
+    aiRecommendation,
+    profile,
+    executionLog,
+    notes,
+  });
+  const nowDecimalHour = resolveLocalTimeDecimalHour({
+    aiRecommendation,
+    now,
+  });
   const relPos = evaluateRelativeDayPosition(nowDecimalHour, schedule);
-  const hoursUntilBed =
-    typeof aiRecommendation?.dailyContext?.hoursUntilBedtime === "number"
-      ? aiRecommendation.dailyContext.hoursUntilBedtime
-      : !isPastDay
-        ? relPos.hoursUntilBedtime
-        : null;
-
+  const hoursUntilBed = resolveHoursUntilBed({
+    aiRecommendation,
+    isPastDay,
+    relativeHours: relPos.hoursUntilBedtime,
+  });
+  const activeNonPast = !isPastDay;
   return {
     hasCustomBedtime,
     circadian: {
@@ -185,18 +372,187 @@ const resolveCircadianSignals = (params: {
       lastMealCutoffLabel: schedule.lastMealCutoffLocalTime,
       caffeineCutoffLabel: formatDecimalHourHHMM(schedule.lateCaffeineCutoffHour),
       hoursUntilBed,
-      isNearBedtimeCutoff:
-        !isPastDay &&
-        ((hoursUntilBed !== null && hoursUntilBed <= 3.5) ||
-          relPos.isDinnerBufferOrLater),
-      isPastCaffeineCutoff: !isPastDay && relPos.isPastCaffeineCutoff,
-      isSleepWindow: !isPastDay && relPos.isSleepWindow,
-      timezoneShiftDetected: Boolean(
-        aiRecommendation?.dailyContext?.timezoneShiftDetected ||
-          aiRecommendation?.diagnostics?.timezoneShiftDetected,
-      ),
+      isNearBedtimeCutoff: isNearBedtimeCutoff({
+        isPastDay,
+        hoursUntilBed,
+        isDinnerBufferOrLater: relPos.isDinnerBufferOrLater,
+      }),
+      isPastCaffeineCutoff: activeNonPast && relPos.isPastCaffeineCutoff,
+      isSleepWindow: activeNonPast && relPos.isSleepWindow,
+      timezoneShiftDetected: isTimezoneShiftDetected({ aiRecommendation }),
     },
   };
+};
+const resolveTargetsSnapshot = ({
+  aiRecommendation,
+}: {
+  aiRecommendation: DailyTipsCoachSnapshot | null;
+}) => {
+  if (!aiRecommendation) return undefined;
+  return aiRecommendation.targetsSnapshot;
+};
+
+const resolveHistoryInsights = ({
+  aiRecommendation,
+}: {
+  aiRecommendation: DailyTipsCoachSnapshot | null;
+}) => {
+  if (!aiRecommendation) return undefined;
+  return aiRecommendation.historyInsights;
+};
+
+const resolveConsumedCalories = ({
+  snap,
+  foods,
+}: {
+  snap: ReturnType<typeof resolveTargetsSnapshot>;
+  foods: ReturnType<typeof mergeCoachFoodMetrics>;
+}): number => {
+  if (!snap) return foods.totalCalories;
+  if (typeof snap.caloriesConsumed !== "number") return foods.totalCalories;
+  if (snap.caloriesConsumed > foods.totalCalories) return snap.caloriesConsumed;
+  return foods.totalCalories;
+};
+
+const resolveConsumedProtein = ({
+  snap,
+  foods,
+}: {
+  snap: ReturnType<typeof resolveTargetsSnapshot>;
+  foods: ReturnType<typeof mergeCoachFoodMetrics>;
+}): number => {
+  if (!snap) return foods.totalProtein;
+  if (typeof snap.proteinConsumed !== "number") return foods.totalProtein;
+  if (snap.proteinConsumed > foods.totalProtein) return snap.proteinConsumed;
+  return foods.totalProtein;
+};
+
+const resolveRecentDaysRaw = ({
+  aiRecommendation,
+}: {
+  aiRecommendation: DailyTipsCoachSnapshot | null;
+}): number | undefined => {
+  const history = resolveHistoryInsights({ aiRecommendation });
+  if (!history) return undefined;
+  if (typeof history.recentDaysCount !== "number") return undefined;
+  return history.recentDaysCount;
+};
+
+const resolveProteinPerKg = ({
+  proteinIntake,
+  weightKg,
+}: {
+  proteinIntake: number;
+  weightKg: number;
+}): number => {
+  const divisor = weightKg > 0 ? weightKg : 70;
+  return proteinIntake / divisor;
+};
+
+const isCalorieSurplusOverLimit = ({
+  target,
+  caloriesConsumed,
+}: {
+  target: number;
+  caloriesConsumed: number;
+}): boolean => {
+  if (target <= 0) return false;
+  return caloriesConsumed >= target * 1.15;
+};
+
+const isExtremeProteinIntake = ({
+  proteinIntake,
+  proteinPerKg,
+}: {
+  proteinIntake: number;
+  proteinPerKg: number;
+}): boolean => {
+  if (proteinIntake <= 0) return false;
+  return proteinPerKg >= 2.6;
+};
+
+const isOverhydration = ({
+  foods,
+}: {
+  foods: ReturnType<typeof mergeCoachFoodMetrics>;
+}): boolean => {
+  if (foods.waterMl >= 4500) return true;
+  if (foods.waterTargetMl <= 0) return false;
+  const threshold = Math.max(3800, foods.waterTargetMl * 1.65);
+  return foods.waterMl >= threshold;
+};
+
+const isNoMealsByMiddayOrLater = ({
+  foods,
+  phase,
+  isPastDay,
+}: {
+  foods: ReturnType<typeof mergeCoachFoodMetrics>;
+  phase: TimeOfDayPhase;
+  isPastDay: boolean;
+}): boolean => {
+  if (isPastDay) return false;
+  if (foods.totalItems !== 0) return false;
+  return isMiddayOrLaterPhase(phase);
+};
+
+const isSupplementsOnlyDay = ({
+  foods,
+  takesSupplements,
+}: {
+  foods: ReturnType<typeof mergeCoachFoodMetrics>;
+  takesSupplements: boolean;
+}): boolean => {
+  if (foods.totalItems <= 0) return false;
+  if (foods.totalCalories >= 60) return false;
+  return takesSupplements;
+};
+
+const isEveningUnderlogged = ({
+  foods,
+  targets,
+  phase,
+  isPastDay,
+  caloriesConsumed,
+}: {
+  foods: ReturnType<typeof mergeCoachFoodMetrics>;
+  targets: ResolvedNutritionTargets;
+  phase: TimeOfDayPhase;
+  isPastDay: boolean;
+  caloriesConsumed: number;
+}): boolean => {
+  if (isPastDay) return false;
+  if (!isEveningOrNightPhase(phase)) return false;
+  if (foods.totalItems <= 0) return false;
+  if (targets.effectiveCalorieTarget <= 0) return false;
+  return caloriesConsumed < targets.effectiveCalorieTarget * 0.35;
+};
+
+const isSparseRecentHistory = ({
+  rawRecentDays,
+  recentLoggedDaysCount,
+}: {
+  rawRecentDays: number | undefined;
+  recentLoggedDaysCount: number;
+}): boolean => {
+  if (typeof rawRecentDays !== "number") return false;
+  if (recentLoggedDaysCount < 1) return false;
+  return recentLoggedDaysCount <= 2;
+};
+
+const isPastDayUnderlogged = ({
+  targets,
+  isPastDay,
+  caloriesConsumed,
+}: {
+  targets: ResolvedNutritionTargets;
+  isPastDay: boolean;
+  caloriesConsumed: number;
+}): boolean => {
+  if (!isPastDay) return false;
+  if (targets.effectiveCalorieTarget <= 0) return false;
+  if (caloriesConsumed <= 0) return false;
+  return caloriesConsumed < targets.effectiveCalorieTarget * 0.45;
 };
 
 const resolveLimitingAndLoggingSignals = (params: {
@@ -217,65 +573,241 @@ const resolveLimitingAndLoggingSignals = (params: {
     takesSupplements,
     weightKg,
   } = params;
-  const snap = aiRecommendation?.targetsSnapshot;
-  const caloriesConsumed =
-    typeof snap?.caloriesConsumed === "number" &&
-    snap.caloriesConsumed > foods.totalCalories
-      ? snap.caloriesConsumed
-      : foods.totalCalories;
-  const proteinIntake =
-    typeof snap?.proteinConsumed === "number" &&
-    snap.proteinConsumed > foods.totalProtein
-      ? snap.proteinConsumed
-      : foods.totalProtein;
-  const proteinPerKg = proteinIntake / (weightKg > 0 ? weightKg : 70);
+  const snap = resolveTargetsSnapshot({ aiRecommendation });
+  const caloriesConsumed = resolveConsumedCalories({ snap, foods });
+  const proteinIntake = resolveConsumedProtein({ snap, foods });
+  const proteinPerKg = resolveProteinPerKg({ proteinIntake, weightKg });
+  const rawRecentDays = resolveRecentDaysRaw({ aiRecommendation });
   const recentLoggedDaysCount =
-    typeof aiRecommendation?.historyInsights?.recentDaysCount === "number"
-      ? aiRecommendation.historyInsights.recentDaysCount
-      : 0;
-
+    typeof rawRecentDays === "number" ? rawRecentDays : 0;
   return {
     limits: {
       calorieTarget: targets.effectiveCalorieTarget,
       caloriesConsumed,
-      isCalorieSurplusOverLimit:
-        targets.effectiveCalorieTarget > 0 &&
-        caloriesConsumed >= targets.effectiveCalorieTarget * 1.15,
+      isCalorieSurplusOverLimit: isCalorieSurplusOverLimit({
+        target: targets.effectiveCalorieTarget,
+        caloriesConsumed,
+      }),
       proteinPerKg,
-      isExtremeProteinIntake: proteinIntake > 0 && proteinPerKg >= 2.6,
-      isOverhydration:
-        foods.waterMl >= 4500 ||
-        (foods.waterTargetMl > 0 &&
-          foods.waterMl >= Math.max(3800, foods.waterTargetMl * 1.65)),
+      isExtremeProteinIntake: isExtremeProteinIntake({
+        proteinIntake,
+        proteinPerKg,
+      }),
+      isOverhydration: isOverhydration({ foods }),
     },
     logging: {
       noMealsLoggedToday: foods.totalItems === 0,
-      noMealsByMiddayOrLater:
-        !isPastDay && foods.totalItems === 0 && isMiddayOrLaterPhase(phase),
+      noMealsByMiddayOrLater: isNoMealsByMiddayOrLater({
+        foods,
+        phase,
+        isPastDay,
+      }),
       waterOnlyDay: foods.totalItems === 0 && foods.waterMl > 0,
-      supplementsOnlyDay:
-        foods.totalItems > 0 && foods.totalCalories < 60 && takesSupplements,
-      eveningUnderlogged:
-        !isPastDay &&
-        isEveningOrNightPhase(phase) &&
-        foods.totalItems > 0 &&
-        targets.effectiveCalorieTarget > 0 &&
-        caloriesConsumed < targets.effectiveCalorieTarget * 0.35,
+      supplementsOnlyDay: isSupplementsOnlyDay({ foods, takesSupplements }),
+      eveningUnderlogged: isEveningUnderlogged({
+        foods,
+        targets,
+        phase,
+        isPastDay,
+        caloriesConsumed,
+      }),
       recentLoggedDaysCount,
-      hasSparseRecentHistory:
-        typeof aiRecommendation?.historyInsights?.recentDaysCount === "number" &&
-        recentLoggedDaysCount >= 1 &&
-        recentLoggedDaysCount <= 2,
-      isPastDayUnderlogged:
-        isPastDay &&
-        targets.effectiveCalorieTarget > 0 &&
-        caloriesConsumed > 0 &&
-        caloriesConsumed < targets.effectiveCalorieTarget * 0.45,
+      hasSparseRecentHistory: isSparseRecentHistory({
+        rawRecentDays,
+        recentLoggedDaysCount,
+      }),
+      isPastDayUnderlogged: isPastDayUnderlogged({
+        targets,
+        isPastDay,
+        caloriesConsumed,
+      }),
     },
   };
 };
+type TipCheckIn = DailyTipsEngineInput["nutritionState"]["checkIns"][number];
 
-const resolveSparseAndDriftSignals = (params: {
+const isMissedOrAdjustedScheduleDay = ({
+  dayEntry,
+}: {
+  dayEntry: DayScheduleEntry | undefined;
+}): boolean => {
+  if (!dayEntry) return false;
+  const log = dayEntry.executionLog;
+  if (!log) return false;
+  if (log.adherenceStatus === "missed") return true;
+  return log.adherenceStatus === "adjusted";
+};
+
+const resolveMissedOrAdjustedDaysThisWeek = ({
+  nutritionState,
+}: {
+  nutritionState: DailyTipsEngineInput["nutritionState"];
+}): number => {
+  const schedule = nutritionState.weeklySchedule ?? {};
+  let count = 0;
+  for (const dayEntry of Object.values(schedule)) {
+    if (isMissedOrAdjustedScheduleDay({ dayEntry })) count += 1;
+  }
+  return count;
+};
+
+const isLowAdherenceCheckIn = ({
+  checkIn,
+}: {
+  checkIn: TipCheckIn;
+}): boolean => Number(checkIn.adherencePct ?? 100) < 75;
+
+const resolveLowAdherenceStreak = ({
+  checkIns,
+}: {
+  checkIns: TipCheckIn[];
+}): boolean => {
+  const lastTwoCheckIns = checkIns.slice(-2);
+  if (lastTwoCheckIns.length < 2) return false;
+  return lastTwoCheckIns.every((checkIn) =>
+    isLowAdherenceCheckIn({ checkIn }),
+  );
+};
+
+const hasScenarioMatching = ({
+  aiRecommendation,
+  pattern,
+}: {
+  aiRecommendation: DailyTipsCoachSnapshot | null;
+  pattern: RegExp;
+}): boolean => {
+  if (!aiRecommendation) return false;
+  const scenarios = aiRecommendation.activeScenarios;
+  if (!scenarios) return false;
+  return scenarios.some((scenario) => pattern.test(scenario.id ?? ""));
+};
+
+const DIET_BREAK_SCENARIO_REGEX = /diet.?break/i;
+const PLATEAU_DRIFT_SCENARIO_REGEX = /plateau|drift/i;
+
+const resolveDietBreakFlagged = ({
+  aiRecommendation,
+}: {
+  aiRecommendation: DailyTipsCoachSnapshot | null;
+}): boolean =>
+  hasScenarioMatching({
+    aiRecommendation,
+    pattern: DIET_BREAK_SCENARIO_REGEX,
+  });
+
+const resolveHasBodyComposition = ({
+  profile,
+}: {
+  profile: DailyTipsEngineInput["nutritionState"]["profile"];
+}): boolean => {
+  const direct = profile.directBodyFatPct;
+  if (typeof direct === "number" && direct > 0) return true;
+  const circumferences = profile.circumferences;
+  if (!circumferences) return false;
+  const waist = circumferences.waist;
+  if (!waist) return false;
+  const firstReading = waist[0];
+  if (typeof firstReading !== "number") return false;
+  return firstReading > 0;
+};
+
+const resolveWaterConsistencyDays = ({
+  profile,
+}: {
+  profile: DailyTipsEngineInput["nutritionState"]["profile"];
+}): number => {
+  const raw = profile.waterConsistencyDays ?? 0;
+  return Math.max(0, Math.round(Number(raw)));
+};
+
+const resolveHasCustomMealPrefs = ({
+  mealsPerDay,
+  profile,
+}: {
+  mealsPerDay: number;
+  profile: DailyTipsEngineInput["nutritionState"]["profile"];
+}): boolean => {
+  if (mealsPerDay !== 3) return true;
+  const order = profile.mainMealOrder;
+  if (!order) return false;
+  return order.length > 0;
+};
+
+const resolveHasDietaryPatternConfigured = ({
+  dietaryPattern,
+  profile,
+}: {
+  dietaryPattern: NonNullable<
+    DailyTipsEngineInput["nutritionState"]["profile"]["foodSources"]
+  >["dietaryPattern"];
+  profile: DailyTipsEngineInput["nutritionState"]["profile"];
+}): boolean => {
+  if (dietaryPattern !== "omnivore") return true;
+  const sources = profile.foodSources;
+  if (!sources) return false;
+  if ((sources.proteinSources?.length ?? 0) > 0) return true;
+  if ((sources.fatSources?.length ?? 0) > 0) return true;
+  return (sources.fiberSources?.length ?? 0) > 0;
+};
+
+const resolveEmptyDailyStateTags = ({
+  stateTags,
+  sleepHours,
+  executionLog,
+}: {
+  stateTags: readonly string[];
+  sleepHours: number | null;
+  executionLog: DayScheduleEntry["executionLog"] | undefined;
+}): boolean => {
+  if (stateTags.length > 0) return false;
+  if (sleepHours !== null) return false;
+  if (!executionLog) return true;
+  if (executionLog.wakeFeeling) return false;
+  return !executionLog.energyLevel;
+};
+
+const hasCoreProfileMetrics = ({
+  profile,
+}: {
+  profile: DailyTipsEngineInput["nutritionState"]["profile"];
+}): boolean => {
+  if (!(profile.weightKg > 0)) return false;
+  if (!(profile.heightCm > 0)) return false;
+  return profile.age > 0;
+};
+
+const resolveLongDeficitNeedsBreak = ({
+  isCutting,
+  weeksInDeficit,
+  dietBreakFlagged,
+}: {
+  isCutting: boolean;
+  weeksInDeficit: number;
+  dietBreakFlagged: boolean;
+}): boolean => {
+  if (!isCutting) return false;
+  if (weeksInDeficit >= 6) return true;
+  return dietBreakFlagged;
+};
+
+const resolvePlateauOrDriftRisk = ({
+  missedOrAdjustedDaysThisWeek,
+  lowAdherenceStreak,
+  aiRecommendation,
+}: {
+  missedOrAdjustedDaysThisWeek: number;
+  lowAdherenceStreak: boolean;
+  aiRecommendation: DailyTipsCoachSnapshot | null;
+}): boolean => {
+  if (missedOrAdjustedDaysThisWeek >= 2) return true;
+  if (lowAdherenceStreak) return true;
+  return hasScenarioMatching({
+    aiRecommendation,
+    pattern: PLATEAU_DRIFT_SCENARIO_REGEX,
+  });
+};
+
+interface SparseAndDriftParams {
   nutritionState: DailyTipsEngineInput["nutritionState"];
   aiRecommendation: DailyTipsCoachSnapshot | null;
   executionLog: DayScheduleEntry["executionLog"] | undefined;
@@ -289,100 +821,84 @@ const resolveSparseAndDriftSignals = (params: {
   >["dietaryPattern"];
   isCutting: boolean;
   hasCustomBedtime: boolean;
-}) => {
-  const {
-    nutritionState,
-    aiRecommendation,
-    executionLog,
-    isNightShift,
-    targetsExplicitlyUnconfigured,
-    sleepHours,
-    stateTags,
-    mealsPerDay,
-    dietaryPattern,
-    isCutting,
-    hasCustomBedtime,
-  } = params;
+}
+
+const resolveSparseInputs = ({
+  nutritionState,
+  targetsExplicitlyUnconfigured,
+  isNightShift,
+  sleepHours,
+  stateTags,
+  mealsPerDay,
+  dietaryPattern,
+  hasCustomBedtime,
+  executionLog,
+}: SparseAndDriftParams) => {
   const { profile } = nutritionState;
   const checkIns = Array.isArray(nutritionState.checkIns)
     ? nutritionState.checkIns
     : [];
-  const missedOrAdjustedDaysThisWeek = Object.values(
-    nutritionState.weeklySchedule ?? {},
-  ).filter(
-    (d) =>
-      d?.executionLog?.adherenceStatus === "missed" ||
-      d?.executionLog?.adherenceStatus === "adjusted",
-  ).length;
-  const lastTwoCheckIns = checkIns.slice(-2);
-  const lowAdherenceStreak =
-    lastTwoCheckIns.length >= 2 &&
-    lastTwoCheckIns.every((c) => Number(c.adherencePct ?? 100) < 75);
-  const weeksInDeficit = Number(nutritionState.calibration?.weeksInDeficit ?? 0);
-  const dietBreakFlagged = Boolean(
-    aiRecommendation?.activeScenarios?.some((s) =>
-      /diet.?break/i.test(s.id ?? ""),
-    ),
-  );
-  const hasBodyComposition =
-    (typeof profile.directBodyFatPct === "number" &&
-      profile.directBodyFatPct > 0) ||
-    Boolean(
-      profile.circumferences?.waist?.[0] &&
-        profile.circumferences.waist[0] > 0,
-    );
-  const waterConsistencyDays = Math.max(
-    0,
-    Math.round(Number(profile.waterConsistencyDays ?? 0)),
-  );
-  const hasCustomMealPrefs =
-    mealsPerDay !== 3 ||
-    Boolean(profile.mainMealOrder && profile.mainMealOrder.length > 0);
-
+  const waterConsistencyDays = resolveWaterConsistencyDays({ profile });
   return {
-    sparseInputs: {
-      targetsUnconfigured:
-        targetsExplicitlyUnconfigured ||
-        !(profile.weightKg > 0 && profile.heightCm > 0 && profile.age > 0),
-      isStandardTier: nutritionState.systemTier === "standard",
-      healthNotConfirmed: profile.healthStatusConfirmed === false,
-      missingBedtime: !hasCustomBedtime && !isNightShift,
-      missingBodyComposition: !hasBodyComposition,
-      waterConsistencyDays,
-      lowWaterConsistency: waterConsistencyDays <= 1,
-      noCheckInsYet: checkIns.length === 0,
-      emptyDailyStateTags:
-        stateTags.length === 0 &&
-        sleepHours === null &&
-        !executionLog?.wakeFeeling &&
-        !executionLog?.energyLevel,
-      hasDietaryPatternConfigured: Boolean(
-        dietaryPattern !== "omnivore" ||
-          (profile.foodSources?.proteinSources?.length ?? 0) > 0 ||
-          (profile.foodSources?.fatSources?.length ?? 0) > 0 ||
-          (profile.foodSources?.fiberSources?.length ?? 0) > 0,
-      ),
-      hasCustomMealPrefs,
-    },
-    drift: {
-      weeksInDeficit,
-      longDeficitNeedsBreak:
-        isCutting && (weeksInDeficit >= 6 || dietBreakFlagged),
-      missedWorkoutToday: executionLog?.adherenceStatus === "missed",
-      missedOrAdjustedDaysThisWeek,
-      lowAdherenceStreak,
-      plateauOrDriftRisk:
-        missedOrAdjustedDaysThisWeek >= 2 ||
-        lowAdherenceStreak ||
-        Boolean(
-          aiRecommendation?.activeScenarios?.some((s) =>
-            /plateau|drift/i.test(s.id ?? ""),
-          ),
-        ),
-    },
+    targetsUnconfigured:
+      targetsExplicitlyUnconfigured || !hasCoreProfileMetrics({ profile }),
+    isStandardTier: nutritionState.systemTier === "standard",
+    healthNotConfirmed: profile.healthStatusConfirmed === false,
+    missingBedtime: !hasCustomBedtime && !isNightShift,
+    missingBodyComposition: !resolveHasBodyComposition({ profile }),
+    waterConsistencyDays,
+    lowWaterConsistency: waterConsistencyDays <= 1,
+    noCheckInsYet: checkIns.length === 0,
+    emptyDailyStateTags: resolveEmptyDailyStateTags({
+      stateTags,
+      sleepHours,
+      executionLog,
+    }),
+    hasDietaryPatternConfigured: resolveHasDietaryPatternConfigured({
+      dietaryPattern,
+      profile,
+    }),
+    hasCustomMealPrefs: resolveHasCustomMealPrefs({ mealsPerDay, profile }),
   };
 };
 
+const resolveDriftSignals = ({
+  nutritionState,
+  aiRecommendation,
+  executionLog,
+  isCutting,
+}: SparseAndDriftParams) => {
+  const checkIns = Array.isArray(nutritionState.checkIns)
+    ? nutritionState.checkIns
+    : [];
+  const missedOrAdjustedDaysThisWeek = resolveMissedOrAdjustedDaysThisWeek({
+    nutritionState,
+  });
+  const lowAdherenceStreak = resolveLowAdherenceStreak({ checkIns });
+  const weeksInDeficit = Number(nutritionState.calibration?.weeksInDeficit ?? 0);
+  const dietBreakFlagged = resolveDietBreakFlagged({ aiRecommendation });
+  return {
+    weeksInDeficit,
+    longDeficitNeedsBreak: resolveLongDeficitNeedsBreak({
+      isCutting,
+      weeksInDeficit,
+      dietBreakFlagged,
+    }),
+    missedWorkoutToday: executionLog?.adherenceStatus === "missed",
+    missedOrAdjustedDaysThisWeek,
+    lowAdherenceStreak,
+    plateauOrDriftRisk: resolvePlateauOrDriftRisk({
+      missedOrAdjustedDaysThisWeek,
+      lowAdherenceStreak,
+      aiRecommendation,
+    }),
+  };
+};
+
+const resolveSparseAndDriftSignals = (params: SparseAndDriftParams) => ({
+  sparseInputs: resolveSparseInputs(params),
+  drift: resolveDriftSignals(params),
+});
 const resolveBaseProfileContext = (
   nutritionState: DailyTipsEngineInput["nutritionState"],
   cleanDate: string,
@@ -518,14 +1034,71 @@ const assembleCoreTipsContext = (params: {
   };
 };
 
-const assembleEvalTipsContext = (params: {
+const isNoProduceToday = ({
+  foods,
+}: {
+  foods: ReturnType<typeof mergeCoachFoodMetrics>;
+}): boolean => {
+  if (foods.totalItems <= 0) return false;
+  if (foods.hasLeafyGreens) return false;
+  if (foods.hasBerriesOrFruit) return false;
+  if (foods.hasCruciferous) return false;
+  if (foods.hasTomato) return false;
+  return foods.fiberG < 10;
+};
+
+const resolveNeglectedSignals = ({
+  base,
+  profile,
+  foods,
+}: {
+  base: BaseProfileContext;
+  profile: DailyTipsEngineInput["nutritionState"]["profile"];
+  foods: ReturnType<typeof mergeCoachFoodMetrics>;
+}) => ({
+  isTeen: base.age > 0 && base.age < 18,
+  isLactating: profile.physiologicalStatus === "lactating",
+  noProduceToday: isNoProduceToday({ foods }),
+  noWaterLoggedToday: foods.waterMl === 0,
+});
+
+interface EvalIdentityParams {
   cleanDate: string;
   phase: TimeOfDayPhase;
   isPastDay: boolean;
   seed: number;
   profile: DailyTipsEngineInput["nutritionState"]["profile"];
-  aiRecommendation: DailyTipsCoachSnapshot | null;
   base: BaseProfileContext;
+}
+
+const resolveEvalIdentityFields = ({
+  cleanDate,
+  phase,
+  isPastDay,
+  seed,
+  profile,
+  base,
+}: EvalIdentityParams) => ({
+  cleanDate,
+  phase,
+  isPastDay,
+  dayOfWeek: base.dayOfWeek,
+  isWeekend: base.isWeekend,
+  seed,
+  age: base.age,
+  isOlderAdult: base.isOlderAdult,
+  mealsPerDay: base.mealsPerDay,
+  takesSupplements: base.takesSupplements,
+  dietaryPattern: base.dietaryPattern,
+  isPlantBased: base.isPlantBased,
+  isCutting: base.isCutting,
+  isBulking: base.isBulking,
+  fastCutPace: base.fastCutPace,
+  physiologicalStatus: profile.physiologicalStatus ?? "standard",
+});
+
+interface AssembleEvalParams extends EvalIdentityParams {
+  aiRecommendation: DailyTipsCoachSnapshot | null;
   sleepEnergy: SleepEnergySignals;
   notes: ParsedNotesContext;
   foods: ReturnType<typeof mergeCoachFoodMetrics>;
@@ -533,9 +1106,10 @@ const assembleEvalTipsContext = (params: {
   circadian: CircadianSignalBundle["circadian"];
   limitsAndLogging: LimitAndLoggingSignals;
   sparseAndDrift: SparseAndDriftSignals;
-}): DailyTipEvalContext => {
+}
+
+const assembleEvalTipsContext = (params: AssembleEvalParams): DailyTipEvalContext => {
   const {
-    cleanDate,
     phase,
     isPastDay,
     seed,
@@ -550,24 +1124,8 @@ const assembleEvalTipsContext = (params: {
     limitsAndLogging,
     sparseAndDrift,
   } = params;
-
   return {
-    cleanDate,
-    phase,
-    isPastDay,
-    dayOfWeek: base.dayOfWeek,
-    isWeekend: base.isWeekend,
-    seed,
-    age: base.age,
-    isOlderAdult: base.isOlderAdult,
-    mealsPerDay: base.mealsPerDay,
-    takesSupplements: base.takesSupplements,
-    dietaryPattern: base.dietaryPattern,
-    isPlantBased: base.isPlantBased,
-    isCutting: base.isCutting,
-    isBulking: base.isBulking,
-    fastCutPace: base.fastCutPace,
-    physiologicalStatus: profile.physiologicalStatus ?? "standard",
+    ...resolveEvalIdentityFields(params),
     hasOliveOilPref: base.hasOliveOilPref,
     clinical: base.clinical,
     sport: base.sport,
@@ -591,23 +1149,11 @@ const assembleEvalTipsContext = (params: {
     logging: limitsAndLogging.logging,
     sparseInputs: sparseAndDrift.sparseInputs,
     drift: sparseAndDrift.drift,
-    neglected: {
-      isTeen: base.age > 0 && base.age < 18,
-      isLactating: profile.physiologicalStatus === "lactating",
-      noProduceToday:
-        foods.totalItems > 0 &&
-        !foods.hasLeafyGreens &&
-        !foods.hasBerriesOrFruit &&
-        !foods.hasCruciferous &&
-        !foods.hasTomato &&
-        foods.fiberG < 10,
-      noWaterLoggedToday: foods.waterMl === 0,
-    },
+    neglected: resolveNeglectedSignals({ base, profile, foods }),
     foods,
     ai: buildCoachEval(aiRecommendation),
   };
 };
-
 export const extractDailyTipContexts = (
   input: DailyTipsEngineInput,
 ): ExtractedDailyTipContexts => {

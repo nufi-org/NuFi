@@ -51,37 +51,112 @@ const matchCompiledTerms = (
   return null;
 };
 
-const matchFuzzyToken = (
-  clauseText: string,
-  tokens: readonly string[],
-  targets: readonly string[],
-): TermMatchHit | null => {
-  if (targets.length === 0) return null;
-  for (const tok of tokens) {
-    if (tok.length < 5) continue;
-    const maxDist = tok.length >= 8 ? 2 : 1;
-    for (const target of targets) {
-      if (damerauLevenshtein(tok, target, maxDist) <= maxDist) {
-        return {
-          matchedSpan: tok,
-          index: Math.max(0, clauseText.indexOf(tok)),
-          method: "fuzzy",
-          confidence: maxDist === 1 ? 0.78 : 0.68,
-          requiresExclusionCue: false,
-        };
-      }
+const findFuzzyTokenHit = ({
+  clauseText,
+  tok,
+  targets,
+  maxDist,
+}: {
+  clauseText: string;
+  tok: string;
+  targets: readonly string[];
+  maxDist: number;
+}): TermMatchHit | null => {
+  for (const target of targets) {
+    if (damerauLevenshtein(tok, target, maxDist) <= maxDist) {
+      return {
+        matchedSpan: tok,
+        index: Math.max(0, clauseText.indexOf(tok)),
+        method: "fuzzy",
+        confidence: maxDist === 1 ? 0.78 : 0.68,
+        requiresExclusionCue: false,
+      };
     }
   }
   return null;
 };
 
+const matchFuzzyToken = ({
+  clauseText,
+  tokens,
+  targets,
+}: {
+  clauseText: string;
+  tokens: readonly string[];
+  targets: readonly string[];
+}): TermMatchHit | null => {
+  if (targets.length === 0) return null;
+  for (const tok of tokens) {
+    if (tok.length < 5) continue;
+    const maxDist = tok.length >= 8 ? 2 : 1;
+    const hit = findFuzzyTokenHit({ clauseText, tok, targets, maxDist });
+    if (hit) return hit;
+  }
+  return null;
+};
 export const findTermInClause = (
   clause: NormalizedClause,
   rule: CompiledLexiconRule,
 ): TermMatchHit | null =>
   matchCompiledTerms(clause.text, rule.primaryTerms) ??
   matchCompiledTerms(clause.text, rule.dialectTerms) ??
-  matchFuzzyToken(clause.text, clause.tokens, rule.fuzzyTargets);
+  matchFuzzyToken({
+    clauseText: clause.text,
+    tokens: clause.tokens,
+    targets: rule.fuzzyTargets,
+  });
+
+const hasPrefixDoubleNegation = ({
+  clauseText,
+  prefix,
+}: {
+  clauseText: string;
+  prefix: string;
+}): boolean => {
+  if (DOUBLE_NEG_RE.test(prefix)) return true;
+  return DOUBLE_NEG_RE.test(clauseText);
+};
+
+const isExclusionFreeMarker = ({
+  suffix,
+  prefix,
+  prefixAndSpan,
+}: {
+  suffix: string;
+  prefix: string;
+  prefixAndSpan: string;
+}): boolean => {
+  if (/^\s*free\b/.test(suffix)) return true;
+  if (EXCLUSION_FREE_RE.test(prefix)) return true;
+  return EXCLUSION_FREE_RE.test(prefixAndSpan);
+};
+
+const resolveExclusionPolarity = ({
+  clauseText,
+  matchIndex,
+  matchedSpan,
+  prefix,
+}: {
+  clauseText: string;
+  matchIndex: number;
+  matchedSpan: string;
+  prefix: string;
+}): Polarity => {
+  const prefixAndSpan = clauseText.slice(
+    Math.max(0, matchIndex - 42),
+    matchIndex + matchedSpan.length,
+  );
+  if (ALLERGY_NEGATED_RE.test(prefix)) return "negated";
+  if (ALLERGY_NEGATED_RE.test(prefixAndSpan)) return "negated";
+  const suffix = clauseText.slice(
+    matchIndex + matchedSpan.length,
+    matchIndex + matchedSpan.length + 12,
+  );
+  if (isExclusionFreeMarker({ suffix, prefix, prefixAndSpan })) {
+    return "affirmed";
+  }
+  return NEGATION_CUES_RE.test(prefix) ? "negated" : "affirmed";
+};
 
 export const resolveClausePolarity = (
   clauseText: string,
@@ -90,54 +165,135 @@ export const resolveClausePolarity = (
   isExclusionRule: boolean,
 ): Polarity => {
   const prefix = clauseText.slice(Math.max(0, matchIndex - 42), matchIndex);
-  if (DOUBLE_NEG_RE.test(prefix) || DOUBLE_NEG_RE.test(clauseText)) {
+  if (hasPrefixDoubleNegation({ clauseText, prefix })) {
     return "double_negated_affirmed";
   }
 
   if (isExclusionRule) {
-    const prefixAndSpan = clauseText.slice(
-      Math.max(0, matchIndex - 42),
-      matchIndex + matchedSpan.length,
-    );
-    if (ALLERGY_NEGATED_RE.test(prefix) || ALLERGY_NEGATED_RE.test(prefixAndSpan)) {
-      return "negated";
-    }
-    const suffix = clauseText.slice(
-      matchIndex + matchedSpan.length,
-      matchIndex + matchedSpan.length + 12,
-    );
-    if (
-      /^\s*free\b/.test(suffix) ||
-      EXCLUSION_FREE_RE.test(prefix) ||
-      EXCLUSION_FREE_RE.test(prefixAndSpan)
-    ) {
-      return "affirmed";
-    }
-    return NEGATION_CUES_RE.test(prefix) ? "negated" : "affirmed";
+    return resolveExclusionPolarity({
+      clauseText,
+      matchIndex,
+      matchedSpan,
+      prefix,
+    });
   }
 
   const strictPrefix = clauseText.slice(Math.max(0, matchIndex - 38), matchIndex);
   return NEGATION_CUES_RE.test(strictPrefix) ? "negated" : "affirmed";
 };
 
-const shouldSkipHit = (
-  clauseText: string,
-  rule: CompiledLexiconRule,
-  hit: TermMatchHit,
-): boolean => {
-  if (
-    hit.requiresExclusionCue &&
-    !EXCLUSION_CUE_RE.test(clauseText) &&
-    !ALLERGY_NEGATED_RE.test(clauseText) &&
-    !DOUBLE_NEG_RE.test(clauseText)
-  ) {
+const hasExclusionCue = ({ clauseText }: { clauseText: string }): boolean => {
+  if (EXCLUSION_CUE_RE.test(clauseText)) return true;
+  if (ALLERGY_NEGATED_RE.test(clauseText)) return true;
+  return DOUBLE_NEG_RE.test(clauseText);
+};
+
+const isStomachWordSkip = ({
+  rule,
+  hit,
+  clauseText,
+}: {
+  rule: CompiledLexiconRule;
+  hit: TermMatchHit;
+  clauseText: string;
+}): boolean => {
+  if (rule.code !== "giSymptomsCue") return false;
+  if (hit.matchedSpan !== "stomach") return false;
+  return /\bempty\s+stomach\b/.test(clauseText);
+};
+
+const shouldSkipHit = ({
+  clauseText,
+  rule,
+  hit,
+}: {
+  clauseText: string;
+  rule: CompiledLexiconRule;
+  hit: TermMatchHit;
+}): boolean => {
+  if (hit.requiresExclusionCue && !hasExclusionCue({ clauseText })) {
     return true;
   }
-  return (
-    rule.code === "giSymptomsCue" &&
-    hit.matchedSpan === "stomach" &&
-    /\bempty\s+stomach\b/.test(clauseText)
+  return isStomachWordSkip({ rule, hit, clauseText });
+};
+
+interface SignalAccumulator {
+  signals: SemanticSignal[];
+  activeCodes: Record<string, boolean>;
+  negatedCodes: Record<string, boolean>;
+}
+
+const recordClauseRuleSignal = (
+  acc: SignalAccumulator,
+  clause: NormalizedClause,
+  rule: CompiledLexiconRule,
+  hit: TermMatchHit,
+): void => {
+  const polarity = resolveClausePolarity(
+    clause.text,
+    hit.index,
+    hit.matchedSpan,
+    rule.isExclusionRule,
   );
+  const active = polarity !== "negated";
+  if (active) {
+    acc.activeCodes[rule.code] = true;
+  } else if (!acc.activeCodes[rule.code]) {
+    acc.negatedCodes[rule.code] = true;
+  }
+  acc.signals.push({
+    category: rule.category,
+    code: rule.code,
+    precedence: rule.precedence,
+    polarity,
+    active,
+    confidence: hit.confidence,
+    matchedSpan: hit.matchedSpan,
+    matchMethod: hit.method,
+    nonDiagnostic: rule.nonDiagnostic,
+  });
+};
+
+const resolveClauseRuleHit = (
+  clause: NormalizedClause,
+  rule: CompiledLexiconRule,
+): TermMatchHit | null => {
+  const hit = findTermInClause(clause, rule);
+  if (!hit) return null;
+  if (shouldSkipHit({ clauseText: clause.text, rule, hit })) return null;
+  return hit;
+};
+
+const collectClauseSignals = (
+  acc: SignalAccumulator,
+  clause: NormalizedClause,
+): void => {
+  for (const rule of COMPILED_LEXICON_RULES) {
+    const hit = resolveClauseRuleHit(clause, rule);
+    if (!hit) continue;
+    recordClauseRuleSignal(acc, clause, rule, hit);
+  }
+};
+
+const hasPlainKidneyMention = ({
+  normalizedFull,
+  activeCodes,
+  negatedCodes,
+}: {
+  normalizedFull: string;
+  activeCodes: Record<string, boolean>;
+  negatedCodes: Record<string, boolean>;
+}): boolean => {
+  if (activeCodes.kidneyCaution) return false;
+  if (activeCodes.kidneyStones) return false;
+  if (negatedCodes.kidneyCaution) return false;
+  const stoneMentionText = normalizedFull
+    .replace(/\b(?:no|without|never)\s+(?:any\s+)?(?:kidney\s+)?stones?\b/g, "")
+    .replace(/(?:بدون|من غير|بلا)\s+(?:حصو|حصي)/g, "");
+  if (!/(?:^|\s)(?:kidney|كلي|الكلي)(?=\s|$)/.test(normalizedFull)) {
+    return false;
+  }
+  return !/(?:stone|stones|حصو|حصي)/.test(stoneMentionText);
 };
 
 export const extractSignalsFromClauses = (
@@ -148,56 +304,24 @@ export const extractSignalsFromClauses = (
   activeCodes: Record<string, boolean>;
   negatedCodes: Record<string, boolean>;
 } => {
-  const signals: SemanticSignal[] = [];
-  const activeCodes: Record<string, boolean> = {};
-  const negatedCodes: Record<string, boolean> = {};
-
+  const acc: SignalAccumulator = {
+    signals: [],
+    activeCodes: {},
+    negatedCodes: {},
+  };
   for (const clause of clauses) {
-    for (const rule of COMPILED_LEXICON_RULES) {
-      const hit = findTermInClause(clause, rule);
-      if (!hit || shouldSkipHit(clause.text, rule, hit)) continue;
-
-      const polarity = resolveClausePolarity(
-        clause.text,
-        hit.index,
-        hit.matchedSpan,
-        rule.isExclusionRule,
-      );
-      const active = polarity !== "negated";
-
-      if (active) {
-        activeCodes[rule.code] = true;
-      } else if (!activeCodes[rule.code]) {
-        negatedCodes[rule.code] = true;
-      }
-
-      signals.push({
-        category: rule.category,
-        code: rule.code,
-        precedence: rule.precedence,
-        polarity,
-        active,
-        confidence: hit.confidence,
-        matchedSpan: hit.matchedSpan,
-        matchMethod: hit.method,
-        nonDiagnostic: rule.nonDiagnostic,
-      });
-    }
+    collectClauseSignals(acc, clause);
   }
 
-  const stoneMentionText = normalizedFull
-    .replace(/\b(?:no|without|never)\s+(?:any\s+)?(?:kidney\s+)?stones?\b/g, "")
-    .replace(/(?:بدون|من غير|بلا)\s+(?:حصو|حصي)/g, "");
-  const plainKidneyMention =
-    !activeCodes.kidneyCaution &&
-    !activeCodes.kidneyStones &&
-    !negatedCodes.kidneyCaution &&
-    /(?:^|\s)(?:kidney|كلي|الكلي)(?=\s|$)/.test(normalizedFull) &&
-    !/(?:stone|stones|حصو|حصي)/.test(stoneMentionText);
-
-  if (plainKidneyMention) {
-    activeCodes.kidneyCaution = true;
-    signals.push({
+  if (
+    hasPlainKidneyMention({
+      normalizedFull,
+      activeCodes: acc.activeCodes,
+      negatedCodes: acc.negatedCodes,
+    })
+  ) {
+    acc.activeCodes.kidneyCaution = true;
+    acc.signals.push({
       category: "clinical",
       code: "kidneyCaution",
       precedence: "P1",
@@ -209,9 +333,8 @@ export const extractSignalsFromClauses = (
     });
   }
 
-  return { signals, activeCodes, negatedCodes };
+  return acc;
 };
-
 const applyKeywordGuards = (
   target: Record<string, boolean>,
   items: readonly string[] | undefined,
@@ -227,15 +350,16 @@ const applyKeywordGuards = (
   }
 };
 
-export const detectPrecedenceConflicts = (
+type ConflictOptions = {
+  activeAllergies?: string[];
+  activeReligiousRules?: string[];
+  dietaryPattern?: CorePhysiologyProfile["foodSources"]["dietaryPattern"];
+};
+
+const buildCombinedGuards = (
   activeCodes: Record<string, boolean>,
-  rawText: string,
-  options?: {
-    activeAllergies?: string[];
-    activeReligiousRules?: string[];
-    dietaryPattern?: CorePhysiologyProfile["foodSources"]["dietaryPattern"];
-  },
-): NutritionAuditReason[] => {
+  options?: ConflictOptions,
+): Record<string, boolean> => {
   const combinedGuards: Record<string, boolean> = { ...activeCodes };
   applyKeywordGuards(combinedGuards, options?.activeAllergies, ALLERGY_GUARD_KEYWORDS);
   applyKeywordGuards(
@@ -245,27 +369,96 @@ export const detectPrecedenceConflicts = (
   );
   if (options?.dietaryPattern === "vegan") combinedGuards.vegan = true;
   if (options?.dietaryPattern === "vegetarian") combinedGuards.vegetarian = true;
+  return combinedGuards;
+};
 
+const buildConflictForRule = ({
+  rule,
+  activeCodes,
+  combinedGuards,
+  rawText,
+  nowIso,
+}: {
+  rule: (typeof CONFLICT_MAP)[number];
+  activeCodes: Record<string, boolean>;
+  combinedGuards: Record<string, boolean>;
+  rawText: string;
+  nowIso: string;
+}): NutritionAuditReason | null => {
+  if (!activeCodes[rule.requestCode]) return null;
+  const matchedGuard = rule.guardCodes.find((g) => combinedGuards[g]);
+  if (!matchedGuard) return null;
+  return {
+    id: `conflict_${rule.requestCode}_${matchedGuard}`,
+    code: `${rule.requestCode}_vs_${matchedGuard}`,
+    status: "needs_confirmation",
+    precedence: rule.guardPrecedence,
+    messageKey: rule.reasonKey,
+    detail: rule.detail,
+    rawText: rawText.slice(0, 160),
+    parserVersion: SEMANTIC_PARSER_VERSION,
+    timestamp: nowIso,
+  };
+};
+
+export const detectPrecedenceConflicts = (
+  activeCodes: Record<string, boolean>,
+  rawText: string,
+  options?: ConflictOptions,
+): NutritionAuditReason[] => {
+  const combinedGuards = buildCombinedGuards(activeCodes, options);
   const conflicts: NutritionAuditReason[] = [];
   const nowIso = new Date().toISOString();
-
   for (const rule of CONFLICT_MAP) {
-    if (!activeCodes[rule.requestCode]) continue;
-    const matchedGuard = rule.guardCodes.find((g) => combinedGuards[g]);
-    if (!matchedGuard) continue;
-    conflicts.push({
-      id: `conflict_${rule.requestCode}_${matchedGuard}`,
-      code: `${rule.requestCode}_vs_${matchedGuard}`,
-      status: "needs_confirmation",
-      precedence: rule.guardPrecedence,
-      messageKey: rule.reasonKey,
-      detail: rule.detail,
-      rawText: rawText.slice(0, 160),
-      parserVersion: SEMANTIC_PARSER_VERSION,
-      timestamp: nowIso,
+    const conflict = buildConflictForRule({
+      rule,
+      activeCodes,
+      combinedGuards,
+      rawText,
+      nowIso,
     });
+    if (conflict) conflicts.push(conflict);
   }
   return conflicts;
+};
+
+const findSportRegexType = ({
+  normalized,
+}: {
+  normalized: string;
+}): Tier2ExerciseType | null => {
+  for (const entry of COMPILED_SPORT_KEYWORDS) {
+    if (entry.regexes.some((re) => re.test(normalized))) {
+      return entry.type;
+    }
+  }
+  return null;
+};
+
+const findSportFuzzyTokenType = ({
+  tok,
+}: {
+  tok: string;
+}): Tier2ExerciseType | null => {
+  for (const entry of COMPILED_SPORT_KEYWORDS) {
+    if (entry.fuzzyPatterns.some((pat) => damerauLevenshtein(tok, pat, 1) <= 1)) {
+      return entry.type;
+    }
+  }
+  return null;
+};
+
+const findSportFuzzyType = ({
+  normalized,
+}: {
+  normalized: string;
+}): Tier2ExerciseType | null => {
+  const tokens = normalized.split(/\s+/).filter((t) => t.length >= 5);
+  for (const tok of tokens) {
+    const type = findSportFuzzyTokenType({ tok });
+    if (type) return type;
+  }
+  return null;
 };
 
 export const classifySportTypeSemantic = (
@@ -275,22 +468,8 @@ export const classifySportTypeSemantic = (
   if (!rawSport || typeof rawSport !== "string") return null;
   const normalized = normalizeNutritionText(rawSport);
   if (!normalized) return null;
-
-  for (const entry of COMPILED_SPORT_KEYWORDS) {
-    if (entry.regexes.some((re) => re.test(normalized))) {
-      return entry.type;
-    }
-  }
-
+  const regexType = findSportRegexType({ normalized });
+  if (regexType) return regexType;
   if (!enabled) return null;
-
-  const tokens = normalized.split(/\s+/).filter((t) => t.length >= 5);
-  for (const tok of tokens) {
-    for (const entry of COMPILED_SPORT_KEYWORDS) {
-      if (entry.fuzzyPatterns.some((pat) => damerauLevenshtein(tok, pat, 1) <= 1)) {
-        return entry.type;
-      }
-    }
-  }
-  return null;
+  return findSportFuzzyType({ normalized });
 };
