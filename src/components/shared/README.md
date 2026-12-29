@@ -7,7 +7,7 @@ Both `src/components/` (`DailyTips`, `VoicePreviewModal`, `Overview`, `FoodListI
 - `formatters.ts` — locale/unit-aware number, percentage, and weight formatting (`formatNumber`, `formatPercentage`, `formatWeightForUnitSystem`, `toFiniteNumber`).
 - `asyncGuards.ts` — `RequestLifecycleGuard` (monotonic tokens + `AbortController` + `correlationId`) and `IdempotencyLedger` (`buildIdempotencyKey` + TTL deduplication).
 - `versionedStorage.ts` — versioned envelopes (`schemaVersion`), legacy v0-to-v1 migration hooks, dead-letter quarantine, quota-safe writes, and multi-tab version comparison.
-- `featureFlags.ts` — release kill-switches (`aiRecommendationsEnabled`, `voicePreviewAdvancedEnabled`, `dailyTipsMigrationsEnabled`) with runtime/global override support.
+- `featureFlags.ts` — release kill-switches (`aiRecommendationsEnabled`, `voicePreviewAdvancedEnabled`, `dailyTipsMigrationsEnabled`, `nutritionLabelLabEnabled`; all default to `true`) with runtime (`setFeatureFlagOverrides`), global (`globalThis.__NUFI_FEATURE_FLAGS__`), and `EXPO_PUBLIC_NUTRITION_LABEL_LAB_ENABLED` override support.
 - `telemetry.ts` — low-noise counters with strict per-counter meta key allowlists, PII/transcript/session redaction, `schema.drift` detection, dev-mode violation guard, and non-blocking sink wiring.
 - `UiStates.tsx` — shared empty/error/banner state primitives with consistent A11y semantics.
 
@@ -37,7 +37,8 @@ setTelemetrySink(
 
 ## CI Governance Checks
 
-- `node scripts/check-architecture-ratchet.mjs` (pass `--strict-expiry` in release CI) — zero legacy exemptions on component modules, cycle & boundary enforcement across 94 files, and ratcheting-down caps on 4 untouched `nutritionSystem` siblings.
+- `node scripts/check-architecture-ratchet.mjs` (pass `--strict-expiry` in release CI) — zero legacy exemptions on component modules, cycle & boundary enforcement across 115 files (72 component/shared + 43 `nutritionSystem`), LOC ceilings (250 lines for facades, 300 for modules), and ratcheting-down caps on 4 untouched `nutritionSystem` siblings.
+  - **Current baseline:** the script passes with 0 violations (including `VoicePreviewModal`); keep it green and do not add new violations.
 - `node scripts/check-bundle-smoke.mjs` (run after `npm run build`) — verifies critical routes (`/`, `/addMeal`, `/aiRecommendation`, `/nutritionSystem`, `/customization`, `/language`), `en`/`ar` locale markers + Arabic RTL strings, and enforces `<= +10%` delta vs `scripts/bundle-baseline.json`.
 - Update baseline intentionally only after reviewing bundle impact: `node scripts/check-bundle-smoke.mjs --update-baseline`.
 
@@ -64,6 +65,7 @@ Roll out in three isolated PR slices (`dogfood` → `5% / 24h` → `25% / 24h` �
 | **Slice 3** | `VoicePreviewModal` (`voicePreviewAdvancedEnabled`) | Voice / Input On-Call | `async.stale_ignored` / req > **10%** | **Disable flag** + pause ramp, inspect abort/effect loop |
 | **Slice 3** | `AIRecommendation` (`aiRecommendationsEnabled`) | AI Advisory On-Call | `ai.degraded_state` error+timeout > **5%** | **Disable flag** immediately (serves clean disabled card) |
 | **Slice 3** | Voice + AI adapters (non-blocking) | API Contract Owner | `schema.drift` / payloads > **2%** | Audit upstream contract diff; keep feature live if payloads adapt safely |
+| **Slice 4** | Nutrition Label Lab (`nutritionLabelLabEnabled`) | Computer Vision / Mobile On-Call | `worker_oom` / `ocr_unavailable` or crash regression | **Disable flag** (`EXPO_PUBLIC_NUTRITION_LABEL_LAB_ENABLED=false` or runtime override); normal food save stays available |
 
 ## 2-Line PR Impact Template
 

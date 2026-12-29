@@ -6,6 +6,14 @@ requests and does not use an LLM/VLM or barcode scanning. Capture and review
 entry points are controlled by the single `nutritionLabelLabEnabled` flag,
 which **defaults to `true` (enabled)**.
 
+## Module map
+
+- **Public barrel**: `index.ts` re-exports audit, capture, coordinates, diagnostics, fixture provider, engine, evaluation, lab sessions, normalization, parser, preprocessing, review, replay, release gates, rulesets/v1, segmentation, and types.
+- **Deterministic pipeline**: `engine.ts`, `parser.ts`, `rulesets/v1.ts`, `normalization.ts`, `capture.ts`, `coordinates.ts`, `preprocessing.ts`, `segmentation.ts`, `types.ts`, `imageProcessingWorker.js` + `WebWorkerImageProcessor.web.ts`.
+- **Platform adapters**: `expoImageProcessor.ts` with platform files (`.native.ts`/`.web.ts`), `expoPixelCodec.native.ts`/`.web.ts`, `pixelCodec.ts`, `NodeSharpImageProcessor.node.ts` (evaluation CLI), and `ocr/NativeLatinOcrProvider.native.ts`, `ocr/TesseractWebOcrProvider.web.ts`, `ocr/TesseractNodeOcrProvider.node.ts`, `FixtureOcrProvider.ts`.
+- **Lab runtime, review, and artifacts**: `labRuntime.ts`/`.native.ts`/`.web.ts`, `labSessionStore.ts`/`.native.ts`/`.web.ts`, `labSessions.ts`, `review.ts`, `replayBundle.ts`, `audit.ts`, `diagnostics.ts`, `releaseGates.ts`, `evaluation.ts`.
+- **Tests**: `__tests__/nutritionLabel.test.ts` and `__tests__/WebWorkerImageProcessor.test.ts`.
+
 ## Adapters and capability reporting
 
 - `ExpoNutritionImageProcessor` uses `expo-image-manipulator` to decode,
@@ -285,7 +293,7 @@ claimed until measured on the target hardware and approved data.
 Run the deterministic unit tests with:
 
 ```sh
-npx jest src/utils/nutritionLabel/__tests__/nutritionLabel.test.ts --runInBand
+npx jest src/utils/nutritionLabel/__tests__/nutritionLabel.test.ts src/utils/nutritionLabel/__tests__/WebWorkerImageProcessor.test.ts --runInBand
 ```
 
 These tests validate parsing and abstention rules, fixture capabilities,

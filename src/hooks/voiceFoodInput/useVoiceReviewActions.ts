@@ -26,7 +26,7 @@ import {
   type VoiceParsedItem,
   type VoiceParseResult,
 } from "@/src/utils/voiceMealParser";
-import { swapVoiceItemCandidate } from "@/src/components/VoicePreviewModal/voiceTriageModel";
+import { swapVoiceItemCandidate } from "@/src/utils/voiceCandidateSwap";
 import type {
   VoiceErrorKind,
   VoiceFlowState,

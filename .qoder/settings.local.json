@@ -18,7 +18,10 @@
       "Bash(ls ~/.cache/ms-playwright 2>/dev/null; ls /usr/bin | grep -i -E 'chrom|firefox|webkit' ; npx --no-install playwright --version 2>&1 | head -2; which xdg-open 2>/dev/null; echo \"CODESPACES=$CODESPACES\")",
       "Bash(ls -la /workspaces/NuFi/src/utils/addonManager && echo \"--- imports ---\" && grep -rn \"from \\\\\"\\\\./\\\\|from \\\\\"\\\\.\\\\./addonManager\" /workspaces/NuFi/src/utils/addonManager | head -100)",
       "Bash(grep -rn \"assets/icons\\\\|assets/images\\\\|unstable_path\\\\|unstable_path\" /workspaces/NuFi/src /workspaces/NuFi/app.config.ts /workspaces/NuFi/scripts /workspaces/NuFi/metro.config.js /workspaces/NuFi/tsconfig.json 2>/dev/null | head -120)",
-      "Bash(ls -la /workspaces/NuFi/.expo && find /workspaces/NuFi/.expo -maxdepth 2 -type f | head -50 && echo \"--- git log ---\" && git -C /workspaces/NuFi log --oneline -10 && echo \"--- diff check ---\" && git -C /workspaces/NuFi status --short)"
+      "Bash(ls -la /workspaces/NuFi/.expo && find /workspaces/NuFi/.expo -maxdepth 2 -type f | head -50 && echo \"--- git log ---\" && git -C /workspaces/NuFi log --oneline -10 && echo \"--- diff check ---\" && git -C /workspaces/NuFi status --short)",
+      "Bash(cd /workspaces/NuFi && ls -la && find . -maxdepth 2 -name \"*.md\" -not -path \"./node_modules/*\" | head -50)",
+      "Bash(cd /workspaces/NuFi && cat package.json && git log --oneline -15)",
+      "Bash(npx tsc:*)"
     ]
   }
 }
