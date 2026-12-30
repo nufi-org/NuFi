@@ -6,29 +6,7 @@ import {
   type TokenMatchTier,
 } from "./normalization";
 
-interface CellDistanceParams {
-  matrix: number[][];
-  a: string;
-  b: string;
-  row: number;
-  column: number;
-}
-
-function computeCellDistance(params: CellDistanceParams): number {
-  const { matrix, a, b, row, column } = params;
-  const cost = a[row - 1] === b[column - 1] ? 0 : 1;
-  let distance = Math.min(
-    matrix[row - 1][column] + 1,
-    matrix[row][column - 1] + 1,
-    matrix[row - 1][column - 1] + cost,
-  );
-  if (canTransposeCells({ a, b, row, column })) {
-    distance = Math.min(distance, matrix[row - 2][column - 2] + 1);
-  }
-  return distance;
-}
-
-const canTransposeCells = ({
+function canTransposeCells({
   a,
   b,
   row,
@@ -38,40 +16,72 @@ const canTransposeCells = ({
   b: string;
   row: number;
   column: number;
-}): boolean => {
+}): boolean {
   if (row <= 1 || column <= 1) return false;
   if (a[row - 1] !== b[column - 2]) return false;
   return a[row - 2] === b[column - 1];
-};
-
-function createDistanceMatrix(lengths: { lenA: number; lenB: number }): number[][] {
-  const { lenA, lenB } = lengths;
-  const matrix: number[][] = Array.from({ length: lenA + 1 }, () =>
-    new Array<number>(lenB + 1).fill(0),
-  );
-  for (let i = 0; i <= lenA; i++) matrix[i][0] = i;
-  for (let j = 0; j <= lenB; j++) matrix[0][j] = j;
-  return matrix;
 }
 
-const fillDistanceRows = (params: {
-  matrix: number[][];
+function computeCellDistance(options: {
   a: string;
   b: string;
+  row: number;
+  column: number;
+  cost: number;
+  previousRow: number[];
+  currentRow: number[];
+  twoRowsBack: number[] | null;
+}): number {
+  const {
+    a,
+    b,
+    row,
+    column,
+    cost,
+    previousRow,
+    currentRow,
+    twoRowsBack,
+  } = options;
+  const base = Math.min(
+    previousRow[column] + 1,
+    currentRow[column - 1] + 1,
+    previousRow[column - 1] + cost,
+  );
+  if (!twoRowsBack) return base;
+  if (!canTransposeCells({ a, b, row, column })) return base;
+  return Math.min(base, twoRowsBack[column - 2] + 1);
+}
+
+function computeDistanceRow(options: {
+  a: string;
+  b: string;
+  row: number;
+  lenB: number;
+  previousRow: number[];
+  twoRowsBack: number[] | null;
   maxDistance: number;
-}): boolean => {
-  const { matrix, a, b, maxDistance } = params;
-  for (let row = 1; row <= a.length; row++) {
-    let rowMin = maxDistance + 1;
-    for (let column = 1; column <= b.length; column++) {
-      const value = computeCellDistance({ matrix, a, b, row, column });
-      matrix[row][column] = value;
-      if (value < rowMin) rowMin = value;
-    }
-    if (rowMin > maxDistance) return false;
+}): { currentRow: number[]; rowMin: number } {
+  const { a, b, row, lenB, previousRow, twoRowsBack, maxDistance } = options;
+  const currentRow = new Array<number>(lenB + 1);
+  currentRow[0] = row;
+  let rowMin = maxDistance + 1;
+  for (let column = 1; column <= lenB; column++) {
+    const cost = a[row - 1] === b[column - 1] ? 0 : 1;
+    const value = computeCellDistance({
+      a,
+      b,
+      row,
+      column,
+      cost,
+      previousRow,
+      currentRow,
+      twoRowsBack,
+    });
+    currentRow[column] = value;
+    if (value < rowMin) rowMin = value;
   }
-  return true;
-};
+  return { currentRow, rowMin };
+}
 
 export function damerauLevenshtein(
   a: string,
@@ -85,11 +95,23 @@ export function damerauLevenshtein(
   if (lenA === 0) return lenB;
   if (lenB === 0) return lenA;
 
-  const matrix = createDistanceMatrix({ lenA, lenB });
-  if (!fillDistanceRows({ matrix, a, b, maxDistance })) {
-    return maxDistance + 1;
+  let twoRowsBack: number[] | null = null;
+  let previousRow = Array.from({ length: lenB + 1 }, (_, column) => column);
+  for (let row = 1; row <= lenA; row++) {
+    const { currentRow, rowMin } = computeDistanceRow({
+      a,
+      b,
+      row,
+      lenB,
+      previousRow,
+      twoRowsBack,
+      maxDistance,
+    });
+    if (rowMin > maxDistance) return maxDistance + 1;
+    twoRowsBack = previousRow;
+    previousRow = currentRow;
   }
-  return matrix[lenA][lenB];
+  return previousRow[lenB];
 }
 
 export function isOrderedSubsequence(needle: string, haystack: string): boolean {

@@ -22,7 +22,7 @@ export interface AddMealContextBarProps {
   isRTL: boolean;
 }
 
-export const AddMealContextBar: React.FC<AddMealContextBarProps> = ({
+const AddMealContextBarComponent: React.FC<AddMealContextBarProps> = ({
   mealMeta,
   mealLabelEmoji,
   isRTL,
@@ -81,7 +81,7 @@ export interface AddMealRowItemProps {
   onDecrementFood: (food: FoodType) => void;
 }
 
-export const AddMealRowItem: React.FC<AddMealRowItemProps> = ({
+const AddMealRowItemComponent: React.FC<AddMealRowItemProps> = ({
   item,
   mealMeta,
   isRTL,
@@ -151,7 +151,7 @@ export interface AddMealEmptyStateProps {
   allCategoriesHidden: boolean;
 }
 
-export const AddMealEmptyState: React.FC<AddMealEmptyStateProps> = ({
+const AddMealEmptyStateComponent: React.FC<AddMealEmptyStateProps> = ({
   emptyAnimSize,
   isPreSearchMode,
   isError,
@@ -189,7 +189,7 @@ export interface AddMealSupplementsViewProps {
   onInvalidDate: () => void;
 }
 
-export const AddMealSupplementsView: React.FC<AddMealSupplementsViewProps> = ({
+const AddMealSupplementsViewComponent: React.FC<AddMealSupplementsViewProps> = ({
   isPending,
   effectiveSupplementSaveError,
   onSaveSupplements,
@@ -223,3 +223,40 @@ export const AddMealSupplementsView: React.FC<AddMealSupplementsViewProps> = ({
     </View>
   );
 };
+
+const areRowHandlersEqual = (prev: AddMealRowItemProps, next: AddMealRowItemProps) =>
+  prev.onFoodPress === next.onFoodPress &&
+  prev.onLongPress === next.onLongPress &&
+  prev.onIncrementFood === next.onIncrementFood &&
+  prev.onDecrementFood === next.onDecrementFood;
+
+const areRowStaticPropsEqual = (prev: AddMealRowItemProps, next: AddMealRowItemProps) =>
+  prev.item === next.item &&
+  prev.mealMeta === next.mealMeta &&
+  prev.isRTL === next.isRTL;
+
+const areAddMealRowPropsEqual = (
+  prev: AddMealRowItemProps,
+  next: AddMealRowItemProps,
+): boolean => {
+  if (!areRowStaticPropsEqual(prev, next)) return false;
+  if (!areRowHandlersEqual(prev, next)) return false;
+  if (next.item.type === "section") return true;
+  const foodId = next.item.food.id;
+  return (
+    prev.selectedQuantityMap.get(foodId) ===
+    next.selectedQuantityMap.get(foodId)
+  );
+};
+
+export const AddMealContextBar = React.memo(AddMealContextBarComponent);
+AddMealContextBar.displayName = "AddMealContextBar";
+export const AddMealRowItem = React.memo(
+  AddMealRowItemComponent,
+  areAddMealRowPropsEqual,
+);
+AddMealRowItem.displayName = "AddMealRowItem";
+export const AddMealEmptyState = React.memo(AddMealEmptyStateComponent);
+AddMealEmptyState.displayName = "AddMealEmptyState";
+export const AddMealSupplementsView = React.memo(AddMealSupplementsViewComponent);
+AddMealSupplementsView.displayName = "AddMealSupplementsView";

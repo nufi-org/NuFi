@@ -78,7 +78,23 @@ const MealItemComponent = ({
                 marginEnd: 8,
               }}
             />
-          ) : null}
+          ) : (
+            <View
+              testID={`meal-item-fallback-${itemId}`}
+              style={{
+                width: mealImageSize,
+                height: mealImageSize,
+                marginEnd: 8,
+              }}
+              className="items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-800"
+            >
+              <Ionicons
+                name="restaurant-outline"
+                size={20}
+                color={colorScheme === "dark" ? "#9CA3AF" : "#6B7280"}
+              />
+            </View>
+          )}
           <View className="flex-1">
             <Text
               style={{ textAlign: isRTL ? "right" : "left" }}

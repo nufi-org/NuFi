@@ -71,9 +71,10 @@ export const useAddMealController = () => {
     language: i18n.language,
     t,
   });
+  const { getSubmitPayload } = draft;
   const handleLongPress = useCallback(
     (food: FoodType) => {
-      const payload = draft.getSubmitPayload();
+      const payload = getSubmitPayload();
       router.push({
         pathname: "/measurement",
         params: {
@@ -84,7 +85,7 @@ export const useAddMealController = () => {
         },
       });
     },
-    [draft, mealMeta.mealTime],
+    [getSubmitPayload, mealMeta.mealTime],
   );
 
   return buildAddMealControllerResult({

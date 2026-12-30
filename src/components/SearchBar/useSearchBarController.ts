@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import type { TextInput } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
@@ -80,10 +80,13 @@ export const useSearchBarController = (options: SearchBarControllerOptions) => {
     [categories],
   );
   const currentText = value !== undefined ? value : internalText;
-  const handleTextChange = (nextText: string) => {
-    if (value === undefined) setInternalText(nextText);
-    onChangeText(nextText);
-  };
+  const handleTextChange = useCallback(
+    (nextText: string) => {
+      if (value === undefined) setInternalText(nextText);
+      onChangeText(nextText);
+    },
+    [onChangeText, value],
+  );
   return {
     t,
     voice,

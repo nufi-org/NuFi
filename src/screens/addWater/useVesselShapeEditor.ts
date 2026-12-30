@@ -18,6 +18,111 @@ interface UseVesselShapeEditorParams {
   sourceShape: VesselShapeConfig;
 }
 
+interface DragFrameController {
+  queuePoint: (x: number, y: number) => void;
+  flush: () => void;
+  reset: () => void;
+}
+
+const createDragFrameController = ({
+  isDragging,
+  moveHandleDrag,
+}: {
+  isDragging: () => boolean;
+  moveHandleDrag: (clientX: number, clientY: number) => void;
+}): DragFrameController => {
+  let pendingPoint: { x: number; y: number } | null = null;
+  let frameId: number | null = null;
+
+  const applyPendingPoint = () => {
+    frameId = null;
+    const point = pendingPoint;
+    pendingPoint = null;
+    if (!point || !isDragging()) return;
+    moveHandleDrag(point.x, point.y);
+  };
+
+  const queuePoint = (x: number, y: number) => {
+    pendingPoint = { x, y };
+    if (typeof requestAnimationFrame !== "function") {
+      applyPendingPoint();
+      return;
+    }
+    if (frameId !== null) return;
+    frameId = requestAnimationFrame(applyPendingPoint);
+  };
+
+  const flush = () => {
+    if (frameId !== null) {
+      if (typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(frameId);
+      }
+      frameId = null;
+    }
+    if (pendingPoint) applyPendingPoint();
+  };
+
+  const reset = () => {
+    if (frameId !== null && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(frameId);
+    }
+    frameId = null;
+    pendingPoint = null;
+  };
+
+  return { queuePoint, flush, reset };
+};
+
+const attachWebDragListeners = ({
+  frameController,
+  isDragging,
+  onDragEnd,
+  onCleanupChange,
+}: {
+  frameController: DragFrameController;
+  isDragging: () => boolean;
+  onDragEnd: () => void;
+  onCleanupChange: (cleanup: (() => void) | null) => void;
+}) => {
+  const listenerOptions: AddEventListenerOptions = { passive: true };
+  let sawPointerEvent = false;
+
+  const handleMove = (event: PointerEvent | MouseEvent) => {
+    if (!isDragging()) return;
+    if (event.type === "pointermove") sawPointerEvent = true;
+    else if (sawPointerEvent) return;
+    frameController.queuePoint(event.clientX, event.clientY);
+  };
+
+  const cleanup = () => {
+    frameController.reset();
+    window.removeEventListener("pointermove", handleMove, listenerOptions);
+    window.removeEventListener("pointerup", handleUp, listenerOptions);
+    window.removeEventListener("pointercancel", handleUp, listenerOptions);
+    window.removeEventListener("mousemove", handleMove, listenerOptions);
+    window.removeEventListener("mouseup", handleUp, listenerOptions);
+  };
+
+  const handleUp = (event?: PointerEvent | MouseEvent) => {
+    if (event?.type === "pointerup" || event?.type === "pointercancel") {
+      sawPointerEvent = true;
+    } else if (event?.type === "mouseup" && sawPointerEvent) {
+      return;
+    }
+    frameController.flush();
+    cleanup();
+    onCleanupChange(null);
+    onDragEnd();
+  };
+
+  window.addEventListener("pointermove", handleMove, listenerOptions);
+  window.addEventListener("pointerup", handleUp, listenerOptions);
+  window.addEventListener("pointercancel", handleUp, listenerOptions);
+  window.addEventListener("mousemove", handleMove, listenerOptions);
+  window.addEventListener("mouseup", handleUp, listenerOptions);
+  onCleanupChange(cleanup);
+};
+
 export function useVesselShapeEditor({
   canvasSize,
   draftBaseId,
@@ -82,12 +187,16 @@ export function useVesselShapeEditor({
     );
   };
 
-  const endHandleDrag = () => {
-    cleanupWebDragRef.current?.();
-    cleanupWebDragRef.current = null;
+  const clearActiveDrag = () => {
     dragRef.current = null;
     setActiveHandle(null);
     setActiveDimension(null);
+  };
+
+  const endHandleDrag = () => {
+    cleanupWebDragRef.current?.();
+    cleanupWebDragRef.current = null;
+    clearActiveDrag();
   };
 
   const beginHandleDrag = (
@@ -97,7 +206,6 @@ export function useVesselShapeEditor({
   ) => {
     cleanupWebDragRef.current?.();
     cleanupWebDragRef.current = null;
-
     dragRef.current = {
       handleId: handle.id,
       startX: clientX,
@@ -106,36 +214,20 @@ export function useVesselShapeEditor({
     };
     setActiveHandle(handle.id);
     setActiveDimension(handle.dimension);
-
-    if (Platform.OS === "web" && typeof window !== "undefined") {
-      const handleMove = (event: PointerEvent | MouseEvent) => {
-        if (!dragRef.current) return;
-        moveHandleDrag(event.clientX, event.clientY);
-      };
-
-      const cleanup = () => {
-        window.removeEventListener("pointermove", handleMove);
-        window.removeEventListener("pointerup", handleUp);
-        window.removeEventListener("pointercancel", handleUp);
-        window.removeEventListener("mousemove", handleMove);
-        window.removeEventListener("mouseup", handleUp);
-      };
-
-      const handleUp = () => {
-        cleanup();
-        cleanupWebDragRef.current = null;
-        dragRef.current = null;
-        setActiveHandle(null);
-        setActiveDimension(null);
-      };
-
-      window.addEventListener("pointermove", handleMove);
-      window.addEventListener("pointerup", handleUp);
-      window.addEventListener("pointercancel", handleUp);
-      window.addEventListener("mousemove", handleMove);
-      window.addEventListener("mouseup", handleUp);
-      cleanupWebDragRef.current = cleanup;
-    }
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    const isDragging = () => dragRef.current !== null;
+    const frameController = createDragFrameController({
+      isDragging,
+      moveHandleDrag,
+    });
+    attachWebDragListeners({
+      frameController,
+      isDragging,
+      onDragEnd: clearActiveDrag,
+      onCleanupChange: (cleanup) => {
+        cleanupWebDragRef.current = cleanup;
+      },
+    });
   };
 
   return {

@@ -131,11 +131,12 @@ const bindWebScaleListeners = (
   if (window.visualViewport) {
     const vv = window.visualViewport;
     const onVvChange = () => scheduleEmit("visual_viewport");
-    vv.addEventListener("resize", onVvChange);
-    vv.addEventListener("scroll", onVvChange);
+    const passiveOptions: AddEventListenerOptions = { passive: true };
+    vv.addEventListener("resize", onVvChange, passiveOptions);
+    vv.addEventListener("scroll", onVvChange, passiveOptions);
     cleanups.push(() => {
-      vv.removeEventListener("resize", onVvChange);
-      vv.removeEventListener("scroll", onVvChange);
+      vv.removeEventListener("resize", onVvChange, passiveOptions);
+      vv.removeEventListener("scroll", onVvChange, passiveOptions);
     });
   }
   cleanups.push(bindMediaQueryListener(scheduleEmit));

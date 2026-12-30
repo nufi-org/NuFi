@@ -175,7 +175,6 @@ type CustomVesselPatch = Parameters<
 >[1];
 
 type TimeoutHandle = ReturnType<typeof setTimeout>;
-type IntervalHandle = ReturnType<typeof setInterval>;
 
 interface CurrentRef<T> {
   current: T;
@@ -184,12 +183,6 @@ interface CurrentRef<T> {
 const clearTimerRef = (ref: CurrentRef<TimeoutHandle | null>) => {
   if (ref.current === null) return;
   clearTimeout(ref.current);
-  ref.current = null;
-};
-
-const clearIntervalRef = (ref: CurrentRef<IntervalHandle | null>) => {
-  if (ref.current === null) return;
-  clearInterval(ref.current);
   ref.current = null;
 };
 
@@ -394,6 +387,60 @@ const useWaterDraftRefs = ({
 
 type WaterDraftRefs = ReturnType<typeof useWaterDraftRefs>;
 
+const areArraysEqual = (left: readonly string[], right: readonly string[]) =>
+  left.length === right.length &&
+  left.every((value, index) => value === right[index]);
+
+const isSameCarouselOrder = (
+  left: VesselCarouselOrder,
+  right: VesselCarouselOrder,
+): boolean =>
+  left.heroId === right.heroId &&
+  areArraysEqual(left.startIds, right.startIds) &&
+  areArraysEqual(left.endIds, right.endIds);
+
+const isSameAutoSwap = (
+  left: AutoSwapInfo | null,
+  right: AutoSwapInfo | null,
+): boolean => {
+  if (left === right) return true;
+  if (!left || !right) return false;
+  return (
+    left.toVesselId === right.toVesselId &&
+    left.fromVesselId === right.fromVesselId &&
+    left.reason === right.reason &&
+    isSameCarouselOrder(left.previousOrder, right.previousOrder)
+  );
+};
+
+const isSameDraftSnapshot = (
+  left: WaterDraftSnapshot,
+  right: WaterDraftSnapshot,
+): boolean =>
+  left.volumeMl === right.volumeMl &&
+  left.heroVesselId === right.heroVesselId &&
+  isSameCarouselOrder(left.carouselOrder, right.carouselOrder) &&
+  isSameAutoSwap(left.autoSwap, right.autoSwap);
+
+const refreshLastValidOverrides = (
+  refs: Pick<
+    WaterDraftRefs,
+    "lastValidOverridesRef" | "capacityOverridesRef" | "shapeOverridesRef"
+  >,
+) => {
+  const previous = refs.lastValidOverridesRef.current;
+  if (
+    previous.capacityOverrides === refs.capacityOverridesRef.current &&
+    previous.shapeOverrides === refs.shapeOverridesRef.current
+  ) {
+    return;
+  }
+  refs.lastValidOverridesRef.current = cloneOverridesSnapshot({
+    capacityOverrides: refs.capacityOverridesRef.current,
+    shapeOverrides: refs.shapeOverridesRef.current,
+  });
+};
+
 const useWaterDraftPersistence = ({
   refs,
   setLastValidSnapshot,
@@ -401,13 +448,7 @@ const useWaterDraftPersistence = ({
   refs: WaterDraftRefs;
   setLastValidSnapshot: WaterDraftSetters["setLastValidSnapshot"];
 }) => {
-  const {
-    prefsRef,
-    lastValidSnapshotRef,
-    lastValidOverridesRef,
-    capacityOverridesRef,
-    shapeOverridesRef,
-  } = refs;
+  const { prefsRef, lastValidSnapshotRef } = refs;
   const persistPrefsPatch = useCallback((patch: Partial<WaterVesselPreferences>) => {
     const next: WaterVesselPreferences = { ...prefsRef.current, ...patch };
     prefsRef.current = next;
@@ -415,38 +456,16 @@ const useWaterDraftPersistence = ({
   }, [prefsRef]);
   const saveSnapshotIfValid = useCallback((candidate: WaterDraftSnapshot) => {
     if (!shouldUpdateLastValidSnapshot(candidate.volumeMl)) return;
+    if (isSameDraftSnapshot(lastValidSnapshotRef.current, candidate)) return;
     const cloned = cloneSnapshot(candidate);
     lastValidSnapshotRef.current = cloned;
-    lastValidOverridesRef.current = cloneOverridesSnapshot({
-      capacityOverrides: capacityOverridesRef.current,
-      shapeOverrides: shapeOverridesRef.current,
-    });
+    refreshLastValidOverrides(refs);
     setLastValidSnapshot(cloned);
-  }, [capacityOverridesRef, lastValidOverridesRef, lastValidSnapshotRef, setLastValidSnapshot, shapeOverridesRef]);
+  }, [lastValidSnapshotRef, refs, setLastValidSnapshot]);
   return { persistPrefsPatch, saveSnapshotIfValid };
 };
 
 type WaterDraftPersistence = ReturnType<typeof useWaterDraftPersistence>;
-
-const startCooldownTick = ({
-  endAtRef,
-  tickRef,
-  setRemaining,
-}: {
-  endAtRef: CurrentRef<number | null>;
-  tickRef: CurrentRef<IntervalHandle | null>;
-  setRemaining: (remaining: number) => void;
-}) => {
-  tickRef.current = setInterval(() => {
-    if (endAtRef.current === null) return;
-    const remaining = Math.max(0, endAtRef.current - Date.now());
-    setRemaining(remaining);
-    if (remaining > 0) return;
-    if (tickRef.current === null) return;
-    clearInterval(tickRef.current);
-    tickRef.current = null;
-  }, 250);
-};
 
 const useOverflowCooldown = ({
   cooldownDurationMs,
@@ -455,12 +474,10 @@ const useOverflowCooldown = ({
 }) => {
   const [cooldownActive, setCooldownActive] = useState<boolean>(false);
   const [cooldownRemainingMs, setCooldownRemainingMs] = useState<number>(0);
-  const timeoutRef = useRef<TimeoutHandle | null>(null);
-  const tickRef = useRef<IntervalHandle | null>(null);
+  const tickRef = useRef<TimeoutHandle | null>(null);
   const endAtRef = useRef<number | null>(null);
   const clearCooldownTimers = useCallback(() => {
-    clearTimerRef(timeoutRef);
-    clearIntervalRef(tickRef);
+    clearTimerRef(tickRef);
     endAtRef.current = null;
     setCooldownActive(false);
     setCooldownRemainingMs(0);
@@ -470,10 +487,17 @@ const useOverflowCooldown = ({
     endAtRef.current = Date.now() + cooldownDurationMs;
     setCooldownActive(true);
     setCooldownRemainingMs(cooldownDurationMs);
-    startCooldownTick({ endAtRef, tickRef, setRemaining: setCooldownRemainingMs });
-    timeoutRef.current = setTimeout(() => {
-      clearCooldownTimers();
-    }, cooldownDurationMs);
+    const scheduleTick = () => {
+      if (endAtRef.current === null) return;
+      const remaining = Math.max(0, endAtRef.current - Date.now());
+      if (remaining <= 0) {
+        clearCooldownTimers();
+        return;
+      }
+      setCooldownRemainingMs(remaining);
+      tickRef.current = setTimeout(scheduleTick, Math.min(250, remaining));
+    };
+    tickRef.current = setTimeout(scheduleTick, Math.min(250, cooldownDurationMs));
   }, [clearCooldownTimers, cooldownDurationMs]);
   useEffect(() => clearCooldownTimers, [clearCooldownTimers]);
   return {

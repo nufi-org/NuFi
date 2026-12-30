@@ -54,7 +54,16 @@ export const useFoodsHistoryState = () => {
   useEffect(() => {
     const unsubscribeHistory = subscribeFoodLogHistory(refreshHistory);
     const disposeResume = subscribeAppResume(() => {
-      setEvaluatedNow(new Date());
+      setEvaluatedNow((prev) => {
+        const next = new Date();
+        const sameMinute =
+          prev.getFullYear() === next.getFullYear() &&
+          prev.getMonth() === next.getMonth() &&
+          prev.getDate() === next.getDate() &&
+          prev.getHours() === next.getHours() &&
+          prev.getMinutes() === next.getMinutes();
+        return sameMinute ? prev : next;
+      });
     });
     return () => {
       unsubscribeHistory();
@@ -70,31 +79,11 @@ export const useFoodsHistoryState = () => {
   };
 };
 
-export const useFoodsCategoryState = (params: {
-  bumpHistoryRevision: () => void;
-}) => {
-  const { bumpHistoryRevision } = params;
+export const useFoodsCategoryState = () => {
   const [categories, setCategories] = useState<FoodCategoryFilterOption[]>(
     () => getStaticFoodCategories(),
   );
   const [excludedCategoryIds, setExcludedCategoryIds] = useState<number[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    void getAvailableFoodCategories().then(
-      (loaded) => {
-        if (!active) return;
-        if (loaded.length > 0) {
-          setCategories(loaded);
-        }
-        bumpHistoryRevision();
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, [bumpHistoryRevision]);
 
   const handleToggleCategory = useCallback((categoryId: number) => {
     setExcludedCategoryIds((prev) =>
@@ -122,42 +111,73 @@ export const useFoodsCategoryState = (params: {
   };
 };
 
-export const useFoodsFocusSync = (params: {
-  refreshHistory: () => void;
-  bumpHistoryRevision: () => void;
+const hasSameCategoryFields = (
+  category: FoodCategoryFilterOption,
+  next: FoodCategoryFilterOption | undefined,
+): boolean => {
+  if (!next) return false;
+  if (category.id !== next.id) return false;
+  if (category.en !== next.en) return false;
+  if (category.ar !== next.ar) return false;
+  if (category.icon !== next.icon) return false;
+  return category.count === next.count;
+};
+
+const areFoodCategoriesEqual = (
+  previous: FoodCategoryFilterOption[],
+  loaded: FoodCategoryFilterOption[],
+): boolean =>
+  previous.length === loaded.length &&
+  previous.every((category, index) =>
+    hasSameCategoryFields(category, loaded[index]),
+  );
+
+const loadFoodsFocusData = (params: {
+  isActive: () => boolean;
   setCategories: React.Dispatch<
     React.SetStateAction<FoodCategoryFilterOption[]>
   >;
   setWidgets: React.Dispatch<React.SetStateAction<CustomizableWidget[]>>;
 }) => {
-  const {
-    refreshHistory,
-    bumpHistoryRevision,
-    setCategories,
-    setWidgets,
-  } = params;
+  const { isActive, setCategories, setWidgets } = params;
+  void getAvailableFoodCategories().then(
+    (loaded) => {
+      if (!isActive() || loaded.length === 0) return;
+      setCategories((previous) =>
+        areFoodCategoriesEqual(previous, loaded) ? previous : loaded,
+      );
+    },
+    () => undefined,
+  );
+  void getUnifiedWidgetRegistry("foods").then(
+    (loaded) => {
+      if (isActive()) setWidgets(loaded);
+    },
+    () => undefined,
+  );
+};
+
+export const useFoodsFocusSync = (params: {
+  refreshHistory: () => void;
+  setCategories: React.Dispatch<
+    React.SetStateAction<FoodCategoryFilterOption[]>
+  >;
+  setWidgets: React.Dispatch<React.SetStateAction<CustomizableWidget[]>>;
+}) => {
+  const { refreshHistory, setCategories, setWidgets } = params;
   useFocusEffect(
     useCallback(() => {
       refreshHistory();
       let active = true;
-      void getAvailableFoodCategories().then(
-        (loaded) => {
-          if (!active) return;
-          if (loaded.length > 0) setCategories(loaded);
-          bumpHistoryRevision();
-        },
-        () => undefined,
-      );
-      void getUnifiedWidgetRegistry("foods").then(
-        (loaded) => {
-          if (active) setWidgets(loaded);
-        },
-        () => undefined,
-      );
+      loadFoodsFocusData({
+        isActive: () => active,
+        setCategories,
+        setWidgets,
+      });
       return () => {
         active = false;
       };
-    }, [bumpHistoryRevision, refreshHistory, setCategories, setWidgets]),
+    }, [refreshHistory, setCategories, setWidgets]),
   );
 };
 
@@ -251,7 +271,10 @@ export const useFoodsSearchController = (params: {
     [excludedCategoryIds],
   );
   const filterSignature = `${debouncedSearchTerm}::${excludedKey}`;
-  const parsedCameraResults = parseCameraResults(resultsFromCamera);
+  const parsedCameraResults = useMemo(
+    () => parseCameraResults(resultsFromCamera),
+    [resultsFromCamera],
+  );
   const isPreSearchMode = resolvePreSearchMode({
     hasCameraResults: Array.isArray(parsedCameraResults),
     searchTerm,
@@ -395,19 +418,14 @@ export const useFoodsListingState = (params: {
   t: TFunction;
 }) => {
   const { resultsFromCamera, customize, language, t } = params;
-  const {
-    evaluatedNow,
-    historyRevision,
-    refreshHistory,
-    bumpHistoryRevision,
-  } = useFoodsHistoryState();
-  const categoryState = useFoodsCategoryState({ bumpHistoryRevision });
+  const { evaluatedNow, historyRevision, refreshHistory } =
+    useFoodsHistoryState();
+  const categoryState = useFoodsCategoryState();
   const { setCategories, ...categoryScreenState } = categoryState;
   const [widgets, setWidgets] = useState<CustomizableWidget[]>([]);
 
   useFoodsFocusSync({
     refreshHistory,
-    bumpHistoryRevision,
     setCategories,
     setWidgets,
   });

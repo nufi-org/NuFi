@@ -31,7 +31,16 @@ export const useFoodHistoryClock = (isSupplementCategory: boolean) => {
     if (isSupplementCategory) return;
     const unsubscribeHistory = subscribeFoodLogHistory(bumpHistoryClock);
     const disposeResume = subscribeAppResume(() => {
-      setEvaluatedNow(new Date());
+      setEvaluatedNow((prev) => {
+        const next = new Date();
+        const sameMinute =
+          prev.getFullYear() === next.getFullYear() &&
+          prev.getMonth() === next.getMonth() &&
+          prev.getDate() === next.getDate() &&
+          prev.getHours() === next.getHours() &&
+          prev.getMinutes() === next.getMinutes();
+        return sameMinute ? prev : next;
+      });
     });
     return () => {
       unsubscribeHistory();
@@ -40,6 +49,45 @@ export const useFoodHistoryClock = (isSupplementCategory: boolean) => {
   }, [bumpHistoryClock, isSupplementCategory]);
 
   return { evaluatedNow, historyRevision, bumpHistoryClock };
+};
+
+const hasSameCategoryFields = (
+  category: FoodCategoryFilterOption,
+  next: FoodCategoryFilterOption | undefined,
+): boolean => {
+  if (!next) return false;
+  if (category.id !== next.id) return false;
+  if (category.en !== next.en) return false;
+  if (category.ar !== next.ar) return false;
+  if (category.icon !== next.icon) return false;
+  return category.count === next.count;
+};
+
+const areCategoryOptionsEqual = (
+  previous: FoodCategoryFilterOption[],
+  loaded: FoodCategoryFilterOption[],
+): boolean =>
+  previous.length === loaded.length &&
+  previous.every((category, index) =>
+    hasSameCategoryFields(category, loaded[index]),
+  );
+
+const loadFoodCategoriesInto = (params: {
+  isActive: () => boolean;
+  setCategories: React.Dispatch<
+    React.SetStateAction<FoodCategoryFilterOption[]>
+  >;
+}) => {
+  const { isActive, setCategories } = params;
+  void getAvailableFoodCategories().then(
+    (loaded) => {
+      if (!isActive() || loaded.length === 0) return;
+      setCategories((previous) =>
+        areCategoryOptionsEqual(previous, loaded) ? previous : loaded,
+      );
+    },
+    () => undefined,
+  );
 };
 
 export const useFoodCategories = ({
@@ -53,40 +101,19 @@ export const useFoodCategories = ({
     getStaticFoodCategories(),
   );
 
-  const syncCategories = useCallback(
-    (loaded: FoodCategoryFilterOption[], active: boolean) => {
-      if (!active) return;
-      if (loaded.length > 0) setCategories(loaded);
-      bumpHistoryClock();
-    },
-    [bumpHistoryClock],
-  );
-
-  useEffect(() => {
-    if (isSupplementCategory) return;
-    let active = true;
-    void getAvailableFoodCategories().then(
-      (loaded) => syncCategories(loaded, active),
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, [isSupplementCategory, syncCategories]);
-
   useFocusEffect(
     useCallback(() => {
       if (isSupplementCategory) return;
       bumpHistoryClock();
       let active = true;
-      void getAvailableFoodCategories().then(
-        (loaded) => syncCategories(loaded, active),
-        () => undefined,
-      );
+      loadFoodCategoriesInto({
+        isActive: () => active,
+        setCategories,
+      });
       return () => {
         active = false;
       };
-    }, [bumpHistoryClock, isSupplementCategory, syncCategories]),
+    }, [bumpHistoryClock, isSupplementCategory]),
   );
 
   return categories;
@@ -123,7 +150,7 @@ export const useDrinkFallbackPicks = ({
     return () => {
       active = false;
     };
-  }, [historyRevision, isDrinkMode, language]);
+  }, [isDrinkMode, language]);
 
   return drinkFallbackPicks;
 };

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { useColorScheme } from "nativewind";
 import { useTranslation } from "react-i18next";
 import { useProportionalScale } from "@/src/utils/scaling";
@@ -36,7 +36,7 @@ function buildCountLabel(
   return t(key, { count });
 }
 
-export const SelectedFoodsList = (props: SelectedFoodsListProps) => {
+const SelectedFoodsListComponent = (props: SelectedFoodsListProps) => {
   const { t, i18n } = useTranslation();
   const { colorScheme } = useColorScheme();
   const { responsiveSize } = useProportionalScale();
@@ -46,6 +46,18 @@ export const SelectedFoodsList = (props: SelectedFoodsListProps) => {
     () => computeSelectedMealTotals(props.selectedItems),
     [props.selectedItems],
   );
+  const onClearAll = props.onClearAll;
+  const onSave = props.onSave;
+  const handleClear = useCallback(() => {
+    onClearAll();
+    setIsSummaryOpen(false);
+  }, [onClearAll]);
+  const handleSaveFromModal = useCallback(() => {
+    setIsSummaryOpen(false);
+    onSave();
+  }, [onSave]);
+  const handleOpenSummary = useCallback(() => setIsSummaryOpen(true), []);
+  const handleCloseSummary = useCallback(() => setIsSummaryOpen(false), []);
 
   if (props.selectedItems.length === 0) return null;
 
@@ -58,15 +70,6 @@ export const SelectedFoodsList = (props: SelectedFoodsListProps) => {
   const calUnit = t("foods.units.cal");
   const gUnit = t("foods.units.g");
   const pillSummaryText = `${buildCountLabel(t, totals.count)} · ${totals.totalCalories} ${calUnit}`;
-
-  const handleClear = () => {
-    props.onClearAll();
-    setIsSummaryOpen(false);
-  };
-  const handleSaveFromModal = () => {
-    setIsSummaryOpen(false);
-    props.onSave();
-  };
 
   return (
     <>
@@ -81,8 +84,8 @@ export const SelectedFoodsList = (props: SelectedFoodsListProps) => {
         isDark={isDark}
         isRTL={isRTL}
         isSaving={props.isSaving ?? false}
-        onOpenSummary={() => setIsSummaryOpen(true)}
-        onSave={props.onSave}
+        onOpenSummary={handleOpenSummary}
+        onSave={onSave}
       />
       <SelectedFoodsSummaryModal
         visible={isSummaryOpen && props.selectedItems.length > 0}
@@ -101,10 +104,13 @@ export const SelectedFoodsList = (props: SelectedFoodsListProps) => {
         onIncrementQuantity={props.onIncrementQuantity}
         onDecrementQuantity={props.onDecrementQuantity}
         onRemoveFood={props.onRemoveFood}
-        onClose={() => setIsSummaryOpen(false)}
+        onClose={handleCloseSummary}
         onClearAll={handleClear}
         onSave={handleSaveFromModal}
       />
     </>
   );
 };
+
+export const SelectedFoodsList = React.memo(SelectedFoodsListComponent);
+SelectedFoodsList.displayName = "SelectedFoodsList";

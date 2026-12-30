@@ -30,6 +30,9 @@ export interface MealTimeMeta {
     | "partly-sunny-outline"
     | "moon-outline"
     | "restaurant-outline"
+    | "fast-food-outline"
+    | "nutrition-outline"
+    | "pizza-outline"
     | "cafe-outline"
     | "flash-outline"
     | "barbell-outline"
@@ -164,8 +167,8 @@ const MEAL_TIME_META: Record<FoodMealTime, MealTimeMetaFields> = {
   lunch: createMealMeta({ mealOrder: 2, emojiKey: "LUNCH", shortSuffix: "LUNCH", preSearchPrefix: "LUNCH", accentColor: "#0D9488", badgeTone: "teal", saveTone: "teal", iconName: "partly-sunny-outline" }),
   dinner: createMealMeta({ mealOrder: 3, emojiKey: "DINNER", shortSuffix: "DINNER", preSearchPrefix: "DINNER", accentColor: "#4F46E5", badgeTone: "indigo", saveTone: "indigo", iconName: "moon-outline" }),
   meal_4: createMealMeta({ mealOrder: 4, emojiKey: "MEAL_4", shortSuffix: "MEAL_4", preSearchPrefix: "EXTRA_MEAL", accentColor: "#059669", badgeTone: "emerald", saveTone: "emerald", iconName: "restaurant-outline" }),
-  meal_5: createMealMeta({ mealOrder: 5, emojiKey: "MEAL_5", shortSuffix: "MEAL_5", preSearchPrefix: "EXTRA_MEAL", accentColor: "#059669", badgeTone: "emerald", saveTone: "emerald", iconName: "restaurant-outline" }),
-  meal_6: createMealMeta({ mealOrder: 6, emojiKey: "MEAL_6", shortSuffix: "MEAL_6", preSearchPrefix: "EXTRA_MEAL", accentColor: "#059669", badgeTone: "emerald", saveTone: "emerald", iconName: "restaurant-outline" }),
+  meal_5: createMealMeta({ mealOrder: 5, emojiKey: "MEAL_5", shortSuffix: "MEAL_5", preSearchPrefix: "EXTRA_MEAL", accentColor: "#059669", badgeTone: "emerald", saveTone: "emerald", iconName: "fast-food-outline" }),
+  meal_6: createMealMeta({ mealOrder: 6, emojiKey: "MEAL_6", shortSuffix: "MEAL_6", preSearchPrefix: "EXTRA_MEAL", accentColor: "#059669", badgeTone: "emerald", saveTone: "emerald", iconName: "nutrition-outline" }),
   snack: createMealMeta({ mealOrder: 7, emojiKey: "SNACK", shortSuffix: "SNACK", preSearchPrefix: "SNACK", accentColor: "#B45309", badgeTone: "amber", saveTone: "amber", iconName: "cafe-outline" }),
   quick_meal: createMealMeta({ mealOrder: 8, emojiKey: "QUICK_MEAL", shortSuffix: "QUICK_MEAL", preSearchPrefix: "QUICK_MEAL", accentColor: "#0369A1", badgeTone: "sky", saveTone: "sky", iconName: "flash-outline" }),
   pre_workout: createMealMeta({ mealOrder: 9, emojiKey: "PRE_WORKOUT", shortSuffix: "PRE_WORKOUT", preSearchPrefix: "PRE_WORKOUT", accentColor: "#047857", badgeTone: "emerald", saveTone: "emerald", iconName: "barbell-outline" }),

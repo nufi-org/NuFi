@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ComponentProps, type RefObject } from "react";
+import { memo, useCallback, useMemo, type ComponentProps, type RefObject } from "react";
 import { Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { FlashList } from "@shopify/flash-list";
@@ -103,7 +103,7 @@ type FoodsListSectionProps = {
   onEndReached: () => void;
 };
 
-export const FoodsListSection = ({
+const FoodsListSectionComponent = ({
   flashListRef,
   data,
   height,
@@ -159,3 +159,6 @@ export const FoodsListSection = ({
     </View>
   );
 };
+
+export const FoodsListSection = memo(FoodsListSectionComponent);
+FoodsListSection.displayName = "FoodsListSection";

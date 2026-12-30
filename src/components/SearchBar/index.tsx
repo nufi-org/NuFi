@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { View } from "react-native";
 import { useProportionalScale } from "@/src/utils/scaling";
 import type { MealTime } from "@/src/screens/home/types";
@@ -58,8 +59,41 @@ const SearchBar = ({
   const { responsiveSize } = useProportionalScale();
   const {
     voice, searchInputRef, isDark, isRTL, isFocused, setIsFocused, isFilterOpen,
-    currentText, resolvedCategories, handleTextChange,
+    setIsFilterOpen, currentText, resolvedCategories, handleTextChange,
   } = controller;
+  const { onMicPress, openTextInput } = voice;
+  const handleClear = useCallback(
+    () => handleTextChange(""),
+    [handleTextChange],
+  );
+  const handleOpenFilter = useCallback(
+    () => setIsFilterOpen(true),
+    [setIsFilterOpen],
+  );
+  const handleCloseFilter = useCallback(
+    () => setIsFilterOpen(false),
+    [setIsFilterOpen],
+  );
+  const handleFocus = useCallback(() => setIsFocused(true), [setIsFocused]);
+  const handleBlur = useCallback(() => setIsFocused(false), [setIsFocused]);
+  const handleVoicePress = useCallback(() => {
+    onMicPress();
+  }, [onMicPress]);
+  const handleVoiceLongPress = useCallback(() => {
+    openTextInput();
+  }, [openTextInput]);
+  const handleToggleCategory = useCallback(
+    (id: number) => {
+      onToggleCategory?.(id);
+    },
+    [onToggleCategory],
+  );
+  const handleSelectAll = useCallback(() => {
+    onSelectAllCategories?.();
+  }, [onSelectAllCategories]);
+  const handleClearAll = useCallback(() => {
+    onClearAllCategories?.();
+  }, [onClearAllCategories]);
   const excludedCount = excludedCategoryIds.length;
   const hasActiveFilter = excludedCount > 0;
 
@@ -81,22 +115,22 @@ const SearchBar = ({
         iconSize={responsiveSize(20, { min: 18, max: 23 })}
         fontSize={responsiveSize(15, { min: 14, max: 17 })}
         responsiveSize={responsiveSize}
-        onFocus={() => setIsFocused(true)}
-        onBlur={() => setIsFocused(false)}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
         onChangeText={handleTextChange}
-        onClear={() => handleTextChange("")}
-        onOpenFilter={() => controller.setIsFilterOpen(true)}
-        onVoicePress={() => voice.onMicPress()}
-        onVoiceLongPress={() => voice.openTextInput()}
+        onClear={handleClear}
+        onOpenFilter={handleOpenFilter}
+        onVoicePress={handleVoicePress}
+        onVoiceLongPress={handleVoiceLongPress}
       />
       <FoodCategoryFilterModal
         visible={isFilterOpen}
-        onClose={() => controller.setIsFilterOpen(false)}
+        onClose={handleCloseFilter}
         categories={resolvedCategories}
         excludedCategoryIds={excludedCategoryIds}
-        onToggleCategory={(id) => onToggleCategory?.(id)}
-        onSelectAll={() => onSelectAllCategories?.()}
-        onClearAll={() => onClearAllCategories?.()}
+        onToggleCategory={handleToggleCategory}
+        onSelectAll={handleSelectAll}
+        onClearAll={handleClearAll}
       />
       {showVoiceButton ? (
         <SearchBarVoiceOverlay voice={voice} targetMealLabel={targetMealLabel} />

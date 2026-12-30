@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { View, type LayoutChangeEvent } from "react-native";
 import SearchBar from "@/src/components/SearchBar";
 import CustomBuilderEntry from "@/src/components/CustomBuilderEntry";
@@ -15,7 +16,7 @@ type FoodsHeaderProps = {
   onLayout: (event: LayoutChangeEvent) => void;
 };
 
-export const FoodsHeader = ({
+const FoodsHeaderComponent = ({
   value,
   onChangeText,
   categories,
@@ -43,3 +44,6 @@ export const FoodsHeader = ({
     <CustomBuilderEntry />
   </View>
 );
+
+export const FoodsHeader = memo(FoodsHeaderComponent);
+FoodsHeader.displayName = "FoodsHeader";

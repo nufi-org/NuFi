@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Dimensions, useWindowDimensions } from "react-native";
 
 export const GUIDELINE_BASE_WIDTH = 375;
@@ -111,25 +112,30 @@ export const getGridDefaultSize = (
   proportionalScale(baseSize * getGridSizeFactor(gridSize), options);
 
 export const useProportionalScale = () => {
-  const dimensions = useWindowDimensions();
-
-  return {
-    ratio: getProportionalScaleRatio(dimensions),
-    scale: (size: number, options: ScaleOptions = {}) =>
-      proportionalScale(size, { axis: "width", ...options }, dimensions),
-    verticalScale: (size: number, options: ScaleOptions = {}) =>
-      proportionalScale(size, { axis: "height", ...options }, dimensions),
-    responsiveSize: (size: number, options: ScaleOptions = {}) =>
-      proportionalScale(size, options, dimensions),
-    gridDefaultSize: (
-      baseSize: number,
-      gridSize: WidgetGridSize,
-      options: ScaleOptions = {},
-    ) =>
-      proportionalScale(
-        baseSize * getGridSizeFactor(gridSize),
-        options,
-        dimensions,
-      ),
-  };
+  const { width, height } = useWindowDimensions();
+  return useMemo(() => {
+    const dimensions = {
+      width,
+      height,
+    } as ReturnType<typeof useWindowDimensions>;
+    return {
+      ratio: getProportionalScaleRatio(dimensions),
+      scale: (size: number, options: ScaleOptions = {}) =>
+        proportionalScale(size, { axis: "width", ...options }, dimensions),
+      verticalScale: (size: number, options: ScaleOptions = {}) =>
+        proportionalScale(size, { axis: "height", ...options }, dimensions),
+      responsiveSize: (size: number, options: ScaleOptions = {}) =>
+        proportionalScale(size, options, dimensions),
+      gridDefaultSize: (
+        baseSize: number,
+        gridSize: WidgetGridSize,
+        options: ScaleOptions = {},
+      ) =>
+        proportionalScale(
+          baseSize * getGridSizeFactor(gridSize),
+          options,
+          dimensions,
+        ),
+    };
+  }, [height, width]);
 };

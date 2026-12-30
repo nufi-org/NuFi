@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
 import { useColorScheme } from "nativewind";
 import { useTranslation } from "react-i18next";
@@ -40,7 +40,89 @@ interface LiveMealRoutingBarProps {
   onResetAllPreferences: () => void;
 }
 
-export const LiveMealRoutingBar: React.FC<LiveMealRoutingBarProps> = ({
+const useLiveMealRoutingBarState = ({
+  snapshot,
+  routingDecision,
+  dismissedNoticeIds,
+  slotLabelResolver,
+  onUpdateSlotTarget,
+}: Pick<
+  LiveMealRoutingBarProps,
+  | "snapshot"
+  | "routingDecision"
+  | "dismissedNoticeIds"
+  | "slotLabelResolver"
+  | "onUpdateSlotTarget"
+>) => {
+  const { t, i18n } = useTranslation();
+  const { colorScheme } = useColorScheme();
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [editingSlotId, setEditingSlotId] = useState<string | null>(null);
+  const [draftTargetText, setDraftTargetText] = useState("");
+  const visibleNotices = useMemo(
+    () =>
+      snapshot.notices.filter((n) => !dismissedNoticeIds.includes(n.id)),
+    [dismissedNoticeIds, snapshot.notices],
+  );
+  const primaryNotice: RoutingNotice | null = visibleNotices[0] ?? null;
+  const trendLabel = useMemo(
+    () => resolveTrendLabel(t, snapshot.weeklySmoothing),
+    [snapshot.weeklySmoothing, t],
+  );
+  const reasonText = useMemo(
+    () =>
+      t("home.addMeal.routing.WHY_THIS_SLOT", {
+        reason: t(getReasonLabelKey(routingDecision)),
+      }),
+    [routingDecision, t],
+  );
+  const primaryNoticeText = useMemo(
+    () =>
+      primaryNotice
+        ? formatRoutingNoticeText({
+            t,
+            notice: primaryNotice,
+            slotLabelResolver,
+          })
+        : "",
+    [primaryNotice, slotLabelResolver, t],
+  );
+  const handleTogglePanel = useCallback(() => {
+    setPanelOpen((prev) => !prev);
+  }, []);
+  const handleBeginEdit = useCallback((budget: SlotBudgetSnapshot) => {
+    setEditingSlotId(budget.slotId);
+    setDraftTargetText(String(budget.target));
+  }, []);
+  const handleApplyEdit = useCallback(
+    (slotId: string) => {
+      const parsed = Number(draftTargetText.trim());
+      if (Number.isFinite(parsed) && parsed >= 0) {
+        onUpdateSlotTarget(slotId, Math.round(parsed));
+      }
+      setEditingSlotId(null);
+      setDraftTargetText("");
+    },
+    [draftTargetText, onUpdateSlotTarget],
+  );
+  return {
+    isDark: colorScheme === "dark",
+    isRTL: i18n.dir() === "rtl",
+    panelOpen,
+    editingSlotId,
+    draftTargetText,
+    setDraftTargetText,
+    primaryNotice,
+    trendLabel,
+    reasonText,
+    primaryNoticeText,
+    handleTogglePanel,
+    handleBeginEdit,
+    handleApplyEdit,
+  };
+};
+
+const LiveMealRoutingBarComponent: React.FC<LiveMealRoutingBarProps> = ({
   snapshot,
   activeSlotId,
   slotLabelResolver,
@@ -61,81 +143,57 @@ export const LiveMealRoutingBar: React.FC<LiveMealRoutingBarProps> = ({
   onResetItemPreference,
   onResetAllPreferences,
 }) => {
-  const { t, i18n } = useTranslation();
-  const { colorScheme } = useColorScheme();
-  const isDark = colorScheme === "dark";
-  const isRTL = i18n.dir() === "rtl";
-  const [panelOpen, setPanelOpen] = useState(false);
-  const [editingSlotId, setEditingSlotId] = useState<string | null>(null);
-  const [draftTargetText, setDraftTargetText] = useState("");
-  const visibleNotices = useMemo(
-    () =>
-      snapshot.notices.filter((n) => !dismissedNoticeIds.includes(n.id)),
-    [dismissedNoticeIds, snapshot.notices],
-  );
-  const primaryNotice: RoutingNotice | null = visibleNotices[0] ?? null;
-  const trendLabel = useMemo(
-    () => resolveTrendLabel(t, snapshot.weeklySmoothing),
-    [snapshot.weeklySmoothing, t],
-  );
-  const reasonText = t("home.addMeal.routing.WHY_THIS_SLOT", {
-    reason: t(getReasonLabelKey(routingDecision)),
+  const state = useLiveMealRoutingBarState({
+    snapshot,
+    routingDecision,
+    dismissedNoticeIds,
+    slotLabelResolver,
+    onUpdateSlotTarget,
   });
-  const handleBeginEdit = (budget: SlotBudgetSnapshot) => {
-    setEditingSlotId(budget.slotId);
-    setDraftTargetText(String(budget.target));
-  };
-  const handleApplyEdit = (slotId: string) => {
-    const parsed = Number(draftTargetText.trim());
-    if (Number.isFinite(parsed) && parsed >= 0) {
-      onUpdateSlotTarget(slotId, Math.round(parsed));
-    }
-    setEditingSlotId(null);
-    setDraftTargetText("");
-  };
+
   return (
     <View
       testID="live-meal-routing-bar"
       className="border-b border-slate-100 bg-white px-3 pb-2 pt-1 dark:border-zinc-900 dark:bg-black"
-      style={{ direction: isRTL ? "rtl" : "ltr" }}
+      style={{ direction: state.isRTL ? "rtl" : "ltr" }}
     >
       <RoutingSlotChips
         slotBudgets={snapshot.slotBudgets}
         activeSlotId={activeSlotId}
         offDayMode={snapshot.offDayMode}
-        isDark={isDark}
+        isDark={state.isDark}
         slotLabelResolver={slotLabelResolver}
         onSelectSlot={onSelectSlot}
       />
       <RoutingReasonRow
-        reasonText={reasonText}
+        reasonText={state.reasonText}
         canUndoDraft={canUndoDraft}
-        isDark={isDark}
-        panelOpen={panelOpen}
+        isDark={state.isDark}
+        panelOpen={state.panelOpen}
         onUndoDraft={onUndoDraft}
-        onTogglePanel={() => setPanelOpen((prev) => !prev)}
+        onTogglePanel={state.handleTogglePanel}
       />
-      {primaryNotice ? (
+      {state.primaryNotice ? (
         <RoutingNoticeBanner
-          notice={primaryNotice}
-          text={formatRoutingNoticeText({ t, notice: primaryNotice, slotLabelResolver })}
-          isRTL={isRTL}
+          notice={state.primaryNotice}
+          text={state.primaryNoticeText}
+          isRTL={state.isRTL}
           onDismiss={onDismissNotice}
         />
       ) : null}
-      {panelOpen ? (
+      {state.panelOpen ? (
         <RoutingBudgetsPanel
           snapshot={snapshot}
-          isDark={isDark}
-          isRTL={isRTL}
-          trendLabel={trendLabel}
-          editingSlotId={editingSlotId}
-          draftTargetText={draftTargetText}
+          isDark={state.isDark}
+          isRTL={state.isRTL}
+          trendLabel={state.trendLabel}
+          editingSlotId={state.editingSlotId}
+          draftTargetText={state.draftTargetText}
           slotLabelResolver={slotLabelResolver}
-          onChangeDraftTarget={setDraftTargetText}
-          onApplyEdit={handleApplyEdit}
+          onChangeDraftTarget={state.setDraftTargetText}
+          onApplyEdit={state.handleApplyEdit}
           onAbsorbDelta={onAbsorbDelta}
-          onBeginEdit={handleBeginEdit}
+          onBeginEdit={state.handleBeginEdit}
           onToggleLockSlot={onToggleLockSlot}
           onToggleOffDay={onToggleOffDay}
           onToggleStrictNoOverflow={onToggleStrictNoOverflow}
@@ -149,3 +207,6 @@ export const LiveMealRoutingBar: React.FC<LiveMealRoutingBarProps> = ({
     </View>
   );
 };
+
+export const LiveMealRoutingBar = React.memo(LiveMealRoutingBarComponent);
+LiveMealRoutingBar.displayName = "LiveMealRoutingBar";

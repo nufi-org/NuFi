@@ -48,7 +48,7 @@ type AddMealRoutingSectionProps = Pick<
   | "handleAbsorbDelta"
 >;
 
-const AddMealRoutingSection = ({
+const AddMealRoutingSectionComponent = ({
   liveSnapshot,
   effectiveMealTime,
   resolveSlotShortLabel,
@@ -86,6 +86,9 @@ const AddMealRoutingSection = ({
   />
 );
 
+const AddMealRoutingSection = React.memo(AddMealRoutingSectionComponent);
+AddMealRoutingSection.displayName = "AddMealRoutingSection";
+
 interface AddMealFoodListProps {
   rows: FoodsListRow[];
   mealMeta: MealTimeMeta;
@@ -104,7 +107,7 @@ interface AddMealFoodListProps {
   onEndReached: () => void;
 }
 
-const AddMealFoodList = ({
+const AddMealFoodListComponent = ({
   rows,
   mealMeta,
   isRTL,
@@ -179,6 +182,9 @@ const AddMealFoodList = ({
     </View>
   );
 };
+
+const AddMealFoodList = React.memo(AddMealFoodListComponent);
+AddMealFoodList.displayName = "AddMealFoodList";
 
 const AddMeals: React.FC = () => {
   const c = useAddMealController();

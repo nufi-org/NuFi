@@ -6,7 +6,6 @@ import type {
   SearchFoodResult,
   SearchPaginatedResponse,
   SearchQueryOptions,
-  SearchableFoodInput,
 } from "./indexBuilder";
 import {
   TIER_RANK,
@@ -23,6 +22,11 @@ import {
   doesFieldContainAllTokens,
   doesTokensMatchInOrder,
 } from "./similarity";
+import {
+  getSearchIndexAuxiliary,
+  inferSearchItemType,
+  type SearchItemType,
+} from "./searchIndexAuxiliary";
 
 export const FAVORITE_RELEVANCE_FLOOR = 90;
 export const FAVORITE_BOOST = {
@@ -31,16 +35,8 @@ export const FAVORITE_BOOST = {
   recency: 25,
 } as const;
 
-export type SearchItemType = "food" | "drink";
-
-export const inferSearchItemType = (
-  item: Pick<SearchableFoodInput, "id" | "categoryId" | "itemType">,
-): SearchItemType => {
-  if (item.itemType === "drink" || item.itemType === "food") return item.itemType;
-  if (item.id.startsWith("custom-drink-")) return "drink";
-  if (item.id.startsWith("custom-meal-")) return "food";
-  return item.categoryId === 14 ? "drink" : "food";
-};
+export { inferSearchItemType };
+export type { SearchItemType };
 
 export const SCORING_WEIGHTS = {
   candidate: {
@@ -89,6 +85,8 @@ export const SCORING_WEIGHTS = {
     addonOther: 0,
   },
 } as const;
+
+type TokenMetaList = FoodSearchIndex["tokenMeta"];
 
 interface PaginationState {
   page: number;
@@ -390,36 +388,83 @@ function collectDirectCandidates(args: CandidateCollectionArgs): void {
   collectArabicStrippedCandidates(args);
 }
 
+function findTokenLowerBound(
+  sorted: TokenMetaList,
+  qTok: string,
+): number {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (sorted[middle].token < qTok) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+function markPrefixMatches(options: {
+  index: FoodSearchIndex;
+  tracker: CandidateTokenTracker;
+  sorted: TokenMetaList;
+  qTok: string;
+  startIndex: number;
+}): void {
+  const { index, tracker, sorted, qTok, startIndex } = options;
+  for (let i = startIndex; i < sorted.length; i += 1) {
+    const vocabToken = sorted[i].token;
+    if (!vocabToken.startsWith(qTok)) break;
+    if (vocabToken === qTok) continue;
+    markEntriesForVocabToken({
+      index,
+      tracker,
+      vocabToken,
+      weight: SCORING_WEIGHTS.candidate.prefix,
+      tier: "normalized",
+    });
+  }
+}
+
+function markSubstringMatches(options: {
+  index: FoodSearchIndex;
+  tracker: CandidateTokenTracker;
+  qTok: string;
+  bucket: TokenMetaList;
+}): void {
+  const { index, tracker, qTok, bucket } = options;
+  for (const vocabMeta of bucket) {
+    const vocabToken = vocabMeta.token;
+    if (vocabToken === qTok) continue;
+    if (vocabToken.startsWith(qTok)) continue;
+    if (!vocabToken.includes(qTok)) continue;
+    markEntriesForVocabToken({
+      index,
+      tracker,
+      vocabToken,
+      weight: SCORING_WEIGHTS.candidate.substring,
+      tier: "fuzzy",
+    });
+  }
+}
+
 function collectPrefixCandidates({
   index,
   tracker,
   qTok,
 }: Pick<CandidateCollectionArgs, "index" | "tracker" | "qTok">): void {
   if (qTok.length < 2) return;
-  const w = SCORING_WEIGHTS.candidate;
-  for (const vocabMeta of index.tokenMeta) {
-    const vocabToken = vocabMeta.token;
-    if (vocabToken === qTok) continue;
-    if (vocabToken.startsWith(qTok)) {
-      markEntriesForVocabToken({
-        index,
-        tracker,
-        vocabToken,
-        weight: w.prefix,
-        tier: "normalized",
-      });
-      continue;
-    }
-    if (qTok.length < 3) continue;
-    if (!vocabToken.includes(qTok)) continue;
-    markEntriesForVocabToken({
-      index,
-      tracker,
-      vocabToken,
-      weight: w.substring,
-      tier: "fuzzy",
-    });
-  }
+  const auxiliary = getSearchIndexAuxiliary(index);
+  const startIndex = findTokenLowerBound(auxiliary.sortedTokenMeta, qTok);
+  markPrefixMatches({
+    index,
+    tracker,
+    sorted: auxiliary.sortedTokenMeta,
+    qTok,
+    startIndex,
+  });
+  if (qTok.length < 3) return;
+  const bucket = auxiliary.substringBuckets.get(qTok.slice(0, 3));
+  if (!bucket) return;
+  markSubstringMatches({ index, tracker, qTok, bucket });
 }
 
 function collectPatternAndPhoneticCandidates(
@@ -500,8 +545,21 @@ const markFuzzyVocabToken = ({
 function collectFuzzyDistanceCandidates(args: CandidateCollectionArgs): void {
   if (args.meta.qStripped.length < 3) return;
   const maxDist = computeQueryMaxDistance(args.meta.qStripped.length);
-  for (const vocabMeta of args.index.tokenMeta) {
-    markFuzzyVocabToken({ ...args, vocabMeta, maxDist });
+  const auxiliary = getSearchIndexAuxiliary(args.index);
+  const scriptKey = args.meta.isArabic ? "ar" : "latin";
+  const queryLength = args.meta.qStripped.length;
+  for (
+    let candidateLength = Math.max(1, queryLength - maxDist);
+    candidateLength <= queryLength + maxDist;
+    candidateLength += 1
+  ) {
+    const bucket = auxiliary.fuzzyBucketsByScriptLength.get(
+      `${scriptKey}:${candidateLength}`,
+    );
+    if (!bucket) continue;
+    for (const vocabMeta of bucket) {
+      markFuzzyVocabToken({ ...args, vocabMeta, maxDist });
+    }
   }
 }
 
@@ -947,11 +1005,11 @@ const buildFavoriteMaxima = ({
 } => {
   const maxUsageByType: Record<SearchItemType, number> = { food: 0, drink: 0 };
   const maxRecencyByType: Record<SearchItemType, number> = { food: 0, drink: 0 };
-  for (const entry of index.entries) {
-    const itemType = inferSearchItemType(entry.raw);
+  const entryKeyTypes = getSearchIndexAuxiliary(index).entryKeyTypes;
+  for (const key of keys) {
+    const itemType = entryKeyTypes.get(key);
+    if (!itemType) continue;
     if (itemTypeFilter && itemType !== itemTypeFilter) continue;
-    const key = `${itemType}:${entry.raw.id}`;
-    if (!keys.has(key)) continue;
     const signal = readFavoriteSignal(signals, key);
     updateFavoriteMaxima({
       itemType,

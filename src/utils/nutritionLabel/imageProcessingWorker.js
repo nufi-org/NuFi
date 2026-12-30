@@ -1,4 +1,37 @@
 const crops = new Map();
+let requestQueue = Promise.resolve();
+
+const nowMs = () =>
+  typeof performance !== "undefined" && typeof performance.now === "function"
+    ? performance.now()
+    : Date.now();
+
+const yieldToWorkerEventLoop = () => {
+  const scheduler = globalThis.scheduler;
+  if (scheduler && typeof scheduler.yield === "function") {
+    return scheduler.yield();
+  }
+  if (typeof MessageChannel === "function") {
+    return new Promise((resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        channel.port1.close();
+        resolve();
+      };
+      channel.port2.postMessage(null);
+    });
+  }
+  return new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+const createCooperativeYield = (budgetMs = 8) => {
+  let sliceStartedAt = nowMs();
+  return async () => {
+    if (nowMs() - sliceStartedAt < budgetMs) return;
+    await yieldToWorkerEventLoop();
+    sliceStartedAt = nowMs();
+  };
+};
 
 const resolveWorkerErrorCode = ({ error, message }) => {
   if (error instanceof RangeError) return "worker_oom";
@@ -24,7 +57,7 @@ const handleWorkerRequest = async (data) => {
   throw new Error("Unknown nutrition image worker request.");
 };
 
-self.onmessage = async ({ data }) => {
+const processWorkerRequest = async (data) => {
   try {
     await handleWorkerRequest(data);
   } catch (error) {
@@ -35,6 +68,11 @@ self.onmessage = async ({ data }) => {
       error: { code: workerCode, message },
     });
   }
+};
+
+self.onmessage = ({ data }) => {
+  requestQueue = requestQueue.then(() => processWorkerRequest(data));
+  return requestQueue;
 };
 
 const clamp = (value, minimum, maximum) =>
@@ -248,12 +286,14 @@ const cropImage = async ({
   });
   const { canvas, pixels } = extractCropPixels({ bitmap, bounds });
   const sourceBounds = resolveCropSourceBounds({ bounds });
+  await yieldToWorkerEventLoop();
   const { glare, qualityMetrics } = computeCropQuality({
     pixels,
     sourceBounds,
     originalWidth,
     originalHeight,
   });
+  await yieldToWorkerEventLoop();
   const blob = await canvas.convertToBlob({ type: "image/png" });
   crops.set(imageId, { pixels, qualityMetrics, glare, sourceBounds });
   self.postMessage({
@@ -282,31 +322,52 @@ const createVariants = async ({ requestId, imageId, variantLimit }) => {
   const variants = [{ id: "raw", pixels: cached.pixels, pointScale: 1 }];
   variants.push({
     id: "grayscale_clahe",
-    pixels: localContrast(cached.pixels),
+    pixels: await localContrast(cached.pixels),
     pointScale: 1,
   });
+  await yieldToWorkerEventLoop();
   if (hasDarkBackground(cached.pixels)) {
-    variants.push({ id: "inverted", pixels: invert(cached.pixels), pointScale: 1 });
+    variants.push({
+      id: "inverted",
+      pixels: await invert(cached.pixels),
+      pointScale: 1,
+    });
+    await yieldToWorkerEventLoop();
   }
   if (Math.min(cached.pixels.width, cached.pixels.height) < 900) {
-    variants.push({ id: "upscaled", pixels: upscale(cached.pixels), pointScale: 0.5 });
+    variants.push({
+      id: "upscaled",
+      pixels: await upscale(cached.pixels),
+      pointScale: 0.5,
+    });
   }
   const selected = variants.slice(0, Math.max(1, variantLimit));
-  const outputs = await Promise.all(
-    selected.map(async ({ id, pixels, pointScale }) => ({
+  const outputs = [];
+  for (const { id, pixels, pointScale } of selected) {
+    await yieldToWorkerEventLoop();
+    outputs.push({
       id,
       width: pixels.width,
       height: pixels.height,
       pointScale,
       blob: await pixelsToBlob(pixels),
-    })),
-  );
+    });
+  }
   crops.delete(imageId);
   self.postMessage({ requestId, ok: true, variants: outputs });
 };
 
-const buildWorkerTileHistogram = ({
-  data,
+const computeLuminancePlane = ({ width, height, data }) => {
+  const pixelCount = width * height;
+  const luminance = new Uint8Array(pixelCount);
+  for (let index = 0, offset = 0; index < pixelCount; index += 1, offset += 4) {
+    luminance[index] = grayAt(data, offset);
+  }
+  return luminance;
+};
+
+const collectTileHistogram = ({
+  luminance,
   width,
   left,
   top,
@@ -316,15 +377,16 @@ const buildWorkerTileHistogram = ({
   const histogram = new Uint32Array(256);
   let count = 0;
   for (let y = top; y < bottom; y += 1) {
-    for (let x = left; x < right; x += 1) {
-      histogram[grayAt(data, (y * width + x) * 4)] += 1;
+    let rowOffset = y * width + left;
+    for (let x = left; x < right; x += 1, rowOffset += 1) {
+      histogram[luminance[rowOffset]] += 1;
       count += 1;
     }
   }
   return { histogram, count };
 };
 
-const clipWorkerHistogram = ({ histogram, count }) => {
+const buildContrastLut = ({ histogram, count }) => {
   const clipLimit = Math.max(1, Math.floor((count / 256) * 2));
   let excess = 0;
   for (let index = 0; index < histogram.length; index += 1) {
@@ -333,36 +395,33 @@ const clipWorkerHistogram = ({ histogram, count }) => {
       histogram[index] = clipLimit;
     }
   }
-  for (let index = 0; index < histogram.length; index += 1) {
-    histogram[index] += Math.floor(excess / 256);
-  }
-  return histogram;
-};
-
-const buildWorkerLookupMap = ({ histogram, count }) => {
+  const floorExcess = Math.floor(excess / 256);
   const map = new Uint8Array(256);
   let cumulative = 0;
+  const denominator = Math.max(count, 1);
   for (let index = 0; index < map.length; index += 1) {
+    histogram[index] += floorExcess;
     cumulative += histogram[index];
-    map[index] = Math.round((cumulative * 255) / Math.max(count, 1));
+    map[index] = Math.round((cumulative * 255) / denominator);
   }
   return map;
 };
 
-const applyWorkerTileMap = ({
-  data,
+const writeTileContrast = ({
   output,
+  luminance,
+  map,
   width,
   left,
   top,
   right,
   bottom,
-  map,
 }) => {
   for (let y = top; y < bottom; y += 1) {
-    for (let x = left; x < right; x += 1) {
-      const offset = (y * width + x) * 4;
-      const value = map[grayAt(data, offset)];
+    let pixelIndex = y * width + left;
+    for (let x = left; x < right; x += 1, pixelIndex += 1) {
+      const offset = pixelIndex * 4;
+      const value = map[luminance[pixelIndex]];
       output[offset] = value;
       output[offset + 1] = value;
       output[offset + 2] = value;
@@ -370,47 +429,97 @@ const applyWorkerTileMap = ({
   }
 };
 
-const localContrast = ({ width, height, data }) => {
+const localContrast = async ({ width, height, data }) => {
   const output = new Uint8ClampedArray(data);
+  const luminance = computeLuminancePlane({ width, height, data });
   const tileSize = 32;
+  const maybeYield = createCooperativeYield();
   for (let top = 0; top < height; top += tileSize) {
     for (let left = 0; left < width; left += tileSize) {
       const right = Math.min(left + tileSize, width);
       const bottom = Math.min(top + tileSize, height);
-      const tile = { data, width, left, top, right, bottom };
-      const histogram = buildWorkerTileHistogram(tile);
-      const clipped = clipWorkerHistogram(histogram);
-      const map = buildWorkerLookupMap({
-        histogram: clipped,
-        count: histogram.count,
+      const { histogram, count } = collectTileHistogram({
+        luminance,
+        width,
+        left,
+        top,
+        right,
+        bottom,
       });
-      applyWorkerTileMap({ ...tile, output, map });
+      const map = buildContrastLut({ histogram, count });
+      writeTileContrast({
+        output,
+        luminance,
+        map,
+        width,
+        left,
+        top,
+        right,
+        bottom,
+      });
+      await maybeYield();
     }
   }
   return new ImageData(output, width, height);
 };
 
-const invert = ({ width, height, data }) => {
+const invert = async ({ width, height, data }) => {
   const output = new Uint8ClampedArray(data.length);
-  for (let offset = 0; offset < data.length; offset += 4) {
-    const value = 255 - grayAt(data, offset);
+  const maybeYield = createCooperativeYield();
+  for (let offset = 0, row = 0; offset < data.length; offset += 4) {
+    const value =
+      255 -
+      Math.round(
+        (data[offset] * 299 + data[offset + 1] * 587 + data[offset + 2] * 114) /
+          1000,
+      );
     output[offset] = value;
     output[offset + 1] = value;
     output[offset + 2] = value;
     output[offset + 3] = data[offset + 3];
+    if ((offset & 4095) === 0) {
+      row += 1;
+      if (row % 16 === 0) await maybeYield();
+    }
   }
   return new ImageData(output, width, height);
 };
 
-const upscale = ({ width, height, data }) => {
+const upscale = async ({ width, height, data }) => {
   const nextWidth = width * 2;
   const nextHeight = height * 2;
   const output = new Uint8ClampedArray(nextWidth * nextHeight * 4);
-  for (let y = 0; y < nextHeight; y += 1) {
-    for (let x = 0; x < nextWidth; x += 1) {
-      const source = (Math.floor(y / 2) * width + Math.floor(x / 2)) * 4;
-      output.set(data.subarray(source, source + 4), (y * nextWidth + x) * 4);
+  const maybeYield = createCooperativeYield();
+  for (let y = 0; y < height; y += 1) {
+    const sourceRow = y * width * 4;
+    const topRow = y * 2 * nextWidth * 4;
+    const bottomRow = topRow + nextWidth * 4;
+    for (let x = 0; x < width; x += 1) {
+      const source = sourceRow + x * 4;
+      const red = data[source];
+      const green = data[source + 1];
+      const blue = data[source + 2];
+      const alpha = data[source + 3];
+      const topLeft = topRow + x * 8;
+      output[topLeft] = red;
+      output[topLeft + 1] = green;
+      output[topLeft + 2] = blue;
+      output[topLeft + 3] = alpha;
+      output[topLeft + 4] = red;
+      output[topLeft + 5] = green;
+      output[topLeft + 6] = blue;
+      output[topLeft + 7] = alpha;
+      const bottomLeft = bottomRow + x * 8;
+      output[bottomLeft] = red;
+      output[bottomLeft + 1] = green;
+      output[bottomLeft + 2] = blue;
+      output[bottomLeft + 3] = alpha;
+      output[bottomLeft + 4] = red;
+      output[bottomLeft + 5] = green;
+      output[bottomLeft + 6] = blue;
+      output[bottomLeft + 7] = alpha;
     }
+    await maybeYield();
   }
   return new ImageData(output, nextWidth, nextHeight);
 };

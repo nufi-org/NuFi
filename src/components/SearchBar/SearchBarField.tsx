@@ -193,7 +193,7 @@ const CameraActionButton = ({ isRTL, disabled, actionSize, responsiveSize }: {
   );
 };
 
-export const SearchBarField = (props: SearchBarFieldProps) => {
+const SearchBarFieldComponent = (props: SearchBarFieldProps) => {
   const { t } = useTranslation();
   const {
     currentText, disabled, isDark, isFocused, isRTL, hasActiveFilter,
@@ -272,5 +272,8 @@ export const SearchBarField = (props: SearchBarFieldProps) => {
     </View>
   );
 };
+
+export const SearchBarField = React.memo(SearchBarFieldComponent);
+SearchBarField.displayName = "SearchBarField";
 
 export type { SearchBarFieldProps };
