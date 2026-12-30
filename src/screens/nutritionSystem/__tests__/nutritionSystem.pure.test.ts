@@ -23,6 +23,16 @@ import {
 import { createRevisionGuard } from "../shared/revisionGuard";
 import { resolveSummaryMetrics } from "../shared/useNutritionSystemController";
 import {
+  buildFocusRouteKey,
+  resolveLatchedFocusTier,
+} from "../shared/nutritionSystemControllerModel";
+import { resolveNutritionFocusDestination } from "@/src/utils/navigation/focusTarget";
+import {
+  SWITCH_THUMB_SIZE,
+  SWITCH_TRACK_WIDTH,
+  resolveSwitchThumbLeft,
+} from "../components/formControls/directionalSwitchModel";
+import {
   buildBedtimeBadgeText,
   getPreviousDay,
   isTrainingTier,
@@ -253,5 +263,100 @@ describe("shared medicalNotice & section view models", () => {
         t: fakeT,
       }),
     ).toContain("foodSourcesSummaryToggle");
+  });
+});
+
+describe("navigation focus latch", () => {
+  it("freezes the resolved focus tier once content is ready and re-resolves on new focus params", () => {
+    const routeKey = buildFocusRouteKey({
+      focusIntent: "daily_targets",
+      focusTs: "focus-1",
+    });
+    const beforeReady = resolveLatchedFocusTier({
+      routeKey,
+      contentReady: false,
+      systemTier: "standard",
+      latch: null,
+    });
+    expect(beforeReady).toEqual({ tier: "standard", nextLatch: null });
+
+    const ready = resolveLatchedFocusTier({
+      routeKey,
+      contentReady: true,
+      systemTier: "recommended",
+      latch: null,
+    });
+    expect(ready.tier).toBe("recommended");
+    expect(ready.nextLatch).toEqual({ routeKey, tier: "recommended" });
+
+    const afterTierSwitch = resolveLatchedFocusTier({
+      routeKey,
+      contentReady: true,
+      systemTier: "advanced",
+      latch: ready.nextLatch,
+    });
+    expect(afterTierSwitch.tier).toBe("recommended");
+    expect(afterTierSwitch.nextLatch).toBe(ready.nextLatch);
+    expect(
+      resolveNutritionFocusDestination(
+        { focusIntent: "daily_targets", focusTs: "focus-1" },
+        afterTierSwitch.tier,
+      ).section,
+    ).toBe("recommended-outputs");
+
+    const nextRouteKey = buildFocusRouteKey({
+      focusIntent: "daily_targets",
+      focusTs: "focus-2",
+    });
+    expect(nextRouteKey).not.toBe(routeKey);
+    const nextRoute = resolveLatchedFocusTier({
+      routeKey: nextRouteKey,
+      contentReady: true,
+      systemTier: "advanced",
+      latch: afterTierSwitch.nextLatch,
+    });
+    expect(nextRoute.tier).toBe("advanced");
+    expect(
+      resolveNutritionFocusDestination(
+        { focusIntent: "daily_targets", focusTs: "focus-2" },
+        nextRoute.tier,
+      ),
+    ).toEqual({
+      tab: "schedule",
+      section: "schedule-day",
+      day: undefined,
+      expand: undefined,
+      nonce: "focus-2",
+    });
+  });
+
+  it("builds distinct route keys for every focus parameter", () => {
+    const base = buildFocusRouteKey({ focusIntent: "daily_targets" });
+    expect(buildFocusRouteKey({ focusIntent: ["daily_targets"] })).toBe(base);
+    expect(buildFocusRouteKey({ focusIntent: "day_schedule" })).not.toBe(base);
+    expect(buildFocusRouteKey({ focusDay: "monday" })).not.toBe(
+      buildFocusRouteKey({ focusDay: "tuesday" }),
+    );
+    expect(buildFocusRouteKey({ focusTs: "n1" })).not.toBe(
+      buildFocusRouteKey({ focusTs: "n2" }),
+    );
+  });
+});
+
+describe("directional switch model", () => {
+  it("keeps the thumb inside the track and mirrors travel between LTR and RTL", () => {
+    const maxLeft = SWITCH_TRACK_WIDTH - SWITCH_THUMB_SIZE;
+    expect(maxLeft).toBeGreaterThan(0);
+    expect(resolveSwitchThumbLeft({ value: false, isRTL: false })).toBe(0);
+    expect(resolveSwitchThumbLeft({ value: true, isRTL: false })).toBe(maxLeft);
+    expect(resolveSwitchThumbLeft({ value: false, isRTL: true })).toBe(maxLeft);
+    expect(resolveSwitchThumbLeft({ value: true, isRTL: true })).toBe(0);
+    for (const isRTL of [false, true]) {
+      for (const value of [false, true]) {
+        const left = resolveSwitchThumbLeft({ value, isRTL });
+        expect(left).toBeGreaterThanOrEqual(0);
+        expect(left + SWITCH_THUMB_SIZE).toBeLessThanOrEqual(SWITCH_TRACK_WIDTH);
+      }
+    }
   });
 });

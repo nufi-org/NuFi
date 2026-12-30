@@ -1,6 +1,7 @@
 import { memo, type ReactNode } from "react";
-import { Switch, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { DirectionalSwitch } from "./DirectionalSwitch";
 
 export const SectionCard = memo(function SectionCard({
   title,
@@ -107,7 +108,7 @@ export const SwitchRow = memo(function SwitchRow({
       <Text className="flex-1 text-xs font-semibold text-gray-800 dark:text-gray-200">
         {label}
       </Text>
-      <Switch
+      <DirectionalSwitch
         accessibilityLabel={label}
         value={value}
         onValueChange={onValueChange}

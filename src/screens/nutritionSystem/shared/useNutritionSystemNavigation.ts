@@ -2,14 +2,13 @@ import { useCallback, useMemo, useState } from "react";
 import { Keyboard } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import type { NutritionSystemMode } from "@/src/types/nutritionSystem";
-import { resolveNutritionFocusDestination } from "@/src/utils/navigation/focusTarget";
 import {
   resolveActiveFocus,
   resolveActiveTab,
-  resolveFocusSignature,
   type SystemTab,
   type TabOverride,
 } from "./nutritionSystemControllerModel";
+import { useNutritionFocusResolution } from "./useNutritionFocusResolution";
 import type { RevisionGuard } from "./revisionGuard";
 
 export function useNutritionSystemNavigation(params: {
@@ -26,35 +25,11 @@ export function useNutritionSystemNavigation(params: {
     focusTs?: string | string[];
   }>();
   const [tabOverride, setTabOverride] = useState<TabOverride | null>(null);
-
-  const resolvedFocus = useMemo(
-    () =>
-      resolveNutritionFocusDestination(
-        {
-          focusIntent: searchParams.focusIntent,
-          focusTab: searchParams.focusTab,
-          focusSection: searchParams.focusSection,
-          focusDay: searchParams.focusDay,
-          focusExpand: searchParams.focusExpand,
-          focusTs: searchParams.focusTs,
-        },
-        params.systemTier,
-      ),
-    [
-      searchParams.focusIntent,
-      searchParams.focusTab,
-      searchParams.focusSection,
-      searchParams.focusDay,
-      searchParams.focusExpand,
-      searchParams.focusTs,
-      params.systemTier,
-    ],
-  );
-
-  const focusSignature = useMemo(
-    () => resolveFocusSignature(resolvedFocus),
-    [resolvedFocus],
-  );
+  const { resolvedFocus, focusSignature } = useNutritionFocusResolution({
+    searchParams,
+    systemTier: params.systemTier,
+    contentReady: params.contentReady,
+  });
   const activeTab = resolveActiveTab({
     tabOverride,
     focusSignature,

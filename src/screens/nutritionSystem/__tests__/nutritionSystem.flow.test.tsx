@@ -8,8 +8,10 @@ import RecommendedTierSection from "../components/RecommendedTierSection";
 import { SectionErrorBoundary } from "../shared/SectionErrorBoundary";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 
+const mockSearchParams: Record<string, string> = {};
+
 jest.mock("expo-router", () => ({
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockSearchParams,
   router: { push: jest.fn() },
 }));
 
@@ -49,8 +51,20 @@ jest.mock("@/src/components/FocusHighlight", () => {
   const ReactActual = jest.requireActual("react");
   const { View: MockView } = jest.requireActual("react-native");
   return {
-    FocusHighlightProvider: ({ children }: { children?: React.ReactNode }) =>
-      ReactActual.createElement(MockView, null, children),
+    FocusHighlightProvider: ({
+      children,
+      targetId,
+      targetNonce,
+    }: {
+      children?: React.ReactNode;
+      targetId?: string | null;
+      targetNonce?: string | null;
+    }) =>
+      ReactActual.createElement(
+        MockView,
+        { testID: "focus-highlight-provider", targetId, targetNonce },
+        children,
+      ),
     FocusHighlight: ({ children }: { children?: React.ReactNode }) =>
       ReactActual.createElement(MockView, null, children),
   };
@@ -75,6 +89,9 @@ jest.mock("../components/CapabilitiesInsightsCard", () => () => null);
 describe("NutritionSystemScreen flows, resilience, and render isolation", () => {
   beforeEach(() => {
     jest.useFakeTimers();
+    for (const key of Object.keys(mockSearchParams)) {
+      delete mockSearchParams[key];
+    }
     useNutritionSystemStore.getState().resetAll();
   });
 
@@ -148,6 +165,62 @@ describe("NutritionSystemScreen flows, resilience, and render isolation", () => 
     flushRaf();
     expect(useNutritionSystemStore.getState().state.profile.weightKg).toBe(82);
     expect(useNutritionSystemStore.getState().state.systemTier).toBe("advanced");
+    act(() => renderer.unmount());
+  });
+
+  it("keeps the focus destination stable when switching tiers and re-resolves on a new focus nonce", () => {
+    mockSearchParams.focusIntent = "daily_targets";
+    mockSearchParams.focusTs = "focus-1";
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(<NutritionSystemScreen />);
+    });
+    act(() => {
+      jest.runAllTimers();
+    });
+
+    const provider = () =>
+      renderer.root.findByProps({ testID: "focus-highlight-provider" });
+    expect(provider().props.targetId).toBe("standard-targets");
+    expect(provider().props.targetNonce).toBe("focus-1");
+
+    act(() => {
+      renderer
+        .root
+        .findByProps({ testID: "tier-switch-recommended" })
+        .props.onPress();
+    });
+    act(() => {
+      jest.runAllTimers();
+    });
+    expect(useNutritionSystemStore.getState().state.systemTier).toBe(
+      "recommended",
+    );
+    expect(provider().props.targetId).toBe("standard-targets");
+    expect(provider().props.targetNonce).toBe("focus-1");
+
+    act(() => {
+      renderer
+        .root
+        .findByProps({ testID: "tier-switch-advanced" })
+        .props.onPress();
+    });
+    act(() => {
+      jest.runAllTimers();
+    });
+    expect(useNutritionSystemStore.getState().state.systemTier).toBe("advanced");
+    expect(provider().props.targetId).toBe("standard-targets");
+    expect(provider().props.targetNonce).toBe("focus-1");
+
+    mockSearchParams.focusTs = "focus-2";
+    act(() => {
+      renderer.update(<NutritionSystemScreen />);
+    });
+    act(() => {
+      jest.runAllTimers();
+    });
+    expect(provider().props.targetId).toBe("schedule-day");
+    expect(provider().props.targetNonce).toBe("focus-2");
     act(() => renderer.unmount());
   });
 

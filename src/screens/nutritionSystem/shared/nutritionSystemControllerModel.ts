@@ -1,6 +1,7 @@
 import type { NutritionSystemMode } from "@/src/types/nutritionSystem";
 import type { TranslateFn } from "@/src/utils/localizeMealFood";
 import type {
+  NutritionFocusRouteParams,
   NutritionSystemTab,
   ResolvedNutritionFocus,
 } from "@/src/utils/navigation/focusTarget";
@@ -31,6 +32,64 @@ export interface SummaryMetrics {
 export interface TabOverride {
   sig: string | null;
   tab: SystemTab;
+}
+
+export interface FocusTierLatch {
+  routeKey: string;
+  tier: NutritionSystemMode;
+}
+
+export interface FocusTierResolution {
+  tier: NutritionSystemMode;
+  nextLatch: FocusTierLatch | null;
+}
+
+function normalizeFocusRouteParam(
+  value: string | string[] | undefined,
+): string {
+  if (Array.isArray(value)) return value.join(",");
+  return value ?? "";
+}
+
+export function buildFocusRouteKey(params: NutritionFocusRouteParams): string {
+  return [
+    params.focusIntent,
+    params.focusTab,
+    params.focusSection,
+    params.focusDay,
+    params.focusExpand,
+    params.focusTs,
+  ]
+    .map(normalizeFocusRouteParam)
+    .join("::");
+}
+
+export function resolveLatchedFocusTier(params: {
+  routeKey: string;
+  contentReady: boolean;
+  systemTier: NutritionSystemMode;
+  latch: FocusTierLatch | null;
+}): FocusTierResolution {
+  if (!params.contentReady) {
+    return { tier: params.systemTier, nextLatch: params.latch };
+  }
+  if (params.latch?.routeKey === params.routeKey) {
+    return { tier: params.latch.tier, nextLatch: params.latch };
+  }
+  return {
+    tier: params.systemTier,
+    nextLatch: { routeKey: params.routeKey, tier: params.systemTier },
+  };
+}
+
+export function shouldCommitFocusTierLatch(params: {
+  contentReady: boolean;
+  nextLatch: FocusTierLatch | null;
+  currentLatch: FocusTierLatch | null;
+}): boolean {
+  if (!params.contentReady) return false;
+  if (params.nextLatch === null) return false;
+  return params.nextLatch !== params.currentLatch;
 }
 
 export function resolveSummaryMetrics(params: {
