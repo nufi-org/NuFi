@@ -282,7 +282,6 @@ export function parseCsv(text) {
   finalizeCsvParsing(state);
   if (state.records.length === 0) return { rows: [], errors: state.errors };
   const headerRecord = state.records.shift();
-  if (!headerRecord) return { rows: [], errors: state.errors };
   validateCsvHeader(headerRecord, state.errors);
   const rows = buildCsvRows(state.records, headerRecord.fields, state.errors);
   return { rows, errors: state.errors };
@@ -336,8 +335,7 @@ export function roundNum(value, decimals = 2) {
   const factor = 10 ** decimals;
   const rounded = Math.round(value * factor) / factor;
   if (rounded > 0) return rounded;
-  const significant = Number(value.toPrecision(2));
-  return significant > 0 ? significant : value;
+  return Number(value.toPrecision(2));
 }
 
 export function normalizeUnit(unitName) {

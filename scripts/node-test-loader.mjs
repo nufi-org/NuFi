@@ -19,7 +19,7 @@ const RESOLVE_SUFFIXES = [
   "/index.js",
 ];
 
-function resolveExistingFile(basePath) {
+export function resolveExistingFile(basePath) {
   for (const suffix of RESOLVE_SUFFIXES) {
     const candidate = `${basePath}${suffix}`;
     if (
@@ -32,29 +32,33 @@ function resolveExistingFile(basePath) {
   return null;
 }
 
-function resolveAliasPath(specifier) {
+export function resolveAliasPath(specifier) {
   if (!specifier.startsWith("@/")) return null;
   return resolveExistingFile(path.join(ROOT_DIR, specifier.slice(2)));
 }
 
-function resolveRelativePath(specifier, parentURL) {
+export function resolveRelativePath(specifier, parentURL) {
   if (!parentURL || !parentURL.startsWith("file:")) return null;
   if (!specifier.startsWith("./") && !specifier.startsWith("../")) return null;
   const parentDir = path.dirname(fileURLToPath(parentURL));
   return resolveExistingFile(path.resolve(parentDir, specifier));
 }
 
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    const resolvedPath =
-      resolveAliasPath(specifier) ??
-      resolveRelativePath(specifier, context.parentURL);
-    if (resolvedPath) {
-      return {
-        url: pathToFileURL(resolvedPath).href,
-        shortCircuit: true,
-      };
-    }
-    return nextResolve(specifier, context);
-  },
-});
+export function installNodeTestLoaderHooks() {
+  registerHooks({
+    resolve(specifier, context, nextResolve) {
+      const resolvedPath =
+        resolveAliasPath(specifier) ??
+        resolveRelativePath(specifier, context.parentURL);
+      if (resolvedPath) {
+        return {
+          url: pathToFileURL(resolvedPath).href,
+          shortCircuit: true,
+        };
+      }
+      return nextResolve(specifier, context);
+    },
+  });
+}
+
+installNodeTestLoaderHooks();
