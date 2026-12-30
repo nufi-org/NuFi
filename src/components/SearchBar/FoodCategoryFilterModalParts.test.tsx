@@ -93,7 +93,7 @@ describe("FoodCategoryFilterModalParts", () => {
     }
   });
 
-  it("renders checked and unchecked option rows in both directions and toggles by id", () => {
+  it("renders a checked Arabic option row and toggles by id", () => {
     const onToggle = jest.fn();
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => {
@@ -134,9 +134,12 @@ describe("FoodCategoryFilterModalParts", () => {
     } finally {
       act(() => renderer.unmount());
     }
+  });
 
-    onToggle.mockClear();
+  it("renders an unchecked RTL option row with fallback icon", () => {
+    const onToggle = jest.fn();
     mockColorScheme = "dark";
+    let renderer!: TestRenderer.ReactTestRenderer;
     act(() => {
       renderer = TestRenderer.create(
         <FoodCategoryFilterOptionRow
@@ -163,9 +166,7 @@ describe("FoodCategoryFilterModalParts", () => {
       const labels = secondRoot
         .findAll((node) => typeof node.props?.children === "string")
         .map((node) => node.props.children);
-      expect(labels).not.toContain(
-        'foods.search.itemsCount:{"count":0}',
-      );
+      expect(labels).not.toContain('foods.search.itemsCount:{"count":0}');
       const icon = secondRoot.find((node) => String(node.type) === "IoniconsMock");
       expect(icon.props.name).toBe("nutrition-outline");
       expect(icon.props.color).toBe("#9CA3AF");
@@ -177,8 +178,11 @@ describe("FoodCategoryFilterModalParts", () => {
     } finally {
       act(() => renderer.unmount());
     }
+  });
 
+  it("renders a provided category icon in dark mode", () => {
     mockColorScheme = "dark";
+    let renderer!: TestRenderer.ReactTestRenderer;
     act(() => {
       renderer = TestRenderer.create(
         <FoodCategoryFilterOptionRow
@@ -189,7 +193,7 @@ describe("FoodCategoryFilterModalParts", () => {
           isDark
           iconBoxSize={36}
           checkBoxSize={24}
-          onToggleCategory={onToggle}
+          onToggleCategory={jest.fn()}
         />,
       );
     });

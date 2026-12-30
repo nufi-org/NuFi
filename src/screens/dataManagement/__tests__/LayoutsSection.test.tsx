@@ -106,6 +106,17 @@ const press = (root: TestRenderer.ReactTestInstance, testID: string) => {
   act(() => node.props.onPress());
 };
 
+const findDisabledAction = (
+  root: TestRenderer.ReactTestInstance,
+  testID: string,
+) =>
+  root.find(
+    (node) =>
+      node.props?.testID === testID &&
+      node.props?.disabled === true &&
+      node.props?.onPress === undefined,
+  );
+
 describe("LayoutsSection", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -204,10 +215,9 @@ describe("LayoutsSection", () => {
     }
   });
 
-  it("hides persistent undo controls when unavailable and disables actions when busy", () => {
+  it("hides persistent undo controls when unavailable", () => {
     const props = {
       ...baseProps(),
-      busy: true,
       globalUndoAvailable: false,
       preferenceUndoAvailable: false,
     };
@@ -223,18 +233,23 @@ describe("LayoutsSection", () => {
           testID: "data-layout-undo-preferences-persistent",
         }),
       ).toHaveLength(0);
-      const disabledReset = harness.root.find(
-        (node) =>
-          node.props?.testID === "data-layout-reset-global" &&
-          node.props?.disabled === true &&
-          node.props?.onPress === undefined,
+    } finally {
+      harness.unmount();
+    }
+  });
+
+  it("disables reset actions when busy", () => {
+    const props = { ...baseProps(), busy: true };
+    const harness = renderSection(props);
+    try {
+      const disabledReset = findDisabledAction(
+        harness.root,
+        "data-layout-reset-global",
       );
       expect(disabledReset.props.disabled).toBe(true);
-      const disabledPreferences = harness.root.find(
-        (node) =>
-          node.props?.testID === "data-layout-reset-preferences" &&
-          node.props?.disabled === true &&
-          node.props?.onPress === undefined,
+      const disabledPreferences = findDisabledAction(
+        harness.root,
+        "data-layout-reset-preferences",
       );
       expect(disabledPreferences.props.disabled).toBe(true);
     } finally {

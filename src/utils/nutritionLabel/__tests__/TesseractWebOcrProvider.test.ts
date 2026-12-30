@@ -24,6 +24,57 @@ const assets = {
   languageDataUri: "/vendor/tesseract/langs",
 };
 
+const createMappedRecognitionPayload = () => ({
+  data: {
+    text: "Nutrition Facts",
+    blocks: [
+      {
+        paragraphs: [
+          {
+            lines: [
+              {
+                text: "   ",
+                bbox: { x0: 0, y0: 0, x1: 10, y1: 10 },
+                confidence: 100,
+                words: [],
+              },
+              {
+                text: "invalid-width",
+                bbox: { x0: 10, y0: 0, x1: 10, y1: 10 },
+                confidence: 100,
+                words: [],
+              },
+              {
+                text: "invalid-height",
+                bbox: { x0: 0, y0: 10, x1: 10, y1: 5 },
+                confidence: 100,
+                words: [],
+              },
+              {
+                text: "Nutrition Facts",
+                bbox: { x0: 10, y0: 20, x1: 110, y1: 40 },
+                confidence: 150,
+                words: [
+                  {
+                    text: "Nutrition",
+                    bbox: { x0: 10, y0: 20, x1: 60, y1: 40 },
+                    confidence: -5,
+                  },
+                  {
+                    text: "Facts",
+                    bbox: { x0: 70, y0: 20, x1: 110, y1: 40 },
+                    confidence: 50,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+});
+
 const originalWindow = globalThis.window;
 const originalCaches = globalThis.caches;
 const originalFetch = globalThis.fetch;
@@ -219,56 +270,9 @@ describe("TesseractWebOcrProvider", () => {
   it("maps OCR lines, bounds, token confidence, and bitmap lifecycle", async () => {
     cacheMock = createCacheMock();
     const provider = await createTesseractWebOcrProvider(assets);
-    mockWorker.recognize.mockResolvedValueOnce({
-      data: {
-        text: "Nutrition Facts",
-        blocks: [
-          {
-            paragraphs: [
-              {
-                lines: [
-                  {
-                    text: "   ",
-                    bbox: { x0: 0, y0: 0, x1: 10, y1: 10 },
-                    confidence: 100,
-                    words: [],
-                  },
-                  {
-                    text: "invalid-width",
-                    bbox: { x0: 10, y0: 0, x1: 10, y1: 10 },
-                    confidence: 100,
-                    words: [],
-                  },
-                  {
-                    text: "invalid-height",
-                    bbox: { x0: 0, y0: 10, x1: 10, y1: 5 },
-                    confidence: 100,
-                    words: [],
-                  },
-                  {
-                    text: "Nutrition Facts",
-                    bbox: { x0: 10, y0: 20, x1: 110, y1: 40 },
-                    confidence: 150,
-                    words: [
-                      {
-                        text: "Nutrition",
-                        bbox: { x0: 10, y0: 20, x1: 60, y1: 40 },
-                        confidence: -5,
-                      },
-                      {
-                        text: "Facts",
-                        bbox: { x0: 70, y0: 20, x1: 110, y1: 40 },
-                        confidence: 50,
-                      },
-                    ],
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-    });
+    mockWorker.recognize.mockResolvedValueOnce(
+      createMappedRecognitionPayload(),
+    );
     try {
       const read = await provider.recognize("blob:label-photo");
       expect(read).toMatchObject({

@@ -37,24 +37,30 @@ const mockRawFailure = {
   remove: null as unknown,
 };
 
+const mockGetStorageItem = (key: string) => {
+  if (mockRawFailure.get !== null) throw mockRawFailure.get;
+  if (mockFailGetKeys.has(key)) throw new Error("storage read failed");
+  return mockStorageData.get(key);
+};
+
+const mockSetStorageItem = (key: string, value: string) => {
+  if (mockRawFailure.set !== null) throw mockRawFailure.set;
+  if (mockFailSetKeys.has(key)) throw new Error("storage write failed");
+  mockStorageData.set(key, value);
+};
+
+const mockRemoveStorageItem = (key: string) => {
+  if (mockRawFailure.remove !== null) throw mockRawFailure.remove;
+  if (mockFailRemoveKeys.has(key)) throw new Error("storage remove failed");
+  mockStorageData.delete(key);
+};
+
 jest.mock("@/src/storage", () => ({
   __esModule: true,
   default: {
-    getItem: (key: string) => {
-      if (mockRawFailure.get !== null) throw mockRawFailure.get;
-      if (mockFailGetKeys.has(key)) throw new Error("storage read failed");
-      return mockStorageData.get(key);
-    },
-    setItem: (key: string, value: string) => {
-      if (mockRawFailure.set !== null) throw mockRawFailure.set;
-      if (mockFailSetKeys.has(key)) throw new Error("storage write failed");
-      mockStorageData.set(key, value);
-    },
-    removeItem: (key: string) => {
-      if (mockRawFailure.remove !== null) throw mockRawFailure.remove;
-      if (mockFailRemoveKeys.has(key)) throw new Error("storage remove failed");
-      mockStorageData.delete(key);
-    },
+    getItem: (key: string) => mockGetStorageItem(key),
+    setItem: (key: string, value: string) => mockSetStorageItem(key, value),
+    removeItem: (key: string) => mockRemoveStorageItem(key),
     clear: () => mockStorageData.clear(),
   },
 }));
@@ -70,6 +76,57 @@ const food = (id: string, name = id): FavoriteFoodInput => ({
   fat: 2,
   categoryId: 1,
 });
+
+const drinkFavoriteInput = (): FavoriteFoodInput => ({
+  ...food("toggled", "Toggle"),
+  aliases: ["t", ""],
+  category: "Drinks",
+  category_ar: "مشروبات",
+  image: "drink.png",
+});
+
+const seedNormalizableFavorites = () => {
+  Storage.setItem(
+    FAVORITES_STORAGE_KEY,
+    JSON.stringify({
+      version: 1,
+      items: [
+        {
+          itemId: "custom-meal-lunch",
+          name_en: "  Lunch  ",
+          name_ar: "غداء",
+          source: "catalog",
+          aliases: ["  wrap ", "", 4, "lunch"],
+          category: "  Meals ",
+          category_ar: " وجبات ",
+          categoryId: 9,
+          image: " img.png ",
+          energy: 450,
+          protein: 20,
+          carbohydrate: 50,
+          fat: 15,
+          lastUsedAt: 120,
+          recipeId: " recipe-1 ",
+          usageCount: 2,
+          tags: ["staple", "staple", "bad", 3],
+          createdAt: 10,
+          updatedAt: 100,
+        },
+        {
+          itemId: "custom-meal-lunch",
+          name: "Older duplicate",
+          updatedAt: 50,
+        },
+        { id: "legacy-id", type: "food", name_ar: "قديم", name: " ", name_en: "" },
+        { itemId: "missing-name", type: "food" },
+        { itemId: "unknown-type", type: "other", name: "X" },
+        { itemId: "bad-aliases", type: "food", name: "Y", aliases: "not-array" },
+        { itemId: "bad-category", type: "food", name: "Z", categoryId: Number.NaN },
+        { itemId: "custom-drink-x", name: "Drink", itemType: "other", tags: "none" },
+      ],
+    }),
+  );
+};
 
 describe("favorites domain", () => {
   beforeEach(() => {
@@ -238,7 +295,7 @@ describe("favorites domain", () => {
     expect(inferFoodItemType({ id: "custom-meal-abc" })).toBe("food");
   });
 
-  it("normalizes malformed, duplicate, and legacy records while suppressing corrupt payloads", () => {
+  it("suppresses corrupt favorites payloads", () => {
     Storage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify("not-a-store"));
     expect(readFavorites()).toMatchObject({
       items: [],
@@ -250,47 +307,10 @@ describe("favorites domain", () => {
       failed: 1,
       error: "corrupt_favorites_store",
     });
+  });
 
-    Storage.setItem(
-      FAVORITES_STORAGE_KEY,
-      JSON.stringify({
-        version: 1,
-        items: [
-          {
-            itemId: "custom-meal-lunch",
-            name_en: "  Lunch  ",
-            name_ar: "غداء",
-            source: "catalog",
-            aliases: ["  wrap ", "", 4, "lunch"],
-            category: "  Meals ",
-            category_ar: " وجبات ",
-            categoryId: 9,
-            image: " img.png ",
-            energy: 450,
-            protein: 20,
-            carbohydrate: 50,
-            fat: 15,
-            lastUsedAt: 120,
-            recipeId: " recipe-1 ",
-            usageCount: 2,
-            tags: ["staple", "staple", "bad", 3],
-            createdAt: 10,
-            updatedAt: 100,
-          },
-          {
-            itemId: "custom-meal-lunch",
-            name: "Older duplicate",
-            updatedAt: 50,
-          },
-          { id: "legacy-id", type: "food", name_ar: "قديم", name: " ", name_en: "" },
-          { itemId: "missing-name", type: "food" },
-          { itemId: "unknown-type", type: "other", name: "X" },
-          { itemId: "bad-aliases", type: "food", name: "Y", aliases: "not-array" },
-          { itemId: "bad-category", type: "food", name: "Z", categoryId: Number.NaN },
-          { itemId: "custom-drink-x", name: "Drink", itemType: "other", tags: "none" },
-        ],
-      }),
-    );
+  it("normalizes malformed, duplicate, and legacy favorites records", () => {
+    seedNormalizableFavorites();
 
     const read = readFavorites();
     expect(read.failed).toBe(0);
@@ -323,7 +343,9 @@ describe("favorites domain", () => {
     expect(read.items.find((item) => item.itemId === "bad-aliases")?.aliases).toBeUndefined();
     expect(read.items.find((item) => item.itemId === "bad-category")?.categoryId).toBeUndefined();
     expect(read.items.find((item) => item.itemId === "custom-drink-x")?.type).toBe("drink");
+  });
 
+  it("reports storage read failures while loading favorites", () => {
     mockFailGetKeys.add(FAVORITES_STORAGE_KEY);
     expect(readFavorites()).toMatchObject({
       failed: 1,
@@ -338,14 +360,8 @@ describe("favorites domain", () => {
     mockRawFailure.get = null;
   });
 
-  it("covers toggle, detailed clear, usage telemetry, and write failure fallbacks", () => {
-    const drink = {
-      ...food("toggled", "Toggle"),
-      aliases: ["t", ""],
-      category: "Drinks",
-      category_ar: "مشروبات",
-      image: "drink.png",
-    };
+  it("toggles favorites and handles toggle write failures", () => {
+    const drink = drinkFavoriteInput();
     const added = toggleFavorite("drink", drink, {
       source: "custom",
       tags: ["quick"],
@@ -383,7 +399,10 @@ describe("favorites domain", () => {
       error: "favorites_write_failed",
     });
     mockRawFailure.set = null;
+  });
 
+  it("tracks usage telemetry and reports tag, remove, and clear failures", () => {
+    toggleFavorite("drink", drinkFavoriteInput());
     recordFavoriteUsage("drink", "missing", 500);
     recordFavoriteUsage("drink", "toggled", 600);
     expect(getFavorite("drink", "toggled")?.usageCount).toBe(1);

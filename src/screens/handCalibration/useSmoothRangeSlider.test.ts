@@ -23,7 +23,7 @@ type PointerTarget = NonNullable<SliderPointerEvent["currentTarget"]>;
 type PointerHandler = (event: SliderPointerEvent) => void;
 type KeyHandler = (event: KeyEvent) => void;
 type NativeHandler = (event: NativeTouchEvent) => void;
-type VoidHandler = () => unknown;
+type VoidHandler = () => void;
 
 type WebHandlers = {
   onPointerDown: PointerHandler;

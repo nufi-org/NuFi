@@ -467,7 +467,7 @@ describe("Data & Layout management", () => {
     });
   });
 
-  it("distinguishes missing, malformed, mismatched, and unreadable undo snapshots", () => {
+  it("treats missing and malformed screen undo snapshots as unavailable", () => {
     expect(hasUndoSnapshot("home")).toBe(false);
     expect(hasUndoSnapshot()).toBe(false);
     expect(getUndoSnapshotOptions()).toEqual({ screen: false, global: false });
@@ -492,7 +492,9 @@ describe("Data & Layout management", () => {
       failed: 1,
       errors: ["invalid_undo_snapshot"],
     });
+  });
 
+  it("validates screen undo layouts and ignores snapshots for other scopes", () => {
     Storage.setItem(
       getScreenLayoutUndoKey("home") as never,
       JSON.stringify({
@@ -530,7 +532,9 @@ describe("Data & Layout management", () => {
     );
     expect(hasUndoSnapshot("home")).toBe(false);
     expect(undoLayoutAction("home")).toMatchObject({ skipped: 1, failed: 0 });
+  });
 
+  it("handles global undo snapshots and reports undo read failures", () => {
     Storage.setItem(
       getScreenLayoutUndoKey("home") as never,
       JSON.stringify({
