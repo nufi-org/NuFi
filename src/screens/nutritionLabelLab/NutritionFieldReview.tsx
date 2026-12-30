@@ -8,6 +8,7 @@ import {
   FLAG_TRANSLATION_KEYS,
   NUTRIENT_TRANSLATION_KEYS,
   getBasisLabel,
+  resolveFieldConfidenceLabel,
   type FieldReviewInput,
   type LabTranslate,
 } from "./labHelpers";
@@ -44,13 +45,21 @@ export const NutritionFieldReview = ({
             "nutritionLabelLab.nutrients.unknown",
         )}
       </Text>
-      <Text className="mb-2 text-sm text-gray-600 dark:text-gray-300">
+      <Text className="mb-1 text-sm text-gray-600 dark:text-gray-300">
         {t("nutritionLabelLab.fieldStatus", {
           status: t(resolveStatusKey(field)),
           flags:
             field.flags
               .map((flag) => t(FLAG_TRANSLATION_KEYS[flag]))
               .join(", ") || t("nutritionLabelLab.none"),
+        })}
+      </Text>
+      <Text
+        testID={`nutrition-field-confidence-${field.nutrientId}`}
+        className="mb-2 text-xs text-gray-500 dark:text-gray-400"
+      >
+        {t("nutritionLabelLab.confidence.fieldConfidence", {
+          state: resolveFieldConfidenceLabel({ field, t }),
         })}
       </Text>
       <TextInput

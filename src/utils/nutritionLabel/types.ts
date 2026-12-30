@@ -66,12 +66,17 @@ export interface ImageQualityMetrics {
   blurScore: number;
   glareRatio: number;
   roiCoverage: number;
+  contrast?: number;
+  clippedGlareRatio?: number;
 }
 
 export type CaptureQualityIssue =
   | "blur_score"
   | "glare_ratio"
-  | "roi_coverage";
+  | "roi_coverage"
+  | "dimensions"
+  | "contrast"
+  | "clipped_glare";
 
 export interface NutritionImageVariant extends ProcessedNutritionImage {
   id: string;

@@ -57,6 +57,13 @@ const assets = [
   })),
 ];
 
+const optionalAssets = [
+  {
+    source: join(root, "node_modules", "tesseract.js", "dist", "worker.min.js.map"),
+    target: join(destination, "worker.min.js.map"),
+  },
+].filter(({ source }) => existsSync(source));
+
 const missingSources = assets.filter(({ source }) => !existsSync(source));
 if (missingSources.length > 0) {
   console.error(
@@ -81,7 +88,7 @@ const isUpToDate = ({ source, target }) => {
 
 mkdirSync(destination, { recursive: true });
 let copied = 0;
-for (const asset of assets) {
+for (const asset of [...assets, ...optionalAssets]) {
   if (!force && isUpToDate(asset)) continue;
   mkdirSync(dirname(asset.target), { recursive: true });
   cpSync(asset.source, asset.target);
@@ -94,6 +101,6 @@ if (copied === 0) {
   );
 } else {
   console.log(
-    `Staged ${copied}/${assets.length} offline OCR asset(s) in ${destination}`,
+    `Staged ${copied}/${assets.length + optionalAssets.length} offline OCR asset(s) in ${destination}`,
   );
 }

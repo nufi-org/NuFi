@@ -8,12 +8,22 @@ import type {
   NutritionFieldConflict,
   NutritionLabSessionRecord,
 } from "@/src/utils/nutritionLabel/labSessions";
+import {
+  resolveFieldConfidenceState,
+  type FieldConfidenceState,
+} from "@/src/utils/nutritionLabel/review";
 import type {
   CaptureQualityIssue,
   NutritionBasisId,
   NutritionField,
   NutritionLabelFlag,
 } from "@/src/utils/nutritionLabel/types";
+import {
+  NUTRITION_CAPTURE_QUALITY_WARNING,
+  NUTRITION_OCR_ENGINE_FAILURE,
+  type NutritionErrorCategory,
+  type NutritionLabErrorDiagnostic,
+} from "@/src/utils/nutritionLabel/errors";
 
 export type LabTranslate = ReturnType<typeof useTranslation>["t"];
 
@@ -50,6 +60,111 @@ export const QUALITY_TRANSLATION_KEYS: Record<CaptureQualityIssue, string> = {
   blur_score: "nutritionLabelLab.quality.blur_score",
   glare_ratio: "nutritionLabelLab.quality.glare_ratio",
   roi_coverage: "nutritionLabelLab.quality.roi_coverage",
+  dimensions: "nutritionLabelLab.quality.dimensions",
+  contrast: "nutritionLabelLab.quality.contrast",
+  clipped_glare: "nutritionLabelLab.quality.clipped_glare",
+};
+
+export const CONFIDENCE_STATE_TRANSLATION_KEYS: Record<
+  FieldConfidenceState,
+  string
+> = {
+  verified: "nutritionLabelLab.confidence.verified",
+  needs_review: "nutritionLabelLab.confidence.needs_review",
+  empty: "nutritionLabelLab.confidence.empty",
+};
+
+export const resolveFieldConfidenceLabel = ({
+  field,
+  t,
+}: {
+  field: NutritionField;
+  t: LabTranslate;
+}): string =>
+  t(CONFIDENCE_STATE_TRANSLATION_KEYS[resolveFieldConfidenceState(field)]);
+
+export const MAX_SCAN_RETRIES = 2;
+export const SCAN_RETRY_BACKOFF_MS = [500, 1200] as const;
+
+export const getScanRetryBackoffMs = (failedAttempts: number): number => {
+  const index = Math.max(0, failedAttempts - 1);
+  return (
+    SCAN_RETRY_BACKOFF_MS[
+      Math.min(index, SCAN_RETRY_BACKOFF_MS.length - 1)
+    ] ?? SCAN_RETRY_BACKOFF_MS[SCAN_RETRY_BACKOFF_MS.length - 1]!
+  );
+};
+
+export const canRetryScan = (failedAttempts: number): boolean =>
+  failedAttempts <= MAX_SCAN_RETRIES;
+
+export interface NutritionLabScanFailure {
+  category: NutritionErrorCategory;
+  diagnostic: NutritionLabErrorDiagnostic;
+  retryable: boolean;
+}
+
+export const buildScanFailure = (
+  diagnostic: NutritionLabErrorDiagnostic,
+): NutritionLabScanFailure => {
+  const category =
+    diagnostic.category === NUTRITION_CAPTURE_QUALITY_WARNING
+      ? NUTRITION_CAPTURE_QUALITY_WARNING
+      : NUTRITION_OCR_ENGINE_FAILURE;
+  const retryable =
+    category === NUTRITION_CAPTURE_QUALITY_WARNING ||
+    diagnostic.code === "ocr_engine_failure" ||
+    diagnostic.code === "ocr_circuit_open" ||
+    diagnostic.code === "ocr_timeout" ||
+    diagnostic.code === "worker_oom" ||
+    diagnostic.code === "ocr_unavailable";
+  return { category, diagnostic, retryable };
+};
+
+export const resolveFailureMessageKey = (
+  diagnostic: NutritionLabErrorDiagnostic,
+): string => {
+  if (diagnostic.category === NUTRITION_CAPTURE_QUALITY_WARNING) {
+    return "nutritionLabelLab.recovery.captureTitle";
+  }
+  switch (diagnostic.code) {
+    case "worker_oom":
+      return "nutritionLabelLab.workerOom";
+    case "ocr_unavailable":
+      return "nutritionLabelLab.ocrUnavailable";
+    case "ocr_circuit_open":
+      return "nutritionLabelLab.recovery.circuitTitle";
+    case "ocr_timeout":
+      return "nutritionLabelLab.recovery.timeoutTitle";
+    case "ocr_budget_exceeded":
+      return "nutritionLabelLab.recovery.budgetTitle";
+    case "ocr_engine_failure":
+      return "nutritionLabelLab.recovery.engineTitle";
+    default:
+      return "nutritionLabelLab.scanFailed";
+  }
+};
+
+export const resolveFailureBodyKey = (
+  diagnostic: NutritionLabErrorDiagnostic,
+): string => {
+  if (diagnostic.category === NUTRITION_CAPTURE_QUALITY_WARNING) {
+    return "nutritionLabelLab.recovery.captureBody";
+  }
+  switch (diagnostic.code) {
+    case "ocr_circuit_open":
+      return "nutritionLabelLab.recovery.circuitBody";
+    case "ocr_timeout":
+      return "nutritionLabelLab.recovery.timeoutBody";
+    case "ocr_budget_exceeded":
+      return "nutritionLabelLab.recovery.budgetBody";
+    case "worker_oom":
+      return "nutritionLabelLab.recovery.memoryBody";
+    case "ocr_unavailable":
+      return "nutritionLabelLab.recovery.unavailableBody";
+    default:
+      return "nutritionLabelLab.recovery.engineBody";
+  }
 };
 
 export const BASIS_OPTIONS: NutritionBasisId[] = [
@@ -112,6 +227,21 @@ const resolveScanErrorKey = ({
 }): string => {
   if (code === "worker_oom") return "nutritionLabelLab.workerOom";
   if (code === "ocr_unavailable") return "nutritionLabelLab.ocrUnavailable";
+  if (code === "ocr_engine_failure") {
+    return "nutritionLabelLab.recovery.engineTitle";
+  }
+  if (code === "ocr_circuit_open") {
+    return "nutritionLabelLab.recovery.circuitTitle";
+  }
+  if (code === "ocr_timeout") {
+    return "nutritionLabelLab.recovery.timeoutTitle";
+  }
+  if (code === "ocr_budget_exceeded") {
+    return "nutritionLabelLab.recovery.budgetTitle";
+  }
+  if (code === "capture_quality_gate") {
+    return "nutritionLabelLab.recovery.captureTitle";
+  }
   return "nutritionLabelLab.scanFailed";
 };
 

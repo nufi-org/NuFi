@@ -1,15 +1,50 @@
 import { zipSync } from "fflate";
+import {
+  sanitizeDiagnosticText,
+  type NutritionLabErrorDiagnostic,
+} from "./errors";
 import type { NutritionLabSessionRecord } from "./labSessions";
 
 export type NutritionArtifactReader = (
   uri: string,
 ) => Promise<Uint8Array | null>;
 
+export interface NutritionReplayBundleOptions {
+  diagnostics?: NutritionLabErrorDiagnostic | null;
+  runId?: string;
+}
+
 const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
+
+const sanitizeOptionalText = (
+  value: string | null | undefined,
+): string | null =>
+  typeof value === "string" ? sanitizeDiagnosticText(value) : null;
+
+const buildReplayDiagnostics = (
+  record: NutritionLabSessionRecord,
+  options: NutritionReplayBundleOptions,
+) => {
+  const failure = options.diagnostics ?? record.result.engineFailure ?? null;
+  return {
+    errorName: sanitizeOptionalText(failure?.errorName ?? null),
+    message: sanitizeOptionalText(failure?.message ?? null),
+    stage: sanitizeOptionalText(failure?.stage ?? "complete"),
+    sessionId: sanitizeDiagnosticText(record.sessionId),
+    runId: sanitizeOptionalText(
+      options.runId ?? failure?.runId ?? record.runId ?? null,
+    ),
+    frameDimensions: record.originalDimensions,
+    cropBounds: record.region,
+    qualityIssues: failure?.qualityIssues ?? record.result.qualityIssues,
+    circuitOpen: failure?.circuitOpen ?? false,
+  };
+};
 
 export const buildNutritionReplayBundle = async (
   record: NutritionLabSessionRecord,
   readArtifact: NutritionArtifactReader,
+  options: NutritionReplayBundleOptions = {},
 ): Promise<Uint8Array> => {
   if (!record.cropRef) {
     throw new Error("A retained EXIF-stripped crop is required for replay export.");
@@ -30,6 +65,7 @@ export const buildNutritionReplayBundle = async (
       stage_latencies_ms: record.result.stageLatenciesMs,
       stable: record.stable,
       stabilization_reads: record.stabilizationReads,
+      diagnostics: buildReplayDiagnostics(record, options),
     }),
     "ground_truth.json": encodeJson({}),
   };
@@ -45,6 +81,27 @@ export const buildNutritionReplayBundle = async (
     Object.entries(files).sort(([left], [right]) => left.localeCompare(right)),
   );
   return zipSync(orderedFiles, {
+    level: 6,
+    mtime: new Date("1980-01-01T00:00:00.000Z"),
+  });
+};
+
+export const buildNutritionFailureReplayBundle = (
+  diagnostic: NutritionLabErrorDiagnostic,
+): Uint8Array => {
+  const sanitizedDiagnostic: NutritionLabErrorDiagnostic = {
+    ...diagnostic,
+    errorName: sanitizeDiagnosticText(diagnostic.errorName),
+    message: sanitizeDiagnosticText(diagnostic.message),
+    stage: sanitizeDiagnosticText(diagnostic.stage),
+    sessionId: sanitizeDiagnosticText(diagnostic.sessionId),
+    runId: sanitizeDiagnosticText(diagnostic.runId),
+  };
+  const files: Record<string, Uint8Array> = {
+    "diagnostics.json": encodeJson(sanitizedDiagnostic),
+    "ground_truth.json": encodeJson({}),
+  };
+  return zipSync(files, {
     level: 6,
     mtime: new Date("1980-01-01T00:00:00.000Z"),
   });

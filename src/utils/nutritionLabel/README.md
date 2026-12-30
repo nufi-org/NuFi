@@ -127,6 +127,56 @@ for `Worker`, `OffscreenCanvas`, transferable `ImageBitmap`, Cache Storage, and
 WebAssembly is required; older or memory-constrained browsers should remain
 on the normal flow.
 
+## Resilience pipeline, budgets, and recovery
+
+Capture runs through a bounded, cancellable local pipeline rather than
+uncoordinated retries:
+
+- **Pre-OCR quality gate**: `preflight.ts` checks frame/crop dimensions
+  (minimum edges, 48 MP cap), luminance contrast, and clipped-glare ratio
+  before a Web OCR worker is created. `preflightImage.web.ts` samples the
+  active crop at a bounded 128px edge; native preflight validates dimensions
+  only. Failures raise `CAPTURE_QUALITY_WARNING`
+  (`NutritionLabCaptureQualityError`) with specific issues so the UI prompts
+  reframing without spending WASM memory.
+- **Serialized controller**: `labRunController.ts` executes one scan at a time,
+  caps pending runs, enforces a 45s per-run timeout, and supports
+  `runId`/abort cancellation. The scan hook cancels active runs on unmount,
+  blur/tab switch, backgrounding, photo change, or session change, and ignores
+  stale results.
+- **Budgeted OCR calls**: `ocrBudget.ts` wraps every OCR call with a 15s
+  timeout, a 10-call cap per capture, and abort handling. `engine.ts` stops
+  remaining candidate variants after fatal worker failures and keeps the best
+  partial result with `engineFailure` diagnostics when possible; recoverable
+  stabilization preserves the initial read if a repeat read crashes.
+- **Worker fault containment**: `TesseractWebOcrProvider` passes a
+  non-throwing `errorHandler`, listens for raw worker `error`/`messageerror`
+  events, races recognition against active faults, catches queue tails, and
+  terminates the worker on fatal faults such as `M_ID`/`200.js`. The first
+  fault allows one controlled lazy re-initialization; the second opens a
+  circuit breaker (`ocr_circuit_open`). `resetEngine` is the explicit recovery
+  path. Every recognition path catches internal rejections so worker faults do
+  not escape as unhandled promise rejections.
+- **Error taxonomy and recovery UI**: `errors.ts` separates
+  `CAPTURE_QUALITY_WARNING` from `OCR_ENGINE_FAILURE` (including timeout,
+  budget, unavailable, OOM, engine failure, and circuit-open diagnostics).
+  The screen shows category-specific primary messaging, retry with bounded
+  backoff (initial attempt plus up to two retries), manual entry/continue
+  editing, sanitized replay export, and back actions. Retrying an open circuit
+  resets the engine first. An error boundary wraps the lab surface with
+  deterministic reset/back actions.
+- **Field-level confidence**: `review.ts` classifies each field as `verified`,
+  `needs_review`, or `empty`; the review UI shows per-field and summary
+  confidence states. Persistence failures keep edits locally and report an
+  explicit local-only error. Manual fallback creates an editable,
+  unconfirmed record with manual provenance.
+- **Sanitized diagnostics and replay**: replay bundles include the diagnostic
+  category/code, error name/message, stage, session/run IDs, frame dimensions,
+  and active crop bounds with `blob:`/`data:` and token-like text redacted.
+  Failure-only replay exports are deterministic ZIPs with `diagnostics.json`
+  and `ground_truth.json`. The staging script also copies the bundled
+  `worker.min.js.map` when available so OCR stack traces remain readable.
+
 ## Real-photo and recorded-dump evaluation
 
 Keep product photos and OCR dumps out of source control unless distribution
@@ -293,9 +343,11 @@ claimed until measured on the target hardware and approved data.
 Run the deterministic unit tests with:
 
 ```sh
-npx jest src/utils/nutritionLabel/__tests__/nutritionLabel.test.ts src/utils/nutritionLabel/__tests__/WebWorkerImageProcessor.test.ts --runInBand
+npx jest src/utils/nutritionLabel src/screens/nutritionLabelLab --runInBand
 ```
 
 These tests validate parsing and abstention rules, fixture capabilities,
-coordinate mapping, image variants, diagnostics, and metric calculations. They
-do not substitute for real-package-photo accuracy measurements.
+coordinate mapping, image variants, diagnostics, preflight/error taxonomy,
+serialized budgets, worker fault containment, recoverable stabilization,
+sanitized replay, recovery UI behavior, and metric calculations. They do not
+substitute for real-package-photo accuracy measurements.

@@ -3715,6 +3715,9 @@ const en = {
       blur_score: "blur",
       glare_ratio: "glare",
       roi_coverage: "label framing",
+      dimensions: "image dimensions",
+      contrast: "low contrast",
+      clipped_glare: "clipped glare",
     },
     conflictTitle: "Choose a read for {{nutrient}}",
     chooseFrame: "Frame {{frame}} · {{amount}} {{unit}}",
@@ -3734,6 +3737,52 @@ const en = {
     ocrUnavailable: "Offline OCR is unavailable in this browser or session.",
     workerOom: "The image is too large for available offline worker memory.",
     exportFailed: "The replay bundle could not be exported.",
+    manualLocalOnly:
+      "Manual values are available in this session but could not be saved locally.",
+    reviewLocalOnly:
+      "Field changes are available in this session but could not be saved locally.",
+    recovery: {
+      captureTitle: "Capture quality warning",
+      captureBody:
+        "Reframe the nutrition label with less glare and stronger contrast, then try again. You can also enter values manually.",
+      engineTitle: "OCR engine failure",
+      engineBody:
+        "The local OCR engine stopped unexpectedly. Retry once to reinitialize it, or continue with manual entry.",
+      circuitTitle: "OCR engine stopped repeatedly",
+      circuitBody:
+        "The local OCR engine hit repeated worker faults and stopped. Retry resets the engine once, or continue with manual entry.",
+      timeoutTitle: "OCR timed out",
+      timeoutBody:
+        "The local scan exceeded its time budget and was stopped. Try again with a tighter crop, or enter values manually.",
+      budgetTitle: "OCR budget reached",
+      budgetBody:
+        "The local scan reached its OCR call budget and was stopped. Partial values remain available, or enter values manually.",
+      memoryBody:
+        "The image exceeded available offline worker memory. Try a smaller or tighter crop, or enter values manually.",
+      unavailableBody:
+        "Offline OCR is unavailable on this device or session. Enter values manually or go back.",
+      qualityIssues: "Detected issues: {{issues}}",
+      diagnostic: "Stage: {{stage}} · Code: {{code}}",
+      retry: "Retry scan",
+      retryingLater: "Waiting before retry...",
+      retryLimitReached: "Retry limit reached",
+      manualEntry: "Enter values manually",
+      continueEditing: "Continue editing values manually",
+      exportReplay: "Export replay bundle",
+      exportLocation: "Replay bundle saved: {{location}}",
+    },
+    errorBoundary: {
+      title: "Nutrition label lab stopped",
+      body: "The lab screen hit an unexpected error. Reset the screen to try again, or go back to the previous screen.",
+      retry: "Reset lab screen",
+    },
+    confidence: {
+      verified: "Verified",
+      needs_review: "Needs review",
+      empty: "Empty",
+      fieldConfidence: "Confidence: {{state}}",
+      summary: "{{verified}} verified · {{needsReview}} need review · {{empty}} empty",
+    },
     status: {
       confirmed: "Confirmed",
       unconfirmed: "Needs confirmation",

@@ -1,1 +1,1 @@
-export { runNutritionLabelLab } from "./labRuntime.native";
+export * from "./labRuntime.native";

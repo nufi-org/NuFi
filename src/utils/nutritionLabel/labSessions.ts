@@ -1,10 +1,12 @@
 import { confirmNutritionField, getFieldBasisId } from "./parser";
 import type { NutritionScanResult } from "./engine";
+import { NUTRITION_RULESET_V1 } from "./rulesets/v1";
 import type {
   ImageRect,
   NutritionBasisId,
   NutritionField,
   NutritionLabelFlag,
+  NutritionProvenance,
 } from "./types";
 
 export interface NutritionLabSessionRecord {
@@ -17,7 +19,85 @@ export interface NutritionLabSessionRecord {
   stabilizationReads: number;
   result: NutritionScanResult;
   cropRef: string | null;
+  runId?: string;
 }
+
+export interface CreateManualNutritionLabRecordParams {
+  sessionId: string;
+  frameId: string;
+  createdAt?: number;
+  originalDimensions: { width: number; height: number };
+  region: ImageRect;
+  runId?: string;
+  locale?: string;
+}
+
+const createManualProvenance = (): NutritionProvenance => ({
+  rawText: "",
+  bounds: null,
+  confidence: 0,
+  ocrEngineVersion: "manual-entry",
+  rulesetVersion: NUTRITION_RULESET_V1.version,
+  preprocessingVariant: "manual",
+  zone: "unknown",
+  basisId: "per_serving",
+});
+
+export const createManualNutritionLabRecord = (
+  params: CreateManualNutritionLabRecordParams,
+): NutritionLabSessionRecord => {
+  const fields: NutritionField[] = NUTRITION_RULESET_V1.nutrients.map(
+    (nutrient) => ({
+      nutrientId: nutrient.id,
+      amount: null,
+      observedAmount: null,
+      unit: nutrient.unit,
+      percentDailyValue: null,
+      observedPercentDailyValue: null,
+      status: "missing" as const,
+      flags: ["missing" as const],
+      provenance: [createManualProvenance()],
+    }),
+  );
+  return {
+    sessionId: params.sessionId,
+    frameId: params.frameId,
+    createdAt: params.createdAt ?? Date.now(),
+    originalDimensions: params.originalDimensions,
+    region: params.region,
+    stable: false,
+    stabilizationReads: 0,
+    runId: params.runId,
+    cropRef: null,
+    result: {
+      rulesetVersion: NUTRITION_RULESET_V1.version,
+      fields,
+      rawText: "",
+      flags: ["missing"],
+      selectedVariant: "manual_entry",
+      engineVersion: "manual-entry",
+      averageConfidence: 0,
+      candidateFailures: [],
+      ocrCapabilities: {
+        supportsArabic: true,
+        supportsEnglish: true,
+        hasBoundingBoxes: true,
+        ocrEngineVersion: "manual-entry",
+      },
+      unsupportedScripts: [],
+      capabilityWarnings: [],
+      stageLatenciesMs: { crop: 0, preprocessing: 0, ocr: 0, parse: 0 },
+      diagnostics: {
+        cropUri: "",
+        candidateUris: [],
+        glareMask: null,
+        rawOcr: null,
+      },
+      qualityMetrics: null,
+      qualityIssues: [],
+    },
+  };
+};
 
 export interface NutritionFieldConflict {
   nutrientId: string;

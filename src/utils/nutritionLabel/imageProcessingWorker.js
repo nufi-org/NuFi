@@ -108,6 +108,87 @@ const resolveCropSourceBounds = ({ bounds }) => ({
   height: (bounds.bottom - bounds.top) / bounds.scaleY,
 });
 
+const samplePercentileFromHistogram = ({ histogram, total, fraction }) => {
+  if (total <= 0) return 0;
+  const target = Math.max(1, Math.ceil(total * fraction));
+  let cumulative = 0;
+  for (let index = 0; index < histogram.length; index += 1) {
+    cumulative += histogram[index];
+    if (cumulative >= target) return index;
+  }
+  return histogram.length - 1;
+};
+
+const addPreflightSample = ({ data, offset, accumulator }) => {
+  if ((data[offset + 3] ?? 255) < 16) return;
+  const red = data[offset] ?? 0;
+  const green = data[offset + 1] ?? 0;
+  const blue = data[offset + 2] ?? 0;
+  const luminance = grayAt(data, offset);
+  accumulator.histogram[luminance] += 1;
+  const brightness = Math.max(red, green, blue);
+  const saturation = brightness - Math.min(red, green, blue);
+  if (brightness >= 248 && saturation <= 18) accumulator.clipped += 1;
+  if (luminance < 110) accumulator.darkInk += 1;
+  accumulator.total += 1;
+};
+
+const collectPreflightSamples = ({ width, height, data }) => {
+  const totalPixels = Math.max(1, width * height);
+  const stride = Math.max(1, Math.ceil(Math.sqrt(totalPixels / 4096)));
+  const accumulator = {
+    histogram: new Uint32Array(256),
+    total: 0,
+    clipped: 0,
+    darkInk: 0,
+  };
+  for (let y = 0; y < height; y += stride) {
+    for (let x = 0; x < width; x += stride) {
+      const offset = (y * width + x) * 4;
+      addPreflightSample({ data, offset, accumulator });
+    }
+  }
+  return accumulator;
+};
+
+const finalizePreflightMetrics = ({
+  histogram,
+  total,
+  clipped,
+  darkInk,
+}) => {
+  if (total === 0) return { contrast: 0, clippedGlareRatio: 1 };
+  const low = samplePercentileFromHistogram({
+    histogram,
+    total,
+    fraction: 0.05,
+  });
+  const high = samplePercentileFromHistogram({
+    histogram,
+    total,
+    fraction: 0.95,
+  });
+  const rawClippedRatio = clipped / total;
+  const paperWhiteBackground =
+    rawClippedRatio >= 0.45 && darkInk / total >= 0.005;
+  return {
+    contrast: high - low,
+    clippedGlareRatio: paperWhiteBackground ? 0 : rawClippedRatio,
+  };
+};
+
+const calculatePreflightMetrics = (image) => {
+  if (!isFinitePositiveDimension({ width: image.width, height: image.height })) {
+    return { contrast: 0, clippedGlareRatio: 1 };
+  }
+  return finalizePreflightMetrics(collectPreflightSamples(image));
+};
+
+const isFinitePositiveDimension = ({ width, height }) => {
+  if (width <= 0) return false;
+  return height > 0;
+};
+
 const computeCropQuality = ({
   pixels,
   sourceBounds,
@@ -115,12 +196,15 @@ const computeCropQuality = ({
   originalHeight,
 }) => {
   const glare = detectGlare(pixels);
+  const preflight = calculatePreflightMetrics(pixels);
   const qualityMetrics = {
     blurScore: calculateBlurScore(pixels),
     glareRatio: glare.ratio,
     roiCoverage:
       (sourceBounds.width * sourceBounds.height) /
       Math.max(originalWidth * originalHeight, 1),
+    contrast: preflight.contrast,
+    clippedGlareRatio: preflight.clippedGlareRatio,
   };
   return { glare, qualityMetrics };
 };

@@ -1,5 +1,18 @@
 import { inspectRoiCrop } from "./capture";
 import { createCropMapping, mapRectThrough } from "./coordinates";
+import {
+  NutritionLabAbortedError,
+  NutritionWorkerError,
+  classifyNutritionLabError,
+  getErrorMessage,
+  isFatalWorkerFaultMessage,
+  isNutritionLabAbortError,
+  type NutritionLabErrorDiagnostic,
+} from "./errors";
+import {
+  PREFLIGHT_MAX_CLIPPED_GLARE_RATIO,
+  PREFLIGHT_MIN_CONTRAST,
+} from "./preflight";
 import { NUTRITION_RULESET_V1 } from "./rulesets/v1";
 import { parseNutritionLabel } from "./parser";
 import { assertNoZeroCoercion } from "./releaseGates";
@@ -52,6 +65,7 @@ export interface NutritionScanResult extends NutritionLabelResult {
   };
   qualityMetrics: ImageQualityMetrics | null;
   qualityIssues: CaptureQualityIssue[];
+  engineFailure?: NutritionLabErrorDiagnostic | null;
 }
 
 interface ScanPreflight {
@@ -170,37 +184,62 @@ const createCandidateCollector = (params: {
   const failures: NutritionScanResult["candidateFailures"] = [];
   const candidateUris = new Map<string, string>();
   const best: { value: BestCandidate | undefined } = { value: undefined };
+  const fatalFailure: { value: unknown } = { value: undefined };
   const tried = new Set<string>();
-  const run = async (candidates: NutritionImageVariant[]): Promise<void> => {
-    for (const candidate of candidates) {
-      if (tried.has(candidate.id)) continue;
-      tried.add(candidate.id);
-      candidateUris.set(candidate.id, candidate.uri);
-      try {
-        const ocrStarted = Date.now();
-        const rawRead = await params.ocr.recognize(
-          candidate.uri,
-          undefined,
-          params.scripts,
-        );
-        params.stageLatenciesMs.ocr += Date.now() - ocrStarted;
-        const evaluated = evaluateCandidate({
-          rawRead,
-          candidate,
-          ocrVersion: params.ocr.version,
-        });
-        if (!best.value || evaluated.score > best.value.score) {
-          best.value = evaluated;
-        }
-      } catch (error) {
-        failures.push({
-          variant: candidate.id,
-          message: error instanceof Error ? error.message : String(error),
-        });
+  const runCandidate = async (candidate: NutritionImageVariant): Promise<void> => {
+    tried.add(candidate.id);
+    candidateUris.set(candidate.id, candidate.uri);
+    try {
+      const ocrStarted = Date.now();
+      const rawRead = await params.ocr.recognize(
+        candidate.uri,
+        undefined,
+        params.scripts,
+      );
+      params.stageLatenciesMs.ocr += Date.now() - ocrStarted;
+      const evaluated = evaluateCandidate({
+        rawRead,
+        candidate,
+        ocrVersion: params.ocr.version,
+      });
+      if (!best.value || evaluated.score > best.value.score) {
+        best.value = evaluated;
       }
+    } catch (error) {
+      if (isNutritionLabAbortError(error)) throw error;
+      failures.push({
+        variant: candidate.id,
+        message: getErrorMessage(error),
+      });
+      if (shouldStopCandidatePasses(error)) fatalFailure.value = error;
     }
   };
-  return { run, failures, candidateUris, best };
+  const run = async (candidates: NutritionImageVariant[]): Promise<void> => {
+    for (const candidate of candidates) {
+      if (fatalFailure.value !== undefined) return;
+      if (tried.has(candidate.id)) continue;
+      await runCandidate(candidate);
+    }
+  };
+  return {
+    run,
+    failures,
+    candidateUris,
+    best,
+    getFatalFailure: () => fatalFailure.value,
+  };
+};
+
+const shouldStopCandidatePasses = (error: unknown): boolean => {
+  if (error instanceof NutritionLabAbortedError) return true;
+  if (error instanceof NutritionWorkerError) {
+    return (
+      error.fatal ||
+      error.code === "ocr_timeout" ||
+      error.code === "ocr_budget_exceeded"
+    );
+  }
+  return isFatalWorkerFaultMessage(getErrorMessage(error));
 };
 
 const createCandidates = async (params: {
@@ -238,15 +277,14 @@ const resolveCaptureUpgradeConfidence = (
   return best.score;
 };
 
-const finalizeScanResult = (params: {
-  parse: ParseNutritionOptions;
-  scan: ScanOptions;
-  preflight: ScanPreflight;
-  collector: ReturnType<typeof createCandidateCollector>;
-}): NutritionScanResult => {
-  const best = params.collector.best.value;
+const resolveBestCandidate = (
+  collector: ReturnType<typeof createCandidateCollector>,
+): BestCandidate => {
+  const best = collector.best.value;
+  const fatalFailure = collector.getFatalFailure();
   if (!best) {
-    const details = params.collector.failures
+    if (fatalFailure !== undefined) throw fatalFailure;
+    const details = collector.failures
       .map(({ variant, message }) => `${variant}: ${message}`)
       .join("; ");
     throw new Error(`Local OCR failed for every candidate. ${details}`);
@@ -254,6 +292,17 @@ const finalizeScanResult = (params: {
   if (best.score === 0) {
     throw new Error("Local OCR returned no readable text for any candidate.");
   }
+  return best;
+};
+
+const finalizeScanResult = (params: {
+  parse: ParseNutritionOptions;
+  scan: ScanOptions;
+  preflight: ScanPreflight;
+  collector: ReturnType<typeof createCandidateCollector>;
+}): NutritionScanResult => {
+  const best = resolveBestCandidate(params.collector);
+  const fatalFailure = params.collector.getFatalFailure();
   const { read, variant } = best;
   const parseStarted = Date.now();
   const result = parseNutritionLabel(read, {
@@ -267,7 +316,7 @@ const finalizeScanResult = (params: {
   });
   assertNoZeroCoercion(result.fields);
   params.preflight.stageLatenciesMs.parse = Date.now() - parseStarted;
-  return {
+  const finalized: NutritionScanResult = {
     ...result,
     averageConfidence: averageConfidence(
       read.lines.map(({ confidence }) => confidence),
@@ -290,6 +339,13 @@ const finalizeScanResult = (params: {
     },
     qualityMetrics: params.preflight.qualityMetrics,
     qualityIssues: params.preflight.qualityIssues,
+  };
+  if (fatalFailure === undefined) return finalized;
+  return {
+    ...finalized,
+    engineFailure: classifyNutritionLabError(fatalFailure, {
+      stage: "ocr",
+    }),
   };
 };
 
@@ -338,6 +394,9 @@ export const runNutritionLabelScan = async (params: {
       confidence: null,
     }),
   );
+  if (collector.getFatalFailure() !== undefined) {
+    return finalizeScanResult({ parse, scan, preflight, collector });
+  }
   const upgradeConfidence = resolveCaptureUpgradeConfidence(
     scan,
     collector.best.value,
@@ -512,15 +571,39 @@ const getCapabilityWarnings = (
     : ["OCR provider does not return bounding boxes."]),
 ];
 
+const addQualityIssueIf = (
+  issues: CaptureQualityIssue[],
+  condition: boolean,
+  issue: CaptureQualityIssue,
+): void => {
+  if (condition) issues.push(issue);
+};
+
+const hasLowContrast = (contrast: number | undefined): boolean => {
+  if (contrast === undefined) return false;
+  return contrast < PREFLIGHT_MIN_CONTRAST;
+};
+
+const hasHighClippedGlare = (ratio: number | undefined): boolean => {
+  if (ratio === undefined) return false;
+  return ratio > PREFLIGHT_MAX_CLIPPED_GLARE_RATIO;
+};
+
 const assessCaptureQuality = (
   metrics: ImageQualityMetrics | null,
 ): CaptureQualityIssue[] => {
   if (!metrics) return [];
-  return [
-    ...(metrics.blurScore < 18 ? (["blur_score"] as const) : []),
-    ...(metrics.glareRatio > 0.45 ? (["glare_ratio"] as const) : []),
-    ...(metrics.roiCoverage < 0.025 ? (["roi_coverage"] as const) : []),
-  ];
+  const issues: CaptureQualityIssue[] = [];
+  addQualityIssueIf(issues, metrics.blurScore < 18, "blur_score");
+  addQualityIssueIf(issues, metrics.glareRatio > 0.45, "glare_ratio");
+  addQualityIssueIf(issues, metrics.roiCoverage < 0.025, "roi_coverage");
+  addQualityIssueIf(issues, hasLowContrast(metrics.contrast), "contrast");
+  addQualityIssueIf(
+    issues,
+    hasHighClippedGlare(metrics.clippedGlareRatio),
+    "clipped_glare",
+  );
+  return issues;
 };
 
 const getUnsupportedScripts = (

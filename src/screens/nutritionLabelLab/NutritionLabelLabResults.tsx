@@ -4,7 +4,10 @@ import type {
   NutritionFieldConflict,
   NutritionLabSessionRecord,
 } from "@/src/utils/nutritionLabel/labSessions";
-import { getFieldBasisId } from "@/src/utils/nutritionLabel";
+import {
+  getFieldBasisId,
+  summarizeFieldConfidence,
+} from "@/src/utils/nutritionLabel";
 import type { NutritionField } from "@/src/utils/nutritionLabel/types";
 import { NutritionFieldReview } from "./NutritionFieldReview";
 import { NutritionLabelConflictList } from "./NutritionLabelConflictList";
@@ -16,6 +19,7 @@ export const NutritionLabelLabResults = ({
   record,
   conflicts,
   reviewFields,
+  confidenceFields,
   exportLocation,
   t,
   onSelectConflictOption,
@@ -26,6 +30,7 @@ export const NutritionLabelLabResults = ({
   record: NutritionLabSessionRecord;
   conflicts: NutritionFieldConflict[];
   reviewFields: NutritionField[];
+  confidenceFields?: NutritionField[];
   exportLocation: string;
   t: LabTranslate;
   onSelectConflictOption: (
@@ -35,10 +40,24 @@ export const NutritionLabelLabResults = ({
   onApplyReview: (input: FieldReviewInput) => Promise<void>;
   onExportBundle: () => void;
   onCaptureAnother: () => void;
-}) => (
+}) => {
+  const confidenceSummary = summarizeFieldConfidence(
+    confidenceFields?.length ? confidenceFields : record.result.fields,
+  );
+  return (
   <>
     <NutritionLabelLabMeta record={record} t={t} />
     <NutritionLabelLabWarnings record={record} t={t} />
+    <Text
+      testID="nutrition-field-confidence-summary"
+      className="mb-3 text-sm text-gray-600 dark:text-gray-300"
+    >
+      {t("nutritionLabelLab.confidence.summary", {
+        verified: confidenceSummary.verified,
+        needsReview: confidenceSummary.needsReview,
+        empty: confidenceSummary.empty,
+      })}
+    </Text>
     <NutritionLabelConflictList
       conflicts={conflicts}
       t={t}
@@ -78,4 +97,5 @@ export const NutritionLabelLabResults = ({
       </Text>
     ) : null}
   </>
-);
+  );
+};

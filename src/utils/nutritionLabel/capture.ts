@@ -271,11 +271,19 @@ export interface NutritionReadStability {
   reads: number;
 }
 
-export const stabilizeNutritionRead = async (
+export interface RecoverableNutritionReadStability extends NutritionReadStability {
+  failure?: unknown;
+}
+
+export const stabilizeNutritionReadRecoverably = async (
   initialRead: OcrRead | null,
   readAgain: () => Promise<OcrRead>,
-  maximumReads: 2 | 3 = 3,
-): Promise<NutritionReadStability> => {
+  options: {
+    maximumReads?: 2 | 3;
+    onReadError?: (error: unknown) => void;
+  } = {},
+): Promise<RecoverableNutritionReadStability> => {
+  const maximumReads = options.maximumReads ?? 3;
   if (!initialRead) return { stable: false, reads: 0 };
   const firstFrame = toFrameRead(initialRead);
   if (!firstFrame) return { stable: false, reads: 1 };
@@ -283,13 +291,33 @@ export const stabilizeNutritionRead = async (
   let stable = stabilizer.push(firstFrame).stable;
   let reads = 1;
   while (!stable && reads < maximumReads) {
-    const nextRead = await readAgain();
+    let nextRead: OcrRead;
+    try {
+      nextRead = await readAgain();
+    } catch (failure) {
+      options.onReadError?.(failure);
+      return { stable: false, reads, failure };
+    }
     reads += 1;
     const frameRead = toFrameRead(nextRead);
     if (!frameRead) return { stable: false, reads };
     stable = stabilizer.push(frameRead).stable;
   }
   return { stable, reads };
+};
+
+export const stabilizeNutritionRead = async (
+  initialRead: OcrRead | null,
+  readAgain: () => Promise<OcrRead>,
+  maximumReads: 2 | 3 = 3,
+): Promise<NutritionReadStability> => {
+  const result = await stabilizeNutritionReadRecoverably(
+    initialRead,
+    readAgain,
+    { maximumReads },
+  );
+  if (result.failure !== undefined) throw result.failure;
+  return { stable: result.stable, reads: result.reads };
 };
 
 export class FrameReadStabilizer {

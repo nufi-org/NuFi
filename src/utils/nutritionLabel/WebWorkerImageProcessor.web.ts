@@ -8,17 +8,12 @@ import type {
   ProcessedNutritionImage,
 } from "./types";
 
-export type NutritionWorkerErrorCode = "ocr_unavailable" | "worker_oom";
+import {
+  NutritionWorkerError,
+  type NutritionWorkerErrorCode,
+} from "./errors";
 
-export class NutritionWorkerError extends Error {
-  constructor(
-    readonly code: NutritionWorkerErrorCode,
-    message: string,
-  ) {
-    super(message);
-    this.name = "NutritionWorkerError";
-  }
-}
+export { NutritionWorkerError, type NutritionWorkerErrorCode };
 
 interface WorkerResponse {
   requestId: number;

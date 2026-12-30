@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getFeatureFlag } from "@/src/components/shared/featureFlags";
 import { reconcileNutritionFrames } from "@/src/utils/nutritionLabel";
 import { listNutritionLabRecords } from "@/src/utils/nutritionLabel/labSessionStore";
@@ -22,6 +22,11 @@ export const useNutritionLabelLabData = ({
   >(null);
   const [conflicts, setConflicts] = useState<NutritionFieldConflict[]>([]);
   const [error, setError] = useState("");
+  const translateRef = useRef(t);
+
+  useEffect(() => {
+    translateRef.current = t;
+  }, [t]);
 
   const applyReconciliation = useCallback(
     (records: NutritionLabSessionRecord[]) => {
@@ -49,15 +54,17 @@ export const useNutritionLabelLabData = ({
         if (active) applyLoadedRecords(records);
       } catch (loadError: unknown) {
         if (!active) return;
-        console.warn("Unable to load nutrition-label lab records.", loadError);
-        setError(t("nutritionLabelLab.scanFailed"));
+        console.warn("Unable to load nutrition-label lab records.", {
+          errorName: loadError instanceof Error ? loadError.name : typeof loadError,
+        });
+        setError(translateRef.current("nutritionLabelLab.scanFailed"));
       }
     };
     void loadRecords();
     return () => {
       active = false;
     };
-  }, [applyLoadedRecords, sessionId, t]);
+  }, [applyLoadedRecords, sessionId]);
 
   const reviewFields = useMemo(
     () => resolveReviewFields({ record, reconciledFields }),

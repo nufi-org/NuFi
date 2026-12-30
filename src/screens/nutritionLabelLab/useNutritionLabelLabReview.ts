@@ -40,19 +40,22 @@ export const useNutritionLabelLabReview = ({
       amount,
       basisId,
     });
+    setRecord(updatedRecord);
+    setReconciledFields((current) =>
+      updateReconciledFieldList({ current, field, updatedField }),
+    );
     try {
       await updateNutritionLabRecord(
         record.sessionId,
         record.frameId,
         () => updatedRecord,
       );
-      setRecord(updatedRecord);
-      setReconciledFields((current) =>
-        updateReconciledFieldList({ current, field, updatedField }),
-      );
     } catch (reviewError) {
-      console.warn("Unable to save nutrition-label field review.", reviewError);
-      setError(t("nutritionLabelLab.scanFailed"));
+      console.warn("Unable to save nutrition-label field review.", {
+        errorName:
+          reviewError instanceof Error ? reviewError.name : typeof reviewError,
+      });
+      setError(t("nutritionLabelLab.reviewLocalOnly"));
     }
   };
 

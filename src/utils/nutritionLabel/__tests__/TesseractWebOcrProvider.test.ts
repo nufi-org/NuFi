@@ -4,9 +4,18 @@ import {
 } from "@/src/components/shared/featureFlags";
 import { createTesseractWebOcrProvider } from "../ocr/TesseractWebOcrProvider.web";
 
+const workerListeners = new Map<string, (event: unknown) => void>();
 const mockWorker = {
   recognize: jest.fn(),
   terminate: jest.fn(async () => undefined),
+  worker: {
+    addEventListener: (type: string, listener: (event: unknown) => void) => {
+      workerListeners.set(type, listener);
+    },
+    removeEventListener: (type: string) => {
+      workerListeners.delete(type);
+    },
+  },
 };
 const mockCreateWorker = jest.fn(async (..._args: unknown[]) => mockWorker);
 
@@ -93,8 +102,84 @@ const createCacheMock = (overrides?: Partial<Record<string, jest.Mock>>) => ({
 let cacheMock: ReturnType<typeof createCacheMock>;
 let bitmapClose: jest.Mock;
 
+
+const startPendingFaultRecognition = async (
+  provider: Awaited<ReturnType<typeof createTesseractWebOcrProvider>>,
+  photo: string,
+  expectedRecognitions: number,
+): Promise<{ pending: Promise<unknown> }> => {
+  mockWorker.recognize.mockImplementationOnce(
+    () => new Promise(() => undefined),
+  );
+  const pending = provider.recognize(photo);
+  await waitForRecognitions(expectedRecognitions);
+  return { pending };
+};
+
+const emitFirstWorkerMIdFault = (): void => {
+  const options = mockCreateWorker.mock.calls[0]?.[2] as {
+    errorHandler?: (data: unknown) => void;
+  };
+  expect(options.errorHandler).toBeInstanceOf(Function);
+  expect(() =>
+    options.errorHandler?.({ message: "Memory allocation failed." }),
+  ).not.toThrow();
+  options.errorHandler?.({
+    name: "TypeError",
+    message: "TypeError: Cannot read properties of undefined (reading 'M_ID')",
+  });
+};
+
+const expectRecoveredAfterFirstFault = (
+  provider: Awaited<ReturnType<typeof createTesseractWebOcrProvider>>,
+): void => {
+  expect(provider.getEngineState()).toMatchObject({
+    circuitOpen: false,
+    workerFaultCount: 1,
+    reinitUsed: true,
+  });
+  mockWorker.recognize.mockResolvedValueOnce({
+    data: { text: "ok", blocks: [] },
+  });
+};
+
+const emitWorkerMessageErrorFault = (): void => {
+  const listener = workerListeners.get("messageerror");
+  expect(listener).toBeInstanceOf(Function);
+  listener?.({});
+};
+
+const expectResetRecovery = async (
+  provider: Awaited<ReturnType<typeof createTesseractWebOcrProvider>>,
+): Promise<void> => {
+  await provider.resetEngine();
+  mockWorker.recognize.mockResolvedValueOnce({
+    data: { text: "recovered", blocks: [] },
+  });
+  await expect(provider.recognize("blob:worker-four")).resolves.toMatchObject({
+    text: "recovered",
+  });
+  expect(mockCreateWorker).toHaveBeenCalledTimes(3);
+  expect(provider.getEngineState()).toMatchObject({
+    circuitOpen: false,
+    workerFaultCount: 0,
+  });
+};
+
+const flushMicrotasks = async (): Promise<void> => {
+  await new Promise<void>((resolve) => setImmediate(resolve));
+};
+
+const waitForRecognitions = async (count: number): Promise<void> => {
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    if (mockWorker.recognize.mock.calls.length >= count) return;
+    await flushMicrotasks();
+  }
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
+  workerListeners.clear();
   setFeatureFlagOverrides({ nutritionLabelLabEnabled: true });
   setGlobal("window", {
     location: {
@@ -378,4 +463,93 @@ describe("TesseractWebOcrProvider", () => {
       message: "The local OCR worker has been disposed.",
     });
   });
-});
+
+  it("reinitializes once after an M_ID worker fault, trips the circuit on recurrence, and resets", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const provider = await createTesseractWebOcrProvider(assets);
+      const first = await startPendingFaultRecognition(
+        provider,
+        "blob:worker-one",
+        1,
+      );
+      emitFirstWorkerMIdFault();
+      await expect(first.pending).rejects.toMatchObject({
+        code: "ocr_engine_failure",
+        fatal: true,
+        circuitOpen: false,
+        originalErrorName: "TypeError",
+      });
+      expect(mockWorker.terminate).toHaveBeenCalledTimes(1);
+      expectRecoveredAfterFirstFault(provider);
+
+      await expect(provider.recognize("blob:worker-two")).resolves.toMatchObject({
+        text: "ok",
+      });
+      expect(mockCreateWorker).toHaveBeenCalledTimes(2);
+
+      const third = await startPendingFaultRecognition(
+        provider,
+        "blob:worker-three",
+        3,
+      );
+      emitWorkerMessageErrorFault();
+      await expect(third.pending).rejects.toMatchObject({
+        code: "ocr_circuit_open",
+        circuitOpen: true,
+        fatal: true,
+      });
+      expect(provider.getEngineState()).toMatchObject({
+        circuitOpen: true,
+        workerFaultCount: 2,
+      });
+      await expect(provider.recognize("blob:blocked")).rejects.toMatchObject({
+        code: "ocr_circuit_open",
+      });
+      expect(mockWorker.recognize).toHaveBeenCalledTimes(3);
+      expect(mockCreateWorker).toHaveBeenCalledTimes(2);
+
+      await expectResetRecovery(provider);
+      await provider.dispose();
+      await flushMicrotasks();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.removeListener("unhandledRejection", onUnhandled);
+    }
+  });
+
+  it("handles raw worker error events and keeps rejections caught during dispose", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const provider = await createTesseractWebOcrProvider(assets);
+      mockWorker.recognize.mockImplementationOnce(
+        () => new Promise(() => undefined),
+      );
+      const pending = provider.recognize("blob:raw-error");
+      await waitForRecognitions(1);
+      const errorListener = workerListeners.get("error");
+      expect(errorListener).toBeInstanceOf(Function);
+      errorListener?.({
+        message:
+          "Uncaught (in promise) TypeError: Cannot read properties of undefined (reading 'M_ID') at b (200.js:1:761)",
+      });
+      await expect(pending).rejects.toMatchObject({
+        code: "ocr_engine_failure",
+      });
+      expect(provider.getEngineState().workerFaultCount).toBe(1);
+      await provider.dispose();
+      await flushMicrotasks();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.removeListener("unhandledRejection", onUnhandled);
+    }
+  });
+})
