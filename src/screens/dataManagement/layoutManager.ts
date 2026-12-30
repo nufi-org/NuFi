@@ -4,7 +4,10 @@ import {
   getBuiltInWidgets,
 } from "@/src/screens/customization/builtInRegistry";
 import { cloneLayoutItems, defaultLayouts } from "@/src/store/customization/layoutItems";
-import { withLayoutPersistenceLock } from "@/src/store/customization/layoutPersistenceLock";
+import {
+  withLayoutPersistenceLock,
+  type LayoutWriteReason,
+} from "@/src/store/customization/layoutPersistenceLock";
 import type { CustomizationState, LayoutItem } from "@/src/store/customization/types";
 import {
   useCustomizationStore,
@@ -88,10 +91,16 @@ const buildDefaultScreenItems = ({
   );
 };
 
-const persistCurrentCustomization = (): { failed: number; error?: string } => {
+const persistCurrentCustomization = (
+  reason: LayoutWriteReason,
+): { failed: number; error?: string } => {
   try {
     const state = useCustomizationStore.getState();
-    writeCustomizationStateToStorage(state.layouts, state.gridResolution);
+    writeCustomizationStateToStorage(
+      state.layouts,
+      state.gridResolution,
+      reason,
+    );
     return { failed: 0 };
   } catch (error) {
     return {
@@ -276,18 +285,21 @@ const createUndoClearedOutcome = (
 const finalizeUndoRestore = ({
   restoredLayouts,
   undoKey,
+  reason,
 }: {
   restoredLayouts: Record<string, LayoutItem[]>;
   undoKey: LayoutUndoKey;
+  reason: LayoutWriteReason;
 }): DataOperationOutcome => {
-  const applied = applyLayoutsAndPersist(restoredLayouts, {});
+  const applied = applyLayoutsAndPersist(restoredLayouts, {}, reason);
   if (applied.failed > 0) return outcomeFromFailure(applied);
   return createUndoClearedOutcome(clearUndoSnapshot({ key: undoKey }));
 };
 
 const applyLayoutsAndPersist = (
   nextLayouts: Record<string, LayoutItem[]>,
-  nextMeasuredSpans?: CustomizationState["measuredSpans"],
+  nextMeasuredSpans: CustomizationState["measuredSpans"] | undefined,
+  reason: LayoutWriteReason,
 ): { failed: number; error?: string } => {
   try {
     withLayoutPersistenceLock(() => {
@@ -305,7 +317,7 @@ const applyLayoutsAndPersist = (
       error: error instanceof Error ? error.message : "layout_apply_failed",
     };
   }
-  return persistCurrentCustomization();
+  return persistCurrentCustomization(reason);
 };
 
 export const resetScreenLayoutToDefault = (
@@ -343,14 +355,20 @@ export const resetScreenLayoutToDefault = (
   };
   const nextMeasured = { ...state.measuredSpans };
   delete nextMeasured[screenId];
-  const applied = applyLayoutsAndPersist(nextLayouts, nextMeasured);
+  const applied = applyLayoutsAndPersist(
+    nextLayouts,
+    nextMeasured,
+    "RESET_SCREEN",
+  );
   return createOutcome({
     failed: applied.failed,
     ...(applied.error ? { errors: [applied.error] } : {}),
   });
 };
 
-export const resetAllLayoutsWithUndo = (): DataOperationOutcome => {
+export const resetAllLayoutsWithUndo = (
+  reason: LayoutWriteReason = "FACTORY_RESET",
+): DataOperationOutcome => {
   prepareForDataMutation();
   const state = useCustomizationStore.getState();
   const undoWrite = writeUndoSnapshot({
@@ -362,7 +380,7 @@ export const resetAllLayoutsWithUndo = (): DataOperationOutcome => {
     return outcomeFromFailure(undoWrite);
   }
   const nextLayouts = defaultLayouts(state.gridResolution);
-  const applied = applyLayoutsAndPersist(nextLayouts, {});
+  const applied = applyLayoutsAndPersist(nextLayouts, {}, reason);
   return createOutcome({
     failed: applied.failed,
     ...(applied.error ? { errors: [applied.error] } : {}),
@@ -389,6 +407,7 @@ export const undoGlobalLayoutReset = (): DataOperationOutcome => {
   return finalizeUndoRestore({
     restoredLayouts: cloneLayoutsMap(restored.snapshot.layouts),
     undoKey: GLOBAL_LAYOUT_UNDO_KEY,
+    reason: "FACTORY_RESET",
   });
 };
 
@@ -430,7 +449,11 @@ export const undoLayoutAction = (
   };
   const nextMeasured = { ...state.measuredSpans };
   delete nextMeasured[screenId];
-  const applied = applyLayoutsAndPersist(nextLayouts, nextMeasured);
+  const applied = applyLayoutsAndPersist(
+    nextLayouts,
+    nextMeasured,
+    "RESET_SCREEN",
+  );
   if (applied.failed > 0) return outcomeFromFailure(applied);
   const cleared = clearUndoSnapshot({
     key: getScreenLayoutUndoKey(screenId),
@@ -574,7 +597,11 @@ export const restorePersonalLayoutSnapshot = (
   };
   const nextMeasured = { ...state.measuredSpans };
   delete nextMeasured[screenId];
-  const applied = applyLayoutsAndPersist(nextLayouts, nextMeasured);
+  const applied = applyLayoutsAndPersist(
+    nextLayouts,
+    nextMeasured,
+    "CUSTOMIZE_SAVE",
+  );
   return createOutcome({
     failed: applied.failed,
     ...(applied.error ? { errors: [applied.error] } : {}),

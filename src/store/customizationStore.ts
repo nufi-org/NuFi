@@ -8,7 +8,11 @@ import {
   migratePersistedCustomizationState,
   normalizePersistedLayouts,
 } from "./customization/layoutNormalization";
-import { isLayoutPersistenceLocked } from "./customization/layoutPersistenceLock";
+import {
+  isLayoutStorageWriteAllowed,
+  withLayoutWriteGate,
+  type LayoutWriteReason,
+} from "./customization/layoutPersistenceLock";
 import { createCustomizationActions } from "./customization/storeActions";
 import type { CustomizationState } from "./customization/types";
 import {
@@ -31,6 +35,7 @@ export type {
   WidgetSize,
   WidgetSource,
 } from "./customization/types";
+export type { LayoutWriteReason } from "./customization/layoutPersistenceLock";
 
 export {
   canHideWidget,
@@ -42,6 +47,22 @@ export {
   normalizePersistedLayouts,
   resolveSupportedSize,
 };
+
+export const CUSTOMIZATION_LAYOUTS_STORAGE_KEY = "CUSTOMIZATION_LAYOUTS";
+
+const isObjectValue = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+const deepFreeze = <T>(value: T): T => {
+  if (!isObjectValue(value)) return value;
+  if (Object.isFrozen(value)) return value;
+  Object.freeze(value);
+  for (const entry of Object.values(value)) deepFreeze(entry);
+  return value;
+};
+
+const isDevEnvironment = (): boolean =>
+  typeof __DEV__ !== "undefined" && __DEV__;
 
 export const createCustomizationStore = () =>
   create<CustomizationState>()(
@@ -59,12 +80,16 @@ export const createCustomizationStore = () =>
         name: "customization-layouts",
         version: 3,
         storage: createJSONStorage(() => ({
-          getItem: () => Storage.getItem("CUSTOMIZATION_LAYOUTS") ?? null,
+          getItem: () =>
+            Storage.getItem(CUSTOMIZATION_LAYOUTS_STORAGE_KEY) ?? null,
           setItem: (_name, value) => {
-            if (isLayoutPersistenceLocked()) return;
-            Storage.setItem("CUSTOMIZATION_LAYOUTS", value);
+            if (!isLayoutStorageWriteAllowed()) return;
+            Storage.setItem(CUSTOMIZATION_LAYOUTS_STORAGE_KEY, value);
           },
-          removeItem: () => Storage.removeItem("CUSTOMIZATION_LAYOUTS"),
+          removeItem: () => {
+            if (!isLayoutStorageWriteAllowed()) return;
+            Storage.removeItem(CUSTOMIZATION_LAYOUTS_STORAGE_KEY);
+          },
         })),
         migrate: migratePersistedCustomizationState,
         merge: (persistedState, currentState) => {
@@ -72,13 +97,14 @@ export const createCustomizationStore = () =>
           const gridResolution = isGridResolution(persistedState.gridResolution)
             ? persistedState.gridResolution
             : "standard";
+          const layouts = normalizePersistedLayouts(
+            persistedState.layouts,
+            gridResolution,
+          );
           return {
             ...currentState,
             gridResolution,
-            layouts: normalizePersistedLayouts(
-              persistedState.layouts,
-              gridResolution,
-            ),
+            layouts: isDevEnvironment() ? deepFreeze(layouts) : layouts,
           };
         },
         partialize: (state) =>
@@ -97,12 +123,25 @@ export const CUSTOMIZATION_PERSIST_VERSION = 3;
 export const writeCustomizationStateToStorage = (
   layouts: CustomizationState["layouts"],
   gridResolution: CustomizationState["gridResolution"],
+  reason: LayoutWriteReason,
 ): void => {
-  Storage.setItem(
-    "CUSTOMIZATION_LAYOUTS",
-    JSON.stringify({
-      state: { layouts, gridResolution },
-      version: CUSTOMIZATION_PERSIST_VERSION,
-    }),
-  );
+  withLayoutWriteGate(reason, () => {
+    if (!isLayoutStorageWriteAllowed()) return;
+    Storage.setItem(
+      CUSTOMIZATION_LAYOUTS_STORAGE_KEY,
+      JSON.stringify({
+        state: { layouts, gridResolution },
+        version: CUSTOMIZATION_PERSIST_VERSION,
+      }),
+    );
+  });
+};
+
+export const clearCustomizationLayoutStorage = (
+  reason: LayoutWriteReason,
+): void => {
+  withLayoutWriteGate(reason, () => {
+    if (!isLayoutStorageWriteAllowed()) return;
+    Storage.removeItem(CUSTOMIZATION_LAYOUTS_STORAGE_KEY);
+  });
 };

@@ -20,6 +20,7 @@ import {
 } from "@/src/utils/layoutGrid";
 import { createDefaultLayout } from "@/src/screens/customization/builtInRegistry";
 import { defaultLayouts } from "./layoutItems";
+import { withLayoutWriteGate } from "./layoutPersistenceLock";
 import {
   applyWorkingLayouts,
   areLayoutListsEqual,
@@ -457,21 +458,23 @@ export const createGridDraftActions = (set: StoreSet, get: StoreGet) => ({
     ),
 
   setGridResolution: (resolution: GridResolution) =>
-    set((state) => {
-      if (state.gridResolution === resolution) return state;
-      const currentGrid = getGridDimensions(state.gridResolution);
-      const nextGrid = getGridDimensions(resolution);
-      const ratio = nextGrid.columns / currentGrid.columns;
-      return {
-        gridResolution: resolution,
-        layouts: rescaleLayouts(state.layouts, ratio, resolution),
-        measuredSpans: {},
-        draftHistory: state.draftLayouts ? {} : state.draftHistory,
-        draftLayouts: state.draftLayouts
-          ? rescaleLayouts(state.draftLayouts, ratio, resolution)
-          : null,
-      };
-    }),
+    withLayoutWriteGate("CUSTOMIZE_SAVE", () =>
+      set((state) => {
+        if (state.gridResolution === resolution) return state;
+        const currentGrid = getGridDimensions(state.gridResolution);
+        const nextGrid = getGridDimensions(resolution);
+        const ratio = nextGrid.columns / currentGrid.columns;
+        return {
+          gridResolution: resolution,
+          layouts: rescaleLayouts(state.layouts, ratio, resolution),
+          measuredSpans: {},
+          draftHistory: state.draftLayouts ? {} : state.draftHistory,
+          draftLayouts: state.draftLayouts
+            ? rescaleLayouts(state.draftLayouts, ratio, resolution)
+            : null,
+        };
+      }),
+    ),
 
   setMeasuredItemSpan: (
     screenId: string,
@@ -520,29 +523,38 @@ export const createGridDraftActions = (set: StoreSet, get: StoreGet) => ({
       };
     }),
 
-  resetScreenToDefault: (screenId: string) =>
-    set((state) => {
-      const nextMeasured = { ...state.measuredSpans };
-      delete nextMeasured[screenId];
-      const grid = getGridDimensions(state.gridResolution);
-      return {
-        measuredSpans: nextMeasured,
-        ...applyWorkingLayouts(state, {
-          ...getWorkingLayouts(state),
-          [screenId]: normalizeGridLayout(
-            createDefaultLayout(screenId, grid),
-            buildBuiltInWidgetMap(screenId),
-            grid,
-          ),
-        }),
-      };
-    }),
+  resetScreenToDefault: (screenId: string) => {
+    const applyReset = () =>
+      set((state) => {
+        const nextMeasured = { ...state.measuredSpans };
+        delete nextMeasured[screenId];
+        const grid = getGridDimensions(state.gridResolution);
+        return {
+          measuredSpans: nextMeasured,
+          ...applyWorkingLayouts(state, {
+            ...getWorkingLayouts(state),
+            [screenId]: normalizeGridLayout(
+              createDefaultLayout(screenId, grid),
+              buildBuiltInWidgetMap(screenId),
+              grid,
+            ),
+          }),
+        };
+      });
+    if (get().isEditing) {
+      applyReset();
+      return;
+    }
+    withLayoutWriteGate("RESET_SCREEN", applyReset);
+  },
 
   resetAllLayouts: () =>
-    set((state) => ({
-      layouts: defaultLayouts(state.gridResolution),
-      measuredSpans: {},
-    })),
+    withLayoutWriteGate("FACTORY_RESET", () =>
+      set((state) => ({
+        layouts: defaultLayouts(state.gridResolution),
+        measuredSpans: {},
+      })),
+    ),
 
   moveGridItem: (
     ...args: [
@@ -595,8 +607,11 @@ export const createGridDraftActions = (set: StoreSet, get: StoreGet) => ({
     if (!canResizeWidget(widget) || !widget.supportedSizes.includes(size)) {
       return false;
     }
-    return runGridCommand(set, screenId, (state) =>
-      computeResizeGridPatch(state, { screenId, instanceId, size, widget }),
-    );
+    const applyResize = () =>
+      runGridCommand(set, screenId, (state) =>
+        computeResizeGridPatch(state, { screenId, instanceId, size, widget }),
+      );
+    if (get().isEditing) return applyResize();
+    return withLayoutWriteGate("CUSTOMIZE_SAVE", applyResize);
   },
 });

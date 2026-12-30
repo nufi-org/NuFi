@@ -9,6 +9,7 @@ import {
 } from "./GridLayout/useGridLayoutController";
 
 const GridLayout = ({
+  screenId,
   items,
   grid,
   renderItem,
@@ -21,6 +22,7 @@ const GridLayout = ({
   onMeasuredSpanChange,
 }: GridLayoutProps) => {
   const controller = useGridLayoutController({
+    screenId,
     items,
     grid,
     editMode,
@@ -41,6 +43,9 @@ const GridLayout = ({
         height: controller.containerHeight,
         position: "relative",
         width: "100%",
+        overflow: "hidden",
+        minWidth: 0,
+        maxWidth: "100%",
       }}
       onLayout={controller.handleContainerLayout}
     >

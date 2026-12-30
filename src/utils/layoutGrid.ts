@@ -65,3 +65,14 @@ export type {
   PixelDropResult,
   StabilizedDragRequest,
 } from "./layoutGrid/gridPlacementAndPush";
+
+export {
+  deriveNormalModeLayout,
+  resolveNormalRenderTops,
+  resolveNormalItemWidth,
+} from "./layoutGrid/normalModeRenderLayout";
+
+export type {
+  DerivedNormalModeLayout,
+  NormalRenderResolution,
+} from "./layoutGrid/normalModeRenderLayout";

@@ -3,6 +3,7 @@ import {
   type StoreGet,
   type StoreSet,
 } from "./gridDraftActions";
+import { withLayoutWriteGate } from "./layoutPersistenceLock";
 import { createItemLifecycleActions } from "./itemLifecycleActions";
 import { cloneLayoutItems } from "./layoutItems";
 import {
@@ -89,18 +90,20 @@ export const createCustomizationActions = (
     set((state) => stepDraftHistory(state, screenId, "redo")),
 
   saveEditing: () =>
-    set((state) => {
-      const sanitized = state.draftLayouts
-        ? sanitizeLayoutsForGrid(state.draftLayouts, state.gridResolution)
-        : null;
-      return {
-        ...(sanitized ? { layouts: sanitized } : {}),
-        draftLayouts: null,
-        draftHistory: {},
-        measuredSpans: {},
-        isEditing: false,
-      };
-    }),
+    withLayoutWriteGate("CUSTOMIZE_SAVE", () =>
+      set((state) => {
+        const sanitized = state.draftLayouts
+          ? sanitizeLayoutsForGrid(state.draftLayouts, state.gridResolution)
+          : null;
+        return {
+          ...(sanitized ? { layouts: sanitized } : {}),
+          draftLayouts: null,
+          draftHistory: {},
+          measuredSpans: {},
+          isEditing: false,
+        };
+      }),
+    ),
 
   resizeItem: (screenId, instanceId, size, widget) => {
     get().resizeGridItem(screenId, instanceId, size, widget);

@@ -213,6 +213,7 @@ export const GridItemCell = ({
   if (!editMode) {
     return (
       <View
+        testID={`grid-item-normal-${item.instanceId}`}
         style={style}
         onLayout={(event) => onNormalItemLayout(item.instanceId, event)}
       >

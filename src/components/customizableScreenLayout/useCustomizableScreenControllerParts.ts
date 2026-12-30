@@ -79,6 +79,7 @@ export function useCustomizableScreenRuntime(params: {
 }
 
 export function buildCustomizableScreenResult(params: {
+  screenId: string;
   items: LayoutItem[];
   renderItem: (item: LayoutItem) => React.ReactNode;
   selection: ReturnType<typeof useCustomizableScreenRuntime>["selection"];
@@ -88,11 +89,12 @@ export function buildCustomizableScreenResult(params: {
   handlers: ReturnType<typeof useCustomizableScreenSelectionHandlers>;
   commitHandlers: ReturnType<typeof useCustomizableScreenCommitHandlers>;
 }) {
-  const { items, renderItem, selection, addPickerModel, handlers, commitHandlers } = params;
+  const { screenId, items, renderItem, selection, addPickerModel, handlers, commitHandlers } = params;
   return {
     activeEditMode: selection.activeEditMode,
     addPickerModel,
     gridProps: {
+      screenId,
       items,
       grid: selection.grid,
       editMode: selection.activeEditMode,

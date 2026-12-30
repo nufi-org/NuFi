@@ -14,6 +14,7 @@ import {
   getClampedItemSpan,
   resolveGridDropWithPixelPushFromRequest,
   resolveMeasuredPixelPositionsInContext,
+  resolveNormalItemWidth,
   type GridCell,
   type GridContext,
   type GridDimensions,
@@ -26,6 +27,7 @@ import {
 } from "@/src/utils/layoutGrid";
 
 export interface GridLayoutProps {
+  screenId?: string;
   items: LayoutItem[];
   grid: GridDimensions;
   renderItem: (item: LayoutItem) => ReactNode;
@@ -104,6 +106,7 @@ export interface GridMetricsContext {
   dragPreview: DragPreviewState | null;
   metrics: GridMetricsSnapshot;
   normalRowOffsets: number[];
+  normalTopsById?: Record<string, number>;
   selectedItemId: string | null;
   canMoveItem?: (item: LayoutItem) => boolean;
 }
@@ -657,24 +660,39 @@ export const buildEditItemStyle = (
 };
 
 export const buildNormalItemStyle = (
-  placement: { row: number; col: number; span: GridSpan },
-  ctx: Pick<GridMetricsContext, "normalRowOffsets" | "metrics" | "gridContext">,
+  placement: {
+    instanceId?: string;
+    row: number;
+    col: number;
+    span: GridSpan;
+  },
+  ctx: Pick<
+    GridMetricsContext,
+    "normalRowOffsets" | "normalTopsById" | "metrics" | "gridContext"
+  >,
 ): Record<string, unknown> => {
-  const normalTop =
+  const baseTop =
     ctx.normalRowOffsets[Math.min(ctx.metrics.rowCount, placement.row)] ?? 0;
-  const rawWidth = placement.span.colSpan * ctx.gridContext.cellWidth;
-  const horizontalGap =
-    placement.col + placement.span.colSpan < ctx.gridContext.grid.columns &&
-    rawWidth > 56
-      ? 8
-      : 0;
+  const normalTop =
+    placement.instanceId !== undefined
+      ? ctx.normalTopsById?.[placement.instanceId] ?? baseTop
+      : baseTop;
+  const width = resolveNormalItemWidth({
+    col: placement.col,
+    colSpan: placement.span.colSpan,
+    cellWidth: ctx.gridContext.cellWidth,
+    gridColumns: ctx.gridContext.grid.columns,
+  });
   return {
     position: "absolute" as const,
     ...(ctx.gridContext.isRTL
       ? { right: placement.col * ctx.gridContext.cellWidth }
       : { left: placement.col * ctx.gridContext.cellWidth }),
     top: normalTop,
-    width: Math.max(1, rawWidth - horizontalGap),
+    width,
+    overflow: "hidden" as const,
+    minWidth: 0,
+    maxWidth: "100%" as const,
   };
 };
 
@@ -725,7 +743,12 @@ const resolveCellStyle = ({
   ctx,
 }: {
   editMode: boolean;
-  placement: { row: number; col: number; span: GridSpan };
+  placement: {
+    instanceId: string;
+    row: number;
+    col: number;
+    span: GridSpan;
+  };
   engineBounds: RenderedBounds | null;
   contentBoxWidth: number;
   gridContext: GridContext;
@@ -776,7 +799,7 @@ export const buildCellDescriptor = (
     contentBoxWidth,
     style: resolveCellStyle({
       editMode,
-      placement: { row, col, span },
+      placement: { instanceId: item.instanceId, row, col, span },
       engineBounds,
       contentBoxWidth,
       gridContext,

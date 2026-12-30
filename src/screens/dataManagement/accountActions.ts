@@ -22,7 +22,7 @@ export const deleteAllEntriesKeepAccount = (
   const outcomes: DataOperationOutcome[] = [];
   outcomes.push(deleteAllEntriesToVault({ permanent: false, now: options.now }));
   if (options.resetLayouts) {
-    outcomes.push(resetAllLayoutsWithUndo());
+    outcomes.push(resetAllLayoutsWithUndo("CLEAR_LOGS"));
   }
   if (options.resetPreferences) {
     outcomes.push(resetPreferencesToDefault());

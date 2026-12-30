@@ -11,7 +11,11 @@ import {
   clearPersistedWriteCache,
   useNutritionSystemStore,
 } from "@/src/store/nutritionSystemStore";
-import { useCustomizationStore } from "@/src/store/customizationStore";
+import {
+  CUSTOMIZATION_LAYOUTS_STORAGE_KEY,
+  clearCustomizationLayoutStorage,
+  useCustomizationStore,
+} from "@/src/store/customizationStore";
 import { syncAddonTranslations } from "@/src/i18n/addonTranslations";
 import { resetUsdaDatabaseCache } from "@/src/utils/usda/usdaAssetAndChunkLoader";
 import { clearLiveMealSnapshotCache } from "@/src/utils/nutritionSystem/liveMealSnapshot";
@@ -106,6 +110,10 @@ export const FACTORY_RESET_PRESERVED_LABEL_KEYS = [
 
 const removeStorageKey = (key: StorageKey): { failed: boolean; error?: string } => {
   try {
+    if (key === CUSTOMIZATION_LAYOUTS_STORAGE_KEY) {
+      clearCustomizationLayoutStorage("FACTORY_RESET");
+      return { failed: false };
+    }
     Storage.removeItem(key);
     return { failed: false };
   } catch (error) {

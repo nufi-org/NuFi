@@ -13,6 +13,7 @@ import {
   type StoreSet,
 } from "./gridDraftActions";
 import { createInstanceId, createLayoutItem } from "./layoutItems";
+import { withLayoutWriteGate } from "./layoutPersistenceLock";
 import {
   applyWorkingLayouts,
   getWorkingLayouts,
@@ -287,8 +288,25 @@ const isItemRemovable = (
   return canRemoveWidget(widget, item);
 };
 
+type StateUpdater = Parameters<StoreSet>[0];
+
+const runLifecycleSet = (
+  get: StoreGet,
+  set: StoreSet,
+  updater: StateUpdater,
+): void => {
+  const apply = () => set(updater);
+  if (get().isEditing) {
+    apply();
+    return;
+  }
+  withLayoutWriteGate("CUSTOMIZE_SAVE", apply);
+};
+
 export const createItemLifecycleActions = (set: StoreSet, get: StoreGet) => {
-  const context: LifecycleContext = { set, get };
+  const gatedSet: StoreSet = (updater) =>
+    runLifecycleSet(get, set, updater as StateUpdater);
+  const context: LifecycleContext = { set: gatedSet, get };
   return {
   addItem: (
     ...args: [string, CustomizableWidget, AddItemPlacement?]
@@ -323,7 +341,7 @@ export const createItemLifecycleActions = (set: StoreSet, get: StoreGet) => {
   rollbackReplacement: (
     ...args: [string, string, LayoutItem]
   ) =>
-    set((state) => {
+    runLifecycleSet(get, set, (state) => {
       const [screenId, replacementInstanceId, originalItem] = args;
       const working = getWorkingLayouts(state);
       const current = (working[screenId] ?? []).filter(
@@ -341,7 +359,7 @@ export const createItemLifecycleActions = (set: StoreSet, get: StoreGet) => {
     }),
 
   removeItem: (...args: [string, string]) =>
-    set((state) => {
+    runLifecycleSet(get, set, (state) => {
       const [screenId, instanceId] = args;
       const working = getWorkingLayouts(state);
       const current = working[screenId] ?? [];
@@ -363,21 +381,26 @@ export const createItemLifecycleActions = (set: StoreSet, get: StoreGet) => {
     }),
 
   removeAddonFromLayouts: (...args: [string]) =>
-    set((state) => {
-      const [widgetId] = args;
-      return {
-      layouts: removeWidgetFromLayoutMap({ layouts: state.layouts, widgetId }),
-      draftLayouts: state.draftLayouts
-        ? removeWidgetFromLayoutMap({
-            layouts: state.draftLayouts,
+    withLayoutWriteGate("CUSTOMIZE_SAVE", () =>
+      set((state) => {
+        const [widgetId] = args;
+        return {
+          layouts: removeWidgetFromLayoutMap({
+            layouts: state.layouts,
             widgetId,
-          })
-        : null,
-    };
-    }),
+          }),
+          draftLayouts: state.draftLayouts
+            ? removeWidgetFromLayoutMap({
+                layouts: state.draftLayouts,
+                widgetId,
+              })
+            : null,
+        };
+      }),
+    ),
 
   moveItem: (...args: [string, string, number]) =>
-    set((state) => {
+    runLifecycleSet(get, set, (state) => {
       const [screenId, instanceId, order] = args;
       const working = getWorkingLayouts(state);
       const current = [...(working[screenId] ?? [])].sort(
@@ -405,7 +428,7 @@ export const createItemLifecycleActions = (set: StoreSet, get: StoreGet) => {
     }),
 
   toggleVisibility: (...args: [string, string]) =>
-    set((state) => {
+    runLifecycleSet(get, set, (state) => {
       const [screenId, instanceId] = args;
       const working = getWorkingLayouts(state);
       const items = working[screenId] ?? [];

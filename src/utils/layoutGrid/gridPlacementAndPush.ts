@@ -65,13 +65,16 @@ export interface StabilizedDragRequest {
 
 type SlotScore = [number, number, number, number, number];
 
+const toSortableNumber = (value: number | undefined): number =>
+  typeof value === "number" && Number.isFinite(value) ? value : 0;
+
 const compareByGridPosition = (
   left: { row?: number; col?: number; order?: number; instanceId?: string },
   right: { row?: number; col?: number; order?: number; instanceId?: string },
 ): number =>
-  (left.row ?? 0) - (right.row ?? 0) ||
-  (left.col ?? 0) - (right.col ?? 0) ||
-  (left.order ?? 0) - (right.order ?? 0) ||
+  toSortableNumber(left.row) - toSortableNumber(right.row) ||
+  toSortableNumber(left.col) - toSortableNumber(right.col) ||
+  toSortableNumber(left.order) - toSortableNumber(right.order) ||
   (left.instanceId ?? "").localeCompare(right.instanceId ?? "");
 
 const compareByPixelPosition = (

@@ -3,15 +3,10 @@ import {
   getAddonScreenPlacements,
   normalizeAddonScreenId,
   getInstalledStandaloneWidgetsForScreen,
-  migrateStandaloneAddonPlacementInstanceId,
   removeStandaloneAddonFromScreen,
 } from "@/src/utils/addonManager";
-import { getUnifiedWidgetRegistry } from "@/src/screens/customization/builtInRegistry";
 import type { InstalledStandaloneWidget } from "@/src/utils/addonManager";
-import {
-  resolveSupportedSize,
-  useCustomizationStore,
-} from "@/src/store/customizationStore";
+import { useCustomizationStore } from "@/src/store/customizationStore";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
@@ -19,102 +14,6 @@ import { View } from "react-native";
 interface InstalledAddonPlacementsProps {
   screenId: string;
 }
-
-type CustomizationState = ReturnType<typeof useCustomizationStore.getState>;
-type LayoutItems = CustomizationState["layouts"][string];
-type WidgetRegistry = Awaited<ReturnType<typeof getUnifiedWidgetRegistry>>;
-
-const syncLayoutWithRegistry = (params: {
-  state: CustomizationState;
-  currentScreen: string;
-  registryById: Map<string, WidgetRegistry[number]>;
-}) => {
-  const { state, currentScreen, registryById } = params;
-  const items = state.layouts[currentScreen] ?? [];
-  for (const item of items) {
-    if (item.source !== "addon") continue;
-    const descriptor = registryById.get(item.widgetId);
-    if (!descriptor) {
-      state.removeItem(currentScreen, item.instanceId);
-      continue;
-    }
-    const supportedSize = resolveSupportedSize(descriptor, item.size);
-    if (supportedSize !== item.size) {
-      state.resizeItem(currentScreen, item.instanceId, supportedSize, descriptor);
-    }
-  }
-  return state.layouts[currentScreen] ?? [];
-};
-
-const syncExistingPlacement = async (params: {
-  widgetId: string;
-  currentScreen: string;
-  placementInstanceId: string;
-  existingInstanceId: string;
-}) => {
-  const { widgetId, currentScreen, placementInstanceId, existingInstanceId } = params;
-  if (existingInstanceId === placementInstanceId) return;
-  await migrateStandaloneAddonPlacementInstanceId(
-    widgetId,
-    currentScreen,
-    placementInstanceId,
-    existingInstanceId,
-  );
-};
-
-const addPlacementItem = (params: {
-  state: CustomizationState;
-  currentScreen: string;
-  descriptor: WidgetRegistry[number];
-  widget: InstalledStandaloneWidget;
-  placement: ReturnType<typeof getAddonScreenPlacements>[number];
-}) => {
-  const { state, currentScreen, descriptor, widget, placement } = params;
-  state.addItem(currentScreen, descriptor, {
-    order: placement.order,
-    size: placement.size ?? widget.size ?? widget.defaultSize,
-    instanceId: placement.instanceId,
-    row: placement.position.y,
-    col: placement.position.x,
-    checkPrefixConflict: false,
-  });
-};
-
-const syncWidgetPlacements = async (params: {
-  state: CustomizationState;
-  currentScreen: string;
-  currentItems: LayoutItems;
-  widget: InstalledStandaloneWidget;
-  descriptor: WidgetRegistry[number];
-}) => {
-  const { state, currentScreen, widget, descriptor } = params;
-  let { currentItems } = params;
-  const placements = getAddonScreenPlacements(widget, currentScreen).sort(
-    (left, right) => left.order - right.order,
-  );
-  const existingItems = currentItems
-    .filter((item) => item.widgetId === widget.id)
-    .sort((left, right) => left.order - right.order);
-
-  for (const [index, placement] of placements.entries()) {
-    const existingItem = existingItems[index];
-    if (existingItem) {
-      await syncExistingPlacement({
-        widgetId: widget.id,
-        currentScreen,
-        placementInstanceId: placement.instanceId,
-        existingInstanceId: existingItem.instanceId,
-      });
-      continue;
-    }
-    addPlacementItem({ state, currentScreen, descriptor, widget, placement });
-    currentItems = state.layouts[currentScreen] ?? [];
-  }
-  return currentItems;
-};
-
-const dedupeWidgets = (installedWidgets: InstalledStandaloneWidget[]) =>
-  [...new Map(installedWidgets.map((widget) => [widget.id, widget])).values()];
 
 const resolveHideTargetInstanceId = (params: {
   widgets: InstalledStandaloneWidget[];
@@ -150,26 +49,8 @@ const InstalledAddonPlacements = ({ screenId }: InstalledAddonPlacementsProps) =
 
   const loadWidgets = useCallback(async () => {
     try {
-      const [installedWidgets, registry] = await Promise.all([
-        getInstalledStandaloneWidgetsForScreen(screenId),
-        getUnifiedWidgetRegistry(screenId),
-      ]);
+      const installedWidgets = await getInstalledStandaloneWidgetsForScreen(screenId);
       setWidgets(installedWidgets);
-      const state = useCustomizationStore.getState();
-      const currentScreen = normalizeAddonScreenId(screenId);
-      const registryById = new Map(registry.map((entry) => [entry.id, entry]));
-      let currentItems = syncLayoutWithRegistry({ state, currentScreen, registryById });
-      for (const widget of dedupeWidgets(installedWidgets)) {
-        const descriptor = registry.find((entry) => entry.id === widget.id);
-        if (!descriptor) continue;
-        currentItems = await syncWidgetPlacements({
-          state,
-          currentScreen,
-          currentItems,
-          widget,
-          descriptor,
-        });
-      }
     } catch (error) {
       console.error(`Could not load installed addons for screen ${screenId}:`, error);
     }

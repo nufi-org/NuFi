@@ -53,6 +53,7 @@ export const useCustomizableScreenController = ({
     widgets,
   });
   return buildCustomizableScreenResult({
+    screenId,
     items,
     renderItem,
     selection,

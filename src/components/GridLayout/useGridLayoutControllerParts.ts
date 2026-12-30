@@ -8,6 +8,7 @@ import type { MeasuredElementInfo } from "@/src/utils/itemBounds";
 import {
   GRID_COLUMNS,
   GRID_ROWS,
+  resolveNormalRenderTops,
   type GridContext,
 } from "@/src/utils/layoutGrid";
 import {
@@ -58,7 +59,6 @@ export function useGridMeasurementState(layoutCacheKey: string) {
     setPrevCacheKey(layoutCacheKey);
     setDragPreview(null);
     setMeasuredElements({});
-    setMeasuredHeights({});
     setMeasurementEpoch((epoch) => epoch + 1);
   }
   const handleNormalItemLayout = useCallback(
@@ -93,6 +93,7 @@ export function useGridRenderModels(params: {
   measuredElements: Record<string, MeasuredElementInfo>;
   dragPreview: DragPreviewState | null;
   normalRowOffsets: number[];
+  normalTopsById?: Record<string, number>;
   selectedItemId: string | null;
   canMoveItem: GridLayoutProps["canMoveItem"];
 }) {
@@ -104,6 +105,7 @@ export function useGridRenderModels(params: {
     measuredElements,
     dragPreview,
     normalRowOffsets,
+    normalTopsById,
     selectedItemId,
     canMoveItem,
   } = params;
@@ -121,6 +123,7 @@ export function useGridRenderModels(params: {
           dragPreview,
           metrics,
           normalRowOffsets,
+          normalTopsById,
           selectedItemId,
           canMoveItem,
         }),
@@ -133,6 +136,7 @@ export function useGridRenderModels(params: {
       measuredElements,
       metrics,
       normalRowOffsets,
+      normalTopsById,
       selectedItemId,
       visibleItems,
     ],
@@ -152,7 +156,7 @@ export function useGridSurfaceModels(params: {
   selectedItemId: string | null;
   canMoveItem: GridLayoutProps["canMoveItem"];
 }) {
-  const { metrics, editMode, measuredHeights, rowHeight } = params;
+  const { metrics, editMode, measuredHeights, rowHeight, gridContext } = params;
   const normalRowOffsets = useMemo(
     () =>
       computeNormalRowOffsets(metrics.visibleItems, metrics.rowCount, {
@@ -162,8 +166,42 @@ export function useGridSurfaceModels(params: {
       }),
     [editMode, measuredHeights, metrics.rowCount, metrics.visibleItems, rowHeight],
   );
-  const renderModels = useGridRenderModels({ ...params, normalRowOffsets });
-  return { normalRowOffsets, ...renderModels };
+  const normalResolution = useMemo(
+    () =>
+      editMode
+        ? {
+            topsById: {},
+            adjustedInstanceIds: [],
+            contentHeight: normalRowOffsets[metrics.rowCount] ?? 0,
+          }
+        : resolveNormalRenderTops({
+            items: metrics.visibleItems,
+            rowCount: metrics.rowCount,
+            normalRowOffsets,
+            gridContext,
+            measuredHeights,
+          }),
+    [
+      editMode,
+      gridContext,
+      measuredHeights,
+      metrics.rowCount,
+      metrics.visibleItems,
+      normalRowOffsets,
+    ],
+  );
+  const renderModels = useGridRenderModels({
+    ...params,
+    normalRowOffsets,
+    normalTopsById: normalResolution.topsById,
+  });
+  return {
+    normalRowOffsets,
+    normalTopsById: normalResolution.topsById,
+    normalAdjustedInstanceIds: normalResolution.adjustedInstanceIds,
+    normalContentHeight: normalResolution.contentHeight,
+    ...renderModels,
+  };
 }
 
 export function useGridLayoutMetrics(params: {
