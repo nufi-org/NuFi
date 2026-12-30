@@ -281,10 +281,9 @@ export function parseCsv(text) {
   }
   finalizeCsvParsing(state);
   if (state.records.length === 0) return { rows: [], errors: state.errors };
-  const headerRecord = state.records.shift();
-  if (!headerRecord) return { rows: [], errors: state.errors };
+  const headerRecord = state.records[0];
   validateCsvHeader(headerRecord, state.errors);
-  const rows = buildCsvRows(state.records, headerRecord.fields, state.errors);
+  const rows = buildCsvRows(state.records.slice(1), headerRecord.fields, state.errors);
   return { rows, errors: state.errors };
 }
 
