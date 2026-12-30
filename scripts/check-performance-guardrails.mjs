@@ -43,18 +43,44 @@ const barrelRequirePattern = /require\(\s*["']@expo\/vector-icons["']\s*\)/g;
 let barrelImportCount = 0;
 const fontFamilies = new Set();
 
+const readQuotedSpecifier = (text, start) => {
+  let index = start;
+  while (index < text.length && /\s/.test(text[index])) index += 1;
+  const quote = text[index];
+  if (quote !== '"' && quote !== "'") return null;
+  const closing = text.indexOf(quote, index + 1);
+  return closing === -1 ? null : text.slice(index + 1, closing);
+};
+
+const readImportStatement = (text, offset) => {
+  const rest = text.slice(offset);
+  const semicolon = rest.indexOf(";");
+  const newline = rest.indexOf("\n");
+  const end =
+    semicolon !== -1 ? semicolon : newline !== -1 ? newline : rest.length;
+  return rest.slice(0, end);
+};
+
+const readRuntimeImportSpecifier = (statement) => {
+  if (statement.trimStart().startsWith("import type")) return null;
+  const fromIndex = statement.lastIndexOf("from");
+  return fromIndex === -1
+    ? null
+    : readQuotedSpecifier(statement, fromIndex + 4);
+};
+
 const collectRuntimeImportSpecifiers = (text) => {
   const specifiers = [];
-  for (const match of text.matchAll(/^\s*import\b/gm)) {
-    const rest = text.slice(match.index);
-    const semicolon = rest.indexOf(";");
-    const newline = rest.indexOf("\n");
-    const end =
-      semicolon !== -1 ? semicolon : newline !== -1 ? newline : rest.length;
-    const statement = rest.slice(0, end);
-    if (/^\s*import\s+type\b/.test(statement)) continue;
-    const fromMatch = /from\s+["']([^"']+)["']/.exec(statement);
-    if (fromMatch) specifiers.push(fromMatch[1]);
+  let offset = 0;
+  for (const line of text.split("\n")) {
+    const trimmed = line.trimStart();
+    if (trimmed.startsWith("import ") || trimmed.startsWith("import{")) {
+      const specifier = readRuntimeImportSpecifier(
+        readImportStatement(text, offset),
+      );
+      if (specifier) specifiers.push(specifier);
+    }
+    offset += line.length + 1;
   }
   return specifiers;
 };

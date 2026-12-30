@@ -202,19 +202,74 @@ const JWT_PATTERN =
 const WINDOWS_PATH_PATTERN = /\b[A-Za-z]:\\[^\s"'`)]+/g;
 const UNIX_PATH_PATTERN =
   /(?<![\w:/])\/(?:[A-Za-z0-9._-]+\/)+[A-Za-z0-9._-]+/g;
-const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}/g;
+const isEmailLocalChar = (char: string): boolean =>
+  /[A-Za-z0-9._%+-]/.test(char);
+const isEmailLabelChar = (char: string): boolean =>
+  /[A-Za-z0-9-]/.test(char);
+const isAsciiLetter = (char: string | undefined): boolean =>
+  char !== undefined && /[A-Za-z]/.test(char);
+
+const resolveEmailDotEnd = (value: string, dotIndex: number): number => {
+  let tldEnd = dotIndex + 1;
+  while (isAsciiLetter(value[tldEnd])) tldEnd += 1;
+  return tldEnd - (dotIndex + 1) >= 2 ? tldEnd : -1;
+};
+
+const findEmailDomainEnd = (value: string, start: number): number => {
+  let index = start;
+  let labelLength = 0;
+  let validEnd = -1;
+  while (index < value.length) {
+    const char = value[index];
+    if (char === ".") {
+      const candidate =
+        labelLength > 0 ? resolveEmailDotEnd(value, index) : -1;
+      if (candidate !== -1) validEnd = candidate;
+      labelLength = 0;
+      index += 1;
+      continue;
+    }
+    if (!isEmailLabelChar(char)) break;
+    labelLength += 1;
+    index += 1;
+  }
+  return validEnd;
+};
+
+const redactEmailAddresses = (value: string): string => {
+  let result = "";
+  let index = 0;
+  while (index < value.length) {
+    const at = value.indexOf("@", index);
+    if (at === -1) return result + value.slice(index);
+    let localStart = at;
+    while (localStart > index && isEmailLocalChar(value[localStart - 1])) {
+      localStart -= 1;
+    }
+    const domainEnd = findEmailDomainEnd(value, at + 1);
+    if (localStart < at && domainEnd > at + 1) {
+      result += `${value.slice(index, localStart)}[email]`;
+      index = domainEnd;
+    } else {
+      result += value.slice(index, at + 1);
+      index = at + 1;
+    }
+  }
+  return result;
+};
 
 export const sanitizeDiagnosticText = (value: string): string =>
-  value
-    .replace(EPHEMERAL_URL_PATTERN, "blob:[redacted]")
-    .replace(DATA_URL_PATTERN, "data:[redacted]")
-    .replace(FILE_URI_PATTERN, "[file]:[redacted]")
-    .replace(BEARER_PATTERN, "Bearer [redacted]")
-    .replace(JWT_PATTERN, "[token]")
-    .replace(SENSITIVE_QUERY_PATTERN, "$1[redacted]")
-    .replace(WINDOWS_PATH_PATTERN, "[path]")
-    .replace(UNIX_PATH_PATTERN, "[path]")
-    .replace(EMAIL_PATTERN, "[email]");
+  redactEmailAddresses(
+    value
+      .replace(EPHEMERAL_URL_PATTERN, "blob:[redacted]")
+      .replace(DATA_URL_PATTERN, "data:[redacted]")
+      .replace(FILE_URI_PATTERN, "[file]:[redacted]")
+      .replace(BEARER_PATTERN, "Bearer [redacted]")
+      .replace(JWT_PATTERN, "[token]")
+      .replace(SENSITIVE_QUERY_PATTERN, "$1[redacted]")
+      .replace(WINDOWS_PATH_PATTERN, "[path]")
+      .replace(UNIX_PATH_PATTERN, "[path]"),
+  );
 
 const emptyRect: ImageRect = Object.freeze({ x: 0, y: 0, width: 0, height: 0 });
 
