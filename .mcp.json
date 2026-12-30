@@ -17,6 +17,13 @@
 			"tools": [
 				"*"
 			]
+		},
+		"sonarqube": {
+			"type": "http",
+			"url": "https://api.sonarcloud.io/mcp",
+			"tools": [
+				"*"
+			]
 		}
 	}
 }
