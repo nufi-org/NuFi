@@ -5,9 +5,11 @@ type GestureStartRef = HeroDragState["gestureStartRef"];
 type BoxHeightRef = HeroDragState["heroBoxHeightRef"];
 
 export interface DragNativeEvent {
+  clientX?: number;
   clientY?: number;
   pageY?: number;
   pageX?: number;
+  locationX?: number;
   locationY?: number;
 }
 

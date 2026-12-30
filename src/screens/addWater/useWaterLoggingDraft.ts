@@ -15,6 +15,7 @@ import {
   parseManualWaterInput,
   recordSessionLoggedVessel,
   resolveAutoSwapForVolume,
+  resolveDragCupContinuityMl,
   resolveOrderedVesselLayout,
   shouldUpdateLastValidSnapshot,
   swapSideVesselWithHero,
@@ -27,6 +28,7 @@ import {
   type WaterVesselId,
   type WaterVesselPreset,
 } from "./waterLoggingLogic";
+import type { WaterCupSwitchDirection } from "./waterCupGestureMachine";
 import {
   clampCustomVesselCapacity,
   clampVesselShape,
@@ -121,10 +123,11 @@ export interface UseWaterLoggingDraftResult {
   resetVesselShape: (vesselId: WaterVesselId) => void;
   togglePinPreferredVessel: (vesselId: WaterVesselId) => void;
   handleManualInputChange: (text: string) => void;
-  handleDragVolumeMl: (
-    nextMl: number,
-    options?: { isStrongDownDrag?: boolean },
-  ) => void;
+  handleDragVolumeMl: (nextMl: number) => void;
+  commitDragCupSwitch: (
+    targetVesselId: WaterVesselId,
+    direction: WaterCupSwitchDirection,
+  ) => { capacityMl: number; volumeMl: number } | null;
   fillHeroCup: () => void;
   revertAutoSwap: () => void;
   undoOrCancelRestore: () => void;
@@ -851,12 +854,56 @@ const useManualWaterInputAction = (ctx: WaterDraftContext) => {
   return { handleManualInputChange };
 };
 
-const useDragVolumeAction = (ctx: WaterDraftContext) => {
+const useDragCupSwitchAction = (ctx: WaterDraftContext) => {
   const { unitRef, volumeMlRef, carouselOrderRef, autoSwapRef, vesselsRef } = ctx.refs;
   const { setManualInputText, setValidationError, setVolumeMl, setCarouselOrder, setAutoSwap } = ctx.setters;
   const { saveSnapshotIfValid } = ctx.persistence;
   const { endAtRef, clearCooldownTimers } = ctx.cooldown;
-  const handleDragVolumeMl = useCallback((nextMl: number, options?: { isStrongDownDrag?: boolean }) => {
+  const commitDragCupSwitch = useCallback((
+    targetVesselId: WaterVesselId,
+    direction: WaterCupSwitchDirection,
+  ) => {
+    const targetVessel = vesselsRef.current.find((vessel) => vessel.id === targetVesselId);
+    if (!targetVessel) return null;
+    const prevOrder = carouselOrderRef.current;
+    if (prevOrder.heroId === targetVessel.id) return null;
+    if (endAtRef.current !== null) clearCooldownTimers();
+    const nextOrder = swapSideVesselWithHero(prevOrder, targetVessel.id);
+    const nextVolume = resolveDragCupContinuityMl({
+      currentMl: volumeMlRef.current,
+      nextCapacityMl: targetVessel.capacityMl,
+    });
+    const nextAutoSwap: AutoSwapInfo = {
+      fromVesselId: prevOrder.heroId,
+      toVesselId: targetVessel.id,
+      reason: direction === "up" ? "drag_up" : "drag_down",
+      previousOrder: prevOrder,
+    };
+    carouselOrderRef.current = nextOrder;
+    autoSwapRef.current = nextAutoSwap;
+    volumeMlRef.current = nextVolume;
+    setValidationError(null);
+    setVolumeMl(nextVolume);
+    setManualInputText(nextVolume > 0 ? formatVolumeNumber(nextVolume, unitRef.current) : "");
+    setCarouselOrder(nextOrder);
+    setAutoSwap(nextAutoSwap);
+    saveSnapshotIfValid({
+      volumeMl: nextVolume,
+      heroVesselId: nextOrder.heroId,
+      carouselOrder: nextOrder,
+      autoSwap: nextAutoSwap,
+    });
+    return { capacityMl: targetVessel.capacityMl, volumeMl: nextVolume };
+  }, [autoSwapRef, carouselOrderRef, clearCooldownTimers, endAtRef, saveSnapshotIfValid, setAutoSwap, setCarouselOrder, setManualInputText, setValidationError, setVolumeMl, unitRef, vesselsRef, volumeMlRef]);
+  return { commitDragCupSwitch };
+};
+
+const useDragVolumeAction = (ctx: WaterDraftContext) => {
+  const { unitRef, volumeMlRef, carouselOrderRef, autoSwapRef, vesselsRef } = ctx.refs;
+  const { setManualInputText, setValidationError, setVolumeMl } = ctx.setters;
+  const { saveSnapshotIfValid } = ctx.persistence;
+  const { endAtRef, clearCooldownTimers } = ctx.cooldown;
+  const handleDragVolumeMl = useCallback((nextMl: number) => {
     if (!Number.isFinite(nextMl)) return;
     const maxPreset = getMaxPresetCapacityMl(vesselsRef.current);
     const clampedMl = Math.min(maxPreset, Math.max(0, Math.round(nextMl)));
@@ -865,22 +912,13 @@ const useDragVolumeAction = (ctx: WaterDraftContext) => {
     volumeMlRef.current = clampedMl;
     setVolumeMl(clampedMl);
     setManualInputText(clampedMl > 0 ? formatVolumeNumber(clampedMl, unitRef.current) : "");
-    const update = computeAutoSwapUpdate({
-      volumeMl: clampedMl,
-      prevOrder: carouselOrderRef.current,
-      autoSwap: autoSwapRef.current,
-      vessels: vesselsRef.current,
-      source: "drag",
-      isStrongDownDrag: options?.isStrongDownDrag ?? false,
-    });
-    applyAutoSwapChange({ update, carouselOrderRef, autoSwapRef, setCarouselOrder, setAutoSwap });
     saveSnapshotIfValid({
       volumeMl: clampedMl,
-      heroVesselId: update.nextOrder.heroId,
-      carouselOrder: update.nextOrder,
-      autoSwap: update.nextAutoSwap,
+      heroVesselId: carouselOrderRef.current.heroId,
+      carouselOrder: carouselOrderRef.current,
+      autoSwap: autoSwapRef.current,
     });
-  }, [autoSwapRef, carouselOrderRef, clearCooldownTimers, endAtRef, saveSnapshotIfValid, setAutoSwap, setCarouselOrder, setManualInputText, setValidationError, setVolumeMl, unitRef, vesselsRef, volumeMlRef]);
+  }, [autoSwapRef, carouselOrderRef, clearCooldownTimers, endAtRef, saveSnapshotIfValid, setManualInputText, setValidationError, setVolumeMl, unitRef, vesselsRef, volumeMlRef]);
   return { handleDragVolumeMl };
 };
 
@@ -1001,6 +1039,7 @@ const useWaterDraftActions = (ctx: WaterDraftContext) => {
   const shapeActions = useVesselShapeActions(ctx);
   const pinActions = useVesselPinAction(ctx);
   const manualInputActions = useManualWaterInputAction(ctx);
+  const dragCupSwitchActions = useDragCupSwitchAction(ctx);
   const dragActions = useDragVolumeAction(ctx);
   const fillActions = useFillHeroCupAction(ctx);
   const revertActions = useRevertAutoSwapAction(ctx);
@@ -1016,6 +1055,7 @@ const useWaterDraftActions = (ctx: WaterDraftContext) => {
     ...shapeActions,
     ...pinActions,
     ...manualInputActions,
+    ...dragCupSwitchActions,
     ...dragActions,
     ...fillActions,
     ...revertActions,

@@ -7,7 +7,71 @@ import {
   readDragEvent,
 } from "./heroDragResponseHelpers";
 
-export function useHeroDragHandlers({
+function useHeroDragGrantHandlers({
+  drag,
+  isWeb,
+}: {
+  drag: HeroDragState;
+  isWeb: boolean;
+}) {
+  const {
+    gestureStartRef,
+    isWebDragging,
+    setIsDraggingHero,
+    setIsWebDragging,
+    handleNativeDragEvent,
+    handleWebDragClientY,
+    beginCupGesture,
+    updateCupGesture,
+  } = drag;
+  const onResponderGrant = useCallback(
+    (event: GestureResponderEvent) => {
+      const nativeEvent = readDragEvent(event);
+      beginCupGesture(nativeEvent);
+      applyGrant({
+        gestureStartRef,
+        isWeb,
+        setIsDraggingHero,
+        setIsWebDragging,
+        handleWebDragClientY,
+        handleNativeDragEvent,
+        nativeEvent,
+      });
+    },
+    [
+      beginCupGesture,
+      gestureStartRef,
+      handleNativeDragEvent,
+      handleWebDragClientY,
+      isWeb,
+      setIsDraggingHero,
+      setIsWebDragging,
+    ],
+  );
+  const onResponderMove = useCallback(
+    (event: GestureResponderEvent) => {
+      const nativeEvent = readDragEvent(event);
+      updateCupGesture(nativeEvent);
+      applyMove({
+        nativeEvent,
+        isWeb,
+        isWebDragging,
+        handleWebDragClientY,
+        handleNativeDragEvent,
+      });
+    },
+    [
+      handleNativeDragEvent,
+      handleWebDragClientY,
+      isWeb,
+      isWebDragging,
+      updateCupGesture,
+    ],
+  );
+  return { onResponderGrant, onResponderMove };
+}
+
+function useHeroDragStopHandlers({
   drag,
   isWeb,
   triggerBounce,
@@ -18,51 +82,47 @@ export function useHeroDragHandlers({
 }) {
   const {
     gestureStartRef,
-    isWebDragging,
     setIsDraggingHero,
     setIsWebDragging,
-    handleNativeDragEvent,
-    handleWebDragClientY,
+    endCupGesture,
+    cancelCupGesture,
   } = drag;
-  const onResponderGrant = useCallback(
-    (event: GestureResponderEvent) =>
-      applyGrant({
-        gestureStartRef,
-        isWeb,
-        setIsDraggingHero,
-        setIsWebDragging,
-        handleWebDragClientY,
-        handleNativeDragEvent,
-        nativeEvent: readDragEvent(event),
-      }),
-    [
-      gestureStartRef,
-      handleNativeDragEvent,
-      handleWebDragClientY,
-      isWeb,
-      setIsDraggingHero,
-      setIsWebDragging,
-    ],
-  );
-  const onResponderMove = useCallback(
-    (event: GestureResponderEvent) =>
-      applyMove({
-        nativeEvent: readDragEvent(event),
-        isWeb,
-        isWebDragging,
-        handleWebDragClientY,
-        handleNativeDragEvent,
-      }),
-    [handleNativeDragEvent, handleWebDragClientY, isWeb, isWebDragging],
-  );
   const stopDragging = useCallback(() => {
     gestureStartRef.current = null;
     setIsDraggingHero(false);
     if (isWeb) setIsWebDragging(false);
   }, [gestureStartRef, isWeb, setIsDraggingHero, setIsWebDragging]);
-  const onResponderRelease = useCallback(() => {
+  const onResponderRelease = useCallback(
+    (event?: GestureResponderEvent) => {
+      const nativeEvent = event ? readDragEvent(event) : null;
+      endCupGesture(nativeEvent);
+      stopDragging();
+      triggerBounce();
+    },
+    [endCupGesture, stopDragging, triggerBounce],
+  );
+  const onResponderTerminate = useCallback(() => {
+    cancelCupGesture();
     stopDragging();
-    triggerBounce();
-  }, [stopDragging, triggerBounce]);
-  return { onResponderGrant, onResponderMove, onResponderRelease, stopDragging };
+  }, [cancelCupGesture, stopDragging]);
+  return {
+    onResponderRelease,
+    onResponderTerminate,
+    onResponderEnd: onResponderTerminate,
+    stopDragging,
+  };
+}
+
+export function useHeroDragHandlers({
+  drag,
+  isWeb,
+  triggerBounce,
+}: {
+  drag: HeroDragState;
+  isWeb: boolean;
+  triggerBounce: () => void;
+}) {
+  const grantHandlers = useHeroDragGrantHandlers({ drag, isWeb });
+  const stopHandlers = useHeroDragStopHandlers({ drag, isWeb, triggerBounce });
+  return { ...grantHandlers, ...stopHandlers };
 }

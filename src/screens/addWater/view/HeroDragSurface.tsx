@@ -4,6 +4,7 @@ import { View } from "react-native";
 import { WaterVesselGlyph } from "../WaterVesselGlyph";
 import type { VesselShapeConfig } from "../waterVesselCustomization";
 import type { WaterVesselPreset } from "../waterLoggingLogic";
+import { CupSwitchPreviewOutline } from "./CupSwitchPreviewOutline";
 import type { useHeroDrag } from "./useHeroDrag";
 import { useHeroDragResponders } from "./useHeroDragResponders";
 
@@ -76,6 +77,12 @@ export function HeroDragSurface({
         isHero
         isRTL={isRTL}
       />
+      {drag.cupSwitchPreview ? (
+        <CupSwitchPreviewOutline
+          preview={drag.cupSwitchPreview}
+          size={heroGlyphSize}
+        />
+      ) : null}
     </View>
   );
 }

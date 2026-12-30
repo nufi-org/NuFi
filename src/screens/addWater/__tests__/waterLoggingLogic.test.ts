@@ -19,10 +19,12 @@ import {
   recordSessionLoggedVessel,
   resetSessionWaterMemory,
   resolveAutoSwapForVolume,
+  resolveDragCupContinuityMl,
   resolveInitialHeroVesselId,
   resolveOrderedVesselLayout,
   shouldUpdateLastValidSnapshot,
   swapSideVesselWithHero,
+  VOLUME_CONTINUITY_MODE,
 } from "../waterLoggingLogic";
 
 describe("waterLoggingLogic", () => {
@@ -241,6 +243,16 @@ describe("waterLoggingLogic", () => {
     expect(shouldUpdateLastValidSnapshot(2501)).toBe(false);
     expect(shouldUpdateLastValidSnapshot(250)).toBe(true);
     expect(shouldUpdateLastValidSnapshot(2500)).toBe(true);
+  });
+
+  it("preserves ml continuity clamped to the next cup capacity on drag switch", () => {
+    expect(VOLUME_CONTINUITY_MODE).toBe("clamp_ml_to_capacity");
+    expect(resolveDragCupContinuityMl({ currentMl: 120, nextCapacityMl: 330 })).toBe(120);
+    expect(resolveDragCupContinuityMl({ currentMl: 420, nextCapacityMl: 125 })).toBe(125);
+    expect(resolveDragCupContinuityMl({ currentMl: NaN, nextCapacityMl: 250 })).toBe(0);
+    expect(resolveDragCupContinuityMl({ currentMl: 180, nextCapacityMl: NaN })).toBe(0);
+    expect(resolveDragCupContinuityMl({ currentMl: -40, nextCapacityMl: 250 })).toBe(0);
+    expect(resolveDragCupContinuityMl({ currentMl: 50, nextCapacityMl: 0 })).toBe(0);
   });
 
   it("computes deterministic overflow cooldown state", () => {

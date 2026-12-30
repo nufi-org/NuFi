@@ -730,3 +730,20 @@ export const computeDragVolumeMl = ({
   const rawMl = Math.round(clampedRatio * activeCapacityMl);
   return Math.min(maxAllowedMl, Math.max(0, rawMl));
 };
+
+/** Drag cup switch continuity policy: keep ml continuity and clamp to new capacity. */
+export const VOLUME_CONTINUITY_MODE = "clamp_ml_to_capacity" as const;
+
+export const resolveDragCupContinuityMl = ({
+  currentMl,
+  nextCapacityMl,
+}: {
+  currentMl: number;
+  nextCapacityMl: number;
+}): number => {
+  if (!Number.isFinite(nextCapacityMl)) return 0;
+  if (nextCapacityMl <= 0) return 0;
+  const safeCurrentMl = Number.isFinite(currentMl) ? currentMl : 0;
+  const roundedMl = Math.round(Math.max(0, safeCurrentMl));
+  return Math.min(Math.round(nextCapacityMl), roundedMl);
+};

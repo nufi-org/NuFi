@@ -52,6 +52,8 @@ export const AddWaterView: React.FC<AddWaterViewProps> = ({
     capacityMl: draft.heroVessel.capacityMl,
     maxAllowedMl: derived.maxPresetMl,
     onDragVolumeMl: draft.handleDragVolumeMl,
+    isWeb, vessels: draft.vessels, heroVesselId: draft.heroVessel.id,
+    isRTL, onCommitCupSwitch: draft.commitDragCupSwitch,
   });
   const heroCapacityLabel = formatVolumeLabel(
     draft.heroVessel.capacityMl,

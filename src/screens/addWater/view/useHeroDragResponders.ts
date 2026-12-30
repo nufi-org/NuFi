@@ -22,6 +22,7 @@ export function useHeroDragResponders({
     onResponderGrant: handlers.onResponderGrant,
     onResponderMove: handlers.onResponderMove,
     onResponderRelease: handlers.onResponderRelease,
-    onResponderTerminate: handlers.stopDragging,
+    onResponderTerminate: handlers.onResponderTerminate,
+    onResponderEnd: handlers.onResponderEnd,
   };
 }
