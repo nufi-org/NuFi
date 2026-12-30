@@ -15,8 +15,10 @@ import {
 import { normalizePersistedLayouts } from "@/src/store/customization/layoutNormalization";
 import {
   GLOBAL_LAYOUT_UNDO_KEY,
+  getLayoutScreenOptions,
   getPersonalLayoutSnapshotInfo,
   getScreenLayoutUndoKey,
+  getUndoSnapshotOptions,
   hasUndoSnapshot,
   resetAllLayoutsWithUndo,
   resetScreenLayoutToDefault,
@@ -41,11 +43,18 @@ import type { StoredMeal } from "@/src/utils/services/mealsService";
 
 const mockStorageData = new Map<string, string>();
 const mockFailSetKeys = new Set<string>();
+const mockFailGetKeys = new Set<string>();
+const mockFailRemoveKeys = new Set<string>();
 
 jest.mock("@/src/storage", () => ({
   __esModule: true,
   default: {
-    getItem: (key: string) => mockStorageData.get(key),
+    getItem: (key: string) => {
+      if (mockFailGetKeys.has(key)) {
+        throw new Error(`read failed: ${key}`);
+      }
+      return mockStorageData.get(key);
+    },
     setItem: (key: string, value: string) => {
       if (mockFailSetKeys.has(key)) {
         throw new Error(`write failed: ${key}`);
@@ -53,6 +62,9 @@ jest.mock("@/src/storage", () => ({
       mockStorageData.set(key, value);
     },
     removeItem: (key: string) => {
+      if (mockFailRemoveKeys.has(key)) {
+        throw new Error(`remove failed: ${key}`);
+      }
       mockStorageData.delete(key);
     },
     clear: () => mockStorageData.clear(),
@@ -119,6 +131,8 @@ describe("Data & Layout management", () => {
   beforeEach(() => {
     mockStorageData.clear();
     mockFailSetKeys.clear();
+    mockFailGetKeys.clear();
+    mockFailRemoveKeys.clear();
     useCustomizationStore.setState({
       layouts: defaultLayouts("standard"),
       gridResolution: "standard",
@@ -384,5 +398,221 @@ describe("Data & Layout management", () => {
     expect(partial.deleted).toBe(1);
     expect(partial.failed).toBeGreaterThan(0);
     expect(partial.errors?.length).toBeGreaterThan(0);
+  });
+
+  it("skips unknown screens and missing personal snapshots, and reports malformed snapshot stores", () => {
+    expect(resetScreenLayoutToDefault("unknown-screen")).toMatchObject({
+      skipped: 1,
+      failed: 0,
+    });
+    expect(savePersonalLayoutSnapshot("unknown-screen")).toMatchObject({
+      skipped: 1,
+      failed: 0,
+    });
+    expect(restorePersonalLayoutSnapshot("home")).toMatchObject({
+      skipped: 1,
+      failed: 0,
+    });
+
+    Storage.setItem("PERSONAL_LAYOUT_SNAPSHOTS" as never, "{bad-json");
+    expect(getPersonalLayoutSnapshotInfo("home")).toBeNull();
+    expect(savePersonalLayoutSnapshot("home")).toMatchObject({ failed: 1 });
+    expect(restorePersonalLayoutSnapshot("home")).toMatchObject({ failed: 1 });
+
+    Storage.setItem(
+      "PERSONAL_LAYOUT_SNAPSHOTS" as never,
+      JSON.stringify({
+        version: 1,
+        screens: {
+          home: { savedAt: 42, items: [] },
+          foods: { savedAt: "now", items: [{ instanceId: 1, widgetId: "w" }] },
+          profile: {
+            savedAt: "2026-01-01T00:00:00.000Z",
+            items: [{ instanceId: "i1", widgetId: "w1" }],
+          },
+        },
+      }),
+    );
+    expect(getPersonalLayoutSnapshotInfo("home")).toBeNull();
+    expect(getPersonalLayoutSnapshotInfo("foods")).toBeNull();
+    expect(getPersonalLayoutSnapshotInfo("profile")).toEqual({
+      savedAt: "2026-01-01T00:00:00.000Z",
+      items: [{ instanceId: "i1", widgetId: "w1" }],
+    });
+    const options = getLayoutScreenOptions();
+    expect(
+      options.find((option) => option.id === "profile")?.hasPersonalSnapshot,
+    ).toBe(true);
+    expect(
+      options.find((option) => option.id === "home")?.hasPersonalSnapshot,
+    ).toBe(false);
+
+    Storage.setItem(
+      "PERSONAL_LAYOUT_SNAPSHOTS" as never,
+      JSON.stringify({ version: 2, screens: {} }),
+    );
+    expect(getPersonalLayoutSnapshotInfo("profile")).toBeNull();
+    Storage.setItem("PERSONAL_LAYOUT_SNAPSHOTS" as never, "[]");
+    expect(getPersonalLayoutSnapshotInfo("profile")).toBeNull();
+
+    Storage.setItem(
+      "PERSONAL_LAYOUT_SNAPSHOTS" as never,
+      JSON.stringify({ version: 1, screens: {} }),
+    );
+    mockFailSetKeys.add("PERSONAL_LAYOUT_SNAPSHOTS");
+    const writeFailure = savePersonalLayoutSnapshot("home");
+    expect(writeFailure).toMatchObject({
+      failed: 1,
+      errors: ["write failed: PERSONAL_LAYOUT_SNAPSHOTS"],
+    });
+  });
+
+  it("distinguishes missing, malformed, mismatched, and unreadable undo snapshots", () => {
+    expect(hasUndoSnapshot("home")).toBe(false);
+    expect(hasUndoSnapshot()).toBe(false);
+    expect(getUndoSnapshotOptions()).toEqual({ screen: false, global: false });
+
+    Storage.setItem(getScreenLayoutUndoKey("home") as never, "{bad-json");
+    expect(hasUndoSnapshot("home")).toBe(false);
+    expect(undoLayoutAction("home")).toMatchObject({ failed: 1 });
+    expect(undoLayoutAction("home").errors?.[0]).toContain("JSON");
+
+    Storage.setItem(getScreenLayoutUndoKey("home") as never, "[]");
+    expect(hasUndoSnapshot("home")).toBe(false);
+    expect(undoLayoutAction("home")).toMatchObject({
+      failed: 1,
+      errors: ["invalid_undo_snapshot"],
+    });
+
+    Storage.setItem(
+      getScreenLayoutUndoKey("home") as never,
+      JSON.stringify({ version: 1, layouts: [] }),
+    );
+    expect(undoLayoutAction("home")).toMatchObject({
+      failed: 1,
+      errors: ["invalid_undo_snapshot"],
+    });
+
+    Storage.setItem(
+      getScreenLayoutUndoKey("home") as never,
+      JSON.stringify({
+        version: 1,
+        scope: "screen",
+        screenId: "home",
+        layouts: { home: [{ instanceId: 7, widgetId: "w" }] },
+      }),
+    );
+    expect(hasUndoSnapshot("home")).toBe(true);
+    expect(undoLayoutAction("home")).toMatchObject({
+      failed: 1,
+      errors: ["invalid_undo_layouts"],
+    });
+
+    Storage.setItem(
+      getScreenLayoutUndoKey("home") as never,
+      JSON.stringify({
+        version: 1,
+        scope: "globalLayout",
+        layouts: {},
+      }),
+    );
+    expect(hasUndoSnapshot("home")).toBe(false);
+    expect(undoLayoutAction("home")).toMatchObject({ skipped: 1, failed: 0 });
+
+    Storage.setItem(
+      getScreenLayoutUndoKey("home") as never,
+      JSON.stringify({
+        version: 1,
+        scope: "screen",
+        screenId: "foods",
+        layouts: {},
+      }),
+    );
+    expect(hasUndoSnapshot("home")).toBe(false);
+    expect(undoLayoutAction("home")).toMatchObject({ skipped: 1, failed: 0 });
+
+    Storage.setItem(
+      getScreenLayoutUndoKey("home") as never,
+      JSON.stringify({
+        scope: "screen",
+        screenId: "home",
+        layouts: {},
+      }),
+    );
+    expect(hasUndoSnapshot("home")).toBe(true);
+    expect(undoLayoutAction("home")).toMatchObject({ skipped: 1, failed: 0 });
+
+    Storage.setItem(
+      GLOBAL_LAYOUT_UNDO_KEY as never,
+      JSON.stringify({ layouts: {}, scope: "screen", createdAt: 5 }),
+    );
+    expect(hasUndoSnapshot()).toBe(false);
+    expect(undoLayoutAction()).toMatchObject({ skipped: 1, failed: 0 });
+
+    Storage.removeItem(GLOBAL_LAYOUT_UNDO_KEY as never);
+    expect(undoLayoutAction()).toMatchObject({ skipped: 1, failed: 0 });
+
+    mockFailGetKeys.add("undoSnapshot:screen:home");
+    expect(hasUndoSnapshot("home")).toBe(false);
+    expect(undoLayoutAction("home")).toMatchObject({
+      failed: 1,
+      errors: ["read failed: undoSnapshot:screen:home"],
+    });
+    mockFailGetKeys.delete("undoSnapshot:screen:home");
+
+    mockFailGetKeys.add(GLOBAL_LAYOUT_UNDO_KEY);
+    expect(hasUndoSnapshot()).toBe(false);
+    expect(undoLayoutAction()).toMatchObject({
+      failed: 1,
+      errors: [`read failed: ${GLOBAL_LAYOUT_UNDO_KEY}`],
+    });
+    mockFailGetKeys.delete(GLOBAL_LAYOUT_UNDO_KEY);
+  });
+
+  it("reports write failures for global reset, personal restore, and undo snapshot removal", () => {
+    customizeLayouts();
+    mockFailSetKeys.add(GLOBAL_LAYOUT_UNDO_KEY);
+    expect(resetAllLayoutsWithUndo()).toMatchObject({
+      failed: 1,
+      errors: [`write failed: ${GLOBAL_LAYOUT_UNDO_KEY}`],
+    });
+    expect(Storage.getItem(GLOBAL_LAYOUT_UNDO_KEY)).toBeUndefined();
+    mockFailSetKeys.delete(GLOBAL_LAYOUT_UNDO_KEY);
+
+    savePersonalLayoutSnapshot("foods");
+    mockFailSetKeys.add("CUSTOMIZATION_LAYOUTS");
+    const restoreFailure = restorePersonalLayoutSnapshot("foods");
+    expect(restoreFailure).toMatchObject({ failed: 1 });
+    expect(restoreFailure.errors?.length).toBeGreaterThan(0);
+    mockFailSetKeys.delete("CUSTOMIZATION_LAYOUTS");
+
+    resetScreenLayoutToDefault("home");
+    mockFailRemoveKeys.add(getScreenLayoutUndoKey("home"));
+    const undoFailure = undoLayoutAction("home");
+    expect(undoFailure).toMatchObject({
+      undone: true,
+      failed: 1,
+      errors: ["undo_snapshot_clear_failed"],
+    });
+    expect(hasUndoSnapshot("home")).toBe(true);
+    mockFailRemoveKeys.delete(getScreenLayoutUndoKey("home"));
+  });
+
+  it("keeps undo snapshots intact when applying or persisting layout changes fails", () => {
+    const { home } = customizeLayouts();
+    resetScreenLayoutToDefault("home");
+    mockFailSetKeys.add("CUSTOMIZATION_LAYOUTS");
+    const failedUndo = undoLayoutAction("home");
+    expect(failedUndo.failed).toBe(1);
+    expect(failedUndo.undone).toBeUndefined();
+    expect(hasUndoSnapshot("home")).toBe(true);
+    expect(useCustomizationStore.getState().layouts.home).toEqual(home);
+    mockFailSetKeys.delete("CUSTOMIZATION_LAYOUTS");
+
+    resetAllLayoutsWithUndo();
+    mockFailSetKeys.add("CUSTOMIZATION_LAYOUTS");
+    expect(undoLayoutAction()).toMatchObject({ failed: 1 });
+    expect(hasUndoSnapshot()).toBe(true);
+    mockFailSetKeys.delete("CUSTOMIZATION_LAYOUTS");
   });
 });
