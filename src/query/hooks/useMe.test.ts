@@ -1,6 +1,9 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import React from "react";
+import TestRenderer, { act } from "react-test-renderer";
 import Storage from "@/src/storage";
 import { _queryClient } from "@/src/query/QueryProvider";
-import {
+import useMe, {
   readLocalUserList,
   readUser,
   saveUpdatedUser,
@@ -149,5 +152,131 @@ describe("saveUpdatedUser bidirectional sync with nutritionSystemStore", () => {
 
     expect(() => saveUpdatedUser({ weight: 80 })).toThrow("Store sync failed");
     expect(mockedSetQueryData).not.toHaveBeenCalled();
+  });
+});
+
+describe("useMe hook", () => {
+  const mockedStorage = Storage as unknown as {
+    getItem: jest.Mock;
+    setItem: jest.Mock;
+    removeItem: jest.Mock;
+    __clear: () => void;
+  };
+  const mockedSetQueryData = _queryClient.setQueryData as jest.Mock;
+  const makeUser = (): User => ({
+    email: "user@example.com",
+    firstName: "Tariq",
+    lastName: "Ali",
+    weight: 75,
+    height: 175,
+    age: 28,
+    gender: "male",
+    nutritionalNeed: { calories: 2600, protein: 140, carbs: 320, fat: 70 },
+    weightHistory: [],
+  });
+
+  const renderHarness = () => {
+    let latest!: ReturnType<typeof useMe>;
+    const Harness = () => {
+      latest = useMe();
+      return null;
+    };
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(
+        React.createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          React.createElement(Harness),
+        ),
+      );
+    });
+    return {
+      get current() {
+        return latest;
+      },
+      async waitFor(predicate: () => boolean) {
+        for (let attempt = 0; attempt < 100; attempt += 1) {
+          if (predicate()) return;
+          await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+          });
+        }
+        throw new Error("Timed out waiting for useMe state");
+      },
+      unmount() {
+        act(() => {
+          renderer.unmount();
+        });
+        queryClient.clear();
+      },
+    };
+  };
+
+  beforeEach(() => {
+    mockedStorage.__clear();
+    mockedSetQueryData.mockClear();
+  });
+
+  it("loads the local profile and returns null when no profile exists", async () => {
+    const user = makeUser();
+    mockedStorage.setItem("USER", JSON.stringify(user));
+    const harness = renderHarness();
+    try {
+      await harness.waitFor(() => !harness.current.isLoading);
+      expect(harness.current.me).toEqual(user);
+      expect(harness.current.isError).toBe(false);
+    } finally {
+      harness.unmount();
+    }
+
+    mockedStorage.__clear();
+    const emptyHarness = renderHarness();
+    try {
+      await emptyHarness.waitFor(() => !emptyHarness.current.isLoading);
+      expect(emptyHarness.current.me).toBeNull();
+    } finally {
+      emptyHarness.unmount();
+    }
+  });
+
+  it("updates the profile through mutation and reports success", async () => {
+    mockedStorage.setItem("USER", JSON.stringify(makeUser()));
+    const harness = renderHarness();
+    try {
+      await harness.waitFor(() => !harness.current.isLoading);
+      await act(async () => {
+        harness.current.updateMe({ firstName: "Omar" });
+      });
+      await harness.waitFor(() => harness.current.updateSuccess);
+      expect(harness.current.updatePending).toBe(false);
+      expect(harness.current.updateError).toBe(false);
+      expect(readUser()?.firstName).toBe("Omar");
+      expect(mockedSetQueryData).toHaveBeenCalledWith(["me"], expect.objectContaining({ firstName: "Omar" }));
+    } finally {
+      harness.unmount();
+    }
+  });
+
+  it("reports mutation errors when the local profile disappears", async () => {
+    mockedStorage.setItem("USER", JSON.stringify(makeUser()));
+    const harness = renderHarness();
+    try {
+      await harness.waitFor(() => !harness.current.isLoading);
+      mockedStorage.__clear();
+      await act(async () => {
+        harness.current.updateMe({ firstName: "Omar" });
+      });
+      await harness.waitFor(() => harness.current.updateError);
+      expect(harness.current.updateErrorDetails?.message).toContain(
+        "No local profile is available",
+      );
+      expect(mockedSetQueryData).not.toHaveBeenCalled();
+    } finally {
+      harness.unmount();
+    }
   });
 });
