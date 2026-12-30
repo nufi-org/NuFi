@@ -1,3 +1,4 @@
+import type { Href } from "expo-router";
 import type { NormalizedConsumedAt } from "@/src/utils/consumedAt";
 import type { InsertMealVariables } from "@/src/query/hooks/useInsertMeal";
 import type { FoodDetailsType } from "@/src/query/hooks/useFoodDetails";
@@ -6,7 +7,7 @@ import { resolveCategoryIconName, type IoniconName } from "./constants";
 
 const HOME_ROUTE = "/(auth)/(tabs)/(home)";
 
-export const resolveHomeRoute = (): string => HOME_ROUTE;
+export const resolveHomeRoute = (): Href => HOME_ROUTE;
 
 export const buildInsertMealVariables = (
   foodId: string,
