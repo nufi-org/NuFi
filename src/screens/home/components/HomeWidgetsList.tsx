@@ -64,6 +64,7 @@ export const HomeWidgetsList = ({
   return (
     <CustomizableScreenLayout
       screenId="home"
+      initialHorizontalInset={24}
       items={layout}
       widgets={widgets}
       renderItem={renderItem}

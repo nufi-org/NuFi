@@ -9,6 +9,24 @@ import {
 } from "@/src/utils/favorites";
 import type { FoodListItemProps } from "./types";
 import { buildFoodItemViewModel } from "./foodItemViewModel";
+import {
+  recordFoodSelection,
+  resolveFoodVisualAsset,
+} from "@/src/utils/foodVisuals";
+
+function useFavoriteFoodInput(
+  food: FoodListItemProps["food"],
+  displayName: string,
+  favoriteType: FoodListItemProps["favoriteType"],
+) {
+  return useMemo(
+    () => ({
+      ...favoriteInputFromFood(food, displayName),
+      itemType: favoriteType ?? inferFoodItemType(food),
+    }),
+    [favoriteType, food, displayName],
+  );
+}
 
 export function useFoodListItem(props: FoodListItemProps) {
   const { food, frequency, onPress, onLongPress, favoriteType } = props;
@@ -25,7 +43,12 @@ export function useFoodListItem(props: FoodListItemProps) {
       buildFoodItemViewModel({ food, frequency, language: i18n.language, t }),
     [food, frequency, i18n.language, t],
   );
+  const visual = useMemo(
+    () => resolveFoodVisualAsset(food, { isDark }),
+    [food, isDark],
+  );
   const handlePress = useCallback(() => {
+    recordFoodSelection(food);
     if (onPress) {
       onPress(food);
       return;
@@ -46,16 +69,11 @@ export function useFoodListItem(props: FoodListItemProps) {
   );
   const titleFontSize = responsiveSize(15, { min: 14, max: 17 });
   const calorieFontSize = responsiveSize(18, { min: 17, max: 21 });
-  const favoriteFood = useMemo(
-    () => ({
-      ...favoriteInputFromFood(food, vm.displayName),
-      itemType: favoriteType ?? inferFoodItemType(food),
-    }),
-    [favoriteType, food, vm.displayName],
-  );
+  const favoriteFood = useFavoriteFoodInput(food, vm.displayName, favoriteType);
   return {
     food,
     vm,
+    visual,
     isSelected,
     isDark,
     isRTL,

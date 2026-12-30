@@ -30,7 +30,7 @@ export interface Datum {
 }
 export type Food = Datum;
 
-export const FOOD_SEARCH_PAGE_SIZE = 15;
+export const FOOD_SEARCH_PAGE_SIZE = 20;
 
 type FoodSearchPage = {
   data: Datum[];
@@ -79,7 +79,7 @@ function useFoodSearchQuery(params: {
     staleTime: 1000 * 30,
     getNextPageParam: (lastPage) => resolveNextPageParam(lastPage, pageSize),
     initialPageParam: initialPage,
-    queryFn: ({ pageParam }) =>
+    queryFn: ({ pageParam, signal }) =>
       fetchFoodSearch({
         searchTerm,
         page: Number(pageParam),
@@ -87,6 +87,7 @@ function useFoodSearchQuery(params: {
         language,
         excludedCategoryIds,
         mealTime,
+        signal,
       }),
   });
 }

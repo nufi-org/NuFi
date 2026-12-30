@@ -64,7 +64,7 @@ const subscribeVisibilityChange = (
   if (!doc || typeof doc.addEventListener !== "function") {
     return () => undefined;
   }
-  doc.addEventListener("visibilitychange", listener);
+  doc.addEventListener("visibilitychange", listener, { passive: true });
   return () => {
     if (typeof doc.removeEventListener === "function") {
       doc.removeEventListener("visibilitychange", listener);

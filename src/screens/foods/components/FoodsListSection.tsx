@@ -20,13 +20,13 @@ const SECTION_VARIANT_STYLES: Record<
   popular: { iconName: "flame-outline", iconColor: "#F59E0B" },
 };
 
-const FoodsSectionHeader = ({
+const FoodsSectionHeader = memo(function FoodsSectionHeader({
   item,
   isRTL,
 }: {
   item: SectionRow;
   isRTL: boolean;
-}) => {
+}) {
   const { iconName, iconColor } = SECTION_VARIANT_STYLES[item.variant];
 
   return (
@@ -51,7 +51,7 @@ const FoodsSectionHeader = ({
       </Text>
     </View>
   );
-};
+});
 
 const FoodsEmptyState = ({
   isPreSearchMode,

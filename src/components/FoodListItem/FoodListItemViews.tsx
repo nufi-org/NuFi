@@ -68,6 +68,8 @@ const FoodListItemMainButton = ({ view }: FoodListItemCardProps) => {
           categoryIcon={vm.categoryIcon}
           categoryIconSize={view.categoryIconSize}
           isDark={isDark}
+          visualSource={view.visual.source ?? undefined}
+          visualTier={view.visual.tier}
         />
         <FoodListItemInfo view={view} />
         <FoodListItemCalorieColumn view={view} />

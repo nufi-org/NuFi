@@ -123,7 +123,7 @@ export const dailyTipsCatalogAr: CatalogShape = {
     waterLowPct: "نسبة الترطيب المسجلة حاليًا {{waterPct}}% من هدف اليوم",
     fiberLowToday: "الألياف المسجلة حاليًا {{fiberG}} جم (الحد الأدنى WHO: 25 جم/يوم)",
     sodiumHighToday: "وصل الصوديوم اليوم إلى {{sodiumMg}} ملغ (حد WHO: أقل من 2000 ملغ)",
-    sugarHighToday: "السكريات الحرة تمثل {{sugarPct}}% من سعرات اليوم",
+    sugarHighToday: "السكريات الحرة/المضافة (تقديري) تمثل {{sugarPct}}% من سعرات اليوم",
     satFatHighToday: "الدهون المشبعة تمثل {{satFatPct}}% من سعرات اليوم",
     transFatLogged: "تم رصد دهون متحولة في طعام اليوم المسجل",
     upfLoggedToday: "تم تسجيل {{count}} صنف فائق المعالجة اليوم",

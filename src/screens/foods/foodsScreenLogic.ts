@@ -176,6 +176,56 @@ export const buildDisplayedSearchRows = (params: {
   return buildGroupedSearchRows(visibleFoods, params.t);
 };
 
+const sectionRowsAreEquivalent = (
+  previous: Extract<FoodsListRow, { type: "section" }>,
+  next: Extract<FoodsListRow, { type: "section" }>,
+): boolean => {
+  if (previous.title !== next.title) return false;
+  if (previous.subtitle !== next.subtitle) return false;
+  return previous.variant === next.variant;
+};
+
+const foodRowsAreEquivalent = (
+  previous: Extract<FoodsListRow, { type: "food" }>,
+  next: Extract<FoodsListRow, { type: "food" }>,
+): boolean => {
+  if (previous.food !== next.food) return false;
+  return previous.frequency === next.frequency;
+};
+
+const rowsAreEquivalent = (
+  previous: FoodsListRow,
+  next: FoodsListRow,
+): boolean => {
+  if (previous.type !== next.type) return false;
+  if (previous.id !== next.id) return false;
+  if (previous.type === "section") {
+    if (next.type !== "section") return false;
+    return sectionRowsAreEquivalent(previous, next);
+  }
+  if (next.type !== "food") return false;
+  return foodRowsAreEquivalent(previous, next);
+};
+
+export const reuseFoodsListRows = (
+  previous: readonly FoodsListRow[],
+  next: FoodsListRow[],
+): FoodsListRow[] => {
+  if (previous.length === 0) return next;
+  const previousById = new Map(previous.map((row) => [row.id, row]));
+  let changed = previous.length !== next.length;
+  const merged = next.map((row, index) => {
+    const cached = previousById.get(row.id);
+    if (cached && rowsAreEquivalent(cached, row)) {
+      if (!changed && previous[index] !== cached) changed = true;
+      return cached;
+    }
+    changed = true;
+    return row;
+  });
+  return changed ? merged : previous as FoodsListRow[];
+};
+
 export const parseCameraResults = (
   resultsFromCamera?: string,
 ): unknown => {

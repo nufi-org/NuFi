@@ -10,6 +10,7 @@ import ScheduleSection from "./components/ScheduleSection";
 import EnergyMacrosSection from "./components/EnergyMacrosSection";
 import CalibrationSection from "./components/CalibrationSection";
 import CapabilitiesInsightsCard from "./components/CapabilitiesInsightsCard";
+import GuidanceEvidenceCard from "./components/GuidanceEvidenceCard";
 import { ScreenHeaderCard } from "./components/screenChrome/ScreenHeaderCard";
 import { TierTabsBar } from "./components/screenChrome/TierTabsBar";
 import { SectionErrorBoundary } from "./shared/SectionErrorBoundary";
@@ -124,6 +125,12 @@ const NutritionSystemScreen = () => {
                     testID="eb-capabilities"
                   >
                     <CapabilitiesInsightsCard />
+                  </SectionErrorBoundary>
+                  <SectionErrorBoundary
+                    resetKey="guidance"
+                    testID="eb-guidance"
+                  >
+                    <GuidanceEvidenceCard />
                   </SectionErrorBoundary>
                 </>
               ) : null}

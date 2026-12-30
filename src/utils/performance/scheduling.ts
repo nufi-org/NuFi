@@ -13,6 +13,22 @@ type WindowWithIdle = typeof globalThis & {
 
 const CONSTRAINED_EFFECTIVE_TYPES = new Set(["slow-2g", "2g"]);
 
+type SchedulerLike = {
+  yield?: () => Promise<void>;
+};
+
+export const yieldToMain = (): Promise<void> => {
+  const scheduler = (globalThis as typeof globalThis & {
+    scheduler?: SchedulerLike;
+  }).scheduler;
+  if (scheduler && typeof scheduler.yield === "function") {
+    return scheduler.yield().catch(() => undefined);
+  }
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+};
+
 export const isConstrainedNetworkFrom = (
   connection: NetworkInformationLike | null | undefined,
 ): boolean => {

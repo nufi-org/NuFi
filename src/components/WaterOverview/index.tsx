@@ -12,32 +12,26 @@ import {
   resolveActiveDailyTargets,
 } from "@/src/utils/nutritionSystem";
 
-const FilledWater = () => {
+const WaterGlass = ({ filled }: { filled: boolean }) => {
   const { responsiveSize } = useProportionalScale();
   const glassHeight = responsiveSize(56, { min: 48, max: 64 });
   return (
     <View className="flex-1 items-center justify-center">
-      <Animated.Image
-        entering={FadeIn}
-        source={require("../../assets/images/water-filled.png")}
-        resizeMode="contain"
-        style={{ height: glassHeight, width: "100%", maxWidth: 44 }}
-      />
-    </View>
-  );
-};
-
-const EmptyWater = () => {
-  const { responsiveSize } = useProportionalScale();
-  const glassHeight = responsiveSize(56, { min: 48, max: 64 });
-  return (
-    <View className="flex-1 items-center justify-center">
-      <Animated.Image
-        exiting={FadeOut}
-        source={require("../../assets/images/water-empty.png")}
-        resizeMode="contain"
-        style={{ height: glassHeight, width: "100%", maxWidth: 44 }}
-      />
+      {filled ? (
+        <Animated.Image
+          entering={FadeIn}
+          source={require("../../assets/images/water-filled.png")}
+          resizeMode="contain"
+          style={{ height: glassHeight, width: "100%", maxWidth: 44 }}
+        />
+      ) : (
+        <Animated.Image
+          exiting={FadeOut}
+          source={require("../../assets/images/water-empty.png")}
+          resizeMode="contain"
+          style={{ height: glassHeight, width: "100%", maxWidth: 44 }}
+        />
+      )}
     </View>
   );
 };
@@ -58,6 +52,59 @@ const parseLocalDateFromKey = (dateKey: string): Date => {
   return new Date();
 };
 
+const isValidTargetMl = (value: unknown): value is number => {
+  if (typeof value !== "number") return false;
+  if (!Number.isFinite(value)) return false;
+  return value > 0;
+};
+
+const resolveHydrationTargetMl = (
+  targetMl: number | undefined,
+  fallbackTargetMl: number,
+): number => (isValidTargetMl(targetMl) ? targetMl : fallbackTargetMl);
+
+const resolveConsumptionRatio = (
+  consumedMl: number,
+  targetMl: number,
+): number => {
+  if (targetMl <= 0) return 0;
+  return consumedMl / targetMl;
+};
+
+const resolveFilledGlasses = (
+  consumedMl: number,
+  ratio: number,
+): number => {
+  if (consumedMl <= 0) return 0;
+  return Math.min(TOTAL_GLASSES, Math.max(1, Math.round(ratio * TOTAL_GLASSES)));
+};
+
+const WaterCupsRow = ({
+  filledGlasses,
+  resolvedDate,
+  accessibilityLabel,
+}: {
+  filledGlasses: number;
+  resolvedDate: string;
+  accessibilityLabel: string;
+}) => (
+  <Pressable
+    accessibilityRole="button"
+    accessibilityLabel={accessibilityLabel}
+    onPress={() => {
+      router.push({
+        pathname: "/(auth)/(tabs)/(home)/addWater",
+        params: { date: resolvedDate },
+      });
+    }}
+    className="flex-row justify-between"
+  >
+    {Array.from({ length: TOTAL_GLASSES }, (_, index) => (
+      <WaterGlass key={index} filled={index < filledGlasses} />
+    ))}
+  </Pressable>
+);
+
 const WaterOverview = ({ date, targetMl }: WaterOverviewProps) => {
   const { t } = useTranslation();
   const resolvedDate = date ?? formatLocalDateKey(new Date());
@@ -74,29 +121,15 @@ const WaterOverview = ({ date, targetMl }: WaterOverviewProps) => {
     resolvedDate,
   );
 
-  const resolvedTargetMl =
-    typeof targetMl === "number" && Number.isFinite(targetMl) && targetMl > 0
-      ? targetMl
-      : fallbackTargets.hydrationTargetMl;
+  const resolvedTargetMl = resolveHydrationTargetMl(
+    targetMl,
+    fallbackTargets.hydrationTargetMl,
+  );
 
   const consumedMl = Math.round(water?.daily_total ?? 0);
-  const ratio = resolvedTargetMl > 0 ? consumedMl / resolvedTargetMl : 0;
-  const filledGlasses = Math.min(
-    TOTAL_GLASSES,
-    consumedMl > 0 ? Math.max(1, Math.round(ratio * TOTAL_GLASSES)) : 0,
-  );
+  const ratio = resolveConsumptionRatio(consumedMl, resolvedTargetMl);
+  const filledGlasses = resolveFilledGlasses(consumedMl, ratio);
   const pct = Math.min(100, Math.round(ratio * 100));
-
-  if (isLoading) {
-    return (
-      <Text className="text-sm text-gray-500 dark:text-gray-400">
-        {t("foods.loading")}
-      </Text>
-    );
-  }
-
-  const glasses = new Array(TOTAL_GLASSES).fill(false);
-
   const pctLabel = `${pct}%`;
 
   return (
@@ -117,13 +150,16 @@ const WaterOverview = ({ date, targetMl }: WaterOverviewProps) => {
           className="flex-1 flex-row items-center justify-between gap-2"
         >
           <Text
+            numberOfLines={1}
             style={{ fontVariant: ["tabular-nums"] }}
             className="text-xs font-bold text-sky-700 dark:text-sky-300"
           >
-            {t("nutritionSystem.dashboard.waterProgress", {
-              consumed: consumedMl,
-              target: resolvedTargetMl,
-            })}
+            {isLoading
+              ? t("foods.loading")
+              : t("nutritionSystem.dashboard.waterProgress", {
+                  consumed: consumedMl,
+                  target: resolvedTargetMl,
+                })}
           </Text>
           <Text
             style={{ fontVariant: ["tabular-nums"] }}
@@ -138,7 +174,7 @@ const WaterOverview = ({ date, targetMl }: WaterOverviewProps) => {
           accessibilityLabel={t("nutritionSystem.dashboard.waterQuickAddA11y", {
             amount: QUICK_ADD_ML,
           })}
-          disabled={isAddingWater}
+          disabled={isAddingWater || isLoading}
           hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
           onPress={() => {
             addWaterMutate({
@@ -161,25 +197,11 @@ const WaterOverview = ({ date, targetMl }: WaterOverviewProps) => {
         </Pressable>
       </View>
 
-      <Pressable
-        accessibilityRole="button"
+      <WaterCupsRow
+        filledGlasses={filledGlasses}
+        resolvedDate={resolvedDate}
         accessibilityLabel={t("nutritionSystem.dashboard.waterOpenA11y")}
-        onPress={() => {
-          router.push({
-            pathname: "/(auth)/(tabs)/(home)/addWater",
-            params: { date: resolvedDate },
-          });
-        }}
-        className="flex-row justify-between"
-      >
-        {glasses.map((_, index) =>
-          index < filledGlasses ? (
-            <FilledWater key={index} />
-          ) : (
-            <EmptyWater key={index} />
-          ),
-        )}
-      </Pressable>
+      />
     </View>
   );
 };

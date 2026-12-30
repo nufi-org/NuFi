@@ -76,7 +76,9 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
       webWindow !== null &&
       typeof webWindow.addEventListener === "function";
     if (canListen) {
-      webWindow.addEventListener("languagechange", syncLanguageFromDeviceWhenUnset);
+      webWindow.addEventListener("languagechange", syncLanguageFromDeviceWhenUnset, {
+        passive: true,
+      });
     }
 
     return () => {

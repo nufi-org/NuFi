@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Pressable, View, type LayoutChangeEvent } from "react-native";
+import { useLayoutEffect, useRef, type ComponentRef, type ReactNode } from "react";
+import { Platform, Pressable, View, type LayoutChangeEvent } from "react-native";
 import type { LayoutItem } from "@/src/store/customizationStore";
 import {
   buildGeometryOutlineStyle,
@@ -183,6 +183,27 @@ interface GridItemCellProps {
   children: ReactNode;
 }
 
+interface WebCellNode {
+  getBoundingClientRect?: () => { width: number; height: number };
+  offsetHeight?: number;
+}
+
+const buildWebCellLayoutEvent = (
+  node: WebCellNode | null,
+): LayoutChangeEvent | null => {
+  if (!node) return null;
+  if (typeof node.getBoundingClientRect !== "function") return null;
+  const rect = node.getBoundingClientRect();
+  const rawHeight = rect.height > 0 ? rect.height : (node.offsetHeight ?? 0);
+  const height = Math.ceil(rawHeight);
+  if (height <= 0) return null;
+  return {
+    nativeEvent: {
+      layout: { x: 0, y: 0, width: rect.width, height },
+    },
+  } as LayoutChangeEvent;
+};
+
 export const GridItemCell = ({
   descriptor,
   gridContext,
@@ -210,9 +231,22 @@ export const GridItemCell = ({
     style,
   } = descriptor;
 
+  const normalCellRef = useRef<ComponentRef<typeof View> | null>(null);
+  const normalItemId = item.instanceId;
+
+  useLayoutEffect(() => {
+    if (Platform.OS !== "web") return;
+    if (editMode) return;
+    const node = normalCellRef.current as unknown as WebCellNode | null;
+    const event = buildWebCellLayoutEvent(node);
+    if (!event) return;
+    onNormalItemLayout(normalItemId, event);
+  }, [children, editMode, normalItemId, onNormalItemLayout, style]);
+
   if (!editMode) {
     return (
       <View
+        ref={normalCellRef}
         testID={`grid-item-normal-${item.instanceId}`}
         style={style}
         onLayout={(event) => onNormalItemLayout(item.instanceId, event)}

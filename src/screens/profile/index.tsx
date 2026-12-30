@@ -111,6 +111,7 @@ const Profile = () => {
 
           <CustomizableScreenLayout
             screenId="profile"
+            initialHorizontalInset={32}
             items={orderedLayout}
             widgets={actions.widgets}
             renderItem={renderProfileItem}

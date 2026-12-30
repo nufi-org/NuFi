@@ -13,6 +13,8 @@ export const FoodThumbnail = ({
   categoryIcon,
   categoryIconSize,
   isDark,
+  visualSource,
+  visualTier,
 }: {
   image?: string;
   thumbSize: number;
@@ -20,7 +22,18 @@ export const FoodThumbnail = ({
   categoryIcon: string;
   categoryIconSize: number;
   isDark: boolean;
+  visualSource?: React.ComponentProps<typeof Image>["source"];
+  visualTier?: string;
 }) => {
+  if (visualSource) {
+    return (
+      <Image
+        testID={visualTier ? `food-visual-${visualTier}` : undefined}
+        source={visualSource}
+        style={{ width: thumbSize, height: thumbSize, borderRadius: 12 }}
+      />
+    );
+  }
   if (image) {
     return (
       <Image

@@ -16,6 +16,7 @@ import {
 
 export interface UseCustomizableScreenControllerProps {
   screenId: CustomizationScreenId;
+  initialHorizontalInset?: number;
   items: LayoutItem[];
   widgets: CustomizableWidget[];
   renderItem: (item: LayoutItem) => React.ReactNode;
@@ -23,6 +24,7 @@ export interface UseCustomizableScreenControllerProps {
 
 export const useCustomizableScreenController = ({
   screenId,
+  initialHorizontalInset,
   items,
   widgets,
   renderItem,
@@ -54,6 +56,7 @@ export const useCustomizableScreenController = ({
   });
   return buildCustomizableScreenResult({
     screenId,
+    initialHorizontalInset,
     items,
     renderItem,
     selection,

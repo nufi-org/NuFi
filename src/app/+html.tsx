@@ -5,6 +5,19 @@ import {
 import type { PropsWithChildren } from "react";
 
 const APP_TITLE = "NuFi";
+const FONT_FALLBACK_CSS = `
+  @font-face {
+    font-family: "NuFi Fallback";
+    src: local("Arial"), local("Helvetica Neue"), local("Segoe UI");
+    size-adjust: 100%;
+    ascent-override: 90.2%;
+    descent-override: 22%;
+    line-gap-override: 0%;
+  }
+  :root {
+    --nufi-font-fallback: "NuFi Fallback", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+`;
 
 export default function Root({ children }: PropsWithChildren) {
   const { bodyAttributes, bodyNodes, htmlAttributes, headNodes } =
@@ -29,6 +42,7 @@ export default function Root({ children }: PropsWithChildren) {
           property="og:description"
           content="Smart nutrition, meal logging, hydration, and weight tracking companion."
         />
+        <style id="nufi-font-fallback">{FONT_FALLBACK_CSS}</style>
         <ScrollViewStyleReset />
         {headNodes}
       </head>

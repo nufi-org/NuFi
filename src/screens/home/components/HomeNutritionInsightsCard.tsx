@@ -126,49 +126,62 @@ const HomeNutritionInsightsCard = memo(function HomeNutritionInsightsCard({
             <Ionicons name="sparkles-outline" size={18} color="#059669" />
           </View>
           <View className="flex-1 gap-0.5">
-            <View className="flex-row items-center gap-1.5">
-              <Text className="text-xs font-extrabold text-emerald-950 dark:text-emerald-100">
-                {t("aiRecommendation.title")}
-              </Text>
-              {model.advisorBadge && badgeStyle ? (
-                <View
-                  testID={model.advisorBadge.testID}
-                  className={badgeStyle.container}
-                >
-                  <Text
-                    style={
-                      model.advisorBadge.tabular
-                        ? { fontVariant: ["tabular-nums"] }
-                        : undefined
-                    }
-                    className={badgeStyle.text}
-                  >
-                    {model.advisorBadge.label}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
             <Text
               numberOfLines={1}
+              className="text-xs font-extrabold text-emerald-950 dark:text-emerald-100"
+            >
+              {t("aiRecommendation.title")}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={{ lineHeight: 15 }}
               className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300"
             >
               {model.advisorSubtitle}
             </Text>
-            {model.aiSignalsCount > 0 ? (
-              <Text className="text-[10px] font-semibold text-emerald-700/85 dark:text-emerald-400">
-                {t("aiRecommendation.homeCard.inputsActive", {
-                  count: model.aiSignalsCount,
-                })}
-              </Text>
-            ) : null}
+            <View style={{ height: 14, justifyContent: "center" }}>
+              {model.aiSignalsCount > 0 ? (
+                <Text
+                  numberOfLines={1}
+                  style={{ lineHeight: 14 }}
+                  className="text-[10px] font-semibold text-emerald-700/85 dark:text-emerald-400"
+                >
+                  {t("aiRecommendation.homeCard.inputsActive", {
+                    count: model.aiSignalsCount,
+                  })}
+                </Text>
+              ) : null}
+            </View>
           </View>
         </View>
 
-        <View className="flex-row items-center gap-1 rounded-lg border border-emerald-200 bg-white/90 px-2 py-1 dark:border-emerald-800/60 dark:bg-zinc-900/80">
-          <Text className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
-            {t("aiRecommendation.homeCard.openCta")}
-          </Text>
-          <Ionicons name={model.chevronName} size={13} color="#059669" />
+        <View className="items-end gap-1">
+          <View style={{ height: 15, justifyContent: "center" }}>
+            {model.advisorBadge && badgeStyle ? (
+              <View
+                testID={model.advisorBadge.testID}
+                className={badgeStyle.container}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={
+                    model.advisorBadge.tabular
+                      ? { fontVariant: ["tabular-nums"] }
+                      : undefined
+                  }
+                  className={badgeStyle.text}
+                >
+                  {model.advisorBadge.label}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          <View className="flex-row items-center gap-1 rounded-lg border border-emerald-200 bg-white/90 px-2 py-1 dark:border-emerald-800/60 dark:bg-zinc-900/80">
+            <Text className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+              {t("aiRecommendation.homeCard.openCta")}
+            </Text>
+            <Ionicons name={model.chevronName} size={13} color="#059669" />
+          </View>
         </View>
       </Pressable>
 

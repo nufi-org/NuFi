@@ -2,13 +2,14 @@ import { useProportionalScale } from "@/src/utils/scaling";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Image } from "expo-image";
 import { useColorScheme } from "nativewind";
-import { memo } from "react";
+import { memo, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import Animated, {
   LightSpeedInLeft,
   LightSpeedInRight,
 } from "react-native-reanimated";
+import { resolveFoodVisualAsset } from "@/src/utils/foodVisuals";
 
 export type MealItemProps = {
   itemId: string;
@@ -34,6 +35,15 @@ const MealItemComponent = ({
   const { t, i18n } = useTranslation();
   const isRTL = i18n.dir() === "rtl";
   const { colorScheme } = useColorScheme();
+  const isDark = colorScheme === "dark";
+  const visual = useMemo(
+    () =>
+      resolveFoodVisualAsset(
+        { id: itemId, name: title, image },
+        { isDark },
+      ),
+    [image, isDark, itemId, title],
+  );
   const { responsiveSize } = useProportionalScale();
   const mealImageSize = responsiveSize(60, { min: 52, max: 72 });
   const suppIconBoxSize = responsiveSize(44, { min: 38, max: 52 });
@@ -66,9 +76,10 @@ const MealItemComponent = ({
                 color={colorScheme === "dark" ? "#2DD4BF" : "#0F766E"}
               />
             </View>
-          ) : image ? (
+          ) : visual.source ? (
             <Image
-              source={{ uri: image }}
+              testID={`meal-visual-${visual.tier}`}
+              source={visual.source}
               style={{
                 width: mealImageSize,
                 height: mealImageSize,

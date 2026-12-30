@@ -114,7 +114,7 @@ export const dailyTipsCatalogEn = {
     waterLowPct: "Hydration is at {{waterPct}}% of today's target so far",
     fiberLowToday: "Fiber logged so far is {{fiberG}} g (WHO floor: 25 g/day)",
     sodiumHighToday: "Sodium reached {{sodiumMg}} mg today (WHO limit: <2,000 mg)",
-    sugarHighToday: "Free sugars are {{sugarPct}}% of today's calories",
+    sugarHighToday: "Estimated free/added sugars are {{sugarPct}}% of today's calories",
     satFatHighToday: "Saturated fat is {{satFatPct}}% of today's calories",
     transFatLogged: "Trans fats were detected in today's logged food",
     upfLoggedToday: "{{count}} ultra-processed item(s) logged today",

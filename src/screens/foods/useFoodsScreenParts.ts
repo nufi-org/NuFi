@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type LayoutChangeEvent,
   useWindowDimensions,
@@ -25,6 +25,8 @@ import {
 } from "@/src/utils/foodSearchHistory";
 import { useProportionalScale } from "@/src/utils/scaling";
 import { subscribeAppResume } from "@/src/utils/performance/resumeGuard";
+import { yieldToMain } from "@/src/utils/performance/scheduling";
+import { recordZeroResultQuery } from "@/src/utils/foodVisuals";
 import {
   buildDisplayedSearchRows,
   buildPreSearchRows,
@@ -34,6 +36,7 @@ import {
   resolveFoodsResultsHeight,
   resolvePreSearchMode,
   resolveUpdatedLayoutHeight,
+  reuseFoodsListRows,
   type FoodsListRow,
 } from "./foodsScreenLogic";
 
@@ -209,6 +212,55 @@ export const useFoodsLayoutState = () => {
   };
 };
 
+interface FoodsPaginationState {
+  displayCount: number;
+  resultsLength: number;
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  isPreSearchMode: boolean;
+  fetchNextPage: ReturnType<typeof useFoodSearch>["fetchNextPage"];
+}
+
+type PaginationStep = "extend" | "fetch" | null;
+
+const useLatestPaginationState = (state: FoodsPaginationState) => {
+  const latest = useRef(state);
+  const {
+    displayCount,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isPreSearchMode,
+    resultsLength,
+  } = state;
+  useEffect(() => {
+    latest.current = {
+      displayCount,
+      fetchNextPage,
+      hasNextPage,
+      isFetchingNextPage,
+      isPreSearchMode,
+      resultsLength,
+    };
+  }, [
+    displayCount,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isPreSearchMode,
+    resultsLength,
+  ]);
+  return latest;
+};
+
+const resolvePaginationStep = (state: FoodsPaginationState): PaginationStep => {
+  if (state.isPreSearchMode) return null;
+  if (state.displayCount < state.resultsLength) return "extend";
+  if (!state.hasNextPage) return null;
+  if (state.isFetchingNextPage) return null;
+  return "fetch";
+};
+
 export const useFoodsSearchPagination = (params: {
   filterSignature: string;
   resultsLength: number;
@@ -228,32 +280,109 @@ export const useFoodsSearchPagination = (params: {
   const [prevFilterSignature, setPrevFilterSignature] =
     useState(filterSignature);
   const [displayCount, setDisplayCount] = useState(PAGE_SIZE);
+  const latest = useLatestPaginationState({
+    displayCount,
+    resultsLength,
+    hasNextPage,
+    isFetchingNextPage,
+    isPreSearchMode,
+    fetchNextPage,
+  });
+  const pendingRef = useRef(false);
 
   if (filterSignature !== prevFilterSignature) {
     setPrevFilterSignature(filterSignature);
     setDisplayCount(PAGE_SIZE);
   }
 
+  useEffect(() => {
+    pendingRef.current = false;
+  }, [filterSignature]);
+
   const handleEndReached = useCallback(() => {
-    if (isPreSearchMode) return;
-    if (displayCount < resultsLength) {
-      setDisplayCount((prev) => Math.min(prev + PAGE_SIZE, resultsLength));
+    if (pendingRef.current) return;
+    if (!resolvePaginationStep(latest.current)) return;
+    pendingRef.current = true;
+    void yieldToMain().then(() => {
+      pendingRef.current = false;
+      const nextState = latest.current;
+      const step = resolvePaginationStep(nextState);
+      if (step === "extend") {
+        startTransition(() => {
+          setDisplayCount((prev) =>
+            Math.min(prev + PAGE_SIZE, nextState.resultsLength),
+          );
+        });
+        return;
+      }
+      if (step !== "fetch") return;
+      startTransition(() => {
+        setDisplayCount((prev) => prev + PAGE_SIZE);
+      });
+      void nextState.fetchNextPage();
+    });
+  }, [latest]);
+
+  return { displayCount, handleEndReached };
+};
+
+const shouldRecordZeroResult = (params: {
+  debouncedSearchTerm: string;
+  isPreSearchMode: boolean;
+  isLoading: boolean;
+  isError: boolean;
+  resultsLength: number;
+}): boolean => {
+  if (params.isPreSearchMode) return false;
+  if (params.isLoading) return false;
+  if (params.isError) return false;
+  if (params.resultsLength !== 0) return false;
+  return params.debouncedSearchTerm.trim().length >= 2;
+};
+
+const useZeroResultDemandRecorder = (params: {
+  debouncedSearchTerm: string;
+  excludedKey: string;
+  isPreSearchMode: boolean;
+  isLoading: boolean;
+  isError: boolean;
+  resultsLength: number;
+}) => {
+  const {
+    debouncedSearchTerm,
+    excludedKey,
+    isPreSearchMode,
+    isLoading,
+    isError,
+    resultsLength,
+  } = params;
+  const lastSignatureRef = useRef<string | null>(null);
+  useEffect(() => {
+    const trimmed = debouncedSearchTerm.trim();
+    if (
+      !shouldRecordZeroResult({
+        debouncedSearchTerm,
+        isPreSearchMode,
+        isLoading,
+        isError,
+        resultsLength,
+      })
+    ) {
+      lastSignatureRef.current = null;
       return;
     }
-    if (!hasNextPage) return;
-    if (isFetchingNextPage) return;
-    setDisplayCount((prev) => prev + PAGE_SIZE);
-    void fetchNextPage();
+    const signature = `${trimmed.toLowerCase()}::${excludedKey}`;
+    if (lastSignatureRef.current === signature) return;
+    lastSignatureRef.current = signature;
+    recordZeroResultQuery(trimmed);
   }, [
-    displayCount,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
+    debouncedSearchTerm,
+    excludedKey,
+    isError,
+    isLoading,
     isPreSearchMode,
     resultsLength,
   ]);
-
-  return { displayCount, handleEndReached };
 };
 
 export const useFoodsSearchController = (params: {
@@ -303,6 +432,15 @@ export const useFoodsSearchController = (params: {
     isFetchingNextPage,
     isPreSearchMode,
     fetchNextPage,
+  });
+
+  useZeroResultDemandRecorder({
+    debouncedSearchTerm,
+    excludedKey,
+    isPreSearchMode,
+    isLoading,
+    isError,
+    resultsLength: results.length,
   });
 
   return {
@@ -355,7 +493,7 @@ export const useFoodsScreenRows = (params: {
     t,
   ]);
 
-  const displayedSearchRows = useMemo<FoodsListRow[]>(
+  const nextSearchRows = useMemo<FoodsListRow[]>(
     () =>
       buildDisplayedSearchRows({
         isPreSearchMode,
@@ -365,6 +503,11 @@ export const useFoodsScreenRows = (params: {
       }),
     [displayCount, isPreSearchMode, results, t],
   );
+  const [cachedSearchRows, setCachedSearchRows] = useState<FoodsListRow[]>([]);
+  const displayedSearchRows = reuseFoodsListRows(cachedSearchRows, nextSearchRows);
+  if (displayedSearchRows !== cachedSearchRows) {
+    setCachedSearchRows(displayedSearchRows);
+  }
 
   return isPreSearchMode ? preSearchRows : displayedSearchRows;
 };

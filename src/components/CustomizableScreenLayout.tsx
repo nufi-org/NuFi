@@ -13,6 +13,7 @@ import { useCustomizableScreenController } from "./customizableScreenLayout/useC
 
 interface CustomizableScreenLayoutProps {
   screenId: CustomizationScreenId;
+  initialHorizontalInset?: number;
   items: LayoutItem[];
   widgets: CustomizableWidget[];
   renderItem: (item: LayoutItem) => React.ReactNode;

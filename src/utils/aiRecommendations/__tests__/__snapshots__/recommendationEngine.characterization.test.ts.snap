@@ -9563,7 +9563,7 @@ exports[`recommendationEngine characterization (100% parity lock) preserves exac
     "cautionCount": 0,
     "contextDependentCount": 0,
     "fiberPer1000Kcal": 1.5,
-    "freeSugarPctOfEnergy": 0,
+    "freeSugarPctOfEnergy": 15.8,
     "groundingStatus": "verified",
     "lowConfidenceCount": 0,
     "moderateCaloriesPct": 0,
@@ -9661,6 +9661,27 @@ exports[`recommendationEngine characterization (100% parity lock) preserves exac
         "key": "aiRecommendation.recs.alcoholTitle",
         "params": {
           "grams": 18,
+        },
+      },
+    },
+    {
+      "actionTip": {
+        "key": "aiRecommendation.recs.freeSugarAction",
+      },
+      "body": {
+        "key": "aiRecommendation.recs.freeSugarBody",
+        "params": {
+          "pct": 15.8,
+        },
+      },
+      "category": "food_quality",
+      "evidenceSource": "WHO / Cleveland Clinic",
+      "id": "who_free_sugar_limit",
+      "priority": "medium",
+      "title": {
+        "key": "aiRecommendation.recs.freeSugarTitle",
+        "params": {
+          "pct": 15.8,
         },
       },
     },

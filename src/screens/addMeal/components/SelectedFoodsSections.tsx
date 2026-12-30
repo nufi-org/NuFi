@@ -21,6 +21,7 @@ import {
   roundWeightGrams,
 } from "@/src/utils/portionQuantity";
 import { localizeFoodDisplayName } from "@/src/utils/usdaDatabase";
+import { resolveFoodVisualAsset } from "@/src/utils/foodVisuals";
 import {
   formatQuantityValue,
   type MealTimeMeta,
@@ -237,6 +238,70 @@ interface SelectedFoodItemRowProps {
   onRemoveFood: (foodId: string) => void;
 }
 
+function SelectedFoodQuantityControls({
+  foodId,
+  qtyFormatted,
+  grams,
+  isDark,
+  onIncrementQuantity,
+  onDecrementQuantity,
+}: {
+  foodId: string;
+  qtyFormatted: string;
+  grams: number;
+  isDark: boolean;
+  onIncrementQuantity: (foodId: string) => void;
+  onDecrementQuantity: (foodId: string) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <View className="mt-2.5 flex-row items-center justify-between border-t border-slate-200/70 pt-2.5 dark:border-zinc-700/70">
+      <Text
+        className="text-xs font-semibold text-slate-600 dark:text-slate-300"
+        style={{ fontVariant: ["tabular-nums"] }}
+      >
+        {t("home.addMeal.SERVING_MULTIPLIER", {
+          qty: qtyFormatted,
+          grams,
+        })}
+      </Text>
+
+      <View className="flex-row items-center gap-2">
+        <Pressable
+          testID={`summary-qty-dec-${foodId}`}
+          accessibilityRole="button"
+          accessibilityLabel={t("home.addMeal.DECREASE_QTY")}
+          onPress={() => onDecrementQuantity(foodId)}
+          className="h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-white dark:border-zinc-600 dark:bg-zinc-900"
+        >
+          <Ionicons
+            name="remove"
+            size={16}
+            color={isDark ? "#E2E8F0" : "#334155"}
+          />
+        </Pressable>
+
+        <Text
+          className="min-w-[32px] text-center text-sm font-bold text-slate-900 dark:text-slate-50"
+          style={{ fontVariant: ["tabular-nums"] }}
+        >
+          {qtyFormatted}
+        </Text>
+
+        <Pressable
+          testID={`summary-qty-inc-${foodId}`}
+          accessibilityRole="button"
+          accessibilityLabel={t("home.addMeal.INCREASE_QTY")}
+          onPress={() => onIncrementQuantity(foodId)}
+          className="h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 dark:bg-emerald-500"
+        >
+          <Ionicons name="add" size={18} color="#FFFFFF" />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 export const SelectedFoodItemRow: React.FC<SelectedFoodItemRowProps> = ({
   entry: { food, quantity },
   calUnit,
@@ -259,6 +324,7 @@ export const SelectedFoodItemRow: React.FC<SelectedFoodItemRowProps> = ({
   );
   const qtyFormatted = formatQuantityValue(quantity);
   const itemMacroLine = `${scaledCal} ${calUnit} · ${t("foods.macroShort.protein")} ${scaledProtein}${gUnit} · ${t("foods.macroShort.carbs")} ${scaledCarbs}${gUnit} · ${t("foods.macroShort.fat")} ${scaledFat}${gUnit}`;
+  const visual = resolveFoodVisualAsset(food, { isDark });
 
   return (
     <View
@@ -266,9 +332,10 @@ export const SelectedFoodItemRow: React.FC<SelectedFoodItemRowProps> = ({
       className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-800/60"
     >
       <View className="flex-row items-center gap-3">
-        {food.image ? (
+        {visual.source ? (
           <Image
-            source={{ uri: food.image }}
+            testID={`food-visual-${visual.tier}`}
+            source={visual.source}
             style={{ width: 44, height: 44, borderRadius: 10 }}
           />
         ) : (
@@ -316,50 +383,14 @@ export const SelectedFoodItemRow: React.FC<SelectedFoodItemRowProps> = ({
         </Pressable>
       </View>
 
-      <View className="mt-2.5 flex-row items-center justify-between border-t border-slate-200/70 pt-2.5 dark:border-zinc-700/70">
-        <Text
-          className="text-xs font-semibold text-slate-600 dark:text-slate-300"
-          style={{ fontVariant: ["tabular-nums"] }}
-        >
-          {t("home.addMeal.SERVING_MULTIPLIER", {
-            qty: qtyFormatted,
-            grams,
-          })}
-        </Text>
-
-        <View className="flex-row items-center gap-2">
-          <Pressable
-            testID={`summary-qty-dec-${food.id}`}
-            accessibilityRole="button"
-            accessibilityLabel={t("home.addMeal.DECREASE_QTY")}
-            onPress={() => onDecrementQuantity(food.id)}
-            className="h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-white dark:border-zinc-600 dark:bg-zinc-900"
-          >
-            <Ionicons
-              name="remove"
-              size={16}
-              color={isDark ? "#E2E8F0" : "#334155"}
-            />
-          </Pressable>
-
-          <Text
-            className="min-w-[32px] text-center text-sm font-bold text-slate-900 dark:text-slate-50"
-            style={{ fontVariant: ["tabular-nums"] }}
-          >
-            {qtyFormatted}
-          </Text>
-
-          <Pressable
-            testID={`summary-qty-inc-${food.id}`}
-            accessibilityRole="button"
-            accessibilityLabel={t("home.addMeal.INCREASE_QTY")}
-            onPress={() => onIncrementQuantity(food.id)}
-            className="h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 dark:bg-emerald-500"
-          >
-            <Ionicons name="add" size={18} color="#FFFFFF" />
-          </Pressable>
-        </View>
-      </View>
+      <SelectedFoodQuantityControls
+        foodId={food.id}
+        qtyFormatted={qtyFormatted}
+        grams={grams}
+        isDark={isDark}
+        onIncrementQuantity={onIncrementQuantity}
+        onDecrementQuantity={onDecrementQuantity}
+      />
     </View>
   );
 };

@@ -4,6 +4,11 @@ import { Pressable, Text, View } from "react-native";
 import { Food as FoodType } from "@/src/query/hooks/useFoodSearch";
 import { useTranslation } from "react-i18next";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useColorScheme } from "nativewind";
+import {
+  recordFoodSelection,
+  resolveFoodVisualAsset,
+} from "@/src/utils/foodVisuals";
 
 interface FoodProps {
   food: FoodType;
@@ -14,6 +19,12 @@ interface FoodProps {
 export const Food = React.memo(
   ({ food, onSelectedFood, onLongPress }: FoodProps) => {
     const { t, i18n } = useTranslation();
+    const { colorScheme } = useColorScheme();
+    const isDark = colorScheme === "dark";
+    const visual = React.useMemo(
+      () => resolveFoodVisualAsset(food, { isDark }),
+      [food, isDark],
+    );
     const isArabic = i18n.language?.startsWith("ar");
     const displayName = isArabic
       ? food.name_ar || food.name
@@ -25,12 +36,16 @@ export const Food = React.memo(
       <Pressable
         className="mb-2 flex flex-row items-center justify-start gap-3 bg-gray-100 p-3 dark:bg-gray-800"
         style={{ borderRadius: 12 }}
-        onPress={() => onSelectedFood(food)}
+        onPress={() => {
+          recordFoodSelection(food);
+          onSelectedFood(food);
+        }}
         onLongPress={() => onLongPress(food)}
       >
-        {food.image ? (
+        {visual.source ? (
           <Image
-            source={{ uri: food.image }}
+            testID={`food-visual-${visual.tier}`}
+            source={visual.source}
             style={{
               width: 56,
               height: 56,

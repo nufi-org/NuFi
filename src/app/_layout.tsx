@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useFonts } from "expo-font";
+import { FontDisplay, useFonts } from "expo-font";
 import { Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useColorScheme } from "nativewind";
@@ -98,7 +98,10 @@ const buildRootStackScreenOptions = (isDark: boolean): StackOptions => {
 const useRootThemeSync = () => {
   const { colorScheme, setColorScheme } = useColorScheme();
   const [, fontError] = useFonts({
-    ...Ionicons.font,
+    ionicons: {
+      uri: Ionicons.font.ionicons,
+      display: FontDisplay.SWAP,
+    },
   });
 
   useEffect(() => {

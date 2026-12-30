@@ -549,7 +549,7 @@ const en = {
       processedCaloriesLabel: "Processed calories",
       fiberDensityLabel: "Fiber density",
       fiberDensityValue: "{{value}} g / 1000 kcal",
-      freeSugarLabel: "Free sugars",
+      freeSugarLabel: "Estimated free/added sugars",
       satFatLabel: "Saturated fat",
       noFoodsTitle: "No foods or drinks logged for this date yet",
       noFoodsBody: "Your recommendations still adapt to your schedule, sleep, sport load, and clinical goals. Log a meal to evaluate food quality and personal impact.",
@@ -954,8 +954,8 @@ const en = {
       ultraProcessedBody: "Around {{pct}}% of today's calories ({{count}} items) come from processed/ultra-processed foods, which NIH controlled trials link to higher effortless calorie intake.",
       ultraProcessedAction: "Make your next meal 100% minimally processed: lean protein, intact grains, and fresh produce.",
       ultraProcessedTomorrowAction: "Skip extra packaged snacks today; make tomorrow's first regular meal whole and minimally processed.",
-      freeSugarTitle: "Free Sugars Above Recommended Threshold ({{pct}}%)",
-      freeSugarBody: "Free/added sugars reach {{pct}}% of logged energy today (WHO recommends <10%, ideally <5%). A single day isn't permanent damage—avoid extra sweets now and focus on steady recovery.",
+      freeSugarTitle: "Estimated Free/Added Sugars Above 10% ({{pct}}%)",
+      freeSugarBody: "Estimated free/added sugars reach {{pct}}% of logged energy today (estimated from total sugars after excluding plain dairy/egg foods and whole fruit; juices and sweetened drinks still count). WHO recommends <10%, ideally <5%, while the 2025–2030 Dietary Guidelines for Americans advise no added sugars with a practical 10 g per-meal limit. A single day isn't permanent damage—avoid extra sweets now and focus on steady recovery.",
       freeSugarAction: "Swap sugary drinks/sweets for sparkling water, whole berries, or plain yogurt with cinnamon.",
       freeSugarResetAction: "Skip extra sweets or sugary drinks today, drink water, and take a gentle 10–15 min walk to steady blood sugar.",
       satTransFatTitle: "Saturated ({{satPct}}%) or Trans Fat ({{trans}} g) Elevated",
@@ -2645,7 +2645,7 @@ const en = {
           sodiumSweatLow:
             "Very low sodium on a high-sweat day. Moderate light-salting of whole meals can help replenish sweat electrolytes alongside water.",
           sodiumAttentionHigh:
-            "Above NASEM 2,300 mg CDRR / sweat threshold. Trim packaged or restaurant sauces and balance with potassium-rich vegetables.",
+            "Above NASEM/DGA 2,300 mg CDRR / sweat threshold (WHO recommends <2,000 mg/day). Trim packaged or restaurant sauces and balance with potassium-rich vegetables.",
           sodiumCriticalHigh:
             "Well above 2,300 mg chronic risk level (≥ 3,400 mg). Shift toward fresh minimally processed foods and consult your clinician if managing blood pressure.",
           supplementAttentionHigh:
@@ -2759,6 +2759,23 @@ const en = {
       showAllCheckIns: "Show all ({{count}})",
       showFewerCheckIns: "Show latest 5",
       deleteCheckIn: "Delete",
+    },
+    guidanceLayer: {
+      title: "Evidence, Guidelines & Personal Use",
+      subtitle: "Separate reference layer. Tap to compare NuFi's numbers with current public nutrition guidance.",
+      medicalTitle: "Educational use, not medical care",
+      medicalBody: "NuFi estimates are educational and cannot diagnose or treat disease. Pregnancy, breastfeeding, children and adolescents, kidney disease, heart failure, diabetes, blood-pressure medication, diuretics, potassium-affecting drugs, or anticoagulants need individualized advice from a clinician or registered dietitian. Do not change medicines or fluid restrictions based on the app.",
+      sodiumTitle: "Sodium: 2,300 mg app reference vs. WHO <2,000 mg",
+      sodiumBody: "The app's 2,300 mg chronic-risk reference (CDRR) and the 3,400 mg critical alert follow NASEM and the 2025–2030 Dietary Guidelines for Americans. WHO recommends adults consume under 2,000 mg sodium/day (under 5 g salt), with lower targets for children. Heavy-sweat athletes may need more, which the app's sweat adjustment covers. Lower-sodium potassium salt substitutes can help blood pressure in general adults, but may cause high potassium in kidney disease or with ACE inhibitors, ARBs, or potassium-sparing diuretics—ask a clinician. Choose iodized salt.",
+      sugarTitle: "Free and added sugars: a label-based estimate",
+      sugarBody: "Labels rarely separate added from natural sugars, so NuFi estimates free/added sugars from total sugars while excluding plain dairy/egg foods and whole fruit; fruit juices and sweetened drinks still count. WHO advises free sugars under 10% of energy (ideally under 5%) and does not recommend non-sugar sweeteners for weight control (2023). The 2025–2030 Dietary Guidelines for Americans go further: no added sugars are recommended, with a practical limit of 10 g added sugars per meal and avoidance before age 10.",
+      fatFiberTitle: "Saturated fat and fiber",
+      fatFiberBody: "The 2025–2030 Dietary Guidelines for Americans keep saturated fat below 10% of daily calories; replace it with unsaturated fats such as olive or canola oil, nuts, seeds, and fish. Fiber targets follow the 14 g per 1,000 kcal reference and favor vegetables, whole fruit, legumes, and whole grains.",
+      hydrationTitle: "Hydration: beverage estimate vs. total water",
+      hydrationBody: "NuFi estimates a beverage target from body weight, sweat, and pregnancy/lactation additions (minimum 1,800 mL). EFSA adequate total water intake is 2.0 L/day for women and 2.5 L/day for men, including water from food, and needs rise with heat and activity. This is a planning estimate, not a forced drinking prescription; kidney or heart failure fluid restrictions take priority.",
+      proteinTitle: "Protein and energy floors",
+      proteinBody: "For active adults NuFi uses about 1.6 g/kg/day for maintenance/bulking and up to 1.8 g/kg/day while cutting; the 2025–2030 Dietary Guidelines for Americans suggest 1.2–1.6 g/kg/day for adults. Needs vary with age, body composition, and training—favor fish, legumes, dairy, and plant proteins. NuFi avoids deficits below 1,200 kcal (women) or 1,500 kcal (men), caps deficits at 25% of TDEE, and never plans a deficit during pregnancy, lactation, or for minors.",
+      sourcesLabel: "Last reviewed: December 2026 · Sources: WHO sodium reduction fact sheet (2026); WHO free-sugars guidelines; WHO non-sugar sweeteners guideline (2023); WHO lower-sodium salt substitutes (2025); EFSA water dietary reference values (2010); NASEM DRIs/CDRR; Dietary Guidelines for Americans 2025–2030. All calculations run locally offline.",
     },
     capabilities: {
       unlockedTitle: "Live Unlocked Insights",

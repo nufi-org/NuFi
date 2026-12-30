@@ -264,6 +264,15 @@ const applyFoodItemTextAndQualitySignals = ({
   state.caffeineItems += applyTextMatchers(getFoodText(food), state.flags);
 };
 
+const SUGAR_DRINK_PATTERN =
+  /(juice|nectar|soda|cola|soft drink|sweetened|syrup|عصير|نكتار|شراب|مشروب|غازي|محلى)/;
+
+const countsTowardFreeSugarEstimate = (food: Food): boolean => {
+  if (food.category_id === 9) return false;
+  if (food.category_id !== 11) return true;
+  return SUGAR_DRINK_PATTERN.test(getFoodText(food));
+};
+
 const accumulateFoodItem = ({
   food,
   bucket,
@@ -288,7 +297,9 @@ const accumulateFoodItem = ({
   state.totalProtein += protein;
   state.fiberG += scaledNumericField({ value: food.fiber_total, mult });
   state.sodiumMg += scaledNumericField({ value: food.sodium, mult });
-  state.sugarsG += scaledNumericField({ value: food.sugars_total, mult });
+  if (countsTowardFreeSugarEstimate(food)) {
+    state.sugarsG += scaledNumericField({ value: food.sugars_total, mult });
+  }
   state.satFatG += scaledNumericField({ value: food.fatty_acids, mult });
   state.transFatG += getOptionalNumber(food, "trans_fat") * mult;
   state.caffeineMg += scaledNumericField({ value: food.caffeine, mult });

@@ -133,6 +133,7 @@ describe("useFoodSearch", () => {
         language: "ar",
         excludedCategoryIds: [9, 3],
         mealTime: "breakfast",
+        signal: expect.any(AbortSignal),
       });
 
       await act(async () => {
@@ -148,6 +149,7 @@ describe("useFoodSearch", () => {
         language: "ar",
         excludedCategoryIds: [9, 3],
         mealTime: "breakfast",
+        signal: expect.any(AbortSignal),
       });
     } finally {
       harness.unmount();
@@ -183,6 +185,7 @@ describe("useFoodSearch", () => {
         language: "en",
         excludedCategoryIds: [],
         mealTime: undefined,
+        signal: expect.any(AbortSignal),
       });
 
       await act(async () => {
@@ -190,6 +193,60 @@ describe("useFoodSearch", () => {
       });
       await harness.waitFor(() => harness.current.results.length === FOOD_SEARCH_PAGE_SIZE + 1);
       expect(harness.current.hasNextPage).toBe(false);
+    } finally {
+      harness.unmount();
+    }
+  });
+
+  it("defaults to 20-item batches and ignores stale out-of-order responses", async () => {
+    let resolveApple!: (value: unknown) => void;
+    let resolveBanana!: (value: unknown) => void;
+    jest
+      .mocked(fetchFoodSearch)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveApple = resolve;
+          }) as never,
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveBanana = resolve;
+          }) as never,
+      );
+    const harness = renderUseFoodSearch({ searchTerm: "apple" });
+    try {
+      expect(fetchFoodSearch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          searchTerm: "apple",
+          pageSize: 20,
+          signal: expect.any(AbortSignal),
+        }),
+      );
+      harness.update({ searchTerm: "banana" });
+      await harness.waitFor(() => jest.mocked(fetchFoodSearch).mock.calls.length === 2);
+
+      await act(async () => {
+        resolveBanana({
+          data: [makeFood("banana", "Banana")],
+          page: 1,
+          hasNextPage: false,
+        });
+      });
+      await harness.waitFor(() => harness.current.results.length === 1);
+
+      await act(async () => {
+        resolveApple({
+          data: [makeFood("apple", "Apple")],
+          page: 1,
+          hasNextPage: false,
+        });
+      });
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(harness.current.results.map((food) => food.id)).toEqual(["banana"]);
     } finally {
       harness.unmount();
     }

@@ -79,6 +79,16 @@ function createAccumulator(): SummaryAccumulator {
   };
 }
 
+const SUGAR_DRINK_NAME_PATTERN =
+  /(juice|nectar|soda|cola|soft drink|sweetened|syrup|عصير|نكتار|شراب|مشروب|غازي|محلى)/;
+
+function countsTowardFreeSugarEstimate(item: AnalyzedFoodImpact): boolean {
+  if (item.categoryId === 9) return false;
+  if (item.categoryId !== 11) return true;
+  const names = `${item.name} ${item.name_en ?? ""} ${item.name_ar ?? ""}`;
+  return SUGAR_DRINK_NAME_PATTERN.test(names.toLowerCase());
+}
+
 function accumulateFoodItems(
   analyzedFoods: readonly AnalyzedFoodImpact[],
 ): SummaryAccumulator {
@@ -101,7 +111,7 @@ function accumulateFoodItems(
     acc.alcoholG += item.nutrients.alcoholG;
     acc.omega3G += item.nutrients.omega3G;
 
-    if (item.categoryId !== 9 && item.categoryId !== 11) {
+    if (countsTowardFreeSugarEstimate(item)) {
       acc.totalFreeSugars += item.nutrients.sugars;
     }
 

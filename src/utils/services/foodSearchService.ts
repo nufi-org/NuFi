@@ -51,7 +51,15 @@ interface FoodSearchPageArgs {
   excludedCategoryIds?: number[];
   now?: Date;
   mealTime?: string;
+  signal?: AbortSignal;
 }
+
+const throwIfAborted = (signal?: AbortSignal): void => {
+  if (!signal?.aborted) return;
+  const error = new Error("Food search aborted");
+  error.name = "AbortError";
+  throw error;
+};
 
 const resolveSearchPaging = (page: number, pageSize: number) => {
   const effectivePage = Math.max(1, Math.floor(page));
@@ -182,12 +190,14 @@ const buildFavoriteSearchSignals = () => {
 export const fetchFoodSearch = async ({
   searchTerm,
   page,
-  pageSize = 15,
+  pageSize = 20,
   language,
   excludedCategoryIds,
   now,
   mealTime,
+  signal,
 }: FoodSearchPageArgs): Promise<PageResponse> => {
+  throwIfAborted(signal);
   const effectiveNow = now ?? new Date();
   const { effectivePage, effectivePageSize, start } = resolveSearchPaging(
     page,
@@ -200,6 +210,7 @@ export const fetchFoodSearch = async ({
     now: effectiveNow,
     mealTime,
   });
+  throwIfAborted(signal);
   const historySlice = buildHistoryFoodSlice(
     history.historyMatches,
     start,
@@ -220,6 +231,7 @@ export const fetchFoodSearch = async ({
     favoriteKeys,
     favoriteSignals,
   });
+  throwIfAborted(signal);
   const catalogSlice = buildCatalogFoodSlice(catalogResult.data, {
     historyTotal: history.historyTotal,
     catalogOffset,

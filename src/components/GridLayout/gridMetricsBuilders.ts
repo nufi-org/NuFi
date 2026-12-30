@@ -28,6 +28,7 @@ import {
 
 export interface GridLayoutProps {
   screenId?: string;
+  initialHorizontalInset?: number;
   items: LayoutItem[];
   grid: GridDimensions;
   renderItem: (item: LayoutItem) => ReactNode;

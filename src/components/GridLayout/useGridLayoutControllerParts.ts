@@ -22,11 +22,16 @@ import {
   type GridLayoutProps,
 } from "./gridMetricsBuilders";
 
-export function useGridLayoutSizing(grid: GridLayoutProps["grid"]) {
+export function useGridLayoutSizing(
+  grid: GridLayoutProps["grid"],
+  initialHorizontalInset = 0,
+) {
   const { width, height: windowHeight } = useWindowDimensions();
   const { i18n, t } = useTranslation();
   const isRTL = i18n.dir() === "rtl";
-  const [containerWidth, setContainerWidth] = useState(width);
+  const [containerWidth, setContainerWidth] = useState(() =>
+    Math.max(0, width - initialHorizontalInset),
+  );
   const rowHeight =
     Math.max(22, Math.min(28, Math.round((windowHeight - 160) / GRID_ROWS))) *
     (GRID_COLUMNS / grid.columns);
