@@ -1,5 +1,5 @@
 import { fetchFoodSearch } from "@/src/utils/services";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -78,6 +78,7 @@ function useFoodSearchQuery(params: {
     enabled,
     staleTime: 1000 * 30,
     getNextPageParam: (lastPage) => resolveNextPageParam(lastPage, pageSize),
+    placeholderData: keepPreviousData,
     initialPageParam: initialPage,
     queryFn: ({ pageParam, signal }) =>
       fetchFoodSearch({

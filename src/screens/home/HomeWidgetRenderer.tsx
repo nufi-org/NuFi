@@ -1,24 +1,27 @@
-import React, { useCallback } from "react";
+import React, { Suspense, useCallback } from "react";
 import { Pressable, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
-import AiRecommendationView from "@/src/components/AIRecommendation";
-import DailyTips from "@/src/components/DailyTips";
 import DatePickerSlider from "@/src/components/DatePickerSlider";
 import DynamicAddonRenderer from "@/src/components/DynamicAddonRenderer";
 import { FocusHighlight } from "@/src/components/FocusHighlight";
 import IconButton from "@/src/components/IconButton";
-import Meals from "@/src/components/Meals";
-import NumberSelector from "@/src/components/NumberSelector";
 import Overview from "@/src/components/Overview";
-import { VoiceMicButton } from "@/src/components/VoiceMicButton";
-import WaterOverview from "@/src/components/WaterOverview";
 import type { CustomizableWidget } from "@/src/screens/customization/builtInRegistry";
 import type { LayoutItem } from "@/src/store/customizationStore";
 import { buildFocusNonce } from "@/src/utils/navigation/focusTarget";
 import type { ActiveDailyTargets } from "@/src/utils/nutritionSystem";
 import HomeNutritionInsightsCard from "./components/HomeNutritionInsightsCard";
+import { HomeWidgetPlaceholder, resolveHomeWidgetPlaceholderHeight } from "./HomeWidgetPlaceholder";
+import {
+  AiRecommendationView,
+  DailyTips,
+  Meals,
+  NumberSelector,
+  VoiceMicButton,
+  WaterOverview,
+} from "./homeWidgetImports";
 import { areHomeWidgetPropsEqual } from "./homeWidgetPropsComparison";
 import { resolveHomeWidgetComponentKey } from "./homeWidgetKeys";
 
@@ -237,7 +240,19 @@ const HomeWidgetRendererComponent = (props: HomeWidgetRendererProps) => {
   }, [item.instanceId, onHideAddon]);
 
   if (componentKey && Object.prototype.hasOwnProperty.call(HOME_WIDGET_RENDERERS, componentKey)) {
-    return HOME_WIDGET_RENDERERS[componentKey]({ ...props, t });
+    const content = HOME_WIDGET_RENDERERS[componentKey]({ ...props, t });
+    return (
+      <Suspense
+        fallback={
+          <HomeWidgetPlaceholder
+            instanceId={item.instanceId}
+            height={resolveHomeWidgetPlaceholderHeight(descriptor?.sizing.minHeight)}
+          />
+        }
+      >
+        {content}
+      </Suspense>
+    );
   }
 
   const addon = descriptor?.installedWidget;

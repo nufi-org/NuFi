@@ -1,4 +1,4 @@
-import React from "react";
+import React, { memo } from "react";
 import { Pressable, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
@@ -120,13 +120,14 @@ const CategoryIconBadge = ({
   isChecked,
   isDark,
   size,
+  iconSize,
 }: {
   category: FoodCategoryFilterOption;
   isChecked: boolean;
   isDark: boolean;
   size: number;
+  iconSize: number;
 }) => {
-  const { responsiveSize } = useProportionalScale();
   let iconColor = isDark ? "#6B7280" : "#9CA3AF";
   if (isChecked) iconColor = "#10B981";
   const iconName = (category.icon as any) || "nutrition-outline";
@@ -138,11 +139,7 @@ const CategoryIconBadge = ({
       className={`items-center justify-center rounded-xl ${badgeClass}`}
       style={{ width: size, height: size }}
     >
-      <Ionicons
-        name={iconName}
-        size={responsiveSize(19, { min: 17, max: 22 })}
-        color={iconColor}
-      />
+      <Ionicons name={iconName} size={iconSize} color={iconColor} />
     </View>
   );
 };
@@ -190,13 +187,14 @@ const CategoryLabelBlock = ({
 const CategoryCheckBadge = ({
   isChecked,
   size,
+  checkSize,
   testID,
 }: {
   isChecked: boolean;
   size: number;
+  checkSize: number;
   testID: string;
 }) => {
-  const { responsiveSize } = useProportionalScale();
   const checkClass = isChecked
     ? "border-emerald-500 bg-emerald-500"
     : "border-gray-300 bg-transparent dark:border-gray-600";
@@ -211,11 +209,7 @@ const CategoryCheckBadge = ({
       }}
     >
       {isChecked ? (
-        <Ionicons
-          name="checkmark"
-          size={responsiveSize(15, { min: 13, max: 18 })}
-          color="#FFFFFF"
-        />
+        <Ionicons name="checkmark" size={checkSize} color="#FFFFFF" />
       ) : null}
     </View>
   );
@@ -229,10 +223,12 @@ interface FilterOptionProps {
   isDark: boolean;
   iconBoxSize: number;
   checkBoxSize: number;
+  iconSize?: number;
+  checkSize?: number;
   onToggleCategory: (categoryId: number) => void;
 }
 
-export const FoodCategoryFilterOptionRow = ({
+export const FoodCategoryFilterOptionRow = memo(function FoodCategoryFilterOptionRow({
   category,
   isChecked,
   isRTL,
@@ -240,8 +236,10 @@ export const FoodCategoryFilterOptionRow = ({
   isDark,
   iconBoxSize,
   checkBoxSize,
+  iconSize = 19,
+  checkSize = 15,
   onToggleCategory,
-}: FilterOptionProps) => {
+}: FilterOptionProps) {
   const label = isArabic ? category.ar : category.en;
   const rowClass = isChecked
     ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-900/80 dark:bg-emerald-950/30"
@@ -261,6 +259,7 @@ export const FoodCategoryFilterOptionRow = ({
           isChecked={isChecked}
           isDark={isDark}
           size={iconBoxSize}
+          iconSize={iconSize}
         />
         <CategoryLabelBlock
           category={category}
@@ -273,10 +272,12 @@ export const FoodCategoryFilterOptionRow = ({
         testID={`food-category-check-${category.id}`}
         isChecked={isChecked}
         size={checkBoxSize}
+        checkSize={checkSize}
       />
     </Pressable>
   );
-};
+});
+FoodCategoryFilterOptionRow.displayName = "FoodCategoryFilterOptionRow";
 
 interface FilterFooterProps {
   onClose: () => void;

@@ -166,6 +166,48 @@ const BottomTabButton = ({
   );
 };
 
+const collectNeighborTabs = (
+  routes: BottomTabBarProps["state"]["routes"],
+  focusedIndex: number,
+): TabRouteName[] => {
+  const tabNames = routes
+    .map((route) => route.name.replace(/\/index$/, ""))
+    .filter((name): name is TabRouteName => name in ButtonIconMap);
+  const focusedName = routes[focusedIndex]?.name.replace(/\/index$/, "");
+  const focusedTabIndex = tabNames.indexOf(focusedName as TabRouteName);
+  if (focusedTabIndex < 0) return [];
+  const neighborNames = [
+    tabNames[Math.max(0, focusedTabIndex - 1)],
+    tabNames[Math.min(tabNames.length - 1, focusedTabIndex + 1)],
+  ];
+  return Array.from(new Set(neighborNames)).filter(
+    (name): name is TabRouteName => Boolean(name),
+  );
+};
+
+const scheduleNeighborTabPrefetch = (
+  routes: BottomTabBarProps["state"]["routes"],
+  focusedIndex: number,
+  isEditToolbarActive: boolean,
+): (() => void) | undefined => {
+  if (isEditToolbarActive) return undefined;
+  const neighbors = collectNeighborTabs(routes, focusedIndex);
+  if (neighbors.length === 0) return undefined;
+  let cancelIdle: (() => void) | null = null;
+  const delayTimer = setTimeout(() => {
+    cancelIdle = scheduleIdleTask(
+      () => {
+        neighbors.forEach((name) => prefetchRoute(resolveTabHref(name)));
+      },
+      { skipWhenConstrained: true },
+    );
+  }, 12000);
+  return () => {
+    clearTimeout(delayTimer);
+    cancelIdle?.();
+  };
+};
+
 const BottomBar = (props: BottomTabBarProps) => {
   const { state, descriptors, emitter, navigateToTab, popNestedStackToTop } =
     props;
@@ -173,40 +215,11 @@ const BottomBar = (props: BottomTabBarProps) => {
   const toolbarContext = useCustomizationToolbarContext();
   const isEditToolbarActive = Boolean(toolbarContext?.activeToolbar);
 
-  useEffect(() => {
-    if (isEditToolbarActive) return;
-    const tabNames = state.routes
-      .map((route) => route.name.replace(/\/index$/, ""))
-      .filter((name): name is TabRouteName => name in ButtonIconMap);
-    const focusedIndex = state.routes.findIndex(
-      (_, index) => index === state.index,
-    );
-    const focusedName = state.routes[focusedIndex]?.name.replace(
-      /\/index$/,
-      "",
-    );
-    const focusedTabName = tabNames.find((name) => name === focusedName);
-    const focusedTabIndex = focusedTabName
-      ? tabNames.indexOf(focusedTabName)
-      : -1;
-    const neighborNames =
-      focusedTabIndex >= 0
-        ? [
-            tabNames[Math.max(0, focusedTabIndex - 1)],
-            tabNames[Math.min(tabNames.length - 1, focusedTabIndex + 1)],
-          ]
-        : [];
-    const neighbors = Array.from(new Set(neighborNames)).filter(
-      (name): name is TabRouteName => Boolean(name),
-    );
-    const cancelIdle = scheduleIdleTask(
-      () => {
-        neighbors.forEach((name) => prefetchRoute(resolveTabHref(name)));
-      },
-      { skipWhenConstrained: true },
-    );
-    return cancelIdle;
-  }, [isEditToolbarActive, state.index, state.routes]);
+  useEffect(
+    () =>
+      scheduleNeighborTabPrefetch(state.routes, state.index, isEditToolbarActive),
+    [isEditToolbarActive, state.index, state.routes],
+  );
 
   const button = (route: (typeof state.routes)[number], index: number) => {
     const normalizedName = route.name.replace(/\/index$/, "");

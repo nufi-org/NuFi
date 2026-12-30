@@ -53,6 +53,7 @@ const Home = () => {
               chevronName={chevronName}
               onDateChange={handleDateChange}
               onHideAddon={handleHideAddon}
+              deferBelowFold={!isEditMode && !resolvedFocusSection}
             />
           </FocusHighlightProvider>
         </View>

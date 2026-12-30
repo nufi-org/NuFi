@@ -4263,6 +4263,12 @@ const ar = {
     },
   },
 
+  notFound: {
+    title: "الصفحة غير موجودة",
+    description: "هذه الشاشة غير موجودة أو الرابط غير صالح.",
+    goHome: "العودة إلى الرئيسية",
+  },
+
 } satisfies typeof en;
 
 export default ar;

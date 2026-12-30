@@ -3,7 +3,6 @@ import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import ChartCircle from "../ChartCircle";
 import ChartLine from "../ChartLine";
-import { cn } from "@/src/utils/cn";
 import type { OverviewMetricsData } from "./overviewViewModel";
 
 export const OverviewQuietSummary = ({
@@ -23,12 +22,11 @@ export const OverviewQuietSummary = ({
       <View className="h-2.5 w-full max-w-xs overflow-hidden rounded-full bg-gray-100 dark:bg-zinc-800">
         <View
           style={{ width: `${progressPct}%` }}
-          className={cn(
-            "h-full rounded-full",
+          className={`h-full rounded-full ${
             isOverGoal
               ? "bg-amber-500 dark:bg-amber-400"
-              : "bg-emerald-500 dark:bg-emerald-400",
-          )}
+              : "bg-emerald-500 dark:bg-emerald-400"
+          }`}
         />
       </View>
       <Text className="mt-2.5 text-sm font-semibold text-gray-700 dark:text-gray-200">
@@ -72,17 +70,20 @@ export const OverviewCalorieRingRow = ({
       <View className="flex-1 items-center justify-center">
         <Text
           style={{ fontVariant: ["tabular-nums"] }}
-          className={cn("text-xl font-black text-gray-900 dark:text-gray-100", {
-            "text-amber-600 dark:text-amber-400": isOverGoal,
-          })}
+          className={
+            isOverGoal
+              ? "text-xl font-black text-amber-600 dark:text-amber-400"
+              : "text-xl font-black text-gray-900 dark:text-gray-100"
+          }
         >
           {remainingAbs}
         </Text>
         <Text
-          className={cn("mt-0.5 text-xs font-medium", {
-            "text-gray-500 dark:text-gray-400": !isOverGoal,
-            "text-amber-600 dark:text-amber-400": isOverGoal,
-          })}
+          className={`mt-0.5 text-xs font-medium ${
+            isOverGoal
+              ? "text-amber-600 dark:text-amber-400"
+              : "text-gray-500 dark:text-gray-400"
+          }`}
         >
           {!isOverGoal ? t("Overview.REMAINING") : t("Overview.EXCEEDED")}
         </Text>
@@ -143,12 +144,11 @@ export const OverviewStatusRows = ({
         </Text>
         <Text
           style={{ fontVariant: ["tabular-nums"] }}
-          className={cn(
-            "text-[11px] font-semibold",
+          className={`text-[11px] font-semibold ${
             metrics.isSatFatOverCap
               ? "text-amber-600 dark:text-amber-400"
-              : "text-gray-600 dark:text-gray-300",
-          )}
+              : "text-gray-600 dark:text-gray-300"
+          }`}
         >
           {metrics.satFatSummary}
         </Text>

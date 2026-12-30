@@ -1,0 +1,146 @@
+import { memo, type ComponentProps } from "react";
+import { Text, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import LottieView from "lottie-react-native";
+import { useTranslation } from "react-i18next";
+import EmptyLottieGreen from "@/src/assets/animations/empty-green.json";
+import FoodListItem from "@/src/components/FoodListItem";
+import { useProportionalScale } from "@/src/utils/scaling";
+import type { FoodsListRow } from "../useFoodsScreenState";
+
+type SectionRow = Extract<FoodsListRow, { type: "section" }>;
+
+const SECTION_VARIANT_STYLES: Record<
+  SectionRow["variant"],
+  { iconName: ComponentProps<typeof Ionicons>["name"]; iconColor: string }
+> = {
+  contextual: { iconName: "time-outline", iconColor: "#10B981" },
+  history: { iconName: "restaurant-outline", iconColor: "#059669" },
+  catalog: { iconName: "library-outline", iconColor: "#64748B" },
+  popular: { iconName: "flame-outline", iconColor: "#F59E0B" },
+};
+
+const LOADING_PLACEHOLDER_ROWS = [0, 1, 2, 3, 4];
+
+export const FoodsSectionHeader = memo(function FoodsSectionHeader({
+  item,
+  isRTL,
+}: {
+  item: SectionRow;
+  isRTL: boolean;
+}) {
+  const { iconName, iconColor } = SECTION_VARIANT_STYLES[item.variant];
+
+  return (
+    <View
+      className="px-3.5 pb-1.5 pt-3.5"
+      style={{ direction: isRTL ? "rtl" : "ltr" }}
+    >
+      <View className="flex-row items-center gap-2">
+        <Ionicons name={iconName} size={17} color={iconColor} />
+        <Text
+          className="flex-1 text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100"
+          style={{ textAlign: isRTL ? "right" : "left" }}
+        >
+          {item.title}
+        </Text>
+      </View>
+      <Text
+        className="mt-0.5 text-xs text-slate-500 dark:text-slate-400"
+        style={{ textAlign: isRTL ? "right" : "left" }}
+      >
+        {item.subtitle}
+      </Text>
+    </View>
+  );
+});
+
+export const FoodsListRowView = ({
+  row,
+  isRTL,
+}: {
+  row: FoodsListRow;
+  isRTL: boolean;
+}) =>
+  row.type === "section" ? (
+    <FoodsSectionHeader item={row} isRTL={isRTL} />
+  ) : (
+    <FoodListItem food={row.food} frequency={row.frequency} />
+  );
+
+const FoodsLoadingSkeleton = () => {
+  const { t } = useTranslation();
+  const { responsiveSize } = useProportionalScale();
+  const thumbSize = responsiveSize(46, { min: 42, max: 54 });
+
+  return (
+    <View
+      testID="foods-loading-skeleton"
+      accessibilityLabel={t("foods.loading")}
+      className="w-full pt-1"
+    >
+      {LOADING_PLACEHOLDER_ROWS.map((row) => (
+        <View key={row} className="w-full px-3 py-1.5" style={{ height: 129 }}>
+          <View className="flex-1 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-3 dark:border-zinc-800 dark:bg-zinc-900">
+            <View className="flex-row items-start gap-3">
+              <View
+                className="rounded-xl bg-slate-200 dark:bg-zinc-800"
+                style={{ width: thumbSize, height: thumbSize }}
+              />
+              <View className="flex-1 gap-2 pt-1">
+                <View className="h-3.5 w-2/3 rounded-full bg-slate-200 dark:bg-zinc-800" />
+                <View className="h-2.5 w-1/2 rounded-full bg-slate-100 dark:bg-zinc-800/70" />
+              </View>
+              <View className="items-end gap-1.5 pt-0.5">
+                <View className="h-4 w-10 rounded-full bg-slate-200 dark:bg-zinc-800" />
+                <View className="h-2.5 w-7 rounded-full bg-slate-100 dark:bg-zinc-800/70" />
+              </View>
+            </View>
+            <View className="mt-3 h-1 w-full rounded-full bg-slate-200 dark:bg-zinc-800" />
+            <View className="mt-2 h-2.5 w-3/4 rounded-full bg-slate-100 dark:bg-zinc-800/70" />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+};
+
+export const FoodsEmptyState = ({
+  isPreSearchMode,
+  isError,
+  isLoading,
+  allCategoriesHidden,
+}: {
+  isPreSearchMode: boolean;
+  isError: boolean;
+  isLoading: boolean;
+  allCategoriesHidden: boolean;
+}) => {
+  const { t } = useTranslation();
+
+  if (!isPreSearchMode && isLoading) {
+    return <FoodsLoadingSkeleton />;
+  }
+
+  let messageKey = "foods.noResults";
+  if (!isPreSearchMode && isError) {
+    messageKey = "foods.fetchError";
+  } else if (allCategoriesHidden) {
+    messageKey = "foods.search.allHiddenHint";
+  }
+
+  return (
+    <View className="flex-1 items-center justify-center px-6 py-6">
+      <LottieView
+        source={EmptyLottieGreen}
+        autoPlay
+        loop
+        style={{ width: 220, height: 220 }}
+        webStyle={{ width: 220, height: 220 }}
+      />
+      <Text className="text-center text-lg font-semibold text-gray-500 dark:text-gray-400">
+        {t(messageKey)}
+      </Text>
+    </View>
+  );
+};

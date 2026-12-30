@@ -24,7 +24,7 @@ export default function Root({ children }: PropsWithChildren) {
     useServerDocumentContext();
 
   return (
-    <html lang="en" {...htmlAttributes}>
+    <html dir="ltr" lang="en" {...htmlAttributes}>
       <head>
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />

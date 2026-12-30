@@ -4265,6 +4265,12 @@ const en = {
     },
   },
 
+  notFound: {
+    title: "Page not found",
+    description: "This screen doesn't exist or the link is invalid.",
+    goHome: "Go to home",
+  },
+
 };
 
 export default en;

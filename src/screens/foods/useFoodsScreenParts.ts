@@ -1,4 +1,4 @@
-import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   type LayoutChangeEvent,
   useWindowDimensions,
@@ -297,16 +297,19 @@ export const useFoodsSearchPagination = (params: {
 
   useEffect(() => {
     pendingRef.current = false;
-  }, [filterSignature]);
+  }, [displayCount, filterSignature, isFetchingNextPage, resultsLength]);
 
   const handleEndReached = useCallback(() => {
     if (pendingRef.current) return;
     if (!resolvePaginationStep(latest.current)) return;
     pendingRef.current = true;
     void yieldToMain().then(() => {
-      pendingRef.current = false;
       const nextState = latest.current;
       const step = resolvePaginationStep(nextState);
+      if (!step) {
+        pendingRef.current = false;
+        return;
+      }
       if (step === "extend") {
         startTransition(() => {
           setDisplayCount((prev) =>
@@ -573,10 +576,13 @@ export const useFoodsListingState = (params: {
     setWidgets,
   });
 
+  const deferredExcludedCategoryIds = useDeferredValue(
+    categoryState.excludedCategoryIds,
+  );
   const layoutState = useFoodsLayoutState();
   const searchState = useFoodsSearchController({
     resultsFromCamera,
-    excludedCategoryIds: categoryState.excludedCategoryIds,
+    excludedCategoryIds: deferredExcludedCategoryIds,
     t,
   });
   const { results, displayCount, ...searchScreenState } = searchState;
@@ -585,7 +591,7 @@ export const useFoodsListingState = (params: {
     evaluatedNow,
     historyRevision,
     language,
-    excludedCategoryIds: categoryState.excludedCategoryIds,
+    excludedCategoryIds: deferredExcludedCategoryIds,
     results,
     displayCount,
     t,
