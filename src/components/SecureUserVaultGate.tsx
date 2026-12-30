@@ -4,6 +4,7 @@ import { initializeSecureUserVault } from "@/src/storage/secureUserVault";
 import { useEffect, useState, type PropsWithChildren } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { AppShellSkeleton } from "./shared/AppShellSkeleton";
 
 const SecureUserVaultGate = ({ children }: PropsWithChildren) => {
   const { t } = useTranslation();
@@ -47,7 +48,7 @@ const SecureUserVaultGate = ({ children }: PropsWithChildren) => {
       </View>
     );
   }
-  if (status !== "ready") return null;
+  if (status !== "ready") return <AppShellSkeleton />;
   return children;
 };
 

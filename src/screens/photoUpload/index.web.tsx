@@ -3,6 +3,7 @@ import ProgressBar from "@/src/components/ProgressBar";
 import { fetchSearchFoodByImage } from "@/src/utils/services/photoSearch.web";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
+import { useObjectUrlCleanup } from "@/src/hooks/useObjectUrlCleanup";
 import { Alert, Image, Switch, Text, useWindowDimensions, View } from "react-native";
 import { clamp } from "lodash";
 import * as Crypto from "expo-crypto";
@@ -83,6 +84,7 @@ const PhotoUploadWebScreen = () => {
   }>();
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
+  useObjectUrlCleanup(typeof photo === "string" ? photo : undefined);
   const {
     progress,
     isAnalyzing,
@@ -106,6 +108,7 @@ const PhotoUploadWebScreen = () => {
             maxWidth: 420,
             borderRadius: 20,
             resizeMode: "cover",
+            aspectRatio: 1,
           }}
         />
       ) : (
@@ -137,6 +140,7 @@ const PhotoUploadWebScreen = () => {
                 <Button
                   label={t("nutritionLabelLab.runScan")}
                   disabled={actionDisabled}
+                  prefetchHref="/nutritionLabelLab"
                   onPress={openLab}
                 />
               ) : null}

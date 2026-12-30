@@ -1,0 +1,25 @@
+{
+  "web": {
+    "maxInitialJsBytes": 8500000,
+    "maxInitialJsGzipBytes": 2000000,
+    "maxInitialScriptTags": 6,
+    "maxInitialFontPreloads": 1,
+    "maxFontFiles": 1,
+    "maxInitialFontBytes": 512000,
+    "requiredHeavyRouteChunks": ["nutritionLabelLab", "dataAndLayout"],
+    "requiredHeavyRouteHtml": ["nutritionLabelLab.html", "dataAndLayout.html"],
+    "forbiddenInitialEntryMarkers": [
+      "tesseract",
+      "nutrition-label-results-details",
+      "nutrition-label-recovery-details",
+      "data-layout-outcome-details"
+    ],
+    "allowlistInitialFontFamilies": ["Ionicons"]
+  },
+  "native": {
+    "maxRuntimeBarrelIconImports": 0,
+    "maxEagerHeavyRouteImportsInRootLayout": 0,
+    "maxInitialFontFamilies": 1,
+    "allowlistInitialFontFamilies": ["Ionicons"]
+  }
+}

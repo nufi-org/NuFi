@@ -1,5 +1,5 @@
 import { translateText } from "@/src/i18n";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 

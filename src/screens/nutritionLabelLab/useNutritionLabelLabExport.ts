@@ -4,6 +4,8 @@ import type { NutritionLabSessionRecord } from "@/src/utils/nutritionLabel/labSe
 import {
   buildNutritionFailureReplayBundle,
   buildNutritionReplayBundle,
+  resolveDisplayExportLocation,
+  safeFileName,
 } from "@/src/utils/nutritionLabel/replayBundle";
 import type { NutritionLabErrorDiagnostic } from "@/src/utils/nutritionLabel/errors";
 import type { LabTranslate, NutritionLabScanFailure } from "./labHelpers";
@@ -39,12 +41,12 @@ const buildFullRecordExport = async (input: {
       runId: input.diagnostic?.runId ?? input.record.runId,
     },
   ),
-  fileName: `nutrition-label-${input.record.sessionId}.zip`,
+  fileName: `nutrition-label-${safeFileName(input.record.sessionId)}.zip`,
 });
 
 const buildFailureExport = (diagnostic: NutritionLabErrorDiagnostic) => ({
   archive: buildNutritionFailureReplayBundle(diagnostic),
-  fileName: `nutrition-label-failure-${diagnostic.sessionId || "session"}.zip`,
+  fileName: `nutrition-label-failure-${safeFileName(diagnostic.sessionId || "session")}.zip`,
 });
 
 const selectReplayExport = async (input: {
@@ -91,7 +93,7 @@ export const useNutritionLabelLabExport = ({
         diagnostic,
       });
       const location = await saveNutritionReplayArchive(archive, fileName);
-      setExportLocation(location);
+      setExportLocation(resolveDisplayExportLocation(location));
     } catch (exportError) {
       console.warn("Nutrition-label replay export failed.", {
         errorName:

@@ -907,6 +907,11 @@ const useDragVolumeAction = (ctx: WaterDraftContext) => {
     if (!Number.isFinite(nextMl)) return;
     const maxPreset = getMaxPresetCapacityMl(vesselsRef.current);
     const clampedMl = Math.min(maxPreset, Math.max(0, Math.round(nextMl)));
+    if (clampedMl === volumeMlRef.current) {
+      if (endAtRef.current !== null) clearCooldownTimers();
+      setValidationError(null);
+      return;
+    }
     if (endAtRef.current !== null) clearCooldownTimers();
     setValidationError(null);
     volumeMlRef.current = clampedMl;

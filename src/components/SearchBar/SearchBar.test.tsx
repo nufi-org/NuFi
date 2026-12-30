@@ -490,7 +490,7 @@ describe("SearchBar voice input button", () => {
 
     expect(latestVoiceModalProps?.flowState).toBe("error_fallback");
     expect(latestVoiceModalProps?.errorKind).toBe("save_error");
-    expect(latestVoiceModalProps?.errorMessage).toBe("disk_full");
+    expect(latestVoiceModalProps?.errorMessage).toBe("voice.saveError");
     expect(timestampApi.getSubmitPayload().day).toBe("2026-12-18");
   });
 });

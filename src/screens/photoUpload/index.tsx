@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Alert, Image, Switch, Text, useWindowDimensions, View } from "react-native";
 import Animated, { BounceInUp } from "react-native-reanimated";
 import { useEffect, useState } from "react";
+import { useObjectUrlCleanup } from "@/src/hooks/useObjectUrlCleanup";
 import { clamp } from "lodash";
 import * as Crypto from "expo-crypto";
 import { getFeatureFlag } from "@/src/components/shared/featureFlags";
@@ -20,7 +21,7 @@ function goBackOrCamera(): void {
 
 function usePhotoUploadRedirect(params: {
   result: unknown;
-  error: { message: string } | null | undefined;
+  error: unknown;
   t: (key: string) => string;
 }) {
   const { result, error, t } = params;
@@ -35,7 +36,7 @@ function usePhotoUploadRedirect(params: {
     }
 
     if (error) {
-      Alert.alert(t("photoUpload.errorTitle"), error.message);
+      Alert.alert(t("photoUpload.errorTitle"), t("photoUpload.analysisFailed"));
       router.replace("/camera");
     }
   }, [result, error, t]);
@@ -69,7 +70,13 @@ function NutritionLabelLabPanel({
         <Text className="text-black dark:text-white">{t("nutritionLabelLab.toggle")}</Text>
         <Switch value={labMode} onValueChange={setLabMode} />
       </View>
-      {labMode ? <Button label={t("nutritionLabelLab.runScan")} onPress={openLab} /> : null}
+      {labMode ? (
+        <Button
+          label={t("nutritionLabelLab.runScan")}
+          prefetchHref="/nutritionLabelLab"
+          onPress={openLab}
+        />
+      ) : null}
     </View>
   );
 }
@@ -130,6 +137,8 @@ const PhotoUploadScreen = () => {
   const [progress, setProgress] = useState(0);
   const [analysisRequested, setAnalysisRequested] = useState(false);
   const labAvailable = getFeatureFlag("nutritionLabelLabEnabled");
+
+  useObjectUrlCleanup(typeof photo === "string" ? photo : undefined);
 
   const { result, isLoading, error } = usePhotoSearch(
     photo as string,

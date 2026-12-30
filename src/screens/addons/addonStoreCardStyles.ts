@@ -1,5 +1,5 @@
 import { StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 
 const VALID_IONICON_NAMES = new Set(Object.keys(Ionicons.glyphMap ?? {}));
 

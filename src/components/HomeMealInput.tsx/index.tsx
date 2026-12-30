@@ -1,5 +1,5 @@
 import { translateText } from "@/src/i18n";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useColorScheme } from "nativewind";
 import { Platform, Pressable, Text, View } from "react-native";
 

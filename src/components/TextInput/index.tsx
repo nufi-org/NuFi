@@ -1,4 +1,4 @@
-import { MaterialIcons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { TextInput as RNTextInput, View } from "react-native";
 import { TextInputProps } from "./types";
 import { useColorScheme } from "nativewind";
@@ -30,7 +30,7 @@ const TextInput = ({
       style={{ borderColor: resolveBorderColor(Boolean(error), isDark) }}
     >
       {icon && (
-        <MaterialIcons
+        <Ionicons
           name={icon}
           size={18}
           className="pr-2"

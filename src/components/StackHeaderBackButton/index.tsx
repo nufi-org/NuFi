@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useColorScheme } from "nativewind";
 import { Pressable, type ColorValue } from "react-native";

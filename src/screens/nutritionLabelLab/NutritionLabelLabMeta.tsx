@@ -33,10 +33,5 @@ export const NutritionLabelLabMeta = ({
         reads: record.stabilizationReads,
       })}
     </Text>
-    {record.result.unsupportedScripts.length > 0 ? (
-      <Text className="mb-3 text-amber-700">
-        {t("nutritionLabelLab.unsupportedLanguage")}
-      </Text>
-    ) : null}
   </>
 );

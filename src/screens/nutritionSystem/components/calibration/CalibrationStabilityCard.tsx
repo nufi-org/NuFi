@@ -1,6 +1,6 @@
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { FocusHighlight } from "@/src/components/FocusHighlight";
 import { NoticeBanner, SectionCard } from "../FormControls";
 import type { StabilityCheckResult } from "@/src/types/nutritionSystem";

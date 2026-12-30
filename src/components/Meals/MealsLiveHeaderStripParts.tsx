@@ -3,7 +3,7 @@ import {
   toggleOffDayMode,
 } from "@/src/screens/addMeal/mealRoutingStore";
 import type { LiveMealSnapshot } from "@/src/utils/nutritionSystem";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 

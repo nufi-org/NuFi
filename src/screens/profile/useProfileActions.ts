@@ -1,6 +1,6 @@
 import Storage from "@/src/storage";
 import { useAuthStore } from "@/src/store/authStore";
-import { useCustomizationStore } from "@/src/store/customizationStore";
+import { EMPTY_LAYOUT, useCustomizationStore } from "@/src/store/customizationStore";
 import { useLocalSearchParams } from "expo-router";
 import { useColorScheme } from "nativewind";
 import { useTranslation } from "react-i18next";
@@ -25,8 +25,8 @@ export const useProfileActions = () => {
   const deleteToken = useAuthStore((state) => state.deleteToken);
   const layout = useCustomizationStore((state) =>
     state.isEditing && customize === "1"
-      ? (state.draftLayouts?.profile ?? state.layouts.profile ?? [])
-      : (state.layouts.profile ?? []),
+      ? (state.draftLayouts?.profile ?? state.layouts.profile ?? EMPTY_LAYOUT)
+      : (state.layouts.profile ?? EMPTY_LAYOUT),
   );
   const removeItem = useCustomizationStore((state) => state.removeItem);
   const isGuest = Storage.getItem("IS_GUEST") === "true";

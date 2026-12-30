@@ -1,6 +1,7 @@
 import React from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { DisclosureSection } from "@/src/components/shared/DisclosureSection";
 import { useTranslation } from "react-i18next";
 import {
   PROFILE_METRIC_KEYS,
@@ -75,9 +76,7 @@ export const ProfileStatusBanner: React.FC<{
       session.recoveredBlocks &&
       session.recoveredBlocks.length > 0 ? (
         <Text className="text-xs font-medium text-amber-800 dark:text-amber-300">
-          {t("handCalibration.storage.partialRecoveryBanner", {
-            blocks: session.recoveredBlocks.join(", "),
-          })}
+          {t("handCalibration.storage.partialRecoveryBanner")}
         </Text>
       ) : null}
     </View>
@@ -634,10 +633,18 @@ const ProfileShadowModeBlock: React.FC<{
 
 export const ProfileStorageExportShadowSection: React.FC<{
   ctrl: ProfileAndShadowController;
-}> = ({ ctrl }) => (
-  <>
-    <ProfileStorageSummary ctrl={ctrl} />
-    <ProfileExportImportBlock ctrl={ctrl} />
-    <ProfileShadowModeBlock ctrl={ctrl} />
-  </>
-);
+}> = ({ ctrl }) => {
+  const { t } = useTranslation();
+  return (
+    <>
+      <ProfileShadowModeBlock ctrl={ctrl} />
+      <DisclosureSection
+        title={t("General.DETAILS_DIAGNOSTICS")}
+        testID="hand-calibration-profile-details"
+      >
+        <ProfileStorageSummary ctrl={ctrl} />
+        <ProfileExportImportBlock ctrl={ctrl} />
+      </DisclosureSection>
+    </>
+  );
+};

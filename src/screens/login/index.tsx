@@ -48,9 +48,9 @@ const Login = () => {
 
   useEffect(() => {
     if (error) {
-      Alert.alert("Unable to log in", error.message);
+      Alert.alert(t("login.LOGIN_FAILED_TITLE"), t("login.LOGIN_FAILED_MESSAGE"));
     }
-  }, [error]);
+  }, [error, t]);
 
   const handleLogin = useCallback(() => {
     Keyboard.dismiss();
@@ -78,7 +78,7 @@ const Login = () => {
               {t("login.LOCAL_PROFILE_TITLE")}
             </Text>
             <TextInput
-              icon="email"
+              icon="mail"
               placeholder={t("login.EMAIL_ADDRESS")}
               autoCapitalize="none"
               keyboardType="email-address"

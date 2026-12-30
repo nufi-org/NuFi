@@ -124,6 +124,28 @@ function useCupDirectionReset(params: {
   }, [clearDwellTimer, directionKey, machineRef, orderedVesselsRef]);
 }
 
+const arePreviewEntriesEqual = (
+  current: PreviewStateEntry | null,
+  next: PreviewStateEntry | null,
+): boolean => {
+  if (current === next) return true;
+  if (!current || !next) return false;
+  return (
+    current.directionKey === next.directionKey &&
+    current.preview.direction === next.preview.direction &&
+    current.preview.targetVesselId === next.preview.targetVesselId &&
+    current.preview.targetCapacityMl === next.preview.targetCapacityMl
+  );
+};
+
+const notifyTransitionCommit = (
+  effect: WaterCupGestureTransition["effect"],
+  commit: CupCommitHandler | undefined,
+) => {
+  if (!effect || !commit) return;
+  commit(effect.toVesselId, effect.direction);
+};
+
 function useCupTransitionRunner(params: {
   machineRef: MutableRefObject<WaterCupGestureState>;
   orderedVesselsRef: MutableRefObject<readonly WaterVesselPreset[]>;
@@ -134,57 +156,40 @@ function useCupTransitionRunner(params: {
   onCommitRef: MutableRefObject<CupCommitHandler | undefined>;
 }) {
   const {
-    machineRef,
-    orderedVesselsRef,
-    directionKey,
-    timerRef,
-    setPreviewEntry,
-    clearDwellTimer,
-    onCommitRef,
+    machineRef, orderedVesselsRef, directionKey, timerRef,
+    setPreviewEntry, clearDwellTimer, onCommitRef,
   } = params;
   return useCallback(
     (initial: WaterCupGestureTransition) => {
       const apply = (transition: WaterCupGestureTransition) => {
         const previous = machineRef.current;
         machineRef.current = transition.state;
-        if (transition.effect) {
-          const commit = onCommitRef.current;
-          if (commit) {
-            commit(
-              transition.effect.toVesselId,
-              transition.effect.direction,
-            );
-          }
-        }
+        notifyTransitionCommit(transition.effect, onCommitRef.current);
         const nextPreview = buildPreviewEntry(
           transition.state,
           orderedVesselsRef.current,
           directionKey,
         );
-        setPreviewEntry(nextPreview);
+        setPreviewEntry((current) =>
+          arePreviewEntriesEqual(current, nextPreview) ? current : nextPreview,
+        );
         if (previous.previewDirection === transition.state.previewDirection) {
           return;
         }
         clearDwellTimer();
-        if (nextPreview === null) return;
+        if (!nextPreview) return;
         timerRef.current = setTimeout(() => {
           timerRef.current = null;
-          const dwellTransition = reduceWaterCupGesture(machineRef.current, {
-            type: "DWELL_ELAPSED",
-          });
-          apply(dwellTransition);
+          apply(
+            reduceWaterCupGesture(machineRef.current, { type: "DWELL_ELAPSED" }),
+          );
         }, WATER_CUP_GESTURE_CONFIG.dwellMs);
       };
       apply(initial);
     },
     [
-      clearDwellTimer,
-      directionKey,
-      machineRef,
-      onCommitRef,
-      orderedVesselsRef,
-      setPreviewEntry,
-      timerRef,
+      clearDwellTimer, directionKey, machineRef, onCommitRef,
+      orderedVesselsRef, setPreviewEntry, timerRef,
     ],
   );
 }

@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Animated } from "react-native";
 import { DARK_TOGGLE_METRICS } from "./useDarkModeToggleAnimation";
 

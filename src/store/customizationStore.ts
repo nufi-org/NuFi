@@ -14,7 +14,7 @@ import {
   type LayoutWriteReason,
 } from "./customization/layoutPersistenceLock";
 import { createCustomizationActions } from "./customization/storeActions";
-import type { CustomizationState } from "./customization/types";
+import type { CustomizationState, LayoutItem } from "./customization/types";
 import {
   canHideWidget,
   canMoveWidget,
@@ -49,6 +49,8 @@ export {
 };
 
 export const CUSTOMIZATION_LAYOUTS_STORAGE_KEY = "CUSTOMIZATION_LAYOUTS";
+
+export const EMPTY_LAYOUT: LayoutItem[] = [];
 
 const isObjectValue = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;

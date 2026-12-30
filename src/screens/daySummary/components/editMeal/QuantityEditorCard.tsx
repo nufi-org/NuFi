@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { EditMealItemDraftController } from "../useEditMealItemDraft";
 import { QUICK_QUANTITIES } from "../useEditMealItemDraft";
 import { PORTION_QUANTITY_BOUNDS } from "@/src/utils/portionQuantity";

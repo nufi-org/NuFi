@@ -5,6 +5,8 @@ module.exports = {
   setupFiles: ["<rootDir>/jest.setup.js"],
   testPathIgnorePatterns: ["/node_modules/", "\\.node-test\\.ts$"],
   moduleNameMapper: {
+    "^@expo/vector-icons/(Ionicons|MaterialIcons)$":
+      "<rootDir>/__mocks__/vector-icons/$1.js",
     "^@/(.*)$": "<rootDir>/$1",
     "^react-native-mmkv$": "<rootDir>/__mocks__/react-native-mmkv.js",
   },

@@ -48,6 +48,11 @@ const ImageLoadingOverlay = ({ isDark }: { isDark: boolean }) => (
 );
 
 const Image = (props: ImageProps) => {
+  const {
+    cachePolicy = "memory-disk",
+    transition = 120,
+    ...imageProps
+  } = props;
   const { colorScheme } = useColorScheme();
   const sourceKey = resolveSourceKey(props.source);
   const [loadedSourceKey, setLoadedSourceKey] = useState<
@@ -69,9 +74,11 @@ const Image = (props: ImageProps) => {
       {loaded ? null : <ImageLoadingOverlay isDark={colorScheme === "dark"} />}
       <ExpoImage
         contentFit="cover"
+        cachePolicy={cachePolicy}
+        transition={transition}
         onLoad={markLoaded}
         onLoadEnd={markLoaded}
-        {...props}
+        {...imageProps}
         style={[
           { width: "100%", height: "100%" },
           props.style,

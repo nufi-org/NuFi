@@ -1,6 +1,6 @@
 import React, { useCallback, useState, useSyncExternalStore } from "react";
 import { Alert, Pressable } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import { useProportionalScale } from "@/src/utils/scaling";
 import {

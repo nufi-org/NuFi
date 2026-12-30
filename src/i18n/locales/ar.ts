@@ -22,6 +22,7 @@ const ar = {
       FOOD_LIMIT_TITLE: "تم بلوغ الحد الأقصى للوجبة",
       FOOD_LIMIT_MESSAGE: "يمكنك إضافة ثلاثة أطعمة فقط لكل وجبة.",
       ERROR_TITLE: "تعذّر حفظ الوجبة",
+      ERROR_SAVE: "تعذّر حفظ وجبتك. يرجى المحاولة مرة أخرى.",
       ADD_SUPPLEMENT_HEADER: "تسجيل المكملات",
       SUPPLEMENT_DATE: "تاريخ المكمل",
       SAVE_SUPPLEMENTS: "حفظ المكملات",
@@ -344,6 +345,7 @@ const ar = {
     KG: "كغ",
     BACK: "رجوع",
     NO_DATA: "لا توجد بيانات",
+    DETAILS_DIAGNOSTICS: "التفاصيل / التشخيص",
   },
   Meals: {
     NO_RECORDS: "لا توجد سجلات",
@@ -403,6 +405,9 @@ const ar = {
     LOCAL_PROFILE_TITLE: "فتح ملف شخصي محلي",
     LOCAL_PROFILE_NOTE:
       "تُحفظ الملفات والسجلات الصحية على هذا الجهاز ولا تحميها كلمة مرور. يمكن لمن لديه إمكانية الوصول إلى الجهاز ويعرف بريد الملف فتحه.",
+    LOGIN_FAILED_TITLE: "تعذّر فتح الملف الشخصي",
+    LOGIN_FAILED_MESSAGE:
+      "تعذّر فتح هذا الملف المحلي. تحقق من بياناتك وحاول مرة أخرى.",
     EMAIL_ADDRESS: "البريد الإلكتروني",
     PASSWORD: "كلمة المرور",
     LOGIN: "تسجيل الدخول",
@@ -416,6 +421,11 @@ const ar = {
     TERMS_OF_SERVICE: "شروط الخدمة",
     PRIVACY_POLICY: "سياسة الخصوصية",
     AND: "و",
+  },
+  register: {
+    ERROR_TITLE: "تعذّر إنشاء الملف الشخصي",
+    ERROR_MESSAGE:
+      "تعذّر إكمال إنشاء هذا الملف الشخصي. تحقق من بياناتك وحاول مرة أخرى.",
   },
   weightHistory: {
     TITLE: "سجل الوزن",
@@ -3479,7 +3489,7 @@ const ar = {
       checksumMismatch: "عدم تطابق",
       errorRingLabel: "أحدث رموز الأخطاء ({{count}})",
       errorRingEmpty: "لا توجد أخطاء مسجلة.",
-      partialRecoveryBanner: "تمت استعادة {{blocks}} جزئيًا مع بقاء الكتل السليمة محفوظة.",
+    partialRecoveryBanner: "تمت استعادة بعض بيانات المعايرة المحفوظة. راجع قياساتك قبل الحفظ.",
     },
     exportImport: {
       title: "التصدير والاستيراد",
@@ -3488,8 +3498,8 @@ const ar = {
       summaryLine3: "الثقة {{confidencePct}}% · {{ageStatus}} · الانحياز {{bias}}×",
       exportButton: "إنشاء JSON منزوع البيانات الشخصية",
       importButton: "استيراد كملف جديد",
-      importSuccess: "تم الاستيراد كملف جديد (مرتبط بـ {{fromId}}).",
-      importFailed: "تم رفض الاستيراد: {{code}}",
+    importSuccess: "تم استيراد الملف الشخصي. راجع القياسات قبل الحفظ.",
+    importFailed: "تعذّر استيراد هذا الملف الشخصي. تحقق من JSON الملصق وحاول مرة أخرى.",
       importPlaceholder: "الصق JSON المُصدَّر هنا",
       deleteButton: "حذف الملف",
       deleteConfirmActive: "تأكيد الحذف (نشط أو مرتبط بمعامل انحياز)",
@@ -3658,7 +3668,7 @@ const ar = {
       inputPlaceholder: "مثال: 115",
       recordSampleCta: "حفظ العينة",
       sampleAccepted: "تم تسجيل عينة الميزان (المعامل {{val}}×).",
-      sampleOutlierRejected: "تم تجاهل عينة شاذة (رمز {{code}}) لحماية المعايرة.",
+      sampleOutlierRejected: "بدت هذه العينة شاذة، لذا تم تجاهلها لحماية المعايرة. جرّب عينة أخرى.",
       invalidWeightHint: "أدخل وزنًا موجبًا بالغرام.",
       cuppedHandLockedNotice: "تبقى الحفنة المقعّرة نطاقًا تقديريًا (الأدنى–الأعلى) ولا تقبل تعديل المعامل المباشر.",
       manualLockedNotice: "هذه الوحدة مقفولة يدويًا ولن يتجاوزها معامل الميزان.",
@@ -3854,6 +3864,7 @@ const ar = {
       "لتحديد الطعام، سيتم رفع الصورة إلى خدمة الذكاء الاصطناعي عند المتابعة. يبقى ملفك الشخصي وسجل طعامك محفوظين محليًا.",
     uploadAndAnalyze: "رفع الصورة وتحليلها",
     errorTitle: "خطأ",
+    analysisFailed: "تعذّر تحليل هذه الصورة. يرجى المحاولة مرة أخرى أو اختيار صورة جديدة.",
   },
   favorites: {
     title: "المفضلة",

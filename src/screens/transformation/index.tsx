@@ -7,11 +7,12 @@ import {
   type CustomizableWidget,
 } from "@/src/screens/customization/builtInRegistry";
 import {
+  EMPTY_LAYOUT,
   useCustomizationStore,
   type CustomizationState,
   type LayoutItem,
 } from "@/src/store/customizationStore";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useColorScheme } from "nativewind";
 import { useCallback, useMemo, useState } from "react";
@@ -25,10 +26,10 @@ const selectTransformationLayout = (
 ): LayoutItem[] => {
   if (state.isEditing && isCustomizing) {
     return (
-      state.draftLayouts?.transformation ?? state.layouts.transformation ?? []
+      state.draftLayouts?.transformation ?? state.layouts.transformation ?? EMPTY_LAYOUT
     );
   }
-  return state.layouts.transformation ?? [];
+  return state.layouts.transformation ?? EMPTY_LAYOUT;
 };
 
 const TransformationScreen = () => {

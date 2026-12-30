@@ -236,6 +236,32 @@ describe("nutrition label error taxonomy and capture recovery", () => {
     );
   });
 
+  it("redacts credentials, paths, tokens, and emails from diagnostics", () => {
+    const raw = [
+      "Authorization: Bearer top-secret-token",
+      "jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.signature",
+      "GET https://example.test/upload?access_token=abc123&password=hunter2",
+      "file:///private/var/mobile/photo.png",
+      "C:\\Users\\person\\secret.png",
+      "/home/person/project/label.jpg",
+      "owner person@example.com",
+    ].join(" | ");
+    const sanitized = sanitizeDiagnosticText(raw);
+    expect(sanitized).toContain("Bearer [redacted]");
+    expect(sanitized).toContain("[token]");
+    expect(sanitized).toContain("access_token=[redacted]");
+    expect(sanitized).toContain("password=[redacted]");
+    expect(sanitized).toContain("[file]:[redacted]");
+    expect(sanitized).toContain("[path]");
+    expect(sanitized).toContain("[email]");
+    expect(sanitized).not.toContain("top-secret-token");
+    expect(sanitized).not.toContain("eyJhbGciOiJIUzI1NiJ9");
+    expect(sanitized).not.toContain("abc123");
+    expect(sanitized).not.toContain("hunter2");
+    expect(sanitized).not.toContain("person@example.com");
+    expect(sanitized).not.toMatch(/C:\\Users|\/home\/person/);
+  });
+
   it("preserves the initial read when a later stabilization read crashes", async () => {
     const initial = nutritionRead([textLine("Protein 5 g", 10)]);
     const recoverable = await stabilizeNutritionReadRecoverably(

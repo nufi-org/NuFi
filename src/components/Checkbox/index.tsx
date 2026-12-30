@@ -1,4 +1,4 @@
-import { MaterialIcons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, Text, View } from "react-native";
 
 type CheckboxProps = {
@@ -14,8 +14,8 @@ const Checkbox = ({ label, checked, onChange }: CheckboxProps) => {
       className="w-full flex-row items-center gap-2 rounded-lg"
     >
       <View className={`${checked ? "rotate-0" : "rotate-90"} transition-all`}>
-        <MaterialIcons
-          name={checked ? "check-box" : "check-box-outline-blank"}
+        <Ionicons
+          name={checked ? "checkbox" : "square-outline"}
           size={24}
           color={checked ? "#84cc16" : "#9ca3af"}
         />

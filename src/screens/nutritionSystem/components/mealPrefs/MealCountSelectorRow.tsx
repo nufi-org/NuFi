@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import { MAX_MEALS_PER_DAY, MIN_MEALS_PER_DAY } from "@/src/utils/nutritionSystem/mealSlots";
 

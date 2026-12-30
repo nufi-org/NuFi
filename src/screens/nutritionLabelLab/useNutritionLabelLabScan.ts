@@ -1,7 +1,7 @@
 import * as Crypto from "expo-crypto";
+import { subscribeAppLifecycle } from "@/src/utils/performance/resumeGuard";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
 import {
   cancelNutritionLabelLab,
   resetNutritionLabelLabEngine,
@@ -418,14 +418,18 @@ const useScanRuntime = (input: {
   }, []);
   useEffect(() => {
     mountedRef.current = true;
-    const subscription = AppState.addEventListener("change", (nextState) => {
-      const active = nextState === "active";
-      focusedRef.current = active;
-      if (!active) cancelActiveRun();
+    const disposeLifecycle = subscribeAppLifecycle({
+      onResume: () => {
+        focusedRef.current = true;
+      },
+      onBackground: () => {
+        focusedRef.current = false;
+        cancelActiveRun();
+      },
     });
     return () => {
       mountedRef.current = false;
-      subscription.remove();
+      disposeLifecycle();
       cancelActiveRun();
     };
   }, [cancelActiveRun]);

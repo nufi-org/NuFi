@@ -11,9 +11,9 @@ describe("customBuilder feedback", () => {
     );
   });
 
-  it("prefers Error messages and translates non-Error exceptions", () => {
+  it("translates every exception instead of exposing raw error messages", () => {
     expect(builderExceptionError(t, new Error("boom"), "fallback.key")).toBe(
-      "boom",
+      "fallback.key",
     );
     expect(builderExceptionError(t, "raw failure", "fallback.key")).toBe(
       "fallback.key",

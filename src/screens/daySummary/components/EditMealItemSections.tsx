@@ -1,6 +1,6 @@
 import React from "react";
 import { Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { resolveMealSlotLabel } from "@/src/utils/nutritionSystem";
 import type { EditMealItemDraftController } from "./useEditMealItemDraft";
 

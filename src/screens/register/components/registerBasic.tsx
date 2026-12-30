@@ -2,7 +2,7 @@ import { translateText } from "@/src/i18n";
 import TextInput from "@/src/components/TextInput";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 
 const RegisterBasic = ({
   email,
@@ -44,7 +44,7 @@ const RegisterBasic = ({
         {translateText("We'd love to see you here! 🎉 ")}
       </Text>
       <TextInput
-        icon="email"
+        icon="mail"
         placeholder={translateText("login.EMAIL_ADDRESS")}
         autoCapitalize="none"
         keyboardType="email-address"
@@ -52,14 +52,14 @@ const RegisterBasic = ({
         value={email}
       />
       <TextInput
-        icon="lock"
+        icon="lock-closed"
         placeholder={translateText("login.PASSWORD")}
         secureTextEntry
         onChangeText={setPassword}
         value={password}
       />
       <TextInput
-        icon="lock"
+        icon="lock-closed"
         placeholder={translateText("Password Verify")}
         secureTextEntry
         onChangeText={setPasswordVerify}

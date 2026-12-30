@@ -244,19 +244,11 @@ const useProfileImportExport = (params: {
       nowIso: new Date().toISOString(),
     });
     if (!result.ok || !result.session) {
-      setImportFeedback(
-        t("handCalibration.exportImport.importFailed", {
-          code: result.errorCode ?? "INVALID_JSON",
-        }),
-      );
+      setImportFeedback(t("handCalibration.exportImport.importFailed"));
       return;
     }
     onImportProfile(result.session);
-    setImportFeedback(
-      t("handCalibration.exportImport.importSuccess", {
-        fromId: result.session.importedFromId ?? "",
-      }),
-    );
+    setImportFeedback(t("handCalibration.exportImport.importSuccess"));
     setImportDraft("");
   };
 

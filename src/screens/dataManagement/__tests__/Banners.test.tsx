@@ -72,7 +72,11 @@ describe("data layout banners", () => {
         'dataLayout.outcome.partialFailure:{"deleted":2,"skipped":1,"failed":3}',
       );
       expect(values).toContain("dataLayout.outcome.vaultFailed");
-      expect(values).toContain(
+      expect(values).not.toContain(
+        'dataLayout.outcome.errorsLabel:{"errors":"first · second"}',
+      );
+      pressByTestID(renderer.root, "data-layout-outcome-details-toggle");
+      expect(textValues(renderer.root)).toContain(
         'dataLayout.outcome.errorsLabel:{"errors":"first · second"}',
       );
     } finally {

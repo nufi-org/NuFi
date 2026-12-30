@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  AppState,
   type LayoutChangeEvent,
   useWindowDimensions,
 } from "react-native";
@@ -15,7 +14,7 @@ import {
   getUnifiedWidgetRegistry,
   type CustomizableWidget,
 } from "@/src/screens/customization/builtInRegistry";
-import { useCustomizationStore } from "@/src/store/customizationStore";
+import { EMPTY_LAYOUT, useCustomizationStore } from "@/src/store/customizationStore";
 import {
   getAvailableFoodCategories,
   getStaticFoodCategories,
@@ -25,6 +24,7 @@ import {
   subscribeFoodLogHistory,
 } from "@/src/utils/foodSearchHistory";
 import { useProportionalScale } from "@/src/utils/scaling";
+import { subscribeAppResume } from "@/src/utils/performance/resumeGuard";
 import {
   buildDisplayedSearchRows,
   buildPreSearchRows,
@@ -53,17 +53,12 @@ export const useFoodsHistoryState = () => {
 
   useEffect(() => {
     const unsubscribeHistory = subscribeFoodLogHistory(refreshHistory);
-    const appStateSubscription = AppState.addEventListener(
-      "change",
-      (nextState) => {
-        if (nextState === "active") {
-          setEvaluatedNow(new Date());
-        }
-      },
-    );
+    const disposeResume = subscribeAppResume(() => {
+      setEvaluatedNow(new Date());
+    });
     return () => {
       unsubscribeHistory();
-      appStateSubscription.remove();
+      disposeResume();
     };
   }, [refreshHistory]);
 
@@ -354,8 +349,8 @@ export const useFoodsScreenRows = (params: {
 export const useFoodsScreenCustomization = (customize?: string) => {
   const layout = useCustomizationStore((state) =>
     state.isEditing && customize === "1"
-      ? (state.draftLayouts?.foods ?? state.layouts.foods ?? [])
-      : (state.layouts.foods ?? []),
+      ? (state.draftLayouts?.foods ?? state.layouts.foods ?? EMPTY_LAYOUT)
+      : (state.layouts.foods ?? EMPTY_LAYOUT),
   );
   const removeItem = useCustomizationStore((state) => state.removeItem);
   const handleHideWidget = useCallback(

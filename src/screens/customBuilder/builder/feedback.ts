@@ -5,7 +5,6 @@ export const builderOutcomeError = (t: TFunction, error: string): string =>
 
 export const builderExceptionError = (
   t: TFunction,
-  error: unknown,
+  _error: unknown,
   fallbackKey: string,
-): string =>
-  error instanceof Error ? error.message : t(fallbackKey);
+): string => t(fallbackKey);

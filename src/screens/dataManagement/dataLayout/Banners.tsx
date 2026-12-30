@@ -1,4 +1,5 @@
 import { Text, View } from "react-native";
+import { DisclosureSection } from "@/src/components/shared/DisclosureSection";
 import { useTranslation } from "react-i18next";
 import type { DataOperationOutcome } from "../types";
 import type { UndoNotice } from "./helpers";
@@ -100,9 +101,14 @@ export function OutcomeBanner({
       <Text className={summary.className}>{summary.text}</Text>
       <VaultOutcomeLines outcome={outcome} language={language} t={t} />
       {errorsText ? (
-        <Text className="text-xs text-red-700 dark:text-red-300">
-          {t("dataLayout.outcome.errorsLabel", { errors: errorsText })}
-        </Text>
+        <DisclosureSection
+          title={t("General.DETAILS_DIAGNOSTICS")}
+          testID="data-layout-outcome-details"
+        >
+          <Text className="text-xs text-red-700 dark:text-red-300">
+            {t("dataLayout.outcome.errorsLabel", { errors: errorsText })}
+          </Text>
+        </DisclosureSection>
       ) : null}
     </View>
   );

@@ -44,6 +44,7 @@ npx tsc --noEmit                          # فحص أنواع TypeScript الص�
 node scripts/check-architecture-ratchet.mjs
 node scripts/check-bundle-smoke.mjs       # بعد npm run build
 node scripts/check-bundle-smoke.mjs --update-baseline   # عند تحديث خط الأساس بوعي
+node scripts/check-performance-guardrails.mjs   # ميزانيات الأداء: JS/fonts/route splitting بعد البناء (أو --static-only)
 ```
 
 ### أوامر القيم الغذائية (OCR) والتقييم
@@ -317,6 +318,7 @@ docs/                  # وثائق النطاق والتخزين وبوابة �
   - حد LOC: 250 للواجهة/الشاشة الرئيسة و300 للوحدة، منع الاستيرادات الداخلية، منع الدورات، وحدود مخططة لأربعة ملفات في `nutritionSystem` (تذاكر `NS-RATCHET-01..04`، نقطة تفتيش `2027-02-15` وانتهاء `2027-03-31`).
   - **الحالة الحالية (2026-12-29)**: ينجح السكربت عبر 115 ملفًا (72 مكوّنًا/`shared` + 43 `nutritionSystem`) مع 0 دورات و0 مخالفات حدود أو استيراد؛ فُصلت وحدات `VoicePreviewModal` إلى ملفات أصغر ونُقل منطق تبديل المرشح والثقة الحتمي إلى `src/utils/voiceCandidateSwap.ts` و`src/utils/voiceTriageConfidence.ts`.
 - **Bundle Smoke** (`scripts/check-bundle-smoke.mjs`): بعد البناء يتحقق من المسارات الحرجة (`/`, `/addMeal`, `/aiRecommendation`, `/nutritionSystem`, `/customization`, `/language`) ووجود علامات الترجمة `en`/`ar` والنصوص العربية، ويحد نمو الحجم إلى ≤10% مقابل `scripts/bundle-baseline.json` (مسجل `2026-12-24`: عرض 27M، 178 مسارًا، `distBytes: 28,269,122`، `jsBytes: 9,059,743`).
+- **Performance Guardrails** (`scripts/check-performance-guardrails.mjs` + `scripts/performance-budgets.json`): يفرض حدودًا منفصلة للويب والأصلي: حجم JS الابتدائي (خام وgzip)، عدد وسوم السكربت والخطوط المسبقة التحميل، ملف خط واحد فقط ضمن القائمة المسموحة، منع استيراد حزمة أيقونات كاملة أو مسارات ثقيلة من الجذر، وتأكيد بقاء `nutritionLabelLab` و`dataAndLayout` في حِزم منفصلة.
 - **GitHub Actions**:
   - `.github/workflows/main.yml`: بناء APK أندرويد تصحيح يدوي (`workflow_dispatch`) بـ Node 22 وJava 17 وAndroid SDK 34 وNDK 27.1.12297006.
   - `.github/workflows/nutrition-label-gates.yml`: بوابات محرك/عامل/CLI/Lint/Typecheck لبطاقة القيم الغذائية لمسارات محددة.

@@ -1,7 +1,7 @@
 import React from "react";
 import { Platform, Pressable, ScrollView, Text, View } from "react-native";
 import Svg, { Circle, G, Line, Path, Rect } from "react-native-svg";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import { HAND_SILHOUETTE_PRESETS } from "@/src/utils/handCalibration";
 import { SmoothRangeSlider } from "./SmoothRangeSlider";

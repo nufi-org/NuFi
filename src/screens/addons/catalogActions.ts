@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, AppState, Platform } from "react-native";
+import { Alert, Platform } from "react-native";
+import { subscribeAppResume } from "@/src/utils/performance/resumeGuard";
 import type { Href, useRouter } from "expo-router";
 import type { TFunction } from "i18next";
 import {
@@ -631,9 +632,12 @@ const useStoreConnectivitySync = (params: {
       });
     };
 
-    const appStateSub = AppState.addEventListener("change", (nextState) => {
-      if (nextState === "active") void refreshConnectivity();
-    });
+    const disposeResume = subscribeAppResume(
+      () => {
+        void refreshConnectivity();
+      },
+      { minIntervalMs: 0 },
+    );
     const detachWebListeners = attachWebConnectivityListeners(() => {
       void refreshConnectivity();
     });
@@ -641,7 +645,7 @@ const useStoreConnectivitySync = (params: {
     return () => {
       active = false;
       unsubscribePending();
-      appStateSub.remove();
+      disposeResume();
       detachWebListeners();
     };
   }, [

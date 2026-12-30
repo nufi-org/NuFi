@@ -14,8 +14,15 @@ import {
   CustomizationToolbarSlot,
   useCustomizationToolbarContext,
 } from "@/src/components/CustomizationToolbarHost";
+import { usePressFeedback } from "@/src/hooks/usePressFeedback";
+import {
+  prefetchRoute,
+  resolveTabHref,
+} from "@/src/utils/performance/routePrefetch";
+import { scheduleIdleTask } from "@/src/utils/performance/scheduling";
 import { useColorScheme } from "nativewind";
-import { Image, Pressable, Text, View } from "react-native";
+import { useEffect } from "react";
+import { Animated, Image, Pressable, Text, View } from "react-native";
 
 type BottomTabBarProps = {
   state: {
@@ -61,6 +68,8 @@ const ButtonIconMap = {
   },
 } as const;
 
+type TabRouteName = keyof typeof ButtonIconMap;
+
 function resolveTabLabel(
   options: { tabBarLabel?: unknown; title?: unknown },
   routeName: string,
@@ -100,38 +109,44 @@ function createTabPressHandler(params: {
   };
 }
 
-const BottomBar = (props: BottomTabBarProps) => {
-  const { state, descriptors, emitter, navigateToTab, popNestedStackToTop } =
-    props;
-  const { colorScheme } = useColorScheme();
-  const toolbarContext = useCustomizationToolbarContext();
-  const isEditToolbarActive = Boolean(toolbarContext?.activeToolbar);
+const BottomTabButton = ({
+  routeName,
+  routeKey,
+  label,
+  isFocused,
+  iconColor,
+  labelClass,
+  onPress,
+}: {
+  routeName: TabRouteName;
+  routeKey: string;
+  label: string;
+  isFocused: boolean;
+  iconColor: string;
+  labelClass: string;
+  onPress: () => void;
+}) => {
+  const { scale, onPressIn, onPressOut } = usePressFeedback(0.96);
+  const prefetchTarget = () => {
+    prefetchRoute(resolveTabHref(routeName));
+  };
 
-  const button = (route: (typeof state.routes)[number], index: number) => {
-    const normalizedName = route.name.replace(/\/index$/, "");
-    if (!(normalizedName in ButtonIconMap)) {
-      return null;
-    }
-    const routeName = normalizedName as keyof typeof ButtonIconMap;
-    const { options } = descriptors[route.key] ?? { options: {} };
-    const label = resolveTabLabel(options, routeName);
-    const isFocused = state.index === index;
-    const onPress = createTabPressHandler({
-      routeKey: route.key,
-      isFocused,
-      emitter,
-      navigateToTab,
-      popNestedStackToTop,
-    });
-    const iconColor = resolveTabIconColor(isFocused, colorScheme);
-    const labelClass = resolveTabLabelClass(isFocused);
-    return (
+  return (
+    <Animated.View
+      className="min-w-0 flex-1"
+      style={{ transform: [{ scale }] }}
+    >
       <Pressable
-        key={route.key}
         accessibilityRole="button"
         accessibilityState={isFocused ? { selected: true } : {}}
-        className="min-w-0 flex-1 items-center justify-center px-0.5 py-1.5"
+        className="min-h-[44px] min-w-0 flex-1 items-center justify-center px-0.5 py-1.5"
         onPress={onPress}
+        onPressIn={() => {
+          prefetchTarget();
+          onPressIn();
+        }}
+        onPressOut={onPressOut}
+        onHoverIn={prefetchTarget}
       >
         <Image
           style={{ width: 22, height: 22, flexShrink: 0, tintColor: iconColor }}
@@ -147,6 +162,79 @@ const BottomBar = (props: BottomTabBarProps) => {
           {label}
         </Text>
       </Pressable>
+    </Animated.View>
+  );
+};
+
+const BottomBar = (props: BottomTabBarProps) => {
+  const { state, descriptors, emitter, navigateToTab, popNestedStackToTop } =
+    props;
+  const { colorScheme } = useColorScheme();
+  const toolbarContext = useCustomizationToolbarContext();
+  const isEditToolbarActive = Boolean(toolbarContext?.activeToolbar);
+
+  useEffect(() => {
+    if (isEditToolbarActive) return;
+    const tabNames = state.routes
+      .map((route) => route.name.replace(/\/index$/, ""))
+      .filter((name): name is TabRouteName => name in ButtonIconMap);
+    const focusedIndex = state.routes.findIndex(
+      (_, index) => index === state.index,
+    );
+    const focusedName = state.routes[focusedIndex]?.name.replace(
+      /\/index$/,
+      "",
+    );
+    const focusedTabName = tabNames.find((name) => name === focusedName);
+    const focusedTabIndex = focusedTabName
+      ? tabNames.indexOf(focusedTabName)
+      : -1;
+    const neighborNames =
+      focusedTabIndex >= 0
+        ? [
+            tabNames[Math.max(0, focusedTabIndex - 1)],
+            tabNames[Math.min(tabNames.length - 1, focusedTabIndex + 1)],
+          ]
+        : [];
+    const neighbors = Array.from(new Set(neighborNames)).filter(
+      (name): name is TabRouteName => Boolean(name),
+    );
+    const cancelIdle = scheduleIdleTask(
+      () => {
+        neighbors.forEach((name) => prefetchRoute(resolveTabHref(name)));
+      },
+      { skipWhenConstrained: true },
+    );
+    return cancelIdle;
+  }, [isEditToolbarActive, state.index, state.routes]);
+
+  const button = (route: (typeof state.routes)[number], index: number) => {
+    const normalizedName = route.name.replace(/\/index$/, "");
+    if (!(normalizedName in ButtonIconMap)) {
+      return null;
+    }
+    const routeName = normalizedName as TabRouteName;
+    const { options } = descriptors[route.key] ?? { options: {} };
+    const label = resolveTabLabel(options, routeName);
+    const isFocused = state.index === index;
+    const onPress = createTabPressHandler({
+      routeKey: route.key,
+      isFocused,
+      emitter,
+      navigateToTab,
+      popNestedStackToTop,
+    });
+    return (
+      <BottomTabButton
+        key={route.key}
+        routeName={routeName}
+        routeKey={route.key}
+        label={label}
+        isFocused={isFocused}
+        iconColor={resolveTabIconColor(isFocused, colorScheme)}
+        labelClass={resolveTabLabelClass(isFocused)}
+        onPress={onPress}
+      />
     );
   };
 

@@ -59,7 +59,7 @@ const notifyMealSaveError = (options: {
   if (!isSaveError) return;
   if (!error) return;
   if (isSupplementCategory) return;
-  Alert.alert(t("home.addMeal.ERROR_TITLE"), error.message);
+  Alert.alert(t("home.addMeal.ERROR_TITLE"), t("home.addMeal.ERROR_SAVE"));
 };
 
 const showMealValidationError = (options: {
@@ -113,7 +113,7 @@ const resolveEffectiveSupplementSaveError = (options: {
   if (!isSupplementCategory) return null;
   if (!isSaveError) return null;
   if (!error) return null;
-  return error.message || translate("home.addMeal.ERROR_SAVE_SUPPLEMENT");
+  return translate("home.addMeal.ERROR_SAVE_SUPPLEMENT");
 };
 
 const buildSupplementInsertRequest = (options: {

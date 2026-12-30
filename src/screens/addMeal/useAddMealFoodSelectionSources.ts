@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AppState } from "react-native";
 import { useFocusEffect } from "expo-router";
 import type { TFunction } from "i18next";
 import { Datum } from "@/src/query/hooks/useFoodSearch";
@@ -18,6 +17,7 @@ import {
   mapDrinkFallbackPicks,
 } from "./addMealDraftMachine";
 import type { getMealTimeMeta } from "./selectionUtils";
+import { subscribeAppResume } from "@/src/utils/performance/resumeGuard";
 
 export const useFoodHistoryClock = (isSupplementCategory: boolean) => {
   const [evaluatedNow, setEvaluatedNow] = useState(() => new Date());
@@ -30,12 +30,12 @@ export const useFoodHistoryClock = (isSupplementCategory: boolean) => {
   useEffect(() => {
     if (isSupplementCategory) return;
     const unsubscribeHistory = subscribeFoodLogHistory(bumpHistoryClock);
-    const appStateSubscription = AppState.addEventListener("change", (next) => {
-      if (next === "active") setEvaluatedNow(new Date());
+    const disposeResume = subscribeAppResume(() => {
+      setEvaluatedNow(new Date());
     });
     return () => {
       unsubscribeHistory();
-      appStateSubscription.remove();
+      disposeResume();
     };
   }, [bumpHistoryClock, isSupplementCategory]);
 

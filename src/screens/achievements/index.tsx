@@ -19,7 +19,7 @@ import {
   type CustomizableWidget,
 } from "@/src/screens/customization/builtInRegistry";
 import {
-  useCustomizationStore,
+  EMPTY_LAYOUT, useCustomizationStore,
   type LayoutItem,
 } from "@/src/store/customizationStore";
 
@@ -188,8 +188,8 @@ const Achievements = () => {
       state.isEditing && customize === "1"
         ? (state.draftLayouts?.achievements ??
           state.layouts.achievements ??
-          [])
-        : (state.layouts.achievements ?? []),
+          EMPTY_LAYOUT)
+        : (state.layouts.achievements ?? EMPTY_LAYOUT),
   );
   const removeItem = useCustomizationStore((state) => state.removeItem);
   const [widgets, setWidgets] = useState<CustomizableWidget[]>([]);

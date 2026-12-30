@@ -1,5 +1,5 @@
 import { Pressable, ScrollView, Text } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { SlotBudgetSnapshot } from "@/src/utils/nutritionSystem";
 import { resolveSlotChipClass, resolveSlotChipTextClass } from "./helpers";
 

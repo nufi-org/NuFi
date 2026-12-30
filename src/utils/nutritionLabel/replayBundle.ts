@@ -52,16 +52,20 @@ export const buildNutritionReplayBundle = async (
   const crop = await requirePng(readArtifact, record.cropRef, "crop.png");
   const files: Record<string, Uint8Array> = {
     "crop.png": crop,
-    "glare-mask.json": encodeJson(record.result.diagnostics.glareMask),
-    "raw-ocr.json": encodeJson(record.result.diagnostics.rawOcr),
+    "glare-mask.json": encodeJson(
+      sanitizeReplayValue(record.result.diagnostics.glareMask),
+    ),
+    "raw-ocr.json": encodeJson(
+      sanitizeReplayValue(record.result.diagnostics.rawOcr),
+    ),
     "scan.json": encodeJson({
-      session_id: record.sessionId,
-      frame_id: record.frameId,
+      session_id: sanitizeDiagnosticText(record.sessionId),
+      frame_id: sanitizeDiagnosticText(record.frameId),
       ocr_engine_version: record.result.engineVersion,
       ruleset_version: record.result.rulesetVersion,
       original_dimensions: record.originalDimensions,
       roi: record.region,
-      winning_variant: record.result.selectedVariant,
+      winning_variant: safeFileName(record.result.selectedVariant),
       stage_latencies_ms: record.result.stageLatenciesMs,
       stable: record.stable,
       stabilization_reads: record.stabilizationReads,
@@ -166,5 +170,26 @@ const stripPngMetadata = (data: Uint8Array, label: string): Uint8Array =>
 const encodeJson = (value: unknown): Uint8Array =>
   new TextEncoder().encode(JSON.stringify(value, null, 2));
 
-const safeFileName = (value: string): string =>
+export const safeFileName = (value: string): string =>
   value.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80) || "variant";
+
+const sanitizeReplayValue = (value: unknown): unknown => {
+  if (typeof value === "string") return sanitizeDiagnosticText(value);
+  if (Array.isArray(value)) return value.map(sanitizeReplayValue);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, entry]) => [
+        key,
+        sanitizeReplayValue(entry),
+      ]),
+    );
+  }
+  return value;
+};
+
+export const resolveDisplayExportLocation = (location: string): string => {
+  const sanitized = sanitizeDiagnosticText(location).split(/[?#]/)[0] ?? "";
+  const segment = sanitized.split(/[\\/]/).filter(Boolean).pop();
+  if (!segment || segment.includes(":")) return "nutrition-label-export.zip";
+  return segment;
+};

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { MutableRefObject } from "react";
 import { Alert } from "react-native";
+import { useTranslation } from "react-i18next";
 import type PagerView from "react-native-pager-view";
 import useRegister from "@/src/query/hooks/useRegister";
 import type { PasswordErrors } from "./types";
@@ -38,6 +39,7 @@ export const isRegisterFormReady = (errors: PasswordErrors): boolean =>
   Object.values(errors).every((status) => status === "satisfied");
 
 export function useRegisterForm(pagerRef: MutableRefObject<PagerView | null>) {
+  const { t } = useTranslation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordVerify, setPasswordVerify] = useState("");
@@ -61,13 +63,13 @@ export function useRegisterForm(pagerRef: MutableRefObject<PagerView | null>) {
   });
   useEffect(() => {
     if (error) {
-      Alert.alert("Error", error.message);
+      Alert.alert(t("register.ERROR_TITLE"), t("register.ERROR_MESSAGE"));
       pagerRef.current?.setPage(0);
     }
     if (isSuccess) {
       pagerRef.current?.setPage(3);
     }
-  }, [error, isSuccess, pagerRef]);
+  }, [error, isSuccess, pagerRef, t]);
   const handleRegisterButtonPress = () => {
     register();
   };

@@ -202,6 +202,16 @@ const sampleDefinition = {
   },
 };
 
+const emitBackgroundThenActive = async (
+  handler?: (state: string) => void,
+) => {
+  await act(async () => {
+    handler?.("background");
+    handler?.("active");
+    await Promise.resolve();
+  });
+};
+
 describe("AddonsStoreScreen characterization", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -790,10 +800,7 @@ describe("AddonsStoreScreen characterization", () => {
       effectiveType: null,
       downlinkMbps: null,
     });
-    await act(async () => {
-      appStateHandler?.("active");
-      await Promise.resolve();
-    });
+    await emitBackgroundThenActive(appStateHandler);
     await flushPromises();
     expect(controller().networkState).toBe("offline");
 
@@ -805,9 +812,7 @@ describe("AddonsStoreScreen characterization", () => {
       effectiveType: null,
       downlinkMbps: null,
     });
-    await act(async () => {
-      appStateHandler?.("active");
-    });
+    await emitBackgroundThenActive(appStateHandler);
     await flushPromises();
     expect(controller().storeError).toBe(true);
 
@@ -821,9 +826,7 @@ describe("AddonsStoreScreen characterization", () => {
       { id: "resume-ok", type: "addon_download", payload: { addonId: "a1", file: "a1.json" } },
       { id: "resume-fail", type: "addon_download", payload: { addonId: "a2", file: "a2.json" } },
     ]);
-    await act(async () => {
-      appStateHandler?.("active");
-    });
+    await emitBackgroundThenActive(appStateHandler);
     await flushPromises();
     expect(mockRemovePendingOfflineRequest).toHaveBeenCalledWith("resume-ok");
     expect(controller().networkState).toBe("online");

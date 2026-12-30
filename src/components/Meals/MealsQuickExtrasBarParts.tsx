@@ -2,7 +2,7 @@ import { translateText } from "@/src/i18n";
 import { toggleLockSlot } from "@/src/screens/addMeal/mealRoutingStore";
 import type { MealTime } from "@/src/screens/home/types";
 import type { SlotBudgetSnapshot } from "@/src/utils/nutritionSystem";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
 import type { QuickExtraConfig } from "./mealSlotUtils";

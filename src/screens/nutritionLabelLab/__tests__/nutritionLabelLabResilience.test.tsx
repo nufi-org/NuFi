@@ -14,6 +14,7 @@ import {
 import type { NutritionLabSessionRecord } from "@/src/utils/nutritionLabel/labSessions";
 import { NutritionLabelLabErrorBoundary } from "../NutritionLabelLabErrorBoundary";
 import { NutritionLabelLabRecoveryPanel } from "../NutritionLabelLabRecoveryPanel";
+import { NutritionLabelLabResults } from "../NutritionLabelLabResults";
 import { buildScanFailure, type LabTranslate } from "../labHelpers";
 import { useNutritionLabelLabData } from "../useNutritionLabelLabData";
 import { useNutritionLabelLabScan } from "../useNutritionLabelLabScan";
@@ -131,17 +132,30 @@ describe("recovery panel taxonomy and actions", () => {
     expect(json).not.toContain("nutritionLabelLab.recovery.captureTitle");
     expect(json).toContain("nutritionLabelLab.recovery.manualEntry");
     const buttons = renderer.root.findAllByType(Button);
-    expect(buttons).toHaveLength(4);
+    expect(buttons).toHaveLength(3);
     act(() => {
       buttons[0]!.props.onPress();
       buttons[1]!.props.onPress();
       buttons[2]!.props.onPress();
-      buttons[3]!.props.onPress();
     });
     expect(onRetry).toHaveBeenCalledTimes(1);
     expect(onManualEntry).toHaveBeenCalledTimes(1);
-    expect(onExportReplay).toHaveBeenCalledTimes(1);
     expect(onBack).toHaveBeenCalledTimes(1);
+    expect(onExportReplay).not.toHaveBeenCalled();
+    expect(JSON.stringify(renderer.toJSON())).not.toContain(
+      "nutrition-label-recovery-diagnostic",
+    );
+    act(() => {
+      renderer.root
+        .findByProps({ testID: "nutrition-label-recovery-details-toggle" })
+        .props.onPress();
+    });
+    const detailButtons = renderer.root.findAllByType(Button);
+    expect(detailButtons).toHaveLength(4);
+    act(() => {
+      detailButtons[3]!.props.onPress();
+    });
+    expect(onExportReplay).toHaveBeenCalledTimes(1);
   });
 
   it("keeps capture quality warnings distinct with localized issue labels", () => {
@@ -173,6 +187,67 @@ describe("recovery panel taxonomy and actions", () => {
     expect(json).toContain("nutritionLabelLab.recovery.captureTitle");
     expect(json).toContain("nutritionLabelLab.quality.clipped_glare");
     expect(json).toContain("nutritionLabelLab.quality.contrast");
+  });
+});
+
+describe("results progressive disclosure", () => {
+  const buildRecord = (unsupportedScripts: string[] = []) =>
+    ({
+      sessionId: "session-1",
+      frameId: "frame-1",
+      runId: "run-1",
+      createdAt: 123,
+      originalDimensions: { width: 640, height: 480 },
+      region: { x: 89, y: 365, width: 461, height: 57 },
+      stable: true,
+      stabilizationReads: 2,
+      cropRef: null,
+      result: {
+        engineVersion: "engine-1",
+        rulesetVersion: "ruleset-1",
+        fields: [],
+        flags: [],
+        qualityIssues: [],
+        unsupportedScripts,
+      },
+    }) as unknown as NutritionLabSessionRecord;
+
+  it("hides metadata, export utilities, and paths behind diagnostics disclosure", () => {
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(
+        <NutritionLabelLabResults
+          record={buildRecord(["arabic"])}
+          conflicts={[]}
+          reviewFields={[]}
+          exportLocation="nutrition-label-export.zip"
+          t={t}
+          onSelectConflictOption={jest.fn()}
+          onApplyReview={jest.fn(async () => undefined)}
+          onExportBundle={jest.fn()}
+          onCaptureAnother={jest.fn()}
+        />,
+      );
+    });
+    const initialJson = JSON.stringify(renderer.toJSON());
+    expect(initialJson).toContain("nutritionLabelLab.unsupportedLanguage");
+    expect(initialJson).toContain("nutritionLabelLab.captureAnotherFrame");
+    expect(initialJson).not.toContain("nutritionLabelLab.scanMetadata");
+    expect(initialJson).not.toContain("nutritionLabelLab.exportBundle");
+    expect(initialJson).not.toContain("nutrition-label-export.zip");
+    expect(renderer.root.findAllByType(Button)).toHaveLength(1);
+
+    act(() => {
+      renderer.root
+        .findByProps({ testID: "nutrition-label-results-details-toggle" })
+        .props.onPress();
+    });
+    const expandedJson = JSON.stringify(renderer.toJSON());
+    expect(expandedJson).toContain("nutritionLabelLab.scanMetadata");
+    expect(expandedJson).toContain("nutritionLabelLab.exportBundle");
+    expect(expandedJson).toContain("nutrition-label-export.zip");
+    const buttons = renderer.root.findAllByType(Button);
+    expect(buttons).toHaveLength(2);
   });
 });
 

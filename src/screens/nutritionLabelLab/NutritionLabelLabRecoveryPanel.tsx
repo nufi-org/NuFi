@@ -1,4 +1,5 @@
 import Button from "@/src/components/Button";
+import { DisclosureSection } from "@/src/components/shared/DisclosureSection";
 import { Text, View } from "react-native";
 import {
   NUTRITION_CAPTURE_QUALITY_WARNING,
@@ -78,15 +79,6 @@ export const NutritionLabelLabRecoveryPanel = ({
           })}
         </Text>
       ) : null}
-      <Text
-        testID="nutrition-label-recovery-diagnostic"
-        className="text-xs text-amber-800 dark:text-amber-300"
-      >
-        {t("nutritionLabelLab.recovery.diagnostic", {
-          stage: diagnostic.stage,
-          code: diagnostic.code,
-        })}
-      </Text>
       <View className="gap-2">
         <Button
           label={retryLabel}
@@ -94,19 +86,33 @@ export const NutritionLabelLabRecoveryPanel = ({
           onPress={onRetry}
         />
         <Button label={manualLabel} onPress={onManualEntry} />
+        <Button label={t("General.BACK")} onPress={onBack} />
+      </View>
+      <DisclosureSection
+        title={t("General.DETAILS_DIAGNOSTICS")}
+        testID="nutrition-label-recovery-details"
+      >
+        <Text
+          testID="nutrition-label-recovery-diagnostic"
+          className="text-xs text-amber-800 dark:text-amber-300"
+        >
+          {t("nutritionLabelLab.recovery.diagnostic", {
+            stage: diagnostic.stage,
+            code: diagnostic.code,
+          })}
+        </Text>
         <Button
           label={t("nutritionLabelLab.recovery.exportReplay")}
           onPress={onExportReplay}
         />
-        <Button label={t("General.BACK")} onPress={onBack} />
-      </View>
-      {exportLocation ? (
-        <Text className="text-xs text-amber-800 dark:text-amber-300">
-          {t("nutritionLabelLab.recovery.exportLocation", {
-            location: exportLocation,
-          })}
-        </Text>
-      ) : null}
+        {exportLocation ? (
+          <Text className="text-xs text-amber-800 dark:text-amber-300">
+            {t("nutritionLabelLab.recovery.exportLocation", {
+              location: exportLocation,
+            })}
+          </Text>
+        ) : null}
+      </DisclosureSection>
     </View>
   );
 };

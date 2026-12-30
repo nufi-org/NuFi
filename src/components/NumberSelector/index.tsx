@@ -1,5 +1,5 @@
 import { translateText } from "@/src/i18n";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { clamp } from "lodash";
 import { Alert, Pressable, Text, View } from "react-native";
 import { useState } from "react";

@@ -3,7 +3,7 @@ import useMe from "@/src/query/hooks/useMe";
 import type { User } from "@/src/query/hooks/useMe";
 import Storage from "@/src/storage";
 import { calculateBMI, getBmiCategory } from "@/src/utils/bmi";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useColorScheme } from "nativewind";
 import { useTranslation } from "react-i18next";

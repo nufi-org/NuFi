@@ -1,6 +1,6 @@
 import { memo, type ReactNode } from "react";
 import { Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { DirectionalSwitch } from "./DirectionalSwitch";
 
 export const SectionCard = memo(function SectionCard({

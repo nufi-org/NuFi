@@ -75,8 +75,8 @@ export const useVoiceFoodInput = ({
     }
   }, [onManualSearch, review]);
   const resolvedErrorMessage = useMemo(
-    () => voice.errorMessage || t(resolveVoiceErrorMessageKey(voice.errorKind)),
-    [t, voice.errorKind, voice.errorMessage],
+    () => t(resolveVoiceErrorMessageKey(voice.errorKind)),
+    [t, voice.errorKind],
   );
   return buildVoiceFoodInputResult({
     voice,

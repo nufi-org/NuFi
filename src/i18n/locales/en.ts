@@ -21,6 +21,7 @@ const en = {
       FOOD_LIMIT_TITLE: "Meal limit reached",
       FOOD_LIMIT_MESSAGE: "You can only add 3 foods per meal.",
       ERROR_TITLE: "Unable to save meal",
+      ERROR_SAVE: "Your meal could not be saved. Please try again.",
       ADD_SUPPLEMENT_HEADER: "Log Supplements",
       SUPPLEMENT_DATE: "Supplement date",
       SAVE_SUPPLEMENTS: "Save Supplements",
@@ -344,6 +345,7 @@ const en = {
     KG: "kg",
     BACK: "Back",
     NO_DATA: "No data",
+    DETAILS_DIAGNOSTICS: "Details / Diagnostics",
   },
   Meals: {
     NO_RECORDS: "No records found",
@@ -403,6 +405,9 @@ const en = {
     LOCAL_PROFILE_TITLE: "Open a local profile",
     LOCAL_PROFILE_NOTE:
       "Profiles and health records are stored on this device and are not password-protected. Anyone with access to this device who knows the profile email can open it.",
+    LOGIN_FAILED_TITLE: "Unable to open profile",
+    LOGIN_FAILED_MESSAGE:
+      "We could not open this local profile. Check your details and try again.",
     EMAIL_ADDRESS: "Email Address",
     PASSWORD: "Password",
     LOGIN: "Login",
@@ -416,6 +421,11 @@ const en = {
     TERMS_OF_SERVICE: "Terms of Service",
     PRIVACY_POLICY: "Privacy Policy",
     AND: "and",
+  },
+  register: {
+    ERROR_TITLE: "Unable to create profile",
+    ERROR_MESSAGE:
+      "We could not finish creating this profile. Check your details and try again.",
   },
   weightHistory: {
     TITLE: "Weight History",
@@ -3481,7 +3491,7 @@ const en = {
       checksumMismatch: "Mismatch",
       errorRingLabel: "Recent error codes ({{count}})",
       errorRingEmpty: "No recorded errors.",
-      partialRecoveryBanner: "Partial recovery restored {{blocks}}. Saved blocks stayed intact.",
+    partialRecoveryBanner: "Some saved calibration data was restored. Review your measurements before saving.",
     },
     exportImport: {
       title: "Export & import",
@@ -3490,8 +3500,8 @@ const en = {
       summaryLine3: "Confidence {{confidencePct}}% · {{ageStatus}} · Bias {{bias}}×",
       exportButton: "Generate PII-stripped JSON",
       importButton: "Import as new profile",
-      importSuccess: "Imported as new profile (linked to {{fromId}}).",
-      importFailed: "Import rejected: {{code}}",
+    importSuccess: "Profile imported. Review the measurements before saving.",
+    importFailed: "Could not import this profile. Check the pasted JSON and try again.",
       importPlaceholder: "Paste exported JSON here",
       deleteButton: "Delete profile",
       deleteConfirmActive: "Confirm delete (active or bias-linked)",
@@ -3660,7 +3670,7 @@ const en = {
       inputPlaceholder: "e.g. 115",
       recordSampleCta: "Save sample",
       sampleAccepted: "Scale sample recorded (factor {{val}}×).",
-      sampleOutlierRejected: "Outlier ignored (code {{code}}) to protect calibration.",
+      sampleOutlierRejected: "That sample looked like an outlier, so it was ignored to protect calibration. Try another sample.",
       invalidWeightHint: "Enter a positive weight in grams.",
       cuppedHandLockedNotice: "Cupped hand stays a min–max range and is excluded from direct scale factor updates.",
       manualLockedNotice: "This unit is manually locked, so scale bias will not override it.",
@@ -3856,6 +3866,7 @@ const en = {
       "To identify food, the photo will be uploaded to the AI service when you continue. Your profile and food diary remain stored locally.",
     uploadAndAnalyze: "Upload photo and analyze",
     errorTitle: "Error",
+    analysisFailed: "Unable to analyze this photo. Please try again or choose another image.",
   },
   favorites: {
     title: "Favorites",

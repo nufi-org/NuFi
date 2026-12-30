@@ -133,6 +133,11 @@ describe("ProfileAndShadowPanel characterization", () => {
 
   it("exports profile, rejects invalid import JSON, and double-confirms delete", () => {
     const { tree, handlers } = setupPanel();
+    act(() => {
+      tree.root
+        .findByProps({ testID: "hand-calibration-profile-details-toggle" })
+        .props.onPress();
+    });
     pressButton(tree, "handCalibration.exportImport.exportButton");
     const afterExportInputs = getInputs(tree);
     expect(afterExportInputs.length).toBeGreaterThan(2);

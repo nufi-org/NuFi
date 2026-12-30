@@ -8,7 +8,9 @@ import i18n, {
 } from "./index";
 import { I18nextProvider } from "react-i18next";
 import { LocaleProvider } from "expo-router";
-import { AppState, Platform, View } from "react-native";
+import { Platform, View } from "react-native";
+import { AppShellSkeleton } from "../components/shared/AppShellSkeleton";
+import { subscribeAppResume } from "../utils/performance/resumeGuard";
 
 interface LanguageProviderProps {
   children: React.ReactNode;
@@ -65,9 +67,9 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
 
   useEffect(() => {
     void initializeLanguage(() => setIsInitialized(true));
-    const appStateSubscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") syncLanguageFromDeviceWhenUnset();
-    });
+    const appStateSubscription = subscribeAppResume(
+      syncLanguageFromDeviceWhenUnset,
+    );
 
     const webWindow = getWebWindow();
     const canListen =
@@ -78,7 +80,7 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
     }
 
     return () => {
-      appStateSubscription.remove();
+      appStateSubscription();
       const canUnlisten =
         webWindow !== null &&
         typeof webWindow.removeEventListener === "function";
@@ -92,7 +94,7 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
   }, []);
 
   if (!isInitialized) {
-    return null;
+    return <AppShellSkeleton />;
   }
 
   return (

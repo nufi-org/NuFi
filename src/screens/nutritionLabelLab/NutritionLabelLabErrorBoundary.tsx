@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { sanitizeDiagnosticText } from "@/src/utils/nutritionLabel/errors";
 
 interface BoundaryProps {
   children: ReactNode;
@@ -48,12 +49,13 @@ class NutritionLabelLabErrorBoundaryInner extends Component<
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    const safeError = {
-      name: error.name,
-      stack: info.componentStack ?? "",
-    };
     this.props.onError?.(error, info);
-    console.warn("Nutrition-label lab surface failed.", safeError);
+    if (__DEV__) {
+      console.warn("Nutrition-label lab surface failed.", {
+        name: error.name,
+        stack: sanitizeDiagnosticText(info.componentStack ?? ""),
+      });
+    }
   }
 
   private handleRetry = () => {

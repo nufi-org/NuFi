@@ -1,5 +1,5 @@
 import type { TranslateFn } from "@/src/utils/nutritionSystem";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { useColorScheme } from "nativewind";
 import { useState } from "react";

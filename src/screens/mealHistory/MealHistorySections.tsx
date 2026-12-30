@@ -4,7 +4,7 @@ import Heatmap from "@/src/components/Heatmap";
 import OptionSelector from "@/src/components/OptionSelector";
 import TabSelector from "@/src/components/TabSelector";
 import WeeklyChart from "@/src/components/WeeklyChart";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { TFunction } from "i18next";
 import React from "react";
 import { Pressable, Text, View } from "react-native";

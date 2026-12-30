@@ -1,4 +1,5 @@
 import Button from "@/src/components/Button";
+import { DisclosureSection } from "@/src/components/shared/DisclosureSection";
 import { Text, View } from "react-native";
 import type {
   NutritionFieldConflict,
@@ -46,7 +47,11 @@ export const NutritionLabelLabResults = ({
   );
   return (
   <>
-    <NutritionLabelLabMeta record={record} t={t} />
+    {record.result.unsupportedScripts.length > 0 ? (
+      <Text className="mb-3 text-amber-700">
+        {t("nutritionLabelLab.unsupportedLanguage")}
+      </Text>
+    ) : null}
     <NutritionLabelLabWarnings record={record} t={t} />
     <Text
       testID="nutrition-field-confidence-summary"
@@ -77,25 +82,29 @@ export const NutritionLabelLabResults = ({
         />
       ))
     )}
-    <View className="my-4">
-      <Button
-        label={t("nutritionLabelLab.exportBundle")}
-        onPress={onExportBundle}
-      />
-    </View>
     <View className="mb-4">
       <Button
         label={t("nutritionLabelLab.captureAnotherFrame")}
         onPress={onCaptureAnother}
       />
     </View>
-    {exportLocation ? (
-      <Text className="mb-4 text-sm text-gray-600 dark:text-gray-300">
-        {t("nutritionLabelLab.exportLocation", {
-          location: exportLocation,
-        })}
-      </Text>
-    ) : null}
+    <DisclosureSection
+      title={t("General.DETAILS_DIAGNOSTICS")}
+      testID="nutrition-label-results-details"
+    >
+      <NutritionLabelLabMeta record={record} t={t} />
+      <Button
+        label={t("nutritionLabelLab.exportBundle")}
+        onPress={onExportBundle}
+      />
+      {exportLocation ? (
+        <Text className="text-sm text-gray-600 dark:text-gray-300">
+          {t("nutritionLabelLab.exportLocation", {
+            location: exportLocation,
+          })}
+        </Text>
+      ) : null}
+    </DisclosureSection>
   </>
   );
 };

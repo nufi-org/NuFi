@@ -1,4 +1,4 @@
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFonts } from "expo-font";
 import { Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -19,7 +19,7 @@ import { EntryTimestampProvider } from "../context/EntryTimestampContext";
 import { LanguageProvider } from "../i18n/LanguageProvider";
 import { QueryProvider } from "../query/QueryProvider";
 import Storage from "../storage";
-import { pruneExpiredVaultBatches } from "../screens/dataManagement/vault";
+import { scheduleAfterInteractions } from "../utils/performance/scheduling";
 
 configureReanimatedLogger({
   level: ReanimatedLogLevel.warn,
@@ -99,7 +99,6 @@ const useRootThemeSync = () => {
   const { colorScheme, setColorScheme } = useColorScheme();
   const [, fontError] = useFonts({
     ...Ionicons.font,
-    ...MaterialIcons.font,
   });
 
   useEffect(() => {
@@ -137,13 +136,24 @@ const AppProviders = ({ children }: { children: ReactNode }) => (
 const InitialLayout = () => {
   const { isDark } = useRootThemeSync();
   useEffect(() => {
-    try {
-      pruneExpiredVaultBatches();
-    } catch (error) {
-      if (__DEV__) {
-        console.warn("Failed to prune expired data recovery batches:", error);
-      }
-    }
+    let cancelled = false;
+    const cancelIdle = scheduleAfterInteractions(() => {
+      if (cancelled) return;
+      void import("../screens/dataManagement/vault")
+        .then(({ pruneExpiredVaultBatches }) => {
+          if (cancelled) return;
+          pruneExpiredVaultBatches();
+        })
+        .catch((error: unknown) => {
+          if (__DEV__) {
+            console.warn("Failed to prune expired data recovery batches:", error);
+          }
+        });
+    });
+    return () => {
+      cancelled = true;
+      cancelIdle();
+    };
   }, []);
   const backgroundColor = isDark ? "#000000" : "#ffffff";
   const screenOptions = useMemo(

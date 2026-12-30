@@ -1,5 +1,5 @@
 import type React from "react";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import type { ResponsiveSizeFn } from "./addonSections";
 import {

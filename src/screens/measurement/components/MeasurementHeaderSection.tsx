@@ -1,5 +1,5 @@
 import { Image, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { ConsumedAtChip } from "@/src/components/ConsumedAtChip";
 import { HandPortionWidget } from "@/src/components/HandPortionWidget";
 import type { WidgetSize } from "@/src/store/customizationStore";

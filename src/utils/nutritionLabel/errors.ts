@@ -192,14 +192,29 @@ export const getErrorMessage = (error: unknown): string => {
 
 const EPHEMERAL_URL_PATTERN = /blob:[^\s"'`)]+/gi;
 const DATA_URL_PATTERN = /data:[^\s"'`)]+/gi;
+const FILE_URI_PATTERN =
+  /\b(?:file|content|ph|assets-library):[^\s"'`)]+/gi;
 const SENSITIVE_QUERY_PATTERN =
-  /([?&](?:token|key|secret|sig|signature|access_token)=)[^&\s"'`)]+/gi;
+  /([?&](?:token|key|api_key|apikey|secret|sig|signature|access_token|auth|authorization|password|passwd|credential|session_token)=)[^&\s"'`)]+/gi;
+const BEARER_PATTERN = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
+const JWT_PATTERN =
+  /\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\b/g;
+const WINDOWS_PATH_PATTERN = /\b[A-Za-z]:\\[^\s"'`)]+/g;
+const UNIX_PATH_PATTERN =
+  /(?<![\w:/])\/(?:[A-Za-z0-9._-]+\/)+[A-Za-z0-9._-]+/g;
+const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
 export const sanitizeDiagnosticText = (value: string): string =>
   value
     .replace(EPHEMERAL_URL_PATTERN, "blob:[redacted]")
     .replace(DATA_URL_PATTERN, "data:[redacted]")
-    .replace(SENSITIVE_QUERY_PATTERN, "$1[redacted]");
+    .replace(FILE_URI_PATTERN, "[file]:[redacted]")
+    .replace(BEARER_PATTERN, "Bearer [redacted]")
+    .replace(JWT_PATTERN, "[token]")
+    .replace(SENSITIVE_QUERY_PATTERN, "$1[redacted]")
+    .replace(WINDOWS_PATH_PATTERN, "[path]")
+    .replace(UNIX_PATH_PATTERN, "[path]")
+    .replace(EMAIL_PATTERN, "[email]");
 
 const emptyRect: ImageRect = Object.freeze({ x: 0, y: 0, width: 0, height: 0 });
 

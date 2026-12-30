@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Text, TouchableOpacity, View } from "react-native";
 import VerticalWheelPicker from "@/src/components/VerticalWheelPicker";
 import type { WheelPickerOption } from "@/src/utils/measurementUnits";

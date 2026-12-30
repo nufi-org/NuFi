@@ -1,6 +1,6 @@
 import React from "react";
 import { Platform, Text, TouchableOpacity, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { VoiceUndoState } from "@/src/hooks/useVoiceFoodInput";

@@ -68,7 +68,7 @@ const RegisterPersonal = ({
         onChangeText={onAgeChange}
       />
       <TextInput
-        icon="monitor-weight"
+        icon="scale"
         placeholder="Weight"
         autoCapitalize="none"
         keyboardType="numeric"
@@ -77,7 +77,7 @@ const RegisterPersonal = ({
         onChangeText={(value) => onChangeWeight(Number(value))}
       />
       <TextInput
-        icon="emoji-people"
+        icon="people"
         placeholder="Height"
         autoCapitalize="none"
         keyboardType="numeric"

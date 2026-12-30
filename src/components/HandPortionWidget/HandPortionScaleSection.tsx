@@ -313,9 +313,7 @@ const resolveScaleFeedbackMessage = ({
     });
   }
   if (feedback.kind === "outlier") {
-    return t("handPortionWidget.scaleBias.sampleOutlierRejected", {
-      code: feedback.code ?? 0,
-    });
+    return t("handPortionWidget.scaleBias.sampleOutlierRejected");
   }
   return t("handPortionWidget.scaleBias.invalidWeightHint");
 };

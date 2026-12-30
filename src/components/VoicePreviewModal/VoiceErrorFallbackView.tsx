@@ -1,6 +1,6 @@
 import React from "react";
 import { Linking, Platform, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import type { VoiceParsedAlternative } from "@/src/utils/voiceMealParser";
 import type { VoiceErrorKind } from "@/src/hooks/useVoiceFoodInput";
