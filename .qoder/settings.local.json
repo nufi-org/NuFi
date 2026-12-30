@@ -22,7 +22,9 @@
       "Bash(cd /workspaces/NuFi && ls -la && find . -maxdepth 2 -name \"*.md\" -not -path \"./node_modules/*\" | head -50)",
       "Bash(cd /workspaces/NuFi && cat package.json && git log --oneline -15)",
       "Bash(npx tsc:*)",
-      "Bash(ls -la /workspaces/NuFi && ls /workspaces/NuFi | head -50)"
+      "Bash(ls -la /workspaces/NuFi && ls /workspaces/NuFi | head -50)",
+      "Bash(ls -la /workspaces/NuFi && node -v && npm -v && git -C /workspaces/NuFi status --short | head -20)",
+      "Bash(which cloudflared ngrok lt localtunnel code gh || true; echo \"---\"; env | grep -iE 'codespace|github|port|forward' | sed 's/=.*/=<redacted>/' | head -20)"
     ]
   }
 }
