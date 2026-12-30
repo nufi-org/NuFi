@@ -202,7 +202,7 @@ const JWT_PATTERN =
 const WINDOWS_PATH_PATTERN = /\b[A-Za-z]:\\[^\s"'`)]+/g;
 const UNIX_PATH_PATTERN =
   /(?<![\w:/])\/(?:[A-Za-z0-9._-]+\/)+[A-Za-z0-9._-]+/g;
-const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}/g;
 
 export const sanitizeDiagnosticText = (value: string): string =>
   value

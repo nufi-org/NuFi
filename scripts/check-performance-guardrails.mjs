@@ -39,16 +39,33 @@ const sourceFiles = collectFiles(path.join(ROOT, "src"), (file) => {
   );
 });
 
-const barrelImportPattern =
-  /^\s*import\s+(?!type\b)[^;]*?from\s+["']@expo\/vector-icons["']/gm;
 const barrelRequirePattern = /require\(\s*["']@expo\/vector-icons["']\s*\)/g;
 let barrelImportCount = 0;
 const fontFamilies = new Set();
 
+const collectRuntimeImportSpecifiers = (text) => {
+  const specifiers = [];
+  for (const match of text.matchAll(/^\s*import\b/gm)) {
+    const rest = text.slice(match.index);
+    const semicolon = rest.indexOf(";");
+    const newline = rest.indexOf("\n");
+    const end =
+      semicolon !== -1 ? semicolon : newline !== -1 ? newline : rest.length;
+    const statement = rest.slice(0, end);
+    if (/^\s*import\s+type\b/.test(statement)) continue;
+    const fromMatch = /from\s+["']([^"']+)["']/.exec(statement);
+    if (fromMatch) specifiers.push(fromMatch[1]);
+  }
+  return specifiers;
+};
+
 for (const file of sourceFiles) {
   const text = fs.readFileSync(file, "utf8");
+  const barrelImports = collectRuntimeImportSpecifiers(text).filter(
+    (specifier) => specifier === "@expo/vector-icons",
+  );
   const matches = [
-    ...(text.match(barrelImportPattern) ?? []),
+    ...barrelImports,
     ...(text.match(barrelRequirePattern) ?? []),
   ];
   if (matches.length > 0) {
@@ -85,7 +102,7 @@ if (fontFamilies.size > nativeFamilyLimit) {
   );
 } else {
   notes.push(
-    `native icon font families (${[...fontFamilies].sort().join(", ") || "none"}) within budget ${nativeFamilyLimit}`,
+    `native icon font families (${[...fontFamilies].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join(", ") || "none"}) within budget ${nativeFamilyLimit}`,
   );
 }
 
@@ -94,11 +111,9 @@ const rootLayout = fs.existsSync(rootLayoutPath)
   ? fs.readFileSync(rootLayoutPath, "utf8")
   : "";
 if (!rootLayout) fail("Missing src/app/_layout.tsx");
-const eagerScreenImports = [
-  ...rootLayout.matchAll(
-    /^\s*import\s+(?!type\b)[^;]*?from\s+["'][^"']*screens\/[^"']*["']/gm,
-  ),
-];
+const eagerScreenImports = collectRuntimeImportSpecifiers(rootLayout).filter(
+  (specifier) => specifier.includes("screens/"),
+);
 if (eagerScreenImports.length > (nativeBudget.maxEagerHeavyRouteImportsInRootLayout ?? 0)) {
   fail(
     `Root layout statically imports ${eagerScreenImports.length} screen module(s); keep routes behind dynamic/router boundaries`,

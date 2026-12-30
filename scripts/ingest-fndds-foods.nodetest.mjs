@@ -264,7 +264,7 @@ void describe("shared ingestion contracts & characterization baselines", () => {
   });
 
   void it("keeps English/Arabic lexicon outputs and lookup data stable", () => {
-    assert.deepEqual(Object.keys(lexiconApi).sort(), [
+    assert.deepEqual(Object.keys(lexiconApi).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)), [
       "COLLOQUIAL_ALIAS_RULES",
       "USDA_CATEGORIES",
       "USDA_MEASURE_UNITS",
