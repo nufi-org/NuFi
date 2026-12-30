@@ -576,7 +576,6 @@ interface AliasMatchParams {
 }
 
 const aliasMatchesName = ({ name, alias }: AliasMatchParams): boolean => {
-  if (!alias) return false;
   if (name === alias) return true;
   if (alias.length < 3) return false;
   const pattern = new RegExp(`(^| )${escapeRegex({ value: alias })}( |$)`);
