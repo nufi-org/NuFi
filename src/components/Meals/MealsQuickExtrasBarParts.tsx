@@ -2,6 +2,7 @@ import { translateText } from "@/src/i18n";
 import { toggleLockSlot } from "@/src/screens/addMeal/mealRoutingStore";
 import type { MealTime } from "@/src/screens/home/types";
 import type { SlotBudgetSnapshot } from "@/src/utils/nutritionSystem";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import { Pressable, Text, View } from "react-native";
@@ -133,6 +134,7 @@ export function QuickExtraRow({
   const isLocked = Boolean(slotBudget?.isLocked);
   const progressLabel = resolveProgressLabel(t, consumed, target);
   const deltaLabel = resolveDeltaLabel(t, delta);
+  const tokens = useModeTokens();
   return (
     <View
       testID={`meal-quick-row-${cfg.slotId}`}
@@ -144,6 +146,7 @@ export function QuickExtraRow({
         accessibilityRole="button"
         accessibilityLabel={cfg.label}
         onPress={() => onOpenQuickSlot(cfg.slotId)}
+        style={{ minHeight: Math.max(24, tokens.targetSize) }}
         className="min-w-0 flex-1 flex-row items-center justify-between gap-2 active:opacity-80"
       >
         <View className="flex-row items-center gap-2">

@@ -486,68 +486,68 @@ function collectPatternAndPhoneticCandidates(
   }
 }
 
-const markFoldedEditIfNear = ({
-  index,
-  tracker,
-  qTok,
-  meta,
-  vocabMeta,
-}: CandidateCollectionArgs & {
-  vocabMeta: FoodSearchIndex["tokenMeta"][number];
-}): void => {
-  const canCheckFolded =
-    vocabMeta.alStripped.length >= meta.qStripped.length &&
-    meta.qFolded.length >= 3;
-  if (!canCheckFolded) return;
-  const distFolded = damerauLevenshtein(meta.qFolded, vocabMeta.folded, 1);
-  if (distFolded <= 1) {
-    markEntriesForVocabToken({
-      index,
-      tracker,
-      vocabToken: vocabMeta.token,
-      weight: SCORING_WEIGHTS.candidate.foldedEdit,
-      tier: "fuzzy",
-    });
-  }
-};
+function markFuzzyCandidate(
+  args: CandidateCollectionArgs,
+  vocabToken: string,
+  weight: number,
+): void {
+  markEntriesForVocabToken({
+    index: args.index,
+    tracker: args.tracker,
+    vocabToken,
+    weight,
+    tier: "fuzzy",
+  });
+}
 
-const markFuzzyVocabToken = ({
-  index,
-  tracker,
-  qTok,
-  meta,
-  vocabMeta,
-  maxDist,
-}: CandidateCollectionArgs & {
-  vocabMeta: FoodSearchIndex["tokenMeta"][number];
+function collectFoldedFuzzyCandidate(
+  args: CandidateCollectionArgs,
+  vocabMeta: { token: string; folded: string; alStripped: string },
+  queryLength: number,
+  editWeights: typeof SCORING_WEIGHTS.candidate,
+): void {
+  const { meta } = args;
+  if (meta.qFolded.length < 3) return;
+  if (vocabMeta.alStripped.length < queryLength) return;
+  const foldedDist = damerauLevenshtein(meta.qFolded, vocabMeta.folded, 1);
+  if (foldedDist > 1) return;
+  markFuzzyCandidate(args, vocabMeta.token, editWeights.foldedEdit);
+}
+
+function collectBucketFuzzyCandidates(params: {
+  args: CandidateCollectionArgs;
+  bucket: Iterable<{ token: string; folded: string; alStripped: string; isArabic: boolean }>;
+  queryLength: number;
   maxDist: number;
-}): void => {
-  if (vocabMeta.token === qTok) return;
-  if (meta.isArabic !== vocabMeta.isArabic) return;
-  const targetTok = vocabMeta.alStripped;
-  if (Math.abs(targetTok.length - meta.qStripped.length) > maxDist) return;
-  const dist = damerauLevenshtein(meta.qStripped, targetTok, maxDist);
-  if (dist <= maxDist) {
-    const w = SCORING_WEIGHTS.candidate;
-    const weight = Math.max(w.editFloor, w.editBase - dist * w.editPerDist);
-    markEntriesForVocabToken({
-      index,
-      tracker,
-      vocabToken: vocabMeta.token,
-      weight,
-      tier: "fuzzy",
-    });
-    return;
+  editWeights: typeof SCORING_WEIGHTS.candidate;
+}): void {
+  const { args, bucket, queryLength, maxDist, editWeights } = params;
+  const { qTok, meta } = args;
+  for (const vocabMeta of bucket) {
+    if (vocabMeta.token === qTok) continue;
+    if (meta.isArabic !== vocabMeta.isArabic) continue;
+    const targetTok = vocabMeta.alStripped;
+    if (Math.abs(targetTok.length - queryLength) > maxDist) continue;
+    const dist = damerauLevenshtein(meta.qStripped, targetTok, maxDist);
+    if (dist <= maxDist) {
+      const weight = Math.max(
+        editWeights.editFloor,
+        editWeights.editBase - dist * editWeights.editPerDist,
+      );
+      markFuzzyCandidate(args, vocabMeta.token, weight);
+      continue;
+    }
+    collectFoldedFuzzyCandidate(args, vocabMeta, queryLength, editWeights);
   }
-  markFoldedEditIfNear({ index, tracker, qTok, meta, vocabMeta });
-};
+}
 
 function collectFuzzyDistanceCandidates(args: CandidateCollectionArgs): void {
-  if (args.meta.qStripped.length < 3) return;
-  const maxDist = computeQueryMaxDistance(args.meta.qStripped.length);
+  const queryLength = args.meta.qStripped.length;
+  if (queryLength < 3) return;
+  const maxDist = computeQueryMaxDistance(queryLength);
   const auxiliary = getSearchIndexAuxiliary(args.index);
   const scriptKey = args.meta.isArabic ? "ar" : "latin";
-  const queryLength = args.meta.qStripped.length;
+  const editWeights = SCORING_WEIGHTS.candidate;
   for (
     let candidateLength = Math.max(1, queryLength - maxDist);
     candidateLength <= queryLength + maxDist;
@@ -557,9 +557,13 @@ function collectFuzzyDistanceCandidates(args: CandidateCollectionArgs): void {
       `${scriptKey}:${candidateLength}`,
     );
     if (!bucket) continue;
-    for (const vocabMeta of bucket) {
-      markFuzzyVocabToken({ ...args, vocabMeta, maxDist });
-    }
+    collectBucketFuzzyCandidates({
+      args,
+      bucket,
+      queryLength,
+      maxDist,
+      editWeights,
+    });
   }
 }
 

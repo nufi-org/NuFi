@@ -167,21 +167,21 @@ const CategoryIconBadge = ({
 };
 
 const CategoryLabelBlock = ({
-  category,
+  label,
+  countLabel,
   isChecked,
   isRTL,
-  isArabic,
+  labelSize,
+  lineHeight,
 }: {
-  category: FoodCategoryFilterOption;
+  label: string;
+  countLabel: string | null;
   isChecked: boolean;
   isRTL: boolean;
-  isArabic: boolean;
+  labelSize: number;
+  lineHeight: number;
 }) => {
-  const { t } = useTranslation();
-  const tokens = useModeTokens();
   const textAlign = isRTL ? "right" : "left";
-  const label = isArabic ? category.ar : category.en;
-  const labelSize = Math.round(14 * tokens.fontScale);
   const textClass = isChecked
     ? "text-gray-900 dark:text-white"
     : "text-gray-500 dark:text-gray-400";
@@ -193,19 +193,17 @@ const CategoryLabelBlock = ({
         style={{
           textAlign,
           fontSize: labelSize,
-          lineHeight: Math.round(labelSize * tokens.lineHeightScale),
+          lineHeight,
         }}
       >
         {label}
       </Text>
-      {category.count > 0 ? (
+      {countLabel ? (
         <Text
           className="mt-0.5 text-xs text-gray-500 dark:text-gray-400"
           style={{ textAlign }}
         >
-          {t("foods.search.itemsCount", {
-            count: category.count,
-          })}
+          {countLabel}
         </Text>
       ) : null}
     </View>
@@ -268,8 +266,14 @@ export const FoodCategoryFilterOptionRow = memo(function FoodCategoryFilterOptio
   checkSize = 15,
   onToggleCategory,
 }: FilterOptionProps) {
+  const { t } = useTranslation();
   const tokens = useModeTokens();
   const label = isArabic ? category.ar : category.en;
+  const labelSize = Math.round(14 * tokens.fontScale);
+  const countLabel =
+    category.count > 0
+      ? t("foods.search.itemsCount", { count: category.count })
+      : null;
   const rowClass = isChecked
     ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-900/80 dark:bg-emerald-950/30"
     : "border-gray-200 bg-gray-50/70 opacity-75 dark:border-gray-800 dark:bg-gray-800/40";
@@ -296,10 +300,12 @@ export const FoodCategoryFilterOptionRow = memo(function FoodCategoryFilterOptio
           iconSize={iconSize}
         />
         <CategoryLabelBlock
-          category={category}
+          label={label}
+          countLabel={countLabel}
           isChecked={isChecked}
           isRTL={isRTL}
-          isArabic={isArabic}
+          labelSize={labelSize}
+          lineHeight={Math.round(labelSize * tokens.lineHeightScale)}
         />
       </View>
       <CategoryCheckBadge

@@ -49,7 +49,14 @@ export function useHomeWidgetsRegistry() {
       let active = true;
       void getUnifiedWidgetRegistry("home").then(
         (loaded) => {
-          if (active) setWidgets(loaded);
+          if (active) {
+            setWidgets((previous) =>
+              previous.length === loaded.length &&
+              previous.every((widget, index) => widget === loaded[index])
+                ? previous
+                : loaded,
+            );
+          }
         },
         () => undefined,
       );

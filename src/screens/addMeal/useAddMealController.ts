@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import type { Food as FoodType } from "@/src/query/hooks/useFoodSearch";
 import {
   getFirstParam,
@@ -18,6 +19,7 @@ const buildAddMealControllerResult = (params: {
   resolvedFocusSection: ReturnType<typeof resolveAddMealFocusSection>;
   resolvedFocusNonce: string | null;
   isSupplementCategory: boolean;
+  isQuickAddMode: boolean;
   mealMeta: ReturnType<typeof getMealTimeMeta>;
   selection: ReturnType<typeof useAddMealFoodSelection>;
   draft: ReturnType<typeof useAddMealDraftController>;
@@ -30,6 +32,7 @@ const buildAddMealControllerResult = (params: {
     resolvedFocusSection: params.resolvedFocusSection,
     resolvedFocusNonce: params.resolvedFocusNonce,
     isSupplementCategory: params.isSupplementCategory,
+    isQuickAddMode: params.isQuickAddMode,
     mealMeta: params.mealMeta,
     ...params.selection,
     ...draftFields,
@@ -41,14 +44,19 @@ export const useAddMealController = () => {
   const { t, i18n } = useTranslation();
   const isRTL = i18n.dir() === "rtl";
   const { responsiveSize } = useProportionalScale();
+  const tokens = useModeTokens();
   const emptyAnimSize = responsiveSize(200, { min: 140, max: 240 });
-  const { mealTime, startDate, focusSection, focusTs } = useLocalSearchParams<{
-    mealTime: MealTime;
-    startDate: string;
-    endDate: string;
-    focusSection?: string | string[];
-    focusTs?: string | string[];
-  }>();
+  const { mealTime, startDate, focusSection, focusTs, quickAdd } =
+    useLocalSearchParams<{
+      mealTime: MealTime;
+      startDate: string;
+      endDate: string;
+      focusSection?: string | string[];
+      focusTs?: string | string[];
+      quickAdd?: string | string[];
+    }>();
+  const isQuickAddMode =
+    tokens.quickAdd || getFirstParam(quickAdd) === "1";
   const resolvedFocusSection = resolveAddMealFocusSection(focusSection);
   const resolvedFocusNonce = getFirstParam(focusTs) ?? null;
   const isSupplementCategory = mealTime === "supplements";
@@ -94,6 +102,7 @@ export const useAddMealController = () => {
     resolvedFocusSection,
     resolvedFocusNonce,
     isSupplementCategory,
+    isQuickAddMode,
     mealMeta,
     selection,
     draft,

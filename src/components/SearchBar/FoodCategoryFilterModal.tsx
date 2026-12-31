@@ -25,29 +25,47 @@ type FoodCategoryFilterModalProps = {
   onClearAll: () => void;
 };
 
-const useReadyAfterFirstPaint = (): boolean => {
-  const [ready, setReady] = useState(false);
+const CATEGORY_RENDER_BATCH = 4;
+
+const useProgressiveCategoryCount = (total: number): number => {
+  const [visibleCount, setVisibleCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    let frameId = 0;
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
-    const frameId = requestAnimationFrame(() => {
-      timeoutId = setTimeout(() => {
-        if (!cancelled) setReady(true);
-      }, 0);
-    });
+    if (total <= 0) return;
+    let next = Math.min(CATEGORY_RENDER_BATCH, total);
+    const scheduleNextBatch = (delayFrame: boolean) => {
+      const commit = () => {
+        timeoutId = setTimeout(() => {
+          if (cancelled) return;
+          setVisibleCount(next);
+          if (next < total) {
+            next = Math.min(total, next + CATEGORY_RENDER_BATCH);
+            scheduleNextBatch(false);
+          }
+        }, 0);
+      };
+      if (delayFrame) {
+        frameId = requestAnimationFrame(commit);
+      } else {
+        commit();
+      }
+    };
+    scheduleNextBatch(true);
     return () => {
       cancelled = true;
       cancelAnimationFrame(frameId);
       if (timeoutId !== undefined) clearTimeout(timeoutId);
     };
-  }, []);
+  }, [total]);
 
-  return ready;
+  return visibleCount;
 };
 
 type CategoryFilterBodyProps = {
-  optionsReady: boolean;
+  visibleCount: number;
   categories: FoodCategoryFilterOption[];
   excludedSet: Set<number>;
   isRTL: boolean;
@@ -62,7 +80,7 @@ type CategoryFilterBodyProps = {
 };
 
 const CategoryFilterBody = ({
-  optionsReady,
+  visibleCount,
   categories,
   excludedSet,
   isRTL,
@@ -80,6 +98,28 @@ const CategoryFilterBody = ({
     Platform.OS === "web"
       ? ({ scrollPaddingBottom: tokens.surfaces.modal.scrollPaddingBottom } as object)
       : undefined;
+  const optionsReady = visibleCount > 0;
+  const modalGap = tokens.surfaces.modal.gap;
+  const estimatedRowHeight = Math.max(
+    52,
+    Math.round(
+      64 *
+        (tokens.density === "compact"
+          ? 0.85
+          : tokens.density === "spacious"
+            ? 1.12
+            : 1),
+    ),
+  );
+  const renderCategories = optionsReady ? categories.slice(0, visibleCount) : [];
+  const remainingCount = categories.length - renderCategories.length;
+  const placeholderHeight =
+    estimatedRowHeight * 20 + modalGap * 19;
+  const remainingHeight =
+    remainingCount > 0
+      ? estimatedRowHeight * remainingCount +
+        modalGap * Math.max(0, remainingCount - 1)
+      : 0;
   return (
   <ScrollView
     style={{ flexGrow: 0, ...focusScrollStyle }}
@@ -92,47 +132,38 @@ const CategoryFilterBody = ({
     showsVerticalScrollIndicator
   >
     {optionsReady ? (
-      categories.map((category) => (
-        <FoodCategoryFilterOptionRow
-          key={category.id}
-          category={category}
-          isChecked={!excludedSet.has(category.id)}
-          isRTL={isRTL}
-          isArabic={isArabic}
-          isDark={isDark}
-          iconBoxSize={iconBoxSize}
-          checkBoxSize={checkBoxSize}
-          iconSize={iconSize}
-          checkSize={checkSize}
-          onToggleCategory={onToggleCategory}
-        />
-      ))
+      <>
+        {renderCategories.map((category) => (
+          <FoodCategoryFilterOptionRow
+            key={category.id}
+            category={category}
+            isChecked={!excludedSet.has(category.id)}
+            isRTL={isRTL}
+            isArabic={isArabic}
+            isDark={isDark}
+            iconBoxSize={iconBoxSize}
+            checkBoxSize={checkBoxSize}
+            iconSize={iconSize}
+            checkSize={checkSize}
+            onToggleCategory={onToggleCategory}
+          />
+        ))}
+        {remainingHeight > 0 ? (
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            pointerEvents="none"
+            style={{ height: remainingHeight }}
+          />
+        ) : null}
+      </>
     ) : (
       <View
         testID="foods-category-filter-loading"
         accessibilityLabel={loadingLabel}
-        className="gap-1.5"
-      >
-        {Array.from({ length: 20 }).map((_, index) => (
-          <View
-            key={index}
-            className="rounded-2xl border border-gray-100 bg-gray-50/70 dark:border-gray-800 dark:bg-gray-800/40"
-            style={{
-              height: Math.max(
-                52,
-                Math.round(
-                  64 *
-                    (tokens.density === "compact"
-                      ? 0.85
-                      : tokens.density === "spacious"
-                        ? 1.12
-                        : 1),
-                ),
-              ),
-            }}
-          />
-        ))}
-      </View>
+        className="rounded-2xl border border-gray-100 bg-gray-50/70 dark:border-gray-800 dark:bg-gray-800/40"
+        style={{ height: placeholderHeight }}
+      />
     )}
   </ScrollView>
   );
@@ -154,7 +185,7 @@ const CategoryFilterModalContent = ({
   const isDark = colorScheme === "dark";
   const isArabic = isArabicLanguage(i18n.language);
   const isRTL = i18n.dir() === "rtl";
-  const optionsReady = useReadyAfterFirstPaint();
+  const visibleCount = useProgressiveCategoryCount(categories.length);
 
   const excludedSet = useMemo(
     () => new Set(excludedCategoryIds),
@@ -217,7 +248,7 @@ const CategoryFilterModalContent = ({
           onClearAll={onClearAll}
         />
         <CategoryFilterBody
-          optionsReady={optionsReady}
+          visibleCount={visibleCount}
           categories={categories}
           excludedSet={excludedSet}
           isRTL={isRTL}

@@ -319,6 +319,7 @@ const resolveExecutionLogUpdatedPlan = (
 
 const initialState = loadInitialState();
 const initialPlan = computeIntegratedNutritionPlan(initialState);
+let lastSyncedUsageSignals = readAppUsageSignalsFromStorage();
 
 export const useNutritionSystemStore = create<NutritionSystemStore>(
   (set, get) => ({
@@ -329,7 +330,12 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
 
     hydrate: () => {
       if (get().hydrated) return;
+      const current = get().state;
       const loaded = loadInitialState();
+      if (JSON.stringify(loaded) === JSON.stringify(current)) {
+        set({ hydrated: true });
+        return;
+      }
       const plan = computeIntegratedNutritionPlan(loaded);
       set((prev) => ({
         state: loaded,
@@ -341,6 +347,8 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
 
     syncUsageSignals: () => {
       const signals = readAppUsageSignalsFromStorage();
+      const signalsChanged = signals !== lastSyncedUsageSignals;
+      lastSyncedUsageSignals = signals;
       const current = get().state;
       const prevPlan = get().plan;
       const nextWater =
@@ -362,6 +370,7 @@ export const useNutritionSystemStore = create<NutritionSystemStore>(
         return;
       }
 
+      if (!signalsChanged) return;
       set((prev) => ({ usageSignalsRevision: prev.usageSignalsRevision + 1 }));
     },
 

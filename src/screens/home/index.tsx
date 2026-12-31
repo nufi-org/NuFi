@@ -1,6 +1,7 @@
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FocusHighlightProvider } from "@/src/components/FocusHighlight";
+import { ModeQuickAddButton } from "@/src/components/ModeQuickAddButton";
 import ScreenView from "@/src/components/ScreenView";
 import { useModeTokens } from "@/src/modes/useModeTokens";
 import { HomeHeaderSection } from "./components/HomeHeaderSection";
@@ -49,6 +50,7 @@ const Home = () => {
             targetNonce={resolvedFocusNonce}
           >
             <HomeHeaderSection />
+            <ModeQuickAddButton />
             <HomeWidgetsList
               layout={layout}
               widgets={widgets}

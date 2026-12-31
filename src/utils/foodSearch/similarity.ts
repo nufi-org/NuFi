@@ -6,82 +6,44 @@ import {
   type TokenMatchTier,
 } from "./normalization";
 
-function canTransposeCells({
-  a,
-  b,
-  row,
-  column,
-}: {
-  a: string;
+const fillDamerauRow = (params: {
+  rowIndex: number;
+  aRowChar: string;
+  aPrevChar: string;
   b: string;
-  row: number;
-  column: number;
-}): boolean {
-  if (row <= 1 || column <= 1) return false;
-  if (a[row - 1] !== b[column - 2]) return false;
-  return a[row - 2] === b[column - 1];
-}
-
-function computeCellDistance(options: {
-  a: string;
-  b: string;
-  row: number;
-  column: number;
-  cost: number;
   previousRow: number[];
+  twoRowsBack: number[] | null;
   currentRow: number[];
-  twoRowsBack: number[] | null;
-}): number {
-  const {
-    a,
-    b,
-    row,
-    column,
-    cost,
-    previousRow,
-    currentRow,
-    twoRowsBack,
-  } = options;
-  const base = Math.min(
-    previousRow[column] + 1,
-    currentRow[column - 1] + 1,
-    previousRow[column - 1] + cost,
+}): number => {
+  const { rowIndex, aRowChar, aPrevChar, b, previousRow, twoRowsBack, currentRow } = params;
+  currentRow[0] = rowIndex;
+  if (b.length === 0) return rowIndex;
+  const firstCost = aRowChar === b[0] ? 0 : 1;
+  const firstValue = Math.min(
+    previousRow[1] + 1,
+    rowIndex,
+    previousRow[0] + firstCost,
   );
-  if (!twoRowsBack) return base;
-  if (!canTransposeCells({ a, b, row, column })) return base;
-  return Math.min(base, twoRowsBack[column - 2] + 1);
-}
-
-function computeDistanceRow(options: {
-  a: string;
-  b: string;
-  row: number;
-  lenB: number;
-  previousRow: number[];
-  twoRowsBack: number[] | null;
-  maxDistance: number;
-}): { currentRow: number[]; rowMin: number } {
-  const { a, b, row, lenB, previousRow, twoRowsBack, maxDistance } = options;
-  const currentRow = new Array<number>(lenB + 1);
-  currentRow[0] = row;
-  let rowMin = maxDistance + 1;
-  for (let column = 1; column <= lenB; column++) {
-    const cost = a[row - 1] === b[column - 1] ? 0 : 1;
-    const value = computeCellDistance({
-      a,
-      b,
-      row,
-      column,
-      cost,
-      previousRow,
-      currentRow,
-      twoRowsBack,
-    });
+  currentRow[1] = firstValue;
+  let rowMin = Math.min(rowIndex, firstValue);
+  for (let column = 2; column <= b.length; column++) {
+    const cost = aRowChar === b[column - 1] ? 0 : 1;
+    const insertion = previousRow[column] + 1;
+    const deletion = currentRow[column - 1] + 1;
+    const substitution = previousRow[column - 1] + cost;
+    let value = Math.min(insertion, deletion, substitution);
+    if (twoRowsBack) {
+      const canTranspose =
+        aRowChar === b[column - 2] && aPrevChar === b[column - 1];
+      if (canTranspose) {
+        value = Math.min(value, twoRowsBack[column - 2] + 1);
+      }
+    }
     currentRow[column] = value;
-    if (value < rowMin) rowMin = value;
+    rowMin = Math.min(rowMin, value);
   }
-  return { currentRow, rowMin };
-}
+  return rowMin;
+};
 
 export function damerauLevenshtein(
   a: string,
@@ -96,20 +58,25 @@ export function damerauLevenshtein(
   if (lenB === 0) return lenA;
 
   let twoRowsBack: number[] | null = null;
-  let previousRow = Array.from({ length: lenB + 1 }, (_, column) => column);
+  let previousRow = Array.from({ length: lenB + 1 }, (_, index) => index);
+  let currentRow = new Array<number>(lenB + 1);
+
   for (let row = 1; row <= lenA; row++) {
-    const { currentRow, rowMin } = computeDistanceRow({
-      a,
+    const aRowChar = a[row - 1];
+    const aPrevChar = row > 1 ? a[row - 2] : "";
+    const rowMin = fillDamerauRow({
+      rowIndex: row,
+      aRowChar,
+      aPrevChar,
       b,
-      row,
-      lenB,
       previousRow,
       twoRowsBack,
-      maxDistance,
+      currentRow,
     });
     if (rowMin > maxDistance) return maxDistance + 1;
     twoRowsBack = previousRow;
     previousRow = currentRow;
+    currentRow = new Array<number>(lenB + 1);
   }
   return previousRow[lenB];
 }

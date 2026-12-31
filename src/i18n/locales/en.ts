@@ -3760,6 +3760,8 @@ const en = {
     invalidAmount: "Enter a finite number or leave the amount empty.",
     basis: "Basis: {{basis}}",
     confirmField: "Save field review",
+    manualConfirmationRequired:
+      "Automatic nutrient confirmation is disabled. Review and save this field explicitly.",
     exportBundle: "Export replay bundle",
     exportComplete: "Replay bundle saved",
     exportLocation: "Replay bundle saved: {{location}}",
@@ -4286,6 +4288,25 @@ const en = {
     precedenceTitle: "How settings resolve",
     precedenceBody:
       "Base preset → per-mode overrides → right-to-left and theme tokens → medical safety floors.",
+    context: {
+      title: "Adaptive ordering",
+      rationaleLabel: "Why this order:",
+      rationaleLine: "{{label}} {{rationale}}",
+      orderSummary: "{{sections}} | {{actions}}",
+      anchorsNote:
+        "Home landmarks (header, targets, overview, meals, water) stay anchored while intra-card sections, actions, and fields reorder.",
+      rationales: {
+        fast: "Fast Mode brings quick-add, voice/camera search actions, and compact card controls forward with fewer taps.",
+        balanced: "Balanced Mode keeps the everyday calorie → macros → status order and filter-first search actions.",
+        precision: "Precision Mode surfaces macros first, sat-fat fields before fiber, and measurement/search filtering actions.",
+        medical: "Medical & Accessibility keeps calm status visibility, large stepper controls, and favorite-first card actions.",
+        custom: "Custom Mode inherits your chosen base ordering while preserving any explicit context overrides.",
+      },
+    },
+    quickAdd: {
+      banner: "Quick add is active. Pick a food to add it with fewer taps.",
+      routeHint: "Opened from the one-tap quick add shortcut.",
+    },
     safetyFloorsLocked: "Safety and accessibility floors stay locked in this mode.",
     medicalDisclaimerTitle: "Medical disclaimer",
     medicalDisclaimer:

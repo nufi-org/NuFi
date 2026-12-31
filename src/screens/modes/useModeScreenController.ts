@@ -23,6 +23,7 @@ import type {
   PersistedModesState,
 } from "@/src/modes/types";
 import { useModeTokens, useModesState } from "@/src/modes/useModeTokens";
+import { hasContextOverrideKeys } from "@/src/modes/ordering";
 import { hasOverrideKeys } from "@/src/modes/validation";
 import { getModePalette } from "./modeTheme";
 
@@ -56,6 +57,9 @@ function useModeScreenState() {
     hasOverrideKeys(state.overrides.customProfile) ||
     Object.values(state.overrides.perMode).some((override) =>
       hasOverrideKeys(override),
+    ) ||
+    Object.values(state.overrides.context ?? {}).some((override) =>
+      hasContextOverrideKeys(override),
     );
   return {
     t,

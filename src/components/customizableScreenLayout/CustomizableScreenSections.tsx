@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { ItemActionsCollapseButton } from "@/src/components/CustomizationToolbarHost";
+import { resolveNonDragAlternativesEnabled } from "@/src/modes/safety";
 import { useModeTokens } from "@/src/modes/useModeTokens";
 import { useModalFocusContainment } from "@/src/modes/useModalFocusContainment";
 import {
@@ -33,6 +34,7 @@ export const CustomizationItemActionBar = ({
   model: CustomizationItemActionModel;
 }) => {
   const tokens = useModeTokens();
+  const nonDragAlternatives = resolveNonDragAlternativesEnabled(tokens);
   return (
     <View
       testID="customization-item-action-bar"
@@ -53,7 +55,7 @@ export const CustomizationItemActionBar = ({
         className="flex-row flex-wrap items-center"
         style={{ gap: tokens.spacing.sm }}
       >
-        {model.allowMove ? (
+        {model.allowMove && nonDragAlternatives ? (
           <CustomizationMoveActions
             isRTL={model.isRTL}
             dragSelectedLabel={model.dragSelectedLabel}
@@ -75,7 +77,7 @@ export const CustomizationItemActionBar = ({
         ) : null}
         <CustomizationCustomActions actions={model.customActions} />
       </View>
-      {model.allowMove ? (
+      {model.allowMove && nonDragAlternatives ? (
         <Text
           testID="customization-move-status"
           accessibilityLiveRegion="polite"

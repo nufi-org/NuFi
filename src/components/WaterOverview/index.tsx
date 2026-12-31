@@ -5,6 +5,8 @@ import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
+import { resolveFocusRingStyle } from "@/src/modes/safety";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import { useProportionalScale } from "@/src/utils/scaling";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import {
@@ -107,6 +109,7 @@ const WaterCupsRow = ({
 
 const WaterOverview = ({ date, targetMl }: WaterOverviewProps) => {
   const { t } = useTranslation();
+  const tokens = useModeTokens();
   const resolvedDate = date ?? formatLocalDateKey(new Date());
   const { water, isLoading } = useWater({
     date: resolvedDate,
@@ -135,6 +138,11 @@ const WaterOverview = ({ date, targetMl }: WaterOverviewProps) => {
   return (
     <View
       testID="water-overview-card"
+      style={{
+        direction: tokens.direction,
+        gap: tokens.spacing.sm,
+        padding: tokens.spacing.md,
+      }}
       className="gap-2 overflow-hidden rounded-2xl border border-gray-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-900"
     >
       <View className="flex-row items-center justify-between gap-2">
@@ -147,6 +155,7 @@ const WaterOverview = ({ date, targetMl }: WaterOverviewProps) => {
               params: { date: resolvedDate },
             });
           }}
+          style={{ minHeight: Math.max(24, tokens.targetSize) }}
           className="flex-1 flex-row items-center justify-between gap-2"
         >
           <Text
@@ -182,7 +191,11 @@ const WaterOverview = ({ date, targetMl }: WaterOverviewProps) => {
               date: parseLocalDateFromKey(resolvedDate),
             });
           }}
-          style={{ minHeight: 30 }}
+          style={{
+            minHeight: Math.max(44, tokens.targetSize),
+            paddingHorizontal: tokens.spacing.sm,
+            ...resolveFocusRingStyle(tokens),
+          }}
           className="flex-row items-center gap-0.5 rounded-lg bg-sky-100 px-2 py-1 active:opacity-75 disabled:opacity-50 dark:bg-sky-900/50"
         >
           <Ionicons name="add" size={13} color="#0284C7" />

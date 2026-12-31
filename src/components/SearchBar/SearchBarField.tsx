@@ -3,6 +3,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import { Platform, Pressable, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { orderItems } from "@/src/modes/ordering";
 import {
   resolveInputTextStyle,
   resolveLeadingIconColor,
@@ -26,6 +27,7 @@ interface SearchBarFieldProps {
   iconSize: number;
   fontSize: number;
   actionGap: number;
+  actionOrder: readonly string[];
   responsiveSize: (size: number, options: { min: number; max: number }) => number;
   onFocus: () => void;
   onBlur: () => void;
@@ -228,8 +230,50 @@ const SearchBarFieldComponent = (props: SearchBarFieldProps) => {
   const {
     currentText, disabled, isDark, isFocused, isRTL, hasActiveFilter,
     excludedCount, showVoiceButton, isListening, inputRef, barMinHeight,
-    actionSize, iconSize, fontSize, actionGap, responsiveSize,
+    actionSize, iconSize, fontSize, actionGap, actionOrder, responsiveSize,
   } = props;
+  const actionNodes: Record<string, React.ReactNode> = {
+    filter: (
+      <FilterActionButton
+        key="filter"
+        isDark={isDark}
+        isRTL={isRTL}
+        disabled={disabled}
+        hasActiveFilter={hasActiveFilter}
+        excludedCount={excludedCount}
+        actionSize={actionSize}
+        responsiveSize={responsiveSize}
+        onOpen={props.onOpenFilter}
+      />
+    ),
+    voice: showVoiceButton ? (
+      <VoiceActionButton
+        key="voice"
+        isDark={isDark}
+        disabled={disabled}
+        isListening={isListening}
+        actionSize={actionSize}
+        actionGap={actionGap}
+        responsiveSize={responsiveSize}
+        onPress={props.onVoicePress}
+        onLongPress={props.onVoiceLongPress}
+      />
+    ) : null,
+    camera: (
+      <CameraActionButton
+        key="camera"
+        disabled={disabled}
+        actionSize={actionSize}
+        actionGap={actionGap}
+        responsiveSize={responsiveSize}
+      />
+    ),
+  };
+  const orderedActions = orderItems(actionOrder, [
+    "filter",
+    "voice",
+    "camera",
+  ] as const);
   return (
     <View
       testID="foods-search-bar-container"
@@ -273,34 +317,7 @@ const SearchBarFieldComponent = (props: SearchBarFieldProps) => {
         className="mx-1.5 bg-gray-300 dark:bg-gray-700"
         style={{ width: 1, height: responsiveSize(22, { min: 18, max: 26 }) }}
       />
-      <FilterActionButton
-        isDark={isDark}
-        isRTL={isRTL}
-        disabled={disabled}
-        hasActiveFilter={hasActiveFilter}
-        excludedCount={excludedCount}
-        actionSize={actionSize}
-        responsiveSize={responsiveSize}
-        onOpen={props.onOpenFilter}
-      />
-      {showVoiceButton ? (
-        <VoiceActionButton
-          isDark={isDark}
-          disabled={disabled}
-          isListening={isListening}
-          actionSize={actionSize}
-          actionGap={actionGap}
-          responsiveSize={responsiveSize}
-          onPress={props.onVoicePress}
-          onLongPress={props.onVoiceLongPress}
-        />
-      ) : null}
-      <CameraActionButton
-        disabled={disabled}
-        actionSize={actionSize}
-        actionGap={actionGap}
-        responsiveSize={responsiveSize}
-      />
+      {orderedActions.map((actionId) => actionNodes[actionId] ?? null)}
     </View>
   );
 };

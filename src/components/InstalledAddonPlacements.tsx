@@ -6,6 +6,7 @@ import {
   removeStandaloneAddonFromScreen,
 } from "@/src/utils/addonManager";
 import type { InstalledStandaloneWidget } from "@/src/utils/addonManager";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import { useCustomizationStore } from "@/src/store/customizationStore";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
@@ -38,6 +39,7 @@ function resolveRenderableWidgetSize(widget: InstalledStandaloneWidget) {
 }
 
 const InstalledAddonPlacements = ({ screenId }: InstalledAddonPlacementsProps) => {
+  const tokens = useModeTokens();
   const { customize } = useLocalSearchParams<{ customize?: string }>();
   const [widgets, setWidgets] = useState<InstalledStandaloneWidget[]>([]);
   const layout = useCustomizationStore(
@@ -86,7 +88,14 @@ const InstalledAddonPlacements = ({ screenId }: InstalledAddonPlacementsProps) =
   if (legacyWidgets.length === 0) return null;
 
   return (
-    <View className="mb-4">
+    <View
+      testID="home-addon-placements"
+      style={{
+        direction: tokens.direction,
+        marginBottom: tokens.surfaces.shellWidgets.sectionGap,
+      }}
+      className="mb-4"
+    >
       {legacyWidgets.map((widget) => (
         <DynamicAddonRenderer
           key={widget.instanceId ?? widget.id}

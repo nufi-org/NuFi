@@ -6,6 +6,7 @@ import { getDateLocale } from "@/src/i18n/dateLocale";
 import { DatePickerDayItem } from "./DatePickerDayItem";
 import { DatePickerSliderProps } from "./types";
 import { useDatePickerSlider } from "./useDatePickerSlider";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import { getDatePickerLayoutMetrics } from "./layoutMetrics";
 
 const keyExtractor = (date: Date) => format(date, "yyyy-MM-dd");
@@ -24,6 +25,7 @@ const DatePickerSlider = ({
     [i18n.language],
   );
   const { width: windowWidth } = useWindowDimensions();
+  const tokens = useModeTokens();
   const reservedHeight = useMemo(
     () =>
       getDatePickerLayoutMetrics(Math.max(0, windowWidth - 24)).itemHeight + 8,
@@ -85,6 +87,7 @@ const DatePickerSlider = ({
         overflow: "hidden",
         width: "100%",
         height: reservedHeight,
+        direction: tokens.direction,
       }}
       onLayout={handleLayout}
     >
@@ -105,7 +108,7 @@ const DatePickerSlider = ({
           direction: "ltr",
           gap: metrics.gap,
           paddingHorizontal: metrics.contentSidePadding,
-          paddingVertical: 4,
+          paddingVertical: tokens.spacing.xs,
         }}
         keyExtractor={keyExtractor}
         onScrollToIndexFailed={handleScrollToIndexFailed}

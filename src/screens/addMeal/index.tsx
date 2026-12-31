@@ -10,6 +10,7 @@ import SearchBar from "@/src/components/SearchBar";
 import CustomBuilderEntry from "@/src/components/CustomBuilderEntry";
 import type { MealTime as HomeMealTime } from "@/src/screens/home/types";
 import { LiveMealRoutingBar } from "./components/LiveMealRoutingBar";
+import { QuickAddModeBanner } from "./components/QuickAddModeBanner";
 import { SelectedFoodsList } from "./components/SelectedFoodsList";
 import {
   dismissNoticeForSession,
@@ -217,6 +218,8 @@ const AddMeals: React.FC = () => {
           mealLabelEmoji={c.mealLabelEmoji}
           isRTL={c.isRTL}
         />
+
+        <QuickAddModeBanner visible={c.isQuickAddMode} />
 
         <AddMealRoutingSection
           liveSnapshot={c.liveSnapshot}

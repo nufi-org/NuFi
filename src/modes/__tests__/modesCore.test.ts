@@ -35,7 +35,12 @@ import {
   buildOverrideState,
   buildResetActiveState,
   buildResetAllState,
+  buildContextOverrideState,
 } from "../transitions";
+import {
+  resolveModeContext,
+  sanitizeModeContextOverride,
+} from "../ordering";
 import { createModesStore } from "../store";
 
 const ENV_LTR = { isRTL: false, isDark: false };
@@ -360,5 +365,149 @@ describe("modes core: persistence and migration", () => {
     expect(sanitized?.basePreset).toBe("medical");
     expect(sanitized?.overrides.perMode.medical).toEqual({ showMacros: false });
     expect(sanitizePersistedModesState({ modeId: "unknown" }, "2026-01-01T00:00:00.000Z")).toBeNull();
+  });
+});
+
+describe("modes core: context ordering, overrides, reset and migration", () => {
+  it("resolves per-preset context recipes with spatial anchors and custom rationale", () => {
+    expect(resolveModeContext("fast", "fast", undefined)).toMatchObject({
+      cardOrder: ["primary", "stepper", "macro"],
+      sectionOrder: ["calorie", "status", "macros"],
+      actionPriority: ["voice", "camera", "filter", "secondary", "favorite"],
+      fieldOrder: ["fiber", "satFat"],
+      rationaleKey: "modes.context.rationales.fast",
+    });
+    expect(resolveModeContext("precision", "precision", undefined)).toMatchObject({
+      sectionOrder: ["macros", "calorie", "status"],
+      fieldOrder: ["satFat", "fiber"],
+    });
+    expect(resolveModeContext("precision", "custom", undefined).rationaleKey).toBe(
+      "modes.context.rationales.custom",
+    );
+    expect(resolveModeContext("medical", "medical", undefined).anchors).toEqual([
+      "home-header",
+      "home-daily-targets",
+      "home-overview",
+      "home-meals",
+      "home-water",
+    ]);
+  });
+
+  it("sanitizes invalid or duplicate context order overrides", () => {
+    expect(
+      sanitizeModeContextOverride({
+        sectionOrder: ["status", "bogus", "status", "calorie"],
+        actionPriority: "camera",
+        fieldOrder: [1, "fiber", "fiber"],
+        cardOrder: [],
+      }),
+    ).toEqual({ sectionOrder: ["status", "calorie"], fieldOrder: ["fiber"] });
+    expect(sanitizeModeContextOverride(null)).toEqual({});
+  });
+
+  it("merges context overrides ahead of recipe items while preserving anchors", () => {
+    const resolved = resolveModeContext("precision", "precision", {
+      sectionOrder: ["status", "calorie"],
+      actionPriority: ["camera", "filter"],
+    });
+    expect(resolved.sectionOrder).toEqual(["status", "calorie", "macros"]);
+    expect(resolved.actionPriority).toEqual([
+      "camera",
+      "filter",
+      "voice",
+      "secondary",
+      "favorite",
+    ]);
+    expect(resolved.anchors).toEqual([
+      "home-header",
+      "home-daily-targets",
+      "home-overview",
+      "home-meals",
+      "home-water",
+    ]);
+  });
+
+  it("stores context overrides without losing token overrides and resets them cleanly", () => {
+    const base = buildOverrideState(
+      buildModeSwitchState(createDefaultModesState("2026-01-01T00:00:00.000Z"), "precision"),
+      "precision",
+      { targetSize: 48 },
+    );
+    const withContext = buildContextOverrideState(base, "precision", {
+      sectionOrder: ["status", "calorie", "macros"],
+      fieldOrder: ["fiber", "satFat"],
+    });
+    expect(withContext.overrides.perMode.precision).toEqual({ targetSize: 48 });
+    expect(withContext.overrides.context?.precision).toEqual({
+      sectionOrder: ["status", "calorie", "macros"],
+      fieldOrder: ["fiber", "satFat"],
+    });
+    expect(getCustomizedModeIds(withContext)).toContain("precision");
+    expect(resolveModeTokens(withContext, ENV_LTR).context.sectionOrder).toEqual([
+      "status",
+      "calorie",
+      "macros",
+    ]);
+
+    const resetActive = buildResetActiveState(withContext);
+    expect(resetActive.overrides.perMode.precision).toBeUndefined();
+    expect(resetActive.overrides.context).toBeUndefined();
+    expect(resolveModeTokens(resetActive, ENV_LTR).context.sectionOrder).toEqual([
+      "macros",
+      "calorie",
+      "status",
+    ]);
+
+    const customState = buildContextOverrideState(
+      buildModeSwitchState(createDefaultModesState("2026-01-01T00:00:00.000Z"), "custom"),
+      "custom",
+      { cardOrder: ["stepper", "primary"] },
+    );
+    expect(customState.basePreset).toBe("balanced");
+    expect(resolveModeTokens(customState, ENV_LTR).context.cardOrder).toEqual([
+      "stepper",
+      "primary",
+      "macro",
+    ]);
+    expect(buildResetAllState(customState).overrides.context).toBeUndefined();
+  });
+
+  it("sanitizes persisted context and quarantines invalid payloads, then recovers", () => {
+    const sanitized = sanitizePersistedModesState(
+      {
+        modeId: "medical",
+        basePreset: "fast",
+        overrides: {
+          perMode: { medical: { targetSize: "bad" } },
+          context: {
+            medical: {
+              sectionOrder: ["bogus", "status", "status"],
+              cardOrder: "bad",
+            },
+            unknown: { sectionOrder: ["status"] },
+          },
+        },
+      },
+      "2026-01-01T00:00:00.000Z",
+    );
+    expect(sanitized?.overrides.context).toEqual({
+      medical: { sectionOrder: ["status"] },
+    });
+
+    const memory = createMemoryAdapter("{bad-json");
+    const recovered = loadPersistedModesState(memory.adapter, "2026-01-01T00:00:00.000Z");
+    expect(recovered.modeId).toBe("balanced");
+    expect(memory.quarantined()).toBe("{bad-json");
+    expect(memory.read()).toBeUndefined();
+
+    const persisted = JSON.stringify({
+      ...createDefaultModesState("2026-01-01T00:00:00.000Z"),
+      modeId: "precision",
+      basePreset: "precision",
+      overrides: { perMode: {}, context: { precision: { fieldOrder: ["fiber"] } } },
+    });
+    memory.adapter.write?.(persisted);
+    const loaded = loadPersistedModesState(memory.adapter, "2026-01-02T00:00:00.000Z");
+    expect(loaded.overrides.context).toEqual({ precision: { fieldOrder: ["fiber"] } });
   });
 });

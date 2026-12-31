@@ -8,6 +8,9 @@ export function useModeActions() {
   const setCustomBasePreset = useModesStore((store) => store.setCustomBasePreset);
   const setModeOverride = useModesStore((store) => store.setModeOverride);
   const setCustomProfile = useModesStore((store) => store.setCustomProfile);
+  const setModeContextOverride = useModesStore(
+    (store) => store.setModeContextOverride,
+  );
   const resetActiveMode = useModesStore((store) => store.resetActiveMode);
   const resetAllOverrides = useModesStore((store) => store.resetAllOverrides);
   return useMemo(
@@ -16,6 +19,7 @@ export function useModeActions() {
       setCustomBasePreset,
       setModeOverride,
       setCustomProfile,
+      setModeContextOverride,
       resetActiveMode,
       resetAllOverrides,
     }),
@@ -24,6 +28,7 @@ export function useModeActions() {
       setCustomBasePreset,
       setModeOverride,
       setCustomProfile,
+      setModeContextOverride,
       resetActiveMode,
       resetAllOverrides,
     ],

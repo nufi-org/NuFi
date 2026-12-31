@@ -2,6 +2,7 @@ import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MODE_IDS } from "@/src/modes/types";
 import { ModeCard } from "./ModeCard";
+import { ModeContextRationale } from "./ModeContextRationale";
 import { ModeCustomizer } from "./ModeCustomizer";
 import { ModeDiffPreview } from "./ModeDiffPreview";
 import {
@@ -24,11 +25,11 @@ export default function ModeScreen() {
     >
       <ScrollView
         testID="modes-screen"
-        contentContainerStyle={{ paddingBottom: 32 }}
+        contentContainerStyle={{ paddingBottom: tokens.spacing.xl }}
       >
         <View
           testID="modes-screen-content"
-          style={{ direction: tokens.direction, padding: 16, gap: 16 }}
+          style={{ direction: tokens.direction, padding: tokens.spacing.lg, gap: tokens.spacing.lg }}
         >
           <ModeScreenHeading
             palette={palette}
@@ -37,6 +38,7 @@ export default function ModeScreen() {
             isActiveCustomized={activeConfig.isActiveCustomized}
           />
           <ModePrecedenceCard palette={palette} textAlign={textAlign} />
+          <ModeContextRationale tokens={tokens} textAlign={textAlign} />
           <ModeResetActions
             palette={palette}
             size={controller.size}

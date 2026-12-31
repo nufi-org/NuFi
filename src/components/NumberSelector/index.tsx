@@ -6,6 +6,7 @@ import { useState } from "react";
 import useMe from "@/src/query/hooks/useMe";
 import { useColorScheme } from "nativewind";
 import { useTranslation } from "react-i18next";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 
 const BOUNDS = {
   min: 35,
@@ -19,6 +20,8 @@ const NumberSelector = () => {
   const { colorScheme } = useColorScheme();
 
   const currentValue = value ?? me?.weight ?? 70;
+  const tokens = useModeTokens();
+  const controlSize = Math.max(44, tokens.targetSize);
 
   const handleWeightUpdate = () => {
     Alert.alert(
@@ -40,9 +43,19 @@ const NumberSelector = () => {
   };
 
   return (
-    <View className="w-full min-w-0 flex-row flex-wrap items-center justify-between gap-2 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+    <View
+      testID="number-selector-root"
+      style={{
+        direction: tokens.direction,
+        gap: tokens.spacing.sm,
+        padding: tokens.spacing.md,
+      }}
+      className="w-full min-w-0 flex-row flex-wrap items-center justify-between gap-2 rounded-2xl border border-gray-200 bg-white p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
+    >
       <View className="min-w-0 flex-row items-center gap-2">
         <Pressable
+          testID="number-selector-decrement"
+          style={{ minHeight: controlSize, minWidth: controlSize }}
           className="h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gray-100 active:bg-gray-200 dark:bg-zinc-800 dark:active:bg-zinc-700"
           onPress={() =>
             setValue(clamp(currentValue - 1, BOUNDS.min, BOUNDS.max))
@@ -69,6 +82,8 @@ const NumberSelector = () => {
         </View>
 
         <Pressable
+          testID="number-selector-increment"
+          style={{ minHeight: controlSize, minWidth: controlSize }}
           className="h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gray-100 active:bg-gray-200 dark:bg-zinc-800 dark:active:bg-zinc-700"
           onPress={() =>
             setValue(clamp(currentValue + 1, BOUNDS.min, BOUNDS.max))
@@ -83,7 +98,9 @@ const NumberSelector = () => {
       </View>
 
       <Pressable
+        testID="number-selector-update"
         onPress={handleWeightUpdate}
+        style={{ minHeight: controlSize }}
         className="h-10 max-w-full shrink-0 flex-row items-center justify-center rounded-xl bg-emerald-600 px-4 active:bg-emerald-700 dark:bg-emerald-500 dark:active:bg-emerald-600"
       >
         <Text className="text-xs font-bold text-white">

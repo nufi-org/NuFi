@@ -1,4 +1,8 @@
 import {
+  hasContextOverrideKeys,
+  sanitizeModeContextOverride,
+} from "./ordering";
+import {
   BASE_PRESET_IDS,
   MODE_IDS,
   MODE_SCHEMA_VERSION,
@@ -94,17 +98,36 @@ export function hasOverrideKeys(override: ModeTokenOverrides | undefined): boole
   return Boolean(override && Object.keys(override).length > 0);
 }
 
+function sanitizeOverrideMap<T>(
+  raw: Record<string, unknown>,
+  sanitize: (value: unknown) => T,
+  hasKeys: (value: T) => boolean,
+): Partial<Record<ModeId, T>> {
+  const result: Partial<Record<ModeId, T>> = {};
+  for (const modeId of MODE_IDS) {
+    const sanitized = sanitize(raw[modeId]);
+    if (hasKeys(sanitized)) result[modeId] = sanitized;
+  }
+  return result;
+}
+
 export function sanitizeOverrides(raw: unknown): ModesOverrides {
   if (!isRecord(raw)) return { perMode: {} };
-  const overrides: ModesOverrides = { perMode: {} };
+  const overrides: ModesOverrides = {
+    perMode: isRecord(raw.perMode)
+      ? sanitizeOverrideMap(raw.perMode, sanitizeModeOverride, hasOverrideKeys)
+      : {},
+  };
   if (isBasePresetId(raw.customBase)) overrides.customBase = raw.customBase;
   const customProfile = sanitizeModeOverride(raw.customProfile);
   if (hasOverrideKeys(customProfile)) overrides.customProfile = customProfile;
-  if (isRecord(raw.perMode)) {
-    for (const modeId of MODE_IDS) {
-      const sanitized = sanitizeModeOverride(raw.perMode[modeId]);
-      if (hasOverrideKeys(sanitized)) overrides.perMode[modeId] = sanitized;
-    }
+  if (isRecord(raw.context)) {
+    const context = sanitizeOverrideMap(
+      raw.context,
+      sanitizeModeContextOverride,
+      hasContextOverrideKeys,
+    );
+    if (Object.keys(context).length > 0) overrides.context = context;
   }
   return overrides;
 }

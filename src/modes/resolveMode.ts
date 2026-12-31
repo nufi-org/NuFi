@@ -17,6 +17,7 @@ import {
   type ModeTokens,
   type PersistedModesState,
 } from "./types";
+import { hasContextOverrideKeys, resolveModeContext } from "./ordering";
 import { hasOverrideKeys } from "./validation";
 
 const SPACING_BY_DENSITY: Record<ModeDensity, ModeSpacingTokens> = {
@@ -44,20 +45,31 @@ export function resolveBasePreset(state: PersistedModesState): BasePresetId {
   return state.overrides.customBase ?? state.basePreset ?? "balanced";
 }
 
+function hasCustomModeState(state: PersistedModesState): boolean {
+  return (
+    state.modeId === "custom" ||
+    hasOverrideKeys(state.overrides.customProfile) ||
+    hasOverrideKeys(state.overrides.perMode.custom) ||
+    hasContextOverrideKeys(state.overrides.context?.custom)
+  );
+}
+
+function hasModeCustomization(
+  state: PersistedModesState,
+  modeId: ModeId,
+): boolean {
+  return (
+    hasOverrideKeys(state.overrides.perMode[modeId]) ||
+    hasContextOverrideKeys(state.overrides.context?.[modeId])
+  );
+}
+
 export function getCustomizedModeIds(state: PersistedModesState): ModeId[] {
-  const ids: ModeId[] = [];
-  for (const modeId of MODE_IDS) {
-    if (modeId === "custom") {
-      const hasCustom =
-        state.modeId === "custom" ||
-        hasOverrideKeys(state.overrides.customProfile) ||
-        hasOverrideKeys(state.overrides.perMode.custom);
-      if (hasCustom) ids.push(modeId);
-      continue;
-    }
-    if (hasOverrideKeys(state.overrides.perMode[modeId])) ids.push(modeId);
-  }
-  return ids;
+  return MODE_IDS.filter((modeId) =>
+    modeId === "custom"
+      ? hasCustomModeState(state)
+      : hasModeCustomization(state, modeId),
+  );
 }
 
 function resolveActiveOverride(
@@ -84,7 +96,9 @@ export function resolveModeConfig(state: PersistedModesState): {
   const isMedical = basePreset === "medical";
   if (isMedical) config = applyMedicalFloors(config);
   const isActiveCustomized =
-    state.modeId === "custom" || hasOverrideKeys(resolveActiveOverride(state));
+    state.modeId === "custom" ||
+    hasOverrideKeys(resolveActiveOverride(state)) ||
+    hasContextOverrideKeys(state.overrides.context?.[state.modeId]);
   return { config, basePreset, isMedical, isActiveCustomized };
 }
 
@@ -214,6 +228,11 @@ export function resolveModeTokens(
     isMedical,
   });
   const customizedModeIds = getCustomizedModeIds(state);
+  const context = resolveModeContext(
+    basePreset,
+    state.modeId,
+    state.overrides.context?.[state.modeId],
+  );
   return {
     schemaVersion: MODE_SCHEMA_VERSION,
     modeId: state.modeId,
@@ -233,6 +252,7 @@ export function resolveModeTokens(
     zeroRedundantEntry: true,
     autoConfirmNutrients: false,
     showMedicalDisclaimer: isMedical,
+    context,
     spacing,
     surfaces,
   };

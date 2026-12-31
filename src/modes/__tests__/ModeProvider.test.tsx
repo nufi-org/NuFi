@@ -190,4 +190,43 @@ describe("ModeProvider runtime sync", () => {
     });
     expect(mockResumeHandler).toBeNull();
   });
+
+  it("syncs focus-ring and non-drag dataset/style attributes on mode changes", () => {
+    const setProperty = jest.fn();
+    const removeProperty = jest.fn();
+    const root = {
+      dataset: {} as Record<string, string>,
+      style: { setProperty, removeProperty },
+    };
+    const previousDocument = (global as { document?: unknown }).document;
+    (global as { document?: unknown }).document = { documentElement: root };
+    let renderer: TestRenderer.ReactTestRenderer;
+    try {
+      act(() => {
+        renderer = TestRenderer.create(
+          <ModesProvider>
+            <Probe />
+          </ModesProvider>,
+        );
+      });
+      expect(root.dataset).toMatchObject({
+        mode: "balanced",
+        focusRing: "true",
+        nonDragAlternatives: "true",
+      });
+      expect(setProperty).toHaveBeenCalledWith("--nufi-focus-ring", "#047857");
+      expect(setProperty).toHaveBeenCalledWith("--nufi-target-size", "40px");
+
+      act(() => {
+        useModesStore.getState().switchMode("medical");
+      });
+      expect(root.dataset.mode).toBe("medical");
+      expect(setProperty).toHaveBeenCalledWith("--nufi-target-size", "48px");
+      act(() => {
+        renderer!.unmount();
+      });
+    } finally {
+      (global as { document?: unknown }).document = previousDocument;
+    }
+  });
 });

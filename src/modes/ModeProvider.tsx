@@ -42,11 +42,17 @@ function syncDocumentModeAttributes(tokens: ModeTokens) {
   const root = document.documentElement;
   root.dataset.mode = tokens.modeId;
   root.dataset.modeDensity = tokens.density;
+  root.dataset.focusRing = String(tokens.focusRing);
+  root.dataset.nonDragAlternatives = String(tokens.nonDragAlternatives);
   root.style.setProperty("--nufi-target-size", `${tokens.targetSize}px`);
-  root.style.setProperty(
-    "--nufi-focus-ring",
-    tokens.isDark ? "#34d399" : "#047857",
-  );
+  if (tokens.focusRing) {
+    root.style.setProperty(
+      "--nufi-focus-ring",
+      tokens.isDark ? "#34d399" : "#047857",
+    );
+  } else {
+    root.style.removeProperty("--nufi-focus-ring");
+  }
   root.style.setProperty(
     "--nufi-scroll-padding",
     `${tokens.surfaces.contentList.listPaddingBottom}px`,

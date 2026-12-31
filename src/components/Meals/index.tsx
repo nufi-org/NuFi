@@ -1,3 +1,4 @@
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import { toggleLockSlot } from "@/src/screens/addMeal/mealRoutingStore";
 import { EditMealItemModal } from "@/src/screens/daySummary/components/EditMealItemModal";
 import { MealTime } from "@/src/screens/home/types";
@@ -20,12 +21,17 @@ const Meals = ({
   endDate: string;
 }) => {
   const vm = useMealsViewModel({ startDate, endDate });
+  const tokens = useModeTokens();
 
   return (
     <View
       testID="meals-live-card"
       accessibilityValue={{ text: vm.liveSnapshot.snapshotVersion }}
-      style={{ direction: vm.isRTL ? "rtl" : "ltr" }}
+      style={{
+        direction: vm.isRTL ? "rtl" : "ltr",
+        gap: tokens.spacing.xs,
+        padding: tokens.spacing.sm,
+      }}
       className="overflow-hidden rounded-lg bg-gray-50 p-2 dark:bg-gray-800"
     >
       <MealsLiveHeaderStrip

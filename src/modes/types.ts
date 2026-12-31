@@ -33,10 +33,33 @@ export interface ModeTokenOverrides {
   reducedMotion?: boolean;
 }
 
+export type ModeContextOrderKey =
+  | "cardOrder"
+  | "sectionOrder"
+  | "actionPriority"
+  | "fieldOrder";
+
+export interface ModeContextOverride {
+  cardOrder?: string[];
+  sectionOrder?: string[];
+  actionPriority?: string[];
+  fieldOrder?: string[];
+}
+
+export interface ModeContextTokens {
+  cardOrder: string[];
+  sectionOrder: string[];
+  actionPriority: string[];
+  fieldOrder: string[];
+  anchors: readonly string[];
+  rationaleKey: string;
+}
+
 export interface ModesOverrides {
   customBase?: BasePresetId;
   customProfile?: ModeTokenOverrides;
   perMode: Partial<Record<ModeId, ModeTokenOverrides>>;
+  context?: Partial<Record<ModeId, ModeContextOverride>>;
 }
 
 export interface PersistedModesState {
@@ -145,11 +168,12 @@ export interface ModeTokens extends ModeProfileConfig {
   isDark: boolean;
   direction: "ltr" | "rtl";
   motion: ModeMotion;
-  focusRing: true;
-  nonDragAlternatives: true;
-  zeroRedundantEntry: true;
-  autoConfirmNutrients: false;
+  focusRing: boolean;
+  nonDragAlternatives: boolean;
+  zeroRedundantEntry: boolean;
+  autoConfirmNutrients: boolean;
   showMedicalDisclaimer: boolean;
+  context: ModeContextTokens;
   spacing: ModeSpacingTokens;
   surfaces: ModeSurfaces;
 }

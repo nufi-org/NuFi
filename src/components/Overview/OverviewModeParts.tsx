@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { resolveFocusRingStyle } from "@/src/modes/safety";
 import { useModeTokens } from "@/src/modes/useModeTokens";
 
 export function OverviewQuietToggle({
@@ -31,6 +32,7 @@ export function OverviewQuietToggle({
           minHeight: Math.max(36, tokens.targetSize),
           paddingHorizontal: tokens.spacing.sm,
           paddingVertical: tokens.spacing.xs,
+          ...resolveFocusRingStyle(tokens),
         }}
       >
         <Ionicons

@@ -285,4 +285,33 @@ describe("ModeScreen UI", () => {
       }),
     ).toBeTruthy();
   });
+
+  it("surfaces context ordering rationale and resets context-only overrides with feedback", () => {
+    act(() => {
+      useModesStore
+        .getState()
+        .setModeContextOverride("balanced", {
+          sectionOrder: ["status", "calorie", "macros"],
+          actionPriority: ["camera", "voice", "filter"],
+        });
+    });
+    const root = renderScreen();
+    expect(root.findByProps({ testID: "modes-context-rationale" })).toBeTruthy();
+    expect(root.findByProps({ testID: "modes-context-order" })).toBeTruthy();
+    expect(root.findByProps({ testID: "modes-context-rationale-text" })).toBeTruthy();
+    expect(root.findByProps({ testID: "modes-customized-badge" })).toBeTruthy();
+    expect(
+      root.findByProps({ testID: "modes-reset-active" }).props
+        .accessibilityState.disabled,
+    ).toBe(false);
+
+    pressInteractive(root, "modes-reset-active");
+    expect(
+      useModesStore.getState().state.overrides.context,
+    ).toBeUndefined();
+    expect(root.findByProps({ testID: "modes-status" }).props.children).toBe(
+      "modes.actions.cleared",
+    );
+    expect(root.findAllByProps({ testID: "modes-customized-badge" })).toHaveLength(0);
+  });
 });

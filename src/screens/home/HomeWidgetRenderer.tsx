@@ -10,9 +10,12 @@ import IconButton from "@/src/components/IconButton";
 import Overview from "@/src/components/Overview";
 import type { CustomizableWidget } from "@/src/screens/customization/builtInRegistry";
 import type { LayoutItem } from "@/src/store/customizationStore";
+import { useModeTokens } from "@/src/modes/useModeTokens";
+import { resolveFocusRingStyle } from "@/src/modes/safety";
 import { buildFocusNonce } from "@/src/utils/navigation/focusTarget";
 import type { ActiveDailyTargets } from "@/src/utils/nutritionSystem";
 import HomeNutritionInsightsCard from "./components/HomeNutritionInsightsCard";
+import { HomeWidgetSection } from "./HomeWidgetSection";
 import { HomeWidgetPlaceholder, resolveHomeWidgetPlaceholderHeight } from "./HomeWidgetPlaceholder";
 import {
   AiRecommendationView,
@@ -63,6 +66,7 @@ const DailyTargetsWidget = ({
   chevronName: "chevron-back" | "chevron-forward";
   t: (key: string) => string;
 }) => {
+  const tokens = useModeTokens();
   const kcalUnit = t("nutritionSystem.summaryStrip.kcalUnit");
   const tierLabel = t(TIER_TITLE_KEYS[dailyTargets.tier]);
   const energyMetaText = `${t("nutritionSystem.dashboard.tdeeShort")}: ${dailyTargets.tdeeKcal} ${kcalUnit} · ${t("nutritionSystem.dashboard.bmrShort")}: ${dailyTargets.bmrKcal} ${kcalUnit}`;
@@ -89,6 +93,14 @@ const DailyTargetsWidget = ({
         } as Href)
       }
       className="flex-row flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2.5 active:opacity-85 dark:border-emerald-900/40 dark:bg-emerald-950/40"
+      style={{
+        direction: tokens.direction,
+        gap: tokens.spacing.sm,
+        paddingHorizontal: tokens.spacing.md,
+        paddingVertical: tokens.spacing.sm,
+        minHeight: Math.max(44, tokens.targetSize),
+        ...resolveFocusRingStyle(tokens),
+      }}
     >
       <View className="min-w-0 flex-1 flex-row items-center gap-2">
         <Ionicons name="flame-outline" size={16} color="#059669" />
@@ -183,37 +195,25 @@ export const HOME_WIDGET_RENDERERS: Record<
   ),
   "home.meals": ({ startDate, endDate, t }) => (
     <FocusHighlight id="home-meals">
-      <View>
-        <Text className="pb-1 text-base font-bold text-gray-900 dark:text-white">
-          {t("home.MEALS")}
-        </Text>
+      <HomeWidgetSection testID="home-widget-section-meals" title={t("home.MEALS")}>
         <Meals startDate={startDate} endDate={endDate} />
-      </View>
+      </HomeWidgetSection>
     </FocusHighlight>
   ),
   "home.water": ({ startDate, dailyTargets, t }) => (
-    <View>
-      <Text className="pb-1 text-base font-bold text-gray-900 dark:text-white">
-        {t("home.WATER_INTAKE")}
-      </Text>
+    <HomeWidgetSection testID="home-widget-section-water" title={t("home.WATER_INTAKE")}>
       <WaterOverview date={startDate} targetMl={dailyTargets.hydrationTargetMl} />
-    </View>
+    </HomeWidgetSection>
   ),
   "home.weight": ({ t }) => (
-    <View>
-      <Text className="pb-1 text-base font-bold text-gray-900 dark:text-white">
-        {t("home.WEIGHT_UPDATE")}
-      </Text>
+    <HomeWidgetSection testID="home-widget-section-weight" title={t("home.WEIGHT_UPDATE")}>
       <NumberSelector />
-    </View>
+    </HomeWidgetSection>
   ),
   "home.tips": ({ startDate, t }) => (
-    <View>
-      <Text className="pb-1 text-base font-bold text-gray-900 dark:text-white">
-        {t("home.DAILY_TIPS")}
-      </Text>
+    <HomeWidgetSection testID="home-widget-section-tips" title={t("home.DAILY_TIPS")}>
       <DailyTips date={startDate} />
-    </View>
+    </HomeWidgetSection>
   ),
   "home.voiceInput": () => (
     <FocusHighlight id="home-voice-input" borderRadius={999}>

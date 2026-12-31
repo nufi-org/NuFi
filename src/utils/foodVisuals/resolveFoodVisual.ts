@@ -4,12 +4,60 @@ import type {
   PureFoodVisualResolution,
 } from "./types";
 
-type TermRule = {
+type RawTermRule = {
   key: FoodVisualAssetKey;
   terms: readonly string[];
 };
 
-const CANONICAL_RULES: readonly TermRule[] = [
+type CompiledTermRule = {
+  key: FoodVisualAssetKey;
+  latinRegex: RegExp | null;
+  arabicTerms: readonly string[];
+};
+
+const ARABIC_DIACRITICS = /[\u064B-\u0652\u0670\u0640]/g;
+const ARABIC_LETTER = /[\u0600-\u06FF]/;
+const REGEX_SPECIAL = /[.*+?^${}()|[\]\\]/g;
+
+export const normalizeFoodVisualText = (value: string): string =>
+  value
+    .toLowerCase()
+    .replace(ARABIC_DIACRITICS, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+
+const compileTerms = (terms: readonly string[]): Pick<
+  CompiledTermRule,
+  "latinRegex" | "arabicTerms"
+> => {
+  const latin: string[] = [];
+  const arabic: string[] = [];
+  for (const term of terms) {
+    const normalized = normalizeFoodVisualText(term);
+    if (!normalized) continue;
+    if (ARABIC_LETTER.test(normalized)) {
+      arabic.push(normalized);
+    } else {
+      latin.push(normalized.replace(REGEX_SPECIAL, "\\$&"));
+    }
+  }
+  return {
+    latinRegex:
+      latin.length > 0 ? new RegExp(`\\b(?:${latin.join("|")})\\b`) : null,
+    arabicTerms: arabic,
+  };
+};
+
+const compileRules = (
+  rules: readonly RawTermRule[],
+): readonly CompiledTermRule[] =>
+  rules.map((rule) => ({ key: rule.key, ...compileTerms(rule.terms) }));
+
+const CANONICAL_RULES: readonly CompiledTermRule[] = compileRules([
   { key: "dish_bread", terms: ["bread", "toast", "خبز", "توست"] },
   { key: "dish_apple", terms: ["apple", "apples", "تفاح", "تفاحة"] },
   { key: "dish_banana", terms: ["banana", "bananas", "موز", "موزة"] },
@@ -23,7 +71,7 @@ const CANONICAL_RULES: readonly TermRule[] = [
     terms: ["fish", "salmon", "tuna", "cod", "sardine", "سمك", "سلمون", "تونة"],
   },
   { key: "dish_beef", terms: ["beef", "steak", "لحم بقري", "ستيك"] },
-];
+]);
 
 const EXACT_ID_KEYS: Readonly<Record<string, FoodVisualAssetKey>> = {
   "local-apple": "dish_apple",
@@ -66,7 +114,7 @@ const CATEGORY_KEYS: Readonly<Record<number, FoodVisualAssetKey>> = {
   25: "cat_prepared_meals",
 };
 
-const PREPARATION_RULES: readonly TermRule[] = [
+const PREPARATION_RULES: readonly CompiledTermRule[] = compileRules([
   {
     key: "cat_beverage",
     terms: [
@@ -101,43 +149,30 @@ const PREPARATION_RULES: readonly TermRule[] = [
     key: "cat_vegetables",
     terms: ["salad", "سلطة"],
   },
-];
+]);
 
-const MICRONUTRIENT_TERMS = [
+const MICRONUTRIENT_TERMS = compileTerms([
   "supplement", "supplements", "vitamin", "vitamins", "multivitamin",
   "mineral", "minerals", "probiotic", "probiotics", "capsule", "capsules",
   "tablet", "tablets", "مكمل", "مكملات", "فيتامين", "فيتامينات", "معادن",
   "بروبيوتيك", "كبسولة", "كبسولات", "حبوب",
-];
+]);
 
-const PACKAGED_TERMS = [
+const PACKAGED_TERMS = compileTerms([
   "packaged", "package", "branded", "brand", "instant", "canned", "bottled",
   "boxed", "ready-to-eat", "ready to eat", "frozen meal", "meal replacement",
   "protein powder", "barcode", "pack", "معلب", "معلبة", "مغلف", "مغلفة",
   "جاهز", "جاهزة", "باركود", "عبوة", "علبة", "علامة تجارية",
-];
+]);
 
-const ARABIC_DIACRITICS = /[\u064B-\u0652\u0670\u0640]/g;
-
-export const normalizeFoodVisualText = (value: string): string =>
-  value
-    .toLowerCase()
-    .replace(ARABIC_DIACRITICS, "")
-    .replace(/[أإآ]/g, "ا")
-    .replace(/ى/g, "ي")
-    .replace(/ة/g, "ه")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim()
-    .replace(/\s+/g, " ");
-
-const containsTerm = (normalized: string, term: string): boolean => {
-  const termNorm = normalizeFoodVisualText(term);
-  if (!termNorm) return false;
-  if (/[\u0600-\u06FF]/.test(termNorm)) {
-    return ` ${normalized} `.includes(` ${termNorm} `);
-  }
-  const escaped = termNorm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`\\b${escaped}\\b`).test(normalized);
+const matchesCompiledTerms = (
+  normalized: string,
+  compiled: Pick<CompiledTermRule, "latinRegex" | "arabicTerms">,
+): boolean => {
+  if (compiled.latinRegex?.test(normalized)) return true;
+  if (compiled.arabicTerms.length === 0) return false;
+  const padded = ` ${normalized} `;
+  return compiled.arabicTerms.some((term) => padded.includes(` ${term} `));
 };
 
 const collectNormalizedNames = (input: FoodVisualInput): string[] => {
@@ -164,19 +199,19 @@ const resolveExact = (
 
 const findMatchingRuleKey = (
   names: readonly string[],
-  rules: readonly TermRule[],
+  rules: readonly CompiledTermRule[],
 ): FoodVisualAssetKey | null => {
   for (const name of names) {
-    const match = rules.find((rule) =>
-      rule.terms.some((term) => containsTerm(name, term)),
-    );
+    const match = rules.find((rule) => matchesCompiledTerms(name, rule));
     if (match) return match.key;
   }
   return null;
 };
 
-const matchesAnyTerm = (names: readonly string[], terms: readonly string[]): boolean =>
-  names.some((name) => terms.some((term) => containsTerm(name, term)));
+const matchesAnyTerm = (
+  names: readonly string[],
+  terms: Pick<CompiledTermRule, "latinRegex" | "arabicTerms">,
+): boolean => names.some((name) => matchesCompiledTerms(name, terms));
 
 const resolveCategoryId = (categoryId: unknown): FoodVisualAssetKey | null => {
   const numeric = typeof categoryId === "number" ? categoryId : Number(categoryId);

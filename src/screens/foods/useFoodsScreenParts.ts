@@ -6,6 +6,12 @@ import {
 import { useFocusEffect } from "expo-router";
 import type { TFunction } from "i18next";
 import useDebounce from "@/src/hooks/useDebounce";
+import { resolveZeroRedundantEntryEnabled } from "@/src/modes/safety";
+import { useModeTokens } from "@/src/modes/useModeTokens";
+import {
+  getSessionDraft,
+  setSessionDraft,
+} from "@/src/utils/sessionEntryDraft";
 import {
   FOOD_SEARCH_PAGE_SIZE,
   useFoodSearch,
@@ -154,7 +160,13 @@ const loadFoodsFocusData = (params: {
   );
   void getUnifiedWidgetRegistry("foods").then(
     (loaded) => {
-      if (isActive()) setWidgets(loaded);
+      if (!isActive()) return;
+      setWidgets((previous) =>
+        previous.length === loaded.length &&
+        previous.every((widget, index) => widget === loaded[index])
+          ? previous
+          : loaded,
+      );
     },
     () => undefined,
   );
@@ -388,15 +400,42 @@ const useZeroResultDemandRecorder = (params: {
   ]);
 };
 
+const useFoodSearchTerm = (params: {
+  resultsFromCamera?: string;
+  t: TFunction;
+  zeroRedundantEntry: boolean;
+}) => {
+  const { resultsFromCamera, t, zeroRedundantEntry } = params;
+  const [searchTerm, setSearchTermState] = useState(() =>
+    resultsFromCamera
+      ? t("foods.cameraDetected")
+      : zeroRedundantEntry
+        ? getSessionDraft("foods.search")
+        : "",
+  );
+  const setSearchTerm = useCallback(
+    (value: string) => {
+      setSearchTermState(value);
+      if (zeroRedundantEntry) setSessionDraft("foods.search", value);
+    },
+    [zeroRedundantEntry],
+  );
+  return { searchTerm, setSearchTerm };
+};
+
 export const useFoodsSearchController = (params: {
   resultsFromCamera?: string;
   excludedCategoryIds: number[];
   t: TFunction;
 }) => {
   const { resultsFromCamera, excludedCategoryIds, t } = params;
-  const [searchTerm, setSearchTerm] = useState(() =>
-    resultsFromCamera ? t("foods.cameraDetected") : "",
-  );
+  const tokens = useModeTokens();
+  const zeroRedundantEntry = resolveZeroRedundantEntryEnabled(tokens);
+  const { searchTerm, setSearchTerm } = useFoodSearchTerm({
+    resultsFromCamera,
+    t,
+    zeroRedundantEntry,
+  });
   const debouncedSearchTerm = useDebounce(searchTerm, 250);
   const excludedKey = useMemo(
     () => resolveExcludedCategoryKey(excludedCategoryIds),

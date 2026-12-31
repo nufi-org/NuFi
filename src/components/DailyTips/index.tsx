@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
 import useDailyTips from "@/src/query/hooks/useDailyTips";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import type { PersonalizedDailyTip } from "@/src/utils/dailyTips";
 import { useProportionalScale } from "@/src/utils/scaling";
 import { DailyTipsAllDoneCard, DailyTipsLoadingCard } from "./DailyTipsStates";
@@ -54,10 +55,14 @@ const DailyTipsCard = ({ effectiveDate, tips }: DailyTipsCardProps) => {
   const { colorScheme } = useColorScheme();
   const isDark = colorScheme === "dark";
   const { responsiveSize } = useProportionalScale();
+  const tokens = useModeTokens();
   const controller = useDailyTipsController(effectiveDate, tips);
   const vm = useDailyTipsViewModel({ controller, tipsCount: tips.length });
 
-  const cardPadding = responsiveSize(16, { min: 14, max: 20 });
+  const cardPadding = Math.max(
+    responsiveSize(16, { min: 14, max: 20 }),
+    tokens.surfaces.shellWidgets.padding,
+  );
   const titleFontSize = responsiveSize(16, { min: 15, max: 18 });
   const bodyFontSize = responsiveSize(14, { min: 13, max: 15 });
   const metaFontSize = responsiveSize(12, { min: 11, max: 13 });
@@ -108,8 +113,12 @@ interface DailyTipsProps {
 const DailyTips = ({ date }: DailyTipsProps) => {
   const { t } = useTranslation();
   const { responsiveSize } = useProportionalScale();
+  const tokens = useModeTokens();
   const { tips, effectiveDate, isLoading } = useDailyTips(date);
-  const cardPadding = responsiveSize(16, { min: 14, max: 20 });
+  const cardPadding = Math.max(
+    responsiveSize(16, { min: 14, max: 20 }),
+    tokens.surfaces.shellWidgets.padding,
+  );
 
   if (isLoading && tips.length === 0) {
     return (

@@ -3,6 +3,7 @@ import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import ChartCircle from "../ChartCircle";
 import ChartLine from "../ChartLine";
+import { FIELD_ORDER_IDS, orderItems } from "@/src/modes/ordering";
 import type { OverviewMetricsData } from "./overviewViewModel";
 
 export const OverviewQuietSummary = ({
@@ -125,33 +126,48 @@ export const OverviewStatusRows = ({
   metrics,
   showPrecisionSecondaryRow,
   hideNumbers,
+  fieldOrder = FIELD_ORDER_IDS,
 }: {
   metrics: OverviewMetricsData;
   showPrecisionSecondaryRow: boolean;
   hideNumbers: boolean;
-}) => (
+  fieldOrder?: readonly string[];
+}) => {
+  const nutrientFields = orderItems(fieldOrder, FIELD_ORDER_IDS);
+  const nutrientNodes: Record<string, React.ReactNode> = {
+    fiber: (
+      <Text
+        key="fiber"
+        testID="overview-status-fiber"
+        style={{ fontVariant: ["tabular-nums"] }}
+        className="text-[11px] font-semibold text-gray-600 dark:text-gray-300"
+      >
+        {metrics.fiberSummary}
+      </Text>
+    ),
+    satFat: (
+      <Text
+        key="satFat"
+        testID="overview-status-satFat"
+        style={{ fontVariant: ["tabular-nums"] }}
+        className={`text-[11px] font-semibold ${
+          metrics.isSatFatOverCap
+            ? "text-amber-600 dark:text-amber-400"
+            : "text-gray-600 dark:text-gray-300"
+        }`}
+      >
+        {metrics.satFatSummary}
+      </Text>
+    ),
+  };
+  return (
   <>
     {showPrecisionSecondaryRow && !hideNumbers ? (
       <View
         testID="overview-precision-secondary-row"
         className="flex-row items-center justify-between border-t border-gray-100 bg-white px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900"
       >
-        <Text
-          style={{ fontVariant: ["tabular-nums"] }}
-          className="text-[11px] font-semibold text-gray-600 dark:text-gray-300"
-        >
-          {metrics.fiberSummary}
-        </Text>
-        <Text
-          style={{ fontVariant: ["tabular-nums"] }}
-          className={`text-[11px] font-semibold ${
-            metrics.isSatFatOverCap
-              ? "text-amber-600 dark:text-amber-400"
-              : "text-gray-600 dark:text-gray-300"
-          }`}
-        >
-          {metrics.satFatSummary}
-        </Text>
+        {nutrientFields.map((fieldId) => nutrientNodes[fieldId] ?? null)}
       </View>
     ) : null}
 
@@ -173,4 +189,5 @@ export const OverviewStatusRows = ({
       </View>
     ) : null}
   </>
-);
+  );
+};

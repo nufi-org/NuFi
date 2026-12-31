@@ -1,6 +1,11 @@
+import {
+  hasContextOverrideKeys,
+  sanitizeModeContextOverride,
+} from "./ordering";
 import { createEmptyOverrides } from "./presets";
 import type {
   BasePresetId,
+  ModeContextOverride,
   ModeId,
   ModeTokenOverrides,
   ModesOverrides,
@@ -16,6 +21,7 @@ import {
 export const cloneOverrides = (overrides: ModesOverrides): ModesOverrides => ({
   ...overrides,
   perMode: { ...overrides.perMode },
+  ...(overrides.context ? { context: { ...overrides.context } } : {}),
 });
 
 const normalizeBasePreset = (state: PersistedModesState): BasePresetId =>
@@ -41,15 +47,38 @@ const buildNextState = (
   return next;
 };
 
+function cleanTokenOverrideMap(
+  source: Partial<Record<ModeId, ModeTokenOverrides>>,
+): Partial<Record<ModeId, ModeTokenOverrides>> {
+  const result: Partial<Record<ModeId, ModeTokenOverrides>> = {};
+  for (const modeId of Object.keys(source) as ModeId[]) {
+    const override = sanitizeModeOverride(source[modeId]);
+    if (hasOverrideKeys(override)) result[modeId] = override;
+  }
+  return result;
+}
+
+function cleanContextOverrideMap(
+  source: Partial<Record<ModeId, ModeContextOverride>> | undefined,
+): Partial<Record<ModeId, ModeContextOverride>> | undefined {
+  if (!source) return undefined;
+  const context: Partial<Record<ModeId, ModeContextOverride>> = {};
+  for (const modeId of Object.keys(source) as ModeId[]) {
+    const override = sanitizeModeContextOverride(source[modeId]);
+    if (hasContextOverrideKeys(override)) context[modeId] = override;
+  }
+  return Object.keys(context).length > 0 ? context : undefined;
+}
+
 export function cleanOverrides(overrides: ModesOverrides): ModesOverrides {
-  const cleaned: ModesOverrides = { perMode: {} };
+  const cleaned: ModesOverrides = {
+    perMode: cleanTokenOverrideMap(overrides.perMode),
+  };
   if (overrides.customBase) cleaned.customBase = overrides.customBase;
   const profile = sanitizeModeOverride(overrides.customProfile);
   if (hasOverrideKeys(profile)) cleaned.customProfile = profile;
-  for (const modeId of Object.keys(overrides.perMode) as ModeId[]) {
-    const override = sanitizeModeOverride(overrides.perMode[modeId]);
-    if (hasOverrideKeys(override)) cleaned.perMode[modeId] = override;
-  }
+  const context = cleanContextOverrideMap(overrides.context);
+  if (context) cleaned.context = context;
   return cleaned;
 }
 
@@ -109,11 +138,32 @@ export function buildCustomProfileState(
   });
 }
 
+export function buildContextOverrideState(
+  state: PersistedModesState,
+  modeId: ModeId,
+  override: ModeContextOverride,
+): PersistedModesState {
+  if (!isModeId(modeId)) return state;
+  const overrides = cloneOverrides(state.overrides);
+  const sanitized = sanitizeModeContextOverride(override);
+  if (hasContextOverrideKeys(sanitized)) {
+    overrides.context = { ...(overrides.context ?? {}), [modeId]: sanitized };
+  } else if (overrides.context) {
+    delete overrides.context[modeId];
+    if (Object.keys(overrides.context).length === 0) delete overrides.context;
+  }
+  return buildNextState(state, overrides);
+}
+
 export function buildResetActiveState(
   state: PersistedModesState,
 ): PersistedModesState {
   const overrides = cloneOverrides(state.overrides);
   delete overrides.perMode[state.modeId];
+  if (overrides.context) {
+    delete overrides.context[state.modeId];
+    if (Object.keys(overrides.context).length === 0) delete overrides.context;
+  }
   if (state.modeId === "custom") {
     delete overrides.customProfile;
   }

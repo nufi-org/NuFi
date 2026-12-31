@@ -114,6 +114,7 @@ const SearchBar = ({
         iconSize={responsiveSize(searchTokens.iconSize, { min: 18, max: 28 })}
         fontSize={responsiveSize(searchTokens.fontSize, { min: 14, max: 20 })}
         actionGap={Math.max(6, searchTokens.gap)}
+        actionOrder={tokens.context.actionPriority}
         responsiveSize={responsiveSize}
         onFocus={handleFocus}
         onBlur={handleBlur}

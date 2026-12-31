@@ -1,6 +1,8 @@
 import Button from "@/src/components/Button";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
+import { resolveManualNutrientConfirmation } from "@/src/modes/safety";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import { getFieldBasisId } from "@/src/utils/nutritionLabel";
 import type { NutritionField } from "@/src/utils/nutritionLabel/types";
 import {
@@ -30,6 +32,8 @@ export const NutritionFieldReview = ({
   t: LabTranslate;
   onApply: (input: FieldReviewInput) => Promise<void>;
 }) => {
+  const tokens = useModeTokens();
+  const manualConfirmationRequired = resolveManualNutrientConfirmation(tokens);
   const basisId = getFieldBasisId(field);
   const [amount, setAmount] = useState(
     field.observedAmount === null ? "" : String(field.observedAmount),
@@ -62,6 +66,14 @@ export const NutritionFieldReview = ({
           state: resolveFieldConfidenceLabel({ field, t }),
         })}
       </Text>
+      {manualConfirmationRequired ? (
+        <Text
+          testID={`nutrition-field-manual-${field.nutrientId}`}
+          className="mb-2 text-xs text-amber-700 dark:text-amber-300"
+        >
+          {t("nutritionLabelLab.manualConfirmationRequired")}
+        </Text>
+      ) : null}
       <TextInput
         accessibilityLabel={t("nutritionLabelLab.amount")}
         keyboardType="decimal-pad"

@@ -2,6 +2,7 @@ import { memo } from "react";
 import { Pressable, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import { ADVISOR_BADGE_STYLES } from "./insightsCardViewModel";
 import { useHomeNutritionInsightsModel } from "./useHomeNutritionInsightsModel";
 
@@ -87,13 +88,22 @@ const HomeNutritionInsightsCard = memo(function HomeNutritionInsightsCard({
   startDate,
 }: HomeNutritionInsightsCardProps) {
   const { t } = useTranslation();
+  const tokens = useModeTokens();
   const model = useHomeNutritionInsightsModel(startDate);
   const badgeStyle = model.advisorBadge
     ? ADVISOR_BADGE_STYLES[model.advisorBadge.tone]
     : null;
 
   return (
-    <View className="mt-2.5 gap-2">
+    <View
+      testID="home-nutrition-insights-card"
+      style={{
+        direction: tokens.direction,
+        gap: tokens.spacing.sm,
+        padding: tokens.spacing.xs,
+      }}
+      className="mt-2.5 gap-2"
+    >
       {model.underloggedBanner ? (
         <View
           testID="home-underlogged-day-banner"

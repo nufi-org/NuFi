@@ -2,6 +2,7 @@ import React from "react";
 import { Pressable, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import FavoriteToggle from "@/src/components/FavoriteToggle";
+import { orderItems } from "@/src/modes/ordering";
 import {
   FoodThumbnail,
   MacroProportionBar,
@@ -28,6 +29,48 @@ export const FoodListItemCard = ({ view }: FoodListItemCardProps) => {
   });
   const cardStyle = resolveFoodCardStyle({ isSelected, isDark, isRTL });
   const cardTokens = tokens.surfaces.itemCard;
+  const actionNodes: Record<string, React.ReactNode> = {
+    secondary: <FoodListItemSecondaryAction key="secondary" view={view} />,
+    favorite: (
+      <FavoriteToggle key="favorite" food={view.favoriteFood} compact />
+    ),
+  };
+  const actionOrder = orderItems(tokens.context.actionPriority, [
+    "secondary",
+    "favorite",
+  ] as const);
+  const cardNodes: Record<string, React.ReactNode> = {
+    primary: (
+      <View
+        key="primary"
+        testID="food-card-primary"
+        className="flex-row items-start"
+        style={{ gap: cardTokens.macroGap }}
+      >
+        <FoodListItemMainButton view={view} />
+        {actionOrder.map((actionId) => actionNodes[actionId] ?? null)}
+      </View>
+    ),
+    macro: tokens.showMacros ? (
+      <View key="macro" testID="food-card-macro">
+        <MacroProportionBar
+          shares={vm.shares}
+          macroItems={vm.macroItems}
+          macroGap={cardTokens.macroGap}
+        />
+      </View>
+    ) : null,
+    stepper: (
+      <View key="stepper" testID="food-card-stepper">
+        <FoodListItemQuantityStepper view={view} />
+      </View>
+    ),
+  };
+  const cardOrder = orderItems(tokens.context.cardOrder, [
+    "primary",
+    "macro",
+    "stepper",
+  ] as const);
   return (
     <View
       className="w-full"
@@ -44,19 +87,7 @@ export const FoodListItemCard = ({ view }: FoodListItemCardProps) => {
           paddingVertical: cardTokens.cardPaddingBlock,
         }}
       >
-        <View className="flex-row items-start" style={{ gap: 6 }}>
-          <FoodListItemMainButton view={view} />
-          <FoodListItemSecondaryAction view={view} />
-          <FavoriteToggle food={view.favoriteFood} compact />
-        </View>
-        {tokens.showMacros ? (
-          <MacroProportionBar
-            shares={vm.shares}
-            macroItems={vm.macroItems}
-            macroGap={cardTokens.macroGap}
-          />
-        ) : null}
-        <FoodListItemQuantityStepper view={view} />
+        {cardOrder.map((cardId) => cardNodes[cardId] ?? null)}
       </View>
     </View>
   );
