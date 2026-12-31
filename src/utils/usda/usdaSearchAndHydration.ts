@@ -23,7 +23,10 @@ import {
   type PackedChunkRecord,
   type PackedPortion,
 } from "./usdaAssetAndChunkLoader";
-import { buildSearchIndexOffThread } from "./buildSearchIndexOffThread";
+import {
+  buildSearchCategoryCountsOffThread,
+  buildSearchIndexOffThread,
+} from "./buildSearchIndexOffThread";
 import { buildUsdaSearchIndexFromBytes } from "./usdaIndexPayload";
 
 export interface FoodCandidate {
@@ -181,17 +184,31 @@ export function buildLocalCatalogSearchInputs(): SearchableFoodInput[] {
   }));
 }
 
-export async function loadUsdaSearchIndex(): Promise<FoodSearchIndex> {
+const resolveSearchIndexBuildContext = async (): Promise<{
+  addonInputs: SearchableFoodInput[];
+  signature: string;
+}> => {
   const addonCatalog = await loadAddonFoodCatalog().catch(() => null);
-  const addonInputs = addonCatalog
-    ? addonCatalog.entries.map((entry) => entry.searchInput)
-    : [];
-  const signature = `usda-v1|addon:${addonCatalog?.signature ?? ""}`;
+  return {
+    addonInputs: addonCatalog
+      ? addonCatalog.entries.map((entry) => entry.searchInput)
+      : [],
+    signature: `usda-v1|addon:${addonCatalog?.signature ?? ""}`,
+  };
+};
+
+export async function loadUsdaSearchIndex(): Promise<FoodSearchIndex> {
+  const { addonInputs, signature } = await resolveSearchIndexBuildContext();
   return loadOrReuseSearchIndex(async () => {
     const localInputs = buildLocalCatalogSearchInputs();
     const bytes = await readAssetBytes("usda_search_index.bin");
     try {
-      return await buildSearchIndexOffThread(bytes, addonInputs, localInputs);
+      return await buildSearchIndexOffThread(
+        bytes,
+        addonInputs,
+        localInputs,
+        signature,
+      );
     } catch {
       const retryBytes = await readAssetBytes("usda_search_index.bin");
       return buildUsdaSearchIndexFromBytes(retryBytes, addonInputs, localInputs);
@@ -286,20 +303,52 @@ const buildCategoryFilterOptions = (options: {
     .sort((a, b) => a.id - b.id);
 };
 
+const buildAvailableCategoriesFromCounts = (
+  counts: Map<number, number>,
+): FoodCategoryFilterOption[] => {
+  const metaById = new Map<number, UsdaCategoryMeta>();
+  addStaticCategoryMeta(metaById);
+  addAddonCategoryMeta(metaById);
+  addMissingCategoryMeta({ counts, metaById });
+  return buildCategoryFilterOptions({ counts, metaById });
+};
+
+const loadAvailableCategoryCounts = async (): Promise<Map<
+  number,
+  number
+> | null> => {
+  try {
+    const { addonInputs, signature } = await resolveSearchIndexBuildContext();
+    const localInputs = buildLocalCatalogSearchInputs();
+    const bytes = await readAssetBytes("usda_search_index.bin");
+    const entries = await buildSearchCategoryCountsOffThread(
+      bytes,
+      addonInputs,
+      localInputs,
+      signature,
+    );
+    return entries ? new Map(entries) : null;
+  } catch {
+    return null;
+  }
+};
+
 export async function getAvailableFoodCategories(): Promise<
   FoodCategoryFilterOption[]
 > {
   const cached = getCachedAvailableCategories();
   if (cached) return cached;
 
+  const offThreadCounts = await loadAvailableCategoryCounts();
+  if (offThreadCounts) {
+    const options = buildAvailableCategoriesFromCounts(offThreadCounts);
+    setCachedAvailableCategories(options);
+    return options;
+  }
+
   const index = await loadUsdaSearchIndex();
   const counts = countEntriesByCategory(index.entries);
-  const metaById = new Map<number, UsdaCategoryMeta>();
-  addStaticCategoryMeta(metaById);
-  addAddonCategoryMeta(metaById);
-  addMissingCategoryMeta({ counts, metaById });
-  const options = buildCategoryFilterOptions({ counts, metaById });
-
+  const options = buildAvailableCategoriesFromCounts(counts);
   setCachedAvailableCategories(options);
   return options;
 }

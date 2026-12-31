@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { startTransition, useCallback } from "react";
 import type { useSearchBarController } from "./useSearchBarController";
 
 type SearchBarController = ReturnType<typeof useSearchBarController>;
@@ -22,21 +22,22 @@ export function useSearchBarHandlers(
     () => handleTextChange(""),
     [handleTextChange],
   );
+  const { setIsFilterOpen, setIsFocused } = controller;
   const handleOpenFilter = useCallback(
-    () => controller.setIsFilterOpen(true),
-    [controller],
+    () => startTransition(() => setIsFilterOpen(true)),
+    [setIsFilterOpen],
   );
   const handleCloseFilter = useCallback(
-    () => controller.setIsFilterOpen(false),
-    [controller],
+    () => startTransition(() => setIsFilterOpen(false)),
+    [setIsFilterOpen],
   );
   const handleFocus = useCallback(
-    () => controller.setIsFocused(true),
-    [controller],
+    () => startTransition(() => setIsFocused(true)),
+    [setIsFocused],
   );
   const handleBlur = useCallback(
-    () => controller.setIsFocused(false),
-    [controller],
+    () => startTransition(() => setIsFocused(false)),
+    [setIsFocused],
   );
   const handleVoicePress = useCallback(() => onMicPress(), [onMicPress]);
   const handleVoiceLongPress = useCallback(

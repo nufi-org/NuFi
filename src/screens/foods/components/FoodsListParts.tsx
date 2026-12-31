@@ -72,18 +72,20 @@ export const FoodsSectionHeader = memo(function FoodsSectionHeader({
   );
 });
 
-export const FoodsListRowView = ({
+export const FoodsListRowView = memo(function FoodsListRowView({
   row,
   isRTL,
 }: {
   row: FoodsListRow;
   isRTL: boolean;
-}) =>
-  row.type === "section" ? (
+}) {
+  return row.type === "section" ? (
     <FoodsSectionHeader item={row} isRTL={isRTL} />
   ) : (
     <FoodListItem food={row.food} frequency={row.frequency} />
   );
+});
+FoodsListRowView.displayName = "FoodsListRowView";
 
 const FoodsLoadingSkeleton = () => {
   const { t } = useTranslation();

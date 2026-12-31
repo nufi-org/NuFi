@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { startTransition, useCallback, useMemo, useState } from "react";
 import type { TFunction } from "i18next";
 import {
   FOOD_SEARCH_PAGE_SIZE,
@@ -44,19 +44,24 @@ export const useAddMealCategoryFilters = ({
   );
 
   const handleToggleCategory = useCallback((categoryId: number) => {
-    setExcludedCategoryIds((prev) => {
-      if (prev.includes(categoryId)) {
-        return prev.filter((id) => id !== categoryId);
-      }
-      return [...prev, categoryId];
+    startTransition(() => {
+      setExcludedCategoryIds((prev) => {
+        if (prev.includes(categoryId)) {
+          return prev.filter((id) => id !== categoryId);
+        }
+        return [...prev, categoryId];
+      });
     });
   }, []);
   const handleSelectAllCategories = useCallback(
-    () => setExcludedCategoryIds([]),
+    () => startTransition(() => setExcludedCategoryIds([])),
     [],
   );
   const handleClearAllCategories = useCallback(
-    () => setExcludedCategoryIds(visibleCategories.map((category) => category.id)),
+    () =>
+      startTransition(() =>
+        setExcludedCategoryIds(visibleCategories.map((category) => category.id)),
+      ),
     [visibleCategories],
   );
 

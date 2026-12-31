@@ -1,5 +1,6 @@
 import { strFromU8, unzlibSync } from "fflate";
 import type { FoodSearchIndex, SearchableFoodInput } from "../foodSearchEngine";
+import { cleanupSearchIndexWorker } from "./buildSearchIndexOffThread";
 
 export type UsdaAssetKey =
   | "usda_search_index.bin"
@@ -111,6 +112,7 @@ export function getAssetModule(key: UsdaAssetKey): number {
 }
 
 export function clearUsdaDerivedCaches(): void {
+  cleanupSearchIndexWorker();
   cacheState.searchIndexPromise = null;
   cacheState.cachedSearchIndex = null;
   cacheState.searchIndexSignature = null;

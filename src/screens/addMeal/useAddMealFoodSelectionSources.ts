@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Platform } from "react-native";
 import { useFocusEffect } from "expo-router";
 import type { TFunction } from "i18next";
 import { Datum } from "@/src/query/hooks/useFoodSearch";
@@ -18,6 +19,7 @@ import {
 } from "./addMealDraftMachine";
 import type { getMealTimeMeta } from "./selectionUtils";
 import { subscribeAppResume } from "@/src/utils/performance/resumeGuard";
+import { scheduleAfterInteractions } from "@/src/utils/performance/scheduling";
 
 export const useFoodHistoryClock = (isSupplementCategory: boolean) => {
   const [evaluatedNow, setEvaluatedNow] = useState(() => new Date());
@@ -90,6 +92,14 @@ const loadFoodCategoriesInto = (params: {
   );
 };
 
+const scheduleCategoryRefresh = (task: () => void): (() => void) => {
+  if (Platform.OS !== "web") {
+    task();
+    return () => undefined;
+  }
+  return scheduleAfterInteractions(task, { timeout: 800 });
+};
+
 export const useFoodCategories = ({
   isSupplementCategory,
   bumpHistoryClock,
@@ -104,14 +114,18 @@ export const useFoodCategories = ({
   useFocusEffect(
     useCallback(() => {
       if (isSupplementCategory) return;
-      bumpHistoryClock();
       let active = true;
-      loadFoodCategoriesInto({
-        isActive: () => active,
-        setCategories,
+      const cancelDeferred = scheduleCategoryRefresh(() => {
+        if (!active) return;
+        bumpHistoryClock();
+        loadFoodCategoriesInto({
+          isActive: () => active,
+          setCategories,
+        });
       });
       return () => {
         active = false;
+        cancelDeferred();
       };
     }, [bumpHistoryClock, isSupplementCategory]),
   );

@@ -95,19 +95,23 @@ export const useFoodsCategoryState = () => {
   const [excludedCategoryIds, setExcludedCategoryIds] = useState<number[]>([]);
 
   const handleToggleCategory = useCallback((categoryId: number) => {
-    setExcludedCategoryIds((prev) =>
-      prev.includes(categoryId)
-        ? prev.filter((id) => id !== categoryId)
-        : [...prev, categoryId],
-    );
+    startTransition(() => {
+      setExcludedCategoryIds((prev) =>
+        prev.includes(categoryId)
+          ? prev.filter((id) => id !== categoryId)
+          : [...prev, categoryId],
+      );
+    });
   }, []);
 
   const handleSelectAllCategories = useCallback(() => {
-    setExcludedCategoryIds([]);
+    startTransition(() => setExcludedCategoryIds([]));
   }, []);
 
   const handleClearAllCategories = useCallback(() => {
-    setExcludedCategoryIds(categories.map((category) => category.id));
+    startTransition(() =>
+      setExcludedCategoryIds(categories.map((category) => category.id)),
+    );
   }, [categories]);
 
   return {

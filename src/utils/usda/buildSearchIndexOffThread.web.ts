@@ -2,25 +2,32 @@ import type { FoodSearchIndex, SearchableFoodInput } from "../foodSearch/indexBu
 
 interface WorkerSuccess {
   kind: "built";
-  requestId: number;
+  jobId: number;
   index: FoodSearchIndex;
+}
+
+interface WorkerCategoriesSuccess {
+  kind: "categories";
+  jobId: number;
+  counts: [number, number][];
 }
 
 interface WorkerFailure {
   kind: "error";
-  requestId: number;
+  jobId: number;
   message: string;
 }
 
-type WorkerReply = WorkerSuccess | WorkerFailure;
+type WorkerReply = WorkerSuccess | WorkerCategoriesSuccess | WorkerFailure;
 
 interface PendingRequest {
-  resolve: (index: FoodSearchIndex) => void;
+  kind: "build" | "categories";
+  resolve: (payload: FoodSearchIndex | [number, number][]) => void;
   reject: (error: Error) => void;
 }
 
 let worker: Worker | null = null;
-let nextRequestId = 1;
+let nextJobId = 1;
 const pending = new Map<number, PendingRequest>();
 
 const rejectAllPending = (error: Error): void => {
@@ -30,24 +37,50 @@ const rejectAllPending = (error: Error): void => {
 
 const disposeWorker = (): void => {
   if (!worker) return;
+  worker.onmessage = null;
+  worker.onerror = null;
+  worker.onmessageerror = null;
   worker.terminate();
   worker = null;
 };
 
+export function cleanupSearchIndexWorker(): void {
+  rejectAllPending(new Error("Search index worker cleaned up"));
+  disposeWorker();
+  nextJobId = 1;
+}
+
 const handleWorkerMessage = (event: MessageEvent<WorkerReply>): void => {
   const reply = event.data;
-  const request = pending.get(reply.requestId);
+  const request = pending.get(reply.jobId);
   if (!request) return;
-  pending.delete(reply.requestId);
+  pending.delete(reply.jobId);
+  if (reply.kind === "error") {
+    request.reject(new Error(reply.message));
+    return;
+  }
   if (reply.kind === "built") {
+    if (request.kind !== "build") {
+      request.reject(new Error("Search index worker returned an unexpected reply"));
+      return;
+    }
     request.resolve(reply.index);
     return;
   }
-  request.reject(new Error(reply.message));
+  if (request.kind !== "categories") {
+    request.reject(new Error("Search index worker returned an unexpected reply"));
+    return;
+  }
+  request.resolve(reply.counts);
 };
 
 const handleWorkerFailure = (event: ErrorEvent): void => {
   rejectAllPending(new Error(event.message || "Search index worker failed"));
+  disposeWorker();
+};
+
+const handleWorkerMessageError = (): void => {
+  rejectAllPending(new Error("Search index worker message failed"));
   disposeWorker();
 };
 
@@ -56,6 +89,7 @@ const ensureWorker = (): Worker => {
   worker = new Worker(new URL("./searchIndexWorkerRuntime.ts", import.meta.url));
   worker.onmessage = handleWorkerMessage;
   worker.onerror = handleWorkerFailure;
+  worker.onmessageerror = handleWorkerMessageError;
   return worker;
 };
 
@@ -66,22 +100,32 @@ function toTransferableBuffer(bytes: Uint8Array): ArrayBuffer {
   return bytes.slice().buffer;
 }
 
-export function buildSearchIndexOffThread(
-  bytes: Uint8Array,
-  addonInputs: SearchableFoodInput[],
-  localInputs: SearchableFoodInput[],
-): Promise<FoodSearchIndex> {
+interface PostJobOptions {
+  kind: "build" | "categories";
+  bytes: Uint8Array;
+  addonInputs: SearchableFoodInput[];
+  localInputs: SearchableFoodInput[];
+  signature?: string;
+}
+
+function postJob<TResult>(options: PostJobOptions): Promise<TResult> {
+  const { kind, bytes, addonInputs, localInputs, signature } = options;
   const target = ensureWorker();
-  const requestId = nextRequestId;
-  nextRequestId += 1;
+  const jobId = nextJobId;
+  nextJobId += 1;
   const buffer = toTransferableBuffer(bytes);
-  return new Promise<FoodSearchIndex>((resolve, reject) => {
-    pending.set(requestId, { resolve, reject });
+  return new Promise<TResult>((resolve, reject) => {
+    pending.set(jobId, {
+      kind,
+      resolve: resolve as (payload: FoodSearchIndex | [number, number][]) => void,
+      reject,
+    });
     try {
       target.postMessage(
         {
-          kind: "build",
-          requestId,
+          kind,
+          jobId,
+          signature,
           bytes: buffer,
           addonInputs,
           localInputs,
@@ -89,8 +133,40 @@ export function buildSearchIndexOffThread(
         [buffer],
       );
     } catch (error) {
-      pending.delete(requestId);
+      pending.delete(jobId);
       reject(error instanceof Error ? error : new Error(String(error)));
     }
   });
 }
+
+const createJobRunner =
+  <TResult>(kind: PostJobOptions["kind"]) =>
+  (
+    bytes: Uint8Array,
+    addonInputs: SearchableFoodInput[],
+    localInputs: SearchableFoodInput[],
+    signature?: string,
+  ): Promise<TResult> =>
+    postJob<TResult>({
+      kind,
+      bytes,
+      addonInputs,
+      localInputs,
+      signature,
+    });
+
+export const buildSearchIndexOffThread: (
+  bytes: Uint8Array,
+  addonInputs: SearchableFoodInput[],
+  localInputs: SearchableFoodInput[],
+  signature?: string,
+) => Promise<FoodSearchIndex> = createJobRunner<FoodSearchIndex>("build");
+
+export const buildSearchCategoryCountsOffThread: (
+  bytes: Uint8Array,
+  addonInputs: SearchableFoodInput[],
+  localInputs: SearchableFoodInput[],
+  signature: string,
+) => Promise<[number, number][]> = createJobRunner<[number, number][]>(
+  "categories",
+);

@@ -1,4 +1,10 @@
-import React, { memo, useEffect, useMemo, useState } from "react";
+import React, {
+  memo,
+  startTransition,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
@@ -40,7 +46,7 @@ const useProgressiveCategoryCount = (total: number): number => {
       const commit = () => {
         timeoutId = setTimeout(() => {
           if (cancelled) return;
-          setVisibleCount(next);
+          startTransition(() => setVisibleCount(next));
           if (next < total) {
             next = Math.min(total, next + CATEGORY_RENDER_BATCH);
             scheduleNextBatch(false);
