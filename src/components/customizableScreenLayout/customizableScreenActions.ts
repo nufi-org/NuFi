@@ -23,6 +23,7 @@ import {
   resolveAddonActionLabel,
   resolveAddonActionRoute,
 } from "@/src/utils/addonRuntime";
+import { GRID_RESOLUTIONS } from "@/src/utils/layoutGrid";
 import type {
   CustomActionModel,
   CustomizationItemActionModel,
@@ -237,19 +238,32 @@ const buildNudgeActions = ({
   selectedWidget: CustomizableWidget | undefined;
 }): NudgeActionModel[] => {
   if (!allowMove) return [];
-  return buildNudgeDirections(isRTL).map((entry) => ({
-    direction: entry.direction,
-    icon: entry.icon,
-    label: t(formatNudgeLabelKey(entry.direction)),
-    onPress: createNudgePressHandler({
-      store,
-      screenId,
-      item: selectedItem,
-      widget: selectedWidget,
-      rowDelta: entry.rowDelta,
-      colDelta: entry.colDelta,
-    }),
-  }));
+  const dimensions = GRID_RESOLUTIONS[store.gridResolution];
+  const currentRow = selectedItem.row ?? 0;
+  const currentCol = selectedItem.col ?? 0;
+  return buildNudgeDirections(isRTL).map((entry) => {
+    const nextRow = currentRow + entry.rowDelta;
+    const nextCol = currentCol + entry.colDelta;
+    const outOfBounds =
+      nextRow < 0 ||
+      nextCol < 0 ||
+      nextRow >= dimensions.rows ||
+      nextCol >= dimensions.columns;
+    return {
+      direction: entry.direction,
+      icon: entry.icon,
+      label: t(formatNudgeLabelKey(entry.direction)),
+      disabled: outOfBounds,
+      onPress: createNudgePressHandler({
+        store,
+        screenId,
+        item: selectedItem,
+        widget: selectedWidget,
+        rowDelta: entry.rowDelta,
+        colDelta: entry.colDelta,
+      }),
+    };
+  });
 };
 
 const buildResizeActions = ({
@@ -414,17 +428,21 @@ export const buildCustomizationItemActionModel = ({
   const allowMove = canMoveWidget(selectedWidget, selectedItem);
   const allowResize = canResizeWidget(selectedWidget, selectedItem);
   const sizes = collectUniqueWidgetSizes(selectedWidget);
+  const itemTitle = selectedWidget
+    ? resolveWidgetTitle({ widget: selectedWidget, i18n, t })
+    : selectedItem.widgetId;
   return {
     isRTL,
-    title: t("customization.itemActionsTitle", {
-      item: selectedWidget
-        ? resolveWidgetTitle({ widget: selectedWidget, i18n, t })
-        : selectedItem.widgetId,
-    }),
+    title: t("customization.itemActionsTitle", { item: itemTitle }),
     deselectLabel: t("customization.deselectItem"),
     onDeselect: () => setSelectedItemId(null),
     allowMove,
     dragSelectedLabel: t("customization.dragSelectedItem"),
+    moveStatusMessage: t("customization.moveStatus", {
+      item: itemTitle,
+      row: (selectedItem.row ?? 0) + 1,
+      col: (selectedItem.col ?? 0) + 1,
+    }),
     nudgeActions: buildNudgeActions({
       allowMove,
       isRTL,

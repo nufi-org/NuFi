@@ -1,4 +1,5 @@
 import {
+  Platform,
   ScrollView,
   View,
   type NativeScrollEvent,
@@ -6,6 +7,7 @@ import {
   type ScrollViewInstance,
 } from "react-native";
 import { createContext, useCallback, useContext, useRef } from "react";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import { useProportionalScale } from "@/src/utils/scaling";
 
 export const ScreenScrollContext = createContext<
@@ -30,7 +32,15 @@ const ScreenView = ({
   scrollRef: externalScrollRef,
 }: ScreenViewProps) => {
   const { responsiveSize } = useProportionalScale();
-  const paddingSize = responsiveSize(16, { min: 12, max: 20 });
+  const tokens = useModeTokens();
+  const paddingSize = responsiveSize(tokens.surfaces.shellWidgets.padding, {
+    min: 8,
+    max: 28,
+  });
+  const focusScrollStyle =
+    Platform.OS === "web"
+      ? ({ scrollPaddingBottom: tokens.surfaces.contentList.listPaddingBottom } as object)
+      : undefined;
   const internalScrollRef = useRef<ScrollViewInstance>(null);
   const scrollRef = externalScrollRef ?? internalScrollRef;
   const scrollOffset = useRef(0);
@@ -70,6 +80,7 @@ const ScreenView = ({
           ref={scrollRef}
           bounces={bounces}
           className="flex-1"
+          style={focusScrollStyle}
           showsHorizontalScrollIndicator={false}
           showsVerticalScrollIndicator={false}
           contentContainerClassName={padding ? "p-4" : ""}

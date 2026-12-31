@@ -2,6 +2,7 @@ import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FocusHighlightProvider } from "@/src/components/FocusHighlight";
 import ScreenView from "@/src/components/ScreenView";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import { HomeHeaderSection } from "./components/HomeHeaderSection";
 import { HomeWidgetsList } from "./components/HomeWidgetsList";
 import { useHomeScreen } from "./useHomeScreen";
@@ -22,6 +23,8 @@ const Home = () => {
     handleDateChange,
     handleHideAddon,
   } = useHomeScreen();
+  const modeTokens = useModeTokens();
+  const shellTokens = modeTokens.surfaces.shellWidgets;
 
   return (
     <SafeAreaView
@@ -32,9 +35,12 @@ const Home = () => {
         <View
           ref={contentRef}
           collapsable={false}
-          className={
-            isEditMode ? "p-3 pt-1 pb-4 gap-3" : "p-3 pt-1 pb-24 gap-3"
-          }
+          style={{
+            gap: shellTokens.gap,
+            paddingHorizontal: modeTokens.spacing.md,
+            paddingTop: modeTokens.spacing.xs,
+            paddingBottom: isEditMode ? modeTokens.spacing.lg : 96,
+          }}
         >
           <FocusHighlightProvider
             scrollViewRef={scrollViewRef}

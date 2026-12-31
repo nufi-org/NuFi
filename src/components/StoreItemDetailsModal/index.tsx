@@ -2,6 +2,8 @@ import React from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useProportionalScale } from "@/src/utils/scaling";
+import { useModeTokens } from "@/src/modes/useModeTokens";
+import { useModalFocusContainment } from "@/src/modes/useModalFocusContainment";
 import {
   StoreDetailsCloseButton,
   StoreDetailsHeader,
@@ -54,10 +56,15 @@ export default function StoreItemDetailsModal({
 }: StoreItemDetailsModalProps) {
   const { t, i18n } = useTranslation();
   const { scale, responsiveSize } = useProportionalScale();
+  const tokens = useModeTokens();
+  useModalFocusContainment(visible, "store-details-modal", onClose);
   const isRTL = i18n.dir() === "rtl";
   const thumbSize = responsiveSize(48, { min: 42, max: 56 });
   const iconSize = responsiveSize(24, { min: 20, max: 28 });
-  const modalPadding = scale(16, { min: 14, max: 20 });
+  const modalPadding = Math.max(
+    scale(16, { min: 14, max: 20 }),
+    tokens.surfaces.modal.padding,
+  );
   const sizeLabel = resolveSizeLabel(t, sizeBytes);
   const connectionLabel = resolveConnectionLabel({
     t,
@@ -82,7 +89,7 @@ export default function StoreItemDetailsModal({
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
+      animationType={tokens.reducedMotion ? "none" : "fade"}
       onRequestClose={onClose}
     >
       <View style={styles.backdrop}>
@@ -95,7 +102,7 @@ export default function StoreItemDetailsModal({
           testID="store-details-modal"
           style={[
             styles.dialog,
-            { direction: isRTL ? "rtl" : "ltr", padding: modalPadding },
+            { direction: isRTL ? "rtl" : tokens.direction, padding: modalPadding },
           ]}
         >
           <StoreDetailsHeader t={t} isRTL={isRTL} onClose={onClose} />

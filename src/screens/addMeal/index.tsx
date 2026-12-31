@@ -1,6 +1,7 @@
 import React, { useCallback, useRef } from "react";
 import { View } from "react-native";
 import { FlashList } from "@shopify/flash-list";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import {
   FocusHighlight,
   FocusHighlightProvider,
@@ -125,6 +126,8 @@ const AddMealFoodListComponent = ({
   onEndReached,
 }: AddMealFoodListProps) => {
   const flashListRef = useRef(null);
+  const modeTokens = useModeTokens();
+  const listTokens = modeTokens.surfaces.contentList;
   const keyExtractor = useCallback((row: FoodsListRow) => row.id, []);
   const getItemType = useCallback((row: FoodsListRow) => row.type, []);
   const renderListRow = useCallback(
@@ -160,8 +163,11 @@ const AddMealFoodListComponent = ({
         ref={flashListRef}
         style={{ flex: 1 }}
         contentContainerStyle={{
-          paddingTop: 4,
-          paddingBottom: selectedCount > 0 ? 96 : 28,
+          paddingTop: listTokens.listPaddingTop,
+          paddingBottom: Math.max(
+            selectedCount > 0 ? 96 : 28,
+            listTokens.listPaddingBottom,
+          ),
         }}
         data={rows}
         keyExtractor={keyExtractor}

@@ -71,9 +71,11 @@ export const FoodThumbnail = ({
 export const MacroProportionBar = ({
   shares,
   macroItems,
+  macroGap = 6,
 }: {
   shares: MacroCalorieShares;
   macroItems: FoodMacroItemModel[];
+  macroGap?: number;
 }) => (
   <View className="mt-3">
     <View
@@ -113,7 +115,10 @@ export const MacroProportionBar = ({
       ) : null}
     </View>
 
-    <View className="mt-2 flex-row items-center justify-between gap-2">
+    <View
+      className="mt-2 flex-row items-center justify-between"
+      style={{ gap: macroGap }}
+    >
       {macroItems.map((macro) => (
         <View key={macro.id} className="flex-row items-center gap-1.5">
           <View
@@ -157,6 +162,7 @@ export const QuantityStepper = ({
   quantityDisplay,
   isDark,
   isRTL,
+  stepperSize = 28,
   onIncrement,
   onDecrement,
 }: {
@@ -165,10 +171,12 @@ export const QuantityStepper = ({
   quantityDisplay?: string;
   isDark: boolean;
   isRTL: boolean;
+  stepperSize?: number;
   onIncrement?: () => void;
   onDecrement?: () => void;
 }) => {
   const { t } = useTranslation();
+  const iconSize = Math.max(14, Math.round(stepperSize * 0.55));
 
   return (
     <View
@@ -196,11 +204,12 @@ export const QuantityStepper = ({
             accessibilityRole="button"
             accessibilityLabel={t("home.addMeal.DECREASE_QTY")}
             onPress={createStopPropagationPressHandler(onDecrement)}
-            className="h-7 w-7 items-center justify-center rounded-lg border border-emerald-300 bg-white dark:border-emerald-700 dark:bg-zinc-900"
+            className="items-center justify-center rounded-lg border border-emerald-300 bg-white dark:border-emerald-700 dark:bg-zinc-900"
+            style={{ width: stepperSize, height: stepperSize }}
           >
             <Ionicons
               name={selectedQuantity <= 0.5 ? "trash-outline" : "remove"}
-              size={15}
+              size={iconSize}
               color={resolveDecrementColor(selectedQuantity, isDark)}
             />
           </Pressable>
@@ -219,9 +228,10 @@ export const QuantityStepper = ({
             accessibilityRole="button"
             accessibilityLabel={t("home.addMeal.INCREASE_QTY")}
             onPress={createStopPropagationPressHandler(onIncrement)}
-            className="h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 dark:bg-emerald-500"
+            className="items-center justify-center rounded-lg bg-emerald-600 dark:bg-emerald-500"
+            style={{ width: stepperSize, height: stepperSize }}
           >
-            <Ionicons name="add" size={16} color="#FFFFFF" />
+            <Ionicons name="add" size={iconSize} color="#FFFFFF" />
           </Pressable>
         ) : null}
       </View>

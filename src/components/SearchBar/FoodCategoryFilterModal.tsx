@@ -1,7 +1,9 @@
 import React, { memo, useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
+import { useModeTokens } from "@/src/modes/useModeTokens";
+import { useModalFocusContainment } from "@/src/modes/useModalFocusContainment";
 import { useProportionalScale } from "@/src/utils/scaling";
 import {
   FoodCategoryFilterOption,
@@ -72,13 +74,20 @@ const CategoryFilterBody = ({
   checkSize,
   loadingLabel,
   onToggleCategory,
-}: CategoryFilterBodyProps) => (
+}: CategoryFilterBodyProps) => {
+  const tokens = useModeTokens();
+  const focusScrollStyle =
+    Platform.OS === "web"
+      ? ({ scrollPaddingBottom: tokens.surfaces.modal.scrollPaddingBottom } as object)
+      : undefined;
+  return (
   <ScrollView
-    style={{ flexGrow: 0 }}
+    style={{ flexGrow: 0, ...focusScrollStyle }}
     contentContainerStyle={{
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      gap: 6,
+      paddingHorizontal: Math.max(12, tokens.surfaces.modal.padding),
+      paddingTop: Math.max(8, tokens.surfaces.modal.gap),
+      paddingBottom: Math.max(10, tokens.surfaces.modal.scrollPaddingBottom),
+      gap: tokens.surfaces.modal.gap,
     }}
     showsVerticalScrollIndicator
   >
@@ -108,13 +117,26 @@ const CategoryFilterBody = ({
           <View
             key={index}
             className="rounded-2xl border border-gray-100 bg-gray-50/70 dark:border-gray-800 dark:bg-gray-800/40"
-            style={{ height: 64 }}
+            style={{
+              height: Math.max(
+                52,
+                Math.round(
+                  64 *
+                    (tokens.density === "compact"
+                      ? 0.85
+                      : tokens.density === "spacious"
+                        ? 1.12
+                        : 1),
+                ),
+              ),
+            }}
           />
         ))}
       </View>
     )}
   </ScrollView>
-);
+  );
+};
 
 const CategoryFilterModalContent = ({
   onClose,
@@ -127,6 +149,8 @@ const CategoryFilterModalContent = ({
   const { t, i18n } = useTranslation();
   const { colorScheme } = useColorScheme();
   const { responsiveSize } = useProportionalScale();
+  const tokens = useModeTokens();
+  useModalFocusContainment(true, "foods-category-filter-modal", onClose);
   const isDark = colorScheme === "dark";
   const isArabic = isArabicLanguage(i18n.language);
   const isRTL = i18n.dir() === "rtl";
@@ -141,16 +165,21 @@ const CategoryFilterModalContent = ({
     [categories, excludedSet],
   );
 
-  const iconBoxSize = responsiveSize(36, { min: 32, max: 42 });
+  const iconBoxSize = Math.max(
+    responsiveSize(36, { min: 32, max: 42 }),
+    Math.round(tokens.surfaces.modal.minTargetSize),
+  );
   const checkBoxSize = responsiveSize(24, { min: 22, max: 28 });
-  const iconSize = responsiveSize(19, { min: 17, max: 22 });
-  const checkSize = responsiveSize(15, { min: 13, max: 18 });
+  const iconSize = responsiveSize(19 * tokens.fontScale, { min: 17, max: 26 });
+  const checkSize = responsiveSize(15 * tokens.fontScale, { min: 13, max: 21 });
 
   return (
     <View
-      className="flex-1 items-center justify-center px-4 py-6"
+      className="flex-1 items-center justify-center"
       style={{
         backgroundColor: isDark ? "rgba(0,0,0,0.72)" : "rgba(15,23,42,0.48)",
+        paddingHorizontal: Math.max(16, tokens.surfaces.modal.padding),
+        paddingVertical: Math.max(24, tokens.surfaces.modal.scrollPaddingBottom),
       }}
     >
       <Pressable

@@ -1,5 +1,6 @@
 import { Pressable, Text } from "react-native";
 import { useProportionalScale } from "@/src/utils/scaling";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 
 export type ActionButtonVariant =
   | "primary"
@@ -53,6 +54,7 @@ export function ActionButton({
   compact = false,
 }: ActionButtonProps) {
   const { responsiveSize } = useProportionalScale();
+  const tokens = useModeTokens();
   const palette = PALETTE_BY_VARIANT[variant];
   const textColor = TEXT_COLOR_BY_VARIANT[variant];
   return (
@@ -65,10 +67,15 @@ export function ActionButton({
       disabled={disabled}
       onPress={disabled ? undefined : onPress}
       style={{
-        minHeight: responsiveSize(compact ? 38 : 46, {
-          min: compact ? 36 : 44,
-          max: compact ? 46 : 58,
-        }),
+        minHeight: Math.max(
+          compact ? 44 : 0,
+          tokens.surfaces.modal.minTargetSize,
+          responsiveSize(compact ? 38 : 46, {
+            min: compact ? 36 : 44,
+            max: compact ? 46 : 58,
+          }),
+        ),
+        minWidth: Math.max(44, tokens.targetSize),
         paddingHorizontal: responsiveSize(compact ? 10 : 14, {
           min: 8,
           max: 18,

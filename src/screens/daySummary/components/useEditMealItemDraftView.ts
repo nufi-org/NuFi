@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import { MealTime } from "@/src/screens/home/types";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import {
@@ -29,6 +30,9 @@ export function useEditMealItemDraftView(params: {
   const { item, effectiveQty, draftMealTime, t, language, responsiveSize } =
     params;
   const profile = useNutritionSystemStore((s) => s.state.profile);
+  const modeTokens = useModeTokens();
+  const baseSizes = resolveEditMealDraftSizes(responsiveSize);
+  const minControl = Math.max(44, modeTokens.surfaces.modal.minTargetSize);
   const orderedMainSlots = useMemo(
     () =>
       resolveConfiguredMainMealSlots(
@@ -64,7 +68,10 @@ export function useEditMealItemDraftView(params: {
   );
   const semanticTag = classifySemanticTag(item, { slotId: draftMealTime });
   return {
-    ...resolveEditMealDraftSizes(responsiveSize),
+    ...baseSizes,
+    closeBtnSize: Math.max(baseSizes.closeBtnSize, minControl, modeTokens.surfaces.modal.closeSize),
+    stepperBtnSize: Math.max(baseSizes.stepperBtnSize, minControl),
+    modeTokens,
     orderedMainSlots,
     mealTypeOptions,
     localizedItem,

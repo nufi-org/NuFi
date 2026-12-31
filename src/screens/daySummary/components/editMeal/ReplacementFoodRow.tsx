@@ -18,7 +18,8 @@ export const ReplacementFoodRow: React.FC<{
   isRTL: boolean;
   t: EditMealItemDraftController["t"];
   onSelect: (food: Datum) => void;
-}> = ({ food, effectiveQty, language, isRTL, t, onSelect }) => {
+  minHeight?: number;
+}> = ({ food, effectiveQty, language, isRTL, t, onSelect, minHeight = 44 }) => {
   const displayTitle = localizeFoodDisplayName(food, language);
   const categoryLabel = resolveCategoryLabel(food, isRTL);
   const optionCalories = Math.round(
@@ -30,7 +31,8 @@ export const ReplacementFoodRow: React.FC<{
       testID={`edit-meal-replace-option-${food.id}`}
       accessibilityRole="button"
       onPress={() => onSelect(food)}
-      className="mb-2 flex-row items-center justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 active:opacity-80 dark:border-gray-700 dark:bg-gray-800/80"
+      style={{ minHeight, marginBottom: 8, paddingHorizontal: 12, paddingVertical: 8 }}
+      className="flex-row items-center justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 active:opacity-80 dark:border-gray-700 dark:bg-gray-800/80"
     >
       <View className="min-w-0 flex-1">
         <Text

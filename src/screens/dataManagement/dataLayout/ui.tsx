@@ -9,6 +9,8 @@ import {
   View,
 } from "react-native";
 import { useProportionalScale } from "@/src/utils/scaling";
+import { useModeTokens } from "@/src/modes/useModeTokens";
+import { useModalFocusContainment } from "@/src/modes/useModalFocusContainment";
 import { ActionButton } from "./ActionButton";
 
 export function SectionCard({
@@ -46,6 +48,7 @@ export function CheckboxRow({
   testID?: string;
   disabled?: boolean;
 }) {
+  const tokens = useModeTokens();
   return (
     <Pressable
       testID={testID}
@@ -54,7 +57,11 @@ export function CheckboxRow({
       accessibilityState={{ checked, disabled }}
       disabled={disabled}
       onPress={disabled ? undefined : onToggle}
-      className="flex-row items-center gap-2 py-1"
+      style={{
+        minHeight: Math.max(44, tokens.targetSize),
+        gap: tokens.spacing.xs,
+      }}
+      className="flex-row items-center py-1"
     >
       <Ionicons
         name={checked ? "checkbox" : "square-outline"}
@@ -82,21 +89,31 @@ export function ModalShell({
   cancelLabel: string;
 }) {
   const { responsiveSize } = useProportionalScale();
+  const tokens = useModeTokens();
+  useModalFocusContainment(true, testID ?? "data-layout-modal", onCancel);
   return (
     <Modal
       visible
       transparent
-      animationType="fade"
+      animationType={tokens.reducedMotion ? "none" : "fade"}
       onRequestClose={onCancel}
     >
-      <View className="flex-1 items-center justify-center bg-black/50 p-4">
+      <View
+        style={{ padding: tokens.surfaces.modal.padding }}
+        className="flex-1 items-center justify-center bg-black/50"
+      >
         <View
           testID={testID}
           style={{
-            padding: responsiveSize(16, { min: 12, max: 20 }),
+            padding: Math.max(
+              responsiveSize(16, { min: 12, max: 20 }),
+              tokens.surfaces.modal.padding,
+            ),
+            gap: tokens.surfaces.modal.gap,
             maxHeight: "88%",
+            direction: tokens.direction,
           }}
-          className="w-full max-w-lg gap-3 rounded-2xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
+          className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
         >
           <View className="flex-row items-center justify-between gap-2">
             <Text className="flex-1 text-lg font-bold text-zinc-900 dark:text-white">
@@ -108,8 +125,14 @@ export function ModalShell({
               accessibilityLabel={cancelLabel}
               onPress={onCancel}
               style={{
-                minHeight: responsiveSize(38, { min: 36, max: 44 }),
-                minWidth: responsiveSize(38, { min: 36, max: 44 }),
+                minHeight: Math.max(
+                  responsiveSize(38, { min: 36, max: 44 }),
+                  tokens.surfaces.modal.closeSize,
+                ),
+                minWidth: Math.max(
+                  responsiveSize(38, { min: 36, max: 44 }),
+                  tokens.surfaces.modal.closeSize,
+                ),
               }}
               className="items-center justify-center rounded-full bg-zinc-100 dark:bg-zinc-800"
             >
@@ -119,7 +142,10 @@ export function ModalShell({
           <ScrollView
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
-            contentContainerClassName="gap-3 pb-1"
+            contentContainerStyle={{
+              gap: tokens.surfaces.modal.gap,
+              paddingBottom: tokens.spacing.xs,
+            }}
           >
             {children}
           </ScrollView>
@@ -197,6 +223,7 @@ export function ModeChip({
   testID?: string;
   disabled?: boolean;
 }) {
+  const tokens = useModeTokens();
   return (
     <Pressable
       testID={testID}
@@ -205,7 +232,8 @@ export function ModeChip({
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={disabled ? undefined : onPress}
-      className={`rounded-full border px-3 py-1.5 ${
+      style={{ minHeight: Math.max(44, tokens.targetSize) }}
+      className={`justify-center rounded-full border px-3 py-1.5 ${
         selected
           ? "border-emerald-600 bg-emerald-600"
           : "border-zinc-300 bg-zinc-50 dark:border-zinc-600 dark:bg-zinc-800"
@@ -235,8 +263,9 @@ export function DateField({
   testID?: string;
   placeholder: string;
 }) {
+  const tokens = useModeTokens();
   return (
-    <View className="gap-1">
+    <View style={{ gap: tokens.spacing.xs }}>
       <Text className="text-xs font-semibold text-zinc-700 dark:text-zinc-200">
         {label}
       </Text>
@@ -249,6 +278,7 @@ export function DateField({
         placeholderTextColor="#a1a1aa"
         autoCapitalize="none"
         autoCorrect={false}
+        style={{ minHeight: Math.max(44, tokens.targetSize) }}
         className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-600 dark:bg-zinc-800 dark:text-white"
       />
     </View>

@@ -6,8 +6,12 @@ import {
   View,
 } from "react-native";
 import { translateText } from "@/src/i18n";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 
-export const AnalyzerHeader = ({ onClose }: { onClose: () => void }) => (
+export const AnalyzerHeader = ({ onClose }: { onClose: () => void }) => {
+  const tokens = useModeTokens();
+  const target = Math.max(44, tokens.surfaces.modal.minTargetSize);
+  return (
   <View className="flex-row items-center justify-between">
     <View className="flex-row items-center gap-2">
       <View className="h-8 w-8 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950/60">
@@ -17,11 +21,20 @@ export const AnalyzerHeader = ({ onClose }: { onClose: () => void }) => (
         {translateText("Advanced Local Precision Engine ")}
       </Text>
     </View>
-    <TouchableOpacity onPress={onClose} className="p-1">
+    <TouchableOpacity
+      onPress={onClose}
+      style={{
+        minWidth: target,
+        minHeight: target,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
       <Ionicons name="close" size={22} color="#9ca3af" />
     </TouchableOpacity>
   </View>
-);
+  );
+};
 
 export const AnalyzerStatusViews = ({
   isAnalyzing,
@@ -58,23 +71,30 @@ export const AnalyzerActionButtons = ({
 }: {
   onCalculate: () => void;
   onSave: () => void;
-}) => (
-  <View className="flex-row gap-3 border-t border-gray-100 pt-2 dark:border-gray-800">
-    <TouchableOpacity
-      onPress={onCalculate}
-      className="flex-1 items-center justify-center rounded-xl bg-gray-200 py-3 dark:bg-gray-800"
-    >
-      <Text className="text-xs font-bold text-gray-800 dark:text-gray-200">
-        {translateText("Calculate Metrics ")}
-      </Text>
-    </TouchableOpacity>
-    <TouchableOpacity
-      onPress={onSave}
-      className="flex-1 items-center justify-center rounded-xl bg-emerald-600 py-3"
-    >
-      <Text className="text-xs font-bold text-white">
-        {translateText("Save & Apply Locally ")}
-      </Text>
-    </TouchableOpacity>
-  </View>
-);
+}) => {
+  const tokens = useModeTokens();
+  const target = Math.max(44, tokens.surfaces.modal.minTargetSize);
+  const buttonStyle = { minHeight: target, paddingHorizontal: tokens.spacing.sm };
+  return (
+    <View className="flex-row gap-3 border-t border-gray-100 pt-2 dark:border-gray-800">
+      <TouchableOpacity
+        onPress={onCalculate}
+        style={buttonStyle}
+        className="flex-1 items-center justify-center rounded-xl bg-gray-200 dark:bg-gray-800"
+      >
+        <Text className="text-xs font-bold text-gray-800 dark:text-gray-200">
+          {translateText("Calculate Metrics ")}
+        </Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        onPress={onSave}
+        style={buttonStyle}
+        className="flex-1 items-center justify-center rounded-xl bg-emerald-600"
+      >
+        <Text className="text-xs font-bold text-white">
+          {translateText("Save & Apply Locally ")}
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+};

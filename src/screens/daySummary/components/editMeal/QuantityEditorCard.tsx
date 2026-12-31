@@ -46,13 +46,17 @@ const PresetQuantityButton: React.FC<{
   active: boolean;
   onPress: (preset: number) => void;
   t: EditMealItemDraftController["t"];
-}> = ({ preset, active, onPress, t }) => (
+  minHeight: number;
+  paddingHorizontal: number;
+  paddingVertical: number;
+}> = ({ preset, active, onPress, t, minHeight, paddingHorizontal, paddingVertical }) => (
   <Pressable
     testID={`edit-meal-qty-preset-${preset}`}
     accessibilityRole="button"
     accessibilityState={{ selected: active }}
     onPress={() => onPress(preset)}
-    className={`flex-1 items-center rounded-lg border py-1.5 ${
+    style={{ minHeight, paddingHorizontal, paddingVertical }}
+    className={`flex-1 items-center justify-center rounded-lg border ${
       active
         ? "border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-950/50"
         : "border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800"
@@ -75,17 +79,24 @@ export const QuantityEditorCard: React.FC<{
   draft: EditMealItemDraftController;
   isPending: boolean;
 }> = ({ draft, isPending }) => {
-  const { t, isDark, stepperBtnSize } = draft;
+  const { t, isDark, stepperBtnSize, modeTokens } = draft;
+  const actionMinHeight = Math.max(44, modeTokens.surfaces.modal.minTargetSize);
   const fineStep = PORTION_QUANTITY_BOUNDS.fineStep;
   const decrement = () => draft.handleStepQty(-fineStep);
   const increment = () => draft.handleStepQty(fineStep);
 
   return (
-    <View className="gap-2">
-      <Text className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+    <View style={{ gap: modeTokens.surfaces.modal.gap }}>
+      <Text
+        className="font-semibold text-gray-700 dark:text-gray-300"
+        style={{ fontSize: Math.max(11, Math.round(12 * modeTokens.fontScale)) }}
+      >
         {t("daySummary.quantityLabel")}
       </Text>
-      <View className="w-full min-w-0 flex-row items-center gap-2">
+      <View
+        className="w-full min-w-0 flex-row items-center"
+        style={{ gap: modeTokens.spacing.sm }}
+      >
         <StepperButton
           testID="edit-meal-qty-dec"
           accessibilityLabel={t("daySummary.decreaseQty")}
@@ -102,9 +113,10 @@ export const QuantityEditorCard: React.FC<{
           keyboardType="decimal-pad"
           accessibilityLabel={t("daySummary.quantityLabel")}
           style={{
-            height: stepperBtnSize,
+            height: Math.max(44, stepperBtnSize),
             minWidth: 0,
             fontVariant: ["tabular-nums"],
+            fontSize: Math.max(14, Math.round(16 * modeTokens.fontScale)),
           }}
           className="min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-3 text-center text-base font-bold text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
         />
@@ -119,7 +131,7 @@ export const QuantityEditorCard: React.FC<{
         />
       </View>
 
-      <View className="flex-row gap-2">
+      <View className="flex-row" style={{ gap: modeTokens.spacing.sm }}>
         {QUICK_QUANTITIES.map((preset) => {
           const active =
             draft.isValidQty && Math.abs(draft.effectiveQty - preset) < 0.01;
@@ -130,6 +142,9 @@ export const QuantityEditorCard: React.FC<{
               active={active}
               onPress={draft.handleSelectPresetQty}
               t={t}
+              minHeight={actionMinHeight}
+              paddingHorizontal={modeTokens.spacing.sm}
+              paddingVertical={modeTokens.spacing.xs}
             />
           );
         })}

@@ -71,7 +71,7 @@ npm run nutrition:ocr:diff -- /tmp/run_a/report.json /tmp/run_b/report.json
 - **Onboarding من 4 شرائح** (`src/screens/onboarding`): ترحيب، تتبع، أهداف، قياسات؛ مع PagerView، اختيارات عجلة للوزن (kg/lb/st) والطول (cm/in/ft) والعمر (سنوات/سنة ميلاد/شهور)، الجنس، شريط مستوى النشاط، الهدف وسرعة الهدف.
 - عند الإكتمال ينشئ ملف ضيف/محلي (`IS_GUEST=true`، `ONBOARDING_COMPLETED=true`، `USER`، BMR/TDEE، ملف نظام التغذية) ويحوّل إلى تبويبات التطبيق. التوجيه الجذري في `src/app/index.tsx`.
 - **الملف الشخصي** (`src/screens/profile`, `src/app/(auth)/(tabs)/(profile)`):
-  - شاشة قابلة للتخصيص بالكامل عبر ويدجتات: `profile_summary.details` (البيانات الشخصية)، `settings.nutrition_system`، `settings.hand_calibration`، `settings.customization`، `settings.favorites` (شارة العدد)، `settings.data_layout` (شارة الحالة)، `settings.language`، `settings.dark_mode` (مفتاح تبديل)، `settings.logout`، بالإضافة إلى مواضع إضافات مثبتة.
+  - شاشة قابلة للتخصيص بالكامل عبر ويدجتات: `profile_summary.details` (البيانات الشخصية)، `settings.nutrition_system`، `settings.hand_calibration`، `settings.customization`، `settings.modes` (شارة «مخصص» عند وجود تخصيص)، `settings.favorites` (شارة العدد)، `settings.data_layout` (شارة الحالة)، `settings.language`، `settings.dark_mode` (مفتاح تبديل)، `settings.logout`، بالإضافة إلى مواضع إضافات مثبتة.
   - بيانات شخصية تعرض الاسم/البريد/العمر/الجنس/الطول/الوزن وBMI وتصنيفه، مع روابط تحديث الملف وسجل الوزن.
   - تحديث الملف (`src/screens/updateUser`) يحفظ القياسات/البيانات مع تحقق من المسودة، وسجل الوزن (`src/screens/weightHistory`) يعرض مخطط الوزن وسجل التغييرات.
   - تسجيل الخروج يمسح `TOKEN`/`USER`؛ للضيف يمسح أيضًا `IS_GUEST`/`ONBOARDING_COMPLETED` ويعود لـ onboarding، وللحساب المحلي يعود لتسجيل الدخول.
@@ -209,7 +209,7 @@ npm run nutrition:ocr:diff -- /tmp/run_a/report.json /tmp/run_b/report.json
 
 - **5 شاشات قابلة للتخصيص**: `home`، `foods`، `transformation`، `achievements`، `profile`.
 - **سجل موحد للويدجتات** (`src/screens/customization/`):
-  - `widgetFactory.ts` يعرّف المصنع و41 ويدجت مدمجًا (إلى جانب 5 شاشات قابلة للتخصيص)، منها ويدجتات الصفحة الرئيسية، ومنتقي الطعام، ومواضع الإضافات، وربط مكونات التكامل مثل `profile.personalDetails` و`settings.*` و`nutrition.add_meal` و`health.measurement`.
+  - `widgetFactory.ts` يعرّف المصنع و42 ويدجت مدمجًا (إلى جانب 5 شاشات قابلة للتخصيص)، منها ويدجتات الصفحة الرئيسية، ومنتقي الطعام، ومواضع الإضافات، وربط مكونات التكامل مثل `profile.personalDetails` و`settings.*` (ومنها `settings.modes`) و`nutrition.add_meal` و`health.measurement`.
   - `builtInRegistry.ts`/`registryNormalizer.ts` يدمجان الويدجتات المدمجة مع ويدجتات الإضافات المثبتة (ويحوّل ويدجت الإضافة عبر `addonWidgetMapper.ts`)، مع تطبيع أسماء الشاشات.
   - `layoutDefaults.ts` يبني التخطيط الافتراضي وأحجام الويدجتات (`compact`/`half`/`full`) وأعمدة الشبكة (`GRID_COLUMNS` في `src/utils/layoutGrid.ts`).
 - **وضعان منفصلان تمامًا**:
@@ -227,6 +227,18 @@ npm run nutrition:ocr:diff -- /tmp/run_a/report.json /tmp/run_b/report.json
   - احتواء الحدود: جذر الشبكة وعناصر الوضع العادي تستخدم `overflow: hidden` و`minWidth: 0` و`maxWidth: "100%"` مع عرض محسوب من الشبكة وفجوة أفقية 8 عند التعدد، وموضع RTL معكوس من الحافة اليمنى؛ لا سحب/تحجيم في الوضع العادي ولا تغيير في النسب الافتراضية.
 - **النسب المتكيفة** (`src/utils/scaling.ts`): مرجع 375×812، حسابات `scale`/`verticalScale`/`moderateScale`/`proportionalScale`/`useProportionalScale` مع حدود min/max، وحجم شبكة حسب الدقة؛ المقاسات الافتراضية نسبية للشاشة ولا تعتمد بكسل ثابتًا جامدًا.
 - **التكامل مع الشاشات**: `CustomizableScreenLayout` + `CustomizableGridItem` + `CustomizationToolbarHost` + `InstalledAddonPlacements`؛ شاشة الرئيسية تربط الويدجتات عبر `HomeWidgetRenderer` بأسماء مكوّنات صريحة.
+
+### 12.1) الأوضاع القابلة للتخصيص (Modes)
+
+`src/modes/` + `src/screens/modes/` + مسار `/modes`:
+
+- **خمسة أوضاع قابلة للتخصيص**: `fast` (سريع)، `balanced` (متوازن، الافتراضي)، `precision` (دقيق)، `medical` (طبي وإتاحة — غير تشخيصي)، و`custom` (مخصص بالكامل). الأوضاع الأربعة الأولى تُبنى من إعدادات preset، و`custom` يبدأ من أي preset عبر `overrides.customBase` ويضيف `overrides.customProfile` وتجاوزات لكل وضع.
+- **مخطط إصدار واحد**: الحقول العليا المحفوظة في `MODES_STATE` هي بالضبط `schemaVersion` و`modeId` و`basePreset` و`overrides` و`updatedAt`، مع ترحيل من الصيغ القديمة (بدون `schemaVersion`) وحجر (`MODES_STATE_QUARANTINE`) وإرجاع آمن إلى `balanced` عند التلف.
+- **خط أنابيب واحد للرموز**: `preset -> تجاوزات الوضع/المخصص -> رموز RTL والسمة -> حدود السلامة الطبية`؛ تبقى المسافات والهوامش منطقية (`start/end`) في الاتجاهين ولا تُقلب إلا الأيقونات الاتجاهية.
+- **حدود طبية/إتاحة مقفلة**: في وضع `medical` تُفرض أدنى مساحة لمس 44×44، وارتفاع سطر ≥1.5، وتقليل الحركة، وبديل غير سحب/ضغط مطوّل، وتركيز ظاهر، وعدم تكرار الإدخال، وإخلاء مسؤولية غير تشخيصي («ليس جهازًا طبيًا ولا يشخّص أو يعالج أو يشفى أو يمنع أي حالة طبية»)، ولا تؤكَّد الحقول الغذائية تلقائيًا.
+- **تطبيق شامل**: تُقرأ الرموز في التنقل السفلي، شريط البحث وفلتر التصنيفات، قوائم الطعام وبطاقات العناصر، الرئيسية والويدجتات، `Overview`، ملخصات وإضافة/تعديل الوجبات، ونوافذ التخصيص؛ وتوفر `useModalFocusContainment` احتواء التركيز والهروب واستعادته.
+- **اختبارات**: `src/modes/__tests__/modesCore.test.ts`، `ModeProvider.test.tsx`، `src/screens/modes/__tests__/ModeScreen.test.tsx`، و`src/screens/foods/__tests__/foodsModeSwitch.test.tsx` (ثبات البحث/الترقيم أثناء تبديل الوضع وسباق الاستئناف).
+- التفاصيل في [src/modes/README.md](./src/modes/README.md).
 
 ### 13) إدارة البيانات والتخطيطات
 
@@ -251,7 +263,7 @@ npm run nutrition:ocr:diff -- /tmp/run_a/report.json /tmp/run_b/report.json
 
 ## التخزين والأمان والخصوصية
 
-- **محلي أولًا**: لا مزامنة سحابية ولا حسابات على خادم. المفاتيح المعتمدة في `src/storage/index.ts` و`index.web.ts` تشمل: `USER`, `TOKEN`, `REMEMBER_ME`, `ONBOARDING_COMPLETED`, `LANGUAGE_CODE`, `IS_GUEST`, قياسات وملف المستخدم (`USER_WEIGHT/HEIGHT/AGE/GENDER`, `LOCAL_BMR`, `LOCAL_TDEE`, `USER_BODY_TYPE/TARGET_GOAL/BODY_FAT/FIXED_ACTIVITY/SPORTS_HABIT`), `LOCAL_USERS`, `MEALS`, `FOOD_LOG_HISTORY`, `WATER_INTAKES`, `CUSTOMIZATION_LAYOUTS`, `COLOR_SCHEME`, `NUTRITION_SYSTEM_STATE`, مفاتيح النصائح اليومية، `ENTRY_TIME_FORMAT`, `HAND_CALIBRATION_STATE`, `WATER_VESSEL_PREFERENCES`, `ADD_MEAL_ROUTING_PREFS`, `DATA_LAYOUT_VAULT`, `PERSONAL_LAYOUT_SNAPSHOTS`, `FAVORITES`, `CUSTOM_RECIPES`.
+- **محلي أولًا**: لا مزامنة سحابية ولا حسابات على خادم. المفاتيح المعتمدة في `src/storage/index.ts` و`index.web.ts` تشمل: `USER`, `TOKEN`, `REMEMBER_ME`, `ONBOARDING_COMPLETED`, `LANGUAGE_CODE`, `IS_GUEST`, قياسات وملف المستخدم (`USER_WEIGHT/HEIGHT/AGE/GENDER`, `LOCAL_BMR`, `LOCAL_TDEE`, `USER_BODY_TYPE/TARGET_GOAL/BODY_FAT/FIXED_ACTIVITY/SPORTS_HABIT`), `LOCAL_USERS`, `MEALS`, `FOOD_LOG_HISTORY`, `WATER_INTAKES`, `CUSTOMIZATION_LAYOUTS`, `COLOR_SCHEME`, `NUTRITION_SYSTEM_STATE`, مفاتيح النصائح اليومية، `ENTRY_TIME_FORMAT`, `HAND_CALIBRATION_STATE`, `WATER_VESSEL_PREFERENCES`, `ADD_MEAL_ROUTING_PREFS`, `DATA_LAYOUT_VAULT`, `PERSONAL_LAYOUT_SNAPSHOTS`, `FAVORITES`, `CUSTOM_RECIPES`, `MODES_STATE`, `MODES_STATE_QUARANTINE`.
 - **الويب**: `localStorage` مع ذاكرة كبديل للمفاتيح العادية.
 - **الخزنة المشفرة**:
   - الأصل: MMKV بمعرّف `nufi.secure-user-vault.v1` وتشفير AES-256، المفتاح 32 بايت في `expo-secure-store` (alias `nufi.secure-user-vault.key.v1` مع `WHEN_UNLOCKED_THIS_DEVICE_ONLY`)، فحص سلامة ومفتاح عدم تطابق، وترحيل تلقائي من مفاتيح MMKV القديمة ثم حذفها.
@@ -293,6 +305,7 @@ src/
   screens/             # شاشات الميزات (home, addMeal, addWater, foods, foodDetail, nutritionSystem, handCalibration, nutritionLabelLab, dataManagement, ...)
   components/          # مكوّنات واجهة + وحدات معزولة موثقة (AIRecommendation, DailyTips, FoodListItem, Overview, VoicePreviewModal, shared)
   hooks/               # useVoiceFoodInput وvoiceFoodInput/* وغيرها
+  modes/               # نظام الأوضاع: المخطط، الإعدادات، الترحيل/التخزين، السياق، المزود، الرموز المحسوبة
   utils/               # المنطق الحتمي: aiRecommendations, dailyTips, foodSearch, usda, nutritionSystem, handCalibration, nutritionLabel, addonManager, customRecipes, favorites, scaling, ...
   store/               # Zustand: customizationStore, nutritionSystemStore, authStore, foodDetectSession
   storage/             # MMKV/localStorage + secureUserVault (native/web)
@@ -311,7 +324,7 @@ docs/                  # وثائق النطاق والتخزين وبوابة �
 
 ## الاختبارات والحكم المعماري و CI
 
-- **Jest 30 + jest-expo**: يلتقط 225 ملف اختبار (224 تحت `src/` + ملف `scripts/__tests__/nutrition-label-evaluate.test.js`)، وهناك 12 ملفًا إضافيًا لاختبارات Node الخالصة (`*.node-test.ts` و`*.nodetest.mjs`: 7 تحت `src/` و5 تحت `scripts/`) مستثناة من Jest وتعمل عبر `npm run test:node`. إعداد Jest في `jest.config.js` (map لـ `@/` وmock لـ `react-native-mmkv`).
+- **Jest 30 + jest-expo**: يلتقط 278 ملف اختبار (274 تحت `src/` + 4 تحت `scripts/`)، وهناك 12 ملفًا إضافيًا لاختبارات Node الخالصة (`*.node-test.ts` و`*.nodetest.mjs`: 7 تحت `src/` و5 تحت `scripts/`) مستثناة من Jest وتعمل عبر `npm run test:node`. إعداد Jest في `jest.config.js` (map لـ `@/` وmock لـ `react-native-mmkv`).
 - **ESLint مسطح** (`eslint.config.mjs`): قواعد صارمة لمنع النصوص الحرفية في JSX، ومنع استيراد الداخليات للمكونات المعاد تنظيمها (`DailyTips`, `Overview`, `AIRecommendation`, `FoodListItem`, `VoicePreviewModal`)، ومحلل `voiceMealParser`، و`nutritionSystem`، و`loadScaling`.
 - **TypeScript صارم** (`strict: true`) وفحص `npx tsc --noEmit`.
 - **Check Architecture Ratchet** (`scripts/check-architecture-ratchet.mjs`):

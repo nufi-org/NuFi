@@ -398,6 +398,18 @@ export const BUILT_IN_WIDGETS: CustomizableWidget[] = [
     minHeight: 72,
   }),
   widget({
+    id: "settings.modes",
+    titleKey: "profile.MODES",
+    screenId: "profile",
+    renderKind: "action_button",
+    component: "profile.modes",
+    defaultSize: "full",
+    supportedSizes: ["full"],
+    capabilities: ["settings.modes.open"],
+    locked: true,
+    minHeight: 72,
+  }),
+  widget({
     id: "settings.favorites",
     titleKey: "profile.FAVORITES",
     screenId: "profile",

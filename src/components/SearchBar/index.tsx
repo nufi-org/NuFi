@@ -1,5 +1,5 @@
-import { useCallback } from "react";
 import { View } from "react-native";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import { useProportionalScale } from "@/src/utils/scaling";
 import type { MealTime } from "@/src/screens/home/types";
 import type { FoodCategoryFilterOption } from "@/src/utils/usdaDatabase";
@@ -7,6 +7,7 @@ import FoodCategoryFilterModal from "./FoodCategoryFilterModal";
 import { SearchBarField } from "./SearchBarField";
 import { SearchBarVoiceOverlay } from "./SearchBarVoiceOverlay";
 import { useSearchBarController } from "./useSearchBarController";
+import { useSearchBarHandlers } from "./useSearchBarHandlers";
 
 type SearchBarProps = {
   value?: string;
@@ -57,48 +58,40 @@ const SearchBar = ({
     onVoiceManualSearch,
   });
   const { responsiveSize } = useProportionalScale();
+  const tokens = useModeTokens();
+  const searchTokens = tokens.surfaces.search;
   const {
     voice, searchInputRef, isDark, isRTL, isFocused, setIsFocused, isFilterOpen,
     setIsFilterOpen, currentText, resolvedCategories, handleTextChange,
   } = controller;
-  const { onMicPress, openTextInput } = voice;
-  const handleClear = useCallback(
-    () => handleTextChange(""),
-    [handleTextChange],
-  );
-  const handleOpenFilter = useCallback(
-    () => setIsFilterOpen(true),
-    [setIsFilterOpen],
-  );
-  const handleCloseFilter = useCallback(
-    () => setIsFilterOpen(false),
-    [setIsFilterOpen],
-  );
-  const handleFocus = useCallback(() => setIsFocused(true), [setIsFocused]);
-  const handleBlur = useCallback(() => setIsFocused(false), [setIsFocused]);
-  const handleVoicePress = useCallback(() => {
-    onMicPress();
-  }, [onMicPress]);
-  const handleVoiceLongPress = useCallback(() => {
-    openTextInput();
-  }, [openTextInput]);
-  const handleToggleCategory = useCallback(
-    (id: number) => {
-      onToggleCategory?.(id);
-    },
-    [onToggleCategory],
-  );
-  const handleSelectAll = useCallback(() => {
-    onSelectAllCategories?.();
-  }, [onSelectAllCategories]);
-  const handleClearAll = useCallback(() => {
-    onClearAllCategories?.();
-  }, [onClearAllCategories]);
+  const {
+    handleClear,
+    handleOpenFilter,
+    handleCloseFilter,
+    handleFocus,
+    handleBlur,
+    handleVoicePress,
+    handleVoiceLongPress,
+    handleToggleCategory,
+    handleSelectAll,
+    handleClearAll,
+  } = useSearchBarHandlers(controller, {
+    onToggleCategory,
+    onSelectAllCategories,
+    onClearAllCategories,
+  });
   const excludedCount = excludedCategoryIds.length;
   const hasActiveFilter = excludedCount > 0;
 
   return (
-    <View className="w-full bg-white px-3 pb-2 pt-2 dark:bg-black">
+    <View
+      className="w-full bg-white dark:bg-black"
+      style={{
+        paddingHorizontal: tokens.spacing.md,
+        paddingTop: tokens.spacing.sm,
+        paddingBottom: tokens.spacing.sm,
+      }}
+    >
       <SearchBarField
         currentText={currentText}
         disabled={disabled}
@@ -110,10 +103,17 @@ const SearchBar = ({
         showVoiceButton={showVoiceButton}
         isListening={voice.isListening}
         inputRef={searchInputRef}
-        barMinHeight={responsiveSize(48, { min: 44, max: 56 })}
-        actionSize={responsiveSize(36, { min: 34, max: 42 })}
-        iconSize={responsiveSize(20, { min: 18, max: 23 })}
-        fontSize={responsiveSize(15, { min: 14, max: 17 })}
+        barMinHeight={responsiveSize(searchTokens.barMinHeight, {
+          min: 44,
+          max: 72,
+        })}
+        actionSize={Math.max(
+          36,
+          responsiveSize(searchTokens.actionSize, { min: 36, max: 64 }),
+        )}
+        iconSize={responsiveSize(searchTokens.iconSize, { min: 18, max: 28 })}
+        fontSize={responsiveSize(searchTokens.fontSize, { min: 14, max: 20 })}
+        actionGap={Math.max(6, searchTokens.gap)}
         responsiveSize={responsiveSize}
         onFocus={handleFocus}
         onBlur={handleBlur}

@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import {
   getUsdaCategoryInfo,
   localizeFoodDisplayName,
@@ -38,7 +39,9 @@ export const CatalogPickerHeader = ({
   onChangeTerm,
   onClose,
 }: CatalogPickerHeaderProps) => {
+  const tokens = useModeTokens();
   const textAlign = isRTL ? "right" : "left";
+  const target = Math.max(44, tokens.targetSize);
   return (
     <>
       <View className="mb-3 flex-row items-center justify-between gap-2">
@@ -54,7 +57,8 @@ export const CatalogPickerHeader = ({
           accessibilityLabel={closeLabel}
           hitSlop={10}
           onPress={onClose}
-          className="h-9 w-9 items-center justify-center rounded-full bg-zinc-100 dark:bg-zinc-800"
+          style={{ minWidth: target, minHeight: target }}
+          className="items-center justify-center rounded-full bg-zinc-100 dark:bg-zinc-800"
         >
           <Ionicons name="close" size={responsiveSize(20)} color="#64748B" />
         </Pressable>
@@ -68,7 +72,7 @@ export const CatalogPickerHeader = ({
           placeholder={searchPlaceholder}
           placeholderTextColor="#94A3B8"
           className="min-h-11 flex-1 text-sm text-zinc-900 dark:text-white"
-          style={{ textAlign }}
+          style={{ textAlign, minHeight: Math.max(44, tokens.targetSize) }}
           autoCorrect={false}
         />
       </View>
@@ -98,6 +102,7 @@ export const CatalogPickerResults = ({
   onSelect,
 }: CatalogPickerResultsProps) => {
   const { t } = useTranslation();
+  const tokens = useModeTokens();
   if (loading) {
     return (
       <View className="items-center justify-center py-8">
@@ -123,7 +128,10 @@ export const CatalogPickerResults = ({
     );
   }
   return (
-    <ScrollView keyboardShouldPersistTaps="handled">
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ paddingBottom: tokens.surfaces.modal.scrollPaddingBottom }}
+    >
       {items.map((item) => (
         <CatalogPickerFoodRow
           key={item.id}
@@ -157,6 +165,7 @@ const CatalogPickerFoodRow = ({
   onSelect,
 }: CatalogPickerFoodRowProps) => {
   const { t } = useTranslation();
+  const tokens = useModeTokens();
   const category = getUsdaCategoryInfo(item.categoryId, language);
   const displayName = localizeFoodDisplayName(item, language);
   const textAlign = isRTL ? "right" : "left";
@@ -168,7 +177,11 @@ const CatalogPickerFoodRow = ({
         name: displayName,
       })}
       onPress={() => onSelect(item)}
-      className="flex-row items-center justify-between gap-3 border-b border-zinc-100 py-3 dark:border-zinc-800"
+      style={{
+        minHeight: Math.max(44, tokens.targetSize),
+        paddingVertical: tokens.spacing.sm,
+      }}
+      className="flex-row items-center justify-between gap-3 border-b border-zinc-100 dark:border-zinc-800"
     >
       <View className="min-w-0 flex-1">
         <Text

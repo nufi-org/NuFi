@@ -1,5 +1,6 @@
 import React from "react";
 import { Pressable, Text, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import FavoriteToggle from "@/src/components/FavoriteToggle";
 import {
   FoodThumbnail,
@@ -20,31 +21,71 @@ interface FoodListItemCardProps {
 }
 
 export const FoodListItemCard = ({ view }: FoodListItemCardProps) => {
-  const { vm, isSelected, isDark, isRTL } = view;
+  const { vm, isSelected, isDark, isRTL, tokens } = view;
   const cardClass = resolveFoodCardClass({
     isSelected,
     isHistoryEntry: vm.isHistoryEntry,
   });
   const cardStyle = resolveFoodCardStyle({ isSelected, isDark, isRTL });
+  const cardTokens = tokens.surfaces.itemCard;
   return (
-    <View className="w-full px-3 py-1.5">
+    <View
+      className="w-full"
+      style={{
+        paddingHorizontal: tokens.spacing.md,
+        paddingVertical: tokens.spacing.xs,
+      }}
+    >
       <View
-        className={`rounded-2xl border px-3.5 py-3 ${cardClass}`}
-        style={cardStyle}
+        className={`rounded-2xl border ${cardClass}`}
+        style={{
+          ...cardStyle,
+          paddingHorizontal: cardTokens.cardPaddingInline,
+          paddingVertical: cardTokens.cardPaddingBlock,
+        }}
       >
         <View className="flex-row items-start" style={{ gap: 6 }}>
           <FoodListItemMainButton view={view} />
+          <FoodListItemSecondaryAction view={view} />
           <FavoriteToggle food={view.favoriteFood} compact />
         </View>
-        <MacroProportionBar shares={vm.shares} macroItems={vm.macroItems} />
+        {tokens.showMacros ? (
+          <MacroProportionBar
+            shares={vm.shares}
+            macroItems={vm.macroItems}
+            macroGap={cardTokens.macroGap}
+          />
+        ) : null}
         <FoodListItemQuantityStepper view={view} />
       </View>
     </View>
   );
 };
 
+const FoodListItemSecondaryAction = ({ view }: FoodListItemCardProps) => {
+  const { secondaryAction, tokens, isDark } = view;
+  if (!secondaryAction) return null;
+  const size = Math.max(36, tokens.targetSize);
+  return (
+    <Pressable
+      testID={secondaryAction.testID}
+      accessibilityRole="button"
+      accessibilityLabel={secondaryAction.label}
+      onPress={secondaryAction.onPress}
+      className="items-center justify-center rounded-xl border border-slate-200 bg-white dark:border-zinc-700 dark:bg-zinc-800"
+      style={{ width: size, height: size, marginStart: tokens.spacing.xs }}
+    >
+      <Ionicons
+        name={secondaryAction.icon}
+        size={Math.round(size * 0.46)}
+        color={isDark ? "#A7F3D0" : "#047857"}
+      />
+    </Pressable>
+  );
+};
+
 const FoodListItemMainButton = ({ view }: FoodListItemCardProps) => {
-  const { food, vm, isSelected, isDark, handlePress, handleLongPress } =
+  const { food, vm, isSelected, isDark, tokens, handlePress, handleLongPress } =
     view;
   return (
     <Pressable
@@ -57,7 +98,10 @@ const FoodListItemMainButton = ({ view }: FoodListItemCardProps) => {
       className="min-w-0 flex-1"
       style={({ pressed }) => ({
         opacity: pressed ? 0.88 : 1,
-        transform: [{ scale: pressed ? 0.99 : 1 }],
+        transform:
+          pressed && !tokens.reducedMotion
+            ? [{ scale: 0.99 }]
+            : [{ scale: 1 }],
       })}
     >
       <View className="flex-row items-start" style={{ gap: view.rowGap }}>
@@ -79,7 +123,7 @@ const FoodListItemMainButton = ({ view }: FoodListItemCardProps) => {
 };
 
 const FoodListItemInfo = ({ view }: FoodListItemCardProps) => {
-  const { vm, isRTL, titleFontSize, titleLineHeight } = view;
+  const { vm, isRTL, titleFontSize, titleLineHeight, tokens } = view;
   const textAlign = isRTL ? "right" : "left";
   return (
     <View className="min-w-0 flex-1">
@@ -94,7 +138,9 @@ const FoodListItemInfo = ({ view }: FoodListItemCardProps) => {
       >
         {vm.displayName}
       </Text>
-      <FoodListItemMetaLine vm={vm} textAlign={textAlign} />
+      {tokens.showSecondaryInfo ? (
+        <FoodListItemMetaLine vm={vm} textAlign={textAlign} />
+      ) : null}
     </View>
   );
 };
@@ -169,6 +215,7 @@ const FoodListItemQuantityStepper = ({ view }: FoodListItemCardProps) => {
     quantityDisplay,
     handleIncrement,
     handleDecrement,
+    tokens,
   } = view;
   if (!isSelected) return null;
   if (typeof selectedQuantity !== "number") return null;
@@ -180,6 +227,7 @@ const FoodListItemQuantityStepper = ({ view }: FoodListItemCardProps) => {
       quantityDisplay={quantityDisplay}
       isDark={isDark}
       isRTL={isRTL}
+      stepperSize={tokens.surfaces.itemCard.stepperSize}
       onIncrement={handleIncrement}
       onDecrement={handleDecrement}
     />

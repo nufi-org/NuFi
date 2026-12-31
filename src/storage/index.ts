@@ -43,6 +43,10 @@ const Storage = {
     if (isVaultField(key)) return getCachedVaultField(key);
     return mmkv.getString(resolveRawStorageKey(key));
   },
+  getFreshItem: (key: StorageKey) => {
+    if (isVaultField(key)) return getCachedVaultField(key);
+    return mmkv.getString(resolveRawStorageKey(key));
+  },
   removeItem: (key: StorageKey) => {
     if (isVaultField(key)) {
       removeCachedVaultField(key);

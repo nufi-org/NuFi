@@ -43,6 +43,7 @@ const ar = {
       CHANGE_DATE: "تغيير التاريخ",
       TOTAL_LABEL: "الإجمالي",
       LONG_PRESS_TIP: "اضغط مطولًا على أي طعام لاختيار وحدة قياس محددة",
+      MEASURE_FOOD: "قياس حصة الطعام",
       CLOSE_SUMMARY: "إغلاق",
       CLEAR_ALL: "مسح الكل",
       MEAL_NAMES_SHORT: {
@@ -309,6 +310,7 @@ const ar = {
     UPDATE_PROFILE: "تعديل الملف الشخصي",
     WEIGHT_HISTORY: "سجل الوزن",
     CUSTOMIZATION: "تخصيص الشاشات",
+    MODES: "الأوضاع",
     DATA_AND_LAYOUT: "البيانات والتخطيط",
     FAVORITES: "المفضلة",
     NOTIFICATIONS: "الإشعارات",
@@ -1459,7 +1461,8 @@ const ar = {
     selectItem: "تحديد {{item}}",
     deselectItem: "إلغاء تحديد العنصر",
     itemActionsTitle: "إجراءات {{item}}",
-    dragSelectedItem: "اسحب العنصر المحدد لتحريكه",
+    dragSelectedItem: "اسحب العنصر المحدد أو استخدم أزرار الأسهم للتحريك",
+    moveStatus: "موضع {{item}}: الصف {{row}}، العمود {{col}}",
     size: "الحجم",
     sizes: {
       compact: "مصغّر",
@@ -4260,6 +4263,142 @@ const ar = {
       vaultFailed:
         "فشل حفظ خزنة الـ7 أيام؛ لم تُحذف الإدخالات النشطة.",
       errorsLabel: "الأخطاء: {{errors}}",
+    },
+  },
+
+  modes: {
+    headerTitle: "الأوضاع",
+    heroTitle: "اختر إحساس NuFi المناسب لك",
+    heroSubtitle:
+      "إعداد واحد للكثافة وأحجام اللمس والصياغة والحركة في كل الشاشات. عدّل أي وضع دون تجاوز قواعد السلامة.",
+    activeLabel: "الوضع النشط",
+    activeModeValue: "النشط: {{mode}}",
+    customizedBadge: "مخصص",
+    customizedHint: "هذا الوضع يختلف عن إعداده الأساسي.",
+    profileEntry: {
+      title: "الأوضاع وإمكانية الوصول",
+      subtitle: "اختر وضعًا واضبط الكثافة والأحجام والحركة.",
+    },
+    modeCardHint: "اضغط ضغطًا مزدوجًا للتبديل إلى {{mode}}.",
+    statusRegionLabel: "حالة تحديث الوضع",
+    precedenceTitle: "ترتيب تطبيق الإعدادات",
+    precedenceBody:
+      "الإعداد الأساسي ← تخصيصات الوضع ← رموز الاتجاه من اليمين لليسار والسمة ← حدود السلامة الطبية.",
+    safetyFloorsLocked: "حدود السلامة وإمكانية الوصول مقفلة في هذا الوضع.",
+    medicalDisclaimerTitle: "إخلاء مسؤولية طبي",
+    medicalDisclaimer:
+      "NuFi ليس جهازًا طبيًا ولا يشخّص أو يعالج أو يشفي أو يمنع أي حالة طبية. وهو لا يغني عن المشورة أو التشخيص أو العلاج الطبي المهني. القيم الغذائية معلومات مرجعية فقط.",
+    medicalFloorsNote:
+      "تُفرض أهداف لا تقل عن 44×44، وبدائل للسحب، وتركيز مرئي، وتقليل الحركة، وعدم إعادة إدخال البيانات.",
+    disclaimerShort:
+      "ليس جهازًا طبيًا ولا مشورة طبية. القيم تقديرات مرجعية فقط.",
+    cards: {
+      fast: {
+        title: "الوضع السريع",
+        purpose: "تسجيل سريع بحقول أقل وصفوف مدمجة وإجراءات بلمسة واحدة.",
+      },
+      balanced: {
+        title: "الوضع المتوازن",
+        purpose: "الافتراضي اليومي: تخطيط واضح وتفاصيل مفيدة ومسافات مريحة.",
+      },
+      precision: {
+        title: "وضع الدقة",
+        purpose: "تفاصيل غذائية وحصص دقيقة مع أزرار زيادة ونقصان وإدخال رقمي.",
+      },
+      medical: {
+        title: "الطبي وإمكانية الوصول",
+        purpose: "عرض هادئ وواسع بأهداف كبيرة ولغة واضحة وحدود سلامة صارمة.",
+      },
+      custom: {
+        title: "وضع مخصص بالكامل",
+        purpose: "ابدأ من أي إعداد أساسي وابنِ ملفك الخاص وتخصيصات كل وضع.",
+      },
+    },
+    tags: {
+      density: {
+        compact: "مدمج",
+        comfortable: "مريح",
+        spacious: "واسع",
+      },
+      detail: {
+        minimal: "مختصر",
+        standard: "قياسي",
+        detailed: "مفصّل",
+      },
+      motion: {
+        standard: "حركة قياسية",
+        reduced: "حركة مخففة",
+      },
+    },
+    actions: {
+      selectMode: "استخدم {{mode}}",
+      active: "نشط",
+      customize: "خصّص هذا الوضع",
+      hideCustomize: "إخفاء التخصيص",
+      applyOverrides: "تطبيق التغييرات",
+      resetMode: "إعادة ضبط هذا الوضع",
+      resetAll: "إعادة ضبط كل التخصيصات",
+      increase: "زيادة {{label}}",
+      decrease: "تقليل {{label}}",
+      chooseBase: "ابدأ من إعداد أساسي",
+      cleared: "أُعيد الضبط إلى الإعداد الأساسي.",
+      applied: "تم تطبيق تغييرات الوضع.",
+      resetAllDone: "أُعيد ضبط جميع تخصيصات الأوضاع إلى إعداداتها.",
+    },
+    diff: {
+      title: "معاينة التغييرات",
+      noChanges: "لا توجد تغييرات عن الوضع المحفوظ.",
+      compareNote: "معاينة قبل حفظ تعديلاتك.",
+      changedSummary: "التغييرات المطلوب تطبيقها: {{count}}",
+      item: "{{label}}: {{before}} ← {{after}}",
+      keys: {
+        mode: "الوضع",
+        density: "الكثافة",
+        detailLevel: "التفصيل",
+        targetSize: "حجم الهدف",
+        fontScale: "مقياس النص",
+        lineHeightScale: "ارتفاع السطر",
+        quickAdd: "الإضافة السريعة",
+        showMacros: "تفاصيل الماكروز",
+        showSecondaryInfo: "المعلومات الثانوية",
+        reducedMotion: "تقليل الحركة",
+      },
+      bool: {
+        on: "مفعّل",
+        off: "متوقف",
+      },
+    },
+    customizer: {
+      title: "الإعدادات المتقدمة",
+      modeOverrideTitle: "تخصيصات {{mode}}",
+      customProfileTitle: "ملفك المخصص",
+      basePresetLabel: "الإعداد الأساسي",
+      densityLabel: "الكثافة",
+      detailLabel: "مستوى التفصيل",
+      targetSizeLabel: "حجم هدف اللمس",
+      targetSizeValue: "{{size}} بكسل",
+      fontScaleLabel: "مقياس النص",
+      fontScaleValue: "{{percent}}%",
+      lineHeightLabel: "ارتفاع السطر",
+      lineHeightValue: "{{value}}×",
+      quickAddLabel: "إضافة سريعة بلمسة واحدة",
+      quickAddHint: "يعطي الأولوية لإضافة العناصر الشائعة بخطوات أقل دون حفظ تلقائي.",
+      showMacrosLabel: "إظهار تفاصيل الماكروز",
+      showSecondaryInfoLabel: "إظهار تفاصيل المغذيات الثانوية",
+      reducedMotionLabel: "تقليل الحركة",
+      reducedMotionHint: "يستخدم انتقالات أهدأ ويتجنب الحركات غير الضرورية.",
+      lockedControlHint: "مقفل وفق حد السلامة الخاص بالوضع الطبي وإمكانية الوصول.",
+      surfacesTitle: "يُطبَّق على ستة أسطح",
+      surfacesSummary:
+        "التنقل والبحث وقوائم الطعام وبطاقات العناصر والنوافذ وويدجت الرئيسية تشترك في محدد واحد.",
+    },
+    surfaces: {
+      navigation: "التنقل والتبويبات",
+      search: "البحث والمرشحات",
+      contentList: "قوائم الطعام",
+      itemCard: "بطاقات عناصر الطعام",
+      modal: "النوافذ والألواح",
+      shellWidgets: "الرئيسية والويدجت",
     },
   },
 

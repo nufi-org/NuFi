@@ -18,6 +18,13 @@ const FONT_FALLBACK_CSS = `
   :root {
     --nufi-font-fallback: "NuFi Fallback", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   }
+  html {
+    scroll-padding-bottom: var(--nufi-scroll-padding, 24px);
+  }
+  :focus-visible {
+    outline: 3px solid var(--nufi-focus-ring, #047857);
+    outline-offset: 2px;
+  }
 `;
 
 export default function Root({ children }: PropsWithChildren) {

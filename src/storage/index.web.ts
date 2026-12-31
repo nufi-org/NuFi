@@ -79,6 +79,20 @@ const Storage = {
     return undefined;
   },
 
+  getFreshItem: (key: StorageKey): string | undefined => {
+    if (isVaultField(key)) return getCachedVaultField(key);
+    const k = resolveRawStorageKey(key);
+    const storage = getLocalStorage();
+    if (!storage) return memoryStore[k];
+    const val = storage.getItem(k);
+    if (val !== null) {
+      memoryStore[k] = val;
+      return val;
+    }
+    delete memoryStore[k];
+    return undefined;
+  },
+
   removeItem: (key: StorageKey) => {
     if (isVaultField(key)) {
       removeCachedVaultField(key);

@@ -17,6 +17,7 @@ import WebAlertProvider from "../components/WebAlertProvider";
 import { DarkTheme, LightTheme } from "../constants/Colors";
 import { EntryTimestampProvider } from "../context/EntryTimestampContext";
 import { LanguageProvider } from "../i18n/LanguageProvider";
+import { ModesProvider } from "../modes/ModeProvider";
 import { QueryProvider } from "../query/QueryProvider";
 import Storage from "../storage";
 import { scheduleAfterInteractions } from "../utils/performance/scheduling";
@@ -74,6 +75,10 @@ const ROOT_STACK_SCREENS: StackScreenConfig[] = [
     name: "customBuilder",
     options: { headerShown: true, headerTitle: "" },
   },
+  {
+    name: "modes",
+    options: { headerShown: true, headerTitle: "" },
+  },
 ];
 
 const renderStackHeaderLeft = (props: BackButtonProps) => (
@@ -129,7 +134,9 @@ const AppProviders = ({ children }: { children: ReactNode }) => (
     <QueryProvider>
       <WebAlertProvider>
         <EntryTimestampProvider>
-          <SecureUserVaultGate>{children}</SecureUserVaultGate>
+          <ModesProvider>
+            <SecureUserVaultGate>{children}</SecureUserVaultGate>
+          </ModesProvider>
         </EntryTimestampProvider>
       </WebAlertProvider>
     </QueryProvider>

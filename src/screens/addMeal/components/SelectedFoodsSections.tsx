@@ -10,6 +10,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated, { FadeInUp } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import Image from "@/src/components/Image";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import {
   formatCalorieValue,
   formatMacroValue,
@@ -128,7 +129,9 @@ function SelectedFoodsPillSummaryContent(props: {
 
 function SelectedFoodsPillSummaryButton(props: SelectedFoodsPillBarProps) {
   const { t } = useTranslation();
+  const tokens = useModeTokens();
   const { isDark, isRTL, mealShortName, miniThumbSize } = props;
+  const minHeight = Math.max(44, tokens.surfaces.modal.minTargetSize);
   return (
     <Pressable
       testID="add-meal-summary-btn"
@@ -137,12 +140,15 @@ function SelectedFoodsPillSummaryButton(props: SelectedFoodsPillBarProps) {
         meal: mealShortName,
       })}
       onPress={props.onOpenSummary}
-      className="flex-row items-center gap-2.5 rounded-full border border-slate-200/90 bg-white/95 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900/95"
+      className="flex-row items-center rounded-full border border-slate-200/90 bg-white/95 dark:border-zinc-700 dark:bg-zinc-900/95"
       style={{
         flexShrink: 1,
         flexDirection: "row",
         alignItems: "center",
-        gap: 10,
+        minHeight,
+        paddingHorizontal: tokens.spacing.md,
+        paddingVertical: tokens.spacing.xs,
+        gap: tokens.spacing.sm,
         shadowColor: "#0F172A",
         shadowOffset: { width: 0, height: 6 },
         shadowOpacity: isDark ? 0.45 : 0.16,
@@ -170,7 +176,9 @@ function SelectedFoodsPillSummaryButton(props: SelectedFoodsPillBarProps) {
 
 function SelectedFoodsQuickSaveButton(props: SelectedFoodsPillBarProps) {
   const { t } = useTranslation();
+  const tokens = useModeTokens();
   const { mealMeta, mealShortName, quickSaveSize, isDark, isSaving } = props;
+  const size = Math.max(quickSaveSize, 44, tokens.surfaces.modal.minTargetSize);
   return (
     <Pressable
       testID="add-meal-quick-save-btn"
@@ -182,8 +190,8 @@ function SelectedFoodsQuickSaveButton(props: SelectedFoodsPillBarProps) {
       onPress={props.onSave}
       className={`items-center justify-center rounded-full ${mealMeta.saveButtonClass}`}
       style={{
-        width: quickSaveSize,
-        height: quickSaveSize,
+        width: size,
+        height: size,
         flexShrink: 0,
         shadowColor: "#0F172A",
         shadowOffset: { width: 0, height: 6 },
@@ -204,19 +212,20 @@ function SelectedFoodsQuickSaveButton(props: SelectedFoodsPillBarProps) {
 
 export const SelectedFoodsPillBar: React.FC<SelectedFoodsPillBarProps> = (props) => {
   const { isRTL } = props;
+  const tokens = useModeTokens();
   return (
     <Animated.View
-      entering={FadeInUp.duration(220)}
+      entering={tokens.reducedMotion ? undefined : FadeInUp.duration(220)}
       pointerEvents="box-none"
       style={{
         position: "absolute",
-        bottom: 12,
-        left: 12,
-        right: 12,
+        bottom: tokens.spacing.md,
+        left: tokens.spacing.md,
+        right: tokens.spacing.md,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
-        gap: 10,
+        gap: tokens.spacing.sm,
         direction: isRTL ? "rtl" : "ltr",
       }}
     >
@@ -254,8 +263,13 @@ function SelectedFoodQuantityControls({
   onDecrementQuantity: (foodId: string) => void;
 }) {
   const { t } = useTranslation();
+  const tokens = useModeTokens();
+  const controlSize = Math.max(44, tokens.surfaces.modal.minTargetSize);
   return (
-    <View className="mt-2.5 flex-row items-center justify-between border-t border-slate-200/70 pt-2.5 dark:border-zinc-700/70">
+    <View
+      className="flex-row items-center justify-between border-t border-slate-200/70 dark:border-zinc-700/70"
+      style={{ marginTop: tokens.spacing.sm, paddingTop: tokens.spacing.sm }}
+    >
       <Text
         className="text-xs font-semibold text-slate-600 dark:text-slate-300"
         style={{ fontVariant: ["tabular-nums"] }}
@@ -272,11 +286,12 @@ function SelectedFoodQuantityControls({
           accessibilityRole="button"
           accessibilityLabel={t("home.addMeal.DECREASE_QTY")}
           onPress={() => onDecrementQuantity(foodId)}
-          className="h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-white dark:border-zinc-600 dark:bg-zinc-900"
+          className="items-center justify-center rounded-lg border border-slate-300 bg-white dark:border-zinc-600 dark:bg-zinc-900"
+          style={{ width: controlSize, height: controlSize }}
         >
           <Ionicons
             name="remove"
-            size={16}
+            size={Math.round(controlSize * 0.45)}
             color={isDark ? "#E2E8F0" : "#334155"}
           />
         </Pressable>
@@ -293,9 +308,10 @@ function SelectedFoodQuantityControls({
           accessibilityRole="button"
           accessibilityLabel={t("home.addMeal.INCREASE_QTY")}
           onPress={() => onIncrementQuantity(foodId)}
-          className="h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 dark:bg-emerald-500"
+          className="items-center justify-center rounded-lg bg-emerald-600 dark:bg-emerald-500"
+          style={{ width: controlSize, height: controlSize }}
         >
-          <Ionicons name="add" size={18} color="#FFFFFF" />
+          <Ionicons name="add" size={Math.round(controlSize * 0.5)} color="#FFFFFF" />
         </Pressable>
       </View>
     </View>
@@ -314,6 +330,9 @@ export const SelectedFoodItemRow: React.FC<SelectedFoodItemRowProps> = ({
   onRemoveFood,
 }) => {
   const { t } = useTranslation();
+  const tokens = useModeTokens();
+  const removeSize = Math.max(44, tokens.surfaces.modal.minTargetSize);
+  const thumbSize = Math.max(38, Math.round(44 * tokens.surfaces.itemCard.thumbScale));
   const name = localizeFoodDisplayName(food, language);
   const scaledCal = formatCalorieValue(computeScaledMacroAmount(food.energy, quantity));
   const scaledProtein = formatMacroValue(computeScaledMacroAmount(food.protein, quantity));
@@ -329,17 +348,24 @@ export const SelectedFoodItemRow: React.FC<SelectedFoodItemRowProps> = ({
   return (
     <View
       testID={`selected-meal-item-${food.id}`}
-      className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-800/60"
+      className="rounded-2xl border border-slate-200/80 bg-slate-50/70 dark:border-zinc-800 dark:bg-zinc-800/60"
+      style={{
+        padding: tokens.spacing.md,
+        direction: isRTL ? "rtl" : "ltr",
+      }}
     >
-      <View className="flex-row items-center gap-3">
+      <View className="flex-row items-center" style={{ gap: tokens.spacing.md }}>
         {visual.source ? (
           <Image
             testID={`food-visual-${visual.tier}`}
             source={visual.source}
-            style={{ width: 44, height: 44, borderRadius: 10 }}
+            style={{ width: thumbSize, height: thumbSize, borderRadius: 10 }}
           />
         ) : (
-          <View className="h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-950/60">
+          <View
+            className="items-center justify-center rounded-xl bg-emerald-100 dark:bg-emerald-950/60"
+            style={{ width: thumbSize, height: thumbSize }}
+          >
             <Ionicons
               name="nutrition"
               size={20}
@@ -373,11 +399,12 @@ export const SelectedFoodItemRow: React.FC<SelectedFoodItemRowProps> = ({
           accessibilityLabel={t("home.addMeal.REMOVE_ITEM")}
           hitSlop={6}
           onPress={() => onRemoveFood(food.id)}
-          className="h-8 w-8 items-center justify-center rounded-lg bg-red-50 dark:bg-red-950/50"
+          className="items-center justify-center rounded-lg bg-red-50 dark:bg-red-950/50"
+          style={{ width: removeSize, height: removeSize }}
         >
           <Ionicons
             name="trash-outline"
-            size={16}
+            size={Math.round(removeSize * 0.42)}
             color={isDark ? "#F87171" : "#DC2626"}
           />
         </Pressable>
@@ -407,21 +434,8 @@ interface SelectedFoodsTotalsFooterProps {
   onSave: () => void;
 }
 
-export const SelectedFoodsTotalsFooter: React.FC<
-  SelectedFoodsTotalsFooterProps
-> = ({
-  totals,
-  mealMeta,
-  mealLabelEmoji,
-  calUnit,
-  gUnit,
-  isRTL,
-  isSaving,
-  onClearAll,
-  onSave,
-}) => {
-  const { t } = useTranslation();
-  const macroItems = [
+function buildTotalsMacroItems(totals: SelectedFoodsTotals, gUnit: string) {
+  return [
     {
       key: "protein",
       labelKey: "foods.macroShort.protein",
@@ -441,80 +455,165 @@ export const SelectedFoodsTotalsFooter: React.FC<
       value: `${formatMacroValue(totals.totalFat)} ${gUnit}`,
     },
   ];
+}
 
+function SelectedFoodsTotalsSummary({
+  totals,
+  calUnit,
+  gUnit,
+  isRTL,
+  tokens,
+}: {
+  totals: SelectedFoodsTotals;
+  calUnit: string;
+  gUnit: string;
+  isRTL: boolean;
+  tokens: ReturnType<typeof useModeTokens>;
+}) {
+  const { t } = useTranslation();
+  const macroItems = buildTotalsMacroItems(totals, gUnit);
   const totalSummaryLabel = `${t("home.addMeal.TOTAL_LABEL")} · ${totals.totalGrams} ${gUnit}`;
   const totalCaloriesLabel = `${totals.totalCalories} ${calUnit}`;
+  const align = isRTL ? "right" : "left";
 
   return (
-    <View className="border-t border-slate-200/80 px-4 pt-3 dark:border-zinc-800">
-      <View className="mb-3 flex-row items-center justify-between">
-        <View>
-          <Text
-            className="text-xs font-medium text-slate-500 dark:text-slate-400"
-            style={{ textAlign: isRTL ? "right" : "left" }}
-          >
-            {totalSummaryLabel}
-          </Text>
-          <Text
-            className="text-lg font-extrabold text-slate-900 dark:text-white"
-            style={{
-              textAlign: isRTL ? "right" : "left",
-              fontVariant: ["tabular-nums"],
-            }}
-          >
-            {totalCaloriesLabel}
-          </Text>
-        </View>
-
-        <View className="flex-row items-center gap-3">
-          {macroItems.map((macro) => (
-            <View key={macro.key} className="items-center">
-              <Text
-                className="text-[11px] font-medium"
-                style={{ color: macro.color }}
-              >
-                {t(macro.labelKey)}
-              </Text>
-              <Text
-                className="text-xs font-bold text-slate-800 dark:text-slate-100"
-                style={{ fontVariant: ["tabular-nums"] }}
-              >
-                {macro.value}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      <View className="flex-row items-center gap-2.5">
-        <Pressable
-          accessibilityRole="button"
-          onPress={onClearAll}
-          className="items-center justify-center rounded-2xl border border-slate-300 bg-white px-4 py-3.5 dark:border-zinc-700 dark:bg-zinc-800"
+    <View
+      className="flex-row items-center justify-between"
+      style={{ marginBottom: tokens.spacing.md }}
+    >
+      <View>
+        <Text
+          className="text-xs font-medium text-slate-500 dark:text-slate-400"
+          style={{ textAlign: align }}
         >
-          <Text className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-            {t("home.addMeal.CLEAR_ALL")}
-          </Text>
-        </Pressable>
-
-        <Pressable
-          testID="add-meal-modal-save-btn"
-          accessibilityRole="button"
-          disabled={isSaving}
-          onPress={onSave}
-          className={`flex-1 flex-row items-center justify-center gap-2 rounded-2xl px-4 py-3.5 ${mealMeta.saveButtonClass}`}
-          style={{ opacity: isSaving ? 0.7 : 1 }}
+          {totalSummaryLabel}
+        </Text>
+        <Text
+          className="text-lg font-extrabold text-slate-900 dark:text-white"
+          style={{ textAlign: align, fontVariant: ["tabular-nums"] }}
         >
-          {isSaving ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
-          ) : (
-            <Ionicons name="checkmark-circle" size={19} color="#FFFFFF" />
-          )}
-          <Text className="text-sm font-bold text-white">
-            {t("home.addMeal.SAVE_TO_MEAL", { meal: mealLabelEmoji })}
-          </Text>
-        </Pressable>
+          {totalCaloriesLabel}
+        </Text>
       </View>
+      <View className="flex-row items-center gap-3">
+        {macroItems.map((macro) => (
+          <View key={macro.key} className="items-center">
+            <Text className="text-[11px] font-medium" style={{ color: macro.color }}>
+              {t(macro.labelKey)}
+            </Text>
+            <Text
+              className="text-xs font-bold text-slate-800 dark:text-slate-100"
+              style={{ fontVariant: ["tabular-nums"] }}
+            >
+              {macro.value}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function SelectedFoodsTotalsActions({
+  tokens,
+  mealMeta,
+  mealLabelEmoji,
+  isSaving,
+  actionMinHeight,
+  onClearAll,
+  onSave,
+}: {
+  tokens: ReturnType<typeof useModeTokens>;
+  mealMeta: MealTimeMeta;
+  mealLabelEmoji: string;
+  isSaving: boolean;
+  actionMinHeight: number;
+  onClearAll: () => void;
+  onSave: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <View className="flex-row items-center" style={{ gap: tokens.spacing.sm }}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onClearAll}
+        className="items-center justify-center rounded-2xl border border-slate-300 bg-white dark:border-zinc-700 dark:bg-zinc-800"
+        style={{
+          minHeight: actionMinHeight,
+          paddingHorizontal: tokens.spacing.lg,
+          paddingVertical: tokens.spacing.md,
+        }}
+      >
+        <Text className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+          {t("home.addMeal.CLEAR_ALL")}
+        </Text>
+      </Pressable>
+      <Pressable
+        testID="add-meal-modal-save-btn"
+        accessibilityRole="button"
+        disabled={isSaving}
+        onPress={onSave}
+        className={`flex-1 flex-row items-center justify-center rounded-2xl ${mealMeta.saveButtonClass}`}
+        style={{
+          opacity: isSaving ? 0.7 : 1,
+          minHeight: actionMinHeight,
+          gap: tokens.spacing.sm,
+          paddingHorizontal: tokens.spacing.lg,
+          paddingVertical: tokens.spacing.md,
+        }}
+      >
+        {isSaving ? (
+          <ActivityIndicator size="small" color="#FFFFFF" />
+        ) : (
+          <Ionicons name="checkmark-circle" size={19} color="#FFFFFF" />
+        )}
+        <Text className="text-sm font-bold text-white">
+          {t("home.addMeal.SAVE_TO_MEAL", { meal: mealLabelEmoji })}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
+
+export const SelectedFoodsTotalsFooter: React.FC<
+  SelectedFoodsTotalsFooterProps
+> = ({
+  totals,
+  mealMeta,
+  mealLabelEmoji,
+  calUnit,
+  gUnit,
+  isRTL,
+  isSaving,
+  onClearAll,
+  onSave,
+}) => {
+  const tokens = useModeTokens();
+  const actionMinHeight = Math.max(44, tokens.surfaces.modal.minTargetSize);
+  return (
+    <View
+      className="border-t border-slate-200/80 dark:border-zinc-800"
+      style={{
+        paddingHorizontal: tokens.spacing.lg,
+        paddingTop: tokens.spacing.md,
+      }}
+    >
+      <SelectedFoodsTotalsSummary
+        totals={totals}
+        calUnit={calUnit}
+        gUnit={gUnit}
+        isRTL={isRTL}
+        tokens={tokens}
+      />
+      <SelectedFoodsTotalsActions
+        tokens={tokens}
+        mealMeta={mealMeta}
+        mealLabelEmoji={mealLabelEmoji}
+        isSaving={isSaving}
+        actionMinHeight={actionMinHeight}
+        onClearAll={onClearAll}
+        onSave={onSave}
+      />
     </View>
   );
 };

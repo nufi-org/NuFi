@@ -25,6 +25,7 @@ interface SearchBarFieldProps {
   actionSize: number;
   iconSize: number;
   fontSize: number;
+  actionGap: number;
   responsiveSize: (size: number, options: { min: number; max: number }) => number;
   onFocus: () => void;
   onBlur: () => void;
@@ -50,9 +51,10 @@ const SearchLeadingIcon = ({ isFocused, hasText, isDark, iconSize }: {
   </View>
 );
 
-const ClearSearchButton = ({ isDark, disabled, responsiveSize, onClear }: {
+const ClearSearchButton = ({ isDark, disabled, actionSize, responsiveSize, onClear }: {
   isDark: boolean;
   disabled: boolean;
+  actionSize: number;
   responsiveSize: SearchBarFieldProps["responsiveSize"];
   onClear: () => void;
 }) => {
@@ -64,7 +66,8 @@ const ClearSearchButton = ({ isDark, disabled, responsiveSize, onClear }: {
       testID="foods-search-clear-btn"
       accessibilityRole="button"
       accessibilityLabel={t("foods.search.clearSearch")}
-      className="items-center justify-center rounded-xl p-1.5"
+      className="items-center justify-center rounded-xl"
+      style={{ width: actionSize, height: actionSize }}
     >
       <Ionicons
         name="close-circle"
@@ -75,8 +78,44 @@ const ClearSearchButton = ({ isDark, disabled, responsiveSize, onClear }: {
   );
 };
 
-const FilterActionButton = ({ isDark, disabled, hasActiveFilter, excludedCount, actionSize, responsiveSize, onOpen }: {
+function resolveFilterVisuals(
+  isDark: boolean,
+  isRTL: boolean,
+  hasActiveFilter: boolean,
+) {
+  return {
+    className: `relative items-center justify-center rounded-xl ${
+      hasActiveFilter ? "bg-emerald-500" : "bg-white dark:bg-gray-800"
+    }`,
+    borderWidth: hasActiveFilter ? 0 : 1,
+    borderColor: isDark ? "#374151" : "#E5E7EB",
+    iconColor: hasActiveFilter ? "#FFFFFF" : isDark ? "#E5E7EB" : "#374151",
+    badgeStyle: {
+      minWidth: 16,
+      height: 16,
+      top: -4,
+      right: isRTL ? undefined : -4,
+      left: isRTL ? -4 : undefined,
+    },
+  };
+}
+
+const FilterBadge = ({ excludedCount, style }: {
+  excludedCount: number;
+  style: Record<string, number | undefined>;
+}) => (
+  <View
+    testID="foods-category-filter-badge"
+    className="absolute items-center justify-center rounded-full bg-amber-500 px-1"
+    style={style}
+  >
+    <Text className="text-[10px] font-bold text-white">{excludedCount}</Text>
+  </View>
+);
+
+const FilterActionButton = ({ isDark, isRTL, disabled, hasActiveFilter, excludedCount, actionSize, responsiveSize, onOpen }: {
   isDark: boolean;
+  isRTL: boolean;
   disabled: boolean;
   hasActiveFilter: boolean;
   excludedCount: number;
@@ -85,6 +124,7 @@ const FilterActionButton = ({ isDark, disabled, hasActiveFilter, excludedCount, 
   onOpen: () => void;
 }) => {
   const { t } = useTranslation();
+  const visuals = resolveFilterVisuals(isDark, isRTL, hasActiveFilter);
   return (
     <Pressable
       onPress={() => {
@@ -94,40 +134,32 @@ const FilterActionButton = ({ isDark, disabled, hasActiveFilter, excludedCount, 
       testID="foods-category-filter-btn"
       accessibilityRole="button"
       accessibilityLabel={t("foods.search.filterButton")}
-      className={`relative items-center justify-center rounded-xl ${
-        hasActiveFilter ? "bg-emerald-500" : "bg-white dark:bg-gray-800"
-      }`}
+      className={visuals.className}
       style={{
         width: actionSize,
         height: actionSize,
-        borderWidth: hasActiveFilter ? 0 : 1,
-        borderColor: isDark ? "#374151" : "#E5E7EB",
+        borderWidth: visuals.borderWidth,
+        borderColor: visuals.borderColor,
       }}
     >
       <Ionicons
         name="options-outline"
         size={responsiveSize(18, { min: 17, max: 21 })}
-        color={hasActiveFilter ? "#FFFFFF" : isDark ? "#E5E7EB" : "#374151"}
+        color={visuals.iconColor}
       />
       {hasActiveFilter ? (
-        <View
-          testID="foods-category-filter-badge"
-          className="absolute -right-1 -top-1 items-center justify-center rounded-full bg-amber-500 px-1"
-          style={{ minWidth: 16, height: 16 }}
-        >
-          <Text className="text-[10px] font-bold text-white">{excludedCount}</Text>
-        </View>
+        <FilterBadge excludedCount={excludedCount} style={visuals.badgeStyle} />
       ) : null}
     </Pressable>
   );
 };
 
-const VoiceActionButton = ({ isDark, isRTL, disabled, isListening, actionSize, responsiveSize, onPress, onLongPress }: {
+const VoiceActionButton = ({ isDark, disabled, isListening, actionSize, actionGap, responsiveSize, onPress, onLongPress }: {
   isDark: boolean;
-  isRTL: boolean;
   disabled: boolean;
   isListening: boolean;
   actionSize: number;
+  actionGap: number;
   responsiveSize: SearchBarFieldProps["responsiveSize"];
   onPress: () => void;
   onLongPress: () => void;
@@ -147,8 +179,7 @@ const VoiceActionButton = ({ isDark, isRTL, disabled, isListening, actionSize, r
       style={{
         width: actionSize,
         height: actionSize,
-        marginLeft: isRTL ? 0 : 6,
-        marginRight: isRTL ? 6 : 0,
+        marginStart: actionGap,
       }}
     >
       <Ionicons
@@ -160,10 +191,10 @@ const VoiceActionButton = ({ isDark, isRTL, disabled, isListening, actionSize, r
   );
 };
 
-const CameraActionButton = ({ isRTL, disabled, actionSize, responsiveSize }: {
-  isRTL: boolean;
+const CameraActionButton = ({ disabled, actionSize, actionGap, responsiveSize }: {
   disabled: boolean;
   actionSize: number;
+  actionGap: number;
   responsiveSize: SearchBarFieldProps["responsiveSize"];
 }) => {
   const { t } = useTranslation();
@@ -180,8 +211,7 @@ const CameraActionButton = ({ isRTL, disabled, actionSize, responsiveSize }: {
       style={{
         width: actionSize,
         height: actionSize,
-        marginLeft: isRTL ? 0 : 6,
-        marginRight: isRTL ? 6 : 0,
+        marginStart: actionGap,
       }}
     >
       <Ionicons
@@ -198,7 +228,7 @@ const SearchBarFieldComponent = (props: SearchBarFieldProps) => {
   const {
     currentText, disabled, isDark, isFocused, isRTL, hasActiveFilter,
     excludedCount, showVoiceButton, isListening, inputRef, barMinHeight,
-    actionSize, iconSize, fontSize, responsiveSize,
+    actionSize, iconSize, fontSize, actionGap, responsiveSize,
   } = props;
   return (
     <View
@@ -234,6 +264,7 @@ const SearchBarFieldComponent = (props: SearchBarFieldProps) => {
         <ClearSearchButton
           isDark={isDark}
           disabled={disabled}
+          actionSize={actionSize}
           responsiveSize={responsiveSize}
           onClear={props.onClear}
         />
@@ -244,6 +275,7 @@ const SearchBarFieldComponent = (props: SearchBarFieldProps) => {
       />
       <FilterActionButton
         isDark={isDark}
+        isRTL={isRTL}
         disabled={disabled}
         hasActiveFilter={hasActiveFilter}
         excludedCount={excludedCount}
@@ -254,19 +286,19 @@ const SearchBarFieldComponent = (props: SearchBarFieldProps) => {
       {showVoiceButton ? (
         <VoiceActionButton
           isDark={isDark}
-          isRTL={isRTL}
           disabled={disabled}
           isListening={isListening}
           actionSize={actionSize}
+          actionGap={actionGap}
           responsiveSize={responsiveSize}
           onPress={props.onVoicePress}
           onLongPress={props.onVoiceLongPress}
         />
       ) : null}
       <CameraActionButton
-        isRTL={isRTL}
         disabled={disabled}
         actionSize={actionSize}
+        actionGap={actionGap}
         responsiveSize={responsiveSize}
       />
     </View>

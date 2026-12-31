@@ -8,15 +8,25 @@ const MealTypeOption: React.FC<{
   selected: boolean;
   disabled: boolean;
   draft: EditMealItemDraftController;
-}> = ({ mealTime, selected, disabled, draft }) => (
+  minHeight: number;
+  paddingHorizontal: number;
+  paddingVertical: number;
+}> = ({ mealTime, selected, disabled, draft, minHeight, paddingHorizontal, paddingVertical }) => (
   <Pressable
     testID={`edit-meal-type-${mealTime}`}
     accessibilityRole="button"
     accessibilityState={{ selected, disabled }}
     disabled={disabled}
     onPress={() => draft.setDraftMealTime(mealTime)}
-    style={{ minWidth: "47%", maxWidth: "100%", flexGrow: 1 }}
-    className={`items-center justify-center rounded-xl border px-3 py-2.5 ${
+    style={{
+      minWidth: "47%",
+      maxWidth: "100%",
+      flexGrow: 1,
+      minHeight,
+      paddingHorizontal,
+      paddingVertical,
+    }}
+    className={`items-center justify-center rounded-xl border ${
       selected
         ? "border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-950/60"
         : "border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800"
@@ -43,13 +53,17 @@ export const MealTypeSelector: React.FC<{
   draft: EditMealItemDraftController;
   isPending: boolean;
 }> = ({ draft, isPending }) => {
-  const { t } = draft;
+  const { t, modeTokens } = draft;
+  const actionMinHeight = Math.max(44, modeTokens.surfaces.modal.minTargetSize);
   return (
-    <View className="gap-2">
-      <Text className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+    <View style={{ gap: modeTokens.spacing.sm }}>
+      <Text
+        className="font-semibold text-gray-700 dark:text-gray-300"
+        style={{ fontSize: Math.max(11, Math.round(12 * modeTokens.fontScale)) }}
+      >
         {t("daySummary.mealTypeLabel")}
       </Text>
-      <View className="flex-row flex-wrap gap-2">
+      <View className="flex-row flex-wrap" style={{ gap: modeTokens.spacing.sm }}>
         {draft.mealTypeOptions.map((mt) => (
           <MealTypeOption
             key={mt}
@@ -57,6 +71,9 @@ export const MealTypeSelector: React.FC<{
             selected={draft.draftMealTime === mt}
             disabled={isPending}
             draft={draft}
+            minHeight={actionMinHeight}
+            paddingHorizontal={modeTokens.spacing.md}
+            paddingVertical={modeTokens.spacing.sm}
           />
         ))}
       </View>

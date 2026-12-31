@@ -4,6 +4,7 @@ import type { Href } from "expo-router";
 export type ProfileNavigationTarget =
   | "/personalDetails"
   | "/customization"
+  | "/modes"
   | "/favorites"
   | "/dataAndLayout"
   | "/language"

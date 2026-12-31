@@ -9,6 +9,7 @@ import { FocusHighlight } from "@/src/components/FocusHighlight";
 import FoodListItem from "@/src/components/FoodListItem";
 import type { Food as FoodType } from "@/src/query/hooks/useFoodSearch";
 import type { FoodToInsert } from "@/src/utils/services";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import { SupplementEntrySection } from "./components/SupplementEntrySection";
 import type { FoodsListRow } from "./types";
 import {
@@ -28,24 +29,36 @@ const AddMealContextBarComponent: React.FC<AddMealContextBarProps> = ({
   isRTL,
 }) => {
   const { t } = useTranslation();
+  const tokens = useModeTokens();
 
   return (
     <View
       testID="add-meal-context-bar"
-      className="flex-row items-center justify-between gap-2 border-b border-slate-100 bg-white px-3 py-1 dark:border-zinc-900 dark:bg-black"
-      style={{ direction: isRTL ? "rtl" : "ltr" }}
+      className="flex-row items-center justify-between border-b border-slate-100 bg-white dark:border-zinc-900 dark:bg-black"
+      style={{
+        direction: isRTL ? "rtl" : "ltr",
+        gap: tokens.spacing.sm,
+        paddingHorizontal: tokens.spacing.md,
+        paddingVertical: tokens.spacing.xs,
+      }}
     >
       <View
-        className={`min-w-0 shrink flex-row items-center gap-1.5 rounded-full border px-2.5 py-1 ${mealMeta.badgeBgClass} ${mealMeta.badgeBorderClass}`}
+        className={`min-w-0 shrink flex-row items-center rounded-full border ${mealMeta.badgeBgClass} ${mealMeta.badgeBorderClass}`}
+        style={{
+          gap: tokens.spacing.xs,
+          paddingHorizontal: tokens.spacing.sm,
+          paddingVertical: tokens.spacing.xs,
+        }}
       >
         <Ionicons
           name={mealMeta.iconName}
-          size={14}
+          size={Math.round(14 * tokens.surfaces.navigation.iconScale)}
           color={mealMeta.accentColor}
         />
         <Text
           numberOfLines={1}
-          className={`shrink text-xs font-bold ${mealMeta.badgeTextClass}`}
+          className={`shrink font-bold ${mealMeta.badgeTextClass}`}
+          style={{ fontSize: Math.max(11, Math.round(12 * tokens.fontScale)) }}
         >
           {t("home.addMeal.ADDING_TO_MEAL", { meal: mealLabelEmoji })}
         </Text>
@@ -92,27 +105,41 @@ const AddMealRowItemComponent: React.FC<AddMealRowItemProps> = ({
   onDecrementFood,
 }) => {
   const { t } = useTranslation();
+  const tokens = useModeTokens();
 
   if (item.type === "section") {
     const { iconName, iconColor } = resolveSectionAppearance(item.variant, mealMeta);
 
     return (
       <View
-        className="px-3.5 pb-1.5 pt-3.5"
-        style={{ direction: isRTL ? "rtl" : "ltr" }}
+        style={{
+          direction: isRTL ? "rtl" : "ltr",
+          paddingHorizontal: tokens.spacing.md,
+          paddingTop: tokens.spacing.md,
+          paddingBottom: tokens.spacing.xs,
+        }}
       >
-        <View className="flex-row items-center gap-2">
-          <Ionicons name={iconName} size={17} color={iconColor} />
+        <View className="flex-row items-center" style={{ gap: tokens.spacing.sm }}>
+          <Ionicons name={iconName} size={Math.round(17 * tokens.surfaces.navigation.iconScale)} color={iconColor} />
           <Text
-            className="flex-1 text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100"
-            style={{ textAlign: isRTL ? "right" : "left" }}
+            className="flex-1 font-bold tracking-tight text-slate-900 dark:text-slate-100"
+            style={{
+              textAlign: isRTL ? "right" : "left",
+              fontSize: Math.max(12, Math.round(14 * tokens.fontScale)),
+              lineHeight: Math.round(Math.max(12, Math.round(14 * tokens.fontScale)) * tokens.lineHeightScale),
+            }}
           >
             {item.title}
           </Text>
         </View>
         <Text
-          className="mt-0.5 text-xs text-slate-500 dark:text-slate-400"
-          style={{ textAlign: isRTL ? "right" : "left" }}
+          className="text-slate-500 dark:text-slate-400"
+          style={{
+            marginTop: tokens.spacing.xs / 2,
+            textAlign: isRTL ? "right" : "left",
+            fontSize: Math.max(11, Math.round(12 * tokens.fontScale)),
+            lineHeight: Math.round(Math.max(11, Math.round(12 * tokens.fontScale)) * tokens.lineHeightScale),
+          }}
         >
           {item.subtitle}
         </Text>
@@ -135,6 +162,12 @@ const AddMealRowItemComponent: React.FC<AddMealRowItemProps> = ({
       frequency={item.frequency}
       onPress={onFoodPress}
       onLongPress={onLongPress}
+      secondaryAction={{
+        testID: `food-measure-${item.food.id}`,
+        icon: "resize-outline",
+        label: t("home.addMeal.MEASURE_FOOD"),
+        onPress: () => onLongPress(item.food),
+      }}
       selectedQuantity={selectedQty}
       quantityDisplay={quantityDisplay}
       onIncrementQuantity={onIncrementFood}
@@ -159,17 +192,27 @@ const AddMealEmptyStateComponent: React.FC<AddMealEmptyStateProps> = ({
   allCategoriesHidden,
 }) => {
   const { t } = useTranslation();
+  const tokens = useModeTokens();
 
   return (
-    <View className="flex-1 items-center justify-center px-6 py-6">
+    <View
+      className="flex-1 items-center justify-center"
+      style={{ paddingHorizontal: tokens.spacing.xl, paddingVertical: tokens.spacing.xl }}
+    >
       <LottieView
         source={EmptyLottieGreen}
-        autoPlay
-        loop
+        autoPlay={!tokens.reducedMotion}
+        loop={!tokens.reducedMotion}
         style={{ width: emptyAnimSize, height: emptyAnimSize }}
         webStyle={{ width: emptyAnimSize, height: emptyAnimSize }}
       />
-      <Text className="text-center text-lg font-semibold text-gray-500 dark:text-gray-400">
+      <Text
+        className="text-center font-semibold text-gray-500 dark:text-gray-400"
+        style={{
+          fontSize: Math.max(15, Math.round(18 * tokens.fontScale)),
+          lineHeight: Math.round(Math.max(15, Math.round(18 * tokens.fontScale)) * tokens.lineHeightScale),
+        }}
+      >
         {!isPreSearchMode && isError
           ? t("foods.fetchError")
           : !isPreSearchMode && isLoading
@@ -196,12 +239,26 @@ const AddMealSupplementsViewComponent: React.FC<AddMealSupplementsViewProps> = (
   onInvalidDate,
 }) => {
   const { t } = useTranslation();
+  const tokens = useModeTokens();
   const supplementHeaderText = `${t("home.addMeal.ADD_SUPPLEMENT_HEADER")} / ${t("Meals.SUPPLEMENTS")}`;
 
   return (
     <View style={{ flex: 1 }} className="bg-white dark:bg-black">
-      <View style={{ flex: 1 }} className="flex-col gap-2 p-4">
-        <Text className="text-xl font-semibold text-gray-900 dark:text-gray-100">
+      <View
+        style={{
+          flex: 1,
+          flexDirection: "column",
+          gap: tokens.spacing.sm,
+          padding: tokens.spacing.md,
+        }}
+      >
+        <Text
+          className="font-semibold text-gray-900 dark:text-gray-100"
+          style={{
+            fontSize: Math.max(17, Math.round(20 * tokens.fontScale)),
+            lineHeight: Math.round(Math.max(17, Math.round(20 * tokens.fontScale)) * tokens.lineHeightScale),
+          }}
+        >
           {supplementHeaderText}
         </Text>
 

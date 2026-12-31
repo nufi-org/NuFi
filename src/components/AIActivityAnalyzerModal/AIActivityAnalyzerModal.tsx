@@ -13,6 +13,8 @@ import {
 } from "./AnalyzerSelectors";
 import type { AnalyzerBodyType, AnalyzerGender, AnalyzerGoal } from "./activityAnalyzerMath";
 import { useAIActivityAnalyzer } from "./useAIActivityAnalyzer";
+import { useModeTokens } from "@/src/modes/useModeTokens";
+import { useModalFocusContainment } from "@/src/modes/useModalFocusContainment";
 
 export interface AIActivityAnalyzerModalProps {
   visible: boolean;
@@ -38,6 +40,8 @@ export default function AIActivityAnalyzerModal({
   userHeight = 175,
   userAge = 20,
 }: AIActivityAnalyzerModalProps) {
+  const tokens = useModeTokens();
+  useModalFocusContainment(visible, "ai-activity-analyzer-modal", onClose);
   const analyzer = useAIActivityAnalyzer({ userWeight, userHeight, userAge });
   const handleSave = () => {
     onApply({
@@ -51,9 +55,21 @@ export default function AIActivityAnalyzerModal({
     onClose();
   };
   return (
-    <Modal visible={visible} animationType="slide" transparent={true}>
+    <Modal
+      visible={visible}
+      animationType={tokens.reducedMotion ? "none" : "slide"}
+      transparent={true}
+    >
       <View className="flex-1 justify-end bg-black/70">
-        <View className="max-h-[92%] gap-4 rounded-t-3xl border-t border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
+        <View
+          testID="ai-activity-analyzer-modal"
+          style={{
+            padding: tokens.surfaces.modal.padding,
+            gap: tokens.surfaces.modal.gap,
+            direction: tokens.direction,
+          }}
+          className="max-h-[92%] rounded-t-3xl border-t border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
+        >
           <AnalyzerHeader onClose={onClose} />
           <ScrollView showsVerticalScrollIndicator={false} className="gap-3.5">
             <GenderSelector

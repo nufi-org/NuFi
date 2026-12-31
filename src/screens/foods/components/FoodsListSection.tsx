@@ -1,6 +1,7 @@
 import { memo, useCallback, useMemo, type RefObject } from "react";
 import { View } from "react-native";
 import { FlashList } from "@shopify/flash-list";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import type { FoodsListRow } from "../useFoodsScreenState";
 import {
   FoodsEmptyState,
@@ -30,6 +31,8 @@ const FoodsListSectionComponent = ({
   allCategoriesHidden,
   onEndReached,
 }: FoodsListSectionProps) => {
+  const tokens = useModeTokens();
+  const listTokens = tokens.surfaces.contentList;
   const keyExtractor = useCallback((row: FoodsListRow) => row.id, []);
   const getItemType = useCallback((row: FoodsListRow) => row.type, []);
 
@@ -60,7 +63,10 @@ const FoodsListSectionComponent = ({
       <FlashList
         ref={flashListRef}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingTop: 4, paddingBottom: 24 }}
+        contentContainerStyle={{
+          paddingTop: listTokens.listPaddingTop,
+          paddingBottom: listTokens.listPaddingBottom,
+        }}
         data={data}
         keyExtractor={keyExtractor}
         getItemType={getItemType}

@@ -25,6 +25,8 @@ import {
   type TranslationFn,
 } from "./timeDraftModel";
 import type { ConsumedAtChipViewModel } from "./useConsumedAtChipState";
+import { useModeTokens } from "@/src/modes/useModeTokens";
+import { useModalFocusContainment } from "@/src/modes/useModalFocusContainment";
 
 interface PickerHeaderProps {
   t: TranslationFn;
@@ -801,12 +803,14 @@ export const ConsumedAtPickerModal: React.FC<ConsumedAtPickerModalProps> = ({
     scrollViewRef,
     actions,
   } = vm;
+  const tokens = useModeTokens();
+  useModalFocusContainment(open, "consumed-at-modal", actions.closePicker);
 
   return (
     <Modal
       visible={open}
       transparent
-      animationType="fade"
+      animationType={tokens.reducedMotion ? "none" : "fade"}
       onRequestClose={actions.closePicker}
     >
       <KeyboardAvoidingView
@@ -845,7 +849,10 @@ export const ConsumedAtPickerModal: React.FC<ConsumedAtPickerModalProps> = ({
           <ScrollView
             ref={scrollViewRef}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ padding: 16, gap: 14 }}
+            contentContainerStyle={{
+              padding: tokens.surfaces.modal.padding,
+              gap: tokens.surfaces.modal.gap,
+            }}
             showsVerticalScrollIndicator={false}
           >
             {!isDraftToday ? (

@@ -9,24 +9,39 @@ export const EditMealModalHeader: React.FC<{
   isPending: boolean;
   onClose: () => void;
 }> = ({ draft, isPending, onClose }) => {
-  const { t, isRTL, isDark, language, orderedMainSlots } = draft;
+  const { t, isRTL, isDark, language, orderedMainSlots, modeTokens } = draft;
   const formattedTime = draft.draftConsumedAt.toLocaleTimeString(
     language?.startsWith("ar") ? "ar" : "en-US",
     { hour: "2-digit", minute: "2-digit" },
   );
 
   return (
-    <View className="flex-row items-center justify-between gap-3 border-b border-gray-100 px-4 py-3.5 dark:border-gray-800">
+    <View
+      className="flex-row items-center justify-between border-b border-gray-100 dark:border-gray-800"
+      style={{
+        gap: modeTokens.spacing.md,
+        paddingHorizontal: modeTokens.spacing.lg,
+        paddingVertical: modeTokens.spacing.md,
+        direction: isRTL ? "rtl" : "ltr",
+      }}
+    >
       <View className="min-w-0 flex-1">
-        <Text className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+        <Text
+          className="font-semibold text-emerald-700 dark:text-emerald-400"
+          style={{ fontSize: Math.max(11, Math.round(12 * modeTokens.fontScale)) }}
+        >
           {draft.mode === "replace"
             ? t("daySummary.replaceSearchTitle")
             : t("daySummary.modalTitle")}
         </Text>
         <Text
           numberOfLines={1}
-          style={{ textAlign: isRTL ? "right" : "left" }}
-          className="text-base font-bold text-gray-900 dark:text-white"
+          style={{
+            textAlign: isRTL ? "right" : "left",
+            fontSize: Math.max(15, Math.round(16 * modeTokens.fontScale)),
+            lineHeight: Math.round(Math.max(15, Math.round(16 * modeTokens.fontScale)) * modeTokens.lineHeightScale),
+          }}
+          className="font-bold text-gray-900 dark:text-white"
         >
           {draft.localizedItem.title}
         </Text>
@@ -74,7 +89,7 @@ export const EditMealModalHeader: React.FC<{
       >
         <Ionicons
           name="close"
-          size={20}
+          size={Math.round(draft.closeBtnSize * 0.5)}
           color={isDark ? "#E5E7EB" : "#374151"}
         />
       </Pressable>

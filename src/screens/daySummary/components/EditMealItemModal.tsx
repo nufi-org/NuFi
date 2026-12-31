@@ -6,6 +6,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useModalFocusContainment } from "@/src/modes/useModalFocusContainment";
 import {
   EditMealEditorPanel,
   EditMealModalHeader,
@@ -32,6 +33,10 @@ const EditMealItemModalContent = (
 ) => {
   const { visible, dateLabel, isPending, onClose } = props;
   const draft = useEditMealItemDraft(props);
+  const tokens = draft.modeTokens;
+  useModalFocusContainment(visible, "edit-meal-item-modal", () => {
+    if (!isPending) onClose();
+  });
 
   return (
     <Modal
@@ -42,7 +47,12 @@ const EditMealItemModalContent = (
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
-        className="flex-1 items-center justify-center bg-black/55 px-4 py-6"
+        className="flex-1 items-center justify-center bg-black/55"
+        style={{
+          paddingHorizontal: tokens.spacing.lg,
+          paddingVertical: tokens.spacing.xl,
+          direction: draft.isRTL ? "rtl" : "ltr",
+        }}
       >
         <Pressable
           accessibilityRole="button"
@@ -68,9 +78,34 @@ const EditMealItemModalContent = (
             onClose={onClose}
           />
 
+          {tokens.showMedicalDisclaimer ? (
+            <Text
+              testID="edit-meal-medical-disclaimer"
+              className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-[11px] font-medium text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+              style={{
+                paddingHorizontal: tokens.spacing.lg,
+                paddingVertical: tokens.spacing.sm,
+                textAlign: draft.isRTL ? "right" : "left",
+              }}
+            >
+              {draft.t("modes.disclaimerShort")}
+            </Text>
+          ) : null}
+
           {draft.errorMessage ? (
-            <View className="mx-4 mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 dark:border-red-900/60 dark:bg-red-950/40">
-              <Text className="text-xs font-medium text-red-700 dark:text-red-300">
+            <View
+              className="rounded-xl border border-red-200 bg-red-50 dark:border-red-900/60 dark:bg-red-950/40"
+              style={{
+                marginHorizontal: tokens.spacing.lg,
+                marginTop: tokens.spacing.md,
+                paddingHorizontal: tokens.spacing.md,
+                paddingVertical: tokens.spacing.sm,
+              }}
+            >
+              <Text
+                className="font-medium text-red-700 dark:text-red-300"
+                style={{ fontSize: Math.max(11, Math.round(12 * tokens.fontScale)) }}
+              >
                 {draft.errorMessage}
               </Text>
             </View>

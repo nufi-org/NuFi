@@ -1,4 +1,5 @@
 import { Platform, ScrollView, TextInput } from "react-native";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import type { ComponentRef, Dispatch } from "react";
 import {
   type ConsumedAtPresetId,
@@ -32,29 +33,33 @@ type ResponsiveSizeFn = (size: number, options?: ScaleOptions) => number;
 const buildChipMetrics = (
   variant: "compact" | "form",
   responsiveSize: ResponsiveSizeFn,
+  floorTarget: number,
 ) => ({
-  chipMinHeight:
+  floorTarget,
+  chipMinHeight: Math.max(
+    floorTarget,
     variant === "form"
       ? responsiveSize(44, { min: 40, max: 50 })
       : responsiveSize(32, { min: 30, max: 38 }),
+  ),
   chipFontSize:
     variant === "form"
       ? responsiveSize(13, { min: 12, max: 15 })
       : responsiveSize(12, { min: 11, max: 13 }),
   toggleFontSize: responsiveSize(11, { min: 10, max: 12 }),
-  toggleMinHeight: responsiveSize(32, { min: 30, max: 36 }),
-  closeBtnSize: responsiveSize(34, { min: 32, max: 40 }),
+  toggleMinHeight: Math.max(floorTarget, responsiveSize(32, { min: 30, max: 36 })),
+  closeBtnSize: Math.max(floorTarget, responsiveSize(34, { min: 32, max: 40 })),
   iconSize:
     variant === "form"
       ? responsiveSize(16, { min: 14, max: 18 })
       : responsiveSize(14, { min: 12, max: 16 }),
   modalMaxWidth: responsiveSize(420, { axis: "width", min: 300, max: 460 }),
-  presetMinHeight: responsiveSize(38, { min: 36, max: 44 }),
+  presetMinHeight: Math.max(floorTarget, responsiveSize(38, { min: 36, max: 44 })),
   presetFontSize: responsiveSize(12, { min: 11, max: 14 }),
   customBtnFontSize: responsiveSize(13, { min: 12, max: 14 }),
-  inputHeight: responsiveSize(42, { min: 38, max: 48 }),
-  stepperBtnSize: responsiveSize(36, { min: 34, max: 42 }),
-  periodMinHeight: responsiveSize(34, { min: 32, max: 40 }),
+  inputHeight: Math.max(floorTarget, responsiveSize(42, { min: 38, max: 48 })),
+  stepperBtnSize: Math.max(floorTarget, responsiveSize(36, { min: 34, max: 42 })),
+  periodMinHeight: Math.max(floorTarget, responsiveSize(34, { min: 32, max: 40 })),
 });
 
 const buildDraftDispatchActions = (
@@ -201,6 +206,11 @@ export const useConsumedAtChipState = (
   options: UseConsumedAtChipOptions,
 ) => {
   const env = useConsumedAtEnvironment(options);
+  const modeTokens = useModeTokens();
+  const floorTarget = Math.max(
+    modeTokens.targetSize,
+    modeTokens.isMedical ? 44 : 0,
+  );
   const draftState = useConsumedAtDraftState(env.currentDate, env.timeFormat);
   const labels = useConsumedAtChipLabels({
     t: env.t,
@@ -245,7 +255,7 @@ export const useConsumedAtChipState = (
     formattedDraftDate: labels.formattedDraftDate,
     chipLabel: labels.chipLabel,
     formattedDraftDisplayTime: labels.formattedDraftDisplayTime,
-    metrics: buildChipMetrics(options.variant, env.responsiveSize),
+    metrics: buildChipMetrics(options.variant, env.responsiveSize, floorTarget),
     scrollViewRef: draftState.scrollViewRef,
     timeInputRef: draftState.timeInputRef,
     hourInputRef: draftState.hourInputRef,

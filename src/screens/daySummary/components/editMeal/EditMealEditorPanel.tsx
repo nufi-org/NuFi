@@ -1,5 +1,6 @@
 import React from "react";
-import { ScrollView } from "react-native";
+import { Platform, ScrollView } from "react-native";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import type { EditMealItemDraftController } from "../useEditMealItemDraft";
 import { ConsumedAtField } from "./ConsumedAtField";
 import { EditMealDeleteSection } from "./EditMealDeleteSection";
@@ -13,10 +14,20 @@ export const EditMealEditorPanel: React.FC<{
   draft: EditMealItemDraftController;
   dateLabel: string;
   isPending: boolean;
-}> = ({ draft, dateLabel, isPending }) => (
+}> = ({ draft, dateLabel, isPending }) => {
+  const tokens = useModeTokens();
+  return (
   <ScrollView
     keyboardShouldPersistTaps="handled"
-    contentContainerStyle={{ padding: 16, gap: 14 }}
+    style={
+      Platform.OS === "web"
+        ? ({ scrollPaddingBottom: tokens.surfaces.modal.scrollPaddingBottom } as object)
+        : undefined
+    }
+    contentContainerStyle={{
+      padding: tokens.surfaces.modal.padding,
+      gap: tokens.surfaces.modal.gap,
+    }}
     showsVerticalScrollIndicator={false}
   >
     <QuantityEditorCard draft={draft} isPending={isPending} />
@@ -31,4 +42,5 @@ export const EditMealEditorPanel: React.FC<{
     />
     <EditMealSaveButton draft={draft} isPending={isPending} />
   </ScrollView>
-);
+  );
+};

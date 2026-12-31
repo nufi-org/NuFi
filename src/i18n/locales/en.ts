@@ -43,6 +43,7 @@ const en = {
       CHANGE_DATE: "Change date",
       TOTAL_LABEL: "Total",
       LONG_PRESS_TIP: "Hold any food to pick exact units",
+      MEASURE_FOOD: "Measure food portion",
       CLOSE_SUMMARY: "Close",
       CLEAR_ALL: "Clear all",
       MEAL_NAMES_SHORT: {
@@ -309,6 +310,7 @@ const en = {
     UPDATE_PROFILE: "Update Profile",
     WEIGHT_HISTORY: "Weight History",
     CUSTOMIZATION: "Customize Screens",
+    MODES: "Modes",
     DATA_AND_LAYOUT: "Data & Layout",
     FAVORITES: "Favorites",
     NOTIFICATIONS: "Notifications",
@@ -1459,7 +1461,8 @@ const en = {
     selectItem: "Select {{item}}",
     deselectItem: "Deselect item",
     itemActionsTitle: "Actions for {{item}}",
-    dragSelectedItem: "Drag selected item to move",
+    dragSelectedItem: "Drag selected item or use the arrow buttons to move",
+    moveStatus: "{{item}} position: row {{row}}, column {{col}}",
     size: "Size",
     sizes: {
       compact: "Compact",
@@ -4262,6 +4265,142 @@ const en = {
       vaultFailed:
         "The 7-day vault write failed; active entries were not deleted.",
       errorsLabel: "Errors: {{errors}}",
+    },
+  },
+
+  modes: {
+    headerTitle: "Modes",
+    heroTitle: "Choose how NuFi feels",
+    heroSubtitle:
+      "One setup for density, touch targets, wording, and motion across every screen. Fine-tune any mode without losing its safety rules.",
+    activeLabel: "Active mode",
+    activeModeValue: "Active: {{mode}}",
+    customizedBadge: "Customized",
+    customizedHint: "This mode differs from its base preset.",
+    profileEntry: {
+      title: "Modes & accessibility",
+      subtitle: "Pick a mode and fine-tune density, targets, and motion.",
+    },
+    modeCardHint: "Double tap to switch to {{mode}}.",
+    statusRegionLabel: "Mode update status",
+    precedenceTitle: "How settings resolve",
+    precedenceBody:
+      "Base preset → per-mode overrides → right-to-left and theme tokens → medical safety floors.",
+    safetyFloorsLocked: "Safety and accessibility floors stay locked in this mode.",
+    medicalDisclaimerTitle: "Medical disclaimer",
+    medicalDisclaimer:
+      "NuFi is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. It does not replace professional medical advice, diagnosis, or treatment. Nutrient values are reference information only.",
+    medicalFloorsNote:
+      "Minimum 44×44 targets, non-drag alternatives, visible focus, reduced motion, and zero repeated entry are enforced.",
+    disclaimerShort:
+      "Not a medical device or medical advice. Values are reference estimates only.",
+    cards: {
+      fast: {
+        title: "Fast Mode",
+        purpose: "Quick logging with fewer fields, compact rows, and one-tap actions.",
+      },
+      balanced: {
+        title: "Balanced Mode",
+        purpose: "The everyday default: clear layout, useful detail, and comfortable spacing.",
+      },
+      precision: {
+        title: "Precision Mode",
+        purpose: "Detailed nutrient and portion information with steppers and numeric entry.",
+      },
+      medical: {
+        title: "Medical & Accessibility",
+        purpose: "Calm, spacious presentation with large targets, plain wording, and strict safety floors.",
+      },
+      custom: {
+        title: "Fully Custom Mode",
+        purpose: "Start from any preset and author your own profile plus per-mode overrides.",
+      },
+    },
+    tags: {
+      density: {
+        compact: "Compact",
+        comfortable: "Comfortable",
+        spacious: "Spacious",
+      },
+      detail: {
+        minimal: "Minimal",
+        standard: "Standard",
+        detailed: "Detailed",
+      },
+      motion: {
+        standard: "Standard motion",
+        reduced: "Reduced motion",
+      },
+    },
+    actions: {
+      selectMode: "Use {{mode}}",
+      active: "Active",
+      customize: "Customize this mode",
+      hideCustomize: "Hide customization",
+      applyOverrides: "Apply changes",
+      resetMode: "Reset this mode",
+      resetAll: "Reset all overrides",
+      increase: "Increase {{label}}",
+      decrease: "Decrease {{label}}",
+      chooseBase: "Start from preset",
+      cleared: "Changes reset to the base preset.",
+      applied: "Mode changes applied.",
+      resetAllDone: "All mode overrides reset to their presets.",
+    },
+    diff: {
+      title: "Changes preview",
+      noChanges: "No changes from the saved mode.",
+      compareNote: "Previewed before saving your edits.",
+      changedSummary: "Changes to apply: {{count}}",
+      item: "{{label}}: {{before}} → {{after}}",
+      keys: {
+        mode: "Mode",
+        density: "Density",
+        detailLevel: "Detail",
+        targetSize: "Target size",
+        fontScale: "Text scale",
+        lineHeightScale: "Line height",
+        quickAdd: "Quick add",
+        showMacros: "Macro details",
+        showSecondaryInfo: "Secondary info",
+        reducedMotion: "Reduced motion",
+      },
+      bool: {
+        on: "On",
+        off: "Off",
+      },
+    },
+    customizer: {
+      title: "Advanced settings",
+      modeOverrideTitle: "Overrides for {{mode}}",
+      customProfileTitle: "Your custom profile",
+      basePresetLabel: "Base preset",
+      densityLabel: "Density",
+      detailLabel: "Detail level",
+      targetSizeLabel: "Touch target size",
+      targetSizeValue: "{{size}} px",
+      fontScaleLabel: "Text scale",
+      fontScaleValue: "{{percent}}%",
+      lineHeightLabel: "Line height",
+      lineHeightValue: "{{value}}×",
+      quickAddLabel: "One-tap quick add",
+      quickAddHint: "Prioritizes adding common items with fewer taps. Nothing is saved automatically.",
+      showMacrosLabel: "Show macro details",
+      showSecondaryInfoLabel: "Show secondary nutrient details",
+      reducedMotionLabel: "Reduce motion",
+      reducedMotionHint: "Uses calmer transitions and avoids unnecessary animation.",
+      lockedControlHint: "Locked by the Medical & Accessibility safety floor.",
+      surfacesTitle: "Applied across six surfaces",
+      surfacesSummary:
+        "Navigation, search, food lists, item cards, dialogs, and home widgets share one selector.",
+    },
+    surfaces: {
+      navigation: "Navigation and tabs",
+      search: "Search and filters",
+      contentList: "Food lists",
+      itemCard: "Food item cards",
+      modal: "Dialogs and sheets",
+      shellWidgets: "Home and widgets",
     },
   },
 

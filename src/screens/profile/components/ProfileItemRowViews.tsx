@@ -25,6 +25,7 @@ interface ProfileNavigationItemRowProps {
   chevronIcon: "chevron-back" | "chevron-forward";
   favoritesBadge?: string;
   dataLayoutBadge?: string;
+  modesBadge?: string;
   component?: string;
   onNavigate: ProfileNavigationHandler;
 }
@@ -35,6 +36,7 @@ export const ProfileNavigationItemRow = ({
   chevronIcon,
   favoritesBadge,
   dataLayoutBadge,
+  modesBadge,
   component,
   onNavigate,
 }: ProfileNavigationItemRowProps) => {
@@ -52,7 +54,9 @@ export const ProfileNavigationItemRow = ({
       ? dataLayoutBadge
       : component === "profile.favorites"
         ? favoritesBadge
-        : undefined;
+        : component === "profile.modes"
+          ? modesBadge
+          : undefined;
   return (
     <>
       {renderProfileSettingsHeading(

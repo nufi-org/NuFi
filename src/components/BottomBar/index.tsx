@@ -15,6 +15,8 @@ import {
   useCustomizationToolbarContext,
 } from "@/src/components/CustomizationToolbarHost";
 import { usePressFeedback } from "@/src/hooks/usePressFeedback";
+import { useModeTokens } from "@/src/modes/useModeTokens";
+import type { ModeTokens } from "@/src/modes/types";
 import {
   prefetchRoute,
   resolveTabHref,
@@ -96,6 +98,7 @@ const BottomTabButton = ({
   isFocused,
   iconColor,
   labelClass,
+  tokens,
   onPress,
 }: {
   routeName: TabRouteName;
@@ -104,9 +107,12 @@ const BottomTabButton = ({
   isFocused: boolean;
   iconColor: string;
   labelClass: string;
+  tokens: ModeTokens;
   onPress: () => void;
 }) => {
   const { scale, onPressIn, onPressOut } = usePressFeedback(0.96);
+  const navigation = tokens.surfaces.navigation;
+  const iconSize = Math.round(22 * navigation.iconScale);
   const prefetchTarget = () => {
     prefetchRoute(resolveTabHref(routeName));
   };
@@ -114,12 +120,21 @@ const BottomTabButton = ({
   return (
     <Animated.View
       className="min-w-0 flex-1"
-      style={{ transform: [{ scale }] }}
+      style={
+        tokens.reducedMotion
+          ? undefined
+          : { transform: [{ scale }] }
+      }
     >
       <Pressable
         accessibilityRole="button"
         accessibilityState={isFocused ? { selected: true } : {}}
-        className="min-h-[44px] min-w-0 flex-1 items-center justify-center px-0.5 py-1.5"
+        className="min-w-0 flex-1 items-center justify-center"
+        style={{
+          minHeight: Math.max(44, navigation.itemMinHeight),
+          paddingHorizontal: navigation.paddingInline,
+          paddingVertical: tokens.spacing.xs,
+        }}
         onPress={onPress}
         onPressIn={() => {
           prefetchTarget();
@@ -129,15 +144,23 @@ const BottomTabButton = ({
         onHoverIn={prefetchTarget}
       >
         <Image
-          style={{ width: 22, height: 22, flexShrink: 0, tintColor: iconColor }}
+          style={{
+            width: iconSize,
+            height: iconSize,
+            flexShrink: 0,
+            tintColor: iconColor,
+          }}
           source={ButtonIconMap[routeName][isFocused ? "active" : "inactive"]}
-          className="h-[22px] w-[22px]"
           resizeMode="contain"
         />
         <Text
           numberOfLines={2}
-          className={`mt-1 max-w-full text-center text-[10px] leading-[12px] ${labelClass}`}
-          style={{ alignSelf: "stretch" }}
+          className={`mt-1 max-w-full text-center ${labelClass}`}
+          style={{
+            alignSelf: "stretch",
+            fontSize: navigation.labelFontSize,
+            lineHeight: navigation.labelLineHeight,
+          }}
         >
           {label}
         </Text>
@@ -192,6 +215,7 @@ const BottomBar = (props: BottomTabBarProps) => {
   const { state, descriptors, emitter, navigateToTab, popNestedStackToTop } =
     props;
   const { colorScheme } = useColorScheme();
+  const tokens = useModeTokens();
   const toolbarContext = useCustomizationToolbarContext();
   const isEditToolbarActive = Boolean(toolbarContext?.activeToolbar);
   const pendingRouteKeyRef = useRef<string | null>(null);
@@ -244,6 +268,7 @@ const BottomBar = (props: BottomTabBarProps) => {
         isFocused={isFocused}
         iconColor={resolveTabIconColor(isFocused, colorScheme)}
         labelClass={resolveTabLabelClass(isFocused)}
+        tokens={tokens}
         onPress={onPress}
       />
     );
@@ -269,7 +294,10 @@ const BottomBar = (props: BottomTabBarProps) => {
           }}
           className="w-full bg-white shadow-lg dark:bg-black"
         >
-          <View className="h-16 flex-row items-center justify-around border-t border-gray-200 bg-white px-1 dark:border-gray-800 dark:bg-black">
+          <View
+            className="flex-row items-center justify-around border-t border-gray-200 bg-white px-1 dark:border-gray-800 dark:bg-black"
+            style={{ minHeight: tokens.surfaces.navigation.barMinHeight }}
+          >
             {state.routes.map((route, index) => button(route, index))}
           </View>
         </View>

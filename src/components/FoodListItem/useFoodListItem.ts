@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { router } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import { useProportionalScale } from "@/src/utils/scaling";
 import {
   favoriteInputFromFood,
@@ -28,13 +29,42 @@ function useFavoriteFoodInput(
   );
 }
 
+function useFoodListItemSizes(
+  tokens: ReturnType<typeof useModeTokens>,
+  responsiveSize: ReturnType<typeof useProportionalScale>["responsiveSize"],
+) {
+  const cardTokens = tokens.surfaces.itemCard;
+  const titleFontSize = responsiveSize(15 * cardTokens.titleFontScale, {
+    min: 13,
+    max: 21,
+  });
+  return {
+    titleFontSize,
+    titleLineHeight: Math.round(titleFontSize * tokens.lineHeightScale),
+    calorieFontSize: responsiveSize(18 * cardTokens.calorieFontScale, {
+      min: 16,
+      max: 24,
+    }),
+    thumbSize: responsiveSize(46 * cardTokens.thumbScale, {
+      min: 38,
+      max: 60,
+    }),
+    categoryIconSize: responsiveSize(22 * cardTokens.thumbScale, {
+      min: 18,
+      max: 30,
+    }),
+    rowGap: responsiveSize(cardTokens.rowGap, { min: 6, max: 18 }),
+  };
+}
+
 export function useFoodListItem(props: FoodListItemProps) {
   const { food, frequency, onPress, onLongPress, favoriteType } = props;
   const { onIncrementQuantity, onDecrementQuantity } = props;
-  const { selectedQuantity, quantityDisplay } = props;
+  const { selectedQuantity, quantityDisplay, secondaryAction } = props;
   const { t, i18n } = useTranslation();
   const { colorScheme } = useColorScheme();
   const { responsiveSize } = useProportionalScale();
+  const tokens = useModeTokens();
   const isSelected = typeof selectedQuantity === "number" && selectedQuantity > 0;
   const isDark = colorScheme === "dark";
   const isRTL = i18n.dir() === "rtl";
@@ -67,8 +97,7 @@ export function useFoodListItem(props: FoodListItemProps) {
     () => (onDecrementQuantity ? () => onDecrementQuantity(food) : undefined),
     [food, onDecrementQuantity],
   );
-  const titleFontSize = responsiveSize(15, { min: 14, max: 17 });
-  const calorieFontSize = responsiveSize(18, { min: 17, max: 21 });
+  const sizes = useFoodListItemSizes(tokens, responsiveSize);
   const favoriteFood = useFavoriteFoodInput(food, vm.displayName, favoriteType);
   return {
     food,
@@ -84,12 +113,9 @@ export function useFoodListItem(props: FoodListItemProps) {
     handleIncrement,
     handleDecrement,
     favoriteFood,
-    thumbSize: responsiveSize(46, { min: 42, max: 54 }),
-    categoryIconSize: responsiveSize(22, { min: 20, max: 26 }),
-    titleFontSize,
-    titleLineHeight: Math.round(titleFontSize * 1.33),
-    calorieFontSize,
-    rowGap: responsiveSize(12, { min: 10, max: 14 }),
+    secondaryAction,
+    tokens,
+    ...sizes,
   };
 }
 

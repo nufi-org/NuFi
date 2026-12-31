@@ -11,6 +11,7 @@ import type { TFunction } from "i18next";
 import type { StoreDetailRow } from "./storeItemDetailsModalModel";
 import { resolveSafeIconName } from "./storeItemDetailsModalModel";
 import { storeItemDetailsStyles as styles } from "./StoreItemDetailsModal.styles";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 
 type ImageStatus = "loading" | "loaded" | "error";
 type ImageStatusState = { uri: string; status: ImageStatus } | null;
@@ -137,7 +138,10 @@ export const StoreDetailsHeader = ({
   t: TFunction;
   isRTL: boolean;
   onClose: () => void;
-}) => (
+}) => {
+  const tokens = useModeTokens();
+  const closeSize = Math.max(44, tokens.surfaces.modal.closeSize);
+  return (
   <View
     style={[
       styles.headerRow,
@@ -150,13 +154,14 @@ export const StoreDetailsHeader = ({
       accessibilityRole="button"
       accessibilityLabel={t("addonsStore.close_details")}
       onPress={onClose}
-      style={styles.closeIconBtn}
+      style={[styles.closeIconBtn, { minWidth: closeSize, minHeight: closeSize }]}
       hitSlop={8}
     >
       <Ionicons name="close" size={18} color="#A1A1AA" />
     </TouchableOpacity>
   </View>
-);
+  );
+};
 
 export const StoreDetailsRows = ({
   rows,
@@ -249,14 +254,23 @@ export const StoreDetailsCloseButton = ({
 }: {
   t: TFunction;
   onClose: () => void;
-}) => (
-  <TouchableOpacity
-    testID="store-details-modal-close"
-    accessibilityRole="button"
-    accessibilityLabel={t("addonsStore.close_details")}
-    onPress={onClose}
-    style={styles.closeBtn}
-  >
-    <Text style={styles.closeBtnText}>{t("addonsStore.close_details")}</Text>
-  </TouchableOpacity>
-);
+}) => {
+  const tokens = useModeTokens();
+  return (
+    <TouchableOpacity
+      testID="store-details-modal-close"
+      accessibilityRole="button"
+      accessibilityLabel={t("addonsStore.close_details")}
+      onPress={onClose}
+      style={[
+        styles.closeBtn,
+        {
+          minHeight: Math.max(44, tokens.surfaces.modal.minTargetSize),
+          justifyContent: "center",
+        },
+      ]}
+    >
+      <Text style={styles.closeBtnText}>{t("addonsStore.close_details")}</Text>
+    </TouchableOpacity>
+  );
+};

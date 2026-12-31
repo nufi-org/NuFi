@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import { useColorScheme } from "nativewind";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import { useProportionalScale } from "@/src/utils/scaling";
 import { FoodCategoryFilterOption } from "@/src/utils/usdaDatabase";
 
@@ -26,12 +27,22 @@ export const FoodCategoryFilterHeader = ({
   const { t } = useTranslation();
   const { colorScheme } = useColorScheme();
   const { responsiveSize } = useProportionalScale();
+  const tokens = useModeTokens();
   const isDark = colorScheme === "dark";
+  const closeSize = Math.max(44, tokens.surfaces.modal.closeSize);
+  const actionMinHeight = Math.max(36, tokens.surfaces.modal.minTargetSize);
   const iconBoxSize = responsiveSize(36, { min: 32, max: 42 });
   const textAlign = isRTL ? "right" : "left";
 
   return (
-    <View className="border-b border-gray-100 px-5 pb-3 pt-4 dark:border-gray-800">
+    <View
+      className="border-b border-gray-100 dark:border-gray-800"
+      style={{
+        paddingHorizontal: Math.max(16, tokens.surfaces.modal.padding),
+        paddingTop: tokens.surfaces.modal.padding,
+        paddingBottom: tokens.surfaces.modal.gap,
+      }}
+    >
       <View className="flex-row items-center justify-between gap-3">
         <View className="flex-1 flex-row items-center gap-2.5">
           <View
@@ -65,7 +76,8 @@ export const FoodCategoryFilterHeader = ({
           testID="foods-category-filter-close-btn"
           accessibilityRole="button"
           accessibilityLabel={t("foods.search.done")}
-          className="shrink-0 items-center justify-center rounded-full bg-gray-100 p-2 dark:bg-gray-800"
+          className="shrink-0 items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800"
+          style={{ width: closeSize, height: closeSize }}
         >
           <Ionicons
             name="close"
@@ -93,7 +105,12 @@ export const FoodCategoryFilterHeader = ({
             onPress={onSelectAll}
             testID="foods-category-select-all-btn"
             accessibilityRole="button"
-            className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 dark:border-emerald-800 dark:bg-emerald-950/50"
+            className="rounded-lg border border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/50"
+            style={{
+              minHeight: actionMinHeight,
+              justifyContent: "center",
+              paddingHorizontal: tokens.spacing.sm,
+            }}
           >
             <Text className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
               {t("foods.search.selectAll")}
@@ -103,7 +120,12 @@ export const FoodCategoryFilterHeader = ({
             onPress={onClearAll}
             testID="foods-category-clear-all-btn"
             accessibilityRole="button"
-            className="rounded-lg border border-gray-200 bg-gray-100 px-2.5 py-1 dark:border-gray-700 dark:bg-gray-800"
+            className="rounded-lg border border-gray-200 bg-gray-100 dark:border-gray-700 dark:bg-gray-800"
+            style={{
+              minHeight: actionMinHeight,
+              justifyContent: "center",
+              paddingHorizontal: tokens.spacing.sm,
+            }}
           >
             <Text className="text-xs font-semibold text-gray-700 dark:text-gray-300">
               {t("foods.search.deselectAll")}
@@ -156,8 +178,10 @@ const CategoryLabelBlock = ({
   isArabic: boolean;
 }) => {
   const { t } = useTranslation();
+  const tokens = useModeTokens();
   const textAlign = isRTL ? "right" : "left";
   const label = isArabic ? category.ar : category.en;
+  const labelSize = Math.round(14 * tokens.fontScale);
   const textClass = isChecked
     ? "text-gray-900 dark:text-white"
     : "text-gray-500 dark:text-gray-400";
@@ -165,8 +189,12 @@ const CategoryLabelBlock = ({
     <View className="flex-1">
       <Text
         numberOfLines={2}
-        className={`text-sm font-semibold ${textClass}`}
-        style={{ textAlign }}
+        className={`font-semibold ${textClass}`}
+        style={{
+          textAlign,
+          fontSize: labelSize,
+          lineHeight: Math.round(labelSize * tokens.lineHeightScale),
+        }}
       >
         {label}
       </Text>
@@ -240,6 +268,7 @@ export const FoodCategoryFilterOptionRow = memo(function FoodCategoryFilterOptio
   checkSize = 15,
   onToggleCategory,
 }: FilterOptionProps) {
+  const tokens = useModeTokens();
   const label = isArabic ? category.ar : category.en;
   const rowClass = isChecked
     ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-900/80 dark:bg-emerald-950/30"
@@ -251,7 +280,12 @@ export const FoodCategoryFilterOptionRow = memo(function FoodCategoryFilterOptio
       accessibilityRole="checkbox"
       accessibilityState={{ checked: isChecked }}
       accessibilityLabel={label}
-      className={`flex-row items-center justify-between rounded-2xl border px-3 py-2.5 ${rowClass}`}
+      className={`flex-row items-center justify-between rounded-2xl border ${rowClass}`}
+      style={{
+        minHeight: Math.max(48, tokens.surfaces.modal.minTargetSize + 12),
+        paddingHorizontal: Math.max(12, tokens.surfaces.modal.padding),
+        paddingVertical: Math.max(8, tokens.spacing.sm),
+      }}
     >
       <View className="flex-1 flex-row items-center gap-3">
         <CategoryIconBadge
@@ -285,13 +319,24 @@ interface FilterFooterProps {
 
 export const FoodCategoryFilterFooter = ({ onClose }: FilterFooterProps) => {
   const { t } = useTranslation();
+  const tokens = useModeTokens();
   return (
-    <View className="border-t border-gray-100 px-5 py-3 dark:border-gray-800">
+    <View
+      className="border-t border-gray-100 dark:border-gray-800"
+      style={{
+        paddingHorizontal: Math.max(16, tokens.surfaces.modal.padding),
+        paddingVertical: tokens.surfaces.modal.gap,
+      }}
+    >
       <Pressable
         onPress={onClose}
         testID="foods-category-filter-done-btn"
         accessibilityRole="button"
         className="items-center justify-center rounded-2xl bg-emerald-600 py-3 active:bg-emerald-700"
+        style={{
+          minHeight: Math.max(44, tokens.surfaces.modal.minTargetSize),
+          justifyContent: "center",
+        }}
       >
         <Text className="text-sm font-bold text-white">
           {t("foods.search.done")}

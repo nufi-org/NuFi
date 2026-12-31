@@ -1,7 +1,9 @@
 import React from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
+import { useModeTokens } from "@/src/modes/useModeTokens";
+import { useModalFocusContainment } from "@/src/modes/useModalFocusContainment";
 import {
   type MealTimeMeta,
   type SelectedMealFood,
@@ -52,9 +54,18 @@ function SummaryHeader({
   onClose,
 }: SummaryHeaderProps) {
   const { t } = useTranslation();
+  const tokens = useModeTokens();
   const alignStyle = { textAlign: isRTL ? ("right" as const) : ("left" as const) };
+  const closeSize = Math.max(44, tokens.surfaces.modal.closeSize, tokens.surfaces.modal.minTargetSize);
   return (
-    <View className="flex-row items-start justify-between border-b border-slate-200/80 px-4 pb-3 dark:border-zinc-800">
+    <View
+      className="flex-row items-start justify-between border-b border-slate-200/80 dark:border-zinc-800"
+      style={{
+        paddingHorizontal: tokens.spacing.lg,
+        paddingBottom: tokens.spacing.md,
+        direction: isRTL ? "rtl" : "ltr",
+      }}
+    >
       <View className="min-w-0 flex-1">
         <Text
           className="text-base font-bold text-slate-900 dark:text-slate-50"
@@ -74,13 +85,19 @@ function SummaryHeader({
       </View>
 
       <Pressable
+        testID="add-meal-summary-close"
         accessibilityRole="button"
         accessibilityLabel={t("home.addMeal.CLOSE_SUMMARY")}
         hitSlop={6}
         onPress={onClose}
-        className="ms-2 h-8 w-8 items-center justify-center rounded-full bg-slate-100 dark:bg-zinc-800"
+        className="items-center justify-center rounded-full bg-slate-100 dark:bg-zinc-800"
+        style={{ width: closeSize, height: closeSize, marginStart: tokens.spacing.sm }}
       >
-        <Ionicons name="close" size={18} color={isDark ? "#E2E8F0" : "#334155"} />
+        <Ionicons
+          name="close"
+          size={Math.round(closeSize * 0.45)}
+          color={isDark ? "#E2E8F0" : "#334155"}
+        />
       </Pressable>
     </View>
   );
@@ -100,11 +117,21 @@ interface SummaryItemsListProps {
 
 function SummaryItemsList(props: SummaryItemsListProps) {
   const { t } = useTranslation();
+  const tokens = useModeTokens();
   const { selectedItems, calUnit, gUnit, language, isDark, isRTL } = props;
   return (
     <ScrollView
-      className="px-4"
-      contentContainerStyle={{ gap: 10, paddingTop: 12, paddingBottom: 16 }}
+      style={{
+        paddingHorizontal: tokens.spacing.lg,
+        ...(Platform.OS === "web"
+          ? ({ scrollPaddingBottom: tokens.surfaces.modal.scrollPaddingBottom } as object)
+          : {}),
+      }}
+      contentContainerStyle={{
+        gap: tokens.surfaces.itemCard.rowGap,
+        paddingTop: tokens.spacing.md,
+        paddingBottom: tokens.spacing.lg,
+      }}
       showsVerticalScrollIndicator={false}
     >
       {selectedItems.map((entry) => (
@@ -144,6 +171,8 @@ export function SelectedFoodsSummaryModal(props: SelectedFoodsSummaryModalProps)
     isSaving,
   } = props;
   const { t } = useTranslation();
+  const tokens = useModeTokens();
+  useModalFocusContainment(visible, "add-meal-summary-sheet", props.onClose);
   return (
     <Modal
       visible={visible}
@@ -161,10 +190,15 @@ export function SelectedFoodsSummaryModal(props: SelectedFoodsSummaryModalProps)
           accessibilityLabel={t("home.addMeal.CLOSE_SUMMARY")}
         />
         <View
-          className="max-h-[84%] rounded-t-3xl bg-white pb-6 pt-3 dark:bg-zinc-900"
-          style={{ direction: isRTL ? "rtl" : "ltr" }}
+          testID="add-meal-summary-sheet"
+          className="max-h-[84%] rounded-t-3xl bg-white dark:bg-zinc-900"
+          style={{
+            direction: isRTL ? "rtl" : "ltr",
+            paddingTop: tokens.spacing.md,
+            paddingBottom: tokens.spacing.xl,
+          }}
         >
-          <View className="mb-3 items-center">
+          <View style={{ marginBottom: tokens.spacing.md, alignItems: "center" }}>
             <View className="h-1 w-10 rounded-full bg-slate-300 dark:bg-zinc-700" />
           </View>
           <SummaryHeader
@@ -186,6 +220,15 @@ export function SelectedFoodsSummaryModal(props: SelectedFoodsSummaryModalProps)
             onDecrementQuantity={props.onDecrementQuantity}
             onRemoveFood={props.onRemoveFood}
           />
+          {tokens.showMedicalDisclaimer ? (
+            <Text
+              testID="add-meal-summary-disclaimer"
+              className="px-4 pt-2 text-center text-[11px] font-medium text-amber-700 dark:text-amber-300"
+              style={{ textAlign: isRTL ? "right" : "left" }}
+            >
+              {t("modes.disclaimerShort")}
+            </Text>
+          ) : null}
           <SelectedFoodsTotalsFooter
             totals={totals}
             mealMeta={mealMeta}

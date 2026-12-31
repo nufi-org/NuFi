@@ -6,10 +6,17 @@ import { formatCaloriesWithUnit } from "./formatting";
 export const MealPreviewCard: React.FC<{
   draft: EditMealItemDraftController;
 }> = ({ draft }) => {
-  const { t, isRTL, localizedItem } = draft;
+  const { t, isRTL, localizedItem, modeTokens } = draft;
 
   return (
-    <View className="rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 dark:border-gray-800 dark:bg-gray-800/70">
+    <View
+      className="rounded-xl border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-800/70"
+      style={{
+        paddingHorizontal: modeTokens.spacing.md,
+        paddingVertical: modeTokens.spacing.sm,
+        direction: isRTL ? "rtl" : "ltr",
+      }}
+    >
       <Text className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
         {t("daySummary.previewLabel")}
       </Text>

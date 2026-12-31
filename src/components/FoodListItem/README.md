@@ -6,7 +6,7 @@
 - Other internal files under this directory are restricted by ESLint/ratchet.
 
 ## Structure
-- `index.tsx` — thin `React.memo` row facade preserving `displayName`, props, and `testID`s; integrates favorite toggle and quantity stepper.
+- `index.tsx` — thin `React.memo` row facade preserving `displayName`, props, and `testID`s; integrates favorite toggle, quantity stepper, and optional `secondaryAction` (non-long-press alternative such as measure-food) driven by mode tokens.
 - `foodItemViewModel.ts` — pure display formatting and metadata builder.
 - `FoodItemParts.tsx` — `FoodThumbnail`, `MacroProportionBar`, and `QuantityStepper`.
 - `macroVisuals.ts` — shared macro calorie share calculation and number formatting.

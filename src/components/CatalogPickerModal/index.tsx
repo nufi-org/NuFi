@@ -2,6 +2,8 @@ import React from "react";
 import { Modal, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useProportionalScale } from "@/src/utils/scaling";
+import { useModeTokens } from "@/src/modes/useModeTokens";
+import { useModalFocusContainment } from "@/src/modes/useModalFocusContainment";
 import {
   CatalogPickerHeader,
   CatalogPickerResults,
@@ -24,6 +26,8 @@ const CatalogPickerModal: React.FC<CatalogPickerModalProps> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const { responsiveSize } = useProportionalScale();
+  const tokens = useModeTokens();
+  useModalFocusContainment(visible, `${testID}-sheet`, onClose);
   const language = i18n.resolvedLanguage ?? i18n.language ?? "ar";
   const isRTL = i18n.dir(language) === "rtl";
   const { term, setTerm, items, loading, failed } = useCatalogPickerSearch({
@@ -36,14 +40,18 @@ const CatalogPickerModal: React.FC<CatalogPickerModalProps> = ({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType={tokens.reducedMotion ? "none" : "slide"}
       onRequestClose={onClose}
     >
       <View className="flex-1 justify-end bg-black/45">
         <View
           testID={testID}
-          className="max-h-[85%] rounded-t-3xl bg-white p-4 dark:bg-zinc-950"
-          style={{ direction: isRTL ? "rtl" : "ltr" }}
+          className="max-h-[85%] rounded-t-3xl bg-white dark:bg-zinc-950"
+          style={{
+            direction: tokens.direction,
+            padding: tokens.surfaces.modal.padding,
+            gap: tokens.surfaces.modal.gap,
+          }}
         >
           <CatalogPickerHeader
             title={title}

@@ -5,6 +5,7 @@ import LottieView from "lottie-react-native";
 import { useTranslation } from "react-i18next";
 import EmptyLottieGreen from "@/src/assets/animations/empty-green.json";
 import FoodListItem from "@/src/components/FoodListItem";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import { useProportionalScale } from "@/src/utils/scaling";
 import type { FoodsListRow } from "../useFoodsScreenState";
 
@@ -30,24 +31,40 @@ export const FoodsSectionHeader = memo(function FoodsSectionHeader({
   isRTL: boolean;
 }) {
   const { iconName, iconColor } = SECTION_VARIANT_STYLES[item.variant];
+  const tokens = useModeTokens();
+  const list = tokens.surfaces.contentList;
+  const titleSize = Math.round(14 * tokens.fontScale);
+  const subtitleSize = Math.round(12 * tokens.fontScale);
 
   return (
     <View
-      className="px-3.5 pb-1.5 pt-3.5"
-      style={{ direction: isRTL ? "rtl" : "ltr" }}
+      style={{
+        direction: isRTL ? "rtl" : "ltr",
+        paddingHorizontal: 14,
+        paddingTop: list.sectionPaddingTop,
+        paddingBottom: list.sectionPaddingBottom,
+      }}
     >
       <View className="flex-row items-center gap-2">
         <Ionicons name={iconName} size={17} color={iconColor} />
         <Text
-          className="flex-1 text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100"
-          style={{ textAlign: isRTL ? "right" : "left" }}
+          className="flex-1 font-bold tracking-tight text-slate-900 dark:text-slate-100"
+          style={{
+            textAlign: isRTL ? "right" : "left",
+            fontSize: titleSize,
+            lineHeight: Math.round(titleSize * tokens.lineHeightScale),
+          }}
         >
           {item.title}
         </Text>
       </View>
       <Text
-        className="mt-0.5 text-xs text-slate-500 dark:text-slate-400"
-        style={{ textAlign: isRTL ? "right" : "left" }}
+        className="mt-0.5 text-slate-500 dark:text-slate-400"
+        style={{
+          textAlign: isRTL ? "right" : "left",
+          fontSize: subtitleSize,
+          lineHeight: Math.round(subtitleSize * tokens.lineHeightScale),
+        }}
       >
         {item.subtitle}
       </Text>
@@ -71,7 +88,12 @@ export const FoodsListRowView = ({
 const FoodsLoadingSkeleton = () => {
   const { t } = useTranslation();
   const { responsiveSize } = useProportionalScale();
-  const thumbSize = responsiveSize(46, { min: 42, max: 54 });
+  const tokens = useModeTokens();
+  const thumbSize = responsiveSize(
+    46 * tokens.surfaces.itemCard.thumbScale,
+    { min: 38, max: 60 },
+  );
+  const rowHeight = tokens.surfaces.contentList.skeletonRowHeight;
 
   return (
     <View
@@ -80,7 +102,7 @@ const FoodsLoadingSkeleton = () => {
       className="w-full pt-1"
     >
       {LOADING_PLACEHOLDER_ROWS.map((row) => (
-        <View key={row} className="w-full px-3 py-1.5" style={{ height: 129 }}>
+        <View key={row} className="w-full px-3 py-1.5" style={{ height: rowHeight }}>
           <View className="flex-1 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-3 dark:border-zinc-800 dark:bg-zinc-900">
             <View className="flex-row items-start gap-3">
               <View
@@ -117,6 +139,7 @@ export const FoodsEmptyState = ({
   allCategoriesHidden: boolean;
 }) => {
   const { t } = useTranslation();
+  const tokens = useModeTokens();
 
   if (!isPreSearchMode && isLoading) {
     return <FoodsLoadingSkeleton />;
@@ -133,8 +156,8 @@ export const FoodsEmptyState = ({
     <View className="flex-1 items-center justify-center px-6 py-6">
       <LottieView
         source={EmptyLottieGreen}
-        autoPlay
-        loop
+        autoPlay={!tokens.reducedMotion}
+        loop={!tokens.reducedMotion}
         style={{ width: 220, height: 220 }}
         webStyle={{ width: 220, height: 220 }}
       />

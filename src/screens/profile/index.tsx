@@ -2,6 +2,8 @@ import CustomizableScreenLayout from "@/src/components/CustomizableScreenLayout"
 import InstalledAddonPlacements from "@/src/components/InstalledAddonPlacements";
 import ScreenView from "@/src/components/ScreenView";
 import useMe from "@/src/query/hooks/useMe";
+import { getCustomizedModeIds } from "@/src/modes/resolveMode";
+import { useModeTokens, useModesState } from "@/src/modes/useModeTokens";
 import type { CustomizableWidget } from "@/src/screens/customization/builtInRegistry";
 import type { LayoutItem } from "@/src/store/customizationStore";
 import { useCallback } from "react";
@@ -36,6 +38,9 @@ const resolveRowSettingsVisibility = (
 const Profile = () => {
   const { me, isLoading, isError } = useMe();
   const actions = useProfileActions();
+  const modesState = useModesState();
+  const modeTokens = useModeTokens();
+  const modesCustomized = getCustomizedModeIds(modesState).length > 0;
   const {
     orderedLayout,
     widgetsById,
@@ -67,6 +72,7 @@ const Profile = () => {
           chevronIcon={chevronIcon}
           isDark={isDark}
           isLoggingOut={isLoggingOut}
+          modesCustomized={modesCustomized}
           onNavigate={handleNavigate}
           onToggleDarkMode={handleToggleDarkMode}
           onLogout={logout}
@@ -83,6 +89,7 @@ const Profile = () => {
       isDark,
       isLoggingOut,
       logout,
+      modesCustomized,
       orderedLayout,
       widgetsById,
     ],
@@ -92,8 +99,12 @@ const Profile = () => {
     <SafeAreaView edges={["top"]} className="flex-1 bg-white dark:bg-black">
       <ScreenView scrollable>
         <View
-          style={{ direction: actions.isRTL ? "rtl" : "ltr" }}
-          className="flex gap-4 p-4"
+          style={{
+            direction: actions.isRTL ? "rtl" : "ltr",
+            gap: modeTokens.surfaces.shellWidgets.gap,
+            padding: modeTokens.surfaces.shellWidgets.padding,
+          }}
+          className="flex"
         >
           <ProfileAvailabilityNotice
             visible={isLoading || isError || !me}

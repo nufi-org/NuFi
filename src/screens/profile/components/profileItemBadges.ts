@@ -57,3 +57,12 @@ export function resolveDataLayoutBadge(
     return undefined;
   }
 }
+
+export function resolveModesBadge(
+  component: string | undefined,
+  t: TFunction,
+  isCustomized: boolean,
+): string | undefined {
+  if (component !== "profile.modes" || !isCustomized) return undefined;
+  return t("modes.customizedBadge");
+}

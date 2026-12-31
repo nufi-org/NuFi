@@ -4,6 +4,7 @@ export interface NudgeActionModel {
   direction: "up" | "down" | "left" | "right";
   icon: "arrow-up" | "arrow-down" | "arrow-back" | "arrow-forward";
   label: string;
+  disabled: boolean;
   onPress: () => void;
 }
 
@@ -27,6 +28,7 @@ export interface CustomizationItemActionModel {
   onDeselect: () => void;
   allowMove: boolean;
   dragSelectedLabel: string;
+  moveStatusMessage: string;
   nudgeActions: NudgeActionModel[];
   resizeActions: ResizeActionModel[];
   allowHide: boolean;

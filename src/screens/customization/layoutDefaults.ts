@@ -27,6 +27,7 @@ const LEGACY_BUILTIN_WIDGET_IDS: Record<string, string> = {
   "profile.darkMode": "settings.dark_mode",
   "profile.customization": "settings.customization",
   "profile.favorites": "settings.favorites",
+  "profile.modes": "settings.modes",
   "profile.dataLayout": "settings.data_layout",
   "profile.language": "settings.language",
   "profile.logout": "settings.logout",

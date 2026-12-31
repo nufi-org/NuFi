@@ -3,6 +3,8 @@ import { useColorScheme } from "nativewind";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { I18nManager, Pressable, Text, View } from "react-native";
+import { useModeTokens } from "@/src/modes/useModeTokens";
+import type { ModeTokens } from "@/src/modes/types";
 
 export type ProfileSectionProps = {
   leftIcon?: keyof typeof Ionicons.glyphMap;
@@ -51,6 +53,7 @@ function ProfileSectionContent({
   rightComponent,
   iconColor,
   isRTL,
+  tokens,
 }: {
   leftIcon?: keyof typeof Ionicons.glyphMap;
   text: string | undefined;
@@ -60,22 +63,36 @@ function ProfileSectionContent({
   rightComponent?: ReactNode;
   iconColor: string;
   isRTL: boolean;
+  tokens: ModeTokens;
 }) {
   const textAlign = isRTL ? "right" : "left";
+  const iconSize = Math.round(20 * tokens.surfaces.navigation.iconScale);
+  const titleSize = Math.round(16 * tokens.fontScale);
+  const subtitleSize = Math.round(12 * tokens.fontScale);
   return (
     <>
-      <View className="flex flex-1 flex-row items-center gap-4">
+      <View
+        className="flex flex-1 flex-row items-center"
+        style={{ gap: tokens.spacing.md }}
+      >
         {leftIcon ? (
-          <Ionicons name={leftIcon} size={20} color={iconColor} />
+          <Ionicons name={leftIcon} size={iconSize} color={iconColor} />
         ) : null}
         <View className="flex-1">
-          <Text style={{ textAlign }} className="text-md dark:text-white">
+          <Text
+            style={{ textAlign, fontSize: titleSize }}
+            className="dark:text-white"
+          >
             {text}
           </Text>
           {subtitle ? (
             <Text
-              style={{ textAlign }}
-              className="mt-0.5 text-xs text-gray-500 dark:text-gray-400"
+              style={{
+                textAlign,
+                fontSize: subtitleSize,
+                lineHeight: Math.round(subtitleSize * tokens.lineHeightScale),
+              }}
+              className="mt-0.5 text-gray-500 dark:text-gray-400"
             >
               {subtitle}
             </Text>
@@ -83,14 +100,17 @@ function ProfileSectionContent({
         </View>
       </View>
       {badge ? (
-        <View className="mx-2 rounded-full bg-emerald-100 px-2.5 py-1 dark:bg-emerald-950/60">
-          <Text className="text-[11px] font-medium text-emerald-800 dark:text-emerald-200">
+        <View
+          className="rounded-full bg-emerald-100 px-2.5 py-1 dark:bg-emerald-950/60"
+          style={{ marginHorizontal: tokens.spacing.sm }}
+        >
+          <Text style={{ fontSize: Math.max(11, Math.round(11 * tokens.fontScale)) }} className="font-medium text-emerald-800 dark:text-emerald-200">
             {badge}
           </Text>
         </View>
       ) : null}
       {rightIcon ? (
-        <Ionicons name={rightIcon} size={20} color={iconColor} />
+        <Ionicons name={rightIcon} size={iconSize} color={iconColor} />
       ) : null}
       {rightComponent ? <View>{rightComponent}</View> : null}
     </>
@@ -111,7 +131,9 @@ export const ProfileSection = ({
   accessibilityHint,
 }: ProfileSectionProps) => {
   const { isRTL, iconColor } = useProfileSectionLayout();
+  const tokens = useModeTokens();
   const directionStyle = resolveProfileDirection(isRTL);
+  const rowMinHeight = Math.max(44, tokens.surfaces.navigation.itemMinHeight);
   const resolvedLabel = resolveProfileAccessibilityLabel(
     accessibilityLabel,
     text,
@@ -126,6 +148,7 @@ export const ProfileSection = ({
       rightComponent={rightComponent}
       iconColor={iconColor}
       isRTL={isRTL}
+      tokens={tokens}
     />
   );
 
@@ -140,7 +163,7 @@ export const ProfileSection = ({
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={disabled ? undefined : onPress}
-        style={directionStyle}
+        style={{ ...directionStyle, minHeight: rowMinHeight }}
         className={`flex flex-row items-center justify-between py-1 ${resolveProfileContainerClass(disabled)}`}
       >
         {content}
@@ -155,7 +178,7 @@ export const ProfileSection = ({
       accessibilityRole="text"
       accessibilityLabel={resolvedLabel}
       accessibilityHint={accessibilityHint}
-      style={directionStyle}
+      style={{ ...directionStyle, minHeight: rowMinHeight }}
       className="flex flex-row items-center justify-between py-1"
     >
       {content}

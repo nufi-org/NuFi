@@ -1,10 +1,12 @@
 import { memo, useCallback, useMemo, type RefObject } from "react";
 import {
+  Platform,
   ScrollView,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import type { FoodsListRow } from "../useFoodsScreenState";
 import { FoodsEmptyState, FoodsListRowView } from "./FoodsListParts";
 
@@ -33,6 +35,12 @@ const FoodsListSectionComponent = ({
   allCategoriesHidden,
   onEndReached,
 }: FoodsListSectionProps) => {
+  const tokens = useModeTokens();
+  const listTokens = tokens.surfaces.contentList;
+  const focusScrollStyle =
+    Platform.OS === "web"
+      ? ({ scrollPaddingBottom: listTokens.listPaddingBottom } as object)
+      : undefined;
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const { contentOffset, contentSize, layoutMeasurement } =
@@ -67,11 +75,18 @@ const FoodsListSectionComponent = ({
     >
       <ScrollView
         ref={flashListRef}
-        style={{ flex: 1 }}
+        style={{ flex: 1, ...focusScrollStyle }}
         contentContainerStyle={
           data.length === 0
-            ? { flexGrow: 1, paddingTop: 4, paddingBottom: 24 }
-            : { paddingTop: 4, paddingBottom: 24 }
+            ? {
+                flexGrow: 1,
+                paddingTop: listTokens.listPaddingTop,
+                paddingBottom: listTokens.listPaddingBottom,
+              }
+            : {
+                paddingTop: listTokens.listPaddingTop,
+                paddingBottom: listTokens.listPaddingBottom,
+              }
         }
         onScroll={handleScroll}
         scrollEventThrottle={100}

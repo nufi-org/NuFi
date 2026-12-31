@@ -12,6 +12,7 @@ import {
 import {
   resolveDataLayoutBadge,
   resolveFavoritesBadge,
+  resolveModesBadge,
 } from "./profileItemBadges";
 import type {
   ProfileNavigationHandler,
@@ -53,6 +54,13 @@ const NAVIGATION_ROW_SPECS: Record<string, ProfileNavigationRowSpec> = {
     target: "/customization",
     testId: "profile-row-customization",
   },
+  "profile.modes": {
+    leftIcon: "options-outline",
+    titleKey: "profile.MODES",
+    subtitleKey: "modes.profileEntry.subtitle",
+    target: "/modes",
+    testId: "profile-row-modes",
+  },
   "profile.favorites": {
     leftIcon: "heart-outline",
     titleKey: "profile.FAVORITES",
@@ -82,6 +90,7 @@ export type ProfileItemRowProps = {
   chevronIcon: "chevron-back" | "chevron-forward";
   isDark: boolean;
   isLoggingOut: boolean;
+  modesCustomized?: boolean;
   onNavigate: ProfileNavigationHandler;
   onToggleDarkMode: (nextValue: boolean) => void;
   onLogout: () => void;
@@ -95,6 +104,7 @@ export const ProfileItemRow = ({
   chevronIcon,
   isDark,
   isLoggingOut,
+  modesCustomized = false,
   onNavigate,
   onToggleDarkMode,
   onLogout,
@@ -122,6 +132,7 @@ export const ProfileItemRow = ({
         component={component}
         favoritesBadge={resolveFavoritesBadge(component, t)}
         dataLayoutBadge={resolveDataLayoutBadge(component, t)}
+        modesBadge={resolveModesBadge(component, t, modesCustomized)}
         onNavigate={onNavigate}
       />
     );

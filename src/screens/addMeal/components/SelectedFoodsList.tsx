@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from "react";
 import { useColorScheme } from "nativewind";
 import { useTranslation } from "react-i18next";
 import { useProportionalScale } from "@/src/utils/scaling";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 import {
   computeSelectedMealTotals,
   type MealTimeMeta,
@@ -40,6 +41,7 @@ const SelectedFoodsListComponent = (props: SelectedFoodsListProps) => {
   const { t, i18n } = useTranslation();
   const { colorScheme } = useColorScheme();
   const { responsiveSize } = useProportionalScale();
+  const modeTokens = useModeTokens();
   const [isSummaryOpen, setIsSummaryOpen] = useState(false);
 
   const totals = useMemo<SelectedFoodsTotals>(
@@ -79,8 +81,14 @@ const SelectedFoodsListComponent = (props: SelectedFoodsListProps) => {
         mealLabelEmoji={mealLabelEmoji}
         mealShortName={mealShortName}
         pillSummaryText={pillSummaryText}
-        miniThumbSize={responsiveSize(28, { min: 26, max: 34 })}
-        quickSaveSize={responsiveSize(46, { min: 44, max: 54 })}
+        miniThumbSize={responsiveSize(
+          28 * modeTokens.surfaces.itemCard.thumbScale,
+          { min: 26, max: 38 },
+        )}
+        quickSaveSize={Math.max(
+          responsiveSize(46, { min: 44, max: 54 }),
+          modeTokens.surfaces.modal.minTargetSize,
+        )}
         isDark={isDark}
         isRTL={isRTL}
         isSaving={props.isSaving ?? false}

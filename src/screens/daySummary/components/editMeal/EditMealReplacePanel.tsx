@@ -8,10 +8,18 @@ export const EditMealReplacePanel: React.FC<{
   draft: EditMealItemDraftController;
   isPending: boolean;
 }> = ({ draft, isPending }) => {
-  const { t, isDark } = draft;
+  const { t, isDark, modeTokens } = draft;
 
   return (
-    <View className="flex-1 px-4 pb-4 pt-3" style={{ minHeight: 360 }}>
+    <View
+      className="flex-1"
+      style={{
+        minHeight: 360,
+        paddingHorizontal: modeTokens.spacing.lg,
+        paddingBottom: modeTokens.spacing.lg,
+        paddingTop: modeTokens.spacing.md,
+      }}
+    >
       <ReplaceSearchBar draft={draft} />
       {isPending ? (
         <View className="items-center justify-center gap-2 py-10">

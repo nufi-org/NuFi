@@ -1,4 +1,6 @@
 import { translateText } from "@/src/i18n";
+import { useModeTokens } from "@/src/modes/useModeTokens";
+import { useModalFocusContainment } from "@/src/modes/useModalFocusContainment";
 import React, { useEffect, useState, type PropsWithChildren } from "react";
 import {
   Alert,
@@ -55,6 +57,7 @@ function WebAlertButton({
   index: number;
   onPress: (handler?: AlertButton["onPress"]) => void;
 }) {
+  const tokens = useModeTokens();
   const isDestructive = button.style === "destructive";
   const isCancel = button.style === "cancel";
   const buttonClass = resolveAlertButtonClass(isDestructive, isCancel);
@@ -64,7 +67,11 @@ function WebAlertButton({
       key={`${button.text ?? "ok"}-${index}`}
       accessibilityRole="button"
       onPress={() => onPress(button.onPress)}
-      className={`rounded-xl px-4 py-2.5 ${buttonClass}`}
+      style={{
+        minHeight: Math.max(44, tokens.surfaces.modal.minTargetSize),
+        paddingHorizontal: tokens.surfaces.modal.padding,
+      }}
+      className={`justify-center rounded-xl py-2.5 ${buttonClass}`}
     >
       <Text className={`text-sm font-semibold ${textClass}`}>
         {button.text ?? translateText("OK")}
@@ -81,10 +88,28 @@ function WebAlertDialog({
   onDismiss: (onPress?: AlertButton["onPress"]) => void;
 }) {
   const buttons = resolveAlertButtons(request);
+  const tokens = useModeTokens();
+  useModalFocusContainment(true, "web-alert-dialog", () => onDismiss());
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={() => onDismiss()}>
-      <View className="flex-1 items-center justify-center bg-black/50 p-5">
-        <View className="w-full max-w-sm gap-3 rounded-2xl border border-gray-200 bg-white p-5 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
+    <Modal
+      visible
+      transparent
+      animationType={tokens.reducedMotion ? "none" : "fade"}
+      onRequestClose={() => onDismiss()}
+    >
+      <View
+        style={{ padding: tokens.surfaces.modal.padding }}
+        className="flex-1 items-center justify-center bg-black/50"
+      >
+        <View
+          testID="web-alert-dialog"
+          style={{
+            padding: tokens.surfaces.modal.padding,
+            gap: tokens.surfaces.modal.gap,
+            direction: tokens.direction,
+          }}
+          className="w-full max-w-sm rounded-2xl border border-gray-200 bg-white shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
+        >
           {request.title ? (
             <Text className="text-lg font-bold text-gray-900 dark:text-white">{request.title}</Text>
           ) : null}

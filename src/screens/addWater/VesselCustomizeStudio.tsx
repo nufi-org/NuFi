@@ -8,6 +8,8 @@ import {
   View,
 } from "react-native";
 import { useProportionalScale } from "@/src/utils/scaling";
+import { useModeTokens } from "@/src/modes/useModeTokens";
+import { useModalFocusContainment } from "@/src/modes/useModalFocusContainment";
 import {
   type WaterDisplayUnit,
   type WaterVesselId,
@@ -57,33 +59,42 @@ export interface VesselCustomizeStudioProps {
   onTogglePinPreferred: (vesselId: WaterVesselId) => void;
 }
 
-export const VesselCustomizeStudio: React.FC<VesselCustomizeStudioProps> = (
-  props,
-) => {
-  const { t } = useTranslation();
-  const { responsiveSize } = useProportionalScale();
-  const canvasSize = responsiveSize(244, { min: 214, max: 280 });
-  const controller = useVesselStudioController({
+const useStudioInstance = (
+  props: VesselCustomizeStudioProps,
+  canvasSize: number,
+  translate: ReturnType<typeof useTranslation>["t"],
+) =>
+  useVesselStudioController({
     sourceVessel: props.sourceVessel,
     sourceShape: props.sourceShape,
     canvasSize,
-    translate: t,
+    translate,
     onClose: props.onClose,
     onCreateCustomVessel: props.onCreateCustomVessel,
     onUpdateCustomVessel: props.onUpdateCustomVessel,
     onDeleteCustomVessel: props.onDeleteCustomVessel,
   });
+
+export const VesselCustomizeStudio: React.FC<VesselCustomizeStudioProps> = (
+  props,
+) => {
+  const { t } = useTranslation();
+  const { responsiveSize } = useProportionalScale();
+  const tokens = useModeTokens();
+  useModalFocusContainment(props.visible, "add-water-customize-studio", props.onClose);
+  const canvasSize = responsiveSize(244, { min: 214, max: 280 });
+  const controller = useStudioInstance(props, canvasSize, t);
   if (!props.visible) return null;
   return (
     <Modal
       visible={props.visible}
-      animationType="slide"
+      animationType={tokens.reducedMotion ? "none" : "slide"}
       presentationStyle="fullScreen"
       onRequestClose={props.onClose}
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={{ direction: props.isRTL ? "rtl" : "ltr" }}
+        style={{ direction: tokens.direction }}
         className="flex-1 bg-white dark:bg-zinc-950"
       >
         <View
@@ -114,8 +125,13 @@ export const VesselCustomizeStudio: React.FC<VesselCustomizeStudioProps> = (
             scrollEnabled={!controller.activeHandle}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: 24 }}
-            className="flex-1 px-4 pt-3"
+            contentContainerStyle={{
+              paddingBottom: tokens.surfaces.contentList.listPaddingBottom,
+              paddingStart: tokens.spacing.md,
+              paddingEnd: tokens.spacing.md,
+              paddingTop: tokens.spacing.md,
+            }}
+            className="flex-1"
           >
             <VesselStudioCanvas
               canvasSize={canvasSize}

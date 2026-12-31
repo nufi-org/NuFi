@@ -6,13 +6,17 @@ import { WaterVesselGlyph } from "./WaterVesselGlyph";
 import { DEFAULT_WATER_VESSELS, type WaterVesselPreset, type WaterVesselSilhouette } from "./waterLoggingLogic";
 import { getDefaultVesselShape } from "./waterVesselCustomization";
 import { getThemeColor, STATIC_PREVIEW_FILL } from "./vesselStudioHelpers";
+import { useModeTokens } from "@/src/modes/useModeTokens";
 
 export const VesselStudioFooter: React.FC<{
   isEditingExistingCustom: boolean;
   onSaveAsNew: () => void;
   onSaveChanges: () => void;
   translate: ReturnType<typeof useTranslation>["t"];
-}> = ({ isEditingExistingCustom, onSaveAsNew, onSaveChanges, translate }) => (
+}> = ({ isEditingExistingCustom, onSaveAsNew, onSaveChanges, translate }) => {
+  const tokens = useModeTokens();
+  const buttonHeight = Math.max(48, tokens.targetSize);
+  return (
   <View className="flex-row items-center gap-2 border-t border-slate-200/80 bg-white px-4 pb-4 pt-3 dark:border-zinc-800 dark:bg-zinc-950">
     {isEditingExistingCustom ? (
       <>
@@ -20,7 +24,8 @@ export const VesselStudioFooter: React.FC<{
           testID="add-water-studio-save-new-btn"
           accessibilityRole="button"
           onPress={onSaveAsNew}
-          className="h-12 items-center justify-center rounded-full bg-sky-100 px-4 active:opacity-85 dark:bg-sky-950"
+          style={{ minHeight: buttonHeight }}
+          className="items-center justify-center rounded-full bg-sky-100 px-4 active:opacity-85 dark:bg-sky-950"
         >
           <Text className="text-xs font-bold text-sky-800 dark:text-sky-200">
             {translate("home.addWater.customize.saveCopyBtn")}
@@ -30,7 +35,8 @@ export const VesselStudioFooter: React.FC<{
           testID="add-water-customize-done-btn"
           accessibilityRole="button"
           onPress={onSaveChanges}
-          className="h-12 flex-1 items-center justify-center rounded-full bg-sky-600 active:bg-sky-500"
+          style={{ minHeight: buttonHeight }}
+          className="flex-1 items-center justify-center rounded-full bg-sky-600 active:bg-sky-500"
         >
           <Text className="text-sm font-extrabold text-white">
             {translate("home.addWater.customize.saveChangesBtn")}
@@ -42,7 +48,8 @@ export const VesselStudioFooter: React.FC<{
         testID="add-water-studio-save-new-btn"
         accessibilityRole="button"
         onPress={onSaveAsNew}
-        className="h-12 flex-1 items-center justify-center rounded-full bg-sky-600 active:bg-sky-500"
+        style={{ minHeight: buttonHeight }}
+        className="flex-1 items-center justify-center rounded-full bg-sky-600 active:bg-sky-500"
       >
         <Text className="text-sm font-extrabold text-white">
           {translate("home.addWater.customize.saveAsNewBtn")}
@@ -50,7 +57,8 @@ export const VesselStudioFooter: React.FC<{
       </Pressable>
     )}
   </View>
-);
+  );
+};
 
 export const VesselTemplatePicker: React.FC<{
   isOpen: boolean;
@@ -67,6 +75,7 @@ export const VesselTemplatePicker: React.FC<{
   onSelect,
   translate,
 }) => {
+  const tokens = useModeTokens();
   if (!isOpen) return null;
   return (
     <View
@@ -91,7 +100,10 @@ export const VesselTemplatePicker: React.FC<{
                   ? "border-sky-500 bg-sky-50 dark:border-sky-400 dark:bg-sky-950"
                   : "border-transparent bg-white dark:bg-zinc-950"
               }`}
-              style={{ width: 76 }}
+              style={{
+                width: 76,
+                minHeight: Math.max(44, tokens.targetSize),
+              }}
             >
               <WaterVesselGlyph
                 idSuffix={`tpl-${preset.id}`}
@@ -138,14 +150,18 @@ export const VesselStudioHeader: React.FC<{
   onClose,
   onToggleTemplateMenu,
   translate,
-}) => (
+}) => {
+  const tokens = useModeTokens();
+  const target = Math.max(44, tokens.targetSize);
+  return (
   <View className="z-30 flex-row items-center justify-between gap-2 border-b border-slate-100 px-4 pb-3 pt-3 dark:border-zinc-800">
     <Pressable
       testID="add-water-customize-close-btn"
       accessibilityRole="button"
       accessibilityLabel={translate("home.addWater.customize.closeA11y")}
       onPress={onClose}
-      className="h-9 w-9 items-center justify-center rounded-full bg-slate-100 active:opacity-80 dark:bg-zinc-900"
+      style={{ minWidth: target, minHeight: target }}
+      className="items-center justify-center rounded-full bg-slate-100 active:opacity-80 dark:bg-zinc-900"
     >
       <Ionicons
         name={isRTL ? "arrow-forward" : "arrow-back"}
@@ -176,6 +192,7 @@ export const VesselStudioHeader: React.FC<{
         "home.addWater.customize.switchTemplateA11y",
       )}
       onPress={onToggleTemplateMenu}
+      style={{ minHeight: target }}
       className={`flex-row items-center gap-1 rounded-full px-3 py-2 active:opacity-80 ${
         templateMenuOpen
           ? "bg-sky-600"
@@ -202,5 +219,5 @@ export const VesselStudioHeader: React.FC<{
       </Text>
     </Pressable>
   </View>
-);
-
+  );
+};
