@@ -398,8 +398,6 @@ export const executeBackNavigationPlan = (params: {
     currentRoute: params.currentRoute,
     returnToParam: consumedOrigin ?? undefined,
     localStackCanGoBack: localCanGoBack,
-    routerCanGoBack:
-      typeof router.canGoBack === "function" ? router.canGoBack() : false,
     fallbackRoute: "/(auth)/(tabs)/(profile)",
   });
   popVisitedRoute(params.currentRoute);

@@ -15,6 +15,7 @@ const mockReplace = jest.fn();
 const mockBack = jest.fn();
 const mockGoBack = jest.fn();
 const mockDispatch = jest.fn();
+const mockSetParams = jest.fn();
 
 let mockSegments: string[] = ["(auth)", "(tabs)", "(profile)", "nutritionSystem"];
 let mockSearchParams: Record<string, string | string[] | undefined> = {};
@@ -27,6 +28,7 @@ jest.mock("expo-router", () => ({
     replace: (href: unknown) => mockReplace(href),
     back: () => mockBack(),
     canGoBack: () => mockRouterCanGoBack,
+    setParams: (params: unknown) => mockSetParams(params),
   },
   useNavigation: () => ({
     canGoBack: () => mockNavCanGoBack,
@@ -91,18 +93,19 @@ describe("OriginStackHeaderBackButton", () => {
     mockRouterCanGoBack = true;
   });
 
-  it("returns to default previous screen via local stack instead of earlier visited screen when not redirected", () => {
+  it("returns to the natural parent route when not redirected, never session history", () => {
     recordVisitedRoute("/(auth)/(tabs)/(home)/aiRecommendation?startDate=2026-12-22");
     recordVisitedRoute("/(auth)/(tabs)/(profile)/nutritionSystem");
 
     renderAndPressBackButton();
 
-    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith("/(auth)/(tabs)/(profile)");
+    expect(mockGoBack).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(mockBack).not.toHaveBeenCalled();
   });
 
-  it("prefers real router history back over fallback replacement when local stack is empty and not redirected", () => {
+  it("returns to the natural parent route when local stack is empty and not redirected", () => {
     recordVisitedRoute("/(auth)/(tabs)/(home)/micronutrients?date=2026-12-22");
     mockSegments = ["(auth)", "(tabs)", "(profile)", "handCalibration"];
     mockNavCanGoBack = false;
@@ -110,9 +113,34 @@ describe("OriginStackHeaderBackButton", () => {
 
     renderAndPressBackButton(false);
 
+    expect(mockReplace).toHaveBeenCalledWith("/(auth)/(tabs)/(profile)");
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("uses real router history back only when no parent fallback exists", () => {
+    mockSegments = ["(auth)", "(tabs)", "(profile)", "handCalibration"];
+    mockNavCanGoBack = false;
+    mockRouterCanGoBack = true;
+
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(
+        <OriginStackHeaderBackButton
+          canGoBack={false}
+          fallbackRoute=""
+        />,
+      );
+    });
+    const button = renderer.root.findByProps({
+      testID: "stack-header-back-button",
+    });
+    act(() => {
+      button.props.onPress();
+    });
+
     expect(mockBack).toHaveBeenCalledTimes(1);
     expect(mockReplace).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it("falls back to the natural parent route only when no history exists at all", () => {
@@ -148,13 +176,13 @@ describe("OriginStackHeaderBackButton", () => {
 
     renderAndPressBackButton();
 
-    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith("/(auth)/(tabs)/(profile)");
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(mockBack).not.toHaveBeenCalled();
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockGoBack).not.toHaveBeenCalled();
   });
 
-  it("consumes the jump intent on first back press so a second press uses real history back", () => {
+  it("consumes the jump intent on first back press so a second press settles on the natural parent", () => {
     const origin =
       "/(auth)/(tabs)/(home)/aiRecommendation?startDate=2026-12-22&endDate=2026-12-22";
     mockSearchParams = { returnTo: origin };
@@ -164,6 +192,7 @@ describe("OriginStackHeaderBackButton", () => {
     renderAndPressBackButton();
 
     expect(mockNavigate).toHaveBeenCalledTimes(1);
-    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith("/(auth)/(tabs)/(profile)");
+    expect(mockGoBack).not.toHaveBeenCalled();
   });
 });

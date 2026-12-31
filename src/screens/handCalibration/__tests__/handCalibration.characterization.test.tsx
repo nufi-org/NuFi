@@ -21,6 +21,7 @@ jest.mock("expo-router", () => ({
     back: (...args: unknown[]) => mockRouterBack(...args),
     navigate: (...args: unknown[]) => mockRouterNavigate(...args),
     replace: (...args: unknown[]) => mockRouterReplace(...args),
+    setParams: () => undefined,
     canGoBack: () => mockRouterCanGoBack(),
   },
   useGlobalSearchParams: () => ({}),

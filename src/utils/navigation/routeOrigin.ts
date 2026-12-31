@@ -188,7 +188,6 @@ export interface ResolveBackPlanInput {
   currentRoute: string | null;
   returnToParam?: unknown;
   localStackCanGoBack: boolean;
-  routerCanGoBack: boolean;
   fallbackRoute: string;
 }
 
@@ -260,7 +259,6 @@ export function resolveBackPlan(
     currentRoute,
     returnToParam,
     localStackCanGoBack,
-    routerCanGoBack,
     fallbackRoute,
   } = input;
 
@@ -279,15 +277,17 @@ export function resolveBackPlan(
     if (originPlan) return originPlan;
   }
 
+  // With no active jump intent, settle deterministically on the screen's
+  // natural parent route. Local stack pops and browser history are only
+  // fallbacks: on web, both can replay the Home tab after a manual visit,
+  // which is exactly the trap this module exists to prevent.
+  if (fallbackRoute) {
+    return { type: "replace_fallback", target: fallbackRoute };
+  }
+
   if (localStackCanGoBack) {
     return { type: "pop_local_stack" };
   }
 
-  // With no active jump intent, prefer real history back before replacing
-  // with the screen's natural parent route.
-  if (routerCanGoBack) {
-    return { type: "router_back" };
-  }
-
-  return { type: "replace_fallback", target: fallbackRoute };
+  return { type: "router_back" };
 }

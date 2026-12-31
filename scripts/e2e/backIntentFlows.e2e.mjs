@@ -32,8 +32,6 @@ const HOME_ROUTE = HOME_URL;
 const PROFILE_ROUTE = PROFILE_URL;
 const SOURCE_ROUTE = SOURCE_URL;
 
-const urlPath = (url) => decodeURIComponent(new URL(url).pathname);
-
 const gotoRoute = async (page, route) => {
   await page.goto(`${BASE_URL}${route}`, { waitUntil: "domcontentloaded" });
 };
@@ -42,6 +40,20 @@ const waitForTestId = async (page, testId) => {
   debugUrl = page.url();
   await page.waitForSelector(`[data-testid="${testId}"]`, { timeout: 90000 });
   debugUrl = page.url();
+};
+
+const waitForNaturalParentScreen = async (page) => {
+  // Content-level assertion: the Profile/Settings parent screen must render
+  // and the Home widget must be absent, regardless of URL normalization.
+  await page.waitForSelector('[data-testid="profile-row-personal"]', {
+    timeout: 60000,
+  });
+  const homeCardCount = await page
+    .locator('[data-testid="home-daily-targets-card"]')
+    .count();
+  if (homeCardCount > 0) {
+    throw new Error("back landed on the Home screen instead of the parent");
+  }
 };
 
 const pressTestId = async (page, testId) => {
@@ -107,6 +119,8 @@ const runJumpFlow = async (browser, languageCode) => {
   await waitForTestId(page, "stack-header-back-button");
   await pressTestId(page, "stack-header-back-button");
   await waitForRoute(page, HOME_ROUTE);
+  // Prove the Home screen itself rendered after the consumed jump intent.
+  await waitForTestId(page, "home-daily-targets-card");
 
   await context.close();
 };
@@ -130,15 +144,7 @@ const runManualFlow = async (browser, languageCode) => {
   await waitForTestId(page, "stack-header-back-button");
   await pressTestId(page, "stack-header-back-button");
   await waitForRouteToChange(page, SOURCE_ROUTE);
-
-  const finalPath = urlPath(page.url());
-  if (finalPath.includes("(home)")) {
-    throw new Error(
-      `manual flow: back returned to the prior button origin (home) instead of history/parent; final=${finalPath}`,
-    );
-  }
-
-  await context.close();
+  await waitForNaturalParentScreen(page);
 };
 
 const runBrowserBackStaleIntentFlow = async (browser) => {
@@ -164,13 +170,7 @@ const runBrowserBackStaleIntentFlow = async (browser) => {
   await waitForTestId(page, "stack-header-back-button");
   await pressTestId(page, "stack-header-back-button");
   await waitForRouteToChange(page, SOURCE_ROUTE);
-
-  const finalPath = urlPath(page.url());
-  if (finalPath.includes("(home)")) {
-    throw new Error(
-      `stale-intent flow: back jumped to the prior button origin; final=${finalPath}`,
-    );
-  }
+  await waitForNaturalParentScreen(page);
 
   await context.close();
 };

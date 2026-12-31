@@ -98,8 +98,6 @@ const OriginStackHeaderBackButton = ({
       currentRoute,
       returnToParam,
       localStackCanGoBack: Boolean(canGoBack),
-      routerCanGoBack:
-        typeof router.canGoBack === "function" ? router.canGoBack() : false,
       fallbackRoute,
     });
 

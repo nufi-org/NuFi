@@ -95,7 +95,6 @@ describe("jumpIntent", () => {
       currentRoute: DESTINATION,
       returnToParam: ORIGIN,
       localStackCanGoBack: false,
-      routerCanGoBack: true,
       fallbackRoute: "/(auth)/(tabs)/(profile)",
     });
     expect(armed.consumedOrigin).toBe(ORIGIN);
@@ -105,34 +104,48 @@ describe("jumpIntent", () => {
       popLocalStack: false,
     });
 
-    // Manual visit with the same lingering URL param: no intent, real
-    // history back is preferred over both the stale origin and fallback.
+    // Manual visit with the same lingering URL param: no intent, so the
+    // natural parent route wins over both the stale origin and browser
+    // history (which may point back at the Home tab).
     const manual = resolveConsumingBackPlan({
       currentRoute: DESTINATION,
       returnToParam: ORIGIN,
       localStackCanGoBack: false,
-      routerCanGoBack: true,
       fallbackRoute: "/(auth)/(tabs)/(profile)",
     });
     expect(manual.consumedOrigin).toBeNull();
-    expect(manual.plan).toEqual({ type: "router_back" });
+    expect(manual.plan).toEqual({
+      type: "replace_fallback",
+      target: "/(auth)/(tabs)/(profile)",
+    });
+
+    // Router history stays available as the last resort when no parent
+    // fallback is provided at all.
+    const historyOnly = resolveConsumingBackPlan({
+      currentRoute: DESTINATION,
+      returnToParam: ORIGIN,
+      localStackCanGoBack: false,
+      fallbackRoute: "",
+    });
+    expect(historyOnly.plan).toEqual({ type: "router_back" });
   });
 
-  it("keeps local stack pops and natural parent fallback for manual entries without history", () => {
+  it("keeps the natural parent fallback for manual entries regardless of local stack or history", () => {
     const localStack = resolveConsumingBackPlan({
       currentRoute: DESTINATION,
       returnToParam: ORIGIN,
       localStackCanGoBack: true,
-      routerCanGoBack: true,
       fallbackRoute: "/(auth)/(tabs)/(profile)",
     });
-    expect(localStack.plan).toEqual({ type: "pop_local_stack" });
+    expect(localStack.plan).toEqual({
+      type: "replace_fallback",
+      target: "/(auth)/(tabs)/(profile)",
+    });
 
     const noHistory = resolveConsumingBackPlan({
       currentRoute: DESTINATION,
       returnToParam: ORIGIN,
       localStackCanGoBack: false,
-      routerCanGoBack: false,
       fallbackRoute: "/(auth)/(tabs)/(profile)",
     });
     expect(noHistory.plan).toEqual({

@@ -98,7 +98,6 @@ describe("routeOrigin", () => {
         currentRoute: "/(auth)/(tabs)/(profile)/nutritionSystem",
         returnToParam: "/(auth)/(tabs)/(profile)",
         localStackCanGoBack: true,
-        routerCanGoBack: true,
         fallbackRoute: "/(auth)/(tabs)/(profile)",
       }),
     ).toEqual({ type: "pop_local_stack" });
@@ -110,27 +109,41 @@ describe("routeOrigin", () => {
     recordVisitedRoute("/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18");
     recordVisitedRoute("/(auth)/(tabs)/(profile)/nutritionSystem");
 
-    // Local stack exists inside current tab -> pops to default previous screen in same tab
+    // No local stack usage without an intent: the natural parent route wins
+    // deterministically (local stack pops and history may replay Home on web).
     expect(
       resolveBackPlan({
         currentRoute: "/(auth)/(tabs)/(profile)/nutritionSystem",
         returnToParam: undefined,
         localStackCanGoBack: true,
-        routerCanGoBack: true,
         fallbackRoute: "/(auth)/(tabs)/(profile)",
       }),
     ).toEqual({
-      type: "pop_local_stack",
+      type: "replace_fallback",
+      target: "/(auth)/(tabs)/(profile)",
     });
 
-    // No local stack in current tab and no returnTo -> real router history back
+    // No local stack in current tab and no returnTo -> the screen's natural
+    // parent route wins over browser history (which may point at Home tab).
     expect(
       resolveBackPlan({
         currentRoute: "/(auth)/(tabs)/(profile)/handCalibration",
         returnToParam: undefined,
         localStackCanGoBack: false,
-        routerCanGoBack: true,
         fallbackRoute: "/(auth)/(tabs)/(profile)",
+      }),
+    ).toEqual({
+      type: "replace_fallback",
+      target: "/(auth)/(tabs)/(profile)",
+    });
+
+    // No history and no parent fallback at all -> real router history back.
+    expect(
+      resolveBackPlan({
+        currentRoute: "/(auth)/(tabs)/(profile)/handCalibration",
+        returnToParam: undefined,
+        localStackCanGoBack: false,
+        fallbackRoute: "",
       }),
     ).toEqual({
       type: "router_back",
@@ -142,7 +155,6 @@ describe("routeOrigin", () => {
         currentRoute: "/(auth)/(tabs)/(profile)/handCalibration",
         returnToParam: undefined,
         localStackCanGoBack: false,
-        routerCanGoBack: false,
         fallbackRoute: "/(auth)/(tabs)/(profile)",
       }),
     ).toEqual({
@@ -161,7 +173,6 @@ describe("routeOrigin", () => {
         currentRoute: "/(auth)/(tabs)/(profile)/nutritionSystem",
         returnToParam: "/(auth)/(tabs)/(home)/micronutrients?date=2026-12-18",
         localStackCanGoBack: false,
-        routerCanGoBack: true,
         fallbackRoute: "/(auth)/(tabs)/(profile)",
       }),
     ).toEqual({
@@ -177,7 +188,6 @@ describe("routeOrigin", () => {
         returnToParam:
           "/(auth)/(tabs)/(home)/aiRecommendation?startDate=2026-12-18&endDate=2026-12-18",
         localStackCanGoBack: true,
-        routerCanGoBack: true,
         fallbackRoute: "/(auth)/(tabs)/(profile)",
       }),
     ).toEqual({
@@ -194,11 +204,11 @@ describe("routeOrigin", () => {
         currentRoute: "/(auth)/(tabs)/(profile)/nutritionSystem",
         returnToParam: "https://external.example.com",
         localStackCanGoBack: false,
-        routerCanGoBack: true,
         fallbackRoute: "/(auth)/(tabs)/(profile)",
       }),
     ).toEqual({
-      type: "router_back",
+      type: "replace_fallback",
+      target: "/(auth)/(tabs)/(profile)",
     });
 
     expect(
@@ -206,7 +216,6 @@ describe("routeOrigin", () => {
         currentRoute: "/(auth)/(tabs)/(profile)/nutritionSystem",
         returnToParam: "https://external.example.com",
         localStackCanGoBack: false,
-        routerCanGoBack: false,
         fallbackRoute: "/(auth)/(tabs)/(profile)",
       }),
     ).toEqual({
