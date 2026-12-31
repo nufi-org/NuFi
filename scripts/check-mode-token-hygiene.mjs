@@ -49,11 +49,47 @@ const TOUCHED_SURFACES = [
   "src/screens/foods/useFoodsScreenParts.ts",
 ];
 
-const SPACING_LITERAL = /\b(gap|rowGap|columnGap|padding|paddingHorizontal|paddingVertical|paddingTop|paddingBottom|margin|marginHorizontal|marginVertical|marginTop|marginBottom|marginStart|marginEnd)\s*:\s*-?\d+(?:\.\d+)?\b/g;
-const ORDER_LITERAL = /orderItems\(\s*\[/g;
+const SPACING_LITERAL = /\b(gap|rowGap|columnGap|padding|paddingHorizontal|paddingVertical|paddingTop|paddingBottom|margin|marginHorizontal|marginVertical|marginTop|marginBottom|marginStart|marginEnd)\s*:\s*-?\d+(?:\.\d+)?\b/;
+const ORDER_LITERAL = /orderItems\(\s*\[/;
+const USE_MODE_TOKENS_CALL = /\buseModeTokens\s*\(\s*\)/;
+const USE_MODE_TOKENS_CALL_GLOBAL = /\buseModeTokens\s*\(\s*\)/g;
 
+const fileCache = new Map();
+const readErrorCache = new Map();
+const reportedReadErrors = new Set();
 const errors = [];
-const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
+
+const pushError = (entry) => errors.push({ file: entry.file, ...entry });
+
+const recordReadError = (file, failure) => {
+  if (reportedReadErrors.has(file)) return;
+  reportedReadErrors.add(file);
+  pushError({
+    file,
+    code: failure.code,
+    message: `${file}: unable to read file (${failure.reason})`,
+  });
+};
+
+const readSource = (file) => {
+  if (fileCache.has(file)) return { ok: true, source: fileCache.get(file) };
+  if (readErrorCache.has(file)) return { ok: false, error: readErrorCache.get(file) };
+  try {
+    const source = fs.readFileSync(path.join(ROOT, file), "utf8");
+    fileCache.set(file, source);
+    return { ok: true, source };
+  } catch (error) {
+    const code = typeof error?.code === "string" ? error.code : "READ_ERROR";
+    const detail = error instanceof Error ? error.message : String(error);
+    const reason = detail.startsWith(`${code}:`) ? detail : `${code}: ${detail}`;
+    const failure = { code, reason };
+    readErrorCache.set(file, failure);
+    return { ok: false, error: failure };
+  }
+};
+
+// Code-unit comparator keeps ordering deterministic and locale-independent across Node/ICU versions.
+const compareFilePaths = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 function collectFiles(dir, acc = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -68,51 +104,99 @@ function collectFiles(dir, acc = []) {
   return acc;
 }
 
-const TOKEN_CONSUMERS = [
+const collectorFiles = [
   ...collectFiles(path.join(ROOT, "src/components")),
   ...collectFiles(path.join(ROOT, "src/screens")),
-]
+];
+
+const TOKEN_CONSUMERS = collectorFiles
   .map((file) => path.relative(ROOT, file).split(path.sep).join("/"))
   .filter((file) => {
-    const source = read(file);
-    return source.includes("useModeTokens()");
+    const result = readSource(file);
+    if (!result.ok) {
+      recordReadError(file, result.error);
+      return false;
+    }
+    return USE_MODE_TOKENS_CALL.test(result.source);
   })
-  .sort();
+  .sort(compareFilePaths);
 
 for (const file of TOKEN_CONSUMERS) {
-  const source = read(file);
-  const hookIndex = source.indexOf("useModeTokens()");
-  const afterHook = source.slice(hookIndex);
-  if (!/\b(?:tokens|modeTokens)\b/.test(afterHook)) {
-    errors.push(`${file}: calls useModeTokens() but never reads tokens`);
+  const result = readSource(file);
+  if (!result.ok) {
+    recordReadError(file, result.error);
+    continue;
+  }
+  const source = result.source;
+  for (const callMatch of source.matchAll(USE_MODE_TOKENS_CALL_GLOBAL)) {
+    const callIndex = callMatch.index;
+    const bindingMatch = /\b(?:const|let|var)\s+(tokens|modeTokens)\s*=\s*$/.exec(
+      source.slice(0, callIndex),
+    );
+    if (!bindingMatch) {
+      pushError({
+        file,
+        message: `${file}: calls useModeTokens() but never reads tokens`,
+      });
+      continue;
+    }
+    const afterCall = source.slice(callIndex + callMatch[0].length);
+    const binding = bindingMatch[1];
+    const usagePattern = new RegExp(
+      `\\b${binding}\\b(?!\\s*=\\s*useModeTokens\\s*\\()`,
+    );
+    if (!usagePattern.test(afterCall)) {
+      pushError({
+        file,
+        message: `${file}: calls useModeTokens() but never reads tokens`,
+      });
+    }
   }
 }
 
-
 for (const [file, needle] of REQUIRED_WIRING) {
-  if (!read(file).includes(needle)) {
-    errors.push(`${file}: missing required token wiring "${needle}"`);
+  const result = readSource(file);
+  if (!result.ok) {
+    recordReadError(file, result.error);
+    continue;
+  }
+  if (!result.source.includes(needle)) {
+    pushError({
+      file,
+      needle,
+      message: `${file}: missing required token wiring "${needle}"`,
+    });
   }
 }
 
 for (const file of TOUCHED_SURFACES) {
-  const source = read(file);
-  const lines = source.split("\n");
+  const result = readSource(file);
+  if (!result.ok) {
+    recordReadError(file, result.error);
+    continue;
+  }
+  const lines = result.source.split("\n");
   lines.forEach((line, index) => {
     if (SPACING_LITERAL.test(line)) {
-      errors.push(`${file}:${index + 1}: hardcoded spacing literal: ${line.trim()}`);
+      pushError({
+        file,
+        line: index + 1,
+        message: `${file}:${index + 1}: hardcoded spacing literal: ${line.trim()}`,
+      });
     }
-    SPACING_LITERAL.lastIndex = 0;
     if (ORDER_LITERAL.test(line)) {
-      errors.push(`${file}:${index + 1}: hardcoded order literal: ${line.trim()}`);
+      pushError({
+        file,
+        line: index + 1,
+        message: `${file}:${index + 1}: hardcoded order literal: ${line.trim()}`,
+      });
     }
-    ORDER_LITERAL.lastIndex = 0;
   });
 }
 
 if (errors.length > 0) {
   console.error("Mode token hygiene check failed:");
-  for (const error of errors) console.error(`- ${error}`);
+  for (const error of errors) console.error(`- ${error.message}`);
   process.exit(1);
 }
 
