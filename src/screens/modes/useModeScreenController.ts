@@ -22,7 +22,6 @@ import type {
   ModeTokenOverrides,
   PersistedModesState,
 } from "@/src/modes/types";
-import type { ModesStore } from "@/src/modes/store";
 import { useModeTokens, useModesState } from "@/src/modes/useModeTokens";
 import { hasOverrideKeys } from "@/src/modes/validation";
 import { getModePalette } from "./modeTheme";

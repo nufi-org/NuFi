@@ -13,6 +13,11 @@ export function useSearchBarHandlers(
 ) {
   const { voice, handleTextChange } = controller;
   const { onMicPress, openTextInput } = voice;
+  const {
+    onToggleCategory,
+    onSelectAllCategories,
+    onClearAllCategories,
+  } = handlers;
   const handleClear = useCallback(
     () => handleTextChange(""),
     [handleTextChange],
@@ -39,15 +44,15 @@ export function useSearchBarHandlers(
     [openTextInput],
   );
   const handleToggleCategory = useCallback(
-    (id: number) => handlers.onToggleCategory?.(id),
-    [handlers.onToggleCategory],
+    (id: number) => onToggleCategory?.(id),
+    [onToggleCategory],
   );
   const handleSelectAll = useCallback(() => {
-    handlers.onSelectAllCategories?.();
-  }, [handlers.onSelectAllCategories]);
+    onSelectAllCategories?.();
+  }, [onSelectAllCategories]);
   const handleClearAll = useCallback(() => {
-    handlers.onClearAllCategories?.();
-  }, [handlers.onClearAllCategories]);
+    onClearAllCategories?.();
+  }, [onClearAllCategories]);
   return {
     handleClear,
     handleOpenFilter,

@@ -61,8 +61,8 @@ const SearchBar = ({
   const tokens = useModeTokens();
   const searchTokens = tokens.surfaces.search;
   const {
-    voice, searchInputRef, isDark, isRTL, isFocused, setIsFocused, isFilterOpen,
-    setIsFilterOpen, currentText, resolvedCategories, handleTextChange,
+    voice, searchInputRef, isDark, isRTL, isFocused, isFilterOpen,
+    currentText, resolvedCategories, handleTextChange,
   } = controller;
   const {
     handleClear,
