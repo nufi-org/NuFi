@@ -76,7 +76,7 @@ export interface PreparedEntry {
   tokensEn: string[];
   tokensAr: string[];
   tokensAliases: string[][];
-  allTokens: Set<string>;
+  hasRawToken: boolean;
   nameLengthPenalty: number;
 }
 
@@ -125,27 +125,17 @@ function pushToBucket(
   existing.push(token);
 }
 
-function registerFieldToken(
-  token: string,
-  entryIdx: number,
-  allTokens: Set<string>,
-  tokenToEntries: Map<string, number[]>,
-): void {
-  if (allTokens.has(token)) return;
-  allTokens.add(token);
-  addTokenOccurrence(tokenToEntries, token, entryIdx);
-}
+const RAW_TOKENS = new Set(["raw", "نيء"]);
 
 function extractFieldTokens(
   text: string,
   entryIdx: number,
-  allTokens: Set<string>,
   tokenToEntries: Map<string, number[]>,
 ): string[] {
   if (!text) return [];
   const tokens = text.split(" ").filter(Boolean);
   for (const token of tokens) {
-    registerFieldToken(token, entryIdx, allTokens, tokenToEntries);
+    addTokenOccurrence(tokenToEntries, token, entryIdx);
   }
   return tokens;
 }
@@ -161,12 +151,17 @@ function prepareEntry(
     .map(normalizeSearchText)
     .filter(Boolean);
 
-  const allTokens = new Set<string>();
-  const tokensEn = extractFieldTokens(normEn, entryIdx, allTokens, tokenToEntries);
-  const tokensAr = extractFieldTokens(normAr, entryIdx, allTokens, tokenToEntries);
+  const tokensEn = extractFieldTokens(normEn, entryIdx, tokenToEntries);
+  const tokensAr = extractFieldTokens(normAr, entryIdx, tokenToEntries);
   const tokensAliases = normAliases.map((alias) =>
-    extractFieldTokens(alias, entryIdx, allTokens, tokenToEntries),
+    extractFieldTokens(alias, entryIdx, tokenToEntries),
   );
+  const hasRawToken =
+    tokensEn.some((token) => RAW_TOKENS.has(token)) ||
+    tokensAr.some((token) => RAW_TOKENS.has(token)) ||
+    tokensAliases.some((aliasTokens) =>
+      aliasTokens.some((token) => RAW_TOKENS.has(token)),
+    );
 
   return {
     index: entryIdx,
@@ -177,7 +172,7 @@ function prepareEntry(
     tokensEn,
     tokensAr,
     tokensAliases,
-    allTokens,
+    hasRawToken,
     nameLengthPenalty: Math.min(normEn.length, 80) * 0.25,
   };
 }

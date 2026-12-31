@@ -6,7 +6,6 @@ import {
   loadAddonFoodCatalog,
 } from "../addonManager/foodAddonAdapter";
 import {
-  buildFoodSearchIndex,
   FoodHabitSignal,
   FoodSearchIndex,
   queryFoodSearchIndex,
@@ -18,13 +17,14 @@ import {
   getCachedUsdaSearchEntry,
   loadChunk,
   loadOrReuseSearchIndex,
-  loadValidatedSearchIndexRows,
+  readAssetBytes,
   setCachedAvailableCategories,
   type FoodCategoryFilterOption,
   type PackedChunkRecord,
   type PackedPortion,
-  type PackedSearchRow,
 } from "./usdaAssetAndChunkLoader";
+import { buildSearchIndexOffThread } from "./buildSearchIndexOffThread";
+import { buildUsdaSearchIndexFromBytes } from "./usdaIndexPayload";
 
 export interface FoodCandidate {
   id: string;
@@ -181,36 +181,6 @@ export function buildLocalCatalogSearchInputs(): SearchableFoodInput[] {
   }));
 }
 
-function mapPackedSearchRowToInput(row: PackedSearchRow): SearchableFoodInput {
-  const [
-    fdcId,
-    categoryId,
-    name_en,
-    name_ar,
-    aliases,
-    energy,
-    protein,
-    carbohydrate,
-    fat,
-    source,
-  ] = row;
-  return {
-    id: `usda-${fdcId}`,
-    fdcId,
-    categoryId,
-    name_en,
-    name_ar,
-    aliases,
-    energy,
-    protein,
-    carbohydrate,
-    fat,
-    image: "",
-    priority: 0,
-    source: source === "foundation" || source === "fndds" ? source : "sr_legacy",
-  };
-}
-
 export async function loadUsdaSearchIndex(): Promise<FoodSearchIndex> {
   const addonCatalog = await loadAddonFoodCatalog().catch(() => null);
   const addonInputs = addonCatalog
@@ -219,13 +189,13 @@ export async function loadUsdaSearchIndex(): Promise<FoodSearchIndex> {
   const signature = `usda-v1|addon:${addonCatalog?.signature ?? ""}`;
   return loadOrReuseSearchIndex(async () => {
     const localInputs = buildLocalCatalogSearchInputs();
-    const rows = await loadValidatedSearchIndexRows();
-    const usdaInputs = rows.map(mapPackedSearchRowToInput);
-    return buildFoodSearchIndex([
-      ...addonInputs,
-      ...localInputs,
-      ...usdaInputs,
-    ]);
+    const bytes = await readAssetBytes("usda_search_index.bin");
+    try {
+      return await buildSearchIndexOffThread(bytes, addonInputs, localInputs);
+    } catch {
+      const retryBytes = await readAssetBytes("usda_search_index.bin");
+      return buildUsdaSearchIndexFromBytes(retryBytes, addonInputs, localInputs);
+    }
   }, signature);
 }
 

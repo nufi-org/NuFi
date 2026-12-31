@@ -849,7 +849,7 @@ const resolveSourceBoostFlags = ({
     isExactMatch ||
     entry.normEn.startsWith(normQuery) ||
     entry.normAr.startsWith(normQuery);
-  const isRawFood = entry.allTokens.has("raw") || entry.allTokens.has("نيء");
+  const isRawFood = entry.hasRawToken;
   return { isExactMatch, isExactOrPrefix, isRawFood };
 };
 
