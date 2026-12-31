@@ -1,6 +1,11 @@
 import type { HandCalibrationSession } from "@/src/types/handCalibration";
 import { createDefaultHandCalibrationSession } from "@/src/utils/handCalibration";
 import {
+  noteRoutePathnameChanged,
+  registerJumpIntent,
+  resetJumpIntentState,
+} from "@/src/utils/navigation/jumpIntent";
+import {
   METHOD_CONFIDENCE_MAP,
   applyShapeScaleToSession,
   applySilhouetteScaleToSession,
@@ -32,10 +37,16 @@ jest.mock("expo-router", () => ({
   },
 }));
 
-jest.mock("@/src/utils/navigation/routeOrigin", () => ({
-  popVisitedRoute: (...args: unknown[]) => mockPopVisitedRoute(...args),
-  resolveBackPlan: (...args: unknown[]) => mockResolveBackPlan(...args),
-}));
+jest.mock("@/src/utils/navigation/routeOrigin", () => {
+  const actualRouteOrigin = jest.requireActual(
+    "@/src/utils/navigation/routeOrigin",
+  );
+  return {
+    ...actualRouteOrigin,
+    popVisitedRoute: (...args: unknown[]) => mockPopVisitedRoute(...args),
+    resolveBackPlan: (...args: unknown[]) => mockResolveBackPlan(...args),
+  };
+});
 
 jest.mock("./calibrationStorage", () => ({
   saveStoredCalibrationState: (...args: unknown[]) =>
@@ -566,6 +577,39 @@ describe("calibrationActions", () => {
     });
     executeBackNavigationPlan({ navigation: {}, currentRoute: null });
     expect(mockRouterReplace).toHaveBeenCalledWith("/(auth)/(tabs)/(profile)");
+  });
+
+  it("passes only a consumed jump-intent origin into the back plan and drops stale params", () => {
+    const capturedInputs: Record<string, unknown>[] = [];
+    mockResolveBackPlan.mockImplementation((input: Record<string, unknown>) => {
+      capturedInputs.push(input);
+      return { type: "pop_local_stack" };
+    });
+    const origin = "/(auth)/(tabs)/(home)";
+    const destination = "/(auth)/(tabs)/(profile)/handCalibration";
+
+    resetJumpIntentState();
+    registerJumpIntent(origin, destination);
+    noteRoutePathnameChanged(destination);
+    executeBackNavigationPlan({
+      navigation: { canGoBack: () => true, goBack: jest.fn() },
+      currentRoute: destination,
+      returnToParam: origin,
+    });
+    expect(capturedInputs.at(-1)?.returnToParam).toBe(origin);
+
+    // Manual revisit later with the same lingering param: consumed intent is
+    // gone, so the plan must not receive the stale origin.
+    registerJumpIntent(origin, destination);
+    noteRoutePathnameChanged("/(auth)/(tabs)/(home)");
+    noteRoutePathnameChanged(destination);
+    executeBackNavigationPlan({
+      navigation: { canGoBack: () => true, goBack: jest.fn() },
+      currentRoute: destination,
+      returnToParam: origin,
+    });
+    expect(capturedInputs.at(-1)?.returnToParam).toBeUndefined();
+    resetJumpIntentState();
   });
 
   it("updates safe area insets only when they changed", () => {

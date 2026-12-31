@@ -10,6 +10,7 @@
 - `useDailyTipsController.ts` — controller hook coordinating done state, rotation resolution, undo snapshot, and nutrition-system context.
 - `useDailyTipsSyncLifecycle.ts` — foreground/storage sync lifecycle (`AppState`, web `visibilitychange`).
 - `useDailyTipsActions.ts` — action/navigation handlers, retired-tip storage integration, focus nonce routing, and idempotency keys.
+- `useDailyTipsPersistence.ts` — tip-target navigation registers a consume-on-use jump intent (`src/utils/navigation/jumpIntent.ts`) so the destination's back button honors `returnTo` only for that visit.
 - `tipViewModel.ts` — pure i18n/icon view-model builder (no JSX).
 - `DailyTipsStates.tsx` — focused loading, all-done, and action bar components.
 

@@ -8,7 +8,7 @@
 - `index.tsx` — thin memoized view facade rendering all 7 degradation states (`loading`, `ready`, `partial`, `empty`, `timeout`, `network-error`, `disabled`) plus compact widget/report layouts.
 - `recommendationViewModel.ts` — card view-model hook selecting loading/disabled/error/empty/compact/report/inline kinds from `useAiRecommendationState`.
 - `useAiRecommendationState.ts` — controller hook with kill-switch, `RequestLifecycleGuard`, degradation telemetry, layout scaling, and nutrition-system tier context.
-- `useAiRecommendationActions.ts` — navigation and action callbacks for recommendation targets.
+- `useAiRecommendationActions.ts` — navigation and action callbacks for recommendation targets; context-badge pushes register a consume-on-use jump intent (`src/utils/navigation/jumpIntent.ts`) so the destination's back button honors `returnTo` only for that visit.
 - `recommendationAdapter.ts` — boundary schema adapter (`EXPECTED_AI_SCHEMA_VERSION = 1`) for legacy/partial payloads and degradation classification.
 - `aiRecommendationStateBuilders.ts` — pure scope, pillar, and status model derivation.
 - `aiRecommendationModels.ts`, `aiRecommendationTone.ts`, `foodImpactViewModel.ts`, `recommendationStyles.ts` — pure view-model, copy, badge/layout style, and food-impact builders.

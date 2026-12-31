@@ -8,10 +8,11 @@ import {
   type Href,
 } from "expo-router";
 import StackHeaderBackButton from "./index";
+import { resolveConsumingBackPlan } from "@/src/utils/navigation/jumpIntent";
 import {
   buildRouteHref,
   popVisitedRoute,
-  resolveBackPlan,
+  resolveBackPlan as resolveBackPlanType,
 } from "@/src/utils/navigation/routeOrigin";
 
 export interface OriginStackHeaderBackButtonProps {
@@ -26,7 +27,7 @@ type BackNavigation = {
   dispatch?: (action: { type: "POP_TO_TOP" }) => void;
 };
 
-type BackPlan = ReturnType<typeof resolveBackPlan>;
+type BackPlan = ReturnType<typeof resolveBackPlanType>;
 
 const canLocalNavigationGoBack = (
   navigation: BackNavigation | undefined,
@@ -93,7 +94,7 @@ const OriginStackHeaderBackButton = ({
   const returnToParam = searchParams.returnTo;
 
   const handlePress = useCallback(() => {
-    const plan = resolveBackPlan({
+    const { plan } = resolveConsumingBackPlan({
       currentRoute,
       returnToParam,
       localStackCanGoBack: Boolean(canGoBack),

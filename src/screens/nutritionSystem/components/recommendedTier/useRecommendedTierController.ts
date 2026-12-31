@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import { useNutritionSystemStore } from "@/src/store/nutritionSystemStore";
 import { buildFocusNonce } from "@/src/utils/navigation/focusTarget";
+import { registerJumpIntent } from "@/src/utils/navigation/jumpIntent";
 import {
   normalizeBodyCompositionView,
   normalizePendingConflicts,
@@ -35,6 +36,10 @@ const selectRecommendedTierProfile = (s: ReturnType<typeof useNutritionSystemSto
 });
 
 function openMicronutrientsHub(): void {
+  registerJumpIntent(
+    "/(auth)/(tabs)/(profile)/nutritionSystem",
+    "/(auth)/(tabs)/(home)/micronutrients",
+  );
   router.push({
     pathname: "/(auth)/(tabs)/(home)/micronutrients",
     params: {

@@ -10,6 +10,7 @@ import {
 } from "@/src/store/nutritionSystemStore";
 import { selectUnifiedAdvisorState } from "@/src/utils/aiRecommendations";
 import { buildFocusNonce } from "@/src/utils/navigation/focusTarget";
+import { registerJumpIntent } from "@/src/utils/navigation/jumpIntent";
 import {
   buildLiveMealSnapshot,
   evaluateNutritionCapabilities,
@@ -171,6 +172,10 @@ export function useHomeInsightsNavigation(startDate?: string, effectiveDate?: st
     router.push(target);
   }, [startDate]);
   const onPressNutritionSystem = useCallback(() => {
+    registerJumpIntent(
+      "/(auth)/(tabs)/(home)",
+      "/(auth)/(tabs)/(profile)/nutritionSystem",
+    );
     const target: Href = {
       pathname: "/(auth)/(tabs)/(profile)/nutritionSystem",
       params: {

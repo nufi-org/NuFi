@@ -13,6 +13,7 @@ import type { LayoutItem } from "@/src/store/customizationStore";
 import { useModeTokens } from "@/src/modes/useModeTokens";
 import { resolveFocusRingStyle } from "@/src/modes/safety";
 import { buildFocusNonce } from "@/src/utils/navigation/focusTarget";
+import { registerJumpIntent } from "@/src/utils/navigation/jumpIntent";
 import type { ActiveDailyTargets } from "@/src/utils/nutritionSystem";
 import HomeNutritionInsightsCard from "./components/HomeNutritionInsightsCard";
 import { HomeWidgetSection } from "./HomeWidgetSection";
@@ -77,7 +78,11 @@ const DailyTargetsWidget = ({
       testID="home-daily-targets-card"
       accessibilityRole="button"
       accessibilityLabel={t("customization.widgets.dailyTargets")}
-      onPress={() =>
+      onPress={() => {
+        registerJumpIntent(
+          "/(auth)/(tabs)/(home)",
+          "/(auth)/(tabs)/(profile)/nutritionSystem",
+        );
         router.push({
           pathname: "/(auth)/(tabs)/(profile)/nutritionSystem",
           params: {
@@ -90,8 +95,8 @@ const DailyTargetsWidget = ({
               : {}),
             focusTs: buildFocusNonce(),
           },
-        } as Href)
-      }
+        } as Href);
+      }}
       className="flex-row flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2.5 active:opacity-85 dark:border-emerald-900/40 dark:bg-emerald-950/40"
       style={{
         direction: tokens.direction,

@@ -15,6 +15,7 @@ import {
   resolveHasHistoricalLock,
   resolveMealHistoryDisplayDate,
 } from "./mealHistoryModel";
+import { registerJumpIntent } from "@/src/utils/navigation/jumpIntent";
 
 export const useMealHistoryMetrics = ({
   selectedTab,
@@ -63,6 +64,10 @@ export const useMealHistoryMetrics = ({
   });
 
   const handleOpenDayMeals = (targetDateKey = selectedDateKey) => {
+    registerJumpIntent(
+      "/(auth)/(tabs)/(home)/mealHistory",
+      "/(auth)/(tabs)/(home)/daySummary",
+    );
     router.push({
       pathname: "/(auth)/(tabs)/(home)/daySummary",
       params: {

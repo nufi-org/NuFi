@@ -16,6 +16,7 @@
     "web": "NODE_OPTIONS=--max-old-space-size=4096 expo start --web --port 8081",
     "test": "jest",
     "test:node": "node --experimental-transform-types --import ./scripts/node-test-loader.mjs --test \"src/**/*.node-test.ts\" \"scripts/**/*.nodetest.mjs\"",
+    "test:e2e:backIntent": "node scripts/e2e/backIntentFlows.e2e.mjs",
     "lint": "eslint .",
     "perf:guardrails": "node scripts/check-performance-guardrails.mjs",
     "nutrition:ocr:assets": "node ./scripts/prepare-nutrition-ocr-assets.cjs",

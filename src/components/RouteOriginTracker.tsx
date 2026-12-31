@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useGlobalSearchParams, useSegments } from "expo-router";
+import { noteRoutePathnameChanged } from "@/src/utils/navigation/jumpIntent";
 import {
   buildRouteHref,
   getPathnameOnly,
@@ -20,7 +21,9 @@ const RouteOriginTracker = () => {
   useEffect(() => {
     const href = buildRouteHref(segments, searchParams);
     if (!href) return;
-    if (IGNORED_ORIGIN_PATHS.has(getPathnameOnly(href))) return;
+    const pathname = getPathnameOnly(href);
+    if (IGNORED_ORIGIN_PATHS.has(pathname)) return;
+    noteRoutePathnameChanged(pathname);
     recordVisitedRoute(href);
   }, [segments, searchParams]);
 

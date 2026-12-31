@@ -7,6 +7,7 @@ import type {
   ProfileNavigationHandler,
   ProfileNavigationRowSpec,
 } from "./profileItemRowTypes";
+import { registerJumpIntentFromTarget } from "@/src/utils/navigation/jumpIntent";
 
 export const renderProfileSettingsHeading = (
   shouldShow: boolean,
@@ -76,7 +77,10 @@ export const ProfileNavigationItemRow = ({
           rightIcon={chevronIcon}
           accessibilityLabel={badge ? `${title}, ${badge}` : title}
           accessibilityHint={subtitle}
-          onPress={() => onNavigate(navigationSpec.target)}
+          onPress={() => {
+            registerJumpIntentFromTarget(navigationSpec.target);
+            onNavigate(navigationSpec.target);
+          }}
         />
       </ProfileContainer>
     </>

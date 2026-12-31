@@ -1,4 +1,5 @@
 import { router, type Href } from "expo-router";
+import { consumeJumpIntent } from "@/src/utils/navigation/jumpIntent";
 import {
   popVisitedRoute,
   resolveBackPlan,
@@ -388,9 +389,14 @@ export const executeBackNavigationPlan = (params: {
   returnToParam?: string | string[];
 }) => {
   const localCanGoBack = hasLocalCanGoBack(params.navigation);
+  const consumedOrigin = consumeJumpIntent(
+    params.currentRoute,
+    params.returnToParam,
+    params.currentRoute,
+  );
   const plan = resolveBackPlan({
     currentRoute: params.currentRoute,
-    returnToParam: params.returnToParam,
+    returnToParam: consumedOrigin ?? undefined,
     localStackCanGoBack: localCanGoBack,
     routerCanGoBack:
       typeof router.canGoBack === "function" ? router.canGoBack() : false,

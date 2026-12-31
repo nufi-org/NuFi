@@ -3,6 +3,7 @@ import { router, type Href } from "expo-router";
 import type { AIRecommendation } from "@/src/query/hooks/useAIRecommendation";
 import type { NutritionSystemMode } from "@/src/types/nutritionSystem";
 import { resolveAdvisorContextNavigationTarget } from "@/src/utils/navigation/advisorContextTarget";
+import { registerJumpIntentFromTarget } from "@/src/utils/navigation/jumpIntent";
 import { RequestLifecycleGuard } from "@/src/components/shared/asyncGuards";
 import type { AiActionsModel } from "./aiRecommendationTypes";
 
@@ -48,6 +49,7 @@ export function useAiRecommendationActions(params: {
         caffeineMg: recommendation?.targetsSnapshot.caffeineMg,
         caffeineLimitMg: recommendation?.targetsSnapshot.caffeineLimitMg,
       });
+      registerJumpIntentFromTarget(target);
       router.push({ pathname: target.pathname, params: target.params } as Href);
     },
     [

@@ -94,11 +94,17 @@ const mockResolveBackPlan = jest.fn(() => ({
 }));
 const mockPopVisitedRoute = jest.fn();
 
-jest.mock("@/src/utils/navigation/routeOrigin", () => ({
-  buildRouteHref: () => "/(auth)/(tabs)/(profile)/handCalibration",
-  popVisitedRoute: (...args: unknown[]) => mockPopVisitedRoute(...args),
-  resolveBackPlan: () => mockResolveBackPlan(),
-}));
+jest.mock("@/src/utils/navigation/routeOrigin", () => {
+  const actualRouteOrigin = jest.requireActual(
+    "@/src/utils/navigation/routeOrigin",
+  );
+  return {
+    ...actualRouteOrigin,
+    buildRouteHref: () => "/(auth)/(tabs)/(profile)/handCalibration",
+    popVisitedRoute: (...args: unknown[]) => mockPopVisitedRoute(...args),
+    resolveBackPlan: () => mockResolveBackPlan(),
+  };
+});
 
 jest.mock("../CardCalibrationStage", () => {
   const mockReact = jest.requireActual<typeof import("react")>("react");

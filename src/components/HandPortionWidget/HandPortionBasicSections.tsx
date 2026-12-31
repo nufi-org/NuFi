@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import { router } from "expo-router";
+import { registerJumpIntent } from "@/src/utils/navigation/jumpIntent";
 import type { TFunction } from "i18next";
 import type { FoodPreparationState, HandPortionEstimateResult } from "@/src/utils/handCalibration";
 import {
@@ -131,12 +132,18 @@ export const HandPortionRecheckBanner = ({
     <Pressable
       testID="hand-portion-recheck-banner"
       accessibilityRole="button"
-      onPress={() =>
+      onPress={() => {
+        if (params) {
+          registerJumpIntent(
+            currentReturnTo as string,
+            "/(auth)/(tabs)/(profile)/handCalibration",
+          );
+        }
         router.push({
           pathname: "/(auth)/(tabs)/(profile)/handCalibration",
           params,
-        } as any)
-      }
+        } as any);
+      }}
       className="flex-row items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 dark:border-amber-800/60 dark:bg-amber-950/40"
     >
       <Ionicons

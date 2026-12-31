@@ -7,6 +7,7 @@ import {
   type PersonalizedDailyTip,
 } from "@/src/utils/dailyTips";
 import { buildFocusNonce } from "@/src/utils/navigation/focusTarget";
+import { registerJumpIntentFromTarget } from "@/src/utils/navigation/jumpIntent";
 import {
   setColdEntryForDate,
   writeDoneIds,
@@ -127,6 +128,7 @@ function useNavigateToTipTarget() {
         });
         return;
       }
+      registerJumpIntentFromTarget(target);
       router.push({
         pathname: target.pathname,
         params: { ...target.params, focusTs: freshNonce },

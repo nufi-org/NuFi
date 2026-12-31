@@ -123,13 +123,26 @@ describe("routeOrigin", () => {
       type: "pop_local_stack",
     });
 
-    // No local stack in current tab and no returnTo -> uses fallbackRoute even if global routerCanGoBack is true
+    // No local stack in current tab and no returnTo -> real router history back
     expect(
       resolveBackPlan({
         currentRoute: "/(auth)/(tabs)/(profile)/handCalibration",
         returnToParam: undefined,
         localStackCanGoBack: false,
         routerCanGoBack: true,
+        fallbackRoute: "/(auth)/(tabs)/(profile)",
+      }),
+    ).toEqual({
+      type: "router_back",
+    });
+
+    // No history at all -> screen's natural parent fallback
+    expect(
+      resolveBackPlan({
+        currentRoute: "/(auth)/(tabs)/(profile)/handCalibration",
+        returnToParam: undefined,
+        localStackCanGoBack: false,
+        routerCanGoBack: false,
         fallbackRoute: "/(auth)/(tabs)/(profile)",
       }),
     ).toEqual({
@@ -175,13 +188,25 @@ describe("routeOrigin", () => {
     });
   });
 
-  it("falls back safely when opened directly with no history or invalid returnTo", () => {
+  it("falls back safely when opened directly with no history and invalid returnTo", () => {
     expect(
       resolveBackPlan({
         currentRoute: "/(auth)/(tabs)/(profile)/nutritionSystem",
         returnToParam: "https://external.example.com",
         localStackCanGoBack: false,
         routerCanGoBack: true,
+        fallbackRoute: "/(auth)/(tabs)/(profile)",
+      }),
+    ).toEqual({
+      type: "router_back",
+    });
+
+    expect(
+      resolveBackPlan({
+        currentRoute: "/(auth)/(tabs)/(profile)/nutritionSystem",
+        returnToParam: "https://external.example.com",
+        localStackCanGoBack: false,
+        routerCanGoBack: false,
         fallbackRoute: "/(auth)/(tabs)/(profile)",
       }),
     ).toEqual({

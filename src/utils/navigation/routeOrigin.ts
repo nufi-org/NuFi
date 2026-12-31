@@ -264,9 +264,10 @@ export function resolveBackPlan(
     fallbackRoute,
   } = input;
 
-  // Redirect back to the origin screen ONLY when that origin explicitly
-  // redirected the user here via `returnTo`. Session-wide visited history
-  // must never hijack back navigation when entering a screen normally.
+  // Honor an origin redirect ONLY when the caller passed an origin that was
+  // just consumed from an active jump intent (see jumpIntent.ts). A stale
+  // URL `returnTo` param alone must never hijack back navigation when a
+  // screen is entered manually via tab/menu/direct URL.
   const explicitOrigin = sanitizeReturnTo(returnToParam, currentRoute);
 
   if (explicitOrigin) {
@@ -282,10 +283,8 @@ export function resolveBackPlan(
     return { type: "pop_local_stack" };
   }
 
-  if (fallbackRoute) {
-    return { type: "replace_fallback", target: fallbackRoute };
-  }
-
+  // With no active jump intent, prefer real history back before replacing
+  // with the screen's natural parent route.
   if (routerCanGoBack) {
     return { type: "router_back" };
   }

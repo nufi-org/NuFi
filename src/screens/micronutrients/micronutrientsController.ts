@@ -16,6 +16,7 @@ import {
   isValidIsoDateParam,
   resolveMicronutrientsFocusSection,
 } from "@/src/utils/navigation/focusTarget";
+import { registerJumpIntent } from "@/src/utils/navigation/jumpIntent";
 import {
   analyzeMicronutrients,
   formatLocalDateKey,
@@ -353,6 +354,10 @@ const useMicronutrientsNavigation = ({
   selectedDate,
 }: UseNavigationParams) => {
   const handleOpenDayInputs = useCallback(() => {
+    registerJumpIntent(
+      returnToPath,
+      "/(auth)/(tabs)/(profile)/nutritionSystem",
+    );
     router.push({
       pathname: "/(auth)/(tabs)/(profile)/nutritionSystem",
       params: {
@@ -365,6 +370,10 @@ const useMicronutrientsNavigation = ({
   }, [analysis.dayOfWeek, returnToPath]);
 
   const handleOpenActivityFallback = useCallback(() => {
+    registerJumpIntent(
+      returnToPath,
+      "/(auth)/(tabs)/(profile)/nutritionSystem",
+    );
     router.push({
       pathname: "/(auth)/(tabs)/(profile)/nutritionSystem",
       params: {
@@ -377,6 +386,7 @@ const useMicronutrientsNavigation = ({
   }, [analysis.dayOfWeek, returnToPath]);
 
   const handleReviewUnderloggedDay = useCallback(() => {
+    registerJumpIntent(returnToPath, "/(auth)/(tabs)/(home)/mealHistory");
     router.push({
       pathname: "/(auth)/(tabs)/(home)/mealHistory",
       params: {

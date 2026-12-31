@@ -5,6 +5,10 @@ import {
   recordVisitedRoute,
   resetRouteHistory,
 } from "@/src/utils/navigation/routeOrigin";
+import {
+  registerJumpIntent,
+  resetJumpIntentState,
+} from "@/src/utils/navigation/jumpIntent";
 
 const mockNavigate = jest.fn();
 const mockReplace = jest.fn();
@@ -80,6 +84,7 @@ describe("OriginStackHeaderBackButton", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     resetRouteHistory();
+    resetJumpIntentState();
     mockSegments = ["(auth)", "(tabs)", "(profile)", "nutritionSystem"];
     mockSearchParams = {};
     mockNavCanGoBack = true;
@@ -97,7 +102,7 @@ describe("OriginStackHeaderBackButton", () => {
     expect(mockBack).not.toHaveBeenCalled();
   });
 
-  it("falls back to default tab root rather than global session history when local stack is empty and not redirected", () => {
+  it("prefers real router history back over fallback replacement when local stack is empty and not redirected", () => {
     recordVisitedRoute("/(auth)/(tabs)/(home)/micronutrients?date=2026-12-22");
     mockSegments = ["(auth)", "(tabs)", "(profile)", "handCalibration"];
     mockNavCanGoBack = false;
@@ -105,12 +110,37 @@ describe("OriginStackHeaderBackButton", () => {
 
     renderAndPressBackButton(false);
 
-    expect(mockReplace).toHaveBeenCalledWith("/(auth)/(tabs)/(profile)");
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
     expect(mockNavigate).not.toHaveBeenCalled();
-    expect(mockBack).not.toHaveBeenCalled();
   });
 
-  it("returns directly to the redirecting origin screen when returnTo is set", () => {
+  it("falls back to the natural parent route only when no history exists at all", () => {
+    mockSegments = ["(auth)", "(tabs)", "(profile)", "handCalibration"];
+    mockNavCanGoBack = false;
+    mockRouterCanGoBack = false;
+
+    renderAndPressBackButton(false);
+
+    expect(mockReplace).toHaveBeenCalledWith("/(auth)/(tabs)/(profile)");
+    expect(mockBack).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("returns to the redirecting origin screen when an active jump intent backs the returnTo param", () => {
+    const origin =
+      "/(auth)/(tabs)/(home)/aiRecommendation?startDate=2026-12-22&endDate=2026-12-22";
+    mockSearchParams = { returnTo: origin };
+    registerJumpIntent(origin, "/(auth)/(tabs)/(profile)/nutritionSystem");
+
+    renderAndPressBackButton();
+
+    expect(mockDispatch).toHaveBeenCalledWith({ type: "POP_TO_TOP" });
+    expect(mockNavigate).toHaveBeenCalledWith(origin);
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it("ignores a lingering returnTo param when no active jump intent exists (manual entry flow)", () => {
     mockSearchParams = {
       returnTo:
         "/(auth)/(tabs)/(home)/aiRecommendation?startDate=2026-12-22&endDate=2026-12-22",
@@ -118,10 +148,22 @@ describe("OriginStackHeaderBackButton", () => {
 
     renderAndPressBackButton();
 
-    expect(mockDispatch).toHaveBeenCalledWith({ type: "POP_TO_TOP" });
-    expect(mockNavigate).toHaveBeenCalledWith(
-      "/(auth)/(tabs)/(home)/aiRecommendation?startDate=2026-12-22&endDate=2026-12-22",
-    );
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockBack).not.toHaveBeenCalled();
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it("consumes the jump intent on first back press so a second press uses real history back", () => {
+    const origin =
+      "/(auth)/(tabs)/(home)/aiRecommendation?startDate=2026-12-22&endDate=2026-12-22";
+    mockSearchParams = { returnTo: origin };
+    registerJumpIntent(origin, "/(auth)/(tabs)/(profile)/nutritionSystem");
+
+    renderAndPressBackButton();
+    renderAndPressBackButton();
+
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
   });
 });
