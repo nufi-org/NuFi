@@ -1,11 +1,12 @@
 import { useCallback, useMemo } from "react";
-import { FlatList, View } from "react-native";
+import { FlatList, useWindowDimensions, View } from "react-native";
 import { format, isSameDay } from "date-fns";
 import { useTranslation } from "react-i18next";
 import { getDateLocale } from "@/src/i18n/dateLocale";
 import { DatePickerDayItem } from "./DatePickerDayItem";
 import { DatePickerSliderProps } from "./types";
 import { useDatePickerSlider } from "./useDatePickerSlider";
+import { getDatePickerLayoutMetrics } from "./layoutMetrics";
 
 const keyExtractor = (date: Date) => format(date, "yyyy-MM-dd");
 
@@ -21,6 +22,12 @@ const DatePickerSlider = ({
   const dateLocale = useMemo(
     () => getDateLocale(i18n.language),
     [i18n.language],
+  );
+  const { width: windowWidth } = useWindowDimensions();
+  const reservedHeight = useMemo(
+    () =>
+      getDatePickerLayoutMetrics(Math.max(0, windowWidth - 24)).itemHeight + 8,
+    [windowWidth],
   );
 
   const {
@@ -77,6 +84,7 @@ const DatePickerSlider = ({
         minWidth: 0,
         overflow: "hidden",
         width: "100%",
+        height: reservedHeight,
       }}
       onLayout={handleLayout}
     >

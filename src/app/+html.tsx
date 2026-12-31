@@ -5,6 +5,7 @@ import {
 import type { PropsWithChildren } from "react";
 
 const APP_TITLE = "NuFi";
+const PREPAINT_DIRECTION_SCRIPT = `(function(){try{var lang=localStorage.getItem("LANGUAGE_CODE");if(!lang){var nav=(navigator.language||"en").toLowerCase();lang=nav.indexOf("ar")===0?"ar":"en";}var isAr=String(lang).toLowerCase().indexOf("ar")===0;var root=document.documentElement;root.lang=isAr?"ar":"en";root.dir=isAr?"rtl":"ltr";}catch(e){}})();`;
 const FONT_FALLBACK_CSS = `
   @font-face {
     font-family: "NuFi Fallback";
@@ -33,6 +34,7 @@ export default function Root({ children }: PropsWithChildren) {
           content="width=device-width, initial-scale=1, shrink-to-fit=no"
         />
         <title>{APP_TITLE}</title>
+        <script dangerouslySetInnerHTML={{ __html: PREPAINT_DIRECTION_SCRIPT }} />
         <meta
           name="description"
           content="Smart nutrition, meal logging, hydration, and weight tracking companion."

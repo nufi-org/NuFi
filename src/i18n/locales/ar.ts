@@ -34,7 +34,7 @@ const ar = {
       SUMMARY_TITLE: "المحدد لوجبة {{meal}}",
       SUMMARY_SUBTITLE: "ستُضاف هذه الخيارات إلى {{meal}} · {{date}}",
       SAVE_TO_MEAL: "إضافة إلى {{meal}}",
-      ITEM_COUNT_ONE: "عنصر واحد",
+      ITEM_COUNT_ONE: "{{count}} عنصر",
       ITEM_COUNT_OTHER: "{{count}} عناصر",
       SERVING_MULTIPLIER: "×{{qty}} · {{grams}} غ",
       DECREASE_QTY: "تقليل الكمية",

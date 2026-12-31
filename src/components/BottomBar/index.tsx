@@ -21,7 +21,7 @@ import {
 } from "@/src/utils/performance/routePrefetch";
 import { scheduleIdleTask } from "@/src/utils/performance/scheduling";
 import { useColorScheme } from "nativewind";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Animated, Image, Pressable, Text, View } from "react-native";
 
 type BottomTabBarProps = {
@@ -87,26 +87,6 @@ function resolveTabIconColor(isFocused: boolean, colorScheme: string | undefined
 function resolveTabLabelClass(isFocused: boolean): string {
   if (isFocused) return "font-bold text-emerald-600 dark:text-emerald-400";
   return "font-medium text-gray-500 dark:text-gray-400";
-}
-
-function createTabPressHandler(params: {
-  routeKey: string;
-  isFocused: boolean;
-  emitter: BottomTabBarProps["emitter"];
-  navigateToTab: BottomTabBarProps["navigateToTab"];
-  popNestedStackToTop?: BottomTabBarProps["popNestedStackToTop"];
-}): () => void {
-  const { routeKey, isFocused, emitter, navigateToTab, popNestedStackToTop } = params;
-  return () => {
-    const event = emitter.emit({
-      type: "tabPress",
-      target: routeKey,
-      canPreventDefault: true,
-    });
-    if (event.defaultPrevented) return;
-    if (!isFocused) navigateToTab(routeKey);
-    else popNestedStackToTop?.(routeKey);
-  };
 }
 
 const BottomTabButton = ({
@@ -214,12 +194,20 @@ const BottomBar = (props: BottomTabBarProps) => {
   const { colorScheme } = useColorScheme();
   const toolbarContext = useCustomizationToolbarContext();
   const isEditToolbarActive = Boolean(toolbarContext?.activeToolbar);
+  const pendingRouteKeyRef = useRef<string | null>(null);
+  const focusedRouteKey = state.routes[state.index]?.key;
 
   useEffect(
     () =>
       scheduleNeighborTabPrefetch(state.routes, state.index, isEditToolbarActive),
     [isEditToolbarActive, state.index, state.routes],
   );
+
+  useEffect(() => {
+    if (pendingRouteKeyRef.current === focusedRouteKey) {
+      pendingRouteKeyRef.current = null;
+    }
+  }, [focusedRouteKey]);
 
   const button = (route: (typeof state.routes)[number], index: number) => {
     const normalizedName = route.name.replace(/\/index$/, "");
@@ -230,13 +218,23 @@ const BottomBar = (props: BottomTabBarProps) => {
     const { options } = descriptors[route.key] ?? { options: {} };
     const label = resolveTabLabel(options, routeName);
     const isFocused = state.index === index;
-    const onPress = createTabPressHandler({
-      routeKey: route.key,
-      isFocused,
-      emitter,
-      navigateToTab,
-      popNestedStackToTop,
-    });
+    const onPress = () => {
+      const event = emitter.emit({
+        type: "tabPress",
+        target: route.key,
+        canPreventDefault: true,
+      });
+      if (event.defaultPrevented) return;
+      const pendingRouteKey = pendingRouteKeyRef.current;
+      const effectivelyFocused =
+        pendingRouteKey !== null ? pendingRouteKey === route.key : isFocused;
+      if (!effectivelyFocused) {
+        pendingRouteKeyRef.current = route.key;
+        navigateToTab(route.key);
+      } else {
+        popNestedStackToTop?.(route.key);
+      }
+    };
     return (
       <BottomTabButton
         key={route.key}
