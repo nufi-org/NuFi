@@ -1,0 +1,28 @@
+{
+  "stage": "S3",
+  "anchor_sha256": "4e101f143c35badeb6fb91a5c5cf7563f3da57b69f7cc8dcabc689585bf63486",
+  "wal_checkpoint": {
+    "mode": "TRUNCATE",
+    "result": [
+      0,
+      0,
+      0
+    ],
+    "exit_code": 0
+  },
+  "sqlite_pre_reconcile_sha256": "cadf30734f7410299c7f91ba4277f8ad7e7bd6d4d8123551c4c4137cee72fbc2",
+  "sqlite_pre_v344_backup_sha256": "30b985b5d513242c9f18be1a5663ccef338de0eec4f85756813654b2130ff726",
+  "sqlite_pre_v344_backup_matches_manifest": true,
+  "table_counts_before_reconcile": {
+    "locales": 2,
+    "usda_foods": 13225,
+    "components": 109,
+    "dishes": 185,
+    "dish_components": 370,
+    "translations": 2702,
+    "dish_badges": 166,
+    "dish_badge_dictionary": 3,
+    "review_queue": 179,
+    "ingestion_audit": 542
+  }
+}

@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "stage": "S1",
+  "prefix_normalization": {
+    "dish.levant.*": "dish.lev.*",
+    "dish.egypt.*": "dish.eg.*"
+  },
+  "cycle_broken_edges": [
+    {
+      "cleared_variant_key": "dish.eg.fattah",
+      "cleared_variant_of": "dish.lev.fattet-hummus",
+      "retained_child_key": "dish.lev.fattet-hummus",
+      "retained_parent_key": "dish.eg.fattah",
+      "rationale": "Retain the v3.2-stable child edge; Arabic generic Fattah is broader than Fattet Hummus."
+    },
+    {
+      "cleared_variant_key": "dish.eg.luqmet-el-qadi",
+      "cleared_variant_of": "dish.gulf.luqaimat",
+      "retained_child_key": "dish.gulf.luqaimat",
+      "retained_parent_key": "dish.eg.luqmet-el-qadi",
+      "rationale": "Retain the v3.2-stable child edge; Luqmet el Qadi is broader than the Gulf Luqaimat variant."
+    },
+    {
+      "cleared_variant_key": "dish.eg.mahshi",
+      "cleared_variant_of": "dish.eg.mahshi-karomb",
+      "retained_child_key": "dish.eg.mahshi-karomb",
+      "retained_parent_key": "dish.eg.mahshi",
+      "rationale": "Keep generic Mahshi as parent; stuffed cabbage is the specific child."
+    },
+    {
+      "cleared_variant_key": "dish.iq.iraqi-dolma",
+      "cleared_variant_of": "dish.kurd.kurdish-dolma",
+      "retained_child_key": "dish.kurd.kurdish-dolma",
+      "retained_parent_key": "dish.iq.iraqi-dolma",
+      "rationale": "Keep Arabic دولمة as the broader label; Kurdish Dolma is the specific child."
+    },
+    {
+      "cleared_variant_key": "dish.ma.msemen",
+      "cleared_variant_of": "dish.ma.meloui",
+      "retained_child_key": "dish.ma.meloui",
+      "retained_parent_key": "dish.ma.msemen",
+      "rationale": "Keep Msemen as the broader Moroccan flatbread family and Meloui as its specific child."
+    }
+  ],
+  "variant_edges": [
+    {
+      "dish_id": 3,
+      "variant_key": "dish.eg.taameya",
+      "variant_of_raw": "dish.lev.falafel",
+      "normalized_parent_key": "dish.lev.falafel",
+      "variant_parent_status": "full"
+    },
+    {
+      "dish_id": 6,
+      "variant_key": "dish.eg.mahshi-karomb",
+      "variant_of_raw": "dish.eg.mahshi",
+      "normalized_parent_key": "dish.eg.mahshi",
+      "variant_parent_status": "catalog"
+    },
+    {
+      "dish_id": 35,
+      "variant_key": "dish.lev.manakish-cheese",
+      "variant_of_raw": "dish.lev.manakish-zaatar",
+      "normalized_parent_key": "dish.lev.manakish-zaatar",
+      "variant_parent_status": "catalog"
+    },
+    {
+      "dish_id": 43,
+      "variant_key": "dish.lev.kibbeh-nayyeh",
+      "variant_of_raw": "dish.lev.kibbeh",
+      "normalized_parent_key": "dish.lev.kibbeh",
+      "variant_parent_status": "catalog"
+    },
+    {
+      "dish_id": 44,
+      "variant_key": "dish.lev.kibbeh-bil-sanieh",
+      "variant_of_raw": "dish.lev.kibbeh",
+      "normalized_parent_key": "dish.lev.kibbeh",
+      "variant_parent_status": "catalog"
+    },
+    {
+      "dish_id": 49,
+      "variant_key": "dish.lev.fattet-hummus",
+      "variant_of_raw": "dish.eg.fattah",
+      "normalized_parent_key": "dish.eg.fattah",
+      "variant_parent_status": "catalog"
+    },
+    {
+      "dish_id": 50,
+      "variant_key": "dish.lev.molokhia-levantine",
+      "variant_of_raw": "dish.eg.molokhia",
+      "normalized_parent_key": "dish.eg.molokhia",
+      "variant_parent_status": "full"
+    },
+    {
+      "dish_id": 66,
+      "variant_key": "dish.gulf.machboos",
+      "variant_of_raw": "dish.gulf.kabsa",
+      "normalized_parent_key": "dish.gulf.kabsa",
+      "variant_parent_status": "full"
+    },
+    {
+      "dish_id": 74,
+      "variant_key": "dish.gulf.luqaimat",
+      "variant_of_raw": "dish.eg.luqmet-el-qadi",
+      "normalized_parent_key": "dish.eg.luqmet-el-qadi",
+      "variant_parent_status": "catalog"
+    },
+    {
+      "dish_id": 112,
+      "variant_key": "dish.ma.meloui",
+      "variant_of_raw": "dish.ma.msemen",
+      "normalized_parent_key": "dish.ma.msemen",
+      "variant_parent_status": "catalog"
+    },
+    {
+      "dish_id": 129,
+      "variant_key": "dish.dz.taktouka",
+      "variant_of_raw": "dish.ma.zaalouk",
+      "normalized_parent_key": "dish.ma.zaalouk",
+      "variant_parent_status": "catalog"
+    },
+    {
+      "dish_id": 143,
+      "variant_key": "dish.sd.tamiya-sudani",
+      "variant_of_raw": "dish.eg.taameya",
+      "normalized_parent_key": "dish.eg.taameya",
+      "variant_parent_status": "catalog"
+    },
+    {
+      "dish_id": 160,
+      "variant_key": "dish.tr.lahmacun-turkish",
+      "variant_of_raw": "dish.lev.lahm-bi-ajein",
+      "normalized_parent_key": "dish.lev.lahm-bi-ajein",
+      "variant_parent_status": "catalog"
+    },
+    {
+      "dish_id": 166,
+      "variant_key": "dish.kurd.kurdish-dolma",
+      "variant_of_raw": "dish.iq.iraqi-dolma",
+      "normalized_parent_key": "dish.iq.iraqi-dolma",
+      "variant_parent_status": "catalog"
+    },
+    {
+      "dish_id": 529,
+      "variant_key": "dish.gulf.meat-kabsa",
+      "variant_of_raw": "dish.gulf.kabsa",
+      "normalized_parent_key": "dish.gulf.kabsa",
+      "variant_parent_status": "full"
+    }
+  ],
+  "cycles": 0,
+  "cycle_count": 0,
+  "scc_count": 0,
+  "cyclic_sccs": [],
+  "orphans": [],
+  "orphan_count": 0,
+  "dag_gate_passed": true,
+  "cycles_before": 5,
+  "cycles_after": 0
+}

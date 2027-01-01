@@ -77,6 +77,20 @@ const LIB = {
   "scallions": [170005, "SR Legacy", "Onions, spring or scallions (includes tops and bulb), raw", "بصل أخضر", "raw", "raw_only", "raw_no_heat", "vegetables"],
   "chicken-breast": [171509, "SR Legacy", "Chicken, broilers or fryers, breast, skinless, boneless, meat only, with added solution, raw", "صدر دجاج منزوع العظم", "raw", "raw_only", "roasting", "meat_poultry"],
   "bay-leaf": [170917, "SR Legacy", "Spices, bay leaf", "ورق غار", "raw", "raw_only", "raw_no_heat", "spices_herbs"],
+  // v3.2 quick-wins: locally verified Foundation/SR Legacy/FNDDS entries only.
+  "couscous-dry": [169699, "SR Legacy", "Couscous, dry", "كسكس جاف", "raw", "raw_only", "steaming", "cereals_grains"],
+  "lamb-stew": [172508, "SR Legacy", "Lamb, cubed for stew or kabob (leg and shoulder), separable lean only, trimmed to 1/4\" fat, raw", "لحم ضأن مكعبات", "raw", "raw_only", "simmering", "meat_poultry"],
+  "turmeric": [172231, "SR Legacy", "Spices, turmeric, ground", "كركم", "raw", "raw_only", "raw_no_heat", "spices_herbs"],
+  "chickpeas-dry": [2644282, "Foundation", "Chickpeas, (garbanzo beans, bengal gram), dry", "حمص جاف", "raw", "raw_only", "simmering", "legumes"],
+  "cabbage-green": [2346407, "Foundation", "Cabbage, green, raw", "ملفوف أخضر", "raw", "raw_only", "simmering", "vegetables"],
+  "turnips": [170465, "Foundation", "Turnips, raw", "لفت", "raw", "raw_only", "simmering", "vegetables"],
+  "acorn-squash": [168472, "Foundation", "Squash, winter, acorn, raw", "قرع بلوطي", "raw", "raw_only", "simmering", "vegetables"],
+  "zucchini": [2685568, "Foundation", "Squash, summer, green, zucchini, includes skin, raw", "كوسة", "raw", "raw_only", "simmering", "vegetables"],
+  "chili-green": [170497, "SR Legacy", "Peppers, hot chili, green, raw", "فلفل أخضر حار", "raw", "raw_only", "simmering", "vegetables"],
+  "fava-beans": [170377, "SR Legacy", "Broadbeans, immature seeds, raw", "فول أخضر", "raw", "raw_only", "simmering", "legumes"],
+  "sweet-potato": [2346404, "Foundation", "Sweet potatoes, orange flesh, without skin, raw", "بطاطا حلوة", "raw", "raw_only", "simmering", "vegetables"],
+  "bottle-gourd": [169232, "SR Legacy", "Gourd, white-flowered (calabash), raw", "قرع أبيض", "raw", "raw_only", "simmering", "vegetables"],
+  "buttermilk": [172225, "SR Legacy", "Milk, buttermilk, fluid, whole", "لبن رائب", "raw", "raw_only", "raw_no_heat", "dairy_eggs"],
 };
 for (const [key, entry] of Object.entries(LIB)) {
   const row = db.prepare("SELECT dataset FROM usda_foods WHERE fdc_id = ?").get(entry[0]);
@@ -508,6 +522,67 @@ const DISHES = [
       { key: "sumac", grams: 100, priority: 1 },
     ],
   },
+  {
+    key: "dish.gulf.machboos", variance: "medium", trustTier: "dual_source_verified",
+    sources: ["https://www.unicornsinthekitchen.com/machboos/", "https://www.hungrypaprikas.com/chicken-machboos/"],
+    serving: { key: "plate_large", grams: 400, en: "Large plate", ar: "طبق كبير" },
+    notes: "v3.2 quick-wins: dual-source consensus of saved Unicorns in the Kitchen (20 ingredients, sha256 ca5d61d1...) and Hungry Paprikas Chicken Machboos (19 ingredients, sha256 7993254a...) pages; domain-independent, semantic title gate passed, quantities parseable. Both are chicken-and-rice machboos/kabsa variants; chicken, basmati rice, onion, garlic, oil, tomato paste, spices, raisins and almonds averaged. Bone-in chicken 25% refuse excluded. Single-source tomato sauce (HP), olive oil and turmeric (UiK) plus unquantified cooking water and dried limes (absent from local usda_foods; no external evidence entry) omitted; no FDC or URL fabricated.",
+    components: [
+      { key: "chicken-thigh", grams: 1500, priority: 1, refuse: 25 },
+      { key: "rice-long", grams: 650, priority: 1 },
+      { key: "onion", grams: 375, priority: 2 },
+      { key: "garlic", grams: 15, priority: 2 },
+      { key: "vegetable-oil", grams: 81.7, priority: 3 },
+      { key: "tomato-paste", grams: 48, priority: 2 },
+      { key: "cinnamon", grams: 8.5, priority: 4 },
+      { key: "cardamom", grams: 2.8, priority: 4 },
+      { key: "allspice", grams: 1.1, priority: 4 },
+      { key: "black-pepper", grams: 0.725, priority: 4 },
+      { key: "salt", grams: 12, priority: 4 },
+      { key: "bay-leaf", grams: 0.5, priority: 4 },
+      { key: "raisins-golden", grams: 50, priority: 2 },
+      { key: "almonds", grams: 35, priority: 2 },
+    ],
+  },
+  {
+    key: "dish.ma.couscous", variance: "high", trustTier: "single_source_verified",
+    sources: ["https://tasteofmaroc.com/moroccan-couscous-with-seven-vegetables/"],
+    serving: { key: "plate_large", grams: 350, en: "Large plate", ar: "طبق كبير" },
+    notes: "v3.2 quick-wins: single authoritative source Taste of Maroc Moroccan Couscous with Seven Vegetables (39 JSON-LD ingredients, saved fetched/couscous-www-tasteofmaroc-com-moroccan-couscous-.html, sha256 fc67ea17...). Second candidate unicornsinthekitchen.com/how-to-cook-couscous/ (sha256 3ec35d6b...) is a plain steamed-couscous side (4 ingredients, no meat/vegetables) and failed composition compatibility against the seven-vegetable/royal aliases; tasteofmaroc how-to-steam-couscous page has 0 extracted recipe quantities; Allrecipes vegetarian outlier excluded as high-variance. Therefore single_source_verified with explicit audit note, not dual. Ranged vegetable counts take midpoints; lamb on bone 25% refuse excluded; boiling/steaming water, unquantified herb handful and saffron pinch, and optional smen/orange flower water omitted; no FDC or URL fabricated.",
+    components: [
+      { key: "lamb-stew", grams: 1000, priority: 1, refuse: 25 },
+      { key: "couscous-dry", grams: 1000, priority: 1 },
+      { key: "onion", grams: 705, priority: 2 },
+      { key: "tomato-raw", grams: 600, priority: 2 },
+      { key: "olive-oil", grams: 108, priority: 3 },
+      { key: "salt", grams: 42, priority: 4 },
+      { key: "butter", grams: 56, priority: 2 },
+      { key: "ginger", grams: 5.8, priority: 4 },
+      { key: "black-pepper", grams: 8.05, priority: 4 },
+      { key: "turmeric", grams: 3.75, priority: 4 },
+      { key: "cinnamon", grams: 1.3, priority: 4 },
+      { key: "chickpeas-dry", grams: 100, priority: 1 },
+      { key: "cabbage-green", grams: 500, priority: 2 },
+      { key: "turnips", grams: 420, priority: 2 },
+      { key: "carrots", grams: 540, priority: 2 },
+      { key: "acorn-squash", grams: 400, priority: 2 },
+      { key: "zucchini", grams: 450, priority: 2 },
+      { key: "chili-green", grams: 37.5, priority: 3, conf: "close_proxy" },
+      { key: "fava-beans", grams: 150, priority: 2, conf: "close_proxy" },
+      { key: "sweet-potato", grams: 375, priority: 2 },
+      { key: "bottle-gourd", grams: 500, priority: 2, conf: "close_proxy" },
+      { key: "raisins-golden", grams: 75, priority: 2 },
+    ],
+  },
+  {
+    key: "dish.gulf.laban-drink", variance: "low", trustTier: "single_source_verified",
+    sources: ["local_usda_food:172225"],
+    serving: { key: "glass_medium", grams: 200, en: "Medium glass", ar: "كوب متوسط" },
+    notes: "v3.2 quick-wins: single-item dish mapped by local usda_foods-only search to close proxy SR Legacy 172225 (Milk, buttermilk, fluid, whole, per 100g); no local entry for laban/ayran/yogurt drink exists; cultured buttermilk is the defensible local close proxy. Single component share 100%; no Branded rows; no FDC or URL fabricated.",
+    components: [
+      { key: "buttermilk", grams: 100, priority: 1, conf: "close_proxy" },
+    ],
+  },
 ];
 
 function loadTranslations(key) {
@@ -557,7 +632,16 @@ for (const dish of DISHES) {
     audit: {
       run_meta: { prompt_version: "2.2", model_id: "v25-production", input_hash: createHash("sha256").update(JSON.stringify(payload)).digest("hex"), retry_count: 0 },
       storage_plan: { ...STORAGE_PLAN, tables_affected: [...STORAGE_PLAN.tables_affected] },
-      sources: dish.sources.map((url) => ({ name: /^https?:\/\//i.test(url) ? new URL(url).hostname : "external_ingredient_evidence", url, locale: "en", fetch_method: "direct_search" })),
+      sources: dish.sources.map((url) => ({
+        name: /^https?:\/\//i.test(url)
+          ? new URL(url).hostname
+          : url.startsWith("local_usda_food:")
+            ? "local_usda_foods"
+            : "external_ingredient_evidence",
+        url,
+        locale: "en",
+        fetch_method: url.startsWith("local_usda_food:") ? "legacy_payload" : "direct_search",
+      })),
       resource_usage: { direct_search_queries: 0, chromium_install_invoked: false, chromium_pages_loaded: 0 },
       recipe_variance: dish.variance,
       migration_meta: {
@@ -613,7 +697,7 @@ for (const u of upgraded) {
       trust_tier: u.trust_tier,
       valid_sources: u.sources,
       semantic_rejections: [],
-      note: "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
+      note: "v3.2 quick-wins closeout: verified consensus/local source promoted the dish to full",
       external_evidence_components: u.external_evidence_components,
     };
   }
@@ -621,6 +705,10 @@ for (const u of upgraded) {
 const gatePath = path.join(OUT, "v25-semantic-gate.json");
 const previousGate = fs.existsSync(gatePath) ? JSON.parse(fs.readFileSync(gatePath, "utf8")) : null;
 const pendingDrain = db.prepare("SELECT COUNT(*) c FROM review_queue WHERE status='pending' AND review_reasons_json LIKE '%retrieved-not-decomposed%'").get().c;
-fs.writeFileSync(gatePath, JSON.stringify({ generated_at: new Date().toISOString(), total: Object.keys(outcomes).length, upgraded: upgraded.length ? upgraded : previousGate?.upgraded ?? [], outcomes, drain_check: { saved_pages_remaining_retrieved_not_decomposed: pendingDrain, share_pct_rule: "100.0% +/- 0.05", rf_source: "eurofir", yf_rf_separated: true } }, null, 2));
+const mergedUpgraded = [
+  ...(previousGate?.upgraded ?? []).filter((prev) => !upgraded.some((u) => u.canonical_key === prev.canonical_key)),
+  ...upgraded,
+];
+fs.writeFileSync(gatePath, JSON.stringify({ generated_at: new Date().toISOString(), total: Object.keys(outcomes).length, upgraded: mergedUpgraded, outcomes, drain_check: { saved_pages_remaining_retrieved_not_decomposed: pendingDrain, share_pct_rule: "100.0% +/- 0.05", rf_source: "eurofir", yf_rf_separated: true } }, null, 2));
 console.log(JSON.stringify({ upgraded, pendingDrain }, null, 2));
 db.close();

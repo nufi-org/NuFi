@@ -24,6 +24,7 @@ import { createSourceFetcher } from "../sources.mjs";
 import {
   migrateDatabaseCompact,
   readCompactBundle,
+  writeCompactBundle,
 } from "../migrateCompact.mjs";
 
 function makeEnvelope({ key = "dish.egypt.koshari", ids = [169756], required = ["en", "ar"] } = {}) {
@@ -351,9 +352,26 @@ test("migrate_database_compact deduplicates, audits and writes zstd bundle", () 
   assert.equal(parsedBundle.tables.review_queue, undefined);
   assert.equal(parsedBundle.tables.dishes.length, 2);
   assert.equal(parsedBundle.tables.translations.length > 0, true);
+  assert.deepEqual(parsedBundle.tables.dish_badge_dictionary, []);
+  assert.deepEqual(parsedBundle.tables.dish_badges, []);
   const db = openDatabase(out);
   assert.equal(db.prepare("SELECT attempts FROM review_queue").get().attempts >= 0, true);
   assert.equal(db.prepare("SELECT COUNT(*) c FROM ingestion_audit").get().c, 2);
+  db.prepare(`
+    INSERT INTO dish_badge_dictionary
+      (badge_code, reason_code, label_i18n_key, reason_i18n_key, label_en, label_ar, reason_en, reason_ar)
+    VALUES ('under_review', 'under_review', 'dishCatalog.badges.underReview.label',
+      'dishCatalog.badges.underReview.reason', 'Under review', 'قيد المراجعة',
+      'This dish is under review.', 'هذا الطبق قيد المراجعة.')
+  `).run();
+  const dishId = db.prepare("SELECT dish_id FROM dishes WHERE canonical_key=?").get("dish.egypt.koshari").dish_id;
+  db.prepare("INSERT INTO dish_badges(dish_id, badge_code, reason_code) VALUES (?, 'under_review', 'under_review')").run(dishId);
+  writeCompactBundle(db, bundle);
+  const badgeBundle = readCompactBundle(bundle);
+  assert.equal(badgeBundle.tables.dish_badge_dictionary.length, 1);
+  assert.deepEqual(badgeBundle.tables.dish_badges, [
+    { dish_id: dishId, badge_code: "under_review", reason_code: "under_review" },
+  ]);
   db.close();
   fs.rmSync(dir, { recursive: true, force: true });
 });

@@ -411,15 +411,24 @@ function buildNutrientMapAndList(
 ): {
   nutrientValues: Map<number, number>;
   additionalNutrients: UsdaFoodNutrient[];
+  rawNutrientValues: NonNullable<LocalFoodDetails["rawNutrientValues"]>;
 } {
   const nutrientCatalog = getUsdaNutrientsMap();
   const nutrientValues = new Map<number, number>();
   const additionalNutrients: UsdaFoodNutrient[] = [];
+  const rawNutrientValues: NonNullable<
+    LocalFoodDetails["rawNutrientValues"]
+  > = [];
 
   for (const [nid, rawAmount] of nutrientPairs) {
     const amount = roundNutrient(rawAmount, 3);
     nutrientValues.set(nid, amount);
     const meta = nutrientCatalog[String(nid)];
+    rawNutrientValues.push({
+      id: nid,
+      amount: rawAmount,
+      unit: meta?.unitEn ?? null,
+    });
     additionalNutrients.push({
       id: nid,
       amount,
@@ -431,7 +440,7 @@ function buildNutrientMapAndList(
     });
   }
 
-  return { nutrientValues, additionalNutrients };
+  return { nutrientValues, additionalNutrients, rawNutrientValues };
 }
 
 function buildMeasurementsFromPortions(rawPortions: PackedPortion[]) {
@@ -562,7 +571,7 @@ function assembleLocalFoodDetails(
     rawSource,
   ] = record;
   const foodSource = resolveFoodSource(rawSource);
-  const { nutrientValues, additionalNutrients } =
+  const { nutrientValues, additionalNutrients, rawNutrientValues } =
     buildNutrientMapAndList(nutrientPairs);
   const standardFields = buildStandardNutrientFields({ nutrientValues });
   const catMeta = getUsdaCategoriesMap()[String(categoryId)];
@@ -591,6 +600,7 @@ function assembleLocalFoodDetails(
     multiplier: 1,
     measurements: buildMeasurementsFromPortions(rawPortions),
     additionalNutrients,
+    rawNutrientValues,
   };
 }
 

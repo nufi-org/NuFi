@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "pipeline_version": "v3.4.4-exhaustive-final-closeout",
+  "sqlite_pre_sha256": "30b985b5d513242c9f18be1a5663ccef338de0eec4f85756813654b2130ff726",
+  "sqlite_post_sha256": "e41aa28958b663777b377272089d2c60649c283b6d2582889e10fc202c5f4f34",
+  "baseline_table_counts": {
+    "locales": 2,
+    "usda_foods": 13225,
+    "components": 109,
+    "dishes": 166,
+    "dish_components": 370,
+    "translations": 2664
+  },
+  "data_checkpoint": {
+    "backup_path": "dish-pipeline-data/nufi-v2.2.sqlite.pre-v344.bak",
+    "backup_verified": true,
+    "independent_rollback_command": "python - <<'PY'\nimport sqlite3\nsource=sqlite3.connect('dish-pipeline-data/nufi-v2.2.sqlite.pre-v344.bak')\ntarget=sqlite3.connect('dish-pipeline-data/nufi-v2.2.sqlite')\nsource.backup(target)\ntarget.close()\nsource.close()\nPY",
+    "sqlite_post_sha256": "e41aa28958b663777b377272089d2c60649c283b6d2582889e10fc202c5f4f34",
+    "post_snapshot_table_counts": {
+      "locales": 2,
+      "usda_foods": 13225,
+      "components": 109,
+      "dishes": 185,
+      "dish_badge_dictionary": 3,
+      "dish_badges": 166,
+      "dish_components": 370,
+      "translations": 2702
+    }
+  },
+  "code_checkpoint": {
+    "code_checkpoint_ref": "08093c071677dea69e1dee2469abc26e1f75a141",
+    "code_checkpoint_resolves": true,
+    "tracked_diff_sha256": "de75ad959c3c5589ae16ea8840a7d95da62e6d895c905ffe39a63053616bc591",
+    "staged_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "preexisting_dirty_worktree": true,
+    "requested_truncated_reference": "1266ed39...",
+    "independent_rollback_command": "No commit/reset/checkout rollback is authorized. Preserve the pre-existing worktree and v3.2 changes; use `git rev-parse HEAD` and `git diff --binary HEAD | sha256sum` to verify the checkpoint.",
+    "rollback_readiness": "checkpoint_and_diff_hash_recorded; no destructive restoration command issued because the worktree was already dirty and its S0 diff contents were not archived.",
+    "checkpoint_verification_command": "git rev-parse HEAD && git diff --binary HEAD | sha256sum",
+    "safe_mutating_rollback_command": null,
+    "current_tracked_diff_sha256": "69fe82ee45005b1608d9739a597f905c64ea73cb2acf6e1235d2a19853e01fe8",
+    "current_diff_matches_s0": false
+  },
+  "stage0_status": "ready",
+  "sqlite_post_sha256_classification": "updated_by_verified_v3.4.4_S1-S3_data_and_badge_changes"
+}

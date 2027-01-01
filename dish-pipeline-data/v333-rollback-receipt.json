@@ -1,0 +1,37 @@
+{
+  "generated_at_utc": "2027-01-01T07:47:15.772864Z",
+  "pipeline_version": "v3.3.3-eurofir-er-closeout",
+  "pre_write_backup": "dish-pipeline-data/nufi-v2.2.sqlite.pre-v333.bak",
+  "pre_write_backup_sha256": "30b985b5d513242c9f18be1a5663ccef338de0eec4f85756813654b2130ff726  dish-pipeline-data/nufi-v2.2.sqlite.pre-v333.bak",
+  "reconciliation": {
+    "command": "node scripts/dishPipeline/v261Reconcile.mjs",
+    "ran": true,
+    "review_rows_updated": 8,
+    "counts_after_reconciliation": {
+      "total_review_queue_rows": 160,
+      "resolved": 28,
+      "deferred_blocked": 132
+    },
+    "updated_reasons": {
+      "missing-second-source": 7,
+      "special_categories_hold": 1
+    },
+    "database_changes_committed": false
+  },
+  "failed_gates": [
+    "eurofir",
+    "er_deduplication"
+  ],
+  "rollback": {
+    "performed": true,
+    "method": "SQLite Backup API",
+    "source": "dish-pipeline-data/nufi-v2.2.sqlite.pre-v333.bak",
+    "quick_check": "ok",
+    "user_tables_compared": 8,
+    "all_user_tables_match_backup": true,
+    "verified_translations": 2664
+  },
+  "bundle_publication_aborted": true,
+  "bundle_rebuilt": false,
+  "reason": "The EuroFIR gate failed: 34/34 full dishes have unmeasured YF and unapplied RF. Group-2 parent/child links also contain two reciprocal cycles; no unverified recipe or factor was promoted."
+}

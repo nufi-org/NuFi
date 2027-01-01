@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "stage": "S3",
+  "generated_at": "2027-01-01T09:20:09.126Z",
+  "anchor_sha256": "4e101f143c35badeb6fb91a5c5cf7563f3da57b69f7cc8dcabc689585bf63486",
+  "sqlite_pre_v344_sha256": "30b985b5d513242c9f18be1a5663ccef338de0eec4f85756813654b2130ff726",
+  "sqlite_post_sha256": "e41aa28958b663777b377272089d2c60649c283b6d2582889e10fc202c5f4f34",
+  "sqlite_post_sha256_classification": "updated_by_verified_v3.4.4_S1-S3_data_and_badge_changes",
+  "table_counts_before": {
+    "locales": 2,
+    "usda_foods": 13225,
+    "components": 109,
+    "dishes": 185,
+    "dish_components": 370,
+    "translations": 2702,
+    "dish_badges": 166,
+    "dish_badge_dictionary": 3,
+    "review_queue": 179,
+    "ingestion_audit": 542
+  },
+  "table_counts_after": {
+    "locales": 2,
+    "usda_foods": 13225,
+    "components": 109,
+    "dishes": 185,
+    "dish_badge_dictionary": 3,
+    "dish_badges": 166,
+    "dish_components": 370,
+    "translations": 2702
+  },
+  "table_checksums": [
+    {
+      "table": "locales",
+      "sqlite_rows": 2,
+      "bundle_rows": 2,
+      "sqlite_sha256": "855c1cca0fc360f54b2f2c4752a00eadedb6c1824136be9c6f674ab04ebf8b66",
+      "bundle_sha256": "855c1cca0fc360f54b2f2c4752a00eadedb6c1824136be9c6f674ab04ebf8b66",
+      "count_match": true,
+      "checksum_match": true
+    },
+    {
+      "table": "usda_foods",
+      "sqlite_rows": 13225,
+      "bundle_rows": 13225,
+      "sqlite_sha256": "77317f6bc2abc8088191125641b65d267594b1bec4179cb54d3638c97f8bbc13",
+      "bundle_sha256": "77317f6bc2abc8088191125641b65d267594b1bec4179cb54d3638c97f8bbc13",
+      "count_match": true,
+      "checksum_match": true
+    },
+    {
+      "table": "components",
+      "sqlite_rows": 109,
+      "bundle_rows": 109,
+      "sqlite_sha256": "d5cb35b93528772dcfba098188b1a1c94e06d0ae5cc76d62e04f10e9ff983961",
+      "bundle_sha256": "d5cb35b93528772dcfba098188b1a1c94e06d0ae5cc76d62e04f10e9ff983961",
+      "count_match": true,
+      "checksum_match": true
+    },
+    {
+      "table": "dishes",
+      "sqlite_rows": 185,
+      "bundle_rows": 185,
+      "sqlite_sha256": "5b5492f10125f98f840be1917f4cfdeb27d11f8ff6e3fae9ef50507304ef4252",
+      "bundle_sha256": "5b5492f10125f98f840be1917f4cfdeb27d11f8ff6e3fae9ef50507304ef4252",
+      "count_match": true,
+      "checksum_match": true
+    },
+    {
+      "table": "dish_badge_dictionary",
+      "sqlite_rows": 3,
+      "bundle_rows": 3,
+      "sqlite_sha256": "064fc14a9bfdf3357000e2fa1b17cef65e385cb97d6e5291eae9733329d986b2",
+      "bundle_sha256": "064fc14a9bfdf3357000e2fa1b17cef65e385cb97d6e5291eae9733329d986b2",
+      "count_match": true,
+      "checksum_match": true
+    },
+    {
+      "table": "dish_badges",
+      "sqlite_rows": 166,
+      "bundle_rows": 166,
+      "sqlite_sha256": "3fc2f8b7306045a8ae906685c05fffb979198f99761ba7cbefeef1bc62d60c7e",
+      "bundle_sha256": "3fc2f8b7306045a8ae906685c05fffb979198f99761ba7cbefeef1bc62d60c7e",
+      "count_match": true,
+      "checksum_match": true
+    },
+    {
+      "table": "dish_components",
+      "sqlite_rows": 370,
+      "bundle_rows": 370,
+      "sqlite_sha256": "1a998905c90de1afdef96d7ba2ae10afcd24e6dfc463a40220759a6e04e6d760",
+      "bundle_sha256": "1a998905c90de1afdef96d7ba2ae10afcd24e6dfc463a40220759a6e04e6d760",
+      "count_match": true,
+      "checksum_match": true
+    },
+    {
+      "table": "translations",
+      "sqlite_rows": 2702,
+      "bundle_rows": 2702,
+      "sqlite_sha256": "d93bbb3575de492278977ce1251da676ed065524c8c44ebb0de1d4ca274ded20",
+      "bundle_sha256": "d93bbb3575de492278977ce1251da676ed065524c8c44ebb0de1d4ca274ded20",
+      "count_match": true,
+      "checksum_match": true
+    }
+  ],
+  "table_count_checksum_parity": true,
+  "excluded_tables_absent": true,
+  "dag_audit": {
+    "orphan_count": 0,
+    "cycles": 0,
+    "scc_count": 0,
+    "orphan_details": [],
+    "cycle_details": []
+  },
+  "cmp_frying_impact": {
+    "passed": true,
+    "rows": [
+      {
+        "dish": "dish.eg.koshari",
+        "share_pct": 0.87,
+        "batch_grams": 20,
+        "fdc_id": 2710180,
+        "dataset_preference": "FNDDS",
+        "is_frying_oil_absorbed": true
+      },
+      {
+        "dish": "dish.lev.falafel",
+        "share_pct": 5.37,
+        "batch_grams": 25,
+        "fdc_id": 2710180,
+        "dataset_preference": "FNDDS",
+        "is_frying_oil_absorbed": true
+      }
+    ],
+    "component_shares_unchanged_from_pre_v344": true,
+    "fdc_2710180_nutrient_payload_sha256": "6a211445d5665c6d7e9d264af57602def87ece2e6e8702d6501ea2a134e4f181",
+    "fdc_2710180_nutrient_payload_unchanged": true
+  },
+  "missing_ne_zero_violations": 0,
+  "branded_usda_rows": 0,
+  "verified_translations": {
+    "current": 2683,
+    "pre_v344": 2664,
+    "missing_baseline_rows": 0,
+    "preserved": true
+  },
+  "trust_ratchet": {
+    "passed": true,
+    "dual_source_downgrades": 0
+  },
+  "badge": {
+    "dictionary_rows": 3,
+    "assignment_rows": 166,
+    "referential_violations": 0,
+    "unique_reasons_count": 3,
+    "max_badge_reason_ar_chars": 70,
+    "badge_bytes_share_pct_before": 38.0502,
+    "badge_bytes_share_pct_after": 17.0937,
+    "badge_compat_ok": true
+  },
+  "bundle": {
+    "path": "dish-pipeline-data/nufi-v2.2-bundle.zst",
+    "dict_id": "nufi-v22-zstd-dict",
+    "dict_version": 1,
+    "sha256": "4a7ea022c1319a34ddf165ce5812f813c9500c12d93891da51f0f0d3adf61ebb",
+    "bundle_bytes": 5069407,
+    "sqlite_bytes": 22028288,
+    "compression_ratio": 0.2301,
+    "reverse_check_path": "dish-pipeline-data/bundle-reverse-check.json",
+    "reverse_check_passed": true,
+    "manifest_check_passed": true,
+    "excluded_tables_absent": true
+  },
+  "counters": {
+    "before": {
+      "full": 34,
+      "dual_source_verified": 19,
+      "single_source_verified": 15,
+      "resolved": 28,
+      "deferred_blocked": 132,
+      "linked_variant": 17,
+      "no_public_source": 75,
+      "missing_second_source": 33,
+      "held_special": 4,
+      "verified_translations": 2664
+    },
+    "after": {
+      "full": 34,
+      "dual_source_verified": 19,
+      "single_source_verified": 15,
+      "resolved": 28,
+      "deferred_blocked": 151,
+      "linked_variant": 18,
+      "no_public_source": 75,
+      "missing_second_source": 51,
+      "held_special": 4,
+      "verified_translations": 2683
+    }
+  },
+  "checks": {
+    "integrity_ok": true,
+    "table_count_checksum_parity": true,
+    "excluded_tables_absent": true,
+    "dag_acyclic_and_resolved": true,
+    "cmp_frying_impact_ok": true,
+    "missing_ne_zero_violations": true,
+    "branded_usda_rows": true,
+    "verified_translation_baseline_preserved": true,
+    "finalize_gate_passed": true,
+    "bundle_reverse_passed": true,
+    "badge_compat_ok": true,
+    "badge_bloat_reduced": true
+  },
+  "passed": true
+}

@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "stage": "S4",
+  "blocking_for_data_release": false,
+  "codescene": {
+    "ticket_id": "DEFERRED-CODESCENE-AUTH-AND-CLI",
+    "status": "deferred_debt_ticket",
+    "tool_status": "tool_unavailable",
+    "inventory_completed": false,
+    "reason": "The local CodeScene CLI is absent (command -v codescene exited 127); the prior CodeScene MCP verification had no access token. No source code was uploaded and no scores were fabricated.",
+    "score": null,
+    "quality_gate": "NOT_RUN",
+    "execution_mode": "unavailable",
+    "gate_scope": "modified_code_delta",
+    "executed_command": "command -v codescene",
+    "exit_code": 127,
+    "supporting_evidence": [
+      "dish-pipeline-data/v344-tool-probe.json",
+      "dish-pipeline-data/v341-codescene-audit.json"
+    ],
+    "pre_commit_safeguard": "deferred_with_reason",
+    "follow_up": "Configure authenticated CodeScene access or a local CLI, then run inventory, modified-file review, and pre-commit safeguard."
+  },
+  "sonar": {
+    "ticket_id": "DEFERRED-SONAR-SCANNER-AND-AUTH",
+    "status": "deferred_debt_ticket",
+    "probe_status": "unconfigured",
+    "execution_mode": "unavailable",
+    "gate_scope": "repo_static",
+    "reason": "sonar-project.properties exists, but sonar-scanner is absent and SONAR_TOKEN/SONAR_HOST_URL are not configured; no remote analysis was attempted and repository code was not uploaded.",
+    "executed_command": "command -v sonar-scanner",
+    "exit_code": 127,
+    "quality_gate": "NOT_RUN",
+    "quality_gate_passed": null,
+    "supporting_evidence": [
+      "dish-pipeline-data/v344-tool-probe.json",
+      "sonar-project.properties"
+    ],
+    "follow_up": "Provide an approved local Sonar scanner/server configuration and credentials, then run the repo-static quality gate."
+  },
+  "external_upload_attempted": false,
+  "no_fabricated_scores_or_quality_gate_claims": true
+}

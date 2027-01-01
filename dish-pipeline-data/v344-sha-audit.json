@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "pipeline_version": "v3.4.4-exhaustive-final-closeout",
+  "prompt_snapshot": {
+    "path": "dish-pipeline-data/v3.4.4-prompt-snapshot.md",
+    "sha256_path": "dish-pipeline-data/v3.4.4-prompt-snapshot.sha256",
+    "sha256": "4e101f143c35badeb6fb91a5c5cf7563f3da57b69f7cc8dcabc689585bf63486",
+    "verified": true
+  },
+  "sqlite": {
+    "database_path": "dish-pipeline-data/nufi-v2.2.sqlite",
+    "pre_backup_path": "dish-pipeline-data/nufi-v2.2.sqlite.pre-v344.bak",
+    "sqlite_pre_sha256": "30b985b5d513242c9f18be1a5663ccef338de0eec4f85756813654b2130ff726",
+    "baseline_table_counts": {
+      "locales": 2,
+      "usda_foods": 13225,
+      "components": 109,
+      "dishes": 166,
+      "dish_components": 370,
+      "translations": 2664
+    },
+    "integrity_check": "ok",
+    "quick_check": "ok"
+  },
+  "code_checkpoint": {
+    "ref": "08093c071677dea69e1dee2469abc26e1f75a141",
+    "tracked_diff_sha256": "de75ad959c3c5589ae16ea8840a7d95da62e6d895c905ffe39a63053616bc591",
+    "staged_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "requested_truncated_ref_nonblocking": true
+  },
+  "verification_commands": [
+    {"executed_command":"PRAGMA wal_checkpoint(TRUNCATE)","exit_code":0},
+    {"executed_command":"PRAGMA integrity_check","exit_code":0},
+    {"executed_command":"PRAGMA quick_check","exit_code":0},
+    {"executed_command":"SQLite backup API to dish-pipeline-data/nufi-v2.2.sqlite.pre-v344.bak","exit_code":0}
+  ]
+}

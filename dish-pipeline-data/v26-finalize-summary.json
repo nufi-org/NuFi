@@ -1,16 +1,16 @@
 {
-  "generated_at": "2027-01-01T00:19:05.728Z",
+  "generated_at": "2027-01-01T09:16:25.844Z",
   "coverage": {
-    "full": 31,
-    "active_dishes": 166,
-    "standard_dishes": 162,
-    "full_over_active_pct": 18.67,
-    "full_over_standard_pct": 19.14,
-    "dual_source_verified": 18,
-    "single_source_verified": 13,
+    "full": 34,
+    "active_dishes": 185,
+    "standard_dishes": 181,
+    "full_over_active_pct": 18.38,
+    "full_over_standard_pct": 18.78,
+    "dual_source_verified": 19,
+    "single_source_verified": 15,
     "merged_aliases_count": 0,
     "special_hold_count": 4,
-    "blocked_external_evidence_count": 118,
+    "blocked_external_evidence_count": 129,
     "proxy_backed_dishes_count": 2,
     "external_reference_dishes_count": 8,
     "dataset_gap_count": 0
@@ -49,7 +49,7 @@
     "sources_found": 0
   },
   "structural_balance": {
-    "passed": 31,
+    "passed": 34,
     "rejected": 0
   },
   "pending_decision_types": [
@@ -59,20 +59,21 @@
     },
     {
       "decision_type": "confirm_variant_parent",
-      "c": 13
+      "c": 18
     },
     {
       "decision_type": "supply_regional_recipe",
-      "c": 118
+      "c": 129
     }
   ],
   "pending_reasons": {
     "no-public-source-found": 75,
-    "single-source-only": 27,
-    "variant_link_needs_regional_ratio_check": 13,
+    "variant_link_needs_regional_ratio_check": 18,
     "insufficient-text": 3,
-    "missing-second-source": 13,
-    "special_categories_hold": 4
+    "missing-second-source": 12,
+    "single-source-only": 39,
+    "special_categories_hold": 4,
+    "retrieved-not-decomposed": 19
   },
   "gate": {
     "passed": true,
@@ -81,16 +82,18 @@
   "counts": {
     "locales": 2,
     "usda_foods": 13225,
-    "components": 98,
-    "translations": 2638,
-    "dishes": 166,
-    "dish_components": 333,
-    "ingestion_audit": 520,
-    "review_queue": 160
+    "components": 109,
+    "translations": 2702,
+    "dishes": 185,
+    "dish_badges": 166,
+    "dish_badge_dictionary": 3,
+    "dish_components": 370,
+    "ingestion_audit": 542,
+    "review_queue": 179
   },
   "manifest": {
     "schema_version": "3.0",
-    "pipeline_version": "v3.1.1-gap-closure",
+    "pipeline_version": "v3.4.4-exhaustive-final-closeout",
     "dict_id": "nufi-v22-zstd-dict",
     "dict_version": 1,
     "min_reader_dict_version": 1,
@@ -100,24 +103,27 @@
       "fndds": "local_snapshot_hash",
       "eurofir_rf": "rf_source=eurofir"
     },
-    "bundle_sha256": "9487b471ccb6abdd26f7a406ed0554feb421ba490927b37f8eb2354dc1cc1ac8",
-    "bundle_bytes": 5064268,
-    "sqlite_bytes": 21819392,
-    "compression_ratio": 0.2321,
-    "full_dishes_count": 31,
-    "full_dishes_checksum": "fcb5d29e03d2b6342e88e39dcdeed78a24d67fae1ae80dee88cb739cb2999158",
-    "standard_dishes_count": 162,
-    "dual_source_verified_count": 18,
-    "single_source_verified_count": 13,
+    "bundle_sha256": "4a7ea022c1319a34ddf165ce5812f813c9500c12d93891da51f0f0d3adf61ebb",
+    "bundle_bytes": 5069407,
+    "sqlite_bytes": 22028288,
+    "compression_ratio": 0.2301,
+    "full_dishes_count": 34,
+    "full_dishes_checksum": "90d24b6b7e859b4812f9918bd107b1cb05aa4de99d24b81429c7b579068160c2",
+    "standard_dishes_count": 181,
+    "dual_source_verified_count": 19,
+    "single_source_verified_count": 15,
     "single_source_policy_version": "single-source-conditional-v1",
     "merged_aliases_count": 0,
     "special_hold_count": 4,
-    "blocked_external_evidence_count": 118,
+    "blocked_external_evidence_count": 129,
     "proxy_backed_dishes_count": 2,
     "external_reference_dishes_count": 8,
     "dataset_gap_count": 0,
-    "generated_at": "2027-01-01T00:19:05.727Z"
+    "dish_badges_count": 166,
+    "dish_badge_dictionary_count": 3,
+    "badge_dictionary_sha256": "064fc14a9bfdf3357000e2fa1b17cef65e385cb97d6e5291eae9733329d986b2",
+    "generated_at": "2027-01-01T09:16:25.843Z"
   },
-  "bundle_raw_bytes": 22005625,
-  "bundle_checksum": "6e94f74f7deeb1296e1450e59517ee78a237e60cdc4b76f1a2c80a38a7ebbc18"
+  "bundle_raw_bytes": 22077219,
+  "bundle_checksum": "9049ac84df2cd823f95775eec8c4839bc664723fab01c7fa2dba75b78acf6525"
 }

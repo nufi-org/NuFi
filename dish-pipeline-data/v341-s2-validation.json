@@ -1,0 +1,49 @@
+{
+  "stage": "S2",
+  "dag_gate": "FAIL",
+  "cycles": [
+    [
+      "dish.eg.fattah",
+      "dish.lev.fattet-hummus"
+    ],
+    [
+      "dish.eg.luqmet-el-qadi",
+      "dish.gulf.luqaimat"
+    ],
+    [
+      "dish.eg.mahshi",
+      "dish.eg.mahshi-karomb"
+    ],
+    [
+      "dish.iq.iraqi-dolma",
+      "dish.kurd.kurdish-dolma"
+    ],
+    [
+      "dish.ma.meloui",
+      "dish.ma.msemen"
+    ]
+  ],
+  "orphan_count": 0,
+  "eurofir_gate": "WARN_NON_BLOCKING",
+  "missing_ne_zero": "PASS",
+  "YF_edible_missing": 34,
+  "YF_with_waste_missing": 34,
+  "component_rows_without_RF_fields": 370,
+  "trust_ratchet": "PASS",
+  "branded_usda_rows": 0,
+  "cmp_frying_unified": true,
+  "cmp_frying_preference_metadata_warning": true,
+  "verified_translations_before_after": [
+    2664,
+    2664
+  ],
+  "badge_decoupled_from_record_kind": true,
+  "full_badged_rows": 15,
+  "catalog_badged_rows": 132,
+  "database_modified": false,
+  "artifact_sha256": {
+    "v341-dag-audit.json": "ce8be8706db6c000eb08e0c46fb025f63076253354f05e5ee15f15598bdce4a3",
+    "v341-eurofir-warnings.json": "453f0b0f2e7d2d3014720a9f5a1c2da9b870152e3d2bb4bfa36d49d0bd1d44fc",
+    "v341-trust-ratchet.json": "f041c9fd7fa757bb5ec5e2dc49ee6a68f38aa08f183350045e695052613c2e9a"
+  }
+}

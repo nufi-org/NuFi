@@ -148,7 +148,7 @@ for (const dish of DISHES) {
   upgraded.push({ canonical_key: dish.key, trust_tier: "single_source_verified", components: components.length, raw_batch_grams: rawBatch, share_sum: Number(components.reduce((s, c) => s + c.share_pct, 0).toFixed(2)) });
   console.log("single-source upgraded", dish.key, rawBatch);
 }
-const backupPath = path.join(OUT, "nufi-v2.2.sqlite.pre-v311.bak");
+const backupPath = path.join(OUT, "nufi-v2.2.sqlite.pre-v32.bak");
 const baselineFullKeys = new Set();
 if (fs.existsSync(backupPath)) {
   const backup = new DatabaseSync(backupPath, { readOnly: true });

@@ -1231,6 +1231,9 @@ const ar = {
       historySectionSubtitle: "نتائج مطابقة لأطعمة سجلتها من قبل",
       catalogSectionTitle: "قاعدة الأطعمة",
       catalogSectionSubtitle: "قيم غذائية قياسية لكل 100 غرام",
+      reviewDishesTitle: "أطباق إقليمية قيد المراجعة",
+      reviewDishesSubtitle:
+        "لا يزال التحقق من مصدر مستقل ثانٍ أو استكمال المراجعة معلقًا.",
     },
     preSearch: {
       contextualTitle: "مقترحات الوجبة {{mealOrder}} · في هذا الوقت",
@@ -1335,6 +1338,147 @@ const ar = {
             "يُقيّم استهلاكها ضمن النمط الغذائي اليومي العام والاحتياجات الصحية الفردية.",
         },
       },
+    },
+  },
+  dishCatalog: {
+    title: "كتالوج الأطباق",
+    description: "تصفح الأطباق الإقليمية وحالة أدلتها.",
+    openCatalog: "تصفح الأطباق الإقليمية",
+    filterLabel: "تصفية حسب حالة الدليل",
+    resultsCount: "عدد الأطباق المعروضة: {{count}}",
+    backToList: "العودة إلى الأطباق",
+    notFound: "هذا الطبق غير متاح في الكتالوج المحلي.",
+    parentLineage: "متفرع من {{parent}}",
+    arabicNameDraft: "الاسم العربي مسودة غير مراجعة.",
+    emptyFilter: "لا توجد أطباق تطابق حالة الدليل هذه.",
+    badgeAccessibility: "{{badge}}. {{reason}}",
+    dishRowAccessibility: "{{name}}. {{badge}}",
+    filters: {
+      all: "كل الأطباق",
+      underReview: "قيد المراجعة",
+      unconfirmedSingleSource: "مصدر واحد",
+      unverifiedSource: "مصدر غير متاح",
+    },
+    badges: {
+      underReview: {
+        label: "قيد المراجعة",
+        reason: "الطبق قيد المراجعة ولم يُعتمد كسجل غذائي مكتمل.",
+      },
+      unconfirmedSingleSource: {
+        label: "غير مؤكد",
+        reason:
+          "تم توثيق مصدر غذائي واحد؛ ولا يزال التحقق المستقل من مصدر ثانٍ معلقًا.",
+      },
+      unverifiedSource: {
+        label: "غير موثوق",
+        reason: "لا يوجد حاليًا مصدر غذائي علني موثوق مسجل لهذا العنصر.",
+      },
+    },
+    recipe: {
+      title: "المكونات المسجلة والتقدير الغذائي",
+      noVerifiedBreakdown:
+        "لا يتوفر تفصيل موثق لمكونات هذا الطبق في الكتالوج؛ لذلك لا تُعرض نسب أو إجماليات غذائية.",
+      inputBasisNotice:
+        "يمكن تعديل أوزان المكونات وتُحدّث قيم مغذيات USDA وفق البيانات المحلية المسجلة. القيم تخص مزيج الإدخال؛ وتظل قيم الطبخ النهائي والحصة غير متاحة ما لم يُقَس المردود.",
+      editSessionNotice:
+        "التعديلات مؤقتة وتُعاد عند مغادرة صفحة الطبق. تبقى قيم USDA المفقودة غير متاحة ولا تتحول إلى صفر.",
+      baseIngredients: "المكونات الأساسية",
+      absorbedOil: "زيت القلي الممتص",
+      ingredientWeightLabel: "وزن {{name}} بالغرام",
+      gramsUnit: "غ",
+      decreaseWeight: "تقليل وزن {{name}}",
+      increaseWeight: "زيادة وزن {{name}}",
+      decreaseSymbol: "−",
+      increaseSymbol: "+",
+      removeIngredient: "إزالة {{name}}",
+      addIngredient: "إضافة مكون موثق محليًا",
+      searchIngredients: "البحث في المكونات المتاحة",
+      addIngredientNamed: "إضافة {{name}}",
+      noIngredientMatches: "لا تطابق نتائج البحث مكونات محلية موثقة.",
+      addIngredientFailed:
+        "تعذر تحميل مكون USDA المحلي المحدد؛ لم تتم إضافته.",
+      invalidWeight: "أدخل وزنًا صالحًا للمكون يساوي صفرًا أو أكثر.",
+      unknownNutrient: "عنصر غذائي {{id}}",
+      unknownIngredient: "مكون غير معروف",
+      ingredientContributionUnavailable: "لا توجد مساهمة مقاسة: {{name}}",
+      nutrientCookedValues:
+        "لكل حصة: {{serving}} {{unit}} · لكل 100 غرام مطهو: {{cooked}} {{unit}}",
+      resetIngredients: "إعادة ضبط تعديلات المكونات",
+      preparationStateLabel: "حالة تحضير {{name}}",
+      preparationStateUnavailable:
+        "لا تتوفر عوامل احتفاظ موثقة لحالة التحضير هذه؛ لذا تصبح قيم المغذيات المتأثرة غير متاحة.",
+      preparationStates: {
+        raw: "نيء",
+        cooked_boiled: "مسلوق",
+        cooked_grilled: "مشوي",
+        cooked_steamed: "مطهو بالبخار",
+        fried: "مقلي",
+        other: "أخرى / حالة المصدر",
+      },
+      showAllNutrients: "عرض تفصيل المغذيات كاملًا",
+      hideAllNutrients: "إخفاء تفصيل المغذيات",
+      coverage: {
+        complete: "تغطية المصادر مكتملة",
+        partial: "تغطية المصادر جزئية",
+        missing: "لا توجد قيم مصدر مقاسة",
+      },
+      nutrientCoverage:
+        "{{coverage}} · وزن المكونات المقاسة {{share}}٪",
+      nutrientSubtotal: "المجموع الجزئي المقاس: {{amount}} {{unit}}",
+      nutrientDeltas:
+        "التغير عن الأساس: {{baseline}} · وعن التعديل السابق: {{previous}}",
+      nutrientMeasuredDeltas:
+        "تغير المجموع المقاس جزئيًا · الأساس: {{baseline}} · التعديل السابق: {{previous}}",
+      ingredientContribution: "{{name}}: {{amount}} {{unit}} ({{share}}٪)",
+      inspectContributions: "عرض المساهمات في {{nutrient}}",
+      contributionBreakdown: "المساهمات في {{nutrient}}",
+      noMeasuredContributions: "لا تتوفر مساهمات مكونات مقاسة.",
+      componentsOf: "المكونات المسجلة في {{name}}",
+      subDishComposition:
+        "يُحسب إجمالي هذا الطبق الفرعي من مكوناته المسجلة.",
+      nutrientPerServing: "لكل حصة: {{amount}} {{unit}}",
+      nutrientPer100gCooked: "لكل 100 غرام مطهو: {{amount}} {{unit}}",
+      cookedValuesUnavailable:
+        "قيم الحصة ولكل 100 غرام مطهو غير متاحة لأن مردود الطبخ لم يُقَس.",
+      noIngredients: "لا توجد مكونات مضمنة حاليًا.",
+      shareInputLabel: "نسبة مكون {{name}}",
+      percent: "٪",
+      ingredientGrams: "{{grams}} غ",
+      ingredientShare: "{{share}}٪",
+      mappingUnavailable: "لا يوجد ربط محلي للمكون ببيانات USDA؛ قد لا تتوفر الإجماليات.",
+      proxyMapping: "بديل قريب من USDA: {{reference}}",
+      exactMapping: "USDA {{dataset}} · FDC {{fdcId}}",
+      genericMapping: "USDA {{dataset}} · FDC {{fdcId}}",
+      states: {
+        raw: "تحضير الوصفة المسجل: نيء",
+        cooked: "تحضير الوصفة المسجل: مطهو",
+      },
+      rebalanceFailure:
+        "لا يمكن موازنة هذه النسب ضمن حدود المكونات المسجلة. أُبقيت القيم السابقة.",
+      loadingNutrition: "جارٍ تحميل بيانات المكونات الغذائية المحلية",
+      loadFailed: "تعذر تحميل بيانات المكونات المحلية من USDA؛ لم تُعرض الإجماليات.",
+      nutritionTitle: "إجماليات المكونات المحسوبة",
+      nutritionScope:
+        "مزيج الإدخال الحالي: {{grams}} غرام. لا يُقرّب الحساب الغذائي إلا عند العرض.",
+      macros: {
+        calories: "الطاقة",
+        protein: "البروتين",
+        carbohydrate: "الكربوهيدرات",
+        fat: "الدهون الكلية",
+      },
+      nutrientValues: "{{amount}} {{unit}}",
+      valueUnavailable: "غير متاح",
+      micronutrientsTitle: "تفصيل المغذيات كاملًا",
+      noSharedMicronutrients:
+        "لا توجد حاليًا قيم مغذيات مقاسة للمكونات المضمنة.",
+      missingNutrientNotice:
+        "لا يظهر الإجمالي إلا إذا توفرت قيمة لكل مكون ذي وزن موجب. تُوسم المجاميع الجزئية ومساهمات المكونات بوضوح؛ ولا تُعامل القيم المفقودة على أنها صفر.",
+      nutritionUnavailable:
+        "إجماليات التغذية غير متاحة؛ عدد المكونات التي تفتقر إلى ربط أو سجل محلي في USDA: {{count}}.",
+      nutritionInvalidShares:
+        "يجب أن يكون مجموع نسب المكونات 100٪ قبل حساب الإجماليات.",
+      nutritionDataIncomplete:
+        "سجلات المغذيات المحلية لهذه المكونات غير مكتملة؛ لم تُعرض الإجماليات غير المدعومة.",
     },
   },
   addonsStore: {

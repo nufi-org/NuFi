@@ -1,0 +1,45 @@
+{
+  "stage": "S0",
+  "anchor": {
+    "snapshot": "dish-pipeline-data/v3.4.1-prompt-snapshot.md",
+    "sha256_file": "dish-pipeline-data/v3.4.1-prompt-snapshot.sha256",
+    "sha256": "ac903c1ab88912af439e04b29e05d881b143d34e5e7ae70097dda44edf263995",
+    "entry_hash_match": true
+  },
+  "sqlite": {
+    "path": "dish-pipeline-data/nufi-v2.2.sqlite",
+    "integrity_check": "ok",
+    "quick_check": "ok",
+    "user_table_count": 8,
+    "backup_path": "dish-pipeline-data/nufi-v2.2.sqlite.pre-v341.bak",
+    "backup_bytes": 21905408,
+    "sqlite_pre_sha256": "30b985b5d513242c9f18be1a5663ccef338de0eec4f85756813654b2130ff726",
+    "backup_integrity_check": "ok",
+    "backup_quick_check": "ok",
+    "backup_exists_and_hash_matches": true
+  },
+  "code_checkpoint": {
+    "head_commit": "08093c071677dea69e1dee2469abc26e1f75a141",
+    "head_ref_resolves": true,
+    "staged_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tracked_diff_from_head_sha256": "de75ad959c3c5589ae16ea8840a7d95da62e6d895c905ffe39a63053616bc591",
+    "porcelain_status_sha256": "75832699af5a077d90f90c0b0092bcc6d0dd9b2f3ca1764163215cd6f22bd5ea",
+    "working_tree_clean": false,
+    "requested_baseline_reference": "1266ed39...",
+    "requested_baseline_resolves": false,
+    "note": "The supplied baseline ends in an ellipsis and did not resolve. Existing tracked and untracked changes were preserved; no v3.4.1 code changes were applied."
+  },
+  "rollback_readiness": {
+    "data_backup_verified": true,
+    "code_checkpoint_ref_resolves": true,
+    "verdict": "WARN",
+    "warning": "Repository contains pre-existing tracked/untracked changes and the supplied v3.2 baseline identifier is incomplete."
+  },
+  "commands": [
+    {"executed_command":"PRAGMA integrity_check;","exit_code":0},
+    {"executed_command":"PRAGMA quick_check;","exit_code":0},
+    {"executed_command":"sqlite3 backup API: nufi-v2.2.sqlite -> nufi-v2.2.sqlite.pre-v341.bak","exit_code":0},
+    {"executed_command":"git rev-parse HEAD","exit_code":0},
+    {"executed_command":"git rev-parse --verify '1266ed39^{commit}'","exit_code":128}
+  ]
+}

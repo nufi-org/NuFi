@@ -180,6 +180,8 @@ function exportCompactTables(db) {
   }));
   tables.components = db.prepare("SELECT * FROM components ORDER BY component_int_id").all();
   tables.dishes = db.prepare("SELECT * FROM dishes ORDER BY dish_id").all();
+  tables.dish_badge_dictionary = db.prepare("SELECT * FROM dish_badge_dictionary ORDER BY badge_code").all();
+  tables.dish_badges = db.prepare("SELECT * FROM dish_badges ORDER BY dish_id").all();
   tables.dish_components = db.prepare("SELECT * FROM dish_components ORDER BY dish_component_id").all();
   tables.translations = db.prepare("SELECT * FROM translations ORDER BY translation_id").all();
   return tables;

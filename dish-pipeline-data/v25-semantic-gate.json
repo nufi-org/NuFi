@@ -1,6 +1,6 @@
 {
-  "generated_at": "2027-01-01T00:18:09.719Z",
-  "total": 22,
+  "generated_at": "2027-01-01T07:10:27.041Z",
+  "total": 23,
   "upgraded": [
     {
       "canonical_key": "dish.lev.fattoush",
@@ -114,6 +114,36 @@
       "has_external_reference": true,
       "raw_batch_grams": 100,
       "share_sum": 100
+    },
+    {
+      "canonical_key": "dish.gulf.machboos",
+      "trust_tier": "dual_source_verified",
+      "components": 14,
+      "sources": 2,
+      "external_evidence_components": [],
+      "has_external_reference": false,
+      "raw_batch_grams": 2405.3,
+      "share_sum": 100
+    },
+    {
+      "canonical_key": "dish.ma.couscous",
+      "trust_tier": "single_source_verified",
+      "components": 22,
+      "sources": 1,
+      "external_evidence_components": [],
+      "has_external_reference": false,
+      "raw_batch_grams": 6827.4,
+      "share_sum": 100
+    },
+    {
+      "canonical_key": "dish.gulf.laban-drink",
+      "trust_tier": "single_source_verified",
+      "components": 1,
+      "sources": 1,
+      "external_evidence_components": [],
+      "has_external_reference": false,
+      "raw_batch_grams": 100,
+      "share_sum": 100
     }
   ],
   "outcomes": {
@@ -147,26 +177,16 @@
       ]
     },
     "dish.lev.fattoush": {
-      "outcome": "upgraded",
-      "trust_tier": "single_source_verified",
-      "valid_sources": 2,
+      "outcome": "rejected",
+      "reason": "mapping-gap",
       "semantic_rejections": [],
-      "note": "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
-      "external_evidence_components": [
-        "cmp.pomegranate-molasses",
-        "cmp.sumac"
-      ]
+      "note": "sumac and pomegranate molasses absent from local usda_foods (dataset_gap)"
     },
     "dish.lev.muhammara": {
-      "outcome": "upgraded",
-      "trust_tier": "single_source_verified",
-      "valid_sources": 2,
+      "outcome": "rejected",
+      "reason": "mapping-gap",
       "semantic_rejections": [],
-      "note": "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
-      "external_evidence_components": [
-        "cmp.aleppo-pepper",
-        "cmp.pomegranate-molasses"
-      ]
+      "note": "pomegranate molasses and Aleppo pepper absent locally (dataset_gap)"
     },
     "dish.lev.manakish-zaatar": {
       "outcome": "rejected",
@@ -183,15 +203,10 @@
       ]
     },
     "dish.lev.fatayer": {
-      "outcome": "upgraded",
-      "trust_tier": "single_source_verified",
-      "valid_sources": 2,
+      "outcome": "rejected",
+      "reason": "mapping-gap",
       "semantic_rejections": [],
-      "note": "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
-      "external_evidence_components": [
-        "cmp.sumac",
-        "cmp.pomegranate-molasses"
-      ]
+      "note": "sumac absent from local usda_foods (dataset_gap)"
     },
     "dish.lev.shawarma": {
       "outcome": "rejected",
@@ -201,25 +216,18 @@
       ]
     },
     "dish.lev.atayef": {
-      "outcome": "upgraded",
-      "trust_tier": "single_source_verified",
-      "valid_sources": 2,
+      "outcome": "rejected",
+      "reason": "mapping-gap",
       "semantic_rejections": [],
-      "note": "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
-      "external_evidence_components": [
-        "cmp.mahlab",
-        "cmp.rose-orange-blossom-water"
-      ]
+      "note": "rose/orange blossom water and mahlab absent locally (dataset_gap)"
     },
     "dish.lev.sumac": {
-      "outcome": "upgraded",
-      "trust_tier": "single_source_verified",
-      "valid_sources": 1,
-      "semantic_rejections": [],
-      "note": "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
-      "external_evidence_components": [
-        "cmp.sumac"
-      ]
+      "outcome": "rejected",
+      "reason": "mapping-gap",
+      "semantic_rejections": [
+        "pages are sumac-using recipes, not sumac spice; sumac absent locally"
+      ],
+      "note": "sumac absent from local usda_foods (dataset_gap)"
     },
     "dish.lev.baharat": {
       "outcome": "special_hold",
@@ -237,25 +245,16 @@
       ]
     },
     "dish.lev.maamoul": {
-      "outcome": "upgraded",
-      "trust_tier": "single_source_verified",
-      "valid_sources": 2,
+      "outcome": "rejected",
+      "reason": "mapping-gap",
       "semantic_rejections": [],
-      "note": "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
-      "external_evidence_components": [
-        "cmp.rose-orange-blossom-water",
-        "cmp.mahlab"
-      ]
+      "note": "orange blossom water and mahlab absent locally (dataset_gap)"
     },
     "dish.lev.baklava": {
-      "outcome": "upgraded",
-      "trust_tier": "single_source_verified",
-      "valid_sources": 1,
+      "outcome": "rejected",
+      "reason": "mapping-gap",
       "semantic_rejections": [],
-      "note": "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
-      "external_evidence_components": [
-        "cmp.rose-orange-blossom-water"
-      ]
+      "note": "rose/orange blossom water absent locally (dataset_gap)"
     },
     "dish.ir.tahdig": {
       "outcome": "rejected",
@@ -279,25 +278,29 @@
         "plain no-knead pide dough and filled pide are different variants"
       ]
     },
-    "dish.lev.musakhan": {
+    "dish.gulf.machboos": {
       "outcome": "upgraded",
-      "trust_tier": "single_source_verified",
+      "trust_tier": "dual_source_verified",
       "valid_sources": 2,
       "semantic_rejections": [],
-      "note": "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
-      "external_evidence_components": [
-        "cmp.sumac"
-      ]
+      "note": "v3.2 quick-wins closeout: verified consensus/local source promoted the dish to full",
+      "external_evidence_components": []
     },
-    "dish.lev.freekeh-soup": {
+    "dish.ma.couscous": {
       "outcome": "upgraded",
       "trust_tier": "single_source_verified",
       "valid_sources": 1,
       "semantic_rejections": [],
-      "note": "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
-      "external_evidence_components": [
-        "cmp.freekeh"
-      ]
+      "note": "v3.2 quick-wins closeout: verified consensus/local source promoted the dish to full",
+      "external_evidence_components": []
+    },
+    "dish.gulf.laban-drink": {
+      "outcome": "upgraded",
+      "trust_tier": "single_source_verified",
+      "valid_sources": 1,
+      "semantic_rejections": [],
+      "note": "v3.2 quick-wins closeout: verified consensus/local source promoted the dish to full",
+      "external_evidence_components": []
     }
   },
   "drain_check": {

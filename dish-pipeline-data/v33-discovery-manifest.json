@@ -1,0 +1,5780 @@
+{
+  "generated_at_utc": "2027-01-01T07:44:52.396284Z",
+  "pipeline_version": "v3.3.3-eurofir-er-closeout",
+  "database": "dish-pipeline-data/nufi-v2.2.sqlite",
+  "database_mode": "read-only for discovery",
+  "matching_where_clause": "r.status='pending' AND d.record_kind <> 'full'",
+  "matching_row_count": 132,
+  "pre_run_snapshot_sha256": "30b985b5d513242c9f18be1a5663ccef338de0eec4f85756813654b2130ff726",
+  "schema": {
+    "review_queue": [
+      {
+        "cid": 0,
+        "name": "review_id",
+        "type": "INTEGER",
+        "notnull": 0,
+        "dflt_value": null,
+        "pk": 1
+      },
+      {
+        "cid": 1,
+        "name": "queue_key",
+        "type": "TEXT",
+        "notnull": 1,
+        "dflt_value": null,
+        "pk": 0
+      },
+      {
+        "cid": 2,
+        "name": "dish_id",
+        "type": "INTEGER",
+        "notnull": 0,
+        "dflt_value": null,
+        "pk": 0
+      },
+      {
+        "cid": 3,
+        "name": "canonical_key",
+        "type": "TEXT",
+        "notnull": 0,
+        "dflt_value": null,
+        "pk": 0
+      },
+      {
+        "cid": 4,
+        "name": "reason_code",
+        "type": "TEXT",
+        "notnull": 1,
+        "dflt_value": null,
+        "pk": 0
+      },
+      {
+        "cid": 5,
+        "name": "question",
+        "type": "TEXT",
+        "notnull": 0,
+        "dflt_value": null,
+        "pk": 0
+      },
+      {
+        "cid": 6,
+        "name": "review_reasons_json",
+        "type": "TEXT",
+        "notnull": 1,
+        "dflt_value": "'[]'",
+        "pk": 0
+      },
+      {
+        "cid": 7,
+        "name": "payload_json",
+        "type": "TEXT",
+        "notnull": 1,
+        "dflt_value": null,
+        "pk": 0
+      },
+      {
+        "cid": 8,
+        "name": "attempts",
+        "type": "INTEGER",
+        "notnull": 1,
+        "dflt_value": "0",
+        "pk": 0
+      },
+      {
+        "cid": 9,
+        "name": "status",
+        "type": "TEXT",
+        "notnull": 1,
+        "dflt_value": "'pending'",
+        "pk": 0
+      },
+      {
+        "cid": 10,
+        "name": "created_at",
+        "type": "TEXT",
+        "notnull": 1,
+        "dflt_value": "datetime('now')",
+        "pk": 0
+      },
+      {
+        "cid": 11,
+        "name": "updated_at",
+        "type": "TEXT",
+        "notnull": 1,
+        "dflt_value": "datetime('now')",
+        "pk": 0
+      },
+      {
+        "cid": 12,
+        "name": "resolved_at",
+        "type": "TEXT",
+        "notnull": 0,
+        "dflt_value": null,
+        "pk": 0
+      },
+      {
+        "cid": 13,
+        "name": "decision_type",
+        "type": "TEXT",
+        "notnull": 0,
+        "dflt_value": null,
+        "pk": 0
+      },
+      {
+        "cid": 14,
+        "name": "category",
+        "type": "TEXT",
+        "notnull": 0,
+        "dflt_value": null,
+        "pk": 0
+      }
+    ],
+    "dishes": [
+      {
+        "cid": 0,
+        "name": "dish_id",
+        "type": "INTEGER",
+        "notnull": 0,
+        "dflt_value": null,
+        "pk": 1
+      },
+      {
+        "cid": 1,
+        "name": "canonical_key",
+        "type": "TEXT",
+        "notnull": 1,
+        "dflt_value": null,
+        "pk": 0
+      },
+      {
+        "cid": 2,
+        "name": "slug",
+        "type": "TEXT",
+        "notnull": 1,
+        "dflt_value": null,
+        "pk": 0
+      },
+      {
+        "cid": 3,
+        "name": "dish_family_key",
+        "type": "TEXT",
+        "notnull": 0,
+        "dflt_value": null,
+        "pk": 0
+      },
+      {
+        "cid": 4,
+        "name": "variant_of",
+        "type": "TEXT",
+        "notnull": 0,
+        "dflt_value": null,
+        "pk": 0
+      },
+      {
+        "cid": 5,
+        "name": "dish_type",
+        "type": "TEXT",
+        "notnull": 1,
+        "dflt_value": null,
+        "pk": 0
+      },
+      {
+        "cid": 6,
+        "name": "record_kind",
+        "type": "TEXT",
+        "notnull": 1,
+        "dflt_value": "'full'",
+        "pk": 0
+      },
+      {
+        "cid": 7,
+        "name": "regions_json",
+        "type": "TEXT",
+        "notnull": 1,
+        "dflt_value": "'[]'",
+        "pk": 0
+      },
+      {
+        "cid": 8,
+        "name": "boiling_water_excluded",
+        "type": "INTEGER",
+        "notnull": 1,
+        "dflt_value": "1",
+        "pk": 0
+      },
+      {
+        "cid": 9,
+        "name": "required_locales_json",
+        "type": "TEXT",
+        "notnull": 1,
+        "dflt_value": "'[\"en\",\"ar\"]'",
+        "pk": 0
+      },
+      {
+        "cid": 10,
+        "name": "optional_locales_json",
+        "type": "TEXT",
+        "notnull": 1,
+        "dflt_value": "'[]'",
+        "pk": 0
+      },
+      {
+        "cid": 11,
+        "name": "raw_or_input_batch_grams",
+        "type": "REAL",
+        "notnull": 0,
+        "dflt_value": null,
+        "pk": 0
+      },
+      {
+        "cid": 12,
+        "name": "cooked_batch_grams",
+        "type": "REAL",
+        "notnull": 0,
+        "dflt_value": null,
+        "pk": 0
+      },
+      {
+        "cid": 13,
+        "name": "default_serving_grams",
+        "type": "REAL",
+        "notnull": 0,
+        "dflt_value": null,
+        "pk": 0
+      },
+      {
+        "cid": 14,
+        "name": "dominant_yield_type",
+        "type": "TEXT",
+        "notnull": 0,
+        "dflt_value": null,
+        "pk": 0
+      },
+      {
+        "cid": 15,
+        "name": "serving_units_json",
+        "type": "TEXT",
+        "notnull": 1,
+        "dflt_value": "'[]'",
+        "pk": 0
+      },
+      {
+        "cid": 16,
+        "name": "decomposed_sub_recipes_json",
+        "type": "TEXT",
+        "notnull": 1,
+        "dflt_value": "'[]'",
+        "pk": 0
+      },
+      {
+        "cid": 17,
+        "name": "schema_version",
+        "type": "TEXT",
+        "notnull": 1,
+        "dflt_value": "'2.2'",
+        "pk": 0
+      },
+      {
+        "cid": 18,
+        "name": "flags",
+        "type": "INTEGER",
+        "notnull": 1,
+        "dflt_value": "0",
+        "pk": 0
+      },
+      {
+        "cid": 19,
+        "name": "updated_at",
+        "type": "TEXT",
+        "notnull": 1,
+        "dflt_value": "datetime('now')",
+        "pk": 0
+      },
+      {
+        "cid": 20,
+        "name": "liquid_phase_grams",
+        "type": "REAL",
+        "notnull": 0,
+        "dflt_value": null,
+        "pk": 0
+      },
+      {
+        "cid": 21,
+        "name": "trust_tier",
+        "type": "TEXT",
+        "notnull": 0,
+        "dflt_value": null,
+        "pk": 0
+      }
+    ]
+  },
+  "discovery_inputs": {
+    "review_queue_rows_total": 160,
+    "v28_queue_status_counts": {
+      "resolved": 28,
+      "deferred_blocked": 132
+    },
+    "v28_disposition_counts": {
+      "promoted_full": 28,
+      "blocked_external_evidence": 111,
+      "linked_variant": 17,
+      "held_special": 4
+    },
+    "v28_blocker_counts": {
+      "none": 32,
+      "no_public_source": 95,
+      "missing_second_source": 33
+    },
+    "retrieval_snapshots": [
+      "fetched/",
+      "v25/",
+      "v241/",
+      "v26-fetch-results.json",
+      "v25-semantic-gate.json",
+      "v28-closeout-ledger.json"
+    ],
+    "local_snapshot_file_counts": {
+      "fetched_html": 30,
+      "fetched_text": 30,
+      "v25_html": 64,
+      "v241_html": 115
+    },
+    "v26_fetch_successful_sources": 0
+  },
+  "verified_translations": 2664,
+  "classification_counts": {
+    "ready_to_promote": 0,
+    "needs_manual_recipe_batch": 39,
+    "true_dataset_gap_or_hold": 93
+  },
+  "manual_failure_code_counts": {
+    "missing_quantities": 5,
+    "no_second_independent_source": 24,
+    "composition_mismatch": 10,
+    "local_usda_gap": 0
+  },
+  "promotion_policy": {
+    "ready_requires": "two independent matching recipe sources, parseable ingredient quantities, local mapping, measured recipe-level cooked weight/YF, component-level EuroFIR RF assignment, and no ER ambiguity",
+    "fabricated_or_estimated_values_used": false
+  },
+  "rows": [
+    {
+      "review_id": 2,
+      "dish_id": 84,
+      "canonical_key": "dish.ye.saltah",
+      "dish_name": {
+        "en": "Saltah",
+        "ar": "سلتة"
+      },
+      "dish_family_key": "family.saltah",
+      "dish_type": "composite",
+      "regions": [
+        "YE"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v25",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/yemen-saltah/",
+          "title": "Saltah",
+          "recipe_name": "Saltah",
+          "ok": true,
+          "ingredient_count": 13,
+          "extract_method": "jsonld",
+          "local_file": "saltah-www-196flavors-com-yemen-saltah-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 6,
+      "dish_id": 3,
+      "canonical_key": "dish.eg.taameya",
+      "dish_name": {
+        "en": "Taameya",
+        "ar": "طعمية"
+      },
+      "dish_family_key": "family.falafel",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": "dish.lev.falafel",
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "variant_link_needs_regional_ratio_check"
+      ],
+      "decision_type": "confirm_variant_parent",
+      "current_closeout_disposition": "linked_variant",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Linked child remains held until the canonical parent is full and a distinct regional component/topping delta is supported.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 7,
+      "dish_id": 5,
+      "canonical_key": "dish.eg.mahshi",
+      "dish_name": {
+        "en": "Mahshi",
+        "ar": "محشي"
+      },
+      "dish_family_key": "family.mahshi",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": "dish.eg.mahshi-karomb",
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "variant_link_needs_regional_ratio_check"
+      ],
+      "decision_type": "confirm_variant_parent",
+      "current_closeout_disposition": "linked_variant",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Linked child remains held until the canonical parent is full and a distinct regional component/topping delta is supported.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/egypt-mahshi/",
+          "title": "Mahshi",
+          "recipe_name": "Mahshi",
+          "ok": true,
+          "ingredient_count": 24,
+          "extract_method": "jsonld",
+          "local_file": "mahshi-www-196flavors-com-egypt-mahshi-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 8,
+      "dish_id": 6,
+      "canonical_key": "dish.eg.mahshi-karomb",
+      "dish_name": {
+        "en": "Stuffed Cabbage",
+        "ar": "محشي كرنب"
+      },
+      "dish_family_key": "family.mahshi",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": "dish.eg.mahshi",
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "insufficient-text"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "missing_quantities",
+      "missing_fields": [
+        "parseable_component_quantities_g",
+        "measured_cooked_batch_weight_g"
+      ],
+      "rationale": "Cached/attempted page text is insufficient to extract validated ingredient quantities.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/bulgaria-palneni-chushki-stuffed-peppers/",
+          "title": "Palneni Chushki (Stuffed Peppers)",
+          "recipe_name": "Bulgarian Stuffed Peppers (Palneni Chushki)",
+          "ok": true,
+          "ingredient_count": 11,
+          "extract_method": "jsonld",
+          "local_file": "mahshi-karomb-www-196flavors-com-bulgaria-palneni-chushki-stuffed-peppers-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        },
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/mediterranean-style-unstuffed-cabbage-rolls/",
+          "title": "Unstuffed Cabbage Rolls (45-Minute Dinner)",
+          "recipe_name": "Mediterranean Unstuffed Cabbage Rolls",
+          "ok": true,
+          "ingredient_count": 15,
+          "extract_method": "jsonld",
+          "local_file": "mahshi-karomb-www-themediterraneandish-com-mediterranean-style-unstuffed-cabbage-rolls-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 10,
+      "dish_id": 8,
+      "canonical_key": "dish.eg.feteer-meshaltet",
+      "dish_name": {
+        "en": "Feteer Meshaltet",
+        "ar": "فطير مشلتت"
+      },
+      "dish_family_key": "family.feteer",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v25",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 11,
+      "dish_id": 9,
+      "canonical_key": "dish.eg.macaroni-bechamel",
+      "dish_name": {
+        "en": "Macaroni Bechamel",
+        "ar": "مكرونة بشاميل"
+      },
+      "dish_family_key": "family.macaroni-bechamel",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "missing-second-source"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/egypt-macaroni-bechamel/",
+          "title": "Macaroni Béchamel",
+          "recipe_name": "Macaroni Bechamel (Macarona Bechamel)",
+          "ok": true,
+          "ingredient_count": 18,
+          "extract_method": "jsonld",
+          "local_file": "macaroni-bechamel-www-196flavors-com-egypt-macaroni-bechamel-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        },
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/macaroni-and-cheese-casserole-recipe/",
+          "title": "Big Kid Macaroni and Cheese Casserole",
+          "recipe_name": "Big Kid Macaroni and Cheese Casserole Recipe",
+          "ok": true,
+          "ingredient_count": 13,
+          "extract_method": "jsonld",
+          "local_file": "macaroni-bechamel-www-themediterraneandish-com-macaroni-and-cheese-casserole-recipe-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 12,
+      "dish_id": 10,
+      "canonical_key": "dish.eg.bamia",
+      "dish_name": {
+        "en": "Bamia",
+        "ar": "بامية"
+      },
+      "dish_family_key": "family.bamia",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v25",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/bamia/",
+          "title": "Bamia",
+          "recipe_name": "Bamia (Middle Eastern Okra and Meat Stew)",
+          "ok": true,
+          "ingredient_count": 21,
+          "extract_method": "jsonld",
+          "local_file": "bamia-www-196flavors-com-bamia-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 13,
+      "dish_id": 11,
+      "canonical_key": "dish.eg.kawaree",
+      "dish_name": {
+        "en": "Kawaree",
+        "ar": "كوارع"
+      },
+      "dish_family_key": "family.kawaree",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v25",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 14,
+      "dish_id": 12,
+      "canonical_key": "dish.eg.fattah",
+      "dish_name": {
+        "en": "Fattah",
+        "ar": "فتة"
+      },
+      "dish_family_key": "family.fattah",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": "dish.lev.fattet-hummus",
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "variant_link_needs_regional_ratio_check"
+      ],
+      "decision_type": "confirm_variant_parent",
+      "current_closeout_disposition": "linked_variant",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "missing_quantities",
+      "missing_fields": [
+        "measured_cooked_batch_weight_g",
+        "YF_edible_or_YF_with_waste_source",
+        "ingredient_weights_g_for_volume_items"
+      ],
+      "rationale": "Group-2 parent evidence was expanded, but source-reported cooked batch weight and/or reliable recipe consensus is still absent.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "url": "https://hanakoleah.com/en/egyptian-cuisine/egyptian-fattah-with-beef-recipe",
+          "domain": "hanakoleah.com",
+          "status": "full_text_checked",
+          "recipe_quantities": "mixed metric and household units",
+          "independent_recipe_source": true,
+          "cooked_batch_weight": "not reported"
+        },
+        {
+          "url": "https://foodglory.com/egyptian-fattah",
+          "domain": "foodglory.com",
+          "status": "fetch_blocked_after_search_snippet",
+          "recipe_quantities": "search excerpt only",
+          "independent_recipe_source": "unverified",
+          "cooked_batch_weight": "not verified"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 15,
+      "dish_id": 13,
+      "canonical_key": "dish.eg.sayadiyah",
+      "dish_name": {
+        "en": "Sayadiyah",
+        "ar": "صيادية"
+      },
+      "dish_family_key": "family.sayadiyah",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 16,
+      "dish_id": 14,
+      "canonical_key": "dish.eg.hamam-mahshi",
+      "dish_name": {
+        "en": "Stuffed Pigeon",
+        "ar": "حمام محشي"
+      },
+      "dish_family_key": "family.hamam-mahshi",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 17,
+      "dish_id": 15,
+      "canonical_key": "dish.eg.kebda-iskandarani",
+      "dish_name": {
+        "en": "Alexandrian Liver",
+        "ar": "كبدة إسكندراني"
+      },
+      "dish_family_key": "family.kebda",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 18,
+      "dish_id": 16,
+      "canonical_key": "dish.eg.feseekh",
+      "dish_name": {
+        "en": "Feseekh",
+        "ar": "فسيخ"
+      },
+      "dish_family_key": "family.feseekh",
+      "dish_type": "single",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 19,
+      "dish_id": 17,
+      "canonical_key": "dish.eg.roz-bel-laban",
+      "dish_name": {
+        "en": "Rice Pudding",
+        "ar": "رز بلبن"
+      },
+      "dish_family_key": "family.rice-pudding",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "missing-second-source"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "composition_mismatch",
+      "missing_fields": [
+        "same_region_protein_method_and_component_consensus"
+      ],
+      "rationale": "Retrieved sources include an off-family title, different protein, or materially different preparation; no ratio consensus was inferred.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/web-stories/easy-rice-pudding-recipe/",
+          "title": "Easy Rice Pudding",
+          "recipe_name": null,
+          "ok": true,
+          "ingredient_count": 0,
+          "extract_method": null,
+          "local_file": "roz-bel-laban-www-themediterraneandish-com-web-stories-easy-rice-pudding-recipe-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": {
+        "outcome": "rejected",
+        "reason": "missing-second-source",
+        "semantic_rejections": [
+          "rice pudding and Persian sholeh zard are different recipes"
+        ]
+      }
+    },
+    {
+      "review_id": 20,
+      "dish_id": 18,
+      "canonical_key": "dish.eg.umm-ali",
+      "dish_name": {
+        "en": "Umm Ali",
+        "ar": "أم علي"
+      },
+      "dish_family_key": "family.umm-ali",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "missing-second-source"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/hummus/",
+          "title": "Hummus",
+          "recipe_name": "Hummus",
+          "ok": true,
+          "ingredient_count": 9,
+          "extract_method": "jsonld",
+          "local_file": "umm-ali-www-196flavors-com-hummus-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        },
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/umm-ali-egyptian-bread-pudding/",
+          "title": "Umm Ali (Egyptian Bread Pudding)",
+          "recipe_name": "Egyptian Bread Pudding (Umm Ali)",
+          "ok": true,
+          "ingredient_count": 11,
+          "extract_method": "jsonld",
+          "local_file": "umm-ali-www-themediterraneandish-com-umm-ali-egyptian-bread-pudding-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 22,
+      "dish_id": 20,
+      "canonical_key": "dish.eg.luqmet-el-qadi",
+      "dish_name": {
+        "en": "Luqmet El Qadi",
+        "ar": "لقمة القاضي"
+      },
+      "dish_family_key": "family.luqmet-el-qadi",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": "dish.gulf.luqaimat",
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "variant_link_needs_regional_ratio_check"
+      ],
+      "decision_type": "confirm_variant_parent",
+      "current_closeout_disposition": "linked_variant",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source",
+        "single_measured_cooked_batch_weight_g",
+        "measured_frying_oil_absorption_g"
+      ],
+      "rationale": "Group-2 parent evidence was expanded, but source-reported cooked batch weight and/or reliable recipe consensus is still absent.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "url": "https://amiraspantry.com/loqmat-el-qadee-or-loqaymat/",
+          "domain": "amiraspantry.com",
+          "status": "full_text_checked",
+          "recipe_quantities": "grams plus volume water; reported yield is a 700–750 g range",
+          "independent_recipe_source": true,
+          "cooked_batch_weight": "range only; syrup/oil absorption not measured"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 23,
+      "dish_id": 21,
+      "canonical_key": "dish.eg.sambousek",
+      "dish_name": {
+        "en": "Sambousek",
+        "ar": "سمبوسك"
+      },
+      "dish_family_key": "family.sambousek",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/sambousek/",
+          "title": "Sambousek",
+          "recipe_name": "Sambousek",
+          "ok": true,
+          "ingredient_count": 31,
+          "extract_method": "jsonld",
+          "local_file": "sambousek-www-196flavors-com-sambousek-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 24,
+      "dish_id": 22,
+      "canonical_key": "dish.eg.domyatiyya",
+      "dish_name": {
+        "en": "Domyatiyya",
+        "ar": "دمياطية"
+      },
+      "dish_family_key": "family.domyatiyya",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 25,
+      "dish_id": 23,
+      "canonical_key": "dish.eg.bisara",
+      "dish_name": {
+        "en": "Bisara",
+        "ar": "بسارة"
+      },
+      "dish_family_key": "family.bisara",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 26,
+      "dish_id": 24,
+      "canonical_key": "dish.eg.shorbat-adas",
+      "dish_name": {
+        "en": "Lentil Soup",
+        "ar": "شوربة عدس"
+      },
+      "dish_family_key": "family.lentil-soup",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "insufficient-text"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "missing_quantities",
+      "missing_fields": [
+        "parseable_component_quantities_g",
+        "measured_cooked_batch_weight_g"
+      ],
+      "rationale": "Cached/attempted page text is insufficient to extract validated ingredient quantities.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/turkey-kirmizi-mercimek-corbasi-red-lentil-soup/",
+          "title": "Kırmızı Mercimek Çorbası (Red Lentil Soup)",
+          "recipe_name": "Kırmızı Mercimek Çorbası",
+          "ok": true,
+          "ingredient_count": 19,
+          "extract_method": "jsonld",
+          "local_file": "shorbat-adas-www-196flavors-com-turkey-kirmizi-mercimek-corbasi-red-lentil-soup-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        },
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/greek-lentil-soup-fakes/",
+          "title": "Greek Lentil Soup (Fakes)",
+          "recipe_name": "Greek Lentil Soup (Fakes)",
+          "ok": true,
+          "ingredient_count": 13,
+          "extract_method": "jsonld",
+          "local_file": "shorbat-adas-www-themediterraneandish-com-greek-lentil-soup-fakes-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 27,
+      "dish_id": 25,
+      "canonical_key": "dish.eg.warak-enab",
+      "dish_name": {
+        "en": "Stuffed Vine Leaves",
+        "ar": "ورق عنب"
+      },
+      "dish_family_key": "family.stuffed-vine-leaves",
+      "dish_type": "composite",
+      "regions": [
+        "EG"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "missing-second-source"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "composition_mismatch",
+      "missing_fields": [
+        "same_region_protein_method_and_component_consensus"
+      ],
+      "rationale": "Retrieved sources include an off-family title, different protein, or materially different preparation; no ratio consensus was inferred.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/stuffed-grape-leaves-dolmades/",
+          "title": "Stuffed Grape Leaves (Dolmas)",
+          "recipe_name": "Stuffed Grape Leaves (Dolmas)",
+          "ok": true,
+          "ingredient_count": 13,
+          "extract_method": "jsonld",
+          "local_file": "warak-enab-www-themediterraneandish-com-stuffed-grape-leaves-dolmades-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": {
+        "outcome": "rejected",
+        "reason": "missing-second-source",
+        "semantic_rejections": [
+          "jar-leaf rice rolls and fresh dolma use different rice/spice profiles"
+        ]
+      }
+    },
+    {
+      "review_id": 28,
+      "dish_id": 28,
+      "canonical_key": "dish.lev.mutabbal",
+      "dish_name": {
+        "en": "Mutabbal",
+        "ar": "متبل"
+      },
+      "dish_family_key": "family.mutabbal",
+      "dish_type": "composite",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 32,
+      "dish_id": 33,
+      "canonical_key": "dish.lev.shanklish",
+      "dish_name": {
+        "en": "Shanklish",
+        "ar": "شنكليش"
+      },
+      "dish_family_key": "family.shanklish",
+      "dish_type": "single",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 33,
+      "dish_id": 34,
+      "canonical_key": "dish.lev.manakish-zaatar",
+      "dish_name": {
+        "en": "Za'atar Manakish",
+        "ar": "مناقيش زعتر"
+      },
+      "dish_family_key": "family.manakish",
+      "dish_type": "composite",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "missing-second-source"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "missing_quantities",
+      "missing_fields": [
+        "measured_cooked_batch_weight_g",
+        "verified_volume_to_gram_densities"
+      ],
+      "rationale": "Group-2 parent evidence was expanded, but source-reported cooked batch weight and/or reliable recipe consensus is still absent.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/zaatar-manaqish-recipe/",
+          "title": "Za&#8217;atar Manaqish Recipe",
+          "recipe_name": "Za'atar Manaqish Recipe",
+          "ok": true,
+          "ingredient_count": 12,
+          "extract_method": "jsonld",
+          "local_file": "manakish-zaatar-www-themediterraneandish-com-zaatar-manaqish-recipe-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        },
+        {
+          "url": "https://www.alphafoodie.com/middle-eastern-zaatar-bread-manakish-zaatar/",
+          "domain": "alphafoodie.com",
+          "status": "full_text_checked",
+          "recipe_quantities": "recipe card present; conversions not normalized here",
+          "independent_recipe_source": true,
+          "cooked_batch_weight": "not reported"
+        },
+        {
+          "url": "https://sofrabeirut.com/recipes/manakish-zaatar",
+          "domain": "sofrabeirut.com",
+          "status": "full_text_checked",
+          "recipe_quantities": "cups/tsp/tbsp; 6 servings",
+          "independent_recipe_source": true,
+          "cooked_batch_weight": "not reported"
+        }
+      ],
+      "semantic_gate_outcome": {
+        "outcome": "rejected",
+        "reason": "missing-second-source",
+        "semantic_rejections": [
+          "grilled zaatar chicken page is off-family for manakish"
+        ]
+      }
+    },
+    {
+      "review_id": 34,
+      "dish_id": 35,
+      "canonical_key": "dish.lev.manakish-cheese",
+      "dish_name": {
+        "en": "Cheese Manakish",
+        "ar": "مناقيش جبنة"
+      },
+      "dish_family_key": "family.manakish",
+      "dish_type": "composite",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": "dish.lev.manakish-zaatar",
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "variant_link_needs_regional_ratio_check"
+      ],
+      "decision_type": "confirm_variant_parent",
+      "current_closeout_disposition": "linked_variant",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Linked child remains held until the canonical parent is full and a distinct regional component/topping delta is supported.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": {
+        "outcome": "rejected",
+        "reason": "missing-second-source",
+        "semantic_rejections": [
+          "honeycomb bread is off-family for cheese manakish"
+        ]
+      }
+    },
+    {
+      "review_id": 35,
+      "dish_id": 36,
+      "canonical_key": "dish.lev.lahm-bi-ajein",
+      "dish_name": {
+        "en": "Lahm Bi Ajeen",
+        "ar": "لحم بعجين"
+      },
+      "dish_family_key": "family.lahm-bi-ajein",
+      "dish_type": "composite",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "missing-second-source"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "composition_mismatch",
+      "missing_fields": [
+        "second_independent_Levantine_recipe_consensus",
+        "measured_cooked_batch_weight_g"
+      ],
+      "rationale": "Group-2 parent evidence was expanded, but source-reported cooked batch weight and/or reliable recipe consensus is still absent.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/lahm-bi-ajin-sfiha/",
+          "title": "Lahm Bi Ajin (Sfiha)",
+          "recipe_name": "Lahm Bi Ajin (Sfiha)",
+          "ok": true,
+          "ingredient_count": 19,
+          "extract_method": "jsonld",
+          "local_file": "lahm-bi-ajein-www-196flavors-com-lahm-bi-ajin-sfiha-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        },
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/easy-turkish-lahmacun-recipe/",
+          "title": "Lahmacun Recipe (Turkish Pizza)",
+          "recipe_name": "Easy Lahmacun Recipe",
+          "ok": true,
+          "ingredient_count": 16,
+          "extract_method": "jsonld",
+          "local_file": "lahm-bi-ajein-www-themediterraneandish-com-easy-turkish-lahmacun-recipe-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        },
+        {
+          "url": "https://zaffaron.com/recipe/lahm-bi-ajeen-lebanese-lamb-topped-flatbread",
+          "domain": "zaffaron.com",
+          "status": "full_text_checked_but_source_independence_not_established",
+          "recipe_quantities": "gram quantities shown",
+          "independent_recipe_source": "unverified",
+          "cooked_batch_weight": "not reported"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 36,
+      "dish_id": 37,
+      "canonical_key": "dish.lev.sfiha",
+      "dish_name": {
+        "en": "Sfiha",
+        "ar": "صفيحة"
+      },
+      "dish_family_key": "family.sfiha",
+      "dish_type": "composite",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/lahm-bi-ajin-sfiha/",
+          "title": "Lahm Bi Ajin (Sfiha)",
+          "recipe_name": "Lahm Bi Ajin (Sfiha)",
+          "ok": true,
+          "ingredient_count": 19,
+          "extract_method": "jsonld",
+          "local_file": "sfiha-www-196flavors-com-lahm-bi-ajin-sfiha-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 38,
+      "dish_id": 39,
+      "canonical_key": "dish.lev.shawarma",
+      "dish_name": {
+        "en": "Shawarma",
+        "ar": "شاورما"
+      },
+      "dish_family_key": "family.shawarma",
+      "dish_type": "composite",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "missing-second-source"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "composition_mismatch",
+      "missing_fields": [
+        "same_region_protein_method_and_component_consensus"
+      ],
+      "rationale": "Retrieved sources include an off-family title, different protein, or materially different preparation; no ratio consensus was inferred.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/shawarma/",
+          "title": "Shawarma",
+          "recipe_name": "Shawarma",
+          "ok": true,
+          "ingredient_count": 22,
+          "extract_method": "jsonld",
+          "local_file": "shawarma-www-196flavors-com-shawarma-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        },
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/web-stories/grilled-chicken-shawarma/",
+          "title": "Grilled Chicken Shawarma On The Spit",
+          "recipe_name": null,
+          "ok": true,
+          "ingredient_count": 0,
+          "extract_method": null,
+          "local_file": "shawarma-www-themediterraneandish-com-web-stories-grilled-chicken-shawarma-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": {
+        "outcome": "rejected",
+        "reason": "missing-second-source",
+        "semantic_rejections": [
+          "chicken and lamb shawarma are different protein variants"
+        ]
+      }
+    },
+    {
+      "review_id": 40,
+      "dish_id": 41,
+      "canonical_key": "dish.lev.kofta-kebab",
+      "dish_name": {
+        "en": "Kofta Kebab",
+        "ar": "كفتة كباب"
+      },
+      "dish_family_key": "family.kofta",
+      "dish_type": "composite",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "missing-second-source"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/kofta-kebab/",
+          "title": "Kofta Kebab",
+          "recipe_name": "Kofta Kebab",
+          "ok": true,
+          "ingredient_count": 17,
+          "extract_method": "jsonld",
+          "local_file": "kofta-kebab-www-196flavors-com-kofta-kebab-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        },
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/chicken-kofta-kebab/",
+          "title": "Chicken Kofta Kebabs with Harissa and Garlic-Mint Yogurt",
+          "recipe_name": "Chicken Kofta Kebabs with Harissa and Garlic-Mint Yogurt",
+          "ok": true,
+          "ingredient_count": 21,
+          "extract_method": "jsonld",
+          "local_file": "kofta-kebab-www-themediterraneandish-com-chicken-kofta-kebab-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 41,
+      "dish_id": 42,
+      "canonical_key": "dish.lev.kibbeh",
+      "dish_name": {
+        "en": "Kibbeh",
+        "ar": "كبة"
+      },
+      "dish_family_key": "family.kibbeh",
+      "dish_type": "composite",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "missing-second-source"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/kibbeh-nayyeh/",
+          "title": "Kibbeh Nayyeh",
+          "recipe_name": "Kibbeh Nayyeh (Raw Seasoned Ground Meat)",
+          "ok": true,
+          "ingredient_count": 13,
+          "extract_method": "jsonld",
+          "local_file": "kibbeh-www-196flavors-com-kibbeh-nayyeh-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        },
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/kibbeh-recipe/",
+          "title": "Kibbeh Recipe (How to Make Kibbeh)",
+          "recipe_name": "Kibbeh Recipe (How to Make Kibbeh)",
+          "ok": true,
+          "ingredient_count": 17,
+          "extract_method": "jsonld",
+          "local_file": "kibbeh-www-themediterraneandish-com-kibbeh-recipe-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 42,
+      "dish_id": 43,
+      "canonical_key": "dish.lev.kibbeh-nayyeh",
+      "dish_name": {
+        "en": "Kibbeh Nayyeh",
+        "ar": "كبة نية"
+      },
+      "dish_family_key": "family.kibbeh",
+      "dish_type": "composite",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": "dish.lev.kibbeh",
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "variant_link_needs_regional_ratio_check"
+      ],
+      "decision_type": "confirm_variant_parent",
+      "current_closeout_disposition": "linked_variant",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Linked child remains held until the canonical parent is full and a distinct regional component/topping delta is supported.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/kibbeh-nayyeh/",
+          "title": "Kibbeh Nayyeh",
+          "recipe_name": "Kibbeh Nayyeh (Raw Seasoned Ground Meat)",
+          "ok": true,
+          "ingredient_count": 13,
+          "extract_method": "jsonld",
+          "local_file": "kibbeh-nayyeh-www-196flavors-com-kibbeh-nayyeh-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 43,
+      "dish_id": 44,
+      "canonical_key": "dish.lev.kibbeh-bil-sanieh",
+      "dish_name": {
+        "en": "Kibbeh Bil Sanieh",
+        "ar": "كبة بالصينية"
+      },
+      "dish_family_key": "family.kibbeh",
+      "dish_type": "composite",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": "dish.lev.kibbeh",
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "variant_link_needs_regional_ratio_check"
+      ],
+      "decision_type": "confirm_variant_parent",
+      "current_closeout_disposition": "linked_variant",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Linked child remains held until the canonical parent is full and a distinct regional component/topping delta is supported.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 45,
+      "dish_id": 46,
+      "canonical_key": "dish.lev.mansaf",
+      "dish_name": {
+        "en": "Mansaf",
+        "ar": "منسف"
+      },
+      "dish_family_key": "family.mansaf",
+      "dish_type": "composite",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_matching_recipe_source",
+        "public_component_weights_g",
+        "measured_cooked_batch_weight_g"
+      ],
+      "rationale": "One local recipe page and an independent academic identity/composition study exist, but the study does not publish recipe quantities and the region block differs; it cannot serve as a second recipe-ratio source.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "url": "https://www.alphafoodie.com/mansaf-recipe/",
+          "domain": "alphafoodie.com",
+          "status": "cached_recipe_page",
+          "recipe_quantities": "recipe source; not audited for gram conversions here",
+          "independent_recipe_source": true,
+          "cooked_batch_weight": "not reported"
+        },
+        {
+          "snapshot": "academic_discovery",
+          "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+          "domain": "frontiersin.org",
+          "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+          "ok": true,
+          "evidence_scope": "academic_composition_and_identity_only",
+          "article_dish": "Mansaf",
+          "recipe_ratio_verified": false,
+          "note": "Northern Saudi regional identity and main ingredients; region does not match existing Levant block."
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 46,
+      "dish_id": 47,
+      "canonical_key": "dish.lev.maqluba",
+      "dish_name": {
+        "en": "Maqluba",
+        "ar": "مقلوبة"
+      },
+      "dish_family_key": "family.maqluba",
+      "dish_type": "composite",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "missing-second-source"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "composition_mismatch",
+      "missing_fields": [
+        "same_region_protein_method_and_component_consensus"
+      ],
+      "rationale": "Retrieved sources include an off-family title, different protein, or materially different preparation; no ratio consensus was inferred.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/makluba/",
+          "title": "Maqluba",
+          "recipe_name": "Makluba (Jordanian Upside-Down Lamb and Rice)",
+          "ok": true,
+          "ingredient_count": 9,
+          "extract_method": "jsonld",
+          "local_file": "maqluba-www-196flavors-com-makluba-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        },
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/maqluba-recipe/",
+          "title": "Maqluba",
+          "recipe_name": "Maqluba (Maglooba)",
+          "ok": true,
+          "ingredient_count": 18,
+          "extract_method": "jsonld",
+          "local_file": "maqluba-www-themediterraneandish-com-maqluba-recipe-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": {
+        "outcome": "rejected",
+        "reason": "missing-second-source",
+        "semantic_rejections": [
+          "lamb-shank stovetop and chicken-oven maqluba are different protein/method variants"
+        ]
+      }
+    },
+    {
+      "review_id": 48,
+      "dish_id": 49,
+      "canonical_key": "dish.lev.fattet-hummus",
+      "dish_name": {
+        "en": "Fattet Hummus",
+        "ar": "فتة حمص"
+      },
+      "dish_family_key": "family.fattah",
+      "dish_type": "composite",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": "dish.eg.fattah",
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "variant_link_needs_regional_ratio_check"
+      ],
+      "decision_type": "confirm_variant_parent",
+      "current_closeout_disposition": "linked_variant",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Linked child remains held until the canonical parent is full and a distinct regional component/topping delta is supported.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 49,
+      "dish_id": 50,
+      "canonical_key": "dish.lev.molokhia-levantine",
+      "dish_name": {
+        "en": "Levantine Molokhia",
+        "ar": "ملوخية شامية"
+      },
+      "dish_family_key": "family.molokhia",
+      "dish_type": "composite",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": "dish.eg.molokhia",
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "variant_link_needs_regional_ratio_check"
+      ],
+      "decision_type": "confirm_variant_parent",
+      "current_closeout_disposition": "linked_variant",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Linked child remains held until the canonical parent is full and a distinct regional component/topping delta is supported.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/molokhia/",
+          "title": "Molokhia",
+          "recipe_name": "Molokhia",
+          "ok": true,
+          "ingredient_count": 17,
+          "extract_method": "jsonld",
+          "local_file": "molokhia-levantine-www-196flavors-com-molokhia-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 52,
+      "dish_id": 53,
+      "canonical_key": "dish.lev.knafeh",
+      "dish_name": {
+        "en": "Knafeh",
+        "ar": "كنافة"
+      },
+      "dish_family_key": "family.knafeh",
+      "dish_type": "composite",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 53,
+      "dish_id": 54,
+      "canonical_key": "dish.lev.halawet-el-jibn",
+      "dish_name": {
+        "en": "Halawet El Jibn",
+        "ar": "حلاوة الجبن"
+      },
+      "dish_family_key": "family.halawet-el-jibn",
+      "dish_type": "composite",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/syria-halawet-el-jibn/",
+          "title": "Halawet El-Jibn",
+          "recipe_name": "Halawet El-Jibn",
+          "ok": true,
+          "ingredient_count": 16,
+          "extract_method": "jsonld",
+          "local_file": "halawet-el-jibn-www-196flavors-com-syria-halawet-el-jibn-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 54,
+      "dish_id": 55,
+      "canonical_key": "dish.lev.muhallabiyeh",
+      "dish_name": {
+        "en": "Muhallabiyeh",
+        "ar": "مهلبية"
+      },
+      "dish_family_key": "family.muhallabiyeh",
+      "dish_type": "composite",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 58,
+      "dish_id": 59,
+      "canonical_key": "dish.lev.zaatar",
+      "dish_name": {
+        "en": "Za'atar",
+        "ar": "زعتر"
+      },
+      "dish_family_key": "family.zaatar",
+      "dish_type": "single",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/sheet-pan-zaatar-chicken/",
+          "title": "Sheet Pan Za&#8217;atar Chicken with Veggies",
+          "recipe_name": "Sheet Pan Za’atar Chicken with Veggies",
+          "ok": true,
+          "ingredient_count": 14,
+          "extract_method": "jsonld",
+          "local_file": "zaatar-www-themediterraneandish-com-sheet-pan-zaatar-chicken-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 60,
+      "dish_id": 61,
+      "canonical_key": "dish.lev.baharat",
+      "dish_name": {
+        "en": "Baharat",
+        "ar": "بهارات"
+      },
+      "dish_family_key": "family.baharat",
+      "dish_type": "single",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "special_categories_hold"
+      ],
+      "decision_type": "confirm_special_hold",
+      "current_closeout_disposition": "held_special",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Explicit special-category hold; do not promote as a standard dish.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/web-stories/baharat-spice-blend/",
+          "title": "What is Baharat?",
+          "recipe_name": null,
+          "ok": true,
+          "ingredient_count": 0,
+          "extract_method": null,
+          "local_file": "baharat-www-themediterraneandish-com-web-stories-baharat-spice-blend-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": {
+        "outcome": "special_hold",
+        "reason": "special_categories_hold",
+        "semantic_rejections": [
+          "fish baharat blend differs from Lebanese 7-spice blend"
+        ],
+        "note": "spice blend held outside standard_dishes coverage"
+      }
+    },
+    {
+      "review_id": 61,
+      "dish_id": 62,
+      "canonical_key": "dish.lev.duqqa",
+      "dish_name": {
+        "en": "Duqqa",
+        "ar": "دقة"
+      },
+      "dish_family_key": "family.duqqa",
+      "dish_type": "single",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 66,
+      "dish_id": 67,
+      "canonical_key": "dish.gulf.mandi",
+      "dish_name": {
+        "en": "Mandi",
+        "ar": "مندي"
+      },
+      "dish_family_key": "family.mandi",
+      "dish_type": "composite",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "composition_mismatch",
+      "missing_fields": [
+        "same_protein_and_regional_recipe_consensus",
+        "measured_cooked_batch_weight_g"
+      ],
+      "rationale": "The study reports Saudi lamb mandi while the local recipe page is Yemeni chicken mandi; do not merge or promote on identity alone.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/amandina/",
+          "title": "Amandină",
+          "recipe_name": "Amandina",
+          "ok": true,
+          "ingredient_count": 30,
+          "extract_method": "jsonld",
+          "local_file": "mandi-www-196flavors-com-amandina-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        },
+        {
+          "url": "https://www.unicornsinthekitchen.com/chicken-mandi/",
+          "domain": "unicornsinthekitchen.com",
+          "status": "cached_recipe_page",
+          "recipe_quantities": "chicken recipe; not a lamb-match to the Saudi study row",
+          "independent_recipe_source": true,
+          "cooked_batch_weight": "not reported"
+        },
+        {
+          "snapshot": "academic_discovery",
+          "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+          "domain": "frontiersin.org",
+          "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+          "ok": true,
+          "evidence_scope": "academic_composition_and_identity_only",
+          "article_dish": "Mandi",
+          "recipe_ratio_verified": false,
+          "note": "Western Saudi regional identity and main ingredients; lamb-vs-chicken protein mismatch remains."
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 67,
+      "dish_id": 68,
+      "canonical_key": "dish.gulf.harees",
+      "dish_name": {
+        "en": "Harees",
+        "ar": "هريس"
+      },
+      "dish_family_key": "family.harees",
+      "dish_type": "composite",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/iraq-harees-jareesh-harissa/",
+          "title": "Harees (Jareesh or Harissa)",
+          "recipe_name": "Harees (Harissa or Jareesh)",
+          "ok": true,
+          "ingredient_count": 12,
+          "extract_method": "jsonld",
+          "local_file": "harees-www-196flavors-com-iraq-harees-jareesh-harissa-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 68,
+      "dish_id": 69,
+      "canonical_key": "dish.gulf.tharid",
+      "dish_name": {
+        "en": "Tharid",
+        "ar": "ثريد"
+      },
+      "dish_family_key": "family.tharid",
+      "dish_type": "composite",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 69,
+      "dish_id": 70,
+      "canonical_key": "dish.gulf.jareesh",
+      "dish_name": {
+        "en": "Jareesh",
+        "ar": "جريش"
+      },
+      "dish_family_key": "family.jareesh",
+      "dish_type": "composite",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "composition_mismatch",
+      "missing_fields": [
+        "same_region_protein_and_preparation_consensus",
+        "measured_cooked_batch_weight_g"
+      ],
+      "rationale": "Saudi chicken/dairy Jareesh differs from the cached Iraqi lamb/wheat Harees-Jareesh page; keep as an unresolved regional/protein variant.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/iraq-harees-jareesh-harissa/",
+          "title": "Harees (Jareesh or Harissa)",
+          "recipe_name": "Harees (Harissa or Jareesh)",
+          "ok": true,
+          "ingredient_count": 12,
+          "extract_method": "jsonld",
+          "local_file": "jareesh-www-196flavors-com-iraq-harees-jareesh-harissa-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        },
+        {
+          "snapshot": "academic_discovery",
+          "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+          "domain": "frontiersin.org",
+          "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+          "ok": true,
+          "evidence_scope": "academic_composition_and_identity_only",
+          "article_dish": "Jareesh",
+          "recipe_ratio_verified": false,
+          "note": "Central Saudi recipe identity and main ingredients; differs from cached Iraqi harees/jareesh protein/composition."
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 70,
+      "dish_id": 71,
+      "canonical_key": "dish.gulf.marqooq",
+      "dish_name": {
+        "en": "Marqooq",
+        "ar": "مرقوق"
+      },
+      "dish_family_key": "family.marqooq",
+      "dish_type": "composite",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 71,
+      "dish_id": 72,
+      "canonical_key": "dish.gulf.saloona",
+      "dish_name": {
+        "en": "Saloona",
+        "ar": "صالونة"
+      },
+      "dish_family_key": "family.saloona",
+      "dish_type": "composite",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 72,
+      "dish_id": 73,
+      "canonical_key": "dish.gulf.balaleet",
+      "dish_name": {
+        "en": "Balaleet",
+        "ar": "بلاليط"
+      },
+      "dish_family_key": "family.balaleet",
+      "dish_type": "composite",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/united-arab-emirates-balaleet/",
+          "title": "Balaleet",
+          "recipe_name": "Balaleet",
+          "ok": true,
+          "ingredient_count": 8,
+          "extract_method": "jsonld",
+          "local_file": "balaleet-www-196flavors-com-united-arab-emirates-balaleet-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 73,
+      "dish_id": 74,
+      "canonical_key": "dish.gulf.luqaimat",
+      "dish_name": {
+        "en": "Luqaimat",
+        "ar": "لقيمات"
+      },
+      "dish_family_key": "family.luqmet-el-qadi",
+      "dish_type": "composite",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "variant_of": "dish.eg.luqmet-el-qadi",
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "variant_link_needs_regional_ratio_check"
+      ],
+      "decision_type": "confirm_variant_parent",
+      "current_closeout_disposition": "linked_variant",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Linked child remains held until the canonical parent is full and a distinct regional component/topping delta is supported.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 74,
+      "dish_id": 75,
+      "canonical_key": "dish.gulf.khanfaroosh",
+      "dish_name": {
+        "en": "Khanfaroosh",
+        "ar": "خنفروش"
+      },
+      "dish_family_key": "family.khanfaroosh",
+      "dish_type": "composite",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 75,
+      "dish_id": 76,
+      "canonical_key": "dish.gulf.raqaq",
+      "dish_name": {
+        "en": "Raqaq",
+        "ar": "رقاق"
+      },
+      "dish_family_key": "family.raqaq",
+      "dish_type": "composite",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 76,
+      "dish_id": 77,
+      "canonical_key": "dish.gulf.chebab",
+      "dish_name": {
+        "en": "Chebab",
+        "ar": "خباب"
+      },
+      "dish_family_key": "family.chebab",
+      "dish_type": "composite",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 77,
+      "dish_id": 78,
+      "canonical_key": "dish.gulf.qahwa",
+      "dish_name": {
+        "en": "Arabic Coffee",
+        "ar": "قهوة عربية"
+      },
+      "dish_family_key": "family.arabic-coffee",
+      "dish_type": "single",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/turkish-coffee/",
+          "title": "Turkish Coffee",
+          "recipe_name": "Turkish Coffee",
+          "ok": true,
+          "ingredient_count": 4,
+          "extract_method": "jsonld",
+          "local_file": "qahwa-www-196flavors-com-turkish-coffee-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 78,
+      "dish_id": 79,
+      "canonical_key": "dish.gulf.karak",
+      "dish_name": {
+        "en": "Karak Tea",
+        "ar": "شاي كرك"
+      },
+      "dish_family_key": "family.karak",
+      "dish_type": "single",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 79,
+      "dish_id": 80,
+      "canonical_key": "dish.gulf.jallab",
+      "dish_name": {
+        "en": "Jallab",
+        "ar": "جلاب"
+      },
+      "dish_family_key": "family.jallab",
+      "dish_type": "single",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "special_categories_hold"
+      ],
+      "decision_type": "confirm_special_hold",
+      "current_closeout_disposition": "held_special",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Explicit special-category hold; do not promote as a standard dish.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 81,
+      "dish_id": 82,
+      "canonical_key": "dish.gulf.sago",
+      "dish_name": {
+        "en": "Sago",
+        "ar": "ساقو"
+      },
+      "dish_family_key": "family.sago",
+      "dish_type": "composite",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "composition_mismatch",
+      "missing_fields": [
+        "Saqu_to_Sago_identity_and_core_ingredient_match",
+        "authentic_matching_recipe_quantities_g"
+      ],
+      "rationale": "The article identifies Saqu as a cassava/tapioca dessert; the cached mango-sago page is off-family, and the catalog has no component network to establish equivalence.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "url": "https://www.alphafoodie.com/mango-sago-dessert/",
+          "domain": "alphafoodie.com",
+          "status": "rejected_off_family",
+          "recipe_quantities": "mango sago dessert, not verified Saudi Saqu",
+          "independent_recipe_source": false,
+          "cooked_batch_weight": "not applicable",
+          "canonical_url_verified": true
+        },
+        {
+          "snapshot": "academic_discovery",
+          "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+          "domain": "frontiersin.org",
+          "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+          "ok": true,
+          "evidence_scope": "academic_composition_and_identity_only",
+          "article_dish": "Saqu",
+          "recipe_ratio_verified": false,
+          "note": "Possible Eastern Saudi tapioca dessert relationship; identity with catalog Sago unresolved."
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 82,
+      "dish_id": 83,
+      "canonical_key": "dish.gulf.sulaimani",
+      "dish_name": {
+        "en": "Sulaimani Tea",
+        "ar": "شاي سليماني"
+      },
+      "dish_family_key": "family.tea",
+      "dish_type": "single",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 84,
+      "dish_id": 85,
+      "canonical_key": "dish.ye.fahsa",
+      "dish_name": {
+        "en": "Fahsa",
+        "ar": "فحسة"
+      },
+      "dish_family_key": "family.fahsa",
+      "dish_type": "composite",
+      "regions": [
+        "YE"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 85,
+      "dish_id": 86,
+      "canonical_key": "dish.ye.bint-al-sahn",
+      "dish_name": {
+        "en": "Bint Al Sahn",
+        "ar": "بنت الصحن"
+      },
+      "dish_family_key": "family.bint-al-sahn",
+      "dish_type": "composite",
+      "regions": [
+        "YE"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/yemen-bint-al-sahn/",
+          "title": "Bint al Sahn",
+          "recipe_name": "Bint al Sahn",
+          "ok": true,
+          "ingredient_count": 13,
+          "extract_method": "jsonld",
+          "local_file": "bint-al-sahn-www-196flavors-com-yemen-bint-al-sahn-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 86,
+      "dish_id": 87,
+      "canonical_key": "dish.ye.zurbian",
+      "dish_name": {
+        "en": "Zurbian",
+        "ar": "زربيان"
+      },
+      "dish_family_key": "family.zurbian",
+      "dish_type": "composite",
+      "regions": [
+        "YE"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 87,
+      "dish_id": 88,
+      "canonical_key": "dish.ye.aqeedah",
+      "dish_name": {
+        "en": "Aqeedah",
+        "ar": "عقيقة"
+      },
+      "dish_family_key": "family.aqeedah",
+      "dish_type": "composite",
+      "regions": [
+        "YE"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 88,
+      "dish_id": 89,
+      "canonical_key": "dish.ye.shafoot",
+      "dish_name": {
+        "en": "Shafoot",
+        "ar": "شفوت"
+      },
+      "dish_family_key": "family.shafoot",
+      "dish_type": "composite",
+      "regions": [
+        "YE"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 89,
+      "dish_id": 90,
+      "canonical_key": "dish.ye.sahawiq",
+      "dish_name": {
+        "en": "Sahawiq",
+        "ar": "سحاوق"
+      },
+      "dish_family_key": "family.sahawiq",
+      "dish_type": "composite",
+      "regions": [
+        "YE"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 90,
+      "dish_id": 91,
+      "canonical_key": "dish.ye.masoub",
+      "dish_name": {
+        "en": "Masoub",
+        "ar": "معصوب"
+      },
+      "dish_family_key": "family.masoub",
+      "dish_type": "composite",
+      "regions": [
+        "YE"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 91,
+      "dish_id": 92,
+      "canonical_key": "dish.ye.areeka",
+      "dish_name": {
+        "en": "Areeka",
+        "ar": "عريكة"
+      },
+      "dish_family_key": "family.areeka",
+      "dish_type": "composite",
+      "regions": [
+        "YE"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 92,
+      "dish_id": 93,
+      "canonical_key": "dish.ye.haradh",
+      "dish_name": {
+        "en": "Haradh",
+        "ar": "حرض"
+      },
+      "dish_family_key": "family.haradh",
+      "dish_type": "composite",
+      "regions": [
+        "YE"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 93,
+      "dish_id": 94,
+      "canonical_key": "dish.ye.qishr",
+      "dish_name": {
+        "en": "Qishr",
+        "ar": "قشر"
+      },
+      "dish_family_key": "family.qishr",
+      "dish_type": "single",
+      "regions": [
+        "YE"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "special_categories_hold"
+      ],
+      "decision_type": "confirm_special_hold",
+      "current_closeout_disposition": "held_special",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Explicit special-category hold; do not promote as a standard dish.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 94,
+      "dish_id": 95,
+      "canonical_key": "dish.iq.masgouf",
+      "dish_name": {
+        "en": "Masgouf",
+        "ar": "مسكوف"
+      },
+      "dish_family_key": "family.masgouf",
+      "dish_type": "composite",
+      "regions": [
+        "IQ"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 95,
+      "dish_id": 96,
+      "canonical_key": "dish.iq.iraqi-dolma",
+      "dish_name": {
+        "en": "Iraqi Dolma",
+        "ar": "دولمة"
+      },
+      "dish_family_key": "family.iraqi-dolma",
+      "dish_type": "composite",
+      "regions": [
+        "IQ"
+      ],
+      "variant_of": "dish.kurd.kurdish-dolma",
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "variant_link_needs_regional_ratio_check"
+      ],
+      "decision_type": "confirm_variant_parent",
+      "current_closeout_disposition": "linked_variant",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Linked child remains held until the canonical parent is full and a distinct regional component/topping delta is supported.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/most-popular-iraqi-recipes/",
+          "title": "47 Most Popular Iraqi Recipes",
+          "recipe_name": null,
+          "ok": true,
+          "ingredient_count": 0,
+          "extract_method": null,
+          "local_file": "iraqi-dolma-www-196flavors-com-most-popular-iraqi-recipes-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 96,
+      "dish_id": 97,
+      "canonical_key": "dish.iq.iraqi-biryani",
+      "dish_name": {
+        "en": "Iraqi Biryani",
+        "ar": "برياني عراقي"
+      },
+      "dish_family_key": "family.iraqi-biryani",
+      "dish_type": "composite",
+      "regions": [
+        "IQ"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 97,
+      "dish_id": 98,
+      "canonical_key": "dish.iq.tepsi-baytinijan",
+      "dish_name": {
+        "en": "Tepsi Baytinijan",
+        "ar": "تيبسي باذنجان"
+      },
+      "dish_family_key": "family.tepsi-baytinijan",
+      "dish_type": "composite",
+      "regions": [
+        "IQ"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 98,
+      "dish_id": 99,
+      "canonical_key": "dish.iq.tashreeb",
+      "dish_name": {
+        "en": "Tashreeb",
+        "ar": "تشريب"
+      },
+      "dish_family_key": "family.tashreeb",
+      "dish_type": "composite",
+      "regions": [
+        "IQ"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 99,
+      "dish_id": 100,
+      "canonical_key": "dish.iq.pacha",
+      "dish_name": {
+        "en": "Pacha",
+        "ar": "باجة"
+      },
+      "dish_family_key": "family.pacha",
+      "dish_type": "composite",
+      "regions": [
+        "IQ"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 100,
+      "dish_id": 101,
+      "canonical_key": "dish.iq.samoon",
+      "dish_name": {
+        "en": "Samoon",
+        "ar": "صمون"
+      },
+      "dish_family_key": "family.samoon",
+      "dish_type": "composite",
+      "regions": [
+        "IQ"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/iraq-samoon/",
+          "title": "Samoon",
+          "recipe_name": "Samoon",
+          "ok": true,
+          "ingredient_count": 13,
+          "extract_method": "jsonld",
+          "local_file": "samoon-www-196flavors-com-iraq-samoon-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 101,
+      "dish_id": 102,
+      "canonical_key": "dish.iq.kleicha",
+      "dish_name": {
+        "en": "Kleicha",
+        "ar": "كليجة"
+      },
+      "dish_family_key": "family.kleicha",
+      "dish_type": "composite",
+      "regions": [
+        "IQ"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/iraq-kleicha/",
+          "title": "Kleicha",
+          "recipe_name": "Kleicha",
+          "ok": true,
+          "ingredient_count": 14,
+          "extract_method": "jsonld",
+          "local_file": "kleicha-www-196flavors-com-iraq-kleicha-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 102,
+      "dish_id": 103,
+      "canonical_key": "dish.iq.tbeet",
+      "dish_name": {
+        "en": "Tbeet",
+        "ar": "تبيت"
+      },
+      "dish_family_key": "family.tbeet",
+      "dish_type": "composite",
+      "regions": [
+        "IQ"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 103,
+      "dish_id": 104,
+      "canonical_key": "dish.iq.gus",
+      "dish_name": {
+        "en": "Gas",
+        "ar": "قص"
+      },
+      "dish_family_key": "family.gus",
+      "dish_type": "composite",
+      "regions": [
+        "IQ"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "insufficient-text"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "missing_quantities",
+      "missing_fields": [
+        "parseable_component_quantities_g",
+        "measured_cooked_batch_weight_g"
+      ],
+      "rationale": "Cached/attempted page text is insufficient to extract validated ingredient quantities.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/migas/",
+          "title": "Migas",
+          "recipe_name": "Migas",
+          "ok": true,
+          "ingredient_count": 11,
+          "extract_method": "jsonld",
+          "local_file": "gus-www-196flavors-com-migas-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        },
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/fougasse-bread-recipe/",
+          "title": "Fougasse",
+          "recipe_name": "Fougasse",
+          "ok": true,
+          "ingredient_count": 10,
+          "extract_method": "jsonld",
+          "local_file": "gus-www-themediterraneandish-com-fougasse-bread-recipe-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 105,
+      "dish_id": 106,
+      "canonical_key": "dish.ma.tajine",
+      "dish_name": {
+        "en": "Tajine",
+        "ar": "طاجين"
+      },
+      "dish_family_key": "family.tajine",
+      "dish_type": "composite",
+      "regions": [
+        "MA"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/tajine-maadnous/",
+          "title": "Tajine Maadnous",
+          "recipe_name": "Tajine Maadnous",
+          "ok": true,
+          "ingredient_count": 13,
+          "extract_method": "jsonld",
+          "local_file": "tajine-www-196flavors-com-tajine-maadnous-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 106,
+      "dish_id": 108,
+      "canonical_key": "dish.ma.bastilla",
+      "dish_name": {
+        "en": "Bastilla",
+        "ar": "بسطيلة"
+      },
+      "dish_family_key": "family.bastilla",
+      "dish_type": "composite",
+      "regions": [
+        "MA"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 107,
+      "dish_id": 109,
+      "canonical_key": "dish.ma.rfissa",
+      "dish_name": {
+        "en": "Rfissa",
+        "ar": "رفيسة"
+      },
+      "dish_family_key": "family.rfissa",
+      "dish_type": "composite",
+      "regions": [
+        "MA"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 108,
+      "dish_id": 110,
+      "canonical_key": "dish.ma.tanjia",
+      "dish_name": {
+        "en": "Tanjia",
+        "ar": "طنجية"
+      },
+      "dish_family_key": "family.tanjia",
+      "dish_type": "composite",
+      "regions": [
+        "MA"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 109,
+      "dish_id": 111,
+      "canonical_key": "dish.ma.msemen",
+      "dish_name": {
+        "en": "Msemen",
+        "ar": "مسمن"
+      },
+      "dish_family_key": "family.msemen",
+      "dish_type": "composite",
+      "regions": [
+        "MA"
+      ],
+      "variant_of": "dish.ma.meloui",
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "variant_link_needs_regional_ratio_check"
+      ],
+      "decision_type": "confirm_variant_parent",
+      "current_closeout_disposition": "linked_variant",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Linked child remains held until the canonical parent is full and a distinct regional component/topping delta is supported.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 110,
+      "dish_id": 112,
+      "canonical_key": "dish.ma.meloui",
+      "dish_name": {
+        "en": "Meloui",
+        "ar": "ملوي"
+      },
+      "dish_family_key": "family.msemen",
+      "dish_type": "composite",
+      "regions": [
+        "MA"
+      ],
+      "variant_of": "dish.ma.msemen",
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "variant_link_needs_regional_ratio_check"
+      ],
+      "decision_type": "confirm_variant_parent",
+      "current_closeout_disposition": "linked_variant",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Linked child remains held until the canonical parent is full and a distinct regional component/topping delta is supported.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 113,
+      "dish_id": 115,
+      "canonical_key": "dish.ma.zaalouk",
+      "dish_name": {
+        "en": "Zaalouk",
+        "ar": "زعلوك"
+      },
+      "dish_family_key": "family.zaalouk",
+      "dish_type": "composite",
+      "regions": [
+        "MA"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/eggplant-zaalouk/",
+          "title": "Eggplant Zaalouk",
+          "recipe_name": "Eggplant Zaalouk (Moroccan Eggplant and Tomato Salad)",
+          "ok": true,
+          "ingredient_count": 9,
+          "extract_method": "jsonld",
+          "local_file": "zaalouk-www-196flavors-com-eggplant-zaalouk-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        },
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/web-stories/zaalouk-moroccan-eggplant-salad/",
+          "title": "Zaalouk (Moroccan Eggplant Salad)",
+          "recipe_name": null,
+          "ok": true,
+          "ingredient_count": 0,
+          "extract_method": null,
+          "local_file": "zaalouk-www-themediterraneandish-com-web-stories-zaalouk-moroccan-eggplant-salad-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 114,
+      "dish_id": 116,
+      "canonical_key": "dish.ma.chermoula",
+      "dish_name": {
+        "en": "Chermoula",
+        "ar": "شرمولة"
+      },
+      "dish_family_key": "family.chermoula",
+      "dish_type": "composite",
+      "regions": [
+        "MA"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/red-chermoula-chicken-breasts-with-freekeh/",
+          "title": "Red Chermoula Chicken Breasts with Freekeh",
+          "recipe_name": "Red Chermoula Chicken with Freekeh",
+          "ok": true,
+          "ingredient_count": 25,
+          "extract_method": "jsonld",
+          "local_file": "chermoula-www-themediterraneandish-com-red-chermoula-chicken-breasts-with-freekeh-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 115,
+      "dish_id": 117,
+      "canonical_key": "dish.ma.merguez",
+      "dish_name": {
+        "en": "Merguez",
+        "ar": "مرقاز"
+      },
+      "dish_family_key": "family.merguez",
+      "dish_type": "composite",
+      "regions": [
+        "MA"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/merguez/",
+          "title": "Merguez",
+          "recipe_name": "Merguez (Tunisian Lamb Sausage)",
+          "ok": true,
+          "ingredient_count": 15,
+          "extract_method": "jsonld",
+          "local_file": "merguez-www-196flavors-com-merguez-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 116,
+      "dish_id": 118,
+      "canonical_key": "dish.ma.makroudh",
+      "dish_name": {
+        "en": "Makroudh",
+        "ar": "مقروض"
+      },
+      "dish_family_key": "family.makroudh",
+      "dish_type": "composite",
+      "regions": [
+        "MA"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 117,
+      "dish_id": 119,
+      "canonical_key": "dish.ma.sfenj",
+      "dish_name": {
+        "en": "Sfenj",
+        "ar": "سفنج"
+      },
+      "dish_family_key": "family.sfenj",
+      "dish_type": "composite",
+      "regions": [
+        "MA"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.196flavors.com/morocco-sfenj/",
+          "title": "Sfenj",
+          "recipe_name": "Sfenj",
+          "ok": true,
+          "ingredient_count": 8,
+          "extract_method": "jsonld",
+          "local_file": "sfenj-www-196flavors-com-morocco-sfenj-.html",
+          "error": null,
+          "domain": "www.196flavors.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 118,
+      "dish_id": 120,
+      "canonical_key": "dish.ma.chebakia",
+      "dish_name": {
+        "en": "Chebakia",
+        "ar": "شباكية"
+      },
+      "dish_family_key": "family.chebakia",
+      "dish_type": "composite",
+      "regions": [
+        "MA"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 119,
+      "dish_id": 121,
+      "canonical_key": "dish.ma.sellou",
+      "dish_name": {
+        "en": "Sellou",
+        "ar": "سلّو"
+      },
+      "dish_family_key": "family.sellou",
+      "dish_type": "composite",
+      "regions": [
+        "MA"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://tasteofmaroc.com/moroccan-sellou-recipe/",
+          "title": "Sellou Recipe - Sfouf or Zmita",
+          "recipe_name": "Moroccan Sellou Recipe - Sfouf or Zmita",
+          "ok": true,
+          "ingredient_count": 10,
+          "extract_method": "jsonld",
+          "local_file": "sellou-tasteofmaroc-com-moroccan-sellou-recipe-.html",
+          "error": null,
+          "domain": "tasteofmaroc.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 120,
+      "dish_id": 122,
+      "canonical_key": "dish.ma.kaab-el-ghazal",
+      "dish_name": {
+        "en": "Kaab El Ghazal",
+        "ar": "كعب الغزال"
+      },
+      "dish_family_key": "family.kaab-el-ghazal",
+      "dish_type": "composite",
+      "regions": [
+        "MA"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 121,
+      "dish_id": 123,
+      "canonical_key": "dish.ma.loubia",
+      "dish_name": {
+        "en": "Loubia",
+        "ar": "لوبيا"
+      },
+      "dish_family_key": "family.loubia",
+      "dish_type": "composite",
+      "regions": [
+        "MA"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://tasteofmaroc.com/moroccan-stewed-white-beans-recipe-loubia/",
+          "title": "Moroccan Stewed White Beans Recipe - Loubia",
+          "recipe_name": "Moroccan Loubia Recipe - Stewed White Beans",
+          "ok": true,
+          "ingredient_count": 14,
+          "extract_method": "jsonld",
+          "local_file": "loubia-tasteofmaroc-com-moroccan-stewed-white-beans-recipe-loubia-.html",
+          "error": null,
+          "domain": "tasteofmaroc.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 122,
+      "dish_id": 124,
+      "canonical_key": "dish.ma.kefta-tagine",
+      "dish_name": {
+        "en": "Kefta Tagine",
+        "ar": "كفتة طاجين"
+      },
+      "dish_family_key": "family.kefta-tagine",
+      "dish_type": "composite",
+      "regions": [
+        "MA"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://tasteofmaroc.com/moroccan-meatball-tagine-tomato-sauce/",
+          "title": "Moroccan Kefta Tagine with Tomato Sauce - Kefta Mkaouara (Mkawra)",
+          "recipe_name": "Moroccan Meatball Tagine Recipe with Tomato Sauce Recipe - Kefta Mkaoura",
+          "ok": true,
+          "ingredient_count": 27,
+          "extract_method": "jsonld",
+          "local_file": "kefta-tagine-tasteofmaroc-com-moroccan-meatball-tagine-tomato-sauce-.html",
+          "error": null,
+          "domain": "tasteofmaroc.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 123,
+      "dish_id": 125,
+      "canonical_key": "dish.dz.rechta",
+      "dish_name": {
+        "en": "Rechta",
+        "ar": "رشتة"
+      },
+      "dish_family_key": "family.rechta",
+      "dish_type": "composite",
+      "regions": [
+        "DZ"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 124,
+      "dish_id": 126,
+      "canonical_key": "dish.dz.chakhchoukha",
+      "dish_name": {
+        "en": "Chakhchoukha",
+        "ar": "شخشوخة"
+      },
+      "dish_family_key": "family.chakhchoukha",
+      "dish_type": "composite",
+      "regions": [
+        "DZ"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 125,
+      "dish_id": 127,
+      "canonical_key": "dish.dz.matlouh",
+      "dish_name": {
+        "en": "Matlouh",
+        "ar": "مطلوع"
+      },
+      "dish_family_key": "family.matlouh",
+      "dish_type": "composite",
+      "regions": [
+        "DZ"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 126,
+      "dish_id": 128,
+      "canonical_key": "dish.dz.kalinti",
+      "dish_name": {
+        "en": "Kalinti",
+        "ar": "كالينتي"
+      },
+      "dish_family_key": "family.kalinti",
+      "dish_type": "composite",
+      "regions": [
+        "DZ"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 127,
+      "dish_id": 129,
+      "canonical_key": "dish.dz.taktouka",
+      "dish_name": {
+        "en": "Taktouka",
+        "ar": "تكتوكة"
+      },
+      "dish_family_key": "family.zaalouk",
+      "dish_type": "composite",
+      "regions": [
+        "DZ"
+      ],
+      "variant_of": "dish.ma.zaalouk",
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "variant_link_needs_regional_ratio_check"
+      ],
+      "decision_type": "confirm_variant_parent",
+      "current_closeout_disposition": "linked_variant",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Linked child remains held until the canonical parent is full and a distinct regional component/topping delta is supported.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/web-stories/taktouka-moroccan-tomato-and-roasted-bell-pepper-salad/",
+          "title": "Taktouka (Moroccan Salad)",
+          "recipe_name": null,
+          "ok": true,
+          "ingredient_count": 0,
+          "extract_method": null,
+          "local_file": "taktouka-www-themediterraneandish-com-web-stories-taktouka-moroccan-tomato-and-roasted-be.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 128,
+      "dish_id": 130,
+      "canonical_key": "dish.tn.lablabi",
+      "dish_name": {
+        "en": "Lablabi",
+        "ar": "لبلابي"
+      },
+      "dish_family_key": "family.lablabi",
+      "dish_type": "composite",
+      "regions": [
+        "TN"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/web-stories/lablabi-tunisian-chickpea-stew/",
+          "title": "Lablabi (Tunisian Chickpea Stew)",
+          "recipe_name": null,
+          "ok": true,
+          "ingredient_count": 0,
+          "extract_method": null,
+          "local_file": "lablabi-www-themediterraneandish-com-web-stories-lablabi-tunisian-chickpea-stew-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 129,
+      "dish_id": 131,
+      "canonical_key": "dish.tn.brik",
+      "dish_name": {
+        "en": "Brik",
+        "ar": "بريك"
+      },
+      "dish_family_key": "family.brik",
+      "dish_type": "composite",
+      "regions": [
+        "TN"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/web-stories/tunisian-brik/",
+          "title": "Tunisian Brik Au Thon (Phyllo Stuffed With Potato, Tuna, And Egg)",
+          "recipe_name": null,
+          "ok": true,
+          "ingredient_count": 0,
+          "extract_method": null,
+          "local_file": "brik-www-themediterraneandish-com-web-stories-tunisian-brik-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 130,
+      "dish_id": 132,
+      "canonical_key": "dish.tn.ojja",
+      "dish_name": {
+        "en": "Ojja",
+        "ar": "عجة"
+      },
+      "dish_family_key": "family.ojja",
+      "dish_type": "composite",
+      "regions": [
+        "TN"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 131,
+      "dish_id": 133,
+      "canonical_key": "dish.tn.msoki",
+      "dish_name": {
+        "en": "Msoki",
+        "ar": "مسقي"
+      },
+      "dish_family_key": "family.msoki",
+      "dish_type": "composite",
+      "regions": [
+        "TN"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 132,
+      "dish_id": 134,
+      "canonical_key": "dish.sd.kisra",
+      "dish_name": {
+        "en": "Kisra",
+        "ar": "كسرة"
+      },
+      "dish_family_key": "family.kisra",
+      "dish_type": "composite",
+      "regions": [
+        "SD"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 133,
+      "dish_id": 135,
+      "canonical_key": "dish.sd.asida",
+      "dish_name": {
+        "en": "Asida",
+        "ar": "عصيدة"
+      },
+      "dish_family_key": "family.asida",
+      "dish_type": "composite",
+      "regions": [
+        "SD"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 134,
+      "dish_id": 136,
+      "canonical_key": "dish.sd.mullah",
+      "dish_name": {
+        "en": "Mullah",
+        "ar": "ملاح"
+      },
+      "dish_family_key": "family.mullah",
+      "dish_type": "composite",
+      "regions": [
+        "SD"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 135,
+      "dish_id": 137,
+      "canonical_key": "dish.sd.waika",
+      "dish_name": {
+        "en": "Waika",
+        "ar": "وايكا"
+      },
+      "dish_family_key": "family.waika",
+      "dish_type": "composite",
+      "regions": [
+        "SD"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 136,
+      "dish_id": 138,
+      "canonical_key": "dish.sd.gorrasa",
+      "dish_name": {
+        "en": "Gorrasa",
+        "ar": "قراصة"
+      },
+      "dish_family_key": "family.gorrasa",
+      "dish_type": "composite",
+      "regions": [
+        "SD"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 137,
+      "dish_id": 139,
+      "canonical_key": "dish.sd.madida",
+      "dish_name": {
+        "en": "Madida",
+        "ar": "مديدة"
+      },
+      "dish_family_key": "family.madida",
+      "dish_type": "composite",
+      "regions": [
+        "SD"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 138,
+      "dish_id": 140,
+      "canonical_key": "dish.sd.kajaik",
+      "dish_name": {
+        "en": "Kajaik",
+        "ar": "كجيك"
+      },
+      "dish_family_key": "family.kajaik",
+      "dish_type": "composite",
+      "regions": [
+        "SD"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 139,
+      "dish_id": 141,
+      "canonical_key": "dish.sd.jabana",
+      "dish_name": {
+        "en": "Jabana",
+        "ar": "جبنة"
+      },
+      "dish_family_key": "family.jabana",
+      "dish_type": "single",
+      "regions": [
+        "SD"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 140,
+      "dish_id": 142,
+      "canonical_key": "dish.sd.karkadeh",
+      "dish_name": {
+        "en": "Karkadeh",
+        "ar": "كركديه"
+      },
+      "dish_family_key": "family.karkadeh",
+      "dish_type": "single",
+      "regions": [
+        "SD"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "special_categories_hold"
+      ],
+      "decision_type": "confirm_special_hold",
+      "current_closeout_disposition": "held_special",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Explicit special-category hold; do not promote as a standard dish.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 141,
+      "dish_id": 143,
+      "canonical_key": "dish.sd.tamiya-sudani",
+      "dish_name": {
+        "en": "Sudanese Tamiya",
+        "ar": "طعمية سودانية"
+      },
+      "dish_family_key": "family.falafel",
+      "dish_type": "composite",
+      "regions": [
+        "SD"
+      ],
+      "variant_of": "dish.eg.taameya",
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "variant_link_needs_regional_ratio_check"
+      ],
+      "decision_type": "confirm_variant_parent",
+      "current_closeout_disposition": "linked_variant",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Linked child remains held until the canonical parent is full and a distinct regional component/topping delta is supported.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 142,
+      "dish_id": 144,
+      "canonical_key": "dish.ir.chelow-kabab",
+      "dish_name": {
+        "en": "Chelow Kabab",
+        "ar": "چلوکباب"
+      },
+      "dish_family_key": "family.chelow-kabab",
+      "dish_type": "composite",
+      "regions": [
+        "IR"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 143,
+      "dish_id": 145,
+      "canonical_key": "dish.ir.ghormeh-sabzi",
+      "dish_name": {
+        "en": "Ghormeh Sabzi",
+        "ar": "قورمه سبزی"
+      },
+      "dish_family_key": "family.ghormeh-sabzi",
+      "dish_type": "composite",
+      "regions": [
+        "IR"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/web-stories/ghormeh-sabzi/",
+          "title": "Ghormeh Sabzi (Persian Beef Stew with Herbs and Dried Lime)",
+          "recipe_name": null,
+          "ok": true,
+          "ingredient_count": 0,
+          "extract_method": null,
+          "local_file": "ghormeh-sabzi-www-themediterraneandish-com-web-stories-ghormeh-sabzi-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 144,
+      "dish_id": 146,
+      "canonical_key": "dish.ir.gheymeh",
+      "dish_name": {
+        "en": "Gheymeh",
+        "ar": "قیمه"
+      },
+      "dish_family_key": "family.gheymeh",
+      "dish_type": "composite",
+      "regions": [
+        "IR"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 145,
+      "dish_id": 147,
+      "canonical_key": "dish.ir.fesenjan",
+      "dish_name": {
+        "en": "Fesenjan",
+        "ar": "فسنجان"
+      },
+      "dish_family_key": "family.fesenjan",
+      "dish_type": "composite",
+      "regions": [
+        "IR"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/web-stories/fesenjan-persian-pomegranate-walnut-stew/",
+          "title": "Fesenjan (Persian Pomegranate and Walnut Chicken Stew)",
+          "recipe_name": null,
+          "ok": true,
+          "ingredient_count": 0,
+          "extract_method": null,
+          "local_file": "fesenjan-www-themediterraneandish-com-web-stories-fesenjan-persian-pomegranate-walnut-ste.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 146,
+      "dish_id": 148,
+      "canonical_key": "dish.ir.ash-reshteh",
+      "dish_name": {
+        "en": "Ash Reshteh",
+        "ar": "آش رشته"
+      },
+      "dish_family_key": "family.ash-reshteh",
+      "dish_type": "composite",
+      "regions": [
+        "IR"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 147,
+      "dish_id": 149,
+      "canonical_key": "dish.ir.tahdig",
+      "dish_name": {
+        "en": "Tahdig",
+        "ar": "ته دیگ"
+      },
+      "dish_family_key": "family.tahdig",
+      "dish_type": "composite",
+      "regions": [
+        "IR"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "missing-second-source"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "composition_mismatch",
+      "missing_fields": [
+        "same_region_protein_method_and_component_consensus"
+      ],
+      "rationale": "Retrieved sources include an off-family title, different protein, or materially different preparation; no ratio consensus was inferred.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/web-stories/persian-rice-with-potato-tahdig/",
+          "title": "Persian Rice With Potato Tahdig",
+          "recipe_name": null,
+          "ok": true,
+          "ingredient_count": 0,
+          "extract_method": null,
+          "local_file": "tahdig-www-themediterraneandish-com-web-stories-persian-rice-with-potato-tahdig-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": {
+        "outcome": "rejected",
+        "reason": "missing-second-source",
+        "semantic_rejections": [
+          "plain tahdig and fish tahdig are different variants"
+        ]
+      }
+    },
+    {
+      "review_id": 148,
+      "dish_id": 150,
+      "canonical_key": "dish.ir.zereshk-polo",
+      "dish_name": {
+        "en": "Zereshk Polo",
+        "ar": "زرشک پلو"
+      },
+      "dish_family_key": "family.zereshk-polo",
+      "dish_type": "composite",
+      "regions": [
+        "IR"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 149,
+      "dish_id": 151,
+      "canonical_key": "dish.ir.baghali-polo",
+      "dish_name": {
+        "en": "Baghali Polo",
+        "ar": "باقالی پلو"
+      },
+      "dish_family_key": "family.baghali-polo",
+      "dish_type": "composite",
+      "regions": [
+        "IR"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/baghali-polo-persian-dill-rice-with-fava-beans/",
+          "title": "Baghali Polo (Persian Dill and Fava Bean Rice) ",
+          "recipe_name": "Baghali Polo (Persian Dill and Fava Bean Rice)",
+          "ok": true,
+          "ingredient_count": 7,
+          "extract_method": "jsonld",
+          "local_file": "baghali-polo-www-themediterraneandish-com-baghali-polo-persian-dill-rice-with-fava-beans-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 151,
+      "dish_id": 153,
+      "canonical_key": "dish.ir.sangak",
+      "dish_name": {
+        "en": "Sangak",
+        "ar": "سنگک"
+      },
+      "dish_family_key": "family.sangak",
+      "dish_type": "composite",
+      "regions": [
+        "IR"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "no-public-source-found"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Local retrieval snapshots have no accepted public recipe source; academic composition tables do not substitute for recipe quantities.",
+      "source_snapshots": [
+        "v241",
+        "v26-fetch"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 152,
+      "dish_id": 154,
+      "canonical_key": "dish.ir.barbari",
+      "dish_name": {
+        "en": "Barbari",
+        "ar": "بربری"
+      },
+      "dish_family_key": "family.barbari",
+      "dish_type": "composite",
+      "regions": [
+        "IR"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/web-stories/barbari-bread-persian-flatbread/",
+          "title": "Barbari Bread (Persian Flatbread)",
+          "recipe_name": null,
+          "ok": true,
+          "ingredient_count": 0,
+          "extract_method": null,
+          "local_file": "barbari-www-themediterraneandish-com-web-stories-barbari-bread-persian-flatbread-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 154,
+      "dish_id": 156,
+      "canonical_key": "dish.ir.kuku-sabzi",
+      "dish_name": {
+        "en": "Kuku Sabzi",
+        "ar": "کوکو سبزی"
+      },
+      "dish_family_key": "family.kuku",
+      "dish_type": "composite",
+      "regions": [
+        "IR"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/kuku-sabzi-persian-baked-omelet/",
+          "title": "Kuku Sabzi: Persian Baked Omelet",
+          "recipe_name": "Kuku Sabzi: Baked Persian Herb Omelet ",
+          "ok": true,
+          "ingredient_count": 14,
+          "extract_method": "jsonld",
+          "local_file": "kuku-sabzi-www-themediterraneandish-com-kuku-sabzi-persian-baked-omelet-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 155,
+      "dish_id": 157,
+      "canonical_key": "dish.ir.mirza-ghasemi",
+      "dish_name": {
+        "en": "Mirza Ghasemi",
+        "ar": "میرزا قاسمی"
+      },
+      "dish_family_key": "family.mirza-ghasemi",
+      "dish_type": "composite",
+      "regions": [
+        "IR"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 156,
+      "dish_id": 158,
+      "canonical_key": "dish.tr.doner",
+      "dish_name": {
+        "en": "Doner",
+        "ar": "دُنر"
+      },
+      "dish_family_key": "family.doner",
+      "dish_type": "composite",
+      "regions": [
+        "TR"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/doner-kebab-recipe/",
+          "title": "Döner Kebab with Chicken",
+          "recipe_name": "Doner Kebab (Tavuk Döner)",
+          "ok": true,
+          "ingredient_count": 20,
+          "extract_method": "jsonld",
+          "local_file": "doner-www-themediterraneandish-com-doner-kebab-recipe-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 157,
+      "dish_id": 159,
+      "canonical_key": "dish.tr.iskender",
+      "dish_name": {
+        "en": "Iskender",
+        "ar": "إسكندر كباب"
+      },
+      "dish_family_key": "family.iskender",
+      "dish_type": "composite",
+      "regions": [
+        "TR"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 158,
+      "dish_id": 160,
+      "canonical_key": "dish.tr.lahmacun-turkish",
+      "dish_name": {
+        "en": "Lahmacun",
+        "ar": "لحماجون"
+      },
+      "dish_family_key": "family.lahm-bi-ajein",
+      "dish_type": "composite",
+      "regions": [
+        "TR"
+      ],
+      "variant_of": "dish.lev.lahm-bi-ajein",
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "variant_link_needs_regional_ratio_check"
+      ],
+      "decision_type": "confirm_variant_parent",
+      "current_closeout_disposition": "linked_variant",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Linked child remains held until the canonical parent is full and a distinct regional component/topping delta is supported.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/easy-turkish-lahmacun-recipe/",
+          "title": "Lahmacun Recipe (Turkish Pizza)",
+          "recipe_name": "Easy Lahmacun Recipe",
+          "ok": true,
+          "ingredient_count": 16,
+          "extract_method": "jsonld",
+          "local_file": "lahmacun-turkish-www-themediterraneandish-com-easy-turkish-lahmacun-recipe-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 159,
+      "dish_id": 161,
+      "canonical_key": "dish.tr.pide",
+      "dish_name": {
+        "en": "Pide",
+        "ar": "بياضة"
+      },
+      "dish_family_key": "family.pide",
+      "dish_type": "composite",
+      "regions": [
+        "TR"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "missing-second-source"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "composition_mismatch",
+      "missing_fields": [
+        "same_region_protein_method_and_component_consensus"
+      ],
+      "rationale": "Retrieved sources include an off-family title, different protein, or materially different preparation; no ratio consensus was inferred.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/web-stories/turkish-pide/",
+          "title": "Pide (Turkish Flatbread) with Feta, Spinach and Mushrooms",
+          "recipe_name": null,
+          "ok": true,
+          "ingredient_count": 0,
+          "extract_method": null,
+          "local_file": "pide-www-themediterraneandish-com-web-stories-turkish-pide-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": {
+        "outcome": "rejected",
+        "reason": "missing-second-source",
+        "semantic_rejections": [
+          "plain no-knead pide dough and filled pide are different variants"
+        ]
+      }
+    },
+    {
+      "review_id": 161,
+      "dish_id": 163,
+      "canonical_key": "dish.tr.borek",
+      "dish_name": {
+        "en": "Borek",
+        "ar": "بوريك"
+      },
+      "dish_family_key": "family.borek",
+      "dish_type": "composite",
+      "regions": [
+        "TR"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/turkish-borek-spinach-and-cheese-pie/",
+          "title": "Turkish Börek (Spinach and Cheese Pie)",
+          "recipe_name": "Turkish Borek Recipe",
+          "ok": true,
+          "ingredient_count": 18,
+          "extract_method": "jsonld",
+          "local_file": "borek-www-themediterraneandish-com-turkish-borek-spinach-and-cheese-pie-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 163,
+      "dish_id": 165,
+      "canonical_key": "dish.tr.turkish-coffee",
+      "dish_name": {
+        "en": "Turkish Coffee",
+        "ar": "قهوة تركية"
+      },
+      "dish_family_key": "family.turkish-coffee",
+      "dish_type": "single",
+      "regions": [
+        "TR"
+      ],
+      "variant_of": null,
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "single-source-only"
+      ],
+      "decision_type": "supply_regional_recipe",
+      "current_closeout_disposition": "blocked_external_evidence",
+      "classification": "needs_manual_recipe_batch",
+      "failure_code": "no_second_independent_source",
+      "missing_fields": [
+        "second_independent_authentic_recipe_source"
+      ],
+      "rationale": "No second independent source with matching region, recipe identity, and parseable composition is accepted.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [
+        {
+          "snapshot": "v241",
+          "url": "https://www.themediterraneandish.com/pumpkin-dessert-recipe-kabak-tatlisi/",
+          "title": "Turkish Pumpkin Dessert (Kabak Tatlısı)",
+          "recipe_name": "Kabak Tatlısı (Turkish Pumpkin Dessert)",
+          "ok": true,
+          "ingredient_count": 7,
+          "extract_method": "jsonld",
+          "local_file": "turkish-coffee-www-themediterraneandish-com-pumpkin-dessert-recipe-kabak-tatlisi-.html",
+          "error": null,
+          "domain": "www.themediterraneandish.com"
+        }
+      ],
+      "semantic_gate_outcome": null
+    },
+    {
+      "review_id": 164,
+      "dish_id": 166,
+      "canonical_key": "dish.kurd.kurdish-dolma",
+      "dish_name": {
+        "en": "Kurdish Dolma",
+        "ar": "دولمة كردية"
+      },
+      "dish_family_key": "family.iraqi-dolma",
+      "dish_type": "composite",
+      "regions": [
+        "IQ",
+        "TR",
+        "SY"
+      ],
+      "variant_of": "dish.iq.iraqi-dolma",
+      "record_kind": "catalog",
+      "status": "pending",
+      "review_reasons": [
+        "variant_link_needs_regional_ratio_check"
+      ],
+      "decision_type": "confirm_variant_parent",
+      "current_closeout_disposition": "linked_variant",
+      "classification": "true_dataset_gap_or_hold",
+      "failure_code": null,
+      "missing_fields": [],
+      "rationale": "Linked child remains held until the canonical parent is full and a distinct regional component/topping delta is supported.",
+      "source_snapshots": [
+        "v241"
+      ],
+      "source_refs": [],
+      "semantic_gate_outcome": null
+    }
+  ]
+}

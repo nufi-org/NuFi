@@ -1,0 +1,1339 @@
+{
+  "generated_at_utc": "2027-01-01T07:44:52.396284Z",
+  "pipeline_version": "v3.3.3-eurofir-er-closeout",
+  "candidate_count": 25,
+  "summary": {
+    "admitted_new_dish": 0,
+    "staged_ambiguous": 24,
+    "rejected_duplicate": 1
+  },
+  "er_policy": {
+    "blocking": "compare only same region/family/dish_type block; region mismatch is not scored unless a verified regional bridge exists",
+    "normalization": "case/punctuation/diacritic normalization; canonical prefix aliases dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+    "scoring": "0.60*normalized alias similarity + 0.40*main-ingredient overlap coefficient",
+    "duplicate_threshold": 0.85,
+    "protein_rule": "different core protein vetoes merge even if lexical/ingredient score is high",
+    "admission_rule": "confirmed distinct + at least two independent authentic/academic sources with parseable quantities; recipe-level measured yield and component-level RF also required for full promotion",
+    "no_unverified_or_fabricated_data": true
+  },
+  "academic_and_regional_sources": [
+    {
+      "id": "frontiers-saudi-2025",
+      "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions using ESHA Food Processor software",
+      "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "scope": "25 dishes, 75 household recipes (three per dish), Table 1 main ingredients, regional groups, nutrient analysis per 100 g and portion. Public article does not expose per-dish ingredient weight vectors or cooked-batch mass."
+    },
+    {
+      "id": "sfda-saudi-2025",
+      "title": "Saudi Food Composition Tables (2025)",
+      "url": "https://www.sfda.gov.sa/sites/default/files/2026-04/SFCT-E.pdf",
+      "index_url": "https://www.fao.org/food-composition/tables-and-databases/detail/saudi-arabia--2025)-saudi-food-composition-tables/en",
+      "scope": "130 Saudi dishes prepared three times and at least 12 samples per dish; 49 macro/micronutrients. Composition corroboration, not an accessible recipe weight table in this audit."
+    },
+    {
+      "id": "lebanon-lu-2021",
+      "title": "Lebanon food composition data: traditional dishes, Arabic sweets and market foods",
+      "url": "https://ul.edu.lb/sites/default/files/2021-12/20211215-ULFPH-RePa-Version-Eng.pdf",
+      "index_url": "https://www.fao.org/food-composition/tables-and-databases/detail/(lebanon--2021)-lebanon-food-composition-data--traditional-dishes--arabic-sweets-and-market-foods/en",
+      "scope": "30 traditional dishes, 150 samples from five Lebanese regions with laboratory nutrient analysis; useful regional nutritional evidence, not used as recipe ratios."
+    },
+    {
+      "id": "jordan-fao-2020",
+      "title": "Composition of Local Jordanian Food Dishes",
+      "url": "https://www.fao.org/food-composition/tables-and-databases/detail/(jordan--2020)-composition-of-local-jordanian-food-dishes/en",
+      "scope": "FAO lists a 2020 printed book; print-only, so not used for candidate ingredient ratios."
+    },
+    {
+      "id": "eurofir-technical-report",
+      "title": "EuroFIR Technical Report 2.2.9: recipe calculation procedures including yield and retention factors",
+      "url": "https://eurofir.eu/bacchus/wp-content/uploads/12/EuroFIR-Technical-Report-2.2.9.pdf",
+      "scope": "Defines recipe yield vs ingredient nutrient-retention scopes; factors depend on food group and cooking method."
+    },
+    {
+      "id": "eurofir-fao-2008",
+      "title": "EuroFIR recipe calculation procedures including yield and retention factors",
+      "url": "https://www.fao.org/uploads/media/EuroFIR_recipe_calculation_procedures_including_yield_and_re-2008_02.pdf",
+      "scope": "YF_edible / YF_with_waste distinctions and recipe-level cooked/raw weight calculation."
+    }
+  ],
+  "secondary_verification_of_existing_items": [
+    {
+      "dish_key": "dish.lev.mansaf",
+      "article_dish": "Mansaf (Northern Saudi study)",
+      "verification_scope": "dish identity and published main ingredients/nutrient composition only",
+      "recipe_ratio_verification": false,
+      "trust_tier_change": false,
+      "note": "The study region (Northern Saudi) does not match the existing catalog region block (LB/SY/JO/PS); retain as regional-variant evidence, not as a recipe-source replacement."
+    },
+    {
+      "dish_key": "dish.gulf.mandi",
+      "article_dish": "Mandi (Western Saudi study)",
+      "verification_scope": "dish identity and main ingredients (lamb, rice, olive oil) only",
+      "recipe_ratio_verification": false,
+      "trust_tier_change": false,
+      "note": "The existing local recipe evidence is chicken-based; protein mismatch prevents claiming same composition."
+    },
+    {
+      "dish_key": "dish.gulf.sago",
+      "article_dish": "Saqu (Eastern Saudi study)",
+      "verification_scope": "possible related tapioca-based regional dessert; identity not resolved",
+      "recipe_ratio_verification": false,
+      "trust_tier_change": false,
+      "note": "Article spells Saqu and identifies cassava/tapioca flour; no component-level evidence in catalog to equate it with Sago. Cached mango-sago source is off-family."
+    },
+    {
+      "dish_key": "dish.gulf.jareesh",
+      "article_dish": "Jareesh (Central Saudi study)",
+      "verification_scope": "dish identity and main ingredients only",
+      "recipe_ratio_verification": false,
+      "trust_tier_change": false,
+      "note": "Study includes chicken/rice/dairy; cached 196flavors page is Iraqi Harees/Jareesh with lamb/wheat. Keep regional/protein variant unresolved."
+    }
+  ],
+  "candidate_rows": [
+    {
+      "candidate_name_en": "Sayaddiyah",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Western",
+      "article_dish_category": "Main dish",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "fish",
+        "rice",
+        "onions",
+        "oil"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "existing_canonical_key": "dish.eg.sayadiyah",
+        "region_match": "no matching region block; no cross-region score computed",
+        "family_match": "candidate name suggests family overlap; not confirmed by decomposed catalog components",
+        "dish_type_match": "composite",
+        "eligible_to_compare": false
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_region_block_mismatch",
+        "reason": "Layer 1 forbids cross-region comparison without a verified regional/family bridge."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Mantu",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Western",
+      "article_dish_category": "Appetizer",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "white flour",
+        "oil",
+        "ground beef",
+        "onion"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": []
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_applicable_no_blocked_catalog_match",
+        "reason": "No existing catalog record in an established matching region/family/type block was found."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Madoos",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Western",
+      "article_dish_category": "Main dish",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "rice",
+        "lentils",
+        "ghee",
+        "garlic",
+        "onions",
+        "olive oil"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": []
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_applicable_no_blocked_catalog_match",
+        "reason": "No existing catalog record in an established matching region/family/type block was found."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Kbebah Hail",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Northern",
+      "article_dish_category": "Main dish",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "grape leaves",
+        "meat",
+        "rice",
+        "garlic",
+        "onion",
+        "pepper",
+        "tomato",
+        "green onion",
+        "olive oil",
+        "potato",
+        "carrot",
+        "meat broth"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": []
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_applicable_no_blocked_catalog_match",
+        "reason": "No existing catalog record in an established matching region/family/type block was found."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Hasawi Rice",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Eastern",
+      "article_dish_category": "Main dish",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "Hasawi rice",
+        "meat",
+        "onion",
+        "tomato",
+        "beans"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": []
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_applicable_no_blocked_catalog_match",
+        "reason": "No existing catalog record in an established matching region/family/type block was found."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Mansaf",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Northern",
+      "article_dish_category": "Main dish",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "meat",
+        "onion",
+        "jameed",
+        "yogurt",
+        "rice",
+        "oil",
+        "bread"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "existing_canonical_key": "dish.lev.mansaf",
+        "region_match": "no matching region block; no cross-region score computed",
+        "family_match": "candidate name suggests family overlap; not confirmed by decomposed catalog components",
+        "dish_type_match": "composite",
+        "eligible_to_compare": false
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_region_block_mismatch",
+        "reason": "Layer 1 forbids cross-region comparison without a verified regional/family bridge."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Mutabbaq",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Western",
+      "article_dish_category": "Main dish/Appetizer",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "mutabbaq leaves",
+        "eggs",
+        "tomato",
+        "green onions",
+        "leek",
+        "parsley",
+        "coriander"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": []
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_applicable_no_blocked_catalog_match",
+        "reason": "No existing catalog record in an established matching region/family/type block was found."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Jareesh",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Central",
+      "article_dish_category": "Main dish",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "chicken",
+        "crushed wheat",
+        "rice",
+        "onion",
+        "yogurt",
+        "milk",
+        "starch",
+        "ghee"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "existing_canonical_key": "dish.gulf.jareesh",
+        "region_match": "candidate and catalog regions overlap",
+        "family_match": "candidate name suggests family overlap; not confirmed by decomposed catalog components",
+        "dish_type_match": "composite",
+        "eligible_to_compare": true
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_computable",
+        "reason": "Existing catalog record has no dish_components/core-ingredient network to calculate ingredient overlap; do not infer a score from the name alone."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Meat Kabsah",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Western",
+      "article_dish_category": "Main dish",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "lamb",
+        "rice",
+        "tomato",
+        "tomato paste",
+        "onion",
+        "ghee",
+        "carrots"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "region_match": [
+          "SA"
+        ],
+        "family_match": "family.kabsa",
+        "dish_type_match": "composite",
+        "existing_canonical_key": "dish.gulf.kabsa",
+        "eligible_to_compare": true
+      },
+      "layer_2_scoring": {
+        "method": "0.60*normalized_alias_similarity + 0.40*main_ingredient_overlap_coefficient; protein mismatch vetoes merge",
+        "normalized_alias_similarity": 1.0,
+        "matched_alias": "Kabsah",
+        "candidate_main_core": [
+          "lamb",
+          "rice",
+          "tomato",
+          "onion"
+        ],
+        "catalog_main_core": [
+          "chicken",
+          "tomato",
+          "onion",
+          "rice",
+          "raisins",
+          "almonds"
+        ],
+        "overlap_components": [
+          "onion",
+          "rice",
+          "tomato"
+        ],
+        "ingredient_overlap_coefficient": 0.75,
+        "combined_score": 0.9,
+        "high_confidence_threshold": 0.85,
+        "core_protein_compatible": false
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Lamb is a materially different core protein from the existing verified chicken Kabsa; keep as a candidate variant (never merge on name score), but insufficient independent recipe quantities/yield prevent admission.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Temmn",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Northern",
+      "article_dish_category": "Main dish",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "rice",
+        "chicken",
+        "onion",
+        "olive oil",
+        "tomato",
+        "pumpkin",
+        "eggplant",
+        "zucchini"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": []
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_applicable_no_blocked_catalog_match",
+        "reason": "No existing catalog record in an established matching region/family/type block was found."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Chicken Kabsah",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Western",
+      "article_dish_category": "Main dish",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "chicken",
+        "rice",
+        "tomato paste",
+        "tomato",
+        "onion",
+        "oil"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "region_match": [
+          "SA"
+        ],
+        "family_match": "family.kabsa",
+        "dish_type_match": "composite",
+        "existing_canonical_key": "dish.gulf.kabsa",
+        "eligible_to_compare": true
+      },
+      "layer_2_scoring": {
+        "method": "0.60*normalized_alias_similarity + 0.40*main_ingredient_overlap_coefficient",
+        "normalized_alias_similarity": 1.0,
+        "matched_alias": "Kabsah",
+        "candidate_main_core": [
+          "chicken",
+          "rice",
+          "tomato",
+          "onion"
+        ],
+        "catalog_main_core": [
+          "chicken",
+          "tomato",
+          "onion",
+          "rice",
+          "raisins",
+          "almonds"
+        ],
+        "overlap_components": [
+          "chicken",
+          "onion",
+          "rice",
+          "tomato"
+        ],
+        "ingredient_overlap_coefficient": 1.0,
+        "combined_score": 1.0,
+        "high_confidence_threshold": 0.85,
+        "core_protein_compatible": true
+      },
+      "layer_3_resolution": {
+        "status": "rejected_duplicate",
+        "reason": "High-confidence same Saudi region/family/type; exact stored alias Kabsah and candidate core ingredients are a subset of the existing verified chicken Kabsa core. Reject insertion and retain an alias-link suggestion.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": "dish.gulf.kabsa"
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Shish Barak",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Western",
+      "article_dish_category": "Appetizer",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "white flour",
+        "olive oil",
+        "ground lamb",
+        "yogurt",
+        "onion",
+        "corn starch",
+        "parsley",
+        "coriander"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": []
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_applicable_no_blocked_catalog_match",
+        "reason": "No existing catalog record in an established matching region/family/type block was found."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Haneeth",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Central",
+      "article_dish_category": "Main dish",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "lamb",
+        "onion",
+        "oil",
+        "pepper",
+        "rice"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": []
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_applicable_no_blocked_catalog_match",
+        "reason": "No existing catalog record in an established matching region/family/type block was found."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Mandi",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Western",
+      "article_dish_category": "Main dish",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "lamb",
+        "rice",
+        "olive oil"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "existing_canonical_key": "dish.gulf.mandi",
+        "region_match": "candidate and catalog regions overlap",
+        "family_match": "candidate name suggests family overlap; not confirmed by decomposed catalog components",
+        "dish_type_match": "composite",
+        "eligible_to_compare": true
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_computable",
+        "reason": "Existing catalog record has no dish_components/core-ingredient network to calculate ingredient overlap; do not infer a score from the name alone."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Saleeq",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Western",
+      "article_dish_category": "Main dish",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "chicken",
+        "rice",
+        "olive oil",
+        "powdered milk"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": []
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_applicable_no_blocked_catalog_match",
+        "reason": "No existing catalog record in an established matching region/family/type block was found."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Margoug",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Northern",
+      "article_dish_category": "Main dish",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "olive oil",
+        "tomato paste",
+        "flour",
+        "lamb",
+        "onion",
+        "zucchini",
+        "carrot",
+        "potato",
+        "tomato",
+        "green beans"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": []
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_applicable_no_blocked_catalog_match",
+        "reason": "No existing catalog record in an established matching region/family/type block was found."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Tharid",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Western",
+      "article_dish_category": "Main dish",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "lamb thigh",
+        "olive oil",
+        "onion",
+        "tomato",
+        "tomato paste",
+        "zucchini",
+        "pumpkin",
+        "bread tortillas"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "existing_canonical_key": "dish.gulf.tharid",
+        "region_match": "candidate and catalog regions overlap",
+        "family_match": "candidate name suggests family overlap; not confirmed by decomposed catalog components",
+        "dish_type_match": "composite",
+        "eligible_to_compare": true
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_computable",
+        "reason": "Existing catalog record has no dish_components/core-ingredient network to calculate ingredient overlap; do not infer a score from the name alone."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Raqsh",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Southern",
+      "article_dish_category": "Main dish",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "whole flour",
+        "potato",
+        "oil",
+        "garlic",
+        "onion",
+        "lamb thighs"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": []
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_applicable_no_blocked_catalog_match",
+        "reason": "No existing catalog record in an established matching region/family/type block was found."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Areekah",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Southern",
+      "article_dish_category": "Dessert",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "whole wheat flour",
+        "ghee",
+        "dates"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "existing_canonical_key": "dish.ye.areeka",
+        "region_match": "no matching region block; no cross-region score computed",
+        "family_match": "candidate name suggests family overlap; not confirmed by decomposed catalog components",
+        "dish_type_match": "composite",
+        "eligible_to_compare": false
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_region_block_mismatch",
+        "reason": "Layer 1 forbids cross-region comparison without a verified regional/family bridge."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Southern Aseedah",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Southern",
+      "article_dish_category": "Dessert",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "whole wheat flour",
+        "dates",
+        "oil",
+        "butter"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "existing_canonical_key": "dish.sd.asida",
+        "region_match": "no matching region block; no cross-region score computed",
+        "family_match": "candidate name suggests family overlap; not confirmed by decomposed catalog components",
+        "dish_type_match": "composite",
+        "eligible_to_compare": false
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_region_block_mismatch",
+        "reason": "Layer 1 forbids cross-region comparison without a verified regional/family bridge."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Marasee",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Central",
+      "article_dish_category": "Dessert",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "whole wheat flour",
+        "sugar",
+        "powder milk",
+        "oil",
+        "honey",
+        "butter"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": []
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_applicable_no_blocked_catalog_match",
+        "reason": "No existing catalog record in an established matching region/family/type block was found."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Hininy",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Central",
+      "article_dish_category": "Dessert",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "date",
+        "flour",
+        "full fat milk",
+        "butter",
+        "sugar"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": []
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_applicable_no_blocked_catalog_match",
+        "reason": "No existing catalog record in an established matching region/family/type block was found."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Saqu",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Eastern",
+      "article_dish_category": "Dessert",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "tapioca flour from cassava root",
+        "sugar",
+        "olive oil",
+        "pistachio",
+        "cardamom"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "existing_canonical_key": "dish.gulf.sago",
+        "region_match": "candidate and catalog regions overlap",
+        "family_match": "candidate name suggests family overlap; not confirmed by decomposed catalog components",
+        "dish_type_match": "composite",
+        "eligible_to_compare": true
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_computable",
+        "reason": "Existing catalog record has no dish_components/core-ingredient network to calculate ingredient overlap; do not infer a score from the name alone."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Masoub",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Western",
+      "article_dish_category": "Dessert",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "whole wheat bread",
+        "banana",
+        "honey",
+        "sugar",
+        "cream"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "existing_canonical_key": "dish.ye.masoub",
+        "region_match": "no matching region block; no cross-region score computed",
+        "family_match": "candidate name suggests family overlap; not confirmed by decomposed catalog components",
+        "dish_type_match": "composite",
+        "eligible_to_compare": false
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_region_block_mismatch",
+        "reason": "Layer 1 forbids cross-region comparison without a verified regional/family bridge."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    },
+    {
+      "candidate_name_en": "Jamriyah",
+      "candidate_name_ar": null,
+      "candidate_key_proposal": null,
+      "study_region": "Northern",
+      "article_dish_category": "Dessert",
+      "dish_type": "composite",
+      "main_ingredients_as_published": [
+        "whole wheat flour",
+        "oil",
+        "sugar",
+        "milk",
+        "sesame",
+        "dates",
+        "ghee",
+        "honey"
+      ],
+      "source": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+      "source_table": "Table 1 plus Section 3.2 regional groupings",
+      "source_evidence": {
+        "recipes_collected": 3,
+        "recipes_total_in_study": 75,
+        "ingredient_amounts": "interviewed, weighed or converted to grams; per-dish gram amounts are not exposed in the cited public table",
+        "nutrient_report_basis": "per 100 g and portion size, kept as separate bases",
+        "public_recipe_quantities_parseable": false,
+        "measured_finished_batch_weight_published": false
+      },
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": []
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_applicable_no_blocked_catalog_match",
+        "reason": "No existing catalog record in an established matching region/family/type block was found."
+      },
+      "layer_3_resolution": {
+        "status": "staged_ambiguous",
+        "reason": "Only one published academic study supplies a qualitative main-ingredient list; publicly available per-dish ingredient weights and measured cooked-batch weight are absent, so admission is blocked.",
+        "admission_requirements_met": false,
+        "proposed_alias_link": null
+      },
+      "nutrient_unit_policy": {
+        "comparison_performed": false,
+        "article_basis": "per_100g_and_portion_reported_separately",
+        "conversion_rule": "Only compare after normalizing portion values to per 100 g using the documented portion mass; no numeric conversion or nutrient values were imported."
+      }
+    }
+  ],
+  "unit_comparison_policy": {
+    "article_reports": "per 100 g and portion-size values in separate bases",
+    "conversions_applied": false,
+    "reason": "No nutrient-value comparisons were needed or used to admit candidates; public recipe ingredient weights and finished batch weights are absent. Never mix per-serving and per-100-g units."
+  },
+  "decision_note": "No candidate was admitted. One high-confidence chicken-Kabsah duplicate was rejected with an alias link suggestion; the remaining candidates are staged without insertion because the public evidence does not establish component quantities, measured cooked yield, and/or unambiguous same-block ER."
+}

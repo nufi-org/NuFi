@@ -1,0 +1,266 @@
+{
+  "generated_at_utc": "2027-01-01T07:47:15.772864Z",
+  "pipeline_version": "v3.3.3-eurofir-er-closeout",
+  "database": "dish-pipeline-data/nufi-v2.2.sqlite",
+  "read_only_preflight": true,
+  "database_write_attempted": false,
+  "current_database_sha256": "329ce671e9422441aa8838c2c16063dd23d33478a1d41fe4033a8e404bcc4cb2",
+  "backup_sha256": "30b985b5d513242c9f18be1a5663ccef338de0eec4f85756813654b2130ff726",
+  "rollback_status": "Restored via SQLite Backup API after failed gates; quick_check ok and all eight user tables match the pre-v333 backup.",
+  "gate_results": {
+    "schema_and_referential_integrity": {
+      "passed": true,
+      "orphan_variant_of_count": 0,
+      "fk_violations": 0,
+      "group2_variant_cycles": [
+        {
+          "child": "dish.eg.fattah",
+          "parent": "dish.lev.fattet-hummus"
+        },
+        {
+          "child": "dish.eg.luqmet-el-qadi",
+          "parent": "dish.gulf.luqaimat"
+        },
+        {
+          "child": "dish.eg.mahshi",
+          "parent": "dish.eg.mahshi-karomb"
+        },
+        {
+          "child": "dish.eg.mahshi-karomb",
+          "parent": "dish.eg.mahshi"
+        },
+        {
+          "child": "dish.gulf.luqaimat",
+          "parent": "dish.eg.luqmet-el-qadi"
+        },
+        {
+          "child": "dish.iq.iraqi-dolma",
+          "parent": "dish.kurd.kurdish-dolma"
+        },
+        {
+          "child": "dish.kurd.kurdish-dolma",
+          "parent": "dish.iq.iraqi-dolma"
+        },
+        {
+          "child": "dish.lev.fattet-hummus",
+          "parent": "dish.eg.fattah"
+        },
+        {
+          "child": "dish.ma.meloui",
+          "parent": "dish.ma.msemen"
+        },
+        {
+          "child": "dish.ma.msemen",
+          "parent": "dish.ma.meloui"
+        }
+      ]
+    },
+    "fdc_and_missing_ne_zero": {
+      "passed": true,
+      "missing_ne_zero_violations": 0,
+      "branded_usda_rows": 0,
+      "cmp_frying_unified": true,
+      "cmp_frying_dataset_preference_consistent": false,
+      "cmp_frying_rows": [
+        {
+          "dish_key": "dish.eg.koshari",
+          "fdc_id": 2710180,
+          "actual_usda_dataset": "FNDDS",
+          "dataset_preference": "SR Legacy",
+          "is_frying_oil_absorbed": true
+        },
+        {
+          "dish_key": "dish.lev.falafel",
+          "fdc_id": 2710180,
+          "actual_usda_dataset": "FNDDS",
+          "dataset_preference": "SR Legacy",
+          "is_frying_oil_absorbed": true
+        }
+      ]
+    },
+    "drift": {
+      "passed": true,
+      "newly_promoted_dishes": 0,
+      "max_component_delta_pct": 0.0
+    },
+    "eurofir": {
+      "passed": false,
+      "full_dishes": 34,
+      "yield_factor_unmeasured_count": 34,
+      "yield_factor_unmeasured_keys": [
+        "dish.eg.basbousa",
+        "dish.eg.ful-medames",
+        "dish.eg.hawawshi",
+        "dish.eg.koshari",
+        "dish.eg.molokhia",
+        "dish.gulf.kabsa",
+        "dish.gulf.laban-drink",
+        "dish.gulf.machboos",
+        "dish.ir.doogh",
+        "dish.ir.shirazi-salad",
+        "dish.lev.atayef",
+        "dish.lev.baklava",
+        "dish.lev.falafel",
+        "dish.lev.fatayer",
+        "dish.lev.fattoush",
+        "dish.lev.freekeh-soup",
+        "dish.lev.halva",
+        "dish.lev.hummus",
+        "dish.lev.labneh",
+        "dish.lev.maamoul",
+        "dish.lev.muhammara",
+        "dish.lev.musakhan",
+        "dish.lev.shakshuka",
+        "dish.lev.shish-taouk",
+        "dish.lev.sumac",
+        "dish.lev.tabbouleh",
+        "dish.lev.tarator",
+        "dish.lev.toum",
+        "dish.ma.baghrir",
+        "dish.ma.couscous",
+        "dish.ma.harcha",
+        "dish.ma.harira",
+        "dish.tr.menemen",
+        "dish.tr.simit"
+      ],
+      "retention_factor_unapplied_count": 34,
+      "retention_factor_unapplied_keys": [
+        "dish.eg.basbousa",
+        "dish.eg.ful-medames",
+        "dish.eg.hawawshi",
+        "dish.eg.koshari",
+        "dish.eg.molokhia",
+        "dish.gulf.kabsa",
+        "dish.gulf.laban-drink",
+        "dish.gulf.machboos",
+        "dish.ir.doogh",
+        "dish.ir.shirazi-salad",
+        "dish.lev.atayef",
+        "dish.lev.baklava",
+        "dish.lev.falafel",
+        "dish.lev.fatayer",
+        "dish.lev.fattoush",
+        "dish.lev.freekeh-soup",
+        "dish.lev.halva",
+        "dish.lev.hummus",
+        "dish.lev.labneh",
+        "dish.lev.maamoul",
+        "dish.lev.muhammara",
+        "dish.lev.musakhan",
+        "dish.lev.shakshuka",
+        "dish.lev.shish-taouk",
+        "dish.lev.sumac",
+        "dish.lev.tabbouleh",
+        "dish.lev.tarator",
+        "dish.lev.toum",
+        "dish.ma.baghrir",
+        "dish.ma.couscous",
+        "dish.ma.harcha",
+        "dish.ma.harira",
+        "dish.tr.menemen",
+        "dish.tr.simit"
+      ],
+      "requirements_not_met": [
+        "no measured recipe-level YF_edible/YF_with_waste; all current full rows mirror raw batch as cooked batch",
+        "no component-level EuroFIR factors are stored/applied; factors are null and applied=false",
+        "no supported batch/output evidence for the four Group-2 parents"
+      ],
+      "new_dish_or_parent_promotions": 0
+    },
+    "trust_ratchet": {
+      "passed": true,
+      "dual_source_downgrades": 0,
+      "automatic_dual_promotions": 0,
+      "verified_translations": 2664,
+      "verified_translation_missing_count": 0
+    },
+    "er_deduplication": {
+      "passed": false,
+      "candidate_count": 25,
+      "admitted_new_dish": 0,
+      "staged_ambiguous": 24,
+      "rejected_duplicate": 1,
+      "database_insertions": 0,
+      "group2_parent_child_cycles": [
+        {
+          "parent": "dish.eg.fattah",
+          "child": "dish.lev.fattet-hummus"
+        },
+        {
+          "parent": "dish.eg.luqmet-el-qadi",
+          "child": "dish.gulf.luqaimat"
+        }
+      ]
+    }
+  },
+  "passed": false,
+  "failed_checks": [
+    "eurofir",
+    "er_deduplication"
+  ],
+  "bundle_publication_aborted": true,
+  "next_safe_action": "Do not run v26Finalize.mjs or publish/update bundle until the Group-2 cycles are corrected in a gated transaction and measured recipe-level yield plus source-backed component-level EuroFIR RF assignments exist.",
+  "phase3_database_write_attempted": true,
+  "database_logical_state_matches_backup": true,
+  "database_table_comparison": [
+    {
+      "table": "components",
+      "rows": 109,
+      "logical_contents_match": true
+    },
+    {
+      "table": "dish_components",
+      "rows": 370,
+      "logical_contents_match": true
+    },
+    {
+      "table": "dishes",
+      "rows": 166,
+      "logical_contents_match": true
+    },
+    {
+      "table": "ingestion_audit",
+      "rows": 523,
+      "logical_contents_match": true
+    },
+    {
+      "table": "locales",
+      "rows": 2,
+      "logical_contents_match": true
+    },
+    {
+      "table": "review_queue",
+      "rows": 160,
+      "logical_contents_match": true
+    },
+    {
+      "table": "translations",
+      "rows": 2664,
+      "logical_contents_match": true
+    },
+    {
+      "table": "usda_foods",
+      "rows": 13225,
+      "logical_contents_match": true
+    }
+  ],
+  "physical_hash_note": "The database was restored logically from the Backup API snapshot; physical SHA-256 can differ due SQLite page/WAL serialization.",
+  "phase3_started": true,
+  "reconciliation": {
+    "command": "node scripts/dishPipeline/v261Reconcile.mjs",
+    "ran": true,
+    "review_rows_updated": 8,
+    "counts_after_reconciliation": {
+      "total_review_queue_rows": 160,
+      "resolved": 28,
+      "deferred_blocked": 132
+    },
+    "updated_reasons": {
+      "missing-second-source": 7,
+      "special_categories_hold": 1
+    },
+    "database_changes_committed": false
+  },
+  "rollback_performed": true,
+  "rollback_receipt": "dish-pipeline-data/v333-rollback-receipt.json"
+}

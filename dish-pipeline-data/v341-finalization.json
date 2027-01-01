@@ -1,0 +1,173 @@
+{
+  "schema_version": 1,
+  "pipeline_version": "v3.4.1-staged-anchor-closeout",
+  "overall_closeout": "BLOCKED_NO_V341_PUBLICATION",
+  "anchor": {
+    "snapshot_path": "dish-pipeline-data/v3.4.1-prompt-snapshot.md",
+    "recorded_sha256": "ac903c1ab88912af439e04b29e05d881b143d34e5e7ae70097dda44edf263995",
+    "actual_sha256": "ac903c1ab88912af439e04b29e05d881b143d34e5e7ae70097dda44edf263995",
+    "entry_exit_hash_lock_match": true,
+    "final_audit_path": "dish-pipeline-data/v341-anchor-audit.json",
+    "final_audit_sha256": "fef9963cc7ed10cbfb7e1cbc344e1f366434ea57bab824f78f2b92217a9b7b8a"
+  },
+  "stage_summary": [
+    {
+      "stage": "S0",
+      "status": "executed",
+      "gate_verdict": "WARN",
+      "checklist_count": 9,
+      "entries_with_evidence": 9
+    },
+    {
+      "stage": "S1",
+      "status": "executed",
+      "gate_verdict": "WARN",
+      "checklist_count": 11,
+      "entries_with_evidence": 11
+    },
+    {
+      "stage": "S2",
+      "status": "executed",
+      "gate_verdict": "FAIL",
+      "checklist_count": 10,
+      "entries_with_evidence": 10
+    },
+    {
+      "stage": "S3",
+      "status": "mixed",
+      "gate_verdict": "WARN",
+      "checklist_count": 10,
+      "entries_with_evidence": 10
+    },
+    {
+      "stage": "S4",
+      "status": "mixed",
+      "gate_verdict": "FAIL",
+      "checklist_count": 14,
+      "entries_with_evidence": 14
+    },
+    {
+      "stage": "S5",
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "checklist_count": 2,
+      "entries_with_evidence": 2
+    }
+  ],
+  "s0_s4_audit": {
+    "required_clause_count": 54,
+    "clauses_with_evidence": 54,
+    "all_evidence_paths_exist": true,
+    "executed_items_with_unverified_evidence": 0,
+    "s4_pass_blocked_by_failures": true
+  },
+  "rollback": {
+    "manifest_path": "dish-pipeline-data/v341-rollback-manifest.json",
+    "sqlite_pre_sha256": "30b985b5d513242c9f18be1a5663ccef338de0eec4f85756813654b2130ff726",
+    "sqlite_post_sha256": "d1089ac60fa90f4ad104c0bd02f61ff9d80d7e067d3233dc32073b3790a156aa",
+    "active_database_logically_matches_backup": true,
+    "data_rollback_command": "python - <<'PY'\nimport sqlite3\nsrc=sqlite3.connect('dish-pipeline-data/nufi-v2.2.sqlite.pre-v341.bak')\ndst=sqlite3.connect('dish-pipeline-data/nufi-v2.2.sqlite')\nsrc.backup(dst)\ndst.close()\nsrc.close()\nPY",
+    "code_rollback_command": "No v3.4.1 code changes have been applied; preserve the existing worktree. Verify with `git rev-parse HEAD` and `git status --short`. Do not reset or restore pre-existing changes.",
+    "code_checkpoint_head": "08093c071677dea69e1dee2469abc26e1f75a141",
+    "current_head": "08093c071677dea69e1dee2469abc26e1f75a141",
+    "tracked_diff_sha256_at_s0": "de75ad959c3c5589ae16ea8840a7d95da62e6d895c905ffe39a63053616bc591",
+    "tracked_diff_sha256_at_s5": "de75ad959c3c5589ae16ea8840a7d95da62e6d895c905ffe39a63053616bc591",
+    "tracked_code_baseline_unchanged": true,
+    "requested_baseline_reference": "1266ed39...",
+    "requested_baseline_resolves": false
+  },
+  "arab_discovery": {
+    "max_new_dishes_per_run": 25,
+    "candidate_count": 25,
+    "summary": {
+      "staged_ambiguous": 21,
+      "rejected_duplicate": 4
+    },
+    "scored_candidate_count": 5,
+    "ER_similarity_score_policy": "Null when blocked or unsupported; no score fabricated.",
+    "max_badged_share_pct_default": 60,
+    "badged_share_pct": 88.5542,
+    "badge_cap_waived": true,
+    "badge_cap_waiver_reason_ar": "إظهار حالة المراجعة يمنع الإيحاء بأن السجلات غير المكتملة موثقة غذائياً.",
+    "badge_counts": {
+      "under_review": 132,
+      "unconfirmed_single_source": 15
+    },
+    "max_badge_reason_ar_chars": 63
+  },
+  "badge_footprint": {
+    "unique_reasons_count": 2,
+    "badge_payload_utf8_bytes": 33515,
+    "entries_utf8_bytes": 88081,
+    "badge_bytes_share_pct": 38.0502,
+    "bloat_ceiling_check": {
+      "status": "NOT_CONFIGURED",
+      "threshold_pct": null,
+      "reason": "No repository or user-provided bloat ceiling exists; no threshold was invented."
+    }
+  },
+  "code_quality": {
+    "codescene_tool_status": "tool_unavailable",
+    "codescene_inventory_completed": false,
+    "sonar_probe_status": "unconfigured",
+    "sonar_execution_mode": "local_static_fallback",
+    "sonar_gate_scope": "repo_static",
+    "sonar_quality_gate": "NOT_EVALUATED",
+    "sonar_remote_http_status": 200,
+    "no_fake_scores_or_gate_claims": true
+  },
+  "data_track": {
+    "dag_cycle_scc_count": 5,
+    "dag_orphan_count": 0,
+    "eurofir_unmeasured_full_dish_count": 34,
+    "yield_and_rf_missing_values_are_null": true,
+    "trust_ratchet_passed": true,
+    "branded_usda_rows": 0,
+    "cmp_frying_unified": true,
+    "cmp_frying_preference_consistent": false,
+    "verified_translations_before_after": [
+      2664,
+      2664
+    ],
+    "counters_before": {
+      "full": 34,
+      "dual_source_verified": 19,
+      "single_source_verified": 15,
+      "resolved": 28,
+      "deferred_blocked": 132,
+      "linked_variant": 17,
+      "no_public_source": 95,
+      "missing_second_source": 33,
+      "held_special": 4,
+      "verified_translations": 2664
+    },
+    "counters_after": {
+      "full": 34,
+      "dual_source_verified": 19,
+      "single_source_verified": 15,
+      "resolved": 28,
+      "deferred_blocked": 132,
+      "linked_variant": 17,
+      "no_public_source": 95,
+      "missing_second_source": 33,
+      "held_special": 4,
+      "verified_translations": 2664
+    },
+    "bundle_parity_path": "dish-pipeline-data/v341-bundle-parity.json",
+    "bundle_reverse_check": "isolated legacy v3.2 reverse check passed; no v3.4.1 bundle exists",
+    "v341_bundle_published": false,
+    "current_bundle_pipeline_version": "v3.2-quick-wins-closeout",
+    "current_bundle_bytes": 5066981,
+    "current_bundle_compression_ratio": 0.2313,
+    "pipeline_tests": "7/7 passed",
+    "tsc": "passed",
+    "lint": "passed",
+    "architecture_ratchet": "passed"
+  },
+  "immutable_artifacts": {
+    "sha256_manifest_path": "dish-pipeline-data/v341-artifacts.sha256",
+    "verified_hash_count": 17,
+    "final_audit_hash_is_reported_separately": true
+  },
+  "source_code_modified_by_v341": false
+}

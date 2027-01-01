@@ -1,0 +1,531 @@
+{
+  "schema_version": 1,
+  "prompt_snapshot_path": "dish-pipeline-data/v3.4.1-prompt-snapshot.md",
+  "prompt_sha256_path": "dish-pipeline-data/v3.4.1-prompt-snapshot.sha256",
+  "entries": [
+    {
+      "checklist_id": "S0-ANCHOR",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-s0-readiness.json",
+      "verification_method": "file_hash"
+    },
+    {
+      "checklist_id": "S0-INTEGRITY-CHECK",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-s0-readiness.json",
+      "verification_method": "command_exit_0"
+    },
+    {
+      "checklist_id": "S0-QUICK-CHECK",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-s0-readiness.json",
+      "verification_method": "command_exit_0"
+    },
+    {
+      "checklist_id": "S0-SQLITE-BACKUP",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/nufi-v2.2.sqlite.pre-v341.bak",
+      "verification_method": "file_hash"
+    },
+    {
+      "checklist_id": "S0-SQLITE-PRE-SHA256",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-rollback-manifest.json",
+      "verification_method": "file_hash"
+    },
+    {
+      "checklist_id": "S0-CODE-CHECKPOINT",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "WARN",
+      "reason": "HEAD checkpoint resolves, but worktree contains pre-existing changes and supplied baseline is incomplete.",
+      "evidence_path": "dish-pipeline-data/v341-s0-readiness.json",
+      "verification_method": "command_exit_0"
+    },
+    {
+      "checklist_id": "S0-ROLLBACK-MANIFEST",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-rollback-manifest.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S0-ROLLBACK-READINESS",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "WARN",
+      "reason": "Data rollback is verified; code checkpoint is recorded but repository state is not clean.",
+      "evidence_path": "dish-pipeline-data/v341-s0-readiness.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S0-ANCHOR-EXIT",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-s0-readiness.json",
+      "verification_method": "file_hash"
+    },
+    {
+      "checklist_id": "S1-CAPPED-DISCOVERY",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-s1-validation.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S1-BADGE-CAP",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "WARN",
+      "reason": "88.5542% badge share exceeds default 60%; explicit transparency waiver is documented.",
+      "evidence_path": "dish-pipeline-data/v341-badge-manifest.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S1-ER-BLOCKING",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-arab-discovery.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S1-ER-SCORING",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "WARN",
+      "reason": "Only five candidates have supported similarity scores; other ineligible/unsupported comparisons remain null.",
+      "evidence_path": "dish-pipeline-data/v341-s1-validation.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S1-ER-CLUSTERING",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "WARN",
+      "reason": "21 candidates remain staged_ambiguous; none meet admission requirements.",
+      "evidence_path": "dish-pipeline-data/v341-arab-discovery.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S1-PREFIX-NORMALIZATION",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-arab-discovery.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S1-CANONICAL-BADGES",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-badge-manifest.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S1-REASON-LIMIT",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-s1-validation.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S1-DISCOVERY-ARTIFACT",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-arab-discovery.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S1-BADGE-ARTIFACT",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-badge-manifest.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S1-ANCHOR-EXIT",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-s1-validation.json",
+      "verification_method": "file_hash"
+    },
+    {
+      "checklist_id": "S2-DAG-CYCLES",
+      "stage": "S2",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "FAIL",
+      "reason": "Five nontrivial strongly connected components remain.",
+      "evidence_path": "dish-pipeline-data/v341-dag-audit.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S2-DAG-ORPHANS",
+      "stage": "S2",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-dag-audit.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S2-NORMALIZED-PARENT",
+      "stage": "S2",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-dag-audit.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S2-BADGE-DECOUPLING",
+      "stage": "S2",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-badge-manifest.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S2-EUROFIR-WARNINGS",
+      "stage": "S2",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "WARN",
+      "reason": "All 34 full dishes lack measured YF and component RF fields; values remain Missing/null, not zero.",
+      "evidence_path": "dish-pipeline-data/v341-eurofir-warnings.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S2-MISSING-NE-ZERO",
+      "stage": "S2",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-s2-validation.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S2-TRUST-RATCHET",
+      "stage": "S2",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-trust-ratchet.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S2-BRANDED-USDA",
+      "stage": "S2",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-trust-ratchet.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S2-CMP-FRYING",
+      "stage": "S2",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "WARN",
+      "reason": "All actual candidate IDs resolve to FNDDS 2710180 and absorbed=true; stale dataset_preference remains SR Legacy.",
+      "evidence_path": "dish-pipeline-data/v341-trust-ratchet.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S2-ANCHOR-EXIT",
+      "stage": "S2",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-s2-validation.json",
+      "verification_method": "file_hash"
+    },
+    {
+      "checklist_id": "S3-TIMEOUT-RECORDING",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "WARN",
+      "reason": "Shell probes used explicit timeouts except one local diff hash; MCP schemas have no timeout parameter.",
+      "evidence_path": "dish-pipeline-data/v341-codescene-audit.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S3-CODESCENE-INVENTORY",
+      "stage": "S3",
+      "required": true,
+      "status": "deferred_with_reason",
+      "gate_verdict": "WARN",
+      "reason": "No CodeScene access token and no local CLI; no scores fabricated.",
+      "evidence_path": "dish-pipeline-data/v341-codescene-audit.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S3-CODE-REFRACTOR-DELTA",
+      "stage": "S3",
+      "required": true,
+      "status": "deferred_with_reason",
+      "gate_verdict": "WARN",
+      "reason": "No CodeScene inventory; source files left unchanged to preserve pre-existing worktree.",
+      "evidence_path": "dish-pipeline-data/v341-codescene-audit.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S3-PIPELINE-TEST",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-sonar-report.json",
+      "verification_method": "command_exit_0"
+    },
+    {
+      "checklist_id": "S3-TSC",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-sonar-report.json",
+      "verification_method": "command_exit_0"
+    },
+    {
+      "checklist_id": "S3-LINT",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-sonar-report.json",
+      "verification_method": "command_exit_0"
+    },
+    {
+      "checklist_id": "S3-ARCH-RATCHET",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-sonar-report.json",
+      "verification_method": "command_exit_0"
+    },
+    {
+      "checklist_id": "S3-SONAR-PROBE",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "WARN",
+      "reason": "SonarCloud HTTP 200, but no token/host URL or local scanner is configured.",
+      "evidence_path": "dish-pipeline-data/v341-sonar-report.json",
+      "verification_method": "command_exit_0"
+    },
+    {
+      "checklist_id": "S3-SONAR-REPORT",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "WARN",
+      "reason": "Fallback checks passed; Sonar quality gate is not evaluated.",
+      "evidence_path": "dish-pipeline-data/v341-sonar-report.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S3-ANCHOR-EXIT",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-s3-validation.json",
+      "verification_method": "file_hash"
+    },
+    {
+      "checklist_id": "S4-UI-BADGE-WIRING",
+      "stage": "S4",
+      "required": true,
+      "status": "blocked",
+      "gate_verdict": "FAIL",
+      "reason": "S2 DAG blocker failed; UI source changes were withheld to preserve the v3.2 baseline and existing worktree.",
+      "evidence_path": "dish-pipeline-data/v341-s4-validation.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S4-RECONCILE",
+      "stage": "S4",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "WARN",
+      "reason": "v261Reconcile ran only on an isolated staging copy; active v28 ledger was not overwritten.",
+      "evidence_path": "dish-pipeline-data/v341-s4-staging-report.json",
+      "verification_method": "command_exit_0"
+    },
+    {
+      "checklist_id": "S4-FINALIZE",
+      "stage": "S4",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "WARN",
+      "reason": "v26Finalize ran on staging and passed its legacy v3.2 gate, which does not test the S2 DAG blocker.",
+      "evidence_path": "dish-pipeline-data/v341-s4-staging-report.json",
+      "verification_method": "command_exit_0"
+    },
+    {
+      "checklist_id": "S4-BUNDLE-REBUILD",
+      "stage": "S4",
+      "required": true,
+      "status": "blocked",
+      "gate_verdict": "FAIL",
+      "reason": "No v3.4.1 bundle was published because S2 failed; legacy script emits v3.2 only.",
+      "evidence_path": "dish-pipeline-data/v341-bundle-parity.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S4-BACKUP-HASH-LOCK",
+      "stage": "S4",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-rollback-manifest.json",
+      "verification_method": "file_hash"
+    },
+    {
+      "checklist_id": "S4-BUNDLE-PARITY",
+      "stage": "S4",
+      "required": true,
+      "status": "blocked",
+      "gate_verdict": "FAIL",
+      "reason": "v3.4.1 bundle was not built; only isolated legacy v3.2 bundle parity was checked.",
+      "evidence_path": "dish-pipeline-data/v341-bundle-parity.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S4-ARTIFACT-HASHES",
+      "stage": "S4",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-artifacts.sha256",
+      "verification_method": "file_hash"
+    },
+    {
+      "checklist_id": "S4-ROLLBACK-GATE",
+      "stage": "S4",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "reason": "Active database logical content matches the S0 backup; no production data/bundle writes occurred.",
+      "evidence_path": "dish-pipeline-data/v341-s4-staging-report.json",
+      "verification_method": "file_hash"
+    },
+    {
+      "checklist_id": "S4-REVERSE-CHECK",
+      "stage": "S4",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "WARN",
+      "reason": "Reverse check passed for the isolated legacy v3.2 staging bundle, not a v3.4.1 publication.",
+      "evidence_path": "dish-pipeline-data/v341-s4-staging-report.json",
+      "verification_method": "command_exit_0"
+    },
+    {
+      "checklist_id": "S4-PIPELINE-TEST",
+      "stage": "S4",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-s4-validation.json",
+      "verification_method": "command_exit_0"
+    },
+    {
+      "checklist_id": "S4-TSC",
+      "stage": "S4",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-s4-validation.json",
+      "verification_method": "command_exit_0"
+    },
+    {
+      "checklist_id": "S4-LINT",
+      "stage": "S4",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-s4-validation.json",
+      "verification_method": "command_exit_0"
+    },
+    {
+      "checklist_id": "S4-ARCH-RATCHET",
+      "stage": "S4",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-s4-validation.json",
+      "verification_method": "command_exit_0"
+    },
+    {
+      "checklist_id": "S4-ANCHOR-EXIT",
+      "stage": "S4",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-s4-validation.json",
+      "verification_method": "file_hash"
+    },
+    {
+      "checklist_id": "S5-ANCHOR-RECONCILIATION",
+      "stage": "S5",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-finalization.json",
+      "verification_method": "file_hash"
+    },
+    {
+      "checklist_id": "S5-ARABIC-REPORT",
+      "stage": "S5",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v341-finalization.json",
+      "verification_method": "json_schema_check"
+    }
+  ]
+}

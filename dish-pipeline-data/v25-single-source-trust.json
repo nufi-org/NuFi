@@ -1,9 +1,9 @@
 {
-  "generated_at": "2027-01-01T00:18:16.798Z",
+  "generated_at": "2027-01-01T07:10:40.413Z",
   "upgraded": [],
   "structural_balance_check": {
-    "passed": 28,
-    "rejected": 3,
+    "passed": 34,
+    "rejected": 0,
     "details": [
       {
         "canonical_key": "dish.eg.basbousa",
@@ -84,6 +84,32 @@
         "passed": true
       },
       {
+        "canonical_key": "dish.gulf.laban-drink",
+        "trust_tier": "single_source_verified",
+        "sum": 100,
+        "primary": "cmp.buttermilk",
+        "close_proxy_primary_count": 1,
+        "checks": {
+          "sum_100": true,
+          "has_primary_main": true,
+          "cmp_frying_no_outlier_spike": true
+        },
+        "passed": true
+      },
+      {
+        "canonical_key": "dish.gulf.machboos",
+        "trust_tier": "dual_source_verified",
+        "sum": 100,
+        "primary": "cmp.chicken-thigh",
+        "close_proxy_primary_count": 1,
+        "checks": {
+          "sum_100": true,
+          "has_primary_main": true,
+          "cmp_frying_no_outlier_spike": true
+        },
+        "passed": true
+      },
+      {
         "canonical_key": "dish.ir.doogh",
         "trust_tier": "single_source_verified",
         "sum": 100,
@@ -117,10 +143,10 @@
         "close_proxy_primary_count": 1,
         "checks": {
           "sum_100": true,
-          "has_primary_main": false,
+          "has_primary_main": true,
           "cmp_frying_no_outlier_spike": true
         },
-        "passed": false
+        "passed": true
       },
       {
         "canonical_key": "dish.lev.baklava",
@@ -179,13 +205,13 @@
         "trust_tier": "single_source_verified",
         "sum": 100,
         "primary": "cmp.chicken-stock",
-        "close_proxy_primary_count": 3,
+        "close_proxy_primary_count": 4,
         "checks": {
           "sum_100": true,
-          "has_primary_main": false,
+          "has_primary_main": true,
           "cmp_frying_no_outlier_spike": true
         },
-        "passed": false
+        "passed": true
       },
       {
         "canonical_key": "dish.lev.halva",
@@ -296,13 +322,13 @@
         "trust_tier": "single_source_verified",
         "sum": 100,
         "primary": "cmp.sumac",
-        "close_proxy_primary_count": 0,
+        "close_proxy_primary_count": 1,
         "checks": {
           "sum_100": true,
-          "has_primary_main": false,
+          "has_primary_main": true,
           "cmp_frying_no_outlier_spike": true
         },
-        "passed": false
+        "passed": true
       },
       {
         "canonical_key": "dish.lev.tabbouleh",
@@ -349,6 +375,19 @@
         "sum": 100,
         "primary": "cmp.water",
         "close_proxy_primary_count": 0,
+        "checks": {
+          "sum_100": true,
+          "has_primary_main": true,
+          "cmp_frying_no_outlier_spike": true
+        },
+        "passed": true
+      },
+      {
+        "canonical_key": "dish.ma.couscous",
+        "trust_tier": "single_source_verified",
+        "sum": 100,
+        "primary": "cmp.lamb-stew",
+        "close_proxy_primary_count": 4,
         "checks": {
           "sum_100": true,
           "has_primary_main": true,
@@ -410,7 +449,7 @@
       }
     ],
     "promotion_guard": {
-      "blocked_count": 7,
+      "blocked_count": 8,
       "downgraded_count": 0,
       "details": [
         {
@@ -441,8 +480,17 @@
           "reason": "more_than_one_primary_close_proxy_requires_review"
         },
         {
-          "canonical_key": "dish.lev.atayef",
+          "canonical_key": "dish.gulf.laban-drink",
           "trust_tier": "single_source_verified",
+          "is_new_promotion": true,
+          "close_proxy_primary_count": 1,
+          "blocked_from_dual_promotion": false,
+          "auto_promotion_downgraded": false,
+          "reason": "promotion_guard_checked"
+        },
+        {
+          "canonical_key": "dish.gulf.machboos",
+          "trust_tier": "dual_source_verified",
           "is_new_promotion": true,
           "close_proxy_primary_count": 1,
           "blocked_from_dual_promotion": false,
@@ -452,52 +500,25 @@
         {
           "canonical_key": "dish.lev.baklava",
           "trust_tier": "single_source_verified",
-          "is_new_promotion": true,
+          "is_new_promotion": false,
           "close_proxy_primary_count": 3,
           "blocked_from_dual_promotion": true,
           "auto_promotion_downgraded": false,
           "reason": "more_than_one_primary_close_proxy_requires_review"
-        },
-        {
-          "canonical_key": "dish.lev.fatayer",
-          "trust_tier": "single_source_verified",
-          "is_new_promotion": true,
-          "close_proxy_primary_count": 0,
-          "blocked_from_dual_promotion": false,
-          "auto_promotion_downgraded": false,
-          "reason": "promotion_guard_checked"
-        },
-        {
-          "canonical_key": "dish.lev.fattoush",
-          "trust_tier": "single_source_verified",
-          "is_new_promotion": true,
-          "close_proxy_primary_count": 1,
-          "blocked_from_dual_promotion": false,
-          "auto_promotion_downgraded": false,
-          "reason": "promotion_guard_checked"
         },
         {
           "canonical_key": "dish.lev.freekeh-soup",
           "trust_tier": "single_source_verified",
-          "is_new_promotion": true,
-          "close_proxy_primary_count": 3,
+          "is_new_promotion": false,
+          "close_proxy_primary_count": 4,
           "blocked_from_dual_promotion": true,
           "auto_promotion_downgraded": false,
           "reason": "more_than_one_primary_close_proxy_requires_review"
         },
         {
-          "canonical_key": "dish.lev.maamoul",
-          "trust_tier": "single_source_verified",
-          "is_new_promotion": true,
-          "close_proxy_primary_count": 1,
-          "blocked_from_dual_promotion": false,
-          "auto_promotion_downgraded": false,
-          "reason": "promotion_guard_checked"
-        },
-        {
           "canonical_key": "dish.lev.muhammara",
           "trust_tier": "single_source_verified",
-          "is_new_promotion": true,
+          "is_new_promotion": false,
           "close_proxy_primary_count": 2,
           "blocked_from_dual_promotion": true,
           "auto_promotion_downgraded": false,
@@ -506,20 +527,20 @@
         {
           "canonical_key": "dish.lev.musakhan",
           "trust_tier": "single_source_verified",
-          "is_new_promotion": true,
+          "is_new_promotion": false,
           "close_proxy_primary_count": 2,
           "blocked_from_dual_promotion": true,
           "auto_promotion_downgraded": false,
           "reason": "more_than_one_primary_close_proxy_requires_review"
         },
         {
-          "canonical_key": "dish.lev.sumac",
+          "canonical_key": "dish.ma.couscous",
           "trust_tier": "single_source_verified",
           "is_new_promotion": true,
-          "close_proxy_primary_count": 0,
-          "blocked_from_dual_promotion": false,
+          "close_proxy_primary_count": 4,
+          "blocked_from_dual_promotion": true,
           "auto_promotion_downgraded": false,
-          "reason": "promotion_guard_checked"
+          "reason": "more_than_one_primary_close_proxy_requires_review"
         }
       ]
     }

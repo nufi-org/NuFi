@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "stage": "S4",
+  "sqlite_pre_sha256_confirmed": true,
+  "sqlite_post_sha256": "d1089ac60fa90f4ad104c0bd02f61ff9d80d7e067d3233dc32073b3790a156aa",
+  "active_sqlite_logical_content_matches_pre_backup": true,
+  "bundle_version_requested": "v3.4.1-staged-anchor-closeout",
+  "v341_bundle_rebuilt": false,
+  "v341_bundle_manifest_updated": false,
+  "publication_gate_passed": false,
+  "publication_blockers": {
+    "dag_cycles": 5,
+    "orphan_variants": 0,
+    "reason": "S2 blocker gate failed; existing v26Finalize emits v3.2, not v3.4.1."
+  },
+  "staging_legacy_bundle_check": {
+    "pipeline_version": "v3.2-quick-wins-closeout",
+    "row_count_checksum_parity": true,
+    "excluded_tables_absent": true,
+    "manifest_check_passed": true,
+    "dict_id": "nufi-v22-zstd-dict",
+    "dict_version": 1,
+    "bundle_bytes": 5066980,
+    "compression_ratio": 0.2313
+  },
+  "current_repository_bundle": {
+    "pipeline_version": "v3.2-quick-wins-closeout",
+    "bundle_bytes": 5066981,
+    "compression_ratio": 0.2313,
+    "unchanged": true
+  },
+  "badge_metrics": {
+    "max_badge_reason_ar_chars": 63,
+    "max_badge_reason_ar_limit": 120,
+    "max_reason_limit_passed": true,
+    "unique_reasons_count": 2,
+    "badge_bytes_share_pct": 38.0502,
+    "bloat_ceiling_check": {
+      "status": "NOT_CONFIGURED",
+      "threshold_pct": null,
+      "reason": "No repository or user-provided bloat ceiling exists; no threshold was invented."
+    }
+  },
+  "new_v341_bundle_parity": "NOT_RUN_NO_V341_BUNDLE_PUBLISHED",
+  "production_files_updated": []
+}

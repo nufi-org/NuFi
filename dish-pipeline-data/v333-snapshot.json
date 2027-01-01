@@ -1,0 +1,27 @@
+{
+  "generated_at_utc": "2027-01-01T07:30:42Z",
+  "pipeline_version": "v3.3.3-eurofir-er-closeout",
+  "database": "dish-pipeline-data/nufi-v2.2.sqlite",
+  "backup": "dish-pipeline-data/nufi-v2.2.sqlite.pre-v333.bak",
+  "backup_sha256": "30b985b5d513242c9f18be1a5663ccef338de0eec4f85756813654b2130ff726",
+  "counts_before_run": {
+    "full": 34,
+    "dual_source_verified": 19,
+    "single_source_verified": 15,
+    "resolved": 28,
+    "deferred_blocked": 132,
+    "linked_variant": 17,
+    "no_public_source": 95,
+    "missing_second_source": 33,
+    "held_special": 4,
+    "verified_translations": 2664
+  },
+  "source_status_counts": {
+    "pending": 132,
+    "resolved": 28
+  },
+  "count_provenance": {
+    "dish_and_translation_counts": "read-only SELECT from pre-run database snapshot",
+    "review blocker/disposition counts": "pre-run dish-pipeline-data/v28-closeout-ledger.json"
+  }
+}

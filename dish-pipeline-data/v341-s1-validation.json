@@ -1,0 +1,42 @@
+{
+  "stage": "S1",
+  "json_schema_check": "PASS",
+  "candidate_count": 25,
+  "candidate_summary": {
+    "staged_ambiguous": 21,
+    "rejected_duplicate": 4
+  },
+  "eligible_scored_candidates": 5,
+  "cross_block_scores": 0,
+  "badge_population": {
+    "dish_rows": 166,
+    "badged_rows": 147,
+    "badge_counts": {
+      "under_review": 132,
+      "unconfirmed_single_source": 15
+    },
+    "unverified_source_count": 0,
+    "unconfirmed_single_source_count": 15,
+    "under_review_count": 132
+  },
+  "badged_share_pct": 88.5542,
+  "waiver_reason_ar": "إظهار حالة المراجعة يمنع الإيحاء بأن السجلات غير المكتملة موثقة غذائياً.",
+  "max_badge_reason_ar_chars": 63,
+  "footprint": {
+    "unique_reasons_count": 2,
+    "badge_payload_utf8_bytes": 33515,
+    "entries_utf8_bytes": 88081,
+    "badge_bytes_share_pct": 38.0502,
+    "bloat_ceiling_check": {
+      "status": "NOT_CONFIGURED",
+      "threshold_pct": null,
+      "reason": "No repository or user-provided bloat ceiling exists; no threshold was invented."
+    }
+  },
+  "verified_translation_rows": 2664,
+  "database_modified": false,
+  "source_json_sha256": {
+    "v341-arab-discovery.json": "826fac78b5c4e97e0e4420137e02f946a90503a5a0a97bc2f8d8fd2de201f9a7",
+    "v341-badge-manifest.json": "4996cf11576a74c333204de2c7149b675a2d26f49a58a7eec24105e3493e8f93"
+  }
+}

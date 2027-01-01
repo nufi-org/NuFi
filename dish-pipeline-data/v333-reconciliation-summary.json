@@ -1,0 +1,32 @@
+{
+  "generated_at_utc": "2027-01-01T07:47:15.772864Z",
+  "command": "node scripts/dishPipeline/v261Reconcile.mjs",
+  "review_queue_updates": 8,
+  "updated_reason_counts": {
+    "missing-second-source": 7,
+    "special_categories_hold": 1
+  },
+  "queue_counts": {
+    "total": 160,
+    "resolved": 28,
+    "deferred_blocked": 132
+  },
+  "closeout_dispositions": {
+    "promoted_full": 28,
+    "blocked_external_evidence": 111,
+    "linked_variant": 17,
+    "held_special": 4
+  },
+  "blocker_codes": {
+    "none": 32,
+    "no_public_source": 95,
+    "missing_second_source": 33
+  },
+  "unmapped_components": {
+    "gap_components": 0,
+    "alias_gap": 0,
+    "dataset_gap": 0,
+    "cmp_frying_status": "verified: all cmp.frying map to FNDDS 2710180 (Vegetable oil, NFS), close_proxy, absorbed=true, no gap_flag"
+  },
+  "commit_status": "rolled_back_after_failed_eurofir_er_gates"
+}

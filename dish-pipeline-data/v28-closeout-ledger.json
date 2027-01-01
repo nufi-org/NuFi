@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T00:18:36.117Z",
+  "generated_at": "2027-01-01T09:16:15.697Z",
   "proxy_backed_dishes_count": 2,
   "proxy_backed_dish_keys": [
     "dish.lev.freekeh-soup",
@@ -149,27 +149,27 @@
       "reason": "absent from local usda_foods tables; resolved via separated external_reference entries"
     }
   ],
-  "total_review_queue_rows": 160,
+  "total_review_queue_rows": 179,
   "queue_status_counts": {
-    "resolved": 25,
-    "deferred_blocked": 135
+    "resolved": 28,
+    "deferred_blocked": 151
   },
   "closeout_disposition_counts": {
-    "promoted_full": 25,
-    "blocked_external_evidence": 118,
-    "linked_variant": 13,
+    "promoted_full": 28,
+    "blocked_external_evidence": 129,
+    "linked_variant": 18,
     "held_special": 4
   },
   "blocker_code_counts": {
-    "none": 29,
-    "no_public_source": 91,
-    "missing_second_source": 40
+    "none": 32,
+    "no_public_source": 96,
+    "missing_second_source": 51
   },
   "matrix": {
-    "resolved|promoted_full|none": 25,
+    "resolved|promoted_full|none": 28,
     "deferred_blocked|blocked_external_evidence|no_public_source": 78,
-    "deferred_blocked|blocked_external_evidence|missing_second_source": 40,
-    "deferred_blocked|linked_variant|no_public_source": 13,
+    "deferred_blocked|linked_variant|no_public_source": 18,
+    "deferred_blocked|blocked_external_evidence|missing_second_source": 51,
     "deferred_blocked|held_special|none": 4
   },
   "rows": [
@@ -214,36 +214,41 @@
     {
       "review_id": 3,
       "canonical_key": "dish.gulf.machboos",
-      "queue_status": "deferred_blocked",
-      "closeout_disposition": "blocked_external_evidence",
-      "blocker_code": "missing_second_source",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
       "decision_type": "supply_regional_recipe",
       "evidence_refs": [
         {
           "source_id": "https://www.unicornsinthekitchen.com/machboos/",
-          "sha256": "ca5d61d1c686cfeb266c3a07de0401229c6feee66fef0b580b3b3458860aa778",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.hungrypaprikas.com/chicken-machboos/",
+          "sha256": null,
           "release_date": null
         }
       ],
-      "review_after": "2027-01-31",
-      "resolved_at": null
+      "review_after": null,
+      "resolved_at": "2027-01-01 07:10:26"
     },
     {
       "review_id": 4,
       "canonical_key": "dish.ma.couscous",
-      "queue_status": "deferred_blocked",
-      "closeout_disposition": "blocked_external_evidence",
-      "blocker_code": "missing_second_source",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
       "decision_type": "supply_regional_recipe",
       "evidence_refs": [
         {
-          "source_id": "https://www.unicornsinthekitchen.com/how-to-cook-couscous/",
-          "sha256": "3ec35d6b14cde347d187df105c653b0bd1fc3c9512974430f4a434769f3586ae",
+          "source_id": "https://tasteofmaroc.com/moroccan-couscous-with-seven-vegetables/",
+          "sha256": null,
           "release_date": null
         }
       ],
-      "review_after": "2027-01-31",
-      "resolved_at": null
+      "review_after": null,
+      "resolved_at": "2027-01-01 07:10:27"
     },
     {
       "review_id": 6,
@@ -612,9 +617,9 @@
       "review_id": 34,
       "canonical_key": "dish.lev.manakish-cheese",
       "queue_status": "deferred_blocked",
-      "closeout_disposition": "blocked_external_evidence",
-      "blocker_code": "missing_second_source",
-      "decision_type": "supply_regional_recipe",
+      "closeout_disposition": "linked_variant",
+      "blocker_code": "no_public_source",
+      "decision_type": "confirm_variant_parent",
       "evidence_refs": [],
       "review_after": "2027-01-31",
       "resolved_at": null
@@ -805,9 +810,9 @@
       "review_id": 48,
       "canonical_key": "dish.lev.fattet-hummus",
       "queue_status": "deferred_blocked",
-      "closeout_disposition": "blocked_external_evidence",
-      "blocker_code": "missing_second_source",
-      "decision_type": "supply_regional_recipe",
+      "closeout_disposition": "linked_variant",
+      "blocker_code": "no_public_source",
+      "decision_type": "confirm_variant_parent",
       "evidence_refs": [],
       "review_after": "2027-01-31",
       "resolved_at": null
@@ -1153,9 +1158,9 @@
       "review_id": 73,
       "canonical_key": "dish.gulf.luqaimat",
       "queue_status": "deferred_blocked",
-      "closeout_disposition": "blocked_external_evidence",
-      "blocker_code": "missing_second_source",
-      "decision_type": "supply_regional_recipe",
+      "closeout_disposition": "linked_variant",
+      "blocker_code": "no_public_source",
+      "decision_type": "confirm_variant_parent",
       "evidence_refs": [],
       "review_after": "2027-01-31",
       "resolved_at": null
@@ -1229,13 +1234,19 @@
     {
       "review_id": 80,
       "canonical_key": "dish.gulf.laban-drink",
-      "queue_status": "deferred_blocked",
-      "closeout_disposition": "blocked_external_evidence",
-      "blocker_code": "missing_second_source",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
       "decision_type": "supply_regional_recipe",
-      "evidence_refs": [],
-      "review_after": "2027-01-31",
-      "resolved_at": null
+      "evidence_refs": [
+        {
+          "source_id": "local_usda_food:172225",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2027-01-01 07:10:27"
     },
     {
       "review_id": 81,
@@ -2100,9 +2111,9 @@
       "review_id": 158,
       "canonical_key": "dish.tr.lahmacun-turkish",
       "queue_status": "deferred_blocked",
-      "closeout_disposition": "blocked_external_evidence",
-      "blocker_code": "missing_second_source",
-      "decision_type": "supply_regional_recipe",
+      "closeout_disposition": "linked_variant",
+      "blocker_code": "no_public_source",
+      "decision_type": "confirm_variant_parent",
       "evidence_refs": [],
       "review_after": "2027-01-31",
       "resolved_at": null
@@ -2186,6 +2197,215 @@
       "closeout_disposition": "linked_variant",
       "blocker_code": "no_public_source",
       "decision_type": "confirm_variant_parent",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 322,
+      "canonical_key": "dish.gulf.sayaddiyah",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 323,
+      "canonical_key": "dish.gulf.mantu",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 324,
+      "canonical_key": "dish.gulf.madoos",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 325,
+      "canonical_key": "dish.gulf.kbebah-hail",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 326,
+      "canonical_key": "dish.gulf.hasawi-rice",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 327,
+      "canonical_key": "dish.gulf.mansaf-saudi",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 328,
+      "canonical_key": "dish.gulf.mutabbaq",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 329,
+      "canonical_key": "dish.gulf.meat-kabsa",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "linked_variant",
+      "blocker_code": "no_public_source",
+      "decision_type": "confirm_variant_parent",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 330,
+      "canonical_key": "dish.gulf.temmn",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 331,
+      "canonical_key": "dish.gulf.shish-barak",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 332,
+      "canonical_key": "dish.gulf.haneeth",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 333,
+      "canonical_key": "dish.gulf.saleeq",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 334,
+      "canonical_key": "dish.gulf.raqsh",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 335,
+      "canonical_key": "dish.gulf.areekah-saudi",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 336,
+      "canonical_key": "dish.gulf.southern-aseedah",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 337,
+      "canonical_key": "dish.gulf.marasee",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 338,
+      "canonical_key": "dish.gulf.hininy",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 339,
+      "canonical_key": "dish.gulf.masoub-saudi",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 340,
+      "canonical_key": "dish.gulf.jamriyah",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
       "evidence_refs": [],
       "review_after": "2027-01-31",
       "resolved_at": null

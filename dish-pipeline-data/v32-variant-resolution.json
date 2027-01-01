@@ -1,0 +1,277 @@
+{
+  "generated_at": "2027-01-01T07:11:01.590Z",
+  "pipeline_version": "v3.2-quick-wins-closeout",
+  "rule": "Link or promote only when the parent canonical_key exists, is full, same dish_family_key, and shares core main ingredients; never create orphan variant_of links.",
+  "target_count": 5,
+  "orphan_variant_of_before": [],
+  "orphan_variant_of_after": [],
+  "orphan_variant_of_count": 0,
+  "summary": {
+    "linked_full_parent": 1,
+    "parent_not_full_yet": 4
+  },
+  "alias_mismatches": [
+    {
+      "canonical_key": "dish.lev.manakish-cheese",
+      "requested_parent_ref": "dish.levant.manakish-zaatar",
+      "stored_canonical_key": "dish.lev.manakish-zaatar",
+      "requested_ref_exists_in_dishes": false,
+      "normalized_alias_candidate": "dish.lev.manakish-zaatar",
+      "normalized_exists_in_dishes": true,
+      "prefix_alias_rule": "dish.levant.* -> dish.lev.* ; dish.egypt.* -> dish.eg.*",
+      "resolved_to_canonical": "dish.lev.manakish-zaatar",
+      "note": "requested prefix alias is not a dishes.canonical_key; stored canonical key is used"
+    },
+    {
+      "canonical_key": "dish.lev.fattet-hummus",
+      "requested_parent_ref": "dish.egypt.fattah",
+      "stored_canonical_key": "dish.eg.fattah",
+      "requested_ref_exists_in_dishes": false,
+      "normalized_alias_candidate": "dish.eg.fattah",
+      "normalized_exists_in_dishes": true,
+      "prefix_alias_rule": "dish.levant.* -> dish.lev.* ; dish.egypt.* -> dish.eg.*",
+      "resolved_to_canonical": "dish.eg.fattah",
+      "note": "requested prefix alias is not a dishes.canonical_key; stored canonical key is used"
+    },
+    {
+      "canonical_key": "dish.gulf.luqaimat",
+      "requested_parent_ref": "dish.egypt.luqmet-el-qadi",
+      "stored_canonical_key": "dish.eg.luqmet-el-qadi",
+      "requested_ref_exists_in_dishes": false,
+      "normalized_alias_candidate": "dish.eg.luqmet-el-qadi",
+      "normalized_exists_in_dishes": true,
+      "prefix_alias_rule": "dish.levant.* -> dish.lev.* ; dish.egypt.* -> dish.eg.*",
+      "resolved_to_canonical": "dish.eg.luqmet-el-qadi",
+      "note": "requested prefix alias is not a dishes.canonical_key; stored canonical key is used"
+    },
+    {
+      "canonical_key": "dish.tr.lahmacun-turkish",
+      "requested_parent_ref": "dish.levant.lahm-bi-ajein",
+      "stored_canonical_key": "dish.lev.lahm-bi-ajein",
+      "requested_ref_exists_in_dishes": false,
+      "normalized_alias_candidate": "dish.lev.lahm-bi-ajein",
+      "normalized_exists_in_dishes": true,
+      "prefix_alias_rule": "dish.levant.* -> dish.lev.* ; dish.egypt.* -> dish.eg.*",
+      "resolved_to_canonical": "dish.lev.lahm-bi-ajein",
+      "note": "requested prefix alias is not a dishes.canonical_key; stored canonical key is used"
+    }
+  ],
+  "rows": [
+    {
+      "canonical_key": "dish.gulf.machboos",
+      "stored_variant_of": "dish.gulf.kabsa",
+      "requested_parent_ref": "dish.gulf.kabsa",
+      "alias_mismatch": null,
+      "parent": {
+        "canonical_key": "dish.gulf.kabsa",
+        "exists": true,
+        "dish_family_key": "family.kabsa",
+        "dish_type": "composite",
+        "record_kind": "full",
+        "trust_tier": "dual_source_verified"
+      },
+      "checks": {
+        "parent_exists": true,
+        "parent_is_full": true,
+        "family_compatible": true,
+        "core_ingredients_compatible": true,
+        "child_main_components": [
+          "cmp.chicken-thigh",
+          "cmp.rice-long",
+          "cmp.onion",
+          "cmp.raisins-golden",
+          "cmp.almonds"
+        ],
+        "parent_main_components": [
+          "cmp.chicken-thigh",
+          "cmp.tomato-raw",
+          "cmp.onion",
+          "cmp.rice-long",
+          "cmp.raisins-golden",
+          "cmp.almonds"
+        ],
+        "shared_core_components": [
+          "cmp.chicken-thigh",
+          "cmp.rice-long",
+          "cmp.onion",
+          "cmp.raisins-golden",
+          "cmp.almonds"
+        ]
+      },
+      "resolution": "linked_full_parent",
+      "queue_action": {
+        "action": "linked_parent_full",
+        "decision_type": null,
+        "orphan_link_created": false
+      }
+    },
+    {
+      "canonical_key": "dish.lev.manakish-cheese",
+      "stored_variant_of": "dish.lev.manakish-zaatar",
+      "requested_parent_ref": "dish.levant.manakish-zaatar",
+      "alias_mismatch": {
+        "requested_parent_ref": "dish.levant.manakish-zaatar",
+        "stored_canonical_key": "dish.lev.manakish-zaatar",
+        "requested_ref_exists_in_dishes": false,
+        "normalized_alias_candidate": "dish.lev.manakish-zaatar",
+        "normalized_exists_in_dishes": true,
+        "prefix_alias_rule": "dish.levant.* -> dish.lev.* ; dish.egypt.* -> dish.eg.*",
+        "resolved_to_canonical": "dish.lev.manakish-zaatar",
+        "note": "requested prefix alias is not a dishes.canonical_key; stored canonical key is used"
+      },
+      "parent": {
+        "canonical_key": "dish.lev.manakish-zaatar",
+        "exists": true,
+        "dish_family_key": "family.manakish",
+        "dish_type": "composite",
+        "record_kind": "catalog",
+        "trust_tier": null
+      },
+      "checks": {
+        "parent_exists": true,
+        "parent_is_full": false,
+        "family_compatible": true,
+        "core_ingredients_compatible": null,
+        "child_main_components": [],
+        "parent_main_components": [],
+        "shared_core_components": []
+      },
+      "resolution": "parent_not_full_yet",
+      "queue_action": {
+        "action": "kept_pending_linked_variant",
+        "decision_type": "confirm_variant_parent",
+        "review_reasons": [
+          "awaiting_user_input",
+          "variant_link_needs_regional_ratio_check"
+        ],
+        "orphan_link_created": false
+      }
+    },
+    {
+      "canonical_key": "dish.lev.fattet-hummus",
+      "stored_variant_of": "dish.eg.fattah",
+      "requested_parent_ref": "dish.egypt.fattah",
+      "alias_mismatch": {
+        "requested_parent_ref": "dish.egypt.fattah",
+        "stored_canonical_key": "dish.eg.fattah",
+        "requested_ref_exists_in_dishes": false,
+        "normalized_alias_candidate": "dish.eg.fattah",
+        "normalized_exists_in_dishes": true,
+        "prefix_alias_rule": "dish.levant.* -> dish.lev.* ; dish.egypt.* -> dish.eg.*",
+        "resolved_to_canonical": "dish.eg.fattah",
+        "note": "requested prefix alias is not a dishes.canonical_key; stored canonical key is used"
+      },
+      "parent": {
+        "canonical_key": "dish.eg.fattah",
+        "exists": true,
+        "dish_family_key": "family.fattah",
+        "dish_type": "composite",
+        "record_kind": "catalog",
+        "trust_tier": null
+      },
+      "checks": {
+        "parent_exists": true,
+        "parent_is_full": false,
+        "family_compatible": true,
+        "core_ingredients_compatible": null,
+        "child_main_components": [],
+        "parent_main_components": [],
+        "shared_core_components": []
+      },
+      "resolution": "parent_not_full_yet",
+      "queue_action": {
+        "action": "kept_pending_linked_variant",
+        "decision_type": "confirm_variant_parent",
+        "review_reasons": [
+          "awaiting_user_input",
+          "variant_link_needs_regional_ratio_check"
+        ],
+        "orphan_link_created": false
+      }
+    },
+    {
+      "canonical_key": "dish.gulf.luqaimat",
+      "stored_variant_of": "dish.eg.luqmet-el-qadi",
+      "requested_parent_ref": "dish.egypt.luqmet-el-qadi",
+      "alias_mismatch": {
+        "requested_parent_ref": "dish.egypt.luqmet-el-qadi",
+        "stored_canonical_key": "dish.eg.luqmet-el-qadi",
+        "requested_ref_exists_in_dishes": false,
+        "normalized_alias_candidate": "dish.eg.luqmet-el-qadi",
+        "normalized_exists_in_dishes": true,
+        "prefix_alias_rule": "dish.levant.* -> dish.lev.* ; dish.egypt.* -> dish.eg.*",
+        "resolved_to_canonical": "dish.eg.luqmet-el-qadi",
+        "note": "requested prefix alias is not a dishes.canonical_key; stored canonical key is used"
+      },
+      "parent": {
+        "canonical_key": "dish.eg.luqmet-el-qadi",
+        "exists": true,
+        "dish_family_key": "family.luqmet-el-qadi",
+        "dish_type": "composite",
+        "record_kind": "catalog",
+        "trust_tier": null
+      },
+      "checks": {
+        "parent_exists": true,
+        "parent_is_full": false,
+        "family_compatible": true,
+        "core_ingredients_compatible": null,
+        "child_main_components": [],
+        "parent_main_components": [],
+        "shared_core_components": []
+      },
+      "resolution": "parent_not_full_yet",
+      "queue_action": {
+        "action": "kept_pending_linked_variant",
+        "decision_type": "confirm_variant_parent",
+        "review_reasons": [
+          "awaiting_user_input",
+          "variant_link_needs_regional_ratio_check"
+        ],
+        "orphan_link_created": false
+      }
+    },
+    {
+      "canonical_key": "dish.tr.lahmacun-turkish",
+      "stored_variant_of": "dish.lev.lahm-bi-ajein",
+      "requested_parent_ref": "dish.levant.lahm-bi-ajein",
+      "alias_mismatch": {
+        "requested_parent_ref": "dish.levant.lahm-bi-ajein",
+        "stored_canonical_key": "dish.lev.lahm-bi-ajein",
+        "requested_ref_exists_in_dishes": false,
+        "normalized_alias_candidate": "dish.lev.lahm-bi-ajein",
+        "normalized_exists_in_dishes": true,
+        "prefix_alias_rule": "dish.levant.* -> dish.lev.* ; dish.egypt.* -> dish.eg.*",
+        "resolved_to_canonical": "dish.lev.lahm-bi-ajein",
+        "note": "requested prefix alias is not a dishes.canonical_key; stored canonical key is used"
+      },
+      "parent": {
+        "canonical_key": "dish.lev.lahm-bi-ajein",
+        "exists": true,
+        "dish_family_key": "family.lahm-bi-ajein",
+        "dish_type": "composite",
+        "record_kind": "catalog",
+        "trust_tier": null
+      },
+      "checks": {
+        "parent_exists": true,
+        "parent_is_full": false,
+        "family_compatible": true,
+        "core_ingredients_compatible": null,
+        "child_main_components": [],
+        "parent_main_components": [],
+        "shared_core_components": []
+      },
+      "resolution": "parent_not_full_yet",
+      "queue_action": {
+        "action": "kept_pending_linked_variant",
+        "decision_type": "confirm_variant_parent",
+        "review_reasons": [
+          "awaiting_user_input",
+          "variant_link_needs_regional_ratio_check"
+        ],
+        "orphan_link_created": false
+      }
+    }
+  ]
+}

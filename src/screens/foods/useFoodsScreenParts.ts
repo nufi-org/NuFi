@@ -503,6 +503,8 @@ export const useFoodsSearchController = (params: {
 
 export const useFoodsScreenRows = (params: {
   isPreSearchMode: boolean;
+  includeReviewDishes: boolean;
+  searchTerm: string;
   evaluatedNow: Date;
   historyRevision: number;
   language: string;
@@ -513,6 +515,8 @@ export const useFoodsScreenRows = (params: {
 }): FoodsListRow[] => {
   const {
     isPreSearchMode,
+    includeReviewDishes,
+    searchTerm,
     evaluatedNow,
     historyRevision,
     language,
@@ -528,11 +532,13 @@ export const useFoodsScreenRows = (params: {
       evaluatedNow,
       language,
       excludedCategoryIds,
+      includeReviewDishes,
       t,
     });
   }, [
     evaluatedNow,
     excludedCategoryIds,
+    includeReviewDishes,
     historyRevision,
     isPreSearchMode,
     language,
@@ -545,9 +551,20 @@ export const useFoodsScreenRows = (params: {
         isPreSearchMode,
         results,
         displayCount,
+        searchTerm,
+        language,
+        includeReviewDishes,
         t,
       }),
-    [displayCount, isPreSearchMode, results, t],
+    [
+      displayCount,
+      includeReviewDishes,
+      isPreSearchMode,
+      language,
+      results,
+      searchTerm,
+      t,
+    ],
   );
   const [cachedSearchRows, setCachedSearchRows] = useState<FoodsListRow[]>([]);
   const displayedSearchRows = reuseFoodsListRows(cachedSearchRows, nextSearchRows);
@@ -631,6 +648,8 @@ export const useFoodsListingState = (params: {
   const { results, displayCount, ...searchScreenState } = searchState;
   const listData = useFoodsScreenRows({
     isPreSearchMode: searchState.isPreSearchMode,
+    includeReviewDishes: customize !== "1",
+    searchTerm: searchScreenState.searchTerm,
     evaluatedNow,
     historyRevision,
     language,

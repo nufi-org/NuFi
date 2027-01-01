@@ -1,0 +1,488 @@
+{
+  "schema_version": 1,
+  "prompt_snapshot_path": "dish-pipeline-data/v3.4.4-prompt-snapshot.md",
+  "prompt_sha256_path": "dish-pipeline-data/v3.4.4-prompt-snapshot.sha256",
+  "entries": [
+    {
+      "checklist_id": "S0-PROMPT-ANCHOR",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v3.4.4-prompt-snapshot.sha256",
+      "verification_method": "file_hash"
+    },
+    {
+      "checklist_id": "S0-WAL-CHECKPOINT",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-s0-audit.json",
+      "verification_method": "command_exit_0"
+    },
+    {
+      "checklist_id": "S0-INTEGRITY-CHECK",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-s0-audit.json",
+      "verification_method": "command_exit_0"
+    },
+    {
+      "checklist_id": "S0-QUICK-CHECK",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-s0-audit.json",
+      "verification_method": "command_exit_0"
+    },
+    {
+      "checklist_id": "S0-SQLITE-BACKUP",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/nufi-v2.2.sqlite.pre-v344.bak",
+      "verification_method": "file_hash"
+    },
+    {
+      "checklist_id": "S0-BASELINE-COUNTS",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-s0-audit.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S0-CODE-CHECKPOINT",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-code-checkpoint.json",
+      "verification_method": "command_exit_0",
+      "reason": "HEAD checkpoint resolves; truncated caller ref is explicitly non-blocking."
+    },
+    {
+      "checklist_id": "S0-ROLLBACK-MANIFEST",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-rollback-manifest.json",
+      "verification_method": "json_schema_check"
+    },
+    {
+      "checklist_id": "S0-SHA-AUDIT",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-sha-audit.json",
+      "verification_method": "file_hash"
+    },
+    {
+      "checklist_id": "S0-ANCHOR-EXIT",
+      "stage": "S0",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-s0-audit.json",
+      "verification_method": "file_hash"
+    },
+    {
+      "checklist_id": "S1-COVERAGE-DRAIN",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "WARN",
+      "evidence_path": "dish-pipeline-data/v344-coverage-ledger.json",
+      "verification_method": "json_schema_check",
+      "reason": "All 151 open review rows, 336 awaiting-user-input audit rows, and 25 candidates are itemized; recipe-level blockers remain explicitly catalog-only."
+    },
+    {
+      "checklist_id": "S1-ER-PREFIX-NORMALIZATION",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-arab-discovery.json",
+      "verification_method": "json_schema_check",
+      "reason": "Three concrete ER recovery passes are recorded for every candidate; region blocking and both prefix rules are explicit."
+    },
+    {
+      "checklist_id": "S1-DAG-CYCLES",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-dag-audit.json",
+      "verification_method": "json_schema_check",
+      "reason": "Five cycle SCCs were repaired; cycles and cyclic SCCs are zero."
+    },
+    {
+      "checklist_id": "S1-DAG-ORPHANS",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-dag-audit.json",
+      "verification_method": "json_schema_check",
+      "reason": "All normalized parent references resolve; orphan count is zero."
+    },
+    {
+      "checklist_id": "S1-CMP-FRYING-UNIFIED",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-s1-integrity.json",
+      "verification_method": "json_schema_check",
+      "reason": "Two mappings resolve to FNDDS 2710180 with absorbed oil true; macro payload and shares are unchanged."
+    },
+    {
+      "checklist_id": "S1-CMP-FRYING-PREFERENCE",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-s1-integrity.json",
+      "verification_method": "json_schema_check",
+      "reason": "Both persisted cmp.frying mappings now declare FNDDS."
+    },
+    {
+      "checklist_id": "S1-MISSING-NE-ZERO",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-eurofir-warnings.json",
+      "verification_method": "json_schema_check",
+      "reason": "Unmeasured YF/RF remain null; catalog rows contain no components or nutrient zero-fill."
+    },
+    {
+      "checklist_id": "S1-TRANSLATIONS-PRESERVED",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-s1-integrity.json",
+      "verification_method": "json_schema_check",
+      "reason": "The full set of 2664 verified S0 translation rows is an exact subset of the current DB; 19 new English source labels are separately recorded."
+    },
+    {
+      "checklist_id": "S1-ANCHOR-EXIT",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v3.4.4-prompt-snapshot.sha256",
+      "verification_method": "file_hash",
+      "reason": "Snapshot digest verified at S1 exit."
+    },
+    {
+      "checklist_id": "S2-BADGE-DECOUPLING",
+      "stage": "S2",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-badge-manifest.json",
+      "verification_method": "json_schema_check",
+      "reason": "Badge assignment spans catalog and single-source full records; dual-source full entries remain unbadged."
+    },
+    {
+      "checklist_id": "S2-BADGE-REASON-LIMIT",
+      "stage": "S2",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-badge-manifest.json",
+      "verification_method": "json_schema_check",
+      "reason": "Maximum Arabic reason is 70 characters (limit 120)."
+    },
+    {
+      "checklist_id": "S2-BADGE-COMPACTION",
+      "stage": "S2",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-badge-manifest.json",
+      "verification_method": "json_schema_check",
+      "reason": "Compact UTF-8 projection measured at 17.0937% versus the v3.4.1 baseline of 38.0502% using dictionary references and no repeated reason text."
+    },
+    {
+      "checklist_id": "S2-BADGE-COMPATIBILITY",
+      "stage": "S2",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-s2-validation.json",
+      "verification_method": "json_schema_check",
+      "reason": "All badge/reason references resolve; locale dictionary copy, null contract and assignment counts are verified."
+    },
+    {
+      "checklist_id": "S2-UI-DETAIL-BADGE",
+      "stage": "S2",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-s2-validation.json",
+      "verification_method": "command_exit_0",
+      "reason": "Expo web export built list and detail routes with detail badge, reason and normalized parent lineage."
+    },
+    {
+      "checklist_id": "S2-ACCESSIBILITY-LABEL",
+      "stage": "S2",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-s2-validation.json",
+      "verification_method": "command_exit_0",
+      "reason": "List/detail badges and dish rows have localized accessibility labels."
+    },
+    {
+      "checklist_id": "S2-ANCHOR-EXIT",
+      "stage": "S2",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v3.4.4-prompt-snapshot.sha256",
+      "verification_method": "file_hash",
+      "reason": "Snapshot digest verified at S2 exit after recalculating the compact-vs-expanded footprint on the same dish projection."
+    },
+    {
+      "checklist_id": "S3-WAL-CHECKPOINT",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-s3-preflight.json",
+      "verification_method": "command_exit_0",
+      "reason": "TRUNCATE checkpoint returned [0,0,0]; S0 backup hash matched rollback manifest."
+    },
+    {
+      "checklist_id": "S3-RECONCILE",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v28-closeout-ledger.json",
+      "verification_method": "command_exit_0",
+      "reason": "Reconciled 179 queue rows; no component or dataset gaps; cmp.frying remained verified."
+    },
+    {
+      "checklist_id": "S3-FINALIZE",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v26-pre-bundle-gate.json",
+      "verification_method": "command_exit_0",
+      "reason": "All final referential, trust, nutrient, translation, balance, dataset and badge gates passed."
+    },
+    {
+      "checklist_id": "S3-BUNDLE-PARITY",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-bundle-parity.json",
+      "verification_method": "json_schema_check",
+      "reason": "All eight compact tables match SQLite row counts and per-table SHA-256; excluded tables absent."
+    },
+    {
+      "checklist_id": "S3-REVERSE-VERIFY",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/bundle-reverse-check.json",
+      "verification_method": "command_exit_0",
+      "reason": "Reverse checksum, manifest parity, dict metadata, badge contract and excluded-table gate passed."
+    },
+    {
+      "checklist_id": "S3-NODE-TEST",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-s3-validation.json",
+      "verification_method": "command_exit_0",
+      "reason": "7/7 dish pipeline Node tests passed."
+    },
+    {
+      "checklist_id": "S3-TSC",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-s3-validation.json",
+      "verification_method": "command_exit_0",
+      "reason": "Strict TypeScript check passed."
+    },
+    {
+      "checklist_id": "S3-LINT",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-s3-validation.json",
+      "verification_method": "command_exit_0",
+      "reason": "Full ESLint check passed."
+    },
+    {
+      "checklist_id": "S3-ARCH-RATCHET",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-s3-validation.json",
+      "verification_method": "command_exit_0",
+      "reason": "Architecture ratchet passed: zero cycles and zero boundary violations."
+    },
+    {
+      "checklist_id": "S3-ARTIFACT-HASHES",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-artifacts.sha256",
+      "verification_method": "file_hash",
+      "reason": "S0-S3 release inputs and outputs are hashed; list will be refreshed after S4 final artifacts."
+    },
+    {
+      "checklist_id": "S3-ANCHOR-EXIT",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v3.4.4-prompt-snapshot.sha256",
+      "verification_method": "file_hash",
+      "reason": "Snapshot digest verified at S3 exit after reconciliation, build and reverse verification."
+    },
+    {
+      "checklist_id": "S4-CODESCENE-DEBT-TICKET",
+      "stage": "S4",
+      "required": true,
+      "status": "deferred_with_reason",
+      "gate_verdict": "WARN",
+      "evidence_path": "dish-pipeline-data/v344-deferred-debt.json",
+      "verification_method": "json_schema_check",
+      "reason": "Local CLI absent and previous MCP check lacked authentication; no score or pre-commit result claimed."
+    },
+    {
+      "checklist_id": "S4-SONAR-DEBT-TICKET",
+      "stage": "S4",
+      "required": true,
+      "status": "deferred_with_reason",
+      "gate_verdict": "WARN",
+      "evidence_path": "dish-pipeline-data/v344-deferred-debt.json",
+      "verification_method": "json_schema_check",
+      "reason": "Scanner absent and remote token/host configuration missing; no remote scan or quality-gate claim."
+    },
+    {
+      "checklist_id": "S4-ANCHOR-RECONCILIATION",
+      "stage": "S4",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-finalization.json",
+      "verification_method": "json_schema_check",
+      "reason": "Snapshot hash rechecked; all S0-S4 checklist entries have status, verdict, evidence and method."
+    },
+    {
+      "checklist_id": "S4-ARABIC-REPORT",
+      "stage": "S4",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-finalization.json",
+      "verification_method": "json_schema_check",
+      "reason": "Arabic closeout summary and rollback references recorded."
+    },
+    {
+      "checklist_id": "S2-ANCHOR-ENTRY",
+      "stage": "S2",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v3.4.4-prompt-snapshot.sha256",
+      "verification_method": "file_hash",
+      "reason": "Snapshot verified before S2 execution."
+    },
+    {
+      "checklist_id": "S1-ANCHOR-ENTRY",
+      "stage": "S1",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v3.4.4-prompt-snapshot.sha256",
+      "verification_method": "file_hash",
+      "reason": "Snapshot digest checked before S1 discovery and ER resolution."
+    },
+    {
+      "checklist_id": "S3-ANCHOR-ENTRY",
+      "stage": "S3",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v3.4.4-prompt-snapshot.sha256",
+      "verification_method": "file_hash",
+      "reason": "Snapshot digest checked at S3 entry before reconciliation and bundle work."
+    },
+    {
+      "checklist_id": "S4-ANCHOR-ENTRY",
+      "stage": "S4",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v3.4.4-prompt-snapshot.sha256",
+      "verification_method": "file_hash",
+      "reason": "Snapshot hash checked before S4 local tool probes."
+    },
+    {
+      "checklist_id": "S4-LOCAL-TOOL-FALLBACK",
+      "stage": "S4",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "WARN",
+      "evidence_path": "dish-pipeline-data/v344-tool-probe.json",
+      "verification_method": "json_schema_check",
+      "reason": "CodeScene and Sonar local executables were probed with a 15-second bound; both CLIs and related aliases were unavailable."
+    },
+    {
+      "checklist_id": "S4-CODESCENE-PRECOMMIT-SAFEGUARD",
+      "stage": "S4",
+      "required": true,
+      "status": "deferred_with_reason",
+      "gate_verdict": "WARN",
+      "evidence_path": "dish-pipeline-data/v344-deferred-debt.json",
+      "verification_method": "json_schema_check",
+      "reason": "Skipped because the CodeScene local CLI is absent and authenticated MCP access is unavailable; no source was sent to a remote service."
+    },
+    {
+      "checklist_id": "S4-ARTIFACT-HASHES",
+      "stage": "S4",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v344-artifacts.sha256",
+      "verification_method": "file_hash",
+      "reason": "All generated v344 artifacts, the prompt lock, database checkpoints, bundle and verification reports are covered by SHA-256 entries."
+    },
+    {
+      "checklist_id": "S4-ANCHOR-EXIT",
+      "stage": "S4",
+      "required": true,
+      "status": "executed",
+      "gate_verdict": "PASS",
+      "evidence_path": "dish-pipeline-data/v3.4.4-prompt-snapshot.sha256",
+      "verification_method": "file_hash",
+      "reason": "Prompt snapshot digest verified after S4 report and artifact-hash publication."
+    }
+  ]
+}

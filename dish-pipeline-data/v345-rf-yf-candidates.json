@@ -1,0 +1,718 @@
+{
+  "schema_version": 1,
+  "pipeline_task": "v3.4.5-science-data-closure-and-staging-merge",
+  "missing_is_not_zero": true,
+  "sources": [
+    {
+      "title": "USDA Nutrient Retention Factors Release 6 (2007)",
+      "url": "https://www.ars.usda.gov/ARSUserFiles/80400530/pdf/retn06.pdf"
+    },
+    {
+      "title": "USDA Cooking Yields for Meat and Poultry Release 2",
+      "url": "https://www.ars.usda.gov/ARSUserFiles/80400525/Data/retn/USDA_CookingYields_MeatPoultry02.pdf"
+    },
+    {
+      "title": "EuroFIR Technical Report 2.2.9",
+      "url": "https://eurofir.eu/bacchus/wp-content/uploads/12/EuroFIR%20Technical%20Report%202.2.9.pdf"
+    }
+  ],
+  "input_scope": {
+    "v344_catalog_records": 151,
+    "v344_unmeasured_YF_edible": 151,
+    "v344_unmeasured_YF_with_waste": 151,
+    "v344_unmeasured_RF": 151,
+    "full_recipes": 34,
+    "component_occurrences": 370,
+    "unique_category_method_state_pairs": 27,
+    "component_states": {
+      "raw_only|raw|raw": 352,
+      "cooked_only|other|other": 18
+    }
+  },
+  "RF": {
+    "candidate_counts_by_unique_pair": {
+      "still_unmatched": 14,
+      "partial_match": 13
+    },
+    "candidate_counts_by_component_occurrence": {
+      "still_unmatched": 336,
+      "partial_match": 34
+    },
+    "matched_verified_merged": 0,
+    "values_remain_null": true,
+    "pairs": [
+      {
+        "ingredient_category": "cereals_grains",
+        "cooking_method": "baking",
+        "source_entry_state": "cooked_only",
+        "baseline_preparation_state": "other",
+        "preparation_state": "other",
+        "component_occurrences": 1,
+        "candidate_classification": "still_unmatched",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "blocked_by_preparation_state_guard",
+        "reason": "Source ingredient is already cooked/other; applying a raw-to-cooked RF risks double-counting cooking loss."
+      },
+      {
+        "ingredient_category": "cereals_grains",
+        "cooking_method": "baking",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 1,
+        "candidate_classification": "partial_match",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "candidate_method_only",
+        "reason": "An official source has related cooking methods, but the internal ingredient category lacks an exact source food-group/method crosswalk and nutrient-specific RF row."
+      },
+      {
+        "ingredient_category": "cereals_grains",
+        "cooking_method": "boiling",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 3,
+        "candidate_classification": "partial_match",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "candidate_method_only",
+        "reason": "An official source has related cooking methods, but the internal ingredient category lacks an exact source food-group/method crosswalk and nutrient-specific RF row."
+      },
+      {
+        "ingredient_category": "cereals_grains",
+        "cooking_method": "raw_no_heat",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 16,
+        "candidate_classification": "still_unmatched",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "not_applicable_no_heat",
+        "reason": "No heat transformation is recorded; no RF is imputed as 1."
+      },
+      {
+        "ingredient_category": "cereals_grains",
+        "cooking_method": "simmering",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 2,
+        "candidate_classification": "partial_match",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "candidate_method_only",
+        "reason": "An official source has related cooking methods, but the internal ingredient category lacks an exact source food-group/method crosswalk and nutrient-specific RF row."
+      },
+      {
+        "ingredient_category": "cereals_grains",
+        "cooking_method": "steaming",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 1,
+        "candidate_classification": "partial_match",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "candidate_method_only",
+        "reason": "An official source has related cooking methods, but the internal ingredient category lacks an exact source food-group/method crosswalk and nutrient-specific RF row."
+      },
+      {
+        "ingredient_category": "dairy_eggs",
+        "cooking_method": "frying",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 2,
+        "candidate_classification": "partial_match",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "candidate_method_only",
+        "reason": "An official source has related cooking methods, but the internal ingredient category lacks an exact source food-group/method crosswalk and nutrient-specific RF row."
+      },
+      {
+        "ingredient_category": "dairy_eggs",
+        "cooking_method": "raw_no_heat",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 19,
+        "candidate_classification": "still_unmatched",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "not_applicable_no_heat",
+        "reason": "No heat transformation is recorded; no RF is imputed as 1."
+      },
+      {
+        "ingredient_category": "fruits",
+        "cooking_method": "raw_no_heat",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 18,
+        "candidate_classification": "still_unmatched",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "not_applicable_no_heat",
+        "reason": "No heat transformation is recorded; no RF is imputed as 1."
+      },
+      {
+        "ingredient_category": "legumes",
+        "cooking_method": "boiling",
+        "source_entry_state": "cooked_only",
+        "baseline_preparation_state": "other",
+        "preparation_state": "other",
+        "component_occurrences": 1,
+        "candidate_classification": "still_unmatched",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "blocked_by_preparation_state_guard",
+        "reason": "Source ingredient is already cooked/other; applying a raw-to-cooked RF risks double-counting cooking loss."
+      },
+      {
+        "ingredient_category": "legumes",
+        "cooking_method": "raw_no_heat",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 1,
+        "candidate_classification": "still_unmatched",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "not_applicable_no_heat",
+        "reason": "No heat transformation is recorded; no RF is imputed as 1."
+      },
+      {
+        "ingredient_category": "legumes",
+        "cooking_method": "simmering",
+        "source_entry_state": "cooked_only",
+        "baseline_preparation_state": "other",
+        "preparation_state": "other",
+        "component_occurrences": 3,
+        "candidate_classification": "still_unmatched",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "blocked_by_preparation_state_guard",
+        "reason": "Source ingredient is already cooked/other; applying a raw-to-cooked RF risks double-counting cooking loss."
+      },
+      {
+        "ingredient_category": "legumes",
+        "cooking_method": "simmering",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 6,
+        "candidate_classification": "partial_match",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "candidate_method_only",
+        "reason": "An official source has related cooking methods, but the internal ingredient category lacks an exact source food-group/method crosswalk and nutrient-specific RF row."
+      },
+      {
+        "ingredient_category": "meat_poultry",
+        "cooking_method": "raw_no_heat",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 1,
+        "candidate_classification": "still_unmatched",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "not_applicable_no_heat",
+        "reason": "No heat transformation is recorded; no RF is imputed as 1."
+      },
+      {
+        "ingredient_category": "meat_poultry",
+        "cooking_method": "roasting",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 5,
+        "candidate_classification": "partial_match",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "candidate_method_only",
+        "reason": "An official source has related cooking methods, but the internal ingredient category lacks an exact source food-group/method crosswalk and nutrient-specific RF row."
+      },
+      {
+        "ingredient_category": "meat_poultry",
+        "cooking_method": "simmering",
+        "source_entry_state": "cooked_only",
+        "baseline_preparation_state": "other",
+        "preparation_state": "other",
+        "component_occurrences": 2,
+        "candidate_classification": "still_unmatched",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "blocked_by_preparation_state_guard",
+        "reason": "Source ingredient is already cooked/other; applying a raw-to-cooked RF risks double-counting cooking loss."
+      },
+      {
+        "ingredient_category": "meat_poultry",
+        "cooking_method": "simmering",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 1,
+        "candidate_classification": "partial_match",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "candidate_method_only",
+        "reason": "An official source has related cooking methods, but the internal ingredient category lacks an exact source food-group/method crosswalk and nutrient-specific RF row."
+      },
+      {
+        "ingredient_category": "oils_fats",
+        "cooking_method": "deep_frying",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 2,
+        "candidate_classification": "partial_match",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "candidate_method_only",
+        "reason": "An official source has related cooking methods, but the internal ingredient category lacks an exact source food-group/method crosswalk and nutrient-specific RF row."
+      },
+      {
+        "ingredient_category": "oils_fats",
+        "cooking_method": "raw_no_heat",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 24,
+        "candidate_classification": "still_unmatched",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "not_applicable_no_heat",
+        "reason": "No heat transformation is recorded; no RF is imputed as 1."
+      },
+      {
+        "ingredient_category": "other",
+        "cooking_method": "baking",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 1,
+        "candidate_classification": "partial_match",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "candidate_method_only",
+        "reason": "An official source has related cooking methods, but the internal ingredient category lacks an exact source food-group/method crosswalk and nutrient-specific RF row."
+      },
+      {
+        "ingredient_category": "other",
+        "cooking_method": "raw_no_heat",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 58,
+        "candidate_classification": "still_unmatched",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "not_applicable_no_heat",
+        "reason": "No heat transformation is recorded; no RF is imputed as 1."
+      },
+      {
+        "ingredient_category": "spices_herbs",
+        "cooking_method": "raw_no_heat",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 113,
+        "candidate_classification": "still_unmatched",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "not_applicable_no_heat",
+        "reason": "No heat transformation is recorded; no RF is imputed as 1."
+      },
+      {
+        "ingredient_category": "vegetables",
+        "cooking_method": "boiling",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 1,
+        "candidate_classification": "partial_match",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "candidate_method_only",
+        "reason": "An official source has related cooking methods, but the internal ingredient category lacks an exact source food-group/method crosswalk and nutrient-specific RF row."
+      },
+      {
+        "ingredient_category": "vegetables",
+        "cooking_method": "frying",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 1,
+        "candidate_classification": "partial_match",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "candidate_method_only",
+        "reason": "An official source has related cooking methods, but the internal ingredient category lacks an exact source food-group/method crosswalk and nutrient-specific RF row."
+      },
+      {
+        "ingredient_category": "vegetables",
+        "cooking_method": "raw_no_heat",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 68,
+        "candidate_classification": "still_unmatched",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "not_applicable_no_heat",
+        "reason": "No heat transformation is recorded; no RF is imputed as 1."
+      },
+      {
+        "ingredient_category": "vegetables",
+        "cooking_method": "simmering",
+        "source_entry_state": "cooked_only",
+        "baseline_preparation_state": "other",
+        "preparation_state": "other",
+        "component_occurrences": 11,
+        "candidate_classification": "still_unmatched",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "blocked_by_preparation_state_guard",
+        "reason": "Source ingredient is already cooked/other; applying a raw-to-cooked RF risks double-counting cooking loss."
+      },
+      {
+        "ingredient_category": "vegetables",
+        "cooking_method": "simmering",
+        "source_entry_state": "raw_only",
+        "baseline_preparation_state": "raw",
+        "preparation_state": "raw",
+        "component_occurrences": 8,
+        "candidate_classification": "partial_match",
+        "factor": null,
+        "factor_unit": null,
+        "applicability": "candidate_method_only",
+        "reason": "An official source has related cooking methods, but the internal ingredient category lacks an exact source food-group/method crosswalk and nutrient-specific RF row."
+      }
+    ]
+  },
+  "YF": {
+    "full_recipe_count": 34,
+    "candidate_counts": {
+      "still_unmatched": 34
+    },
+    "matched_verified_merged": 0,
+    "values_remain_null": true,
+    "recipes": [
+      {
+        "dish_id": 1,
+        "canonical_key": "dish.eg.koshari",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 2,
+        "canonical_key": "dish.eg.ful-medames",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 4,
+        "canonical_key": "dish.eg.molokhia",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 7,
+        "canonical_key": "dish.eg.hawawshi",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 19,
+        "canonical_key": "dish.eg.basbousa",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 26,
+        "canonical_key": "dish.lev.falafel",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 27,
+        "canonical_key": "dish.lev.hummus",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 29,
+        "canonical_key": "dish.lev.tabbouleh",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 30,
+        "canonical_key": "dish.lev.fattoush",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 31,
+        "canonical_key": "dish.lev.muhammara",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 32,
+        "canonical_key": "dish.lev.labneh",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 38,
+        "canonical_key": "dish.lev.fatayer",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 40,
+        "canonical_key": "dish.lev.shish-taouk",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 45,
+        "canonical_key": "dish.lev.musakhan",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 48,
+        "canonical_key": "dish.lev.freekeh-soup",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 51,
+        "canonical_key": "dish.lev.maamoul",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 52,
+        "canonical_key": "dish.lev.baklava",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 56,
+        "canonical_key": "dish.lev.atayef",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 57,
+        "canonical_key": "dish.lev.tarator",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 58,
+        "canonical_key": "dish.lev.toum",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 60,
+        "canonical_key": "dish.lev.sumac",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 63,
+        "canonical_key": "dish.lev.halva",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 64,
+        "canonical_key": "dish.lev.shakshuka",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 65,
+        "canonical_key": "dish.gulf.kabsa",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 66,
+        "canonical_key": "dish.gulf.machboos",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 81,
+        "canonical_key": "dish.gulf.laban-drink",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 105,
+        "canonical_key": "dish.ma.couscous",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 107,
+        "canonical_key": "dish.ma.harira",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 113,
+        "canonical_key": "dish.ma.baghrir",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 114,
+        "canonical_key": "dish.ma.harcha",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 152,
+        "canonical_key": "dish.ir.shirazi-salad",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 155,
+        "canonical_key": "dish.ir.doogh",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 162,
+        "canonical_key": "dish.tr.menemen",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      },
+      {
+        "dish_id": 164,
+        "canonical_key": "dish.tr.simit",
+        "yield_factor_edible": null,
+        "yield_factor_with_waste": null,
+        "candidate_classification": "still_unmatched",
+        "reason": "No exact source-matched raw input and measured cooked output weights for this recipe; stored equal weights are not a yield measurement.",
+        "factor_policy": "remain null; Missing != Zero"
+      }
+    ]
+  },
+  "guard_summary": {
+    "raw_only_raw_components": 352,
+    "cooked_or_other_components": 18,
+    "result": "No double-applied factors; no unmeasured RF/YF converted to zero or one."
+  }
+}

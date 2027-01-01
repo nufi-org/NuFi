@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "stage": "S3",
+  "tool_status": "tool_unavailable",
+  "inventory_scope_requested": "full_repo",
+  "inventory_completed": false,
+  "reason": "CodeScene project selection returned no access token; installation verification failed Authentication/API Connectivity. The local `cs` executable is absent. No scores were fabricated.",
+  "inventory_results": [],
+  "below_10_files": [],
+  "refactoring_batches": [],
+  "delta_check": {
+    "status": "deferred_with_reason",
+    "reason": "No CodeScene inventory was available and no source-code files were changed in this stage."
+  },
+  "probe_timeout_sec": {
+    "local_cli_probe": 10,
+    "external_sonar_probe": 12,
+    "local_validation_commands": 240,
+    "mcp_tool_timeout": null,
+    "mcp_timeout_note": "The CodeScene MCP schemas expose no timeout field; tool calls returned without a configurable per-call timeout."
+  },
+  "tool_invocations": [
+    {"executed_command":"tool_search: codescene code_health_review inventory score pre_commit_code_health_safeguard","exit_code":null,"result":"No connected client for initial broad search."},
+    {"executed_command":"functions.skill(skill=codescene-code_health_review)","exit_code":null,"result":"Skill not found; no skill was activated."},
+    {"executed_command":"timeout 10s git rev-parse --verify HEAD","exit_code":0,"result":"08093c071677dea69e1dee2469abc26e1f75a141"},
+    {"executed_command":"timeout 10s git status --short","exit_code":0,"result":"Pre-existing tracked and untracked changes are present; preserved."},
+    {"executed_command":"git diff --binary HEAD | sha256sum","exit_code":0,"probe_timeout_sec":null,"result":"de75ad959c3c5589ae16ea8840a7d95da62e6d895c905ffe39a63053616bc591"},
+    {"executed_command":"functions.glob(pattern=**/sonar-project.properties)","exit_code":null,"result":"Found sonar-project.properties."},
+    {"executed_command":"functions.view(sonar-project.properties)","exit_code":null,"result":"Read local Sonar project configuration."},
+    {"executed_command":"tool_search: codescene full repository inventory Code Health scores all source files analyze change set","exit_code":null,"result":"Exposed branch change-set and single-file APIs; no full-repository inventory API."},
+    {"executed_command":"tool_search: codescene list technical debt hotspots for project all files Code Health inventory","exit_code":null,"result":"Exposed project hotspot listing, which requires authenticated project selection."},
+    {"executed_command":"codescene-select_project()","exit_code":null,"result":"Unavailable: no access token configured."},
+    {"executed_command":"codescene-verify_installation(git_repository_path=/workspaces/NuFi)","exit_code":null,"result":"4/6 checks passed; Authentication failed and API Connectivity was skipped."},
+    {"executed_command":"timeout 10s cs --help","exit_code":127,"result":"No local `cs` executable."}
+  ],
+  "source_code_modified": false
+}

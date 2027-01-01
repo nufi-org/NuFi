@@ -1,0 +1,35 @@
+{
+  "generated_at": "2027-01-01T07:10:14.561Z",
+  "pipeline_version": "v3.2-quick-wins-closeout",
+  "snapshot_path": "dish-pipeline-data/nufi-v2.2.sqlite.pre-v32.bak",
+  "snapshot_sha256": "1266ed39f7ef053aedfb53935e6e69596c850f040c8428c5e70c73fcd6134f29",
+  "sha256_file": "dish-pipeline-data/v32-snapshot.sha256",
+  "existing_full_promotions": {
+    "full": 31,
+    "dual_source_verified": 18,
+    "single_source_verified": 13
+  },
+  "verified_translations": 2638,
+  "pending_review_rows": 135,
+  "pending_missing_second_source": 13,
+  "pending_single_source_only": 27,
+  "orphan_variant_of": [],
+  "usda_dataset_counts": [
+    {
+      "dataset": "FNDDS",
+      "c": 5185
+    },
+    {
+      "dataset": "Foundation",
+      "c": 424
+    },
+    {
+      "dataset": "SR Legacy",
+      "c": 7616
+    }
+  ],
+  "branded_usda_rows": 0,
+  "rollback_guard": "Bundle publication aborts on any Schema, FDC, Drift or Referential Gate failure; pre-v32 backup retained for rollback.",
+  "rollback_command": "cp dish-pipeline-data/nufi-v2.2.sqlite.pre-v32.bak dish-pipeline-data/nufi-v2.2.sqlite",
+  "passed": true
+}

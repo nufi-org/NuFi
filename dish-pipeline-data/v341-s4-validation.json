@@ -1,0 +1,125 @@
+{
+  "stage": "S4",
+  "prompt_anchor_entry_verified": true,
+  "blocker_gate_failed": true,
+  "blockers": {
+    "variant_cycle_scc_count": 5,
+    "orphan_count": 0
+  },
+  "ui_wiring": {
+    "status": "blocked",
+    "source_code_modified": false,
+    "reason": "S2 blocker DAG gate failed; v3.2 baseline and pre-existing working-tree changes preserved."
+  },
+  "reconcile": {
+    "status": "executed_on_isolated_staging_copy",
+    "exit_code": 0,
+    "updated_count": 8,
+    "active_repository_database_modified": false
+  },
+  "finalize": {
+    "status": "executed_on_isolated_staging_copy",
+    "exit_code": 0,
+    "legacy_gate_passed": true,
+    "pipeline_version": "v3.2-quick-wins-closeout",
+    "active_repository_bundle_modified": false
+  },
+  "bundle_publication": {
+    "v341_rebuilt": false,
+    "reason": "DAG blocker gate failed and existing finalizer labels output v3.2."
+  },
+  "staging_reverse_check": {
+    "passed": true,
+    "manifest_check_passed": true,
+    "excluded_tables_absent": true,
+    "table_checks": [
+      {
+        "table": "locales",
+        "bundle_rows": 2,
+        "sqlite_rows": 2,
+        "match": true
+      },
+      {
+        "table": "usda_foods",
+        "bundle_rows": 13225,
+        "sqlite_rows": 13225,
+        "match": true
+      },
+      {
+        "table": "components",
+        "bundle_rows": 109,
+        "sqlite_rows": 109,
+        "match": true
+      },
+      {
+        "table": "dishes",
+        "bundle_rows": 166,
+        "sqlite_rows": 166,
+        "match": true
+      },
+      {
+        "table": "dish_components",
+        "bundle_rows": 370,
+        "sqlite_rows": 370,
+        "match": true
+      },
+      {
+        "table": "translations",
+        "bundle_rows": 2664,
+        "sqlite_rows": 2664,
+        "match": true
+      }
+    ]
+  },
+  "active_database": {
+    "sqlite_pre_sha256": "30b985b5d513242c9f18be1a5663ccef338de0eec4f85756813654b2130ff726",
+    "sqlite_post_sha256": "d1089ac60fa90f4ad104c0bd02f61ff9d80d7e067d3233dc32073b3790a156aa",
+    "logical_content_matches_pre_backup": true
+  },
+  "parity_metrics": {
+    "max_badge_reason_ar_chars": 63,
+    "max_badge_reason_ar_limit": 120,
+    "max_reason_limit_passed": true,
+    "unique_reasons_count": 2,
+    "badge_bytes_share_pct": 38.0502,
+    "bloat_ceiling_check": {
+      "status": "NOT_CONFIGURED",
+      "threshold_pct": null,
+      "reason": "No repository or user-provided bloat ceiling exists; no threshold was invented."
+    }
+  },
+  "tests": {
+    "pipeline_nodetest": "7/7 passed",
+    "tsc": "passed",
+    "lint": "passed",
+    "architecture_ratchet": "passed"
+  },
+  "executed_commands": [
+    {
+      "executed_command": "timeout 240s node --test scripts/dishPipeline/__tests__/pipeline.nodetest.mjs",
+      "exit_code": 0,
+      "passed": 7,
+      "failed": 0,
+      "probe_timeout_sec": 240
+    },
+    {
+      "executed_command": "timeout 240s npx tsc --noEmit",
+      "exit_code": 0,
+      "probe_timeout_sec": 240
+    },
+    {
+      "executed_command": "timeout 240s npm run lint -- --quiet",
+      "exit_code": 0,
+      "probe_timeout_sec": 240
+    },
+    {
+      "executed_command": "timeout 240s node scripts/check-architecture-ratchet.mjs",
+      "exit_code": 0,
+      "probe_timeout_sec": 240
+    }
+  ],
+  "bundle_parity_gate": "FAIL_NOT_PUBLISHED",
+  "production_files_updated": [],
+  "exit_hash_match": true,
+  "prompt_sha256": "ac903c1ab88912af439e04b29e05d881b143d34e5e7ae70097dda44edf263995"
+}

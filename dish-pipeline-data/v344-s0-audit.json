@@ -1,0 +1,24 @@
+{
+  "wal_checkpoint": [
+    [
+      0,
+      0,
+      0
+    ]
+  ],
+  "integrity_check": "ok",
+  "quick_check": "ok",
+  "table_counts": {
+    "locales": 2,
+    "usda_foods": 13225,
+    "components": 109,
+    "dishes": 166,
+    "dish_components": 370,
+    "translations": 2664
+  },
+  "backup_path": "dish-pipeline-data/nufi-v2.2.sqlite.pre-v344.bak",
+  "backup_bytes": 21905408,
+  "sqlite_pre_sha256": "30b985b5d513242c9f18be1a5663ccef338de0eec4f85756813654b2130ff726",
+  "backup_integrity_check": "ok",
+  "backup_quick_check": "ok"
+}

@@ -1,6 +1,10 @@
 import type { TFunction } from "i18next";
 import type { Datum } from "@/src/query/hooks/useFoodSearch";
 import { getPreSearchFoodGroups } from "@/src/utils/foodSearchHistory";
+import {
+  getMissingSecondSourceDishCatalogItems,
+  type DishCatalogItem,
+} from "@/src/utils/dishCatalog/catalogData";
 
 export type FoodsListRow =
   | {
@@ -8,13 +12,18 @@ export type FoodsListRow =
       id: string;
       title: string;
       subtitle: string;
-      variant: "contextual" | "history" | "popular" | "catalog";
+      variant: "contextual" | "history" | "popular" | "catalog" | "review";
     }
   | {
       type: "food";
       id: string;
       food: Datum;
       frequency?: number;
+    }
+  | {
+      type: "dish";
+      id: string;
+      dish: DishCatalogItem;
     };
 
 type PreSearchGroups = ReturnType<typeof getPreSearchFoodGroups>;
@@ -99,11 +108,43 @@ const buildOtherHistoryRows = (
     },
   });
 
+const buildReviewDishRows = (params: {
+  searchTerm: string;
+  language: string;
+  includeReviewDishes: boolean;
+  t: TFunction;
+}): FoodsListRow[] => {
+  if (!params.includeReviewDishes) return [];
+  const isArabic = params.language.startsWith("ar");
+  const dishes = getMissingSecondSourceDishCatalogItems(
+    params.searchTerm,
+    isArabic,
+  );
+  if (dishes.length === 0) return [];
+  return [
+    {
+      type: "section",
+      id: "section-review-dishes",
+      title: params.t("foods.search.reviewDishesTitle"),
+      subtitle: params.t("foods.search.reviewDishesSubtitle"),
+      variant: "review",
+    },
+    ...dishes.map(
+      (dish): FoodsListRow => ({
+        type: "dish",
+        id: `review-dish-${dish.dishId}`,
+        dish,
+      }),
+    ),
+  ];
+};
+
 export const buildPreSearchRows = (params: {
   isPreSearchMode: boolean;
   evaluatedNow: Date;
   language: string;
   excludedCategoryIds: number[];
+  includeReviewDishes: boolean;
   t: TFunction;
 }): FoodsListRow[] => {
   if (!params.isPreSearchMode) return [];
@@ -113,11 +154,25 @@ export const buildPreSearchRows = (params: {
     excludedCategoryIds: params.excludedCategoryIds,
   });
   if (groups.mode === "fallback") {
-    return buildPopularRows(groups.fallback, params.t);
+    return [
+      ...buildPopularRows(groups.fallback, params.t),
+      ...buildReviewDishRows({
+        searchTerm: "",
+        language: params.language,
+        includeReviewDishes: params.includeReviewDishes,
+        t: params.t,
+      }),
+    ];
   }
   return [
     ...buildContextualRows(groups, params.t),
     ...buildOtherHistoryRows(groups, params.t),
+    ...buildReviewDishRows({
+      searchTerm: "",
+      language: params.language,
+      includeReviewDishes: params.includeReviewDishes,
+      t: params.t,
+    }),
   ];
 };
 
@@ -166,14 +221,25 @@ export const buildDisplayedSearchRows = (params: {
   isPreSearchMode: boolean;
   results: Datum[];
   displayCount: number;
+  searchTerm: string;
+  language: string;
+  includeReviewDishes: boolean;
   t: TFunction;
 }): FoodsListRow[] => {
   if (params.isPreSearchMode) return [];
   const visibleFoods = params.results.slice(0, params.displayCount);
-  if (!visibleFoods.some((food) => food.fromHistory)) {
-    return visibleFoods.map(buildFoodRow);
-  }
-  return buildGroupedSearchRows(visibleFoods, params.t);
+  const foodRows = visibleFoods.some((food) => food.fromHistory)
+    ? buildGroupedSearchRows(visibleFoods, params.t)
+    : visibleFoods.map(buildFoodRow);
+  return [
+    ...foodRows,
+    ...buildReviewDishRows({
+      searchTerm: params.searchTerm,
+      language: params.language,
+      includeReviewDishes: params.includeReviewDishes,
+      t: params.t,
+    }),
+  ];
 };
 
 const sectionRowsAreEquivalent = (
@@ -193,6 +259,11 @@ const foodRowsAreEquivalent = (
   return previous.frequency === next.frequency;
 };
 
+const dishRowsAreEquivalent = (
+  previous: Extract<FoodsListRow, { type: "dish" }>,
+  next: Extract<FoodsListRow, { type: "dish" }>,
+): boolean => previous.dish === next.dish;
+
 const rowsAreEquivalent = (
   previous: FoodsListRow,
   next: FoodsListRow,
@@ -202,6 +273,10 @@ const rowsAreEquivalent = (
   if (previous.type === "section") {
     if (next.type !== "section") return false;
     return sectionRowsAreEquivalent(previous, next);
+  }
+  if (previous.type === "dish") {
+    if (next.type !== "dish") return false;
+    return dishRowsAreEquivalent(previous, next);
   }
   if (next.type !== "food") return false;
   return foodRowsAreEquivalent(previous, next);

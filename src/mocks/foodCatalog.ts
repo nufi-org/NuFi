@@ -54,6 +54,11 @@ export type LocalFoodDetails = FoodMicronutrientFields & FoodAddonMetadataFields
     unit_ar: string;
     group: string;
   }[];
+  rawNutrientValues?: {
+    id: number;
+    amount: number;
+    unit: string | null;
+  }[];
 };
 
 interface CreateFoodParams {

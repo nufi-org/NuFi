@@ -1,0 +1,467 @@
+{
+  "database": "dish-pipeline-data/nufi-v2.2.sqlite",
+  "database_access": "read_only",
+  "database_sha256_unchanged": "1266ed39f7ef053aedfb53935e6e69596c850f040c8428c5e70c73fcd6134f29",
+  "schema": {
+    "review_queue": [
+      {
+        "name": "review_id",
+        "type": "INTEGER",
+        "not_null": false,
+        "primary_key_position": 1
+      },
+      {
+        "name": "queue_key",
+        "type": "TEXT",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "dish_id",
+        "type": "INTEGER",
+        "not_null": false,
+        "primary_key_position": 0
+      },
+      {
+        "name": "canonical_key",
+        "type": "TEXT",
+        "not_null": false,
+        "primary_key_position": 0
+      },
+      {
+        "name": "reason_code",
+        "type": "TEXT",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "question",
+        "type": "TEXT",
+        "not_null": false,
+        "primary_key_position": 0
+      },
+      {
+        "name": "review_reasons_json",
+        "type": "TEXT",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "payload_json",
+        "type": "TEXT",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "attempts",
+        "type": "INTEGER",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "status",
+        "type": "TEXT",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "created_at",
+        "type": "TEXT",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "updated_at",
+        "type": "TEXT",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "resolved_at",
+        "type": "TEXT",
+        "not_null": false,
+        "primary_key_position": 0
+      },
+      {
+        "name": "decision_type",
+        "type": "TEXT",
+        "not_null": false,
+        "primary_key_position": 0
+      },
+      {
+        "name": "category",
+        "type": "TEXT",
+        "not_null": false,
+        "primary_key_position": 0
+      }
+    ],
+    "dishes": [
+      {
+        "name": "dish_id",
+        "type": "INTEGER",
+        "not_null": false,
+        "primary_key_position": 1
+      },
+      {
+        "name": "canonical_key",
+        "type": "TEXT",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "slug",
+        "type": "TEXT",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "dish_family_key",
+        "type": "TEXT",
+        "not_null": false,
+        "primary_key_position": 0
+      },
+      {
+        "name": "variant_of",
+        "type": "TEXT",
+        "not_null": false,
+        "primary_key_position": 0
+      },
+      {
+        "name": "dish_type",
+        "type": "TEXT",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "record_kind",
+        "type": "TEXT",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "regions_json",
+        "type": "TEXT",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "boiling_water_excluded",
+        "type": "INTEGER",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "required_locales_json",
+        "type": "TEXT",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "optional_locales_json",
+        "type": "TEXT",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "raw_or_input_batch_grams",
+        "type": "REAL",
+        "not_null": false,
+        "primary_key_position": 0
+      },
+      {
+        "name": "cooked_batch_grams",
+        "type": "REAL",
+        "not_null": false,
+        "primary_key_position": 0
+      },
+      {
+        "name": "default_serving_grams",
+        "type": "REAL",
+        "not_null": false,
+        "primary_key_position": 0
+      },
+      {
+        "name": "dominant_yield_type",
+        "type": "TEXT",
+        "not_null": false,
+        "primary_key_position": 0
+      },
+      {
+        "name": "serving_units_json",
+        "type": "TEXT",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "decomposed_sub_recipes_json",
+        "type": "TEXT",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "schema_version",
+        "type": "TEXT",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "flags",
+        "type": "INTEGER",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "updated_at",
+        "type": "TEXT",
+        "not_null": true,
+        "primary_key_position": 0
+      },
+      {
+        "name": "liquid_phase_grams",
+        "type": "REAL",
+        "not_null": false,
+        "primary_key_position": 0
+      },
+      {
+        "name": "trust_tier",
+        "type": "TEXT",
+        "not_null": false,
+        "primary_key_position": 0
+      }
+    ]
+  },
+  "filter": {
+    "description": "Pending review rows whose review_reasons_json array contains the stored blocker 'missing-second-source' (the underscore form in the request corresponds to the persisted hyphenated value).",
+    "where_clause": "q.status = 'pending' AND EXISTS (SELECT 1 FROM json_each(q.review_reasons_json) AS blocker WHERE blocker.value = 'missing-second-source')",
+    "expected_row_count": 40,
+    "actual_row_count": 13,
+    "count_matches_expected": false
+  },
+  "primary_source_domain_distribution": {},
+  "primary_source_missing_count": 13,
+  "primary_source_missing_dish_ids": [
+    9,
+    17,
+    18,
+    25,
+    34,
+    35,
+    36,
+    39,
+    41,
+    42,
+    47,
+    149,
+    161
+  ],
+  "rows": [
+    {
+      "dish_id": 9,
+      "dish_name": {
+        "ar": "مكرونة بشاميل",
+        "en": "Macaroni Bechamel"
+      },
+      "primary_source": null,
+      "dish_family_key": "family.macaroni-bechamel",
+      "status": "pending",
+      "review_id": 11,
+      "canonical_key": "dish.eg.macaroni-bechamel",
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ]
+    },
+    {
+      "dish_id": 17,
+      "dish_name": {
+        "ar": "رز بلبن",
+        "en": "Rice Pudding"
+      },
+      "primary_source": null,
+      "dish_family_key": "family.rice-pudding",
+      "status": "pending",
+      "review_id": 19,
+      "canonical_key": "dish.eg.roz-bel-laban",
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ]
+    },
+    {
+      "dish_id": 18,
+      "dish_name": {
+        "ar": "أم علي",
+        "en": "Umm Ali"
+      },
+      "primary_source": null,
+      "dish_family_key": "family.umm-ali",
+      "status": "pending",
+      "review_id": 20,
+      "canonical_key": "dish.eg.umm-ali",
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ]
+    },
+    {
+      "dish_id": 25,
+      "dish_name": {
+        "ar": "ورق عنب",
+        "en": "Stuffed Vine Leaves"
+      },
+      "primary_source": null,
+      "dish_family_key": "family.stuffed-vine-leaves",
+      "status": "pending",
+      "review_id": 27,
+      "canonical_key": "dish.eg.warak-enab",
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ]
+    },
+    {
+      "dish_id": 34,
+      "dish_name": {
+        "ar": "مناقيش زعتر",
+        "en": "Za'atar Manakish"
+      },
+      "primary_source": null,
+      "dish_family_key": "family.manakish",
+      "status": "pending",
+      "review_id": 33,
+      "canonical_key": "dish.lev.manakish-zaatar",
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ]
+    },
+    {
+      "dish_id": 35,
+      "dish_name": {
+        "ar": "مناقيش جبنة",
+        "en": "Cheese Manakish"
+      },
+      "primary_source": null,
+      "dish_family_key": "family.manakish",
+      "status": "pending",
+      "review_id": 34,
+      "canonical_key": "dish.lev.manakish-cheese",
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ]
+    },
+    {
+      "dish_id": 36,
+      "dish_name": {
+        "ar": "لحم بعجين",
+        "en": "Lahm Bi Ajeen"
+      },
+      "primary_source": null,
+      "dish_family_key": "family.lahm-bi-ajein",
+      "status": "pending",
+      "review_id": 35,
+      "canonical_key": "dish.lev.lahm-bi-ajein",
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ]
+    },
+    {
+      "dish_id": 39,
+      "dish_name": {
+        "ar": "شاورما",
+        "en": "Shawarma"
+      },
+      "primary_source": null,
+      "dish_family_key": "family.shawarma",
+      "status": "pending",
+      "review_id": 38,
+      "canonical_key": "dish.lev.shawarma",
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ]
+    },
+    {
+      "dish_id": 41,
+      "dish_name": {
+        "ar": "كفتة كباب",
+        "en": "Kofta Kebab"
+      },
+      "primary_source": null,
+      "dish_family_key": "family.kofta",
+      "status": "pending",
+      "review_id": 40,
+      "canonical_key": "dish.lev.kofta-kebab",
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ]
+    },
+    {
+      "dish_id": 42,
+      "dish_name": {
+        "ar": "كبة",
+        "en": "Kibbeh"
+      },
+      "primary_source": null,
+      "dish_family_key": "family.kibbeh",
+      "status": "pending",
+      "review_id": 41,
+      "canonical_key": "dish.lev.kibbeh",
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ]
+    },
+    {
+      "dish_id": 47,
+      "dish_name": {
+        "ar": "مقلوبة",
+        "en": "Maqluba"
+      },
+      "primary_source": null,
+      "dish_family_key": "family.maqluba",
+      "status": "pending",
+      "review_id": 46,
+      "canonical_key": "dish.lev.maqluba",
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ]
+    },
+    {
+      "dish_id": 149,
+      "dish_name": {
+        "ar": "ته دیگ",
+        "en": "Tahdig"
+      },
+      "primary_source": null,
+      "dish_family_key": "family.tahdig",
+      "status": "pending",
+      "review_id": 147,
+      "canonical_key": "dish.ir.tahdig",
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ]
+    },
+    {
+      "dish_id": 161,
+      "dish_name": {
+        "ar": "بياضة",
+        "en": "Pide"
+      },
+      "primary_source": null,
+      "dish_family_key": "family.pide",
+      "status": "pending",
+      "review_id": 159,
+      "canonical_key": "dish.tr.pide",
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ]
+    }
+  ]
+}

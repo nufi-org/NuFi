@@ -147,3 +147,24 @@ CREATE TABLE IF NOT EXISTS review_queue (
 );
 
 CREATE INDEX IF NOT EXISTS idx_review_queue_status ON review_queue (status, reason_code);
+
+CREATE TABLE IF NOT EXISTS dish_badge_dictionary (
+  badge_code TEXT PRIMARY KEY
+    CHECK (badge_code IN ('unverified_source', 'unconfirmed_single_source', 'under_review')),
+  reason_code TEXT NOT NULL UNIQUE,
+  label_i18n_key TEXT NOT NULL,
+  reason_i18n_key TEXT NOT NULL,
+  label_en TEXT NOT NULL,
+  label_ar TEXT NOT NULL,
+  reason_en TEXT NOT NULL,
+  reason_ar TEXT NOT NULL,
+  UNIQUE (badge_code, reason_code)
+);
+
+CREATE TABLE IF NOT EXISTS dish_badges (
+  dish_id INTEGER PRIMARY KEY REFERENCES dishes (dish_id) ON DELETE CASCADE,
+  badge_code TEXT NOT NULL,
+  reason_code TEXT NOT NULL,
+  FOREIGN KEY (badge_code, reason_code)
+    REFERENCES dish_badge_dictionary (badge_code, reason_code)
+);

@@ -1231,6 +1231,9 @@ const en = {
       historySectionSubtitle: "Matched from foods you logged before",
       catalogSectionTitle: "Food Database",
       catalogSectionSubtitle: "Standard nutrition values per 100g",
+      reviewDishesTitle: "Regional dishes under review",
+      reviewDishesSubtitle:
+        "A second independent source or review confirmation is still pending.",
     },
     preSearch: {
       contextualTitle: "Meal #{{mealOrder}} Picks · Around Now",
@@ -1335,6 +1338,149 @@ const en = {
             "Evaluate intake alongside your broader daily dietary pattern and individual health needs.",
         },
       },
+    },
+  },
+  dishCatalog: {
+    title: "Dish catalog",
+    description: "Browse regional dishes and their evidence status.",
+    openCatalog: "Browse regional dishes",
+    filterLabel: "Filter by evidence status",
+    resultsCount: "Showing {{count}} dishes",
+    backToList: "Back to dishes",
+    notFound: "This dish is not available in the local catalog.",
+    parentLineage: "Variant of {{parent}}",
+    arabicNameDraft: "Arabic name is an unreviewed draft.",
+    emptyFilter: "No dishes match this evidence status.",
+    badgeAccessibility: "{{badge}}. {{reason}}",
+    dishRowAccessibility: "{{name}}. {{badge}}",
+    filters: {
+      all: "All dishes",
+      underReview: "Under review",
+      unconfirmedSingleSource: "Single source",
+      unverifiedSource: "Source unavailable",
+    },
+    badges: {
+      underReview: {
+        label: "Under review",
+        reason:
+          "This dish is under review and is not approved as a complete nutrition record.",
+      },
+      unconfirmedSingleSource: {
+        label: "Unconfirmed",
+        reason:
+          "One food source is verified; independent second-source confirmation is pending.",
+      },
+      unverifiedSource: {
+        label: "Unverified source",
+        reason:
+          "No publicly verifiable food source is currently recorded for this catalog item.",
+      },
+    },
+    recipe: {
+      title: "Recorded ingredients and nutrition estimate",
+      noVerifiedBreakdown:
+        "A source-backed ingredient breakdown is not available for this catalog entry, so no ratios or nutrition totals are shown.",
+      inputBasisNotice:
+        "Ingredient weights are editable and USDA nutrient amounts update from the locally recorded source data. Values describe the input mixture; final cooked yield and serving values remain unavailable unless measured.",
+      editSessionNotice:
+        "Edits are temporary and reset when you leave this dish. Missing USDA values stay unavailable, not zero.",
+      baseIngredients: "Base ingredients",
+      absorbedOil: "Absorbed frying oil",
+      ingredientWeightLabel: "{{name}} weight in grams",
+      gramsUnit: "g",
+      decreaseWeight: "Decrease {{name}} weight",
+      increaseWeight: "Increase {{name}} weight",
+      decreaseSymbol: "−",
+      increaseSymbol: "+",
+      removeIngredient: "Remove {{name}}",
+      addIngredient: "Add a locally verified ingredient",
+      searchIngredients: "Search available ingredients",
+      addIngredientNamed: "Add {{name}}",
+      noIngredientMatches: "No verified local ingredients match this search.",
+      addIngredientFailed:
+        "The selected local USDA ingredient could not be loaded; it was not added.",
+      invalidWeight: "Enter a finite ingredient weight of zero grams or more.",
+      unknownNutrient: "Nutrient {{id}}",
+      unknownIngredient: "Unknown ingredient",
+      ingredientContributionUnavailable: "No measured contribution: {{name}}",
+      nutrientCookedValues:
+        "Per serving: {{serving}} {{unit}} · per 100 g cooked: {{cooked}} {{unit}}",
+      resetIngredients: "Reset ingredient edits",
+      preparationStateLabel: "{{name}} preparation state",
+      preparationStateUnavailable:
+        "No matching sourced retention factors are available for this preparation state; affected nutrient values are unavailable.",
+      preparationStates: {
+        raw: "Raw",
+        cooked_boiled: "Boiled",
+        cooked_grilled: "Grilled",
+        cooked_steamed: "Steamed",
+        fried: "Fried",
+        other: "Other / source state",
+      },
+      showAllNutrients: "Show full nutrient breakdown",
+      hideAllNutrients: "Hide full nutrient breakdown",
+      coverage: {
+        complete: "Complete source coverage",
+        partial: "Partial source coverage",
+        missing: "No measured source values",
+      },
+      nutrientCoverage:
+        "{{coverage}} · measured ingredient weight {{share}}%",
+      nutrientSubtotal: "Measured subtotal: {{amount}} {{unit}}",
+      nutrientDeltas:
+        "Change from baseline: {{baseline}} · from previous edit: {{previous}}",
+      inspectContributions: "Inspect contributors to {{nutrient}}",
+      contributionBreakdown: "Contributors to {{nutrient}}",
+      noMeasuredContributions: "No measured ingredient contributions are available.",
+      componentsOf: "Recorded components of {{name}}",
+      subDishComposition:
+        "This sub-dish total is calculated from its recorded components.",
+      nutrientMeasuredDeltas:
+        "Measured subtotal change · baseline: {{baseline}} · previous edit: {{previous}}",
+      ingredientContribution: "{{name}}: {{amount}} {{unit}} ({{share}}%)",
+      nutrientPerServing: "Per serving: {{amount}} {{unit}}",
+      nutrientPer100gCooked: "Per 100 g cooked: {{amount}} {{unit}}",
+      cookedValuesUnavailable:
+        "Per-serving and per-100 g cooked values are unavailable because cooked yield has not been measured.",
+      noIngredients: "No ingredients are currently included.",
+      shareInputLabel: "{{name}} ingredient share percentage",
+      percent: "%",
+      ingredientGrams: "{{grams}} g",
+      ingredientShare: "{{share}}%",
+      mappingUnavailable: "No local USDA ingredient mapping; totals may be unavailable.",
+      proxyMapping: "USDA close proxy: {{reference}}",
+      exactMapping: "USDA {{dataset}} · FDC {{fdcId}}",
+      genericMapping: "USDA {{dataset}} · FDC {{fdcId}}",
+      states: {
+        raw: "Recorded recipe preparation: raw",
+        cooked: "Recorded recipe preparation: cooked",
+      },
+      rebalanceFailure:
+        "These ratios cannot be balanced within the recorded ingredient limits. The previous values were kept.",
+      loadingNutrition: "Loading local ingredient nutrition",
+      loadFailed: "Local USDA ingredient data could not be loaded; no totals are shown.",
+      nutritionTitle: "Calculated ingredient totals",
+      nutritionScope:
+        "Current input mixture: {{grams}} g. Nutrient math is unrounded until display.",
+      macros: {
+        calories: "Energy",
+        protein: "Protein",
+        carbohydrate: "Carbohydrate",
+        fat: "Total fat",
+      },
+      nutrientValues: "{{amount}} {{unit}}",
+      valueUnavailable: "Not available",
+      micronutrientsTitle: "Full nutrient breakdown",
+      noSharedMicronutrients:
+        "No nutrient values are currently measured for included ingredients.",
+      missingNutrientNotice:
+        "A total is shown only when every positive-weight ingredient has a value for that nutrient. Partial subtotals and ingredient contributions are labeled; absent values are never treated as zero.",
+      nutritionUnavailable:
+        "Nutrition totals are unavailable: {{count}} ingredient(s) lack a local USDA mapping or record.",
+      nutritionInvalidShares:
+        "Ingredient percentages must balance to 100% before totals can be calculated.",
+      nutritionDataIncomplete:
+        "Local nutrient records are incomplete for these ingredients; unsupported totals are not shown.",
     },
   },
   addonsStore: {

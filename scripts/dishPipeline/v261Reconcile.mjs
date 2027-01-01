@@ -14,8 +14,10 @@ const evidenceValid = Boolean(evidence && evidenceSchema.passed);
 const gate = JSON.parse(fs.readFileSync(path.join(OUT, "v25-semantic-gate.json"), "utf8"));
 const updated = [];
 for (const [key, o] of Object.entries(gate.outcomes)) {
-  const row = db.prepare("SELECT review_id, review_reasons_json FROM review_queue WHERE canonical_key=? AND status='pending'").get(key);
+  const row = db.prepare("SELECT review_id, review_reasons_json, decision_type FROM review_queue WHERE canonical_key=? AND status='pending'").get(key);
   if (!row) continue;
+  // v3.2: keep explicit variant-parent decisions made by v32VariantResolution.
+  if (row.decision_type === "confirm_variant_parent") continue;
   const routeReason = o.outcome === "special_hold" ? "special_categories_hold" : o.reason;
   const decision = o.outcome === "special_hold" ? "confirm_special_hold" : "supply_regional_recipe";
   const category = o.outcome === "special_hold" ? "special_categories" : "standard_dishes";

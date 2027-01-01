@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "stage": "S0",
+  "sqlite_pre_sha256": "30b985b5d513242c9f18be1a5663ccef338de0eec4f85756813654b2130ff726",
+  "sqlite_post_sha256": "d1089ac60fa90f4ad104c0bd02f61ff9d80d7e067d3233dc32073b3790a156aa",
+  "sqlite_post_hash_scope": "active SQLite main-file bytes at S4 exit; WAL-aware logical content was also confirmed equal to the S0 backup",
+  "logical_content_matches_pre_backup": true,
+  "data_checkpoint": {
+    "backup_path": "dish-pipeline-data/nufi-v2.2.sqlite.pre-v341.bak",
+    "backup_verified": true,
+    "rollback_command": "python - <<'PY'\nimport sqlite3\nsrc=sqlite3.connect('dish-pipeline-data/nufi-v2.2.sqlite.pre-v341.bak')\ndst=sqlite3.connect('dish-pipeline-data/nufi-v2.2.sqlite')\nsrc.backup(dst)\ndst.close()\nsrc.close()\nPY"
+  },
+  "code_checkpoint_ref": {
+    "head_commit": "08093c071677dea69e1dee2469abc26e1f75a141",
+    "staged_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tracked_diff_from_head_sha256": "de75ad959c3c5589ae16ea8840a7d95da62e6d895c905ffe39a63053616bc591",
+    "porcelain_status_sha256": "75832699af5a077d90f90c0b0092bcc6d0dd9b2f3ca1764163215cd6f22bd5ea",
+    "resolves": true,
+    "baseline_reference_supplied": "1266ed39...",
+    "baseline_reference_resolves": false
+  },
+  "code_checkpoint": {
+    "rollback_command": "No v3.4.1 code changes have been applied; preserve the existing worktree. Verify with `git rev-parse HEAD` and `git status --short`. Do not reset or restore pre-existing changes.",
+    "note": "The recorded code checkpoint is independent from the SQLite backup and includes the pre-existing tracked-diff baseline."
+  },
+  "readiness_verdict": "WARN",
+  "readiness_warning": "The repository was already dirty and the requested v3.2 baseline identifier was abbreviated with an ellipsis."
+}

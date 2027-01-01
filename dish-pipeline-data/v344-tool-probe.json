@@ -1,0 +1,43 @@
+{
+  "probe_timeout_sec": 15,
+  "external_upload_attempted": false,
+  "sonar_project_config_exists": true,
+  "sonar_project_property_keys": [
+    "sonar.projectKey",
+    "sonar.organization",
+    "sonar.sources",
+    "sonar.typescript.tsconfigPaths",
+    "sonar.javascript.lcov.reportPaths",
+    "sonar.tests",
+    "sonar.test.inclusions",
+    "sonar.cpd.exclusions"
+  ],
+  "environment_presence": {
+    "SONAR_TOKEN": false,
+    "SONAR_HOST_URL": false,
+    "SONAR_ORGANIZATION": false,
+    "CS_ACCESS_TOKEN": false
+  },
+  "tools": {
+    "codescene": {
+      "available": false,
+      "executed_command": "command -v codescene",
+      "exit_code": 127
+    },
+    "cs": {
+      "available": false,
+      "executed_command": "command -v cs",
+      "exit_code": 127
+    },
+    "sonar-scanner": {
+      "available": false,
+      "executed_command": "command -v sonar-scanner",
+      "exit_code": 127
+    },
+    "sonar": {
+      "available": false,
+      "executed_command": "command -v sonar",
+      "exit_code": 127
+    }
+  }
+}

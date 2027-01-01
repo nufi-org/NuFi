@@ -1,0 +1,173 @@
+{
+  "generated_at_utc": "2027-01-01T07:44:52.396284Z",
+  "pipeline_version": "v3.3.3-eurofir-er-closeout",
+  "prefix_alias_normalization": {
+    "dish.levant.*": "dish.lev.*",
+    "dish.egypt.*": "dish.eg.*"
+  },
+  "parent_first_rule": "A child remains catalog/pending until its canonical parent is full and its distinct component/topping delta is recorded with source-backed quantities. No child promoted.",
+  "parent_summary": {
+    "targets": 4,
+    "promoted": 0,
+    "blocked": 4
+  },
+  "parents": [
+    {
+      "canonical_key": "dish.lev.manakish-zaatar",
+      "family": "family.manakish",
+      "region_block": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "current_record_kind": "catalog",
+      "recipe_source_refs": [
+        "https://www.themediterraneandish.com/zaatar-manaqish-recipe/",
+        "https://www.alphafoodie.com/middle-eastern-zaatar-bread-manakish-zaatar/",
+        "https://sofrabeirut.com/recipes/manakish-zaatar"
+      ],
+      "sources_found": 3,
+      "source_quantities_parseable_as_grams": false,
+      "measured_cooked_batch_weight_g": null,
+      "yf_edible_or_yf_with_waste": null,
+      "rf_source": "EuroFIR procedure identified; actual component factor values not assigned",
+      "promotion": "blocked_missing_measured_YF_and_RF"
+    },
+    {
+      "canonical_key": "dish.eg.fattah",
+      "family": "family.fattah",
+      "region_block": [
+        "EG"
+      ],
+      "current_record_kind": "catalog",
+      "recipe_source_refs": [
+        "https://hanakoleah.com/en/egyptian-cuisine/egyptian-fattah-with-beef-recipe",
+        "https://foodglory.com/egyptian-fattah"
+      ],
+      "sources_found": 1,
+      "additional_search_result_sources_unverified": 1,
+      "source_quantities_parseable_as_grams": false,
+      "measured_cooked_batch_weight_g": null,
+      "yf_edible_or_yf_with_waste": null,
+      "rf_source": "EuroFIR procedure identified; actual component factor values not assigned",
+      "promotion": "blocked_missing_measured_YF_and_RF"
+    },
+    {
+      "canonical_key": "dish.eg.luqmet-el-qadi",
+      "family": "family.luqmet-el-qadi",
+      "region_block": [
+        "EG"
+      ],
+      "current_record_kind": "catalog",
+      "recipe_source_refs": [
+        "https://amiraspantry.com/loqmat-el-qadee-or-loqaymat/"
+      ],
+      "sources_found": 1,
+      "source_quantities_parseable_as_grams": false,
+      "reported_finished_yield": "about 700–750 g (range; not a single measured cooked batch; syrup/oil absorption not separated)",
+      "measured_cooked_batch_weight_g": null,
+      "yf_edible_or_yf_with_waste": null,
+      "rf_source": "EuroFIR procedure identified; actual component factor values not assigned",
+      "promotion": "blocked_missing_second_source_measured_YF_and_RF"
+    },
+    {
+      "canonical_key": "dish.lev.lahm-bi-ajein",
+      "family": "family.lahm-bi-ajein",
+      "region_block": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "current_record_kind": "catalog",
+      "recipe_source_refs": [
+        "https://www.196flavors.com/lahm-bi-ajin-sfiha/",
+        "https://zaffaron.com/recipe/lahm-bi-ajeen-lebanese-lamb-topped-flatbread",
+        "https://www.themediterraneandish.com/easy-turkish-lahmacun-recipe/"
+      ],
+      "sources_found": 1,
+      "additional_candidate_sources_unverified": 1,
+      "turkish_lahmacun_source_rejected": true,
+      "source_quantities_parseable_as_grams": false,
+      "measured_cooked_batch_weight_g": null,
+      "yf_edible_or_yf_with_waste": null,
+      "rf_source": "EuroFIR procedure identified; actual component factor values not assigned",
+      "promotion": "blocked_composition_consensus_measured_YF_and_RF"
+    }
+  ],
+  "children": [
+    {
+      "canonical_key": "dish.lev.manakish-cheese",
+      "parent_canonical_key": "dish.lev.manakish-zaatar",
+      "current_parent_link_correct": true,
+      "parent_is_full": false,
+      "distinct_delta": "cheese topping replaces zaatar/olive-oil topping; exact ingredient ratio delta not recorded",
+      "promotion": "not_promoted_parent_not_full",
+      "delta_source_refs": [
+        "https://www.alphafoodie.com/easy-cheese-flatbread-cheese-manakish/"
+      ],
+      "delta_quantities_verified_for_variant_ratio": false
+    },
+    {
+      "canonical_key": "dish.lev.fattet-hummus",
+      "parent_canonical_key": "dish.eg.fattah",
+      "current_parent_link_correct": true,
+      "parent_is_full": false,
+      "distinct_delta": "chickpeas, garlic-yogurt, pita and optional nut/tahini toppings vs Egyptian meat/rice/bread with tomato-garlic-vinegar; not a copied ratio",
+      "promotion": "not_promoted_parent_not_full",
+      "delta_source_refs": [
+        "https://www.olivemagazine.com/recipes/vegetarian/fattet-hummus-chickpeas-and-garlic-yogurt-with-fried-bread/"
+      ],
+      "delta_quantities_verified_for_variant_ratio": false
+    },
+    {
+      "canonical_key": "dish.gulf.luqaimat",
+      "parent_canonical_key": "dish.eg.luqmet-el-qadi",
+      "current_parent_link_correct": true,
+      "parent_is_full": false,
+      "distinct_delta": "Gulf child recipe requires its own documented dough/syrup/topping amounts; no ratios copied",
+      "promotion": "not_promoted_parent_not_full",
+      "delta_source_refs": [
+        "https://amiraspantry.com/loqmat-el-qadee-or-loqaymat/"
+      ],
+      "delta_quantities_verified_for_variant_ratio": false
+    },
+    {
+      "canonical_key": "dish.tr.lahmacun-turkish",
+      "parent_canonical_key": "dish.lev.lahm-bi-ajein",
+      "current_parent_link_correct": true,
+      "parent_is_full": false,
+      "distinct_delta": "Turkish recipe source is not accepted as a second Levantine parent recipe; distinct pepper/herb/topping profile must be independently quantified",
+      "promotion": "not_promoted_parent_not_full",
+      "delta_source_refs": [
+        "https://www.themediterraneandish.com/easy-turkish-lahmacun-recipe/"
+      ],
+      "delta_quantities_verified_for_variant_ratio": false
+    }
+  ],
+  "current_link_integrity_findings": [
+    {
+      "canonical_key": "dish.eg.fattah",
+      "current_variant_of": "dish.lev.fattet-hummus",
+      "problem": "parent points to child while child also points to parent; two-node cycle",
+      "proposed_canonical_parent_value": null,
+      "proposed_child_value": {
+        "dish.lev.fattet-hummus": "dish.eg.fattah"
+      },
+      "applied": false
+    },
+    {
+      "canonical_key": "dish.eg.luqmet-el-qadi",
+      "current_variant_of": "dish.gulf.luqaimat",
+      "problem": "parent points to child while child also points to parent; two-node cycle",
+      "proposed_canonical_parent_value": null,
+      "proposed_child_value": {
+        "dish.gulf.luqaimat": "dish.eg.luqmet-el-qadi"
+      },
+      "applied": false
+    }
+  ],
+  "database_changes_committed": false,
+  "reason_not_committed": "The EuroFIR gate fails for the existing full dataset, so the v3.3.3 hard-rollback rule prevents committing parent-link corrections or publishing a bundle."
+}

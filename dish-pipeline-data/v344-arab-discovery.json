@@ -1,0 +1,1495 @@
+{
+  "schema_version": 1,
+  "pipeline_version": "v3.4.4-exhaustive-final-closeout",
+  "source_artifact": "dish-pipeline-data/v341-arab-discovery.json",
+  "candidate_limit": 25,
+  "candidate_count": 25,
+  "summary": {
+    "catalog_only_unconfirmed": 18,
+    "catalog_variant_pending": 1,
+    "rejected_duplicate": 5,
+    "staged_ambiguous": 1,
+    "new_catalog_rows": 19,
+    "new_full_rows": 0
+  },
+  "prefix_normalization": {
+    "dish.levant.*": "dish.lev.*",
+    "dish.egypt.*": "dish.eg.*"
+  },
+  "er_policy": {
+    "blocking": [
+      "region",
+      "family when established",
+      "dish_type"
+    ],
+    "scoring": "normalized names/aliases plus core ingredient Jaccard; use only evidence-backed same-block comparisons; null when blocked or insufficient",
+    "high_confidence_duplicate_threshold": 0.85,
+    "no_cross_region_scoring": true
+  },
+  "source": {
+    "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+    "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+    "table": "Table 1",
+    "use": "dish identity, region and qualitative main ingredients only",
+    "recipe_quantities_available": false
+  },
+  "candidate_rows": [
+    {
+      "candidate_name_en": "Sayaddiyah",
+      "candidate_name_ar_source": null,
+      "study_region": "Western",
+      "main_ingredients_as_published": [
+        "fish",
+        "rice",
+        "onions",
+        "oil"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_region_block_mismatch",
+      "normalized_parent_key": null,
+      "layer_1_blocking": {
+        "existing_canonical_key": "dish.eg.sayadiyah",
+        "region_match": "no matching region block; no cross-region score computed",
+        "family_match": "candidate name suggests family overlap; not confirmed by decomposed catalog components",
+        "dish_type_match": "composite",
+        "eligible_to_compare": false,
+        "normalized_existing_key": "dish.eg.sayadiyah"
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_region_block_mismatch",
+        "reason": "Existing dish.eg.sayadiyah is outside the Saudi region block; cross-region score/merge prohibited."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_only_unconfirmed",
+        "reason": "Existing dish.eg.sayadiyah is outside the Saudi region block; cross-region score/merge prohibited.",
+        "catalog_key": "dish.gulf.sayaddiyah",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "candidate target found"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "Existing dish.eg.sayadiyah is outside the Saudi region block; cross-region score/merge prohibited."
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Mantu",
+      "candidate_name_ar_source": null,
+      "study_region": "Western",
+      "main_ingredients_as_published": [
+        "white flour",
+        "oil",
+        "ground beef",
+        "onion"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_no_same_family_candidate",
+      "normalized_parent_key": null,
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": [],
+        "existing_canonical_key": null,
+        "normalized_existing_key": null
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_no_same_family_candidate",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_only_unconfirmed",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities.",
+        "catalog_key": "dish.gulf.mantu",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "no same-block existing target"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "no additional verified alias collision"
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Madoos",
+      "candidate_name_ar_source": null,
+      "study_region": "Western",
+      "main_ingredients_as_published": [
+        "rice",
+        "lentils",
+        "ghee",
+        "garlic",
+        "onions",
+        "olive oil"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_no_same_family_candidate",
+      "normalized_parent_key": null,
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": [],
+        "existing_canonical_key": null,
+        "normalized_existing_key": null
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_no_same_family_candidate",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_only_unconfirmed",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities.",
+        "catalog_key": "dish.gulf.madoos",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "no same-block existing target"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "no additional verified alias collision"
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Kbebah Hail",
+      "candidate_name_ar_source": null,
+      "study_region": "Northern",
+      "main_ingredients_as_published": [
+        "grape leaves",
+        "meat",
+        "rice",
+        "garlic",
+        "onion",
+        "pepper",
+        "tomato",
+        "green onion",
+        "olive oil",
+        "potato",
+        "carrot",
+        "meat broth"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_no_same_family_candidate",
+      "normalized_parent_key": null,
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": [],
+        "existing_canonical_key": null,
+        "normalized_existing_key": null
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_no_same_family_candidate",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_only_unconfirmed",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities.",
+        "catalog_key": "dish.gulf.kbebah-hail",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "no same-block existing target"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "no additional verified alias collision"
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Hasawi Rice",
+      "candidate_name_ar_source": null,
+      "study_region": "Eastern",
+      "main_ingredients_as_published": [
+        "Hasawi rice",
+        "meat",
+        "onion",
+        "tomato",
+        "beans"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_no_same_family_candidate",
+      "normalized_parent_key": null,
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": [],
+        "existing_canonical_key": null,
+        "normalized_existing_key": null
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_no_same_family_candidate",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_only_unconfirmed",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities.",
+        "catalog_key": "dish.gulf.hasawi-rice",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "no same-block existing target"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "no additional verified alias collision"
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Mansaf",
+      "candidate_name_ar_source": null,
+      "study_region": "Northern",
+      "main_ingredients_as_published": [
+        "meat",
+        "onion",
+        "jameed",
+        "yogurt",
+        "rice",
+        "oil",
+        "bread"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_region_block_mismatch",
+      "normalized_parent_key": null,
+      "layer_1_blocking": {
+        "existing_canonical_key": "dish.lev.mansaf",
+        "region_match": "no matching region block; no cross-region score computed",
+        "family_match": "candidate name suggests family overlap; not confirmed by decomposed catalog components",
+        "dish_type_match": "composite",
+        "eligible_to_compare": false,
+        "normalized_existing_key": "dish.lev.mansaf"
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_region_block_mismatch",
+        "reason": "Existing dish.lev.mansaf is outside the Saudi region block; cross-region score/merge prohibited."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_only_unconfirmed",
+        "reason": "Existing dish.lev.mansaf is outside the Saudi region block; cross-region score/merge prohibited.",
+        "catalog_key": "dish.gulf.mansaf-saudi",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "candidate target found"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "Existing dish.lev.mansaf is outside the Saudi region block; cross-region score/merge prohibited."
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Mutabbaq",
+      "candidate_name_ar_source": null,
+      "study_region": "Western",
+      "main_ingredients_as_published": [
+        "mutabbaq leaves",
+        "eggs",
+        "tomato",
+        "green onions",
+        "leek",
+        "parsley",
+        "coriander"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_no_same_family_candidate",
+      "normalized_parent_key": null,
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": [],
+        "existing_canonical_key": null,
+        "normalized_existing_key": null
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_no_same_family_candidate",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_only_unconfirmed",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities.",
+        "catalog_key": "dish.gulf.mutabbaq",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "no same-block existing target"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "no additional verified alias collision"
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Jareesh",
+      "candidate_name_ar_source": null,
+      "study_region": "Central",
+      "main_ingredients_as_published": [
+        "chicken",
+        "crushed wheat",
+        "rice",
+        "onion",
+        "yogurt",
+        "milk",
+        "starch",
+        "ghee"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": 1.0,
+      "score_status": "computed_same_block",
+      "normalized_parent_key": "dish.gulf.jareesh",
+      "layer_1_blocking": {
+        "existing_canonical_key": "dish.gulf.jareesh",
+        "region_match": "candidate and catalog regions overlap",
+        "family_match": "candidate name suggests family overlap; not confirmed by decomposed catalog components",
+        "dish_type_match": "composite",
+        "eligible_to_compare": true,
+        "normalized_existing_key": "dish.gulf.jareesh"
+      },
+      "layer_2_scoring": {
+        "combined_score": 1.0,
+        "status": "computed_same_block",
+        "reason": "Exact English canonical name; same Saudi/Gulf region, family and dish type."
+      },
+      "layer_3_clustering": {
+        "status": "rejected_duplicate",
+        "reason": "Exact English canonical name; same Saudi/Gulf region, family and dish type.",
+        "catalog_key": null,
+        "alias_link_suggestion": "dish.gulf.jareesh"
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "candidate target found"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "Exact English canonical name; same Saudi/Gulf region, family and dish type."
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "measured evidence supports duplicate/variant resolution"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Meat Kabsah",
+      "candidate_name_ar_source": null,
+      "study_region": "Western",
+      "main_ingredients_as_published": [
+        "lamb",
+        "rice",
+        "tomato",
+        "tomato paste",
+        "onion",
+        "ghee",
+        "carrots"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": 0.75,
+      "score_status": "computed_same_block_distinct_core_delta",
+      "normalized_parent_key": "dish.gulf.kabsa",
+      "layer_1_blocking": {
+        "region_match": [
+          "SA"
+        ],
+        "family_match": "family.kabsa",
+        "dish_type_match": "composite",
+        "existing_canonical_key": "dish.gulf.kabsa",
+        "eligible_to_compare": true,
+        "normalized_existing_key": "dish.gulf.kabsa"
+      },
+      "layer_2_scoring": {
+        "combined_score": 0.75,
+        "status": "computed_same_block_distinct_core_delta",
+        "reason": "Same Kabsa family; shared rice/tomato/onion, but lamb replaces chicken and carrots are added. Parent is full; record delta only, no copied ratios."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_variant_pending",
+        "reason": "Same Kabsa family; shared rice/tomato/onion, but lamb replaces chicken and carrots are added. Parent is full; record delta only, no copied ratios.",
+        "catalog_key": "dish.gulf.meat-kabsa",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "candidate target found"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "no additional verified alias collision"
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "measured evidence supports duplicate/variant resolution"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Temmn",
+      "candidate_name_ar_source": null,
+      "study_region": "Northern",
+      "main_ingredients_as_published": [
+        "rice",
+        "chicken",
+        "onion",
+        "olive oil",
+        "tomato",
+        "pumpkin",
+        "eggplant",
+        "zucchini"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_no_same_family_candidate",
+      "normalized_parent_key": null,
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": [],
+        "existing_canonical_key": null,
+        "normalized_existing_key": null
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_no_same_family_candidate",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_only_unconfirmed",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities.",
+        "catalog_key": "dish.gulf.temmn",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "no same-block existing target"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "no additional verified alias collision"
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Chicken Kabsah",
+      "candidate_name_ar_source": null,
+      "study_region": "Western",
+      "main_ingredients_as_published": [
+        "chicken",
+        "rice",
+        "tomato paste",
+        "tomato",
+        "onion",
+        "oil"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": 0.867,
+      "score_status": "computed_same_block",
+      "normalized_parent_key": "dish.gulf.kabsa",
+      "layer_1_blocking": {
+        "region_match": [
+          "SA"
+        ],
+        "family_match": "family.kabsa",
+        "dish_type_match": "composite",
+        "existing_canonical_key": "dish.gulf.kabsa",
+        "eligible_to_compare": true,
+        "normalized_existing_key": "dish.gulf.kabsa"
+      },
+      "layer_2_scoring": {
+        "combined_score": 0.867,
+        "status": "computed_same_block",
+        "reason": "Stored Kabsah alias is contained in candidate name; same Saudi block; main-core ingredient Jaccard is 0.667 against the full chicken Kabsa."
+      },
+      "layer_3_clustering": {
+        "status": "rejected_duplicate",
+        "reason": "Stored Kabsah alias is contained in candidate name; same Saudi block; main-core ingredient Jaccard is 0.667 against the full chicken Kabsa.",
+        "catalog_key": null,
+        "alias_link_suggestion": "dish.gulf.kabsa"
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "candidate target found"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "Stored Kabsah alias is contained in candidate name; same Saudi block; main-core ingredient Jaccard is 0.667 against the full chicken Kabsa."
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "measured evidence supports duplicate/variant resolution"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Shish Barak",
+      "candidate_name_ar_source": null,
+      "study_region": "Western",
+      "main_ingredients_as_published": [
+        "white flour",
+        "olive oil",
+        "ground lamb",
+        "yogurt",
+        "onion",
+        "corn starch",
+        "parsley",
+        "coriander"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_no_same_family_candidate",
+      "normalized_parent_key": null,
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": [],
+        "existing_canonical_key": null,
+        "normalized_existing_key": null
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_no_same_family_candidate",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_only_unconfirmed",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities.",
+        "catalog_key": "dish.gulf.shish-barak",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "no same-block existing target"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "no additional verified alias collision"
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Haneeth",
+      "candidate_name_ar_source": null,
+      "study_region": "Central",
+      "main_ingredients_as_published": [
+        "lamb",
+        "onion",
+        "oil",
+        "pepper",
+        "rice"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_no_same_family_candidate",
+      "normalized_parent_key": null,
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": [],
+        "existing_canonical_key": null,
+        "normalized_existing_key": null
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_no_same_family_candidate",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_only_unconfirmed",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities.",
+        "catalog_key": "dish.gulf.haneeth",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "no same-block existing target"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "no additional verified alias collision"
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Mandi",
+      "candidate_name_ar_source": null,
+      "study_region": "Western",
+      "main_ingredients_as_published": [
+        "lamb",
+        "rice",
+        "olive oil"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": 1.0,
+      "score_status": "computed_same_block",
+      "normalized_parent_key": "dish.gulf.mandi",
+      "layer_1_blocking": {
+        "existing_canonical_key": "dish.gulf.mandi",
+        "region_match": "candidate and catalog regions overlap",
+        "family_match": "candidate name suggests family overlap; not confirmed by decomposed catalog components",
+        "dish_type_match": "composite",
+        "eligible_to_compare": true,
+        "normalized_existing_key": "dish.gulf.mandi"
+      },
+      "layer_2_scoring": {
+        "combined_score": 1.0,
+        "status": "computed_same_block",
+        "reason": "Exact English canonical name; same Saudi/Gulf region, family and dish type."
+      },
+      "layer_3_clustering": {
+        "status": "rejected_duplicate",
+        "reason": "Exact English canonical name; same Saudi/Gulf region, family and dish type.",
+        "catalog_key": null,
+        "alias_link_suggestion": "dish.gulf.mandi"
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "candidate target found"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "Exact English canonical name; same Saudi/Gulf region, family and dish type."
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "measured evidence supports duplicate/variant resolution"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Saleeq",
+      "candidate_name_ar_source": null,
+      "study_region": "Western",
+      "main_ingredients_as_published": [
+        "chicken",
+        "rice",
+        "olive oil",
+        "powdered milk"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_no_same_family_candidate",
+      "normalized_parent_key": null,
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": [],
+        "existing_canonical_key": null,
+        "normalized_existing_key": null
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_no_same_family_candidate",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_only_unconfirmed",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities.",
+        "catalog_key": "dish.gulf.saleeq",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "no same-block existing target"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "no additional verified alias collision"
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Margoug",
+      "candidate_name_ar_source": null,
+      "study_region": "Northern",
+      "main_ingredients_as_published": [
+        "olive oil",
+        "tomato paste",
+        "flour",
+        "lamb",
+        "onion",
+        "zucchini",
+        "carrot",
+        "potato",
+        "tomato",
+        "green beans"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": 0.857,
+      "score_status": "computed_same_block",
+      "normalized_parent_key": "dish.gulf.marqooq",
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": [],
+        "existing_canonical_key": null,
+        "normalized_existing_key": null
+      },
+      "layer_2_scoring": {
+        "combined_score": 0.857,
+        "status": "computed_same_block",
+        "reason": "Same Saudi block; one-edit normalized match to stored Margoog alias."
+      },
+      "layer_3_clustering": {
+        "status": "rejected_duplicate",
+        "reason": "Same Saudi block; one-edit normalized match to stored Margoog alias.",
+        "catalog_key": null,
+        "alias_link_suggestion": "dish.gulf.marqooq"
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "candidate target found"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "Same Saudi block; one-edit normalized match to stored Margoog alias."
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "measured evidence supports duplicate/variant resolution"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Tharid",
+      "candidate_name_ar_source": null,
+      "study_region": "Western",
+      "main_ingredients_as_published": [
+        "lamb thigh",
+        "olive oil",
+        "onion",
+        "tomato",
+        "tomato paste",
+        "zucchini",
+        "pumpkin",
+        "bread tortillas"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": 1.0,
+      "score_status": "computed_same_block",
+      "normalized_parent_key": "dish.gulf.tharid",
+      "layer_1_blocking": {
+        "existing_canonical_key": "dish.gulf.tharid",
+        "region_match": "candidate and catalog regions overlap",
+        "family_match": "candidate name suggests family overlap; not confirmed by decomposed catalog components",
+        "dish_type_match": "composite",
+        "eligible_to_compare": true,
+        "normalized_existing_key": "dish.gulf.tharid"
+      },
+      "layer_2_scoring": {
+        "combined_score": 1.0,
+        "status": "computed_same_block",
+        "reason": "Exact English canonical name; same Saudi/Gulf region, family and dish type."
+      },
+      "layer_3_clustering": {
+        "status": "rejected_duplicate",
+        "reason": "Exact English canonical name; same Saudi/Gulf region, family and dish type.",
+        "catalog_key": null,
+        "alias_link_suggestion": "dish.gulf.tharid"
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "candidate target found"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "Exact English canonical name; same Saudi/Gulf region, family and dish type."
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "measured evidence supports duplicate/variant resolution"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Raqsh",
+      "candidate_name_ar_source": null,
+      "study_region": "Southern",
+      "main_ingredients_as_published": [
+        "whole flour",
+        "potato",
+        "oil",
+        "garlic",
+        "onion",
+        "lamb thighs"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_no_same_family_candidate",
+      "normalized_parent_key": null,
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": [],
+        "existing_canonical_key": null,
+        "normalized_existing_key": null
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_no_same_family_candidate",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_only_unconfirmed",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities.",
+        "catalog_key": "dish.gulf.raqsh",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "no same-block existing target"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "no additional verified alias collision"
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Areekah",
+      "candidate_name_ar_source": null,
+      "study_region": "Southern",
+      "main_ingredients_as_published": [
+        "whole wheat flour",
+        "ghee",
+        "dates"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_region_block_mismatch",
+      "normalized_parent_key": null,
+      "layer_1_blocking": {
+        "existing_canonical_key": "dish.ye.areeka",
+        "region_match": "no matching region block; no cross-region score computed",
+        "family_match": "candidate name suggests family overlap; not confirmed by decomposed catalog components",
+        "dish_type_match": "composite",
+        "eligible_to_compare": false,
+        "normalized_existing_key": "dish.ye.areeka"
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_region_block_mismatch",
+        "reason": "Existing dish.ye.areeka is outside the Saudi region block; cross-region score/merge prohibited."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_only_unconfirmed",
+        "reason": "Existing dish.ye.areeka is outside the Saudi region block; cross-region score/merge prohibited.",
+        "catalog_key": "dish.gulf.areekah-saudi",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "candidate target found"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "Existing dish.ye.areeka is outside the Saudi region block; cross-region score/merge prohibited."
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Southern Aseedah",
+      "candidate_name_ar_source": null,
+      "study_region": "Southern",
+      "main_ingredients_as_published": [
+        "whole wheat flour",
+        "dates",
+        "oil",
+        "butter"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_region_block_mismatch",
+      "normalized_parent_key": null,
+      "layer_1_blocking": {
+        "existing_canonical_key": "dish.sd.asida",
+        "region_match": "no matching region block; no cross-region score computed",
+        "family_match": "candidate name suggests family overlap; not confirmed by decomposed catalog components",
+        "dish_type_match": "composite",
+        "eligible_to_compare": false,
+        "normalized_existing_key": "dish.sd.asida"
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_region_block_mismatch",
+        "reason": "Existing dish.sd.asida is outside the Saudi region block; cross-region score/merge prohibited."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_only_unconfirmed",
+        "reason": "Existing dish.sd.asida is outside the Saudi region block; cross-region score/merge prohibited.",
+        "catalog_key": "dish.gulf.southern-aseedah",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "candidate target found"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "Existing dish.sd.asida is outside the Saudi region block; cross-region score/merge prohibited."
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Marasee",
+      "candidate_name_ar_source": null,
+      "study_region": "Central",
+      "main_ingredients_as_published": [
+        "whole wheat flour",
+        "sugar",
+        "powder milk",
+        "oil",
+        "honey",
+        "butter"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_no_same_family_candidate",
+      "normalized_parent_key": null,
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": [],
+        "existing_canonical_key": null,
+        "normalized_existing_key": null
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_no_same_family_candidate",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_only_unconfirmed",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities.",
+        "catalog_key": "dish.gulf.marasee",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "no same-block existing target"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "no additional verified alias collision"
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Hininy",
+      "candidate_name_ar_source": null,
+      "study_region": "Central",
+      "main_ingredients_as_published": [
+        "date",
+        "flour",
+        "full fat milk",
+        "butter",
+        "sugar"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_no_same_family_candidate",
+      "normalized_parent_key": null,
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": [],
+        "existing_canonical_key": null,
+        "normalized_existing_key": null
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_no_same_family_candidate",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_only_unconfirmed",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities.",
+        "catalog_key": "dish.gulf.hininy",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "no same-block existing target"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "no additional verified alias collision"
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Saqu",
+      "candidate_name_ar_source": null,
+      "study_region": "Eastern",
+      "main_ingredients_as_published": [
+        "tapioca flour from cassava root",
+        "sugar",
+        "olive oil",
+        "pistachio",
+        "cardamom"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_alias_unverified",
+      "normalized_parent_key": "dish.gulf.sago",
+      "layer_1_blocking": {
+        "existing_canonical_key": "dish.gulf.sago",
+        "region_match": "candidate and catalog regions overlap",
+        "family_match": "candidate name suggests family overlap; not confirmed by decomposed catalog components",
+        "dish_type_match": "composite",
+        "eligible_to_compare": true,
+        "normalized_existing_key": "dish.gulf.sago"
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_alias_unverified",
+        "reason": "Possible regional spelling of Sago, but no verified alias or decomposed ingredients; keep the existing catalog row under review and do not create a duplicate."
+      },
+      "layer_3_clustering": {
+        "status": "staged_ambiguous",
+        "reason": "Possible regional spelling of Sago, but no verified alias or decomposed ingredients; keep the existing catalog row under review and do not create a duplicate.",
+        "catalog_key": null,
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "candidate target found"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "Possible regional spelling of Sago, but no verified alias or decomposed ingredients; keep the existing catalog row under review and do not create a duplicate."
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Masoub",
+      "candidate_name_ar_source": null,
+      "study_region": "Western",
+      "main_ingredients_as_published": [
+        "whole wheat bread",
+        "banana",
+        "honey",
+        "sugar",
+        "cream"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_region_block_mismatch",
+      "normalized_parent_key": null,
+      "layer_1_blocking": {
+        "existing_canonical_key": "dish.ye.masoub",
+        "region_match": "no matching region block; no cross-region score computed",
+        "family_match": "candidate name suggests family overlap; not confirmed by decomposed catalog components",
+        "dish_type_match": "composite",
+        "eligible_to_compare": false,
+        "normalized_existing_key": "dish.ye.masoub"
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_region_block_mismatch",
+        "reason": "Existing dish.ye.masoub is outside the Saudi region block; cross-region score/merge prohibited."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_only_unconfirmed",
+        "reason": "Existing dish.ye.masoub is outside the Saudi region block; cross-region score/merge prohibited.",
+        "catalog_key": "dish.gulf.masoub-saudi",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "candidate target found"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "Existing dish.ye.masoub is outside the Saudi region block; cross-region score/merge prohibited."
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    },
+    {
+      "candidate_name_en": "Jamriyah",
+      "candidate_name_ar_source": null,
+      "study_region": "Northern",
+      "main_ingredients_as_published": [
+        "whole wheat flour",
+        "oil",
+        "sugar",
+        "milk",
+        "sesame",
+        "dates",
+        "ghee",
+        "honey"
+      ],
+      "source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region and qualitative main ingredients only",
+        "recipe_quantities_available": false
+      },
+      "ER_similarity_score": null,
+      "score_status": "not_scored_no_same_family_candidate",
+      "normalized_parent_key": null,
+      "layer_1_blocking": {
+        "eligible_to_compare": false,
+        "matched_records_in_same_region_family_type_block": [],
+        "existing_canonical_key": null,
+        "normalized_existing_key": null
+      },
+      "layer_2_scoring": {
+        "combined_score": null,
+        "status": "not_scored_no_same_family_candidate",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities."
+      },
+      "layer_3_clustering": {
+        "status": "catalog_only_unconfirmed",
+        "reason": "No existing same-region/family/type entity; admitted to the catalog only, awaiting recipe quantities.",
+        "catalog_key": "dish.gulf.jamriyah",
+        "alias_link_suggestion": null
+      },
+      "recovery_passes": [
+        {
+          "pass": 1,
+          "method": "exact canonical name/key and translations within eligible region/family/dish_type block",
+          "result": "no same-block existing target"
+        },
+        {
+          "pass": 2,
+          "method": "English/dialect spelling and alias normalization; prefix normalization dish.levant.* -> dish.lev.* and dish.egypt.* -> dish.eg.*",
+          "result": "no additional verified alias collision"
+        },
+        {
+          "pass": 3,
+          "method": "core ingredient overlap against same-block decomposed recipes; no per-serving/per-100 g mixing",
+          "result": "no eligible measured comparator; no recipe ratios or nutrition values inferred"
+        }
+      ]
+    }
+  ],
+  "unit_comparison_policy": "per-serving and per-100 g remain separate; no conversion without measured mass basis.",
+  "decision": "Nineteen new Saudi identities were retained as catalog-only pending recipe evidence; five duplicates resolve to existing records; Saqu remains staged for alias confirmation; no candidate was promoted to full."
+}

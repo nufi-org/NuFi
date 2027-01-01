@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "pipeline_task": "v3.4.5-science-data-closure-and-staging-merge",
+  "production_mutated": false,
+  "production_sqlite_sha256_before": "e41aa28958b663777b377272089d2c60649c283b6d2582889e10fc202c5f4f34",
+  "production_sqlite_sha256_after": "e41aa28958b663777b377272089d2c60649c283b6d2582889e10fc202c5f4f34",
+  "production_sqlite_hash_unchanged": true,
+  "production_bundle_sha256_before": "4a7ea022c1319a34ddf165ce5812f813c9500c12d93891da51f0f0d3adf61ebb",
+  "production_bundle_sha256_after": "4a7ea022c1319a34ddf165ce5812f813c9500c12d93891da51f0f0d3adf61ebb",
+  "production_bundle_hash_unchanged": true,
+  "staging_sqlite": "dish-pipeline-data/nufi-v2.2.staging-v345.sqlite",
+  "staging_pre_sha256": "d2326660d3fe869bfeb043cd169a3e1daf581e4fbaed0f3e9eef368475cf5191",
+  "staging_post_sha256": "6e804941451cd6a84bd79c8924e1b0b9216c06636ad294f8c65aacac75955773",
+  "source_candidates": {
+    "total": 51,
+    "matched_verified_merged": 7,
+    "partial_match_skipped": 13,
+    "still_unmatched_skipped": 31
+  },
+  "RF_YF_candidates": {
+    "RF_unique_pairs": 27,
+    "RF_matched_verified_merged": 0,
+    "RF_values_null": true,
+    "YF_recipes": 34,
+    "YF_matched_verified_merged": 0,
+    "YF_values_null": true
+  },
+  "inserted": {
+    "source_link_count": 7,
+    "source_keys": [
+      "v345:dish.lev.lahm-bi-ajein:lebanese-university-2021",
+      "v345:dish.tr.turkish-coffee:usda-fndds-2710377",
+      "v345:dish.gulf.sayaddiyah:sfda-2025-al-sayadiah",
+      "v345:dish.gulf.kbebah-hail:sfda-2025-keubaibat-hail",
+      "v345:dish.gulf.mansaf-saudi:sfda-2025-mansaf",
+      "v345:dish.gulf.areekah-saudi:sfda-2025-baha-areekah",
+      "v345:dish.gulf.masoub-saudi:sfda-2025-masoub"
+    ],
+    "raw_measurement_rows": 256,
+    "SFDA_measurements_by_dish": {
+      "dish.gulf.sayaddiyah": 49,
+      "dish.gulf.kbebah-hail": 49,
+      "dish.gulf.mansaf-saudi": 49,
+      "dish.gulf.areekah-saudi": 49,
+      "dish.gulf.masoub-saudi": 49
+    },
+    "Lebanese_measurements": 11,
+    "FDC_existing_record_links": 1
+  },
+  "updated_existing_rows": 0,
+  "existing_tables_modified": [],
+  "partial_or_unmatched_rows_inserted": 0,
+  "counter_before": {
+    "full_dishes": 34,
+    "catalog_dishes": 151,
+    "dual_source_dishes": 19,
+    "single_source_dishes": 15,
+    "dish_components": 370,
+    "verified_translations": 2683,
+    "pending_review_queue": 151,
+    "pending_missing_second_source": 12,
+    "pending_single_source_only": 39,
+    "branded_usda_rows": 0
+  },
+  "counter_after": {
+    "full_dishes": 34,
+    "catalog_dishes": 151,
+    "dual_source_dishes": 19,
+    "single_source_dishes": 15,
+    "dish_components": 370,
+    "verified_translations": 2683,
+    "pending_review_queue": 151,
+    "pending_missing_second_source": 12,
+    "pending_single_source_only": 39,
+    "branded_usda_rows": 0
+  },
+  "counter_diffs": {
+    "full_dishes": 0,
+    "catalog_dishes": 0,
+    "dual_source_dishes": 0,
+    "single_source_dishes": 0,
+    "dish_components": 0,
+    "verified_translations": 0,
+    "pending_review_queue": 0,
+    "pending_missing_second_source": 0,
+    "pending_single_source_only": 0,
+    "branded_usda_rows": 0
+  },
+  "integrity_check": "ok",
+  "quick_check": "ok",
+  "dag_cycles": 0,
+  "dag_orphans": 0,
+  "branded_usda_rows": 0,
+  "verified_translations_actual": 2683,
+  "verified_translations_minimum": 2683,
+  "cmp_frying_unified": {
+    "component_rows": 2,
+    "fdc_id": 2710180,
+    "dataset": "FNDDS",
+    "dataset_preference_and_absorption_lock_passed": true,
+    "FDC_record": {
+      "fdc_id": 2710180,
+      "dataset": "FNDDS",
+      "description_en": "Vegetable oil, NFS"
+    }
+  },
+  "core_nutrient_coverage_key_recipe_cells": {
+    "partial": 126,
+    "missing": 140,
+    "complete": 6
+  },
+  "trust_ratchet": {
+    "dual_source_before": 19,
+    "dual_source_after": 19,
+    "downgrades": 0,
+    "promotions": 0
+  },
+  "bundle_reconciliation": "v261Reconcile/v26Finalize not run because their scripts target production-specific paths; staging parity JSON emitted. Production bundle not rebuilt.",
+  "promotion_command_not_executed": "python -c 'import sqlite3; s=sqlite3.connect(\"file:dish-pipeline-data/nufi-v2.2.staging-v345.sqlite?mode=ro\",uri=True); d=sqlite3.connect(\"dish-pipeline-data/nufi-v2.2.sqlite\"); s.backup(d); d.close(); s.close()'",
+  "staging_creation_and_checkpoint": {
+    "staging_created_from_production_with": "SQLite Backup API",
+    "production_wal_checkpoint_run": false,
+    "reason": "Checkpointing production would write to the production database; it remained read-only to preserve the required production SHA-256. The staging copy was checkpointed after the merge."
+  }
+}

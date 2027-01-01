@@ -1,0 +1,34 @@
+{
+  "generated_at_utc": "2027-01-01T07:44:52.396284Z",
+  "pipeline_version": "v3.3.3-eurofir-er-closeout",
+  "source_policy": "EuroFIR Technical Report 2.2.9 and FAO EuroFIR recipe-calculation procedure",
+  "yield_factor": {
+    "scope": "recipe only",
+    "required_distinctions": [
+      "YF_edible",
+      "YF_with_waste"
+    ],
+    "measured_or_source_verified_factors_available_for_current_full_records": 0,
+    "current_full_count": 34,
+    "raw_equals_cooked_count": 34,
+    "applied_count": 0,
+    "boiling_water_excluded_policy": true,
+    "liquid_phase_grams_null_policy": true
+  },
+  "retention_factors": {
+    "scope": "ingredient/component only",
+    "source": "eurofir",
+    "applied_count": 0,
+    "current_full_count": 34,
+    "factor_values_available": false,
+    "cooking_state_specific_factors_verified": false
+  },
+  "promotion_result": {
+    "new_dishes_admitted": 0,
+    "group2_parents_promoted": 0,
+    "children_promoted": 0,
+    "fabricated_yield_or_retention_values": 0
+  },
+  "gate_passed": false,
+  "blocking_reason": "The existing 34 full records have YF applied=false (raw and cooked batch weights are identical placeholders) and RF applied=false/factors=null; the four priority parents lack measured cooked batch evidence. A passing EuroFIR gate cannot be asserted without inventing data."
+}

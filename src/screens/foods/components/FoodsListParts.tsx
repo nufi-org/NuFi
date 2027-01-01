@@ -1,12 +1,14 @@
 import { memo, type ComponentProps } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import LottieView from "lottie-react-native";
+import { useRouter, type Href } from "expo-router";
 import { useTranslation } from "react-i18next";
 import EmptyLottieGreen from "@/src/assets/animations/empty-green.json";
 import FoodListItem from "@/src/components/FoodListItem";
 import { useModeTokens } from "@/src/modes/useModeTokens";
 import { useProportionalScale } from "@/src/utils/scaling";
+import { getDishCatalogName } from "@/src/utils/dishCatalog/catalogData";
 import type { FoodsListRow } from "../useFoodsScreenState";
 
 type SectionRow = Extract<FoodsListRow, { type: "section" }>;
@@ -19,6 +21,7 @@ const SECTION_VARIANT_STYLES: Record<
   history: { iconName: "restaurant-outline", iconColor: "#059669" },
   catalog: { iconName: "library-outline", iconColor: "#64748B" },
   popular: { iconName: "flame-outline", iconColor: "#F59E0B" },
+  review: { iconName: "alert-circle-outline", iconColor: "#D97706" },
 };
 
 const LOADING_PLACEHOLDER_ROWS = [0, 1, 2, 3, 4];
@@ -79,13 +82,84 @@ export const FoodsListRowView = memo(function FoodsListRowView({
   row: FoodsListRow;
   isRTL: boolean;
 }) {
-  return row.type === "section" ? (
-    <FoodsSectionHeader item={row} isRTL={isRTL} />
-  ) : (
-    <FoodListItem food={row.food} frequency={row.frequency} />
-  );
+  if (row.type === "section") {
+    return <FoodsSectionHeader item={row} isRTL={isRTL} />;
+  }
+  if (row.type === "dish") {
+    return <ReviewDishRow dish={row.dish} isRTL={isRTL} />;
+  }
+  return <FoodListItem food={row.food} frequency={row.frequency} />;
 });
 FoodsListRowView.displayName = "FoodsListRowView";
+
+const ReviewDishRow = memo(function ReviewDishRow({
+  dish,
+  isRTL,
+}: {
+  dish: Extract<FoodsListRow, { type: "dish" }>["dish"];
+  isRTL: boolean;
+}) {
+  const router = useRouter();
+  const { t, i18n } = useTranslation();
+  const tokens = useModeTokens();
+  const { responsiveSize } = useProportionalScale();
+  const isArabic =
+    i18n.resolvedLanguage?.startsWith("ar") ?? i18n.language.startsWith("ar");
+  const name = getDishCatalogName(dish, isArabic);
+  const badgeLabel = t("dishCatalog.filters.underReview");
+  const fontSize = responsiveSize(15, { min: 14, max: 19 }) * tokens.fontScale;
+  const badgeFontSize =
+    responsiveSize(11, { min: 10, max: 14 }) * tokens.fontScale;
+  const minTouchTarget = Math.max(
+    tokens.targetSize,
+    responsiveSize(44, { min: 44, max: 56 }),
+  );
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t("dishCatalog.dishRowAccessibility", {
+        name,
+        badge: badgeLabel,
+      })}
+      onPress={() =>
+        router.push(
+          `/(auth)/(tabs)/(foods)/catalog/${dish.dishId}` as Href,
+        )
+      }
+      className="mx-3 mb-2 rounded-2xl border border-amber-200 bg-white px-3.5 py-3 dark:border-amber-900 dark:bg-zinc-900"
+      style={{
+        direction: isRTL ? "rtl" : "ltr",
+        minHeight: minTouchTarget,
+      }}
+      testID={`foods-review-dish-${dish.dishId}`}
+    >
+      <View className="items-start gap-1.5">
+        <View className="rounded-full bg-amber-50 px-2 py-0.5 dark:bg-amber-950/60">
+          <Text
+            className="font-semibold text-amber-800 dark:text-amber-200"
+            style={{
+              fontSize: badgeFontSize,
+              lineHeight: badgeFontSize * Math.max(tokens.lineHeightScale, 1.5),
+            }}
+          >
+            {badgeLabel}
+          </Text>
+        </View>
+        <Text
+          className="font-bold text-slate-900 dark:text-slate-100"
+          style={{
+            fontSize,
+            lineHeight: fontSize * Math.max(tokens.lineHeightScale, 1.5),
+            textAlign: isRTL ? "right" : "left",
+          }}
+        >
+          {name}
+        </Text>
+      </View>
+    </Pressable>
+  );
+});
 
 const FoodsLoadingSkeleton = () => {
   const { t } = useTranslation();

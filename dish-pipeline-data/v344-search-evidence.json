@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "stage": "S1",
+  "search_passes": [
+    {
+      "pass": 1,
+      "strategy": "Academic Saudi regional dish composition and candidate-name resolution",
+      "query": "Saudi traditional dish study Frontiers Nutrition 2025 Mansaf Jareesh Hareess Margoug Tharid Mutabbaq Mandi Shish Barak Sago Masoub nutrition table recipe quantities",
+      "sources": [
+        {
+          "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+          "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+          "use": "Dish identity, regional grouping, and nutrient results per 100 g/portion as separate bases.",
+          "limitation": "The available publication search result says the per-dish ingredient gram amounts are not exposed in the cited public table and does not provide measured cooked-batch weights; it cannot support recipe composition or promotion."
+        }
+      ],
+      "result": "Existing candidate set reviewed; no eligible candidate had both authentic independent recipe sources with parseable quantities."
+    },
+    {
+      "pass": 2,
+      "strategy": "Regional Arab food-composition tables and publication searches",
+      "queries": [
+        "Lebanese Jordanian Arab food composition tables traditional dishes recipes ingredient quantities",
+        "traditional North African Maghrebi dishes couscous rfissa pastilla harira ingredients measured recipe official"
+      ],
+      "sources": [
+        {
+          "title": "Lebanon traditional dish composition study",
+          "url": "https://ul.edu.lb/files/ann/20211215-ULFPH-RePa-Version-Eng.pdf",
+          "use": "Academic regional dish list and composition per serving/daily contribution.",
+          "limitation": "Search result did not establish two independent recipes with measured ingredient weights for a new catalog entry."
+        },
+        {
+          "title": "Development of a Lebanese food composition database / traditional dishes",
+          "url": "https://f1000research.com/articles/10-12",
+          "use": "Peer-reviewed dish names and nutrient composition per 100 g.",
+          "limitation": "Nutrition composition is not equivalent to ingredient quantities or a weighed batch recipe."
+        }
+      ],
+      "result": "Regional references expanded the candidate discovery surface; no new dish was promoted without parseable recipe-level evidence."
+    },
+    {
+      "pass": 3,
+      "strategy": "Alternative peer-reviewed Middle Eastern food-composition source",
+      "query": "traditional Iraqi Kurdish Yemeni Gulf Arab dishes recipe composition study food composition table",
+      "sources": [
+        {
+          "title": "Nutritional profiles of Middle Eastern dishes and composition",
+          "url": "https://www.sciencedirect.com/science/article/pii/S0889157524003119",
+          "use": "Peer-reviewed composition study listing 27 Kuwaiti traditional dishes.",
+          "limitation": "Search result provides composition results but no verified ingredient gram recipe suitable for decomposition."
+        }
+      ],
+      "result": "No additional dish met the project’s admission requirement of authentic independent recipe sources and parseable quantities."
+    }
+  ],
+  "discovery_only_sources_not_used_for_promotion": [
+    {
+      "title": "List of Middle Eastern dishes",
+      "url": "https://en.wikipedia.org/wiki/List_of_Middle_Eastern_dishes",
+      "reason": "Secondary, user-edited overview; discovery lead only."
+    },
+    {
+      "title": "Middle Eastern Food: Dishes by Country",
+      "url": "https://themiddleeast.com/middle-east-cuisine-food-guide/",
+      "reason": "General culinary overview; not an independent measured recipe source."
+    }
+  ],
+  "units_policy": "Nutrient reports per 100 g and per portion are never mixed. No numeric conversion was performed where portion mass or recipe mass was not explicitly documented.",
+  "admission_outcome": {
+    "new_catalog_only_records": 19,
+    "new_full_records": 0,
+    "rejected_duplicates": 5,
+    "staged_ambiguous": 1,
+    "dish_components_added": 0,
+    "verified_translations_preserved": true,
+    "unit_comparison_performed": false,
+    "unit_policy": "No per-serving/per-100 g conversion because measured recipe/batch mass is absent."
+  },
+  "candidate_resolution_passes": [
+    {
+      "pass": 1,
+      "method": "Exact canonical names/keys and translations within region/family/dish_type blocks",
+      "outcome": "Exact duplicates and same-block family candidates identified; cross-region candidates were not scored."
+    },
+    {
+      "pass": 2,
+      "method": "Alternate English/dialect spellings, stored aliases, and prefix normalization",
+      "outcome": "Margoug matches the stored Margoog alias; Saqu remains staged because its alias is unverified; no cross-region merges."
+    },
+    {
+      "pass": 3,
+      "method": "Published core-ingredient overlap against eligible same-block composed records; no silent unit mixing",
+      "outcome": "Meat Kabsah preserved as a catalog variant with lamb/carrot delta; Chicken Kabsah matches full Kabsa; no ratios/macros/yields inferred."
+    }
+  ],
+  "supplementary_discovery_sources_not_used_for_recipe_promotion": [
+    {
+      "title": "Traditional Saudi Arabian food: 14 dishes to try, 5 with recipes | World Stroll",
+      "url": "https://worldstroll.com/countries/saudi-arabia/food",
+      "use": "Discovery spelling cross-check only (Hininy displayed as حنيني).",
+      "limitation": "General overview; not used for quantities, yield, macros, or trust promotion."
+    },
+    {
+      "title": "Saudi Food: Traditional Dishes and Recipes | Cuisine Atlas",
+      "url": "https://cuisineatlas.com/country/saudi-arabia/",
+      "use": "Discovery lead for common dish spellings/categories only.",
+      "limitation": "General overview; not used as an independent measured recipe or macro source."
+    }
+  ]
+}

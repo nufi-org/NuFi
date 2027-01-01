@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "stage": "S3",
+  "probe_timeout_sec": 12,
+  "probe_status": "unconfigured",
+  "server_http_status": 200,
+  "execution_mode": "local_static_fallback",
+  "gate_scope": "repo_static",
+  "quality_gate": "NOT_EVALUATED",
+  "quality_gate_passed": false,
+  "remote_scan_executed": false,
+  "reason": "SonarCloud responded, but SONAR_TOKEN and SONAR_HOST_URL are not configured and sonar-scanner is not installed. Local checks are fallback evidence only, not a Sonar quality-gate result.",
+  "executed_commands": [
+    {"executed_command":"timeout 12s curl --max-time 10 -sS -o /dev/null -w 'http_status=%{http_code}\\n' https://sonarcloud.io/api/server/version","exit_code":0,"http_status":200,"probe_timeout_sec":12},
+    {"executed_command":"timeout 5s sh -c 'command -v sonar-scanner >/dev/null'","exit_code":127,"probe_timeout_sec":5},
+    {"executed_command":"environment presence check: SONAR_TOKEN and SONAR_HOST_URL (values not printed)","exit_code":0,"result":{"SONAR_TOKEN_SET":false,"SONAR_HOST_URL_SET":false}},
+    {"executed_command":"timeout 240s node --test scripts/dishPipeline/__tests__/pipeline.nodetest.mjs","exit_code":0,"result":"7/7 passed","probe_timeout_sec":240},
+    {"executed_command":"timeout 240s npx tsc --noEmit","exit_code":0,"result":"passed","probe_timeout_sec":240},
+    {"executed_command":"timeout 240s npm run lint -- --quiet","exit_code":0,"result":"passed","probe_timeout_sec":240},
+    {"executed_command":"timeout 240s node scripts/check-architecture-ratchet.mjs","exit_code":0,"result":"passed; 198 files, 0 cycles, 0 boundary violations","probe_timeout_sec":240}
+  ]
+}

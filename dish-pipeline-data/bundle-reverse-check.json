@@ -1,10 +1,10 @@
 {
-  "verified_at": "2027-01-01T00:19:23.716Z",
+  "verified_at": "2027-01-01T09:16:48.147Z",
   "dict_id": "nufi-v22-zstd-dict",
   "dict_version": 1,
   "dict_meta_ok": true,
-  "checksum_stored": "6e94f74f7deeb1296e1450e59517ee78a237e60cdc4b76f1a2c80a38a7ebbc18",
-  "checksum_recomputed": "6e94f74f7deeb1296e1450e59517ee78a237e60cdc4b76f1a2c80a38a7ebbc18",
+  "checksum_stored": "9049ac84df2cd823f95775eec8c4839bc664723fab01c7fa2dba75b78acf6525",
+  "checksum_recomputed": "9049ac84df2cd823f95775eec8c4839bc664723fab01c7fa2dba75b78acf6525",
   "checksum_ok": true,
   "tables_readable": true,
   "table_checks": [
@@ -22,29 +22,43 @@
     },
     {
       "table": "components",
-      "bundle_rows": 98,
-      "sqlite_rows": 98,
+      "bundle_rows": 109,
+      "sqlite_rows": 109,
       "match": true
     },
     {
       "table": "dishes",
+      "bundle_rows": 185,
+      "sqlite_rows": 185,
+      "match": true
+    },
+    {
+      "table": "dish_badge_dictionary",
+      "bundle_rows": 3,
+      "sqlite_rows": 3,
+      "match": true
+    },
+    {
+      "table": "dish_badges",
       "bundle_rows": 166,
       "sqlite_rows": 166,
       "match": true
     },
     {
       "table": "dish_components",
-      "bundle_rows": 333,
-      "sqlite_rows": 333,
+      "bundle_rows": 370,
+      "sqlite_rows": 370,
       "match": true
     },
     {
       "table": "translations",
-      "bundle_rows": 2638,
-      "sqlite_rows": 2638,
+      "bundle_rows": 2702,
+      "sqlite_rows": 2702,
       "match": true
     }
   ],
+  "badge_contract_ok": true,
+  "badge_referential_violations": 0,
   "excluded_tables_absent": true,
   "full_dish_count_match": true,
   "full_dish_keys_match": true,
@@ -69,7 +83,9 @@
       "blocked_external_evidence_count": true,
       "proxy_backed_dishes_count": true,
       "external_reference_dishes_count": true,
-      "dataset_gap_count": true
+      "dataset_gap_count": true,
+      "dish_badges_count": true,
+      "dish_badge_dictionary_count": true
     },
     "passed": true
   },

@@ -1,0 +1,164 @@
+{
+  "generated_at": "2027-01-01T07:10:20.608Z",
+  "pipeline_version": "v3.2-quick-wins-closeout",
+  "rules": {
+    "domain_independence_required": true,
+    "semantic_title_gate_required": true,
+    "parseable_quantities_required": true,
+    "no_fabricated_urls_or_fdc": true
+  },
+  "dishes": [
+    {
+      "canonical_key": "dish.gulf.machboos",
+      "source_a": {
+        "url": "https://www.unicornsinthekitchen.com/machboos/",
+        "file": "v25/pages/machboos-www-unicornsinthekitchen-com-machboos-.html",
+        "exists": true,
+        "sha256": "ca5d61d1c686cfeb266c3a07de0401229c6feee66fef0b580b3b3458860aa778",
+        "expected_sha256": "ca5d61d1c686cfeb266c3a07de0401229c6feee66fef0b580b3b3458860aa778",
+        "sha256_matches_expected": true,
+        "title": "Machboos (Kabsa Chicken and Rice) • Unicorns in the Kitchen",
+        "is_404_page": false,
+        "ingredient_count": 20,
+        "ingredients_with_parseable_quantity": 18,
+        "quantities_parseable": true,
+        "ingredient_list": [
+          "2 Cinnamon sticks",
+          "2 Dry limes",
+          "2 Bay leaves",
+          "4 Cardamom pods",
+          "6 Peppercorns",
+          "4 tbsp Neutral flavored oil (such as avocado oil )",
+          "1½ tsp Salt",
+          "4 tbsp Tomato paste",
+          "6 Chicken quarters (bone-in skin-off)",
+          "2 large Onions (halved)",
+          "6 Garlic cloves",
+          "4½ cups Water",
+          "3 cups Basmati rice",
+          "½ tsp Cinnamon",
+          "½ tsp Cardamom",
+          "½ tsp Allspice",
+          "½ tsp Turmeric",
+          "1 tbsp Olive oil",
+          "⅓ cup Raisins",
+          "⅓ cup Slivered almonds"
+        ]
+      },
+      "source_b": {
+        "url": "https://www.hungrypaprikas.com/chicken-machboos/",
+        "file": "v241/pages/machboos-www-hungrypaprikas-com-chicken-machboos-.html",
+        "exists": true,
+        "sha256": "7993254a4a8e4128e45c33a4893bbff1762b918ddb86a6bfb19c668c718ba540",
+        "expected_sha256": null,
+        "sha256_matches_expected": null,
+        "title": "Chicken Machboos (Rice & Chicken Kabsa) - Hungry Paprikas",
+        "is_404_page": false,
+        "ingredient_count": 19,
+        "ingredients_with_parseable_quantity": 19,
+        "quantities_parseable": true,
+        "ingredient_list": [
+          "4 full chicken legs (skin on, bone in (you can also use thighs - add 1-2 pieces per person))",
+          "1/2 cup vegetable oil",
+          "3 medium onions",
+          "4 medium garlic cloves",
+          "3 cinnamon sticks",
+          "3 dry limes (substitute 2 teaspoons dry lime powder if unavailable)",
+          "3 bay leaves",
+          "5 green cardamom pods",
+          "1/2 teaspoon allspice",
+          "1/2 teaspoon cardamom powder",
+          "1 teaspoon cinnamon",
+          "1/2 teaspoon black pepper",
+          "2.5 teaspoons salt",
+          "1 cup tomato sauce",
+          "2 tablespoons tomato paste",
+          "3.5 cups basmati rice (long grain)",
+          "4.5 cups water/broth (*note 1)",
+          "1/3 cup raisins",
+          "1/3 cup slivered almonds or pine nuts"
+        ]
+      },
+      "unused_404_snapshot": {
+        "url": "https://www.hungrypaprikas.com/machboos/",
+        "file": "fetched/machboos-www-hungrypaprikas-com-machboos-.html",
+        "is_404_page": false
+      },
+      "checks": {
+        "source_a_snapshot_and_sha_match": true,
+        "source_b_snapshot_present": true,
+        "domain_independence": true,
+        "domains": [
+          "unicornsinthekitchen.com",
+          "hungrypaprikas.com"
+        ],
+        "semantic_title_gate": true,
+        "quantities_parseable_both": true
+      },
+      "decision": "dual_source_verified",
+      "trust_tier": "dual_source_verified",
+      "blocker": null,
+      "consensus_note": "Both saved pages are chicken-and-rice machboos/kabsa recipes with numeric ingredient lists; consensus ratios averaged across both sources in v25Decompose; single-source additions and unquantified cooking water/dried limes omitted."
+    },
+    {
+      "canonical_key": "dish.ma.couscous",
+      "source_a": {
+        "url": "https://www.unicornsinthekitchen.com/how-to-cook-couscous/",
+        "file": "v25/pages/couscous-www-unicornsinthekitchen-com-how-to-cook-couscous-.html",
+        "exists": true,
+        "sha256": "3ec35d6b14cde347d187df105c653b0bd1fc3c9512974430f4a434769f3586ae",
+        "expected_sha256": "3ec35d6b14cde347d187df105c653b0bd1fc3c9512974430f4a434769f3586ae",
+        "sha256_matches_expected": true,
+        "title": "How To Cook Couscous • Unicorns in the Kitchen",
+        "is_404_page": false,
+        "ingredient_count": 4,
+        "ingredients_with_parseable_quantity": 4,
+        "quantities_parseable": true,
+        "composition_role": "plain_steamed_couscous_side"
+      },
+      "source_b": {
+        "url": "https://tasteofmaroc.com/moroccan-couscous-with-seven-vegetables/",
+        "file": "fetched/couscous-www-tasteofmaroc-com-moroccan-couscous-.html",
+        "exists": true,
+        "sha256": "fc67ea17f9ec5c2332f6b57d50badfe1a2421ccae6ee3d30120152ec6c43fbea",
+        "expected_sha256": null,
+        "sha256_matches_expected": null,
+        "title": "Moroccan Couscous with Seven Vegetables - Couscous Bidaoui - Taste of Maroc",
+        "is_404_page": false,
+        "ingredient_count": 39,
+        "ingredients_with_parseable_quantity": 39,
+        "quantities_parseable": true,
+        "composition_role": "moroccan_couscous_with_seven_vegetables"
+      },
+      "rejected_candidates": [
+        {
+          "url": "https://www.unicornsinthekitchen.com/how-to-cook-couscous/",
+          "reason": "composition mismatch: plain steamed couscous (4 ingredients: couscous, water, olive oil, salt) without meat or vegetables; cannot form consensus ratios for the seven-vegetable/royal aliases",
+          "plain_side_detected": true
+        },
+        {
+          "url": "https://tasteofmaroc.com/how-to-steam-couscous/",
+          "reason": "tasteofmaroc how-to-steam-couscous page has 0 extracted recipe quantities (no JSON-LD recipeIngredient)",
+          "no_quantities_detected": true
+        },
+        {
+          "url": "allrecipes.com vegetarian couscous variant",
+          "reason": "excluded as high-variance vegetarian outlier per review_queue.blocking_question"
+        }
+      ],
+      "checks": {
+        "source_a_snapshot_and_sha_match": true,
+        "source_b_snapshot_present": true,
+        "domain_independence": true,
+        "semantic_title_gate": true,
+        "composition_compatibility": false,
+        "quantities_parseable_primary": true
+      },
+      "decision": "single_source_verified",
+      "trust_tier": "single_source_verified",
+      "blocker": null,
+      "audit_note": "unicornsinthekitchen.com/how-to-cook-couscous (existing sha 3ec35d6b...) verified and snapshot-matched, but rejected as a consensus partner because it is a plain steamed-couscous side with no meat/vegetables; tasteofmaroc.com Moroccan Couscous with Seven Vegetables (39 parsed ingredients) is the single authoritative primary source. Dual promotion is not claimed; explicit single_source_verified audit note recorded."
+    }
+  ],
+  "passed": true
+}

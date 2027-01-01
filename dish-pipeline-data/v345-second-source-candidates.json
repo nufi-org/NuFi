@@ -1,0 +1,3342 @@
+{
+  "schema_version": 1,
+  "pipeline_task": "v3.4.5-science-data-closure-and-staging-merge",
+  "production_database_read_only": true,
+  "production_sqlite_sha256_at_export": "e41aa28958b663777b377272089d2c60649c283b6d2582889e10fc202c5f4f34",
+  "selection": {
+    "artifact": "dish-pipeline-data/v344-coverage-ledger.json",
+    "where_clause": "review_queue.status='pending' AND EXISTS (SELECT 1 FROM json_each(review_queue.review_reasons_json) WHERE value IN ('missing-second-source','single-source-only'))",
+    "total": 51,
+    "missing_second_source": 12,
+    "single_source_only": 39,
+    "review_queue_total": 151,
+    "matching_review_rows": 51,
+    "awaiting_user_input_audit_total": 336,
+    "matching_audit_rows": 84,
+    "matching_unique_keys": 51,
+    "all_ingestion_audit_rows_for_selected_keys": 117
+  },
+  "primary_source_evidence": {
+    "dishes_table_has_primary_source_column": false,
+    "latest_audit_domain_distribution": {
+      "unrecorded": 33,
+      "www.frontiersin.org": 18
+    },
+    "note": "18 recorded Frontiers sources give identity/region/qualitative ingredients only and state recipe_quantities_available=false; 33 selected keys have no source URL in the latest ingestion audit."
+  },
+  "classification_counts": {
+    "still_unmatched": 31,
+    "partial_match": 13,
+    "matched_verified": 7
+  },
+  "second_source_independence_confirmed": 5,
+  "matched_but_primary_source_unrecorded": 2,
+  "checked_authoritative_sources": [
+    {
+      "title": "USDA FoodData Central/FNDDS",
+      "url": "https://fdc.nal.usda.gov/"
+    },
+    {
+      "title": "Saudi Food Composition Tables",
+      "url": "https://www.sfda.gov.sa/sites/default/files/2026-04/SFCT-E.pdf"
+    },
+    {
+      "title": "Lebanon Food Composition Data, 2021",
+      "url": "https://ul.edu.lb/files/ann/20210422-LU-RePa-Report.pdf"
+    }
+  ],
+  "priority_rule": "All 12 missing-second-source rows first; then all 39 single-source-only rows; no selected key omitted.",
+  "priority_queue_records": [
+    {
+      "canonical_key": "dish.eg.macaroni-bechamel",
+      "priority_rank": 0,
+      "priority_reason": "missing-second-source",
+      "review_queue_rows": [
+        {
+          "review_id": 11,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "missing-second-source"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 183,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.eg.macaroni-bechamel\" (macaroni-bechamel); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 345,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.eg.roz-bel-laban",
+      "priority_rank": 0,
+      "priority_reason": "missing-second-source",
+      "review_queue_rows": [
+        {
+          "review_id": 19,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "missing-second-source"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 191,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.eg.roz-bel-laban\" (roz-bel-laban); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 353,
+          "status": "awaiting_user_input",
+          "blocking_question": "Special category item; no verified public recipe source retrieved in live wave. Provide an authentic source or confirm scope.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.eg.umm-ali",
+      "priority_rank": 0,
+      "priority_reason": "missing-second-source",
+      "review_queue_rows": [
+        {
+          "review_id": 20,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "missing-second-source"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 192,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.eg.umm-ali\" (umm-ali); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 354,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.eg.warak-enab",
+      "priority_rank": 0,
+      "priority_reason": "missing-second-source",
+      "review_queue_rows": [
+        {
+          "review_id": 27,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "missing-second-source"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 199,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.eg.warak-enab\" (warak-enab); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 361,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.ir.tahdig",
+      "priority_rank": 0,
+      "priority_reason": "missing-second-source",
+      "review_queue_rows": [
+        {
+          "review_id": 147,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "missing-second-source"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 319,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.ir.tahdig\" (tahdig); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 479,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.lev.kibbeh",
+      "priority_rank": 0,
+      "priority_reason": "missing-second-source",
+      "review_queue_rows": [
+        {
+          "review_id": 41,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "missing-second-source"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 213,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.lev.kibbeh\" (kibbeh); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 374,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.lev.kofta-kebab",
+      "priority_rank": 0,
+      "priority_reason": "missing-second-source",
+      "review_queue_rows": [
+        {
+          "review_id": 40,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "missing-second-source"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 212,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.lev.kofta-kebab\" (kofta-kebab); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 373,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.lev.lahm-bi-ajein",
+      "priority_rank": 0,
+      "priority_reason": "missing-second-source",
+      "review_queue_rows": [
+        {
+          "review_id": 35,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "missing-second-source"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 207,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.lev.lahm-bi-ajein\" (lahm-bi-ajein); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 368,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.lev.manakish-zaatar",
+      "priority_rank": 0,
+      "priority_reason": "missing-second-source",
+      "review_queue_rows": [
+        {
+          "review_id": 33,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "missing-second-source"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 205,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.lev.manakish-zaatar\" (manakish-zaatar); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 366,
+          "status": "awaiting_user_input",
+          "blocking_question": "Special category item; no verified public recipe source retrieved in live wave. Provide an authentic source or confirm scope.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.lev.maqluba",
+      "priority_rank": 0,
+      "priority_reason": "missing-second-source",
+      "review_queue_rows": [
+        {
+          "review_id": 46,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "missing-second-source"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 218,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.lev.maqluba\" (maqluba); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 379,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.lev.shawarma",
+      "priority_rank": 0,
+      "priority_reason": "missing-second-source",
+      "review_queue_rows": [
+        {
+          "review_id": 38,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "missing-second-source"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 210,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.lev.shawarma\" (shawarma); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 371,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.tr.pide",
+      "priority_rank": 0,
+      "priority_reason": "missing-second-source",
+      "review_queue_rows": [
+        {
+          "review_id": 159,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "missing-second-source"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 331,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.tr.pide\" (pide); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 491,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.areekah-saudi",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 335,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only",
+            "retrieved-not-decomposed"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 541,
+          "status": "awaiting_user_input",
+          "blocking_question": "Provide an authentic regional recipe with parseable ingredient quantities and measured cooked-batch yield. The cited study provides dish identity and qualitative ingredients only.",
+          "sources": [
+            {
+              "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+              "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+              "table": "Table 1",
+              "use": "dish identity, region, and qualitative main-ingredient list only",
+              "recipe_quantities_available": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.haneeth",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 332,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only",
+            "retrieved-not-decomposed"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 538,
+          "status": "awaiting_user_input",
+          "blocking_question": "Provide an authentic regional recipe with parseable ingredient quantities and measured cooked-batch yield. The cited study provides dish identity and qualitative ingredients only.",
+          "sources": [
+            {
+              "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+              "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+              "table": "Table 1",
+              "use": "dish identity, region, and qualitative main-ingredient list only",
+              "recipe_quantities_available": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.hasawi-rice",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 326,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only",
+            "retrieved-not-decomposed"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 532,
+          "status": "awaiting_user_input",
+          "blocking_question": "Provide an authentic regional recipe with parseable ingredient quantities and measured cooked-batch yield. The cited study provides dish identity and qualitative ingredients only.",
+          "sources": [
+            {
+              "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+              "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+              "table": "Table 1",
+              "use": "dish identity, region, and qualitative main-ingredient list only",
+              "recipe_quantities_available": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.hininy",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 338,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only",
+            "retrieved-not-decomposed"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 544,
+          "status": "awaiting_user_input",
+          "blocking_question": "Provide an authentic regional recipe with parseable ingredient quantities and measured cooked-batch yield. The cited study provides dish identity and qualitative ingredients only.",
+          "sources": [
+            {
+              "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+              "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+              "table": "Table 1",
+              "use": "dish identity, region, and qualitative main-ingredient list only",
+              "recipe_quantities_available": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.jamriyah",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 340,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only",
+            "retrieved-not-decomposed"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 546,
+          "status": "awaiting_user_input",
+          "blocking_question": "Provide an authentic regional recipe with parseable ingredient quantities and measured cooked-batch yield. The cited study provides dish identity and qualitative ingredients only.",
+          "sources": [
+            {
+              "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+              "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+              "table": "Table 1",
+              "use": "dish identity, region, and qualitative main-ingredient list only",
+              "recipe_quantities_available": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.kbebah-hail",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 325,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only",
+            "retrieved-not-decomposed"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 531,
+          "status": "awaiting_user_input",
+          "blocking_question": "Provide an authentic regional recipe with parseable ingredient quantities and measured cooked-batch yield. The cited study provides dish identity and qualitative ingredients only.",
+          "sources": [
+            {
+              "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+              "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+              "table": "Table 1",
+              "use": "dish identity, region, and qualitative main-ingredient list only",
+              "recipe_quantities_available": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.madoos",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 324,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only",
+            "retrieved-not-decomposed"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 530,
+          "status": "awaiting_user_input",
+          "blocking_question": "Provide an authentic regional recipe with parseable ingredient quantities and measured cooked-batch yield. The cited study provides dish identity and qualitative ingredients only.",
+          "sources": [
+            {
+              "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+              "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+              "table": "Table 1",
+              "use": "dish identity, region, and qualitative main-ingredient list only",
+              "recipe_quantities_available": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.mandi",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 66,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 238,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.gulf.mandi\" (mandi); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 398,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.mansaf-saudi",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 327,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only",
+            "retrieved-not-decomposed"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 533,
+          "status": "awaiting_user_input",
+          "blocking_question": "Provide an authentic regional recipe with parseable ingredient quantities and measured cooked-batch yield. The cited study provides dish identity and qualitative ingredients only.",
+          "sources": [
+            {
+              "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+              "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+              "table": "Table 1",
+              "use": "dish identity, region, and qualitative main-ingredient list only",
+              "recipe_quantities_available": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.mantu",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 323,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only",
+            "retrieved-not-decomposed"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 529,
+          "status": "awaiting_user_input",
+          "blocking_question": "Provide an authentic regional recipe with parseable ingredient quantities and measured cooked-batch yield. The cited study provides dish identity and qualitative ingredients only.",
+          "sources": [
+            {
+              "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+              "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+              "table": "Table 1",
+              "use": "dish identity, region, and qualitative main-ingredient list only",
+              "recipe_quantities_available": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.marasee",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 337,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only",
+            "retrieved-not-decomposed"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 543,
+          "status": "awaiting_user_input",
+          "blocking_question": "Provide an authentic regional recipe with parseable ingredient quantities and measured cooked-batch yield. The cited study provides dish identity and qualitative ingredients only.",
+          "sources": [
+            {
+              "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+              "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+              "table": "Table 1",
+              "use": "dish identity, region, and qualitative main-ingredient list only",
+              "recipe_quantities_available": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.masoub-saudi",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 339,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only",
+            "retrieved-not-decomposed"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 545,
+          "status": "awaiting_user_input",
+          "blocking_question": "Provide an authentic regional recipe with parseable ingredient quantities and measured cooked-batch yield. The cited study provides dish identity and qualitative ingredients only.",
+          "sources": [
+            {
+              "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+              "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+              "table": "Table 1",
+              "use": "dish identity, region, and qualitative main-ingredient list only",
+              "recipe_quantities_available": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.mutabbaq",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 328,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only",
+            "retrieved-not-decomposed"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 534,
+          "status": "awaiting_user_input",
+          "blocking_question": "Provide an authentic regional recipe with parseable ingredient quantities and measured cooked-batch yield. The cited study provides dish identity and qualitative ingredients only.",
+          "sources": [
+            {
+              "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+              "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+              "table": "Table 1",
+              "use": "dish identity, region, and qualitative main-ingredient list only",
+              "recipe_quantities_available": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.raqsh",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 334,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only",
+            "retrieved-not-decomposed"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 540,
+          "status": "awaiting_user_input",
+          "blocking_question": "Provide an authentic regional recipe with parseable ingredient quantities and measured cooked-batch yield. The cited study provides dish identity and qualitative ingredients only.",
+          "sources": [
+            {
+              "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+              "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+              "table": "Table 1",
+              "use": "dish identity, region, and qualitative main-ingredient list only",
+              "recipe_quantities_available": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.sago",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 81,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 253,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.gulf.sago\" (sago); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 413,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.saleeq",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 333,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only",
+            "retrieved-not-decomposed"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 539,
+          "status": "awaiting_user_input",
+          "blocking_question": "Provide an authentic regional recipe with parseable ingredient quantities and measured cooked-batch yield. The cited study provides dish identity and qualitative ingredients only.",
+          "sources": [
+            {
+              "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+              "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+              "table": "Table 1",
+              "use": "dish identity, region, and qualitative main-ingredient list only",
+              "recipe_quantities_available": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.sayaddiyah",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 322,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only",
+            "retrieved-not-decomposed"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 528,
+          "status": "awaiting_user_input",
+          "blocking_question": "Provide an authentic regional recipe with parseable ingredient quantities and measured cooked-batch yield. The cited study provides dish identity and qualitative ingredients only.",
+          "sources": [
+            {
+              "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+              "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+              "table": "Table 1",
+              "use": "dish identity, region, and qualitative main-ingredient list only",
+              "recipe_quantities_available": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.shish-barak",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 331,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only",
+            "retrieved-not-decomposed"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 537,
+          "status": "awaiting_user_input",
+          "blocking_question": "Provide an authentic regional recipe with parseable ingredient quantities and measured cooked-batch yield. The cited study provides dish identity and qualitative ingredients only.",
+          "sources": [
+            {
+              "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+              "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+              "table": "Table 1",
+              "use": "dish identity, region, and qualitative main-ingredient list only",
+              "recipe_quantities_available": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.southern-aseedah",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 336,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only",
+            "retrieved-not-decomposed"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 542,
+          "status": "awaiting_user_input",
+          "blocking_question": "Provide an authentic regional recipe with parseable ingredient quantities and measured cooked-batch yield. The cited study provides dish identity and qualitative ingredients only.",
+          "sources": [
+            {
+              "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+              "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+              "table": "Table 1",
+              "use": "dish identity, region, and qualitative main-ingredient list only",
+              "recipe_quantities_available": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.gulf.temmn",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 330,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only",
+            "retrieved-not-decomposed"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 536,
+          "status": "awaiting_user_input",
+          "blocking_question": "Provide an authentic regional recipe with parseable ingredient quantities and measured cooked-batch yield. The cited study provides dish identity and qualitative ingredients only.",
+          "sources": [
+            {
+              "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+              "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+              "table": "Table 1",
+              "use": "dish identity, region, and qualitative main-ingredient list only",
+              "recipe_quantities_available": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.iq.kleicha",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 101,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 273,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.iq.kleicha\" (kleicha); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 433,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.ir.ash-reshteh",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 146,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 318,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.ir.ash-reshteh\" (ash-reshteh); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 478,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.ir.barbari",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 152,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 324,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.ir.barbari\" (barbari); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 484,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.ir.chelow-kabab",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 142,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 314,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.ir.chelow-kabab\" (chelow-kabab); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 474,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.ir.fesenjan",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 145,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 317,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.ir.fesenjan\" (fesenjan); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 477,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.ir.ghormeh-sabzi",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 143,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 315,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.ir.ghormeh-sabzi\" (ghormeh-sabzi); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 475,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.ir.kuku-sabzi",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 154,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 326,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.ir.kuku-sabzi\" (kuku-sabzi); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 486,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.ir.mirza-ghasemi",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 155,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 327,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.ir.mirza-ghasemi\" (mirza-ghasemi); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 487,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.ir.zereshk-polo",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 148,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 320,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.ir.zereshk-polo\" (zereshk-polo); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 480,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.lev.knafeh",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 52,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 224,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.lev.knafeh\" (knafeh); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 385,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.lev.mansaf",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 45,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 217,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.lev.mansaf\" (mansaf); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 378,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.lev.sfiha",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 36,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 208,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.lev.sfiha\" (sfiha); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 369,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.lev.zaatar",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 58,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 230,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.lev.zaatar\" (zaatar); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 390,
+          "status": "awaiting_user_input",
+          "blocking_question": "Special category item; no verified public recipe source retrieved in live wave. Provide an authentic source or confirm scope.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.ma.chermoula",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 114,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 286,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.ma.chermoula\" (chermoula); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 446,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.ma.zaalouk",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 113,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 285,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.ma.zaalouk\" (zaalouk); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 445,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.tr.borek",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 161,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 333,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.tr.borek\" (borek); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 493,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.tr.doner",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 156,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 328,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.tr.doner\" (doner); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 488,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.tr.iskender",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 157,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 329,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.tr.iskender\" (iskender); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 489,
+          "status": "awaiting_user_input",
+          "blocking_question": "No public recipe source found on www.196flavors.com, www.themediterraneandish.com, tasteofmaroc.com, www.hungrypaprikas.com or fallback; provide authentic recipe URLs.",
+          "sources": []
+        }
+      ]
+    },
+    {
+      "canonical_key": "dish.tr.turkish-coffee",
+      "priority_rank": 1,
+      "priority_reason": "single-source-only",
+      "review_queue_rows": [
+        {
+          "review_id": 163,
+          "status": "pending",
+          "reason_code": "awaiting_user_input",
+          "review_reasons": [
+            "awaiting_user_input",
+            "single-source-only"
+          ],
+          "decision_type": "supply_regional_recipe",
+          "category": "standard_dishes"
+        }
+      ],
+      "awaiting_user_input_audit_rows": [
+        {
+          "audit_id": 335,
+          "status": "awaiting_user_input",
+          "blocking_question": "No verified public recipe source has been retrieved for \"dish.tr.turkish-coffee\" (turkish-coffee); provide two independent authentic recipe URLs to decompose.",
+          "sources": []
+        },
+        {
+          "audit_id": 495,
+          "status": "awaiting_user_input",
+          "blocking_question": "Special category item; no verified public recipe source retrieved in live wave. Provide an authentic source or confirm scope.",
+          "sources": []
+        }
+      ]
+    }
+  ],
+  "records": [
+    {
+      "dish_id": 9,
+      "canonical_key": "dish.eg.macaroni-bechamel",
+      "dish_family_key": "family.macaroni-bechamel",
+      "dish_name": {
+        "ar": "مكرونة بشاميل",
+        "en": "Macaroni Bechamel"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ],
+      "source_gap_bucket": [
+        "missing-second-source"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 17,
+      "canonical_key": "dish.eg.roz-bel-laban",
+      "dish_family_key": "family.rice-pudding",
+      "dish_name": {
+        "ar": "رز بلبن",
+        "en": "Rice Pudding"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ],
+      "source_gap_bucket": [
+        "missing-second-source"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "partial_match",
+      "candidate_sources": [
+        {
+          "source_title": "USDA SR Legacy FDC 168063, restaurant Latino arroz con leche",
+          "source_url": "https://fdc.nal.usda.gov/food-details/168063/nutrients",
+          "source_id": "FDC 168063",
+          "match_scope": "partial_or_ambiguous",
+          "compatible_units_and_state": false,
+          "note": "Rice-pudding match, but not an Egyptian recipe."
+        }
+      ],
+      "decision_reason": "Rice-pudding match, but not an Egyptian recipe.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 18,
+      "canonical_key": "dish.eg.umm-ali",
+      "dish_family_key": "family.umm-ali",
+      "dish_name": {
+        "ar": "أم علي",
+        "en": "Umm Ali"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ],
+      "source_gap_bucket": [
+        "missing-second-source"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 25,
+      "canonical_key": "dish.eg.warak-enab",
+      "dish_family_key": "family.stuffed-vine-leaves",
+      "dish_name": {
+        "ar": "ورق عنب",
+        "en": "Stuffed Vine Leaves"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ],
+      "source_gap_bucket": [
+        "missing-second-source"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "partial_match",
+      "candidate_sources": [
+        {
+          "source_title": "Lebanese University Tables 13-14; FNDDS stuffed-grape-leaf records; SFDA Al-Jabreg",
+          "source_url": "https://ul.edu.lb/files/ann/20210422-LU-RePa-Report.pdf",
+          "source_id": "DOI:10.17605/OSF.IO/KU563; FDC 2706621/2706659/2709064",
+          "match_scope": "partial_or_ambiguous",
+          "compatible_units_and_state": false,
+          "note": "Same dish family, but source fillings/regions differ from this Egyptian record."
+        }
+      ],
+      "decision_reason": "Same dish family, but source fillings/regions differ from this Egyptian record.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 34,
+      "canonical_key": "dish.lev.manakish-zaatar",
+      "dish_family_key": "family.manakish",
+      "dish_name": {
+        "ar": "مناقيش زعتر",
+        "en": "Za'atar Manakish"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ],
+      "source_gap_bucket": [
+        "missing-second-source"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 36,
+      "canonical_key": "dish.lev.lahm-bi-ajein",
+      "dish_family_key": "family.lahm-bi-ajein",
+      "dish_name": {
+        "ar": "لحم بعجين",
+        "en": "Lahm Bi Ajeen"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ],
+      "source_gap_bucket": [
+        "missing-second-source"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "matched_verified",
+      "candidate_sources": [
+        {
+          "source_title": "Lebanon Food Composition Data: Traditional Dishes, Arabic Sweets, and Market Foods",
+          "source_url": "https://ul.edu.lb/files/ann/20210422-LU-RePa-Report.pdf",
+          "source_id": "doi:10.17605/OSF.IO/KU563",
+          "evidence_location": "PDF physical pages 34-35; Tables 13-14; exact row Lahm bil ajin",
+          "compatible_units_and_state": {
+            "basis": "per_100g_edible_portion",
+            "state": "prepared_dish",
+            "unit_note": "Some analyte units are not explicitly printed in Tables 13-14; original strings were merged without unit conversion or nutrient-ID mapping."
+          },
+          "note": "Exact dish name and per-100-g edible-portion laboratory composition; limited nutrient subset only."
+        }
+      ],
+      "decision_reason": "Exact dish name and per-100-g edible-portion laboratory composition; limited nutrient subset only.",
+      "second_source_independence": "not_assessable_primary_source_not_recorded",
+      "staging_merge": "merged_as_raw_source_evidence_only",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 37,
+      "canonical_key": "dish.lev.sfiha",
+      "dish_family_key": "family.sfiha",
+      "dish_name": {
+        "ar": "صفيحة",
+        "en": "Sfiha"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 39,
+      "canonical_key": "dish.lev.shawarma",
+      "dish_family_key": "family.shawarma",
+      "dish_name": {
+        "ar": "شاورما",
+        "en": "Shawarma"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ],
+      "source_gap_bucket": [
+        "missing-second-source"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "partial_match",
+      "candidate_sources": [
+        {
+          "source_title": "Lebanese University Table 13, Shawarma dajaj and Shawarma lahma",
+          "source_url": "https://ul.edu.lb/files/ann/20210422-LU-RePa-Report.pdf",
+          "source_id": "DOI:10.17605/OSF.IO/KU563",
+          "match_scope": "partial_or_ambiguous",
+          "compatible_units_and_state": false,
+          "note": "Two protein variants are measured; catalog item does not specify one."
+        }
+      ],
+      "decision_reason": "Two protein variants are measured; catalog item does not specify one.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 41,
+      "canonical_key": "dish.lev.kofta-kebab",
+      "dish_family_key": "family.kofta",
+      "dish_name": {
+        "ar": "كفتة كباب",
+        "en": "Kofta Kebab"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ],
+      "source_gap_bucket": [
+        "missing-second-source"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "partial_match",
+      "candidate_sources": [
+        {
+          "source_title": "Lebanese University Table 13, Kafta wa batata",
+          "source_url": "https://ul.edu.lb/files/ann/20210422-LU-RePa-Report.pdf",
+          "source_id": "DOI:10.17605/OSF.IO/KU563",
+          "match_scope": "partial_or_ambiguous",
+          "compatible_units_and_state": false,
+          "note": "Related kafta with potato, not an exact kofta-kebab preparation."
+        }
+      ],
+      "decision_reason": "Related kafta with potato, not an exact kofta-kebab preparation.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 42,
+      "canonical_key": "dish.lev.kibbeh",
+      "dish_family_key": "family.kibbeh",
+      "dish_name": {
+        "ar": "كبة",
+        "en": "Kibbeh"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ],
+      "source_gap_bucket": [
+        "missing-second-source"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "partial_match",
+      "candidate_sources": [
+        {
+          "source_title": "Lebanese University Tables 13-14, Kebba bil sayniya",
+          "source_url": "https://ul.edu.lb/files/ann/20210422-LU-RePa-Report.pdf",
+          "source_id": "DOI:10.17605/OSF.IO/KU563",
+          "match_scope": "partial_or_ambiguous",
+          "compatible_units_and_state": false,
+          "note": "Specific tray-baked kibbeh variant; catalog record is generic Kibbeh."
+        }
+      ],
+      "decision_reason": "Specific tray-baked kibbeh variant; catalog record is generic Kibbeh.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 46,
+      "canonical_key": "dish.lev.mansaf",
+      "dish_family_key": "family.mansaf",
+      "dish_name": {
+        "ar": "منسف",
+        "en": "Mansaf"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "partial_match",
+      "candidate_sources": [
+        {
+          "source_title": "SFDA 2025 Saudi Mansaf recipe/nutrient table",
+          "source_url": "https://www.sfda.gov.sa/sites/default/files/2026-04/SFCT-E.pdf",
+          "source_id": null,
+          "match_scope": "partial_or_ambiguous",
+          "compatible_units_and_state": false,
+          "note": "Saudi recipe does not establish the Levantine variant."
+        }
+      ],
+      "decision_reason": "Saudi recipe does not establish the Levantine variant.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 47,
+      "canonical_key": "dish.lev.maqluba",
+      "dish_family_key": "family.maqluba",
+      "dish_name": {
+        "ar": "مقلوبة",
+        "en": "Maqluba"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ],
+      "source_gap_bucket": [
+        "missing-second-source"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 53,
+      "canonical_key": "dish.lev.knafeh",
+      "dish_family_key": "family.knafeh",
+      "dish_name": {
+        "ar": "كنافة",
+        "en": "Knafeh"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 59,
+      "canonical_key": "dish.lev.zaatar",
+      "dish_family_key": "family.zaatar",
+      "dish_name": {
+        "ar": "زعتر",
+        "en": "Za'atar"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 67,
+      "canonical_key": "dish.gulf.mandi",
+      "dish_family_key": "family.mandi",
+      "dish_name": {
+        "ar": "مندي",
+        "en": "Mandi"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 82,
+      "canonical_key": "dish.gulf.sago",
+      "dish_family_key": "family.sago",
+      "dish_name": {
+        "ar": "ساقو",
+        "en": "Sago"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 102,
+      "canonical_key": "dish.iq.kleicha",
+      "dish_family_key": "family.kleicha",
+      "dish_name": {
+        "ar": "كليجة",
+        "en": "Kleicha"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 115,
+      "canonical_key": "dish.ma.zaalouk",
+      "dish_family_key": "family.zaalouk",
+      "dish_name": {
+        "ar": "زعلوك",
+        "en": "Zaalouk"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 116,
+      "canonical_key": "dish.ma.chermoula",
+      "dish_family_key": "family.chermoula",
+      "dish_name": {
+        "ar": "شرمولة",
+        "en": "Chermoula"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 144,
+      "canonical_key": "dish.ir.chelow-kabab",
+      "dish_family_key": "family.chelow-kabab",
+      "dish_name": {
+        "ar": "چلوکباب",
+        "en": "Chelow Kabab"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 145,
+      "canonical_key": "dish.ir.ghormeh-sabzi",
+      "dish_family_key": "family.ghormeh-sabzi",
+      "dish_name": {
+        "ar": "قورمه سبزی",
+        "en": "Ghormeh Sabzi"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 147,
+      "canonical_key": "dish.ir.fesenjan",
+      "dish_family_key": "family.fesenjan",
+      "dish_name": {
+        "ar": "فسنجان",
+        "en": "Fesenjan"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 148,
+      "canonical_key": "dish.ir.ash-reshteh",
+      "dish_family_key": "family.ash-reshteh",
+      "dish_name": {
+        "ar": "آش رشته",
+        "en": "Ash Reshteh"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 149,
+      "canonical_key": "dish.ir.tahdig",
+      "dish_family_key": "family.tahdig",
+      "dish_name": {
+        "ar": "ته دیگ",
+        "en": "Tahdig"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ],
+      "source_gap_bucket": [
+        "missing-second-source"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 150,
+      "canonical_key": "dish.ir.zereshk-polo",
+      "dish_family_key": "family.zereshk-polo",
+      "dish_name": {
+        "ar": "زرشک پلو",
+        "en": "Zereshk Polo"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 154,
+      "canonical_key": "dish.ir.barbari",
+      "dish_family_key": "family.barbari",
+      "dish_name": {
+        "ar": "بربری",
+        "en": "Barbari"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 156,
+      "canonical_key": "dish.ir.kuku-sabzi",
+      "dish_family_key": "family.kuku",
+      "dish_name": {
+        "ar": "کوکو سبزی",
+        "en": "Kuku Sabzi"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 157,
+      "canonical_key": "dish.ir.mirza-ghasemi",
+      "dish_family_key": "family.mirza-ghasemi",
+      "dish_name": {
+        "ar": "میرزا قاسمی",
+        "en": "Mirza Ghasemi"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 158,
+      "canonical_key": "dish.tr.doner",
+      "dish_family_key": "family.doner",
+      "dish_name": {
+        "ar": "دُنر",
+        "en": "Doner"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 159,
+      "canonical_key": "dish.tr.iskender",
+      "dish_family_key": "family.iskender",
+      "dish_name": {
+        "ar": "إسكندر كباب",
+        "en": "Iskender"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 161,
+      "canonical_key": "dish.tr.pide",
+      "dish_family_key": "family.pide",
+      "dish_name": {
+        "ar": "بياضة",
+        "en": "Pide"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "missing-second-source"
+      ],
+      "source_gap_bucket": [
+        "missing-second-source"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 163,
+      "canonical_key": "dish.tr.borek",
+      "dish_family_key": "family.borek",
+      "dish_name": {
+        "ar": "بوريك",
+        "en": "Borek"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 165,
+      "canonical_key": "dish.tr.turkish-coffee",
+      "dish_family_key": "family.turkish-coffee",
+      "dish_name": {
+        "ar": "قهوة تركية",
+        "en": "Turkish Coffee"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": null,
+      "primary_source_recording": "not_recorded",
+      "primary_source_note": "No URL recorded in the latest ingestion audit.",
+      "candidate_classification": "matched_verified",
+      "candidate_sources": [
+        {
+          "source_title": "Coffee, Turkish",
+          "source_url": "https://fdc.nal.usda.gov/food-details/2710377/nutrients",
+          "source_id": "FDC 2710377",
+          "evidence_location": "Local usda_foods row: FDC 2710377, FNDDS, Coffee, Turkish",
+          "compatible_units_and_state": true,
+          "note": "Exact FNDDS food identity; record already exists locally, so only the dish-to-source evidence link is added."
+        }
+      ],
+      "decision_reason": "Exact FNDDS food identity; record already exists locally, so only the dish-to-source evidence link is added.",
+      "second_source_independence": "not_assessable_primary_source_not_recorded",
+      "staging_merge": "merged_as_raw_source_evidence_only",
+      "ingestion_audit_row_count": 3
+    },
+    {
+      "dish_id": 522,
+      "canonical_key": "dish.gulf.sayaddiyah",
+      "dish_family_key": "family.sayadiyah",
+      "dish_name": {
+        "ar": "صيادية",
+        "en": "Sayaddiyah"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only",
+        "retrieved-not-decomposed"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "domain": "www.frontiersin.org",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region, and qualitative main-ingredient list only",
+        "recipe_quantities_available": false
+      },
+      "primary_source_recording": "latest_ingestion_audit.sources_json",
+      "primary_source_note": "Identity/region/qualitative ingredients only; recipe_quantities_available=false.",
+      "candidate_classification": "matched_verified",
+      "candidate_sources": [
+        {
+          "source_title": "Saudi Food Composition Tables",
+          "source_url": "https://www.sfda.gov.sa/sites/default/files/2026-04/SFCT-E.pdf",
+          "source_id": null,
+          "evidence_location": "Recipe printed page 194; nutrient profile printed page 195",
+          "compatible_units_and_state": true,
+          "note": "Exact Al-Sayadiah dish identity; fish, rice, onion and oil ingredient family aligns."
+        }
+      ],
+      "decision_reason": "Exact Al-Sayadiah dish identity; fish, rice, onion and oil ingredient family aligns.",
+      "second_source_independence": "independent_of_recorded_frontiers_identity_source",
+      "staging_merge": "merged_as_raw_source_evidence_only",
+      "ingestion_audit_row_count": 1
+    },
+    {
+      "dish_id": 523,
+      "canonical_key": "dish.gulf.mantu",
+      "dish_family_key": "family.mantu",
+      "dish_name": {
+        "ar": "منتو",
+        "en": "Mantu"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only",
+        "retrieved-not-decomposed"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "domain": "www.frontiersin.org",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region, and qualitative main-ingredient list only",
+        "recipe_quantities_available": false
+      },
+      "primary_source_recording": "latest_ingestion_audit.sources_json",
+      "primary_source_note": "Identity/region/qualitative ingredients only; recipe_quantities_available=false.",
+      "candidate_classification": "partial_match",
+      "candidate_sources": [
+        {
+          "source_title": "SFDA 2025 Meat Mantu (Yemeni Yaghmish), recipe page 78",
+          "source_url": "https://www.sfda.gov.sa/sites/default/files/2026-04/SFCT-E.pdf",
+          "source_id": null,
+          "match_scope": "partial_or_ambiguous",
+          "compatible_units_and_state": false,
+          "note": "SFDA filling is lamb while the catalog source lists ground beef."
+        }
+      ],
+      "decision_reason": "SFDA filling is lamb while the catalog source lists ground beef.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 1
+    },
+    {
+      "dish_id": 524,
+      "canonical_key": "dish.gulf.madoos",
+      "dish_family_key": "family.madoos",
+      "dish_name": {
+        "ar": "مدوس",
+        "en": "Madoos"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only",
+        "retrieved-not-decomposed"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "domain": "www.frontiersin.org",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region, and qualitative main-ingredient list only",
+        "recipe_quantities_available": false
+      },
+      "primary_source_recording": "latest_ingestion_audit.sources_json",
+      "primary_source_note": "Identity/region/qualitative ingredients only; recipe_quantities_available=false.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 1
+    },
+    {
+      "dish_id": 525,
+      "canonical_key": "dish.gulf.kbebah-hail",
+      "dish_family_key": "family.kbebah-hail",
+      "dish_name": {
+        "ar": "كبيبة حائل",
+        "en": "Kbebah Hail"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only",
+        "retrieved-not-decomposed"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "domain": "www.frontiersin.org",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region, and qualitative main-ingredient list only",
+        "recipe_quantities_available": false
+      },
+      "primary_source_recording": "latest_ingestion_audit.sources_json",
+      "primary_source_note": "Identity/region/qualitative ingredients only; recipe_quantities_available=false.",
+      "candidate_classification": "matched_verified",
+      "candidate_sources": [
+        {
+          "source_title": "Saudi Food Composition Tables",
+          "source_url": "https://www.sfda.gov.sa/sites/default/files/2026-04/SFCT-E.pdf",
+          "source_id": null,
+          "evidence_location": "Recipe printed page 168 (Keubaibat Hail); nutrient profile printed page 169",
+          "compatible_units_and_state": true,
+          "note": "Exact Hail dish identity and matching grape-leaf/rice/meat base."
+        }
+      ],
+      "decision_reason": "Exact Hail dish identity and matching grape-leaf/rice/meat base.",
+      "second_source_independence": "independent_of_recorded_frontiers_identity_source",
+      "staging_merge": "merged_as_raw_source_evidence_only",
+      "ingestion_audit_row_count": 1
+    },
+    {
+      "dish_id": 526,
+      "canonical_key": "dish.gulf.hasawi-rice",
+      "dish_family_key": "family.hasawi-rice",
+      "dish_name": {
+        "ar": "الأرز الحساوي",
+        "en": "Hasawi Rice"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only",
+        "retrieved-not-decomposed"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "domain": "www.frontiersin.org",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region, and qualitative main-ingredient list only",
+        "recipe_quantities_available": false
+      },
+      "primary_source_recording": "latest_ingestion_audit.sources_json",
+      "primary_source_note": "Identity/region/qualitative ingredients only; recipe_quantities_available=false.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 1
+    },
+    {
+      "dish_id": 527,
+      "canonical_key": "dish.gulf.mansaf-saudi",
+      "dish_family_key": "family.mansaf",
+      "dish_name": {
+        "ar": "منسف",
+        "en": "Mansaf"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only",
+        "retrieved-not-decomposed"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "domain": "www.frontiersin.org",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region, and qualitative main-ingredient list only",
+        "recipe_quantities_available": false
+      },
+      "primary_source_recording": "latest_ingestion_audit.sources_json",
+      "primary_source_note": "Identity/region/qualitative ingredients only; recipe_quantities_available=false.",
+      "candidate_classification": "matched_verified",
+      "candidate_sources": [
+        {
+          "source_title": "Saudi Food Composition Tables",
+          "source_url": "https://www.sfda.gov.sa/sites/default/files/2026-04/SFCT-E.pdf",
+          "source_id": null,
+          "evidence_location": "Recipe printed page 188; nutrient profile printed page 189",
+          "compatible_units_and_state": true,
+          "note": "Exact Saudi Mansaf dish; lamb, dried yogurt, rice and optional Saj bread match the catalog ingredient family."
+        }
+      ],
+      "decision_reason": "Exact Saudi Mansaf dish; lamb, dried yogurt, rice and optional Saj bread match the catalog ingredient family.",
+      "second_source_independence": "independent_of_recorded_frontiers_identity_source",
+      "staging_merge": "merged_as_raw_source_evidence_only",
+      "ingestion_audit_row_count": 1
+    },
+    {
+      "dish_id": 528,
+      "canonical_key": "dish.gulf.mutabbaq",
+      "dish_family_key": "family.mutabbaq",
+      "dish_name": {
+        "ar": "مطبق",
+        "en": "Mutabbaq"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only",
+        "retrieved-not-decomposed"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "domain": "www.frontiersin.org",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region, and qualitative main-ingredient list only",
+        "recipe_quantities_available": false
+      },
+      "primary_source_recording": "latest_ingestion_audit.sources_json",
+      "primary_source_note": "Identity/region/qualitative ingredients only; recipe_quantities_available=false.",
+      "candidate_classification": "partial_match",
+      "candidate_sources": [
+        {
+          "source_title": "SFDA 2025 Mutabbaq variants, index page 35 and recipe pages 60-68",
+          "source_url": "https://www.sfda.gov.sa/sites/default/files/2026-04/SFCT-E.pdf",
+          "source_id": null,
+          "match_scope": "partial_or_ambiguous",
+          "compatible_units_and_state": false,
+          "note": "SFDA chicken/meat/sweet variants do not match the catalog egg/leek/vegetable filling."
+        }
+      ],
+      "decision_reason": "SFDA chicken/meat/sweet variants do not match the catalog egg/leek/vegetable filling.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 1
+    },
+    {
+      "dish_id": 530,
+      "canonical_key": "dish.gulf.temmn",
+      "dish_family_key": "family.temmn",
+      "dish_name": {
+        "ar": "تمن",
+        "en": "Temmn"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only",
+        "retrieved-not-decomposed"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "domain": "www.frontiersin.org",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region, and qualitative main-ingredient list only",
+        "recipe_quantities_available": false
+      },
+      "primary_source_recording": "latest_ingestion_audit.sources_json",
+      "primary_source_note": "Identity/region/qualitative ingredients only; recipe_quantities_available=false.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 1
+    },
+    {
+      "dish_id": 531,
+      "canonical_key": "dish.gulf.shish-barak",
+      "dish_family_key": "family.shish-barak",
+      "dish_name": {
+        "ar": "شيش برك",
+        "en": "Shish Barak"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only",
+        "retrieved-not-decomposed"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "domain": "www.frontiersin.org",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region, and qualitative main-ingredient list only",
+        "recipe_quantities_available": false
+      },
+      "primary_source_recording": "latest_ingestion_audit.sources_json",
+      "primary_source_note": "Identity/region/qualitative ingredients only; recipe_quantities_available=false.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 1
+    },
+    {
+      "dish_id": 532,
+      "canonical_key": "dish.gulf.haneeth",
+      "dish_family_key": "family.haneeth",
+      "dish_name": {
+        "ar": "حنيذ",
+        "en": "Haneeth"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only",
+        "retrieved-not-decomposed"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "domain": "www.frontiersin.org",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region, and qualitative main-ingredient list only",
+        "recipe_quantities_available": false
+      },
+      "primary_source_recording": "latest_ingestion_audit.sources_json",
+      "primary_source_note": "Identity/region/qualitative ingredients only; recipe_quantities_available=false.",
+      "candidate_classification": "partial_match",
+      "candidate_sources": [
+        {
+          "source_title": "SFDA 2025 Haneeth recipe, printed page 150",
+          "source_url": "https://www.sfda.gov.sa/sites/default/files/2026-04/SFCT-E.pdf",
+          "source_id": null,
+          "match_scope": "partial_or_ambiguous",
+          "compatible_units_and_state": false,
+          "note": "SFDA recipe is lamb/offal; catalog study lists lamb/onion/oil/pepper/rice."
+        }
+      ],
+      "decision_reason": "SFDA recipe is lamb/offal; catalog study lists lamb/onion/oil/pepper/rice.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 1
+    },
+    {
+      "dish_id": 533,
+      "canonical_key": "dish.gulf.saleeq",
+      "dish_family_key": "family.saleeq",
+      "dish_name": {
+        "ar": "سليق",
+        "en": "Saleeq"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only",
+        "retrieved-not-decomposed"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "domain": "www.frontiersin.org",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region, and qualitative main-ingredient list only",
+        "recipe_quantities_available": false
+      },
+      "primary_source_recording": "latest_ingestion_audit.sources_json",
+      "primary_source_note": "Identity/region/qualitative ingredients only; recipe_quantities_available=false.",
+      "candidate_classification": "partial_match",
+      "candidate_sources": [
+        {
+          "source_title": "SFDA 2025 Al-Saleeg with chicken/meat, printed pages 50 and 52",
+          "source_url": "https://www.sfda.gov.sa/sites/default/files/2026-04/SFCT-E.pdf",
+          "source_id": null,
+          "match_scope": "partial_or_ambiguous",
+          "compatible_units_and_state": false,
+          "note": "Related rice-and-meat dish, but published ingredient sets differ (catalog includes powdered milk)."
+        }
+      ],
+      "decision_reason": "Related rice-and-meat dish, but published ingredient sets differ (catalog includes powdered milk).",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 1
+    },
+    {
+      "dish_id": 534,
+      "canonical_key": "dish.gulf.raqsh",
+      "dish_family_key": "family.raqsh",
+      "dish_name": {
+        "ar": "رقش",
+        "en": "Raqsh"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only",
+        "retrieved-not-decomposed"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "domain": "www.frontiersin.org",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region, and qualitative main-ingredient list only",
+        "recipe_quantities_available": false
+      },
+      "primary_source_recording": "latest_ingestion_audit.sources_json",
+      "primary_source_note": "Identity/region/qualitative ingredients only; recipe_quantities_available=false.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 1
+    },
+    {
+      "dish_id": 535,
+      "canonical_key": "dish.gulf.areekah-saudi",
+      "dish_family_key": "family.areeka",
+      "dish_name": {
+        "ar": "عريكة",
+        "en": "Areekah"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only",
+        "retrieved-not-decomposed"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "domain": "www.frontiersin.org",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region, and qualitative main-ingredient list only",
+        "recipe_quantities_available": false
+      },
+      "primary_source_recording": "latest_ingestion_audit.sources_json",
+      "primary_source_note": "Identity/region/qualitative ingredients only; recipe_quantities_available=false.",
+      "candidate_classification": "matched_verified",
+      "candidate_sources": [
+        {
+          "source_title": "Saudi Food Composition Tables",
+          "source_url": "https://www.sfda.gov.sa/sites/default/files/2026-04/SFCT-E.pdf",
+          "source_id": null,
+          "evidence_location": "Recipe printed page 208 (Baha Areekah); nutrient profile printed page 209",
+          "compatible_units_and_state": true,
+          "note": "Exact Areekah dish family and Southern/Baha region; flour, ghee and dates align with the catalog ingredients."
+        }
+      ],
+      "decision_reason": "Exact Areekah dish family and Southern/Baha region; flour, ghee and dates align with the catalog ingredients.",
+      "second_source_independence": "independent_of_recorded_frontiers_identity_source",
+      "staging_merge": "merged_as_raw_source_evidence_only",
+      "ingestion_audit_row_count": 1
+    },
+    {
+      "dish_id": 536,
+      "canonical_key": "dish.gulf.southern-aseedah",
+      "dish_family_key": "family.southern-aseedah",
+      "dish_name": {
+        "ar": "عصيدة جنوبية",
+        "en": "Southern Aseedah"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only",
+        "retrieved-not-decomposed"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "domain": "www.frontiersin.org",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region, and qualitative main-ingredient list only",
+        "recipe_quantities_available": false
+      },
+      "primary_source_recording": "latest_ingestion_audit.sources_json",
+      "primary_source_note": "Identity/region/qualitative ingredients only; recipe_quantities_available=false.",
+      "candidate_classification": "partial_match",
+      "candidate_sources": [
+        {
+          "source_title": "SFDA 2025 Whole Wheat Aseedah, printed page 56",
+          "source_url": "https://www.sfda.gov.sa/sites/default/files/2026-04/SFCT-E.pdf",
+          "source_id": null,
+          "match_scope": "partial_or_ambiguous",
+          "compatible_units_and_state": false,
+          "note": "Same dish family, but source and Southern catalog recipe ingredients differ."
+        }
+      ],
+      "decision_reason": "Same dish family, but source and Southern catalog recipe ingredients differ.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 1
+    },
+    {
+      "dish_id": 537,
+      "canonical_key": "dish.gulf.marasee",
+      "dish_family_key": "family.marasee",
+      "dish_name": {
+        "ar": "مراسي",
+        "en": "Marasee"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only",
+        "retrieved-not-decomposed"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "domain": "www.frontiersin.org",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region, and qualitative main-ingredient list only",
+        "recipe_quantities_available": false
+      },
+      "primary_source_recording": "latest_ingestion_audit.sources_json",
+      "primary_source_note": "Identity/region/qualitative ingredients only; recipe_quantities_available=false.",
+      "candidate_classification": "still_unmatched",
+      "candidate_sources": [],
+      "decision_reason": "No authoritative exact dish/ingredient match with compatible region, preparation and measurement scope was verified in the checked USDA snapshot, SFDA 2025 table or Lebanese University 2021 table.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 1
+    },
+    {
+      "dish_id": 538,
+      "canonical_key": "dish.gulf.hininy",
+      "dish_family_key": "family.hininy",
+      "dish_name": {
+        "ar": "حنيني",
+        "en": "Hininy"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only",
+        "retrieved-not-decomposed"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "domain": "www.frontiersin.org",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region, and qualitative main-ingredient list only",
+        "recipe_quantities_available": false
+      },
+      "primary_source_recording": "latest_ingestion_audit.sources_json",
+      "primary_source_note": "Identity/region/qualitative ingredients only; recipe_quantities_available=false.",
+      "candidate_classification": "partial_match",
+      "candidate_sources": [
+        {
+          "source_title": "SFDA 2025 Henaini Riyadh recipe, printed page 28",
+          "source_url": "https://www.sfda.gov.sa/sites/default/files/2026-04/SFCT-E.pdf",
+          "source_id": null,
+          "match_scope": "partial_or_ambiguous",
+          "compatible_units_and_state": false,
+          "note": "Related date-and-bread dessert, but Riyadh recipe and catalog Central-region formulation differ."
+        }
+      ],
+      "decision_reason": "Related date-and-bread dessert, but Riyadh recipe and catalog Central-region formulation differ.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 1
+    },
+    {
+      "dish_id": 539,
+      "canonical_key": "dish.gulf.masoub-saudi",
+      "dish_family_key": "family.masoub",
+      "dish_name": {
+        "ar": "معصوب",
+        "en": "Masoub"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only",
+        "retrieved-not-decomposed"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "domain": "www.frontiersin.org",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region, and qualitative main-ingredient list only",
+        "recipe_quantities_available": false
+      },
+      "primary_source_recording": "latest_ingestion_audit.sources_json",
+      "primary_source_note": "Identity/region/qualitative ingredients only; recipe_quantities_available=false.",
+      "candidate_classification": "matched_verified",
+      "candidate_sources": [
+        {
+          "source_title": "Saudi Food Composition Tables",
+          "source_url": "https://www.sfda.gov.sa/sites/default/files/2026-04/SFCT-E.pdf",
+          "source_id": null,
+          "evidence_location": "Recipe printed page 74; nutrient profile printed page 75",
+          "compatible_units_and_state": true,
+          "note": "Exact Ma’soub dish identity; flour/bread, banana and honey match the catalog ingredient family; published ghee/cardamom recipe retained as its own variant."
+        }
+      ],
+      "decision_reason": "Exact Ma’soub dish identity; flour/bread, banana and honey match the catalog ingredient family; published ghee/cardamom recipe retained as its own variant.",
+      "second_source_independence": "independent_of_recorded_frontiers_identity_source",
+      "staging_merge": "merged_as_raw_source_evidence_only",
+      "ingestion_audit_row_count": 1
+    },
+    {
+      "dish_id": 540,
+      "canonical_key": "dish.gulf.jamriyah",
+      "dish_family_key": "family.jamriyah",
+      "dish_name": {
+        "ar": "جمرية",
+        "en": "Jamriyah"
+      },
+      "review_reasons": [
+        "awaiting_user_input",
+        "single-source-only",
+        "retrieved-not-decomposed"
+      ],
+      "source_gap_bucket": [
+        "single-source-only"
+      ],
+      "current_primary_source": {
+        "url": "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2025.1658078/full",
+        "domain": "www.frontiersin.org",
+        "title": "Comprehensive nutritional compositions of traditional dishes from five Saudi regions",
+        "table": "Table 1",
+        "use": "dish identity, region, and qualitative main-ingredient list only",
+        "recipe_quantities_available": false
+      },
+      "primary_source_recording": "latest_ingestion_audit.sources_json",
+      "primary_source_note": "Identity/region/qualitative ingredients only; recipe_quantities_available=false.",
+      "candidate_classification": "partial_match",
+      "candidate_sources": [
+        {
+          "source_title": "SFDA 2025 Malla Bread (Jamri), printed pages 190-191",
+          "source_url": "https://www.sfda.gov.sa/sites/default/files/2026-04/SFCT-E.pdf",
+          "source_id": null,
+          "match_scope": "partial_or_ambiguous",
+          "compatible_units_and_state": false,
+          "note": "Jamri bread is a related component; catalog Jamriyah includes additional milk/sugar/sesame/dates/ghee/honey."
+        }
+      ],
+      "decision_reason": "Jamri bread is a related component; catalog Jamriyah includes additional milk/sugar/sesame/dates/ghee/honey.",
+      "second_source_independence": "not_verified",
+      "staging_merge": "not_merged",
+      "ingestion_audit_row_count": 1
+    }
+  ]
+}

@@ -1,0 +1,356 @@
+{
+  "generated_at": "2027-01-01T07:11:24.266Z",
+  "pipeline_version": "v3.2-quick-wins-closeout",
+  "branded_rows_allowed": 0,
+  "single_dishes_checked": 2,
+  "dishes": [
+    {
+      "canonical_key": "dish.lev.zaatar",
+      "dish_type": "single",
+      "local_search_only": true,
+      "approved_tiers": [
+        "Foundation",
+        "SR Legacy [2018-04]",
+        "FNDDS"
+      ],
+      "search_terms": {
+        "za'atar": {
+          "count": 0,
+          "top": []
+        },
+        "zaatar": {
+          "count": 0,
+          "top": []
+        },
+        "zatar": {
+          "count": 0,
+          "top": []
+        },
+        "spice blend": {
+          "count": 0,
+          "top": []
+        },
+        "sumac": {
+          "count": 0,
+          "top": []
+        },
+        "thyme": {
+          "count": 2,
+          "top": [
+            {
+              "fdc_id": 170938,
+              "dataset": "SR Legacy",
+              "description_en": "Spices, thyme, dried"
+            },
+            {
+              "fdc_id": 173470,
+              "dataset": "SR Legacy",
+              "description_en": "Thyme, fresh"
+            }
+          ]
+        },
+        "sesame seed": {
+          "count": 9,
+          "top": [
+            {
+              "fdc_id": 167557,
+              "dataset": "SR Legacy",
+              "description_en": "Snacks, rice cakes, brown rice, sesame seed"
+            },
+            {
+              "fdc_id": 169412,
+              "dataset": "SR Legacy",
+              "description_en": "Seeds, sesame seed kernels, dried (decorticated)"
+            },
+            {
+              "fdc_id": 169416,
+              "dataset": "SR Legacy",
+              "description_en": "Seeds, sesame seed kernels, toasted, with salt added (decorticated)"
+            },
+            {
+              "fdc_id": 170150,
+              "dataset": "SR Legacy",
+              "description_en": "Seeds, sesame seeds, whole, dried"
+            },
+            {
+              "fdc_id": 170151,
+              "dataset": "SR Legacy",
+              "description_en": "Seeds, sesame seeds, whole, roasted and toasted"
+            }
+          ]
+        }
+      },
+      "exact_match_found": false,
+      "defensible_close_proxy_found": false,
+      "rejected_candidates": [
+        {
+          "fdc_id": 170938,
+          "reason": "dried thyme only: misses sumac and sesame; za'atar is a multi-ingredient blend, not pure thyme",
+          "local": {
+            "fdc_id": 170938,
+            "exists": true,
+            "dataset": "SR Legacy",
+            "dataset_release": "2018-04",
+            "description_en": "Spices, thyme, dried",
+            "approved_dataset_tier": true,
+            "is_branded": false,
+            "nutrient_basis": "per_100g",
+            "unit_match": true,
+            "local_values_per_100g": {
+              "kcal": 276,
+              "protein_g": 9.11,
+              "fat_g": 7.43,
+              "carbs_g": 63.94,
+              "fiber_g": 37,
+              "sodium_mg": 55
+            }
+          }
+        },
+        {
+          "fdc_id": 170150,
+          "reason": "sesame seeds only: misses thyme and sumac",
+          "local": {
+            "fdc_id": 170150,
+            "exists": true,
+            "dataset": "SR Legacy",
+            "dataset_release": "2018-04",
+            "description_en": "Seeds, sesame seeds, whole, dried",
+            "approved_dataset_tier": true,
+            "is_branded": false,
+            "nutrient_basis": "per_100g",
+            "unit_match": true,
+            "local_values_per_100g": {
+              "kcal": 573,
+              "protein_g": 17.73,
+              "fat_g": 49.67,
+              "carbs_g": 23.45,
+              "fiber_g": 11.8,
+              "sodium_mg": 11
+            }
+          }
+        }
+      ],
+      "fdc_id": null,
+      "branded": false,
+      "invented_fdc": false,
+      "decision": "blocked_external_evidence",
+      "blocker": "local_usda_dataset_gap: no local za'atar spice-blend row and no local sumac row; a single local FDC cannot represent the multi-ingredient blend without fabricating a mapping",
+      "required_evidence": "external ingredient evidence for the za'atar blend (thyme + sumac + sesame + salt) or a mapped recipe decomposition; do not invent an FDC ID",
+      "current_dish_state": {
+        "exists": true,
+        "dish_id": 59,
+        "record_kind": "catalog",
+        "trust_tier": null,
+        "dish_type": "single",
+        "review_status": "pending",
+        "review_reasons": [
+          "awaiting_user_input",
+          "single-source-only"
+        ],
+        "components": []
+      }
+    },
+    {
+      "canonical_key": "dish.gulf.laban-drink",
+      "dish_type": "single",
+      "local_search_only": true,
+      "approved_tiers": [
+        "Foundation",
+        "SR Legacy [2018-04]",
+        "FNDDS"
+      ],
+      "search_terms": {
+        "buttermilk": {
+          "count": 10,
+          "top": [
+            {
+              "fdc_id": 167512,
+              "dataset": "SR Legacy",
+              "description_en": "Pillsbury Golden Layer Buttermilk Biscuits, Artificial Flavor, refrigerated dough"
+            },
+            {
+              "fdc_id": 167516,
+              "dataset": "SR Legacy",
+              "description_en": "Waffles, buttermilk, frozen, ready-to-heat"
+            },
+            {
+              "fdc_id": 167517,
+              "dataset": "SR Legacy",
+              "description_en": "Waffle, buttermilk, frozen, ready-to-heat, toasted"
+            },
+            {
+              "fdc_id": 167518,
+              "dataset": "SR Legacy",
+              "description_en": "Waffle, buttermilk, frozen, ready-to-heat, microwaved"
+            },
+            {
+              "fdc_id": 167684,
+              "dataset": "SR Legacy",
+              "description_en": "Creamy dressing, made with sour cream and/or buttermilk and oil, reduced calorie"
+            }
+          ]
+        },
+        "yogurt drink": {
+          "count": 0,
+          "top": []
+        },
+        "laban": {
+          "count": 0,
+          "top": []
+        },
+        "ayran": {
+          "count": 0,
+          "top": []
+        },
+        "kefir": {
+          "count": 3,
+          "top": [
+            {
+              "fdc_id": 170904,
+              "dataset": "SR Legacy",
+              "description_en": "Kefir, lowfat, plain, LIFEWAY"
+            },
+            {
+              "fdc_id": 171301,
+              "dataset": "SR Legacy",
+              "description_en": "Kefir, lowfat, strawberry, LIFEWAY"
+            },
+            {
+              "fdc_id": 2705394,
+              "dataset": "FNDDS",
+              "description_en": "Kefir"
+            }
+          ]
+        },
+        "cultured": {
+          "count": 6,
+          "top": [
+            {
+              "fdc_id": 167697,
+              "dataset": "SR Legacy",
+              "description_en": "Milk, buttermilk, fluid, cultured, reduced fat"
+            },
+            {
+              "fdc_id": 170869,
+              "dataset": "SR Legacy",
+              "description_en": "Sour cream, imitation, cultured"
+            },
+            {
+              "fdc_id": 170874,
+              "dataset": "SR Legacy",
+              "description_en": "Milk, buttermilk, fluid, cultured, lowfat"
+            },
+            {
+              "fdc_id": 171256,
+              "dataset": "SR Legacy",
+              "description_en": "Cream, sour, reduced fat, cultured"
+            },
+            {
+              "fdc_id": 171257,
+              "dataset": "SR Legacy",
+              "description_en": "Cream, sour, cultured"
+            }
+          ]
+        }
+      },
+      "exact_match_found": false,
+      "defensible_close_proxy_found": true,
+      "chosen_proxy": {
+        "fdc_id": 172225,
+        "exists": true,
+        "dataset": "SR Legacy",
+        "dataset_release": "2018-04",
+        "description_en": "Milk, buttermilk, fluid, whole",
+        "approved_dataset_tier": true,
+        "is_branded": false,
+        "nutrient_basis": "per_100g",
+        "unit_match": true,
+        "local_values_per_100g": {
+          "kcal": 62,
+          "protein_g": 3.21,
+          "fat_g": 3.31,
+          "carbs_g": 4.88,
+          "fiber_g": 0,
+          "sodium_mg": 105
+        },
+        "proxy_type": "close_proxy",
+        "reason": "Gulf laban drink is a cultured dairy beverage close to fluid buttermilk; local usda_foods has no laban/ayran/yogurt-drink entry, so whole fluid buttermilk SR Legacy 172225 is used as close_proxy with per-100g basis"
+      },
+      "fdc_id": 172225,
+      "branded": false,
+      "invented_fdc": false,
+      "decision": "promoted_full_single_source_verified",
+      "decomposition": {
+        "expected_component": "cmp.buttermilk",
+        "expected_share_pct": 100,
+        "current_component": {
+          "canonical_key": "cmp.buttermilk",
+          "role": "main",
+          "share_pct": 100,
+          "usda_mapping": {
+            "fdc_reference_hint": "Milk, buttermilk, fluid, whole",
+            "candidate_fdc_ids": [
+              172225
+            ],
+            "dataset_preference": "SR Legacy",
+            "usda_entry_state": "raw_only",
+            "state": "raw",
+            "reference_grams_for_usda": 100,
+            "is_frying_oil_absorbed": false,
+            "lookup_source": "local_usda_alias",
+            "mapping_confidence": "close_proxy",
+            "local_check_passed": true,
+            "gap_flag": null
+          }
+        },
+        "share_pct_ok": true,
+        "fdc_matches": true,
+        "proxy_flagged": true
+      },
+      "current_dish_state": {
+        "exists": true,
+        "dish_id": 81,
+        "record_kind": "full",
+        "trust_tier": "single_source_verified",
+        "dish_type": "single",
+        "review_status": "resolved",
+        "review_reasons": [
+          "awaiting_user_input",
+          "single-source-only"
+        ],
+        "components": [
+          {
+            "canonical_key": "cmp.buttermilk",
+            "role": "main",
+            "share_pct": 100,
+            "usda_mapping": {
+              "fdc_reference_hint": "Milk, buttermilk, fluid, whole",
+              "candidate_fdc_ids": [
+                172225
+              ],
+              "dataset_preference": "SR Legacy",
+              "usda_entry_state": "raw_only",
+              "state": "raw",
+              "reference_grams_for_usda": 100,
+              "is_frying_oil_absorbed": false,
+              "lookup_source": "local_usda_alias",
+              "mapping_confidence": "close_proxy",
+              "local_check_passed": true,
+              "gap_flag": null
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "promoted_full": [
+      "dish.gulf.laban-drink"
+    ],
+    "blocked_external_evidence": [
+      "dish.lev.zaatar"
+    ],
+    "invented_fdc_ids": 0
+  },
+  "passed": true
+}

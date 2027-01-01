@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "stage": "S3",
+  "anchor_sha256": "4e101f143c35badeb6fb91a5c5cf7563f3da57b69f7cc8dcabc689585bf63486",
+  "sqlite_pre_sha256": "30b985b5d513242c9f18be1a5663ccef338de0eec4f85756813654b2130ff726",
+  "sqlite_post_sha256": "e41aa28958b663777b377272089d2c60649c283b6d2582889e10fc202c5f4f34",
+  "gate_passed": true,
+  "bundle_parity_passed": true,
+  "bundle_reverse_passed": true,
+  "manifest_check_passed": true,
+  "excluded_tables_absent": true,
+  "verified_translations": {
+    "current": 2683,
+    "pre_v344": 2664,
+    "missing_baseline_rows": 0,
+    "preserved": true
+  },
+  "counters": {
+    "before": {
+      "full": 34,
+      "dual_source_verified": 19,
+      "single_source_verified": 15,
+      "resolved": 28,
+      "deferred_blocked": 132,
+      "linked_variant": 17,
+      "no_public_source": 75,
+      "missing_second_source": 33,
+      "held_special": 4,
+      "verified_translations": 2664
+    },
+    "after": {
+      "full": 34,
+      "dual_source_verified": 19,
+      "single_source_verified": 15,
+      "resolved": 28,
+      "deferred_blocked": 151,
+      "linked_variant": 18,
+      "no_public_source": 75,
+      "missing_second_source": 51,
+      "held_special": 4,
+      "verified_translations": 2683
+    }
+  },
+  "checks": {
+    "integrity_ok": true,
+    "table_count_checksum_parity": true,
+    "excluded_tables_absent": true,
+    "dag_acyclic_and_resolved": true,
+    "cmp_frying_impact_ok": true,
+    "missing_ne_zero_violations": true,
+    "branded_usda_rows": true,
+    "verified_translation_baseline_preserved": true,
+    "finalize_gate_passed": true,
+    "bundle_reverse_passed": true,
+    "badge_compat_ok": true,
+    "badge_bloat_reduced": true
+  },
+  "verification": {
+    "wal_checkpoint": {
+      "command": "PRAGMA wal_checkpoint(TRUNCATE)",
+      "exit_code": 0
+    },
+    "reconcile": {
+      "command": "node scripts/dishPipeline/v261Reconcile.mjs",
+      "exit_code": 0
+    },
+    "finalize": {
+      "command": "node scripts/dishPipeline/v26Finalize.mjs",
+      "exit_code": 0
+    },
+    "reverse_check": {
+      "command": "node scripts/dishPipeline/verifyBundleReverse.mjs",
+      "exit_code": 0
+    },
+    "node_tests": {
+      "command": "node --test scripts/dishPipeline/__tests__/pipeline.nodetest.mjs",
+      "exit_code": 0,
+      "passed": 7,
+      "failed": 0
+    },
+    "typecheck": {
+      "command": "npx tsc --noEmit",
+      "exit_code": 0
+    },
+    "lint": {
+      "command": "npm run lint -- --quiet",
+      "exit_code": 0
+    },
+    "architecture_ratchet": {
+      "command": "node scripts/check-architecture-ratchet.mjs",
+      "exit_code": 0
+    },
+    "mode_token_hygiene": {
+      "command": "node scripts/check-mode-token-hygiene.mjs",
+      "exit_code": 0
+    },
+    "performance_static": {
+      "command": "node scripts/check-performance-guardrails.mjs --static-only",
+      "exit_code": 0
+    },
+    "performance_full": {
+      "command": "node scripts/check-performance-guardrails.mjs",
+      "exit_code": 0
+    },
+    "bundle_smoke": {
+      "command": "node scripts/check-bundle-smoke.mjs",
+      "exit_code": 0
+    },
+    "web_build": {
+      "command": "npm run build",
+      "exit_code": 0
+    }
+  }
+}

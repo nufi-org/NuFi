@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "pipeline_task": "v3.4.5-science-data-closure-and-staging-merge",
+  "production_sqlite_read_only": true,
+  "production_bundle_rebuilt": false,
+  "production_sqlite_sha256_before": "e41aa28958b663777b377272089d2c60649c283b6d2582889e10fc202c5f4f34",
+  "production_sqlite_sha256_after": "e41aa28958b663777b377272089d2c60649c283b6d2582889e10fc202c5f4f34",
+  "production_sqlite_unchanged": true,
+  "production_bundle_sha256_before": "4a7ea022c1319a34ddf165ce5812f813c9500c12d93891da51f0f0d3adf61ebb",
+  "production_bundle_sha256_after": "4a7ea022c1319a34ddf165ce5812f813c9500c12d93891da51f0f0d3adf61ebb",
+  "production_bundle_unchanged": true,
+  "staging_pre_sha256": "d2326660d3fe869bfeb043cd169a3e1daf581e4fbaed0f3e9eef368475cf5191",
+  "staging_post_sha256": "6e804941451cd6a84bd79c8924e1b0b9216c06636ad294f8c65aacac75955773",
+  "base_tables_compared": [
+    "components",
+    "dish_badge_dictionary",
+    "dish_badges",
+    "dish_components",
+    "dishes",
+    "ingestion_audit",
+    "locales",
+    "review_queue",
+    "translations",
+    "usda_foods"
+  ],
+  "production_vs_staging_base_table_parity": {
+    "components": {
+      "production_before": {
+        "row_count": 109,
+        "sha256": "b8a6196416e7831dd627e9a83fde4a9d948d64669e57cc9434f8c01370d26dde"
+      },
+      "staging_after": {
+        "row_count": 109,
+        "sha256": "b8a6196416e7831dd627e9a83fde4a9d948d64669e57cc9434f8c01370d26dde"
+      },
+      "equal": true
+    },
+    "dish_badge_dictionary": {
+      "production_before": {
+        "row_count": 3,
+        "sha256": "a528779023f64cbde1937be4874a791b529b650918efafc0debc55923526e050"
+      },
+      "staging_after": {
+        "row_count": 3,
+        "sha256": "a528779023f64cbde1937be4874a791b529b650918efafc0debc55923526e050"
+      },
+      "equal": true
+    },
+    "dish_badges": {
+      "production_before": {
+        "row_count": 166,
+        "sha256": "bb1ffca8c1bde5d614dcd379676ca13b2d2178486a350d12c965b37b18379653"
+      },
+      "staging_after": {
+        "row_count": 166,
+        "sha256": "bb1ffca8c1bde5d614dcd379676ca13b2d2178486a350d12c965b37b18379653"
+      },
+      "equal": true
+    },
+    "dish_components": {
+      "production_before": {
+        "row_count": 370,
+        "sha256": "c198ddadc9228629019d66c84253833115eacd6e5bc9d185abaa70904dc8fb68"
+      },
+      "staging_after": {
+        "row_count": 370,
+        "sha256": "c198ddadc9228629019d66c84253833115eacd6e5bc9d185abaa70904dc8fb68"
+      },
+      "equal": true
+    },
+    "dishes": {
+      "production_before": {
+        "row_count": 185,
+        "sha256": "5406c6f9bc372e1070e701e59ec7bfced5bc843840c7e959026146bb20464733"
+      },
+      "staging_after": {
+        "row_count": 185,
+        "sha256": "5406c6f9bc372e1070e701e59ec7bfced5bc843840c7e959026146bb20464733"
+      },
+      "equal": true
+    },
+    "ingestion_audit": {
+      "production_before": {
+        "row_count": 542,
+        "sha256": "d90183bd3e85bb9d38d90bb35b052e38a4ef0e87add4a7a3e72403db3dcab98b"
+      },
+      "staging_after": {
+        "row_count": 542,
+        "sha256": "d90183bd3e85bb9d38d90bb35b052e38a4ef0e87add4a7a3e72403db3dcab98b"
+      },
+      "equal": true
+    },
+    "locales": {
+      "production_before": {
+        "row_count": 2,
+        "sha256": "0825f295a9017114351a972e0d76e4041f66e3b432225bb23098a97e2184ddd1"
+      },
+      "staging_after": {
+        "row_count": 2,
+        "sha256": "0825f295a9017114351a972e0d76e4041f66e3b432225bb23098a97e2184ddd1"
+      },
+      "equal": true
+    },
+    "review_queue": {
+      "production_before": {
+        "row_count": 179,
+        "sha256": "a80f1e4ed00767cb0fc90ceec5600cff8da6b7d7abd702ee29caeebfce6cea01"
+      },
+      "staging_after": {
+        "row_count": 179,
+        "sha256": "a80f1e4ed00767cb0fc90ceec5600cff8da6b7d7abd702ee29caeebfce6cea01"
+      },
+      "equal": true
+    },
+    "translations": {
+      "production_before": {
+        "row_count": 2702,
+        "sha256": "6d93bbc83a2677422be9c1d1abacd33441ecef8dab522fb3a1bdab7287b1bcfd"
+      },
+      "staging_after": {
+        "row_count": 2702,
+        "sha256": "6d93bbc83a2677422be9c1d1abacd33441ecef8dab522fb3a1bdab7287b1bcfd"
+      },
+      "equal": true
+    },
+    "usda_foods": {
+      "production_before": {
+        "row_count": 13225,
+        "sha256": "a4dd4181eeae0703df28c46c647ae6dc2284774061bdaf6003d31b33d9cb3c48"
+      },
+      "staging_after": {
+        "row_count": 13225,
+        "sha256": "a4dd4181eeae0703df28c46c647ae6dc2284774061bdaf6003d31b33d9cb3c48"
+      },
+      "equal": true
+    }
+  },
+  "all_production_base_tables_unchanged_in_staging": true,
+  "staging_only_tables": {
+    "dish_scientific_sources_v345": 7,
+    "dish_scientific_measurements_v345": 256
+  },
+  "bundle_status": "not rebuilt; only namespaced staging tables changed; production bundle unchanged",
+  "sqlite_integrity_check": "ok",
+  "sqlite_quick_check": "ok",
+  "staging_creation_and_checkpoint": {
+    "staging_created_from_production_with": "SQLite Backup API",
+    "production_wal_checkpoint_run": false,
+    "reason": "Checkpointing production would write to the production database; it remained read-only to preserve the required production SHA-256. The staging copy was checkpointed after the merge."
+  }
+}

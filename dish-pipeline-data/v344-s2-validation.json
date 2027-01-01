@@ -1,0 +1,93 @@
+{
+  "stage": "S2",
+  "anchor_sha256": "4e101f143c35badeb6fb91a5c5cf7563f3da57b69f7cc8dcabc689585bf63486",
+  "integrity": {
+    "integrity_check": "ok",
+    "quick_check": "ok"
+  },
+  "foreign_key_violations": 0,
+  "database_counts": {
+    "dishes": 185,
+    "dish_badges": 166,
+    "dish_badge_dictionary": 3,
+    "translations": 2702
+  },
+  "badge_counts": {
+    "unconfirmed_single_source": 15,
+    "under_review": 76,
+    "unverified_source": 75
+  },
+  "verified_translations": 2683,
+  "badge_footprint": {
+    "baseline_v3_4_1_badge_bytes_share_pct": 38.0502,
+    "unique_reasons_count": 3,
+    "badge_payload_utf8_bytes": 14605,
+    "entries_utf8_bytes": 85441,
+    "badge_bytes_share_pct": 17.0937,
+    "bloat_ceiling_check": {
+      "status": "PASS",
+      "threshold_pct": 38.0502,
+      "threshold_basis": "Must be below the measured v3.4.1 footprint requested for this run."
+    },
+    "metric_basis": "Compact UTF-8 JSON of dish identity/name/lineage/trust/queue/badge references; badge dictionary labels/reasons are counted once, with no repeated localized badge text or queue-reason arrays."
+  },
+  "max_badge_reason_ar_chars": 70,
+  "unique_reasons_count": 3,
+  "ui_contract": {
+    "list_route": "/(auth)/(tabs)/(foods)/catalog",
+    "detail_route": "/(auth)/(tabs)/(foods)/catalog/[dishId]",
+    "detail_badge_and_reason": true,
+    "normalized_parent_lineage": true,
+    "filter_by_badge": true,
+    "alphabetical_sort_by_current_locale": true,
+    "accessibility_labels": true,
+    "english_arabic_i18n": true,
+    "machine_draft_arabic_names_labeled": true,
+    "nutrition_missing_values_notice": true,
+    "catalog_entry_disabled_in_customization_mode": true
+  },
+  "app_projection": {
+    "path": "src/utils/dishCatalog/catalogData.json",
+    "bytes": 49019,
+    "sha256": "7d10fea549eb66b2f9acd2a7e251b0456040b14d654bc7fce0975e8a418d1701",
+    "dish_rows": 185,
+    "nutrient_values_included": false
+  },
+  "verification": {
+    "focused_jest": {
+      "command": "npm test -- --runInBand src/utils/dishCatalog/__tests__/catalogData.test.ts",
+      "exit_code": 0,
+      "tests_passed": 3
+    },
+    "typecheck": {
+      "command": "npx tsc --noEmit",
+      "exit_code": 0
+    },
+    "targeted_lint": {
+      "command": "npx eslint src/utils/dishCatalog/catalogData.ts src/utils/dishCatalog/__tests__/catalogData.test.ts src/screens/dishCatalog/DishCatalogScreen.tsx src/screens/dishCatalog/DishCatalogDetailScreen.tsx src/app/(auth)/(tabs)/(foods)/catalog.tsx src/app/(auth)/(tabs)/(foods)/catalog/[dishId].tsx src/screens/foods/components/FoodsHeader.tsx src/i18n/locales/en.ts src/i18n/locales/ar.ts --quiet",
+      "exit_code": 0
+    },
+    "mode_token_hygiene": {
+      "command": "node scripts/check-mode-token-hygiene.mjs",
+      "exit_code": 0
+    },
+    "web_build": {
+      "command": "npm run build",
+      "exit_code": 0,
+      "catalog_list_route_built": true,
+      "catalog_detail_route_built": true
+    },
+    "bundle_smoke": {
+      "command": "node scripts/check-bundle-smoke.mjs",
+      "exit_code": 0
+    },
+    "performance_guardrails": {
+      "command": "node scripts/check-performance-guardrails.mjs",
+      "exit_code": 0
+    },
+    "performance_guardrails_static": {
+      "command": "node scripts/check-performance-guardrails.mjs --static-only",
+      "exit_code": 0
+    }
+  }
+}

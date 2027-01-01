@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "stage": "S2",
+  "dual_source_verified_before": 19,
+  "dual_source_verified_after": 19,
+  "downgraded_prior_dual_source_dishes": [],
+  "trust_ratchet_passed": true,
+  "branded_usda_rows": 0,
+  "usda_dataset_counts": [
+    {
+      "dataset": "FNDDS",
+      "rows": 5185
+    },
+    {
+      "dataset": "Foundation",
+      "rows": 424
+    },
+    {
+      "dataset": "SR Legacy",
+      "rows": 7616
+    }
+  ],
+  "cmp_frying_unified": true,
+  "cmp_frying_rows": [
+    {
+      "dish_id": 1,
+      "candidate_fdc_ids": [
+        2710180
+      ],
+      "resolved_dataset": "FNDDS",
+      "dataset_preference": "SR Legacy",
+      "is_frying_oil_absorbed": true
+    },
+    {
+      "dish_id": 26,
+      "candidate_fdc_ids": [
+        2710180
+      ],
+      "resolved_dataset": "FNDDS",
+      "dataset_preference": "SR Legacy",
+      "is_frying_oil_absorbed": true
+    }
+  ],
+  "cmp_frying_dataset_preference_consistent": false,
+  "verified_translations_before": 2664,
+  "verified_translations_after": 2664,
+  "verified_translations_preserved": true,
+  "database_modified_in_s2": false
+}

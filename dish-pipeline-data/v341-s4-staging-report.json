@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "stage": "S4",
+  "isolation": "temporary staging copy; repository SQLite/ledger/manifest/bundle were not modified",
+  "commands": [
+    {
+      "executed_command": "timeout 120s node /workspaces/NuFi/scripts/dishPipeline/v261Reconcile.mjs (cwd=/tmp/nufi-v341-stage4)",
+      "exit_code": 0,
+      "updated_count": 8,
+      "deferred_blocked": 132,
+      "resolved": 28
+    },
+    {
+      "executed_command": "timeout 180s node /workspaces/NuFi/scripts/dishPipeline/v26Finalize.mjs (cwd=/tmp/nufi-v341-stage4)",
+      "exit_code": 0,
+      "legacy_pipeline_version": "v3.2-quick-wins-closeout",
+      "legacy_gate_passed": true,
+      "bundle_bytes": 5066980
+    },
+    {
+      "executed_command": "timeout 120s node /workspaces/NuFi/scripts/dishPipeline/verifyBundleReverse.mjs (staging paths)",
+      "exit_code": 0,
+      "passed": true
+    }
+  ],
+  "staged_reconcile": {
+    "total_review_queue_rows": 160,
+    "queue_status_counts": {
+      "resolved": 28,
+      "deferred_blocked": 132
+    },
+    "closeout_disposition_counts": {
+      "promoted_full": 28,
+      "blocked_external_evidence": 111,
+      "linked_variant": 17,
+      "held_special": 4
+    },
+    "cmp_frying_status": "verified"
+  },
+  "staged_legacy_finalize": {
+    "gate_passed": true,
+    "full": 34,
+    "dual_source_verified": 19,
+    "single_source_verified": 15,
+    "verified_translations": 2664,
+    "pipeline_version": "v3.2-quick-wins-closeout",
+    "bundle_bytes": 5066980,
+    "compression_ratio": 0.2313
+  },
+  "staged_legacy_reverse_check": {
+    "passed": true,
+    "manifest_check_passed": true,
+    "excluded_tables_absent": true,
+    "table_checks": [
+      {
+        "table": "locales",
+        "bundle_rows": 2,
+        "sqlite_rows": 2,
+        "match": true
+      },
+      {
+        "table": "usda_foods",
+        "bundle_rows": 13225,
+        "sqlite_rows": 13225,
+        "match": true
+      },
+      {
+        "table": "components",
+        "bundle_rows": 109,
+        "sqlite_rows": 109,
+        "match": true
+      },
+      {
+        "table": "dishes",
+        "bundle_rows": 166,
+        "sqlite_rows": 166,
+        "match": true
+      },
+      {
+        "table": "dish_components",
+        "bundle_rows": 370,
+        "sqlite_rows": 370,
+        "match": true
+      },
+      {
+        "table": "translations",
+        "bundle_rows": 2664,
+        "sqlite_rows": 2664,
+        "match": true
+      }
+    ]
+  },
+  "v341_release_blocker": {
+    "dag_gate_passed": false,
+    "cycle_scc_count": 5,
+    "orphan_count": 0,
+    "publication_performed": false
+  },
+  "active_database": {
+    "backup_sha256": "30b985b5d513242c9f18be1a5663ccef338de0eec4f85756813654b2130ff726",
+    "active_main_file_sha256": "d1089ac60fa90f4ad104c0bd02f61ff9d80d7e067d3233dc32073b3790a156aa",
+    "logical_content_matches_s0_backup": true,
+    "sqlite_post_sha256": "d1089ac60fa90f4ad104c0bd02f61ff9d80d7e067d3233dc32073b3790a156aa"
+  },
+  "active_bundle": {
+    "pipeline_version": "v3.2-quick-wins-closeout",
+    "bundle_bytes": 5066981,
+    "compression_ratio": 0.2313,
+    "sha256": "0a1f07e88d8005625ee357ebd01fe0610b5e10c7992f41e33ed1f582a01462c9",
+    "unchanged": true
+  },
+  "prompt_sha256": "ac903c1ab88912af439e04b29e05d881b143d34e5e7ae70097dda44edf263995"
+}

@@ -1,4 +1,10 @@
-import { reuseFoodsListRows, type FoodsListRow } from "../foodsScreenLogic";
+import {
+  buildDisplayedSearchRows,
+  buildPreSearchRows,
+  reuseFoodsListRows,
+  type FoodsListRow,
+} from "../foodsScreenLogic";
+import i18next from "i18next";
 
 const makeFood = (id: string) => ({
   id,
@@ -31,7 +37,57 @@ describe("reuseFoodsListRows", () => {
     expect(reused[1]).toBe(initial[1]);
     expect(reused[2]).toBe(next[2]);
   });
+});
 
+describe("source-deficient dishes in foods results", () => {
+  const t = i18next.t;
+
+  it("shows all pending-source dishes with other foods before search", () => {
+    const rows = buildPreSearchRows({
+      isPreSearchMode: true,
+      evaluatedNow: new Date("2026-01-01T12:00:00.000Z"),
+      language: "en",
+      excludedCategoryIds: [],
+      includeReviewDishes: true,
+      t,
+    });
+    const dishes = rows.filter((row) => row.type === "dish");
+
+    expect(dishes).toHaveLength(66);
+    expect(rows.some((row) => row.id === "section-review-dishes")).toBe(true);
+  });
+
+  it("matches pending-source dishes by Arabic or English name during search", () => {
+    const rows = buildDisplayedSearchRows({
+      isPreSearchMode: false,
+      results: [],
+      displayCount: 0,
+      searchTerm: "mansaf",
+      language: "en",
+      includeReviewDishes: true,
+      t,
+    });
+
+    expect(rows.filter((row) => row.type === "dish")).toHaveLength(2);
+    expect(rows.some((row) => row.id === "review-dish-46")).toBe(true);
+    expect(rows.some((row) => row.id === "review-dish-527")).toBe(true);
+  });
+
+  it("keeps review dishes out of customization mode", () => {
+    const rows = buildPreSearchRows({
+      isPreSearchMode: true,
+      evaluatedNow: new Date("2026-01-01T12:00:00.000Z"),
+      language: "ar",
+      excludedCategoryIds: [],
+      includeReviewDishes: false,
+      t,
+    });
+
+    expect(rows.some((row) => row.type === "dish")).toBe(false);
+  });
+});
+
+describe("reuseFoodsListRows moved rows", () => {
   it("returns the previous array when nothing changed and replaces moved rows", () => {
     const first = makeFood("a");
     const second = makeFood("b");

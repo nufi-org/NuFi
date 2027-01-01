@@ -164,6 +164,22 @@ backup.close();
 const fullTrustTierStability = { baseline_full: baselineFull.length, current_full: fullDishes.length, baseline_dual: baselineFull.filter((r) => r.trust_tier === "dual_source_verified").length, baseline_single: baselineFull.filter((r) => r.trust_tier === "single_source_verified").length, tier_mismatches: tierMismatches, stable: tierMismatches.length === 0 && fullDishes.every((d) => ["dual_source_verified", "single_source_verified"].includes(d.trust_tier)) };
 const verifiedPreserved = { baseline_verified: baselineVerifiedCount, current_verified: verifiedTranslations, missing_from_current: verifiedMissing, preserved: verifiedMissing === 0 && verifiedTranslations >= baselineVerifiedCount };
 const liquidPhaseNonZero = db.prepare("SELECT COUNT(*) c FROM dishes WHERE record_kind='full' AND liquid_phase_grams IS NOT NULL").get().c;
+const badgeDictionaryCount = db.prepare("SELECT COUNT(*) c FROM dish_badge_dictionary").get().c;
+const badgeRowsCount = db.prepare("SELECT COUNT(*) c FROM dish_badges").get().c;
+const badgeReferentialViolations = db.prepare(`
+  SELECT COUNT(*) c
+    FROM dish_badges b
+    LEFT JOIN dishes d ON d.dish_id = b.dish_id
+    LEFT JOIN dish_badge_dictionary x
+      ON x.badge_code = b.badge_code AND x.reason_code = b.reason_code
+   WHERE d.dish_id IS NULL OR x.badge_code IS NULL
+`).get().c;
+const badgeStorage = {
+  dish_badges_count: badgeRowsCount,
+  dish_badge_dictionary_count: badgeDictionaryCount,
+  referential_violations: badgeReferentialViolations,
+  passed: badgeReferentialViolations === 0 && (badgeRowsCount === 0 || badgeDictionaryCount > 0),
+};
 
 const gate = {
   generated_at: new Date().toISOString(),
@@ -191,22 +207,23 @@ const gate = {
   evidence_schema_gate: evidenceValidation,
   dataset_gap_parity: ledger.dataset_gap === datasetGapCount,
   cmp_frying_unified: ledger.cmp_frying_status === "verified",
+  badge_storage: badgeStorage,
   structural_balance: { passed: balancePass, rejected: balanceFail.length, rejected_items: balanceFail.map((b) => b.canonical_key) },
-  passed: orphanVariantOf.length === 0 && brokenComponents === 0 && fkViolations.length === 0 && orphanSubRecipes.length === 0 && usdaMismatch === 0 && branded === 0 && gaps.length === 0 && evidenceValid && ledger.dataset_gap === datasetGapCount && ledger.dataset_gap === 0 && ledger.cmp_frying_status === "verified" && balanceFail.length === 0 && verifiedPreserved.preserved && fullTrustTierStability.stable && liquidPhaseNonZero === 0,
+  passed: orphanVariantOf.length === 0 && brokenComponents === 0 && fkViolations.length === 0 && orphanSubRecipes.length === 0 && usdaMismatch === 0 && branded === 0 && gaps.length === 0 && evidenceValid && ledger.dataset_gap === datasetGapCount && ledger.dataset_gap === 0 && ledger.cmp_frying_status === "verified" && badgeStorage.passed && balanceFail.length === 0 && verifiedPreserved.preserved && fullTrustTierStability.stable && liquidPhaseNonZero === 0,
 };
 fs.writeFileSync(path.join(OUT, "v26-pre-bundle-gate.json"), JSON.stringify(gate, null, 2));
 if (!gate.passed) {
   console.error("Pre-bundle gate failed", JSON.stringify(gate, null, 2));
-  const shaPath = path.join(OUT, "v311-snapshot.sha256");
+  const shaPath = path.join(OUT, "v32-snapshot.sha256");
   const rollbackMeta = {
     generated_at: new Date().toISOString(),
-    pipeline_version: "v3.1.1-gap-closure",
+    pipeline_version: "v3.2-quick-wins-closeout",
     bundle_publication_aborted: true,
     failed_checks: Object.entries(gate).filter(([, v]) => v === false).map(([k]) => k),
     snapshot_sha256_file: fs.existsSync(shaPath) ? fs.readFileSync(shaPath, "utf8").trim() : null,
-    rollback_command: "cp dish-pipeline-data/nufi-v2.2.sqlite.pre-v311.bak dish-pipeline-data/nufi-v2.2.sqlite",
+    rollback_command: "cp dish-pipeline-data/nufi-v2.2.sqlite.pre-v32.bak dish-pipeline-data/nufi-v2.2.sqlite",
   };
-  fs.writeFileSync(path.join(OUT, "v311-gate-failure-rollback.json"), JSON.stringify(rollbackMeta, null, 2));
+  fs.writeFileSync(path.join(OUT, "v32-gate-failure-rollback.json"), JSON.stringify(rollbackMeta, null, 2));
   process.exit(1);
 }
 
@@ -217,7 +234,7 @@ const bundleSha = createHash("sha256").update(fs.readFileSync(path.join(OUT, "nu
 const fullChecksum = sha(balance.map((b) => ({ key: b.canonical_key, sum: b.sum, trust_tier: b.trust_tier })));
 const manifest = {
   schema_version: "3.0",
-  pipeline_version: "v3.1.1-gap-closure",
+  pipeline_version: "v3.2-quick-wins-closeout",
   dict_id: DICT_META.dict_id,
   dict_version: DICT_META.dict_version,
   min_reader_dict_version: DICT_META.dict_version,
@@ -238,11 +255,14 @@ const manifest = {
   proxy_backed_dishes_count: ledger.proxy_backed_dishes_count,
   external_reference_dishes_count: ledger.external_reference_dishes_count,
   dataset_gap_count: ledger.dataset_gap,
+  dish_badges_count: badgeRowsCount,
+  dish_badge_dictionary_count: badgeDictionaryCount,
+  badge_dictionary_sha256: sha(db.prepare("SELECT * FROM dish_badge_dictionary ORDER BY badge_code").all()),
   generated_at: new Date().toISOString(),
 };
 fs.writeFileSync(path.join(OUT, "nufi-v2.2-bundle.manifest.json"), JSON.stringify(manifest, null, 2));
 const counts = {};
-for (const t of ["locales", "usda_foods", "components", "translations", "dishes", "dish_components", "ingestion_audit", "review_queue"]) counts[t] = db.prepare(`SELECT COUNT(*) c FROM ${t}`).get().c;
+for (const t of ["locales", "usda_foods", "components", "translations", "dishes", "dish_badges", "dish_badge_dictionary", "dish_components", "ingestion_audit", "review_queue"]) counts[t] = db.prepare(`SELECT COUNT(*) c FROM ${t}`).get().c;
 const fetchSummary = JSON.parse(fs.readFileSync(path.join(OUT, "v26-fetch-results.json"), "utf8")).summary;
 const summary = {
   generated_at: new Date().toISOString(),

@@ -1,0 +1,342 @@
+{
+  "generated_at": "2027-01-01T07:12:06.127Z",
+  "pipeline_version": "v3.2-quick-wins-closeout",
+  "target_count": 8,
+  "group_counts": {
+    "group_1": 2,
+    "group_2": 4,
+    "group_3": 2
+  },
+  "transition_summary": {
+    "blocked:missing_second_source -> resolved:dual_source_consensus": 1,
+    "blocked:missing_second_source -> resolved:single_source_verified_composition_gate": 1,
+    "blocked:missing_second_source -> linked_variant:parent_not_full_yet": 4,
+    "blocked:missing_second_source -> blocked:no_local_zaatar_fdc_no_evidence": 1,
+    "blocked:missing_second_source -> resolved:local_close_proxy_fdc_172225_single_source_verified": 1
+  },
+  "max_component_delta_pct": 0,
+  "dishes": [
+    {
+      "canonical_key": "dish.gulf.machboos",
+      "group": 1,
+      "before_state": {
+        "record_kind": "catalog",
+        "trust_tier": null,
+        "component_count": 0,
+        "review_status": "pending",
+        "review_reasons": [
+          "awaiting_user_input",
+          "single-source-only"
+        ],
+        "decision_type": "supply_regional_recipe",
+        "variant_of": "dish.gulf.kabsa"
+      },
+      "after_state": {
+        "record_kind": "full",
+        "trust_tier": "dual_source_verified",
+        "component_count": 14,
+        "share_pct_sum": 100,
+        "review_status": "resolved",
+        "review_reasons": [
+          "awaiting_user_input",
+          "single-source-only"
+        ],
+        "decision_type": "supply_regional_recipe",
+        "variant_of": "dish.gulf.kabsa",
+        "parent_record_kind": "full"
+      },
+      "max_component_delta_pct": 0,
+      "proxy_or_external_flag": "none",
+      "blocker_transition": "blocked:missing_second_source -> resolved:dual_source_consensus",
+      "evidence_or_parent_ref": {
+        "type": "dual_source_consensus",
+        "sources": [
+          "https://www.unicornsinthekitchen.com/machboos/",
+          "https://www.hungrypaprikas.com/chicken-machboos/"
+        ],
+        "parent": "dish.gulf.kabsa",
+        "parent_record_kind": "full"
+      }
+    },
+    {
+      "canonical_key": "dish.ma.couscous",
+      "group": 1,
+      "before_state": {
+        "record_kind": "catalog",
+        "trust_tier": null,
+        "component_count": 0,
+        "review_status": "pending",
+        "review_reasons": [
+          "awaiting_user_input",
+          "single-source-only"
+        ],
+        "decision_type": "supply_regional_recipe",
+        "variant_of": null
+      },
+      "after_state": {
+        "record_kind": "full",
+        "trust_tier": "single_source_verified",
+        "component_count": 22,
+        "share_pct_sum": 100,
+        "review_status": "resolved",
+        "review_reasons": [
+          "awaiting_user_input",
+          "single-source-only"
+        ],
+        "decision_type": "supply_regional_recipe",
+        "variant_of": null,
+        "parent_record_kind": null
+      },
+      "max_component_delta_pct": 0,
+      "proxy_or_external_flag": "none",
+      "blocker_transition": "blocked:missing_second_source -> resolved:single_source_verified_composition_gate",
+      "evidence_or_parent_ref": {
+        "type": "single_source_composition_gate",
+        "sources": [
+          "https://tasteofmaroc.com/moroccan-couscous-with-seven-vegetables/"
+        ],
+        "rejected_sources": [
+          "https://www.unicornsinthekitchen.com/how-to-cook-couscous/",
+          "https://tasteofmaroc.com/how-to-steam-couscous/"
+        ],
+        "rejected_reason": "plain steamed couscous side / no extracted quantities; Allrecipes vegetarian outlier excluded",
+        "parent_record_kind": null
+      }
+    },
+    {
+      "canonical_key": "dish.lev.manakish-cheese",
+      "group": 2,
+      "before_state": {
+        "record_kind": "catalog",
+        "trust_tier": null,
+        "component_count": 0,
+        "review_status": "pending",
+        "review_reasons": [
+          "awaiting_user_input",
+          "missing-second-source"
+        ],
+        "decision_type": "supply_regional_recipe",
+        "variant_of": "dish.lev.manakish-zaatar"
+      },
+      "after_state": {
+        "record_kind": "catalog",
+        "trust_tier": null,
+        "component_count": 0,
+        "share_pct_sum": 0,
+        "review_status": "pending",
+        "review_reasons": [
+          "awaiting_user_input",
+          "variant_link_needs_regional_ratio_check"
+        ],
+        "decision_type": "confirm_variant_parent",
+        "variant_of": "dish.lev.manakish-zaatar",
+        "parent_record_kind": "catalog"
+      },
+      "max_component_delta_pct": 0,
+      "proxy_or_external_flag": "none",
+      "blocker_transition": "blocked:missing_second_source -> linked_variant:parent_not_full_yet",
+      "evidence_or_parent_ref": {
+        "type": "variant_parent",
+        "requested_ref": "dish.levant.manakish-zaatar",
+        "canonical_parent": "dish.lev.manakish-zaatar",
+        "parent_record_kind": "catalog"
+      }
+    },
+    {
+      "canonical_key": "dish.lev.fattet-hummus",
+      "group": 2,
+      "before_state": {
+        "record_kind": "catalog",
+        "trust_tier": null,
+        "component_count": 0,
+        "review_status": "pending",
+        "review_reasons": [
+          "awaiting_user_input",
+          "single-source-only"
+        ],
+        "decision_type": "supply_regional_recipe",
+        "variant_of": "dish.eg.fattah"
+      },
+      "after_state": {
+        "record_kind": "catalog",
+        "trust_tier": null,
+        "component_count": 0,
+        "share_pct_sum": 0,
+        "review_status": "pending",
+        "review_reasons": [
+          "awaiting_user_input",
+          "variant_link_needs_regional_ratio_check"
+        ],
+        "decision_type": "confirm_variant_parent",
+        "variant_of": "dish.eg.fattah",
+        "parent_record_kind": "catalog"
+      },
+      "max_component_delta_pct": 0,
+      "proxy_or_external_flag": "none",
+      "blocker_transition": "blocked:missing_second_source -> linked_variant:parent_not_full_yet",
+      "evidence_or_parent_ref": {
+        "type": "variant_parent",
+        "requested_ref": "dish.egypt.fattah",
+        "canonical_parent": "dish.eg.fattah",
+        "parent_record_kind": "catalog"
+      }
+    },
+    {
+      "canonical_key": "dish.gulf.luqaimat",
+      "group": 2,
+      "before_state": {
+        "record_kind": "catalog",
+        "trust_tier": null,
+        "component_count": 0,
+        "review_status": "pending",
+        "review_reasons": [
+          "awaiting_user_input",
+          "single-source-only"
+        ],
+        "decision_type": "supply_regional_recipe",
+        "variant_of": "dish.eg.luqmet-el-qadi"
+      },
+      "after_state": {
+        "record_kind": "catalog",
+        "trust_tier": null,
+        "component_count": 0,
+        "share_pct_sum": 0,
+        "review_status": "pending",
+        "review_reasons": [
+          "awaiting_user_input",
+          "variant_link_needs_regional_ratio_check"
+        ],
+        "decision_type": "confirm_variant_parent",
+        "variant_of": "dish.eg.luqmet-el-qadi",
+        "parent_record_kind": "catalog"
+      },
+      "max_component_delta_pct": 0,
+      "proxy_or_external_flag": "none",
+      "blocker_transition": "blocked:missing_second_source -> linked_variant:parent_not_full_yet",
+      "evidence_or_parent_ref": {
+        "type": "variant_parent",
+        "requested_ref": "dish.egypt.luqmet-el-qadi",
+        "canonical_parent": "dish.eg.luqmet-el-qadi",
+        "parent_record_kind": "catalog"
+      }
+    },
+    {
+      "canonical_key": "dish.tr.lahmacun-turkish",
+      "group": 2,
+      "before_state": {
+        "record_kind": "catalog",
+        "trust_tier": null,
+        "component_count": 0,
+        "review_status": "pending",
+        "review_reasons": [
+          "awaiting_user_input",
+          "single-source-only"
+        ],
+        "decision_type": "supply_regional_recipe",
+        "variant_of": "dish.lev.lahm-bi-ajein"
+      },
+      "after_state": {
+        "record_kind": "catalog",
+        "trust_tier": null,
+        "component_count": 0,
+        "share_pct_sum": 0,
+        "review_status": "pending",
+        "review_reasons": [
+          "awaiting_user_input",
+          "variant_link_needs_regional_ratio_check"
+        ],
+        "decision_type": "confirm_variant_parent",
+        "variant_of": "dish.lev.lahm-bi-ajein",
+        "parent_record_kind": "catalog"
+      },
+      "max_component_delta_pct": 0,
+      "proxy_or_external_flag": "none",
+      "blocker_transition": "blocked:missing_second_source -> linked_variant:parent_not_full_yet",
+      "evidence_or_parent_ref": {
+        "type": "variant_parent",
+        "requested_ref": "dish.levant.lahm-bi-ajein",
+        "canonical_parent": "dish.lev.lahm-bi-ajein",
+        "parent_record_kind": "catalog"
+      }
+    },
+    {
+      "canonical_key": "dish.lev.zaatar",
+      "group": 3,
+      "before_state": {
+        "record_kind": "catalog",
+        "trust_tier": null,
+        "component_count": 0,
+        "review_status": "pending",
+        "review_reasons": [
+          "awaiting_user_input",
+          "single-source-only"
+        ],
+        "decision_type": "supply_regional_recipe",
+        "variant_of": null
+      },
+      "after_state": {
+        "record_kind": "catalog",
+        "trust_tier": null,
+        "component_count": 0,
+        "share_pct_sum": 0,
+        "review_status": "pending",
+        "review_reasons": [
+          "awaiting_user_input",
+          "single-source-only"
+        ],
+        "decision_type": "supply_regional_recipe",
+        "variant_of": null,
+        "parent_record_kind": null
+      },
+      "max_component_delta_pct": 0,
+      "proxy_or_external_flag": "none",
+      "blocker_transition": "blocked:missing_second_source -> blocked:no_local_zaatar_fdc_no_evidence",
+      "evidence_or_parent_ref": {
+        "type": "external_evidence_required",
+        "fdc_id": null,
+        "blocker": "zaatar spice blend and sumac absent from local usda_foods; no local FDC fabricated",
+        "parent_record_kind": null
+      }
+    },
+    {
+      "canonical_key": "dish.gulf.laban-drink",
+      "group": 3,
+      "before_state": {
+        "record_kind": "catalog",
+        "trust_tier": null,
+        "component_count": 0,
+        "review_status": "pending",
+        "review_reasons": [
+          "awaiting_user_input",
+          "single-source-only"
+        ],
+        "decision_type": "supply_regional_recipe",
+        "variant_of": null
+      },
+      "after_state": {
+        "record_kind": "full",
+        "trust_tier": "single_source_verified",
+        "component_count": 1,
+        "share_pct_sum": 100,
+        "review_status": "resolved",
+        "review_reasons": [
+          "awaiting_user_input",
+          "single-source-only"
+        ],
+        "decision_type": "supply_regional_recipe",
+        "variant_of": null,
+        "parent_record_kind": null
+      },
+      "max_component_delta_pct": 0,
+      "proxy_or_external_flag": "none",
+      "blocker_transition": "blocked:missing_second_source -> resolved:local_close_proxy_fdc_172225_single_source_verified",
+      "evidence_or_parent_ref": {
+        "type": "local_close_proxy_fdc",
+        "fdc_id": 172225,
+        "dataset": "SR Legacy",
+        "branded": false,
+        "parent_record_kind": null
+      }
+    }
+  ]
+}

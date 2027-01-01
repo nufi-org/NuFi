@@ -1,0 +1,363 @@
+{
+  "schema_version": 1,
+  "pipeline_version": "v3.4.4-exhaustive-final-closeout",
+  "stage": "S4",
+  "release_status": "RELEASED",
+  "closeout_status": "RELEASED_WITH_NONBLOCKING_DEFERRED_EXTERNAL_TOOL_DEBT",
+  "blocking_gates": [],
+  "warnings": [
+    "151 review_queue rows and 336 awaiting-user-input ingestion-audit rows remain explicitly itemized; new items lacking adequate source evidence are catalog-only, not promoted.",
+    "CodeScene and Sonar remain deferred because local tools/authentication are unavailable; this is non-blocking for the data/bundle release."
+  ],
+  "coverage": {
+    "candidate_limit": 25,
+    "candidate_count": 25,
+    "candidate_recovery_passes": 3,
+    "candidate_decisions": {
+      "catalog_only_unconfirmed": 18,
+      "catalog_variant_pending": 1,
+      "rejected_duplicate": 5,
+      "staged_ambiguous": 1,
+      "new_catalog_rows": 19,
+      "new_full_rows": 0
+    },
+    "review_queue_pending_items": 151,
+    "ingestion_audit_awaiting_user_input_items": 336,
+    "no_silent_omissions": true,
+    "source_blocked_summary": {
+      "recipe_quantity_or_independent_source_missing_for_new_catalog_rows": 19,
+      "additional_staged_alias_review": [
+        "Saqu -> dish.gulf.sago"
+      ],
+      "existing_pending_missing_second_source": 12,
+      "existing_pending_no_public_source": 75
+    },
+    "pending_reason_counts": {
+      "awaiting_user_input": 151,
+      "no-public-source-found": 75,
+      "variant_link_needs_regional_ratio_check": 18,
+      "insufficient-text": 3,
+      "missing-second-source": 12,
+      "single-source-only": 39,
+      "special_categories_hold": 4,
+      "retrieved-not-decomposed": 19
+    },
+    "new_full_rows": 0
+  },
+  "entity_resolution": {
+    "prefix_normalization": {
+      "dish.levant.*": "dish.lev.*",
+      "dish.egypt.*": "dish.eg.*"
+    },
+    "blocking": [
+      "region",
+      "family when established",
+      "dish_type"
+    ],
+    "scoring": "normalized names/aliases plus core ingredient Jaccard; use only evidence-backed same-block comparisons; null when blocked or insufficient",
+    "high_confidence_duplicate_threshold": 0.85,
+    "admitted_full": 0,
+    "catalog_rows_added": 19,
+    "duplicates_rejected": 5,
+    "ambiguous_staged": 1
+  },
+  "dag": {
+    "cycles_before": 5,
+    "cycles_after": 0,
+    "scc_count": 0,
+    "orphans": 0,
+    "cycle_broken_edges": [
+      {
+        "cleared_variant_key": "dish.eg.fattah",
+        "cleared_variant_of": "dish.lev.fattet-hummus",
+        "retained_child_key": "dish.lev.fattet-hummus",
+        "retained_parent_key": "dish.eg.fattah",
+        "rationale": "Retain the v3.2-stable child edge; Arabic generic Fattah is broader than Fattet Hummus."
+      },
+      {
+        "cleared_variant_key": "dish.eg.luqmet-el-qadi",
+        "cleared_variant_of": "dish.gulf.luqaimat",
+        "retained_child_key": "dish.gulf.luqaimat",
+        "retained_parent_key": "dish.eg.luqmet-el-qadi",
+        "rationale": "Retain the v3.2-stable child edge; Luqmet el Qadi is broader than the Gulf Luqaimat variant."
+      },
+      {
+        "cleared_variant_key": "dish.eg.mahshi",
+        "cleared_variant_of": "dish.eg.mahshi-karomb",
+        "retained_child_key": "dish.eg.mahshi-karomb",
+        "retained_parent_key": "dish.eg.mahshi",
+        "rationale": "Keep generic Mahshi as parent; stuffed cabbage is the specific child."
+      },
+      {
+        "cleared_variant_key": "dish.iq.iraqi-dolma",
+        "cleared_variant_of": "dish.kurd.kurdish-dolma",
+        "retained_child_key": "dish.kurd.kurdish-dolma",
+        "retained_parent_key": "dish.iq.iraqi-dolma",
+        "rationale": "Keep Arabic دولمة as the broader label; Kurdish Dolma is the specific child."
+      },
+      {
+        "cleared_variant_key": "dish.ma.msemen",
+        "cleared_variant_of": "dish.ma.meloui",
+        "retained_child_key": "dish.ma.meloui",
+        "retained_parent_key": "dish.ma.msemen",
+        "rationale": "Keep Msemen as the broader Moroccan flatbread family and Meloui as its specific child."
+      }
+    ]
+  },
+  "eurofir": {
+    "warning_only": true,
+    "missing_is_not_zero": true,
+    "unmeasured_YF_edible": 151,
+    "unmeasured_YF_with_waste": 151,
+    "unmeasured_ingredient_RF": 151,
+    "all_unmeasured_factors_null": true
+  },
+  "cmp_frying": {
+    "passed": true,
+    "rows": [
+      {
+        "dish": "dish.eg.koshari",
+        "share_pct": 0.87,
+        "batch_grams": 20,
+        "fdc_id": 2710180,
+        "dataset_preference": "FNDDS",
+        "is_frying_oil_absorbed": true
+      },
+      {
+        "dish": "dish.lev.falafel",
+        "share_pct": 5.37,
+        "batch_grams": 25,
+        "fdc_id": 2710180,
+        "dataset_preference": "FNDDS",
+        "is_frying_oil_absorbed": true
+      }
+    ],
+    "component_shares_unchanged_from_pre_v344": true,
+    "fdc_2710180_nutrient_payload_sha256": "6a211445d5665c6d7e9d264af57602def87ece2e6e8702d6501ea2a134e4f181",
+    "fdc_2710180_nutrient_payload_unchanged": true
+  },
+  "badges": {
+    "population": {
+      "dish_rows": 185,
+      "badged_rows": 166,
+      "badge_counts": {
+        "unverified_source": 75,
+        "unconfirmed_single_source": 15,
+        "under_review": 76
+      },
+      "unverified_source_count": 75,
+      "unconfirmed_single_source_count": 15,
+      "under_review_count": 76
+    },
+    "cap": {
+      "max_new_dishes_per_run": 25,
+      "max_badged_share_pct_default": 60,
+      "badged_share_denominator": "all dishes rows in current catalog database",
+      "badged_share_pct": 89.7297,
+      "waived": true,
+      "waiver_reason_ar": "إظهار حالة المراجعة يمنع الإيحاء بأن السجلات غير المكتملة موثقة غذائيًا.",
+      "waiver_reason_ar_chars": 72
+    },
+    "max_badge_reason_ar_chars": 70,
+    "unique_reasons_count": 3,
+    "badge_bytes_share_pct_before": 38.0502,
+    "badge_bytes_share_pct_after": 17.0937,
+    "compatibility": {
+      "badge_code_decoupled_from_record_kind": true,
+      "supported_badge_codes": [
+        "unconfirmed_single_source",
+        "under_review",
+        "unverified_source"
+      ],
+      "all_assignment_reason_codes_resolve": true,
+      "locale_copy_matches_persisted_dictionary": true,
+      "all_badged_rows_have_accessible_label": true,
+      "unexpected_nulls": 0
+    },
+    "bloat_ceiling_check": {
+      "status": "PASS",
+      "threshold_pct": 38.0502,
+      "threshold_basis": "Must be below the measured v3.4.1 footprint requested for this run."
+    }
+  },
+  "counters": {
+    "before": {
+      "full": 34,
+      "dual_source_verified": 19,
+      "single_source_verified": 15,
+      "resolved": 28,
+      "deferred_blocked": 132,
+      "linked_variant": 17,
+      "no_public_source": 75,
+      "missing_second_source": 33,
+      "held_special": 4,
+      "verified_translations": 2664
+    },
+    "after": {
+      "full": 34,
+      "dual_source_verified": 19,
+      "single_source_verified": 15,
+      "resolved": 28,
+      "deferred_blocked": 151,
+      "linked_variant": 18,
+      "no_public_source": 75,
+      "missing_second_source": 51,
+      "held_special": 4,
+      "verified_translations": 2683
+    }
+  },
+  "sqlite_sha256": {
+    "pre": "30b985b5d513242c9f18be1a5663ccef338de0eec4f85756813654b2130ff726",
+    "post": "e41aa28958b663777b377272089d2c60649c283b6d2582889e10fc202c5f4f34",
+    "baseline_counts": {
+      "locales": 2,
+      "usda_foods": 13225,
+      "components": 109,
+      "dishes": 166,
+      "dish_components": 370,
+      "translations": 2664
+    },
+    "post_counts": {
+      "locales": 2,
+      "usda_foods": 13225,
+      "components": 109,
+      "dishes": 185,
+      "dish_badge_dictionary": 3,
+      "dish_badges": 166,
+      "dish_components": 370,
+      "translations": 2702
+    }
+  },
+  "bundle": {
+    "path": "dish-pipeline-data/nufi-v2.2-bundle.zst",
+    "dict_id": "nufi-v22-zstd-dict",
+    "dict_version": 1,
+    "sha256": "4a7ea022c1319a34ddf165ce5812f813c9500c12d93891da51f0f0d3adf61ebb",
+    "bundle_bytes": 5069407,
+    "sqlite_bytes": 22028288,
+    "compression_ratio": 0.2301,
+    "reverse_check_path": "dish-pipeline-data/bundle-reverse-check.json",
+    "reverse_check_passed": true,
+    "manifest_check_passed": true,
+    "excluded_tables_absent": true
+  },
+  "bundle_parity_passed": true,
+  "bundle_reverse_check": {
+    "passed": true,
+    "manifest_check_passed": true,
+    "excluded_tables_absent": true
+  },
+  "validation": {
+    "wal_checkpoint": {
+      "command": "PRAGMA wal_checkpoint(TRUNCATE)",
+      "exit_code": 0
+    },
+    "reconcile": {
+      "command": "node scripts/dishPipeline/v261Reconcile.mjs",
+      "exit_code": 0
+    },
+    "finalize": {
+      "command": "node scripts/dishPipeline/v26Finalize.mjs",
+      "exit_code": 0
+    },
+    "reverse_check": {
+      "command": "node scripts/dishPipeline/verifyBundleReverse.mjs",
+      "exit_code": 0
+    },
+    "node_tests": {
+      "command": "node --test scripts/dishPipeline/__tests__/pipeline.nodetest.mjs",
+      "exit_code": 0,
+      "passed": 7,
+      "failed": 0
+    },
+    "typecheck": {
+      "command": "npx tsc --noEmit",
+      "exit_code": 0
+    },
+    "lint": {
+      "command": "npm run lint -- --quiet",
+      "exit_code": 0
+    },
+    "architecture_ratchet": {
+      "command": "node scripts/check-architecture-ratchet.mjs",
+      "exit_code": 0
+    },
+    "mode_token_hygiene": {
+      "command": "node scripts/check-mode-token-hygiene.mjs",
+      "exit_code": 0
+    },
+    "performance_static": {
+      "command": "node scripts/check-performance-guardrails.mjs --static-only",
+      "exit_code": 0
+    },
+    "performance_full": {
+      "command": "node scripts/check-performance-guardrails.mjs",
+      "exit_code": 0
+    },
+    "bundle_smoke": {
+      "command": "node scripts/check-bundle-smoke.mjs",
+      "exit_code": 0
+    },
+    "web_build": {
+      "command": "npm run build",
+      "exit_code": 0
+    }
+  },
+  "code_health": {
+    "ticket_id": "DEFERRED-CODESCENE-AUTH-AND-CLI",
+    "status": "deferred_debt_ticket",
+    "tool_status": "tool_unavailable",
+    "inventory_completed": false,
+    "reason": "The local CodeScene CLI is absent (command -v codescene exited 127); the prior CodeScene MCP verification had no access token. No source code was uploaded and no scores were fabricated.",
+    "score": null,
+    "quality_gate": "NOT_RUN",
+    "execution_mode": "unavailable",
+    "gate_scope": "modified_code_delta",
+    "executed_command": "command -v codescene",
+    "exit_code": 127,
+    "supporting_evidence": [
+      "dish-pipeline-data/v344-tool-probe.json",
+      "dish-pipeline-data/v341-codescene-audit.json"
+    ],
+    "pre_commit_safeguard": "deferred_with_reason",
+    "follow_up": "Configure authenticated CodeScene access or a local CLI, then run inventory, modified-file review, and pre-commit safeguard."
+  },
+  "sonar": {
+    "ticket_id": "DEFERRED-SONAR-SCANNER-AND-AUTH",
+    "status": "deferred_debt_ticket",
+    "probe_status": "unconfigured",
+    "execution_mode": "unavailable",
+    "gate_scope": "repo_static",
+    "reason": "sonar-project.properties exists, but sonar-scanner is absent and SONAR_TOKEN/SONAR_HOST_URL are not configured; no remote analysis was attempted and repository code was not uploaded.",
+    "executed_command": "command -v sonar-scanner",
+    "exit_code": 127,
+    "quality_gate": "NOT_RUN",
+    "quality_gate_passed": null,
+    "supporting_evidence": [
+      "dish-pipeline-data/v344-tool-probe.json",
+      "sonar-project.properties"
+    ],
+    "follow_up": "Provide an approved local Sonar scanner/server configuration and credentials, then run the repo-static quality gate."
+  },
+  "rollback": {
+    "data_restore_command": "python - <<'PY'\nimport sqlite3\nsource=sqlite3.connect('dish-pipeline-data/nufi-v2.2.sqlite.pre-v344.bak')\ntarget=sqlite3.connect('dish-pipeline-data/nufi-v2.2.sqlite')\nsource.backup(target)\ntarget.close()\nsource.close()\nPY",
+    "code_checkpoint_ref": "08093c071677dea69e1dee2469abc26e1f75a141",
+    "code_checkpoint_verification_command": "git rev-parse HEAD && git diff --binary HEAD | sha256sum",
+    "code_mutating_restore_command_available": false,
+    "code_restore_limitation": "checkpoint_and_diff_hash_recorded; no destructive restoration command issued because the worktree was already dirty and its S0 diff contents were not archived.",
+    "current_tracked_diff_sha256": "69fe82ee45005b1608d9739a597f905c64ea73cb2acf6e1235d2a19853e01fe8",
+    "current_diff_matches_s0": false
+  },
+  "prompt_anchor": {
+    "sha256": "4e101f143c35badeb6fb91a5c5cf7563f3da57b69f7cc8dcabc689585bf63486",
+    "snapshot_hash_verified_at_s4_entry_and_exit": true
+  },
+  "anchor_audit": {
+    "required_checklist_count": 49,
+    "complete_count": 49,
+    "all_required_fields_present": true,
+    "all_evidence_paths_exist": true
+  },
+  "artifact_hash_list": "dish-pipeline-data/v344-artifacts.sha256",
+  "artifact_hash_entry_count": 29
+}

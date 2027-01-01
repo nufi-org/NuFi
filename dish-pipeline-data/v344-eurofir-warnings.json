@@ -1,0 +1,1223 @@
+{
+  "schema_version": 1,
+  "stage": "S1",
+  "warning_only": true,
+  "missing_is_not_zero": true,
+  "policy": "Unmeasured recipe yield factors and ingredient retention factors remain null; never substitute zero.",
+  "catalog_records": [
+    {
+      "canonical_key": "dish.eg.taameya",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.mahshi",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.mahshi-karomb",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.feteer-meshaltet",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.macaroni-bechamel",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.bamia",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.kawaree",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.fattah",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.sayadiyah",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.hamam-mahshi",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.kebda-iskandarani",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.feseekh",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.roz-bel-laban",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.umm-ali",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.luqmet-el-qadi",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.sambousek",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.domyatiyya",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.bisara",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.shorbat-adas",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.eg.warak-enab",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.mutabbal",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.shanklish",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.manakish-zaatar",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.manakish-cheese",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.lahm-bi-ajein",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.sfiha",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.shawarma",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.kofta-kebab",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.kibbeh",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.kibbeh-nayyeh",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.kibbeh-bil-sanieh",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.mansaf",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.maqluba",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.fattet-hummus",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.molokhia-levantine",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.knafeh",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.halawet-el-jibn",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.muhallabiyeh",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.zaatar",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.baharat",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.lev.duqqa",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.mandi",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.harees",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.tharid",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.jareesh",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.marqooq",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.saloona",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.balaleet",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.luqaimat",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.khanfaroosh",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.raqaq",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.chebab",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.qahwa",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.karak",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.jallab",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.sago",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.sulaimani",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ye.saltah",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ye.fahsa",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ye.bint-al-sahn",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ye.zurbian",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ye.aqeedah",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ye.shafoot",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ye.sahawiq",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ye.masoub",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ye.areeka",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ye.haradh",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ye.qishr",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.iq.masgouf",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.iq.iraqi-dolma",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.iq.iraqi-biryani",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.iq.tepsi-baytinijan",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.iq.tashreeb",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.iq.pacha",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.iq.samoon",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.iq.kleicha",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.iq.tbeet",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.iq.gus",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ma.tajine",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ma.bastilla",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ma.rfissa",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ma.tanjia",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ma.msemen",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ma.meloui",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ma.zaalouk",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ma.chermoula",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ma.merguez",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ma.makroudh",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ma.sfenj",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ma.chebakia",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ma.sellou",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ma.kaab-el-ghazal",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ma.loubia",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ma.kefta-tagine",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.dz.rechta",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.dz.chakhchoukha",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.dz.matlouh",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.dz.kalinti",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.dz.taktouka",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.tn.lablabi",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.tn.brik",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.tn.ojja",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.tn.msoki",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.sd.kisra",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.sd.asida",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.sd.mullah",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.sd.waika",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.sd.gorrasa",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.sd.madida",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.sd.kajaik",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.sd.jabana",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.sd.karkadeh",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.sd.tamiya-sudani",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ir.chelow-kabab",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ir.ghormeh-sabzi",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ir.gheymeh",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ir.fesenjan",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ir.ash-reshteh",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ir.tahdig",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ir.zereshk-polo",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ir.baghali-polo",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ir.sangak",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ir.barbari",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ir.kuku-sabzi",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.ir.mirza-ghasemi",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.tr.doner",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.tr.iskender",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.tr.lahmacun-turkish",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.tr.pide",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.tr.borek",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.tr.turkish-coffee",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.kurd.kurdish-dolma",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.sayaddiyah",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.mantu",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.madoos",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.kbebah-hail",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.hasawi-rice",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.mansaf-saudi",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.mutabbaq",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.meat-kabsa",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.temmn",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.shish-barak",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.haneeth",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.saleeq",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.raqsh",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.areekah-saudi",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.southern-aseedah",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.marasee",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.hininy",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.masoub-saudi",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    },
+    {
+      "canonical_key": "dish.gulf.jamriyah",
+      "YF_edible": null,
+      "YF_with_waste": null,
+      "ingredient_RF": null,
+      "rf_source": null,
+      "warning": "recipe composition or cooking-state-specific retention is not measured"
+    }
+  ],
+  "counts": {
+    "catalog_records": 151,
+    "unmeasured_YF_edible": 151,
+    "unmeasured_YF_with_waste": 151,
+    "unmeasured_ingredient_RF": 151
+  }
+}

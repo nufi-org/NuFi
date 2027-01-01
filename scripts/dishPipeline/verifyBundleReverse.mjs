@@ -15,7 +15,16 @@ const tables = bundle.tables ?? {};
 const recomputed = createHash("sha256").update(JSON.stringify(tables)).digest("hex");
 const dbCount = (table) => db.prepare(`SELECT COUNT(*) c FROM ${table}`).get().c;
 
-const expectedTables = ["locales", "usda_foods", "components", "dishes", "dish_components", "translations"];
+const expectedTables = [
+  "locales",
+  "usda_foods",
+  "components",
+  "dishes",
+  "dish_badge_dictionary",
+  "dish_badges",
+  "dish_components",
+  "translations",
+];
 const tableChecks = expectedTables.map((table) => ({
   table,
   bundle_rows: (tables[table] ?? []).length,
@@ -25,6 +34,23 @@ const tableChecks = expectedTables.map((table) => ({
 
 const fullDishesDb = db.prepare("SELECT canonical_key FROM dishes WHERE record_kind = 'full' ORDER BY canonical_key").all().map((r) => r.canonical_key);
 const fullDishesBundle = (tables.dishes ?? []).filter((d) => d.record_kind === "full").map((d) => d.canonical_key).sort();
+const badgeDictionaryCodes = new Set((tables.dish_badge_dictionary ?? []).map((row) => row.badge_code));
+const badgeRowsValid = (tables.dish_badges ?? []).every(
+  (row) => row.badge_code && row.reason_code && badgeDictionaryCodes.has(row.badge_code),
+);
+const badgeReferentialViolations = db.prepare(`
+  SELECT COUNT(*) c
+    FROM dish_badges b
+    LEFT JOIN dishes d ON d.dish_id = b.dish_id
+    LEFT JOIN dish_badge_dictionary x
+      ON x.badge_code = b.badge_code AND x.reason_code = b.reason_code
+   WHERE d.dish_id IS NULL OR x.badge_code IS NULL
+`).get().c;
+const badgeContractOk =
+  badgeRowsValid &&
+  badgeReferentialViolations === 0 &&
+  (tables.dish_badges ?? []).length === dbCount("dish_badges") &&
+  (tables.dish_badge_dictionary ?? []).length === dbCount("dish_badge_dictionary");
 
 const manifestPath = path.resolve(process.argv[5] ?? "dish-pipeline-data/nufi-v2.2-bundle.manifest.json");
 const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, "utf8")) : null;
@@ -75,6 +101,9 @@ if (manifest) {
     proxy_backed_dishes_count: manifest.proxy_backed_dishes_count === proxyBackedCount,
     external_reference_dishes_count: manifest.external_reference_dishes_count === externalRefCount,
     dataset_gap_count: manifest.dataset_gap_count === datasetGapCount,
+    dish_badges_count: manifest.dish_badges_count === dbCount("dish_badges"),
+    dish_badge_dictionary_count:
+      manifest.dish_badge_dictionary_count === dbCount("dish_badge_dictionary"),
   };
   manifestCheck = { checks, passed: Object.values(checks).every(Boolean) };
 }
@@ -89,6 +118,8 @@ const report = {
   checksum_ok: bundle.checksum_sha256 === recomputed,
   tables_readable: expectedTables.every((t) => Array.isArray(tables[t])),
   table_checks: tableChecks,
+  badge_contract_ok: badgeContractOk,
+  badge_referential_violations: badgeReferentialViolations,
   excluded_tables_absent: !("ingestion_audit" in tables) && !("review_queue" in tables),
   full_dish_count_match: fullDishesDb.length === fullDishesBundle.length,
   full_dish_keys_match: JSON.stringify(fullDishesDb) === JSON.stringify(fullDishesBundle),
@@ -99,6 +130,7 @@ report.passed =
   report.dict_meta_ok &&
   report.checksum_ok &&
   report.tables_readable &&
+  report.badge_contract_ok &&
   report.excluded_tables_absent &&
   report.full_dish_count_match &&
   report.full_dish_keys_match &&
