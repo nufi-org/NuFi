@@ -9,6 +9,7 @@ import { snapshotFromResolved } from "./normalization";
 import type {
   CustomRecipe,
   MacroValues,
+  RecipeCatalogMetadata,
   RecipeComponent,
   RecipeComponentSnapshot,
   RecipeCreateInput,
@@ -220,6 +221,34 @@ const buildRecipeMacroSnapshot = ({
   perServingVolumeMl: roundValue({ value: volumeMl / servings }),
 });
 
+const resolveOptionalTextList = (value: unknown): string[] | undefined => {
+  if (!Array.isArray(value)) return undefined;
+  const items = value.filter(
+    (item): item is string => typeof item === "string" && item.trim() !== "",
+  );
+  return items.length > 0 ? items : undefined;
+};
+
+export const resolveRecipeCatalogMetadata = (
+  input: RecipeCreateInput,
+): RecipeCatalogMetadata => ({
+  ...(optionalText(input.name_en) ? { name_en: input.name_en } : {}),
+  ...(optionalText(input.name_ar) ? { name_ar: input.name_ar } : {}),
+  ...(resolveOptionalTextList(input.aliases)
+    ? { aliases: input.aliases }
+    : {}),
+  ...(optionalText(input.canonical_key)
+    ? { canonical_key: input.canonical_key }
+    : {}),
+  ...(optionalText(input.dish_family_key)
+    ? { dish_family_key: input.dish_family_key }
+    : {}),
+  ...(input.variant_of === null || optionalText(input.variant_of)
+    ? { variant_of: input.variant_of ?? null }
+    : {}),
+  ...(resolveOptionalTextList(input.regions) ? { regions: input.regions } : {}),
+});
+
 const buildCustomRecipeRecord = ({
   id,
   input,
@@ -253,6 +282,7 @@ const buildCustomRecipeRecord = ({
     servings: header.servings,
     components,
     ...optionalVolume,
+    ...resolveRecipeCatalogMetadata(input),
     macroSnapshot: buildRecipeMacroSnapshot({
       type: input.type,
       totals,

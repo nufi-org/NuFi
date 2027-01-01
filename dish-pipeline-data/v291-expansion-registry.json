@@ -1,0 +1,206 @@
+{
+  "schema_version": "2.9.1",
+  "generated_at": "2026-12-31T23:05:44.194Z",
+  "ordered_by": "historical_decomposition_yield_desc",
+  "tiers": [
+    {
+      "tier": 1,
+      "label": "Official/academic composition tables & approved USDA/EuroFIR/regional datasets",
+      "total_yield": 252,
+      "entries": [
+        {
+          "id": "usda.local.foundation_sr_fndds",
+          "name": "USDA Foundation / SR Legacy (2018-04) / FNDDS local snapshot",
+          "kind": "approved_usda_dataset",
+          "verified": true,
+          "source_id": "local:usda_foods",
+          "release_date": "SR Legacy 2018-04",
+          "historical_decomposition_yield": 230,
+          "full_dishes_supported": 22,
+          "usda_rows": 13225
+        },
+        {
+          "id": "eurofir.retention_factors",
+          "name": "EuroFIR component retention factors",
+          "kind": "approved_nutrient_reference",
+          "verified": true,
+          "source_id": "eurofir:rf_source",
+          "release_date": null,
+          "historical_decomposition_yield": 22,
+          "usage": "component-level Retention Factors (RF) only; never recipe-level yield"
+        },
+        {
+          "id": "sfda.composition",
+          "name": "SFDA regional composition tables",
+          "kind": "official_regional_dataset",
+          "verified": false,
+          "source_id": null,
+          "release_date": null,
+          "historical_decomposition_yield": 0,
+          "status": "registered_allowlist_no_verified_endpoint_or_release_ingested"
+        },
+        {
+          "id": "aub.composition",
+          "name": "AUB regional composition tables",
+          "kind": "academic_regional_dataset",
+          "verified": false,
+          "source_id": null,
+          "release_date": null,
+          "historical_decomposition_yield": 0,
+          "status": "registered_allowlist_no_verified_endpoint_or_release_ingested"
+        }
+      ]
+    },
+    {
+      "tier": 2,
+      "label": "Controlled regional recipe archives & culinary references",
+      "total_yield": 27,
+      "entries": [
+        {
+          "host": "www.unicornsinthekitchen.com",
+          "locale": "en",
+          "regional_focus": "Levantine/Iranian/Gulf",
+          "endpoint": "https://www.unicornsinthekitchen.com/wp-json/wp/v2/search",
+          "historical_decomposition_yield": 18,
+          "passed_semantic_gate_pages": 18,
+          "distinct_items_touched": 19,
+          "recipes_yielded": 18,
+          "active": true,
+          "suspended_reason": null
+        },
+        {
+          "host": "www.alphafoodie.com",
+          "locale": "en",
+          "regional_focus": "Levantine/Egyptian/Gulf",
+          "endpoint": "https://www.alphafoodie.com/wp-json/wp/v2/search",
+          "historical_decomposition_yield": 9,
+          "passed_semantic_gate_pages": 9,
+          "distinct_items_touched": 9,
+          "recipes_yielded": 9,
+          "active": true,
+          "suspended_reason": null
+        },
+        {
+          "host": "www.atyabtabkha.com",
+          "locale": "ar",
+          "regional_focus": "Gulf/Egyptian MSA",
+          "endpoint": "https://www.atyabtabkha.com/wp-json/wp/v2/search",
+          "historical_decomposition_yield": 0,
+          "passed_semantic_gate_pages": 0,
+          "distinct_items_touched": 0,
+          "recipes_yielded": 0,
+          "active": true,
+          "suspended_reason": null
+        },
+        {
+          "host": "www.chefjar.com",
+          "locale": "en",
+          "regional_focus": "Gulf/Maghrebi",
+          "endpoint": "https://www.chefjar.com/wp-json/wp/v2/search",
+          "historical_decomposition_yield": 0,
+          "passed_semantic_gate_pages": 0,
+          "distinct_items_touched": 0,
+          "recipes_yielded": 0,
+          "active": false,
+          "suspended_reason": "suspended_recurring_off_family_zero_yield"
+        },
+        {
+          "host": "www.layalina.com",
+          "locale": "ar",
+          "regional_focus": "Levantine/Gulf MSA",
+          "endpoint": "https://www.layalina.com/wp-json/wp/v2/search",
+          "historical_decomposition_yield": 0,
+          "passed_semantic_gate_pages": 0,
+          "distinct_items_touched": 0,
+          "recipes_yielded": 0,
+          "active": false,
+          "suspended_reason": "domain_cooldown_http_403_paywall"
+        },
+        {
+          "host": "www.simplyleb.com",
+          "locale": "en",
+          "regional_focus": "Levantine",
+          "endpoint": "https://www.simplyleb.com/wp-json/wp/v2/search",
+          "historical_decomposition_yield": 0,
+          "passed_semantic_gate_pages": 0,
+          "distinct_items_touched": 0,
+          "recipes_yielded": 0,
+          "active": true,
+          "suspended_reason": null
+        }
+      ]
+    },
+    {
+      "tier": 3,
+      "label": "Manual/file-import review queue for unstandardized or disputed items",
+      "total_yield": 0,
+      "total_items": 144,
+      "entries": [
+        {
+          "id": "manual.variant_link",
+          "count": 13,
+          "note": "confirm variant parent + regional ratios"
+        },
+        {
+          "id": "manual.special_hold",
+          "count": 4,
+          "note": "special categories outside standard coverage"
+        },
+        {
+          "id": "manual.recipe_evidence",
+          "count": 127,
+          "note": "supply regional recipe or verified external composition entry"
+        },
+        {
+          "id": "manual.dataset_gap",
+          "count": 5,
+          "note": "freekeh, sumac, pomegranate molasses, Aleppo pepper, orange/rose water & mahlab"
+        }
+      ]
+    }
+  ],
+  "budgets": {
+    "wave_size": 10,
+    "max_waves": 1,
+    "direct_http_per_wave": 10,
+    "chromium_pages_per_wave": 1,
+    "early_stop_zero_yield_families": 3
+  },
+  "negative_cache": {
+    "file": "v26-negative-cache.json",
+    "ttl_days": 7,
+    "entries": 75,
+    "bypass_allowed_only_with": [
+      "new_verified_domain",
+      "added_quantitative_constraint"
+    ]
+  },
+  "domain_cooldown": {
+    "suspended_hosts": [
+      {
+        "host": "www.layalina.com",
+        "status": 403,
+        "reason": "paywall"
+      }
+    ],
+    "policy": "immediately suspend 403/blocked domains and recurring off-family sources"
+  },
+  "circuit_breaker": {
+    "consecutive_failures_threshold": 5
+  },
+  "dataset_gap_keys": [
+    "freekeh",
+    "sumac",
+    "pomegranate molasses",
+    "Aleppo pepper",
+    "rose/orange blossom water and mahlab"
+  ],
+  "rules": {
+    "no_fabricated_recipes_urls_densities_macros_or_fdc_ids": true,
+    "preserve_verified_translations": true,
+    "missing_ne_zero": true,
+    "cmp_frying_fndds_2710180_is_frying_oil_absorbed_true": true,
+    "liquid_phase_grams_null_unless_measured": true,
+    "drained_boiling_water_and_deep_frying_bath_oil_excluded": true
+  }
+}

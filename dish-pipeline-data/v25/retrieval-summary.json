@@ -1,0 +1,99 @@
+{
+  "generated_at": "2026-12-31T23:06:43.266Z",
+  "total_items": 102,
+  "processed_items": 6,
+  "usage": {
+    "direct_search_queries": 8,
+    "chromium_install_invoked": false,
+    "chromium_pages_loaded": 0
+  },
+  "budgets": {
+    "wave_size": 10,
+    "max_waves": 1,
+    "direct_per_wave": 10,
+    "chromium_per_wave": 1,
+    "early_stop_zero_yield_families": 3
+  },
+  "registry_domains": [
+    "www.unicornsinthekitchen.com",
+    "www.alphafoodie.com",
+    "www.atyabtabkha.com",
+    "www.simplyleb.com"
+  ],
+  "negative_cache": {
+    "hits": 12,
+    "skips": 12,
+    "entries": 75,
+    "bypass_count": 0,
+    "bypass_reason": null,
+    "bypass_keys": []
+  },
+  "waves": [
+    {
+      "wave": 1,
+      "items": 10,
+      "processed": 6,
+      "direct": 8,
+      "chromium": 0,
+      "breaker": false,
+      "cooldown": [],
+      "early_stop": true
+    }
+  ],
+  "early_stop": {
+    "triggered": true,
+    "at_wave": 1,
+    "zero_yield_families": [
+      {
+        "family": "family.saltah",
+        "canonical_key": "dish.ye.saltah",
+        "wave": 1
+      },
+      {
+        "family": "family.feteer",
+        "canonical_key": "dish.eg.feteer-meshaltet",
+        "wave": 1
+      },
+      {
+        "family": "family.bamia",
+        "canonical_key": "dish.eg.bamia",
+        "wave": 1
+      },
+      {
+        "family": "family.kawaree",
+        "canonical_key": "dish.eg.kawaree",
+        "wave": 1
+      }
+    ],
+    "reason": "3_zero_yield_items_in_wave"
+  },
+  "zero_yield_families": [
+    {
+      "family": "family.saltah",
+      "canonical_key": "dish.ye.saltah",
+      "wave": 1
+    },
+    {
+      "family": "family.feteer",
+      "canonical_key": "dish.eg.feteer-meshaltet",
+      "wave": 1
+    },
+    {
+      "family": "family.bamia",
+      "canonical_key": "dish.eg.bamia",
+      "wave": 1
+    },
+    {
+      "family": "family.kawaree",
+      "canonical_key": "dish.eg.kawaree",
+      "wave": 1
+    }
+  ],
+  "cooldown_log": [],
+  "breaker_log": [],
+  "failure_reasons": {},
+  "reason_counts": {
+    "no_public_source_found": 4,
+    "single_source_only": 2
+  }
+}

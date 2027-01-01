@@ -10,6 +10,7 @@ import {
   MAX_CUSTOM_RECIPES,
   type CustomRecipe,
   type MacroValues,
+  type RecipeCatalogMetadata,
   type RecipeComponent,
   type RecipeComponentSnapshot,
   type RecipeMacroSnapshot,
@@ -188,6 +189,39 @@ const resolveRecipeTimestamps = (
   return { createdAt, updatedAt };
 };
 
+const resolveRecipeAliases = (value: unknown): string[] | undefined =>
+  resolveSnapshotAliases(value);
+
+const resolveRecipeRegions = (value: unknown): string[] | undefined =>
+  resolveSnapshotAliases(value);
+
+const resolveRecipeVariantOf = (value: unknown): string | null | undefined => {
+  if (value === null) return null;
+  const text = optionalText(value);
+  return text === null ? undefined : text;
+};
+
+const resolveRecipeCatalogFields = (
+  record: Record<string, unknown>,
+): RecipeCatalogMetadata => {
+  const name_en = optionalText(record.name_en);
+  const name_ar = optionalText(record.name_ar);
+  const aliases = resolveRecipeAliases(record.aliases);
+  const canonical_key = optionalText(record.canonical_key);
+  const dish_family_key = optionalText(record.dish_family_key);
+  const variant_of = resolveRecipeVariantOf(record.variant_of);
+  const regions = resolveRecipeRegions(record.regions);
+  return {
+    ...(name_en !== null ? { name_en } : {}),
+    ...(name_ar !== null ? { name_ar } : {}),
+    ...(aliases ? { aliases } : {}),
+    ...(canonical_key !== null ? { canonical_key } : {}),
+    ...(dish_family_key !== null ? { dish_family_key } : {}),
+    ...(variant_of !== undefined ? { variant_of } : {}),
+    ...(regions ? { regions } : {}),
+  };
+};
+
 export const normalizeRecipe = (value: unknown): CustomRecipe | null => {
   const identity = resolveRecipeIdentity(value);
   if (!identity) return null;
@@ -209,6 +243,7 @@ export const normalizeRecipe = (value: unknown): CustomRecipe | null => {
     servings: macroSnapshot.servings,
     components,
     ...(volumeMl ? { volumeMl } : {}),
+    ...resolveRecipeCatalogFields(record),
     macroSnapshot,
     componentSnapshots,
     createdAt,

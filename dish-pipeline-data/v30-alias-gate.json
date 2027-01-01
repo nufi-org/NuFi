@@ -1,0 +1,17 @@
+{
+  "generated_at": "2026-12-31T23:06:58.903Z",
+  "merged_aliases_count": 0,
+  "pending_confirm_alias_target": 0,
+  "alias_candidates_evaluated": 0,
+  "dual_compatibility_gate": {
+    "dish_family_key": true,
+    "cooking_method": true,
+    "core_ingredients": true,
+    "evaluated": []
+  },
+  "reversible_merge_ids": [],
+  "rollback_contract": "node scripts/dishPipeline/v26Triage.mjs --rollback-merge <reversible_merge_id>",
+  "rollback_implemented": true,
+  "verified_translations_touched": false,
+  "passed": true
+}

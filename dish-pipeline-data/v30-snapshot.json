@@ -1,0 +1,29 @@
+{
+  "generated_at": "2026-12-31T23:04:55.681Z",
+  "snapshot_path": "dish-pipeline-data/nufi-v2.2.sqlite.pre-v30.bak",
+  "snapshot_sha256": "65bd475f97f9d392c3dd72c3dcda56a32e4a0a14782bc5dc92ede3d3497e5fd6",
+  "sha256_file": "dish-pipeline-data/v30-snapshot.sha256",
+  "existing_full_promotions": {
+    "full": 22,
+    "dual_source_verified": 18,
+    "single_source_verified": 4
+  },
+  "usda_dataset_counts": [
+    {
+      "dataset": "FNDDS",
+      "c": 5185
+    },
+    {
+      "dataset": "Foundation",
+      "c": 424
+    },
+    {
+      "dataset": "SR Legacy",
+      "c": 7616
+    }
+  ],
+  "branded_usda_rows": 0,
+  "verified_translations": 2572,
+  "rollback_guard": "Bundle publication aborts on any Phase 4 gate failure; pre-v30 backup retained.",
+  "passed": true
+}

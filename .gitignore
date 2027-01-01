@@ -28,3 +28,6 @@ android/
 .env.*
 !.env.example
 .vscode/*.local.json
+
+# Agent temp reference files (session-scoped, never committed)
+.tmp/

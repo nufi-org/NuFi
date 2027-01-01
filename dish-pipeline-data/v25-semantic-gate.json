@@ -1,0 +1,309 @@
+{
+  "generated_at": "2027-01-01T00:18:09.719Z",
+  "total": 22,
+  "upgraded": [
+    {
+      "canonical_key": "dish.lev.fattoush",
+      "trust_tier": "single_source_verified",
+      "components": 17,
+      "sources": 2,
+      "external_evidence_components": [
+        "cmp.pomegranate-molasses",
+        "cmp.sumac"
+      ],
+      "has_external_reference": true,
+      "raw_batch_grams": 1651.2,
+      "share_sum": 100
+    },
+    {
+      "canonical_key": "dish.lev.muhammara",
+      "trust_tier": "single_source_verified",
+      "components": 10,
+      "sources": 2,
+      "external_evidence_components": [
+        "cmp.aleppo-pepper",
+        "cmp.pomegranate-molasses"
+      ],
+      "has_external_reference": true,
+      "raw_batch_grams": 627.8,
+      "share_sum": 100
+    },
+    {
+      "canonical_key": "dish.lev.fatayer",
+      "trust_tier": "single_source_verified",
+      "components": 11,
+      "sources": 2,
+      "external_evidence_components": [
+        "cmp.sumac",
+        "cmp.pomegranate-molasses"
+      ],
+      "has_external_reference": true,
+      "raw_batch_grams": 2516.8,
+      "share_sum": 100
+    },
+    {
+      "canonical_key": "dish.lev.atayef",
+      "trust_tier": "single_source_verified",
+      "components": 15,
+      "sources": 2,
+      "external_evidence_components": [
+        "cmp.mahlab",
+        "cmp.rose-orange-blossom-water"
+      ],
+      "has_external_reference": true,
+      "raw_batch_grams": 2239.8,
+      "share_sum": 100
+    },
+    {
+      "canonical_key": "dish.lev.musakhan",
+      "trust_tier": "single_source_verified",
+      "components": 16,
+      "sources": 2,
+      "external_evidence_components": [
+        "cmp.sumac"
+      ],
+      "has_external_reference": true,
+      "raw_batch_grams": 2245.4,
+      "share_sum": 100
+    },
+    {
+      "canonical_key": "dish.lev.freekeh-soup",
+      "trust_tier": "single_source_verified",
+      "components": 14,
+      "sources": 1,
+      "external_evidence_components": [
+        "cmp.freekeh"
+      ],
+      "has_external_reference": false,
+      "raw_batch_grams": 3064.1,
+      "share_sum": 100
+    },
+    {
+      "canonical_key": "dish.lev.maamoul",
+      "trust_tier": "single_source_verified",
+      "components": 8,
+      "sources": 2,
+      "external_evidence_components": [
+        "cmp.rose-orange-blossom-water",
+        "cmp.mahlab"
+      ],
+      "has_external_reference": true,
+      "raw_batch_grams": 1130,
+      "share_sum": 100
+    },
+    {
+      "canonical_key": "dish.lev.baklava",
+      "trust_tier": "single_source_verified",
+      "components": 11,
+      "sources": 1,
+      "external_evidence_components": [
+        "cmp.rose-orange-blossom-water"
+      ],
+      "has_external_reference": true,
+      "raw_batch_grams": 1906.7,
+      "share_sum": 100
+    },
+    {
+      "canonical_key": "dish.lev.sumac",
+      "trust_tier": "single_source_verified",
+      "components": 1,
+      "sources": 1,
+      "external_evidence_components": [
+        "cmp.sumac"
+      ],
+      "has_external_reference": true,
+      "raw_batch_grams": 100,
+      "share_sum": 100
+    }
+  ],
+  "outcomes": {
+    "dish.ir.shirazi-salad": {
+      "outcome": "upgraded",
+      "trust_tier": "dual_source_verified",
+      "valid_sources": 2
+    },
+    "dish.lev.shakshuka": {
+      "outcome": "upgraded",
+      "trust_tier": "dual_source_verified",
+      "valid_sources": 2
+    },
+    "dish.tr.simit": {
+      "outcome": "upgraded",
+      "trust_tier": "dual_source_verified",
+      "valid_sources": 2
+    },
+    "dish.eg.roz-bel-laban": {
+      "outcome": "rejected",
+      "reason": "missing-second-source",
+      "semantic_rejections": [
+        "rice pudding and Persian sholeh zard are different recipes"
+      ]
+    },
+    "dish.eg.warak-enab": {
+      "outcome": "rejected",
+      "reason": "missing-second-source",
+      "semantic_rejections": [
+        "jar-leaf rice rolls and fresh dolma use different rice/spice profiles"
+      ]
+    },
+    "dish.lev.fattoush": {
+      "outcome": "upgraded",
+      "trust_tier": "single_source_verified",
+      "valid_sources": 2,
+      "semantic_rejections": [],
+      "note": "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
+      "external_evidence_components": [
+        "cmp.pomegranate-molasses",
+        "cmp.sumac"
+      ]
+    },
+    "dish.lev.muhammara": {
+      "outcome": "upgraded",
+      "trust_tier": "single_source_verified",
+      "valid_sources": 2,
+      "semantic_rejections": [],
+      "note": "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
+      "external_evidence_components": [
+        "cmp.aleppo-pepper",
+        "cmp.pomegranate-molasses"
+      ]
+    },
+    "dish.lev.manakish-zaatar": {
+      "outcome": "rejected",
+      "reason": "missing-second-source",
+      "semantic_rejections": [
+        "grilled zaatar chicken page is off-family for manakish"
+      ]
+    },
+    "dish.lev.manakish-cheese": {
+      "outcome": "rejected",
+      "reason": "missing-second-source",
+      "semantic_rejections": [
+        "honeycomb bread is off-family for cheese manakish"
+      ]
+    },
+    "dish.lev.fatayer": {
+      "outcome": "upgraded",
+      "trust_tier": "single_source_verified",
+      "valid_sources": 2,
+      "semantic_rejections": [],
+      "note": "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
+      "external_evidence_components": [
+        "cmp.sumac",
+        "cmp.pomegranate-molasses"
+      ]
+    },
+    "dish.lev.shawarma": {
+      "outcome": "rejected",
+      "reason": "missing-second-source",
+      "semantic_rejections": [
+        "chicken and lamb shawarma are different protein variants"
+      ]
+    },
+    "dish.lev.atayef": {
+      "outcome": "upgraded",
+      "trust_tier": "single_source_verified",
+      "valid_sources": 2,
+      "semantic_rejections": [],
+      "note": "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
+      "external_evidence_components": [
+        "cmp.mahlab",
+        "cmp.rose-orange-blossom-water"
+      ]
+    },
+    "dish.lev.sumac": {
+      "outcome": "upgraded",
+      "trust_tier": "single_source_verified",
+      "valid_sources": 1,
+      "semantic_rejections": [],
+      "note": "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
+      "external_evidence_components": [
+        "cmp.sumac"
+      ]
+    },
+    "dish.lev.baharat": {
+      "outcome": "special_hold",
+      "reason": "special_categories_hold",
+      "semantic_rejections": [
+        "fish baharat blend differs from Lebanese 7-spice blend"
+      ],
+      "note": "spice blend held outside standard_dishes coverage"
+    },
+    "dish.lev.maqluba": {
+      "outcome": "rejected",
+      "reason": "missing-second-source",
+      "semantic_rejections": [
+        "lamb-shank stovetop and chicken-oven maqluba are different protein/method variants"
+      ]
+    },
+    "dish.lev.maamoul": {
+      "outcome": "upgraded",
+      "trust_tier": "single_source_verified",
+      "valid_sources": 2,
+      "semantic_rejections": [],
+      "note": "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
+      "external_evidence_components": [
+        "cmp.rose-orange-blossom-water",
+        "cmp.mahlab"
+      ]
+    },
+    "dish.lev.baklava": {
+      "outcome": "upgraded",
+      "trust_tier": "single_source_verified",
+      "valid_sources": 1,
+      "semantic_rejections": [],
+      "note": "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
+      "external_evidence_components": [
+        "cmp.rose-orange-blossom-water"
+      ]
+    },
+    "dish.ir.tahdig": {
+      "outcome": "rejected",
+      "reason": "missing-second-source",
+      "semantic_rejections": [
+        "plain tahdig and fish tahdig are different variants"
+      ]
+    },
+    "dish.ir.doogh": {
+      "outcome": "rejected",
+      "reason": "missing-second-source",
+      "semantic_rejections": [
+        "abdoogh khiar yogurt soup differs from plain doogh"
+      ],
+      "note": "single credible low-variance doogh page retained for single-source trust tier"
+    },
+    "dish.tr.pide": {
+      "outcome": "rejected",
+      "reason": "missing-second-source",
+      "semantic_rejections": [
+        "plain no-knead pide dough and filled pide are different variants"
+      ]
+    },
+    "dish.lev.musakhan": {
+      "outcome": "upgraded",
+      "trust_tier": "single_source_verified",
+      "valid_sources": 2,
+      "semantic_rejections": [],
+      "note": "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
+      "external_evidence_components": [
+        "cmp.sumac"
+      ]
+    },
+    "dish.lev.freekeh-soup": {
+      "outcome": "upgraded",
+      "trust_tier": "single_source_verified",
+      "valid_sources": 1,
+      "semantic_rejections": [],
+      "note": "v3.1.1 gap closure: external ingredient evidence and local proxies resolved mapping-gap",
+      "external_evidence_components": [
+        "cmp.freekeh"
+      ]
+    }
+  },
+  "drain_check": {
+    "saved_pages_remaining_retrieved_not_decomposed": 0,
+    "share_pct_rule": "100.0% +/- 0.05",
+    "rf_source": "eurofir",
+    "yf_rf_separated": true
+  }
+}

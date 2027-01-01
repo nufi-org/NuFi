@@ -1,0 +1,1933 @@
+{
+  "chromium_executable": "/home/codespace/.cache/ms-playwright/chrome-headless-shell/linux-159.0.8154.112/chrome-headless-shell-linux64/chrome-headless-shell",
+  "tables": {
+    "locales": 2,
+    "usda_foods": 13225,
+    "components": 48,
+    "translations": 2480,
+    "dishes": 170,
+    "dish_components": 85,
+    "ingestion_audit": 176,
+    "review_queue": 4
+  },
+  "datasets": [
+    {
+      "dataset": "FNDDS",
+      "rows": 5185
+    },
+    {
+      "dataset": "Foundation",
+      "rows": 424
+    },
+    {
+      "dataset": "SR Legacy",
+      "rows": 7616
+    }
+  ],
+  "branded_or_invalid_usda_rows": 0,
+  "dishKinds": [
+    {
+      "kind": "catalog",
+      "rows": 164
+    },
+    {
+      "kind": "full",
+      "rows": 6
+    }
+  ],
+  "audit_statuses": [
+    {
+      "status": "awaiting_user_input",
+      "rows": 4
+    },
+    {
+      "status": "ready_for_ingest",
+      "rows": 172
+    }
+  ],
+  "ready_items": [
+    {
+      "key": "dish.eg.koshari",
+      "family": "family.koshari",
+      "grams": 2302,
+      "components": 16,
+      "share_sum": 100
+    },
+    {
+      "key": "dish.eg.molokhia",
+      "family": "family.molokhia",
+      "grams": 1726,
+      "components": 8,
+      "share_sum": 100
+    },
+    {
+      "key": "dish.lev.falafel",
+      "family": "family.falafel",
+      "grams": 465.8,
+      "components": 17,
+      "share_sum": 100
+    },
+    {
+      "key": "dish.lev.hummus",
+      "family": "family.hummus",
+      "grams": 453.2,
+      "components": 9,
+      "share_sum": 100
+    },
+    {
+      "key": "dish.lev.tabbouleh",
+      "family": "family.tabbouleh",
+      "grams": 978.8,
+      "components": 12,
+      "share_sum": 100
+    },
+    {
+      "key": "dish.ma.harira",
+      "family": "family.harira",
+      "grams": 3429.2,
+      "components": 23,
+      "share_sum": 100
+    }
+  ],
+  "pending_review": [
+    {
+      "queue_key": "review.pending.ful-medames",
+      "reason_code": "awaiting_user_input",
+      "question": "Ful Medames has only one verified public recipe source (196flavors.com); provide a second independent source or confirm its ratios.",
+      "reasons": [
+        "awaiting_user_input"
+      ]
+    },
+    {
+      "queue_key": "review.pending.saltah",
+      "reason_code": "awaiting_user_input",
+      "question": "Saltah has only one verified public recipe source (196flavors.com); provide a second independent source or confirm its ratios.",
+      "reasons": [
+        "awaiting_user_input"
+      ]
+    },
+    {
+      "queue_key": "review.pending.machboos",
+      "reason_code": "awaiting_user_input",
+      "question": "Machboos has only one verified recipe source (hungrypaprikas.com) with parsed ingredients; provide a second independent recipe source.",
+      "reasons": [
+        "awaiting_user_input"
+      ]
+    },
+    {
+      "queue_key": "review.pending.couscous",
+      "reason_code": "awaiting_user_input",
+      "question": "Moroccan Couscous has only one verified public recipe source (tasteofmaroc.com); provide a second independent recipe source.",
+      "reasons": [
+        "awaiting_user_input"
+      ]
+    }
+  ],
+  "audit_sources": [
+    {
+      "key": "dish.dz.chakhchoukha",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.dz.kalinti",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.dz.matlouh",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.dz.rechta",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.dz.taktouka",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.bamia",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.basbousa",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.bisara",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.domyatiyya",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.fattah",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.feseekh",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.feteer-meshaltet",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.ful-medames",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.hamam-mahshi",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.hawawshi",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.kawaree",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.kebda-iskandarani",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.koshari",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.koshari",
+      "status": "ready_for_ingest",
+      "sources": [
+        {
+          "url": "https://www.themediterraneandish.com/egyptian-koshari/",
+          "method": "direct_search"
+        },
+        {
+          "url": "https://www.196flavors.com/egypt-koshari/",
+          "method": "direct_search"
+        }
+      ],
+      "usage": {
+        "direct_search_queries": 2,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.luqmet-el-qadi",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.macaroni-bechamel",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.mahshi",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.mahshi-karomb",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.molokhia",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.molokhia",
+      "status": "ready_for_ingest",
+      "sources": [
+        {
+          "url": "https://www.themediterraneandish.com/molokhia/",
+          "method": "direct_search"
+        },
+        {
+          "url": "https://www.hungrypaprikas.com/molokhia/",
+          "method": "direct_search"
+        }
+      ],
+      "usage": {
+        "direct_search_queries": 2,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.roz-bel-laban",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.sambousek",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.sayadiyah",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.shorbat-adas",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.taameya",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.umm-ali",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.eg.warak-enab",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.balaleet",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.chebab",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.harees",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.jallab",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.jareesh",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.kabsa",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.karak",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.khanfaroosh",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.laban-drink",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.luqaimat",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.machboos",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.mandi",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.marqooq",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.qahwa",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.raqaq",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.sago",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.saloona",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.sulaimani",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.gulf.tharid",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.iq.gus",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.iq.iraqi-biryani",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.iq.iraqi-dolma",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.iq.kleicha",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.iq.masgouf",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.iq.pacha",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.iq.samoon",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.iq.tashreeb",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.iq.tbeet",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.iq.tepsi-baytinijan",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ir.ash-reshteh",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ir.baghali-polo",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ir.barbari",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ir.chelow-kabab",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ir.doogh",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ir.fesenjan",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ir.gheymeh",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ir.ghormeh-sabzi",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ir.kuku-sabzi",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ir.mirza-ghasemi",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ir.sangak",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ir.shirazi-salad",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ir.tahdig",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ir.zereshk-polo",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.kurd.kurdish-dolma",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.atayef",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.baharat",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.baklava",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.duqqa",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.falafel",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.falafel",
+      "status": "ready_for_ingest",
+      "sources": [
+        {
+          "url": "https://www.downshiftology.com/falafel/",
+          "method": "direct_search"
+        },
+        {
+          "url": "https://www.feastingathome.com/falafel/",
+          "method": "direct_search"
+        },
+        {
+          "url": "https://www.lemonblossoms.com/blog/falafel-recipe/",
+          "method": "direct_search"
+        }
+      ],
+      "usage": {
+        "direct_search_queries": 3,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.fatayer",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.fattet-hummus",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.fattoush",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.freekeh-soup",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.halawet-el-jibn",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.halva",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.hummus",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.hummus",
+      "status": "ready_for_ingest",
+      "sources": [
+        {
+          "url": "https://www.196flavors.com/hummus/",
+          "method": "direct_search"
+        },
+        {
+          "url": "https://www.skinnytaste.com/hummus/",
+          "method": "direct_search"
+        },
+        {
+          "url": "https://www.spendwithpennies.com/hummus-recipe/",
+          "method": "direct_search"
+        }
+      ],
+      "usage": {
+        "direct_search_queries": 3,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.kibbeh",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.kibbeh-bil-sanieh",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.kibbeh-nayyeh",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.knafeh",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.kofta-kebab",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.labneh",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.lahm-bi-ajein",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.maamoul",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.manakish-cheese",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.manakish-zaatar",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.mansaf",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.maqluba",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.molokhia-levantine",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.muhallabiyeh",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.muhammara",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.musakhan",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.mutabbal",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.sfiha",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.shakshuka",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.shanklish",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.shawarma",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.shish-taouk",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.sumac",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.tabbouleh",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.tabbouleh",
+      "status": "ready_for_ingest",
+      "sources": [
+        {
+          "url": "https://www.196flavors.com/lebanon-tabbouleh/",
+          "method": "direct_search"
+        },
+        {
+          "url": "https://www.loveandlemons.com/tabbouleh/",
+          "method": "direct_search"
+        }
+      ],
+      "usage": {
+        "direct_search_queries": 2,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.tarator",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.toum",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.lev.zaatar",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.baghrir",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.bastilla",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.chebakia",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.chermoula",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.couscous",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.harcha",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.harira",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.harira",
+      "status": "ready_for_ingest",
+      "sources": [
+        {
+          "url": "https://www.tasteofmaroc.com/moroccan-harira-soup-recipe/",
+          "method": "direct_search"
+        },
+        {
+          "url": "https://www.themediterraneandish.com/harira/",
+          "method": "direct_search"
+        },
+        {
+          "url": "https://www.feastingathome.com/harira/",
+          "method": "direct_search"
+        }
+      ],
+      "usage": {
+        "direct_search_queries": 3,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.kaab-el-ghazal",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.kefta-tagine",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.loubia",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.makroudh",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.meloui",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.merguez",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.msemen",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.rfissa",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.sellou",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.sfenj",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.tajine",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.tanjia",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ma.zaalouk",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.sd.asida",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.sd.gorrasa",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.sd.jabana",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.sd.kajaik",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.sd.karkadeh",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.sd.kisra",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.sd.madida",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.sd.mullah",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.sd.tamiya-sudani",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.sd.waika",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.tn.brik",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.tn.lablabi",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.tn.msoki",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.tn.ojja",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.tr.borek",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.tr.doner",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.tr.iskender",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.tr.lahmacun-turkish",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.tr.menemen",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.tr.pide",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.tr.simit",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.tr.turkish-coffee",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ye.aqeedah",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ye.areeka",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ye.bint-al-sahn",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ye.fahsa",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ye.haradh",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ye.masoub",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ye.qishr",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ye.sahawiq",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ye.saltah",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ye.shafoot",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    },
+    {
+      "key": "dish.ye.zurbian",
+      "status": "ready_for_ingest",
+      "sources": [],
+      "usage": {
+        "direct_search_queries": 0,
+        "chromium_install_invoked": false,
+        "chromium_pages_loaded": 0
+      }
+    }
+  ],
+  "dish_flag_histogram": [
+    {
+      "flags": 36,
+      "rows": 160
+    },
+    {
+      "flags": 44,
+      "rows": 4
+    },
+    {
+      "flags": 71,
+      "rows": 6
+    }
+  ],
+  "files": {
+    "sqlite_bytes": 19255296,
+    "zstd_bundle_bytes": 5048645,
+    "ratio_zstd_to_sqlite": "26.2%"
+  }
+}

@@ -1,0 +1,186 @@
+{
+  "evidence_version": "3.1.1",
+  "generated_at": "2026-12-31T00:00:00.000Z",
+  "release_date": "2027-01-01",
+  "missing_policy": "Missing != Zero: unmeasured nutrients stay strictly NULL; only water_distillate macronutrients are zero by definition.",
+  "entries": [
+    {
+      "ingredient_key": "freekeh",
+      "canonical_key": "cmp.freekeh",
+      "source_id": "USDA_SR_LEGACY_170287_170688",
+      "release_date": "2027-01-01",
+      "proxy_type": "close_proxy",
+      "cooking_state": "dry_grain",
+      "cooking_state_by_component": [
+        {
+          "dish_canonical_key": "dish.lev.freekeh-soup",
+          "component_canonical_key": "cmp.freekeh",
+          "cooking_state": "dry_grain",
+          "fdc_id": 170688
+        }
+      ],
+      "local_fdc_ids": [170287, 170688],
+      "external_reference": null,
+      "nutrients_per_100g": {
+        "kcal": 342,
+        "protein_g": 12.29,
+        "fat_g": 1.33,
+        "carbs_g": 75.87,
+        "fiber_g": 12.5,
+        "iron_mg": 2.46,
+        "sodium_mg": null,
+        "calcium_mg": null,
+        "potassium_mg": null,
+        "vitamin_c_mg": null,
+        "vitamin_a_iu": null,
+        "cholesterol_mg": null
+      },
+      "gap_resolution_note": "Local usda_foods checked first: FDC 170287 (Bulgur, cooked, SR Legacy) is 83 kcal/100g; FDC 170688 (Bulgur, dry, SR Legacy) is present and reports 342 kcal/100g, not the prompt-stated 123 kcal. Freekeh soup lists dry freekeh (1.5 cups = 240 g), so cooking_state is declared dry_grain per recipe component and mapped close_proxy to local 170688 using the actual local row values. No local FDC is missing and no value is fabricated."
+    },
+    {
+      "ingredient_key": "aleppo_pepper",
+      "canonical_key": "cmp.aleppo-pepper",
+      "source_id": "USDA_SR_LEGACY_170932",
+      "release_date": "2027-01-01",
+      "proxy_type": "close_proxy",
+      "cooking_state": "dried_ground_spice",
+      "local_fdc_ids": [170932],
+      "external_reference": null,
+      "nutrients_per_100g": {
+        "kcal": 318,
+        "protein_g": 12.01,
+        "fat_g": 17.27,
+        "carbs_g": 56.63,
+        "fiber_g": 27.2,
+        "iron_mg": 7.8,
+        "sodium_mg": null,
+        "calcium_mg": null,
+        "potassium_mg": null,
+        "vitamin_c_mg": null,
+        "vitamin_a_iu": null,
+        "cholesterol_mg": null
+      },
+      "gap_resolution_note": "Aleppo pepper (فلفل حلبي) is mapped as close_proxy to local USDA SR Legacy #170932 (Spices, pepper, red or cayenne). The local row proves 318 kcal, 12.01 g protein, 17.27 g fat, 56.63 g carbs, 27.2 g fiber and 7.8 mg iron per 100 g."
+    },
+    {
+      "ingredient_key": "sumac",
+      "canonical_key": "cmp.sumac",
+      "source_id": "EXTERNAL_REFERENCE_SUMAC",
+      "release_date": "2027-01-01",
+      "proxy_type": "external_reference",
+      "cooking_state": "dried_ground_spice",
+      "local_fdc_ids": [],
+      "external_reference": {
+        "classification": "spice/seasoning",
+        "nutrient_basis": "per_100g",
+        "fdc_id": null
+      },
+      "nutrients_per_100g": {
+        "kcal": null,
+        "protein_g": 6.1,
+        "fat_g": null,
+        "carbs_g": 49.9,
+        "fiber_g": 33.8,
+        "iron_mg": 44.5,
+        "sodium_mg": null,
+        "calcium_mg": null,
+        "potassium_mg": null,
+        "vitamin_c_mg": null,
+        "vitamin_a_iu": null,
+        "cholesterol_mg": null
+      },
+      "gap_resolution_note": "Sumac (سماق) is recorded as an external_reference spice/seasoning. Protein 6.1 g, carbs 49.9 g, fiber 33.8 g and iron 44.5 mg per 100 g are supplied; unmeasured energy (kcal) and fat remain strictly NULL. No local FDC exists and no FDC ID or URL is fabricated."
+    },
+    {
+      "ingredient_key": "pomegranate_molasses",
+      "canonical_key": "cmp.pomegranate-molasses",
+      "source_id": "EXTERNAL_REFERENCE_POMEGRANATE_MOLASSES",
+      "release_date": "2027-01-01",
+      "proxy_type": "external_reference",
+      "cooking_state": "concentrated_syrup",
+      "local_fdc_ids": [],
+      "external_reference": {
+        "classification": "concentrated syrup",
+        "nutrient_basis": "per_100g",
+        "fdc_id": null
+      },
+      "nutrients_per_100g": {
+        "kcal": 266,
+        "protein_g": 0.5,
+        "fat_g": 0.2,
+        "carbs_g": 66.0,
+        "fiber_g": null,
+        "iron_mg": null,
+        "sodium_mg": null,
+        "calcium_mg": null,
+        "potassium_mg": null,
+        "vitamin_c_mg": null,
+        "vitamin_a_iu": null,
+        "cholesterol_mg": null
+      },
+      "gap_resolution_note": "Pomegranate molasses (دبس الرمان) is recorded as an external_reference concentrated syrup: 266 kcal, 0.5 g protein, 66.0 g carbs and 0.2 g fat per 100 g. Unmeasured fiber remains strictly NULL. No local FDC exists and no FDC ID or URL is fabricated."
+    },
+    {
+      "ingredient_key": "mahlab",
+      "canonical_key": "cmp.mahlab",
+      "source_id": "EXTERNAL_REFERENCE_MAHLAB",
+      "release_date": "2027-01-01",
+      "proxy_type": "external_reference",
+      "cooking_state": "dried_ground_spice",
+      "local_fdc_ids": [],
+      "external_reference": {
+        "classification": "spice",
+        "nutrient_basis": "per_100g",
+        "fdc_id": null
+      },
+      "review_flag": {
+        "condition": "recipe_weight_exceeds_1pct",
+        "threshold_pct": 1
+      },
+      "nutrients_per_100g": {
+        "kcal": 356,
+        "protein_g": 16.3,
+        "fat_g": 17.3,
+        "carbs_g": 49.8,
+        "fiber_g": null,
+        "iron_mg": null,
+        "sodium_mg": null,
+        "calcium_mg": null,
+        "potassium_mg": null,
+        "vitamin_c_mg": null,
+        "vitamin_a_iu": null,
+        "cholesterol_mg": null
+      },
+      "gap_resolution_note": "Mahlab (محلب مطحون) is recorded separately from blossom water as an external_reference spice: 356 kcal, 16.3 g protein, 49.8 g carbs and 17.3 g fat per 100 g. Flagged for review whenever recipe weight exceeds 1% of the dish batch. Unmeasured fiber and micronutrients stay strictly NULL. No local FDC exists and no FDC ID or URL is fabricated."
+    },
+    {
+      "ingredient_key": "rose_orange_blossom_water",
+      "canonical_key": "cmp.rose-orange-blossom-water",
+      "source_id": "WATER_DISTILLATE_ROSE_ORANGE_BLOSSOM_WATER",
+      "release_date": "2027-01-01",
+      "proxy_type": "water_distillate",
+      "cooking_state": "water_distillate",
+      "local_fdc_ids": [],
+      "external_reference": {
+        "classification": "water_distillate",
+        "nutrient_basis": "per_100g",
+        "fdc_id": null
+      },
+      "nutrients_per_100g": {
+        "kcal": 0,
+        "protein_g": 0,
+        "fat_g": 0,
+        "carbs_g": 0,
+        "fiber_g": null,
+        "iron_mg": null,
+        "sodium_mg": null,
+        "calcium_mg": null,
+        "potassium_mg": null,
+        "vitamin_c_mg": null,
+        "vitamin_a_iu": null,
+        "cholesterol_mg": null
+      },
+      "gap_resolution_note": "Rose/orange blossom water (ماء الورد/الزهر) is recorded separately from mahlab as a water_distillate. Macronutrients (kcal, protein, fat, carbs) are 0 per 100 g by definition; all micronutrients remain strictly NULL. No local FDC exists and no FDC ID or URL is fabricated."
+    }
+  ]
+}

@@ -1,0 +1,260 @@
+{
+  "results": [
+    {
+      "canonical_key": "dish.ye.saltah",
+      "en": "Saltah",
+      "dish_family_key": "family.saltah",
+      "queries": [
+        {
+          "host": "www.unicornsinthekitchen.com",
+          "skipped": "negative_cache"
+        },
+        {
+          "host": "www.alphafoodie.com",
+          "skipped": "negative_cache"
+        },
+        {
+          "host": "www.atyabtabkha.com",
+          "skipped": "negative_cache"
+        }
+      ],
+      "pages": [],
+      "semantic_gate": [],
+      "reason": "no_public_source_found",
+      "budget_exhausted": false
+    },
+    {
+      "canonical_key": "dish.gulf.machboos",
+      "en": "Machboos",
+      "dish_family_key": "family.kabsa",
+      "queries": [
+        {
+          "host": "www.unicornsinthekitchen.com",
+          "ok": true,
+          "error": null,
+          "matches": 1
+        },
+        {
+          "host": "www.alphafoodie.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.atyabtabkha.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        }
+      ],
+      "pages": [
+        {
+          "url": "https://www.unicornsinthekitchen.com/machboos/",
+          "title": "Machboos (Kabsa Chicken and Rice)",
+          "pending": false,
+          "ok": true,
+          "method": "direct_search",
+          "error": null,
+          "ingredients": 20,
+          "file": "machboos-www-unicornsinthekitchen-com-machboos-.html",
+          "ingredient_list": [
+            "2 Cinnamon sticks",
+            "2 Dry limes",
+            "2 Bay leaves",
+            "4 Cardamom pods",
+            "6 Peppercorns",
+            "4 tbsp Neutral flavored oil (such as avocado oil )",
+            "1½ tsp Salt",
+            "4 tbsp Tomato paste",
+            "6 Chicken quarters (bone-in skin-off)",
+            "2 large Onions (halved)",
+            "6 Garlic cloves",
+            "4½ cups Water",
+            "3 cups Basmati rice",
+            "½ tsp Cinnamon",
+            "½ tsp Cardamom",
+            "½ tsp Allspice",
+            "½ tsp Turmeric",
+            "1 tbsp Olive oil",
+            "⅓ cup Raisins",
+            "⅓ cup Slivered almonds"
+          ],
+          "semantic_gate": "passed"
+        }
+      ],
+      "semantic_gate": [],
+      "reason": "single_source_only",
+      "budget_exhausted": false
+    },
+    {
+      "canonical_key": "dish.ma.couscous",
+      "en": "Couscous",
+      "dish_family_key": "family.couscous",
+      "queries": [
+        {
+          "host": "www.unicornsinthekitchen.com",
+          "ok": true,
+          "error": null,
+          "matches": 4
+        },
+        {
+          "host": "www.alphafoodie.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.atyabtabkha.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        }
+      ],
+      "pages": [
+        {
+          "url": "https://www.unicornsinthekitchen.com/how-to-cook-couscous/",
+          "title": "How To Cook Couscous",
+          "pending": false,
+          "ok": true,
+          "method": "direct_search",
+          "error": null,
+          "ingredients": 4,
+          "file": "couscous-www-unicornsinthekitchen-com-how-to-cook-couscous-.html",
+          "ingredient_list": [
+            "1 cup water",
+            "1 tbsp olive oil (extra virgin)",
+            "1/2 tsp salt",
+            "1 cup couscous"
+          ],
+          "semantic_gate": "passed"
+        }
+      ],
+      "semantic_gate": [],
+      "reason": "single_source_only",
+      "budget_exhausted": false
+    },
+    {
+      "canonical_key": "dish.eg.feteer-meshaltet",
+      "en": "Feteer Meshaltet",
+      "dish_family_key": "family.feteer",
+      "queries": [
+        {
+          "host": "www.unicornsinthekitchen.com",
+          "skipped": "negative_cache"
+        },
+        {
+          "host": "www.alphafoodie.com",
+          "skipped": "negative_cache"
+        },
+        {
+          "host": "www.atyabtabkha.com",
+          "skipped": "negative_cache"
+        }
+      ],
+      "pages": [],
+      "semantic_gate": [],
+      "reason": "no_public_source_found",
+      "budget_exhausted": false
+    },
+    {
+      "canonical_key": "dish.eg.bamia",
+      "en": "Bamia",
+      "dish_family_key": "family.bamia",
+      "queries": [
+        {
+          "host": "www.unicornsinthekitchen.com",
+          "skipped": "negative_cache"
+        },
+        {
+          "host": "www.alphafoodie.com",
+          "skipped": "negative_cache"
+        },
+        {
+          "host": "www.atyabtabkha.com",
+          "skipped": "negative_cache"
+        }
+      ],
+      "pages": [],
+      "semantic_gate": [],
+      "reason": "no_public_source_found",
+      "budget_exhausted": false
+    },
+    {
+      "canonical_key": "dish.eg.kawaree",
+      "en": "Kawaree",
+      "dish_family_key": "family.kawaree",
+      "queries": [
+        {
+          "host": "www.unicornsinthekitchen.com",
+          "skipped": "negative_cache"
+        },
+        {
+          "host": "www.alphafoodie.com",
+          "skipped": "negative_cache"
+        },
+        {
+          "host": "www.atyabtabkha.com",
+          "skipped": "negative_cache"
+        }
+      ],
+      "pages": [],
+      "semantic_gate": [],
+      "reason": "no_public_source_found",
+      "budget_exhausted": false
+    }
+  ],
+  "waveLog": [
+    {
+      "wave": 1,
+      "items": 10,
+      "processed": 6,
+      "direct": 8,
+      "chromium": 0,
+      "breaker": false,
+      "cooldown": [],
+      "early_stop": true
+    }
+  ],
+  "failures": [],
+  "cooldownLog": [],
+  "breakerLog": [],
+  "usage": {
+    "direct_search_queries": 8,
+    "chromium_install_invoked": false,
+    "chromium_pages_loaded": 0
+  },
+  "budgets": {
+    "wave_size": 10,
+    "max_waves": 1,
+    "direct_per_wave": 10,
+    "chromium_per_wave": 1,
+    "early_stop_zero_yield_families": 3
+  },
+  "earlyStop": {
+    "triggered": true,
+    "at_wave": 1,
+    "zero_yield_families": [
+      {
+        "family": "family.saltah",
+        "canonical_key": "dish.ye.saltah",
+        "wave": 1
+      },
+      {
+        "family": "family.feteer",
+        "canonical_key": "dish.eg.feteer-meshaltet",
+        "wave": 1
+      },
+      {
+        "family": "family.bamia",
+        "canonical_key": "dish.eg.bamia",
+        "wave": 1
+      },
+      {
+        "family": "family.kawaree",
+        "canonical_key": "dish.eg.kawaree",
+        "wave": 1
+      }
+    ],
+    "reason": "3_zero_yield_items_in_wave"
+  }
+}

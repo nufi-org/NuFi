@@ -1,0 +1,161 @@
+{
+  "generated_at": "2027-01-01T00:05:14.142Z",
+  "evidence_file": "external-ingredient-evidence.json",
+  "evidence_sha256": "44b3d7e256ae9b8b3bbfec1f8a6afb747629a37e6bd3211fbcf568df80fbc752",
+  "approved_tiers": [
+    "Foundation",
+    "SR Legacy [2018-04]",
+    "FNDDS"
+  ],
+  "branded_rows_allowed": 0,
+  "referenced_fdc_ids": [
+    170287,
+    170688,
+    170932
+  ],
+  "fdc_proofs": [
+    {
+      "fdc_id": 170287,
+      "ingredient_key": "freekeh",
+      "exists": true,
+      "dataset": "SR Legacy",
+      "description_en": "Bulgur, cooked",
+      "approved_tier": true,
+      "approved_tier_release": "2018-04",
+      "is_branded": false,
+      "unit_match": true,
+      "nutrient_basis": "per_100g",
+      "local_fdc_missing": false,
+      "local_values": {
+        "kcal": 83,
+        "protein_g": 3.08,
+        "fat_g": 0.24,
+        "carbs_g": 18.58,
+        "fiber_g": 4.5,
+        "iron_mg": 0.96,
+        "sodium_mg": 5,
+        "calcium_mg": 10,
+        "potassium_mg": 68,
+        "vitamin_c_mg": 0,
+        "vitamin_a_iu": 0,
+        "cholesterol_mg": 0
+      },
+      "reference_kcal": 342,
+      "kcal_matches_reference": false
+    },
+    {
+      "fdc_id": 170688,
+      "ingredient_key": "freekeh",
+      "exists": true,
+      "dataset": "SR Legacy",
+      "description_en": "Bulgur, dry",
+      "approved_tier": true,
+      "approved_tier_release": "2018-04",
+      "is_branded": false,
+      "unit_match": true,
+      "nutrient_basis": "per_100g",
+      "local_fdc_missing": false,
+      "local_values": {
+        "kcal": 342,
+        "protein_g": 12.29,
+        "fat_g": 1.33,
+        "carbs_g": 75.87,
+        "fiber_g": 12.5,
+        "iron_mg": 2.46,
+        "sodium_mg": 17,
+        "calcium_mg": 35,
+        "potassium_mg": 410,
+        "vitamin_c_mg": 0,
+        "vitamin_a_iu": 0,
+        "cholesterol_mg": 0
+      },
+      "reference_kcal": 342,
+      "kcal_matches_reference": true
+    },
+    {
+      "fdc_id": 170932,
+      "ingredient_key": "aleppo_pepper",
+      "exists": true,
+      "dataset": "SR Legacy",
+      "description_en": "Spices, pepper, red or cayenne",
+      "approved_tier": true,
+      "approved_tier_release": "2018-04",
+      "is_branded": false,
+      "unit_match": true,
+      "nutrient_basis": "per_100g",
+      "local_fdc_missing": false,
+      "local_values": {
+        "kcal": 318,
+        "protein_g": 12.01,
+        "fat_g": 17.27,
+        "carbs_g": 56.63,
+        "fiber_g": 27.2,
+        "iron_mg": 7.8,
+        "sodium_mg": 30,
+        "calcium_mg": 148,
+        "potassium_mg": 2014,
+        "vitamin_c_mg": 76.4,
+        "vitamin_a_iu": 2081,
+        "cholesterol_mg": 0
+      },
+      "reference_kcal": 318,
+      "kcal_matches_reference": true
+    }
+  ],
+  "external_references": [
+    {
+      "ingredient_key": "sumac",
+      "canonical_key": "cmp.sumac",
+      "source_id": "EXTERNAL_REFERENCE_SUMAC",
+      "proxy_type": "external_reference",
+      "local_fdc_ids": [],
+      "local_fdc_missing": true,
+      "auto_dual_source_promotion_prohibited": true,
+      "reason": "no local usda_foods FDC ID; external reference only"
+    },
+    {
+      "ingredient_key": "pomegranate_molasses",
+      "canonical_key": "cmp.pomegranate-molasses",
+      "source_id": "EXTERNAL_REFERENCE_POMEGRANATE_MOLASSES",
+      "proxy_type": "external_reference",
+      "local_fdc_ids": [],
+      "local_fdc_missing": true,
+      "auto_dual_source_promotion_prohibited": true,
+      "reason": "no local usda_foods FDC ID; external reference only"
+    },
+    {
+      "ingredient_key": "mahlab",
+      "canonical_key": "cmp.mahlab",
+      "source_id": "EXTERNAL_REFERENCE_MAHLAB",
+      "proxy_type": "external_reference",
+      "local_fdc_ids": [],
+      "local_fdc_missing": true,
+      "auto_dual_source_promotion_prohibited": true,
+      "reason": "no local usda_foods FDC ID; external reference only"
+    },
+    {
+      "ingredient_key": "rose_orange_blossom_water",
+      "canonical_key": "cmp.rose-orange-blossom-water",
+      "source_id": "WATER_DISTILLATE_ROSE_ORANGE_BLOSSOM_WATER",
+      "proxy_type": "water_distillate",
+      "local_fdc_ids": [],
+      "local_fdc_missing": true,
+      "auto_dual_source_promotion_prohibited": true,
+      "reason": "no local usda_foods FDC ID; external reference only"
+    }
+  ],
+  "external_reference_entries_count": 4,
+  "local_fdc_missing_entries": [
+    "sumac",
+    "pomegranate_molasses",
+    "mahlab",
+    "rose_orange_blossom_water"
+  ],
+  "all_local_fdc_proofs_valid": true,
+  "schema_gate": {
+    "passed": true,
+    "issues": []
+  },
+  "passed": true,
+  "evidence_sha256_file": "dish-pipeline-data/v311-evidence-intake.sha256"
+}

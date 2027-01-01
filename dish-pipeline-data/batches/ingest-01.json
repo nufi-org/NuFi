@@ -1,0 +1,4720 @@
+{
+  "mode": "ingest_new",
+  "items": [
+    {
+      "item_id": "koshari",
+      "source_urls": [
+        "https://www.themediterraneandish.com/egyptian-koshari/",
+        "https://www.196flavors.com/egypt-koshari/"
+      ],
+      "source_locale": "en",
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "ingest_new",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "koshari",
+          "canonical_key": "dish.eg.koshari",
+          "dish_family_key": "family.koshari",
+          "variant_of": null,
+          "dish_type": "composite",
+          "regions": [
+            "EG"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Koshari",
+              "aliases": [
+                "Kushari",
+                "Koshary",
+                "Egyptian koshari"
+              ],
+              "cooking_notes": "Consensus of two public recipes; frying oil counts absorbed share only; drained boiling water excluded.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "كشري",
+              "aliases": [
+                "كشرى"
+              ],
+              "cooking_notes": "متوسط وصفتين منشورتين؛ يُحسب فقط الزيت الممتص؛ يُستبعد ماء السلق المصفّى.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 2302,
+            "cooked_batch_grams": 2302,
+            "default_serving_grams": 300,
+            "dominant_yield_type": "mixed",
+            "serving_units": [
+              {
+                "unit_key": "bowl_medium",
+                "grams": 300,
+                "is_default": true,
+                "translations": {
+                  "en": {
+                    "label": "Medium bowl"
+                  },
+                  "ar": {
+                    "label": "طبق متوسط"
+                  }
+                }
+              }
+            ]
+          },
+          "components": [
+            {
+              "component_id": "cmp_01_lentils_dry",
+              "canonical_key": "cmp.lentils-dry",
+              "translations": {
+                "en": {
+                  "name": "Brown lentils, dry",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "عدس بني يابس",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 10.43,
+              "batch_grams": 240,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 1,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "boiling",
+              "rf_food_group": "legumes",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Lentils, dry",
+                "candidate_fdc_ids": [
+                  2644283
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 240,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_02_rice_medium",
+              "canonical_key": "cmp.rice-medium",
+              "translations": {
+                "en": {
+                  "name": "Medium-grain white rice, raw",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "أرز أبيض متوسط الحبة",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 9.99,
+              "batch_grams": 230,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 1,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "boiling",
+              "rf_food_group": "cereals_grains",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Rice, white, medium-grain, raw, enriched",
+                "candidate_fdc_ids": [
+                  168879
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 230,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_03_elbow_macaroni",
+              "canonical_key": "cmp.elbow-macaroni",
+              "translations": {
+                "en": {
+                  "name": "Elbow macaroni, dry",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "مكرونة مرمرية يابسة",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 12.16,
+              "batch_grams": 280,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 1,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "boiling",
+              "rf_food_group": "cereals_grains",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Pasta, dry, enriched",
+                "candidate_fdc_ids": [
+                  169736
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 280,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_alias",
+                "mapping_confidence": "close_proxy",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_04_chickpeas_canned",
+              "canonical_key": "cmp.chickpeas-canned",
+              "translations": {
+                "en": {
+                  "name": "Canned chickpeas, drained",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "حمص معلّب مصفّى",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 10.86,
+              "batch_grams": 250,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "boiling",
+              "rf_food_group": "legumes",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Chickpeas, from canned, no added fat",
+                "candidate_fdc_ids": [
+                  2707418
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "cooked_only",
+                "state": "cooked",
+                "reference_grams_for_usda": 250,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_alias",
+                "mapping_confidence": "close_proxy",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_05_tomato_sauce",
+              "canonical_key": "cmp.tomato-sauce",
+              "translations": {
+                "en": {
+                  "name": "Tomato sauce",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "صلصة طماطم",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 33.44,
+              "batch_grams": 770,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Tomato sauce, canned, no salt added",
+                "candidate_fdc_ids": [
+                  169074
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "cooked_only",
+                "state": "cooked",
+                "reference_grams_for_usda": 770,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_06_onion_fried",
+              "canonical_key": "cmp.onion-fried",
+              "translations": {
+                "en": {
+                  "name": "Onion, fried",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "بصل مقلي",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 11.73,
+              "batch_grams": 270,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "frying",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Onions, raw (fried at home)",
+                "candidate_fdc_ids": [
+                  170000
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "cooked",
+                "reference_grams_for_usda": 270,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_alias",
+                "mapping_confidence": "close_proxy",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_07_onion_grated",
+              "canonical_key": "cmp.onion-grated",
+              "translations": {
+                "en": {
+                  "name": "Onion, grated",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "بصل مبشور",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 3.91,
+              "batch_grams": 90,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Onions, raw",
+                "candidate_fdc_ids": [
+                  170000
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 90,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_08_garlic",
+              "canonical_key": "cmp.garlic",
+              "translations": {
+                "en": {
+                  "name": "Garlic",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "ثوم",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.78,
+              "batch_grams": 18,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "frying",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Garlic, raw",
+                "candidate_fdc_ids": [
+                  169230
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 18,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_09_olive_oil",
+              "canonical_key": "cmp.olive-oil",
+              "translations": {
+                "en": {
+                  "name": "Olive oil",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "زيت زيتون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 1.74,
+              "batch_grams": 40,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "oils_fats",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Olive oil",
+                "candidate_fdc_ids": [
+                  2710186
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 40,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_10_vinegar",
+              "canonical_key": "cmp.vinegar",
+              "translations": {
+                "en": {
+                  "name": "Distilled white vinegar",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "خل أبيض",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 2.61,
+              "batch_grams": 60,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "other",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Vinegar, distilled",
+                "candidate_fdc_ids": [
+                  172237
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 60,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_11_cumin",
+              "canonical_key": "cmp.cumin",
+              "translations": {
+                "en": {
+                  "name": "Ground cumin",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "كمون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.52,
+              "batch_grams": 12,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, cumin seed",
+                "candidate_fdc_ids": [
+                  170923
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 12,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_12_ground_coriander",
+              "canonical_key": "cmp.ground-coriander",
+              "translations": {
+                "en": {
+                  "name": "Ground coriander",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "كزبرة مطحونة",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.26,
+              "batch_grams": 6,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, coriander seed",
+                "candidate_fdc_ids": [
+                  170922
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 6,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_13_cayenne",
+              "canonical_key": "cmp.cayenne",
+              "translations": {
+                "en": {
+                  "name": "Cayenne pepper",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "فلفل كايين",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.09,
+              "batch_grams": 2,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, pepper, red or cayenne",
+                "candidate_fdc_ids": [
+                  170932
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 2,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_14_salt",
+              "canonical_key": "cmp.salt",
+              "translations": {
+                "en": {
+                  "name": "Salt",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "ملح",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.52,
+              "batch_grams": 12,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Salt, table, iodized",
+                "candidate_fdc_ids": [
+                  746775
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 12,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_15_black_pepper",
+              "canonical_key": "cmp.black-pepper",
+              "translations": {
+                "en": {
+                  "name": "Ground black pepper",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "فلفل أسود مطحون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.09,
+              "batch_grams": 2,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, pepper, black",
+                "candidate_fdc_ids": [
+                  170931
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 2,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_16_frying",
+              "canonical_key": "cmp.frying",
+              "translations": {
+                "en": {
+                  "name": "Absorbed frying oil",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "زيت قلي مُمتص",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.87,
+              "batch_grams": 20,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "deep_frying",
+              "rf_food_group": "oils_fats",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Vegetable oil, NFS (absorbed share only)",
+                "candidate_fdc_ids": [
+                  2710180
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "cooked",
+                "reference_grams_for_usda": 20,
+                "is_frying_oil_absorbed": true,
+                "lookup_source": "local_usda_alias",
+                "mapping_confidence": "loose_proxy",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            }
+          ],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "pipeline-runner",
+            "input_hash": "b272f9af905bedddafbded12701ccd2f7bef55a70070a739ac4b0cae19047d73",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": "medium",
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": [
+              "cooked_batch_grams mirrors input batch weight; cooking yield not measured."
+            ]
+          }
+        }
+      }
+    },
+    {
+      "item_id": "hummus",
+      "source_urls": [
+        "https://www.196flavors.com/hummus/",
+        "https://www.skinnytaste.com/hummus/",
+        "https://www.spendwithpennies.com/hummus-recipe/"
+      ],
+      "source_locale": "en",
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "ingest_new",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "hummus",
+          "canonical_key": "dish.lev.hummus",
+          "dish_family_key": "family.hummus",
+          "variant_of": null,
+          "dish_type": "composite",
+          "regions": [
+            "LB",
+            "SY",
+            "JO",
+            "PS"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Hummus",
+              "aliases": [
+                "Hummus bi tahini",
+                "Houmous"
+              ],
+              "cooking_notes": "Consensus of three public recipes; olive oil includes blender oil and topping.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "حمص",
+              "aliases": [
+                "حمص بطحينة"
+              ],
+              "cooking_notes": "متوسط ثلاث وصفات منشورة؛ زيت الزيتون يشمل زيت الخلاط والتزيين.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 453.2,
+            "cooked_batch_grams": 453.2,
+            "default_serving_grams": 60,
+            "dominant_yield_type": "mixed",
+            "serving_units": [
+              {
+                "unit_key": "bowl_small",
+                "grams": 60,
+                "is_default": true,
+                "translations": {
+                  "en": {
+                    "label": "Small bowl"
+                  },
+                  "ar": {
+                    "label": "طبق صغير"
+                  }
+                }
+              }
+            ]
+          },
+          "components": [
+            {
+              "component_id": "cmp_01_chickpeas_cooked",
+              "canonical_key": "cmp.chickpeas-cooked",
+              "translations": {
+                "en": {
+                  "name": "Cooked chickpeas",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "حمص مسلوق",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 57.38,
+              "batch_grams": 260,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 1,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "boiling",
+              "rf_food_group": "legumes",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Chickpeas, from dried, no added fat",
+                "candidate_fdc_ids": [
+                  2707416
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "cooked_only",
+                "state": "cooked",
+                "reference_grams_for_usda": 260,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_alias",
+                "mapping_confidence": "close_proxy",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_02_tahini",
+              "canonical_key": "cmp.tahini",
+              "translations": {
+                "en": {
+                  "name": "Tahini (sesame paste)",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "طحينة",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 9.49,
+              "batch_grams": 43,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "other",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Tahini",
+                "candidate_fdc_ids": [
+                  2707587
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 43,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_03_olive_oil",
+              "canonical_key": "cmp.olive-oil",
+              "translations": {
+                "en": {
+                  "name": "Olive oil",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "زيت زيتون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 9.27,
+              "batch_grams": 42,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "oils_fats",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Olive oil",
+                "candidate_fdc_ids": [
+                  2710186
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 42,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_04_lemon_juice",
+              "canonical_key": "cmp.lemon-juice",
+              "translations": {
+                "en": {
+                  "name": "Lemon juice",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "عصير ليمون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 7.28,
+              "batch_grams": 33,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "fruits",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Lemon juice, raw",
+                "candidate_fdc_ids": [
+                  167747
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 33,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_05_water",
+              "canonical_key": "cmp.water",
+              "translations": {
+                "en": {
+                  "name": "Water",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "ماء",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 13.24,
+              "batch_grams": 60,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "other",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Water, tap",
+                "candidate_fdc_ids": [
+                  2710707
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 60,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_06_garlic",
+              "canonical_key": "cmp.garlic",
+              "translations": {
+                "en": {
+                  "name": "Garlic",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "ثوم",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.88,
+              "batch_grams": 4,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Garlic, raw",
+                "candidate_fdc_ids": [
+                  169230
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 4,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_07_salt",
+              "canonical_key": "cmp.salt",
+              "translations": {
+                "en": {
+                  "name": "Salt",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "ملح",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.88,
+              "batch_grams": 4,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Salt, table, iodized",
+                "candidate_fdc_ids": [
+                  746775
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 4,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_08_cumin",
+              "canonical_key": "cmp.cumin",
+              "translations": {
+                "en": {
+                  "name": "Ground cumin",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "كمون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.26,
+              "batch_grams": 1.2,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, cumin seed",
+                "candidate_fdc_ids": [
+                  170923
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 1.2,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_09_paprika",
+              "canonical_key": "cmp.paprika",
+              "translations": {
+                "en": {
+                  "name": "Paprika",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "بابريكا",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 1.32,
+              "batch_grams": 6,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, paprika",
+                "candidate_fdc_ids": [
+                  171329
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 6,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            }
+          ],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "pipeline-runner",
+            "input_hash": "e2039d7d7fa9560d9bd9580a1e342fb068f43f0b1525bba2e16a80570aa2bd62",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": "low",
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": [
+              "cooked_batch_grams mirrors input batch weight; cooking yield not measured."
+            ]
+          }
+        }
+      }
+    },
+    {
+      "item_id": "falafel",
+      "source_urls": [
+        "https://www.downshiftology.com/falafel/",
+        "https://www.feastingathome.com/falafel/",
+        "https://www.lemonblossoms.com/blog/falafel-recipe/"
+      ],
+      "source_locale": "en",
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "ingest_new",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "falafel",
+          "canonical_key": "dish.lev.falafel",
+          "dish_family_key": "family.falafel",
+          "variant_of": null,
+          "dish_type": "composite",
+          "regions": [
+            "LB",
+            "SY",
+            "JO",
+            "PS"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Falafel",
+              "aliases": [
+                "Felafel",
+                "Levantine falafel"
+              ],
+              "cooking_notes": "Consensus of three dried-chickpea recipes; deep-frying bath oil excluded, absorbed share counted; canned-chickpea variant not used.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "فلافل",
+              "aliases": [
+                "فلافل شامية"
+              ],
+              "cooking_notes": "متوسط ثلاث وصفات بحمص يابس؛ يُستبعد زيت القلي الغزير ويُحسب الممتص فقط؛ لم تُستخدم وصفة الحمص المعلّب.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 465.8,
+            "cooked_batch_grams": 465.8,
+            "default_serving_grams": 60,
+            "dominant_yield_type": "mixed",
+            "serving_units": [
+              {
+                "unit_key": "serving_3_patties",
+                "grams": 60,
+                "is_default": true,
+                "translations": {
+                  "en": {
+                    "label": "3 patties"
+                  },
+                  "ar": {
+                    "label": "3 أقراص"
+                  }
+                }
+              }
+            ]
+          },
+          "components": [
+            {
+              "component_id": "cmp_01_chickpeas_dry",
+              "canonical_key": "cmp.chickpeas-dry",
+              "translations": {
+                "en": {
+                  "name": "Dried chickpeas, soaked",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "حمص حب يابس منقوع",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 40.79,
+              "batch_grams": 190,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 1,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "legumes",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Chickpeas, (garbanzo beans, bengal gram), dry",
+                "candidate_fdc_ids": [
+                  2644282
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 190,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_02_onion",
+              "canonical_key": "cmp.onion",
+              "translations": {
+                "en": {
+                  "name": "Onion",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "بصل",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 16.1,
+              "batch_grams": 75,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Onions, raw",
+                "candidate_fdc_ids": [
+                  170000
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 75,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_03_parsley",
+              "canonical_key": "cmp.parsley",
+              "translations": {
+                "en": {
+                  "name": "Fresh parsley",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "بقدونس",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 10.73,
+              "batch_grams": 50,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Parsley, fresh",
+                "candidate_fdc_ids": [
+                  170416
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 50,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_04_cilantro",
+              "canonical_key": "cmp.cilantro",
+              "translations": {
+                "en": {
+                  "name": "Fresh cilantro",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "كزبرة خضراء",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 10.73,
+              "batch_grams": 50,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Coriander (cilantro) leaves, raw",
+                "candidate_fdc_ids": [
+                  169997
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 50,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_05_green_chile",
+              "canonical_key": "cmp.green-chile",
+              "translations": {
+                "en": {
+                  "name": "Green chile pepper",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "فلفل أخضر حار",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 3.65,
+              "batch_grams": 17,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Peppers, jalapeno, raw",
+                "candidate_fdc_ids": [
+                  168576
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 17,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_06_garlic",
+              "canonical_key": "cmp.garlic",
+              "translations": {
+                "en": {
+                  "name": "Garlic",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "ثوم",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 2.15,
+              "batch_grams": 10,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Garlic, raw",
+                "candidate_fdc_ids": [
+                  169230
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 10,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_07_chickpea_flour",
+              "canonical_key": "cmp.chickpea-flour",
+              "translations": {
+                "en": {
+                  "name": "Chickpea flour",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "دقيق حمص",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 2.58,
+              "batch_grams": 12,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "legumes",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Chickpea flour (besan)",
+                "candidate_fdc_ids": [
+                  174288
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 12,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_08_olive_oil",
+              "canonical_key": "cmp.olive-oil",
+              "translations": {
+                "en": {
+                  "name": "Olive oil",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "زيت زيتون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 2.79,
+              "batch_grams": 13,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "oils_fats",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Olive oil",
+                "candidate_fdc_ids": [
+                  2710186
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 13,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_09_lemon_juice",
+              "canonical_key": "cmp.lemon-juice",
+              "translations": {
+                "en": {
+                  "name": "Lemon juice",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "عصير ليمون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 2.15,
+              "batch_grams": 10,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "fruits",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Lemon juice, raw",
+                "candidate_fdc_ids": [
+                  167747
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 10,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_10_cumin",
+              "canonical_key": "cmp.cumin",
+              "translations": {
+                "en": {
+                  "name": "Ground cumin",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "كمون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.64,
+              "batch_grams": 3,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, cumin seed",
+                "candidate_fdc_ids": [
+                  170923
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 3,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_11_ground_coriander",
+              "canonical_key": "cmp.ground-coriander",
+              "translations": {
+                "en": {
+                  "name": "Ground coriander",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "كزبرة مطحونة",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.43,
+              "batch_grams": 2,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, coriander seed",
+                "candidate_fdc_ids": [
+                  170922
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 2,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_12_salt",
+              "canonical_key": "cmp.salt",
+              "translations": {
+                "en": {
+                  "name": "Salt",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "ملح",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 1.07,
+              "batch_grams": 5,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Salt, table, iodized",
+                "candidate_fdc_ids": [
+                  746775
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 5,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_13_cardamom",
+              "canonical_key": "cmp.cardamom",
+              "translations": {
+                "en": {
+                  "name": "Ground cardamom",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "حبهان مطحون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.15,
+              "batch_grams": 0.7,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, cardamom",
+                "candidate_fdc_ids": [
+                  170919
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 0.7,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_14_black_pepper",
+              "canonical_key": "cmp.black-pepper",
+              "translations": {
+                "en": {
+                  "name": "Ground black pepper",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "فلفل أسود مطحون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.13,
+              "batch_grams": 0.6,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, pepper, black",
+                "candidate_fdc_ids": [
+                  170931
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 0.6,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_15_cayenne",
+              "canonical_key": "cmp.cayenne",
+              "translations": {
+                "en": {
+                  "name": "Cayenne pepper",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "فلفل كايين",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.11,
+              "batch_grams": 0.5,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, pepper, red or cayenne",
+                "candidate_fdc_ids": [
+                  170932
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 0.5,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_16_baking_soda",
+              "canonical_key": "cmp.baking-soda",
+              "translations": {
+                "en": {
+                  "name": "Baking soda",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "بيكربونات الصودا",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.43,
+              "batch_grams": 2,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "other",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Leavening agents, baking soda",
+                "candidate_fdc_ids": [
+                  175040
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 2,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_17_frying",
+              "canonical_key": "cmp.frying",
+              "translations": {
+                "en": {
+                  "name": "Absorbed frying oil",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "زيت قلي مُمتص",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 5.37,
+              "batch_grams": 25,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "deep_frying",
+              "rf_food_group": "oils_fats",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Vegetable oil, NFS (absorbed share only)",
+                "candidate_fdc_ids": [
+                  2710180
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "cooked",
+                "reference_grams_for_usda": 25,
+                "is_frying_oil_absorbed": true,
+                "lookup_source": "local_usda_alias",
+                "mapping_confidence": "loose_proxy",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            }
+          ],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "pipeline-runner",
+            "input_hash": "4131a7aeadd59c596ad6fb53ee81216c3d5fb7a861abb5c00c5d9f217b8ca9c9",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": "medium",
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": [
+              "cooked_batch_grams mirrors input batch weight; cooking yield not measured."
+            ]
+          }
+        }
+      }
+    },
+    {
+      "item_id": "tabbouleh",
+      "source_urls": [
+        "https://www.196flavors.com/lebanon-tabbouleh/",
+        "https://www.loveandlemons.com/tabbouleh/"
+      ],
+      "source_locale": "en",
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "ingest_new",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "tabbouleh",
+          "canonical_key": "dish.lev.tabbouleh",
+          "dish_family_key": "family.tabbouleh",
+          "variant_of": null,
+          "dish_type": "composite",
+          "regions": [
+            "LB",
+            "SY",
+            "JO",
+            "PS"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Tabbouleh",
+              "aliases": [
+                "Tabouli",
+                "Tabouleh"
+              ],
+              "cooking_notes": "Consensus of two public recipes; fresh tomato weight varies widely between sources.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "تبولة",
+              "aliases": [
+                "تبولي"
+              ],
+              "cooking_notes": "متوسط وصفتين منشورتين؛ وزن الطماطم الطازجة يتباين كثيرًا بين المصدرين.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 978.8,
+            "cooked_batch_grams": 978.8,
+            "default_serving_grams": 150,
+            "dominant_yield_type": "mixed",
+            "serving_units": [
+              {
+                "unit_key": "bowl_medium",
+                "grams": 150,
+                "is_default": true,
+                "translations": {
+                  "en": {
+                    "label": "Medium bowl"
+                  },
+                  "ar": {
+                    "label": "طبق متوسط"
+                  }
+                }
+              }
+            ]
+          },
+          "components": [
+            {
+              "component_id": "cmp_01_parsley",
+              "canonical_key": "cmp.parsley",
+              "translations": {
+                "en": {
+                  "name": "Fresh parsley",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "بقدونس",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 18.39,
+              "batch_grams": 180,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 1,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Parsley, fresh",
+                "candidate_fdc_ids": [
+                  170416
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 180,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_02_tomato_raw",
+              "canonical_key": "cmp.tomato-raw",
+              "translations": {
+                "en": {
+                  "name": "Fresh tomatoes",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "طماطم طازجة",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 45.97,
+              "batch_grams": 450,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 1,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Tomatoes, red, ripe, raw",
+                "candidate_fdc_ids": [
+                  170457
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 450,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_03_cucumber",
+              "canonical_key": "cmp.cucumber",
+              "translations": {
+                "en": {
+                  "name": "Cucumber",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "خيار",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 10.22,
+              "batch_grams": 100,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Cucumber, with peel, raw",
+                "candidate_fdc_ids": [
+                  168409
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 100,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_04_scallions",
+              "canonical_key": "cmp.scallions",
+              "translations": {
+                "en": {
+                  "name": "Scallions (green onions)",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "بصل أخضر",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 5.31,
+              "batch_grams": 52,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Onions, spring or scallions, raw",
+                "candidate_fdc_ids": [
+                  170005
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 52,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_05_mint",
+              "canonical_key": "cmp.mint",
+              "translations": {
+                "en": {
+                  "name": "Fresh mint",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "نعناع",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 2.15,
+              "batch_grams": 21,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spearmint, fresh",
+                "candidate_fdc_ids": [
+                  173475
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 21,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_alias",
+                "mapping_confidence": "close_proxy",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_06_bulgur_dry",
+              "canonical_key": "cmp.bulgur-dry",
+              "translations": {
+                "en": {
+                  "name": "Bulgur wheat, dry",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "برغل يابس",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 2.55,
+              "batch_grams": 25,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "cereals_grains",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Bulgur, dry",
+                "candidate_fdc_ids": [
+                  170688
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 25,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_07_lemon_juice",
+              "canonical_key": "cmp.lemon-juice",
+              "translations": {
+                "en": {
+                  "name": "Lemon juice",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "عصير ليمون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 7.36,
+              "batch_grams": 72,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "fruits",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Lemon juice, raw",
+                "candidate_fdc_ids": [
+                  167747
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 72,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_08_olive_oil",
+              "canonical_key": "cmp.olive-oil",
+              "translations": {
+                "en": {
+                  "name": "Olive oil",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "زيت زيتون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 7.15,
+              "batch_grams": 70,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "oils_fats",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Olive oil",
+                "candidate_fdc_ids": [
+                  2710186
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 70,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_09_garlic",
+              "canonical_key": "cmp.garlic",
+              "translations": {
+                "en": {
+                  "name": "Garlic",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "ثوم",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.31,
+              "batch_grams": 3,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Garlic, raw",
+                "candidate_fdc_ids": [
+                  169230
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 3,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_10_salt",
+              "canonical_key": "cmp.salt",
+              "translations": {
+                "en": {
+                  "name": "Salt",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "ملح",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.51,
+              "batch_grams": 5,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Salt, table, iodized",
+                "candidate_fdc_ids": [
+                  746775
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 5,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_11_ground_coriander",
+              "canonical_key": "cmp.ground-coriander",
+              "translations": {
+                "en": {
+                  "name": "Ground coriander",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "كزبرة مطحونة",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.05,
+              "batch_grams": 0.5,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, coriander seed",
+                "candidate_fdc_ids": [
+                  170922
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 0.5,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_12_cinnamon",
+              "canonical_key": "cmp.cinnamon",
+              "translations": {
+                "en": {
+                  "name": "Ground cinnamon",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "قرفة مطحونة",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.03,
+              "batch_grams": 0.3,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, cinnamon, ground",
+                "candidate_fdc_ids": [
+                  171320
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 0.3,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            }
+          ],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "pipeline-runner",
+            "input_hash": "93f9cd7584ec3f57d0e7e9d1f54cf85aff2b4c56f3395bbfe0e30ee678d24de8",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": "high",
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": [
+              "cooked_batch_grams mirrors input batch weight; cooking yield not measured."
+            ]
+          }
+        }
+      }
+    },
+    {
+      "item_id": "harira",
+      "source_urls": [
+        "https://www.tasteofmaroc.com/moroccan-harira-soup-recipe/",
+        "https://www.themediterraneandish.com/harira/",
+        "https://www.feastingathome.com/harira/"
+      ],
+      "source_locale": "en",
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "ingest_new",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "harira",
+          "canonical_key": "dish.ma.harira",
+          "dish_family_key": "family.harira",
+          "variant_of": null,
+          "dish_type": "composite",
+          "regions": [
+            "MA"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Harira",
+              "aliases": [
+                "Harira soup",
+                "Moroccan harira"
+              ],
+              "cooking_notes": "Consensus of four public recipes; lentils combine green and red; stock weight is dominant and water is excluded from boiling loss.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "حريرة",
+              "aliases": [
+                "حريرة مغربية"
+              ],
+              "cooking_notes": "متوسط أربع وصفات منشورة؛ العدس يشمل الأخضر والأحمر؛ وزن المرق غالب وتُستبعد خسارة ماء السلق.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 3429.2,
+            "cooked_batch_grams": 3429.2,
+            "default_serving_grams": 300,
+            "dominant_yield_type": "mixed",
+            "serving_units": [
+              {
+                "unit_key": "bowl_medium",
+                "grams": 300,
+                "is_default": true,
+                "translations": {
+                  "en": {
+                    "label": "Medium bowl"
+                  },
+                  "ar": {
+                    "label": "طبق متوسط"
+                  }
+                }
+              }
+            ]
+          },
+          "components": [
+            {
+              "component_id": "cmp_01_vegetable_stock",
+              "canonical_key": "cmp.vegetable-stock",
+              "translations": {
+                "en": {
+                  "name": "Vegetable broth",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "مرق خضار",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 43.75,
+              "batch_grams": 1500,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 1,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Soup, vegetable broth, ready to serve",
+                "candidate_fdc_ids": [
+                  171583
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "cooked_only",
+                "state": "cooked",
+                "reference_grams_for_usda": 1500,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_02_tomato_crushed",
+              "canonical_key": "cmp.tomato-crushed",
+              "translations": {
+                "en": {
+                  "name": "Crushed tomatoes",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "طماطم مهروسة معلبة",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 24.79,
+              "batch_grams": 850,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 1,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Tomatoes, crushed, canned",
+                "candidate_fdc_ids": [
+                  170501
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "cooked_only",
+                "state": "cooked",
+                "reference_grams_for_usda": 850,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_03_onion",
+              "canonical_key": "cmp.onion",
+              "translations": {
+                "en": {
+                  "name": "Onion",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "بصل",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 4.96,
+              "batch_grams": 170,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Onions, raw",
+                "candidate_fdc_ids": [
+                  170000
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 170,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_04_lentils_dry",
+              "canonical_key": "cmp.lentils-dry",
+              "translations": {
+                "en": {
+                  "name": "Brown lentils, dry",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "عدس بني يابس",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 3.5,
+              "batch_grams": 120,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "legumes",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Lentils, dry",
+                "candidate_fdc_ids": [
+                  2644283
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 120,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_05_red_lentils_dry",
+              "canonical_key": "cmp.red-lentils-dry",
+              "translations": {
+                "en": {
+                  "name": "Red lentils, dry",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "عدس أحمر يابس",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 2.62,
+              "batch_grams": 90,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "legumes",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Lentils, pink or red, raw",
+                "candidate_fdc_ids": [
+                  174284
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 90,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_06_chickpeas_cooked",
+              "canonical_key": "cmp.chickpeas-cooked",
+              "translations": {
+                "en": {
+                  "name": "Cooked chickpeas",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "حمص مسلوق",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 5.25,
+              "batch_grams": 180,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "legumes",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Chickpeas, from dried, no added fat",
+                "candidate_fdc_ids": [
+                  2707416
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "cooked_only",
+                "state": "cooked",
+                "reference_grams_for_usda": 180,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_alias",
+                "mapping_confidence": "close_proxy",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_07_celery",
+              "canonical_key": "cmp.celery",
+              "translations": {
+                "en": {
+                  "name": "Celery",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "كرفس",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 2.92,
+              "batch_grams": 100,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Celery, raw",
+                "candidate_fdc_ids": [
+                  169988
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 100,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_08_carrot",
+              "canonical_key": "cmp.carrot",
+              "translations": {
+                "en": {
+                  "name": "Carrot",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "جزر",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 1.75,
+              "batch_grams": 60,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 2,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Carrots, raw",
+                "candidate_fdc_ids": [
+                  170393
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 60,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_09_tomato_paste",
+              "canonical_key": "cmp.tomato-paste",
+              "translations": {
+                "en": {
+                  "name": "Tomato paste",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "معجون طماطم",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 3.5,
+              "batch_grams": 120,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Tomato, paste, canned, without salt added",
+                "candidate_fdc_ids": [
+                  2685580
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "cooked_only",
+                "state": "cooked",
+                "reference_grams_for_usda": 120,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_10_rice_medium",
+              "canonical_key": "cmp.rice-medium",
+              "translations": {
+                "en": {
+                  "name": "Medium-grain white rice, raw",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "أرز أبيض متوسط الحبة",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 2.04,
+              "batch_grams": 70,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 3,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "cereals_grains",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Rice, white, medium-grain, raw, enriched",
+                "candidate_fdc_ids": [
+                  168879
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 70,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_11_all_purpose_flour",
+              "canonical_key": "cmp.all-purpose-flour",
+              "translations": {
+                "en": {
+                  "name": "All-purpose flour",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "دقيق متعدد الاستخدامات",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 1.17,
+              "batch_grams": 40,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 3,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "cereals_grains",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Wheat flour, white, all-purpose, enriched, bleached",
+                "candidate_fdc_ids": [
+                  168894
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 40,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_12_garlic",
+              "canonical_key": "cmp.garlic",
+              "translations": {
+                "en": {
+                  "name": "Garlic",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "ثوم",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.29,
+              "batch_grams": 10,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Garlic, raw",
+                "candidate_fdc_ids": [
+                  169230
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 10,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_13_cilantro",
+              "canonical_key": "cmp.cilantro",
+              "translations": {
+                "en": {
+                  "name": "Fresh cilantro",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "كزبرة خضراء",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 0.87,
+              "batch_grams": 30,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 3,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Coriander (cilantro) leaves, raw",
+                "candidate_fdc_ids": [
+                  169997
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 30,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_14_parsley",
+              "canonical_key": "cmp.parsley",
+              "translations": {
+                "en": {
+                  "name": "Fresh parsley",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "بقدونس",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 0.58,
+              "batch_grams": 20,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 3,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Parsley, fresh",
+                "candidate_fdc_ids": [
+                  170416
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 20,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_15_olive_oil",
+              "canonical_key": "cmp.olive-oil",
+              "translations": {
+                "en": {
+                  "name": "Olive oil",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "زيت زيتون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 1.17,
+              "batch_grams": 40,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "oils_fats",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Olive oil",
+                "candidate_fdc_ids": [
+                  2710186
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 40,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_16_honey",
+              "canonical_key": "cmp.honey",
+              "translations": {
+                "en": {
+                  "name": "Honey",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "عسل",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.29,
+              "batch_grams": 10,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "other",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Honey",
+                "candidate_fdc_ids": [
+                  169640
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 10,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_17_ginger",
+              "canonical_key": "cmp.ginger",
+              "translations": {
+                "en": {
+                  "name": "Ground ginger",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "زنجبيل مطحون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.09,
+              "batch_grams": 3,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, ginger, ground",
+                "candidate_fdc_ids": [
+                  170926
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 3,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_18_black_pepper",
+              "canonical_key": "cmp.black-pepper",
+              "translations": {
+                "en": {
+                  "name": "Ground black pepper",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "فلفل أسود مطحون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.07,
+              "batch_grams": 2.5,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, pepper, black",
+                "candidate_fdc_ids": [
+                  170931
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 2.5,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_19_cumin",
+              "canonical_key": "cmp.cumin",
+              "translations": {
+                "en": {
+                  "name": "Ground cumin",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "كمون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.06,
+              "batch_grams": 2,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, cumin seed",
+                "candidate_fdc_ids": [
+                  170923
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 2,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_20_turmeric",
+              "canonical_key": "cmp.turmeric",
+              "translations": {
+                "en": {
+                  "name": "Ground turmeric",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "كركم مطحون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.04,
+              "batch_grams": 1.5,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, turmeric, ground",
+                "candidate_fdc_ids": [
+                  172231
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 1.5,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_21_cinnamon",
+              "canonical_key": "cmp.cinnamon",
+              "translations": {
+                "en": {
+                  "name": "Ground cinnamon",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "قرفة مطحونة",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.04,
+              "batch_grams": 1.5,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, cinnamon, ground",
+                "candidate_fdc_ids": [
+                  171320
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 1.5,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_22_cayenne",
+              "canonical_key": "cmp.cayenne",
+              "translations": {
+                "en": {
+                  "name": "Cayenne pepper",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "فلفل كايين",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.02,
+              "batch_grams": 0.7,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, pepper, red or cayenne",
+                "candidate_fdc_ids": [
+                  170932
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 0.7,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_23_salt",
+              "canonical_key": "cmp.salt",
+              "translations": {
+                "en": {
+                  "name": "Salt",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "ملح",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.23,
+              "batch_grams": 8,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Salt, table, iodized",
+                "candidate_fdc_ids": [
+                  746775
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 8,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            }
+          ],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "pipeline-runner",
+            "input_hash": "90eb2e1e9f7fa7958b327b93e73783ba737d2c6151ceac4480be50979bb75a2f",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": "medium",
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": [
+              "cooked_batch_grams mirrors input batch weight; cooking yield not measured."
+            ]
+          }
+        }
+      }
+    },
+    {
+      "item_id": "molokhia",
+      "source_urls": [
+        "https://www.themediterraneandish.com/molokhia/",
+        "https://www.hungrypaprikas.com/molokhia/"
+      ],
+      "source_locale": "en",
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "ingest_new",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "molokhia",
+          "canonical_key": "dish.eg.molokhia",
+          "dish_family_key": "family.molokhia",
+          "variant_of": null,
+          "dish_type": "composite",
+          "regions": [
+            "EG"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Egyptian Molokhia",
+              "aliases": [
+                "Molokhiya",
+                "Mloukhia"
+              ],
+              "cooking_notes": "Consensus of two public recipes; garlic and fat combine both styles; frozen minced molokhia mapped to raw jute leaves.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "ملوخية مصرية",
+              "aliases": [
+                "ملوخية"
+              ],
+              "cooking_notes": "متوسط وصفتين منشورتين؛ الثوم والدهن يجمعان الطريقتين؛ تُطابق الملوخية المجمدة مع أوراق الجوت النيئة.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 1726,
+            "cooked_batch_grams": 1726,
+            "default_serving_grams": 250,
+            "dominant_yield_type": "mixed",
+            "serving_units": [
+              {
+                "unit_key": "bowl_medium",
+                "grams": 250,
+                "is_default": true,
+                "translations": {
+                  "en": {
+                    "label": "Medium bowl"
+                  },
+                  "ar": {
+                    "label": "طبق متوسط"
+                  }
+                }
+              }
+            ]
+          },
+          "components": [
+            {
+              "component_id": "cmp_01_chicken_stock",
+              "canonical_key": "cmp.chicken-stock",
+              "translations": {
+                "en": {
+                  "name": "Chicken stock",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "مرق دجاج",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 72.42,
+              "batch_grams": 1250,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 1,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "simmering",
+              "rf_food_group": "meat_poultry",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Soup, stock, chicken, home-prepared",
+                "candidate_fdc_ids": [
+                  172884
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "cooked_only",
+                "state": "cooked",
+                "reference_grams_for_usda": 1250,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_alias",
+                "mapping_confidence": "close_proxy",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_02_molokhia",
+              "canonical_key": "cmp.molokhia",
+              "translations": {
+                "en": {
+                  "name": "Minced molokhia (jute mallow)",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "ملوخية مفرومة",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "main",
+              "lock_by_default": false,
+              "share_pct": 23.17,
+              "batch_grams": 400,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 1,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "boiling",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Jute, potherb, raw",
+                "candidate_fdc_ids": [
+                  168419
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 400,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_alias",
+                "mapping_confidence": "close_proxy",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_03_garlic",
+              "canonical_key": "cmp.garlic",
+              "translations": {
+                "en": {
+                  "name": "Garlic",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "ثوم",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 1.74,
+              "batch_grams": 30,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "frying",
+              "rf_food_group": "vegetables",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Garlic, raw",
+                "candidate_fdc_ids": [
+                  169230
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 30,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_04_olive_oil",
+              "canonical_key": "cmp.olive-oil",
+              "translations": {
+                "en": {
+                  "name": "Olive oil",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "زيت زيتون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 1.16,
+              "batch_grams": 20,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "oils_fats",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Olive oil",
+                "candidate_fdc_ids": [
+                  2710186
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 20,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_05_ghee",
+              "canonical_key": "cmp.ghee",
+              "translations": {
+                "en": {
+                  "name": "Ghee (clarified butter)",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "سمنة",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.81,
+              "batch_grams": 14,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "oils_fats",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Butter, Clarified butter (ghee)",
+                "candidate_fdc_ids": [
+                  171314
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 14,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_06_ground_coriander",
+              "canonical_key": "cmp.ground-coriander",
+              "translations": {
+                "en": {
+                  "name": "Ground coriander",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "كزبرة مطحونة",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.17,
+              "batch_grams": 3,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "frying",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, coriander seed",
+                "candidate_fdc_ids": [
+                  170922
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 3,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_07_salt",
+              "canonical_key": "cmp.salt",
+              "translations": {
+                "en": {
+                  "name": "Salt",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "ملح",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.41,
+              "batch_grams": 7,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Salt, table, iodized",
+                "candidate_fdc_ids": [
+                  746775
+                ],
+                "dataset_preference": "Foundation",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 7,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            },
+            {
+              "component_id": "cmp_08_black_pepper",
+              "canonical_key": "cmp.black-pepper",
+              "translations": {
+                "en": {
+                  "name": "Ground black pepper",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "name": "فلفل أسود مطحون",
+                  "translation_status": "verified"
+                }
+              },
+              "role": "seasoning_or_fat",
+              "lock_by_default": true,
+              "share_pct": 0.12,
+              "batch_grams": 2,
+              "ui_bounds": {
+                "min_share_pct": 0,
+                "max_share_pct": 100,
+                "step_grams": 5
+              },
+              "rebalance_policy": {
+                "rebalance_priority": 5,
+                "allow_auto_unlock_fallback": true
+              },
+              "cooking_method_tag": "raw_no_heat",
+              "rf_food_group": "spices_herbs",
+              "refuse_pct_excluded": 0,
+              "fat_drain_applied": false,
+              "usda_mapping": {
+                "fdc_reference_hint": "Spices, pepper, black",
+                "candidate_fdc_ids": [
+                  170931
+                ],
+                "dataset_preference": "SR Legacy",
+                "usda_entry_state": "raw_only",
+                "state": "raw",
+                "reference_grams_for_usda": 2,
+                "is_frying_oil_absorbed": false,
+                "lookup_source": "local_usda_exact",
+                "mapping_confidence": "exact",
+                "local_check_passed": false,
+                "gap_flag": null
+              }
+            }
+          ],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "pipeline-runner",
+            "input_hash": "d0aab5451382c33d855e11afaa2fcfb2d997ebfa3f71720f7d7adc3657d201db",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": "medium",
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": [
+              "cooked_batch_grams mirrors input batch weight; cooking yield not measured."
+            ]
+          }
+        }
+      }
+    },
+    {
+      "item_id": "pending-ful-medames",
+      "canonical_key": "review.pending.ful-medames",
+      "question": "Ful Medames has only one verified public recipe source (196flavors.com); provide a second independent source or confirm its ratios.",
+      "reason_code": "awaiting_user_input"
+    },
+    {
+      "item_id": "pending-saltah",
+      "canonical_key": "review.pending.saltah",
+      "question": "Saltah has only one verified public recipe source (196flavors.com); provide a second independent source or confirm its ratios.",
+      "reason_code": "awaiting_user_input"
+    },
+    {
+      "item_id": "pending-machboos",
+      "canonical_key": "review.pending.machboos",
+      "question": "Machboos has only one verified recipe source (hungrypaprikas.com) with parsed ingredients; provide a second independent recipe source.",
+      "reason_code": "awaiting_user_input"
+    },
+    {
+      "item_id": "pending-couscous",
+      "canonical_key": "review.pending.couscous",
+      "question": "Moroccan Couscous has only one verified public recipe source (tasteofmaroc.com); provide a second independent recipe source.",
+      "reason_code": "awaiting_user_input"
+    }
+  ]
+}

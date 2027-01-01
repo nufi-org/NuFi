@@ -1,0 +1,94 @@
+{
+  "summary": {
+    "mode": "ingest_new",
+    "total": 10,
+    "ready_for_ingest": 6,
+    "quarantine_review": 0,
+    "awaiting_user_input": 4,
+    "resource_usage": {
+      "direct_search_queries": 15,
+      "chromium_install_invoked": false,
+      "chromium_pages_loaded": 0
+    }
+  },
+  "results": [
+    {
+      "item_id": "koshari",
+      "canonical_key": "dish.eg.koshari",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "hummus",
+      "canonical_key": "dish.lev.hummus",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "falafel",
+      "canonical_key": "dish.lev.falafel",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "tabbouleh",
+      "canonical_key": "dish.lev.tabbouleh",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "harira",
+      "canonical_key": "dish.ma.harira",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "molokhia",
+      "canonical_key": "dish.eg.molokhia",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "pending-ful-medames",
+      "canonical_key": "review.pending.ful-medames",
+      "status": "awaiting_user_input",
+      "review_reasons": [
+        "awaiting_user_input"
+      ],
+      "queued": true
+    },
+    {
+      "item_id": "pending-saltah",
+      "canonical_key": "review.pending.saltah",
+      "status": "awaiting_user_input",
+      "review_reasons": [
+        "awaiting_user_input"
+      ],
+      "queued": true
+    },
+    {
+      "item_id": "pending-machboos",
+      "canonical_key": "review.pending.machboos",
+      "status": "awaiting_user_input",
+      "review_reasons": [
+        "awaiting_user_input"
+      ],
+      "queued": true
+    },
+    {
+      "item_id": "pending-couscous",
+      "canonical_key": "review.pending.couscous",
+      "status": "awaiting_user_input",
+      "review_reasons": [
+        "awaiting_user_input"
+      ],
+      "queued": true
+    }
+  ]
+}

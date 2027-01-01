@@ -1,0 +1,87 @@
+{
+  "usage": {
+    "direct_search_queries": 13,
+    "chromium_install_invoked": false,
+    "chromium_pages_loaded": 0
+  },
+  "results": [
+    {
+      "url": "https://www.196flavors.com/egypt-koshari/",
+      "file": "www-196flavors-com-egypt-koshari-.html",
+      "ok": true,
+      "method": "direct_search"
+    },
+    {
+      "url": "https://www.196flavors.com/egypt-ful-medames/",
+      "file": "www-196flavors-com-egypt-ful-medames-.html",
+      "ok": true,
+      "method": "direct_search"
+    },
+    {
+      "url": "https://www.196flavors.com/lebanon-tabbouleh/",
+      "file": "www-196flavors-com-lebanon-tabbouleh-.html",
+      "ok": true,
+      "method": "direct_search"
+    },
+    {
+      "url": "https://www.196flavors.com/hummus/",
+      "file": "www-196flavors-com-hummus-.html",
+      "ok": true,
+      "method": "direct_search"
+    },
+    {
+      "url": "https://www.196flavors.com/morocco-harira/",
+      "file": "www-196flavors-com-morocco-harira-.html",
+      "ok": true,
+      "method": "direct_search"
+    },
+    {
+      "url": "https://www.196flavors.com/yemen-saltah/",
+      "file": "www-196flavors-com-yemen-saltah-.html",
+      "ok": true,
+      "method": "direct_search"
+    },
+    {
+      "url": "https://www.loveandlemons.com/hummus-recipe/",
+      "file": "www-loveandlemons-com-hummus-recipe-.html",
+      "ok": true,
+      "method": "direct_search"
+    },
+    {
+      "url": "https://www.loveandlemons.com/tabbouleh/",
+      "file": "www-loveandlemons-com-tabbouleh-.html",
+      "ok": true,
+      "method": "direct_search"
+    },
+    {
+      "url": "https://www.spendwithpennies.com/hummus-recipe/",
+      "file": "www-spendwithpennies-com-hummus-recipe-.html",
+      "ok": true,
+      "method": "direct_search"
+    },
+    {
+      "url": "https://www.spendwithpennies.com/falafel-recipe/",
+      "file": "www-spendwithpennies-com-falafel-recipe-.html",
+      "ok": true,
+      "method": "direct_search"
+    },
+    {
+      "url": "https://www.skinnytaste.com/hummus/",
+      "file": "www-skinnytaste-com-hummus-.html",
+      "ok": true,
+      "method": "direct_search"
+    },
+    {
+      "url": "https://www.lemonblossoms.com/blog/falafel-recipe/",
+      "file": "www-lemonblossoms-com-blog-falafel-recipe-.html",
+      "ok": true,
+      "method": "direct_search"
+    },
+    {
+      "url": "https://www.hungrypaprikas.com/molokhia/",
+      "file": "www-hungrypaprikas-com-molokhia-.html",
+      "ok": true,
+      "method": "direct_search"
+    }
+  ]
+}

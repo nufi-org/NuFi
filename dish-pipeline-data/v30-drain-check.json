@@ -1,0 +1,13 @@
+{
+  "generated_at": "2026-12-31T23:06:37.522Z",
+  "saved_pages": 64,
+  "pending_retrieved_not_decomposed": 0,
+  "full_dishes_checked": 22,
+  "yf_rf_policy": {
+    "yf_scope": "recipe (edible cooked weight after drained-water/deep-fry-bath exclusions and oil absorption)",
+    "rf_scope": "component (EuroFIR retention factor, not a weight yield)",
+    "weight_errors_never_masquerade_as_missing_sources": true,
+    "liquid_phase_grams_policy": "NULL unless explicitly measured"
+  },
+  "passed": true
+}

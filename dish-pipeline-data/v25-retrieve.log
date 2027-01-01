@@ -1,0 +1,82 @@
+wave 1: 20 items direct=66 chromium=0 breaker=false
+wave 2: 20 items direct=83 chromium=2 breaker=false
+wave 3: 20 items direct=66 chromium=0 breaker=false
+wave 4: 20 items direct=61 chromium=0 breaker=false
+wave 5: 20 items direct=62 chromium=0 breaker=false
+wave 6: 20 items direct=66 chromium=0 breaker=false
+wave 7: 17 items direct=71 chromium=0 breaker=false
+{
+  "generated_at": "2026-12-31T21:55:21.263Z",
+  "total_items": 137,
+  "usage": {
+    "direct_search_queries": 475,
+    "chromium_install_invoked": false,
+    "chromium_pages_loaded": 2
+  },
+  "waves": [
+    {
+      "wave": 1,
+      "items": 20,
+      "direct": 66,
+      "chromium": 0,
+      "breaker": false,
+      "cooldown": []
+    },
+    {
+      "wave": 2,
+      "items": 20,
+      "direct": 83,
+      "chromium": 2,
+      "breaker": false,
+      "cooldown": []
+    },
+    {
+      "wave": 3,
+      "items": 20,
+      "direct": 66,
+      "chromium": 0,
+      "breaker": false,
+      "cooldown": []
+    },
+    {
+      "wave": 4,
+      "items": 20,
+      "direct": 61,
+      "chromium": 0,
+      "breaker": false,
+      "cooldown": []
+    },
+    {
+      "wave": 5,
+      "items": 20,
+      "direct": 62,
+      "chromium": 0,
+      "breaker": false,
+      "cooldown": []
+    },
+    {
+      "wave": 6,
+      "items": 20,
+      "direct": 66,
+      "chromium": 0,
+      "breaker": false,
+      "cooldown": []
+    },
+    {
+      "wave": 7,
+      "items": 17,
+      "direct": 71,
+      "chromium": 0,
+      "breaker": false,
+      "cooldown": []
+    }
+  ],
+  "cooldown_log": [],
+  "breaker_log": [],
+  "failure_reasons": {},
+  "reason_counts": {
+    "no_public_source_found": 92,
+    "single_source_only": 27,
+    "sources_retrieved": 18
+  }
+}

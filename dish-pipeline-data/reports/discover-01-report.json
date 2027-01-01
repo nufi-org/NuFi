@@ -1,0 +1,366 @@
+{
+  "summary": {
+    "mode": "discover_catalog",
+    "total": 50,
+    "ready_for_ingest": 50,
+    "quarantine_review": 0,
+    "awaiting_user_input": 0,
+    "resource_usage": {
+      "direct_search_queries": 0,
+      "chromium_install_invoked": false,
+      "chromium_pages_loaded": 0
+    }
+  },
+  "results": [
+    {
+      "item_id": "EG-koshari",
+      "canonical_key": "dish.eg.koshari",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-ful-medames",
+      "canonical_key": "dish.eg.ful-medames",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-taameya",
+      "canonical_key": "dish.eg.taameya",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-molokhia",
+      "canonical_key": "dish.eg.molokhia",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-mahshi",
+      "canonical_key": "dish.eg.mahshi",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-mahshi-karomb",
+      "canonical_key": "dish.eg.mahshi-karomb",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-hawawshi",
+      "canonical_key": "dish.eg.hawawshi",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-feteer-meshaltet",
+      "canonical_key": "dish.eg.feteer-meshaltet",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-macaroni-bechamel",
+      "canonical_key": "dish.eg.macaroni-bechamel",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-bamia",
+      "canonical_key": "dish.eg.bamia",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-kawaree",
+      "canonical_key": "dish.eg.kawaree",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-fattah",
+      "canonical_key": "dish.eg.fattah",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-sayadiyah",
+      "canonical_key": "dish.eg.sayadiyah",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-hamam-mahshi",
+      "canonical_key": "dish.eg.hamam-mahshi",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-kebda-iskandarani",
+      "canonical_key": "dish.eg.kebda-iskandarani",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-feseekh",
+      "canonical_key": "dish.eg.feseekh",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-roz-bel-laban",
+      "canonical_key": "dish.eg.roz-bel-laban",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-umm-ali",
+      "canonical_key": "dish.eg.umm-ali",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-basbousa",
+      "canonical_key": "dish.eg.basbousa",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-luqmet-el-qadi",
+      "canonical_key": "dish.eg.luqmet-el-qadi",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-sambousek",
+      "canonical_key": "dish.eg.sambousek",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-domyatiyya",
+      "canonical_key": "dish.eg.domyatiyya",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-bisara",
+      "canonical_key": "dish.eg.bisara",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-shorbat-adas",
+      "canonical_key": "dish.eg.shorbat-adas",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "EG-warak-enab",
+      "canonical_key": "dish.eg.warak-enab",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-falafel",
+      "canonical_key": "dish.lev.falafel",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-hummus",
+      "canonical_key": "dish.lev.hummus",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-mutabbal",
+      "canonical_key": "dish.lev.mutabbal",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-tabbouleh",
+      "canonical_key": "dish.lev.tabbouleh",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-fattoush",
+      "canonical_key": "dish.lev.fattoush",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-muhammara",
+      "canonical_key": "dish.lev.muhammara",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-labneh",
+      "canonical_key": "dish.lev.labneh",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-shanklish",
+      "canonical_key": "dish.lev.shanklish",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-manakish-zaatar",
+      "canonical_key": "dish.lev.manakish-zaatar",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-manakish-cheese",
+      "canonical_key": "dish.lev.manakish-cheese",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-lahm-bi-ajein",
+      "canonical_key": "dish.lev.lahm-bi-ajein",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-sfiha",
+      "canonical_key": "dish.lev.sfiha",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-fatayer",
+      "canonical_key": "dish.lev.fatayer",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-shawarma",
+      "canonical_key": "dish.lev.shawarma",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-shish-taouk",
+      "canonical_key": "dish.lev.shish-taouk",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-kofta-kebab",
+      "canonical_key": "dish.lev.kofta-kebab",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-kibbeh",
+      "canonical_key": "dish.lev.kibbeh",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-kibbeh-nayyeh",
+      "canonical_key": "dish.lev.kibbeh-nayyeh",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-kibbeh-bil-sanieh",
+      "canonical_key": "dish.lev.kibbeh-bil-sanieh",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-musakhan",
+      "canonical_key": "dish.lev.musakhan",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-mansaf",
+      "canonical_key": "dish.lev.mansaf",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-maqluba",
+      "canonical_key": "dish.lev.maqluba",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-freekeh-soup",
+      "canonical_key": "dish.lev.freekeh-soup",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-fattet-hummus",
+      "canonical_key": "dish.lev.fattet-hummus",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-molokhia-levantine",
+      "canonical_key": "dish.lev.molokhia-levantine",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    }
+  ]
+}

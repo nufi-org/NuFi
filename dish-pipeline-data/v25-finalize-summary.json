@@ -1,0 +1,82 @@
+{
+  "generated_at": "2026-12-31T21:57:47.966Z",
+  "bundle": {
+    "bytes": 5056068,
+    "raw_bytes": 21870037,
+    "checksum_sha256": "082f39475ed1c88a65c5134cfa9cf4373f5c9dedb042c05704762e7c4e6517b5",
+    "dict_id": "nufi-v22-zstd-dict",
+    "dict_version": 1
+  },
+  "dict_meta": {
+    "dict_id": "nufi-v22-zstd-dict",
+    "dict_version": 1
+  },
+  "counts": {
+    "locales": 2,
+    "usda_foods": 13225,
+    "components": 68,
+    "translations": 2557,
+    "dishes": 166,
+    "dish_components": 199,
+    "ingestion_audit": 501,
+    "review_queue": 160
+  },
+  "tier_counts": [
+    {
+      "record_kind": "catalog",
+      "trust_tier": null,
+      "c": 148
+    },
+    {
+      "record_kind": "full",
+      "trust_tier": "dual_source_verified",
+      "c": 15
+    },
+    {
+      "record_kind": "full",
+      "trust_tier": "single_source_verified",
+      "c": 3
+    }
+  ],
+  "queue_counts": [
+    {
+      "status": "pending",
+      "c": 148
+    },
+    {
+      "status": "resolved",
+      "c": 12
+    }
+  ],
+  "pending_by_reason": {
+    "no-public-source-found": 91,
+    "single-source-only": 27,
+    "insufficient-text": 3,
+    "missing-second-source": 5,
+    "retrieved-not-decomposed": 20,
+    "mapping-gap": 2
+  },
+  "full_over_166": "18/166",
+  "phase2_telemetry": {
+    "usage": {
+      "direct_search_queries": 475,
+      "chromium_install_invoked": false,
+      "chromium_pages_loaded": 2
+    },
+    "waves": 7,
+    "reason_counts": {
+      "no_public_source_found": 92,
+      "single_source_only": 27,
+      "sources_retrieved": 18
+    },
+    "cooldown_log": [],
+    "breaker_log": []
+  },
+  "ledger": {
+    "total_full_components": 199,
+    "gap_components": 0,
+    "alias_gap": 0,
+    "dataset_gap": 0,
+    "cmp_frying_status": "verified: all cmp.frying components map to FNDDS 2710180 (Vegetable oil, NFS), close_proxy, is_frying_oil_absorbed=true, no gap_flag."
+  }
+}

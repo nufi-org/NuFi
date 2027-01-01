@@ -1,0 +1,50 @@
+{
+  "generated_at": "2026-12-31T21:29:27.021Z",
+  "bundle": {
+    "bytes": 5050100,
+    "raw_bytes": 21768186,
+    "checksum_sha256": "32399ae492808e8c37d56bb667e3ff11afd86d93150bf64eb562e8f3db0a56ad",
+    "dict_id": "nufi-v22-zstd-dict",
+    "dict_version": 1
+  },
+  "dict_meta": {
+    "dict_id": "nufi-v22-zstd-dict",
+    "dict_version": 1
+  },
+  "counts": {
+    "locales": 2,
+    "usda_foods": 13225,
+    "components": 51,
+    "translations": 2481,
+    "dishes": 166,
+    "dish_components": 104,
+    "ingestion_audit": 492,
+    "review_queue": 160
+  },
+  "status_counts": [
+    {
+      "record_kind": "catalog",
+      "c": 157
+    },
+    {
+      "record_kind": "full",
+      "c": 9
+    }
+  ],
+  "queue_counts": [
+    {
+      "status": "pending",
+      "c": 157
+    },
+    {
+      "status": "resolved",
+      "c": 3
+    }
+  ],
+  "pending_by_reason": {
+    "single-source-only": 46,
+    "no-public-source-found": 91,
+    "retrieved-not-decomposed": 20
+  },
+  "remediation": []
+}

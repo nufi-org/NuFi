@@ -1,0 +1,3041 @@
+{
+  "summary": {
+    "generated_at": "2026-12-31T23:08:00.479Z",
+    "total_entries": 149,
+    "retrieval_items": 144,
+    "dataset_gap_items": 5,
+    "readiness_counts": {
+      "blocked_external_evidence": 147,
+      "recipe_evidence_single_source_only": 2
+    },
+    "semantic_title_gate_counts": {
+      "not_run": 142,
+      "passed": 2,
+      "not_applicable": 5
+    },
+    "retrieval_miss_reason_counts": {
+      "paywall": 1,
+      "off-family": 103,
+      "none": 40
+    },
+    "dataset_gap_disposition": [
+      {
+        "ingredient": "freekeh",
+        "disposition": "blocked_external_evidence",
+        "verified_entry": null,
+        "local_usda_matches": 0,
+        "source_id": null,
+        "sha256": null,
+        "release_date": null
+      },
+      {
+        "ingredient": "sumac",
+        "disposition": "blocked_external_evidence",
+        "verified_entry": null,
+        "local_usda_matches": 0,
+        "source_id": null,
+        "sha256": null,
+        "release_date": null
+      },
+      {
+        "ingredient": "pomegranate molasses",
+        "disposition": "blocked_external_evidence",
+        "verified_entry": null,
+        "local_usda_matches": 0,
+        "source_id": null,
+        "sha256": null,
+        "release_date": null
+      },
+      {
+        "ingredient": "Aleppo pepper",
+        "disposition": "blocked_external_evidence",
+        "verified_entry": null,
+        "local_usda_matches": 0,
+        "source_id": null,
+        "sha256": null,
+        "release_date": null
+      },
+      {
+        "ingredient": "rose/orange blossom water and mahlab",
+        "disposition": "blocked_external_evidence",
+        "verified_entry": null,
+        "local_usda_matches": 0,
+        "source_id": null,
+        "sha256": null,
+        "release_date": null
+      }
+    ],
+    "no_fabricated_evidence": true
+  },
+  "entries": [
+    {
+      "canonical_key": "dish.dz.chakhchoukha",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "paywall",
+      "evidence_hash": "434e57759abaa5b67b4874b8d07f91ac41b74162cde78696ea7016e7c21eccd2"
+    },
+    {
+      "canonical_key": "dish.dz.kalinti",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "2324e37897aaa8c725d3396a027a5ba777c1c290c9be24522cb1232bd4baec48"
+    },
+    {
+      "canonical_key": "dish.dz.matlouh",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "b032d0b61085a83d0e57fd9c274eabb38100caf8c6cbfb208327abb2f4a4b23e"
+    },
+    {
+      "canonical_key": "dish.dz.rechta",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "29fdd19b4a757fc22f49aa30f6fd6c5e7e3754f662cb331c164e8437b69cd749"
+    },
+    {
+      "canonical_key": "dish.eg.bamia",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "8595795086c1471e4cb6107ab1f5884afce50eef0e386da0e2429492e8e104d6"
+    },
+    {
+      "canonical_key": "dish.eg.bisara",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "ffcef82030bf5e1db96b407c69f4602583eb9a902fed77f0d67beb5400bbed91"
+    },
+    {
+      "canonical_key": "dish.eg.domyatiyya",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "e5190479091b3fd754c3493fc379dbd06b88db83fe173abd2c1581558c777a2c"
+    },
+    {
+      "canonical_key": "dish.eg.feseekh",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "bf9f256e4481bd70b8a01d92de719901851396a41b36a2df5226cef8cf77b626"
+    },
+    {
+      "canonical_key": "dish.eg.feteer-meshaltet",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "1b56c524fceca10464eaf8e490864b7c6908c63cf655b44681390be0efe239ea"
+    },
+    {
+      "canonical_key": "dish.eg.hamam-mahshi",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "a5cfb97acb44604b08447f681805c2dd6d5791648933ed9c31a3aa01af2c9bf1"
+    },
+    {
+      "canonical_key": "dish.eg.kawaree",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "bd1f1426efba49608fb00b975863832c81c937b4ece03de2055b14133128b348"
+    },
+    {
+      "canonical_key": "dish.eg.kebda-iskandarani",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "3f1eb03fe69440f651945bb9051e7ab07cd881992c8586f323b37a02361b7fa6"
+    },
+    {
+      "canonical_key": "dish.eg.sambousek",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "2148f6b9e128aec43257dd9351a991ec27c8714d9c2a9eadbadccb724d682202"
+    },
+    {
+      "canonical_key": "dish.eg.sayadiyah",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "bd452018612e3377e6dae2e46f2a8f77e7b60b060bbac15fab774b96e637ea5b"
+    },
+    {
+      "canonical_key": "dish.gulf.balaleet",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "c5098686a6b6d5bcd338cb9c7752f50b8d1ca52392d461b896cd7d2c597f1ee4"
+    },
+    {
+      "canonical_key": "dish.gulf.chebab",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "10e0f8788314d4227d9d99e6274cf5601ce9ac7e6623ae70967cef76649b55ff"
+    },
+    {
+      "canonical_key": "dish.gulf.harees",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "4bb5c80f8e189de6d54150b846def33b17acc5f369efc0e7f3c31bccd166e460"
+    },
+    {
+      "canonical_key": "dish.gulf.jareesh",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "4787486b476d74436b0bfef652d2f669cd122d0fd7ee49ecee9176e3e91a9a8a"
+    },
+    {
+      "canonical_key": "dish.gulf.karak",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "a6e0e1ba7b68ced8174395739c7044c565656cf179f2ec0a32d4b08e3885aa9a"
+    },
+    {
+      "canonical_key": "dish.gulf.khanfaroosh",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "963ce03ad47cd9522218e04d4ef9314cc8247934b37bd35a642e2b0dfaf22c78"
+    },
+    {
+      "canonical_key": "dish.gulf.machboos",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "https://www.unicornsinthekitchen.com/machboos/",
+            "title": "Machboos (Kabsa Chicken and Rice)",
+            "file": "v25/pages/machboos-www-unicornsinthekitchen-com-machboos-.html",
+            "sha256": "ca5d61d1c686cfeb266c3a07de0401229c6feee66fef0b580b3b3458860aa778",
+            "release_date": null,
+            "ingredients_count": 20,
+            "source_parseability_score": 1,
+            "semantic_title_gate": "passed"
+          }
+        ],
+        "usable_pages": 1
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "recipe_evidence_single_source_only",
+      "semantic_title_gate": "passed",
+      "source_parseability_score": 1,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "dc5848b1e399b62f39b8539b48dbcb6676b47082d01db9fb5022b78fe35abf14"
+    },
+    {
+      "canonical_key": "dish.gulf.marqooq",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "ac9cc343acf290909d4966e7908e6b023c7b58259e957fefbe4136dcb96e2113"
+    },
+    {
+      "canonical_key": "dish.gulf.qahwa",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "905d29d5f3d54da6e8686fc54b306a5f27cdb2ef2516d0242b36a7b4396c9fe4"
+    },
+    {
+      "canonical_key": "dish.gulf.raqaq",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "1d8b7e81f5f92a594f65367951a850bb6500724b642ea9a9a43d74a621b78b17"
+    },
+    {
+      "canonical_key": "dish.gulf.saloona",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "c2b20f390ecab5b07088cb0fced3a845821182fde28b184df542d5b6d9d00988"
+    },
+    {
+      "canonical_key": "dish.gulf.sulaimani",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "90fb04fcfca021081ca88fac233dfa6a6e04bd0ec5aa04adb5edebb8d69b0446"
+    },
+    {
+      "canonical_key": "dish.gulf.tharid",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "d957dbaa98377868ff991d9411467c47746098177e9f50d605cb3861b12cea32"
+    },
+    {
+      "canonical_key": "dish.iq.iraqi-biryani",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "aca743236effaff392c787243de05c9be3aef4eb02a40f3e3ef2684c8276ea41"
+    },
+    {
+      "canonical_key": "dish.iq.masgouf",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "5116970d1de6c6871c4134052d5e6b88ca6f115a4e4e095b4052749cb789db35"
+    },
+    {
+      "canonical_key": "dish.iq.pacha",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "d0abdfea05c1f33956ae071654979b815c54dcd86e4776f2a4bb51cb39ac5b9c"
+    },
+    {
+      "canonical_key": "dish.iq.samoon",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "8af6013afe91a3e3564d78ce596c131e7e3683de59cab3ac8be5784a9b341ba8"
+    },
+    {
+      "canonical_key": "dish.iq.tashreeb",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "734474219672973ba1e23b6ba54678cc63f894361b756ccf5a74f2419e3b92ac"
+    },
+    {
+      "canonical_key": "dish.iq.tbeet",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "96f93a29fc13998c83b5b3b2a24ee794b1e69bd433d04bf9939a7b743b44d947"
+    },
+    {
+      "canonical_key": "dish.iq.tepsi-baytinijan",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "562dff3f101d536634e3460cfc99f38141c247299b39d2bf451802e0154b099d"
+    },
+    {
+      "canonical_key": "dish.ir.baghali-polo",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "5d93e1f30f86a1b73502663e6cee8e305048487f92e1aa5843182a285b517181"
+    },
+    {
+      "canonical_key": "dish.ir.gheymeh",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "2b74e5df3cea4dd41ea8bd4886edec5a72b628b1c40dc61e65068fa2a504283b"
+    },
+    {
+      "canonical_key": "dish.ir.sangak",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "a914bccf646f52909b9aedc0d004aa9ce6987003fa429127e864a3ab2328d535"
+    },
+    {
+      "canonical_key": "dish.lev.duqqa",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "67949d1fce289ca5ae43ab2dd91917ba6780f833843159e3bcc78e63744499a9"
+    },
+    {
+      "canonical_key": "dish.lev.halawet-el-jibn",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "7dd3297f4568fce1f4368e0726cd3f58b4842ee664b8ee17fea802d902d371e4"
+    },
+    {
+      "canonical_key": "dish.lev.muhallabiyeh",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "155c1293083e49d52faa5bc92b67ffed94ace401c45375cffd9e59c25fde9632"
+    },
+    {
+      "canonical_key": "dish.lev.mutabbal",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "2eee45302dcb6c6c6e38c74721b9e6cdd3c573a6eefb49c1c1ac40f129f002c5"
+    },
+    {
+      "canonical_key": "dish.lev.shanklish",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "173d774858e7d1044e7d71d4cf4afad49632481c890a08deb17e90d07a69b250"
+    },
+    {
+      "canonical_key": "dish.ma.bastilla",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "2c7f6fd0be30cc240c491d84fbf76858a916fefaa8efc6d9e4bcf36c897f00c5"
+    },
+    {
+      "canonical_key": "dish.ma.chebakia",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "d6e607b0cfca3bf873ab829038e9b9b9ec3485f0838b162fa72fa4225e7c0ca3"
+    },
+    {
+      "canonical_key": "dish.ma.couscous",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "https://www.unicornsinthekitchen.com/how-to-cook-couscous/",
+            "title": "How To Cook Couscous",
+            "file": "v25/pages/couscous-www-unicornsinthekitchen-com-how-to-cook-couscous-.html",
+            "sha256": "3ec35d6b14cde347d187df105c653b0bd1fc3c9512974430f4a434769f3586ae",
+            "release_date": null,
+            "ingredients_count": 4,
+            "source_parseability_score": 1,
+            "semantic_title_gate": "passed"
+          }
+        ],
+        "usable_pages": 1
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "recipe_evidence_single_source_only",
+      "semantic_title_gate": "passed",
+      "source_parseability_score": 1,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "a245a4ec93818a57bfe5e3574ef34c23b9e66e10633cef73222056f6651ac984"
+    },
+    {
+      "canonical_key": "dish.ma.kaab-el-ghazal",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "6b2aafdb325f12f08ef4d9f4c4d4c42016a42fd1f74be445090a86845d2deb25"
+    },
+    {
+      "canonical_key": "dish.ma.kefta-tagine",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "cc333ba0f6d65375cb30f86fb4916622d9097b53a2a48b5051e470417e9d2dbe"
+    },
+    {
+      "canonical_key": "dish.ma.loubia",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "bad41ea16f79c831ed2294d72c07ef23dbb7185583b09310e2084be3c575cee2"
+    },
+    {
+      "canonical_key": "dish.ma.makroudh",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "01ebdd16febc504a84eeb11101ba5d0653eb3571a51694ee0a73ee652c35bbbc"
+    },
+    {
+      "canonical_key": "dish.ma.merguez",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "fd56ef3d24adec92b815ca3d91a01f75833f3f4b6b297e7abb4dc6757100662b"
+    },
+    {
+      "canonical_key": "dish.ma.rfissa",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "bd9701fcaad77bc06d7ff6d439f50db5bec101ab08d8127f78090e5d17bc805a"
+    },
+    {
+      "canonical_key": "dish.ma.sellou",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "54f2276be448ce9e3b541a46bce7b43e60fde68e329b4a3f9ef881867cfebf37"
+    },
+    {
+      "canonical_key": "dish.ma.sfenj",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "71fb98cdb005982a43b9a80df988d6cb25d5eff25a81edc62f1482e7095c22d8"
+    },
+    {
+      "canonical_key": "dish.ma.tajine",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "8a5b1077f3ef9903cefe13e854dc816623fae194ab89d7ec9b5f4e55058547c9"
+    },
+    {
+      "canonical_key": "dish.ma.tanjia",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "eaf49a64b416c36b5f20f8890a01667e5bc5f86095fc7e726ba3e1cc7e9584b3"
+    },
+    {
+      "canonical_key": "dish.sd.asida",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "7ed8aecaba083fe46e8ed633546da40f321fecbb2d56c2b85fd9bed1f0c5542c"
+    },
+    {
+      "canonical_key": "dish.sd.gorrasa",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "555ba26f2b7b955b03fe344bb871944e2019b5a336c1c59dd1cdc676d0990ac5"
+    },
+    {
+      "canonical_key": "dish.sd.jabana",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "356d654de2f7cbed01e7c39076773dd981cf18f81fad9032d4efcdebbb8d934f"
+    },
+    {
+      "canonical_key": "dish.sd.kajaik",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "c2015777336a82c62c7e2d6a24e505b75ed55b4942f4801b4011f775dfd54d7a"
+    },
+    {
+      "canonical_key": "dish.sd.kisra",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "d2d97b0644b5409490149c0d85f030896a0faf77fa7bf5390a3778a18667c9f2"
+    },
+    {
+      "canonical_key": "dish.sd.madida",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "e1064389b655467cb5801cfcbf9d32735d47b27c43fb46c2493efa16a6a400bf"
+    },
+    {
+      "canonical_key": "dish.sd.mullah",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "24d0f708a0b495bd44620bd005b9b2221c686284ada3c7cd435df9fdbc9cb0b1"
+    },
+    {
+      "canonical_key": "dish.sd.waika",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "da9012b7532b5a9f141b5485fcdd5b30d46b298e8b50750a41c77f7d26101f27"
+    },
+    {
+      "canonical_key": "dish.tn.brik",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "ac8be6e4525d8a03b36ffa6555b4e7b522af2d4aef60b67818f3b5dbb3725d7e"
+    },
+    {
+      "canonical_key": "dish.tn.lablabi",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "e8b8a9c98bfad1c240b982f4589d873aa57c51f35b3240eb1c6d4192480a4555"
+    },
+    {
+      "canonical_key": "dish.tn.msoki",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "f5de7b7102c70bb7eacbf47db330289072cd45eb08915be3fd1ebe3dabbabfb0"
+    },
+    {
+      "canonical_key": "dish.tn.ojja",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "53c6d23c1388edfd40bfb199229e6b5ed452afa31c369ee052c72a29bc6f1679"
+    },
+    {
+      "canonical_key": "dish.ye.aqeedah",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "61086a72cc9d71854d37fcd2b24aeac009b4777e035fe455c9be21cd48169b8a"
+    },
+    {
+      "canonical_key": "dish.ye.areeka",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "770dfe9efa34d4433358f1bd3293786e995b11b66b0c9066d61d36b830455ac6"
+    },
+    {
+      "canonical_key": "dish.ye.bint-al-sahn",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "bde9513ee8e57eda1d50003dc2281d6cb3ae7180edd1c0e4d9d66ffbd583ecfd"
+    },
+    {
+      "canonical_key": "dish.ye.fahsa",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "ec22780f40fe970ec98ab6e52dd3ba7fd190ccc1245fd62bc16309d312288779"
+    },
+    {
+      "canonical_key": "dish.ye.haradh",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "d5020a037f83af5d71bb51fe469f0025b409a3ca966bf3690e1cc77b3ae5ce92"
+    },
+    {
+      "canonical_key": "dish.ye.masoub",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "d713d077a7a70ea4d83b095fc0550505d3e2c53bd4db5d231d856fe0b438362a"
+    },
+    {
+      "canonical_key": "dish.ye.sahawiq",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "d6f01171712ddcfed231c2907b4b7e803fc556c88b565543729f0a4187f1e1cb"
+    },
+    {
+      "canonical_key": "dish.ye.saltah",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "f2a02b2602472212d026e08f8c950b50865ee9354bda5b7c9846f249a99d2fe4"
+    },
+    {
+      "canonical_key": "dish.ye.shafoot",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "14303bba437fa2b337f11691f91347b4bfd35ad9a398ad119aefd5e30311adef"
+    },
+    {
+      "canonical_key": "dish.ye.zurbian",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "0fd81dc28ebcc8a8edd023d088aad29818889f2b5ee5b669870e4eb45d0c59c9"
+    },
+    {
+      "canonical_key": "dish.dz.taktouka",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "07d7500a35aa42e23c8227fe5ceacf5adcb9793788c1b389e6282b17aa4969f6"
+    },
+    {
+      "canonical_key": "dish.eg.fattah",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "d0fb897a6246704c78cdcd4ce426ec2c1f1c5ba3e438ea14a4609d46d1642ba2"
+    },
+    {
+      "canonical_key": "dish.eg.luqmet-el-qadi",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "8e85d00f6e12d9e1ffe7ac6df9f2e5257f6dcc7d31785b24f727cd7ae47ae51f"
+    },
+    {
+      "canonical_key": "dish.eg.macaroni-bechamel",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "921315d6c26ceab1229265e46837ec26b1c79d97d919ef28e4fa44cbacea0c67"
+    },
+    {
+      "canonical_key": "dish.eg.mahshi",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "a926f4e6c37148d6dee2b0d926f8d82ccee3509cd6af52580bd9940fc2f90796"
+    },
+    {
+      "canonical_key": "dish.eg.mahshi-karomb",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "9775f7d3a29de1913ab14b2d83466f61cabcac4a4c2b7b4a60d9fcf0b69a2212"
+    },
+    {
+      "canonical_key": "dish.eg.roz-bel-laban",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:roz-bel-laban-www-alphafoodie-com-rice-pudding-.html",
+            "title": null,
+            "file": "v25/pages/roz-bel-laban-www-alphafoodie-com-rice-pudding-.html",
+            "sha256": "a3ee3eb655dc5d0e37e99b615f8acd742d0c03ae80781aabe61900d43e5233da",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          },
+          {
+            "source_id": "saved_page:roz-bel-laban-www-unicornsinthekitchen-com-sholeh-zard-persian-saffron-rice-pudding-.html",
+            "title": null,
+            "file": "v25/pages/roz-bel-laban-www-unicornsinthekitchen-com-sholeh-zard-persian-saffron-rice-pudding-.html",
+            "sha256": "41897d0c3cc115edc11c8b29d2871c51fac713c3283cd0e6efd6652a1cd50e91",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "9479e730a841a14eee0156d715a0c201424df4f76850d22ba93f1b1b88a347c6"
+    },
+    {
+      "canonical_key": "dish.eg.shorbat-adas",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "e69554996108e8ec5e4ce4392531cc79485adb316418b2f340097218f4805bad"
+    },
+    {
+      "canonical_key": "dish.eg.taameya",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "e44794bb5a4ea29ac958a788e263b3e3eeaf5263541b796b0b5fd874c5a6bbc4"
+    },
+    {
+      "canonical_key": "dish.eg.umm-ali",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "a87e1cdc04926e25e3637bd2c226f08aa1e95d8b510d332424fdfd80b8676a06"
+    },
+    {
+      "canonical_key": "dish.eg.warak-enab",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:warak-enab-www-alphafoodie-com-vegetarian-stuffed-grape-leaves-dolmas-.html",
+            "title": null,
+            "file": "v25/pages/warak-enab-www-alphafoodie-com-vegetarian-stuffed-grape-leaves-dolmas-.html",
+            "sha256": "cd82aa96abbaae126902d3555bb16688c21ee3fcef77daee4864aae87a70041c",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          },
+          {
+            "source_id": "saved_page:warak-enab-www-unicornsinthekitchen-com-authentic-dolma-recipe-stuffed-grape-leaves-.html",
+            "title": null,
+            "file": "v25/pages/warak-enab-www-unicornsinthekitchen-com-authentic-dolma-recipe-stuffed-grape-leaves-.html",
+            "sha256": "3bee96f811f2a4d8eed34a47e6b48fdb29e7237b3a06c691951751ddc6c986bb",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "d88f5487fff6f39b6efe76cf8e45c03463fef74704dcf2d6c0cc7fa1934cad51"
+    },
+    {
+      "canonical_key": "dish.gulf.jallab",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "ba392d71423511b202b8ff5c6dfea44288a8e020b755c8cdf09061817ac8e2d3"
+    },
+    {
+      "canonical_key": "dish.gulf.laban-drink",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:laban-drink-www-alphafoodie-com-how-to-make-ayran-doogh-.html",
+            "title": null,
+            "file": "v25/pages/laban-drink-www-alphafoodie-com-how-to-make-ayran-doogh-.html",
+            "sha256": "503d9fde9fc928c153ce2628dd5fc011c80437efe85429776f89b2762282d55f",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "44000ec881500bbfc59ede68a5c5b0bd174b46e508a233108f7cf7e349a903ea"
+    },
+    {
+      "canonical_key": "dish.gulf.luqaimat",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:luqaimat-www-unicornsinthekitchen-com-luqaimat-middle-eastern-sweet-dumplings-.html",
+            "title": null,
+            "file": "v25/pages/luqaimat-www-unicornsinthekitchen-com-luqaimat-middle-eastern-sweet-dumplings-.html",
+            "sha256": "111371b593d0de1462055ae22e7d27b3d8234a2eae6f8b13c8488fd9e0877300",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "c227c19545ed4a8474cdcb8844be784e695b3ef3a3646cb6eb49824c3f40412c"
+    },
+    {
+      "canonical_key": "dish.gulf.mandi",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:mandi-www-unicornsinthekitchen-com-chicken-mandi-.html",
+            "title": null,
+            "file": "v25/pages/mandi-www-unicornsinthekitchen-com-chicken-mandi-.html",
+            "sha256": "cc6628c0f6f44fa432f1327f0bbde167184e602fac335f99e577369aef086ed4",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "4c44dcee4eea4a92a3d87f81dd29cb7c66e75f457dcca00503bbed7f0ad86cef"
+    },
+    {
+      "canonical_key": "dish.gulf.sago",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:sago-www-alphafoodie-com-mango-sago-dessert-.html",
+            "title": null,
+            "file": "v25/pages/sago-www-alphafoodie-com-mango-sago-dessert-.html",
+            "sha256": "1e80bfab2d1d4734cd130628194ff9d91780cdfdf124c62b59ba3bb89f7c1848",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "c6e6dded0635729262353114ec699702f973674557680d0bb5fbb48902c2c423"
+    },
+    {
+      "canonical_key": "dish.iq.gus",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "813a51896e7949006bdde87e6d0830954979220f55e50f10827c741002045615"
+    },
+    {
+      "canonical_key": "dish.iq.iraqi-dolma",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "218d082b0dc8af08ff237d13f4cb721558ba27e9e8c4fb3cc1d3e0d715b5b8fe"
+    },
+    {
+      "canonical_key": "dish.iq.kleicha",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:kleicha-www-unicornsinthekitchen-com-kleicha-iraqi-date-cookies-.html",
+            "title": null,
+            "file": "v25/pages/kleicha-www-unicornsinthekitchen-com-kleicha-iraqi-date-cookies-.html",
+            "sha256": "7d0984e8d8ada7a771b752fe854b5c347efefc001fd070259d2f722bc54ce16a",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "ad218b78f6616969d17075f0c1347eacfef6e06eb541fcce2330512063197922"
+    },
+    {
+      "canonical_key": "dish.ir.ash-reshteh",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:ash-reshteh-www-unicornsinthekitchen-com-ash-reshteh-persian-noodle-soup-.html",
+            "title": null,
+            "file": "v25/pages/ash-reshteh-www-unicornsinthekitchen-com-ash-reshteh-persian-noodle-soup-.html",
+            "sha256": "d7aea6734a7e2503f6c4fb26c6bcd9d59869d1a6433435ebc991f6b115556ef5",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "b6416e0a3cf62aa2db7a007f353fc0e3478791fd075996096163f9397582193e"
+    },
+    {
+      "canonical_key": "dish.ir.barbari",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:barbari-www-unicornsinthekitchen-com-sourdough-barbari-recipe-.html",
+            "title": null,
+            "file": "v25/pages/barbari-www-unicornsinthekitchen-com-sourdough-barbari-recipe-.html",
+            "sha256": "a6e963ec9dd6ed0929abe9f3f6f4c1d65dc5b9d2ed87ee53d1372f7064f1963a",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "b5187dc20a2da361a285922d167a2054dfa001b3e1cfe3ac93e20052a3e794b1"
+    },
+    {
+      "canonical_key": "dish.ir.chelow-kabab",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:chelow-kabab-www-unicornsinthekitchen-com-kabob-koobideh-recipe-.html",
+            "title": null,
+            "file": "v25/pages/chelow-kabab-www-unicornsinthekitchen-com-kabob-koobideh-recipe-.html",
+            "sha256": "f7828d0ef9ac3a3e0844b639f857de35461b04725032347e6992ec53da103211",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "db1e813c25a1e259592f2bfc2c2b3ecfa08eee5ca84ff9ad59225fd36822375b"
+    },
+    {
+      "canonical_key": "dish.ir.fesenjan",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:fesenjan-www-unicornsinthekitchen-com-khoresht-fesenjan-persian-pomegranate-and-walnut-st.html",
+            "title": null,
+            "file": "v25/pages/fesenjan-www-unicornsinthekitchen-com-khoresht-fesenjan-persian-pomegranate-and-walnut-st.html",
+            "sha256": "0a78f9b419a76e77e93d5730f8be46c4e478d5906361dac3065b82b1fb4fe8e3",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "18698d35d5eb827f35ed3f1a5d516a25ce710bb45f8d5be860a62dbd99d991e6"
+    },
+    {
+      "canonical_key": "dish.ir.ghormeh-sabzi",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:ghormeh-sabzi-www-unicornsinthekitchen-com-ghormeh-sabzi-persian-herb-stew-.html",
+            "title": null,
+            "file": "v25/pages/ghormeh-sabzi-www-unicornsinthekitchen-com-ghormeh-sabzi-persian-herb-stew-.html",
+            "sha256": "1093c0e48be44c0bd6c8108095249996e744b059ace84aee0ef572e52c9fb5e0",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "2306b99e270966743f39df73d79aa9460e85dae9987b9827b50d6d014f75e646"
+    },
+    {
+      "canonical_key": "dish.ir.kuku-sabzi",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:kuku-sabzi-www-unicornsinthekitchen-com-kuku-sabzi-persian-herb-frittata-.html",
+            "title": null,
+            "file": "v25/pages/kuku-sabzi-www-unicornsinthekitchen-com-kuku-sabzi-persian-herb-frittata-.html",
+            "sha256": "9a77fbf4224c71a7aed9f54f3510737c74ed3146f95170f2c8dab84caee4550f",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "a012ea694ba2defed9092a41fd0a12bc8f6e9b819f52d9d7728beda72ad4ff26"
+    },
+    {
+      "canonical_key": "dish.ir.mirza-ghasemi",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:mirza-ghasemi-www-unicornsinthekitchen-com-mirza-ghasemi-eggplants-tomatoes-.html",
+            "title": null,
+            "file": "v25/pages/mirza-ghasemi-www-unicornsinthekitchen-com-mirza-ghasemi-eggplants-tomatoes-.html",
+            "sha256": "ab5ec27e04d2854200c7b0f8ca43a40700a7aeb29febffe73f37e2033da1266b",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "02525cafe78c19ed8cee1743f2cd1cfbfb0f0b7c2cca6c607cd6add36b4ab2d9"
+    },
+    {
+      "canonical_key": "dish.ir.tahdig",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:tahdig-www-alphafoodie-com-persian-crispy-rice-.html",
+            "title": null,
+            "file": "v25/pages/tahdig-www-alphafoodie-com-persian-crispy-rice-.html",
+            "sha256": "4f00625d57c9e2edddff9161415d9185bf2deaa3b6964b03b3f9000fdf47b500",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          },
+          {
+            "source_id": "saved_page:tahdig-www-unicornsinthekitchen-com-fish-tahdig-.html",
+            "title": null,
+            "file": "v25/pages/tahdig-www-unicornsinthekitchen-com-fish-tahdig-.html",
+            "sha256": "2e9c77a08bd8ad2523dec40dbd7326e199dbf8811bf8b838af55279939896687",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "6803b94f8251c5dd96d3f2cefe4cb77e9ee7192f439b1b65bb2d73018957f15e"
+    },
+    {
+      "canonical_key": "dish.ir.zereshk-polo",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:zereshk-polo-www-unicornsinthekitchen-com-zereshk-polo-morgh-.html",
+            "title": null,
+            "file": "v25/pages/zereshk-polo-www-unicornsinthekitchen-com-zereshk-polo-morgh-.html",
+            "sha256": "f497e3f4cac9f4e7998e832d5c95b6d6890015216827c66b85daaa785a49fe71",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "bbccee859e821f6c06293e9eefe2e5be3a60cc56f577b1157d67c4272938487e"
+    },
+    {
+      "canonical_key": "dish.kurd.kurdish-dolma",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "79ee67d86f356be3195b94d10bf3d015abe21940208c0044b3251597f88606a5"
+    },
+    {
+      "canonical_key": "dish.lev.atayef",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:atayef-www-alphafoodie-com-qatayef-.html",
+            "title": null,
+            "file": "v25/pages/atayef-www-alphafoodie-com-qatayef-.html",
+            "sha256": "09abf72bac3e8d456ae70ff4d4737e55a6ac1482d8ae3d5a1111de0f39a014c9",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          },
+          {
+            "source_id": "saved_page:atayef-www-unicornsinthekitchen-com-qatayef-recipe-.html",
+            "title": null,
+            "file": "v25/pages/atayef-www-unicornsinthekitchen-com-qatayef-recipe-.html",
+            "sha256": "f8cc3d1c9db3440e3f3ad86c31ab2a758bf89f3cd9ad720fb5cc890ade038a8e",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "efdb2716c6fcf0f698f6c45065d83dc2acb58327f8c06e33f7278d748ce6282d"
+    },
+    {
+      "canonical_key": "dish.lev.baharat",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:baharat-www-alphafoodie-com-lebanese-7-spice-blend-sabaa-baharat-.html",
+            "title": null,
+            "file": "v25/pages/baharat-www-alphafoodie-com-lebanese-7-spice-blend-sabaa-baharat-.html",
+            "sha256": "a6e761eff156754deef052fb96407d245fe4bd70fb985b02e4f3151e6591a31a",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          },
+          {
+            "source_id": "saved_page:baharat-www-unicornsinthekitchen-com-fish-seasoning-baharat-samak-.html",
+            "title": null,
+            "file": "v25/pages/baharat-www-unicornsinthekitchen-com-fish-seasoning-baharat-samak-.html",
+            "sha256": "abaa5e3515c2b08c0c76d4e5797314cb2f39b14e137ff4c9d1b5de553f993c1a",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "43e7db014ed6014476145515cb036ba6d6c5971b8b1fb6294208a17931f0d161"
+    },
+    {
+      "canonical_key": "dish.lev.baklava",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "25e0ec38e682a996ccc22b516bc5d6bae545f14d88905b448c11fb16a95ece1d"
+    },
+    {
+      "canonical_key": "dish.lev.fatayer",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:fatayer-www-alphafoodie-com-spinach-fatayer-lebanese-spinach-pie-.html",
+            "title": null,
+            "file": "v25/pages/fatayer-www-alphafoodie-com-spinach-fatayer-lebanese-spinach-pie-.html",
+            "sha256": "a636b6ff897d40e4757584c0e3848d01252d5f8f326aac6a150009292dc98f84",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          },
+          {
+            "source_id": "saved_page:fatayer-www-unicornsinthekitchen-com-fatayer-lebanese-savory-hand-pies-.html",
+            "title": null,
+            "file": "v25/pages/fatayer-www-unicornsinthekitchen-com-fatayer-lebanese-savory-hand-pies-.html",
+            "sha256": "8475075ee4ff03bfb75d7b376b351e7f930a5fae20c1cd0e194e82edb9cb4bbd",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "534b917d9b046e5d1534bb44c11cd0cb4a7e14d64f06578cf4fa8ec22c2f3116"
+    },
+    {
+      "canonical_key": "dish.lev.fattet-hummus",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:fattet-hummus-www-alphafoodie-com-simple-chickpea-pita-fatteh-.html",
+            "title": null,
+            "file": "v25/pages/fattet-hummus-www-alphafoodie-com-simple-chickpea-pita-fatteh-.html",
+            "sha256": "a8ac0d0f879325db462a9ac7a96c459727038ea46875d258bada82cf62d7df40",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "273a5e404e93896245e7a05a7d8c75ab83197d3a01b7e7d55657b7e4a9658c4c"
+    },
+    {
+      "canonical_key": "dish.lev.fattoush",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:fattoush-www-alphafoodie-com-traditional-lebanese-fattoush-salad-.html",
+            "title": null,
+            "file": "v25/pages/fattoush-www-alphafoodie-com-traditional-lebanese-fattoush-salad-.html",
+            "sha256": "b733ec5395f616d4f5aebdab1e6a76a8e32783366c89a305eecb6350a6086ed6",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          },
+          {
+            "source_id": "saved_page:fattoush-www-unicornsinthekitchen-com-fattoush-recipe-.html",
+            "title": null,
+            "file": "v25/pages/fattoush-www-unicornsinthekitchen-com-fattoush-recipe-.html",
+            "sha256": "20fb1741a7ddf81490239cfa323b69ef735d18c310f0df7fbfcc63a13eed5601",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "9ade512708750106955aba9dca09daabe36bf5a2d735a620c6b69c8435e77946"
+    },
+    {
+      "canonical_key": "dish.lev.freekeh-soup",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "d09feab7be270207ad597fb9c1299613a7dbec33a1df1d9e8197fa9b6703a0af"
+    },
+    {
+      "canonical_key": "dish.lev.kibbeh",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "26bf0a55cceef3371c595ec3e66d08884d3bab54632190bd9e4b9e5f1ffa5531"
+    },
+    {
+      "canonical_key": "dish.lev.kibbeh-bil-sanieh",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "96646b5afb8be3f9f907b58cfd7765f5541f16b6df9d6b19b21fc6bfd7af142f"
+    },
+    {
+      "canonical_key": "dish.lev.kibbeh-nayyeh",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "6097571e9f982f63eb8e2b3d3e314203de1bf411585a5618bb747dd441243010"
+    },
+    {
+      "canonical_key": "dish.lev.knafeh",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:knafeh-www-alphafoodie-com-easy-knafeh-kunafa-.html",
+            "title": null,
+            "file": "v25/pages/knafeh-www-alphafoodie-com-easy-knafeh-kunafa-.html",
+            "sha256": "3b9c7b2a8974e0e27258c647d6647db20b16acc888d86470f9edc2e158cb30c3",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "bfefcf831554b76bdd13edcab4496b83286cd29c34f37c42bfa03313d7f218e6"
+    },
+    {
+      "canonical_key": "dish.lev.kofta-kebab",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "df490bcbc74f9963f48ba1610c12291f4ab5ef419c4338bd83fd9a57084395f6"
+    },
+    {
+      "canonical_key": "dish.lev.lahm-bi-ajein",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "50fcbce61dd956fe6268e754cd5b3d2ca6858de3dcb6bd4a7aba89f0c01f49fd"
+    },
+    {
+      "canonical_key": "dish.lev.maamoul",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "d418aa89e827fb11c669bac82410cd0b7c82bd36c111dce970dfc9644f692c42"
+    },
+    {
+      "canonical_key": "dish.lev.manakish-cheese",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:manakish-cheese-www-alphafoodie-com-easy-cheese-flatbread-cheese-manakish-.html",
+            "title": null,
+            "file": "v25/pages/manakish-cheese-www-alphafoodie-com-easy-cheese-flatbread-cheese-manakish-.html",
+            "sha256": "76be19f5ffbb307abdb1619a38f8bda108506ce84f84af3b8a929387ebbbed69",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          },
+          {
+            "source_id": "saved_page:manakish-cheese-www-unicornsinthekitchen-com-honeycomb-bread-.html",
+            "title": null,
+            "file": "v25/pages/manakish-cheese-www-unicornsinthekitchen-com-honeycomb-bread-.html",
+            "sha256": "a2ed5daee127d4f1182f3e39a8860873b25a0094bc7ee2720f4e4bf5d6cf6b27",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "d17766fe830d12f4d748ec072c5b1d431dec1b6efa55e5b175fd9b4cbabc6a3e"
+    },
+    {
+      "canonical_key": "dish.lev.manakish-zaatar",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:manakish-zaatar-www-alphafoodie-com-middle-eastern-zaatar-bread-manakish-zaatar-.html",
+            "title": null,
+            "file": "v25/pages/manakish-zaatar-www-alphafoodie-com-middle-eastern-zaatar-bread-manakish-zaatar-.html",
+            "sha256": "f33a7245849506274436fbbcbce24ee91bb53b2c4914154b50565268c4f4ba07",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          },
+          {
+            "source_id": "saved_page:manakish-zaatar-www-unicornsinthekitchen-com-grilled-zaatar-chicken-recipe-.html",
+            "title": null,
+            "file": "v25/pages/manakish-zaatar-www-unicornsinthekitchen-com-grilled-zaatar-chicken-recipe-.html",
+            "sha256": "484cb05bae5c685b2253895c116eb76f6bad63f2e3fdb7d63ac6cc8dcf21ec31",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "b9a344aef32974b15d21a3821aa7b1b94f5f2ad6ca253c23096e3a88ec62f147"
+    },
+    {
+      "canonical_key": "dish.lev.mansaf",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:mansaf-www-alphafoodie-com-mansaf-recipe-.html",
+            "title": null,
+            "file": "v25/pages/mansaf-www-alphafoodie-com-mansaf-recipe-.html",
+            "sha256": "2ba50e8966fde6377ec2373ebc6a9da0b846b80b8f1b541a691d4317b2e6f347",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "8f033918ac0abf115c825cb0aa11a77735b134d6b7398d862c7ed19c4da2715c"
+    },
+    {
+      "canonical_key": "dish.lev.maqluba",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "b987b3b06d8d6817686a8ebe560b6554b71d80dd01ba59fdc04229ea1632452a"
+    },
+    {
+      "canonical_key": "dish.lev.molokhia-levantine",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "60ad3c789adb3a0621ec84ecd06004ae72ade94f09ccd1cc0075c889c0d35e13"
+    },
+    {
+      "canonical_key": "dish.lev.muhammara",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:muhammara-www-alphafoodie-com-muhammara-.html",
+            "title": null,
+            "file": "v25/pages/muhammara-www-alphafoodie-com-muhammara-.html",
+            "sha256": "2b0ce94197fd47764a2cc01ef7e9d7bf944ec7679ae3c54aa4605334a71ed28b",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          },
+          {
+            "source_id": "saved_page:muhammara-www-unicornsinthekitchen-com-muhammara-roasted-red-peppers-and-walnut-dip-.html",
+            "title": null,
+            "file": "v25/pages/muhammara-www-unicornsinthekitchen-com-muhammara-roasted-red-peppers-and-walnut-dip-.html",
+            "sha256": "c6139dff0d9d321271bb244013fa0f9595e7cbd6a1a828685469c5ae9d1cec3a",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "dbdb631372d4b2184eee846b1fa9f34ab07df816295dda0eae6dcb67ee534ffa"
+    },
+    {
+      "canonical_key": "dish.lev.musakhan",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "bff57874c22ac85d552453e19beb48e365dc8e5686c4c20882d9ddbc069f7f44"
+    },
+    {
+      "canonical_key": "dish.lev.sfiha",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:sfiha-www-alphafoodie-com-sfiha-lebanese-meat-pies-.html",
+            "title": null,
+            "file": "v25/pages/sfiha-www-alphafoodie-com-sfiha-lebanese-meat-pies-.html",
+            "sha256": "eef0aa3f3dbd8d8a8cc5e98882f71ba6a43a504feb73df1f40c591b63d6c0fc5",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "f0939c2562ea0aceabd21bffca294efcc627a2025572ee3a16af03ec4ba27140"
+    },
+    {
+      "canonical_key": "dish.lev.shawarma",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:shawarma-www-alphafoodie-com-lebanese-chicken-shawarma-.html",
+            "title": null,
+            "file": "v25/pages/shawarma-www-alphafoodie-com-lebanese-chicken-shawarma-.html",
+            "sha256": "dbc96ec98c74f12e43d3217de0a9b76e5d075ff389b1c6870d0957986d7a3331",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          },
+          {
+            "source_id": "saved_page:shawarma-www-unicornsinthekitchen-com-lamb-shawarma-.html",
+            "title": null,
+            "file": "v25/pages/shawarma-www-unicornsinthekitchen-com-lamb-shawarma-.html",
+            "sha256": "f28a5eb7bd86faae25b432f8d0f401e11371232c2cac7b1f6ab0cdaf097e065c",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "fd7c65159bac2b7719f4c00a1e33057fac13c21d981a11919e5de2997b9265dc"
+    },
+    {
+      "canonical_key": "dish.lev.sumac",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:sumac-www-alphafoodie-com-musakhan-sumac-chicken-.html",
+            "title": null,
+            "file": "v25/pages/sumac-www-alphafoodie-com-musakhan-sumac-chicken-.html",
+            "sha256": "57e261acda29a9284866939837dec20e4e78c2c3066facd42b3f0cea8db8e155",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          },
+          {
+            "source_id": "saved_page:sumac-www-unicornsinthekitchen-com-sumac-polo-persian-sumac-rice-with-meatballs-.html",
+            "title": null,
+            "file": "v25/pages/sumac-www-unicornsinthekitchen-com-sumac-polo-persian-sumac-rice-with-meatballs-.html",
+            "sha256": "9d0d681540c2d1facb4aa0e7235872bdb20f8e19ef33d38d73548f2b30a94268",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "9a77e7b143d3c3d321a8fa5b255a99e291070a9a0113d33a79e1d92eeb7662b2"
+    },
+    {
+      "canonical_key": "dish.lev.zaatar",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:zaatar-www-alphafoodie-com-middle-eastern-zaatar-bread-manakish-zaatar-.html",
+            "title": null,
+            "file": "v25/pages/zaatar-www-alphafoodie-com-middle-eastern-zaatar-bread-manakish-zaatar-.html",
+            "sha256": "8eec4626f61e9e8b0ab9e457fa39d551b4b9e30adaa2bf740fed7c0d2b9e799e",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "3747b87f2f7d3c9a2a66e26751d65b80b63f4d1f7b2c3e5a048bdd2447a4cd74"
+    },
+    {
+      "canonical_key": "dish.ma.chermoula",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:chermoula-www-unicornsinthekitchen-com-baked-shrimp-.html",
+            "title": null,
+            "file": "v25/pages/chermoula-www-unicornsinthekitchen-com-baked-shrimp-.html",
+            "sha256": "6eb4cb20f0668af7f95983b7e06e79af7c2206cef61c58ddb1ed78be75a9f4a8",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "d4b5b21efd7dca129c81cdfc6e2ad0a869265aec7663f58910d5bb76e0eee2c4"
+    },
+    {
+      "canonical_key": "dish.ma.meloui",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "517bc9e83e2e54f601320f9f014d3bceca74d425c45d50a8fb0f108fbc33e7c6"
+    },
+    {
+      "canonical_key": "dish.ma.msemen",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "8a2b5abe571cd874a2e7fa83413baefe8bea0ac2c7e22f55db8b121acde9c8cb"
+    },
+    {
+      "canonical_key": "dish.ma.zaalouk",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:zaalouk-www-alphafoodie-com-zaalouk-eggplant-tomato-dip-.html",
+            "title": null,
+            "file": "v25/pages/zaalouk-www-alphafoodie-com-zaalouk-eggplant-tomato-dip-.html",
+            "sha256": "b09506be8931caba197d99d81e6a6fce59e4d8a83f8c57173d85ebc3c6317d06",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "3c8fb7cdb66aae761191a846c2403a12095cf02c717761cdbb1f0777ff364b3e"
+    },
+    {
+      "canonical_key": "dish.sd.karkadeh",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "99c0ae1becd04d66d2433aa85f93556890f0bade14988469649c71c46ff3d245"
+    },
+    {
+      "canonical_key": "dish.sd.tamiya-sudani",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "6c4e56786f0294d3536657609ff7069d8b1fe092a4ed8e44007ff2740280bdd1"
+    },
+    {
+      "canonical_key": "dish.tr.borek",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:borek-www-unicornsinthekitchen-com-spinach-and-feta-borek-recipe-.html",
+            "title": null,
+            "file": "v25/pages/borek-www-unicornsinthekitchen-com-spinach-and-feta-borek-recipe-.html",
+            "sha256": "e5fc4259613f334b7b7c757a7cf23d78eaf6f9802bb4ef02bb0017275b0801e2",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "db403c2ea59f65badf9f6a351ee4ea0181ee61a4e1cb607d818d28b57e78621a"
+    },
+    {
+      "canonical_key": "dish.tr.doner",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:doner-www-unicornsinthekitchen-com-chicken-doner-kebab-.html",
+            "title": null,
+            "file": "v25/pages/doner-www-unicornsinthekitchen-com-chicken-doner-kebab-.html",
+            "sha256": "929f80f57d1adf2ba565c0254796a74c8e745e97e133fda9cdfd459a55578cca",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "334e01ea3ac72379466e87455a8914bcccbea446e8a61ec4f3385d402533fd52"
+    },
+    {
+      "canonical_key": "dish.tr.iskender",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:iskender-www-unicornsinthekitchen-com-iskender-kebab-recipe-.html",
+            "title": null,
+            "file": "v25/pages/iskender-www-unicornsinthekitchen-com-iskender-kebab-recipe-.html",
+            "sha256": "cc8ce42344e57487bb685974a420b89235041cdd6dbd065a734c3cbae8f053d9",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "920bd3d295ff2cb0e93c9011d874e1f0485866b656c86d3f5b0d590963019d6a"
+    },
+    {
+      "canonical_key": "dish.tr.lahmacun-turkish",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:lahmacun-turkish-www-unicornsinthekitchen-com-lahmacun-turkish-pizza-recipe-.html",
+            "title": null,
+            "file": "v25/pages/lahmacun-turkish-www-unicornsinthekitchen-com-lahmacun-turkish-pizza-recipe-.html",
+            "sha256": "4212bb9d8847c0ebca52680d1dbda02f05658ea3dc25dba5d485f5b5eebb316a",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "1b5ee53924c4d74f320b8bb2f3272ecef68fb956c48a6badfb1af370ec59067b"
+    },
+    {
+      "canonical_key": "dish.tr.pide",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:pide-www-alphafoodie-com-no-knead-turkish-bread-.html",
+            "title": null,
+            "file": "v25/pages/pide-www-alphafoodie-com-no-knead-turkish-bread-.html",
+            "sha256": "91a3af6a5804cdcecb177db1df20091316ccfabfd102b26c244e44564074c3b6",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          },
+          {
+            "source_id": "saved_page:pide-www-unicornsinthekitchen-com-turkish-pide-turkish-flatbread-.html",
+            "title": null,
+            "file": "v25/pages/pide-www-unicornsinthekitchen-com-turkish-pide-turkish-flatbread-.html",
+            "sha256": "bdc64ddcbb24d5e9838586577d439ae42807d68d51f448ad63637257eaa44879",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "9f722e009e0e712fd28abd3e408db62b7c1296a8ebf6cd540e8c21fee17acdff"
+    },
+    {
+      "canonical_key": "dish.tr.turkish-coffee",
+      "recipe_evidence": {
+        "pages": [
+          {
+            "source_id": "saved_page:turkish-coffee-www-alphafoodie-com-how-to-make-simit-turkish-bagel-.html",
+            "title": null,
+            "file": "v25/pages/turkish-coffee-www-alphafoodie-com-how-to-make-simit-turkish-bagel-.html",
+            "sha256": "10bfc40dca0120548e9930148b6ee119246c9e5d176801cb4bbd3b88f20eb851",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          },
+          {
+            "source_id": "saved_page:turkish-coffee-www-unicornsinthekitchen-com-how-to-make-turkish-coffee-.html",
+            "title": null,
+            "file": "v25/pages/turkish-coffee-www-unicornsinthekitchen-com-how-to-make-turkish-coffee-.html",
+            "sha256": "ef29c27327cff2cde640e11d85a0885d375db15c82957945a34dafffbbd01ecc",
+            "release_date": null,
+            "ingredients_count": null,
+            "source_parseability_score": 0,
+            "semantic_title_gate": "not_run"
+          }
+        ],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "9fc97147b93d40f772399ae980b34ce2edabbadfdaf613ab5963906793396d01"
+    },
+    {
+      "canonical_key": "dish.ye.qishr",
+      "recipe_evidence": {
+        "pages": [],
+        "usable_pages": 0
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "note": "no external verified nutrient entry ingested for this item"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_run",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family",
+      "evidence_hash": "722cc62a1d962c0d5e87732b74997fbb568bb96ee26bd677b8c83332b61aff8e"
+    },
+    {
+      "canonical_key": "dataset_gap.freekeh",
+      "recipe_evidence": {
+        "ingredient": "freekeh",
+        "local_usda_matches": [],
+        "verified_entries": []
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "status": "none_carrying_source_id_sha256_release_date"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_applicable",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "1b7cc8801284344387f27f35175e64ffc77866e881bdab429ad4dbbcbf3d01e5"
+    },
+    {
+      "canonical_key": "dataset_gap.sumac",
+      "recipe_evidence": {
+        "ingredient": "sumac",
+        "local_usda_matches": [],
+        "verified_entries": []
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "status": "none_carrying_source_id_sha256_release_date"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_applicable",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "acd540f208fa77efa18675c86dd90ade9d20567170d5f7b4f4c9f17f9c6c8746"
+    },
+    {
+      "canonical_key": "dataset_gap.pomegranate_molasses",
+      "recipe_evidence": {
+        "ingredient": "pomegranate molasses",
+        "local_usda_matches": [],
+        "verified_entries": []
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "status": "none_carrying_source_id_sha256_release_date"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_applicable",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "091e280c3a75593db8587e937f44f375462ecb0624533a8c74093c5c5e61f49c"
+    },
+    {
+      "canonical_key": "dataset_gap.aleppo_pepper",
+      "recipe_evidence": {
+        "ingredient": "Aleppo pepper",
+        "local_usda_matches": [],
+        "verified_entries": []
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "status": "none_carrying_source_id_sha256_release_date"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_applicable",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "4a39c7201fa0fab322ee1069df485d1d5d4571de976c29f02ce4880160ca5654"
+    },
+    {
+      "canonical_key": "dataset_gap.rose_orange_blossom_water_and_mahlab",
+      "recipe_evidence": {
+        "ingredient": "rose/orange blossom water and mahlab",
+        "local_usda_matches": [],
+        "verified_entries": []
+      },
+      "nutrient_evidence": {
+        "verified_entries": [],
+        "status": "none_carrying_source_id_sha256_release_date"
+      },
+      "readiness_state": "blocked_external_evidence",
+      "semantic_title_gate": "not_applicable",
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": null,
+      "evidence_hash": "a5c8e8bc93bbf277634f906bf8676e50d9511acd2e28f9c74798d8b43c245af5"
+    }
+  ]
+}

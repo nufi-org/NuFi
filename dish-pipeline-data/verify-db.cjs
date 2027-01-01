@@ -1,0 +1,14 @@
+const {DatabaseSync}=require("node:sqlite");
+const db=new DatabaseSync(process.argv[2]||"dish-pipeline-data/nufi-v2.2.sqlite",{readOnly:true});
+const tables=["locales","usda_foods","components","translations","dishes","dish_components","ingestion_audit","review_queue"];
+for(const t of tables) console.log(t, db.prepare(`SELECT COUNT(*) c FROM ${t}`).get().c);
+console.log("datasets:", db.prepare("SELECT dataset, COUNT(*) c FROM usda_foods GROUP BY dataset").all().map(r=>({dataset:r.dataset,c:r.c})));
+console.log("branded rows:", db.prepare("SELECT COUNT(*) c FROM usda_foods WHERE lower(dataset) LIKE '%branded%'").get().c);
+console.log("invalid dataset rows:", db.prepare("SELECT COUNT(*) c FROM usda_foods WHERE dataset NOT IN ('Foundation','SR Legacy','FNDDS')").get().c);
+console.log("flag check bad:", db.prepare("SELECT COUNT(*) c FROM usda_foods WHERE flags<0 OR flags>255 OR (flags & 1)=0").get().c);
+const sample=db.prepare("SELECT fdc_id,dataset,description_en,nutrient_slots,length(nutrient_present_bitmask) bm,length(nutrients_sparse) ns,flags FROM usda_foods WHERE fdc_id=167512").get();
+console.log("sample:", sample);
+console.log("sparse length dist:", db.prepare("SELECT length(nutrients_sparse) len, COUNT(*) c FROM usda_foods GROUP BY len ORDER BY c DESC LIMIT 5").all().map(r=>({len:r.len,c:r.c})));
+console.log("rows with no packed nutrients:", db.prepare("SELECT COUNT(*) c FROM usda_foods WHERE length(nutrients_sparse)<=2").get().c);
+console.log("dish status counts:", db.prepare("SELECT record_kind, COUNT(*) c FROM dishes GROUP BY record_kind").all().map(r=>({kind:r.record_kind,c:r.c})));
+db.close();

@@ -1,0 +1,77 @@
+{
+  "verified_at": "2027-01-01T00:19:23.716Z",
+  "dict_id": "nufi-v22-zstd-dict",
+  "dict_version": 1,
+  "dict_meta_ok": true,
+  "checksum_stored": "6e94f74f7deeb1296e1450e59517ee78a237e60cdc4b76f1a2c80a38a7ebbc18",
+  "checksum_recomputed": "6e94f74f7deeb1296e1450e59517ee78a237e60cdc4b76f1a2c80a38a7ebbc18",
+  "checksum_ok": true,
+  "tables_readable": true,
+  "table_checks": [
+    {
+      "table": "locales",
+      "bundle_rows": 2,
+      "sqlite_rows": 2,
+      "match": true
+    },
+    {
+      "table": "usda_foods",
+      "bundle_rows": 13225,
+      "sqlite_rows": 13225,
+      "match": true
+    },
+    {
+      "table": "components",
+      "bundle_rows": 98,
+      "sqlite_rows": 98,
+      "match": true
+    },
+    {
+      "table": "dishes",
+      "bundle_rows": 166,
+      "sqlite_rows": 166,
+      "match": true
+    },
+    {
+      "table": "dish_components",
+      "bundle_rows": 333,
+      "sqlite_rows": 333,
+      "match": true
+    },
+    {
+      "table": "translations",
+      "bundle_rows": 2638,
+      "sqlite_rows": 2638,
+      "match": true
+    }
+  ],
+  "excluded_tables_absent": true,
+  "full_dish_count_match": true,
+  "full_dish_keys_match": true,
+  "usda_foods_count_match": true,
+  "manifest_check": {
+    "checks": {
+      "bundle_sha256": true,
+      "bundle_bytes": true,
+      "sqlite_bytes": true,
+      "compression_ratio": true,
+      "full_dishes_count": true,
+      "full_dishes_checksum": true,
+      "dual_source_verified_count": true,
+      "single_source_verified_count": true,
+      "dict_meta": true,
+      "min_reader_dict_version": true,
+      "source_release_versions": true,
+      "standard_dishes_count": true,
+      "single_source_policy_version": true,
+      "merged_aliases_count": true,
+      "special_hold_count": true,
+      "blocked_external_evidence_count": true,
+      "proxy_backed_dishes_count": true,
+      "external_reference_dishes_count": true,
+      "dataset_gap_count": true
+    },
+    "passed": true
+  },
+  "passed": true
+}

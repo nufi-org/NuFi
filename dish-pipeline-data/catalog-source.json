@@ -1,0 +1,35 @@
+{
+  "total": 166,
+  "regionCounts": {
+    "EG": 25,
+    "LEV": 39,
+    "GULF": 19,
+    "YE": 11,
+    "IQ": 10,
+    "MA": 20,
+    "DZ": 5,
+    "TN": 4,
+    "SD": 10,
+    "IR": 14,
+    "TR": 8,
+    "KURD": 1
+  },
+  "files": [
+    {
+      "name": "discover-01.json",
+      "count": 50
+    },
+    {
+      "name": "discover-02.json",
+      "count": 50
+    },
+    {
+      "name": "discover-03.json",
+      "count": 50
+    },
+    {
+      "name": "discover-04.json",
+      "count": 16
+    }
+  ]
+}

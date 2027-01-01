@@ -1,0 +1,128 @@
+{
+  "summary": {
+    "mode": "discover_catalog",
+    "total": 16,
+    "ready_for_ingest": 16,
+    "quarantine_review": 0,
+    "awaiting_user_input": 0,
+    "resource_usage": {
+      "direct_search_queries": 0,
+      "chromium_install_invoked": false,
+      "chromium_pages_loaded": 0
+    }
+  },
+  "results": [
+    {
+      "item_id": "IR-baghali-polo",
+      "canonical_key": "dish.ir.baghali-polo",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IR-shirazi-salad",
+      "canonical_key": "dish.ir.shirazi-salad",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IR-sangak",
+      "canonical_key": "dish.ir.sangak",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IR-barbari",
+      "canonical_key": "dish.ir.barbari",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IR-doogh",
+      "canonical_key": "dish.ir.doogh",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IR-kuku-sabzi",
+      "canonical_key": "dish.ir.kuku-sabzi",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IR-mirza-ghasemi",
+      "canonical_key": "dish.ir.mirza-ghasemi",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "TR-doner",
+      "canonical_key": "dish.tr.doner",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "TR-iskender",
+      "canonical_key": "dish.tr.iskender",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "TR-lahmacun-turkish",
+      "canonical_key": "dish.tr.lahmacun-turkish",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "TR-pide",
+      "canonical_key": "dish.tr.pide",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "TR-menemen",
+      "canonical_key": "dish.tr.menemen",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "TR-borek",
+      "canonical_key": "dish.tr.borek",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "TR-simit",
+      "canonical_key": "dish.tr.simit",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "TR-turkish-coffee",
+      "canonical_key": "dish.tr.turkish-coffee",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "KURD-kurdish-dolma",
+      "canonical_key": "dish.kurd.kurdish-dolma",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    }
+  ]
+}

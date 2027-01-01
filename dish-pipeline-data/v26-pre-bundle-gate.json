@@ -1,0 +1,48 @@
+{
+  "generated_at": "2027-01-01T00:19:05.026Z",
+  "orphan_variant_of": [],
+  "orphan_variant_repairs": [],
+  "orphan_parent_dish_id": [],
+  "orphan_parent_dish_id_column_present": false,
+  "broken_dish_components": 0,
+  "fk_violations": 0,
+  "orphan_decomposed_sub_recipes": [],
+  "verified_translations": 2638,
+  "verified_translations_preserved": {
+    "baseline_verified": 2572,
+    "current_verified": 2638,
+    "missing_from_current": 0,
+    "preserved": true
+  },
+  "non_verified_translations": [],
+  "missing_ne_zero_violations": 0,
+  "branded_usda_rows": 0,
+  "full_trust_tier_stability": {
+    "baseline_full": 22,
+    "current_full": 31,
+    "baseline_dual": 18,
+    "baseline_single": 4,
+    "tier_mismatches": [],
+    "stable": true
+  },
+  "liquid_phase_non_null_full_dishes": 0,
+  "alias_gap": 0,
+  "dataset_gap": 0,
+  "dataset_gap_count": 0,
+  "dataset_gap_resolved": 5,
+  "blocked_external_evidence_count": 118,
+  "proxy_backed_dishes_count": 2,
+  "external_reference_dishes_count": 8,
+  "evidence_schema_gate": {
+    "passed": true,
+    "issues": []
+  },
+  "dataset_gap_parity": true,
+  "cmp_frying_unified": true,
+  "structural_balance": {
+    "passed": 31,
+    "rejected": 0,
+    "rejected_items": []
+  },
+  "passed": true
+}

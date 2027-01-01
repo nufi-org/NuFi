@@ -42,6 +42,16 @@ export interface RecipeMacroSnapshot {
   perServingVolumeMl: number;
 }
 
+export interface RecipeCatalogMetadata {
+  name_en?: string;
+  name_ar?: string;
+  aliases?: string[];
+  canonical_key?: string;
+  dish_family_key?: string;
+  variant_of?: string | null;
+  regions?: string[];
+}
+
 export interface CustomRecipe {
   version: 1;
   id: string;
@@ -54,6 +64,13 @@ export interface CustomRecipe {
   componentSnapshots: RecipeComponentSnapshot[];
   createdAt: number;
   updatedAt: number;
+  name_en?: string;
+  name_ar?: string;
+  aliases?: string[];
+  canonical_key?: string;
+  dish_family_key?: string;
+  variant_of?: string | null;
+  regions?: string[];
 }
 
 export interface RecipeStorePayload {
@@ -90,7 +107,7 @@ export type RecipeCreateInput = {
     quantity: number;
     unit?: RecipeUnit;
   }[];
-};
+} & RecipeCatalogMetadata;
 
 export type RecipeMutationOutcome =
   | { ok: true; recipe: CustomRecipe }

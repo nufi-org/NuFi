@@ -1,0 +1,2194 @@
+{
+  "generated_at": "2027-01-01T00:18:36.117Z",
+  "proxy_backed_dishes_count": 2,
+  "proxy_backed_dish_keys": [
+    "dish.lev.freekeh-soup",
+    "dish.lev.muhammara"
+  ],
+  "external_reference_dishes_count": 8,
+  "external_reference_dish_keys": [
+    "dish.lev.atayef",
+    "dish.lev.baklava",
+    "dish.lev.fatayer",
+    "dish.lev.fattoush",
+    "dish.lev.maamoul",
+    "dish.lev.muhammara",
+    "dish.lev.musakhan",
+    "dish.lev.sumac"
+  ],
+  "dataset_gap_count": 0,
+  "dataset_gap_details": [
+    {
+      "ingredient": "freekeh",
+      "classification": "resolved_external_evidence_proxy",
+      "status": "resolved_external_evidence_proxy",
+      "resolved": true,
+      "evidence_ingredients": [
+        "freekeh"
+      ],
+      "evidence_sources": [
+        {
+          "ingredient_key": "freekeh",
+          "source_id": "USDA_SR_LEGACY_170287_170688",
+          "proxy_type": "close_proxy",
+          "local_fdc_ids": [
+            170287,
+            170688
+          ],
+          "local_fdc_missing": false
+        }
+      ],
+      "dishes": [
+        "dish.lev.freekeh-soup"
+      ],
+      "reason": "freekeh absent from local usda_foods tables; resolved via local Bulgur dry_grain close proxy 170688"
+    },
+    {
+      "ingredient": "sumac",
+      "classification": "resolved_external_evidence_proxy",
+      "status": "resolved_external_evidence_proxy",
+      "resolved": true,
+      "evidence_ingredients": [
+        "sumac"
+      ],
+      "evidence_sources": [
+        {
+          "ingredient_key": "sumac",
+          "source_id": "EXTERNAL_REFERENCE_SUMAC",
+          "proxy_type": "external_reference",
+          "local_fdc_ids": [],
+          "local_fdc_missing": true
+        }
+      ],
+      "dishes": [
+        "dish.lev.sumac",
+        "dish.lev.musakhan",
+        "dish.lev.fattoush",
+        "dish.lev.fatayer"
+      ],
+      "reason": "sumac absent from local usda_foods tables; resolved via external_reference evidence"
+    },
+    {
+      "ingredient": "pomegranate molasses",
+      "classification": "resolved_external_evidence_proxy",
+      "status": "resolved_external_evidence_proxy",
+      "resolved": true,
+      "evidence_ingredients": [
+        "pomegranate_molasses"
+      ],
+      "evidence_sources": [
+        {
+          "ingredient_key": "pomegranate_molasses",
+          "source_id": "EXTERNAL_REFERENCE_POMEGRANATE_MOLASSES",
+          "proxy_type": "external_reference",
+          "local_fdc_ids": [],
+          "local_fdc_missing": true
+        }
+      ],
+      "dishes": [
+        "dish.lev.fattoush",
+        "dish.lev.muhammara",
+        "dish.lev.fatayer"
+      ],
+      "reason": "absent from local usda_foods tables; resolved via external_reference evidence"
+    },
+    {
+      "ingredient": "Aleppo pepper",
+      "classification": "resolved_external_evidence_proxy",
+      "status": "resolved_external_evidence_proxy",
+      "resolved": true,
+      "evidence_ingredients": [
+        "aleppo_pepper"
+      ],
+      "evidence_sources": [
+        {
+          "ingredient_key": "aleppo_pepper",
+          "source_id": "USDA_SR_LEGACY_170932",
+          "proxy_type": "close_proxy",
+          "local_fdc_ids": [
+            170932
+          ],
+          "local_fdc_missing": false
+        }
+      ],
+      "dishes": [
+        "dish.lev.muhammara"
+      ],
+      "reason": "absent as named local entry; resolved via local SR Legacy 170932 close proxy"
+    },
+    {
+      "ingredient": "rose/orange blossom water and mahlab",
+      "classification": "resolved_external_evidence_proxy",
+      "status": "resolved_external_evidence_proxy",
+      "resolved": true,
+      "evidence_ingredients": [
+        "rose_orange_blossom_water",
+        "mahlab"
+      ],
+      "evidence_sources": [
+        {
+          "ingredient_key": "rose_orange_blossom_water",
+          "source_id": "WATER_DISTILLATE_ROSE_ORANGE_BLOSSOM_WATER",
+          "proxy_type": "water_distillate",
+          "local_fdc_ids": [],
+          "local_fdc_missing": true
+        },
+        {
+          "ingredient_key": "mahlab",
+          "source_id": "EXTERNAL_REFERENCE_MAHLAB",
+          "proxy_type": "external_reference",
+          "local_fdc_ids": [],
+          "local_fdc_missing": true
+        }
+      ],
+      "dishes": [
+        "dish.lev.maamoul",
+        "dish.lev.baklava",
+        "dish.lev.atayef"
+      ],
+      "reason": "absent from local usda_foods tables; resolved via separated external_reference entries"
+    }
+  ],
+  "total_review_queue_rows": 160,
+  "queue_status_counts": {
+    "resolved": 25,
+    "deferred_blocked": 135
+  },
+  "closeout_disposition_counts": {
+    "promoted_full": 25,
+    "blocked_external_evidence": 118,
+    "linked_variant": 13,
+    "held_special": 4
+  },
+  "blocker_code_counts": {
+    "none": 29,
+    "no_public_source": 91,
+    "missing_second_source": 40
+  },
+  "matrix": {
+    "resolved|promoted_full|none": 25,
+    "deferred_blocked|blocked_external_evidence|no_public_source": 78,
+    "deferred_blocked|blocked_external_evidence|missing_second_source": 40,
+    "deferred_blocked|linked_variant|no_public_source": 13,
+    "deferred_blocked|held_special|none": 4
+  },
+  "rows": [
+    {
+      "review_id": 1,
+      "canonical_key": "dish.eg.ful-medames",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.196flavors.com/egypt-ful-medames/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.themediterraneandish.com/foul-mudammas-recipe/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.hungrypaprikas.com/easy-ful-medames/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2026-12-31 21:25:41"
+    },
+    {
+      "review_id": 2,
+      "canonical_key": "dish.ye.saltah",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 3,
+      "canonical_key": "dish.gulf.machboos",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.unicornsinthekitchen.com/machboos/",
+          "sha256": "ca5d61d1c686cfeb266c3a07de0401229c6feee66fef0b580b3b3458860aa778",
+          "release_date": null
+        }
+      ],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 4,
+      "canonical_key": "dish.ma.couscous",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.unicornsinthekitchen.com/how-to-cook-couscous/",
+          "sha256": "3ec35d6b14cde347d187df105c653b0bd1fc3c9512974430f4a434769f3586ae",
+          "release_date": null
+        }
+      ],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 6,
+      "canonical_key": "dish.eg.taameya",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "linked_variant",
+      "blocker_code": "no_public_source",
+      "decision_type": "confirm_variant_parent",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 7,
+      "canonical_key": "dish.eg.mahshi",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "linked_variant",
+      "blocker_code": "no_public_source",
+      "decision_type": "confirm_variant_parent",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 8,
+      "canonical_key": "dish.eg.mahshi-karomb",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 9,
+      "canonical_key": "dish.eg.hawawshi",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.196flavors.com/egypt-hawawshi/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.themediterraneandish.com/hawawshi-recipe/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2026-12-31 21:47:57"
+    },
+    {
+      "review_id": 10,
+      "canonical_key": "dish.eg.feteer-meshaltet",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 11,
+      "canonical_key": "dish.eg.macaroni-bechamel",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 12,
+      "canonical_key": "dish.eg.bamia",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 13,
+      "canonical_key": "dish.eg.kawaree",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 14,
+      "canonical_key": "dish.eg.fattah",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "linked_variant",
+      "blocker_code": "no_public_source",
+      "decision_type": "confirm_variant_parent",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 15,
+      "canonical_key": "dish.eg.sayadiyah",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 16,
+      "canonical_key": "dish.eg.hamam-mahshi",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 17,
+      "canonical_key": "dish.eg.kebda-iskandarani",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 18,
+      "canonical_key": "dish.eg.feseekh",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 19,
+      "canonical_key": "dish.eg.roz-bel-laban",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 20,
+      "canonical_key": "dish.eg.umm-ali",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 21,
+      "canonical_key": "dish.eg.basbousa",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.196flavors.com/basbousa/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.themediterraneandish.com/basbousa-almond-coconut-semolina-cake/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2026-12-31 21:47:57"
+    },
+    {
+      "review_id": 22,
+      "canonical_key": "dish.eg.luqmet-el-qadi",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "linked_variant",
+      "blocker_code": "no_public_source",
+      "decision_type": "confirm_variant_parent",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 23,
+      "canonical_key": "dish.eg.sambousek",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 24,
+      "canonical_key": "dish.eg.domyatiyya",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 25,
+      "canonical_key": "dish.eg.bisara",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 26,
+      "canonical_key": "dish.eg.shorbat-adas",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 27,
+      "canonical_key": "dish.eg.warak-enab",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 28,
+      "canonical_key": "dish.lev.mutabbal",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 29,
+      "canonical_key": "dish.lev.fattoush",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.alphafoodie.com/traditional-lebanese-fattoush-salad/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.unicornsinthekitchen.com/fattoush-recipe/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2027-01-01 00:18:09"
+    },
+    {
+      "review_id": 30,
+      "canonical_key": "dish.lev.muhammara",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.196flavors.com/syria-muhammara/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.alphafoodie.com/muhammara/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2027-01-01 00:18:09"
+    },
+    {
+      "review_id": 31,
+      "canonical_key": "dish.lev.labneh",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.196flavors.com/labneh/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.themediterraneandish.com/homemade-labneh-recipe/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2026-12-31 21:25:41"
+    },
+    {
+      "review_id": 32,
+      "canonical_key": "dish.lev.shanklish",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 33,
+      "canonical_key": "dish.lev.manakish-zaatar",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 34,
+      "canonical_key": "dish.lev.manakish-cheese",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 35,
+      "canonical_key": "dish.lev.lahm-bi-ajein",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 36,
+      "canonical_key": "dish.lev.sfiha",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 37,
+      "canonical_key": "dish.lev.fatayer",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.alphafoodie.com/spinach-fatayer-lebanese-spinach-pie/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.196flavors.com/fatayer/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2027-01-01 00:18:09"
+    },
+    {
+      "review_id": 38,
+      "canonical_key": "dish.lev.shawarma",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 39,
+      "canonical_key": "dish.lev.shish-taouk",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.196flavors.com/shish-taouk-sis-tavuk/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.themediterraneandish.com/shish-tawook/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2026-12-31 21:47:57"
+    },
+    {
+      "review_id": 40,
+      "canonical_key": "dish.lev.kofta-kebab",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 41,
+      "canonical_key": "dish.lev.kibbeh",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 42,
+      "canonical_key": "dish.lev.kibbeh-nayyeh",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "linked_variant",
+      "blocker_code": "no_public_source",
+      "decision_type": "confirm_variant_parent",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 43,
+      "canonical_key": "dish.lev.kibbeh-bil-sanieh",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "linked_variant",
+      "blocker_code": "no_public_source",
+      "decision_type": "confirm_variant_parent",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 44,
+      "canonical_key": "dish.lev.musakhan",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.196flavors.com/musakhan/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.alphafoodie.com/musakhan-sumac-chicken/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2027-01-01 00:18:09"
+    },
+    {
+      "review_id": 45,
+      "canonical_key": "dish.lev.mansaf",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 46,
+      "canonical_key": "dish.lev.maqluba",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 47,
+      "canonical_key": "dish.lev.freekeh-soup",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.themediterraneandish.com/chicken-freekeh-soup/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2027-01-01 00:18:09"
+    },
+    {
+      "review_id": 48,
+      "canonical_key": "dish.lev.fattet-hummus",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 49,
+      "canonical_key": "dish.lev.molokhia-levantine",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "linked_variant",
+      "blocker_code": "no_public_source",
+      "decision_type": "confirm_variant_parent",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 50,
+      "canonical_key": "dish.lev.maamoul",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.196flavors.com/maamoul/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.themediterraneandish.com/maamoul-date-filled-cookies/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2027-01-01 00:18:09"
+    },
+    {
+      "review_id": 51,
+      "canonical_key": "dish.lev.baklava",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.196flavors.com/baklava/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2027-01-01 00:18:09"
+    },
+    {
+      "review_id": 52,
+      "canonical_key": "dish.lev.knafeh",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 53,
+      "canonical_key": "dish.lev.halawet-el-jibn",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 54,
+      "canonical_key": "dish.lev.muhallabiyeh",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 55,
+      "canonical_key": "dish.lev.atayef",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.alphafoodie.com/qatayef/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.unicornsinthekitchen.com/qatayef-recipe/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2027-01-01 00:18:09"
+    },
+    {
+      "review_id": 56,
+      "canonical_key": "dish.lev.tarator",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.196flavors.com/tarator-levant/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2026-12-31 21:54:34"
+    },
+    {
+      "review_id": 57,
+      "canonical_key": "dish.lev.toum",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.196flavors.com/toum/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.themediterraneandish.com/toum-garlic-sauce-recipe/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2026-12-31 21:25:41"
+    },
+    {
+      "review_id": 58,
+      "canonical_key": "dish.lev.zaatar",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 59,
+      "canonical_key": "dish.lev.sumac",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "EXTERNAL_REFERENCE_SUMAC",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2027-01-01 00:18:09"
+    },
+    {
+      "review_id": 60,
+      "canonical_key": "dish.lev.baharat",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "held_special",
+      "blocker_code": "none",
+      "decision_type": "confirm_special_hold",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 61,
+      "canonical_key": "dish.lev.duqqa",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 62,
+      "canonical_key": "dish.lev.halva",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.196flavors.com/israel-halva-with-pecans-and-almonds/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.themediterraneandish.com/halva-recipe/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2026-12-31 21:47:57"
+    },
+    {
+      "review_id": 63,
+      "canonical_key": "dish.lev.shakshuka",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.alphafoodie.com/healthy-easy-shakshuka/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.unicornsinthekitchen.com/easy-shakshuka-with-feta/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2026-12-31 22:23:31"
+    },
+    {
+      "review_id": 64,
+      "canonical_key": "dish.gulf.kabsa",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.196flavors.com/saudi-arabia-al-kabsa/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.themediterraneandish.com/kabsa-saudi-chicken-and-rice/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2026-12-31 21:47:57"
+    },
+    {
+      "review_id": 66,
+      "canonical_key": "dish.gulf.mandi",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 67,
+      "canonical_key": "dish.gulf.harees",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 68,
+      "canonical_key": "dish.gulf.tharid",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 69,
+      "canonical_key": "dish.gulf.jareesh",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 70,
+      "canonical_key": "dish.gulf.marqooq",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 71,
+      "canonical_key": "dish.gulf.saloona",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 72,
+      "canonical_key": "dish.gulf.balaleet",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 73,
+      "canonical_key": "dish.gulf.luqaimat",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 74,
+      "canonical_key": "dish.gulf.khanfaroosh",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 75,
+      "canonical_key": "dish.gulf.raqaq",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 76,
+      "canonical_key": "dish.gulf.chebab",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 77,
+      "canonical_key": "dish.gulf.qahwa",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 78,
+      "canonical_key": "dish.gulf.karak",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 79,
+      "canonical_key": "dish.gulf.jallab",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "held_special",
+      "blocker_code": "none",
+      "decision_type": "confirm_special_hold",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 80,
+      "canonical_key": "dish.gulf.laban-drink",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 81,
+      "canonical_key": "dish.gulf.sago",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 82,
+      "canonical_key": "dish.gulf.sulaimani",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 84,
+      "canonical_key": "dish.ye.fahsa",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 85,
+      "canonical_key": "dish.ye.bint-al-sahn",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 86,
+      "canonical_key": "dish.ye.zurbian",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 87,
+      "canonical_key": "dish.ye.aqeedah",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 88,
+      "canonical_key": "dish.ye.shafoot",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 89,
+      "canonical_key": "dish.ye.sahawiq",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 90,
+      "canonical_key": "dish.ye.masoub",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 91,
+      "canonical_key": "dish.ye.areeka",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 92,
+      "canonical_key": "dish.ye.haradh",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 93,
+      "canonical_key": "dish.ye.qishr",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "held_special",
+      "blocker_code": "none",
+      "decision_type": "confirm_special_hold",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 94,
+      "canonical_key": "dish.iq.masgouf",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 95,
+      "canonical_key": "dish.iq.iraqi-dolma",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "linked_variant",
+      "blocker_code": "no_public_source",
+      "decision_type": "confirm_variant_parent",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 96,
+      "canonical_key": "dish.iq.iraqi-biryani",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 97,
+      "canonical_key": "dish.iq.tepsi-baytinijan",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 98,
+      "canonical_key": "dish.iq.tashreeb",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 99,
+      "canonical_key": "dish.iq.pacha",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 100,
+      "canonical_key": "dish.iq.samoon",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 101,
+      "canonical_key": "dish.iq.kleicha",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 102,
+      "canonical_key": "dish.iq.tbeet",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 103,
+      "canonical_key": "dish.iq.gus",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 105,
+      "canonical_key": "dish.ma.tajine",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 106,
+      "canonical_key": "dish.ma.bastilla",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 107,
+      "canonical_key": "dish.ma.rfissa",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 108,
+      "canonical_key": "dish.ma.tanjia",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 109,
+      "canonical_key": "dish.ma.msemen",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "linked_variant",
+      "blocker_code": "no_public_source",
+      "decision_type": "confirm_variant_parent",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 110,
+      "canonical_key": "dish.ma.meloui",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "linked_variant",
+      "blocker_code": "no_public_source",
+      "decision_type": "confirm_variant_parent",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 111,
+      "canonical_key": "dish.ma.baghrir",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.196flavors.com/morocco-baghrir-thousand-hole-crepe/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.themediterraneandish.com/baghrir-moroccan-semolina-pancakes/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2026-12-31 21:47:57"
+    },
+    {
+      "review_id": 112,
+      "canonical_key": "dish.ma.harcha",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.196flavors.com/harcha/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2026-12-31 21:54:34"
+    },
+    {
+      "review_id": 113,
+      "canonical_key": "dish.ma.zaalouk",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 114,
+      "canonical_key": "dish.ma.chermoula",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 115,
+      "canonical_key": "dish.ma.merguez",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 116,
+      "canonical_key": "dish.ma.makroudh",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 117,
+      "canonical_key": "dish.ma.sfenj",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 118,
+      "canonical_key": "dish.ma.chebakia",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 119,
+      "canonical_key": "dish.ma.sellou",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 120,
+      "canonical_key": "dish.ma.kaab-el-ghazal",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 121,
+      "canonical_key": "dish.ma.loubia",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 122,
+      "canonical_key": "dish.ma.kefta-tagine",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 123,
+      "canonical_key": "dish.dz.rechta",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 124,
+      "canonical_key": "dish.dz.chakhchoukha",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 125,
+      "canonical_key": "dish.dz.matlouh",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 126,
+      "canonical_key": "dish.dz.kalinti",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 127,
+      "canonical_key": "dish.dz.taktouka",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "linked_variant",
+      "blocker_code": "no_public_source",
+      "decision_type": "confirm_variant_parent",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 128,
+      "canonical_key": "dish.tn.lablabi",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 129,
+      "canonical_key": "dish.tn.brik",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 130,
+      "canonical_key": "dish.tn.ojja",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 131,
+      "canonical_key": "dish.tn.msoki",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 132,
+      "canonical_key": "dish.sd.kisra",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 133,
+      "canonical_key": "dish.sd.asida",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 134,
+      "canonical_key": "dish.sd.mullah",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 135,
+      "canonical_key": "dish.sd.waika",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 136,
+      "canonical_key": "dish.sd.gorrasa",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 137,
+      "canonical_key": "dish.sd.madida",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 138,
+      "canonical_key": "dish.sd.kajaik",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 139,
+      "canonical_key": "dish.sd.jabana",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 140,
+      "canonical_key": "dish.sd.karkadeh",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "held_special",
+      "blocker_code": "none",
+      "decision_type": "confirm_special_hold",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 141,
+      "canonical_key": "dish.sd.tamiya-sudani",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "linked_variant",
+      "blocker_code": "no_public_source",
+      "decision_type": "confirm_variant_parent",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 142,
+      "canonical_key": "dish.ir.chelow-kabab",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 143,
+      "canonical_key": "dish.ir.ghormeh-sabzi",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 144,
+      "canonical_key": "dish.ir.gheymeh",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 145,
+      "canonical_key": "dish.ir.fesenjan",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 146,
+      "canonical_key": "dish.ir.ash-reshteh",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 147,
+      "canonical_key": "dish.ir.tahdig",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 148,
+      "canonical_key": "dish.ir.zereshk-polo",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 149,
+      "canonical_key": "dish.ir.baghali-polo",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 150,
+      "canonical_key": "dish.ir.shirazi-salad",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.alphafoodie.com/shirazi-salad-persian-cucumber-onion-tomato-salad/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.unicornsinthekitchen.com/salad-shirazi-persian-cucumber-and-tomato-salad/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2026-12-31 22:23:31"
+    },
+    {
+      "review_id": 151,
+      "canonical_key": "dish.ir.sangak",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "no_public_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 152,
+      "canonical_key": "dish.ir.barbari",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 153,
+      "canonical_key": "dish.ir.doogh",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.alphafoodie.com/how-to-make-ayran-doogh/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2026-12-31 22:25:50"
+    },
+    {
+      "review_id": 154,
+      "canonical_key": "dish.ir.kuku-sabzi",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 155,
+      "canonical_key": "dish.ir.mirza-ghasemi",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 156,
+      "canonical_key": "dish.tr.doner",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 157,
+      "canonical_key": "dish.tr.iskender",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 158,
+      "canonical_key": "dish.tr.lahmacun-turkish",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 159,
+      "canonical_key": "dish.tr.pide",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 160,
+      "canonical_key": "dish.tr.menemen",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.themediterraneandish.com/menemen-recipe/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2026-12-31 21:54:34"
+    },
+    {
+      "review_id": 161,
+      "canonical_key": "dish.tr.borek",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 162,
+      "canonical_key": "dish.tr.simit",
+      "queue_status": "resolved",
+      "closeout_disposition": "promoted_full",
+      "blocker_code": "none",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [
+        {
+          "source_id": "https://www.alphafoodie.com/how-to-make-simit-turkish-bagel/",
+          "sha256": null,
+          "release_date": null
+        },
+        {
+          "source_id": "https://www.unicornsinthekitchen.com/turkish-simit-recipe/",
+          "sha256": null,
+          "release_date": null
+        }
+      ],
+      "review_after": null,
+      "resolved_at": "2026-12-31 22:23:31"
+    },
+    {
+      "review_id": 163,
+      "canonical_key": "dish.tr.turkish-coffee",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "blocked_external_evidence",
+      "blocker_code": "missing_second_source",
+      "decision_type": "supply_regional_recipe",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    },
+    {
+      "review_id": 164,
+      "canonical_key": "dish.kurd.kurdish-dolma",
+      "queue_status": "deferred_blocked",
+      "closeout_disposition": "linked_variant",
+      "blocker_code": "no_public_source",
+      "decision_type": "confirm_variant_parent",
+      "evidence_refs": [],
+      "review_after": "2027-01-31",
+      "resolved_at": null
+    }
+  ]
+}

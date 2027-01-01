@@ -1,0 +1,123 @@
+{
+  "generated_at": "2027-01-01T00:19:05.728Z",
+  "coverage": {
+    "full": 31,
+    "active_dishes": 166,
+    "standard_dishes": 162,
+    "full_over_active_pct": 18.67,
+    "full_over_standard_pct": 19.14,
+    "dual_source_verified": 18,
+    "single_source_verified": 13,
+    "merged_aliases_count": 0,
+    "special_hold_count": 4,
+    "blocked_external_evidence_count": 118,
+    "proxy_backed_dishes_count": 2,
+    "external_reference_dishes_count": 8,
+    "dataset_gap_count": 0
+  },
+  "triage_route_counts": {
+    "regional_fetch": 75,
+    "variant_link": 13,
+    "special_hold": 3
+  },
+  "negative_cache": {
+    "hits": 0,
+    "old_domain_skips": 304,
+    "entries": 75,
+    "ttl_days": 7
+  },
+  "fetch_telemetry": {
+    "usage": {
+      "direct_search_queries": 76,
+      "chromium_install_invoked": false,
+      "chromium_pages_loaded": 0
+    },
+    "domain_cooldown": [
+      {
+        "host": "www.layalina.com",
+        "status": 403,
+        "reason": "paywall",
+        "item": "dish.dz.chakhchoukha",
+        "at": "2026-12-31T22:10:07.128Z"
+      }
+    ],
+    "circuit_breaker": [],
+    "miss_reasons": {
+      "paywall": 1,
+      "off-family": 74
+    },
+    "sources_found": 0
+  },
+  "structural_balance": {
+    "passed": 31,
+    "rejected": 0
+  },
+  "pending_decision_types": [
+    {
+      "decision_type": "confirm_special_hold",
+      "c": 4
+    },
+    {
+      "decision_type": "confirm_variant_parent",
+      "c": 13
+    },
+    {
+      "decision_type": "supply_regional_recipe",
+      "c": 118
+    }
+  ],
+  "pending_reasons": {
+    "no-public-source-found": 75,
+    "single-source-only": 27,
+    "variant_link_needs_regional_ratio_check": 13,
+    "insufficient-text": 3,
+    "missing-second-source": 13,
+    "special_categories_hold": 4
+  },
+  "gate": {
+    "passed": true,
+    "orphan_variant_repaired": 0
+  },
+  "counts": {
+    "locales": 2,
+    "usda_foods": 13225,
+    "components": 98,
+    "translations": 2638,
+    "dishes": 166,
+    "dish_components": 333,
+    "ingestion_audit": 520,
+    "review_queue": 160
+  },
+  "manifest": {
+    "schema_version": "3.0",
+    "pipeline_version": "v3.1.1-gap-closure",
+    "dict_id": "nufi-v22-zstd-dict",
+    "dict_version": 1,
+    "min_reader_dict_version": 1,
+    "source_release_versions": {
+      "foundation": "local_snapshot_hash",
+      "sr_legacy": "2018-04",
+      "fndds": "local_snapshot_hash",
+      "eurofir_rf": "rf_source=eurofir"
+    },
+    "bundle_sha256": "9487b471ccb6abdd26f7a406ed0554feb421ba490927b37f8eb2354dc1cc1ac8",
+    "bundle_bytes": 5064268,
+    "sqlite_bytes": 21819392,
+    "compression_ratio": 0.2321,
+    "full_dishes_count": 31,
+    "full_dishes_checksum": "fcb5d29e03d2b6342e88e39dcdeed78a24d67fae1ae80dee88cb739cb2999158",
+    "standard_dishes_count": 162,
+    "dual_source_verified_count": 18,
+    "single_source_verified_count": 13,
+    "single_source_policy_version": "single-source-conditional-v1",
+    "merged_aliases_count": 0,
+    "special_hold_count": 4,
+    "blocked_external_evidence_count": 118,
+    "proxy_backed_dishes_count": 2,
+    "external_reference_dishes_count": 8,
+    "dataset_gap_count": 0,
+    "generated_at": "2027-01-01T00:19:05.727Z"
+  },
+  "bundle_raw_bytes": 22005625,
+  "bundle_checksum": "6e94f74f7deeb1296e1450e59517ee78a237e60cdc4b76f1a2c80a38a7ebbc18"
+}

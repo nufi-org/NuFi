@@ -1,0 +1,605 @@
+{
+  "schema_version": "2.6",
+  "entries": [
+    {
+      "canonical_key": "dish.dz.chakhchoukha",
+      "normalized_query_set": "chakhchoukha|chakhchoukha",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.dz.kalinti",
+      "normalized_query_set": "kalinti|kalinti",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.dz.matlouh",
+      "normalized_query_set": "matlouh|matlouh",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.dz.rechta",
+      "normalized_query_set": "rechta|rechta",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.eg.bamia",
+      "normalized_query_set": "bamia|bamia",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.eg.bisara",
+      "normalized_query_set": "bisara|bisara",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.eg.domyatiyya",
+      "normalized_query_set": "domyatiyya|domyatiyya",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.eg.feseekh",
+      "normalized_query_set": "feseekh|feseekh",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.eg.feteer-meshaltet",
+      "normalized_query_set": "feteer meshaltet|feteer meshaltet",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.eg.hamam-mahshi",
+      "normalized_query_set": "hamam mahshi|stuffed pigeon",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.eg.kawaree",
+      "normalized_query_set": "kawaree|kawaree",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.eg.kebda-iskandarani",
+      "normalized_query_set": "alexandrian liver|kebda iskandarani",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.eg.sambousek",
+      "normalized_query_set": "sambousek|sambousek",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.eg.sayadiyah",
+      "normalized_query_set": "sayadiyah|sayadiyah",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.gulf.balaleet",
+      "normalized_query_set": "balaleet|balaleet",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.gulf.chebab",
+      "normalized_query_set": "chebab|chebab",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.gulf.harees",
+      "normalized_query_set": "harees|harees",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.gulf.jareesh",
+      "normalized_query_set": "jareesh|jareesh",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.gulf.karak",
+      "normalized_query_set": "karak|karak tea",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.gulf.khanfaroosh",
+      "normalized_query_set": "khanfaroosh|khanfaroosh",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.gulf.marqooq",
+      "normalized_query_set": "marqooq|marqooq",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.gulf.qahwa",
+      "normalized_query_set": "arabic coffee|qahwa",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.gulf.raqaq",
+      "normalized_query_set": "raqaq|raqaq",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.gulf.saloona",
+      "normalized_query_set": "saloona|saloona",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.gulf.sulaimani",
+      "normalized_query_set": "sulaimani|sulaimani tea",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.gulf.tharid",
+      "normalized_query_set": "tharid|tharid",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.iq.iraqi-biryani",
+      "normalized_query_set": "iraqi biryani|iraqi biryani",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.iq.masgouf",
+      "normalized_query_set": "masgouf|masgouf",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.iq.pacha",
+      "normalized_query_set": "pacha|pacha",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.iq.samoon",
+      "normalized_query_set": "samoon|samoon",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.iq.tashreeb",
+      "normalized_query_set": "tashreeb|tashreeb",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.iq.tbeet",
+      "normalized_query_set": "tbeet|tbeet",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.iq.tepsi-baytinijan",
+      "normalized_query_set": "tepsi baytinijan|tepsi baytinijan",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ir.baghali-polo",
+      "normalized_query_set": "baghali polo|baghali polo",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ir.gheymeh",
+      "normalized_query_set": "gheymeh|gheymeh",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ir.sangak",
+      "normalized_query_set": "sangak|sangak",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.lev.duqqa",
+      "normalized_query_set": "duqqa|duqqa",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.lev.halawet-el-jibn",
+      "normalized_query_set": "halawet el jibn|halawet el jibn",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.lev.muhallabiyeh",
+      "normalized_query_set": "muhallabiyeh|muhallabiyeh",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.lev.mutabbal",
+      "normalized_query_set": "mutabbal|mutabbal",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.lev.shanklish",
+      "normalized_query_set": "shanklish|shanklish",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ma.bastilla",
+      "normalized_query_set": "bastilla|bastilla",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ma.chebakia",
+      "normalized_query_set": "chebakia|chebakia",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ma.kaab-el-ghazal",
+      "normalized_query_set": "kaab el ghazal|kaab el ghazal",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ma.kefta-tagine",
+      "normalized_query_set": "kefta tagine|kefta tagine",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ma.loubia",
+      "normalized_query_set": "loubia|loubia",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ma.makroudh",
+      "normalized_query_set": "makroudh|makroudh",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ma.merguez",
+      "normalized_query_set": "merguez|merguez",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ma.rfissa",
+      "normalized_query_set": "rfissa|rfissa",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ma.sellou",
+      "normalized_query_set": "sellou|sellou",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ma.sfenj",
+      "normalized_query_set": "sfenj|sfenj",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ma.tajine",
+      "normalized_query_set": "tajine|tajine",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ma.tanjia",
+      "normalized_query_set": "tanjia|tanjia",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.sd.asida",
+      "normalized_query_set": "asida|asida",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.sd.gorrasa",
+      "normalized_query_set": "gorrasa|gorrasa",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.sd.jabana",
+      "normalized_query_set": "jabana|jabana",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.sd.kajaik",
+      "normalized_query_set": "kajaik|kajaik",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.sd.kisra",
+      "normalized_query_set": "kisra|kisra",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.sd.madida",
+      "normalized_query_set": "madida|madida",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.sd.mullah",
+      "normalized_query_set": "mullah|mullah",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.sd.waika",
+      "normalized_query_set": "waika|waika",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.tn.brik",
+      "normalized_query_set": "brik|brik",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.tn.lablabi",
+      "normalized_query_set": "lablabi|lablabi",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.tn.msoki",
+      "normalized_query_set": "msoki|msoki",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.tn.ojja",
+      "normalized_query_set": "ojja|ojja",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ye.aqeedah",
+      "normalized_query_set": "aqeedah|aqeedah",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ye.areeka",
+      "normalized_query_set": "areeka|areeka",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ye.bint-al-sahn",
+      "normalized_query_set": "bint al sahn|bint al sahn",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ye.fahsa",
+      "normalized_query_set": "fahsa|fahsa",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ye.haradh",
+      "normalized_query_set": "haradh|haradh",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ye.masoub",
+      "normalized_query_set": "masoub|masoub",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ye.sahawiq",
+      "normalized_query_set": "sahawiq|sahawiq",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ye.saltah",
+      "normalized_query_set": "saltah|saltah",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ye.shafoot",
+      "normalized_query_set": "shafoot|shafoot",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    },
+    {
+      "canonical_key": "dish.ye.zurbian",
+      "normalized_query_set": "zurbian|zurbian",
+      "domain_set": "www.alphafoodie.com,www.atyabtabkha.com,www.simplyleb.com,www.unicornsinthekitchen.com",
+      "reason": "no_public_source_found_after_v25_query",
+      "created_at": "2026-12-31T22:10:04.446Z",
+      "expires_at": "2027-01-07T22:10:04.446Z"
+    }
+  ]
+}

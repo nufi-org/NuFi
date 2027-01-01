@@ -1,0 +1,2566 @@
+{
+  "generated_at": "2026-12-31T22:06:52.804Z",
+  "total": 91,
+  "route_counts": {
+    "regional_fetch": 75,
+    "variant_link": 13,
+    "special_hold": 3
+  },
+  "items": [
+    {
+      "canonical_key": "dish.dz.chakhchoukha",
+      "dish_family_key": "family.chakhchoukha",
+      "region": "DZ",
+      "regions": [
+        "DZ"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Algerian torn bread stew",
+          "Chakhchoukha"
+        ],
+        "ar": [
+          "شخشوخة"
+        ]
+      },
+      "canonical_name": {
+        "en": "Chakhchoukha",
+        "ar": "شخشوخة"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "4eed943e3f876fd6981234db62b955f67e733c946140d7801cb883678fb07540",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.dz.kalinti",
+      "dish_family_key": "family.kalinti",
+      "region": "DZ",
+      "regions": [
+        "DZ"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Algerian chickpea flan",
+          "Karantika"
+        ],
+        "ar": [
+          "كالينتي"
+        ]
+      },
+      "canonical_name": {
+        "en": "Kalinti",
+        "ar": "كالينتي"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "9de987cff78995ed421972811d7c3a523fdd60846bf8cbf8ae17d9ff709587a9",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.dz.matlouh",
+      "dish_family_key": "family.matlouh",
+      "region": "DZ",
+      "regions": [
+        "DZ"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Algerian semolina bread",
+          "Matlouh bread"
+        ],
+        "ar": [
+          "مطلوع"
+        ]
+      },
+      "canonical_name": {
+        "en": "Matlouh",
+        "ar": "مطلوع"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "3b7483909bafbd422e196150386e09b0f9f0ef20b7b00407ac84b5b0cd8d8af6",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.dz.rechta",
+      "dish_family_key": "family.rechta",
+      "region": "DZ",
+      "regions": [
+        "DZ"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Algerian noodles with chicken",
+          "Rechta"
+        ],
+        "ar": [
+          "رشتة جزائرية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Rechta",
+        "ar": "رشتة"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "6ff197def2b28edeebc6854e5f4d04662b57130b0ae47a7cad9b0b932d79423f",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.dz.taktouka",
+      "dish_family_key": "family.zaalouk",
+      "region": "DZ",
+      "regions": [
+        "DZ"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Algerian pepper salad",
+          "Taktouka"
+        ],
+        "ar": [
+          "تكتوكة جزائرية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Taktouka",
+        "ar": "تكتوكة"
+      },
+      "nearest_candidate": "dish.ma.zaalouk",
+      "nearest_candidate_kind": "catalog",
+      "proposed_route": "variant_link",
+      "decision_type": "confirm_variant_parent",
+      "evidence_hash": "3de4c2d96227fd1701c5d3f409df596fda72cba16ef2174dd7bc5214bf589dd4",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.eg.bamia",
+      "dish_family_key": "family.bamia",
+      "region": "EG",
+      "regions": [
+        "EG"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Bamya stew",
+          "Okra stew"
+        ],
+        "ar": [
+          "بامية باللحم"
+        ]
+      },
+      "canonical_name": {
+        "en": "Bamia",
+        "ar": "بامية"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "3fb9a08daa557c5e719c28feb0732129573a000def0a4c69a8bd59875e3a7ea6",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.eg.bisara",
+      "dish_family_key": "family.bisara",
+      "region": "EG",
+      "regions": [
+        "EG"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Bissara",
+          "Fava bean dip"
+        ],
+        "ar": [
+          "بصارة"
+        ]
+      },
+      "canonical_name": {
+        "en": "Bisara",
+        "ar": "بسارة"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "8f60670a7b43b672c9b496c0f5230bfac4a1b18393cac879f82eb3bb07e521d3",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.eg.domyatiyya",
+      "dish_family_key": "family.domyatiyya",
+      "region": "EG",
+      "regions": [
+        "EG"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Damietta dessert",
+          "Dumyatiyya"
+        ],
+        "ar": [
+          "دمياطية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Domyatiyya",
+        "ar": "دمياطية"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "dfea4fc1af282d05b9a6fe81cef24dbd81f684dda483a8b3916f1e05007d1952",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.eg.fattah",
+      "dish_family_key": "family.fattah",
+      "region": "EG",
+      "regions": [
+        "EG"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Egyptian fattah",
+          "Fattah baladi"
+        ],
+        "ar": [
+          "فتة بلدي"
+        ]
+      },
+      "canonical_name": {
+        "en": "Fattah",
+        "ar": "فتة"
+      },
+      "nearest_candidate": "dish.lev.fattet-hummus",
+      "nearest_candidate_kind": "catalog",
+      "proposed_route": "variant_link",
+      "decision_type": "confirm_variant_parent",
+      "evidence_hash": "fad0d8691fc74a275629d664731b31f0f22d45c6b469bc01b7b2f5db0261eaa2",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.eg.feseekh",
+      "dish_family_key": "family.feseekh",
+      "region": "EG",
+      "regions": [
+        "EG"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Fermented mullet",
+          "Fesikh"
+        ],
+        "ar": [
+          "فسيخ"
+        ]
+      },
+      "canonical_name": {
+        "en": "Feseekh",
+        "ar": "فسيخ"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "3599f7e968848f292409db65e3bc875ebaa6ce4065589df7348c2d011bb0e2b3",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.eg.feteer-meshaltet",
+      "dish_family_key": "family.feteer",
+      "region": "EG",
+      "regions": [
+        "EG"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Egyptian layered pastry",
+          "Feteer meshaltet"
+        ],
+        "ar": [
+          "فطير مشلتت مصري"
+        ]
+      },
+      "canonical_name": {
+        "en": "Feteer Meshaltet",
+        "ar": "فطير مشلتت"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "53fa25b8128b49abd3d55209724974e78056744a9764fa2230fdce595bf22e38",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.eg.hamam-mahshi",
+      "dish_family_key": "family.hamam-mahshi",
+      "region": "EG",
+      "regions": [
+        "EG"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Hamam mahshi",
+          "Stuffed squab"
+        ],
+        "ar": [
+          "حمام محشي أرز"
+        ]
+      },
+      "canonical_name": {
+        "en": "Stuffed Pigeon",
+        "ar": "حمام محشي"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "5a1f278a99aeb0bacc9fc61179278c54589854fbc51cc93f3bc7e829f3f03d8a",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.eg.kawaree",
+      "dish_family_key": "family.kawaree",
+      "region": "EG",
+      "regions": [
+        "EG"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Egyptian trotters stew",
+          "Kawarea"
+        ],
+        "ar": [
+          "كوارع مصرية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Kawaree",
+        "ar": "كوارع"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "43ba84aaf9817ddf89bccbb980869158709722334612ed658ff45852bd82236f",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.eg.kebda-iskandarani",
+      "dish_family_key": "family.kebda",
+      "region": "EG",
+      "regions": [
+        "EG"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Alexandrian beef liver",
+          "Kebda Iskandarani"
+        ],
+        "ar": [
+          "كبدة إسكندراني"
+        ]
+      },
+      "canonical_name": {
+        "en": "Alexandrian Liver",
+        "ar": "كبدة إسكندراني"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "87600198e7fca34afb4c4acd57c31d62b83b3a272a2eefc605c8df851b4d1cf0",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.eg.luqmet-el-qadi",
+      "dish_family_key": "family.luqmet-el-qadi",
+      "region": "EG",
+      "regions": [
+        "EG"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Awameh",
+          "Loukoumades",
+          "Luqaimat-style fritters"
+        ],
+        "ar": [
+          "عوامة",
+          "لقمة القاضي"
+        ]
+      },
+      "canonical_name": {
+        "en": "Luqmet El Qadi",
+        "ar": "لقمة القاضي"
+      },
+      "nearest_candidate": "dish.gulf.luqaimat",
+      "nearest_candidate_kind": "catalog",
+      "proposed_route": "variant_link",
+      "decision_type": "confirm_variant_parent",
+      "evidence_hash": "2e591667c00a3fc4d31e016497b5c0e8146dc8631d55378f708c9f82f6abe0c3",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.eg.mahshi",
+      "dish_family_key": "family.mahshi",
+      "region": "EG",
+      "regions": [
+        "EG"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Egyptian stuffed vegetables",
+          "Mahshy"
+        ],
+        "ar": [
+          "محشي خضار",
+          "محشي ورق عنب"
+        ]
+      },
+      "canonical_name": {
+        "en": "Mahshi",
+        "ar": "محشي"
+      },
+      "nearest_candidate": "dish.eg.mahshi-karomb",
+      "nearest_candidate_kind": "catalog",
+      "proposed_route": "variant_link",
+      "decision_type": "confirm_variant_parent",
+      "evidence_hash": "3806f2dd18d3b2d19fe085f57960ddce3aa7ecf8b565d954740cefa50ab13b75",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.eg.sambousek",
+      "dish_family_key": "family.sambousek",
+      "region": "EG",
+      "regions": [
+        "EG"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Sambosa",
+          "Sambusak",
+          "Samosa"
+        ],
+        "ar": [
+          "سمبوسة",
+          "سمبوسك"
+        ]
+      },
+      "canonical_name": {
+        "en": "Sambousek",
+        "ar": "سمبوسك"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "c100327afdb22694dad5ce282ab3af038d4fd2d88429bafae8877180a748ad86",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.eg.sayadiyah",
+      "dish_family_key": "family.sayadiyah",
+      "region": "EG",
+      "regions": [
+        "EG"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Fisherman rice",
+          "Sayadieh"
+        ],
+        "ar": [
+          "صيادية سمك"
+        ]
+      },
+      "canonical_name": {
+        "en": "Sayadiyah",
+        "ar": "صيادية"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "ddf2bab0349636e1a606e66b78d8b36d8b439cb4e59c053c995b1c1f232a910b",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.eg.taameya",
+      "dish_family_key": "family.falafel",
+      "region": "EG",
+      "regions": [
+        "EG"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Egyptian falafel",
+          "Tameya"
+        ],
+        "ar": [
+          "طعمية مصرية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Taameya",
+        "ar": "طعمية"
+      },
+      "nearest_candidate": "dish.lev.falafel",
+      "nearest_candidate_kind": "full",
+      "proposed_route": "variant_link",
+      "decision_type": "confirm_variant_parent",
+      "evidence_hash": "c12a261ea36161360db6a266d6504e23993e10f957163dbbebdbc65a4ec1bc23",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.gulf.balaleet",
+      "dish_family_key": "family.balaleet",
+      "region": "SA",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Balaleet vermicelli",
+          "Sweet vermicelli omelette"
+        ],
+        "ar": [
+          "بلاليط"
+        ]
+      },
+      "canonical_name": {
+        "en": "Balaleet",
+        "ar": "بلاليط"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "718eafa358543bd6ed1bc624a44203cf572391edafb16adf24959d6d3ad4fda4",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.gulf.chebab",
+      "dish_family_key": "family.chebab",
+      "region": "SA",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Chbab",
+          "Emirati pancake"
+        ],
+        "ar": [
+          "خباب إماراتي"
+        ]
+      },
+      "canonical_name": {
+        "en": "Chebab",
+        "ar": "خباب"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "37e6563435f7a8f5f7b37a37b804e1f342b21202271dd776c7f61c1f88ab228b",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.gulf.harees",
+      "dish_family_key": "family.harees",
+      "region": "SA",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Hareesa",
+          "Harissa porridge",
+          "Jareesh-style porridge"
+        ],
+        "ar": [
+          "هريس"
+        ]
+      },
+      "canonical_name": {
+        "en": "Harees",
+        "ar": "هريس"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "446d7ce41b6115f1d9d3c2d04ada4e8491bd4ca586e8cffc62a7e8e7b74ca59a",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.gulf.jallab",
+      "dish_family_key": "family.jallab",
+      "region": "SA",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Jallab drink",
+          "Jellab"
+        ],
+        "ar": [
+          "جلاب"
+        ]
+      },
+      "canonical_name": {
+        "en": "Jallab",
+        "ar": "جلاب"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "special_hold",
+      "decision_type": "confirm_special_hold",
+      "evidence_hash": "17c3be379eb251d661a82f1e861187781ae9699ab417a150297ed4a5db7b80fc",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.gulf.jareesh",
+      "dish_family_key": "family.jareesh",
+      "region": "SA",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Crushed wheat porridge",
+          "Jreesh"
+        ],
+        "ar": [
+          "جريش"
+        ]
+      },
+      "canonical_name": {
+        "en": "Jareesh",
+        "ar": "جريش"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "2e02cb0574de731487d8b3bde938028d20d76a0c0c76a350de2cf6c09573736b",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.gulf.karak",
+      "dish_family_key": "family.karak",
+      "region": "SA",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Karak chai",
+          "Karak tea"
+        ],
+        "ar": [
+          "شاي كرك"
+        ]
+      },
+      "canonical_name": {
+        "en": "Karak Tea",
+        "ar": "شاي كرك"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "f4d78c8ea05cc9608d5997f0b6c1b0b5f7bc4eff70c943f8b61c0430147ce53c",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.gulf.khanfaroosh",
+      "dish_family_key": "family.khanfaroosh",
+      "region": "SA",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Khanfaroush",
+          "Khanfroosh"
+        ],
+        "ar": [
+          "خنفروش"
+        ]
+      },
+      "canonical_name": {
+        "en": "Khanfaroosh",
+        "ar": "خنفروش"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "880e61f28662f1ae1922e0e10b603314ea29d7a8744d6f24f6e6efe060a266f4",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.gulf.marqooq",
+      "dish_family_key": "family.marqooq",
+      "region": "SA",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Margoog",
+          "Muraqooq"
+        ],
+        "ar": [
+          "مرقوق"
+        ]
+      },
+      "canonical_name": {
+        "en": "Marqooq",
+        "ar": "مرقوق"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "b538eca9416ba38fcfd25985b82108fad9fdcb2860a60c400f8b83f460c5be0c",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.gulf.qahwa",
+      "dish_family_key": "family.arabic-coffee",
+      "region": "SA",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Gulf coffee",
+          "Qahwah"
+        ],
+        "ar": [
+          "قهوة عربية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Arabic Coffee",
+        "ar": "قهوة عربية"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "694a6a19ec36d55648cfe6869c9ecb28f2c7408cccffe8d6034a9f8ab233f30e",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.gulf.raqaq",
+      "dish_family_key": "family.raqaq",
+      "region": "SA",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Rakakat bread",
+          "Rgag"
+        ],
+        "ar": [
+          "رقاق"
+        ]
+      },
+      "canonical_name": {
+        "en": "Raqaq",
+        "ar": "رقاق"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "e898bbff1bed9c845d7fa17b2ab981ca4c4c519217b2a5930875b053a358a643",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.gulf.saloona",
+      "dish_family_key": "family.saloona",
+      "region": "SA",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Gulf vegetable stew",
+          "Salona"
+        ],
+        "ar": [
+          "صالونة"
+        ]
+      },
+      "canonical_name": {
+        "en": "Saloona",
+        "ar": "صالونة"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "ee5f12bce7ff36157f8243a5baa4240825070c02ad35711c177c84db3caa65ac",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.gulf.sulaimani",
+      "dish_family_key": "family.tea",
+      "region": "SA",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Black tea with lemon",
+          "Suleimani chai"
+        ],
+        "ar": [
+          "شاي سليماني"
+        ]
+      },
+      "canonical_name": {
+        "en": "Sulaimani Tea",
+        "ar": "شاي سليماني"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "b8ed4a2aa7bcc9097c0b4f8421d50b63b8c79d729ba1a398008615149abb5a5d",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.gulf.tharid",
+      "dish_family_key": "family.tharid",
+      "region": "SA",
+      "regions": [
+        "SA",
+        "AE",
+        "KW",
+        "QA",
+        "BH",
+        "OM"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Thareed",
+          "Trid"
+        ],
+        "ar": [
+          "ثريد"
+        ]
+      },
+      "canonical_name": {
+        "en": "Tharid",
+        "ar": "ثريد"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "3de7d4fc2c359b67ad357f0abc5e52d5f1afe2275669391415b7edb11c68828b",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.iq.iraqi-biryani",
+      "dish_family_key": "family.iraqi-biryani",
+      "region": "IQ",
+      "regions": [
+        "IQ"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Baghdadi biryani",
+          "Timman biryani"
+        ],
+        "ar": [
+          "برياني بغدادي"
+        ]
+      },
+      "canonical_name": {
+        "en": "Iraqi Biryani",
+        "ar": "برياني عراقي"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "876bbe1ddc2e7d27962063294d161bd365e89ceed72173c850328439305e177c",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.iq.iraqi-dolma",
+      "dish_family_key": "family.iraqi-dolma",
+      "region": "IQ",
+      "regions": [
+        "IQ"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Dolma",
+          "Iraqi stuffed vegetables"
+        ],
+        "ar": [
+          "دولمة عراقية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Iraqi Dolma",
+        "ar": "دولمة"
+      },
+      "nearest_candidate": "dish.kurd.kurdish-dolma",
+      "nearest_candidate_kind": "catalog",
+      "proposed_route": "variant_link",
+      "decision_type": "confirm_variant_parent",
+      "evidence_hash": "36cbb49b3b3201d70f478e5684b165d72f2c4d9e17c896b4be442db81d3aadf6",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.iq.masgouf",
+      "dish_family_key": "family.masgouf",
+      "region": "IQ",
+      "regions": [
+        "IQ"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Iraqi grilled carp",
+          "Masgoof"
+        ],
+        "ar": [
+          "مسكوف عراقي"
+        ]
+      },
+      "canonical_name": {
+        "en": "Masgouf",
+        "ar": "مسكوف"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "809c6e696528abbe4fe8dc5a9dce3bfc0d7ae25d2eb347577b63abc971e4d48e",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.iq.pacha",
+      "dish_family_key": "family.pacha",
+      "region": "IQ",
+      "regions": [
+        "IQ"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Khash",
+          "Pacha Iraqi"
+        ],
+        "ar": [
+          "باجة عراقية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Pacha",
+        "ar": "باجة"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "5ab95b760df235e3c5a5d1c23dce863b299228e09086d9f179df612aa8341bb0",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.iq.samoon",
+      "dish_family_key": "family.samoon",
+      "region": "IQ",
+      "regions": [
+        "IQ"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Iraqi bread rolls",
+          "Samoun"
+        ],
+        "ar": [
+          "صمون عراقي"
+        ]
+      },
+      "canonical_name": {
+        "en": "Samoon",
+        "ar": "صمون"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "678da9f0babd7a4dfee1ea5dfdc4f653cc1e0ec28389f4348c02dfa348aad24e",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.iq.tashreeb",
+      "dish_family_key": "family.tashreeb",
+      "region": "IQ",
+      "regions": [
+        "IQ"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Iraqi bread and meat stew",
+          "Tashrib"
+        ],
+        "ar": [
+          "تشريب عراقي"
+        ]
+      },
+      "canonical_name": {
+        "en": "Tashreeb",
+        "ar": "تشريب"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "94e21942f734b066fc2dc85f658e109bbc3a64cdcbacc953d0161803ca79e356",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.iq.tbeet",
+      "dish_family_key": "family.tbeet",
+      "region": "IQ",
+      "regions": [
+        "IQ"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Iraqi stuffed chicken and rice",
+          "Tibbet"
+        ],
+        "ar": [
+          "تبيت"
+        ]
+      },
+      "canonical_name": {
+        "en": "Tbeet",
+        "ar": "تبيت"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "5007dfd0bcbfa41734346dbbb8bef62feda12cfe0ae13d785ec020821924be9d",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.iq.tepsi-baytinijan",
+      "dish_family_key": "family.tepsi-baytinijan",
+      "region": "IQ",
+      "regions": [
+        "IQ"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Iraqi eggplant tray",
+          "Tepsii baytinijan"
+        ],
+        "ar": [
+          "تيبسي باذنجان"
+        ]
+      },
+      "canonical_name": {
+        "en": "Tepsi Baytinijan",
+        "ar": "تيبسي باذنجان"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "f8343704e56aa88c3b88d92c2075bb7d93c846742db52dfc540888895053fa1c",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ir.baghali-polo",
+      "dish_family_key": "family.baghali-polo",
+      "region": "IR",
+      "regions": [
+        "IR"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Baghali polo",
+          "Dill and fava rice"
+        ],
+        "ar": [
+          "باقالی پلو"
+        ]
+      },
+      "canonical_name": {
+        "en": "Baghali Polo",
+        "ar": "باقالی پلو"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "67859851b7b0fd3d5a12a5b99cb09eeb33052e164e3ae1bcfb8abfba98a438b8",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ir.gheymeh",
+      "dish_family_key": "family.gheymeh",
+      "region": "IR",
+      "regions": [
+        "IR"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Gheimeh",
+          "Persian split pea stew"
+        ],
+        "ar": [
+          "قیمه"
+        ]
+      },
+      "canonical_name": {
+        "en": "Gheymeh",
+        "ar": "قیمه"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "9b8fad73d5eda862308b4ba71415df15e64c7be31a847d749c9b5278c997d4d2",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ir.sangak",
+      "dish_family_key": "family.sangak",
+      "region": "IR",
+      "regions": [
+        "IR"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Persian stone-baked bread",
+          "Sangak bread"
+        ],
+        "ar": [
+          "سنگک"
+        ]
+      },
+      "canonical_name": {
+        "en": "Sangak",
+        "ar": "سنگک"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "43e717cf4b15f21a9d9e415d9968500ada972038861bfd37b8f328e1496b909a",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.kurd.kurdish-dolma",
+      "dish_family_key": "family.iraqi-dolma",
+      "region": "IQ",
+      "regions": [
+        "IQ",
+        "TR",
+        "SY"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Dolma kurdi",
+          "Kurdish dolma"
+        ],
+        "ar": [
+          "دولمة كردية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Kurdish Dolma",
+        "ar": "دولمة كردية"
+      },
+      "nearest_candidate": "dish.iq.iraqi-dolma",
+      "nearest_candidate_kind": "catalog",
+      "proposed_route": "variant_link",
+      "decision_type": "confirm_variant_parent",
+      "evidence_hash": "d7d472349b6ea963af4fc8cc312e45747a2cc37da48d308ba2423287399d1e48",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.lev.duqqa",
+      "dish_family_key": "family.duqqa",
+      "region": "LB",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Dukkah",
+          "Duqqa mix"
+        ],
+        "ar": [
+          "دقة مصري"
+        ]
+      },
+      "canonical_name": {
+        "en": "Duqqa",
+        "ar": "دقة"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "90e9f38b51d4669c1dc15dd2e5ae14a6b82f4b342af093f30d11897706c9bc87",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.lev.halawet-el-jibn",
+      "dish_family_key": "family.halawet-el-jibn",
+      "region": "LB",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Cheese rolls dessert",
+          "Halawet el jibn"
+        ],
+        "ar": [
+          "حلاوة الجبن"
+        ]
+      },
+      "canonical_name": {
+        "en": "Halawet El Jibn",
+        "ar": "حلاوة الجبن"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "b5784455fbcee16611cd07e31e8bdee20a2422b191f3c1d2f691a79bcb0d3f5c",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.lev.kibbeh-bil-sanieh",
+      "dish_family_key": "family.kibbeh",
+      "region": "LB",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Baked kibbeh",
+          "Kibbeh tray"
+        ],
+        "ar": [
+          "كبة بالصينية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Kibbeh Bil Sanieh",
+        "ar": "كبة بالصينية"
+      },
+      "nearest_candidate": "dish.lev.kibbeh",
+      "nearest_candidate_kind": "catalog",
+      "proposed_route": "variant_link",
+      "decision_type": "confirm_variant_parent",
+      "evidence_hash": "6d378afb99986304115d34c73891459159f0690c77d43bef613f2f9b40b7dce0",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.lev.kibbeh-nayyeh",
+      "dish_family_key": "family.kibbeh",
+      "region": "LB",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Kibbe nayye",
+          "Raw kibbeh"
+        ],
+        "ar": [
+          "كبة نية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Kibbeh Nayyeh",
+        "ar": "كبة نية"
+      },
+      "nearest_candidate": "dish.lev.kibbeh",
+      "nearest_candidate_kind": "catalog",
+      "proposed_route": "variant_link",
+      "decision_type": "confirm_variant_parent",
+      "evidence_hash": "6dc84473c36ce4a0f8e33b90cbab75d1289049a5bbd542dd33072b269b220d97",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.lev.molokhia-levantine",
+      "dish_family_key": "family.molokhia",
+      "region": "LB",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Molokhia bil dajaj",
+          "Shami molokhia"
+        ],
+        "ar": [
+          "ملوخية بالدجاج"
+        ]
+      },
+      "canonical_name": {
+        "en": "Levantine Molokhia",
+        "ar": "ملوخية شامية"
+      },
+      "nearest_candidate": "dish.eg.molokhia",
+      "nearest_candidate_kind": "full",
+      "proposed_route": "variant_link",
+      "decision_type": "confirm_variant_parent",
+      "evidence_hash": "1f9de1a712cd9d98fdaa58e6605824d985d7c98729dbc9d47d0b2ab3bc747470",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.lev.muhallabiyeh",
+      "dish_family_key": "family.muhallabiyeh",
+      "region": "LB",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Milk pudding",
+          "Muhallebi"
+        ],
+        "ar": [
+          "مهلبية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Muhallabiyeh",
+        "ar": "مهلبية"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "7371949f766d8254a6c54e0a79c03d3eb0d1300191729d4d7ff7f10d5dcc6ea6",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.lev.mutabbal",
+      "dish_family_key": "family.mutabbal",
+      "region": "LB",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Baba ghanouj",
+          "Baba ghanoush",
+          "Moutabal"
+        ],
+        "ar": [
+          "بابا غنوج"
+        ]
+      },
+      "canonical_name": {
+        "en": "Mutabbal",
+        "ar": "متبل"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "52fac889567c000518bbc3c2c1aedce2c2f7c3e4cc716fefec0a0ca28482253e",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.lev.shanklish",
+      "dish_family_key": "family.shanklish",
+      "region": "LB",
+      "regions": [
+        "LB",
+        "SY",
+        "JO",
+        "PS"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Aged cheese balls",
+          "Shankleesh"
+        ],
+        "ar": [
+          "شنكليش"
+        ]
+      },
+      "canonical_name": {
+        "en": "Shanklish",
+        "ar": "شنكليش"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "48baeb8f9c7a6ef2de7e6a450abb7d804fffd91b2fa94796495d6a54877a80b2",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ma.bastilla",
+      "dish_family_key": "family.bastilla",
+      "region": "MA",
+      "regions": [
+        "MA"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Moroccan pigeon pie",
+          "Pastilla"
+        ],
+        "ar": [
+          "بسطيلة مغربية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Bastilla",
+        "ar": "بسطيلة"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "8dbffebb9178f02327798a2c13e37b409781225ef3b88bbcdcb04779313582be",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ma.chebakia",
+      "dish_family_key": "family.chebakia",
+      "region": "MA",
+      "regions": [
+        "MA"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Chebakia",
+          "Sesame honey cookie"
+        ],
+        "ar": [
+          "شباكية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Chebakia",
+        "ar": "شباكية"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "edaba72924ab1cb496d221d0db20f434cb7a8b3b891e2c1db3aad416b1382792",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ma.kaab-el-ghazal",
+      "dish_family_key": "family.kaab-el-ghazal",
+      "region": "MA",
+      "regions": [
+        "MA"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Cornes de gazelle",
+          "Gazelle horns"
+        ],
+        "ar": [
+          "كعب الغزال"
+        ]
+      },
+      "canonical_name": {
+        "en": "Kaab El Ghazal",
+        "ar": "كعب الغزال"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "c7e5e2d1efc4dd0c1303bc93547664e71e4d7267d30bf03433782ec090b0d44c",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ma.kefta-tagine",
+      "dish_family_key": "family.kefta-tagine",
+      "region": "MA",
+      "regions": [
+        "MA"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Kefta tagine with eggs",
+          "Meatball tagine"
+        ],
+        "ar": [
+          "كفتة بالطاجين"
+        ]
+      },
+      "canonical_name": {
+        "en": "Kefta Tagine",
+        "ar": "كفتة طاجين"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "459e822ea8a8649abb7214d966d030961c8d20c12bbe87850dcffddfb804f21b",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ma.loubia",
+      "dish_family_key": "family.loubia",
+      "region": "MA",
+      "regions": [
+        "MA"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Loubia",
+          "Moroccan white bean stew"
+        ],
+        "ar": [
+          "لوبيا مغربية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Loubia",
+        "ar": "لوبيا"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "f0f2e411852b4248cc40e669c6820b76a1f996c3d9c901735ae8374b3050bbfe",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ma.makroudh",
+      "dish_family_key": "family.makroudh",
+      "region": "MA",
+      "regions": [
+        "MA"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Date semolina diamond",
+          "Makrout"
+        ],
+        "ar": [
+          "مقروض"
+        ]
+      },
+      "canonical_name": {
+        "en": "Makroudh",
+        "ar": "مقروض"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "57efaa2274f82bd09c20661a6788f784afeb2fe8f1f1349b405a9db0bb08031e",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ma.meloui",
+      "dish_family_key": "family.msemen",
+      "region": "MA",
+      "regions": [
+        "MA"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Melwi",
+          "Mloui"
+        ],
+        "ar": [
+          "ملوي"
+        ]
+      },
+      "canonical_name": {
+        "en": "Meloui",
+        "ar": "ملوي"
+      },
+      "nearest_candidate": "dish.ma.msemen",
+      "nearest_candidate_kind": "catalog",
+      "proposed_route": "variant_link",
+      "decision_type": "confirm_variant_parent",
+      "evidence_hash": "439240b5301badb7f7f8415dc11ecfce47159e6280c6bef60bbba15db86012d4",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ma.merguez",
+      "dish_family_key": "family.merguez",
+      "region": "MA",
+      "regions": [
+        "MA"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Merguez sausage",
+          "Mirguez"
+        ],
+        "ar": [
+          "مرقاز"
+        ]
+      },
+      "canonical_name": {
+        "en": "Merguez",
+        "ar": "مرقاز"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "37d07bc09e3e3e9fd8f2a3736036ef8789dec6b8ac84b9369147058b70e0c1cd",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ma.msemen",
+      "dish_family_key": "family.msemen",
+      "region": "MA",
+      "regions": [
+        "MA"
+      ],
+      "existing_aliases": {
+        "en": [
+          "M'semen",
+          "Rghaif"
+        ],
+        "ar": [
+          "مسمن مغربي"
+        ]
+      },
+      "canonical_name": {
+        "en": "Msemen",
+        "ar": "مسمن"
+      },
+      "nearest_candidate": "dish.ma.meloui",
+      "nearest_candidate_kind": "catalog",
+      "proposed_route": "variant_link",
+      "decision_type": "confirm_variant_parent",
+      "evidence_hash": "4e9e471efad86e749fddfa648729d4c6c93a5f0085f18c49c7b60da14d00a49b",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ma.rfissa",
+      "dish_family_key": "family.rfissa",
+      "region": "MA",
+      "regions": [
+        "MA"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Rfissa chicken",
+          "Trid with fenugreek"
+        ],
+        "ar": [
+          "رفيسة"
+        ]
+      },
+      "canonical_name": {
+        "en": "Rfissa",
+        "ar": "رفيسة"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "119cd8e702227ba398683e7d4ff206ba8864fcced021eb8e8965485a42612f4f",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ma.sellou",
+      "dish_family_key": "family.sellou",
+      "region": "MA",
+      "regions": [
+        "MA"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Sellou",
+          "Sfouf"
+        ],
+        "ar": [
+          "سلو"
+        ]
+      },
+      "canonical_name": {
+        "en": "Sellou",
+        "ar": "سلّو"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "1585e40ab13083e4f6382a99e9eb55f730180358c8d29520ae80be109460a34f",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ma.sfenj",
+      "dish_family_key": "family.sfenj",
+      "region": "MA",
+      "regions": [
+        "MA"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Moroccan doughnut",
+          "Sfenj"
+        ],
+        "ar": [
+          "سفنج مغربي"
+        ]
+      },
+      "canonical_name": {
+        "en": "Sfenj",
+        "ar": "سفنج"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "33e9699ccf081a997b1f2d0d35579f7403c54ed6182134459bec2125dae5d318",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ma.tajine",
+      "dish_family_key": "family.tajine",
+      "region": "MA",
+      "regions": [
+        "MA"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Moroccan tagine",
+          "Tagine"
+        ],
+        "ar": [
+          "طاجين مغربي"
+        ]
+      },
+      "canonical_name": {
+        "en": "Tajine",
+        "ar": "طاجين"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "a9fb11be68ae112f6601cd41f64df10ef9c2024c342987c100515d3e4ab7fef4",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ma.tanjia",
+      "dish_family_key": "family.tanjia",
+      "region": "MA",
+      "regions": [
+        "MA"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Marrakech tanjia",
+          "Tangia"
+        ],
+        "ar": [
+          "طنجية مراكشية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Tanjia",
+        "ar": "طنجية"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "8272c4ac24ed0d34a86713d71b3e8896d036241cb47166f6510f2b099d0a7150",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.sd.asida",
+      "dish_family_key": "family.asida",
+      "region": "SD",
+      "regions": [
+        "SD"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Asida",
+          "Sudanese porridge"
+        ],
+        "ar": [
+          "عصيدة"
+        ]
+      },
+      "canonical_name": {
+        "en": "Asida",
+        "ar": "عصيدة"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "cc20877efea633c5a3da01ba93bd3e19ad0c8906d310227817a7f40290e12fbd",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.sd.gorrasa",
+      "dish_family_key": "family.gorrasa",
+      "region": "SD",
+      "regions": [
+        "SD"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Gurasa",
+          "Sudanese wheat flatbread"
+        ],
+        "ar": [
+          "قراصة"
+        ]
+      },
+      "canonical_name": {
+        "en": "Gorrasa",
+        "ar": "قراصة"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "bb0f5a1579ce2453070690de9c5500be728938ef2af104c05e3d6be2d764fe00",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.sd.jabana",
+      "dish_family_key": "family.jabana",
+      "region": "SD",
+      "regions": [
+        "SD"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Jabana coffee",
+          "Sudanese coffee"
+        ],
+        "ar": [
+          "جبنة سودانية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Jabana",
+        "ar": "جبنة"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "736d06ffbfe72dc6db253365a838c35044de713e67995a9eb2e70aa69a87344b",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.sd.kajaik",
+      "dish_family_key": "family.kajaik",
+      "region": "SD",
+      "regions": [
+        "SD"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Kajaik",
+          "Sudanese dried fish stew"
+        ],
+        "ar": [
+          "كجيك"
+        ]
+      },
+      "canonical_name": {
+        "en": "Kajaik",
+        "ar": "كجيك"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "8bb71433828cd0c628e4ee29b4154c95d5defba9e110e6f7d31c2839b479650a",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.sd.karkadeh",
+      "dish_family_key": "family.karkadeh",
+      "region": "SD",
+      "regions": [
+        "SD"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Hibiscus tea",
+          "Karkade"
+        ],
+        "ar": [
+          "كركديه"
+        ]
+      },
+      "canonical_name": {
+        "en": "Karkadeh",
+        "ar": "كركديه"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "special_hold",
+      "decision_type": "confirm_special_hold",
+      "evidence_hash": "deee980f11989cb33c4af2e56947ee7288259248cbb1e638c1a89213471ead0a",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.sd.kisra",
+      "dish_family_key": "family.kisra",
+      "region": "SD",
+      "regions": [
+        "SD"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Kisra",
+          "Sudanese sorghum flatbread"
+        ],
+        "ar": [
+          "كسرة سودانية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Kisra",
+        "ar": "كسرة"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "64ed59da7cfed41ea3dccbc8fa2189bd989d535324a4307f7ab16fb32bc71067",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.sd.madida",
+      "dish_family_key": "family.madida",
+      "region": "SD",
+      "regions": [
+        "SD"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Madida",
+          "Sudanese sweet porridge"
+        ],
+        "ar": [
+          "مديدة"
+        ]
+      },
+      "canonical_name": {
+        "en": "Madida",
+        "ar": "مديدة"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "bc48fab022433909cc85afb812b7438504e7d94e92ecefa42b367612681b64f3",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.sd.mullah",
+      "dish_family_key": "family.mullah",
+      "region": "SD",
+      "regions": [
+        "SD"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Mullah",
+          "Sudanese okra stew"
+        ],
+        "ar": [
+          "ملاح سوداني"
+        ]
+      },
+      "canonical_name": {
+        "en": "Mullah",
+        "ar": "ملاح"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "23fcaa23a829466d4a14c183393ec6374134f5f452a95523bd8bdaca1c350eb8",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.sd.tamiya-sudani",
+      "dish_family_key": "family.falafel",
+      "region": "SD",
+      "regions": [
+        "SD"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Sudanese taameya",
+          "Tamiya"
+        ],
+        "ar": [
+          "طعمية سودانية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Sudanese Tamiya",
+        "ar": "طعمية سودانية"
+      },
+      "nearest_candidate": "dish.lev.falafel",
+      "nearest_candidate_kind": "full",
+      "proposed_route": "variant_link",
+      "decision_type": "confirm_variant_parent",
+      "evidence_hash": "3199f997c8a6e4cba4eaf840119748235b76100548adc1935f84fc23bae41c75",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.sd.waika",
+      "dish_family_key": "family.waika",
+      "region": "SD",
+      "regions": [
+        "SD"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Sudanese okra and meat stew",
+          "Waika"
+        ],
+        "ar": [
+          "وايكا"
+        ]
+      },
+      "canonical_name": {
+        "en": "Waika",
+        "ar": "وايكا"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "0ce6b7cdc66190a6f6a34ac264a6b147fcb992d5f2132e93a91b73bb769edebf",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.tn.brik",
+      "dish_family_key": "family.brik",
+      "region": "TN",
+      "regions": [
+        "TN"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Brik à l'oeuf",
+          "Tunisian egg pastry"
+        ],
+        "ar": [
+          "بريك تونسي"
+        ]
+      },
+      "canonical_name": {
+        "en": "Brik",
+        "ar": "بريك"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "f4712e32228309e9603d37de1fc3741830d7b61a82aeb3ef68cebecf6e027d3c",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.tn.lablabi",
+      "dish_family_key": "family.lablabi",
+      "region": "TN",
+      "regions": [
+        "TN"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Lablaby",
+          "Tunisian chickpea soup"
+        ],
+        "ar": [
+          "لبلابي"
+        ]
+      },
+      "canonical_name": {
+        "en": "Lablabi",
+        "ar": "لبلابي"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "9ba4f850f882dee71cc9bf4eda64b97eaa55cc0b71d1368318e26a771a575689",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.tn.msoki",
+      "dish_family_key": "family.msoki",
+      "region": "TN",
+      "regions": [
+        "TN"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Msoki",
+          "Tunisian spring stew"
+        ],
+        "ar": [
+          "مسقي"
+        ]
+      },
+      "canonical_name": {
+        "en": "Msoki",
+        "ar": "مسقي"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "41b6cc15bfe94f130da74e38aa7d0c76821af387ff9eb3c7da1ed7c050a90ff9",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.tn.ojja",
+      "dish_family_key": "family.ojja",
+      "region": "TN",
+      "regions": [
+        "TN"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Ojja",
+          "Tunisian tomato pepper eggs"
+        ],
+        "ar": [
+          "عجة تونسية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Ojja",
+        "ar": "عجة"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "a4a232499deaa1cbf410ab9020d84ff11b25b63fed6ad1144037a6f230096e47",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ye.aqeedah",
+      "dish_family_key": "family.aqeedah",
+      "region": "YE",
+      "regions": [
+        "YE"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Aqeda",
+          "Yemeni meat and bread stew"
+        ],
+        "ar": [
+          "عقيقة يمنية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Aqeedah",
+        "ar": "عقيقة"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "48ee427ec04f1ea3839f200a750a7c3c07f0d8ba0787bd68b2d1513c9d1a82ce",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ye.areeka",
+      "dish_family_key": "family.areeka",
+      "region": "YE",
+      "regions": [
+        "YE"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Arika",
+          "Yemeni banana bread mash"
+        ],
+        "ar": [
+          "عريكة"
+        ]
+      },
+      "canonical_name": {
+        "en": "Areeka",
+        "ar": "عريكة"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "f1a77da8b1548e83ed89aba52a428adf665e7966d3fa41be8d6dd49b2b819de4",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ye.bint-al-sahn",
+      "dish_family_key": "family.bint-al-sahn",
+      "region": "YE",
+      "regions": [
+        "YE"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Bint al sahn",
+          "Yemeni honey pastry"
+        ],
+        "ar": [
+          "بنت الصحن"
+        ]
+      },
+      "canonical_name": {
+        "en": "Bint Al Sahn",
+        "ar": "بنت الصحن"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "bd5e7ed99a6037ae82a372028927ad3cf870d57378cef10e55015b1c680abe7d",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ye.fahsa",
+      "dish_family_key": "family.fahsa",
+      "region": "YE",
+      "regions": [
+        "YE"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Fahseh",
+          "Yemeni meat stew"
+        ],
+        "ar": [
+          "فحسة يمنية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Fahsa",
+        "ar": "فحسة"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "e446c03007cb2cbc8fae4bcdf70fd6db39db753ea06454f81373ad8620c34f7b",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ye.haradh",
+      "dish_family_key": "family.haradh",
+      "region": "YE",
+      "regions": [
+        "YE"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Hareedh",
+          "Yemeni lentil wheat stew"
+        ],
+        "ar": [
+          "حرض يمني"
+        ]
+      },
+      "canonical_name": {
+        "en": "Haradh",
+        "ar": "حرض"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "458be8cfa6861736fe1b1f9c8ff2942814f882db62f6c6bf80ad4f527110fe63",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ye.masoub",
+      "dish_family_key": "family.masoub",
+      "region": "YE",
+      "regions": [
+        "YE"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Banana bread dessert",
+          "Masoob"
+        ],
+        "ar": [
+          "معصوب"
+        ]
+      },
+      "canonical_name": {
+        "en": "Masoub",
+        "ar": "معصوب"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "63ac9ef95b5ac0291bb01150e9078fb64e993cbcde3bda27533f4d01f38e50b2",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ye.qishr",
+      "dish_family_key": "family.qishr",
+      "region": "YE",
+      "regions": [
+        "YE"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Qishr coffee husk drink",
+          "Yemeni qishr"
+        ],
+        "ar": [
+          "قشر يمني"
+        ]
+      },
+      "canonical_name": {
+        "en": "Qishr",
+        "ar": "قشر"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "special_hold",
+      "decision_type": "confirm_special_hold",
+      "evidence_hash": "13382ed17992d53039b2fa71f5381a37ae669c1c21a0105cc93c5dca3e2b3b61",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ye.sahawiq",
+      "dish_family_key": "family.sahawiq",
+      "region": "YE",
+      "regions": [
+        "YE"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Sahawiq sauce",
+          "Yemeni chili sauce"
+        ],
+        "ar": [
+          "سحاوق"
+        ]
+      },
+      "canonical_name": {
+        "en": "Sahawiq",
+        "ar": "سحاوق"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "a7dce5cb28ffd4714dde13174b7a571d27bb547a2b9964e7e30a9710517f7eb3",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ye.saltah",
+      "dish_family_key": "family.saltah",
+      "region": "YE",
+      "regions": [
+        "YE"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Saltah stew",
+          "Seltah"
+        ],
+        "ar": [
+          "سلتة يمنية"
+        ]
+      },
+      "canonical_name": {
+        "en": "Saltah",
+        "ar": "سلتة"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "31ebf84a970ce7603216e3787b5c78c1eede049cef32efe879ba5d24fda2c9c7",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ye.shafoot",
+      "dish_family_key": "family.shafoot",
+      "region": "YE",
+      "regions": [
+        "YE"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Shafout",
+          "Yemeni yogurt bread salad"
+        ],
+        "ar": [
+          "شفوت"
+        ]
+      },
+      "canonical_name": {
+        "en": "Shafoot",
+        "ar": "شفوت"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "f9d7338095e7f435a5b8d4f2dd92a9b63a9c4b8d1f175e234a06d3d2c4e600e6",
+      "prior_miss_reason": "no_public_source_found"
+    },
+    {
+      "canonical_key": "dish.ye.zurbian",
+      "dish_family_key": "family.zurbian",
+      "region": "YE",
+      "regions": [
+        "YE"
+      ],
+      "existing_aliases": {
+        "en": [
+          "Yemeni spiced rice",
+          "Zurbiyan"
+        ],
+        "ar": [
+          "زربيان"
+        ]
+      },
+      "canonical_name": {
+        "en": "Zurbian",
+        "ar": "زربيان"
+      },
+      "nearest_candidate": null,
+      "nearest_candidate_kind": null,
+      "proposed_route": "regional_fetch",
+      "decision_type": "supply_regional_recipe",
+      "evidence_hash": "2f2f9a75a1ae403c1dff36905fcfacc8b7517d2423363221ceed931ae1b22dfc",
+      "prior_miss_reason": "no_public_source_found"
+    }
+  ]
+}

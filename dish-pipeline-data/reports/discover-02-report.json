@@ -1,0 +1,366 @@
+{
+  "summary": {
+    "mode": "discover_catalog",
+    "total": 50,
+    "ready_for_ingest": 50,
+    "quarantine_review": 0,
+    "awaiting_user_input": 0,
+    "resource_usage": {
+      "direct_search_queries": 0,
+      "chromium_install_invoked": false,
+      "chromium_pages_loaded": 0
+    }
+  },
+  "results": [
+    {
+      "item_id": "LEV-maamoul",
+      "canonical_key": "dish.lev.maamoul",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-baklava",
+      "canonical_key": "dish.lev.baklava",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-knafeh",
+      "canonical_key": "dish.lev.knafeh",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-halawet-el-jibn",
+      "canonical_key": "dish.lev.halawet-el-jibn",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-muhallabiyeh",
+      "canonical_key": "dish.lev.muhallabiyeh",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-atayef",
+      "canonical_key": "dish.lev.atayef",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-tarator",
+      "canonical_key": "dish.lev.tarator",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-toum",
+      "canonical_key": "dish.lev.toum",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-zaatar",
+      "canonical_key": "dish.lev.zaatar",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-sumac",
+      "canonical_key": "dish.lev.sumac",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-baharat",
+      "canonical_key": "dish.lev.baharat",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-duqqa",
+      "canonical_key": "dish.lev.duqqa",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-halva",
+      "canonical_key": "dish.lev.halva",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "LEV-shakshuka",
+      "canonical_key": "dish.lev.shakshuka",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-kabsa",
+      "canonical_key": "dish.gulf.kabsa",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-machboos",
+      "canonical_key": "dish.gulf.machboos",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-mandi",
+      "canonical_key": "dish.gulf.mandi",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-harees",
+      "canonical_key": "dish.gulf.harees",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-tharid",
+      "canonical_key": "dish.gulf.tharid",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-jareesh",
+      "canonical_key": "dish.gulf.jareesh",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-marqooq",
+      "canonical_key": "dish.gulf.marqooq",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-saloona",
+      "canonical_key": "dish.gulf.saloona",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-balaleet",
+      "canonical_key": "dish.gulf.balaleet",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-luqaimat",
+      "canonical_key": "dish.gulf.luqaimat",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-khanfaroosh",
+      "canonical_key": "dish.gulf.khanfaroosh",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-raqaq",
+      "canonical_key": "dish.gulf.raqaq",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-chebab",
+      "canonical_key": "dish.gulf.chebab",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-qahwa",
+      "canonical_key": "dish.gulf.qahwa",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-karak",
+      "canonical_key": "dish.gulf.karak",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-jallab",
+      "canonical_key": "dish.gulf.jallab",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-laban-drink",
+      "canonical_key": "dish.gulf.laban-drink",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-sago",
+      "canonical_key": "dish.gulf.sago",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "GULF-sulaimani",
+      "canonical_key": "dish.gulf.sulaimani",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "YE-saltah",
+      "canonical_key": "dish.ye.saltah",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "YE-fahsa",
+      "canonical_key": "dish.ye.fahsa",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "YE-bint-al-sahn",
+      "canonical_key": "dish.ye.bint-al-sahn",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "YE-zurbian",
+      "canonical_key": "dish.ye.zurbian",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "YE-aqeedah",
+      "canonical_key": "dish.ye.aqeedah",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "YE-shafoot",
+      "canonical_key": "dish.ye.shafoot",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "YE-sahawiq",
+      "canonical_key": "dish.ye.sahawiq",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "YE-masoub",
+      "canonical_key": "dish.ye.masoub",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "YE-areeka",
+      "canonical_key": "dish.ye.areeka",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "YE-haradh",
+      "canonical_key": "dish.ye.haradh",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "YE-qishr",
+      "canonical_key": "dish.ye.qishr",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IQ-masgouf",
+      "canonical_key": "dish.iq.masgouf",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IQ-iraqi-dolma",
+      "canonical_key": "dish.iq.iraqi-dolma",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IQ-iraqi-biryani",
+      "canonical_key": "dish.iq.iraqi-biryani",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IQ-tepsi-baytinijan",
+      "canonical_key": "dish.iq.tepsi-baytinijan",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IQ-tashreeb",
+      "canonical_key": "dish.iq.tashreeb",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IQ-pacha",
+      "canonical_key": "dish.iq.pacha",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    }
+  ]
+}

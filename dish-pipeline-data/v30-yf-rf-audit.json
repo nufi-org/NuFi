@@ -1,0 +1,693 @@
+{
+  "generated_at": "2026-12-31T23:06:37.522Z",
+  "passed": true,
+  "structural_balance": {
+    "passed": 22,
+    "rejected": 0,
+    "rejected_items": []
+  },
+  "items": [
+    {
+      "canonical_key": "dish.eg.basbousa",
+      "trust_tier": "dual_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.semolina-fine",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 1596.3,
+        "cooked_batch_grams": 1596.3,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.eg.ful-medames",
+      "trust_tier": "dual_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.fava-canned",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 973.3,
+        "cooked_batch_grams": 973.3,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.eg.hawawshi",
+      "trust_tier": "dual_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.beef-ground",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 2558.4,
+        "cooked_batch_grams": 2558.4,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.eg.koshari",
+      "trust_tier": "dual_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.tomato-sauce",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 2302,
+        "cooked_batch_grams": 2302,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.eg.molokhia",
+      "trust_tier": "dual_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.chicken-stock",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 1726,
+        "cooked_batch_grams": 1726,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.gulf.kabsa",
+      "trust_tier": "dual_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.chicken-thigh",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 2244.5,
+        "cooked_batch_grams": 2244.5,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.ir.doogh",
+      "trust_tier": "single_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.water",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 600,
+        "cooked_batch_grams": 600,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.ir.shirazi-salad",
+      "trust_tier": "dual_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.tomato-raw",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 826.2,
+        "cooked_batch_grams": 826.2,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.lev.falafel",
+      "trust_tier": "dual_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.chickpeas-dry",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 465.8,
+        "cooked_batch_grams": 465.8,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.lev.halva",
+      "trust_tier": "dual_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.tahini",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 733,
+        "cooked_batch_grams": 733,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.lev.hummus",
+      "trust_tier": "dual_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.chickpeas-cooked",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 453.2,
+        "cooked_batch_grams": 453.2,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.lev.labneh",
+      "trust_tier": "dual_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.yogurt-whole",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 2137.5,
+        "cooked_batch_grams": 2137.5,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.lev.shakshuka",
+      "trust_tier": "dual_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.crushed-tomato",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 1098.8,
+        "cooked_batch_grams": 1098.8,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.lev.shish-taouk",
+      "trust_tier": "dual_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.chicken-thigh",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 975.3,
+        "cooked_batch_grams": 975.3,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.lev.tabbouleh",
+      "trust_tier": "dual_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.tomato-raw",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 978.8,
+        "cooked_batch_grams": 978.8,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.lev.tarator",
+      "trust_tier": "single_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.tahini",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 303,
+        "cooked_batch_grams": 303,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.lev.toum",
+      "trust_tier": "dual_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.grapeseed-oil",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 745,
+        "cooked_batch_grams": 745,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.ma.baghrir",
+      "trust_tier": "dual_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.water",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 992.6,
+        "cooked_batch_grams": 992.6,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.ma.harcha",
+      "trust_tier": "single_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.semolina-fine",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 1165.5,
+        "cooked_batch_grams": 1165.5,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.ma.harira",
+      "trust_tier": "dual_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.vegetable-stock",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 3429.2,
+        "cooked_batch_grams": 3429.2,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.tr.menemen",
+      "trust_tier": "single_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.tomato-raw",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 750,
+        "cooked_batch_grams": 750,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    },
+    {
+      "canonical_key": "dish.tr.simit",
+      "trust_tier": "dual_source_verified",
+      "share_sum": 100,
+      "primary": "cmp.all-purpose-flour",
+      "rf_source_before_normalization": "eurofir",
+      "checks": {
+        "share_sum_100": true,
+        "explicit_primary_main": true,
+        "cmp_frying_no_spike": true,
+        "rf_source_eurofir": true,
+        "liquid_phase_null": true,
+        "yf_rf_separated": true
+      },
+      "passed": true,
+      "yield_factor": {
+        "scope": "recipe",
+        "applied": false,
+        "factor": null,
+        "raw_batch_grams": 1106,
+        "cooked_batch_grams": 1106,
+        "status": "cooking_yield_not_measured_mirrors_input"
+      },
+      "retention_factors": {
+        "scope": "component",
+        "source": "eurofir",
+        "applied": false,
+        "factors": null,
+        "status": "metadata_only_not_recipe_weight"
+      }
+    }
+  ]
+}

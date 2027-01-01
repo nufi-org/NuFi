@@ -1,0 +1,1387 @@
+{
+  "summary": {
+    "generated_at": "2026-12-31T22:11:23.030Z",
+    "target_regional_fetch": 75,
+    "negative_cache": {
+      "hits": 0,
+      "old_domain_skips": 304,
+      "entries": 75,
+      "ttl_days": 7
+    },
+    "usage": {
+      "direct_search_queries": 76,
+      "chromium_install_invoked": false,
+      "chromium_pages_loaded": 0
+    },
+    "domain_cooldown": [
+      {
+        "host": "www.layalina.com",
+        "status": 403,
+        "reason": "paywall",
+        "item": "dish.dz.chakhchoukha",
+        "at": "2026-12-31T22:10:07.128Z"
+      }
+    ],
+    "circuit_breaker": [],
+    "miss_reasons": {
+      "paywall": 1,
+      "off-family": 74
+    },
+    "sources_found": 0,
+    "failures": 1
+  },
+  "results": [
+    {
+      "canonical_key": "dish.dz.chakhchoukha",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "ok": false,
+          "error": "http_403",
+          "matches": 0
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "paywall"
+    },
+    {
+      "canonical_key": "dish.dz.kalinti",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.dz.matlouh",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.dz.rechta",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.eg.bamia",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.eg.bisara",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.eg.domyatiyya",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.eg.feseekh",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.eg.feteer-meshaltet",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.eg.hamam-mahshi",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.eg.kawaree",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.eg.kebda-iskandarani",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.eg.sambousek",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.eg.sayadiyah",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.gulf.balaleet",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.gulf.chebab",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.gulf.harees",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.gulf.jareesh",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.gulf.karak",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.gulf.khanfaroosh",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.gulf.marqooq",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.gulf.qahwa",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 1
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.gulf.raqaq",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.gulf.saloona",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.gulf.sulaimani",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.gulf.tharid",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.iq.iraqi-biryani",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.iq.masgouf",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.iq.pacha",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.iq.samoon",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.iq.tashreeb",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.iq.tbeet",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.iq.tepsi-baytinijan",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ir.baghali-polo",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ir.gheymeh",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ir.sangak",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.lev.duqqa",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.lev.halawet-el-jibn",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.lev.muhallabiyeh",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.lev.mutabbal",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.lev.shanklish",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ma.bastilla",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ma.chebakia",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ma.kaab-el-ghazal",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ma.kefta-tagine",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ma.loubia",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ma.makroudh",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ma.merguez",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ma.rfissa",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ma.sellou",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ma.sfenj",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ma.tajine",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ma.tanjia",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.sd.asida",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.sd.gorrasa",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.sd.jabana",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.sd.kajaik",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.sd.kisra",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.sd.madida",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.sd.mullah",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.sd.waika",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.tn.brik",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.tn.lablabi",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.tn.msoki",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.tn.ojja",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ye.aqeedah",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ye.areeka",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ye.bint-al-sahn",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ye.fahsa",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ye.haradh",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ye.masoub",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ye.sahawiq",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ye.saltah",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ye.shafoot",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    },
+    {
+      "canonical_key": "dish.ye.zurbian",
+      "queries": [
+        {
+          "host": "www.chefjar.com",
+          "ok": true,
+          "error": null,
+          "matches": 0
+        },
+        {
+          "host": "www.layalina.com",
+          "skipped": "cooldown"
+        }
+      ],
+      "fetch": [],
+      "source_parseability_score": 0,
+      "retrieval_miss_reason": "off-family"
+    }
+  ]
+}

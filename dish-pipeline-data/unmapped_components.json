@@ -1,0 +1,177 @@
+{
+  "generated_at": "2027-01-01T00:19:05.009Z",
+  "total_full_components": 333,
+  "gap_components": 0,
+  "alias_gap": 0,
+  "dataset_gap": 0,
+  "dataset_gap_count": 0,
+  "dataset_gap_resolved": 5,
+  "dataset_gap_details": [
+    {
+      "ingredient": "freekeh",
+      "classification": "resolved_external_evidence_proxy",
+      "status": "resolved_external_evidence_proxy",
+      "resolved": true,
+      "evidence_ingredients": [
+        "freekeh"
+      ],
+      "evidence_sources": [
+        {
+          "ingredient_key": "freekeh",
+          "source_id": "USDA_SR_LEGACY_170287_170688",
+          "proxy_type": "close_proxy",
+          "local_fdc_ids": [
+            170287,
+            170688
+          ],
+          "local_fdc_missing": false
+        }
+      ],
+      "dishes": [
+        "dish.lev.freekeh-soup"
+      ],
+      "reason": "absent from local Foundation/SR Legacy/FNDDS usda_foods tables; resolved via local Bulgur dry_grain close proxy 170688"
+    },
+    {
+      "ingredient": "sumac",
+      "classification": "resolved_external_evidence_proxy",
+      "status": "resolved_external_evidence_proxy",
+      "resolved": true,
+      "evidence_ingredients": [
+        "sumac"
+      ],
+      "evidence_sources": [
+        {
+          "ingredient_key": "sumac",
+          "source_id": "EXTERNAL_REFERENCE_SUMAC",
+          "proxy_type": "external_reference",
+          "local_fdc_ids": [],
+          "local_fdc_missing": true
+        }
+      ],
+      "dishes": [
+        "dish.lev.sumac",
+        "dish.lev.musakhan",
+        "dish.lev.fattoush",
+        "dish.lev.fatayer"
+      ],
+      "reason": "absent from local usda_foods tables; resolved via external_reference evidence"
+    },
+    {
+      "ingredient": "pomegranate molasses",
+      "classification": "resolved_external_evidence_proxy",
+      "status": "resolved_external_evidence_proxy",
+      "resolved": true,
+      "evidence_ingredients": [
+        "pomegranate_molasses"
+      ],
+      "evidence_sources": [
+        {
+          "ingredient_key": "pomegranate_molasses",
+          "source_id": "EXTERNAL_REFERENCE_POMEGRANATE_MOLASSES",
+          "proxy_type": "external_reference",
+          "local_fdc_ids": [],
+          "local_fdc_missing": true
+        }
+      ],
+      "dishes": [
+        "dish.lev.fattoush",
+        "dish.lev.muhammara",
+        "dish.lev.fatayer"
+      ],
+      "reason": "absent from local usda_foods tables; resolved via external_reference evidence"
+    },
+    {
+      "ingredient": "Aleppo pepper",
+      "classification": "resolved_external_evidence_proxy",
+      "status": "resolved_external_evidence_proxy",
+      "resolved": true,
+      "evidence_ingredients": [
+        "aleppo_pepper"
+      ],
+      "evidence_sources": [
+        {
+          "ingredient_key": "aleppo_pepper",
+          "source_id": "USDA_SR_LEGACY_170932",
+          "proxy_type": "close_proxy",
+          "local_fdc_ids": [
+            170932
+          ],
+          "local_fdc_missing": false
+        }
+      ],
+      "dishes": [
+        "dish.lev.muhammara"
+      ],
+      "reason": "absent as named local entry; resolved via local SR Legacy 170932 close proxy"
+    },
+    {
+      "ingredient": "rose/orange blossom water and mahlab",
+      "classification": "resolved_external_evidence_proxy",
+      "status": "resolved_external_evidence_proxy",
+      "resolved": true,
+      "evidence_ingredients": [
+        "rose_orange_blossom_water",
+        "mahlab"
+      ],
+      "evidence_sources": [
+        {
+          "ingredient_key": "rose_orange_blossom_water",
+          "source_id": "WATER_DISTILLATE_ROSE_ORANGE_BLOSSOM_WATER",
+          "proxy_type": "water_distillate",
+          "local_fdc_ids": [],
+          "local_fdc_missing": true
+        },
+        {
+          "ingredient_key": "mahlab",
+          "source_id": "EXTERNAL_REFERENCE_MAHLAB",
+          "proxy_type": "external_reference",
+          "local_fdc_ids": [],
+          "local_fdc_missing": true
+        }
+      ],
+      "dishes": [
+        "dish.lev.maamoul",
+        "dish.lev.baklava",
+        "dish.lev.atayef"
+      ],
+      "reason": "absent from local usda_foods tables; resolved via separated external_reference entries"
+    }
+  ],
+  "alias_gap_details": [],
+  "evidence_schema_gate_passed": true,
+  "proxy_backed_dishes_count": 2,
+  "proxy_backed_dish_keys": [
+    "dish.lev.freekeh-soup",
+    "dish.lev.muhammara"
+  ],
+  "external_reference_dishes_count": 8,
+  "external_reference_dish_keys": [
+    "dish.lev.atayef",
+    "dish.lev.baklava",
+    "dish.lev.fatayer",
+    "dish.lev.fattoush",
+    "dish.lev.maamoul",
+    "dish.lev.muhammara",
+    "dish.lev.musakhan",
+    "dish.lev.sumac"
+  ],
+  "cmp_frying_status": "verified",
+  "cmp_frying": [
+    {
+      "dish_key": "dish.eg.koshari",
+      "fdc": 2710180,
+      "conf": "close_proxy",
+      "absorbed": true,
+      "gap": null
+    },
+    {
+      "dish_key": "dish.lev.falafel",
+      "fdc": 2710180,
+      "conf": "close_proxy",
+      "absorbed": true,
+      "gap": null
+    }
+  ],
+  "gaps": []
+}

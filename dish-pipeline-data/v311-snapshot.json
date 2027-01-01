@@ -1,0 +1,32 @@
+{
+  "generated_at": "2027-01-01T00:05:14.091Z",
+  "pipeline_version": "v3.1.1-gap-closure",
+  "snapshot_path": "dish-pipeline-data/nufi-v2.2.sqlite.pre-v311.bak",
+  "snapshot_sha256": "0a990f0e5c334e8a9ae3d6bd7c2cced18b60a70f74b50ffd25d2523a3e0f32a0",
+  "sha256_file": "dish-pipeline-data/v311-snapshot.sha256",
+  "existing_full_promotions": {
+    "full": 22,
+    "dual_source_verified": 18,
+    "single_source_verified": 4
+  },
+  "pending_mapping_gap_dishes": 9,
+  "usda_dataset_counts": [
+    {
+      "dataset": "FNDDS",
+      "c": 5185
+    },
+    {
+      "dataset": "Foundation",
+      "c": 424
+    },
+    {
+      "dataset": "SR Legacy",
+      "c": 7616
+    }
+  ],
+  "branded_usda_rows": 0,
+  "verified_translations": 2572,
+  "rollback_guard": "Bundle publication aborts on any Phase 1/Phase 3 gate failure; pre-v311 backup retained for rollback.",
+  "rollback_command": "cp dish-pipeline-data/nufi-v2.2.sqlite.pre-v311.bak dish-pipeline-data/nufi-v2.2.sqlite",
+  "passed": true
+}

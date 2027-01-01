@@ -1,0 +1,2201 @@
+{
+  "mode": "discover_catalog",
+  "items": [
+    {
+      "item_id": "IR-baghali-polo",
+      "require_sources": false,
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "discover_catalog",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [
+            {
+              "id": "baghali-polo",
+              "canonical_key": "dish.ir.baghali-polo",
+              "dish_family_key": "family.baghali-polo",
+              "variant_of": null,
+              "dish_type": "composite",
+              "regions": [
+                "IR"
+              ],
+              "translations": {
+                "en": {
+                  "canonical_name": "Baghali Polo",
+                  "aliases": [
+                    "Baghali polo",
+                    "Dill and fava rice"
+                  ],
+                  "cooking_notes": "Category: mains.",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "canonical_name": "باقالی پلو",
+                  "aliases": [
+                    "باقالی پلو"
+                  ],
+                  "cooking_notes": "الفئة: mains.",
+                  "translation_status": "verified"
+                }
+              }
+            }
+          ],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "baghali-polo",
+          "canonical_key": "dish.ir.baghali-polo",
+          "dish_family_key": "family.baghali-polo",
+          "variant_of": null,
+          "dish_type": "composite",
+          "regions": [
+            "IR"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Baghali Polo",
+              "aliases": [
+                "Baghali polo",
+                "Dill and fava rice"
+              ],
+              "cooking_notes": "Category: mains.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "باقالی پلو",
+              "aliases": [
+                "باقالی پلو"
+              ],
+              "cooking_notes": "الفئة: mains.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 0,
+            "cooked_batch_grams": 0,
+            "default_serving_grams": 0,
+            "dominant_yield_type": "mixed",
+            "serving_units": []
+          },
+          "components": [],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "catalog-builder",
+            "input_hash": "dish.ir.baghali-polo",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": null,
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": []
+          }
+        }
+      }
+    },
+    {
+      "item_id": "IR-shirazi-salad",
+      "require_sources": false,
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "discover_catalog",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [
+            {
+              "id": "shirazi-salad",
+              "canonical_key": "dish.ir.shirazi-salad",
+              "dish_family_key": "family.shirazi-salad",
+              "variant_of": null,
+              "dish_type": "composite",
+              "regions": [
+                "IR"
+              ],
+              "translations": {
+                "en": {
+                  "canonical_name": "Shirazi Salad",
+                  "aliases": [
+                    "Shirazi salad",
+                    "Persian cucumber tomato salad"
+                  ],
+                  "cooking_notes": "Category: salads.",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "canonical_name": "سالاد شیرازی",
+                  "aliases": [
+                    "سالاد شیرازی"
+                  ],
+                  "cooking_notes": "الفئة: salads.",
+                  "translation_status": "verified"
+                }
+              }
+            }
+          ],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "shirazi-salad",
+          "canonical_key": "dish.ir.shirazi-salad",
+          "dish_family_key": "family.shirazi-salad",
+          "variant_of": null,
+          "dish_type": "composite",
+          "regions": [
+            "IR"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Shirazi Salad",
+              "aliases": [
+                "Shirazi salad",
+                "Persian cucumber tomato salad"
+              ],
+              "cooking_notes": "Category: salads.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "سالاد شیرازی",
+              "aliases": [
+                "سالاد شیرازی"
+              ],
+              "cooking_notes": "الفئة: salads.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 0,
+            "cooked_batch_grams": 0,
+            "default_serving_grams": 0,
+            "dominant_yield_type": "mixed",
+            "serving_units": []
+          },
+          "components": [],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "catalog-builder",
+            "input_hash": "dish.ir.shirazi-salad",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": null,
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": []
+          }
+        }
+      }
+    },
+    {
+      "item_id": "IR-sangak",
+      "require_sources": false,
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "discover_catalog",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [
+            {
+              "id": "sangak",
+              "canonical_key": "dish.ir.sangak",
+              "dish_family_key": "family.sangak",
+              "variant_of": null,
+              "dish_type": "composite",
+              "regions": [
+                "IR"
+              ],
+              "translations": {
+                "en": {
+                  "canonical_name": "Sangak",
+                  "aliases": [
+                    "Sangak bread",
+                    "Persian stone-baked bread"
+                  ],
+                  "cooking_notes": "Category: breads_pastries.",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "canonical_name": "سنگک",
+                  "aliases": [
+                    "سنگک"
+                  ],
+                  "cooking_notes": "الفئة: breads_pastries.",
+                  "translation_status": "verified"
+                }
+              }
+            }
+          ],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "sangak",
+          "canonical_key": "dish.ir.sangak",
+          "dish_family_key": "family.sangak",
+          "variant_of": null,
+          "dish_type": "composite",
+          "regions": [
+            "IR"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Sangak",
+              "aliases": [
+                "Sangak bread",
+                "Persian stone-baked bread"
+              ],
+              "cooking_notes": "Category: breads_pastries.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "سنگک",
+              "aliases": [
+                "سنگک"
+              ],
+              "cooking_notes": "الفئة: breads_pastries.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 0,
+            "cooked_batch_grams": 0,
+            "default_serving_grams": 0,
+            "dominant_yield_type": "mixed",
+            "serving_units": []
+          },
+          "components": [],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "catalog-builder",
+            "input_hash": "dish.ir.sangak",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": null,
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": []
+          }
+        }
+      }
+    },
+    {
+      "item_id": "IR-barbari",
+      "require_sources": false,
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "discover_catalog",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [
+            {
+              "id": "barbari",
+              "canonical_key": "dish.ir.barbari",
+              "dish_family_key": "family.barbari",
+              "variant_of": null,
+              "dish_type": "composite",
+              "regions": [
+                "IR"
+              ],
+              "translations": {
+                "en": {
+                  "canonical_name": "Barbari",
+                  "aliases": [
+                    "Barbari bread",
+                    "Persian flatbread"
+                  ],
+                  "cooking_notes": "Category: breads_pastries.",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "canonical_name": "بربری",
+                  "aliases": [
+                    "نان بربری"
+                  ],
+                  "cooking_notes": "الفئة: breads_pastries.",
+                  "translation_status": "verified"
+                }
+              }
+            }
+          ],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "barbari",
+          "canonical_key": "dish.ir.barbari",
+          "dish_family_key": "family.barbari",
+          "variant_of": null,
+          "dish_type": "composite",
+          "regions": [
+            "IR"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Barbari",
+              "aliases": [
+                "Barbari bread",
+                "Persian flatbread"
+              ],
+              "cooking_notes": "Category: breads_pastries.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "بربری",
+              "aliases": [
+                "نان بربری"
+              ],
+              "cooking_notes": "الفئة: breads_pastries.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 0,
+            "cooked_batch_grams": 0,
+            "default_serving_grams": 0,
+            "dominant_yield_type": "mixed",
+            "serving_units": []
+          },
+          "components": [],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "catalog-builder",
+            "input_hash": "dish.ir.barbari",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": null,
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": []
+          }
+        }
+      }
+    },
+    {
+      "item_id": "IR-doogh",
+      "require_sources": false,
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "discover_catalog",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [
+            {
+              "id": "doogh",
+              "canonical_key": "dish.ir.doogh",
+              "dish_family_key": "family.doogh",
+              "variant_of": null,
+              "dish_type": "single",
+              "regions": [
+                "IR"
+              ],
+              "translations": {
+                "en": {
+                  "canonical_name": "Doogh",
+                  "aliases": [
+                    "Doogh",
+                    "Persian yogurt drink"
+                  ],
+                  "cooking_notes": "Category: beverages.",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "canonical_name": "دوغ",
+                  "aliases": [
+                    "دوغ"
+                  ],
+                  "cooking_notes": "الفئة: beverages.",
+                  "translation_status": "verified"
+                }
+              }
+            }
+          ],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "doogh",
+          "canonical_key": "dish.ir.doogh",
+          "dish_family_key": "family.doogh",
+          "variant_of": null,
+          "dish_type": "single",
+          "regions": [
+            "IR"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Doogh",
+              "aliases": [
+                "Doogh",
+                "Persian yogurt drink"
+              ],
+              "cooking_notes": "Category: beverages.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "دوغ",
+              "aliases": [
+                "دوغ"
+              ],
+              "cooking_notes": "الفئة: beverages.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 0,
+            "cooked_batch_grams": 0,
+            "default_serving_grams": 0,
+            "dominant_yield_type": "mixed",
+            "serving_units": []
+          },
+          "components": [],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "catalog-builder",
+            "input_hash": "dish.ir.doogh",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": null,
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": []
+          }
+        }
+      }
+    },
+    {
+      "item_id": "IR-kuku-sabzi",
+      "require_sources": false,
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "discover_catalog",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [
+            {
+              "id": "kuku-sabzi",
+              "canonical_key": "dish.ir.kuku-sabzi",
+              "dish_family_key": "family.kuku",
+              "variant_of": null,
+              "dish_type": "composite",
+              "regions": [
+                "IR"
+              ],
+              "translations": {
+                "en": {
+                  "canonical_name": "Kuku Sabzi",
+                  "aliases": [
+                    "Kuku sabzi",
+                    "Persian herb omelette"
+                  ],
+                  "cooking_notes": "Category: breakfast.",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "canonical_name": "کوکو سبزی",
+                  "aliases": [
+                    "کوکو سبزی"
+                  ],
+                  "cooking_notes": "الفئة: breakfast.",
+                  "translation_status": "verified"
+                }
+              }
+            }
+          ],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "kuku-sabzi",
+          "canonical_key": "dish.ir.kuku-sabzi",
+          "dish_family_key": "family.kuku",
+          "variant_of": null,
+          "dish_type": "composite",
+          "regions": [
+            "IR"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Kuku Sabzi",
+              "aliases": [
+                "Kuku sabzi",
+                "Persian herb omelette"
+              ],
+              "cooking_notes": "Category: breakfast.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "کوکو سبزی",
+              "aliases": [
+                "کوکو سبزی"
+              ],
+              "cooking_notes": "الفئة: breakfast.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 0,
+            "cooked_batch_grams": 0,
+            "default_serving_grams": 0,
+            "dominant_yield_type": "mixed",
+            "serving_units": []
+          },
+          "components": [],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "catalog-builder",
+            "input_hash": "dish.ir.kuku-sabzi",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": null,
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": []
+          }
+        }
+      }
+    },
+    {
+      "item_id": "IR-mirza-ghasemi",
+      "require_sources": false,
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "discover_catalog",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [
+            {
+              "id": "mirza-ghasemi",
+              "canonical_key": "dish.ir.mirza-ghasemi",
+              "dish_family_key": "family.mirza-ghasemi",
+              "variant_of": null,
+              "dish_type": "composite",
+              "regions": [
+                "IR"
+              ],
+              "translations": {
+                "en": {
+                  "canonical_name": "Mirza Ghasemi",
+                  "aliases": [
+                    "Mirza ghasemi",
+                    "Persian smoked eggplant"
+                  ],
+                  "cooking_notes": "Category: dips.",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "canonical_name": "میرزا قاسمی",
+                  "aliases": [
+                    "میرزا قاسمی"
+                  ],
+                  "cooking_notes": "الفئة: dips.",
+                  "translation_status": "verified"
+                }
+              }
+            }
+          ],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "mirza-ghasemi",
+          "canonical_key": "dish.ir.mirza-ghasemi",
+          "dish_family_key": "family.mirza-ghasemi",
+          "variant_of": null,
+          "dish_type": "composite",
+          "regions": [
+            "IR"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Mirza Ghasemi",
+              "aliases": [
+                "Mirza ghasemi",
+                "Persian smoked eggplant"
+              ],
+              "cooking_notes": "Category: dips.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "میرزا قاسمی",
+              "aliases": [
+                "میرزا قاسمی"
+              ],
+              "cooking_notes": "الفئة: dips.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 0,
+            "cooked_batch_grams": 0,
+            "default_serving_grams": 0,
+            "dominant_yield_type": "mixed",
+            "serving_units": []
+          },
+          "components": [],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "catalog-builder",
+            "input_hash": "dish.ir.mirza-ghasemi",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": null,
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": []
+          }
+        }
+      }
+    },
+    {
+      "item_id": "TR-doner",
+      "require_sources": false,
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "discover_catalog",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [
+            {
+              "id": "doner",
+              "canonical_key": "dish.tr.doner",
+              "dish_family_key": "family.doner",
+              "variant_of": null,
+              "dish_type": "composite",
+              "regions": [
+                "TR"
+              ],
+              "translations": {
+                "en": {
+                  "canonical_name": "Doner",
+                  "aliases": [
+                    "Döner kebab",
+                    "Doner kebab"
+                  ],
+                  "cooking_notes": "Category: street_food.",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "canonical_name": "دُنر",
+                  "aliases": [
+                    "دونر كباب"
+                  ],
+                  "cooking_notes": "الفئة: street_food.",
+                  "translation_status": "verified"
+                }
+              }
+            }
+          ],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "doner",
+          "canonical_key": "dish.tr.doner",
+          "dish_family_key": "family.doner",
+          "variant_of": null,
+          "dish_type": "composite",
+          "regions": [
+            "TR"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Doner",
+              "aliases": [
+                "Döner kebab",
+                "Doner kebab"
+              ],
+              "cooking_notes": "Category: street_food.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "دُنر",
+              "aliases": [
+                "دونر كباب"
+              ],
+              "cooking_notes": "الفئة: street_food.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 0,
+            "cooked_batch_grams": 0,
+            "default_serving_grams": 0,
+            "dominant_yield_type": "mixed",
+            "serving_units": []
+          },
+          "components": [],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "catalog-builder",
+            "input_hash": "dish.tr.doner",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": null,
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": []
+          }
+        }
+      }
+    },
+    {
+      "item_id": "TR-iskender",
+      "require_sources": false,
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "discover_catalog",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [
+            {
+              "id": "iskender",
+              "canonical_key": "dish.tr.iskender",
+              "dish_family_key": "family.iskender",
+              "variant_of": null,
+              "dish_type": "composite",
+              "regions": [
+                "TR"
+              ],
+              "translations": {
+                "en": {
+                  "canonical_name": "Iskender",
+                  "aliases": [
+                    "Iskender kebab",
+                    "Bursa iskender"
+                  ],
+                  "cooking_notes": "Category: mains.",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "canonical_name": "إسكندر كباب",
+                  "aliases": [
+                    "اسكندر كباب"
+                  ],
+                  "cooking_notes": "الفئة: mains.",
+                  "translation_status": "verified"
+                }
+              }
+            }
+          ],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "iskender",
+          "canonical_key": "dish.tr.iskender",
+          "dish_family_key": "family.iskender",
+          "variant_of": null,
+          "dish_type": "composite",
+          "regions": [
+            "TR"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Iskender",
+              "aliases": [
+                "Iskender kebab",
+                "Bursa iskender"
+              ],
+              "cooking_notes": "Category: mains.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "إسكندر كباب",
+              "aliases": [
+                "اسكندر كباب"
+              ],
+              "cooking_notes": "الفئة: mains.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 0,
+            "cooked_batch_grams": 0,
+            "default_serving_grams": 0,
+            "dominant_yield_type": "mixed",
+            "serving_units": []
+          },
+          "components": [],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "catalog-builder",
+            "input_hash": "dish.tr.iskender",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": null,
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": []
+          }
+        }
+      }
+    },
+    {
+      "item_id": "TR-lahmacun-turkish",
+      "require_sources": false,
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "discover_catalog",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [
+            {
+              "id": "lahmacun-turkish",
+              "canonical_key": "dish.tr.lahmacun-turkish",
+              "dish_family_key": "family.lahm-bi-ajein",
+              "variant_of": "dish.levant.lahm-bi-ajein",
+              "dish_type": "composite",
+              "regions": [
+                "TR"
+              ],
+              "translations": {
+                "en": {
+                  "canonical_name": "Lahmacun",
+                  "aliases": [
+                    "Lahmacun",
+                    "Turkish meat flatbread"
+                  ],
+                  "cooking_notes": "Category: street_food.",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "canonical_name": "لحماجون",
+                  "aliases": [
+                    "لحماجون"
+                  ],
+                  "cooking_notes": "الفئة: street_food.",
+                  "translation_status": "verified"
+                }
+              }
+            }
+          ],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "lahmacun-turkish",
+          "canonical_key": "dish.tr.lahmacun-turkish",
+          "dish_family_key": "family.lahm-bi-ajein",
+          "variant_of": "dish.levant.lahm-bi-ajein",
+          "dish_type": "composite",
+          "regions": [
+            "TR"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Lahmacun",
+              "aliases": [
+                "Lahmacun",
+                "Turkish meat flatbread"
+              ],
+              "cooking_notes": "Category: street_food.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "لحماجون",
+              "aliases": [
+                "لحماجون"
+              ],
+              "cooking_notes": "الفئة: street_food.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 0,
+            "cooked_batch_grams": 0,
+            "default_serving_grams": 0,
+            "dominant_yield_type": "mixed",
+            "serving_units": []
+          },
+          "components": [],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "catalog-builder",
+            "input_hash": "dish.tr.lahmacun-turkish",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": null,
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": []
+          }
+        }
+      }
+    },
+    {
+      "item_id": "TR-pide",
+      "require_sources": false,
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "discover_catalog",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [
+            {
+              "id": "pide",
+              "canonical_key": "dish.tr.pide",
+              "dish_family_key": "family.pide",
+              "variant_of": null,
+              "dish_type": "composite",
+              "regions": [
+                "TR"
+              ],
+              "translations": {
+                "en": {
+                  "canonical_name": "Pide",
+                  "aliases": [
+                    "Turkish pide",
+                    "Pide bread"
+                  ],
+                  "cooking_notes": "Category: breads_pastries.",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "canonical_name": "بياضة",
+                  "aliases": [
+                    "بيضة تركية"
+                  ],
+                  "cooking_notes": "الفئة: breads_pastries.",
+                  "translation_status": "verified"
+                }
+              }
+            }
+          ],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "pide",
+          "canonical_key": "dish.tr.pide",
+          "dish_family_key": "family.pide",
+          "variant_of": null,
+          "dish_type": "composite",
+          "regions": [
+            "TR"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Pide",
+              "aliases": [
+                "Turkish pide",
+                "Pide bread"
+              ],
+              "cooking_notes": "Category: breads_pastries.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "بياضة",
+              "aliases": [
+                "بيضة تركية"
+              ],
+              "cooking_notes": "الفئة: breads_pastries.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 0,
+            "cooked_batch_grams": 0,
+            "default_serving_grams": 0,
+            "dominant_yield_type": "mixed",
+            "serving_units": []
+          },
+          "components": [],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "catalog-builder",
+            "input_hash": "dish.tr.pide",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": null,
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": []
+          }
+        }
+      }
+    },
+    {
+      "item_id": "TR-menemen",
+      "require_sources": false,
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "discover_catalog",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [
+            {
+              "id": "menemen",
+              "canonical_key": "dish.tr.menemen",
+              "dish_family_key": "family.menemen",
+              "variant_of": null,
+              "dish_type": "composite",
+              "regions": [
+                "TR"
+              ],
+              "translations": {
+                "en": {
+                  "canonical_name": "Menemen",
+                  "aliases": [
+                    "Menemen",
+                    "Turkish scrambled eggs with tomato"
+                  ],
+                  "cooking_notes": "Category: breakfast.",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "canonical_name": "منمن",
+                  "aliases": [
+                    "منمن"
+                  ],
+                  "cooking_notes": "الفئة: breakfast.",
+                  "translation_status": "verified"
+                }
+              }
+            }
+          ],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "menemen",
+          "canonical_key": "dish.tr.menemen",
+          "dish_family_key": "family.menemen",
+          "variant_of": null,
+          "dish_type": "composite",
+          "regions": [
+            "TR"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Menemen",
+              "aliases": [
+                "Menemen",
+                "Turkish scrambled eggs with tomato"
+              ],
+              "cooking_notes": "Category: breakfast.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "منمن",
+              "aliases": [
+                "منمن"
+              ],
+              "cooking_notes": "الفئة: breakfast.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 0,
+            "cooked_batch_grams": 0,
+            "default_serving_grams": 0,
+            "dominant_yield_type": "mixed",
+            "serving_units": []
+          },
+          "components": [],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "catalog-builder",
+            "input_hash": "dish.tr.menemen",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": null,
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": []
+          }
+        }
+      }
+    },
+    {
+      "item_id": "TR-borek",
+      "require_sources": false,
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "discover_catalog",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [
+            {
+              "id": "borek",
+              "canonical_key": "dish.tr.borek",
+              "dish_family_key": "family.borek",
+              "variant_of": null,
+              "dish_type": "composite",
+              "regions": [
+                "TR"
+              ],
+              "translations": {
+                "en": {
+                  "canonical_name": "Borek",
+                  "aliases": [
+                    "Börek",
+                    "Turkish borek"
+                  ],
+                  "cooking_notes": "Category: breads_pastries.",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "canonical_name": "بوريك",
+                  "aliases": [
+                    "بوريك تركي"
+                  ],
+                  "cooking_notes": "الفئة: breads_pastries.",
+                  "translation_status": "verified"
+                }
+              }
+            }
+          ],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "borek",
+          "canonical_key": "dish.tr.borek",
+          "dish_family_key": "family.borek",
+          "variant_of": null,
+          "dish_type": "composite",
+          "regions": [
+            "TR"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Borek",
+              "aliases": [
+                "Börek",
+                "Turkish borek"
+              ],
+              "cooking_notes": "Category: breads_pastries.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "بوريك",
+              "aliases": [
+                "بوريك تركي"
+              ],
+              "cooking_notes": "الفئة: breads_pastries.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 0,
+            "cooked_batch_grams": 0,
+            "default_serving_grams": 0,
+            "dominant_yield_type": "mixed",
+            "serving_units": []
+          },
+          "components": [],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "catalog-builder",
+            "input_hash": "dish.tr.borek",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": null,
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": []
+          }
+        }
+      }
+    },
+    {
+      "item_id": "TR-simit",
+      "require_sources": false,
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "discover_catalog",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [
+            {
+              "id": "simit",
+              "canonical_key": "dish.tr.simit",
+              "dish_family_key": "family.simit",
+              "variant_of": null,
+              "dish_type": "composite",
+              "regions": [
+                "TR"
+              ],
+              "translations": {
+                "en": {
+                  "canonical_name": "Simit",
+                  "aliases": [
+                    "Simit",
+                    "Turkish sesame ring bread"
+                  ],
+                  "cooking_notes": "Category: breads_pastries.",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "canonical_name": "سميط",
+                  "aliases": [
+                    "سميط تركي"
+                  ],
+                  "cooking_notes": "الفئة: breads_pastries.",
+                  "translation_status": "verified"
+                }
+              }
+            }
+          ],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "simit",
+          "canonical_key": "dish.tr.simit",
+          "dish_family_key": "family.simit",
+          "variant_of": null,
+          "dish_type": "composite",
+          "regions": [
+            "TR"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Simit",
+              "aliases": [
+                "Simit",
+                "Turkish sesame ring bread"
+              ],
+              "cooking_notes": "Category: breads_pastries.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "سميط",
+              "aliases": [
+                "سميط تركي"
+              ],
+              "cooking_notes": "الفئة: breads_pastries.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 0,
+            "cooked_batch_grams": 0,
+            "default_serving_grams": 0,
+            "dominant_yield_type": "mixed",
+            "serving_units": []
+          },
+          "components": [],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "catalog-builder",
+            "input_hash": "dish.tr.simit",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": null,
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": []
+          }
+        }
+      }
+    },
+    {
+      "item_id": "TR-turkish-coffee",
+      "require_sources": false,
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "discover_catalog",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [
+            {
+              "id": "turkish-coffee",
+              "canonical_key": "dish.tr.turkish-coffee",
+              "dish_family_key": "family.turkish-coffee",
+              "variant_of": null,
+              "dish_type": "single",
+              "regions": [
+                "TR"
+              ],
+              "translations": {
+                "en": {
+                  "canonical_name": "Turkish Coffee",
+                  "aliases": [
+                    "Turkish coffee",
+                    "Kahve"
+                  ],
+                  "cooking_notes": "Category: beverages.",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "canonical_name": "قهوة تركية",
+                  "aliases": [
+                    "قهوة تركية"
+                  ],
+                  "cooking_notes": "الفئة: beverages.",
+                  "translation_status": "verified"
+                }
+              }
+            }
+          ],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "turkish-coffee",
+          "canonical_key": "dish.tr.turkish-coffee",
+          "dish_family_key": "family.turkish-coffee",
+          "variant_of": null,
+          "dish_type": "single",
+          "regions": [
+            "TR"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Turkish Coffee",
+              "aliases": [
+                "Turkish coffee",
+                "Kahve"
+              ],
+              "cooking_notes": "Category: beverages.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "قهوة تركية",
+              "aliases": [
+                "قهوة تركية"
+              ],
+              "cooking_notes": "الفئة: beverages.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 0,
+            "cooked_batch_grams": 0,
+            "default_serving_grams": 0,
+            "dominant_yield_type": "mixed",
+            "serving_units": []
+          },
+          "components": [],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "catalog-builder",
+            "input_hash": "dish.tr.turkish-coffee",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": null,
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": []
+          }
+        }
+      }
+    },
+    {
+      "item_id": "KURD-kurdish-dolma",
+      "require_sources": false,
+      "envelope": {
+        "schema_version": "2.2",
+        "mode": "discover_catalog",
+        "usda_release_version": {
+          "foundation": "local_snapshot_hash",
+          "sr_legacy": "2018-04",
+          "fndds": "local_snapshot_hash"
+        },
+        "missing_micronutrient_policy": "propagate_null_partial",
+        "payload": {
+          "catalog_entries": [
+            {
+              "id": "kurdish-dolma",
+              "canonical_key": "dish.kurd.kurdish-dolma",
+              "dish_family_key": "family.iraqi-dolma",
+              "variant_of": "dish.iq.iraqi-dolma",
+              "dish_type": "composite",
+              "regions": [
+                "IQ",
+                "TR",
+                "SY"
+              ],
+              "translations": {
+                "en": {
+                  "canonical_name": "Kurdish Dolma",
+                  "aliases": [
+                    "Kurdish dolma",
+                    "Dolma kurdi"
+                  ],
+                  "cooking_notes": "Category: stuffed_vegetables.",
+                  "translation_status": "verified"
+                },
+                "ar": {
+                  "canonical_name": "دولمة كردية",
+                  "aliases": [
+                    "دولمة كردية"
+                  ],
+                  "cooking_notes": "الفئة: stuffed_vegetables.",
+                  "translation_status": "verified"
+                }
+              }
+            }
+          ],
+          "locale_priority": [
+            "en",
+            "ar"
+          ],
+          "required_locales": [
+            "en",
+            "ar"
+          ],
+          "optional_locales": [],
+          "id": "kurdish-dolma",
+          "canonical_key": "dish.kurd.kurdish-dolma",
+          "dish_family_key": "family.iraqi-dolma",
+          "variant_of": "dish.iq.iraqi-dolma",
+          "dish_type": "composite",
+          "regions": [
+            "IQ",
+            "TR",
+            "SY"
+          ],
+          "translations": {
+            "en": {
+              "canonical_name": "Kurdish Dolma",
+              "aliases": [
+                "Kurdish dolma",
+                "Dolma kurdi"
+              ],
+              "cooking_notes": "Category: stuffed_vegetables.",
+              "translation_status": "verified"
+            },
+            "ar": {
+              "canonical_name": "دولمة كردية",
+              "aliases": [
+                "دولمة كردية"
+              ],
+              "cooking_notes": "الفئة: stuffed_vegetables.",
+              "translation_status": "verified"
+            }
+          },
+          "boiling_water_excluded": true,
+          "batch": {
+            "raw_or_input_batch_grams": 0,
+            "cooked_batch_grams": 0,
+            "default_serving_grams": 0,
+            "dominant_yield_type": "mixed",
+            "serving_units": []
+          },
+          "components": [],
+          "decomposed_sub_recipes": []
+        },
+        "audit": {
+          "run_meta": {
+            "prompt_version": "2.2",
+            "model_id": "catalog-builder",
+            "input_hash": "dish.kurd.kurdish-dolma",
+            "retry_count": 0
+          },
+          "storage_plan": {
+            "target_runtime_db": "sqlite_normalized",
+            "distribution_format": "zstd_dict_bundle",
+            "deduplicate_translations": true,
+            "sparse_overrides_enabled": true,
+            "bitmask_flags_enabled": true,
+            "audit_table_isolated": true,
+            "database_migration_scope": "none",
+            "tables_affected": [
+              "usda_foods",
+              "components",
+              "translations",
+              "dishes",
+              "dish_components",
+              "ingestion_audit",
+              "review_queue"
+            ]
+          },
+          "sources": [],
+          "resource_usage": {
+            "direct_search_queries": 0,
+            "chromium_install_invoked": false,
+            "chromium_pages_loaded": 0
+          },
+          "recipe_variance": null,
+          "migration_meta": null,
+          "dedup_decisions": [],
+          "blocking_question": null,
+          "validation_checks": {
+            "sum_share_pct": 0,
+            "missing_required_locales": [],
+            "needs_human_review": false,
+            "review_reasons": [],
+            "computed_status": "ready_for_ingest",
+            "notes": []
+          }
+        }
+      }
+    }
+  ]
+}

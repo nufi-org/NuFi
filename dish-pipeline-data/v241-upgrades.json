@@ -1,0 +1,26 @@
+{
+  "upgraded": [
+    {
+      "canonical_key": "dish.eg.ful-medames",
+      "components": 11,
+      "raw_batch_grams": 973.3,
+      "share_sum": 100
+    },
+    {
+      "canonical_key": "dish.lev.labneh",
+      "components": 3,
+      "raw_batch_grams": 2137.5,
+      "share_sum": 100
+    },
+    {
+      "canonical_key": "dish.lev.toum",
+      "components": 5,
+      "raw_batch_grams": 745,
+      "share_sum": 99.99999999999999
+    }
+  ],
+  "dict_meta": {
+    "dict_id": "nufi-v22-zstd-dict",
+    "dict_version": 1
+  }
+}

@@ -1,0 +1,135 @@
+wave 1: 18 items, direct=64, chromium=0, breaker=false
+wave 2: 18 items, direct=57, chromium=0, breaker=false
+wave 3: 18 items, direct=58, chromium=0, breaker=false
+wave 4: 18 items, direct=47, chromium=0, breaker=false
+wave 5: 18 items, direct=40, chromium=0, breaker=false
+wave 6: 18 items, direct=49, chromium=0, breaker=false
+wave 7: 18 items, direct=41, chromium=0, breaker=false
+wave 8: 18 items, direct=44, chromium=0, breaker=false
+wave 9: 16 items, direct=44, chromium=0, breaker=false
+{
+  "generated_at": "2026-12-31T21:16:50.316Z",
+  "total_items": 160,
+  "priority_items": [
+    "Ful Medames",
+    "Saltah",
+    "Machboos",
+    "Couscous"
+  ],
+  "category_counts": {
+    "standard_dishes": 150,
+    "special_categories": 10
+  },
+  "usage": {
+    "direct_search_queries": 444,
+    "chromium_install_invoked": false,
+    "chromium_pages_loaded": 0
+  },
+  "waves": [
+    {
+      "wave": 1,
+      "items": 18,
+      "priority": 4,
+      "direct_queries": 64,
+      "chromium_pages": 0,
+      "circuit_breaker_open": false,
+      "cooldown_domains": []
+    },
+    {
+      "wave": 2,
+      "items": 18,
+      "priority": 0,
+      "direct_queries": 57,
+      "chromium_pages": 0,
+      "circuit_breaker_open": false,
+      "cooldown_domains": []
+    },
+    {
+      "wave": 3,
+      "items": 18,
+      "priority": 0,
+      "direct_queries": 58,
+      "chromium_pages": 0,
+      "circuit_breaker_open": false,
+      "cooldown_domains": []
+    },
+    {
+      "wave": 4,
+      "items": 18,
+      "priority": 0,
+      "direct_queries": 47,
+      "chromium_pages": 0,
+      "circuit_breaker_open": false,
+      "cooldown_domains": []
+    },
+    {
+      "wave": 5,
+      "items": 18,
+      "priority": 0,
+      "direct_queries": 40,
+      "chromium_pages": 0,
+      "circuit_breaker_open": false,
+      "cooldown_domains": []
+    },
+    {
+      "wave": 6,
+      "items": 18,
+      "priority": 0,
+      "direct_queries": 49,
+      "chromium_pages": 0,
+      "circuit_breaker_open": false,
+      "cooldown_domains": [
+        "www.196flavors.com"
+      ]
+    },
+    {
+      "wave": 7,
+      "items": 18,
+      "priority": 0,
+      "direct_queries": 41,
+      "chromium_pages": 0,
+      "circuit_breaker_open": false,
+      "cooldown_domains": [
+        "www.196flavors.com"
+      ]
+    },
+    {
+      "wave": 8,
+      "items": 18,
+      "priority": 0,
+      "direct_queries": 44,
+      "chromium_pages": 0,
+      "circuit_breaker_open": false,
+      "cooldown_domains": [
+        "www.196flavors.com"
+      ]
+    },
+    {
+      "wave": 9,
+      "items": 16,
+      "priority": 0,
+      "direct_queries": 44,
+      "chromium_pages": 0,
+      "circuit_breaker_open": false,
+      "cooldown_domains": [
+        "www.196flavors.com"
+      ]
+    }
+  ],
+  "cooldown_log": [
+    {
+      "host": "www.196flavors.com",
+      "reason": "timeout",
+      "item": "dish.ma.chebakia"
+    }
+  ],
+  "breaker_log": [],
+  "failure_reason_counts": {
+    "timeout": 1
+  },
+  "reason_counts": {
+    "sources_retrieved": 24,
+    "single_source_only": 45,
+    "no_public_source_found": 91
+  }
+}

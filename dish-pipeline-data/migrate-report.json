@@ -1,0 +1,14 @@
+{
+  "input_records": 13225,
+  "usda_foods": 13225,
+  "envelopes": 0,
+  "ready_for_ingest": 0,
+  "quarantine_review": 0,
+  "awaiting_user_input": 0,
+  "dedup_decisions": [],
+  "schema_invalid": 0,
+  "bundle": {
+    "bytes": 5004246,
+    "raw_bytes": 21115099
+  }
+}

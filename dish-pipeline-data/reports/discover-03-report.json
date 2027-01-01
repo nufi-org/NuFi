@@ -1,0 +1,366 @@
+{
+  "summary": {
+    "mode": "discover_catalog",
+    "total": 50,
+    "ready_for_ingest": 50,
+    "quarantine_review": 0,
+    "awaiting_user_input": 0,
+    "resource_usage": {
+      "direct_search_queries": 0,
+      "chromium_install_invoked": false,
+      "chromium_pages_loaded": 0
+    }
+  },
+  "results": [
+    {
+      "item_id": "IQ-samoon",
+      "canonical_key": "dish.iq.samoon",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IQ-kleicha",
+      "canonical_key": "dish.iq.kleicha",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IQ-tbeet",
+      "canonical_key": "dish.iq.tbeet",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IQ-gus",
+      "canonical_key": "dish.iq.gus",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-couscous",
+      "canonical_key": "dish.ma.couscous",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-tajine",
+      "canonical_key": "dish.ma.tajine",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-harira",
+      "canonical_key": "dish.ma.harira",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-bastilla",
+      "canonical_key": "dish.ma.bastilla",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-rfissa",
+      "canonical_key": "dish.ma.rfissa",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-tanjia",
+      "canonical_key": "dish.ma.tanjia",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-msemen",
+      "canonical_key": "dish.ma.msemen",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-meloui",
+      "canonical_key": "dish.ma.meloui",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-baghrir",
+      "canonical_key": "dish.ma.baghrir",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-harcha",
+      "canonical_key": "dish.ma.harcha",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-zaalouk",
+      "canonical_key": "dish.ma.zaalouk",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-chermoula",
+      "canonical_key": "dish.ma.chermoula",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-merguez",
+      "canonical_key": "dish.ma.merguez",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-makroudh",
+      "canonical_key": "dish.ma.makroudh",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-sfenj",
+      "canonical_key": "dish.ma.sfenj",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-chebakia",
+      "canonical_key": "dish.ma.chebakia",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-sellou",
+      "canonical_key": "dish.ma.sellou",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-kaab-el-ghazal",
+      "canonical_key": "dish.ma.kaab-el-ghazal",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-loubia",
+      "canonical_key": "dish.ma.loubia",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "MA-kefta-tagine",
+      "canonical_key": "dish.ma.kefta-tagine",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "DZ-rechta",
+      "canonical_key": "dish.dz.rechta",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "DZ-chakhchoukha",
+      "canonical_key": "dish.dz.chakhchoukha",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "DZ-matlouh",
+      "canonical_key": "dish.dz.matlouh",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "DZ-kalinti",
+      "canonical_key": "dish.dz.kalinti",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "DZ-taktouka",
+      "canonical_key": "dish.dz.taktouka",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "TN-lablabi",
+      "canonical_key": "dish.tn.lablabi",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "TN-brik",
+      "canonical_key": "dish.tn.brik",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "TN-ojja",
+      "canonical_key": "dish.tn.ojja",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "TN-msoki",
+      "canonical_key": "dish.tn.msoki",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "SD-kisra",
+      "canonical_key": "dish.sd.kisra",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "SD-asida",
+      "canonical_key": "dish.sd.asida",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "SD-mullah",
+      "canonical_key": "dish.sd.mullah",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "SD-waika",
+      "canonical_key": "dish.sd.waika",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "SD-gorrasa",
+      "canonical_key": "dish.sd.gorrasa",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "SD-madida",
+      "canonical_key": "dish.sd.madida",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "SD-kajaik",
+      "canonical_key": "dish.sd.kajaik",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "SD-jabana",
+      "canonical_key": "dish.sd.jabana",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "SD-karkadeh",
+      "canonical_key": "dish.sd.karkadeh",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "SD-tamiya-sudani",
+      "canonical_key": "dish.sd.tamiya-sudani",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IR-chelow-kabab",
+      "canonical_key": "dish.ir.chelow-kabab",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IR-ghormeh-sabzi",
+      "canonical_key": "dish.ir.ghormeh-sabzi",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IR-gheymeh",
+      "canonical_key": "dish.ir.gheymeh",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IR-fesenjan",
+      "canonical_key": "dish.ir.fesenjan",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IR-ash-reshteh",
+      "canonical_key": "dish.ir.ash-reshteh",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IR-tahdig",
+      "canonical_key": "dish.ir.tahdig",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    },
+    {
+      "item_id": "IR-zereshk-polo",
+      "canonical_key": "dish.ir.zereshk-polo",
+      "status": "ready_for_ingest",
+      "review_reasons": [],
+      "queued": false
+    }
+  ]
+}
