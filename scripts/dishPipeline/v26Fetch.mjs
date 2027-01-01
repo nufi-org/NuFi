@@ -67,18 +67,28 @@ function matchScore(title, url, item) {
   for (const t of tokens) if (hay.includes(t) || (t.endsWith("s") && hay.includes(t.slice(0, -1)))) hits += 1;
   return hits / tokens.length;
 }
+const collectRecipeNodes = (node, out) => {
+  if (!node || typeof node !== "object") return;
+  if (Array.isArray(node)) {
+    node.forEach((n) => collectRecipeNodes(n, out));
+    return;
+  }
+  if ([].concat(node["@type"] ?? []).includes("Recipe")) out.push(node);
+  if (node["@graph"]) collectRecipeNodes(node["@graph"], out);
+};
+
+const extractLdRecipeIngredients = (scriptText) => {
+  const out = [];
+  collectRecipeNodes(JSON.parse(scriptText.trim()), out);
+  const ings = out[0]?.recipeIngredient ?? out[0]?.ingredients ?? [];
+  return ings;
+};
+
 function parseIngredients(html) {
-  const walk = (node, out) => {
-    if (!node || typeof node !== "object") return;
-    if (Array.isArray(node)) return node.forEach((n) => walk(n, out));
-    if ([].concat(node["@type"] ?? []).includes("Recipe")) out.push(node);
-    if (node["@graph"]) walk(node["@graph"], out);
-  };
-  for (const m of html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+  const pattern = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  for (const m of html.matchAll(pattern)) {
     try {
-      const out = [];
-      walk(JSON.parse(m[1].trim()), out);
-      const ings = out[0]?.recipeIngredient ?? out[0]?.ingredients ?? [];
+      const ings = extractLdRecipeIngredients(m[1]);
       if (ings.length) return ings.map((x) => String(x).replace(/<[^>]+>/g, "").trim());
     } catch {}
   }

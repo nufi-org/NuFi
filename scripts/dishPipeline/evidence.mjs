@@ -43,6 +43,13 @@ export const SLOT_BY_FIELD = {
   cholesterol_mg: 1253,
 };
 
+const APPROVED_DATASETS = ["Foundation", "SR Legacy", "FNDDS"];
+const REQUIRED_NULL_FIELDS = [
+  ["sumac", ["kcal", "fat_g"]],
+  ["pomegranate_molasses", ["fiber_g"]],
+  ["rose_orange_blossom_water", MICRO_FIELDS],
+];
+
 export function evidencePath(outDir) {
   return path.join(outDir, EVIDENCE_FILE);
 }
@@ -63,65 +70,134 @@ function isUnjustifiedZero(entry, field, value) {
   return true;
 }
 
+const isBlankFieldValue = (value) => {
+  if (value === undefined) return true;
+  if (value === null) return true;
+  return value === "";
+};
+
+const validateEntryShape = (entry, issues) => {
+  for (const field of REQUIRED_ENTRY_FIELDS) {
+    if (isBlankFieldValue(entry[field])) {
+      issues.push(`${entry.ingredient_key ?? "unknown"}: missing ${field}`);
+    }
+  }
+  if (entry.release_date !== "2027-01-01") {
+    issues.push(`${entry.ingredient_key}: release_date must be 2027-01-01`);
+  }
+};
+
+const validateEntryKeys = ({ entry, ingredientKeys, canonicalKeys, issues }) => {
+  if (ingredientKeys.has(entry.ingredient_key)) {
+    issues.push(`duplicate ingredient_key ${entry.ingredient_key}`);
+  }
+  if (canonicalKeys.has(entry.canonical_key)) {
+    issues.push(`duplicate canonical_key ${entry.canonical_key}`);
+  }
+  ingredientKeys.add(entry.ingredient_key);
+  canonicalKeys.add(entry.canonical_key);
+};
+
+const validateNutrientField = ({ entry, nutrients, field, issues }) => {
+  if (!(field in nutrients)) {
+    issues.push(`${entry.ingredient_key}: nutrient field ${field} must be explicit (NULL when unmeasured)`);
+    return;
+  }
+  const value = nutrients[field];
+  if (value === null) return;
+  if (typeof value !== "number") {
+    issues.push(`${entry.ingredient_key}: invalid nutrient value for ${field}: ${value}`);
+    return;
+  }
+  if (!Number.isFinite(value)) {
+    issues.push(`${entry.ingredient_key}: invalid nutrient value for ${field}: ${value}`);
+    return;
+  }
+  if (value < 0) {
+    issues.push(`${entry.ingredient_key}: invalid nutrient value for ${field}: ${value}`);
+    return;
+  }
+  if (isUnjustifiedZero(entry, field, value)) {
+    issues.push(`${entry.ingredient_key}: unjustified 0 in unmeasured field ${field}`);
+  }
+};
+
+const validateEntryNutrients = (entry, issues) => {
+  const nutrients = entry.nutrients_per_100g ?? {};
+  for (const field of NUTRIENT_FIELDS) {
+    validateNutrientField({ entry, nutrients, field, issues });
+  }
+};
+
+const validateEntry = (entry, { ingredientKeys, canonicalKeys, issues }) => {
+  validateEntryShape(entry, issues);
+  validateEntryKeys({ entry, ingredientKeys, canonicalKeys, issues });
+  validateEntryNutrients(entry, issues);
+};
+
+const validateNullFieldEntry = ({ entry, key, nullFields, issues }) => {
+  if (!entry) {
+    issues.push(`missing required entry ${key}`);
+    return;
+  }
+  for (const field of nullFields) {
+    if (entry.nutrients_per_100g?.[field] !== null) {
+      issues.push(`${key}: ${field} must remain strictly NULL`);
+    }
+  }
+};
+
+const validateRequiredNullFields = (evidence, issues) => {
+  for (const [key, nullFields] of REQUIRED_NULL_FIELDS) {
+    const entry = evidence.entries.find((e) => e.ingredient_key === key);
+    validateNullFieldEntry({ entry, key, nullFields, issues });
+  }
+};
+
+const findIngredient = (evidence, key) =>
+  evidence.entries.find((e) => e.ingredient_key === key);
+
+const validateMahlab = (evidence, issues) => {
+  const mahlab = findIngredient(evidence, "mahlab");
+  if (!mahlab) return;
+  if (mahlab.review_flag?.threshold_pct !== 1) {
+    issues.push("mahlab: missing review threshold 1%");
+  }
+};
+
+const validateFreekeh = (evidence, issues) => {
+  const freekeh = findIngredient(evidence, "freekeh");
+  if (!freekeh) return;
+  if (!(freekeh.cooking_state_by_component ?? []).length) {
+    issues.push("freekeh: cooking_state per component missing");
+  }
+};
+
+const validateAleppo = (evidence, issues) => {
+  const aleppo = findIngredient(evidence, "aleppo_pepper");
+  if (!aleppo) return;
+  if (!(aleppo.local_fdc_ids ?? []).includes(170932)) {
+    issues.push("aleppo_pepper: must map to local FDC 170932");
+  }
+};
+
 export function validateEvidenceSchema(evidence) {
   const issues = [];
   if (!evidence || !Array.isArray(evidence.entries)) {
     return { passed: false, issues: ["evidence file missing entries array"] };
   }
-  if (evidence.entries.length !== 6) issues.push(`expected 6 entries, got ${evidence.entries.length}`);
+  if (evidence.entries.length !== 6) {
+    issues.push(`expected 6 entries, got ${evidence.entries.length}`);
+  }
   const ingredientKeys = new Set();
   const canonicalKeys = new Set();
   for (const entry of evidence.entries) {
-    for (const field of REQUIRED_ENTRY_FIELDS) {
-      if (entry[field] === undefined || entry[field] === null || entry[field] === "") {
-        issues.push(`${entry.ingredient_key ?? "unknown"}: missing ${field}`);
-      }
-    }
-    if (entry.release_date !== "2027-01-01") issues.push(`${entry.ingredient_key}: release_date must be 2027-01-01`);
-    if (ingredientKeys.has(entry.ingredient_key)) issues.push(`duplicate ingredient_key ${entry.ingredient_key}`);
-    if (canonicalKeys.has(entry.canonical_key)) issues.push(`duplicate canonical_key ${entry.canonical_key}`);
-    ingredientKeys.add(entry.ingredient_key);
-    canonicalKeys.add(entry.canonical_key);
-    const nutrients = entry.nutrients_per_100g ?? {};
-    for (const field of NUTRIENT_FIELDS) {
-      if (!(field in nutrients)) {
-        issues.push(`${entry.ingredient_key}: nutrient field ${field} must be explicit (NULL when unmeasured)`);
-        continue;
-      }
-      const value = nutrients[field];
-      if (value === null) continue;
-      if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-        issues.push(`${entry.ingredient_key}: invalid nutrient value for ${field}: ${value}`);
-        continue;
-      }
-      if (isUnjustifiedZero(entry, field, value)) {
-        issues.push(`${entry.ingredient_key}: unjustified 0 in unmeasured field ${field}`);
-      }
-    }
+    validateEntry(entry, { ingredientKeys, canonicalKeys, issues });
   }
-  const required = [
-    ["sumac", ["kcal", "fat_g"]],
-    ["pomegranate_molasses", ["fiber_g"]],
-    ["rose_orange_blossom_water", MICRO_FIELDS],
-  ];
-  for (const [key, nullFields] of required) {
-    const entry = evidence.entries.find((e) => e.ingredient_key === key);
-    if (!entry) {
-      issues.push(`missing required entry ${key}`);
-      continue;
-    }
-    for (const field of nullFields) {
-      if (entry.nutrients_per_100g?.[field] !== null) {
-        issues.push(`${key}: ${field} must remain strictly NULL`);
-      }
-    }
-  }
-  const mahlab = evidence.entries.find((e) => e.ingredient_key === "mahlab");
-  if (mahlab && mahlab.review_flag?.threshold_pct !== 1) issues.push("mahlab: missing review threshold 1%");
-  const freekeh = evidence.entries.find((e) => e.ingredient_key === "freekeh");
-  if (freekeh && !(freekeh.cooking_state_by_component ?? []).length) issues.push("freekeh: cooking_state per component missing");
-  const aleppo = evidence.entries.find((e) => e.ingredient_key === "aleppo_pepper");
-  if (aleppo && !(aleppo.local_fdc_ids ?? []).includes(170932)) issues.push("aleppo_pepper: must map to local FDC 170932");
+  validateRequiredNullFields(evidence, issues);
+  validateMahlab(evidence, issues);
+  validateFreekeh(evidence, issues);
+  validateAleppo(evidence, issues);
   return { passed: issues.length === 0, issues };
 }
 
@@ -142,58 +218,122 @@ export function evidenceMeta(evidence) {
   return { entries, byKey, byIngredient, externalKeys, localProxyKeys };
 }
 
+const addEntryReferences = (entry, referenced) => {
+  for (const id of entry.local_fdc_ids ?? []) referenced.add(id);
+  for (const item of entry.cooking_state_by_component ?? []) {
+    if (item.fdc_id) referenced.add(item.fdc_id);
+  }
+};
+
+const collectReferencedFdcIds = (entries) => {
+  const referenced = new Set();
+  for (const entry of entries) addEntryReferences(entry, referenced);
+  return referenced;
+};
+
+const hasFdcReference = (entry, fdcId) => {
+  if ((entry.local_fdc_ids ?? []).includes(fdcId)) return true;
+  return (entry.cooking_state_by_component ?? []).some((c) => c.fdc_id === fdcId);
+};
+
+const findEntryForFdc = (entries, fdcId) =>
+  entries.find((entry) => hasFdcReference(entry, fdcId));
+
+const isApprovedRow = (row) => {
+  if (!row) return false;
+  return APPROVED_DATASETS.includes(row.dataset);
+};
+
+const isBrandedRow = (row) => {
+  if (!row) return false;
+  return !isApprovedRow(row);
+};
+
+const hasNutrientPayload = (row) => {
+  if (!row) return false;
+  const bitmask = Buffer.from(row.nutrient_present_bitmask ?? []);
+  if (bitmask.length === 0) return false;
+  return Buffer.from(row.nutrients_sparse ?? []).length > 0;
+};
+
+const buildLocalValues = (food) =>
+  Object.fromEntries(
+    NUTRIENT_FIELDS.map((field) => [
+      field,
+      food ? getNutrientAmount(food.nutrients, SLOT_BY_FIELD[field]) : null,
+    ]),
+  );
+
+const getApprovedTierRelease = (row) => {
+  if (!row) return null;
+  if (row.dataset === "SR Legacy") return "2018-04";
+  return row.dataset ?? null;
+};
+
+const buildProofForFdc = ({ db, entries, fdcId }) => {
+  const row = db
+    .prepare(
+      "SELECT fdc_id, dataset, description_en, nutrient_present_bitmask, nutrients_sparse FROM usda_foods WHERE fdc_id=?",
+    )
+    .get(fdcId);
+  const entry = findEntryForFdc(entries, fdcId);
+  const exists = Boolean(row);
+  const food = exists ? readUsdaFood(db, fdcId) : null;
+  const localValues = buildLocalValues(food);
+  const referenceKcal = entry?.nutrients_per_100g?.kcal ?? null;
+  return {
+    fdc_id: fdcId,
+    ingredient_key: entry?.ingredient_key ?? null,
+    exists,
+    dataset: row?.dataset ?? null,
+    description_en: row?.description_en ?? null,
+    approved_tier: isApprovedRow(row),
+    approved_tier_release: getApprovedTierRelease(row),
+    is_branded: isBrandedRow(row),
+    unit_match: hasNutrientPayload(row),
+    nutrient_basis: "per_100g",
+    local_fdc_missing: !exists,
+    local_values: localValues,
+    reference_kcal: referenceKcal,
+    kcal_matches_reference: referenceKcal === null ? null : localValues.kcal === referenceKcal,
+  };
+};
+
+const isExternalOnlyEntry = (entry) => (entry.local_fdc_ids ?? []).length === 0;
+
+const buildExternalReference = (entry) => ({
+  ingredient_key: entry.ingredient_key,
+  canonical_key: entry.canonical_key,
+  source_id: entry.source_id,
+  proxy_type: entry.proxy_type,
+  local_fdc_ids: [],
+  local_fdc_missing: true,
+  auto_dual_source_promotion_prohibited: true,
+  reason: "no local usda_foods FDC ID; external reference only",
+});
+
+const isValidProof = (proof) => {
+  if (!proof.exists) return false;
+  if (!proof.approved_tier) return false;
+  if (proof.is_branded) return false;
+  if (!proof.unit_match) return false;
+  return !proof.local_fdc_missing;
+};
+
+const collectLocalMissingEntries = (proofs, externalReferences) => [
+  ...proofs.filter((p) => p.local_fdc_missing).map((p) => p.ingredient_key),
+  ...externalReferences.map((r) => r.ingredient_key),
+].filter(Boolean);
+
 export function buildFdcResolution(db, evidence) {
   const meta = evidenceMeta(evidence);
-  const referenced = new Set();
-  for (const entry of meta.entries) {
-    for (const id of entry.local_fdc_ids ?? []) referenced.add(id);
-    for (const item of entry.cooking_state_by_component ?? []) if (item.fdc_id) referenced.add(item.fdc_id);
-  }
-  const proofs = [];
-  for (const fdcId of [...referenced].sort((a, b) => a - b)) {
-    const row = db.prepare("SELECT fdc_id, dataset, description_en, nutrient_present_bitmask, nutrients_sparse FROM usda_foods WHERE fdc_id=?").get(fdcId);
-    const entry = meta.entries.find((e) => (e.local_fdc_ids ?? []).includes(fdcId) || (e.cooking_state_by_component ?? []).some((c) => c.fdc_id === fdcId));
-    const exists = Boolean(row);
-    const approvedTier = exists && (row.dataset === "Foundation" || row.dataset === "SR Legacy" || row.dataset === "FNDDS");
-    const isBranded = exists && !approvedTier;
-    const food = exists ? readUsdaFood(db, fdcId) : null;
-    const localValues = {};
-    for (const field of NUTRIENT_FIELDS) {
-      localValues[field] = food ? getNutrientAmount(food.nutrients, SLOT_BY_FIELD[field]) : null;
-    }
-    const hasNutrientPayload = exists && Buffer.from(row.nutrient_present_bitmask ?? []).length > 0 && Buffer.from(row.nutrients_sparse ?? []).length > 0;
-    const unitMatch = exists && hasNutrientPayload;
-    const referenceKcal = entry?.nutrients_per_100g?.kcal ?? null;
-    proofs.push({
-      fdc_id: fdcId,
-      ingredient_key: entry?.ingredient_key ?? null,
-      exists,
-      dataset: row?.dataset ?? null,
-      description_en: row?.description_en ?? null,
-      approved_tier: approvedTier,
-      approved_tier_release: row?.dataset === "SR Legacy" ? "2018-04" : row?.dataset ?? null,
-      is_branded: isBranded,
-      unit_match: unitMatch,
-      nutrient_basis: "per_100g",
-      local_fdc_missing: !exists,
-      local_values: localValues,
-      reference_kcal: referenceKcal,
-      kcal_matches_reference: referenceKcal === null ? null : localValues.kcal === referenceKcal,
-    });
-  }
-  const externalReferences = meta.entries
-    .filter((entry) => !(entry.local_fdc_ids ?? []).length)
-    .map((entry) => ({
-      ingredient_key: entry.ingredient_key,
-      canonical_key: entry.canonical_key,
-      source_id: entry.source_id,
-      proxy_type: entry.proxy_type,
-      local_fdc_ids: [],
-      local_fdc_missing: true,
-      auto_dual_source_promotion_prohibited: true,
-      reason: "no local usda_foods FDC ID; external reference only",
-    }));
-  const allProofsValid = proofs.every((p) => p.exists && p.approved_tier && !p.is_branded && p.unit_match && !p.local_fdc_missing);
+  const referenced = collectReferencedFdcIds(meta.entries);
+  const sortedIds = [...referenced].sort((a, b) => a - b);
+  const proofs = sortedIds.map((fdcId) =>
+    buildProofForFdc({ db, entries: meta.entries, fdcId }),
+  );
+  const externalReferences = meta.entries.filter(isExternalOnlyEntry).map(buildExternalReference);
+  const allProofsValid = proofs.every(isValidProof);
   const schemaGate = validateEvidenceSchema(evidence);
   return {
     generated_at: new Date().toISOString(),
@@ -201,14 +341,11 @@ export function buildFdcResolution(db, evidence) {
     evidence_sha256: sha256File(evidencePath(path.resolve("dish-pipeline-data"))),
     approved_tiers: ["Foundation", "SR Legacy [2018-04]", "FNDDS"],
     branded_rows_allowed: 0,
-    referenced_fdc_ids: [...referenced].sort((a, b) => a - b),
+    referenced_fdc_ids: sortedIds,
     fdc_proofs: proofs,
     external_references: externalReferences,
     external_reference_entries_count: externalReferences.length,
-    local_fdc_missing_entries: [
-      ...proofs.filter((p) => p.local_fdc_missing).map((p) => p.ingredient_key),
-      ...externalReferences.map((r) => r.ingredient_key),
-    ].filter(Boolean),
+    local_fdc_missing_entries: collectLocalMissingEntries(proofs, externalReferences),
     all_local_fdc_proofs_valid: allProofsValid,
     schema_gate: schemaGate,
     passed: allProofsValid && schemaGate.passed,

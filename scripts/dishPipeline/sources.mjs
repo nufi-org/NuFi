@@ -24,6 +24,22 @@ export function stripHtml(html) {
     .trim();
 }
 
+const isSupportedContentType = (contentType) => {
+  if (!contentType) return true;
+  return /text\/|html|json/i.test(contentType);
+};
+
+const readDirectResponse = async (response) => {
+  if (!response.ok) throw new Error(`http_${response.status}`);
+  const contentType = String(response.headers?.get?.("content-type") ?? "");
+  if (!isSupportedContentType(contentType)) {
+    throw new Error(`unsupported_content_type:${contentType.split(";")[0]}`);
+  }
+  const body = String(await response.text());
+  if (!body.trim()) throw new Error("empty_body");
+  return { ok: true, body };
+};
+
 async function fetchDirect(url, { timeoutMs = 12_000, fetchImpl = globalThis.fetch } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -36,14 +52,7 @@ async function fetchDirect(url, { timeoutMs = 12_000, fetchImpl = globalThis.fet
         accept: "text/html,application/xhtml+xml,text/plain;q=0.9",
       },
     });
-    if (!response.ok) throw new Error(`http_${response.status}`);
-    const contentType = String(response.headers?.get?.("content-type") ?? "");
-    if (contentType && !/text\/|html|json/i.test(contentType)) {
-      throw new Error(`unsupported_content_type:${contentType.split(";")[0]}`);
-    }
-    const body = await response.text();
-    if (!String(body).trim()) throw new Error("empty_body");
-    return { ok: true, body: String(body) };
+    return await readDirectResponse(response);
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   } finally {

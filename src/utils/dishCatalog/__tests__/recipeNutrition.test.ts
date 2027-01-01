@@ -64,6 +64,63 @@ const findNutrient = (
     (nutrient) => nutrient.id === id,
   );
 
+const findSourceBackedRecipeWithOil = (): DishRecipe => {
+  const recipe = Array.from({ length: 1000 }, (_, index) =>
+    getDishRecipe(index + 1),
+  ).find((candidate) =>
+    candidate?.components.some((item) => item.isFryingOilAbsorbed),
+  );
+  if (!recipe) {
+    throw new Error("Expected source-backed recipe with frying oil");
+  }
+  return recipe;
+};
+
+const loadRecipeFoods = async (recipe: DishRecipe) => {
+  const fdcIds = [
+    ...new Set(
+      recipe.components.flatMap((item) =>
+        item.fdcId === null ? [] : [item.fdcId],
+      ),
+    ),
+  ];
+  const entries = await Promise.all(
+    fdcIds.map(async (fdcId) => [
+      fdcId,
+      await getUsdaFoodDetails(`usda-${fdcId}`),
+    ] as const),
+  );
+  return new Map(entries);
+};
+
+const expectFullSpectrumResult = (
+  result: ReturnType<DishRecipeNutritionCalculator["calculate"]>,
+  recipe: DishRecipe,
+) => {
+  expect(result.nutrients.length).toBeGreaterThanOrEqual(
+    Object.keys(getUsdaNutrientsMap()).length,
+  );
+  expect(
+    result.nutrients.find(({ id }) => id === 1003)?.measuredSubtotal,
+  ).toBeGreaterThan(0);
+  expect(
+    getDishRecipeIngredientLibrary().some(
+      ({ fdcId, dataset, isFryingOilAbsorbed }) =>
+        fdcId === 2710180 && dataset === "FNDDS" && isFryingOilAbsorbed,
+    ),
+  ).toBe(true);
+  expect(
+    recipe.components.find((item) => item.isFryingOilAbsorbed),
+  ).toMatchObject({ fdcId: 2710180, dataset: "FNDDS" });
+  expect(getDishRecipeIngredientId(recipe.components[0])).toBe(
+    recipe.components[0].canonicalKey,
+  );
+  expect(result.nutrients.find(({ id }) => id === 1008)?.per_serving).toBeNull();
+  expect(
+    result.nutrients.find(({ id }) => id === 1008)?.per_100g_cooked,
+  ).toBeNull();
+};
+
 describe("full-spectrum dish recipe nutrition", () => {
   it("scales every measured nutrient proportionally without intermediate rounding", () => {
     const ingredients = [component("cmp.a", 1, 30), component("cmp.b", 2, 70)];
@@ -152,13 +209,10 @@ describe("full-spectrum dish recipe nutrition", () => {
         measuredSubtotal,
       ]),
     );
-    const next = calculator.calculate(
-      edited,
-      baseline,
-      foods,
+    const next = calculator.calculate(edited, baseline, foods, {
       previousTotals,
       previousSubtotals,
-    );
+    });
     const sodium = next.nutrients.find((item) => item.id === 1093);
     const retinol = next.nutrients.find((item) => item.id === 1105);
 
@@ -272,13 +326,10 @@ describe("full-spectrum dish recipe nutrition", () => {
       ]),
     );
     const edited = [base, { ...oil, batchGrams: 25 }];
-    const result = calculator.calculate(
-      edited,
-      baseline,
-      foods,
+    const result = calculator.calculate(edited, baseline, foods, {
       previousTotals,
       previousSubtotals,
-    );
+    });
 
     expect(result.nutrients.find(({ id }) => id === 1008)).toMatchObject({
       totals: 235,
@@ -348,55 +399,14 @@ describe("full-spectrum dish recipe nutrition", () => {
   });
 
   it("preserves local full-spectrum USDA records and the absorbed-oil mapping", async () => {
-    const recipe = Array.from({ length: 1000 }, (_, index) =>
-      getDishRecipe(index + 1),
-    ).find((candidate) =>
-      candidate?.components.some((item) => item.isFryingOilAbsorbed),
-    );
-    if (!recipe) throw new Error("Expected source-backed recipe with frying oil");
-    const fdcIds = [
-      ...new Set(
-        recipe.components.flatMap((item) =>
-          item.fdcId === null ? [] : [item.fdcId],
-        ),
-      ),
-    ];
-    const foods = new Map(
-      await Promise.all(
-        fdcIds.map(async (fdcId) => [
-          fdcId,
-          await getUsdaFoodDetails(`usda-${fdcId}`),
-        ] as const),
-      ),
-    );
+    const recipe = findSourceBackedRecipeWithOil();
+    const foods = await loadRecipeFoods(recipe);
     const result = new DishRecipeNutritionCalculator().calculate(
       recipe.components,
       recipe.components,
       foods,
     );
-
-    expect(result.nutrients.length).toBeGreaterThanOrEqual(
-      Object.keys(getUsdaNutrientsMap()).length,
-    );
-    expect(
-      result.nutrients.find(({ id }) => id === 1003)?.measuredSubtotal,
-    ).toBeGreaterThan(0);
-    expect(
-      getDishRecipeIngredientLibrary().some(
-        ({ fdcId, dataset, isFryingOilAbsorbed }) =>
-          fdcId === 2710180 && dataset === "FNDDS" && isFryingOilAbsorbed,
-      ),
-    ).toBe(true);
-    expect(
-      recipe.components.find((item) => item.isFryingOilAbsorbed),
-    ).toMatchObject({ fdcId: 2710180, dataset: "FNDDS" });
-    expect(getDishRecipeIngredientId(recipe.components[0])).toBe(
-      recipe.components[0].canonicalKey,
-    );
-    expect(result.nutrients.find(({ id }) => id === 1008)?.per_serving).toBeNull();
-    expect(
-      result.nutrients.find(({ id }) => id === 1008)?.per_100g_cooked,
-    ).toBeNull();
+    expectFullSpectrumResult(result, recipe);
   });
 
   it("recursively scales a three-level composition and preserves tiny values", () => {
@@ -473,9 +483,7 @@ describe("full-spectrum dish recipe nutrition", () => {
         recipeA.components,
         recipeA.components,
         new Map(),
-        undefined,
-        undefined,
-        { rootNodeId: recipeA.canonicalKey },
+        { output: { rootNodeId: recipeA.canonicalKey } },
       ),
     ).toThrow(/Circular dish composition/);
   });
@@ -550,13 +558,13 @@ describe("full-spectrum dish recipe nutrition", () => {
     const foods = new Map([[1, food({ 1008: 25 })]]);
     const calculator = new DishRecipeNutritionCalculator();
     const first = parent(nested("cmp.zero-a"));
-    calculator.calculate(first, first, foods, undefined, undefined, {
-      rootNodeId: "dish.test.parent",
+    calculator.calculate(first, first, foods, {
+      output: { rootNodeId: "dish.test.parent" },
     });
     const buildsAfterInitial = calculator.compositionVectorsBuilt;
     const second = parent(nested("cmp.zero-b"));
-    calculator.calculate(second, second, foods, undefined, undefined, {
-      rootNodeId: "dish.test.parent",
+    calculator.calculate(second, second, foods, {
+      output: { rootNodeId: "dish.test.parent" },
     });
 
     expect(calculator.compositionVectorsBuilt).toBe(buildsAfterInitial);
@@ -569,9 +577,7 @@ describe("full-spectrum dish recipe nutrition", () => {
       ingredients,
       ingredients,
       foods,
-      undefined,
-      undefined,
-      { servingGrams: 50, cookedYieldFactor: 0.8 },
+      { output: { servingGrams: 50, cookedYieldFactor: 0.8 } },
     );
 
     expect(nutrition.nutrients.find(({ id }) => id === 1008)).toMatchObject({

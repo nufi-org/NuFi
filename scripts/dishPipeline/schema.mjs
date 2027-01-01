@@ -212,76 +212,120 @@ export function sumSharePct(payload) {
 const hasLocaleText = (text) =>
   Boolean(text && String(text.canonical_name ?? "").trim().length > 0);
 
+const collectEntryMissingLocales = (translations, required, missing) => {
+  for (const locale of required) {
+    if (hasLocaleText(translations?.[locale])) continue;
+    if (missing.includes(locale)) continue;
+    missing.push(locale);
+  }
+};
+
+const getRequiredLocales = (payload) => {
+  if (payload?.required_locales?.length) return payload.required_locales;
+  return REQUIRED_LOCALES;
+};
+
 export function missingRequiredLocales(payload) {
-  const required = payload?.required_locales?.length ? payload.required_locales : REQUIRED_LOCALES;
+  const required = getRequiredLocales(payload);
   const translations = payload?.translations ?? {};
   const missing = required.filter((locale) => !hasLocaleText(translations[locale]));
-  if (payload?.mode === "discover_catalog" && Array.isArray(payload?.catalog_entries)) {
-    for (const entry of payload.catalog_entries) {
-      for (const locale of required) {
-        if (!hasLocaleText(entry.translations?.[locale]) && !missing.includes(locale)) {
-          missing.push(locale);
-        }
-      }
-    }
+  if (payload?.mode !== "discover_catalog") return missing;
+  if (!Array.isArray(payload?.catalog_entries)) return missing;
+  for (const entry of payload.catalog_entries) {
+    collectEntryMissingLocales(entry.translations, required, missing);
   }
   return missing;
 }
 
+const isMissingDiscoverTarget = (payload) => {
+  if (payload.catalog_entries.length > 0) return false;
+  return !payload.canonical_key;
+};
+
+const validateDiscoverPayload = (payload, issues, warnings) => {
+  if (isMissingDiscoverTarget(payload)) {
+    issues.push({ path: "payload.catalog_entries", message: "discover_catalog needs entries" });
+  }
+  if (payload.components.length > 0) {
+    warnings.push("discover_catalog must not decompose USDA components; ignored");
+  }
+};
+
+const validateComponentBounds = (item, issues) => {
+  const bounds = item.ui_bounds;
+  const base = `payload.components.${item.component_id}`;
+  if (bounds.min_share_pct > bounds.max_share_pct) {
+    issues.push({
+      path: `${base}.ui_bounds`,
+      message: "min_share_pct exceeds max_share_pct",
+    });
+  }
+  const outsideBounds =
+    item.share_pct < bounds.min_share_pct ||
+    item.share_pct > bounds.max_share_pct;
+  if (outsideBounds) {
+    issues.push({
+      path: `${base}.share_pct`,
+      message: "share_pct is outside ui_bounds",
+    });
+  }
+};
+
+const validateComponentShares = (payload, issues) => {
+  const shareSum = sumSharePct(payload);
+  if (Math.abs(shareSum - 100) > SHARE_TOLERANCE) {
+    issues.push({
+      path: "payload.components",
+      message: `share_pct sum is ${shareSum}, expected 100.0`,
+    });
+  }
+  for (const item of payload.components) {
+    validateComponentBounds(item, issues);
+  }
+};
+
+const validatePayloadComponents = (mode, payload, issues) => {
+  if (payload.components.length > 0) {
+    validateComponentShares(payload, issues);
+    return;
+  }
+  if (mode === "ingest_new" || mode === "migrate_existing") {
+    issues.push({ path: "payload.components", message: "components are required for this mode" });
+  }
+};
+
+const validateDefaultServingGrams = (payload, defaultUnit, issues) => {
+  const defaultGrams = payload.batch.default_serving_grams;
+  if (defaultGrams <= 0) return;
+  if (Math.abs(defaultUnit.grams - defaultGrams) <= 0.01) return;
+  issues.push({
+    path: "payload.batch.default_serving_grams",
+    message: "default_serving_grams must match the default serving unit grams",
+  });
+};
+
+const validateServingUnits = (payload, issues) => {
+  const units = payload.batch.serving_units;
+  if (units.length === 0) return;
+  const defaults = units.filter((unit) => unit.is_default);
+  if (defaults.length !== 1) {
+    issues.push({
+      path: "payload.batch.serving_units",
+      message: "exactly one serving unit must be is_default",
+    });
+    return;
+  }
+  validateDefaultServingGrams(payload, defaults[0], issues);
+};
+
 function validateModeSpecific(envelope, issues, warnings) {
   const { mode, payload } = envelope;
   if (mode === "discover_catalog") {
-    if (!payload.catalog_entries.length && !payload.canonical_key) {
-      issues.push({ path: "payload.catalog_entries", message: "discover_catalog needs entries" });
-    }
-    if (payload.components.length) {
-      warnings.push("discover_catalog must not decompose USDA components; ignored");
-    }
+    validateDiscoverPayload(payload, issues, warnings);
     return;
   }
-  if (payload.components.length) {
-    const shareSum = sumSharePct(payload);
-    if (Math.abs(shareSum - 100) > SHARE_TOLERANCE) {
-      issues.push({
-        path: "payload.components",
-        message: `share_pct sum is ${shareSum}, expected 100.0`,
-      });
-    }
-    for (const item of payload.components) {
-      if (item.ui_bounds.min_share_pct > item.ui_bounds.max_share_pct) {
-        issues.push({
-          path: `payload.components.${item.component_id}.ui_bounds`,
-          message: "min_share_pct exceeds max_share_pct",
-        });
-      }
-      if (item.share_pct < item.ui_bounds.min_share_pct || item.share_pct > item.ui_bounds.max_share_pct) {
-        issues.push({
-          path: `payload.components.${item.component_id}.share_pct`,
-          message: "share_pct is outside ui_bounds",
-        });
-      }
-    }
-  } else if (mode === "ingest_new" || mode === "migrate_existing") {
-    issues.push({ path: "payload.components", message: "components are required for this mode" });
-  }
-  const units = payload.batch.serving_units;
-  if (units.length) {
-    const defaults = units.filter((unit) => unit.is_default);
-    if (defaults.length !== 1) {
-      issues.push({
-        path: "payload.batch.serving_units",
-        message: "exactly one serving unit must be is_default",
-      });
-    } else if (
-      payload.batch.default_serving_grams > 0 &&
-      Math.abs(defaults[0].grams - payload.batch.default_serving_grams) > 0.01
-    ) {
-      issues.push({
-        path: "payload.batch.default_serving_grams",
-        message: "default_serving_grams must match the default serving unit grams",
-      });
-    }
-  }
+  validatePayloadComponents(mode, payload, issues);
+  validateServingUnits(payload, issues);
   if (payload.boiling_water_excluded !== true) {
     issues.push({
       path: "payload.boiling_water_excluded",

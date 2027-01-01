@@ -1,0 +1,104 @@
+rules:
+  - id: nufi.javascript.insecure-http-request
+    languages:
+      - javascript
+      - typescript
+    severity: WARNING
+    message: >-
+      An unencrypted HTTP URL is used as a network or external-link destination.
+      Use HTTPS unless this is a loopback development endpoint.
+    metadata:
+      category: security
+      confidence: HIGH
+      technology:
+        - javascript
+        - typescript
+      cwe:
+        - "CWE-319: Cleartext Transmission of Sensitive Information"
+    patterns:
+      - pattern-either:
+          - pattern: fetch($URL, ...)
+          - pattern: $CLIENT.fetch($URL, ...)
+          - pattern: $CLIENT.get($URL, ...)
+          - pattern: $CLIENT.post($URL, ...)
+          - pattern: $CLIENT.put($URL, ...)
+          - pattern: $CLIENT.patch($URL, ...)
+          - pattern: $CLIENT.delete($URL, ...)
+          - pattern: Linking.openURL($URL)
+      - metavariable-regex:
+          metavariable: $URL
+          regex: '(?i).*http://(?!(localhost|127\.0\.0\.1|\[::1\])(:|/|$))'
+
+  - id: nufi.javascript.untrusted-dynamic-code
+    languages:
+      - javascript
+      - typescript
+    mode: taint
+    severity: ERROR
+    message: Untrusted input reaches a dynamic code execution sink.
+    metadata:
+      category: security
+      confidence: HIGH
+      analysis: taint
+      technology:
+        - javascript
+        - typescript
+      cwe:
+        - "CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code"
+    pattern-sources:
+      - pattern: useLocalSearchParams(...)
+      - pattern: useGlobalSearchParams(...)
+      - pattern: Linking.getInitialURL(...)
+      - patterns:
+          - pattern: $RESPONSE.text(...)
+          - metavariable-regex:
+              metavariable: $RESPONSE
+              regex: '(?i).*(response|res|result)'
+      - patterns:
+          - pattern: $RESPONSE.json(...)
+          - metavariable-regex:
+              metavariable: $RESPONSE
+              regex: '(?i).*(response|res|result)'
+      - patterns:
+          - pattern: $RESPONSE.data
+          - metavariable-regex:
+              metavariable: $RESPONSE
+              regex: '(?i).*(response|res|result)'
+      - patterns:
+          - pattern-inside: |
+              const $PARAMS = new URLSearchParams(...)
+              ...
+          - pattern: $PARAMS.get(...)
+    pattern-sinks:
+      - pattern: eval($CODE)
+      - pattern: new Function(...)
+      - pattern: Function(...)
+
+  - id: nufi.javascript.sensitive-plaintext-storage
+    languages:
+      - javascript
+      - typescript
+    severity: ERROR
+    message: A sensitive value is written to unencrypted browser or React Native storage.
+    metadata:
+      category: security
+      confidence: HIGH
+      technology:
+        - javascript
+        - typescript
+        - react-native
+      cwe:
+        - "CWE-312: Cleartext Storage of Sensitive Information"
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern-inside: |
+                  import $STORAGE from "@react-native-async-storage/async-storage";
+                  ...
+              - pattern: $STORAGE.setItem($KEY, $VALUE)
+          - pattern: localStorage.setItem($KEY, $VALUE)
+          - pattern: window.localStorage.setItem($KEY, $VALUE)
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: '(?i).*(password|passwd|token|secret|private.?key|credential|authorization|health|medical|nutrition|food.?log|weight|profile|user.?data|records)'
+

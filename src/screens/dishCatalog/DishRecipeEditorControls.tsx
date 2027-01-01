@@ -29,6 +29,108 @@ interface DishRecipeEditorControlsProps {
   onInvalid: () => void;
 }
 
+interface EditorActionButtonProps {
+  label: string;
+  onPress: () => void;
+  expanded?: boolean;
+}
+
+interface IngredientGroupProps {
+  title: string;
+  components: readonly DishRecipeComponent[];
+  allComponents: readonly DishRecipeComponent[];
+  isArabic: boolean;
+  onChangeGrams: (ingredientId: string, grams: number) => void;
+  onChangePreparation: (
+    ingredientId: string,
+    state: PreparationState,
+  ) => void;
+  onRemove: (ingredientId: string) => void;
+  onInvalid: () => void;
+}
+
+const EditorActionButton = ({
+  label,
+  onPress,
+  expanded,
+}: EditorActionButtonProps) => {
+  const tokens = useModeTokens();
+  const { responsiveSize } = useProportionalScale();
+  const bodySize = responsiveSize(14, { min: 13, max: 18 }) * tokens.fontScale;
+  const controlSize = Math.max(
+    tokens.targetSize,
+    responsiveSize(44, { min: 44, max: 56 }),
+  );
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
+      onPress={onPress}
+      style={{
+        alignItems: "center",
+        borderColor: tokens.isDark ? "#71717a" : "#a1a1aa",
+        borderRadius: responsiveSize(8, { min: 6, max: 12 }),
+        borderWidth: 1,
+        justifyContent: "center",
+        minHeight: controlSize,
+        paddingHorizontal: tokens.spacing.md,
+      }}
+    >
+      <Text
+        className="text-zinc-800 dark:text-zinc-100"
+        style={{ fontSize: bodySize }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+};
+
+const IngredientGroup = ({
+  title,
+  components,
+  allComponents,
+  isArabic,
+  onChangeGrams,
+  onChangePreparation,
+  onRemove,
+  onInvalid,
+}: IngredientGroupProps) => {
+  const tokens = useModeTokens();
+  const { responsiveSize } = useProportionalScale();
+  const bodySize = responsiveSize(14, { min: 13, max: 18 }) * tokens.fontScale;
+  return (
+    <>
+      <Text
+        className="font-semibold text-zinc-900 dark:text-zinc-100"
+        style={{ fontSize: bodySize }}
+      >
+        {title}
+      </Text>
+      {components.map((component) => {
+        const path = getDishRecipeComponentPath(
+          component,
+          "",
+          allComponents.indexOf(component),
+        );
+        return (
+          <DishRecipeComponentRow
+            key={path}
+            component={component}
+            componentPath={path}
+            isArabic={isArabic}
+            onChangeGrams={onChangeGrams}
+            onChangePreparation={onChangePreparation}
+            onRemove={onRemove}
+            onInvalid={onInvalid}
+          />
+        );
+      })}
+    </>
+  );
+};
+
 const DishRecipeEditorControls = ({
   components,
   ingredientLibrary,
@@ -45,83 +147,48 @@ const DishRecipeEditorControls = ({
   const { t } = useTranslation();
   const tokens = useModeTokens();
   const { responsiveSize } = useProportionalScale();
-  const [showIngredientPicker, setShowIngredientPicker] = useState(false);
   const bodySize = responsiveSize(14, { min: 13, max: 18 }) * tokens.fontScale;
-  const controlSize = Math.max(
-    tokens.targetSize,
-    responsiveSize(44, { min: 44, max: 56 }),
-  );
+  const [showIngredientPicker, setShowIngredientPicker] = useState(false);
   const baseIngredients = components.filter(
     (component) => !component.isFryingOilAbsorbed,
   );
   const absorbedOils = components.filter(
     (component) => component.isFryingOilAbsorbed,
   );
-
-  const renderIngredient = (component: DishRecipeComponent) => (
-    <DishRecipeComponentRow
-      key={getDishRecipeComponentPath(
-        component,
-        "",
-        components.indexOf(component),
-      )}
-      component={component}
-      componentPath={getDishRecipeComponentPath(
-        component,
-        "",
-        components.indexOf(component),
-      )}
-      isArabic={isArabic}
-      onChangeGrams={onChangeGrams}
-      onChangePreparation={onChangePreparation}
-      onRemove={onRemove}
-      onInvalid={onInvalid}
-    />
+  const groupProps = {
+    allComponents: components,
+    isArabic,
+    onChangeGrams,
+    onChangePreparation,
+    onRemove,
+    onInvalid,
+  };
+  const errorText = t(
+    addFailed
+      ? "dishCatalog.recipe.addIngredientFailed"
+      : "dishCatalog.recipe.invalidWeight",
   );
 
   return (
     <View style={{ gap: tokens.spacing.md }}>
-      <Text
-        className="font-semibold text-zinc-900 dark:text-zinc-100"
-        style={{ fontSize: bodySize }}
-      >
-        {t("dishCatalog.recipe.baseIngredients")}
-      </Text>
-      {baseIngredients.map(renderIngredient)}
+      <IngredientGroup
+        title={t("dishCatalog.recipe.baseIngredients")}
+        components={baseIngredients}
+        {...groupProps}
+      />
       {absorbedOils.length > 0 ? (
-        <>
-          <Text
-            className="font-semibold text-zinc-900 dark:text-zinc-100"
-            style={{ fontSize: bodySize }}
-          >
-            {t("dishCatalog.recipe.absorbedOil")}
-          </Text>
-          {absorbedOils.map(renderIngredient)}
-        </>
+        <IngredientGroup
+          title={t("dishCatalog.recipe.absorbedOil")}
+          components={absorbedOils}
+          {...groupProps}
+        />
       ) : null}
 
-      <Pressable
-        accessibilityLabel={t("dishCatalog.recipe.addIngredient")}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: showIngredientPicker }}
+      <EditorActionButton
+        label={t("dishCatalog.recipe.addIngredient")}
+        expanded={showIngredientPicker}
         onPress={() => setShowIngredientPicker((current) => !current)}
-        style={{
-          alignItems: "center",
-          borderColor: tokens.isDark ? "#71717a" : "#a1a1aa",
-          borderRadius: responsiveSize(8, { min: 6, max: 12 }),
-          borderWidth: 1,
-          justifyContent: "center",
-          minHeight: controlSize,
-          paddingHorizontal: tokens.spacing.md,
-        }}
-      >
-        <Text
-          className="text-zinc-800 dark:text-zinc-100"
-          style={{ fontSize: bodySize }}
-        >
-          {t("dishCatalog.recipe.addIngredient")}
-        </Text>
-      </Pressable>
+      />
       {showIngredientPicker ? (
         <DishRecipeIngredientPicker
           ingredients={ingredientLibrary}
@@ -133,38 +200,17 @@ const DishRecipeEditorControls = ({
         />
       ) : null}
 
-      <Pressable
-        accessibilityLabel={t("dishCatalog.recipe.resetIngredients")}
-        accessibilityRole="button"
+      <EditorActionButton
+        label={t("dishCatalog.recipe.resetIngredients")}
         onPress={onReset}
-        style={{
-          alignItems: "center",
-          borderColor: tokens.isDark ? "#71717a" : "#a1a1aa",
-          borderRadius: responsiveSize(8, { min: 6, max: 12 }),
-          borderWidth: 1,
-          justifyContent: "center",
-          minHeight: controlSize,
-          paddingHorizontal: tokens.spacing.md,
-        }}
-      >
-        <Text
-          className="text-zinc-800 dark:text-zinc-100"
-          style={{ fontSize: bodySize }}
-        >
-          {t("dishCatalog.recipe.resetIngredients")}
-        </Text>
-      </Pressable>
+      />
 
       {editFailed || addFailed ? (
         <Text
           className="text-amber-800 dark:text-amber-200"
           style={{ fontSize: bodySize }}
         >
-          {t(
-            addFailed
-              ? "dishCatalog.recipe.addIngredientFailed"
-              : "dishCatalog.recipe.invalidWeight",
-          )}
+          {errorText}
         </Text>
       ) : null}
     </View>

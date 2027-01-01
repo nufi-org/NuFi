@@ -501,7 +501,7 @@ export const useFoodsSearchController = (params: {
   };
 };
 
-export const useFoodsScreenRows = (params: {
+interface FoodsScreenRowsParams {
   isPreSearchMode: boolean;
   includeReviewDishes: boolean;
   searchTerm: string;
@@ -512,20 +512,19 @@ export const useFoodsScreenRows = (params: {
   results: Parameters<typeof buildDisplayedSearchRows>[0]["results"];
   displayCount: number;
   t: TFunction;
-}): FoodsListRow[] => {
+}
+
+const usePreSearchFoodsRows = (params: FoodsScreenRowsParams): FoodsListRow[] => {
   const {
     isPreSearchMode,
     includeReviewDishes,
-    searchTerm,
     evaluatedNow,
     historyRevision,
     language,
     excludedCategoryIds,
-    results,
-    displayCount,
     t,
   } = params;
-  const preSearchRows = useMemo<FoodsListRow[]>(() => {
+  return useMemo<FoodsListRow[]>(() => {
     void historyRevision;
     return buildPreSearchRows({
       isPreSearchMode,
@@ -544,8 +543,21 @@ export const useFoodsScreenRows = (params: {
     language,
     t,
   ]);
+};
 
-  const nextSearchRows = useMemo<FoodsListRow[]>(
+const useNextSearchFoodsRows = (
+  params: FoodsScreenRowsParams,
+): FoodsListRow[] => {
+  const {
+    isPreSearchMode,
+    includeReviewDishes,
+    searchTerm,
+    language,
+    results,
+    displayCount,
+    t,
+  } = params;
+  return useMemo<FoodsListRow[]>(
     () =>
       buildDisplayedSearchRows({
         isPreSearchMode,
@@ -566,13 +578,19 @@ export const useFoodsScreenRows = (params: {
       t,
     ],
   );
+};
+
+export const useFoodsScreenRows = (
+  params: FoodsScreenRowsParams,
+): FoodsListRow[] => {
+  const preSearchRows = usePreSearchFoodsRows(params);
+  const nextSearchRows = useNextSearchFoodsRows(params);
   const [cachedSearchRows, setCachedSearchRows] = useState<FoodsListRow[]>([]);
   const displayedSearchRows = reuseFoodsListRows(cachedSearchRows, nextSearchRows);
   if (displayedSearchRows !== cachedSearchRows) {
     setCachedSearchRows(displayedSearchRows);
   }
-
-  return isPreSearchMode ? preSearchRows : displayedSearchRows;
+  return params.isPreSearchMode ? preSearchRows : displayedSearchRows;
 };
 
 export const useFoodsScreenCustomization = (customize?: string) => {

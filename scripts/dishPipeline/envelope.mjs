@@ -128,37 +128,59 @@ export function buildReviewEnvelope({
 
 const CLONE = (value) => JSON.parse(JSON.stringify(value));
 
+const applyFirstCatalogEntry = (payload) => {
+  const first = payload.catalog_entries[0];
+  Object.assign(payload, {
+    id: first.id,
+    canonical_key: first.canonical_key,
+    dish_family_key: first.dish_family_key,
+    variant_of: first.variant_of,
+    dish_type: first.dish_type,
+    regions: first.regions,
+    translations: CLONE(first.translations),
+  });
+};
+
+const getPayloadRegions = (payload) => {
+  if (payload.regions?.length) return payload.regions;
+  return ["ME"];
+};
+
+const makeCatalogEntryFromPayload = (payload) => ({
+  id: payload.id || payload.canonical_key.split(".").pop(),
+  canonical_key: payload.canonical_key,
+  dish_family_key: payload.dish_family_key || "family.unknown",
+  variant_of: payload.variant_of ?? null,
+  dish_type: payload.dish_type || "composite",
+  regions: getPayloadRegions(payload),
+  translations: CLONE(payload.translations),
+});
+
+const isDiscoverCatalogEnvelope = (input) => {
+  if (!input) return false;
+  if (input.mode !== "discover_catalog") return false;
+  return Boolean(input.payload);
+};
+
+const shouldSynthesizeCatalogEntry = (payload) => {
+  if (payload.catalog_entries.length > 0) return false;
+  if (!payload.canonical_key) return false;
+  return Boolean(payload.translations?.en?.canonical_name);
+};
+
 /**
  * discover_catalog envelopes may carry the dish only inside catalog_entries.
  * Normalize top-level payload fields and synthesize an entry when missing.
  */
 export function normalizeDiscoverEnvelope(input) {
-  if (!input || input.mode !== "discover_catalog" || !input.payload) return input;
+  if (!isDiscoverCatalogEnvelope(input)) return input;
   const envelope = CLONE(input);
   const payload = envelope.payload;
   payload.catalog_entries = payload.catalog_entries ?? [];
-  if (payload.catalog_entries.length && !payload.canonical_key) {
-    const first = payload.catalog_entries[0];
-    Object.assign(payload, {
-      id: first.id,
-      canonical_key: first.canonical_key,
-      dish_family_key: first.dish_family_key,
-      variant_of: first.variant_of,
-      dish_type: first.dish_type,
-      regions: first.regions,
-      translations: CLONE(first.translations),
-    });
-  }
-  if (!payload.catalog_entries.length && payload.canonical_key && payload.translations?.en?.canonical_name) {
-    payload.catalog_entries.push({
-      id: payload.id || payload.canonical_key.split(".").pop(),
-      canonical_key: payload.canonical_key,
-      dish_family_key: payload.dish_family_key || "family.unknown",
-      variant_of: payload.variant_of ?? null,
-      dish_type: payload.dish_type || "composite",
-      regions: payload.regions?.length ? payload.regions : ["ME"],
-      translations: CLONE(payload.translations),
-    });
+  if (payload.catalog_entries.length > 0) {
+    if (!payload.canonical_key) applyFirstCatalogEntry(payload);
+  } else if (shouldSynthesizeCatalogEntry(payload)) {
+    payload.catalog_entries.push(makeCatalogEntryFromPayload(payload));
   }
   return envelope;
 }

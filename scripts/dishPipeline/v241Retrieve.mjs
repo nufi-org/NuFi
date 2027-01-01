@@ -75,54 +75,68 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const norm = (s) => String(s ?? "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 const STOP = new Set(["dish", "the", "with", "and", "recipe", "easy", "best", "authentic", "homemade", "traditional", "arabic", "middle", "eastern"]);
 
+const tokenMatches = (hay, token) => {
+  if (hay.includes(token)) return true;
+  return token.endsWith("s") && hay.includes(token.slice(0, -1));
+};
+
 function matchScore(title, url, item) {
   const hay = `${norm(title)} ${norm(url)}`;
   const tokens = norm(item.en).split(" ").filter((t) => t.length > 2 && !STOP.has(t));
   if (!tokens.length) return 0;
-  let hits = 0;
-  for (const t of tokens) {
-    if (hay.includes(t) || (t.endsWith("s") && hay.includes(t.slice(0, -1)))) hits += 1;
-  }
+  const hits = tokens.filter((token) => tokenMatches(hay, token)).length;
   return hits / tokens.length;
 }
 
-async function searchDomain(item, domain) {
-  const host = domain.host;
-  if (cooldown.has(host)) return { ok: false, skipped: "cooldown" };
-  const url = `${domain.search}?search=${encodeURIComponent(item.en)}&per_page=8`;
+const isRateLimitedStatus = (status) => status === 403 || status === 429;
+
+const attemptSearch = async (url) => {
+  fetcher.usage.direct_search_queries += 1;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 9000);
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { "user-agent": "NufiDishPipeline/2.4 (local nutrition catalog research)", accept: "application/json" },
+    });
+    clearTimeout(timer);
+    if (!res.ok) return { kind: "http", status: res.status };
+    return { kind: "ok", data: await res.json() };
+  } catch (error) {
+    clearTimeout(timer);
+    return { kind: "network", error: error?.name === "AbortError" ? "timeout" : "network_error" };
+  }
+};
+
+const handleRateLimited = (host, status, item) => {
+  const reason = `http_${status}`;
+  cooldown.set(host, true);
+  cooldownLog.push({ host, status, reason, item: item.canonical_key });
+  failures.push({ item: item.canonical_key, host, reason });
+  return { ok: false, error: reason };
+};
+
+const handleHttpOutcome = (outcome, item, host) => {
+  if (isRateLimitedStatus(outcome.status)) {
+    return { done: true, value: handleRateLimited(host, outcome.status, item) };
+  }
+  return { done: false, lastErr: `http_${outcome.status}`, retryDelay: 0 };
+};
+
+const runSearchAttempt = async (url, item, host) => {
+  const outcome = await attemptSearch(url);
+  if (outcome.kind === "ok") return { done: true, value: { ok: true, data: outcome.data } };
+  if (outcome.kind === "http") return handleHttpOutcome(outcome, item, host);
+  return { done: false, lastErr: outcome.error, retryDelay: 400 };
+};
+
+const requestWithRetry = async (url, item, host) => {
   let lastErr = "unknown";
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    fetcher.usage.direct_search_queries += 1;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 9000);
-    try {
-      const res = await fetch(url, {
-        signal: controller.signal,
-        headers: { "user-agent": "NufiDishPipeline/2.4 (local nutrition catalog research)", accept: "application/json" },
-      });
-      clearTimeout(timer);
-      if (!res.ok) {
-        lastErr = `http_${res.status}`;
-        if (res.status === 403 || res.status === 429) {
-          cooldown.set(host, true);
-          cooldownLog.push({ host, status: res.status, reason: lastErr, item: item.canonical_key });
-          failures.push({ item: item.canonical_key, host, reason: lastErr });
-          return { ok: false, error: lastErr };
-        }
-        continue;
-      }
-      const data = await res.json();
-      const matches = [];
-      for (const row of Array.isArray(data) ? data : []) {
-        const score = matchScore(row.title, row.url, item);
-        if (score >= 0.5) matches.push({ title: String(row.title ?? ""), url: row.url, score });
-      }
-      return { ok: true, matches };
-    } catch (error) {
-      clearTimeout(timer);
-      lastErr = error?.name === "AbortError" ? "timeout" : "network_error";
-      await sleep(400);
-    }
+    const result = await runSearchAttempt(url, item, host);
+    if (result.done) return result.value;
+    lastErr = result.lastErr;
+    if (result.retryDelay > 0) await sleep(result.retryDelay);
   }
   if (lastErr === "timeout") {
     cooldown.set(host, true);
@@ -130,47 +144,83 @@ async function searchDomain(item, domain) {
   }
   failures.push({ item: item.canonical_key, host, reason: lastErr });
   return { ok: false, error: lastErr };
+};
+
+const collectMatches = (data, item) =>
+  (Array.isArray(data) ? data : []).flatMap((row) => {
+    const score = matchScore(row.title, row.url, item);
+    return score >= 0.5 ? [{ title: String(row.title ?? ""), url: row.url, score }] : [];
+  });
+
+async function searchDomain(item, domain) {
+  const host = domain.host;
+  if (cooldown.has(host)) return { ok: false, skipped: "cooldown" };
+  const url = `${domain.search}?search=${encodeURIComponent(item.en)}&per_page=8`;
+  const result = await requestWithRetry(url, item, host);
+  if (!result.ok) return result;
+  return { ok: true, matches: collectMatches(result.data, item) };
 }
 
-function parseRecipeIngredients(html) {
-  const walk = (node, out) => {
-    if (!node || typeof node !== "object") return;
-    if (Array.isArray(node)) return node.forEach((n) => walk(n, out));
-    const types = [].concat(node["@type"] ?? []);
-    if (types.includes("Recipe")) out.push(node);
-    if (node["@graph"]) walk(node["@graph"], out);
-  };
+const collectRecipeNodesLd = (node, out) => {
+  if (!node || typeof node !== "object") return;
+  if (Array.isArray(node)) {
+    node.forEach((n) => collectRecipeNodesLd(n, out));
+    return;
+  }
+  const types = [].concat(node["@type"] ?? []);
+  if (types.includes("Recipe")) out.push(node);
+  if (node["@graph"]) collectRecipeNodesLd(node["@graph"], out);
+};
+
+const cleanJsonLdIngredient = (value) =>
+  String(value).replace(/<[^>]+>/g, "").replace(/&#8211;/g, "-").replace(/&nbsp;/g, " ").trim();
+
+const extractJsonLdRecipe = (html) => {
   const scripts = [...html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
   for (const m of scripts) {
     try {
       const out = [];
-      walk(JSON.parse(m[1].trim()), out);
+      collectRecipeNodesLd(JSON.parse(m[1].trim()), out);
       const r = out[0];
-      if (r) {
-        const ings = r.recipeIngredient ?? r.ingredients ?? [];
-        if (ings.length) {
-          return {
-            name: r.name ?? null,
-            yield: r.recipeYield ?? null,
-            method: "jsonld",
-            ingredients: ings.map((x) => String(x).replace(/<[^>]+>/g, "").replace(/&#8211;/g, "-").replace(/&nbsp;/g, " ").trim()),
-          };
-        }
+      if (!r) continue;
+      const ings = r.recipeIngredient ?? r.ingredients ?? [];
+      if (ings.length) {
+        return {
+          name: r.name ?? null,
+          yield: r.recipeYield ?? null,
+          method: "jsonld",
+          ingredients: ings.map(cleanJsonLdIngredient),
+        };
       }
     } catch {}
   }
+  return null;
+};
+
+const extractWprmIngredients = (html) => {
   const blocks = [...html.matchAll(/<li[^>]*class="[^"]*wprm-recipe-ingredient[^"]*"[^>]*>([\s\S]*?)<\/li>/gi)];
-  const wprm = blocks
+  return blocks
     .map((m) => m[1].replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&#8211;/g, "-").replace(/\s+/g, " ").trim())
     .filter(Boolean);
-  if (wprm.length) return { name: null, yield: null, method: "wprm", ingredients: wprm };
+};
+
+const extractEmbeddedIngredients = (html) => {
   const emb = html.match(/"recipeIngredient":\s*\[([\s\S]*?)\]/);
-  if (emb) {
-    try {
-      const list = JSON.parse(`[${emb[1]}]`).map((x) => String(x).replace(/<[^>]+>/g, "").trim());
-      if (list.length) return { name: null, yield: null, method: "embedded", ingredients: list };
-    } catch {}
+  if (!emb) return [];
+  try {
+    return JSON.parse(`[${emb[1]}]`).map((x) => String(x).replace(/<[^>]+>/g, "").trim());
+  } catch {
+    return [];
   }
+};
+
+function parseRecipeIngredients(html) {
+  const jsonLd = extractJsonLdRecipe(html);
+  if (jsonLd) return jsonLd;
+  const wprm = extractWprmIngredients(html);
+  if (wprm.length) return { name: null, yield: null, method: "wprm", ingredients: wprm };
+  const embedded = extractEmbeddedIngredients(html);
+  if (embedded.length) return { name: null, yield: null, method: "embedded", ingredients: embedded };
   return { name: null, yield: null, method: null, ingredients: [] };
 }
 

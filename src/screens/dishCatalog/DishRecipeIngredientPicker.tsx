@@ -10,6 +10,78 @@ interface DishRecipeIngredientPickerProps {
   onSelect: (ingredient: DishRecipeIngredientLibraryItem) => void;
 }
 
+interface IngredientOptionProps {
+  ingredient: DishRecipeIngredientLibraryItem;
+  isArabic: boolean;
+  bodySize: number;
+  onSelect: (ingredient: DishRecipeIngredientLibraryItem) => void;
+}
+
+const ingredientMatches = (
+  ingredient: DishRecipeIngredientLibraryItem,
+  trimmedQuery: string,
+  normalizedQuery: string,
+): boolean => {
+  if (ingredient.nameEn.toLocaleLowerCase().includes(normalizedQuery)) {
+    return true;
+  }
+  if (ingredient.nameAr.includes(trimmedQuery)) return true;
+  return ingredient.canonicalKey.toLocaleLowerCase().includes(normalizedQuery);
+};
+
+const filterIngredientMatches = (
+  ingredients: readonly DishRecipeIngredientLibraryItem[],
+  query: string,
+): DishRecipeIngredientLibraryItem[] => {
+  const trimmedQuery = query.trim();
+  const normalizedQuery = trimmedQuery.toLocaleLowerCase();
+  if (normalizedQuery.length === 0) {
+    return ingredients.slice(0, 8);
+  }
+  return ingredients
+    .filter((ingredient) =>
+      ingredientMatches(ingredient, trimmedQuery, normalizedQuery),
+    )
+    .slice(0, 8);
+};
+
+const IngredientOption = ({
+  ingredient,
+  isArabic,
+  bodySize,
+  onSelect,
+}: IngredientOptionProps) => {
+  const { t } = useTranslation();
+  const tokens = useModeTokens();
+  const { responsiveSize } = useProportionalScale();
+  const name = isArabic ? ingredient.nameAr : ingredient.nameEn;
+  return (
+    <Pressable
+      accessibilityLabel={t("dishCatalog.recipe.addIngredientNamed", { name })}
+      accessibilityRole="button"
+      onPress={() => onSelect(ingredient)}
+      style={{
+        borderColor: tokens.isDark ? "#52525b" : "#d4d4d8",
+        borderRadius: responsiveSize(8, { min: 6, max: 12 }),
+        borderWidth: 1,
+        justifyContent: "center",
+        minHeight: Math.max(
+          tokens.targetSize,
+          responsiveSize(44, { min: 44, max: 56 }),
+        ),
+        paddingHorizontal: tokens.spacing.md,
+      }}
+    >
+      <Text
+        className="text-zinc-800 dark:text-zinc-100"
+        style={{ fontSize: bodySize }}
+      >
+        {name}
+      </Text>
+    </Pressable>
+  );
+};
+
 const DishRecipeIngredientPicker = ({
   ingredients,
   onSelect,
@@ -21,18 +93,10 @@ const DishRecipeIngredientPicker = ({
   const isArabic =
     i18n.resolvedLanguage?.startsWith("ar") ?? i18n.language.startsWith("ar");
   const bodySize = responsiveSize(14, { min: 13, max: 18 }) * tokens.fontScale;
-  const matches = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase();
-    return ingredients
-      .filter(
-        ({ nameEn, nameAr, canonicalKey }) =>
-          normalizedQuery.length === 0 ||
-          nameEn.toLocaleLowerCase().includes(normalizedQuery) ||
-          nameAr.includes(query.trim()) ||
-          canonicalKey.toLocaleLowerCase().includes(normalizedQuery),
-      )
-      .slice(0, 8);
-  }, [ingredients, query]);
+  const matches = useMemo(
+    () => filterIngredientMatches(ingredients, query),
+    [ingredients, query],
+  );
 
   return (
     <View
@@ -71,37 +135,15 @@ const DishRecipeIngredientPicker = ({
           {t("dishCatalog.recipe.noIngredientMatches")}
         </Text>
       ) : (
-        matches.map((ingredient) => {
-          const name = isArabic ? ingredient.nameAr : ingredient.nameEn;
-          return (
-            <Pressable
-              key={ingredient.fdcId}
-              accessibilityLabel={t("dishCatalog.recipe.addIngredientNamed", {
-                name,
-              })}
-              accessibilityRole="button"
-              onPress={() => onSelect(ingredient)}
-              style={{
-                borderColor: tokens.isDark ? "#52525b" : "#d4d4d8",
-                borderRadius: responsiveSize(8, { min: 6, max: 12 }),
-                borderWidth: 1,
-                justifyContent: "center",
-                minHeight: Math.max(
-                  tokens.targetSize,
-                  responsiveSize(44, { min: 44, max: 56 }),
-                ),
-                paddingHorizontal: tokens.spacing.md,
-              }}
-            >
-              <Text
-                className="text-zinc-800 dark:text-zinc-100"
-                style={{ fontSize: bodySize }}
-              >
-                {name}
-              </Text>
-            </Pressable>
-          );
-        })
+        matches.map((ingredient) => (
+          <IngredientOption
+            key={ingredient.fdcId}
+            ingredient={ingredient}
+            isArabic={isArabic}
+            bodySize={bodySize}
+            onSelect={onSelect}
+          />
+        ))
       )}
     </View>
   );

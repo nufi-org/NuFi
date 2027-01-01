@@ -142,6 +142,58 @@ function applyDelta(slots: Slot[], deltaCents: number): number {
  * Unlocked components absorb first by priority, then optional auto-unlock fallbacks.
  * Returns the original values unchanged when the target is impossible.
  */
+const buildSlots = (components: RebalanceComponent[]): Slot[] =>
+  components.map((component, index) => ({
+    index,
+    component,
+    cents: toCents(component.share_pct),
+    minCents: Math.ceil(component.ui_bounds.min_share_pct * 100),
+    maxCents: Math.floor(component.ui_bounds.max_share_pct * 100),
+  }));
+
+const canAutoUnlock = (slot: Slot): boolean =>
+  slot.component.lock_by_default &&
+  slot.component.rebalance_policy.allow_auto_unlock_fallback;
+
+const applyAutoUnlockFallback = ({
+  others,
+  delta,
+}: {
+  others: Slot[];
+  delta: number;
+}): { delta: number; usedAutoUnlock: boolean } => {
+  const fallback = others.filter(canAutoUnlock);
+  if (fallback.length === 0) return { delta, usedAutoUnlock: false };
+  const remaining = applyDelta(fallback, delta);
+  return { delta: remaining, usedAutoUnlock: remaining !== delta };
+};
+
+const collectAdjustments = ({
+  slots,
+  result,
+}: {
+  slots: Slot[];
+  result: RebalanceComponent[];
+}): RebalanceAdjustment[] => {
+  const adjusted: RebalanceAdjustment[] = [];
+  for (const slot of slots) {
+    const nextPct = fromCents(slot.cents);
+    if (nextPct === slot.component.share_pct) continue;
+    adjusted.push({
+      component_id: slot.component.component_id,
+      from_pct: slot.component.share_pct,
+      to_pct: nextPct,
+    });
+    result[slot.index].share_pct = nextPct;
+  }
+  return adjusted;
+};
+
+/**
+ * Rebalance all components after editing one component's share_pct.
+ * Unlocked components absorb first by priority, then optional auto-unlock fallbacks.
+ * Returns the original values unchanged when the target is impossible.
+ */
 export function rebalanceComponents(
   components: RebalanceComponent[],
   editedComponentId: string,
@@ -153,13 +205,7 @@ export function rebalanceComponents(
   if (editedIndex === -1) return fail(components, "component_not_found", -1);
   if (!Number.isFinite(nextSharePct)) return fail(components, "invalid_target", -1);
 
-  const slots: Slot[] = components.map((component, index) => ({
-    index,
-    component,
-    cents: toCents(component.share_pct),
-    minCents: Math.ceil(component.ui_bounds.min_share_pct * 100),
-    maxCents: Math.floor(component.ui_bounds.max_share_pct * 100),
-  }));
+  const slots = buildSlots(components);
   const edited = slots[editedIndex];
   const targetCents = Math.min(
     edited.maxCents,
@@ -169,39 +215,19 @@ export function rebalanceComponents(
 
   const others = slots.filter((slot) => slot.index !== editedIndex);
   const othersTotal = others.reduce((sum, slot) => sum + slot.cents, 0);
-  let delta = TOTAL_CENTS - targetCents - othersTotal;
-
   const unlocked = others.filter((slot) => !slot.component.lock_by_default);
-  delta = applyDelta(unlocked, delta);
-
-  let usedAutoUnlock = false;
-  if (delta !== 0) {
-    const fallback = others.filter(
-      (slot) =>
-        slot.component.lock_by_default &&
-        slot.component.rebalance_policy.allow_auto_unlock_fallback,
-    );
-    if (fallback.length) {
-      const remaining = applyDelta(fallback, delta);
-      usedAutoUnlock = remaining !== delta;
-      delta = remaining;
-    }
-  }
-
+  const afterUnlocked = applyDelta(
+    unlocked,
+    TOTAL_CENTS - targetCents - othersTotal,
+  );
+  const { delta, usedAutoUnlock } = applyAutoUnlockFallback({
+    others,
+    delta: afterUnlocked,
+  });
   if (delta !== 0) return fail(components, "insufficient_capacity", delta);
+
   const result = cloneComponents(components);
-  const adjusted: RebalanceAdjustment[] = [];
-  for (const slot of slots) {
-    const nextPct = fromCents(slot.cents);
-    if (nextPct !== slot.component.share_pct) {
-      adjusted.push({
-        component_id: slot.component.component_id,
-        from_pct: slot.component.share_pct,
-        to_pct: nextPct,
-      });
-      result[slot.index].share_pct = nextPct;
-    }
-  }
+  const adjusted = collectAdjustments({ slots, result });
   return {
     ok: true,
     components: result,

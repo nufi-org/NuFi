@@ -50,21 +50,28 @@ const bitmaskBytes = (slots) => Math.max(1, Math.ceil(slots / 8));
  * An entry with null/undefined/non-finite amount is "missing": it is NOT set
  * in the bitmask and NOT written to the packed buffer. Missing is never zero.
  */
-export function packSparseNutrients(entries = []) {
-  const present = [];
-  let maxSlot = 0;
-  for (const entry of entries) {
-    const slot = Number(entry?.slot);
-    const amount = entry?.amount;
-    if (!Number.isInteger(slot) || slot < 0) continue;
-    if (amount === null || amount === undefined) continue;
-    if (typeof amount !== "number" || !Number.isFinite(amount)) continue;
-    present.push({ slot, amount });
-    if (slot + 1 > maxSlot) maxSlot = slot + 1;
-  }
+const normalizePackEntry = (entry) => {
+  const slot = Number(entry?.slot);
+  const amount = entry?.amount;
+  if (!Number.isInteger(slot) || slot < 0) return null;
+  if (typeof amount !== "number" || !Number.isFinite(amount)) return null;
+  return { slot, amount };
+};
+
+const dedupeBySlot = (present) => {
   const seen = new Set();
-  const unique = present.filter(({ slot }) => !seen.has(slot) && seen.add(slot));
+  return present.filter(({ slot }) => {
+    if (seen.has(slot)) return false;
+    seen.add(slot);
+    return true;
+  });
+};
+
+export function packSparseNutrients(entries = []) {
+  const present = entries.map(normalizePackEntry).filter(Boolean);
+  const unique = dedupeBySlot(present);
   unique.sort((a, b) => a.slot - b.slot);
+  const maxSlot = unique.reduce((max, { slot }) => Math.max(max, slot + 1), 0);
   const slots = Math.max(maxSlot, 1);
   const bitmask = Buffer.alloc(bitmaskBytes(slots));
   for (const { slot } of unique) {
@@ -81,6 +88,11 @@ export function packSparseNutrients(entries = []) {
   return { slots, presentCount: unique.length, bitmask, packed };
 }
 
+const isSlotMarkedPresent = (bitmask, slot) => {
+  if (bitmask.length <= slot >> 3) return true;
+  return (bitmask[slot >> 3] & (1 << (slot & 7))) !== 0;
+};
+
 /** Unpack packed nutrients back to a Map slot -> amount. Missing slots are absent. */
 export function unpackSparseNutrients(rawBitmask, rawPacked) {
   const result = new Map();
@@ -92,10 +104,7 @@ export function unpackSparseNutrients(rawBitmask, rawPacked) {
     const offset = 2 + index * 10;
     if (offset + 10 > packed.length) break;
     const slot = packed.readUInt16LE(offset);
-    if (bitmask && bitmask.length > slot >> 3) {
-      const isPresent = (bitmask[slot >> 3] & (1 << (slot & 7))) !== 0;
-      if (!isPresent) continue;
-    }
+    if (!isSlotMarkedPresent(bitmask, slot)) continue;
     result.set(slot, packed.readDoubleLE(offset + 2));
   }
   return result;

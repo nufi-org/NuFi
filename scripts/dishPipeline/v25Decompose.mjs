@@ -119,7 +119,9 @@ function componentMeta(key, item) {
   return { ...e };
 }
 
-function buildComponents(list) {
+const FRYING_BASE = { fdc: 2710180, dataset: "FNDDS", hint: "Vegetable oil, NFS", en: "Vegetable oil, NFS", ar: "زيت قلي مُمتص", state: "cooked", entryState: "raw_only", method: "deep_frying", group: "oils_fats" };
+
+const computeShares = (list) => {
   const total = list.reduce((s, i) => s + i.grams, 0);
   const shares = list.map((i) => Math.round((i.grams / total) * 10000) / 100);
   const diff = Math.round((100 - shares.reduce((a, b) => a + b, 0)) * 100) / 100;
@@ -127,50 +129,102 @@ function buildComponents(list) {
     const idx = shares.indexOf(Math.max(...shares));
     shares[idx] = Math.round((shares[idx] + diff) * 100) / 100;
   }
-  return list.map((item, index) => {
-    let meta = componentMeta(item.key, item);
-    if (item.key === "freekeh" && item.cookingState === "cooked_grain") {
-      meta = { ...meta, fdc: 170287, hint: "Bulgur, cooked (freekeh cooked_grain close proxy)", state: "cooked", entryState: "cooked_only", method: "simmering" };
-    }
-    const role = item.role ?? (SEASONING.has(item.key) ? "seasoning_or_fat" : "main");
-    const refuse = item.refuse ?? 0;
-    const net = Math.round(item.grams * (1 - refuse / 100) * 10) / 10;
-    const isFryingAbsorbed = item.key === "frying";
-    const fryingBase = { fdc: 2710180, dataset: "FNDDS", hint: "Vegetable oil, NFS", en: "Vegetable oil, NFS", ar: "زيت قلي مُمتص", state: "cooked", entryState: "raw_only", method: "deep_frying", group: "oils_fats" };
-    const base = isFryingAbsorbed ? fryingBase : meta;
-    const lookup = isFryingAbsorbed ? "local_usda_alias" : meta.external ? "external_reference" : meta.lookup ?? (meta.confidence === "close_proxy" ? "local_usda_alias" : "local_usda_exact");
-    return {
-      component_id: `cmp_${String(index + 1).padStart(2, "0")}_${item.key.replace(/[^a-z0-9]+/gi, "_")}`,
-      canonical_key: `cmp.${isFryingAbsorbed ? "frying" : item.key}`,
-      translations: {
-        en: { name: base.en, translation_status: "verified" },
-        ar: { name: base.ar, translation_status: "verified" },
-      },
-      role: isFryingAbsorbed ? "seasoning_or_fat" : role,
-      lock_by_default: role === "seasoning_or_fat" || isFryingAbsorbed,
-      share_pct: shares[index],
-      batch_grams: net,
-      ui_bounds: { min_share_pct: 0, max_share_pct: 100, step_grams: 5 },
-      rebalance_policy: { rebalance_priority: role === "main" ? (item.priority ?? 2) : 5, allow_auto_unlock_fallback: true },
-      cooking_method_tag: item.method ?? base.method,
-      rf_food_group: base.group,
-      refuse_pct_excluded: refuse,
-      fat_drain_applied: false,
-      usda_mapping: {
-        fdc_reference_hint: base.hint,
-        candidate_fdc_ids: isFryingAbsorbed ? [2710180] : meta.external ? [] : [meta.fdc],
-        dataset_preference: base.dataset,
-        usda_entry_state: base.entryState,
-        state: base.state,
-        reference_grams_for_usda: net,
-        is_frying_oil_absorbed: isFryingAbsorbed,
-        lookup_source: lookup,
-        mapping_confidence: isFryingAbsorbed ? "close_proxy" : meta.confidence,
-        local_check_passed: isFryingAbsorbed ? true : !meta.external,
-        gap_flag: null,
-      },
-    };
-  });
+  return shares;
+};
+
+const resolveComponentMeta = (item) => {
+  const meta = componentMeta(item.key, item);
+  const isCookedFreekeh = item.key === "freekeh" && item.cookingState === "cooked_grain";
+  if (!isCookedFreekeh) return meta;
+  return { ...meta, fdc: 170287, hint: "Bulgur, cooked (freekeh cooked_grain close proxy)", state: "cooked", entryState: "cooked_only", method: "simmering" };
+};
+
+const getRole = (item) => {
+  if (item.role) return item.role;
+  return SEASONING.has(item.key) ? "seasoning_or_fat" : "main";
+};
+
+const getNetGrams = (item) => {
+  const refuse = item.refuse ?? 0;
+  return Math.round(item.grams * (1 - refuse / 100) * 10) / 10;
+};
+
+const getLookupSource = (meta, isFryingAbsorbed) => {
+  if (isFryingAbsorbed) return "local_usda_alias";
+  if (meta.external) return "external_reference";
+  if (meta.lookup) return meta.lookup;
+  return meta.confidence === "close_proxy" ? "local_usda_alias" : "local_usda_exact";
+};
+
+const getRebalancePriority = (item, role) => {
+  if (role !== "main") return 5;
+  return item.priority ?? 2;
+};
+
+const getCandidateFdcIds = (meta, isFryingAbsorbed) => {
+  if (isFryingAbsorbed) return [2710180];
+  return meta.external ? [] : [meta.fdc];
+};
+
+const getMappingConfidence = (meta, isFryingAbsorbed) => {
+  if (isFryingAbsorbed) return "close_proxy";
+  return meta.confidence;
+};
+
+const getLocalCheckPassed = (meta, isFryingAbsorbed) => {
+  if (isFryingAbsorbed) return true;
+  return !meta.external;
+};
+
+const getCookingMethod = (item, base) => {
+  if (item.method) return item.method;
+  return base.method;
+};
+
+const buildComponent = (item, index, shares) => {
+  const meta = resolveComponentMeta(item);
+  const role = getRole(item);
+  const refuse = item.refuse ?? 0;
+  const net = getNetGrams(item);
+  const isFryingAbsorbed = item.key === "frying";
+  const base = isFryingAbsorbed ? FRYING_BASE : meta;
+  const effectiveRole = isFryingAbsorbed ? "seasoning_or_fat" : role;
+  return {
+    component_id: `cmp_${String(index + 1).padStart(2, "0")}_${item.key.replace(/[^a-z0-9]+/gi, "_")}`,
+    canonical_key: `cmp.${isFryingAbsorbed ? "frying" : item.key}`,
+    translations: {
+      en: { name: base.en, translation_status: "verified" },
+      ar: { name: base.ar, translation_status: "verified" },
+    },
+    role: effectiveRole,
+    lock_by_default: effectiveRole === "seasoning_or_fat" || isFryingAbsorbed,
+    share_pct: shares[index],
+    batch_grams: net,
+    ui_bounds: { min_share_pct: 0, max_share_pct: 100, step_grams: 5 },
+    rebalance_policy: { rebalance_priority: getRebalancePriority(item, role), allow_auto_unlock_fallback: true },
+    cooking_method_tag: getCookingMethod(item, base),
+    rf_food_group: base.group,
+    refuse_pct_excluded: refuse,
+    fat_drain_applied: false,
+    usda_mapping: {
+      fdc_reference_hint: base.hint,
+      candidate_fdc_ids: getCandidateFdcIds(meta, isFryingAbsorbed),
+      dataset_preference: base.dataset,
+      usda_entry_state: base.entryState,
+      state: base.state,
+      reference_grams_for_usda: net,
+      is_frying_oil_absorbed: isFryingAbsorbed,
+      lookup_source: getLookupSource(meta, isFryingAbsorbed),
+      mapping_confidence: getMappingConfidence(meta, isFryingAbsorbed),
+      local_check_passed: getLocalCheckPassed(meta, isFryingAbsorbed),
+      gap_flag: null,
+    },
+  };
+};
+
+function buildComponents(list) {
+  const shares = computeShares(list);
+  return list.map((item, index) => buildComponent(item, index, shares));
 }
 
 const DISHES = [

@@ -229,24 +229,38 @@ const resolveOptionalTextList = (value: unknown): string[] | undefined => {
   return items.length > 0 ? items : undefined;
 };
 
+const optionalTextEntry = <K extends string>(
+  key: K,
+  value: string | undefined,
+): Partial<Record<K, string>> =>
+  optionalText(value) ? ({ [key]: value } as Partial<Record<K, string>>) : {};
+
+const optionalListEntry = <K extends string>(
+  key: K,
+  value: unknown,
+): Partial<Record<K, string[]>> => {
+  if (!resolveOptionalTextList(value)) return {};
+  return { [key]: value } as Partial<Record<K, string[]>>;
+};
+
+const variantOfEntry = (
+  value: string | null | undefined,
+): Pick<RecipeCatalogMetadata, "variant_of"> => {
+  if (value === null) return { variant_of: null };
+  if (optionalText(value)) return { variant_of: value };
+  return {};
+};
+
 export const resolveRecipeCatalogMetadata = (
   input: RecipeCreateInput,
 ): RecipeCatalogMetadata => ({
-  ...(optionalText(input.name_en) ? { name_en: input.name_en } : {}),
-  ...(optionalText(input.name_ar) ? { name_ar: input.name_ar } : {}),
-  ...(resolveOptionalTextList(input.aliases)
-    ? { aliases: input.aliases }
-    : {}),
-  ...(optionalText(input.canonical_key)
-    ? { canonical_key: input.canonical_key }
-    : {}),
-  ...(optionalText(input.dish_family_key)
-    ? { dish_family_key: input.dish_family_key }
-    : {}),
-  ...(input.variant_of === null || optionalText(input.variant_of)
-    ? { variant_of: input.variant_of ?? null }
-    : {}),
-  ...(resolveOptionalTextList(input.regions) ? { regions: input.regions } : {}),
+  ...optionalTextEntry("name_en", input.name_en),
+  ...optionalTextEntry("name_ar", input.name_ar),
+  ...optionalListEntry("aliases", input.aliases),
+  ...optionalTextEntry("canonical_key", input.canonical_key),
+  ...optionalTextEntry("dish_family_key", input.dish_family_key),
+  ...variantOfEntry(input.variant_of),
+  ...optionalListEntry("regions", input.regions),
 });
 
 const buildCustomRecipeRecord = ({

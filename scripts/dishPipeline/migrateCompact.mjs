@@ -75,6 +75,37 @@ function mergeAliasTranslations(target, source) {
   }
 }
 
+const isFullEnvelope = (envelope) =>
+  envelope.mode !== "discover_catalog" && envelope.payload.components.length > 0;
+
+const mergeDuplicateEnvelope = ({ envelope, kept, key, byKey, decisions }) => {
+  const survivor = isFullEnvelope(envelope) && !isFullEnvelope(kept) ? envelope : kept;
+  const merged = survivor === envelope ? kept : envelope;
+  mergeAliasTranslations(survivor, merged);
+  if (survivor !== kept) byKey.set(key, survivor);
+  decisions.push({
+    action: "merge_duplicate_key",
+    kept: key,
+    merged_from: merged.payload.id,
+    reason: "same_canonical_key",
+  });
+};
+
+const findNameMatchKey = (payload, byName) => {
+  const enName = normalizeName(payload.translations?.en?.canonical_name);
+  const arName = normalizeName(payload.translations?.ar?.canonical_name);
+  const enMatch = enName ? byName.get(`en:${enName}`) : undefined;
+  if (enMatch) return enMatch;
+  return arName ? byName.get(`ar:${arName}`) : undefined;
+};
+
+const registerNameKeys = (payload, key, byName) => {
+  const enName = normalizeName(payload.translations?.en?.canonical_name);
+  const arName = normalizeName(payload.translations?.ar?.canonical_name);
+  if (enName) byName.set(`en:${enName}`, key);
+  if (arName) byName.set(`ar:${arName}`, key);
+};
+
 function deduplicateEnvelopes(envelopes) {
   const byKey = new Map();
   const byName = new Map();
@@ -82,31 +113,86 @@ function deduplicateEnvelopes(envelopes) {
   for (const envelope of envelopes) {
     const key = envelope.payload.canonical_key;
     if (byKey.has(key)) {
-      const kept = byKey.get(key);
-      const keptIsFull = kept.mode !== "discover_catalog" && kept.payload.components.length > 0;
-      const nextIsFull = envelope.mode !== "discover_catalog" && envelope.payload.components.length > 0;
-      const survivor = nextIsFull && !keptIsFull ? envelope : kept;
-      const merged = survivor === envelope ? kept : envelope;
-      mergeAliasTranslations(survivor, merged);
-      if (survivor !== kept) byKey.set(key, survivor);
-      decisions.push({ action: "merge_duplicate_key", kept: key, merged_from: merged.payload.id, reason: "same_canonical_key" });
+      mergeDuplicateEnvelope({ envelope, kept: byKey.get(key), key, byKey, decisions });
       continue;
     }
-    const enName = normalizeName(envelope.payload.translations?.en?.canonical_name);
-    const arName = normalizeName(envelope.payload.translations?.ar?.canonical_name);
-    const existingKey = (enName && byName.get(`en:${enName}`)) || (arName && byName.get(`ar:${arName}`));
+    const existingKey = findNameMatchKey(envelope.payload, byName);
     if (existingKey && existingKey !== key) {
-      const target = byKey.get(existingKey);
-      mergeAliasTranslations(target, envelope);
+      mergeAliasTranslations(byKey.get(existingKey), envelope);
       decisions.push({ action: "merge_alias", kept: existingKey, merged: key, reason: "same_canonical_name" });
       continue;
     }
     byKey.set(key, envelope);
-    if (enName) byName.set(`en:${enName}`, key);
-    if (arName) byName.set(`ar:${arName}`, key);
+    registerNameKeys(envelope.payload, key, byName);
   }
   return { envelopes: [...byKey.values()], decisions };
 }
+
+const applyDedupeDecisions = (data, decisions) => {
+  if (!data.audit.dedup_decisions?.length) return;
+  data.audit.dedup_decisions = [...data.audit.dedup_decisions, ...decisions];
+};
+
+const missingLocalesForEnvelope = (data) => {
+  if (data.mode === "discover_catalog") {
+    return missingRequiredLocales({ ...data.payload, mode: "discover_catalog" });
+  }
+  return missingRequiredLocales(data.payload);
+};
+
+const markComponentNoLocalMatch = (mapping, component, reasons) => {
+  mapping.local_check_passed = false;
+  mapping.gap_flag = mapping.gap_flag ?? {
+    reason: "no_verified_local_usda_match",
+    affected_nutrients: [],
+  };
+  reasons.push(`component_without_local_usda_match:${component.canonical_key}`);
+};
+
+const checkAuditedComponent = (db, component, usdaCount, reasons) => {
+  const mapping = component.usda_mapping;
+  if (!usdaCount) {
+    markComponentNoLocalMatch(mapping, component, reasons);
+    return;
+  }
+  if (mapping.candidate_fdc_ids.length === 0) {
+    markComponentNoLocalMatch(mapping, component, reasons);
+    return;
+  }
+  const { accepted, rejected } = validateCandidateIds(db, mapping.candidate_fdc_ids);
+  mapping.candidate_fdc_ids = accepted.map((entry) => entry.id);
+  mapping.local_check_passed = accepted.length > 0 && rejected.length === 0;
+  if (rejected.length > 0) reasons.push(`usda_candidate_rejected:${component.canonical_key}`);
+  if (accepted.length === 0) {
+    reasons.push(`component_without_local_usda_match:${component.canonical_key}`);
+  }
+};
+
+const auditComponents = (db, data, reasons) => {
+  const usdaCount = db.prepare("SELECT COUNT(*) AS c FROM usda_foods").get().c;
+  for (const component of data.payload.components) {
+    checkAuditedComponent(db, component, usdaCount, reasons);
+  }
+};
+
+const applyMigrateMeta = (data, notes) => {
+  data.audit.migration_meta = {
+    ...(data.audit.migration_meta ?? {}),
+    migrated_from: "legacy_payload",
+    normalized_fields: ["share_pct", "batch_grams", "serving_units", "translations"],
+    discrepancies: data.audit.migration_meta?.discrepancies ?? [],
+  };
+  notes.push("legacy record normalized to flat percentage schema");
+};
+
+const applyMissingSourcesCheck = (checks, data) => {
+  if (checks.computed_status !== "ready_for_ingest") return;
+  if (data.audit.sources.length > 0) return;
+  if (data.mode === "discover_catalog") return;
+  checks.review_reasons.push("missing_sources");
+  checks.needs_human_review = true;
+  checks.computed_status = "quarantine_review";
+};
 
 function auditEnvelope(db, envelope, decisions) {
   const validation = validateEnvelope(envelope);
@@ -120,51 +206,14 @@ function auditEnvelope(db, envelope, decisions) {
   const data = validation.envelope;
   const reasons = [];
   const notes = [...(data.audit.validation_checks.notes ?? [])];
-  if (data.audit.dedup_decisions?.length) {
-    data.audit.dedup_decisions = [...data.audit.dedup_decisions, ...decisions];
-  }
-  const missing = missingRequiredLocales(
-    data.mode === "discover_catalog"
-      ? { ...data.payload, mode: "discover_catalog" }
-      : data.payload,
-  );
+  applyDedupeDecisions(data, decisions);
+  const missing = missingLocalesForEnvelope(data);
   data.audit.validation_checks.missing_required_locales = missing;
   for (const locale of missing) reasons.push(`missing_required_locale:${locale}`);
-  const usdaCount = db.prepare("SELECT COUNT(*) AS c FROM usda_foods").get().c;
-  for (const component of data.payload.components) {
-    const mapping = component.usda_mapping;
-    if (!usdaCount || !mapping.candidate_fdc_ids.length) {
-      mapping.local_check_passed = false;
-      mapping.gap_flag = mapping.gap_flag ?? {
-        reason: "no_verified_local_usda_match",
-        affected_nutrients: [],
-      };
-      reasons.push(`component_without_local_usda_match:${component.canonical_key}`);
-      continue;
-    }
-    const { accepted, rejected } = validateCandidateIds(db, mapping.candidate_fdc_ids);
-    mapping.candidate_fdc_ids = accepted.map((entry) => entry.id);
-    mapping.local_check_passed = accepted.length > 0 && rejected.length === 0;
-    if (rejected.length) reasons.push(`usda_candidate_rejected:${component.canonical_key}`);
-    if (!accepted.length) {
-      reasons.push(`component_without_local_usda_match:${component.canonical_key}`);
-    }
-  }
-  if (data.mode === "migrate_existing") {
-    data.audit.migration_meta = {
-      ...(data.audit.migration_meta ?? {}),
-      migrated_from: "legacy_payload",
-      normalized_fields: ["share_pct", "batch_grams", "serving_units", "translations"],
-      discrepancies: data.audit.migration_meta?.discrepancies ?? [],
-    };
-    notes.push("legacy record normalized to flat percentage schema");
-  }
+  auditComponents(db, data, reasons);
+  if (data.mode === "migrate_existing") applyMigrateMeta(data, notes);
   const checks = recomputeValidationChecks(data, { reasons, missingLocales: missing, notes });
-  if (checks.computed_status === "ready_for_ingest" && !data.audit.sources.length && data.mode !== "discover_catalog") {
-    checks.review_reasons.push("missing_sources");
-    checks.needs_human_review = true;
-    checks.computed_status = "quarantine_review";
-  }
+  applyMissingSourcesCheck(checks, data);
   return { envelope: data, issues: [], status: checks.computed_status };
 }
 
@@ -219,8 +268,59 @@ export function readCompactBundle(bundlePath) {
   return JSON.parse(raw.toString("utf8"));
 }
 
+const upsertUsdaRecords = (db, records, summary) => {
+  db.exec("BEGIN");
+  for (const record of records) {
+    if (isUsdaFoodRecord(record)) {
+      upsertUsdaFood(db, record);
+      summary.usda_foods += 1;
+    }
+  }
+  db.exec("COMMIT");
+};
+
+const isUsdaFoodRecord = (record) => record && record.record_type === "usda_food";
+
+const isEnvelopeRecord = (record) =>
+  Boolean(record) && record.record_type !== "usda_food" && Boolean(record.schema_version);
+
+const insertSchemaInvalidStub = ({ db, envelope, audited, modelId, summary }) => {
+  summary.schema_invalid += 1;
+  const stub = buildReviewEnvelope({
+    mode: envelope.mode === "discover_catalog" ? "discover_catalog" : "ingest_new",
+    canonicalKey: envelope.payload?.canonical_key ?? "dish.unknown.invalid",
+    status: "quarantine_review",
+    reasons: ["schema_invalid"],
+    notes: audited.issues.slice(0, 3),
+    migrationMeta: { discrepancies: audited.issues },
+    modelId,
+  });
+  insertEnvelope(db, stub);
+  summary.quarantine_review += 1;
+};
+
+const findRelatedDecisions = (decisions, key) =>
+  decisions.filter((decision) => decision.kept === key || decision.merged === key);
+
+const processDedupedEnvelope = ({ db, envelope, decisions, summary, modelId }) => {
+  const key = envelope.payload.canonical_key;
+  const related = findRelatedDecisions(decisions, key);
+  if (related.length && envelope.audit) {
+    envelope.audit.dedup_decisions = [...(envelope.audit.dedup_decisions ?? []), ...related];
+  }
+  const audited = auditEnvelope(db, envelope, related);
+  if (!audited.envelope) {
+    insertSchemaInvalidStub({ db, envelope, audited, modelId, summary });
+    return;
+  }
+  insertEnvelope(db, audited.envelope, {
+    recordKind: audited.envelope.mode === "discover_catalog" ? "catalog" : "full",
+  });
+  summary[audited.status] += 1;
+};
+
 /**
- * Full compact migration: load records, deduplicate, audit, write SQLite + OTA bundle.
+ * Full compact migration: deduplicate, audit, then write SQLite + OTA bundle.
  */
 export function migrateDatabaseCompact({ input, out, bundle, modelId = "migrate-compact" }) {
   const records = loadInputRecords(input);
@@ -236,51 +336,15 @@ export function migrateDatabaseCompact({ input, out, bundle, modelId = "migrate-
     schema_invalid: 0,
   };
   try {
-    db.exec("BEGIN");
-    for (const record of records) {
-      if (record && record.record_type === "usda_food") {
-        upsertUsdaFood(db, record);
-        summary.usda_foods += 1;
-      }
-    }
-    db.exec("COMMIT");
-
-    const envelopes = records.filter(
-      (record) => record && record.record_type !== "usda_food" && record.schema_version,
-    );
+    upsertUsdaRecords(db, records, summary);
+    const envelopes = records.filter(isEnvelopeRecord);
     const { envelopes: deduped, decisions } = deduplicateEnvelopes(
       envelopes.filter((entry) => entry.payload?.canonical_key),
     );
     summary.envelopes = envelopes.length;
     summary.dedup_decisions = decisions;
     for (const envelope of deduped) {
-      const related = decisions.filter((decision) =>
-        decision.kept === envelope.payload.canonical_key ||
-        decision.merged === envelope.payload.canonical_key,
-      );
-      if (related.length && envelope.audit) {
-        envelope.audit.dedup_decisions = [...(envelope.audit.dedup_decisions ?? []), ...related];
-      }
-      const audited = auditEnvelope(db, envelope, related);
-      if (!audited.envelope) {
-        summary.schema_invalid += 1;
-        const stub = buildReviewEnvelope({
-          mode: envelope.mode === "discover_catalog" ? "discover_catalog" : "ingest_new",
-          canonicalKey: envelope.payload?.canonical_key ?? "dish.unknown.invalid",
-          status: "quarantine_review",
-          reasons: ["schema_invalid"],
-          notes: audited.issues.slice(0, 3),
-          migrationMeta: { discrepancies: audited.issues },
-          modelId,
-        });
-        insertEnvelope(db, stub);
-        summary.quarantine_review += 1;
-        continue;
-      }
-      insertEnvelope(db, audited.envelope, {
-        recordKind: audited.envelope.mode === "discover_catalog" ? "catalog" : "full",
-      });
-      summary[audited.status] += 1;
+      processDedupedEnvelope({ db, envelope, decisions, summary, modelId });
     }
     summary.bundle = bundle ? writeCompactBundle(db, bundle) : null;
     return summary;

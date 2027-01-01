@@ -6,11 +6,8 @@ import type {
 import { DishRecipeCompositionVectorCache } from "./recipeCompositionVectorCache";
 import { DishRecipeLeafVectorCache } from "./recipeIngredientLeafVectorCache";
 import {
-  isVerifiedIngredientNutrientFallback,
-  getUsedFallbackSourceUrl,
   MAX_COMPOSITION_DEPTH,
   type CompositionVector,
-  type NutrientVector,
 } from "./recipeNutrientVectorMath";
 
 export {
@@ -47,14 +44,63 @@ export class DishRecipeIngredientVectorCache {
     foodsByFdcId: ReadonlyMap<number, DishIngredientNutrition | null>,
     nutrientIds: ReadonlySet<number>,
   ): CompositionVector {
-    return this.compositions.getCompositionVector(
+    return this.compositions.getCompositionVector({
       nodeId,
       components,
       foodsByFdcId,
       nutrientIds,
-    );
+    });
   }
 }
+
+interface VisitState {
+  components: readonly DishRecipeComponent[];
+  depth: number;
+  ancestors: readonly string[];
+  ids: Set<number>;
+}
+
+const assertValidDepth = (depth: number): void => {
+  if (depth > MAX_COMPOSITION_DEPTH) {
+    throw new RangeError(
+      `Dish composition exceeds maximum depth ${MAX_COMPOSITION_DEPTH}`,
+    );
+  }
+};
+
+const assertNoCycle = (nodeId: string, ancestors: readonly string[]): void => {
+  if (ancestors.includes(nodeId)) {
+    throw new Error(
+      `Circular dish composition: ${[...ancestors, nodeId].join(" -> ")}`,
+    );
+  }
+};
+
+const addFallbackNutrientIds = (
+  component: DishRecipeComponent,
+  ids: Set<number>,
+): void => {
+  for (const nutrient of component.nutrientFallback?.rawNutrientValues ?? []) {
+    ids.add(nutrient.id);
+  }
+};
+
+const visitComponents = (state: VisitState): void => {
+  assertValidDepth(state.depth);
+  for (const component of state.components) {
+    addFallbackNutrientIds(component, state.ids);
+    const subDish = component.subDish;
+    if (!subDish) continue;
+    const nodeId = subDish.canonicalKey;
+    assertNoCycle(nodeId, state.ancestors);
+    visitComponents({
+      components: subDish.components,
+      depth: state.depth + 1,
+      ancestors: [...state.ancestors, nodeId],
+      ids: state.ids,
+    });
+  }
+};
 
 export const getRecipeNutrientIds = (
   components: readonly DishRecipeComponent[],
@@ -64,33 +110,6 @@ export const getRecipeNutrientIds = (
   for (const food of foodsByFdcId.values()) {
     for (const nutrient of food?.rawNutrientValues ?? []) ids.add(nutrient.id);
   }
-  const visit = (
-    current: readonly DishRecipeComponent[],
-    depth: number,
-    ancestors: readonly string[],
-  ): void => {
-    if (depth > MAX_COMPOSITION_DEPTH) {
-      throw new RangeError(
-        `Dish composition exceeds maximum depth ${MAX_COMPOSITION_DEPTH}`,
-      );
-    }
-    for (const component of current) {
-      for (const nutrient of component.nutrientFallback?.rawNutrientValues ?? []) {
-        ids.add(nutrient.id);
-      }
-      if (!component.subDish) continue;
-      const nodeId = component.subDish.canonicalKey;
-      if (ancestors.includes(nodeId)) {
-        throw new Error(
-          `Circular dish composition: ${[...ancestors, nodeId].join(" -> ")}`,
-        );
-      }
-      visit(component.subDish.components, depth + 1, [
-        ...ancestors,
-        nodeId,
-      ]);
-    }
-  };
-  visit(components, 0, []);
+  visitComponents({ components, depth: 0, ancestors: [], ids });
   return ids;
 };

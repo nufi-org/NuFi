@@ -264,23 +264,29 @@ const dishRowsAreEquivalent = (
   next: Extract<FoodsListRow, { type: "dish" }>,
 ): boolean => previous.dish === next.dish;
 
-const rowsAreEquivalent = (
+const typedRowsAreEquivalent = (
   previous: FoodsListRow,
   next: FoodsListRow,
 ): boolean => {
-  if (previous.type !== next.type) return false;
-  if (previous.id !== next.id) return false;
-  if (previous.type === "section") {
-    if (next.type !== "section") return false;
+  if (previous.type === "section" && next.type === "section") {
     return sectionRowsAreEquivalent(previous, next);
   }
-  if (previous.type === "dish") {
-    if (next.type !== "dish") return false;
+  if (previous.type === "dish" && next.type === "dish") {
     return dishRowsAreEquivalent(previous, next);
   }
-  if (next.type !== "food") return false;
-  return foodRowsAreEquivalent(previous, next);
+  if (previous.type === "food" && next.type === "food") {
+    return foodRowsAreEquivalent(previous, next);
+  }
+  return false;
 };
+
+const rowsAreEquivalent = (
+  previous: FoodsListRow,
+  next: FoodsListRow,
+): boolean =>
+  previous.type === next.type &&
+  previous.id === next.id &&
+  typedRowsAreEquivalent(previous, next);
 
 export const reuseFoodsListRows = (
   previous: readonly FoodsListRow[],

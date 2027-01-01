@@ -140,6 +140,35 @@ function classifyGap(db, componentKey, mapping) {
   };
 }
 
+const hasMappingGap = (mapping) => {
+  if (mapping.gap_flag) return true;
+  if (!mapping.local_check_passed) return true;
+  return (mapping.candidate_fdc_ids ?? []).length === 0;
+};
+
+const getGapReason = (mapping, loose, hasGap) => {
+  if (loose && !hasGap) return "loose_proxy_mapping";
+  return mapping.gap_flag?.reason ?? "unmapped_local";
+};
+
+const buildGapEntry = (db, row) => {
+  const mapping = JSON.parse(row.overrides_json || "{}").usda_mapping;
+  if (!mapping) return null;
+  const hasGap = hasMappingGap(mapping);
+  const loose = mapping.mapping_confidence === "loose_proxy";
+  if (!hasGap && !loose) return null;
+  const classification = classifyGap(db, row.component_key, mapping);
+  return {
+    dish_key: row.dish_key,
+    component_key: row.component_key,
+    mapping_confidence: mapping.mapping_confidence,
+    gap_flag: mapping.gap_flag ?? null,
+    existing_candidate_fdc_ids: mapping.candidate_fdc_ids ?? [],
+    reason: getGapReason(mapping, loose, hasGap),
+    ...classification,
+  };
+};
+
 function buildUnmappedLedger(db) {
   const rows = db
     .prepare(
@@ -148,24 +177,7 @@ function buildUnmappedLedger(db) {
         WHERE d.record_kind = 'full'`,
     )
     .all();
-  const gaps = [];
-  for (const row of rows) {
-    const mapping = JSON.parse(row.overrides_json || "{}").usda_mapping;
-    if (!mapping) continue;
-    const hasGap = Boolean(mapping.gap_flag) || !mapping.local_check_passed || !(mapping.candidate_fdc_ids ?? []).length;
-    const loose = mapping.mapping_confidence === "loose_proxy";
-    if (!hasGap && !loose) continue;
-    const classification = classifyGap(db, row.component_key, mapping);
-    gaps.push({
-      dish_key: row.dish_key,
-      component_key: row.component_key,
-      mapping_confidence: mapping.mapping_confidence,
-      gap_flag: mapping.gap_flag ?? null,
-      existing_candidate_fdc_ids: mapping.candidate_fdc_ids ?? [],
-      reason: loose && !hasGap ? "loose_proxy_mapping" : mapping.gap_flag?.reason ?? "unmapped_local",
-      ...classification,
-    });
-  }
+  const gaps = rows.map((row) => buildGapEntry(db, row)).filter(Boolean);
   const ledger = {
     generated_at: new Date().toISOString(),
     run_id: runId,
@@ -178,6 +190,52 @@ function buildUnmappedLedger(db) {
   fs.writeFileSync(path.join(OUT_DIR, "unmapped_components.json"), `${JSON.stringify(ledger, null, 2)}\n`);
   return ledger;
 }
+
+const processDishForBatch = (db, dish, fullValid) => {
+  if (fullValid.has(dish.dish_id)) return null;
+  const existingQ = existingQuestion(db, dish.canonical_key);
+  const question =
+    existingQ ??
+    `No verified public recipe source has been retrieved for "${dish.canonical_key}" (${dish.slug}); provide two independent authentic recipe URLs to decompose.`;
+  const envelope = buildQueueEnvelope(db, dish, question, runId);
+  insertEnvelope(db, envelope, { recordKind: "catalog" });
+  return { key: dish.canonical_key, status: "awaiting_user_input", question };
+};
+
+const collectBatchResults = (db, slice, fullValid) =>
+  slice.map((dish) => processDishForBatch(db, dish, fullValid)).filter(Boolean);
+
+const markAuditDriftSuspect = (db, item, driftReasons) => {
+  const row = db
+    .prepare("SELECT audit_id, validation_json FROM ingestion_audit WHERE canonical_key = ? ORDER BY audit_id DESC LIMIT 1")
+    .get(item.key);
+  if (!row) return;
+  const validation = JSON.parse(row.validation_json || "{}");
+  validation.review_reasons = [...new Set([...(validation.review_reasons ?? []), "drift_suspect"])];
+  validation.drift_reasons = driftReasons;
+  db.prepare("UPDATE ingestion_audit SET validation_json = ? WHERE audit_id = ?").run(
+    JSON.stringify(validation),
+    row.audit_id,
+  );
+  const q = db.prepare("SELECT review_id, review_reasons_json FROM review_queue WHERE canonical_key = ?").get(item.key);
+  if (!q) return;
+  const reasons = [...new Set([...JSON.parse(q.review_reasons_json || "[]"), "drift_suspect"])];
+  db.prepare("UPDATE review_queue SET review_reasons_json = ? WHERE review_id = ?").run(
+    JSON.stringify(reasons),
+    q.review_id,
+  );
+};
+
+const markDriftSuspect = (db, results, driftReasons) => {
+  for (const item of results) markAuditDriftSuspect(db, item, driftReasons);
+};
+
+const computeDriftState = ({ reviewRate, priorReviewRate, looseRatio, priorLooseRatio }) => {
+  const driftReasons = [];
+  if (reviewRate - priorReviewRate > DRIFT_REVIEW_DELTA) driftReasons.push("review_queue_rate_jump");
+  if (looseRatio - priorLooseRatio > DRIFT_PROXY_RATIO) driftReasons.push("loose_proxy_ratio_jump");
+  return { driftReasons, driftSuspect: driftReasons.length > 0 };
+};
 
 function main() {
   const db = openDatabase(DB_PATH);
@@ -207,47 +265,12 @@ function main() {
   let processed = 0;
   for (let offset = 0; offset < remaining.length; offset += BATCH_SIZE) {
     const slice = remaining.slice(offset, offset + BATCH_SIZE);
-    const results = [];
-    for (const dish of slice) {
-      if (fullValid.has(dish.dish_id)) continue;
-      const existingQ = existingQuestion(db, dish.canonical_key);
-      const question =
-        existingQ ??
-        `No verified public recipe source has been retrieved for "${dish.canonical_key}" (${dish.slug}); provide two independent authentic recipe URLs to decompose.`;
-      const envelope = buildQueueEnvelope(db, dish, question, runId);
-      insertEnvelope(db, envelope, { recordKind: "catalog" });
-      results.push({ key: dish.canonical_key, status: "awaiting_user_input", question });
-      processed += 1;
-    }
+    const results = collectBatchResults(db, slice, fullValid);
+    processed += results.length;
     const reviewRate = results.filter((r) => r.status !== "ready_for_ingest").length / Math.max(1, results.length);
     const looseRatio = 0; // no new decomposed components in this wave
-    const driftReasons = [];
-    if (reviewRate - priorReviewRate > DRIFT_REVIEW_DELTA) driftReasons.push("review_queue_rate_jump");
-    if (looseRatio - priorLooseRatio > DRIFT_PROXY_RATIO) driftReasons.push("loose_proxy_ratio_jump");
-    const driftSuspect = driftReasons.length > 0;
-    if (driftSuspect) {
-      for (const item of results) {
-        const row = db
-          .prepare("SELECT audit_id, validation_json FROM ingestion_audit WHERE canonical_key = ? ORDER BY audit_id DESC LIMIT 1")
-          .get(item.key);
-        if (!row) continue;
-        const validation = JSON.parse(row.validation_json || "{}");
-        validation.review_reasons = [...new Set([...(validation.review_reasons ?? []), "drift_suspect"])];
-        validation.drift_reasons = driftReasons;
-        db.prepare("UPDATE ingestion_audit SET validation_json = ? WHERE audit_id = ?").run(
-          JSON.stringify(validation),
-          row.audit_id,
-        );
-        const q = db.prepare("SELECT review_id, review_reasons_json FROM review_queue WHERE canonical_key = ?").get(item.key);
-        if (q) {
-          const reasons = [...new Set([...JSON.parse(q.review_reasons_json || "[]"), "drift_suspect"])];
-          db.prepare("UPDATE review_queue SET review_reasons_json = ? WHERE review_id = ?").run(
-            JSON.stringify(reasons),
-            q.review_id,
-          );
-        }
-      }
-    }
+    const { driftReasons, driftSuspect } = computeDriftState({ reviewRate, priorReviewRate, looseRatio, priorLooseRatio });
+    if (driftSuspect) markDriftSuspect(db, results, driftReasons);
     batches.push({
       batch_index: batches.length + 1,
       run_id: runId,

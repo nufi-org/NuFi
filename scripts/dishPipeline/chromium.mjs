@@ -25,42 +25,56 @@ function isExecutable(file) {
   }
 }
 
-function findInDir(dir, depth = 4) {
-  if (depth <= 0 || !fs.existsSync(dir)) return null;
-  let entries;
+const readDirEntries = (dir) => {
   try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
+    return fs.readdirSync(dir, { withFileTypes: true });
   } catch {
     return null;
   }
+};
+
+const entryChromiumPath = (dir, entry, depth) => {
+  const full = path.join(dir, entry.name);
+  if (entry.isDirectory()) return findInDir(full, depth - 1);
+  if (CANDIDATE_BINARIES.includes(entry.name) && isExecutable(full)) return full;
+  return null;
+};
+
+function findInDir(dir, depth = 4) {
+  if (depth <= 0) return null;
+  if (!fs.existsSync(dir)) return null;
+  const entries = readDirEntries(dir);
+  if (!entries) return null;
   for (const entry of entries) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      const nested = findInDir(full, depth - 1);
-      if (nested) return nested;
-    } else if (CANDIDATE_BINARIES.includes(entry.name) && isExecutable(full)) {
-      return full;
-    }
+    const found = entryChromiumPath(dir, entry, depth);
+    if (found) return found;
   }
   return null;
 }
 
+const findInPathBins = () => {
+  const bins = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
+  const candidates = bins.flatMap((bin) =>
+    CANDIDATE_BINARIES.map((name) => path.join(bin, name)),
+  );
+  return candidates.find(isExecutable) ?? null;
+};
+
+const findInCacheDirs = () => {
+  const caches = [PLAYWRIGHT_CACHE, PUPPETEER_CACHE];
+  const results = caches.map((cache) => findInDir(cache));
+  return results.find(Boolean) ?? null;
+};
+
 /** Locate an installed Chromium-family executable. Returns null when absent. */
 export function findChromiumExecutable() {
   const fromEnv = process.env.CHROMIUM_PATH || process.env.CHROME_PATH;
-  if (fromEnv && isExecutable(fromEnv)) return fromEnv;
-  const bins = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
-  for (const bin of bins) {
-    for (const name of CANDIDATE_BINARIES) {
-      const full = path.join(bin, name);
-      if (isExecutable(full)) return full;
-    }
+  if (fromEnv) {
+    if (isExecutable(fromEnv)) return fromEnv;
   }
-  for (const cache of [PLAYWRIGHT_CACHE, PUPPETEER_CACHE]) {
-    const found = findInDir(cache);
-    if (found) return found;
-  }
-  return null;
+  const fromPath = findInPathBins();
+  if (fromPath) return fromPath;
+  return findInCacheDirs();
 }
 
 /**

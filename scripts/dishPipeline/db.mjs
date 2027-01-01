@@ -59,7 +59,7 @@ const upsertTranslation = (db) =>
                    is_primary = MAX(translations.is_primary, excluded.is_primary)`,
   );
 
-export function writeTranslations(db, entityType, entityKey, translations, { notesField } = {}) {
+export function writeTranslations(db, { entityType, entityKey, translations, notesField } = {}) {
   const stmt = upsertTranslation(db);
   for (const [locale, text] of Object.entries(translations ?? {})) {
     if (!text) continue;
@@ -146,33 +146,59 @@ export function validateCandidateIds(db, ids = []) {
   return { accepted, rejected };
 }
 
-const componentFlagsFor = (item) => {
-  let flags = 0;
-  if (item.usda_mapping?.is_frying_oil_absorbed) flags = setFlag(flags, COMPONENT_FLAGS.ABSORBED_FRYING_OIL);
-  if (item.fat_drain_applied) flags = setFlag(flags, COMPONENT_FLAGS.FAT_DRAIN_APPLIED);
-  if (item.usda_mapping?.local_check_passed) flags = setFlag(flags, COMPONENT_FLAGS.LOCAL_CHECK_PASSED);
-  if (Number(item.refuse_pct_excluded) > 0) flags = setFlag(flags, COMPONENT_FLAGS.REFUSE_EXCLUDED);
-  if (item.usda_mapping?.gap_flag) flags = setFlag(flags, COMPONENT_FLAGS.GAP_FLAG_PRESENT);
-  if (item.usda_mapping?.lookup_source === "external_reference") flags = setFlag(flags, COMPONENT_FLAGS.EXTERNAL_EVIDENCE);
-  return flags;
-};
+const flagsForChecks = (bits, checks) =>
+  checks.reduce((flags, isSet, index) => (isSet ? setFlag(flags, bits[index]) : flags), 0);
 
-export function dishFlagsFor(envelope) {
+const componentFlagChecks = (item) => [
+  Boolean(item.usda_mapping?.is_frying_oil_absorbed),
+  Boolean(item.fat_drain_applied),
+  Boolean(item.usda_mapping?.local_check_passed),
+  Number(item.refuse_pct_excluded) > 0,
+  Boolean(item.usda_mapping?.gap_flag),
+  item.usda_mapping?.lookup_source === "external_reference",
+];
+
+const COMPONENT_FLAG_BITS = [
+  COMPONENT_FLAGS.ABSORBED_FRYING_OIL,
+  COMPONENT_FLAGS.FAT_DRAIN_APPLIED,
+  COMPONENT_FLAGS.LOCAL_CHECK_PASSED,
+  COMPONENT_FLAGS.REFUSE_EXCLUDED,
+  COMPONENT_FLAGS.GAP_FLAG_PRESENT,
+  COMPONENT_FLAGS.EXTERNAL_EVIDENCE,
+];
+
+const componentFlagsFor = (item) =>
+  flagsForChecks(COMPONENT_FLAG_BITS, componentFlagChecks(item));
+
+const dishFlagChecks = (envelope) => {
   const payload = envelope.payload;
   const status = envelope.audit.validation_checks.computed_status;
-  let flags = 0;
-  if (payload.components?.length) flags = setFlag(flags, DISH_FLAGS.HAS_COMPONENTS);
-  if (Number(payload.batch?.raw_or_input_batch_grams) > 0) flags = setFlag(flags, DISH_FLAGS.HAS_BATCH);
-  if (!envelope.audit.validation_checks.missing_required_locales?.length) {
-    flags = setFlag(flags, DISH_FLAGS.REQUIRED_LOCALES_COMPLETE);
-  }
-  if (status === "awaiting_user_input") flags = setFlag(flags, DISH_FLAGS.AWAITING_USER_INPUT);
-  if (status === "quarantine_review") flags = setFlag(flags, DISH_FLAGS.QUARANTINE_REVIEW);
-  if (envelope.mode === "discover_catalog" || !payload.components?.length) {
-    flags = setFlag(flags, DISH_FLAGS.CATALOG_ONLY);
-  }
-  if ((envelope.audit.sources ?? []).length) flags = setFlag(flags, DISH_FLAGS.VERIFIED_SOURCES);
-  return flags;
+  const components = payload.components ?? [];
+  const catalogOnly =
+    envelope.mode === "discover_catalog" || components.length === 0;
+  return [
+    components.length > 0,
+    Number(payload.batch?.raw_or_input_batch_grams) > 0,
+    !envelope.audit.validation_checks.missing_required_locales?.length,
+    status === "awaiting_user_input",
+    status === "quarantine_review",
+    catalogOnly,
+    (envelope.audit.sources ?? []).length > 0,
+  ];
+};
+
+const DISH_FLAG_BITS = [
+  DISH_FLAGS.HAS_COMPONENTS,
+  DISH_FLAGS.HAS_BATCH,
+  DISH_FLAGS.REQUIRED_LOCALES_COMPLETE,
+  DISH_FLAGS.AWAITING_USER_INPUT,
+  DISH_FLAGS.QUARANTINE_REVIEW,
+  DISH_FLAGS.CATALOG_ONLY,
+  DISH_FLAGS.VERIFIED_SOURCES,
+];
+
+export function dishFlagsFor(envelope) {
+  return flagsForChecks(DISH_FLAG_BITS, dishFlagChecks(envelope));
 }
 
 const UPSERT_DISH_SQL = `INSERT INTO dishes
@@ -238,6 +264,35 @@ const COMPONENT_OVERRIDE_KEYS = [
   "usda_mapping",
 ];
 
+const buildComponentOverrides = (item) => {
+  const overrides = {};
+  for (const key of COMPONENT_OVERRIDE_KEYS) {
+    if (key === "cooking_method_tag" || key === "rf_food_group") continue;
+    if (item[key] !== undefined) overrides[key] = item[key];
+  }
+  return overrides;
+};
+
+const writeGapReasonForLocale = (db, item, locale, text) => {
+  const gap = item.usda_mapping?.gap_flag;
+  if (!gap?.reason) return;
+  upsertTranslation(db).run(
+    "component",
+    item.canonical_key,
+    localeId(db, locale),
+    "gap_reason",
+    gap.reason,
+    text.translation_status ?? "verified",
+    0,
+  );
+};
+
+const writeComponentGapReasons = (db, item) => {
+  for (const [locale, text] of Object.entries(item.translations ?? {})) {
+    writeGapReasonForLocale(db, item, locale, text);
+  }
+};
+
 export function upsertComponents(db, dishId, payload) {
   db.prepare("DELETE FROM dish_components WHERE dish_id = ?").run(dishId);
   const insertComponent = db.prepare(
@@ -263,11 +318,6 @@ export function upsertComponents(db, dishId, payload) {
       item.rf_food_group,
     );
     const componentId = lookupComponent.get(item.canonical_key).component_int_id;
-    const overrides = {};
-    for (const key of COMPONENT_OVERRIDE_KEYS) {
-      if (key === "cooking_method_tag" || key === "rf_food_group") continue;
-      if (item[key] !== undefined) overrides[key] = item[key];
-    }
     insertLink.run(
       dishId,
       componentId,
@@ -278,24 +328,15 @@ export function upsertComponents(db, dishId, payload) {
       item.lock_by_default ? 1 : 0,
       item.share_pct,
       item.batch_grams,
-      JSON.stringify(overrides),
+      JSON.stringify(buildComponentOverrides(item)),
       componentFlagsFor(item),
     );
-    writeTranslations(db, "component", item.canonical_key, item.translations);
-    for (const [locale, text] of Object.entries(item.translations ?? {})) {
-      const gap = item.usda_mapping?.gap_flag;
-      if (gap?.reason) {
-        upsertTranslation(db).run(
-          "component",
-          item.canonical_key,
-          localeId(db, locale),
-          "gap_reason",
-          gap.reason,
-          text.translation_status ?? "verified",
-          0,
-        );
-      }
-    }
+    writeTranslations(db, {
+      entityType: "component",
+      entityKey: item.canonical_key,
+      translations: item.translations,
+    });
+    writeComponentGapReasons(db, item);
   });
 }
 
@@ -387,12 +428,18 @@ export function insertEnvelope(db, envelope, { recordKind = null } = {}) {
       .prepare("SELECT dish_id FROM dishes WHERE canonical_key = ?")
       .get(envelope.payload.canonical_key)?.dish_id ?? null;
     if (envelope.payload.components?.length) upsertComponents(db, dishId, envelope.payload);
-    writeTranslations(db, "dish", envelope.payload.canonical_key, envelope.payload.translations, {
+    writeTranslations(db, {
+      entityType: "dish",
+      entityKey: envelope.payload.canonical_key,
+      translations: envelope.payload.translations,
       notesField: "cooking_notes",
     });
     writeServingUnitTranslations(db, envelope.payload);
     for (const entry of envelope.payload.catalog_entries ?? []) {
-      writeTranslations(db, "catalog", entry.canonical_key, entry.translations, {
+      writeTranslations(db, {
+        entityType: "catalog",
+        entityKey: entry.canonical_key,
+        translations: entry.translations,
         notesField: "cooking_notes",
       });
     }

@@ -1,0 +1,153 @@
+rules:
+  - id: nufi.react-native.untrusted-external-url
+    languages:
+      - javascript
+      - typescript
+    mode: taint
+    severity: ERROR
+    message: Untrusted input reaches Linking.openURL without the isSafeExternalUrl guard.
+    metadata:
+      category: security
+      confidence: HIGH
+      analysis: taint
+      technology:
+        - react-native
+        - expo
+      cwe:
+        - "CWE-601: URL Redirection to Untrusted Site"
+    pattern-sources:
+      - pattern: useLocalSearchParams(...)
+      - pattern: useGlobalSearchParams(...)
+      - pattern: Linking.getInitialURL(...)
+      - patterns:
+          - pattern: $RESPONSE.json(...)
+          - metavariable-regex:
+              metavariable: $RESPONSE
+              regex: '(?i).*(response|res|result)'
+      - patterns:
+          - pattern: $RESPONSE.data
+          - metavariable-regex:
+              metavariable: $RESPONSE
+              regex: '(?i).*(response|res|result)'
+      - patterns:
+          - pattern-inside: |
+              Linking.addEventListener("url", ($EVENT) => {
+                ...
+              })
+          - pattern: $EVENT.url
+    pattern-sinks:
+      - patterns:
+          - pattern: Linking.openURL($URL)
+          - focus-metavariable: $URL
+          - pattern-not-inside: |
+              if (isSafeExternalUrl($URL)) {
+                ...
+              }
+          - pattern-not-inside: |
+              if ($URL && isSafeExternalUrl($URL)) {
+                ...
+              }
+          - pattern-not-inside: |
+              if (!isSafeExternalUrl($URL)) return;
+              ...
+          - pattern-not-inside: |
+              if (!$URL || !isSafeExternalUrl($URL)) {
+                ...
+                return;
+              }
+              ...
+
+  - id: nufi.expo.untrusted-navigation-target
+    languages:
+      - javascript
+      - typescript
+    mode: taint
+    severity: WARNING
+    message: Untrusted route or deep-link input reaches a navigation destination.
+    metadata:
+      category: security
+      confidence: MEDIUM
+      analysis: taint
+      technology:
+        - react-native
+        - expo
+      cwe:
+        - "CWE-601: URL Redirection to Untrusted Site"
+    pattern-sources:
+      - pattern: useLocalSearchParams(...)
+      - pattern: useGlobalSearchParams(...)
+      - pattern: Linking.getInitialURL(...)
+    pattern-sanitizers:
+      - pattern: resolveAddonActionRoute(...)
+      - pattern: normalizeCustomizationScreen(...)
+      - pattern: getCustomizationScreenRoute(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - patterns:
+                  - pattern: router.push($DESTINATION)
+                  - metavariable-regex:
+                      metavariable: $DESTINATION
+                      regex: '^(?!\s*\{).*'
+              - patterns:
+                  - pattern: router.replace($DESTINATION)
+                  - metavariable-regex:
+                      metavariable: $DESTINATION
+                      regex: '^(?!\s*\{).*'
+              - patterns:
+                  - pattern: router.navigate($DESTINATION)
+                  - metavariable-regex:
+                      metavariable: $DESTINATION
+                      regex: '^(?!\s*\{).*'
+              - patterns:
+                  - pattern: $NAVIGATION.navigate($DESTINATION)
+                  - metavariable-regex:
+                      metavariable: $DESTINATION
+                      regex: '^(?!\s*\{).*'
+              - pattern: "router.push({ pathname: $DESTINATION, ... })"
+              - pattern: "router.replace({ pathname: $DESTINATION, ... })"
+              - pattern: "router.navigate({ pathname: $DESTINATION, ... })"
+              - pattern: $NAVIGATION.navigate($DESTINATION, ...)
+          - focus-metavariable: $DESTINATION
+
+  - id: nufi.expo.untrusted-request-destination
+    languages:
+      - javascript
+      - typescript
+    mode: taint
+    severity: ERROR
+    message: Untrusted input controls a network request destination.
+    metadata:
+      category: security
+      confidence: HIGH
+      analysis: taint
+      technology:
+        - react-native
+        - expo
+      cwe:
+        - "CWE-918: Server-Side Request Forgery (SSRF)"
+    pattern-sources:
+      - pattern: useLocalSearchParams(...)
+      - pattern: useGlobalSearchParams(...)
+      - pattern: Linking.getInitialURL(...)
+      - patterns:
+          - pattern: $RESPONSE.json(...)
+          - metavariable-regex:
+              metavariable: $RESPONSE
+              regex: '(?i).*(response|res|result)'
+      - patterns:
+          - pattern: $RESPONSE.data
+          - metavariable-regex:
+              metavariable: $RESPONSE
+              regex: '(?i).*(response|res|result)'
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: fetch($URL, ...)
+              - pattern: $CLIENT.fetch($URL, ...)
+              - pattern: $CLIENT.get($URL, ...)
+              - pattern: $CLIENT.post($URL, ...)
+              - pattern: $CLIENT.put($URL, ...)
+              - pattern: $CLIENT.patch($URL, ...)
+              - pattern: $CLIENT.delete($URL, ...)
+          - focus-metavariable: $URL

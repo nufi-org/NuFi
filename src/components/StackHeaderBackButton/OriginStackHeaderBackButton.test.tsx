@@ -82,6 +82,12 @@ function renderAndPressBackButton(canGoBack = true) {
   return renderer;
 }
 
+const expectNaturalParentFallback = () => {
+  expect(mockReplace).toHaveBeenCalledWith("/(auth)/(tabs)/(profile)");
+  expect(mockBack).not.toHaveBeenCalled();
+  expect(mockNavigate).not.toHaveBeenCalled();
+};
+
 describe("OriginStackHeaderBackButton", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -113,9 +119,7 @@ describe("OriginStackHeaderBackButton", () => {
 
     renderAndPressBackButton(false);
 
-    expect(mockReplace).toHaveBeenCalledWith("/(auth)/(tabs)/(profile)");
-    expect(mockBack).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expectNaturalParentFallback();
   });
 
   it("uses real router history back only when no parent fallback exists", () => {
@@ -150,9 +154,7 @@ describe("OriginStackHeaderBackButton", () => {
 
     renderAndPressBackButton(false);
 
-    expect(mockReplace).toHaveBeenCalledWith("/(auth)/(tabs)/(profile)");
-    expect(mockBack).not.toHaveBeenCalled();
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expectNaturalParentFallback();
   });
 
   it("returns to the redirecting origin screen when an active jump intent backs the returnTo param", () => {

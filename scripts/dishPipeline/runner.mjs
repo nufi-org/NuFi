@@ -64,33 +64,37 @@ function handleSchemaFailure(ctx, item, issues) {
   return reviewResult(item, envelope, { schema_issues: issues });
 }
 
-async function attachSources(ctx, envelope, item, reasons, notes) {
+const fetchSources = async (ctx, item, sources, notes) => {
+  const before = { ...ctx.fetcher.usage };
+  for (const url of item.source_urls ?? []) {
+    const result = await ctx.fetcher.fetch(url);
+    if (result.ok) {
+      sources.push({
+        name: item.source_name ?? new URL(url).hostname,
+        url,
+        locale: item.source_locale ?? "en",
+        fetch_method: result.method,
+      });
+    } else {
+      notes.push(`source fetch failed: ${url}`);
+    }
+  }
+  return {
+    direct_search_queries: ctx.fetcher.usage.direct_search_queries - before.direct_search_queries,
+    chromium_pages_loaded: ctx.fetcher.usage.chromium_pages_loaded - before.chromium_pages_loaded,
+    chromium_install_invoked:
+      ctx.fetcher.usage.chromium_install_invoked && !before.chromium_install_invoked,
+  };
+};
+
+async function attachSources({ ctx, envelope, item, reasons, notes }) {
   const sourceUrls = item.source_urls ?? [];
   const sources = [...(envelope.audit.sources ?? [])];
-  if (sourceUrls.length) {
-    const before = { ...ctx.fetcher.usage };
-    for (const url of sourceUrls) {
-      const result = await ctx.fetcher.fetch(url);
-      if (result.ok) {
-        sources.push({
-          name: item.source_name ?? new URL(url).hostname,
-          url,
-          locale: item.source_locale ?? "en",
-          fetch_method: result.method,
-        });
-      } else {
-        notes.push(`source fetch failed: ${url}`);
-      }
-    }
-    const delta = {
-      direct_search_queries: ctx.fetcher.usage.direct_search_queries - before.direct_search_queries,
-      chromium_pages_loaded: ctx.fetcher.usage.chromium_pages_loaded - before.chromium_pages_loaded,
-      chromium_install_invoked:
-        ctx.fetcher.usage.chromium_install_invoked && !before.chromium_install_invoked,
-    };
+  if (sourceUrls.length > 0) {
+    const delta = await fetchSources(ctx, item, sources, notes);
     mergeResourceUsage(envelope.audit.resource_usage, delta);
     mergeResourceUsage(ctx.usage, delta);
-    if (!sources.length) {
+    if (sources.length === 0) {
       envelope.audit.sources = [];
       envelope.audit.blocking_question =
         `No source could be fetched for "${envelope.payload.canonical_key}". Provide a verified source URL or evidence.`;
@@ -99,61 +103,70 @@ async function attachSources(ctx, envelope, item, reasons, notes) {
     }
   }
   envelope.audit.sources = sources;
-  if (!sources.length && item.require_sources !== false) {
+  if (sources.length === 0 && item.require_sources !== false) {
     reasons.push("missing_sources");
   }
   return true;
 }
 
+const rejectMissingCandidates = (mapping, component, reasons) => {
+  mapping.local_check_passed = false;
+  mapping.gap_flag = mapping.gap_flag ?? {
+    reason: "no_verified_local_usda_match",
+    affected_nutrients: [],
+  };
+  reasons.push(`component_without_local_usda_match:${component.canonical_key}`);
+};
+
+const handleUnavailableUsdaDb = (mapping, component, reasons, claimedLocal) => {
+  mapping.local_check_passed = false;
+  if (claimedLocal) reasons.push("usda_local_db_unavailable");
+  else reasons.push(`component_without_local_usda_match:${component.canonical_key}`);
+  mapping.candidate_fdc_ids = [];
+};
+
+const handleCandidateValidation = (ctx, mapping, component, reasons) => {
+  const { accepted, rejected } = validateCandidateIds(ctx.db, mapping.candidate_fdc_ids);
+  mapping.candidate_fdc_ids = accepted.map((entry) => entry.id);
+  mapping.local_check_passed = accepted.length > 0 && rejected.length === 0;
+  if (rejected.length > 0) {
+    mapping.gap_flag = mapping.gap_flag ?? {
+      reason: `rejected_fdc_ids:${rejected.map((entry) => `${entry.id}:${entry.reason}`).join(",")}`,
+      affected_nutrients: [],
+    };
+    reasons.push(`usda_candidate_rejected:${component.canonical_key}`);
+  }
+  if (accepted.length === 0) {
+    reasons.push(`component_without_local_usda_match:${component.canonical_key}`);
+  }
+};
+
+const checkComponentMapping = (ctx, component, reasons, usdaCount) => {
+  const mapping = component.usda_mapping;
+  const claimedLocal =
+    mapping.lookup_source === "local_usda_exact" ||
+    mapping.lookup_source === "local_usda_alias";
+  if (mapping.candidate_fdc_ids.length === 0) {
+    rejectMissingCandidates(mapping, component, reasons);
+    return;
+  }
+  if (!usdaCount) {
+    handleUnavailableUsdaDb(mapping, component, reasons, claimedLocal);
+    return;
+  }
+  handleCandidateValidation(ctx, mapping, component, reasons);
+};
+
 function applyLocalUsdaChecks(ctx, envelope, reasons) {
   const payload = envelope.payload;
-  if (ctx.mode === "discover_catalog" && !payload.components.length) return;
+  if (ctx.mode === "discover_catalog" && payload.components.length === 0) return;
   const usdaCount = ctx.db.prepare("SELECT COUNT(*) AS c FROM usda_foods").get().c;
   for (const component of payload.components) {
-    const mapping = component.usda_mapping;
-    const claimedLocal =
-      mapping.lookup_source === "local_usda_exact" || mapping.lookup_source === "local_usda_alias";
-    if (!mapping.candidate_fdc_ids.length) {
-      mapping.local_check_passed = false;
-      if (!mapping.gap_flag) {
-        mapping.gap_flag = { reason: "no_verified_local_usda_match", affected_nutrients: [] };
-      }
-      reasons.push(`component_without_local_usda_match:${component.canonical_key}`);
-      continue;
-    }
-    if (!usdaCount) {
-      mapping.local_check_passed = false;
-      if (claimedLocal) reasons.push("usda_local_db_unavailable");
-      else reasons.push(`component_without_local_usda_match:${component.canonical_key}`);
-      mapping.candidate_fdc_ids = [];
-      continue;
-    }
-    const { accepted, rejected } = validateCandidateIds(ctx.db, mapping.candidate_fdc_ids);
-    mapping.candidate_fdc_ids = accepted.map((entry) => entry.id);
-    mapping.local_check_passed = accepted.length > 0 && rejected.length === 0;
-    if (rejected.length) {
-      mapping.gap_flag = mapping.gap_flag ?? {
-        reason: `rejected_fdc_ids:${rejected.map((entry) => `${entry.id}:${entry.reason}`).join(",")}`,
-        affected_nutrients: [],
-      };
-      reasons.push(`usda_candidate_rejected:${component.canonical_key}`);
-    }
-    if (!accepted.length) {
-      reasons.push(`component_without_local_usda_match:${component.canonical_key}`);
-    }
+    checkComponentMapping(ctx, component, reasons, usdaCount);
   }
 }
 
-async function processEnvelopeItem(ctx, item) {
-  const normalized = normalizeDiscoverEnvelope(item.envelope);
-  if (!normalized || typeof normalized !== "object") {
-    return handleSchemaFailure(ctx, item, [{ path: "envelope", message: "not an object" }]);
-  }
-  // Drafts may omit computed validation fields; the runner owns audit status.
-  const validation = validateEnvelope(normalized);
-  if (!validation.ok) return handleSchemaFailure(ctx, item, validation.issues);
-
-  const envelope = validation.envelope;
+const prepareEnvelopeReasons = (envelope, item, ctx) => {
   const reasons = [];
   const notes = [...(envelope.audit.validation_checks.notes ?? [])];
   if (item.blocking_question) {
@@ -163,20 +176,22 @@ async function processEnvelopeItem(ctx, item) {
   if (envelope.mode !== ctx.mode) {
     reasons.push(`mode_mismatch:${envelope.mode}`);
   }
-  const missing = missingRequiredLocales(
-    envelope.mode === "discover_catalog"
-      ? { ...envelope.payload, mode: "discover_catalog" }
-      : envelope.payload,
-  );
+  return { reasons, notes };
+};
+
+const missingLocalesForEnvelope = (envelope) => {
+  if (envelope.mode === "discover_catalog") {
+    return missingRequiredLocales({ ...envelope.payload, mode: "discover_catalog" });
+  }
+  return missingRequiredLocales(envelope.payload);
+};
+
+const applyMissingLocales = (envelope, missing, reasons) => {
   envelope.audit.validation_checks.missing_required_locales = missing;
   for (const locale of missing) reasons.push(`missing_required_locale:${locale}`);
+};
 
-  if (!envelope.audit.blocking_question) {
-    const sourcesOk = await attachSources(ctx, envelope, item, reasons, notes);
-    if (sourcesOk) applyLocalUsdaChecks(ctx, envelope, reasons);
-  }
-
-  const checks = recomputeValidationChecks(envelope, { reasons, missingLocales: missing, notes });
+const finishEnvelopeProcessing = (ctx, item, envelope, checks) => {
   if (checks.computed_status === "ready_for_ingest") {
     insertEnvelope(ctx.db, envelope, { recordKind: ctx.mode === "discover_catalog" ? "catalog" : "full" });
     return {
@@ -189,7 +204,61 @@ async function processEnvelopeItem(ctx, item) {
   }
   persistReview(ctx, envelope, item);
   return reviewResult(item, envelope);
+};
+
+async function processEnvelopeItem(ctx, item) {
+  const normalized = normalizeDiscoverEnvelope(item.envelope);
+  if (!normalized) {
+    return handleSchemaFailure(ctx, item, [{ path: "envelope", message: "not an object" }]);
+  }
+  if (typeof normalized !== "object") {
+    return handleSchemaFailure(ctx, item, [{ path: "envelope", message: "not an object" }]);
+  }
+  // Drafts may omit computed validation fields; the runner owns audit status.
+  const validation = validateEnvelope(normalized);
+  if (!validation.ok) return handleSchemaFailure(ctx, item, validation.issues);
+
+  const envelope = validation.envelope;
+  const { reasons, notes } = prepareEnvelopeReasons(envelope, item, ctx);
+  const missing = missingLocalesForEnvelope(envelope);
+  applyMissingLocales(envelope, missing, reasons);
+
+  if (!envelope.audit.blocking_question) {
+    const sourcesOk = await attachSources({ ctx, envelope, item, reasons, notes });
+    if (sourcesOk) applyLocalUsdaChecks(ctx, envelope, reasons);
+  }
+
+  const checks = recomputeValidationChecks(envelope, { reasons, missingLocales: missing, notes });
+  return finishEnvelopeProcessing(ctx, item, envelope, checks);
 }
+
+const processBatchItem = async (ctx, item, index) => {
+  try {
+    return item.envelope
+      ? await processEnvelopeItem(ctx, item)
+      : handleStub(ctx, item);
+  } catch (error) {
+    return buildRunnerErrorResult(ctx, item, index, error);
+  }
+};
+
+const buildRunnerErrorResult = (ctx, item, index, error) => {
+  const message = error instanceof Error ? error.message : String(error);
+  const envelope = buildReviewEnvelope({
+    mode: ctx.mode,
+    canonicalKey:
+      item.envelope?.payload?.canonical_key ??
+      item.canonical_key ??
+      item.item_id ??
+      `item.${index}`,
+    status: "quarantine_review",
+    reasons: ["internal_runner_error"],
+    notes: [message],
+    modelId: ctx.modelId,
+  });
+  insertEnvelope(ctx.db, envelope);
+  return reviewResult(item, envelope, { error: message });
+};
 
 /**
  * Run a batch. Items are { item_id, envelope } or awaiting stubs { item_id, question }.
@@ -220,24 +289,7 @@ export async function runBatch({
   try {
     for (let index = 0; index < items.length; index += 1) {
       const item = items[index] ?? {};
-      let result;
-      try {
-        result = item.envelope
-          ? await processEnvelopeItem(ctx, item)
-          : handleStub(ctx, item);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        const envelope = buildReviewEnvelope({
-          mode,
-          canonicalKey: item.envelope?.payload?.canonical_key ?? item.canonical_key ?? item.item_id ?? `item.${index}`,
-          status: "quarantine_review",
-          reasons: ["internal_runner_error"],
-          notes: [message],
-          modelId,
-        });
-        insertEnvelope(database, envelope);
-        result = reviewResult(item, envelope, { error: message });
-      }
+      const result = await processBatchItem(ctx, item, index);
       results.push(result);
       onResult?.(result, index);
     }

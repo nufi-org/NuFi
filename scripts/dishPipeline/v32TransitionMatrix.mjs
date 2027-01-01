@@ -18,27 +18,43 @@ const TARGETS = [
   { key: "dish.gulf.laban-drink", group: 3, transition: "blocked:missing_second_source -> resolved:local_close_proxy_fdc_172225_single_source_verified", evidence: { type: "local_close_proxy_fdc", fdc_id: 172225, dataset: "SR Legacy", branded: false } },
 ];
 
+let dishState;
 const db = new DatabaseSync(DB, { readOnly: true });
 const beforeDb = new DatabaseSync(BAK, { readOnly: true });
 db.exec("PRAGMA query_only = ON");
 beforeDb.exec("PRAGMA query_only = ON");
 
-function dishState(conn, key) {
-  const dish = conn.prepare("SELECT dish_id, record_kind, trust_tier, variant_of FROM dishes WHERE canonical_key=?").get(key);
-  if (!dish) return { exists: false };
-  const review = conn.prepare("SELECT status, review_reasons_json, decision_type FROM review_queue WHERE canonical_key=? ORDER BY review_id DESC LIMIT 1").get(key);
-  const comps = conn
+function getDishRow(conn, key) {
+  return conn.prepare("SELECT dish_id, record_kind, trust_tier, variant_of FROM dishes WHERE canonical_key=?").get(key);
+}
+
+function getReviewRow(conn, key) {
+  return conn.prepare("SELECT status, review_reasons_json, decision_type FROM review_queue WHERE canonical_key=? ORDER BY review_id DESC LIMIT 1").get(key);
+}
+
+function getComponentRows(conn, dishId) {
+  const rows = conn
     .prepare("SELECT canonical_key, role, share_pct, overrides_json FROM dish_components WHERE dish_id=? ORDER BY position")
-    .all(dish.dish_id)
-    .map((c) => ({
-      canonical_key: c.canonical_key,
-      role: c.role,
-      share_pct: c.share_pct,
-      usda_mapping: JSON.parse(c.overrides_json || "{}").usda_mapping ?? null,
-    }));
-  const parent = dish.variant_of
-    ? conn.prepare("SELECT canonical_key, record_kind, trust_tier, dish_family_key FROM dishes WHERE canonical_key=?").get(dish.variant_of)
-    : null;
+    .all(dishId);
+  return rows.map((c) => ({
+    canonical_key: c.canonical_key,
+    role: c.role,
+    share_pct: c.share_pct,
+    usda_mapping: JSON.parse(c.overrides_json || "{}").usda_mapping ?? null,
+  }));
+}
+
+function getParentRow(conn, variantOf) {
+  if (!variantOf) return null;
+  return conn.prepare("SELECT canonical_key, record_kind, trust_tier, dish_family_key FROM dishes WHERE canonical_key=?").get(variantOf);
+}
+
+dishState = (conn, key) => {
+  const dish = getDishRow(conn, key);
+  if (!dish) return { exists: false };
+  const review = getReviewRow(conn, key);
+  const comps = getComponentRows(conn, dish.dish_id);
+  const parent = getParentRow(conn, dish.variant_of);
   const shareSum = Math.round(comps.reduce((s, c) => s + c.share_pct, 0) * 100) / 100;
   return {
     exists: true,

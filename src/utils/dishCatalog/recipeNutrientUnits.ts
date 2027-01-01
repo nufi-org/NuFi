@@ -10,13 +10,46 @@ const MASS_TO_GRAMS: Readonly<Record<string, number>> = {
   mcg: 0.000001,
 };
 
+interface UnitConversionInput {
+  amount: number;
+  sourceUnit: string;
+  targetUnit: string;
+}
+
 const normalizeUnit = (unit: string): string => {
-  const trimmed = unit.trim();
-  const lower = trimmed.toLowerCase();
+  const lower = unit.trim().toLowerCase();
   if (lower === "kj") return "kj";
   if (lower === "kcal" || lower === "kilocalorie") return "kcal";
   if (lower === "iu") return "IU";
   return lower;
+};
+
+const normalizeOptionalUnit = (unit: string | null): string | null => {
+  if (unit === null) return null;
+  const normalized = normalizeUnit(unit);
+  return normalized.length > 0 ? normalized : null;
+};
+
+const convertMass = ({
+  amount,
+  sourceUnit,
+  targetUnit,
+}: UnitConversionInput): number | null => {
+  const sourceMass = MASS_TO_GRAMS[sourceUnit];
+  const targetMass = MASS_TO_GRAMS[targetUnit];
+  if (sourceMass === undefined) return null;
+  if (targetMass === undefined) return null;
+  return (amount * sourceMass) / targetMass;
+};
+
+const convertEnergy = ({
+  amount,
+  sourceUnit,
+  targetUnit,
+}: UnitConversionInput): number | null => {
+  if (sourceUnit === "kj" && targetUnit === "kcal") return amount / 4.184;
+  if (sourceUnit === "kcal" && targetUnit === "kj") return amount * 4.184;
+  return null;
 };
 
 export const convertNutrientUnit = (
@@ -24,26 +57,13 @@ export const convertNutrientUnit = (
   sourceUnit: string | null,
   targetUnit: string | null,
 ): number | null => {
-  if (
-    !Number.isFinite(amount) ||
-    sourceUnit === null ||
-    targetUnit === null ||
-    sourceUnit.trim() === "" ||
-    targetUnit.trim() === ""
-  ) {
-    return null;
-  }
-
-  const source = normalizeUnit(sourceUnit);
-  const target = normalizeUnit(targetUnit);
+  if (!Number.isFinite(amount)) return null;
+  const source = normalizeOptionalUnit(sourceUnit);
+  const target = normalizeOptionalUnit(targetUnit);
+  if (source === null || target === null) return null;
   if (source === target) return amount;
-
-  const sourceMass = MASS_TO_GRAMS[source];
-  const targetMass = MASS_TO_GRAMS[target];
-  if (sourceMass !== undefined && targetMass !== undefined) {
-    return (amount * sourceMass) / targetMass;
-  }
-  if (source === "kj" && target === "kcal") return amount / 4.184;
-  if (source === "kcal" && target === "kj") return amount * 4.184;
-  return null;
+  const conversion = { amount, sourceUnit: source, targetUnit: target };
+  const massResult = convertMass(conversion);
+  if (massResult !== null) return massResult;
+  return convertEnergy(conversion);
 };

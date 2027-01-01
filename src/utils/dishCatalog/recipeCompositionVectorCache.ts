@@ -16,12 +16,87 @@ import {
   type NutrientVectorValue,
 } from "./recipeNutrientVectorMath";
 
-const MAX_COMPOSITION_CACHE_SIZE = 256;
+interface CompositionRequest {
+  nodeId: string;
+  components: readonly DishRecipeComponent[];
+  foodsByFdcId: ReadonlyMap<number, DishIngredientNutrition | null>;
+  nutrientIds: ReadonlySet<number>;
+  ancestors?: readonly string[];
+}
+
+interface CompositionScope {
+  nodeId: string;
+  foodsByFdcId: ReadonlyMap<number, DishIngredientNutrition | null>;
+  nutrientIds: ReadonlySet<number>;
+  ancestors: readonly string[];
+}
+
+interface ComponentMasses {
+  baseMasses: number[];
+  oilMasses: number[];
+}
+
+interface CollectedComponents extends ComponentMasses {
+  componentVectors: Map<number, NutrientVector>;
+}
+
+interface CompositionSignatureInput {
+  totalActiveWeightGrams: number;
+  baseIngredientGrams: number;
+  absorbedFryingOilGrams: number;
+  components: readonly DishRecipeComponent[];
+  componentVectors: ReadonlyMap<number, NutrientVector>;
+}
+
+interface CompositionResultInput {
+  nodeId: string;
+  components: readonly DishRecipeComponent[];
+  nutrientIds: ReadonlySet<number>;
+  totalActiveWeightGrams: number;
+  baseIngredientGrams: number;
+  absorbedFryingOilGrams: number;
+  signature: string;
+  componentVectors: Map<number, NutrientVector>;
+}
+
+const collectMeasuredSubtotals = (
+  entries: (NutrientVectorValue | undefined)[],
+): number[] =>
+  entries.flatMap((entry) => {
+    if (entry === undefined || entry.measuredSubtotal === null) return [];
+    return [entry.measuredSubtotal];
+  });
+
+const isCompleteEntry = (entry: NutrientVectorValue | undefined): boolean =>
+  entry?.coverageStatus === "complete";
+
+const buildCompositionSignature = ({
+  totalActiveWeightGrams,
+  baseIngredientGrams,
+  absorbedFryingOilGrams,
+  components,
+  componentVectors,
+}: CompositionSignatureInput): string =>
+  JSON.stringify([
+    totalActiveWeightGrams,
+    baseIngredientGrams,
+    absorbedFryingOilGrams,
+    components.flatMap((component, index) =>
+      component.batchGrams > 0
+        ? [
+            [
+              component.batchGrams,
+              vectorSignature(componentVectors.get(index) ?? new Map()),
+            ],
+          ]
+        : [],
+    ),
+  ]);
 
 export class DishRecipeCompositionVectorCache {
-  private readonly entries = new BoundedDigestCache<CompositionVector>(
-    MAX_COMPOSITION_CACHE_SIZE,
-  );
+  private readonly entries = new BoundedDigestCache<CompositionVector>({
+    maxSize: 256,
+  });
   private readonly activeDigests = new Map<string, string>();
   private readonly reverseDependencies = new Map<string, Set<string>>();
   private readonly dependenciesByNode = new Map<string, Set<string>>();
@@ -38,117 +113,209 @@ export class DishRecipeCompositionVectorCache {
     return this.buildCount;
   }
 
-  getCompositionVector(
-    nodeId: string,
-    components: readonly DishRecipeComponent[],
-    foodsByFdcId: ReadonlyMap<number, DishIngredientNutrition | null>,
-    nutrientIds: ReadonlySet<number>,
-    ancestors: readonly string[] = [],
-  ): CompositionVector {
-    this.assertSafePath(nodeId, ancestors);
-    const totalActiveWeightGrams = sumRecipeWeights(components);
-    const componentVectors = new Map<number, NutrientVector>();
-    this.clearDependencies(nodeId);
+  getCompositionVector(request: CompositionRequest): CompositionVector {
+    const ancestors = request.ancestors ?? [];
+    const scope: CompositionScope = {
+      nodeId: request.nodeId,
+      foodsByFdcId: request.foodsByFdcId,
+      nutrientIds: request.nutrientIds,
+      ancestors,
+    };
+    this.assertSafePath(scope.nodeId, ancestors);
+    const totalActiveWeightGrams = sumRecipeWeights(request.components);
+    this.clearDependencies(scope.nodeId);
     const childDependencies = new Set<string>();
-    this.dependenciesByNode.set(nodeId, childDependencies);
-    const baseMasses: number[] = [];
-    const oilMasses: number[] = [];
-
-    for (const [index, component] of components.entries()) {
-      let vector: NutrientVector;
-      if (component.subDish) {
-        if (component.isFryingOilAbsorbed) {
-          throw new Error("A sub-dish cannot also be absorbed frying oil");
-        }
-        if (component.fdcId !== null) {
-          throw new Error(
-            `Sub-dish ${component.canonicalKey} cannot also map to an FDC food`,
-          );
-        }
-        const childNodeId = component.subDish.canonicalKey;
-        childDependencies.add(childNodeId);
-        this.addDependency(childNodeId, nodeId);
-        const child = this.getCompositionVector(
-          childNodeId,
-          component.subDish.components,
-          foodsByFdcId,
-          nutrientIds,
-          [...ancestors, nodeId],
-        );
-        if (component.batchGrams > 0 && child.totalActiveWeightGrams === 0) {
-          throw new RangeError(
-            `Sub-dish ${childNodeId} has no active ingredient weight`,
-          );
-        }
-        const ratio =
-          child.totalActiveWeightGrams === 0
-            ? 0
-            : component.batchGrams / child.totalActiveWeightGrams;
-        vector = scaleNutrientVector(child.vector, ratio);
-        baseMasses.push(child.baseIngredientGrams * ratio);
-        oilMasses.push(child.absorbedFryingOilGrams * ratio);
-      } else {
-        const food =
-          component.fdcId === null
-            ? null
-            : foodsByFdcId.get(component.fdcId) ?? null;
-        vector = this.leafCache.getVector(component, food, nutrientIds);
-        if (component.isFryingOilAbsorbed) {
-          oilMasses.push(component.batchGrams);
-        } else {
-          baseMasses.push(component.batchGrams);
-        }
-      }
-      componentVectors.set(index, vector);
-    }
-
-    const baseIngredientGrams = compensatedSum(baseMasses);
-    const absorbedFryingOilGrams = compensatedSum(oilMasses);
-    const signature = JSON.stringify([
+    this.dependenciesByNode.set(scope.nodeId, childDependencies);
+    const collected = this.collectComponents({
+      components: request.components,
+      scope,
+      childDependencies,
+    });
+    const baseIngredientGrams = compensatedSum(collected.baseMasses);
+    const absorbedFryingOilGrams = compensatedSum(collected.oilMasses);
+    const signature = buildCompositionSignature({
       totalActiveWeightGrams,
       baseIngredientGrams,
       absorbedFryingOilGrams,
-      components.flatMap((component, index) =>
-        component.batchGrams > 0
-          ? [
-              [
-                component.batchGrams,
-                vectorSignature(componentVectors.get(index) ?? new Map()),
-              ],
-            ]
-          : [],
-      ),
-    ]);
-    const cached = this.entries.get(nodeId, signature);
-    if (cached && this.dirtyNodes.has(nodeId)) {
-      this.dirtyNodes.delete(nodeId);
+      components: request.components,
+      componentVectors: collected.componentVectors,
+    });
+    return this.finalizeComposition({
+      nodeId: scope.nodeId,
+      components: request.components,
+      nutrientIds: request.nutrientIds,
+      totalActiveWeightGrams,
+      baseIngredientGrams,
+      absorbedFryingOilGrams,
+      signature,
+      componentVectors: collected.componentVectors,
+    });
+  }
+
+  private collectComponents({
+    components,
+    scope,
+    childDependencies,
+  }: {
+    components: readonly DishRecipeComponent[];
+    scope: CompositionScope;
+    childDependencies: Set<string>;
+  }): CollectedComponents {
+    const componentVectors = new Map<number, NutrientVector>();
+    const masses: ComponentMasses = { baseMasses: [], oilMasses: [] };
+    for (const [index, component] of components.entries()) {
+      const vector = component.subDish
+        ? this.collectSubDishVector({
+            component,
+            scope,
+            childDependencies,
+            masses,
+          })
+        : this.collectLeafVector({ component, scope, masses });
+      componentVectors.set(index, vector);
     }
-    const vector = cached
-      ? cached.vector
-      : this.combineVectors(components, componentVectors, nutrientIds);
-    const composition = cached
-      ? { ...cached, componentVectors }
-      : {
-          digest: createContentDigest(signature),
-          totalActiveWeightGrams,
-          baseIngredientGrams,
-          absorbedFryingOilGrams,
-          vector,
-          componentVectors,
-        };
+    return { componentVectors, ...masses };
+  }
+
+  private collectSubDishVector({
+    component,
+    scope,
+    childDependencies,
+    masses,
+  }: {
+    component: DishRecipeComponent;
+    scope: CompositionScope;
+    childDependencies: Set<string>;
+    masses: ComponentMasses;
+  }): NutrientVector {
+    this.assertValidSubDish(component);
+    const subDish = component.subDish;
+    if (!subDish) throw new Error("Sub-dish is required");
+    const childNodeId = subDish.canonicalKey;
+    childDependencies.add(childNodeId);
+    this.addDependency(childNodeId, scope.nodeId);
+    const child = this.getCompositionVector({
+      nodeId: childNodeId,
+      components: subDish.components,
+      foodsByFdcId: scope.foodsByFdcId,
+      nutrientIds: scope.nutrientIds,
+      ancestors: [...scope.ancestors, scope.nodeId],
+    });
+    const ratio = this.getSubDishRatio({ component, child, childNodeId });
+    masses.baseMasses.push(child.baseIngredientGrams * ratio);
+    masses.oilMasses.push(child.absorbedFryingOilGrams * ratio);
+    return scaleNutrientVector(child.vector, ratio);
+  }
+
+  private assertValidSubDish(component: DishRecipeComponent): void {
+    if (component.isFryingOilAbsorbed) {
+      throw new Error("A sub-dish cannot also be absorbed frying oil");
+    }
+    if (component.fdcId !== null) {
+      throw new Error(
+        `Sub-dish ${component.canonicalKey} cannot also map to an FDC food`,
+      );
+    }
+  }
+
+  private getSubDishRatio({
+    component,
+    child,
+    childNodeId,
+  }: {
+    component: DishRecipeComponent;
+    child: CompositionVector;
+    childNodeId: string;
+  }): number {
+    if (component.batchGrams > 0 && child.totalActiveWeightGrams === 0) {
+      throw new RangeError(
+        `Sub-dish ${childNodeId} has no active ingredient weight`,
+      );
+    }
+    return child.totalActiveWeightGrams === 0
+      ? 0
+      : component.batchGrams / child.totalActiveWeightGrams;
+  }
+
+  private collectLeafVector({
+    component,
+    scope,
+    masses,
+  }: {
+    component: DishRecipeComponent;
+    scope: CompositionScope;
+    masses: ComponentMasses;
+  }): NutrientVector {
+    const food =
+      component.fdcId === null
+        ? null
+        : scope.foodsByFdcId.get(component.fdcId) ?? null;
+    const vector = this.leafCache.getVector({
+      component,
+      food,
+      nutrientIds: scope.nutrientIds,
+    });
+    if (component.isFryingOilAbsorbed) {
+      masses.oilMasses.push(component.batchGrams);
+    } else {
+      masses.baseMasses.push(component.batchGrams);
+    }
+    return vector;
+  }
+
+  private finalizeComposition(
+    input: CompositionResultInput,
+  ): CompositionVector {
+    const cached = this.entries.lookup({
+      nodeId: input.nodeId,
+      signature: input.signature,
+    });
+    if (cached && this.dirtyNodes.has(input.nodeId)) {
+      this.dirtyNodes.delete(input.nodeId);
+    }
+    const composition = this.buildComposition(input, cached);
     if (!cached) {
       this.buildCount += 1;
-      this.entries.set(nodeId, signature, composition);
+      this.entries.store({
+        nodeId: input.nodeId,
+        signature: input.signature,
+        value: composition,
+      });
     }
+    this.updateDigest(input.nodeId, composition.digest);
+    return composition;
+  }
 
+  private buildComposition(
+    input: CompositionResultInput,
+    cached: CompositionVector | undefined,
+  ): CompositionVector {
+    const vector =
+      cached?.vector ??
+      this.combineVectors({
+        components: input.components,
+        componentVectors: input.componentVectors,
+        nutrientIds: input.nutrientIds,
+      });
+    if (cached) return { ...cached, componentVectors: input.componentVectors };
+    return {
+      digest: createContentDigest(input.signature),
+      totalActiveWeightGrams: input.totalActiveWeightGrams,
+      baseIngredientGrams: input.baseIngredientGrams,
+      absorbedFryingOilGrams: input.absorbedFryingOilGrams,
+      vector,
+      componentVectors: input.componentVectors,
+    };
+  }
+
+  private updateDigest(nodeId: string, digest: string): void {
     const previousDigest = this.activeDigests.get(nodeId);
-    this.activeDigests.set(nodeId, composition.digest);
-    if (previousDigest !== composition.digest) {
+    this.activeDigests.set(nodeId, digest);
+    if (previousDigest !== digest) {
       this.invalidateParents(nodeId);
     } else {
       this.dirtyNodes.delete(nodeId);
     }
-    return composition;
   }
 
   private assertSafePath(
@@ -188,12 +355,18 @@ export class DishRecipeCompositionVectorCache {
     }
   }
 
-  private combineVectors(
-    components: readonly DishRecipeComponent[],
-    componentVectors: ReadonlyMap<number, NutrientVector>,
-    nutrientIds: ReadonlySet<number>,
-  ): NutrientVector {
-    const active = components.filter(({ batchGrams }) => batchGrams > 0);
+  private combineVectors({
+    components,
+    componentVectors,
+    nutrientIds,
+  }: {
+    components: readonly DishRecipeComponent[];
+    componentVectors: ReadonlyMap<number, NutrientVector>;
+    nutrientIds: ReadonlySet<number>;
+  }): NutrientVector {
+    const activeCount = components.filter(
+      ({ batchGrams }) => batchGrams > 0,
+    ).length;
     const result = new Map<number, NutrientVectorValue>();
     for (const nutrientId of nutrientIds) {
       const entries = components.flatMap((component, index) =>
@@ -201,34 +374,38 @@ export class DishRecipeCompositionVectorCache {
           ? [componentVectors.get(index)?.get(nutrientId)]
           : [],
       );
-      const measured = entries.flatMap((entry) =>
-        entry?.measuredSubtotal === null || entry === undefined
-          ? []
-          : [entry.measuredSubtotal],
+      result.set(
+        nutrientId,
+        this.combineNutrientEntries({ entries, activeCount }),
       );
-      const measuredSubtotal =
-        measured.length > 0 ? compensatedSum(measured) : null;
-      const measuredGrams = compensatedSum(
-        entries.map((entry) => entry?.measuredGrams ?? 0),
-      );
-      const complete =
-        active.length > 0 &&
-        entries.every(
-          (entry) => entry?.coverageStatus === "complete",
-        );
-      const coverageStatus = complete
-        ? "complete"
-        : measured.length > 0
-          ? "partial"
-          : "missing";
-      result.set(nutrientId, {
-        state: complete ? "measured" : "missing",
-        amount: complete ? measuredSubtotal : null,
-        measuredSubtotal,
-        coverageStatus,
-        measuredGrams,
-      });
     }
     return result;
+  }
+
+  private combineNutrientEntries({
+    entries,
+    activeCount,
+  }: {
+    entries: (NutrientVectorValue | undefined)[];
+    activeCount: number;
+  }): NutrientVectorValue {
+    const measured = collectMeasuredSubtotals(entries);
+    const measuredSubtotal = measured.length > 0 ? compensatedSum(measured) : null;
+    const measuredGrams = compensatedSum(
+      entries.map((entry) => entry?.measuredGrams ?? 0),
+    );
+    const complete = activeCount > 0 && entries.every(isCompleteEntry);
+    const coverageStatus = complete
+      ? "complete"
+      : measured.length > 0
+        ? "partial"
+        : "missing";
+    return {
+      state: complete ? "measured" : "missing",
+      amount: complete ? measuredSubtotal : null,
+      measuredSubtotal,
+      coverageStatus,
+      measuredGrams,
+    };
   }
 }

@@ -31,20 +31,25 @@ const normalizeDestinationPath = (
   return pathname;
 };
 
+const getReturnFromString = (target: string): string | null => {
+  const queryIndex = target.indexOf("?");
+  if (queryIndex < 0) return null;
+  return new URLSearchParams(target.slice(queryIndex + 1)).get("returnTo");
+};
+
+const getReturnFromParams = (target: JumpIntentTargetLike): string | null => {
+  const raw = target.params?.returnTo;
+  const candidate = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof candidate !== "string") return null;
+  return candidate.length > 0 ? candidate : null;
+};
+
 const extractReturnToParam = (
   target: MaybeJumpIntentTarget,
 ): string | null => {
-  if (typeof target === "string") {
-    const queryIndex = target.indexOf("?");
-    if (queryIndex < 0) return null;
-    return new URLSearchParams(target.slice(queryIndex + 1)).get("returnTo");
-  }
+  if (typeof target === "string") return getReturnFromString(target);
   if (!target || typeof target.pathname !== "string") return null;
-  const raw = target.params?.returnTo;
-  const candidate = Array.isArray(raw) ? raw[0] : raw;
-  return typeof candidate === "string" && candidate.length > 0
-    ? candidate
-    : null;
+  return getReturnFromParams(target);
 };
 
 /**

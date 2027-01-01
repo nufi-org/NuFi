@@ -21,17 +21,20 @@ export interface DishCatalogItem {
   recordKind: "full" | "catalog";
 }
 
+const BADGE_CODES: readonly DishCatalogBadgeCode[] = [
+  "under_review",
+  "unconfirmed_single_source",
+  "unverified_source",
+];
+
+const isBadgeCode = (value: string): value is DishCatalogBadgeCode =>
+  BADGE_CODES.includes(value as DishCatalogBadgeCode);
+
 const normalizeBadgeCode = (
   value: string | null,
 ): DishCatalogBadgeCode | null => {
   if (value === null) return null;
-  if (
-    value === "under_review" ||
-    value === "unconfirmed_single_source" ||
-    value === "unverified_source"
-  ) {
-    return value;
-  }
+  if (isBadgeCode(value)) return value;
   throw new Error(`Unsupported dish catalog badge code: ${value}`);
 };
 

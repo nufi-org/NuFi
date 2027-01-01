@@ -103,16 +103,23 @@ const rr = fs.existsSync(rrPath) ? JSON.parse(fs.readFileSync(rrPath, "utf8")) :
 const fr = fs.existsSync(frPath) ? JSON.parse(fs.readFileSync(frPath, "utf8")) : { results: [] };
 const rrByKey = new Map(rr.map((r) => [r.canonical_key, r]));
 const frByKey = new Map((fr.results ?? []).map((r) => [r.canonical_key, r]));
-const evidenceFor = (key) => {
-  const refs = [];
-  for (const p of rrByKey.get(key)?.pages ?? []) {
-    if (!p.ok || !p.url) continue;
+const pageEvidenceRefs = (key) =>
+  (rrByKey.get(key)?.pages ?? []).flatMap((p) => {
+    if (!p.ok || !p.url) return [];
     const filePath = p.file ? path.join(pagesDir, p.file) : null;
-    refs.push({ source_id: p.url, sha256: filePath && fs.existsSync(filePath) ? shaFile(filePath) : null, release_date: null });
-  }
-  for (const f of frByKey.get(key)?.fetch ?? []) {
-    if (!f.ok || !f.url) continue;
-    if (!refs.some((r) => r.source_id === f.url)) refs.push({ source_id: f.url, sha256: null, release_date: null });
+    return [{ source_id: p.url, sha256: filePath && fs.existsSync(filePath) ? shaFile(filePath) : null, release_date: null }];
+  });
+
+const fetchEvidenceRefs = (key) =>
+  (frByKey.get(key)?.fetch ?? [])
+    .filter((f) => f.ok && f.url)
+    .map((f) => ({ source_id: f.url, sha256: null, release_date: null }));
+
+const evidenceFor = (key) => {
+  const refs = pageEvidenceRefs(key);
+  for (const ref of fetchEvidenceRefs(key)) {
+    if (refs.some((r) => r.source_id === ref.source_id)) continue;
+    refs.push(ref);
   }
   return refs;
 };

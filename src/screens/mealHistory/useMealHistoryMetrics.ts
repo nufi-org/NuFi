@@ -17,6 +17,53 @@ import {
 } from "./mealHistoryModel";
 import { registerJumpIntent } from "@/src/utils/navigation/jumpIntent";
 
+const useMealHistoryLabels = ({
+  selectedTab,
+  startDate,
+  currentDate,
+  language,
+}: {
+  selectedTab: "daily" | "weekly" | "monthly";
+  startDate: Date;
+  currentDate: Date;
+  language: string;
+}) => {
+  const displayDate = resolveMealHistoryDisplayDate(
+    selectedTab,
+    startDate,
+    currentDate,
+  );
+  return {
+    selectedDateKey: format(displayDate, "yyyy-MM-dd"),
+    formattedSelectedDay: format(displayDate, "PPP", {
+      locale: getDateLocale(language),
+    }),
+  };
+};
+
+const useMealHistorySummaries = ({ selectedDateKey }: { selectedDateKey: string }) => {
+  const nutritionState = useNutritionSystemStore((s) => s.state);
+  const nutritionPlan = useNutritionSystemStore((s) => s.plan);
+  const routingStore = useAddMealRoutingStore();
+  const activeTargets = resolveActiveDailyTargets(
+    nutritionState,
+    nutritionPlan,
+    selectedDateKey,
+  );
+  const weeklySmoothing = computeWeeklySmoothingSummary({
+    dailyLogs: readAppUsageSignalsFromStorage().dailyLogs,
+    targetDate: selectedDateKey,
+    dailyGoalKcal: activeTargets.targetCalories,
+    enabled: routingStore.prefs.weeklySmoothingEnabled,
+  });
+  const hasHistoricalLock = resolveHasHistoricalLock({
+    selectedDateKey,
+    todayDateKey: formatLocalDateKey(new Date()),
+    targetSnapshotsByDate: routingStore.prefs.targetSnapshotsByDate,
+  });
+  return { weeklySmoothing, hasHistoricalLock };
+};
+
 export const useMealHistoryMetrics = ({
   selectedTab,
   startDate,
@@ -32,35 +79,14 @@ export const useMealHistoryMetrics = ({
   setCurrentDate: (date: Date) => void;
   language: string;
 }) => {
-  const displayDate = resolveMealHistoryDisplayDate(
+  const { selectedDateKey, formattedSelectedDay } = useMealHistoryLabels({
     selectedTab,
     startDate,
     currentDate,
-  );
-  const selectedDateKey = format(displayDate, "yyyy-MM-dd");
-  const formattedSelectedDay = format(displayDate, "PPP", {
-    locale: getDateLocale(language),
+    language,
   });
-  const nutritionState = useNutritionSystemStore((s) => s.state);
-  const nutritionPlan = useNutritionSystemStore((s) => s.plan);
-  const routingStore = useAddMealRoutingStore();
-  const todayDateKey = formatLocalDateKey(new Date());
-  const appSignals = readAppUsageSignalsFromStorage();
-  const activeTargets = resolveActiveDailyTargets(
-    nutritionState,
-    nutritionPlan,
+  const { weeklySmoothing, hasHistoricalLock } = useMealHistorySummaries({
     selectedDateKey,
-  );
-  const weeklySmoothing = computeWeeklySmoothingSummary({
-    dailyLogs: appSignals.dailyLogs,
-    targetDate: selectedDateKey,
-    dailyGoalKcal: activeTargets.targetCalories,
-    enabled: routingStore.prefs.weeklySmoothingEnabled,
-  });
-  const hasHistoricalLock = resolveHasHistoricalLock({
-    selectedDateKey,
-    todayDateKey,
-    targetSnapshotsByDate: routingStore.prefs.targetSnapshotsByDate,
   });
 
   const handleOpenDayMeals = (targetDateKey = selectedDateKey) => {

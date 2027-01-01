@@ -2,7 +2,14 @@ import {
   isShareLayoutValid,
   rebalanceComponents,
   type RebalanceComponent,
+  type RebalanceResult,
 } from "../rebalance";
+
+const expectValidResult = (result: RebalanceResult) => {
+  expect(result.ok).toBe(true);
+  expect(result.total_share_pct).toBe(100);
+  expect(isShareLayoutValid(result.components)).toBe(true);
+};
 
 const makeComponent = (
   component_id: string,
@@ -30,10 +37,9 @@ describe("rebalanceComponents", () => {
       makeComponent("sauce", 10, { rebalance_policy: { rebalance_priority: 3, allow_auto_unlock_fallback: false } }),
     ];
     const result = rebalanceComponents(components, "rice", 70);
-    expect(result.ok).toBe(true);
     expect(result.components.map((c) => c.share_pct)).toEqual([70, 20, 10]);
     expect(result.adjusted).toEqual([{ component_id: "rice", from_pct: 60, to_pct: 70 }, { component_id: "lentils", from_pct: 30, to_pct: 20 }]);
-    expect(isShareLayoutValid(result.components)).toBe(true);
+    expectValidResult(result);
   });
 
   it("respects ui_bounds and spills to the next priority", () => {
@@ -96,8 +102,7 @@ describe("rebalanceComponents", () => {
     ];
     const result = rebalanceComponents(components, "rice", 40);
     expect(result.ok).toBe(true);
-    expect(result.total_share_pct).toBe(100);
     expect(result.components[1].share_pct + result.components[2].share_pct).toBe(60);
-    expect(isShareLayoutValid(result.components)).toBe(true);
+    expectValidResult(result);
   });
 });

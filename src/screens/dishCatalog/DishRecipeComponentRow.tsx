@@ -26,50 +26,177 @@ interface DishRecipeComponentRowProps {
   onInvalid: () => void;
 }
 
+interface GramsStepperProps {
+  component: DishRecipeComponent;
+  ingredientPath: string;
+  name: string;
+  gramsText: string;
+  onGramsTextChange: (value: string) => void;
+  onCommit: () => void;
+  onChangeGrams: (ingredientId: string, grams: number) => void;
+}
+
+interface RowActionButtonProps {
+  label: string;
+  text: string;
+  onPress: () => void;
+  shape: "icon" | "text";
+}
+
+interface RowHeaderProps {
+  component: DishRecipeComponent;
+  name: string;
+}
+
 const formatGrams = (grams: number): string =>
   new Intl.NumberFormat("en", { maximumFractionDigits: 3 }).format(grams);
 
-const DishRecipeComponentRow = ({
-  component,
-  isArabic,
-  componentPath,
-  onChangeGrams,
-  onChangePreparation,
-  onRemove,
-  onInvalid,
-}: DishRecipeComponentRowProps) => {
-  const { t } = useTranslation();
+const parseGramsText = (text: string): number | null => {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  const grams = Number(trimmed.replace(",", "."));
+  if (!Number.isFinite(grams)) return null;
+  if (grams < 0) return null;
+  return grams;
+};
+
+const RowActionButton = ({
+  label,
+  text,
+  onPress,
+  shape,
+}: RowActionButtonProps) => {
   const tokens = useModeTokens();
   const { responsiveSize } = useProportionalScale();
-  const ingredientId = getDishRecipeIngredientId(component);
-  const ingredientPath = componentPath ?? getDishRecipeComponentPath(component);
-  const name = isArabic ? component.nameAr : component.nameEn;
-  const [gramsText, setGramsText] = useState(formatGrams(component.batchGrams));
   const bodySize = responsiveSize(14, { min: 13, max: 18 }) * tokens.fontScale;
   const controlSize = Math.max(
     tokens.targetSize,
     responsiveSize(44, { min: 44, max: 56 }),
   );
-
-  const commitGrams = () => {
-    const grams = Number(gramsText.replace(",", "."));
-    if (!gramsText.trim() || !Number.isFinite(grams) || grams < 0) {
-      setGramsText(formatGrams(component.batchGrams));
-      onInvalid();
-      return;
-    }
-    onChangeGrams(ingredientPath, grams);
-  };
-
+  const isIcon = shape === "icon";
   return (
-    <View
-      className="border border-zinc-300 dark:border-zinc-700"
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      onPress={onPress}
       style={{
-        borderRadius: responsiveSize(10, { min: 8, max: 14 }),
-        gap: tokens.spacing.sm,
-        padding: tokens.spacing.md,
+        alignItems: "center",
+        borderColor: "#a1a1aa",
+        borderRadius: responsiveSize(8, { min: 6, max: 12 }),
+        borderWidth: 1,
+        height: isIcon ? controlSize : undefined,
+        justifyContent: "center",
+        minHeight: controlSize,
+        paddingHorizontal: isIcon ? undefined : tokens.spacing.md,
+        width: isIcon ? controlSize : undefined,
       }}
     >
+      <Text
+        className="text-zinc-900 dark:text-zinc-100"
+        style={{ fontSize: bodySize }}
+      >
+        {text}
+      </Text>
+    </Pressable>
+  );
+};
+
+const GramsStepper = ({
+  component,
+  ingredientPath,
+  name,
+  gramsText,
+  onGramsTextChange,
+  onCommit,
+  onChangeGrams,
+}: GramsStepperProps) => {
+  const { t } = useTranslation();
+  const tokens = useModeTokens();
+  const { responsiveSize } = useProportionalScale();
+  const bodySize = responsiveSize(14, { min: 13, max: 18 }) * tokens.fontScale;
+  const controlSize = Math.max(
+    tokens.targetSize,
+    responsiveSize(44, { min: 44, max: 56 }),
+  );
+  const ingredientId = getDishRecipeIngredientId(component);
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        flexDirection: "row",
+        flexWrap: "wrap",
+        gap: tokens.spacing.sm,
+      }}
+    >
+      <RowActionButton
+        shape="icon"
+        label={t("dishCatalog.recipe.decreaseWeight", { name })}
+        text={t("dishCatalog.recipe.decreaseSymbol")}
+        onPress={() =>
+          onChangeGrams(
+            ingredientPath,
+            Math.max(0, component.batchGrams - component.uiBounds.step_grams),
+          )
+        }
+      />
+      <TextInput
+        key={`${ingredientId}:${component.batchGrams}`}
+        accessibilityLabel={t("dishCatalog.recipe.ingredientWeightLabel", {
+          name,
+        })}
+        keyboardType="decimal-pad"
+        onChangeText={onGramsTextChange}
+        onEndEditing={onCommit}
+        selectTextOnFocus
+        style={{
+          borderColor: "#a1a1aa",
+          borderRadius: responsiveSize(8, { min: 6, max: 12 }),
+          borderWidth: 1,
+          color: tokens.isDark ? "#f4f4f5" : "#18181b",
+          fontSize: bodySize,
+          minHeight: controlSize,
+          paddingHorizontal: tokens.spacing.sm,
+          textAlign: "center",
+          width: responsiveSize(110, { min: 90, max: 140 }),
+        }}
+        value={gramsText}
+      />
+      <Text
+        className="text-zinc-700 dark:text-zinc-200"
+        style={{ fontSize: bodySize }}
+      >
+        {t("dishCatalog.recipe.gramsUnit")}
+      </Text>
+      <RowActionButton
+        shape="icon"
+        label={t("dishCatalog.recipe.increaseWeight", { name })}
+        text={t("dishCatalog.recipe.increaseSymbol")}
+        onPress={() =>
+          onChangeGrams(
+            ingredientPath,
+            component.batchGrams + component.uiBounds.step_grams,
+          )
+        }
+      />
+      <Text
+        className="text-zinc-700 dark:text-zinc-200"
+        style={{ fontSize: bodySize }}
+      >
+        {t("dishCatalog.recipe.ingredientShare", {
+          share: formatGrams(component.sharePct),
+        })}
+      </Text>
+    </View>
+  );
+};
+
+const RowHeader = ({ component, name }: RowHeaderProps) => {
+  const { t } = useTranslation();
+  const tokens = useModeTokens();
+  const { responsiveSize } = useProportionalScale();
+  const bodySize = responsiveSize(14, { min: 13, max: 18 }) * tokens.fontScale;
+  return (
+    <>
       <Text
         className="font-semibold text-zinc-900 dark:text-zinc-100"
         style={{ fontSize: bodySize }}
@@ -92,97 +219,57 @@ const DishRecipeComponentRow = ({
           {t(`dishCatalog.recipe.states.${component.cookingState}`)}
         </Text>
       ) : null}
-      <View
-        style={{
-          alignItems: "center",
-          flexDirection: "row",
-          flexWrap: "wrap",
-          gap: tokens.spacing.sm,
-        }}
-      >
-        <Pressable
-          accessibilityLabel={t("dishCatalog.recipe.decreaseWeight", { name })}
-          accessibilityRole="button"
-          onPress={() =>
-            onChangeGrams(
-              ingredientPath,
-              Math.max(0, component.batchGrams - component.uiBounds.step_grams),
-            )
-          }
-          style={{
-            alignItems: "center",
-            borderColor: "#a1a1aa",
-            borderRadius: responsiveSize(8, { min: 6, max: 12 }),
-            borderWidth: 1,
-            height: controlSize,
-            justifyContent: "center",
-            width: controlSize,
-          }}
-        >
-          <Text className="text-zinc-900 dark:text-zinc-100" style={{ fontSize: bodySize }}>
-            {t("dishCatalog.recipe.decreaseSymbol")}
-          </Text>
-        </Pressable>
-        <TextInput
-          key={`${ingredientId}:${component.batchGrams}`}
-          accessibilityLabel={t("dishCatalog.recipe.ingredientWeightLabel", {
-            name,
-          })}
-          keyboardType="decimal-pad"
-          onChangeText={setGramsText}
-          onEndEditing={commitGrams}
-          selectTextOnFocus
-          style={{
-            borderColor: "#a1a1aa",
-            borderRadius: responsiveSize(8, { min: 6, max: 12 }),
-            borderWidth: 1,
-            color: tokens.isDark ? "#f4f4f5" : "#18181b",
-            fontSize: bodySize,
-            minHeight: controlSize,
-            paddingHorizontal: tokens.spacing.sm,
-            textAlign: "center",
-            width: responsiveSize(110, { min: 90, max: 140 }),
-          }}
-          value={gramsText}
-        />
-        <Text
-          className="text-zinc-700 dark:text-zinc-200"
-          style={{ fontSize: bodySize }}
-        >
-          {t("dishCatalog.recipe.gramsUnit")}
-        </Text>
-        <Pressable
-          accessibilityLabel={t("dishCatalog.recipe.increaseWeight", { name })}
-          accessibilityRole="button"
-          onPress={() =>
-            onChangeGrams(
-              ingredientPath,
-              component.batchGrams + component.uiBounds.step_grams,
-            )
-          }
-          style={{
-            alignItems: "center",
-            borderColor: "#a1a1aa",
-            borderRadius: responsiveSize(8, { min: 6, max: 12 }),
-            borderWidth: 1,
-            height: controlSize,
-            justifyContent: "center",
-            width: controlSize,
-          }}
-        >
-          <Text className="text-zinc-900 dark:text-zinc-100" style={{ fontSize: bodySize }}>
-            {t("dishCatalog.recipe.increaseSymbol")}
-          </Text>
-        </Pressable>
-        <Text
-          className="text-zinc-700 dark:text-zinc-200"
-          style={{ fontSize: bodySize }}
-        >
-          {t("dishCatalog.recipe.ingredientShare", {
-            share: formatGrams(component.sharePct),
-          })}
-        </Text>
-      </View>
+    </>
+  );
+};
+
+
+const DishRecipeComponentRow = ({
+  component,
+  isArabic,
+  componentPath,
+  onChangeGrams,
+  onChangePreparation,
+  onRemove,
+  onInvalid,
+}: DishRecipeComponentRowProps) => {
+  const { t } = useTranslation();
+  const tokens = useModeTokens();
+  const { responsiveSize } = useProportionalScale();
+  const ingredientPath = componentPath ?? getDishRecipeComponentPath(component);
+  const name = isArabic ? component.nameAr : component.nameEn;
+  const [gramsText, setGramsText] = useState(formatGrams(component.batchGrams));
+  const bodySize = responsiveSize(14, { min: 13, max: 18 }) * tokens.fontScale;
+
+  const commitGrams = () => {
+    const grams = parseGramsText(gramsText);
+    if (grams === null) {
+      setGramsText(formatGrams(component.batchGrams));
+      onInvalid();
+      return;
+    }
+    onChangeGrams(ingredientPath, grams);
+  };
+
+  return (
+    <View
+      className="border border-zinc-300 dark:border-zinc-700"
+      style={{
+        borderRadius: responsiveSize(10, { min: 8, max: 14 }),
+        gap: tokens.spacing.sm,
+        padding: tokens.spacing.md,
+      }}
+    >
+      <RowHeader component={component} name={name} />
+      <GramsStepper
+        component={component}
+        ingredientPath={ingredientPath}
+        name={name}
+        gramsText={gramsText}
+        onGramsTextChange={setGramsText}
+        onCommit={commitGrams}
+        onChangeGrams={onChangeGrams}
+      />
       <DishRecipeComponentSource
         component={component}
         bodySize={bodySize}
@@ -193,24 +280,12 @@ const DishRecipeComponentRow = ({
         name={name}
         onChange={(state) => onChangePreparation(ingredientPath, state)}
       />
-      <Pressable
-        accessibilityLabel={t("dishCatalog.recipe.removeIngredient", { name })}
-        accessibilityRole="button"
+      <RowActionButton
+        shape="text"
+        label={t("dishCatalog.recipe.removeIngredient", { name })}
+        text={t("dishCatalog.recipe.removeIngredient", { name })}
         onPress={() => onRemove(ingredientPath)}
-        style={{
-          alignItems: "center",
-          borderColor: "#a1a1aa",
-          borderRadius: responsiveSize(8, { min: 6, max: 12 }),
-          borderWidth: 1,
-          justifyContent: "center",
-          minHeight: controlSize,
-          paddingHorizontal: tokens.spacing.md,
-        }}
-      >
-        <Text className="text-zinc-800 dark:text-zinc-100" style={{ fontSize: bodySize }}>
-          {t("dishCatalog.recipe.removeIngredient", { name })}
-        </Text>
-      </Pressable>
+      />
       {component.subDish?.components.length ? (
         <DishRecipeComponentChildren
           components={component.subDish.components}
