@@ -137,14 +137,18 @@ if (taintFindings.length > 0) {
   }
 }
 
-for (const error of report.errors ?? []) {
+const formatScanError = (error) => {
+  const rawType = error.type;
+  const type = Array.isArray(rawType) ? rawType[0] : (rawType ?? "unknown");
+  const path = error.path ?? rawType?.[1]?.[0]?.path ?? "";
   const details =
     typeof error.message === "string"
       ? error.message
       : JSON.stringify(error.message ?? error);
-  console.error(
-    `SCAN ERROR ${error.type ?? "unknown"} ${error.path ?? ""} ${details}`.trim(),
-  );
+  return `SCAN ERROR ${type} ${path} ${details}`.trim();
+};
+for (const error of report.errors ?? []) {
+  console.error(formatScanError(error));
 }
 
 console.log(

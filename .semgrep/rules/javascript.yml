@@ -69,6 +69,19 @@ rules:
               const $PARAMS = new URLSearchParams(...)
               ...
           - pattern: $PARAMS.get(...)
+    pattern-propagators:
+      - pattern: $TO = $FROM.trim()
+        from: $FROM
+        to: $TO
+      - pattern: $TO = $FROM.toString()
+        from: $FROM
+        to: $TO
+      - pattern: $TO = String($FROM)
+        from: $FROM
+        to: $TO
+      - pattern: $TO = JSON.parse($FROM)
+        from: $FROM
+        to: $TO
     pattern-sinks:
       - pattern: eval($CODE)
       - pattern: new Function(...)

@@ -24,6 +24,9 @@ function evaluateUntrustedResponse(response) {
   eval(source);
   // ruleid: nufi.javascript.untrusted-dynamic-code
   eval(response.data);
+  const normalized = source.trim();
+  // ruleid: nufi.javascript.untrusted-dynamic-code
+  eval(normalized);
   // ok: nufi.javascript.untrusted-dynamic-code
   eval("1 + 1");
 }

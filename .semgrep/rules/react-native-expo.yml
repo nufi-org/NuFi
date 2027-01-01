@@ -35,6 +35,16 @@ rules:
                 ...
               })
           - pattern: $EVENT.url
+    pattern-propagators:
+      - pattern: $TO = $FROM.trim()
+        from: $FROM
+        to: $TO
+      - pattern: $TO = $FROM.toString()
+        from: $FROM
+        to: $TO
+      - pattern: $TO = String($FROM)
+        from: $FROM
+        to: $TO
     pattern-sinks:
       - patterns:
           - pattern: Linking.openURL($URL)
@@ -77,6 +87,13 @@ rules:
       - pattern: useLocalSearchParams(...)
       - pattern: useGlobalSearchParams(...)
       - pattern: Linking.getInitialURL(...)
+    pattern-propagators:
+      - pattern: $TO = $FROM.trim()
+        from: $FROM
+        to: $TO
+      - pattern: $TO = String($FROM)
+        from: $FROM
+        to: $TO
     pattern-sanitizers:
       - pattern: resolveAddonActionRoute(...)
       - pattern: normalizeCustomizationScreen(...)
@@ -140,6 +157,13 @@ rules:
           - metavariable-regex:
               metavariable: $RESPONSE
               regex: '(?i).*(response|res|result)'
+    pattern-propagators:
+      - pattern: $TO = $FROM.trim()
+        from: $FROM
+        to: $TO
+      - pattern: $TO = String($FROM)
+        from: $FROM
+        to: $TO
     pattern-sinks:
       - patterns:
           - pattern-either:

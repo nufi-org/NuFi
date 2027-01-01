@@ -7,6 +7,9 @@ function openExternalDestination() {
   const { destination } = useLocalSearchParams<{ destination: string }>();
   // ruleid: nufi.react-native.untrusted-external-url
   void Linking.openURL(destination);
+  const trimmedDestination = destination.trim();
+  // ruleid: nufi.react-native.untrusted-external-url
+  void Linking.openURL(trimmedDestination);
   if (isSafeExternalUrl(destination)) {
     // ok: nufi.react-native.untrusted-external-url
     void Linking.openURL(destination);
@@ -24,6 +27,9 @@ function navigateFromRouteParameter() {
   const { destination } = useLocalSearchParams<{ destination: string }>();
   // ruleid: nufi.expo.untrusted-navigation-target
   router.push(destination);
+  const normalizedDestination = destination.trim();
+  // ruleid: nufi.expo.untrusted-navigation-target
+  router.push(normalizedDestination);
   // ok: nufi.expo.untrusted-navigation-target
   router.push({ pathname: "/detail", params: { destination } });
   // ok: nufi.expo.untrusted-navigation-target
@@ -36,6 +42,9 @@ function sendRouteParameterAsRequestUrl() {
   const { endpoint } = useLocalSearchParams<{ endpoint: string }>();
   // ruleid: nufi.expo.untrusted-request-destination
   void fetch(endpoint);
+  const normalizedEndpoint = endpoint.trim();
+  // ruleid: nufi.expo.untrusted-request-destination
+  void fetch(normalizedEndpoint);
 }
 
 function requestFromWorkerEvent(event) {
