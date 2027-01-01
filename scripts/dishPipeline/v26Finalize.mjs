@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { openDatabase } from "./db.mjs";
 import { writeCompactBundle, DICT_META } from "./migrateCompact.mjs";
 import { evidenceMeta, loadEvidence, validateEvidenceSchema } from "./evidence.mjs";
+import { compareStrings } from "./textUtils.mjs";
 
 const OUT = path.resolve("dish-pipeline-data");
 const DB = path.join(OUT, "nufi-v2.2.sqlite");
@@ -118,9 +119,9 @@ const ledger = {
   alias_gap_details: gaps,
   evidence_schema_gate_passed: evidenceValid,
   proxy_backed_dishes_count: proxyBackedDishKeys.size,
-  proxy_backed_dish_keys: [...proxyBackedDishKeys].sort(),
+  proxy_backed_dish_keys: [...proxyBackedDishKeys].sort(compareStrings),
   external_reference_dishes_count: externalReferenceDishKeys.size,
-  external_reference_dish_keys: [...externalReferenceDishKeys].sort(),
+  external_reference_dish_keys: [...externalReferenceDishKeys].sort(compareStrings),
   cmp_frying_status: cmpFrying.length > 0 && cmpFrying.every((x) => x.fdc === 2710180 && x.conf === "close_proxy" && x.absorbed === true && !x.gap) ? "verified" : "needs review",
   cmp_frying: cmpFrying,
   gaps,

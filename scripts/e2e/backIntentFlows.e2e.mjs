@@ -7,7 +7,8 @@ import path from "node:path";
 import { createRequire } from "node:module";
 
 const BASE_URL = process.env.E2E_BASE_URL ?? "http://127.0.0.1:4173";
-const RUNNER_DIR = process.env.E2E_PLAYWRIGHT_DIR ?? "/tmp/pw-runner";
+const RUNNER_DIR =
+  process.env.E2E_PLAYWRIGHT_DIR ?? path.join(os.homedir(), ".cache", "nufi-pw-runner");
 
 const requireFromRunner = createRequire(path.join(RUNNER_DIR, "package.json"));
 const { chromium } = requireFromRunner("playwright-core");

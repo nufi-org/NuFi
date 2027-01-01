@@ -3,7 +3,7 @@ import { Linking } from "react-native";
 
 declare function isSafeExternalUrl(value: string): boolean;
 
-function openExternalDestination() {
+function useOpenExternalDestination() {
   const { destination } = useLocalSearchParams<{ destination: string }>();
   // ruleid: nufi.react-native.untrusted-external-url
   void Linking.openURL(destination);
@@ -23,7 +23,7 @@ function openExternalDestination() {
   }
 }
 
-function navigateFromRouteParameter() {
+function useNavigateFromRouteParameter() {
   const { destination } = useLocalSearchParams<{ destination: string }>();
   // ruleid: nufi.expo.untrusted-navigation-target
   router.push(destination);
@@ -38,7 +38,7 @@ function navigateFromRouteParameter() {
   router.push({ pathname: destination });
 }
 
-function sendRouteParameterAsRequestUrl() {
+function useSendRouteParameterAsRequestUrl() {
   const { endpoint } = useLocalSearchParams<{ endpoint: string }>();
   // ruleid: nufi.expo.untrusted-request-destination
   void fetch(endpoint);

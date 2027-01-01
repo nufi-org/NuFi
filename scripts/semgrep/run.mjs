@@ -1,6 +1,6 @@
-import { readdirSync } from "node:fs";
+import { accessSync, constants, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { extname, relative, resolve } from "node:path";
+import { delimiter, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const projectRoot = resolve(fileURLToPath(new URL("../../", import.meta.url)));
@@ -28,6 +28,26 @@ const rootSourceFiles = readdirSync(projectRoot, { withFileTypes: true })
 const targets = fileMode
   ? requestedTargets
   : ["src", "scripts", "dish-pipeline-data", "__mocks__", ...rootSourceFiles];
+const resolveSemgrepExecutable = () => {
+  const binary = process.platform === "win32" ? "semgrep.cmd" : "semgrep";
+  const dirs = (process.env.PATH ?? "").split(delimiter).filter(Boolean);
+  for (const dir of dirs) {
+    const candidate = join(dir, binary);
+    try {
+      accessSync(candidate, constants.X_OK);
+      return candidate;
+    } catch {
+      // Continue searching the remaining directories.
+    }
+  }
+  return null;
+};
+const semgrepExecutable = resolveSemgrepExecutable();
+if (!semgrepExecutable) {
+  console.error("Unable to locate the Semgrep executable on PATH.");
+  console.error("Install it with: python -m pip install -r .semgrep/requirements.txt");
+  process.exit(2);
+}
 const includeArgs = [...allowedExtensions].flatMap((extension) => [
   "--include",
   `*${extension}`,
@@ -41,7 +61,7 @@ const scanOptions = [
   "--metrics=off",
   ...includeArgs,
 ];
-const scan = spawnSync("semgrep", [...scanOptions, "--json", "--quiet", ...targets], {
+const scan = spawnSync(semgrepExecutable, [...scanOptions, "--json", "--quiet", ...targets], {
   cwd: projectRoot,
   encoding: "utf8",
   maxBuffer: 64 * 1024 * 1024,
@@ -75,13 +95,36 @@ for (const finding of findings) {
   console.log(`  ${finding.extra?.message ?? "Semgrep finding"}`);
 }
 
+const splitRuleSections = (output) => {
+  const sections = [];
+  let current = [];
+  for (const line of output.split("\n")) {
+    if (current.length > 0 && line.includes("semgrep.rules.")) {
+      sections.push(current.join("\n"));
+      current = [];
+    }
+    current.push(line);
+  }
+  if (current.length > 0) sections.push(current.join("\n"));
+  return sections;
+};
+
+const extractRuleLines = (text) => {
+  const lines = [];
+  for (const rawLine of text.split("\n")) {
+    const match = /^(\d+)┆/.exec(rawLine.trimStart());
+    if (match) lines.push(Number(match[1]));
+  }
+  return lines;
+};
+
 const taintFindings = findings.filter(
   (finding) => finding.extra?.metadata?.analysis === "taint",
 );
 if (taintFindings.length > 0) {
   const traceTargets = [...new Set(taintFindings.map((finding) => finding.path))];
   const traceScan = spawnSync(
-    "semgrep",
+    semgrepExecutable,
     [...scanOptions, "--dataflow-traces", ...traceTargets],
     {
       cwd: projectRoot,
@@ -93,17 +136,15 @@ if (taintFindings.length > 0) {
     console.error(`Unable to collect taint traces: ${traceScan.error?.message ?? traceScan.stderr}`);
     process.exitCode = 2;
   } else {
-    const sections = traceScan.stdout.split(
-      /(?=^\s*.*semgrep\.rules\.)/m,
-    );
+    const sections = splitRuleSections(traceScan.stdout);
     for (const finding of taintFindings) {
       const section = sections.find((part) => {
         if (!part.includes(finding.check_id)) return false;
         const sinkStart = part.indexOf("This is how taint reaches the sink:");
         return (
           sinkStart >= 0 &&
-          [...part.slice(sinkStart).matchAll(/^\s*(\d+)┆/gm)].some(
-            (match) => Number(match[1]) === finding.start?.line,
+          extractRuleLines(part.slice(sinkStart)).some(
+            (lineNumber) => lineNumber === finding.start?.line,
           )
         );
       });
@@ -116,14 +157,12 @@ if (taintFindings.length > 0) {
       if (sourceStart < 0 || sinkStart < 0) continue;
       const sourceEnd = intermediateStart > sourceStart ? intermediateStart : sinkStart;
       const intermediateEnd = sinkStart;
-      const extractLines = (text) =>
-        [...text.matchAll(/^\s*(\d+)┆/gm)].map((match) => Number(match[1]));
-      const sourceLines = extractLines(section.slice(sourceStart, sourceEnd));
+      const sourceLines = extractRuleLines(section.slice(sourceStart, sourceEnd));
       const intermediateLines =
         intermediateStart > sourceStart
-          ? extractLines(section.slice(intermediateStart, intermediateEnd))
+          ? extractRuleLines(section.slice(intermediateStart, intermediateEnd))
           : [];
-      const sinkLines = extractLines(section.slice(sinkStart));
+      const sinkLines = extractRuleLines(section.slice(sinkStart));
       const file = relative(projectRoot, resolve(projectRoot, finding.path));
       const trace = [
         ...new Set([

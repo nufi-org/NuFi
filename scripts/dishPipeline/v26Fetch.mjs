@@ -5,6 +5,7 @@ import path from "node:path";
 import { openDatabase } from "./db.mjs";
 import { createSourceFetcher } from "./sources.mjs";
 import { findChromiumExecutable } from "./chromium.mjs";
+import { compareStrings, stripTags } from "./textUtils.mjs";
 
 const OUT = path.resolve("dish-pipeline-data");
 const triage = JSON.parse(fs.readFileSync(path.join(OUT, "v25-no-source-triage.json"), "utf8"));
@@ -23,18 +24,18 @@ const TTL_DAYS = 7;
 const now = Date.now();
 const expires_at = new Date(now + TTL_DAYS * 86400000).toISOString();
 const norm = (s) => String(s ?? "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
-const normQuerySet = (en, ar, slug) => [norm(en), norm(ar), norm(String(slug).replace(/-/g, " "))].filter(Boolean).sort().join("|");
+const normQuerySet = (en, ar, slug) => [norm(en), norm(ar), norm(String(slug).replace(/-/g, " "))].filter(Boolean).sort(compareStrings).join("|");
 
 const cachePath = path.join(OUT, "v26-negative-cache.json");
 const negativeCache = fs.existsSync(cachePath) ? JSON.parse(fs.readFileSync(cachePath, "utf8")) : { schema_version: "2.6", entries: [] };
 for (const key of targetKeys) {
   const qs = normQuerySet(nameFor(key, "en"), nameFor(key, "ar"), dishRows.get(key)?.slug);
-  const exists = negativeCache.entries.some((e) => e.canonical_key === key && e.normalized_query_set === qs && e.domain_set === [...OLD_DOMAINS].sort().join(","));
+  const exists = negativeCache.entries.some((e) => e.canonical_key === key && e.normalized_query_set === qs && e.domain_set === [...OLD_DOMAINS].sort(compareStrings).join(","));
   if (!exists) {
     negativeCache.entries.push({
       canonical_key: key,
       normalized_query_set: qs,
-      domain_set: [...OLD_DOMAINS].sort().join(","),
+      domain_set: [...OLD_DOMAINS].sort(compareStrings).join(","),
       reason: "no_public_source_found_after_v25_query",
       created_at: new Date(now).toISOString(),
       expires_at,
@@ -89,7 +90,7 @@ function parseIngredients(html) {
   for (const m of html.matchAll(pattern)) {
     try {
       const ings = extractLdRecipeIngredients(m[1]);
-      if (ings.length) return ings.map((x) => String(x).replace(/<[^>]+>/g, "").trim());
+      if (ings.length) return ings.map((x) => stripTags(x).trim());
     } catch {}
   }
   return [];
@@ -116,7 +117,7 @@ for (const key of targetKeys) {
       rec.queries.push({ host: domain.host, skipped: "cooldown" });
       continue;
     }
-    const ds = [...OLD_DOMAINS, domain.host].sort().join(",");
+    const ds = [...OLD_DOMAINS, domain.host].sort(compareStrings).join(",");
     if (cacheHitFor(key, qs, ds)) {
       cacheHits += 1;
       rec.queries.push({ host: domain.host, skipped: "negative_cache" });
@@ -198,6 +199,13 @@ for (const key of targetKeys) {
   if (!rec.retrieval_miss_reason) rec.retrieval_miss_reason = "off-family";
   results.push(rec);
 }
+const missReasons = results.reduce(
+  (acc, result) => ({
+    ...acc,
+    [result.retrieval_miss_reason]: (acc[result.retrieval_miss_reason] ?? 0) + 1,
+  }),
+  {},
+);
 const summary = {
   generated_at: new Date().toISOString(),
   target_regional_fetch: targetKeys.length,
@@ -205,8 +213,8 @@ const summary = {
   usage: fetcher.usage,
   domain_cooldown: cooldownLog,
   circuit_breaker: breakerLog,
-  miss_reasons: results.reduce((a, r) => ({ ...a, [r.retrieval_miss_reason]: (a[r.retrieval_miss_reason] ?? 0) + 1 }), {}),
-  sources_found: results.filter((r) => r.retrieval_miss_reason === "sources-found-unmapped").length,
+  miss_reasons: missReasons,
+  sources_found: missReasons["sources-found-unmapped"] ?? 0,
   failures: failures.length,
 };
 fs.writeFileSync(path.join(OUT, "v26-fetch-results.json"), JSON.stringify({ summary, results }, null, 2));

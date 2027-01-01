@@ -28,7 +28,7 @@ function lookup(fdcId) {
     fdc_id: fdcId,
     exists: true,
     dataset: row.dataset,
-    dataset_release: row.dataset === "SR Legacy" ? "2018-04" : row.dataset === "Foundation" ? "local_snapshot" : "local_snapshot",
+    dataset_release: row.dataset === "SR Legacy" ? "2018-04" : "local_snapshot",
     description_en: row.description_en,
     approved_dataset_tier: approved,
     is_branded: !approved,

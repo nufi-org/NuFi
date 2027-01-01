@@ -5,6 +5,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import zlib from "node:zlib";
 import { pathToFileURL } from "node:url";
+import { compareStrings } from "./textUtils.mjs";
 import {
   insertEnvelope,
   openDatabase,
@@ -44,7 +45,7 @@ export function loadInputRecords(inputPath) {
   const resolved = path.resolve(inputPath);
   const stat = fs.statSync(resolved);
   const files = stat.isDirectory()
-    ? fs.readdirSync(resolved).filter((file) => file.endsWith(".json")).sort().map((file) => path.join(resolved, file))
+    ? fs.readdirSync(resolved).filter((file) => file.endsWith(".json")).sort(compareStrings).map((file) => path.join(resolved, file))
     : [resolved];
   const records = [];
   for (const file of files) {

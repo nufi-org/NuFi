@@ -314,8 +314,8 @@ const buildCollidingFixture = (rawLayout) => {
   return JSON.stringify(parsed);
 };
 
-describe("layout normal-mode browser guard", () => {
-  it(
+void describe("layout normal-mode browser guard", () => {
+  void it(
     "renders all five screens without DOM overlap in EN and AR without layout writes",
     { timeout: 180000 },
     async () => {
@@ -352,7 +352,7 @@ describe("layout normal-mode browser guard", () => {
     },
   );
 
-  it(
+  void it(
     "writes saved layout only on explicit save and keeps draft edits out of storage",
     { timeout: 120000 },
     async () => {
@@ -423,7 +423,7 @@ describe("layout normal-mode browser guard", () => {
     },
   );
 
-  it(
+  void it(
     "keeps colliding snapshots immutable and resolves them deterministically across reloads, mounts, resizes, and language switches",
     { timeout: 180000 },
     async () => {
@@ -615,7 +615,7 @@ describe("layout normal-mode browser guard", () => {
     },
   );
 
-  it(
+  void it(
     "supports explicit screen reset and log deletion without and with layout reset",
     { timeout: 150000 },
     async () => {
@@ -744,7 +744,7 @@ describe("layout normal-mode browser guard", () => {
     },
   );
 
-  it(
+  void it(
     "removes saved layout storage during local factory reset",
     { timeout: 120000 },
     async () => {

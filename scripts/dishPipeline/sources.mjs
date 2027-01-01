@@ -1,5 +1,6 @@
 // Source fetcher: direct HTTP first, headless Chromium fallback when blocked.
 import { dumpDom, findChromiumExecutable, installChromium } from "./chromium.mjs";
+import { stripTags } from "./textUtils.mjs";
 
 const ALLOWED_PROTOCOLS = new Set(["http:", "https:"]);
 const BLOCKED_HOSTS = [/^localhost$/i, /^127\./, /^10\./, /^192\.168\./, /^0\.0\.0\.0$/];
@@ -15,10 +16,10 @@ export function isPublicHttpUrl(url) {
 }
 
 export function stripHtml(html) {
-  return String(html ?? "")
+  const withoutScripts = String(html ?? "")
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ");
+  return stripTags(withoutScripts, " ")
     .replace(/&nbsp;/g, " ")
     .replace(/\s+/g, " ")
     .trim();

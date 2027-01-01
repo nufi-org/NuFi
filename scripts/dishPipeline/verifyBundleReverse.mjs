@@ -3,11 +3,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
 import { readCompactBundle, DICT_META } from "./migrateCompact.mjs";
 
-const dbPath = path.resolve(process.argv[2] ?? "dish-pipeline-data/nufi-v2.2.sqlite");
-const bundlePath = path.resolve(process.argv[3] ?? "dish-pipeline-data/nufi-v2.2-bundle.zst");
-const reportPath = path.resolve(process.argv[4] ?? "dish-pipeline-data/bundle-reverse-check.json");
+const DATA_DIR = path.resolve(fileURLToPath(new URL("../../dish-pipeline-data", import.meta.url)));
+const dbPath = path.join(DATA_DIR, "nufi-v2.2.sqlite");
+const bundlePath = path.join(DATA_DIR, "nufi-v2.2-bundle.zst");
+const reportPath = path.join(DATA_DIR, "bundle-reverse-check.json");
+const manifestPath = path.join(DATA_DIR, "nufi-v2.2-bundle.manifest.json");
 
 const db = new DatabaseSync(dbPath, { readOnly: true });
 const bundle = readCompactBundle(bundlePath);
@@ -52,7 +55,6 @@ const badgeContractOk =
   (tables.dish_badges ?? []).length === dbCount("dish_badges") &&
   (tables.dish_badge_dictionary ?? []).length === dbCount("dish_badge_dictionary");
 
-const manifestPath = path.resolve(process.argv[5] ?? "dish-pipeline-data/nufi-v2.2-bundle.manifest.json");
 const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, "utf8")) : null;
 let manifestCheck = null;
 if (manifest) {
@@ -66,7 +68,7 @@ if (manifest) {
   const bundleBytes = fs.statSync(bundlePath).size;
   const dual = db.prepare("SELECT COUNT(*) c FROM dishes WHERE record_kind='full' AND trust_tier='dual_source_verified'").get().c;
   const single = db.prepare("SELECT COUNT(*) c FROM dishes WHERE record_kind='full' AND trust_tier='single_source_verified'").get().c;
-  const dataDir = path.dirname(manifestPath);
+  const dataDir = DATA_DIR;
   const ledgerPath = path.join(dataDir, "v28-closeout-ledger.json");
   const closeoutLedger = fs.existsSync(ledgerPath) ? JSON.parse(fs.readFileSync(ledgerPath, "utf8")) : null;
   const mergePath = path.join(dataDir, "v26-reversible-merges.json");

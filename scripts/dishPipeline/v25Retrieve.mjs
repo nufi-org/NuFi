@@ -5,6 +5,7 @@ import path from "node:path";
 import { openDatabase } from "./db.mjs";
 import { createSourceFetcher } from "./sources.mjs";
 import { findChromiumExecutable } from "./chromium.mjs";
+import { stripTags } from "./textUtils.mjs";
 
 const OUT = path.resolve("dish-pipeline-data/v25");
 const PAGES = path.join(OUT, "pages");
@@ -171,7 +172,7 @@ const extractJsonLdIngredients = (html) => {
       const out = [];
       collectRecipeNodesLd(JSON.parse(m[1].trim()), out);
       const ings = out[0]?.recipeIngredient ?? out[0]?.ingredients ?? [];
-      if (ings.length) return ings.map((x) => String(x).replace(/<[^>]+>/g, "").trim());
+      if (ings.length) return ings.map((x) => stripTags(x).trim());
     } catch {}
   }
   return [];
@@ -181,7 +182,7 @@ function parseIngredients(html) {
   const jsonLd = extractJsonLdIngredients(html);
   if (jsonLd.length) return jsonLd;
   const wprm = [...html.matchAll(/<li[^>]*class="[^"]*wprm-recipe-ingredient[^"]*"[^>]*>([\s\S]*?)<\/li>/gi)]
-    .map((m) => m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean);
+    .map((m) => stripTags(m[1], " ").replace(/\s+/g, " ").trim()).filter(Boolean);
   return wprm;
 }
 

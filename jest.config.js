@@ -3,7 +3,7 @@ const preset = require("jest-expo/jest-preset");
 module.exports = {
   preset: "jest-expo",
   setupFiles: ["<rootDir>/jest.setup.js"],
-  testPathIgnorePatterns: ["/node_modules/", "\\.node-test\\.ts$"],
+  testPathIgnorePatterns: ["/node_modules/", "\\.node-test\\.ts$", "\\.nodetest\\.mjs$"],
   moduleNameMapper: {
     "^@expo/vector-icons/(Ionicons|MaterialIcons)$":
       "<rootDir>/__mocks__/vector-icons/$1.js",

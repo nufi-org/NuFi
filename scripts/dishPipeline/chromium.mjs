@@ -60,6 +60,18 @@ const findInPathBins = () => {
   return candidates.find(isExecutable) ?? null;
 };
 
+const resolveNpxExecutable = () => {
+  const binary = process.platform === "win32" ? "npx.cmd" : "npx";
+  const localCandidate = path.join(path.dirname(process.execPath), binary);
+  if (isExecutable(localCandidate)) return localCandidate;
+  const dirs = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
+  for (const dir of dirs) {
+    const candidate = path.join(dir, binary);
+    if (isExecutable(candidate)) return candidate;
+  }
+  throw new Error("npx executable not found");
+};
+
 const findInCacheDirs = () => {
   const caches = [PLAYWRIGHT_CACHE, PUPPETEER_CACHE];
   const results = caches.map((cache) => findInDir(cache));
@@ -82,9 +94,10 @@ export function findChromiumExecutable() {
  * Authorized only as a fallback when direct fetch is insufficient or blocked.
  */
 export function installChromium({ cacheDir = PLAYWRIGHT_CACHE, timeoutMs = 300_000 } = {}) {
+  const npxExecutable = resolveNpxExecutable();
   fs.mkdirSync(cacheDir, { recursive: true });
   const result = spawnSync(
-    "npx",
+    npxExecutable,
     [
       "--yes",
       "@puppeteer/browsers",

@@ -112,12 +112,7 @@ const recipes = dishRows.map((dish) => {
           ? (100 - refusePctExcluded) / 100
           : null,
       ediblePortionApplied: true,
-      preparationState:
-        sourceEntryState === "raw_only"
-          ? "raw"
-          : sourceEntryState === "cooked_only"
-            ? "other"
-            : "other",
+      preparationState: sourceEntryState === "raw_only" ? "raw" : "other",
       referenceGrams: mapping.reference_grams_for_usda ?? null,
       localCheckPassed: mapping.local_check_passed === true,
       isFryingOilAbsorbed: mapping.is_frying_oil_absorbed === true,

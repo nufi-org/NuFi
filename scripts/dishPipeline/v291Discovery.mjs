@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
+import { compareStrings } from "./textUtils.mjs";
 
 const OUT = path.resolve("dish-pipeline-data");
 const PAGES = path.join(OUT, "v25/pages");
@@ -20,7 +21,7 @@ const ALLOWED_MISS = new Set(["paywall", "no-quantities", "off-family", "timeout
 
 const rrByKey = new Map(rr.map((r) => [r.canonical_key, r]));
 const frByKey = new Map((fr.results ?? []).map((r) => [r.canonical_key, r]));
-const keys = [...new Set([...rrByKey.keys(), ...frByKey.keys()])].sort();
+const keys = [...new Set([...rrByKey.keys(), ...frByKey.keys()])].sort(compareStrings);
 
 const entries = [];
 for (const key of keys) {

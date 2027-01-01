@@ -4,6 +4,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { openDatabase } from "./db.mjs";
 import { evidenceMeta, loadEvidence, validateEvidenceSchema } from "./evidence.mjs";
+import { compareStrings } from "./textUtils.mjs";
 
 const OUT = path.resolve("dish-pipeline-data");
 const db = openDatabase(path.join(OUT, "nufi-v2.2.sqlite"));
@@ -86,9 +87,9 @@ const ledger = {
   alias_gap_details: componentGaps,
   evidence_schema_gate_passed: evidenceValid,
   proxy_backed_dishes_count: proxyBackedDishKeys.size,
-  proxy_backed_dish_keys: [...proxyBackedDishKeys].sort(),
+  proxy_backed_dish_keys: [...proxyBackedDishKeys].sort(compareStrings),
   external_reference_dishes_count: externalReferenceDishKeys.size,
-  external_reference_dish_keys: [...externalReferenceDishKeys].sort(),
+  external_reference_dish_keys: [...externalReferenceDishKeys].sort(compareStrings),
   cmp_frying_status: cmpFrying.length > 0 && cmpFrying.every((x) => x.fdc_id === 2710180 && x.mapping_confidence === "close_proxy" && x.is_frying_oil_absorbed === true && !x.gap_flag) ? "verified: all cmp.frying map to FNDDS 2710180 (Vegetable oil, NFS), close_proxy, absorbed=true, no gap_flag" : "needs review",
   cmp_frying: cmpFrying,
 };
@@ -182,9 +183,9 @@ for (const row of ledgerRows) {
 const closeoutLedger = {
   generated_at: new Date().toISOString(),
   proxy_backed_dishes_count: proxyBackedDishKeys.size,
-  proxy_backed_dish_keys: [...proxyBackedDishKeys].sort(),
+  proxy_backed_dish_keys: [...proxyBackedDishKeys].sort(compareStrings),
   external_reference_dishes_count: externalReferenceDishKeys.size,
-  external_reference_dish_keys: [...externalReferenceDishKeys].sort(),
+  external_reference_dish_keys: [...externalReferenceDishKeys].sort(compareStrings),
   dataset_gap_count: datasetGapCount,
   dataset_gap_details: datasetGaps,
   total_review_queue_rows: ledgerRows.length,

@@ -5,6 +5,7 @@ import path from "node:path";
 import { openDatabase } from "./db.mjs";
 import { createSourceFetcher } from "./sources.mjs";
 import { findChromiumExecutable } from "./chromium.mjs";
+import { stripTags } from "./textUtils.mjs";
 
 const OUT = path.resolve("dish-pipeline-data/v241");
 const PAGES = path.join(OUT, "pages");
@@ -173,7 +174,7 @@ const collectRecipeNodesLd = (node, out) => {
 };
 
 const cleanJsonLdIngredient = (value) =>
-  String(value).replace(/<[^>]+>/g, "").replace(/&#8211;/g, "-").replace(/&nbsp;/g, " ").trim();
+  stripTags(value).replace(/&#8211;/g, "-").replace(/&nbsp;/g, " ").trim();
 
 const extractJsonLdRecipe = (html) => {
   const scripts = [...html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
@@ -200,7 +201,7 @@ const extractJsonLdRecipe = (html) => {
 const extractWprmIngredients = (html) => {
   const blocks = [...html.matchAll(/<li[^>]*class="[^"]*wprm-recipe-ingredient[^"]*"[^>]*>([\s\S]*?)<\/li>/gi)];
   return blocks
-    .map((m) => m[1].replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&#8211;/g, "-").replace(/\s+/g, " ").trim())
+    .map((m) => stripTags(m[1], " ").replace(/&nbsp;/g, " ").replace(/&#8211;/g, "-").replace(/\s+/g, " ").trim())
     .filter(Boolean);
 };
 
@@ -208,7 +209,7 @@ const extractEmbeddedIngredients = (html) => {
   const emb = html.match(/"recipeIngredient":\s*\[([\s\S]*?)\]/);
   if (!emb) return [];
   try {
-    return JSON.parse(`[${emb[1]}]`).map((x) => String(x).replace(/<[^>]+>/g, "").trim());
+    return JSON.parse(`[${emb[1]}]`).map((x) => stripTags(x).trim());
   } catch {
     return [];
   }

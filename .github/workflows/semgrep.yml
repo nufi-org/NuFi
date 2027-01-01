@@ -28,7 +28,7 @@ jobs:
           cache-dependency-path: .semgrep/requirements.txt
 
       - name: Install Semgrep
-        run: python -m pip install -r .semgrep/requirements.txt
+        run: "python -m pip install --only-binary :all: semgrep==1.190.0"
 
       - name: Test Semgrep rules
         run: npm run semgrep:test
