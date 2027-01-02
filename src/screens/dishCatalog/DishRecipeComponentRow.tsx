@@ -186,6 +186,21 @@ const GramsStepper = ({
           share: formatGrams(component.sharePct),
         })}
       </Text>
+      {component.sharePct > 0 ? (
+        <View
+          accessibilityRole="progressbar"
+          accessibilityLabel={t("dishCatalog.recipe.ingredientShare", {
+            share: formatGrams(component.sharePct),
+          })}
+          className="w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700"
+          style={{ height: Math.max(6, bodySize * 0.45), width: "100%" }}
+        >
+          <View
+            className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400"
+            style={{ width: `${Math.min(100, Math.max(0, component.sharePct))}%` }}
+          />
+        </View>
+      ) : null}
     </View>
   );
 };

@@ -22,7 +22,7 @@ export function ComponentUnitToggle({
             accessibilityState={{ selected: active }}
             accessibilityLabel={option}
             onPress={() => onChange(option)}
-            className={`px-2.5 py-2 ${
+            className={`min-h-11 min-w-11 items-center justify-center px-2.5 py-2 ${
               active ? "bg-emerald-600" : "bg-white dark:bg-zinc-900"
             }`}
           >

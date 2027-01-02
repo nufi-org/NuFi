@@ -60,6 +60,27 @@ const DishRecipeNutritionPanel = ({
       >
         {t("dishCatalog.recipe.nutritionTitle")}
       </Text>
+      <View
+        accessibilityLabel={t("dishCatalog.recipe.liveImpactHint")}
+        className="rounded-xl border border-sky-200 bg-sky-50 dark:border-sky-900 dark:bg-sky-950/40"
+        style={{ gap: tokens.spacing.xs, padding: tokens.spacing.sm }}
+      >
+        <Text
+          className="font-semibold text-sky-950 dark:text-sky-100"
+          style={{ fontSize: bodySize, lineHeight: bodySize * 1.5 }}
+        >
+          {t("dishCatalog.recipe.liveImpactTitle")}
+        </Text>
+        <Text
+          className="text-sky-900 dark:text-sky-100"
+          style={{
+            fontSize: bodySize * 0.9,
+            lineHeight: bodySize * 1.5,
+          }}
+        >
+          {t("dishCatalog.recipe.liveImpactHint")}
+        </Text>
+      </View>
       <Text
         className="text-zinc-700 dark:text-zinc-200"
         style={{ fontSize: bodySize, lineHeight: bodySize * tokens.lineHeightScale }}

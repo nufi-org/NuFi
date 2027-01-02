@@ -10,6 +10,26 @@ import ar from "../../../i18n/locales/ar";
 import en from "../../../i18n/locales/en";
 
 describe("dish catalog data", () => {
+  it("keeps composite composition guidance aligned in both locales", () => {
+    expect(en.dishCatalog.recipe.compositionSummary).toBe(
+      "{{count}} components · {{grams}} g total",
+    );
+    expect(ar.dishCatalog.recipe.compositionSummary).toBe(
+      "{{count}} مكوّنات · الإجمالي {{grams}} غ",
+    );
+    expect(en.dishCatalog.recipe.liveImpactTitle).toBe(
+      "Live, per-nutrient update",
+    );
+    expect(ar.dishCatalog.recipe.liveImpactTitle).toBe(
+      "تحديث حي لكل مغذٍّ",
+    );
+    expect(en.dishCatalog.recipe.sourceEntryCooked).toBe(
+      "USDA source state: cooked",
+    );
+    expect(ar.dishCatalog.recipe.sourceEntryCooked).toBe(
+      "حالة مصدر USDA: مطهو",
+    );
+  });
   it("filters by evidence badge and sorts in the selected language", () => {
     const items = filterAndSortDishCatalog(
       dishCatalogItems,

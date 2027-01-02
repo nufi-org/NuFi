@@ -155,6 +155,10 @@ const DishRecipeEditorControls = ({
   const absorbedOils = components.filter(
     (component) => component.isFryingOilAbsorbed,
   );
+  const totalWeight = components.reduce(
+    (total, component) => total + component.batchGrams,
+    0,
+  );
   const groupProps = {
     allComponents: components,
     isArabic,
@@ -171,6 +175,37 @@ const DishRecipeEditorControls = ({
 
   return (
     <View style={{ gap: tokens.spacing.md }}>
+      <View
+        accessibilityLabel={t("dishCatalog.recipe.compositionSummary", {
+          grams: new Intl.NumberFormat(isArabic ? "ar" : "en", {
+            maximumFractionDigits: 3,
+          }).format(totalWeight),
+          count: components.length,
+        })}
+        className="rounded-xl border border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40"
+        style={{ gap: tokens.spacing.xs, padding: tokens.spacing.md }}
+      >
+        <Text
+          className="font-bold text-emerald-950 dark:text-emerald-100"
+          style={{ fontSize: bodySize, lineHeight: bodySize * 1.5 }}
+        >
+          {t("dishCatalog.recipe.compositionSummary", {
+            grams: new Intl.NumberFormat(isArabic ? "ar" : "en", {
+              maximumFractionDigits: 3,
+            }).format(totalWeight),
+            count: components.length,
+          })}
+        </Text>
+        <Text
+          className="text-emerald-900 dark:text-emerald-100"
+          style={{
+            fontSize: bodySize * 0.9,
+            lineHeight: bodySize * 1.5,
+          }}
+        >
+          {t("dishCatalog.recipe.compositionHint")}
+        </Text>
+      </View>
       <IngredientGroup
         title={t("dishCatalog.recipe.baseIngredients")}
         components={baseIngredients}

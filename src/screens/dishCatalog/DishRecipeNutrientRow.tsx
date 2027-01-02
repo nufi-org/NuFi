@@ -103,8 +103,13 @@ const NutrientDetails = ({
   const detailStyle = {
     fontSize: bodySize * 0.9,
   };
-  const formatDelta = (value: number | null) =>
-    value === null ? notAvailable : formatNumber(value, locale);
+  const formatSignedDelta = (value: number | null) => {
+    if (value === null) return notAvailable;
+    const formatted = formatNumber(Math.abs(value), locale);
+    if (value > 0) return `+${formatted}`;
+    if (value < 0) return `−${formatted}`;
+    return formatted;
+  };
   return (
     <>
       {nutrient.per_serving !== null ? (
@@ -131,8 +136,8 @@ const NutrientDetails = ({
       ) : null}
       <Text className="text-zinc-600 dark:text-zinc-300" style={detailStyle}>
         {t("dishCatalog.recipe.nutrientDeltas", {
-          baseline: formatDelta(nutrient.delta_from_baseline),
-          previous: formatDelta(nutrient.delta_from_previous),
+          baseline: formatSignedDelta(nutrient.delta_from_baseline),
+          previous: formatSignedDelta(nutrient.delta_from_previous),
         })}
       </Text>
     </>

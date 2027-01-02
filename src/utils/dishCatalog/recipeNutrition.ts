@@ -1,4 +1,5 @@
 import recipeData from "./recipeData.json";
+import { dishCatalogItems } from "./catalogData";
 import type { LocalFoodDetails } from "@/src/mocks/foodCatalog";
 import type {
   RebalanceBounds,
@@ -185,8 +186,25 @@ for (const recipe of recipes) {
   }
 }
 
-export const getDishRecipe = (dishId: number): DishRecipe | undefined =>
-  recipes.find((recipe) => recipe.dishId === dishId);
+export const getDishRecipe = (dishId: number): DishRecipe | undefined => {
+  const recordedRecipe = recipes.find((recipe) => recipe.dishId === dishId);
+  if (recordedRecipe) return recordedRecipe;
+
+  const catalogItem = dishCatalogItems.find((item) => item.dishId === dishId);
+  if (!catalogItem || catalogItem.recordKind !== "catalog") return undefined;
+
+  return {
+    dishId: catalogItem.dishId,
+    canonicalKey: catalogItem.canonicalKey,
+    inputBatchGrams: 0,
+    recordedInputBatchGrams: null,
+    recordedBatchGrams: null,
+    defaultServingGrams: null,
+    yieldFactorEdible: null,
+    yieldFactorWithWaste: null,
+    components: [],
+  };
+};
 
 export const getDishRecipeIngredientLibrary = (): DishRecipeIngredientLibraryItem[] =>
   [...ingredientLibrary.values()].sort((left, right) =>

@@ -91,6 +91,17 @@ const DishRecipeEditor = ({ dish }: DishRecipeEditorProps) => {
       >
         {t("dishCatalog.recipe.editSessionNotice")}
       </Text>
+      {recipe.components.length === 0 ? (
+        <Text
+          className="text-zinc-600 dark:text-zinc-300"
+          style={{
+            fontSize: bodySize,
+            lineHeight: bodySize * tokens.lineHeightScale,
+          }}
+        >
+          {t("dishCatalog.recipe.catalogOnlyNotice")}
+        </Text>
+      ) : null}
 
       <DishRecipeEditorControls
         components={editor.components}

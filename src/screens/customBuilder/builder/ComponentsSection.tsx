@@ -45,7 +45,7 @@ export function ComponentsSection({
           accessibilityRole="button"
           accessibilityLabel={t("favorites.builder.components.add")}
           onPress={onAdd}
-          className="flex-row items-center gap-1 rounded-lg bg-emerald-600 px-3 py-2"
+          className="min-h-11 flex-row items-center justify-center gap-1 rounded-lg bg-emerald-600 px-3 py-2"
         >
           <Ionicons name="add" size={glyphSize} color="#FFFFFF" />
           <Text className="text-xs font-bold text-white">
@@ -58,14 +58,53 @@ export function ComponentsSection({
           {t("favorites.builder.components.empty")}
         </Text>
       ) : (
-        components.map((component, index) => {
+        (() => {
+          const sameUnit =
+            components.length > 0 &&
+            components.every((component) => component.unit === components[0].unit);
+          const totalQuantity = sameUnit
+            ? components.reduce((sum, component) => {
+                const quantity = Number(component.quantity.replace(",", "."));
+                return sum + (Number.isFinite(quantity) && quantity > 0 ? quantity : 0);
+              }, 0)
+            : 0;
+          return (
+            <>
+              <View
+                accessibilityLabel={sameUnit
+                  ? t("favorites.builder.components.totalQuantity", {
+                      total: totalQuantity,
+                      unit: components[0].unit,
+                    })
+                  : t("favorites.builder.components.guidance")}
+                className="gap-1 rounded-xl bg-zinc-100 p-3 dark:bg-zinc-900"
+              >
+                {sameUnit ? (
+                  <Text className="text-sm font-bold text-zinc-900 dark:text-white">
+                    {t("favorites.builder.components.totalQuantity", {
+                      total: totalQuantity,
+                      unit: components[0].unit,
+                    })}
+                  </Text>
+                ) : null}
+                <Text className="text-xs leading-5 text-zinc-600 dark:text-zinc-300">
+                  {t("favorites.builder.components.guidance")}
+                </Text>
+              </View>
+              {components.map((component, index) => {
           const missingList = evaluation?.missingComponentIds ?? [];
           const changedList = evaluation?.changedComponentIds ?? [];
+          const quantity = Number(component.quantity.replace(",", "."));
+          const sharePct =
+            sameUnit && totalQuantity > 0 && Number.isFinite(quantity)
+              ? (Math.max(0, quantity) / totalQuantity) * 100
+              : null;
           return (
             <BuilderComponentCard
               key={component.key}
               component={component}
               index={index}
+              sharePct={sharePct}
               displayName={resolveComponentDisplayName({
                 component,
                 index,
@@ -87,7 +126,10 @@ export function ComponentsSection({
               }
             />
           );
-        })
+              })}
+            </>
+          );
+        })()
       )}
     </View>
   );

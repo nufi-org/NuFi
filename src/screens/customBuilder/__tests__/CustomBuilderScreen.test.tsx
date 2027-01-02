@@ -244,6 +244,18 @@ describe("CustomBuilderScreen", () => {
     expect(exists({ root: tree.root, testID: "builder-mock-picker" })).toBe(true);
     await press({ root: tree.root, testID: "builder-mock-pick" });
     expect(exists({ root: tree.root, testID: "builder-component-0" })).toBe(true);
+    expect(exists({ root: tree.root, testID: "builder-component-increase-0" })).toBe(true);
+    expect(
+      flattenText(tree.root),
+    ).toContain("favorites.builder.components.guidance");
+    expect(
+      flattenText(tree.root),
+    ).toContain("favorites.builder.components.totalQuantity");
+    await press({ root: tree.root, testID: "builder-component-increase-0" });
+    expect(
+      findById({ root: tree.root, testID: "builder-component-quantity-0" })?.props
+        .value,
+    ).toBe("110");
     expect(exists({ root: tree.root, testID: "builder-totals" })).toBe(true);
     const totalsAfterAdd = flattenText(findById({ root: tree.root, testID: "builder-totals" })!);
     expect(totalsAfterAdd).toContain('"energy":"71"');

@@ -121,6 +121,23 @@ const expectFullSpectrumResult = (
   ).toBeNull();
 };
 
+describe("catalog-only dish composition", () => {
+  it("creates an empty editable recipe without assumed proportions", () => {
+    const recipe = getDishRecipe(3);
+    expect(recipe).toMatchObject({
+      dishId: 3,
+      canonicalKey: "dish.eg.taameya",
+      inputBatchGrams: 0,
+      components: [],
+    });
+  });
+
+  it("does not fabricate a fallback recipe for catalog entries already backed by a full record", () => {
+    const recipe = getDishRecipe(1);
+    expect(recipe?.components.length).toBeGreaterThan(0);
+  });
+});
+
 describe("full-spectrum dish recipe nutrition", () => {
   it("scales every measured nutrient proportionally without intermediate rounding", () => {
     const ingredients = [component("cmp.a", 1, 30), component("cmp.b", 2, 70)];

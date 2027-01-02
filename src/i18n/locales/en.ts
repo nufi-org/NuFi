@@ -1380,10 +1380,22 @@ const en = {
       title: "Recorded ingredients and nutrition estimate",
       noVerifiedBreakdown:
         "A source-backed ingredient breakdown is not available for this catalog entry, so no ratios or nutrition totals are shown.",
+      compositionSummary: "{{count}} components · {{grams}} g total",
+      compositionHint:
+        "Adjust for your preference and portion. Use ±10 g for small changes or enter an exact weight.",
+      liveImpactTitle: "Live, per-nutrient update",
+      liveImpactHint:
+        "Each verified gram change recalculates its exact contribution to macros and available micronutrients. Missing or incompatible cooking values remain unavailable.",
+      sourceEntryRaw: "USDA source state: raw",
+      sourceEntryCooked: "USDA source state: cooked",
+      sourceEntryBoth: "USDA source state: raw and cooked records available",
+      sourceEntryUnknown: "USDA source state: unverified",
       inputBasisNotice:
         "Ingredient weights are editable and USDA nutrient amounts update from the locally recorded source data. Values describe the input mixture; final cooked yield and serving values remain unavailable unless measured.",
       editSessionNotice:
         "Edits are temporary and reset when you leave this dish. Missing USDA values stay unavailable, not zero.",
+      catalogOnlyNotice:
+        "This catalog entry has no source-verified recipe proportions yet. Add locally verified ingredients and set your own proportions; the starting total is 0 g and no recipe values are assumed.",
       baseIngredients: "Base ingredients",
       absorbedOil: "Absorbed frying oil",
       ingredientWeightLabel: "{{name}} weight in grams",
@@ -4135,6 +4147,13 @@ const en = {
         empty: "Add at least one component from the catalog.",
         swap: "Swap",
         remove: "Remove",
+        quantity: "{{name}} quantity",
+        decrease: "Decrease {{name}} by {{step}}",
+        increase: "Increase {{name}} by {{step}}",
+        share: "Component share: {{share}} percent",
+        guidance:
+          "Adjust quantities for your own needs. Use ±10 for small changes or enter an exact value; no fixed proportion is imposed.",
+        totalQuantity: "Total: {{total}} {{unit}}",
         addTitle: "Add component",
         swapTitle: "Swap component",
       },
