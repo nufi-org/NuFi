@@ -113,6 +113,18 @@ const normalizeLoadedProfile = (
     foodSources: {
       ...fallbackProfile.foodSources,
       ...(rawProfile.foodSources ?? {}),
+      proteinSources:
+        rawProfile.foodSources?.proteinSources === undefined
+          ? fallbackProfile.foodSources.proteinSources
+          : filterStringArray(rawProfile.foodSources.proteinSources),
+      fatSources:
+        rawProfile.foodSources?.fatSources === undefined
+          ? fallbackProfile.foodSources.fatSources
+          : filterStringArray(rawProfile.foodSources.fatSources),
+      fiberSources:
+        rawProfile.foodSources?.fiberSources === undefined
+          ? fallbackProfile.foodSources.fiberSources
+          : filterStringArray(rawProfile.foodSources.fiberSources),
     },
   };
 };

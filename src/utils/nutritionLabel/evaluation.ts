@@ -113,7 +113,7 @@ const hasGlareOcclusion = (
   prediction: Prediction,
 ): boolean => {
   if (target.glareOccluded) return true;
-  return prediction?.flags.includes("glare_occluded") === true;
+  return prediction?.flags?.includes("glare_occluded") === true;
 };
 
 const applyNullTargetOutcome = (

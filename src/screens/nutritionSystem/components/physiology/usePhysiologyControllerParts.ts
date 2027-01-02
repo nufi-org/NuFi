@@ -137,7 +137,12 @@ export function useToggleFoodSource(params: {
   const { profile, updateProfile } = params;
   return useCallback(
     (field: FoodSourceField, item: string) => {
-      const existing = profile.foodSources[field];
+      const currentSources: unknown = profile.foodSources[field];
+      const existing = Array.isArray(currentSources)
+        ? currentSources.filter(
+            (value): value is string => typeof value === "string",
+          )
+        : [];
       const next = existing.includes(item)
         ? existing.filter((v) => v !== item)
         : [...existing, item];

@@ -157,7 +157,7 @@ const isGlareOutcome = ({
 }: {
   target: GroundTruthField;
   field: NutritionField | undefined;
-}): boolean => Boolean(target.glareOccluded || field?.flags.includes("glare_occluded"));
+}): boolean => Boolean(target.glareOccluded || field?.flags?.includes("glare_occluded"));
 
 const resolveNullTargetOutcome = (
   field: NutritionField | undefined,

@@ -311,6 +311,31 @@ describe("nutritionSystemStore characterization", () => {
     );
   });
 
+  it("normalizes invalid persisted food-source arrays before screen consumers use includes", () => {
+    mockedStorage.setItem(
+      "NUTRITION_SYSTEM_STATE",
+      JSON.stringify({
+        systemTier: "standard",
+        profile: {
+          foodSources: {
+            proteinSources: null,
+            fatSources: [null, "olive_oil"],
+            fiberSources: 42,
+          },
+        },
+      }),
+    );
+
+    useNutritionSystemStore.setState({ hydrated: false });
+    useNutritionSystemStore.getState().hydrate();
+
+    const foodSources = useNutritionSystemStore.getState().state.profile.foodSources;
+    expect(foodSources.proteinSources).toEqual([]);
+    expect(foodSources.fatSources).toEqual(["olive_oil"]);
+    expect(foodSources.fiberSources).toEqual([]);
+    expect(foodSources.proteinSources.includes("eggs")).toBe(false);
+  });
+
   it("parses complex USDA additionalNutrients, priorities, caffeine, copper scaling, fortified IDs, and malformed water safely", () => {
     writeComplexUsageStorage(mockedStorage);
     const signals = readAppUsageSignalsFromStorage();

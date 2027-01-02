@@ -113,7 +113,10 @@ export const MultiSelectChips = memo(function MultiSelectChips({
           <ChipButton
             key={opt.value}
             label={opt.label}
-            selected={selectedValues.includes(opt.value)}
+            selected={
+              Array.isArray(selectedValues) &&
+              selectedValues.includes(opt.value)
+            }
             variant="multi"
             onPress={() => onToggle(opt.value)}
           />

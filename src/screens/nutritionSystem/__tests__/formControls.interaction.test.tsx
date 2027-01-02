@@ -285,6 +285,29 @@ describe("FormControls interaction, flush, RTL, and A11y", () => {
     act(() => renderer.unmount());
   });
 
+  it("renders multi-select chips safely when persisted selected values are null", () => {
+    const onToggle = jest.fn();
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(
+        <MultiSelectChips
+          label="Tags"
+          selectedValues={null as unknown as string[]}
+          onToggle={onToggle}
+          options={[{ value: "protein", label: "Protein" }]}
+        />,
+      );
+    });
+
+    const option = renderer.root.findByProps({
+      accessibilityLabel: "Protein",
+    });
+    expect(option.props.accessibilityState).toEqual({ checked: false });
+    act(() => option.props.onPress());
+    expect(onToggle).toHaveBeenCalledWith("protein");
+    act(() => renderer.unmount());
+  });
+
   it("supports undo/redo draft history safely", () => {
     let api!: ReturnType<typeof useDraftHistory<number>>;
     function Harness() {
